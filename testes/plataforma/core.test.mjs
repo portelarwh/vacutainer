@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { sourceFrom, productionView, readSources, searchOrders, csvCell, addDays, periodRange, definirFuso } from "../../.test-cache/modulo/core/data.mjs";
+import { sourceFrom, productionView, readSources, searchOrders, csvCell, addDays, periodRange, definirFuso, executiveView } from "../../.test-cache/modulo/core/data.mjs";
 test("exports desconhecidos e n\xFAmeros inv\xE1lidos n\xE3o viram zero", () => {
   assert.equal(sourceFrom("oee", { exports: { exportsVersion: 2, porDia: [], porMes: [] } }).state, "incompativel");
   assert.equal(sourceFrom("oee", { exports: { exportsVersion: 1, porDia: [{ dia: "2026-01-01", boa: "123abc" }], porMes: [] } }).state, "incompativel");
@@ -79,4 +79,15 @@ test("ORD-CHAVE (28/11/2026): a mesma ordem com e sem zeros à esquerda é uma o
   const r = searchOrders([a, b], "100234567");
   assert.equal(r.length, 1); assert.deepEqual(r[0].modules, ["oee", "perdas"]); assert.equal(r[0].code, "000100234567", "mostra o código como veio");
   assert.equal(searchOrders([a, b], "000100234567").length, 1, "buscar com os zeros também acha");
+});
+test("ST-PRIO: crítica vem antes de alta nas ações abertas; em validação e suspensa contam como abertas", () => {
+  const acoes = [
+    { id: "A1", status: "a fazer", prioridade: "alta", prazo: "2026-12-01" },
+    { id: "A2", status: "em validação", prioridade: "critica", prazo: "2026-12-05" },
+    { id: "A3", status: "suspensa", prioridade: "media", prazo: "2026-11-01", atrasada: false },
+    { id: "A4", status: "concluída", prioridade: "critica" }
+  ];
+  const v = executiveView([{ id: "inic", state: "ok", exports: { exportsVersion: 1, acoes } }], "2026-11-28", "2026-11-28", "", null);
+  assert.deepEqual(v.actions.map(a => a.id), ["A2", "A1", "A3"]);
+  assert.equal(v.overdue, 0);
 });

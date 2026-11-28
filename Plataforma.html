@@ -4539,7 +4539,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'1.9.111',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'1.9.112',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5413,6 +5413,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.115',d:'2026-11-28',itens:[
+  ['novo','Ações (Iniciativas e todos os programas): novas situações Em validação e Suspensa (a suspensa não conta como atrasada) e a prioridade Crítica, acima de Alta.']]},
  {v:'1.8.114',d:'2026-11-28',itens:[
   ['novo','Iniciativas › Minha área: cada pessoa vê as próprias atividades (com as pessoais, que só ela vê), marca o progresso, pede suporte e gera o relatório de status da semana, quinzena ou mês para colar no Outlook ou imprimir em PDF. O líder vê o resumo da equipe da sua área.']]},
  {v:'1.8.113',d:'2026-11-28',itens:[
@@ -7762,11 +7764,13 @@ function irPaginaInicial(){try{if(location.hash||sessionStorage.getItem('vac.ini
 /* ===== E10a · Minha fila (1.9.0): ações de Iniciativas (exports.acoes) e pendências das páginas, por responsável.
    Só leitura: cada item abre na página dona (regra 1). "Minha equipe" = pessoas da mesma área no cadastro (usuarios.area). ===== */
 const FILA_ORIG={manual:'Manual',oee:'OEE',paradas:'Paradas',waste:'Waste',gel:'Gel',ficha:'Ficha da ordem',reuniao:'Reunião diária',kas:'KAS',osm:'OSM','5s':'5S'};
-const FILA_ABERTA=['a fazer','em andamento','aguardando'];
+/* 1.9.112 · ST-PRIO (plataforma 1.8.115): "em validação" e "suspensa" são abertas; a suspensa não conta como atrasada nem como do dia */
+const FILA_ABERTA=['a fazer','em andamento','aguardando','em validação','suspensa'];
+const filaConta=a=>a.status!=='suspensa';
 const Fila={seg:'minhas',pag:'',agr:'prazo',todas:false};   /* 1.9.39: abre sempre em Minhas; Linha = tudo da linha (antiga aba Pendências) */
 function filaItens(){const R=[],ini=MOD.data.inic&amp;&amp;MOD.data.inic.ex,h=todayISO();
  if(ini&amp;&amp;Array.isArray(ini.acoes))for(const a of ini.acoes){if(!FILA_ABERTA.includes(a.status))continue;const o=FILA_ORIG[(a.origem||{}).tipo]||'Manual';
-  R.push({mod:'inic',tipo:'acao',id:a.id,txt:a.titulo,sub:`${a.id}${a.checklist&amp;&amp;a.checklist[1]?` · ☑ ${a.checklist[0]}/${a.checklist[1]}`:''}`,resp:vacPessoa.nome(a.responsavelId,a.responsavel)||'',respId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:a.apoios||[],apoiosIds:a.apoiosIds||[],prazo:a.prazo||null,status:a.status,link:'acao='+a.id,rot:'Iniciativas · '+o,sev:a.atrasada?1:2,atrasada:!!(a.atrasada||(a.prazo&amp;&amp;a.prazo<h))})}
+  R.push({mod:'inic',tipo:'acao',id:a.id,txt:a.titulo,sub:`${a.id}${a.checklist&amp;&amp;a.checklist[1]?` · ☑ ${a.checklist[0]}/${a.checklist[1]}`:''}`,resp:vacPessoa.nome(a.responsavelId,a.responsavel)||'',respId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:a.apoios||[],apoiosIds:a.apoiosIds||[],prazo:a.prazo||null,status:a.status,link:'acao='+a.id,rot:'Iniciativas · '+o,sev:a.atrasada&amp;&amp;filaConta(a)?1:2,atrasada:filaConta(a)&amp;&amp;!!(a.atrasada||(a.prazo&amp;&amp;a.prazo<h))})}
  /* 1.9.39 · as pendências são as mesmas da antiga aba Pendências (allPend: todas as páginas, cadastro e versões) */
  for(const p of allPend()){const mod=p.mod||'portal';R.push({mod,tipo:'pend',txt:p.txt,sub:'pendência '+(sevDoModulo(p.sev)===1?'urgente':'de atenção'),resp:(p.responsavel||p.responsavelId)?vacPessoa.nome(p.responsavelId,p.responsavel):'',respId:vacPessoa.id(p.responsavel,p.responsavelId),apoios:p.apoios||[],apoiosIds:p.apoiosIds||[],prazo:p.prazo||(/^\d{4}-\d{2}-\d{2}$/.test(p.quando||'')?p.quando:null),status:'pendente',link:p.link||(mod==='portal'?'pend':''),rot:sysOf(mod).nome,sev:sevDoModulo(p.sev)})}   /* 1.9.39: sev 1 = urgente (sevDoModulo) */
  return R}
@@ -7822,7 +7826,7 @@ function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;
    :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false}}
  const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,venc:(g.vencendo||[]).filter(v=>v.dias!=null&amp;&amp;v.dias<=7).length}:null;
  const mes=dia.slice(0,7);let ws=null;if(w&amp;&amp;Array.isArray(w.porMes)){const x=w.porMes.find(y=>y.per===mes),mt=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',mes):null;ws={mes,liq:x?(x.muv!=null?x.muv:x.liquido):null,muv:!!(x&amp;&amp;x.muv!=null),meta:x&amp;&amp;x.meta!=null?x.meta:mt?mt.valor:null,pond:!!(mt&amp;&amp;mt.ponderada)}}
- let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>a.prazo===h).length,abertas:A.length}}
+ let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>filaConta(a)&amp;&amp;a.prazo===h).length,abertas:A.length}}
  return{oee,par,gel,ws,ac,iex:i}}
 const reuChave=(dia,rec)=>dia+'|'+rec;
 /* Pauta automática (homologação 10/11/2026): cada item da pauta tem várias ações (o quê, responsável, prazo), gravadas na reunião (portal-base.json).
@@ -23479,7 +23483,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='1.12.22',   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
+const APP_VER='1.12.23',   /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
 const PAGE={id:'perdas',titulo:'Waste · Linha Vacutainer',tituloCurto:'Waste',subtitulo:'Custos e perdas por ordem',versao:APP_VER,baseFile:BASE_FN,backupDir:'00. Backups/Perdas',busca:q=>buscaPerdas(q)};
@@ -24204,7 +24208,7 @@ const WAc={x:null,lendo:false,lidoEm:0,
  brutas(){const x=this.x||(typeof vacFicha!=='undefined'&amp;&amp;vacFicha.dados?vacFicha.dados('inic'):null);return x&amp;&amp;x.d&amp;&amp;Array.isArray(x.d.acoes)?x.d.acoes:[]},
  ordemDe(a){const v=(a.vinculos||[]).find(v=>v&amp;&amp;v.tipo==='ordem'&amp;&amp;v.cod);if(v)return String(v.cod);const r=/^ordem\|(.+)$/.exec((a.origem||{}).ref||'');return r?r[1]:''},
  /* ações de Iniciativas no formato das do Waste (status de Iniciativas: a fazer, em andamento, aguardando, concluída, cancelada) */
- inic(){const PR={media:'média',alta:'alta',baixa:'baixa'};return this.brutas().filter(a=>a&amp;&amp;a.id&amp;&amp;((a.origem||{}).tipo==='waste'||this.ordemDe(a))).map(a=>({id:'inic:'+a.id,inicId:a.id,inic:true,ordem:this.ordemDe(a),
+ inic(){const PR={critica:'crítica',media:'média',alta:'alta',baixa:'baixa'};return this.brutas().filter(a=>a&amp;&amp;a.id&amp;&amp;((a.origem||{}).tipo==='waste'||this.ordemDe(a))).map(a=>({id:'inic:'+a.id,inicId:a.id,inic:true,ordem:this.ordemDe(a),
   desc:a.titulo||'',status:a.status||'',resp:a.responsavel||'',prazo:a.prazo||'',abertura:String(a.criadaEm||'').slice(0,10),conclusao:String(a.concluidaEm||'').slice(0,10),
   pri:PR[a.prioridade]||'média',eficacia:a.eficacia||null,comp:'',causa:'',area:'',econ:null,obs:''}))},
  migradas(){const S=new Set();for(const a of this.brutas()){const r=/^waste\|(.+)$/.exec((a&amp;&amp;a.origem||{}).ref||'');if(r)S.add(r[1])}return S},
@@ -34642,7 +34646,7 @@ nav .tabs .cnt{display:inline-block;min-width:18px;padding:0 var(--sp-4,4px);bor
 .ac.st-atrasada{background:color-mix(in srgb,var(--crit) 10%,var(--surface));border-left:4px solid var(--crit)}
 .ac .ef{font-size:11.5px}
 .prog-h{display:flex;gap:var(--sp-8,8px);align-items:center;flex-wrap:wrap}.prog-h .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
-.quadro{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:var(--sp-8,8px);overflow-x:auto;padding-bottom:var(--sp-4,4px)}
+.quadro{display:grid;grid-template-columns:repeat(6,minmax(180px,1fr));gap:var(--sp-8,8px);overflow-x:auto;padding-bottom:var(--sp-4,4px)}
 .col{background:var(--surface-2);border-radius:var(--r);padding:var(--sp-8,8px);min-height:340px;transition:outline .1s}
 .col.alvo{outline:2px dashed var(--accent)}
 .col h3{display:flex;align-items:center;gap:var(--sp-4,4px);margin:2px var(--sp-4,4px) var(--sp-8,8px);font-family:var(--f-display);font-size:16px;letter-spacing:.04em;text-transform:uppercase}
@@ -34665,7 +34669,7 @@ table.t tr.on td{background:var(--accent-soft)}
 .det .row input{min-width:0}
 .aviso-dup{border:1px dashed var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface));border-radius:8px;padding:var(--sp-8,8px) var(--sp-8,8px);margin-bottom:var(--sp-8,8px)}
 @media(max-width:1100px){.lay.comdet{grid-template-columns:minmax(0,1fr)}.det{position:static;max-height:none}.lay.comdet .det{order:-1}}
-@media(max-width:600px){.quadro{grid-template-columns:repeat(4,minmax(230px,1fr))}.barra>*{flex:1 1 140px}.barra .seg{flex:1 1 100%}.barra .seg button{flex:1}}
+@media(max-width:600px){.quadro{grid-template-columns:repeat(6,minmax(230px,1fr))}.barra>*{flex:1 1 140px}.barra .seg{flex:1 1 100%}.barra .seg button{flex:1}}
 @media print{.barra,.det .row input,.det .row button,.vpage .vacts{display:none!important}}
 .ik{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:var(--sp-12,12px);margin:0 0 var(--sp-12,12px)}.ik-c{display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:var(--sp-12,12px) var(--sp-16,16px);box-shadow:var(--sh)}.ik-c .l{font-size:13px;font-weight:600;color:var(--muted)}.ik-c .v{font-size:28px;font-weight:700;line-height:1.1}.ik-c .s{font-size:13px;color:var(--muted)}.ik-c.crit{border-left-color:var(--crit)}.ik-c.crit .v{color:var(--crit)}.ik-c.warn{border-left-color:var(--warn-fill,var(--warn))}.ik-c.ok{border-left-color:var(--ok)}   /* 1.1.17 · PLN-02 */
 </style>
@@ -34692,7 +34696,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.2.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.3.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34750,11 +34754,15 @@ const nf=(n,d=0)=>n==null||!isFinite(n)?'—':(+n).toLocaleString('pt-BR',{minim
 const dias=x=>x==null?'—':x<1?(x*24<1?'<1 h':nf(x*24)+' h'):nf(x,x<10?1:0)+' d';
 
 /* ---------- domínio ---------- */
-const STATUS=[['a fazer','A fazer'],['em andamento','Em andamento'],['aguardando','Aguardando'],['concluída','Concluída'],['cancelada','Cancelada']];
-const ABERTOS=['a fazer','em andamento','aguardando'];
+/* 1.3.0 · ST-PRIO (decisão do responsável, 28/11/2026, Meu espaço fase 1): "em validação" e "suspensa" valem para todas as ações. As duas
+   são abertas (contam no plano, nas pendências e nos indicadores); a suspensa não conta como atrasada nem como a vencer, porque o prazo
+   está parado de propósito. Prioridade "crítica" acima de alta (chave critica, como media). */
+const STATUS=[['a fazer','A fazer'],['em andamento','Em andamento'],['aguardando','Aguardando'],['em validação','Em validação'],['suspensa','Suspensa'],['concluída','Concluída'],['cancelada','Cancelada']];
+const ABERTOS=['a fazer','em andamento','aguardando','em validação','suspensa'];
 const stNome=s=>(STATUS.find(x=>x[0]===s)||[s,s])[1];
-const stCls=s=>({'a fazer':'','em andamento':'warn','aguardando':'info','concluída':'ok','cancelada':''})[s]||'';
-const PRIO=[['alta','Alta'],['media','Média'],['baixa','Baixa']];
+const stCls=s=>({'a fazer':'','em andamento':'warn','aguardando':'info','em validação':'info','suspensa':'none','concluída':'ok','cancelada':''})[s]||'';
+const PRIO=[['critica','Crítica'],['alta','Alta'],['media','Média'],['baixa','Baixa']];
+const prPill=a=>a.prioridade==='critica'?'<span class="pill crit">crítica</span>':a.prioridade==='alta'?'<span class="pill crit">alta</span>':'';
 const prNome=p=>(PRIO.find(x=>x[0]===p)||[p,'—'])[1];
 const ORIGENS=[['manual','Manual'],['pessoal','Pessoal'],['oee','OEE'],['paradas','Paradas'],['waste','Waste'],['gel','Gel'],['ficha','Ficha da ordem'],['reuniao','Reunião diária'],['kas','KAS'],['osm','OSM'],['5s','5S'],['linha360','Linha 360°']];   /* 1.1.9 · ação aberta num ponto da planta (Linha 360°) */
 const orNome=t=>(ORIGENS.find(x=>x[0]===t)||[t,t||'Manual'])[1];
@@ -34765,7 +34773,8 @@ const viNome=t=>(VINC.find(x=>x[0]===t)||[t,t])[1];
 const EFIC=[['acompanhamento','Em acompanhamento'],['eficaz','Eficaz'],['sem','Sem eficácia']];const efNome=e=>(EFIC.find(x=>x[0]===e)||[e,''])[1];const efCls=e=>({acompanhamento:'info',eficaz:'ok',sem:'crit'})[e]||'';
 const KAS_ST=[['ideia','Ideia'],['em avaliação','Em avaliação'],['aprovada','Aprovada'],['em implantação','Em implantação'],['implantada','Implantada'],['cancelada','Cancelada']];
 const aberta=a=>ABERTOS.includes(a.status);
-const atrasada=a=>aberta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<hoje();
+const contaPrazo=a=>aberta(a)&amp;&amp;a.status!=='suspensa';   /* ST-PRIO: suspensa não vence */
+const atrasada=a=>contaPrazo(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<hoje();
 /* 1.1.13 · R-02: a pessoa é o ID do cadastro (responsavelId, apoiosIds); o nome é informativo e vem do cadastro */
 const doUsuario=(a,u,uid)=>!!(u||uid)&amp;&amp;(vacPessoa.mesma(a.responsavelId,a.responsavel,uid,u)||(a.apoios||[]).some((x,i)=>vacPessoa.mesma((a.apoiosIds||[])[i],x,uid,u)));
 const nomeResp=a=>a&amp;&amp;(a.responsavel||a.responsavelId)?vacPessoa.nome(a.responsavelId,a.responsavel):'';
@@ -34888,13 +34897,13 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=
 /* ---------- exports (lido pelo Portal: cartão, pendências, Minha fila, Reunião diária; pela ficha da ordem) ---------- */
 function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal'),   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
  const pend=[];const P=(sev,tipo,a,txt,x={})=>pend.push({sev,tipo,id:a.id,txt,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),prazo:a.prazo||null,origem:(a.origem||{}).tipo||'manual',link:'acao='+a.id,...x});
- for(const a of ab){if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo)P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});
+ for(const a of ab){if(!contaPrazo(a)){}else if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo)P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});
   if(!a.responsavel)P(2,'semResponsavel',a,`Ação sem responsável: ${a.titulo}`)}
- const mes=h.slice(0,7),concl=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,7)===mes).length,atr=ab.filter(a=>a.prazo&amp;&amp;a.prazo<h).length,sem=ab.filter(a=>!a.responsavel).length;
- const sete=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=addDias(h,7)).length;
+ const mes=h.slice(0,7),concl=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,7)===mes).length,atr=ab.filter(atrasada).length,sem=ab.filter(a=>!a.responsavel).length;
+ const sete=ab.filter(a=>contaPrazo(a)&amp;&amp;a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=addDias(h,7)).length;
  return{exportsVersion:1,geradoEm:new Date().toISOString(),modulo:'inic',appVersion:APP_VERSION,
   acoes:A.filter(a=>aberta(a)||String(a.atualizadaEm||a.criadaEm||'').slice(0,10)>=fim).map(a=>({id:a.id,titulo:a.titulo,status:a.status,prioridade:a.prioridade||null,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),
-   prazo:a.prazo||null,prazoOriginal:a.prazoOriginal||null,criadaEm:a.criadaEm||null,concluidaEm:a.concluidaEm||null,atrasada:!!(aberta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h),
+   prazo:a.prazo||null,prazoOriginal:a.prazoOriginal||null,criadaEm:a.criadaEm||null,concluidaEm:a.concluidaEm||null,atrasada:!!atrasada(a),
    origem:{tipo:(a.origem||{}).tipo||'manual',ref:(a.origem||{}).ref||null,resumo:(a.origem||{}).resumo||null},vinculos:(a.vinculos||[]).map(v=>({tipo:v.tipo,cod:String(v.cod)})),
    checklist:[(a.checklist||[]).filter(i=>i.feito).length,(a.checklist||[]).length],eficacia:a.eficacia||null,descricao:a.descricao||''})),
   kas:(D.kas||[]).map(k=>({id:k.id,titulo:k.titulo,status:k.status,dono:k.dono||'',area:k.area||'',acoes:A.filter(a=>(a.origem||{}).tipo==='kas'&amp;&amp;(a.origem||{}).ref===k.id).length})),
@@ -34947,7 +34956,7 @@ function equipeEu(){const u=vacUsuario();if(!u||!['LIDER','ADMIN'].includes(Stri
  const L=((c&amp;&amp;c.usuarios)||[]).filter(x=>x.ativo!==false&amp;&amp;String(x.codigo)!==String(u.codigo)&amp;&amp;(!u.area||x.area===u.area));
  return{area:u.area||'',L:L.map(x=>({u:x,d:dadosEu(String(x.codigo))})).filter(x=>x.d.A.length)}}
 function cartaoEu(a){const p=progDeA(a),s=a.suporte&amp;&amp;a.suporte.txt?a.suporte:null;
- return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${a.prioridade==='alta'?'<span class="pill crit">alta</span>':''}${s?'<span class="pill warn">precisa de suporte</span>':''}</div>
+ return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${prPill(a)}${s?'<span class="pill warn">precisa de suporte</span>':''}</div>
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(stNome(a.status))} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}</div>
  ${aberta(a)?`<div class="m" style="gap:6px;align-items:center"><label class="small">Progresso <select data-euprog="${esc(a.id)}">${['',0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}"${String(a.progresso??'')===String(v)?' selected':''}>${v===''?(p==null?'—':p+'% (auto)'):v+'%'}</option>`).join('')}</select></label>
  <button class="b sm${s?' crit':''}" data-eusup="${esc(a.id)}">${s?'Suporte: '+esc(s.de||'pedido'):'Preciso de suporte'}</button></div>`:''}
@@ -35009,9 +35018,9 @@ function filtradas(){const f=App.f,q=norm(f.q);return Store.data.acoes.filter(vi
  if(q&amp;&amp;!norm([a.id,a.titulo,a.descricao,a.responsavel,(a.apoios||[]).join(' '),(a.vinculos||[]).map(v=>v.cod).join(' '),(a.origem||{}).resumo].join(' ')).includes(q))return false;
  return true})}
 const vincHtml=a=>(a.vinculos||[]).map(v=>v.tipo==='ordem'?`<a href="#" class="code" data-vac-ordem="${esc(v.cod)}" title="Ficha da ordem">${esc(v.cod)}</a>`:v.tipo==='lote'?`<a href="#" class="code" data-vac-lote="${esc(v.cod)}">${esc(v.cod)}</a>`:`<span class="code">${esc(v.cod)}</span>`).join(' ');
-const stCard=a=>atrasada(a)?'st-atrasada':({'a fazer':'st-afazer','em andamento':'st-andamento','aguardando':'st-aguardando','concluída':'st-concluida'})[a.status]||'';
+const stCard=a=>atrasada(a)?'st-atrasada':({'a fazer':'st-afazer','em andamento':'st-andamento','aguardando':'st-aguardando','em validação':'st-andamento','suspensa':'st-aguardando','concluída':'st-concluida'})[a.status]||'';
 function cardHtml(a){const ck=a.checklist||[],cf=ck.filter(i=>i.feito).length;
- return`<div class="ac ${stCard(a)}${App.sel===a.id?' sel':''}" draggable="true" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${vincHtml(a)}${a.prioridade==='alta'?'<span class="pill crit">alta</span>':''}</div>
+ return`<div class="ac ${stCard(a)}${App.sel===a.id?' sel':''}" draggable="true" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${vincHtml(a)}${prPill(a)}</div>
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?` (+${a.apoios.length})`:''} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}${ck.length?` · ☑ ${cf}/${ck.length}`:''}</div></div>`}
 function viewAcoes(){const L=filtradas(),u=user();let corpo='';
  const ate14=addDias(hoje(),-14);
@@ -35044,7 +35053,7 @@ function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>
  const foto=o.foto&amp;&amp;Object.keys(o.foto).length?`<div class="small muted">Fotografia de ${brh(o.foto.em||a.criadaEm)}: ${Object.entries(o.foto).filter(([k])=>k!=='em').map(([k,v])=>`${esc(k)} ${esc(v)}`).join(' · ')}</div>`:'';
  return`<div class="row"><span class="pill ${orCls(o.tipo)}">${esc(orNome(o.tipo))}</span><span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span>${a.eficacia?`<span class="pill ${efCls(a.eficacia)}">Eficácia/Confirmação de Processo: ${esc(efNome(a.eficacia))}</span>`:''}${atrasada(a)?'<span class="pill crit">atrasada</span>':''}<span class="sp"></span><span class="code small muted">${esc(a.id)}</span><button class="b sm" data-fx title="Fechar o detalhe">✕</button></div>
  <h2 class="dt">${esc(a.titulo)}</h2>${a.descricao?`<p class="small">${esc(a.descricao)}</p>`:''}
- <div class="row btns">${ab?`${a.status!=='em andamento'?'<button class="b sm" data-st="em andamento">▶ Em andamento</button>':''}${a.status!=='aguardando'?'<button class="b sm" data-st="aguardando">⏸ Aguardando</button>':''}<button class="b sm pri" data-st="concluída">✓ Concluir</button><button class="b sm" data-tr>Transferir</button><button class="b sm" data-pz>${a.prazo?'Adiar prazo':'Pôr prazo'}</button>`:'<button class="b sm" data-st="em andamento">Reabrir</button>'}<button class="b sm" data-ed>Editar</button>${ab?'<button class="b sm crit" data-st="cancelada">Cancelar</button>':''}</div>
+ <div class="row btns">${ab?`${a.status!=='em andamento'?'<button class="b sm" data-st="em andamento">▶ Em andamento</button>':''}${a.status!=='aguardando'?'<button class="b sm" data-st="aguardando">⏸ Aguardando</button>':''}${a.status!=='em validação'?'<button class="b sm" data-st="em validação">◎ Em validação</button>':''}${a.status!=='suspensa'?'<button class="b sm" data-st="suspensa">⏹ Suspender</button>':''}<button class="b sm pri" data-st="concluída">✓ Concluir</button><button class="b sm" data-tr>Transferir</button><button class="b sm" data-pz>${a.prazo?'Adiar prazo':'Pôr prazo'}</button>`:'<button class="b sm" data-st="em andamento">Reabrir</button>'}<button class="b sm" data-ed>Editar</button>${ab?'<button class="b sm crit" data-st="cancelada">Cancelar</button>':''}</div>
  <div class="sec2"><h4>Origem e vínculos</h4><div class="small">${esc(orNome(o.tipo))}${o.resumo?' · '+esc(o.resumo):''}${vacLinkSeguro(o.link)?` · <a href="${esc(vacLinkSeguro(o.link))}">reconsultar ↗</a>`:''}</div>${foto}${MigWaste.legadoHtml(a)}${(a.vinculos||[]).length?`<div class="small" style="margin-top:4px">${(a.vinculos||[]).map(v=>`${esc(viNome(v.tipo))} ${v.tipo==='ordem'?`<a href="#" class="code" data-vac-ordem="${esc(v.cod)}">${esc(v.cod)}</a>`:v.tipo==='lote'?`<a href="#" class="code" data-vac-lote="${esc(v.cod)}">${esc(v.cod)}</a>`:`<span class="code">${esc(v.cod)}</span>`}`).join(' · ')}</div>`:''}</div>
  ${a.status==='concluída'?`<div class="sec2"><h4>Eficácia/Confirmação de Processo ${help('Depois de concluída, a ação fica em acompanhamento até confirmar se resolveu (eficaz) ou não (sem eficácia). Sem eficácia, abra uma nova ação.')}</h4><div class="row"><select id="efSel"><option value="">— não avaliada</option>${EFIC.map(([k,n])=>`<option value="${k}"${a.eficacia===k?' selected':''}>${n}</option>`).join('')}</select></div></div>`:''}
  <div class="sec2"><h4>Responsável e prazo</h4><div class="small">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?' · apoio '+esc(nomesApoio(a).join(', ')):''} · prioridade ${esc(prNome(a.prioridade))}<br>Prazo ${a.prazoOriginal&amp;&amp;a.prazoOriginal!==a.prazo?`original ${br(a.prazoOriginal)} · atual <b>${br(a.prazo)}</b> (adiado ${ev.filter(e=>e.tipo==='prazo').length}×)`:br(a.prazo)}${a.concluidaEm?' · concluída '+br(a.concluidaEm):''}</div></div>
@@ -35120,8 +35129,8 @@ const ImpAcoes={
   /* A13: campo entre aspas pode ter o separador ("Ajustar, limpar") e aspas dobradas; a linha não desloca as colunas */
   const celulas=ln=>{const out=[];let cur='',q=false;for(let i=0;i<ln.length;i++){const ch=ln[i];if(q){if(ch==='"'){if(ln[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"'&amp;&amp;!cur.trim())q=true;else if(ch===sep){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())};
   const vistos=new Map();
-  const st=v=>{const x=norm(v);if(!x)return'a fazer';if(/conclu|encerr|feit/.test(x))return'concluída';if(/cancel/.test(x))return'cancelada';if(/aguard/.test(x))return'aguardando';if(/andamento|execu/.test(x))return'em andamento';return'a fazer'};
-  const pr=v=>{const x=norm(v);return/alta|urg/.test(x)?'alta':/baix/.test(x)?'baixa':'media'};
+  const st=v=>{const x=norm(v);if(!x)return'a fazer';if(/conclu|encerr|feit/.test(x))return'concluída';if(/cancel/.test(x))return'cancelada';if(/valid/.test(x))return'em validação';if(/suspen/.test(x))return'suspensa';if(/aguard/.test(x))return'aguardando';if(/andamento|execu/.test(x))return'em andamento';return'a fazer'};
+  const pr=v=>{const x=norm(v);return/crit/.test(x)?'critica':/alta|urg/.test(x)?'alta':/baix/.test(x)?'baixa':'media'};
   const R=[];L.slice(1).forEach((ln,i)=>{const c=celulas(ln);const t=c[C.t]||'';if(!t)return;const p=C.p>=0?dt(c[C.p]):'';
    const ref='imp|'+tipo+'|'+norm(t)+'|'+(p||'');const ja=Store.data.acoes.some(a=>(a.origem||{}).ref===ref),rep=vistos.get(ref);if(!rep)vistos.set(ref,i+2);   /* A13: a mesma linha repetida na colagem entra uma vez só */
    R.push({n:i+2,titulo:t.slice(0,200),responsavel:C.r>=0?c[C.r]:'',prazo:p,status:C.s>=0?st(c[C.s]):'a fazer',prioridade:C.pr>=0?pr(c[C.pr]):'media',descricao:C.d>=0?c[C.d]:'',ref,ja,erro:p===null?'prazo inválido: '+c[C.p]:rep&amp;&amp;!ja?'repetida (igual à linha '+rep+')':''})});
@@ -35257,7 +35266,7 @@ function vacGuiaAba() { return typeof App !== 'undefined' &amp;&amp; /^prog-/.te
 window.VAC_GUIA.inic = {
   acoes: {
     titulo: 'Ações (Planner)',
-    para: 'Todas as ações da linha num quadro: a fazer, em andamento, aguardando e concluída. Cada ação tem dono, prazo (o original fica guardado), checklist, comentários, evidências e histórico. As outras páginas abrem ações aqui.',
+    para: 'Todas as ações da linha num quadro: a fazer, em andamento, aguardando, em validação, suspensa e concluída (a suspensa não conta como atrasada). Cada ação tem dono, prazo (o original fica guardado), checklist, comentários, evidências e histórico. As outras páginas abrem ações aqui.',
     campos: [
       { sel: '#fOr', nome: 'Origem', o: 'De onde veio a ação (Produção, Paradas, Waste, KAS, programa…).' },
       { sel: '#fRs', nome: 'Responsável', o: 'Filtra pelo dono, ou "sem responsável".' },
@@ -55598,9 +55607,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "1.12.22",
-      "sha256": "51862bff299d7c68bfdc6336d9f653696545152a82bad62ba7f342ae4f4888eb",
-      "bytes": 990243
+      "version": "1.12.23",
+      "sha256": "e2848b5b522032be5f4c6902a0e618cc55e4d8b0e2a1eb7c452fe88cf27dc483",
+      "bytes": 990336
     },
     {
       "id": "gel",
@@ -55626,9 +55635,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "1.2.0",
-      "sha256": "5fd3b2430329cce14e8f464fb4f24a40315a0fc2ff3ee768659ddc859e00c6d1",
-      "bytes": 771255
+      "version": "1.3.0",
+      "sha256": "b23dd99e2194122152102562f8053aab5d1b53d2e57fac004b94551f7aa654cc",
+      "bytes": 772365
     },
     {
       "id": "linha",
@@ -55647,15 +55656,15 @@ body.vac-porta{overflow:hidden}
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "1.9.111",
-      "sha256": "a988ec6415d191a41cee52c1f169c514d09c90fc330e52917f76f989b15f3542",
-      "bytes": 1381120
+      "version": "1.9.112",
+      "sha256": "02be1ee71a7e6c0b2dbe94d7b132d133d03b9c5997f0af9393eef09508c9fcc8",
+      "bytes": 1381608
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1633e0233c8f191748541e039fdf1a1281588ece8d7cb24484d1f25cb3413c51",
+  "enginesSha256": "9253a584869171f19c7f28dbfde504d7f9ccb849a17b6ae4d1b7ff7dee828fe5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -55726,7 +55735,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"2.6.51","perdas":"1.12.22","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.2.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.111"};
+const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.3.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.112"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -56328,7 +56337,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.114";
+const VERSION = "1.8.115";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -57375,7 +57384,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
       jsxs('header',{className:'panel-heading',children:[jsxs('div',{children:[jsx('h2',{children:'Prioridades para a reunião'}),jsx('p',{className:'subtle',children:'Posição atual do Planner · não limitada ao filtro de produção'})]}),jsxs('div',{className:'priority-heading-actions',children:[jsx(Badge,{tone:view.overdue?'red':'neutral',children:view.actionsAvailable?view.overdue+' ação(ões) vencida(s)':'Fonte não disponível'}),link('Abrir Planner','inic')]} )]}),
       view.actions.length ? jsx('div',{className:'table-scroll',children:jsxs('table',{className:'priority-table',children:[jsx('thead',{children:jsxs('tr',{children:['Prioridade','Ação','Responsável','Prazo','Situação',''].map(t=>jsx('th',{children:t},t))})}),jsx('tbody',{children:view.actions.slice(0,detail?12:3).map(a=>{
         const name=(cad?.usuarios || []).find(u=>String(u.codigo)===String(a.responsavelId || ''))?.nome || a.responsavel || 'Confirmar responsável';
-        return jsxs('tr',{children:[jsx('td',{children:jsx(Badge,{tone:a.prioridade==='alta'?'red':'neutral',children:a.prioridade || 'Não informada'})}),jsx('td',{children:jsxs('button',{className:'action-title text-button',onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:[jsx('strong',{children:a.titulo}),jsx('small',{children:a.id})]})}),jsx('td',{children:name}),jsx('td',{className:'nowrap',children:date(a.prazo)}),jsx('td',{children:jsx(Badge,{tone:a.atrasada?'red':'neutral',children:a.atrasada?'Vencida':a.status})}),jsx('td',{children:jsx('button',{className:'icon-button','aria-label':'Abrir ação '+a.id,onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:jsx(Icon,{name:'chevron',size:18})})})]},a.id);
+        return jsxs('tr',{children:[jsx('td',{children:jsx(Badge,{tone:a.prioridade==='alta'||a.prioridade==='critica'?'red':'neutral',children:({critica:'crítica',media:'média'})[a.prioridade]||a.prioridade || 'Não informada'})}),jsx('td',{children:jsxs('button',{className:'action-title text-button',onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:[jsx('strong',{children:a.titulo}),jsx('small',{children:a.id})]})}),jsx('td',{children:name}),jsx('td',{className:'nowrap',children:date(a.prazo)}),jsx('td',{children:jsx(Badge,{tone:a.atrasada?'red':'neutral',children:a.atrasada?'Vencida':a.status})}),jsx('td',{children:jsx('button',{className:'icon-button','aria-label':'Abrir ação '+a.id,onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:jsx(Icon,{name:'chevron',size:18})})})]},a.id);
       })})]})}):jsx(Empty,{title:view.actionsAvailable?'Nenhuma ação aberta publicada':'Planner não disponível',children:'Abra Iniciativas / Ações para conferir o acompanhamento.'})
     ]}),
     detail &amp;&amp; jsxs('section',{className:'panel executive-details',children:[jsxs('header',{className:'panel-heading',children:[jsx('h2',{children:'Dados publicados do recorte'}),jsx(Button,{onClick:print,disabled:!reportAvailable,icon:'file',children:'Exportar resumo'})]}),jsx('div',{className:'table-scroll',children:jsxs('table',{children:[jsx('thead',{children:jsx('tr',{children:['Dia','Turno','Produção boa','Meta operacional','Scrap (peças)','OEE publicado','Situação'].map(t=>jsx('th',{children:t},t))})}),jsx('tbody',{children:prod.rows.map((r,i)=>jsxs('tr',{children:[jsx('td',{children:date(r.dia)}),jsx('td',{children:r.turno || 'Todos'}),jsx('td',{className:'numeric',children:fmt(r.boa)}),jsx('td',{className:'numeric',children:fmt(r.metaOp)}),jsx('td',{className:'numeric',children:fmt(r.scrap)}),jsx('td',{className:'numeric',children:pct(r.oee)}),jsx('td',{children:r.status || 'Não publicada'})]},i))})]})})]}),
@@ -57989,8 +57998,8 @@ function executiveView(sources, from, to, turno, cad) {
   }
   const actions = source('inic')?.exports?.acoes || [];
   const open = actions.filter(a => a &amp;&amp; !['concluída','cancelada'].includes(a.status));
-  const rank = {alta:0,media:1,média:1,baixa:2};
-  const ordered = [...open].sort((a,b) => Number(!!b.atrasada)-Number(!!a.atrasada) || (rank[a.prioridade] ?? 3)-(rank[b.prioridade] ?? 3) || String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')) || String(a.id).localeCompare(String(b.id)));
+  const rank = {critica:0,crítica:0,alta:1,media:2,média:2,baixa:3};   /* 1.8.115 · ST-PRIO: crítica acima de alta */
+  const ordered = [...open].sort((a,b) => Number(!!b.atrasada)-Number(!!a.atrasada) || (rank[a.prioridade] ?? 4)-(rank[b.prioridade] ?? 4) || String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')) || String(a.id).localeCompare(String(b.id)));
   return {prod,target,chartRows,byShift:from === to &amp;&amp; !turno,stopMinutes:stopValid ? events.reduce((n,r) => n+r.minutos,0) : null,equipment,stopCovered:stopValid,stopCoverage:coverage,safety:safety('acidente'),quality:safety('qn'),actions:ordered,overdue:open.filter(a => a.atrasada).length,actionsAvailable:!!source('inic')};
 }
 

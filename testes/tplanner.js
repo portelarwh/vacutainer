@@ -24,7 +24,7 @@ const espera = p => p.waitForFunction(() => !Store.saving && !Store.queue.length
   {
     const p = await abre('#teste'); await p.waitForTimeout(300);
     const r = await p.evaluate(() => ({ cols: [...document.querySelectorAll('.col')].map(c => c.dataset.col + ':' + c.querySelectorAll('.ac').length), ver: document.getElementById('appVer').textContent, tit: document.title }));
-    ok(r.cols.join() === 'a fazer:3,em andamento:2,aguardando:1,concluída:1', `quadro com 4 colunas (${r.cols.join(' · ')})`);
+    ok(r.cols.join() === 'a fazer:3,em andamento:2,aguardando:1,em validação:0,suspensa:0,concluída:1', `quadro com 6 colunas: em validação e suspensa (ST-PRIO, 1.8.115) (${r.cols.join(' · ')})`);
     ok(r.ver >= 'v1.1.0' && /^Iniciativas/.test(r.tit), `versão ${r.ver}; página de verdade (saiu do gerador)`);
     await p.click('[data-ac="AC-T-0147"]'); await p.waitForTimeout(200);
     const d = await p.evaluate(() => document.getElementById('det').innerText.replace(/\s+/g, ' '));
