@@ -5413,6 +5413,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.114',d:'2026-11-28',itens:[
+  ['novo','Iniciativas › Minha área: cada pessoa vê as próprias atividades (com as pessoais, que só ela vê), marca o progresso, pede suporte e gera o relatório de status da semana, quinzena ou mês para colar no Outlook ou imprimir em PDF. O líder vê o resumo da equipe da sua área.']]},
  {v:'1.8.113',d:'2026-11-28',itens:[
   ['correção','Ordem com e sem zeros à esquerda (como o SAP traz em relatórios diferentes) é a mesma ordem na busca da plataforma e ao abrir a ordem no Gel a partir de outra página.']]},
  {v:'1.8.112',d:'2026-11-28',itens:[
@@ -34690,7 +34692,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.1.18",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.2.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34754,7 +34756,7 @@ const stNome=s=>(STATUS.find(x=>x[0]===s)||[s,s])[1];
 const stCls=s=>({'a fazer':'','em andamento':'warn','aguardando':'info','concluída':'ok','cancelada':''})[s]||'';
 const PRIO=[['alta','Alta'],['media','Média'],['baixa','Baixa']];
 const prNome=p=>(PRIO.find(x=>x[0]===p)||[p,'—'])[1];
-const ORIGENS=[['manual','Manual'],['oee','OEE'],['paradas','Paradas'],['waste','Waste'],['gel','Gel'],['ficha','Ficha da ordem'],['reuniao','Reunião diária'],['kas','KAS'],['osm','OSM'],['5s','5S'],['linha360','Linha 360°']];   /* 1.1.9 · ação aberta num ponto da planta (Linha 360°) */
+const ORIGENS=[['manual','Manual'],['pessoal','Pessoal'],['oee','OEE'],['paradas','Paradas'],['waste','Waste'],['gel','Gel'],['ficha','Ficha da ordem'],['reuniao','Reunião diária'],['kas','KAS'],['osm','OSM'],['5s','5S'],['linha360','Linha 360°']];   /* 1.1.9 · ação aberta num ponto da planta (Linha 360°) */
 const orNome=t=>(ORIGENS.find(x=>x[0]===t)||[t,t||'Manual'])[1];
 const orCls=t=>({oee:'info',paradas:'info',osm:'warn',kas:'ok','5s':'ok',waste:'crit',reuniao:'info'})[t]||'';
 const VINC=[['ordem','Ordem'],['lote','Lote'],['equipamento','Equipamento'],['codigo','Código de parada'],['catalogo','Catálogo'],['evento','Evento do Paradas'],['ponto','Ponto da linha (Linha 360°)']];
@@ -34884,7 +34886,7 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{ImpReuniao.rodar();const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();render()})}
 
 /* ---------- exports (lido pelo Portal: cartão, pendências, Minha fila, Reunião diária; pela ficha da ordem) ---------- */
-function calcExports(D){const h=hoje(),A=D.acoes||[],ab=A.filter(aberta),fim=addDias(h,-365);
+function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal'),   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
  const pend=[];const P=(sev,tipo,a,txt,x={})=>pend.push({sev,tipo,id:a.id,txt,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),prazo:a.prazo||null,origem:(a.origem||{}).tipo||'manual',link:'acao='+a.id,...x});
  for(const a of ab){if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo)P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});
   if(!a.responsavel)P(2,'semResponsavel',a,`Ação sem responsável: ${a.titulo}`)}
@@ -34902,7 +34904,7 @@ function calcExports(D){const h=hoje(),A=D.acoes||[],ab=A.filter(aberta),fim=add
   kpis:[['Ações abertas',String(ab.length),`${atr} atrasada(s)`,atr?'bad':'good'],['Vencem em 7 dias',String(sete),'abertas com prazo',sete?'warn':''],['Concluídas no mês',String(concl),mes.split('-').reverse().join('/'),''],['Sem responsável',String(sem),'abertas',sem?'bad':'good']]}}
 
 /* ---------- interface ---------- */
-const ABAS=[['acoes','Ações'],['kas','KAS'],['osm','OSM'],['s5','5S'],['config','Configuração']];
+const ABAS=[['acoes','Ações'],['eu','Minha área'],['kas','KAS'],['osm','OSM'],['s5','5S'],['config','Configuração']];
 /* 1.1.0 · INI-02: programas cadastrados no Portal (Cadastros › Programas). KAS, OSM e 5S têm aba própria; os outros ganham uma aba
    com as ações dele (origem prog:<código>) e o Importar dados. O "+" leva ao cadastro do Portal. */
 const PROG_FIXOS={KAS:'kas',OSM:'osm','5S':'s5'};
@@ -34914,7 +34916,7 @@ function viewPrograma(){const p=progDe(App.tab);if(!p)return viewAcoes();const t
  return`<div class="card"><div class="prog-h">${p.cor?`<span class="sw" style="background:${esc(p.cor)}"></span>`:''}<h2 class="ttl" style="margin:0">${esc(p.nome||p.codigo)}</h2>${p.sigla?`<span class="pill">${esc(p.sigla)}</span>`:''}<span class="sp"></span><button class="b pri" id="pgNova">+ Ação</button><button class="b" data-importar="${esc(App.tab)}">Importar dados</button><a class="b sm" href="${esc(typeof vacPortalHref==='function'?vacPortalHref('cadastros/programas/'+encodeURIComponent(p.codigo)):'Portal.html')}" target="_blank" rel="noopener">Cadastro na Administração ↗</a></div>
  ${p.descricao?`<p class="small">${esc(p.descricao)}</p>`:''}<p class="small muted">Responsável: ${esc(p.responsavel||'—')} · ${L.filter(aberta).length} ação(ões) aberta(s) de ${L.length}.</p>
  <div class="cards" style="margin-top:10px">${L.map(cardHtml).join('')||'<div class="vz">Nenhuma ação deste programa ainda.</div>'}</div></div>`}
-const App={tab:'acoes',vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
+const App={tab:'acoes',euPer:LS.get('inic.eu.per','semana'),vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -34924,7 +34926,72 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  else if(S.readErr||S.lastErr)h+=` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span> ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
-function navHtml(){sincProgramas();const at=Store.data.acoes.filter(atrasada).length;return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='acoes'&amp;&amp;at?` <span class="cnt" title="ações atrasadas">${at}</span>`:''}</button>`).join('')}
+function navHtml(){sincProgramas();const at=Store.data.acoes.filter(visivel).filter(atrasada).length;return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='acoes'&amp;&amp;at?` <span class="cnt" title="ações atrasadas">${at}</span>`:''}</button>`).join('')}
+/* 1.2.0 · ATV-PES (pedido do responsável, 28/11/2026): Minha área. Com o login (ID e senha), a pessoa vê as ações em que é responsável ou
+   apoio, de todas as origens, e as atividades pessoais (origem "pessoal", visíveis só para ela; filtro por pessoa, decisão do responsável).
+   Progresso (0 a 100%) e "Preciso de suporte" ficam na própria ação (campos opcionais, gravados pela operação campos). O relatório de status do
+   período (semana por padrão) vai colado no Outlook (molde comum vacEmail) ou impresso/PDF. O líder (perfil LIDER ou ADMIN) vê o resumo da
+   equipe da mesma área: contagens e pedidos de suporte, sem os títulos das atividades pessoais dos outros. */
+const euId=()=>vacPessoa.eu().id;
+const ehMeu=(a,id=euId())=>!!id&amp;&amp;(String(a.responsavelId||'')===String(id)||(a.apoiosIds||[]).map(String).includes(String(id)));
+const visivel=a=>(a.origem||{}).tipo!=='pessoal'||ehMeu(a);
+const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progresso!==''?+a.progresso:(a.checklist||[]).length?Math.round(a.checklist.filter(i=>i.feito).length/a.checklist.length*100):null;
+function periodoEu(){const h=hoje(),p=App.euPer||'semana';if(p==='mes')return{p,ini:h.slice(0,8)+'01',fim:h,nome:'mês'};
+ if(p==='quinzena')return{p,ini:addDias(h,-13),fim:h,nome:'quinzena'};const wd=(new Date(h+'T12:00:00').getDay()+6)%7;return{p,ini:addDias(h,-wd),fim:h,nome:'semana'}}
+function dadosEu(id=euId()){const P=periodoEu(),h=hoje(),lim=addDias(h,14),A=Store.data.acoes.filter(a=>ehMeu(a,id));
+ const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,10)>=P.ini&amp;&amp;String(a.concluidaEm||'').slice(0,10)<=P.fim);
+ const sup=ab.filter(a=>a.suporte&amp;&amp;a.suporte.txt),atr=ab.filter(atrasada),prox=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=lim).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+ const andam=ab.filter(a=>a.status!=='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')),pg=ab.map(progDeA).filter(v=>v!=null);
+ return{P,A,ab,conc,sup,atr,prox,andam,prog:pg.length?Math.round(pg.reduce((x,y)=>x+y,0)/pg.length):null}}
+function equipeEu(){const u=vacUsuario();if(!u||!['LIDER','ADMIN'].includes(String(u.perfil||'').toUpperCase()))return null;const c=vacCad();
+ const L=((c&amp;&amp;c.usuarios)||[]).filter(x=>x.ativo!==false&amp;&amp;String(x.codigo)!==String(u.codigo)&amp;&amp;(!u.area||x.area===u.area));
+ return{area:u.area||'',L:L.map(x=>({u:x,d:dadosEu(String(x.codigo))})).filter(x=>x.d.A.length)}}
+function cartaoEu(a){const p=progDeA(a),s=a.suporte&amp;&amp;a.suporte.txt?a.suporte:null;
+ return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${a.prioridade==='alta'?'<span class="pill crit">alta</span>':''}${s?'<span class="pill warn">precisa de suporte</span>':''}</div>
+ <div class="t">${esc(a.titulo)}</div><div class="m">${esc(stNome(a.status))} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}</div>
+ ${aberta(a)?`<div class="m" style="gap:6px;align-items:center"><label class="small">Progresso <select data-euprog="${esc(a.id)}">${['',0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}"${String(a.progresso??'')===String(v)?' selected':''}>${v===''?(p==null?'—':p+'% (auto)'):v+'%'}</option>`).join('')}</select></label>
+ <button class="b sm${s?' crit':''}" data-eusup="${esc(a.id)}">${s?'Suporte: '+esc(s.de||'pedido'):'Preciso de suporte'}</button></div>`:''}
+ ${p!=null?`<div style="height:6px;border-radius:4px;background:var(--line,#dde3ea);overflow:hidden" aria-label="Progresso ${p}%"><span style="display:block;height:100%;width:${p}%;background:${p>=100?'var(--ok,#14804a)':'var(--accent,#0d5e9c)'}"></span></div>`:''}
+ ${s?`<div class="m small">↳ ${esc(s.txt)}${s.ate?' · até '+brc(s.ate):''}</div>`:''}</div>`}
+function viewEu(){const id=euId();
+ if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" onclick="VacEntrar.abrir()">Entrar</button></div>`;
+ const D=dadosEu(),P=D.P,eq=equipeEu(),nm=vacPessoa.nome(id,user()),sec=(tit,L,vz)=>`<div class="sec2"><h3>${tit} <span class="pill">${L.length}</span></h3><div class="cards">${L.map(cartaoEu).join('')||`<div class="vz">${vz}</div>`}</div></div>`;
+ const kp=[['Abertas',D.ab.length,'',''],['Atrasadas',D.atr.length,'',D.atr.length?'crit':'ok'],['Concluídas na '+P.nome,D.conc.length,br(P.ini)+' a '+br(P.fim),'ok'],['Pedem suporte',D.sup.length,'',D.sup.length?'warn':''],['Progresso médio',D.prog==null?'—':D.prog+'%','das abertas','']];
+ return`<div class="row barra"><h2 style="margin:0">Minha área · ${esc(nm)}</h2><span class="sp"></span>
+  <span class="seg" role="group" aria-label="Período">${[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']].map(([k,n])=>`<button class="b sm${P.p===k?' pri':''}" data-euper="${k}" aria-pressed="${P.p===k}">${n}</button>`).join('')}</span>
+  <button class="b sm pri" id="euNova">+ Atividade pessoal</button><button class="b sm" id="euOutlook">Copiar para o Outlook</button><button class="b sm" id="euPrint">Imprimir / PDF</button></div>
+  <div class="ik" role="list" aria-label="Minhas atividades">${kp.map(([l,v,s,c])=>`<div class="ik-c ${c}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(String(v))}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
+  <label class="small" style="display:block;margin:8px 0">Comentário do período (vai no relatório)<textarea id="euCom" rows="2" style="width:100%">${esc(LS.get('inic.eu.com.'+id,''))}&lt;/textarea></label>
+  ${(()=>{/* cada atividade aparece uma vez, na seção mais importante: suporte › atrasada › em andamento › a fazer */const ja=new Set(),pega=L=>L.filter(a=>!ja.has(a.id)&amp;&amp;ja.add(a.id));
+   const S1=pega(D.sup),S2=pega(D.atr),S3=pega(D.andam),S4=pega(D.ab.slice().sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')));
+   return sec('Precisam de suporte',S1,'Nenhum pedido de suporte.')+sec('Atrasadas',S2,'Nada atrasado.')+sec('Em andamento',S3,'Nenhuma em andamento.')+sec('A fazer',S4,'Nada a fazer.')})()}
+  ${sec('Concluídas na '+P.nome,D.conc,'Nenhuma concluída no período.')}
+  ${eq?`<div class="sec2"><h3>Minha equipe${eq.area?' · '+esc(eq.area):''} <span class="pill">${eq.L.length}</span></h3>${eq.L.length?`<div class="tw"><table class="t"><tr><th>Pessoa</th><th>Abertas</th><th>Atrasadas</th><th>Suporte</th><th>Concluídas na ${P.nome}</th><th>Progresso médio</th></tr>${eq.L.map(x=>`<tr><td>${esc(x.u.nome)}</td><td>${x.d.ab.length}</td><td${x.d.atr.length?' class="atr"':''}>${x.d.atr.length}</td><td>${x.d.sup.length}</td><td>${x.d.conc.length}</td><td>${x.d.prog==null?'—':x.d.prog+'%'}</td></tr>`).join('')}</table></div>
+   ${eq.L.some(x=>x.d.sup.length)?`<p class="small"><b>Pedidos de suporte da equipe</b></p><ul class="small">${eq.L.flatMap(x=>x.d.sup.map(a=>`<li>${esc(x.u.nome)}: ${esc((a.origem||{}).tipo==='pessoal'?'atividade pessoal':a.titulo)} → ${esc(a.suporte.txt)}${a.suporte.de?' (de '+esc(a.suporte.de)+')':''}${a.suporte.ate?' · até '+brc(a.suporte.ate):''}</li>`)).join('')}</ul>`:''}`:'<div class="vz">Ninguém da equipe com atividades.</div>'}</div>`:''}`}
+function docEu(){const id=euId(),D=dadosEu(),P=D.P,nm=vacPessoa.nome(id,user()),pc=v=>v==null?'—':v+'%',L=a=>a.prazo?br(a.prazo):'—';
+ const tab=(titulo,cab,linhas,num=[])=>linhas.length?{tipo:'tabela',titulo,cab,linhas,num}:{tipo:'texto',titulo,texto:'Nada no período.'};
+ return{titulo:'Status das atividades · '+nm,subtitulo:'Iniciativas · Minha área',periodo:br(P.ini)+' a '+br(P.fim),comentario:LS.get('inic.eu.com.'+id,''),arquivo:'status-atividades-'+P.fim,
+  blocos:[{tipo:'kpis',itens:[['Concluídas na '+P.nome,String(D.conc.length),'','good'],['Abertas',String(D.ab.length),'',''],['Atrasadas',String(D.atr.length),'',D.atr.length?'bad':'good'],['Pedem suporte',String(D.sup.length),'',D.sup.length?'warn':''],['Progresso médio',pc(D.prog),'das abertas','']]},
+   tab('O que foi feito',['Atividade','Origem','Concluída em'],D.conc.map(a=>[a.titulo,orNome((a.origem||{}).tipo),br(a.concluidaEm)])),
+   tab('Em andamento',['Atividade','Progresso','Prazo','Status'],D.andam.map(a=>[a.titulo,pc(progDeA(a)),L(a),stNome(a.status)+(atrasada(a)?' · atrasada':'')]),[1]),
+   tab('Próximas atividades',['Atividade','Prazo','Status'],D.ab.filter(a=>a.status==='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).map(a=>[a.titulo,L(a),stNome(a.status)+(atrasada(a)?' · atrasada':'')])),
+   tab('Precisa de suporte',['Atividade','Suporte','De quem','Até'],D.sup.map(a=>[a.titulo,a.suporte.txt,a.suporte.de||'—',a.suporte.ate?br(a.suporte.ate):'—']))]}}
+function suporteEu(a){const s=a.suporte||{};
+ janela({titulo:'Preciso de suporte · '+a.titulo,ok:'Gravar',corpo:`<label>O que precisa<textarea id="sTxt" rows="3" style="width:100%">${esc(s.txt||'')}&lt;/textarea></label>
+  <div class="g2"><label>De quem<input id="sDe" list="sPes" value="${esc(s.de||'')}"><datalist id="sPes">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label><label>Até quando<input id="sAte" type="date" value="${esc(s.ate||'')}"></label></div>
+  ${s.txt?'<p class="small"><button class="b sm" type="button" id="sLimpa">Suporte resolvido (tirar o pedido)</button></p>':''}`,
+  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{Store.commit({k:'campos',ac:a.id,f:{suporte:null},ev:{tipo:'suporte',de:s.txt||'',para:'resolvido'}});bg.remove();render()}},
+  acao:bg=>{const txt=$('#sTxt',bg).value.trim();if(!txt){toast('Diga o que precisa',1);return false}const de=$('#sDe',bg).value.trim(),dp=vacPessoa.deTexto?vacPessoa.deTexto(de):{id:'',nome:de};
+   Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:new Date().toISOString()}},ev:{tipo:'suporte',de:s.txt||'',para:txt}});render()}})}
+function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
+ $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
+ const n=$('#euNova');if(n)n.onclick=()=>formAcao(null,{origem:{tipo:'pessoal'},responsavel:vacPessoa.nome(id,user()),responsavelId:id});
+ const c=$('#euCom');if(c)c.oninput=()=>LS.set('inic.eu.com.'+id,c.value);
+ $$('[data-euprog]').forEach(s=>s.onchange=()=>{const a=A(s.dataset.euprog);if(!a)return;const v=s.value===''?null:+s.value;Store.commit({k:'campos',ac:a.id,f:{progresso:v},ev:{tipo:'progresso',de:a.progresso??'',para:v??''}})});
+ $$('[data-eusup]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=A(b.dataset.eusup);if(a)suporteEu(a)});
+ const o=$('#euOutlook');if(o)o.onclick=async()=>{try{const ok=await vacEmail.copiar(await vacEmail.deDoc(docEu(),{img:false}));toast(ok?'Relatório copiado. Cole no corpo do e-mail do Outlook.':'Copiado só como texto: o navegador não deixou copiar a formatação.')}catch(e){toast('Não consegui copiar: '+(e.message||e),1)}};
+ const p=$('#euPrint');if(p)p.onclick=async()=>{const w=window.open('','_blank');if(!w)return toast('Libere as janelas pop-up para imprimir.',1);const h=vacEmail.html(await vacEmail.deDoc(docEu(),{img:false}));
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(docEu().titulo)}</title><style>@page{size:A4 portrait;margin:12mm}body{margin:0;background:#fff}</style></head><body>${h}</body></html>`);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}},300)}}
 function ir(tab){App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 
@@ -34933,7 +35000,7 @@ function pessoas(){const s=new Set();const c=typeof vacCad==='function'?vacCad()
 function equipamentos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||''}))}
 /* AT-12 · mesma comparação da ficha: ordem numérica sem os zeros à esquerda; não numérica como veio (o código continua guardado como texto) */
 const ordemChave=c=>{const t=String(c??'').trim();return/^\d+$/.test(t)?(t.replace(/^0+/,'')||'0'):t.toUpperCase()};
-function filtradas(){const f=App.f,q=norm(f.q);return Store.data.acoes.filter(a=>{
+function filtradas(){const f=App.f,q=norm(f.q);return Store.data.acoes.filter(visivel).filter(a=>{
  if(!f.fechadas&amp;&amp;!aberta(a)&amp;&amp;App.vis!=='quadro')return false;
  if(f.origem&amp;&amp;((a.origem||{}).tipo||'manual')!==f.origem)return false;
  if(f.resp==='(sem)'&amp;&amp;a.responsavel)return false;if(f.resp&amp;&amp;f.resp!=='(sem)'&amp;&amp;!doUsuario(a,f.resp))return false;
@@ -34956,12 +35023,12 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
   else{const G=new Map();for(const a of L.filter(aberta)){if(M&amp;&amp;!doUsuario(a,u,vacPessoa.eu().id))continue;const k=M?(vacPessoa.mesma(a.responsavelId,a.responsavel,vacPessoa.eu().id,u)?'Sou responsável':'Sou apoio'):(nomeResp(a)||'(sem responsável)');if(!G.has(k))G.set(k,[]);G.get(k).push(a)}
    const ks=[...G.keys()].sort((a,b)=>a==='(sem responsável)'?1:b==='(sem responsável)'?-1:a.localeCompare(b,'pt-BR'));
    corpo=ks.length?`<div class="porresp">${ks.map(k=>{const C=G.get(k).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));const at=C.filter(atrasada).length;return`<div class="grp"><h3>${esc(k)} <span class="pill">${C.length}</span>${at?` <span class="pill crit">${at} atrasada(s)</span>`:''}</h3><div class="cards">${C.map(cardHtml).join('')}</div></div>`}).join('')}</div>`:`<div class="card empty">${M?'Nenhuma ação aberta com você como responsável ou apoio.':'Nenhuma ação aberta com esses filtros.'}</div>`}}
- const ab=Store.data.acoes.filter(aberta),at=ab.filter(atrasada).length,pss=pessoas(),eqs=equipamentos();
+ const ab=Store.data.acoes.filter(visivel).filter(aberta),at=ab.filter(atrasada).length,pss=pessoas(),eqs=equipamentos();
  /* 1.1.17 · PLN-02: os indicadores que esta página já calcula e publica para a Visão da linha (calcExports.kpis), em cartões no alto:
     os mesmos números lá e aqui; nenhum indicador novo */
  const KP=(()=>{try{return calcExports(Store.data).kpis||[]}catch(e){return[]}})(),tom={bad:'crit',warn:'warn',good:'ok'};
  const kpiHtml=KP.length?`<div class="ik" role="list" aria-label="Indicadores das ações">${KP.map(([l,v,sub,t])=>`<div class="ik-c ${tom[t]||''}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(v)}</span><span class="s">${esc(sub)}</span></div>`).join('')}</div>`:'';
- const sel=App.sel&amp;&amp;Store.data.acoes.find(a=>a.id===App.sel);
+ const sel=App.sel&amp;&amp;Store.data.acoes.find(a=>a.id===App.sel&amp;&amp;visivel(a));   /* ATV-PES: a atividade pessoal de outra pessoa não abre nem por link nem por seleção */
  return`${kpiHtml}<div class="row barra"><span class="seg" role="group">${[['quadro','Quadro'],['lista','Lista'],['resp','Por responsável'],['minhas','Minhas']].map(([v,n])=>`<button data-vis="${v}" class="${App.vis===v?'on':''}">${n}</button>`).join('')}</span>
   <select id="fOr" title="Origem"><option value="">Origem: todas</option>${ORIGENS.map(([v,n])=>`<option value="${v}"${App.f.origem===v?' selected':''}>${esc(n)}</option>`).join('')}</select>
   <select id="fRs" title="Responsável"><option value="">Responsável: todos</option><option value="(sem)"${App.f.resp==='(sem)'?' selected':''}>(sem responsável)</option>${pss.map(p=>`<option${App.f.resp===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
@@ -35004,7 +35071,7 @@ function adiar(a){janela({titulo:a.prazo?'Adiar prazo':'Pôr prazo',corpo:`<div 
 function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.descricao||'',responsavel:p.responsavel||'',apoios:p.apoios||[],prioridade:p.prioridade||'media',prazo:p.prazo||'',origem:p.origem||{tipo:'manual'},vinculos:p.vinculos||[]};
  const vin=t=>(a.vinculos||[]).filter(v=>v.tipo===t).map(v=>v.cod).join(', ');const o=a.origem||{tipo:'manual'};
  const parecidas=()=>{const V=(a.vinculos||[]).filter(v=>['equipamento','codigo','ordem'].includes(v.tipo));if(!V.length&amp;&amp;!(o.tipo!=='manual'&amp;&amp;o.ref))return[];
-  return Store.data.acoes.filter(x=>aberta(x)&amp;&amp;x.id!==(a0||{}).id&amp;&amp;((o.ref&amp;&amp;(x.origem||{}).ref===o.ref)||(x.vinculos||[]).some(v=>V.some(w=>w.tipo===v.tipo&amp;&amp;String(w.cod)===String(v.cod)))))};
+  return Store.data.acoes.filter(x=>visivel(x)&amp;&amp;aberta(x)&amp;&amp;x.id!==(a0||{}).id&amp;&amp;((o.ref&amp;&amp;(x.origem||{}).ref===o.ref)||(x.vinculos||[]).some(v=>V.some(w=>w.tipo===v.tipo&amp;&amp;String(w.cod)===String(v.cod)))))};
  const P=ed?[]:parecidas();
  janela({titulo:ed?'Editar ação':'Nova ação',ok:ed?'Gravar':'Criar ação',corpo:`${dlPessoas()}
   ${P.length?`<div class="aviso-dup"><b>Já existe ação aberta ligada ao mesmo ${esc([...new Set((a.vinculos||[]).map(v=>viNome(v.tipo).toLowerCase()))].join(' / ')||'item')}:</b>${P.map(x=>`<div class="small">· <a href="#acao=${esc(x.id)}" data-ir-acao="${esc(x.id)}">${esc(x.id)}</a> ${esc(x.titulo)} · ${esc(x.responsavel||'sem responsável')} · ${esc(stNome(x.status))}</div>`).join('')}<div class="small muted">Confira se não é a mesma antes de criar outra.</div></div>`:''}
@@ -35024,7 +35091,7 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.
   acao:bg=>{const t=$('#aT',bg).value.trim();if(!t){toast('Diga o que fazer',1);return false}
    const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean);const vs=[];for(const[tp,id]of[['ordem','vOr'],['equipamento','vEq'],['codigo','vCo'],['lote','vLo']]){const el=$('#'+id,bg);for(const c of el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):lista(el.value))vs.push({tipo:tp,cod:c})}
    for(const v of(a.vinculos||[]))if(!['ordem','equipamento','codigo','lote'].includes(v.tipo))vs.push(v);
-   const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:null);
+   const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:(p.responsavelId?{responsavel:p.responsavel,responsavelId:p.responsavelId}:null));   /* ATV-PES: o responsável sugerido com ID (a sessão) fica com o ID se não for trocado */
    if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};
     const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;Store.commit({k:'campos',ac:a0.id,f,ev:{tipo:'edição',para:''}});
     if(Pr!==a0.prioridade)Store.commit({k:'campos',ac:a0.id,f:{prioridade:Pr},ev:{tipo:'prioridade',de:a0.prioridade,para:Pr}});
@@ -35120,8 +35187,8 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Cada ação tem dono, prazo (o original fica guardado), situação, checklist, comentários, evidências (link) e histórico.</li><li>Ações abertas a partir do Paradas, da Produção ou da ficha da ordem trazem a fotografia do que motivou e o link para reconsultar.</li><li>A Visão da linha lê o resumo (exports): indicadores, pendências e ações. As outras páginas não gravam aqui.</li><li>Tempos em dias corridos, pelo histórico; dias úteis, SLA e regras de prioridade ficam para depois (PLA-04, PLA-07).</li></ul></div></div>`}
 
-function render(){$('#nav').innerHTML=navHtml()+`<button class="novo-prog" title="Novo programa (cadastro na Administração › Programas)" data-novoprog>+</button>`;topo();const v={acoes:viewAcoes,kas:viewKas,osm:viewOsm,s5:viewS5,config:viewConfig}[App.tab]||(/^prog-/.test(App.tab)?viewPrograma:viewAcoes);
- const det=$('#det'),rol=det?det.scrollTop:0;$('#main').innerHTML=v();const d2=$('#det');if(d2)d2.scrollTop=rol;ligar()}
+function render(){$('#nav').innerHTML=navHtml()+`<button class="novo-prog" title="Novo programa (cadastro na Administração › Programas)" data-novoprog>+</button>`;topo();const v={acoes:viewAcoes,eu:viewEu,kas:viewKas,osm:viewOsm,s5:viewS5,config:viewConfig}[App.tab]||(/^prog-/.test(App.tab)?viewPrograma:viewAcoes);
+ const det=$('#det'),rol=det?det.scrollTop:0;$('#main').innerHTML=v();const d2=$('#det');if(d2)d2.scrollTop=rol;ligar();if(App.tab==='eu')ligarEu()}
 function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  $$('[data-importar]').forEach(b=>b.onclick=()=>ImpAcoes.abrir(b.dataset.importar));
  {const pn=$('#pgNova');if(pn)pn.onclick=()=>formAcao(null,{origem:{tipo:'prog:'+App.tab.slice(5)}})}
@@ -35172,7 +35239,7 @@ function rota(){let h=location.hash.slice(1);if(!h)return;let k,v;const i=h.inde
  if(k==='ordem'&amp;&amp;v){App.tab='acoes';App.f.ordem=v;App.f.q='';App.f.fechadas=true;App.vis='lista';history.replaceState(history.state,'','#aba=acoes');return render()}
  if(k==='nova'){let p={};try{p=v?JSON.parse(v):{}}catch(e){toast('Link de nova ação inválido',1)}if(!p||typeof p!=='object')p={};if(p.origem&amp;&amp;p.origem.link&amp;&amp;!vacLinkSeguro(p.origem.link)){delete p.origem.link;toast('O link de origem recebido não é um endereço seguro e foi descartado.',1)}history.replaceState(history.state,'','#aba=acoes');App.tab='acoes';render();formAcao(null,p)}}
 window.addEventListener('hashchange',rota);
-PAGE.busca=q=>{const k=norm(q);const R=[];for(const a of Store.data.acoes)if(norm(a.id+' '+a.titulo+' '+(a.responsavel||'')).includes(k))R.push({tipo:'Ação',txt:a.titulo,sub:`${a.id} · ${stNome(a.status)} · ${a.responsavel||'sem responsável'}`,go:()=>{App.sel=a.id;App.f.fechadas=true;ir('acoes')}});
+PAGE.busca=q=>{const k=norm(q);const R=[];for(const a of Store.data.acoes)if(visivel(a)&amp;&amp;norm(a.id+' '+a.titulo+' '+(a.responsavel||'')).includes(k))R.push({tipo:'Ação',txt:a.titulo,sub:`${a.id} · ${stNome(a.status)} · ${a.responsavel||'sem responsável'}`,go:()=>{App.sel=a.id;App.f.fechadas=true;ir('acoes')}});
  for(const x of Store.data.kas||[])if(norm(x.id+' '+x.titulo).includes(k))R.push({tipo:'KAS',txt:x.titulo,sub:x.id,go:()=>{App.kasSel=x.id;ir('kas')}});return R.slice(0,20)};
 function vacAoTrocarUsuario(){render()}
 /* entrada */
@@ -55559,9 +55626,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "1.1.18",
-      "sha256": "052a3eb5c57db6712c87a329ade344000ea7dc2ddf2d9ebf506afce3c8765ee4",
-      "bytes": 758921
+      "version": "1.2.0",
+      "sha256": "5fd3b2430329cce14e8f464fb4f24a40315a0fc2ff3ee768659ddc859e00c6d1",
+      "bytes": 771255
     },
     {
       "id": "linha",
@@ -55581,14 +55648,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.111",
-      "sha256": "91c2e9742eab5be46d517cf0f2b7250aef7b6f710bfe49e5d57bae1a95c4dae5",
-      "bytes": 1380784
+      "sha256": "a988ec6415d191a41cee52c1f169c514d09c90fc330e52917f76f989b15f3542",
+      "bytes": 1381120
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b206febe7172db96a1e67420f113ad2f1fdac587b315cea8e8ee50a221f01642",
+  "enginesSha256": "1633e0233c8f191748541e039fdf1a1281588ece8d7cb24484d1f25cb3413c51",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -55659,7 +55726,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"2.6.51","perdas":"1.12.22","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.1.18","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.111"};
+const VERSOES = {"oee":"2.6.51","perdas":"1.12.22","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.2.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.111"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -56261,7 +56328,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.113";
+const VERSION = "1.8.114";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
