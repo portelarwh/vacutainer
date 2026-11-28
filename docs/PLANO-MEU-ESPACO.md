@@ -110,3 +110,5 @@ Cada fase:
 4. **Prioridade:** acrescentar "crítica" acima de "alta" em todas as ações. A ordenação e os filtros passam a ter quatro níveis.
 
 As decisões 3 e 4 entram na fase 1, antes das demais, porque mudam o domínio compartilhado.
+
+**Feito (plataforma 1.8.115, ST-PRIO):** situações "em validação" e "suspensa" (abertas; a suspensa não conta como atrasada, a vencer nem pendência de prazo) e prioridade "crítica" (chave `critica`) em Iniciativas 1.3.0; a Reunião diária ordena crítica antes de alta; o Waste mostra a ação com prioridade crítica. Testes `status-prioridade` e `core.test.mjs` (ST-PRIO).
