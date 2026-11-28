@@ -81,7 +81,7 @@ Nada disto foi implementado além do ATV-PES. As decisões abertas estão no fim
 - **Relatórios:** a função `docEu(config)` gera o documento comum, e as saídas são Outlook, PDF, impressão e XLSX. O histórico guarda `{config, dados, versaoMolde, emitidoEm, privado:false}` e a comparação usa os dados estruturados.
 - **Projetos:** primeira entrega do E15, com projeto (nome, objetivo, dono por ID, prazo) e vínculo `projeto` na ação. Gantt e marcos ficam para a fase seguinte, no próprio módulo Projetos.
 - **Contratos:**
-  - nada de status novo nem de prioridade "crítica" sem decisão;
+  - status "em validação" e "suspensa" e prioridade "crítica" aprovados (seção 6);
   - fórmulas de OEE, Waste e paradas intocadas;
   - os campos novos são opcionais, então quem lê a base hoje não quebra.
 
@@ -95,16 +95,18 @@ Nada disto foi implementado além do ATV-PES. As decisões abertas estão no fim
 | 3 | Report Center: modelos, seções, período relativo, prévia, XLSX, histórico estruturado e comparação | Nota privada e atividade pessoal não vazam em nenhuma saída; semana e mês; período vazio; snapshot não muda depois de editar |
 | 4 | Projetos (E15, parte 1): lista, ficha, vínculo na ação, relatório por projeto | Progresso do projeto pelas ações não canceladas; método explícito |
 | 5 | Decisões, diário privado, portfólio de entregas com métricas | Diário fora dos relatórios; métrica sem unidade não soma |
-| 6 | Nota privada cifrada com a senha (se aprovada); evidência como arquivo na pasta | Senha errada não abre; trocar a senha recifra; arquivo fora do JSON |
+| 6 | Evidência como arquivo na pasta (nota privada sem cifra, decisão 2) | Arquivo fora do JSON; referência quebrada avisa |
 
 Cada fase:
 - passa por lint, build, `test:unit`, `test:plataforma` e `npm test`;
 - tem a revisão do Codex no PR;
 - vai para a homologação com dados reais (H03).
 
-## 6. Decisões abertas
+## 6. Decisões do responsável (28/11/2026)
 
-1. **Projetos:** começar o módulo Projetos (E15) com o projeto do Meu espaço, ou manter projetos só dentro de Iniciativas.
-2. **Nota privada e diário:** guardar só com filtro por pessoa (como as atividades pessoais), ou cifrar com a senha da pessoa, com o risco de perder o conteúdo se ela esquecer a senha.
-3. **Status:** manter os de Ações (a fazer, em andamento, aguardando, concluída, cancelada) ou acrescentar "em validação" e "suspensa" para todos os programas.
-4. **Prioridade "crítica":** acrescentar ou manter alta, média e baixa.
+1. **Projetos:** começa o módulo Projetos (E15) com o projeto do Meu espaço (fase 4). Uma lista só de projetos, ligada às ações.
+2. **Nota privada e diário:** filtro por pessoa, como as atividades pessoais, sem cifra. A fase 6 fica só com a evidência como arquivo na pasta.
+3. **Status:** acrescentar "em validação" e "suspensa" a todas as ações da plataforma. Autorização explícita do contrato 7 para o domínio de status das Ações. Os KPIs e exports tratam "em validação" como aberta e "suspensa" como aberta sem contar atraso. Cada consumidor (programas, Visão da linha, Reunião diária, exports) ganha teste.
+4. **Prioridade:** acrescentar "crítica" acima de "alta" em todas as ações. A ordenação e os filtros passam a ter quatro níveis.
+
+As decisões 3 e 4 entram na fase 1, antes das demais, porque mudam o domínio compartilhado.
