@@ -34926,7 +34926,7 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  else if(S.readErr||S.lastErr)h+=` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span> ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
-function navHtml(){sincProgramas();const at=Store.data.acoes.filter(atrasada).length;return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='acoes'&amp;&amp;at?` <span class="cnt" title="ações atrasadas">${at}</span>`:''}</button>`).join('')}
+function navHtml(){sincProgramas();const at=Store.data.acoes.filter(visivel).filter(atrasada).length;return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='acoes'&amp;&amp;at?` <span class="cnt" title="ações atrasadas">${at}</span>`:''}</button>`).join('')}
 /* 1.2.0 · ATV-PES (pedido do responsável, 28/11/2026): Minha área. Com o login (ID e senha), a pessoa vê as ações em que é responsável ou
    apoio, de todas as origens, e as atividades pessoais (origem "pessoal", visíveis só para ela; filtro por pessoa, decisão do responsável).
    Progresso (0 a 100%) e "Preciso de suporte" ficam na própria ação (campos opcionais, gravados pela operação campos). O relatório de status do
@@ -34985,7 +34985,7 @@ function suporteEu(a){const s=a.suporte||{};
    Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:new Date().toISOString()}},ev:{tipo:'suporte',de:s.txt||'',para:txt}});render()}})}
 function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
- const n=$('#euNova');if(n)n.onclick=()=>formAcao(null,{origem:{tipo:'pessoal'},responsavel:vacPessoa.nome(id,user())});
+ const n=$('#euNova');if(n)n.onclick=()=>formAcao(null,{origem:{tipo:'pessoal'},responsavel:vacPessoa.nome(id,user()),responsavelId:id});
  const c=$('#euCom');if(c)c.oninput=()=>LS.set('inic.eu.com.'+id,c.value);
  $$('[data-euprog]').forEach(s=>s.onchange=()=>{const a=A(s.dataset.euprog);if(!a)return;const v=s.value===''?null:+s.value;Store.commit({k:'campos',ac:a.id,f:{progresso:v},ev:{tipo:'progresso',de:a.progresso??'',para:v??''}})});
  $$('[data-eusup]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=A(b.dataset.eusup);if(a)suporteEu(a)});
@@ -35023,12 +35023,12 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
   else{const G=new Map();for(const a of L.filter(aberta)){if(M&amp;&amp;!doUsuario(a,u,vacPessoa.eu().id))continue;const k=M?(vacPessoa.mesma(a.responsavelId,a.responsavel,vacPessoa.eu().id,u)?'Sou responsável':'Sou apoio'):(nomeResp(a)||'(sem responsável)');if(!G.has(k))G.set(k,[]);G.get(k).push(a)}
    const ks=[...G.keys()].sort((a,b)=>a==='(sem responsável)'?1:b==='(sem responsável)'?-1:a.localeCompare(b,'pt-BR'));
    corpo=ks.length?`<div class="porresp">${ks.map(k=>{const C=G.get(k).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));const at=C.filter(atrasada).length;return`<div class="grp"><h3>${esc(k)} <span class="pill">${C.length}</span>${at?` <span class="pill crit">${at} atrasada(s)</span>`:''}</h3><div class="cards">${C.map(cardHtml).join('')}</div></div>`}).join('')}</div>`:`<div class="card empty">${M?'Nenhuma ação aberta com você como responsável ou apoio.':'Nenhuma ação aberta com esses filtros.'}</div>`}}
- const ab=Store.data.acoes.filter(aberta),at=ab.filter(atrasada).length,pss=pessoas(),eqs=equipamentos();
+ const ab=Store.data.acoes.filter(visivel).filter(aberta),at=ab.filter(atrasada).length,pss=pessoas(),eqs=equipamentos();
  /* 1.1.17 · PLN-02: os indicadores que esta página já calcula e publica para a Visão da linha (calcExports.kpis), em cartões no alto:
     os mesmos números lá e aqui; nenhum indicador novo */
  const KP=(()=>{try{return calcExports(Store.data).kpis||[]}catch(e){return[]}})(),tom={bad:'crit',warn:'warn',good:'ok'};
  const kpiHtml=KP.length?`<div class="ik" role="list" aria-label="Indicadores das ações">${KP.map(([l,v,sub,t])=>`<div class="ik-c ${tom[t]||''}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(v)}</span><span class="s">${esc(sub)}</span></div>`).join('')}</div>`:'';
- const sel=App.sel&amp;&amp;Store.data.acoes.find(a=>a.id===App.sel);
+ const sel=App.sel&amp;&amp;Store.data.acoes.find(a=>a.id===App.sel&amp;&amp;visivel(a));   /* ATV-PES: a atividade pessoal de outra pessoa não abre nem por link nem por seleção */
  return`${kpiHtml}<div class="row barra"><span class="seg" role="group">${[['quadro','Quadro'],['lista','Lista'],['resp','Por responsável'],['minhas','Minhas']].map(([v,n])=>`<button data-vis="${v}" class="${App.vis===v?'on':''}">${n}</button>`).join('')}</span>
   <select id="fOr" title="Origem"><option value="">Origem: todas</option>${ORIGENS.map(([v,n])=>`<option value="${v}"${App.f.origem===v?' selected':''}>${esc(n)}</option>`).join('')}</select>
   <select id="fRs" title="Responsável"><option value="">Responsável: todos</option><option value="(sem)"${App.f.resp==='(sem)'?' selected':''}>(sem responsável)</option>${pss.map(p=>`<option${App.f.resp===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
@@ -35071,7 +35071,7 @@ function adiar(a){janela({titulo:a.prazo?'Adiar prazo':'Pôr prazo',corpo:`<div 
 function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.descricao||'',responsavel:p.responsavel||'',apoios:p.apoios||[],prioridade:p.prioridade||'media',prazo:p.prazo||'',origem:p.origem||{tipo:'manual'},vinculos:p.vinculos||[]};
  const vin=t=>(a.vinculos||[]).filter(v=>v.tipo===t).map(v=>v.cod).join(', ');const o=a.origem||{tipo:'manual'};
  const parecidas=()=>{const V=(a.vinculos||[]).filter(v=>['equipamento','codigo','ordem'].includes(v.tipo));if(!V.length&amp;&amp;!(o.tipo!=='manual'&amp;&amp;o.ref))return[];
-  return Store.data.acoes.filter(x=>aberta(x)&amp;&amp;x.id!==(a0||{}).id&amp;&amp;((o.ref&amp;&amp;(x.origem||{}).ref===o.ref)||(x.vinculos||[]).some(v=>V.some(w=>w.tipo===v.tipo&amp;&amp;String(w.cod)===String(v.cod)))))};
+  return Store.data.acoes.filter(x=>visivel(x)&amp;&amp;aberta(x)&amp;&amp;x.id!==(a0||{}).id&amp;&amp;((o.ref&amp;&amp;(x.origem||{}).ref===o.ref)||(x.vinculos||[]).some(v=>V.some(w=>w.tipo===v.tipo&amp;&amp;String(w.cod)===String(v.cod)))))};
  const P=ed?[]:parecidas();
  janela({titulo:ed?'Editar ação':'Nova ação',ok:ed?'Gravar':'Criar ação',corpo:`${dlPessoas()}
   ${P.length?`<div class="aviso-dup"><b>Já existe ação aberta ligada ao mesmo ${esc([...new Set((a.vinculos||[]).map(v=>viNome(v.tipo).toLowerCase()))].join(' / ')||'item')}:</b>${P.map(x=>`<div class="small">· <a href="#acao=${esc(x.id)}" data-ir-acao="${esc(x.id)}">${esc(x.id)}</a> ${esc(x.titulo)} · ${esc(x.responsavel||'sem responsável')} · ${esc(stNome(x.status))}</div>`).join('')}<div class="small muted">Confira se não é a mesma antes de criar outra.</div></div>`:''}
@@ -35091,7 +35091,7 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.
   acao:bg=>{const t=$('#aT',bg).value.trim();if(!t){toast('Diga o que fazer',1);return false}
    const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean);const vs=[];for(const[tp,id]of[['ordem','vOr'],['equipamento','vEq'],['codigo','vCo'],['lote','vLo']]){const el=$('#'+id,bg);for(const c of el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):lista(el.value))vs.push({tipo:tp,cod:c})}
    for(const v of(a.vinculos||[]))if(!['ordem','equipamento','codigo','lote'].includes(v.tipo))vs.push(v);
-   const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:null);
+   const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:(p.responsavelId?{responsavel:p.responsavel,responsavelId:p.responsavelId}:null));   /* ATV-PES: o responsável sugerido com ID (a sessão) fica com o ID se não for trocado */
    if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};
     const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;Store.commit({k:'campos',ac:a0.id,f,ev:{tipo:'edição',para:''}});
     if(Pr!==a0.prioridade)Store.commit({k:'campos',ac:a0.id,f:{prioridade:Pr},ev:{tipo:'prioridade',de:a0.prioridade,para:Pr}});
@@ -35239,7 +35239,7 @@ function rota(){let h=location.hash.slice(1);if(!h)return;let k,v;const i=h.inde
  if(k==='ordem'&amp;&amp;v){App.tab='acoes';App.f.ordem=v;App.f.q='';App.f.fechadas=true;App.vis='lista';history.replaceState(history.state,'','#aba=acoes');return render()}
  if(k==='nova'){let p={};try{p=v?JSON.parse(v):{}}catch(e){toast('Link de nova ação inválido',1)}if(!p||typeof p!=='object')p={};if(p.origem&amp;&amp;p.origem.link&amp;&amp;!vacLinkSeguro(p.origem.link)){delete p.origem.link;toast('O link de origem recebido não é um endereço seguro e foi descartado.',1)}history.replaceState(history.state,'','#aba=acoes');App.tab='acoes';render();formAcao(null,p)}}
 window.addEventListener('hashchange',rota);
-PAGE.busca=q=>{const k=norm(q);const R=[];for(const a of Store.data.acoes)if(norm(a.id+' '+a.titulo+' '+(a.responsavel||'')).includes(k))R.push({tipo:'Ação',txt:a.titulo,sub:`${a.id} · ${stNome(a.status)} · ${a.responsavel||'sem responsável'}`,go:()=>{App.sel=a.id;App.f.fechadas=true;ir('acoes')}});
+PAGE.busca=q=>{const k=norm(q);const R=[];for(const a of Store.data.acoes)if(visivel(a)&amp;&amp;norm(a.id+' '+a.titulo+' '+(a.responsavel||'')).includes(k))R.push({tipo:'Ação',txt:a.titulo,sub:`${a.id} · ${stNome(a.status)} · ${a.responsavel||'sem responsável'}`,go:()=>{App.sel=a.id;App.f.fechadas=true;ir('acoes')}});
  for(const x of Store.data.kas||[])if(norm(x.id+' '+x.titulo).includes(k))R.push({tipo:'KAS',txt:x.titulo,sub:x.id,go:()=>{App.kasSel=x.id;ir('kas')}});return R.slice(0,20)};
 function vacAoTrocarUsuario(){render()}
 /* entrada */
@@ -55627,8 +55627,8 @@ body.vac-porta{overflow:hidden}
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "1.2.0",
-      "sha256": "f16ce6085730f3017800fecf43bf6c8564ddb8d63acd2f2f1c13d8964e99fb4e",
-      "bytes": 770906
+      "sha256": "5fd3b2430329cce14e8f464fb4f24a40315a0fc2ff3ee768659ddc859e00c6d1",
+      "bytes": 771255
     },
     {
       "id": "linha",
@@ -55655,7 +55655,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9399262f9a1cc95675a4bb04af23fc7307b51147bda87937e612af9c7f3ebc76",
+  "enginesSha256": "1633e0233c8f191748541e039fdf1a1281588ece8d7cb24484d1f25cb3413c51",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

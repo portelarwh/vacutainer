@@ -65,6 +65,20 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const eq = await f.locator('.sec2', { hasText: 'Minha equipe' }).innerText();
     assert.match(eq, /Ana Líder \(TESTE\)/); assert.match(eq, /Ana Líder \(TESTE\): atividade pessoal → Liberar a linha para teste/); assert.doesNotMatch(eq, /Tarefa pessoal da Ana/, 'sem o título da atividade pessoal dela');
     console.log('ok líder vê a equipe da área (contagens e pedidos de suporte), sem o título da atividade pessoal dos outros');
+
+    // revisão do Codex (PR 210): a pessoal de outra pessoa também não aparece na busca, no detalhe nem nas contagens
+    const vaz = await f.evaluate(() => { const b = PAGE.busca('Tarefa pessoal da Ana').length; App.sel = 'AC-OUTRO'; ir('acoes'); const det = !!document.querySelector('#det'), txt = document.querySelector('#main').innerText.includes('Tarefa pessoal da Ana'); App.sel = null; return { b, det, txt, nav: navHtml().includes('AC-OUTRO') }; });
+    assert.deepEqual(vaz, { b: 0, det: false, txt: false, nav: false }, 'busca, detalhe e menu sem a pessoal da Ana');
+    console.log('ok a pessoal de outra pessoa fica fora da busca e não abre o detalhe nem por seleção');
+    // homônimo: o nome da sessão não identifica a pessoa, o ID da sessão sim
+    await f.evaluate(() => { window.__dt = vacPessoa.deTexto; vacPessoa.deTexto = t => ({ nome: t, id: '' }); ir('eu'); });   /* dois cadastros com o mesmo nome: o nome não resolve o ID */
+    await f.click('#euNova'); await f.fill('#aT', 'Atividade de homônimo (fictícia)');
+    assert.equal(await f.inputValue('#aR'), 'Pessoa de demonstração');
+    await f.locator('button', { hasText: /^Criar ação$/ }).last().click();
+    const nv = await f.evaluate(() => { const a = Store.data.acoes.find(x => x.titulo === 'Atividade de homônimo (fictícia)'); return a && { id: a.responsavelId, tipo: a.origem.tipo, meu: ehMeu(a, '9001') }; });
+    await f.evaluate(() => { vacPessoa.deTexto = window.__dt; });
+    assert.deepEqual(nv, { id: '9001', tipo: 'pessoal', meu: true }, 'a atividade pessoal nova guarda o ID da sessão');
+    console.log('ok atividade pessoal nova guarda o ID da sessão mesmo com nome que não identifica a pessoa');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
