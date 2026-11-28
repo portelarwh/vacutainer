@@ -43,6 +43,20 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const opts = await f.evaluate(() => { formAcao(null, {}); const o = [...document.querySelectorAll('#aP option')].map(x => x.value); document.querySelector('.modal-bg, .bg')?.remove(); return o; });
     assert.deepEqual(opts, ['critica', 'alta', 'media', 'baixa'], 'formulário com a prioridade crítica');
     console.log('ok formulário da ação com a prioridade Crítica');
+    // Administração (revisão do Codex, PR 211): Pendências e ações e Reunião diária com as duas situações novas
+    const p2 = await ctx.newPage(); p2.on('pageerror', e => erros.push(e.message)); await p2.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));
+    await p2.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/portal');
+    const g = await (await p2.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    await g.waitForFunction(() => typeof MOD !== 'undefined' && MOD.data && typeof filaItens === 'function' && typeof reuDados === 'function', null, { timeout: 60000 });
+    const adm = await g.evaluate(() => {
+      const ac = (id, status) => ({ id, titulo: 'Ação ' + id + ' (fictícia)', status, prioridade: 'media', responsavel: '', apoios: [], apoiosIds: [], prazo: '2026-11-20', atrasada: status !== 'suspensa', origem: { tipo: 'manual' }, vinculos: [], checklist: [0, 0] });
+      MOD.data.inic = { ...(MOD.data.inic || {}), ex: { exportsVersion: 1, acoes: [ac('AC-VAL', 'em validação'), ac('AC-SUSP', 'suspensa')], pendencias: [], kpis: [] } };
+      const F = filaItens().filter(x => x.mod === 'inic' && x.tipo === 'acao'), r = reuDados('2026-11-26', 'dia');
+      return { ids: F.map(x => x.id).sort(), atr: F.filter(x => x.atrasada).map(x => x.id), ac: r.ac && { atr: r.ac.atr, abertas: r.ac.abertas } };
+    });
+    assert.deepEqual(adm, { ids: ['AC-SUSP', 'AC-VAL'], atr: ['AC-VAL'], ac: { atr: 1, abertas: 2 } }, 'Administração: as duas abertas; só a em validação vencida é atrasada');
+    console.log('ok Administração: Pendências e ações e Reunião diária com Em validação e Suspensa (a suspensa não atrasa)');
+    await p2.close();
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
