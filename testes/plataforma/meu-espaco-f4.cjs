@@ -71,6 +71,17 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.ok(doc.blocos[3].linhas.some(l => /Testar no turno 2/.test(l[1])));
     console.log('ok relatório do projeto com ações e próximos passos');
 
+    // revisão do Codex (PR 215): perfil sem "lançar" não cria nem edita projeto (botões travados e gravação recusada)
+    const trava = await f.evaluate(async () => {
+      const v0 = window.vacPode; window.vacPode = (m, fn) => fn !== 'lancar';
+      App.projSel = Store.data.projetos[0].id; ir('proj'); await new Promise(r => setTimeout(r, 50));
+      const r = { novo: document.querySelector('#pjNovo').disabled, ed: document.querySelector('[data-pjed]').disabled, ac: document.querySelector('[data-pjac]').disabled, n: Store.data.projetos.length };
+      formProj(); document.querySelector('#pjN').value = 'Projeto proibido (fictício)'; document.querySelector('.mod-bg [data-ok]').click(); await new Promise(r => setTimeout(r, 50));
+      r.depois = Store.data.projetos.length; document.querySelector('.mod-bg')?.remove(); window.vacPode = v0; render(); return r;
+    });
+    assert.deepEqual(trava, { novo: true, ed: true, ac: true, n: 1, depois: 1 }, 'sem lançar: botões travados e projeto não gravado');
+    console.log('ok perfil sem "lançar": botões do projeto travados e gravação recusada');
+
     // 5. página Projetos
     await p.evaluate(() => { location.hash = '#/projetos'; });
     const g = await (await p.locator('iframe[title="Módulo Projetos"]').elementHandle({ timeout: 60000 })).contentFrame();
