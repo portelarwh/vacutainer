@@ -46,6 +46,13 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     const lim = await f.evaluate(async () => { let m = ''; try { await AnexoAc.salvar('AC-ANEXO-T', { name: 'grande.pdf', size: 21 * 1024 * 1024 }); } catch (e) { m = e.message; } const t = Store.test; Store.test = true; const pronto = AnexoAc.pronto(); Store.test = t; return { m, pronto }; });
     assert.deepEqual(lim, { m: 'o arquivo passa de 20 MB', pronto: false }, 'acima de 20 MB recusa; sem pasta (demonstração) não anexa');
     console.log('ok acima de 20 MB recusa; na demonstração o botão fica desligado');
+    const semPerm = await f.evaluate(async () => { const v0 = window.vacPode; window.vacPode = (m, fn) => fn !== 'lancar'; render(); await new Promise(r => setTimeout(r, 50)); const d = document.querySelector('#evArqBt').disabled; window.vacPode = v0; render(); return d; });
+    assert.equal(semPerm, true, 'perfil sem lançar: botão de anexar travado');
+    await f.evaluate(() => { window.__vp0 = window.vacPode; window.vacPode = (m, fn) => fn !== 'lancar'; });
+    await f.setInputFiles('#evArq', { name: 'proibido.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(await f.evaluate(() => { window.vacPode = window.__vp0; return Store.data.acoes.find(a => a.id === 'AC-ANEXO-T').evidencias.some(e => /proibido/.test(e.arquivo || '')); }), false, 'sem lançar: o arquivo não é anexado');
+    console.log('ok perfil sem "lançar" não anexa arquivo');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   });
 })().catch(e => { console.error(e); process.exit(1); });
