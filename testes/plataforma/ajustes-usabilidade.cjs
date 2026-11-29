@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch(require('./chromium.cjs')()); const erros = [];
   const U = 'http://127.0.0.1:' + srv.address().port + '/?demo=1';
-  const abre = async (hash, w = 1440) => { const p = await b.newPage({ viewport: { width: w, height: 1000 } }); p.on('pageerror', e => erros.push(hash + ': ' + e.message)); p.on('dialog', d => d.dismiss());
+  const abre = async (hash, w = 1440) => { const p = await b.newPage({ viewport: { width: w, height: 1000 } }); await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));   /* dia útil fixo: no domingo o cenário não tem turno (29/11/2026) */ p.on('pageerror', e => erros.push(hash + ': ' + e.message)); p.on('dialog', d => d.dismiss());
     await p.goto(U + hash); const fr = async () => { await p.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => f.offsetParent && f.contentWindow.vacPagina?.pronto?.()), null, { timeout: 30000 });
       for (const f of p.frames()) if (f.parentFrame() && await f.evaluate(() => !!(window.frameElement && window.frameElement.offsetParent)).catch(() => false)) return f; };
     const f = await fr(); await p.waitForTimeout(700); return { p, f }; };

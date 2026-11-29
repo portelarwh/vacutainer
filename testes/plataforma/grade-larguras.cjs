@@ -39,7 +39,8 @@ function medir(){
     return {falhas,cartoes};
   })();
 }
-(async()=>{let b;try{await new Promise(r=>srv.listen(0,'127.0.0.1',r));b=await chromium.launch(require('./chromium.cjs')());const p=await b.newPage({viewport:{width:1600,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+srv.address().port+'/?demo=1');
+(async()=>{let b;try{await new Promise(r=>srv.listen(0,'127.0.0.1',r));b=await chromium.launch(require('./chromium.cjs')());const p=await b.newPage({viewport:{width:1600,height:1000}}),errors=[];await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));/* dia útil fixo: no domingo o cenário não tem turno (29/11/2026) */
+p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+srv.address().port+'/?demo=1');
  const todas=[],porPagina=[];let n=0;
  for(const name of MODULOS){await p.locator('.sidebar').getByRole('button',{name,exact:false}).click();const t='Módulo '+name;await p.waitForFunction(title=>[...document.querySelectorAll('iframe')].find(f=>f.title===title)?.contentWindow?.__vacBridge?.ready(),t);
   
