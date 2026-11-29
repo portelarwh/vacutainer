@@ -69,6 +69,16 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.waitForFunction(() => /Atividade H-ANT \(fictícia\)/.test(document.querySelector('#relPrev').srcdoc || ''));
     console.log('ok "Ver" mostra o relatório como saiu, mesmo depois de editar a atividade');
 
+    // revisão do Codex (PR 214): com "Ver", a saída envia o relatório como saiu; nenhuma seção marcada não vira todas; data do resolvido no fuso da planta
+    await f.click('[data-relsai="outlook"]');
+    await f.waitForFunction(() => (pesDe().relatorios || []).length === 3);
+    assert.deepEqual(await f.evaluate(() => pesDe().relatorios[2].doc.blocos.find(b => b.titulo === 'O que foi feito').linhas.map(l => l[0])), ['Atividade H-ANT (fictícia)'], 'reenvio do relatório como saiu, não o de agora');
+    const vz = await f.evaluate(async () => { const d = docRel({ modelo: 'status', secoes: [] }); const ok = await emitirRel({ modelo: 'status', secoes: [] }, 'outlook'); return [d.blocos.length, ok]; });
+    assert.deepEqual(vz, [0, false], 'nenhuma seção: documento sem blocos e não emite');
+    const rs = await f.evaluate(() => { Store.commit({ k: 'campos', ac: 'H-AND', f: { suporte: { txt: 'Resolvido de madrugada (fictício)', estado: 'resolvido', resolvidoEm: '2026-11-23T01:30:00Z' } } }); return docRel({ modelo: 'suporte', per: 'semana-1' }).blocos.find(b => b.titulo === 'Suporte resolvido no período').linhas; });
+    assert.deepEqual(rs.map(l => l[3]), ['22/11/2026'], 'resolvido às 22:30 de 22/11 em São Paulo aparece em 22/11');
+    console.log('ok "Ver" + saída envia o relatório como saiu; sem seções não emite; data do resolvido no fuso da planta');
+
     // comparação
     await f.evaluate(() => mudaStatus(Store.data.acoes.find(a => a.id === 'H-AND'), 'concluída'));
     await f.evaluate(() => render()); await f.locator('#relHist [data-relcmp]').last().click();
