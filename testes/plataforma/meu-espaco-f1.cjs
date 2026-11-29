@@ -56,6 +56,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const sup = doc.blocos.find(b => b.titulo === 'Precisa de suporte'), and = doc.blocos.find(b => b.titulo === 'Em andamento');
     assert.deepEqual(sup.linhas.find(l => /F-P1/.test(l[0])).slice(2, 4), ['Em atendimento', 'Alto']);
     assert.ok(and.linhas.some(l => /F-VELHA/.test(l[0]) && /Ligar para o fornecedor/.test(l[4]) && /Aguardando orçamento/.test(l[4])), 'próximos passos e comentário no relatório');
+    const fz = await f.evaluate(() => { Store.commit({ k: 'campos', ac: 'F-RISCO', f: { status: 'a fazer', proximosPassos: 'Começar pela medição (fictício)', comentarioPublico: 'Depende do turno 3 (fictício)' } }); return docEu().blocos.find(b => b.titulo === 'Próximas atividades').linhas.find(l => /F-RISCO/.test(l[0])); });
+    assert.ok(fz && /Começar pela medição/.test(fz[3]) && /Depende do turno 3/.test(fz[3]), 'a fazer também leva próximos passos e comentário (revisão do Codex)');
+    await f.evaluate(() => Store.commit({ k: 'campos', ac: 'F-RISCO', f: { status: 'em andamento', proximosPassos: '', comentarioPublico: '' } }));
     console.log('ok suporte em atendimento, impacto alto, no relatório; próximos passos e comentário no relatório');
 
     await p.evaluate(() => scrollTo(0, 0)); await f.click('[data-eusup="F-P1"]'); await f.click('#sLimpa');
