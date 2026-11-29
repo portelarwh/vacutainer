@@ -35020,7 +35020,7 @@ function periodoEu(p0){const h=hoje(),p=p0||App.euPer||'semana',m1=h.slice(0,8)+
  if(p==='quinzena')return{p,ini:addDias(h,-13),fim:h,nome:'quinzena'};const wd=(new Date(h+'T12:00:00').getDay()+6)%7;
  if(p==='semana-1')return{p,ini:addDias(h,-wd-7),fim:addDias(h,-wd-1),nome:'semana anterior'};return{p,ini:addDias(h,-wd),fim:h,nome:'semana'}}
 function dadosEu(id=euId(),p0){const P=periodoEu(p0),h=hoje(),lim=addDias(h,14),A=Store.data.acoes.filter(a=>ehMeu(a,id));
- const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,10)>=P.ini&amp;&amp;String(a.concluidaEm||'').slice(0,10)<=P.fim);
+ const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;diaDe(a.concluidaEm)>=P.ini&amp;&amp;diaDe(a.concluidaEm)<=P.fim);
  const sup=ab.filter(temSup),sem7=ab.filter(parada7),atr=ab.filter(atrasada),prox=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=lim).sort((a,b)=>a.prazo.localeCompare(b.prazo));
  const andam=ab.filter(a=>a.status!=='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')),pg=ab.map(progDeA).filter(v=>v!=null);
  return{P,A,ab,conc,sup,sem7,atr,prox,andam,prog:pg.length?Math.round(pg.reduce((x,y)=>x+y,0)/pg.length):null}}
@@ -35096,7 +35096,7 @@ const PERS=[['semana','Semana atual'],['semana-1','Semana anterior'],['quinzena'
 const VERSAO_MOLDE=1;
 const evTexto=e=>e.tipo==='status'?'Situação: '+stNome(e.de)+' → '+stNome(e.para):e.tipo==='criação'?'Criada':e.tipo==='prazo'?'Prazo: '+br(e.de)+' → '+br(e.para):e.tipo==='prioridade'?'Prioridade: '+prNome(e.de)+' → '+prNome(e.para):(e.tipo||'')+(e.para?': '+e.para:'');
 function docRel(cfg={}){const id=euId(),c={modelo:'status',per:App.euPer||'semana',...cfg},M=MODELOS.find(m=>m[0]===c.modelo)||MODELOS[0],S=new Set(c.secoes&amp;&amp;c.secoes.length?c.secoes:M[2]);
- const D=dadosEu(id,c.per),P=D.P,nm=vacPessoa.nome(id,user()),pc=v=>v==null?'—':v+'%',L=a=>a.prazo?br(a.prazo):'—',dentro=d=>{const x=String(d||'').slice(0,10);return x>=P.ini&amp;&amp;x<=P.fim};
+ const D=dadosEu(id,c.per),P=D.P,nm=vacPessoa.nome(id,user()),pc=v=>v==null?'—':v+'%',L=a=>a.prazo?br(a.prazo):'—',dentro=d=>{const x=diaDe(d);return x>=P.ini&amp;&amp;x<=P.fim};
  const tab=(titulo,cab,linhas,num=[])=>linhas.length?{tipo:'tabela',titulo,cab,linhas,num}:{tipo:'texto',titulo,texto:'Nada no período.'};
  const sit=a=>stNome(a.status)+(saudeA(a)&amp;&amp;saudeA(a)[0]!=='noprazo'&amp;&amp;saudeA(a)[0]!=='semprazo'?' · '+saudeA(a)[1].toLowerCase():'');
  const B=[],base={subtitulo:'Iniciativas · Minha área',periodo:br(P.ini)+' a '+br(P.fim),comentario:LS.get('inic.eu.com.'+id,''),arquivo:c.modelo+'-'+P.fim};
@@ -55882,8 +55882,8 @@ body.vac-porta{overflow:hidden}
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "1.7.0",
-      "sha256": "a1289d72bfebb2ea86a310040659128dfc7e6150719810b99719751abee01cf7",
-      "bytes": 817441
+      "sha256": "04d7a3b19c805c942d61b84f936ad89a4c6bf9f1ed84ecb0f6ba00f802f072f4",
+      "bytes": 817390
     },
     {
       "id": "linha",
@@ -55910,7 +55910,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1e44a62b4c9cf72305bdb5ee91d0729fc94942fd15378625070a11d0b3fb2bf9",
+  "enginesSha256": "89377ae09dff6c758157302379eb9162ab85f021fae0b12497822276b2c29378",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
