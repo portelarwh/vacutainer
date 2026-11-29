@@ -82,7 +82,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.selectOption('#relMod', 'executivo'); await f.selectOption('#relPer', 'mes-1');
     await f.click('#relPreSalva'); await f.fill('#rpNome', 'Executivo do mês anterior'); await f.locator('button', { hasText: /^Salvar$/ }).last().evaluate(b => b.click());
     await f.waitForFunction(() => (pesDe().presets || []).length === 1);
-    assert.deepEqual(await f.evaluate(() => pesDe().presets[0].cfg), { modelo: 'executivo', per: 'mes-1', secoes: null, acao: '' }, 'preset guarda o período relativo, não as datas');
+    assert.deepEqual(await f.evaluate(() => pesDe().presets[0].cfg), { modelo: 'executivo', per: 'mes-1', secoes: null, acao: '', projeto: null }, 'preset guarda o período relativo, não as datas');
     await f.selectOption('#relMod', 'status'); await f.selectOption('#relPre', await f.evaluate(() => pesDe().presets[0].id));
     assert.deepEqual(await f.evaluate(() => [App.euRel.modelo, App.euRel.per]), ['executivo', 'mes-1']);
     console.log('ok preset salva e aplica modelo e período relativo');
