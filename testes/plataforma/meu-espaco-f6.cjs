@@ -20,17 +20,20 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
       const d = await Store.sub('Iniciativas/Anexos/AC-ANEXO-T'), nomes = []; for await (const [n] of d.entries()) nomes.push(n);
       return { ev, nomes: nomes.sort(), base: JSON.stringify(Store.data).includes('PDF-1.4') };
     });
-    assert.deepEqual(r.ev, ['Iniciativas/Anexos/AC-ANEXO-T/relatorio.pdf', 'Iniciativas/Anexos/AC-ANEXO-T/relatorio_2.pdf', 'Iniciativas/Anexos/AC-ANEXO-T/pagina.html', 'Iniciativas/Anexos/AC-ANEXO-T/leitura.txt']);
-    assert.deepEqual(r.nomes, ['leitura.txt', 'pagina.html', 'relatorio.pdf', 'relatorio_2.pdf']);
+    const nm = r.ev.map(c => c.replace('Iniciativas/Anexos/AC-ANEXO-T/', ''));
+    assert.ok(nm.every(n => /^\d{8}-\d{6}_[0-9a-f]{8}_(relatorio\.pdf|pagina\.html|leitura\.txt)$/.test(n)), 'nome único: data-hora + código + nome original: ' + nm.join(', '));
+    assert.equal(new Set(nm).size, 4, 'dois envios do mesmo nome viram dois arquivos (nada sobrescrito)');
+    assert.deepEqual(r.nomes, nm.slice().sort(), 'a pasta tem exatamente os 4 arquivos referenciados');
     assert.equal(r.base, false, 'a base guarda só a referência, não o conteúdo');
-    console.log('ok arquivo na pasta Iniciativas/Anexos/<ação>/, base só com a referência; mesmo nome vira nome_2');
+    console.log('ok arquivo na pasta Iniciativas/Anexos/<ação>/ com nome único (nada sobrescrito), base só com a referência');
 
     // abrir: prévia com tipo fixado; HTML só baixa
     const abre = await f.evaluate(async () => {
       const out = {}, open = window.open, click = HTMLAnchorElement.prototype.click, criar = URL.createObjectURL, tipos = [];
       URL.createObjectURL = b => { tipos.push(b.type); return criar.call(URL, b); };
       window.open = u => { out.aberto = (out.aberto || 0) + 1; return {}; }; HTMLAnchorElement.prototype.click = function () { out.baixado = (out.baixado || 0) + 1; };
-      try { for (const n of ['relatorio.pdf', 'leitura.txt', 'pagina.html']) await AnexoAc.abrir('Iniciativas/Anexos/AC-ANEXO-T/' + n); }
+      const ev = Store.data.acoes.find(a => a.id === 'AC-ANEXO-T').evidencias, cam = s => ev.find(e => e.arquivo.endsWith('_' + s)).arquivo;
+      try { for (const n of ['relatorio.pdf', 'leitura.txt', 'pagina.html']) await AnexoAc.abrir(cam(n)); }
       finally { window.open = open; HTMLAnchorElement.prototype.click = click; URL.createObjectURL = criar; }
       return { ...out, tipos, rodou: localStorage.getItem('anexo.inic.rodou') };
     });
@@ -38,13 +41,16 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     console.log('ok PDF e texto abrem na prévia com o tipo fixado; HTML só é baixado');
 
     // arquivo que sumiu
-    const sumiu = await f.evaluate(async () => { const d = await Store.sub('Iniciativas/Anexos/AC-ANEXO-T'); await d.removeEntry('leitura.txt'); const msgs = [], t0 = window.toast; window.toast = (m, e) => msgs.push([m, !!e]); try { await AnexoAc.abrir('Iniciativas/Anexos/AC-ANEXO-T/leitura.txt'); } finally { window.toast = t0; } return msgs; });
-    assert.ok(sumiu.length === 1 && /Não encontrei .*leitura\.txt/.test(sumiu[0][0]) && sumiu[0][1], 'arquivo que sumiu avisa: ' + JSON.stringify(sumiu));
+    const sumiu = await f.evaluate(async () => { const c = Store.data.acoes.find(a => a.id === 'AC-ANEXO-T').evidencias.find(e => e.arquivo.endsWith('_leitura.txt')).arquivo, d = await Store.sub('Iniciativas/Anexos/AC-ANEXO-T'); await d.removeEntry(c.split('/').pop()); const msgs = [], t0 = window.toast; window.toast = (m, e) => msgs.push([m, !!e]); try { await AnexoAc.abrir(c); } finally { window.toast = t0; } return msgs; });
+    assert.ok(sumiu.length === 1 && /Não encontrei .*_leitura\.txt/.test(sumiu[0][0]) && sumiu[0][1], 'arquivo que sumiu avisa: ' + JSON.stringify(sumiu));
     console.log('ok arquivo que sumiu da pasta avisa');
 
     // limite e sem pasta
     const lim = await f.evaluate(async () => { let m = ''; try { await AnexoAc.salvar('AC-ANEXO-T', { name: 'grande.pdf', size: 21 * 1024 * 1024 }); } catch (e) { m = e.message; } const t = Store.test; Store.test = true; const pronto = AnexoAc.pronto(); Store.test = t; return { m, pronto }; });
     assert.deepEqual(lim, { m: 'o arquivo passa de 20 MB', pronto: false }, 'acima de 20 MB recusa; sem pasta (demonstração) não anexa');
+    const par = await f.evaluate(async () => { const [x, y] = await Promise.all([AnexoAc.salvar('AC-ANEXO-T', new File(['a'], 'mesmo.txt')), AnexoAc.salvar('AC-ANEXO-T', new File(['b'], 'mesmo.txt'))]); const ler = async c => (await (await AnexoAc.handle(c)).getFile()).text(); return [x !== y, await ler(x), await ler(y)]; });
+    assert.deepEqual(par, [true, 'a', 'b'], 'dois envios do mesmo nome ao mesmo tempo: dois arquivos, cada um com o seu conteúdo');
+    console.log('ok dois envios simultâneos do mesmo nome não se sobrescrevem');
     console.log('ok acima de 20 MB recusa; na demonstração o botão fica desligado');
     const semPerm = await f.evaluate(async () => { const v0 = window.vacPode; window.vacPode = (m, fn) => fn !== 'lancar'; render(); await new Promise(r => setTimeout(r, 50)); const d = document.querySelector('#evArqBt').disabled; window.vacPode = v0; render(); return d; });
     assert.equal(semPerm, true, 'perfil sem lançar: botão de anexar travado');

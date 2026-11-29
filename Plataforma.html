@@ -35437,8 +35437,12 @@ const AnexoAc={MAX:20*1024*1024,
  PREVIA:{pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',txt:'text/plain;charset=utf-8',csv:'text/plain;charset=utf-8'},
  previa(nome){const m=/\.([^./]+)$/.exec(String(nome||''));return m&amp;&amp;Object.hasOwn(this.PREVIA,m[1].toLowerCase())?this.PREVIA[m[1].toLowerCase()]:null},
  async salvar(acId,file){if(file.size>this.MAX)throw new Error('o arquivo passa de 20 MB');const pasta='Iniciativas/Anexos/'+this.nomeSeguro(acId),d=await Store.sub(pasta,true);
-  let nome=this.nomeSeguro(file.name);const[b,ext]=/^(.*?)(\.[^.]*)?$/.exec(nome).slice(1);
-  for(let i=2;i<100;i++){try{await d.getFileHandle(nome);nome=b+'_'+i+(ext||'')}catch(e){if(vacNaoAchou(e))break;throw e}}   /* não sobrescreve: nome_2, nome_3… */
+  /* revisão do Codex (PR 217): cada envio tem nome único (data e hora + código aleatório + nome original), seguro entre estações ao mesmo
+     tempo; se o nome sorteado já existe, sorteia outro; sem nome livre, recusa. Nunca sobrescreve um anexo. */
+  const orig=this.nomeSeguro(file.name).slice(0,90),z=n=>String(n).padStart(2,'0'),dt=new Date(),selo=dt.getFullYear()+z(dt.getMonth()+1)+z(dt.getDate())+'-'+z(dt.getHours())+z(dt.getMinutes())+z(dt.getSeconds());
+  const rnd=()=>{try{return[...crypto.getRandomValues(new Uint8Array(4))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Math.random().toString(16).slice(2,10)}};
+  let nome=null;for(let i=0;i<8;i++){const c=selo+'_'+rnd()+'_'+orig;try{await d.getFileHandle(c)}catch(e){if(vacNaoAchou(e)){nome=c;break}throw e}}
+  if(!nome)throw new Error('não achei um nome livre para o arquivo; tente de novo');
   const h=await d.getFileHandle(nome,{create:true}),w=await h.createWritable();await w.write(file);await w.close();return pasta+'/'+nome},
  async handle(path){const ps=String(path).split('/');let d=Store.dir;for(const p of ps.slice(0,-1))d=await d.getDirectoryHandle(p);return d.getFileHandle(ps[ps.length-1])},
  async abrir(path){if(!Store.dir)return toast('Conecte a pasta da rede para abrir '+path+'.',1);const nome=String(path).split('/').pop();let f;
@@ -55961,8 +55965,8 @@ body.vac-porta{overflow:hidden}
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "1.9.0",
-      "sha256": "e4db971077c4063f3a146caaad1781bf4bef25914dec2650cb6d5b2c57dd537c",
-      "bytes": 832827
+      "sha256": "21cee5febf9c113e1f862ddaa5b8537e93ed7374bf3eadb91fe613115555bcec",
+      "bytes": 833455
     },
     {
       "id": "linha",
@@ -55989,7 +55993,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d41f2f27fd06f7da739dadfbad76f71a8da01702b64eb2ea5dfcb7da616040d9",
+  "enginesSha256": "b79079406cb62894aaa146415fe84ebc91402a7bd1f545f8039a5ae50b702795",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
