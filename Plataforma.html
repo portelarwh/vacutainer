@@ -2669,7 +2669,7 @@ const VAC_PODE_MAPA = {
   inic: {
     lancar: '#btNova,#kNovo,#osmNova,#pgNova,#s5Nova,#ckAdd,#coAdd,#evAdd,[data-st],[data-tr],[data-pz],[data-ed],[data-ked],[data-kac],'
       /* 1.8.119 · revisão do Codex (PR 215): Projetos e Minha área (o que grava ação ou projeto; Meu dia, caixa, matriz e nota são da pessoa) */
-      + '#pjNovo,[data-pjed],[data-pjac],#pjDecAdd,#pjEnt,[data-pjent],#euNova,[data-euprog],[data-eusup],[data-cxvira],#evArqBt,[data-ckpeso]',
+      + '#pjNovo,[data-pjed],[data-pjac],#pjDec,#pjDecAdd,#pjEnt,[data-pjent],#euNova,[data-euprog],[data-eusup],[data-cxvira],#evArqBt,[data-ckpeso]',
     importar: '[data-importar],#iaPrev',
     configurar: '[data-novoprog]'
   }
@@ -35409,12 +35409,14 @@ function viewPortfolio(){const P=portfolio();
   ${P.E.length?`<div class="tw"><table class="t" id="pfTab"><tr><th>Projeto</th><th>Entrega</th><th>Métrica</th><th>Unidade</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Diferença</th><th>Fonte</th></tr>${P.E.map(x=>`<tr><td>${esc(x.p.nome)}</td><td>${esc(x.e.titulo)}</td><td>${esc(x.e.metrica||'—')}</td><td>${esc(x.e.unidade||'sem unidade')}</td><td class="n">${fmtNum(x.e.base)}</td><td class="n">${fmtNum(x.e.depois)}</td><td class="n">${fmtNum(x.d)}</td><td>${esc(x.e.fonte||'—')}</td></tr>`).join('')}</table></div>
   <div class="sec2"><h4>Totais por unidade</h4>${P.tot.length?`<div class="tw"><table class="t" id="pfTot"><tr><th>Unidade</th><th class="n">Entregas</th><th class="n">Diferença somada</th></tr>${P.tot.map(o=>`<tr><td>${esc(o.u)}</td><td class="n">${o.n}</td><td class="n">${fmtNum(o.soma)}</td></tr>`).join('')}</table></div>`:'<div class="vz">Nenhuma entrega com unidade e os dois números.</div>'}${P.semU?`<p class="small muted">${P.semU} entrega(s) sem unidade: listadas, mas fora dos totais.</p>`:''}</div>`
   :'<div class="card empty"><p>Nenhuma entrega registrada. Na ficha do projeto, use "+ Entrega" para registrar o resultado com a métrica.</p></div>'}`}
+/* revisão do Codex (PR 216): a gravação de decisão e entrega confere "lançar" (a trava do kit desliga os controles; o Enter no campo não passa pelo clique) */
+const podeLancar=()=>{if(typeof vacPodeAqui==='function'&amp;&amp;!vacPodeAqui('lancar')){toast('Seu perfil não permite lançar ou editar nesta página.',1);return false}return true};
 function formEntrega(pj,e0){const e=e0||{titulo:'',metrica:'',unidade:'',base:null,depois:null,fonte:''};
  janela({titulo:(e0?'Editar entrega · ':'Nova entrega · ')+pj.nome,ok:e0?'Gravar':'Registrar',corpo:`<div class="fgrid"><label class="wf">Entrega *<input id="enT" maxlength="160" value="${esc(e.titulo)}"></label>
   <label class="w2">Métrica (o que foi medido)<input id="enM" maxlength="120" value="${esc(e.metrica||'')}"></label><label>Unidade<input id="enU" maxlength="30" placeholder="min, %, R$/mês…" value="${esc(e.unidade||'')}"></label>
   <label>Antes<input id="enB" inputmode="decimal" value="${e.base==null?'':esc(String(e.base).replace('.',','))}"></label><label>Depois<input id="enD" inputmode="decimal" value="${e.depois==null?'':esc(String(e.depois).replace('.',','))}"></label>
   <label class="w2">Fonte (de onde vem o número)<input id="enF" maxlength="160" value="${esc(e.fonte||'')}"></label></div>`,
-  acao:bg=>{const g=id=>$('#'+id,bg).value.trim(),t=g('enT');if(!t){toast('Diga qual foi a entrega',1);return false}const b=numBR(g('enB')),d=numBR(g('enD'));
+  acao:bg=>{if(!podeLancar())return false;const g=id=>$('#'+id,bg).value.trim(),t=g('enT');if(!t){toast('Diga qual foi a entrega',1);return false}const b=numBR(g('enB')),d=numBR(g('enD'));
    if((g('enB')&amp;&amp;b==null)||(g('enD')&amp;&amp;d==null)){toast('Antes e depois precisam ser números (ex.: 48 ou 12,5)',1);return false}
    Store.commit({k:'pjItem',pid:pj.id,lista:'entregas',it:{id:e0?e0.id:uid('en'),titulo:t,metrica:g('enM'),unidade:g('enU'),base:b,depois:d,fonte:g('enF')}});render()}})}
 function euDiario(D){const L=(pesDe().diario||[]).slice().sort((a,b)=>String(b.dia+b.em).localeCompare(String(a.dia+a.em))),dias=[...new Set(L.map(x=>x.dia))];
@@ -35508,7 +35510,7 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  $$('[data-pj]').forEach(el=>el.onclick=()=>{App.projSel=App.projSel===el.dataset.pj?null:el.dataset.pj;render()});
  {const pn=$('#pjNovo');if(pn)pn.onclick=()=>formProj();const P=App.projSel&amp;&amp;projDe(App.projSel);
   if(P&amp;&amp;$('[data-pjx]')){$('[data-pjx]').onclick=()=>{App.projSel=null;render()};$('[data-pjed]').onclick=()=>formProj(P);$('[data-pjac]').onclick=()=>formAcao(null,{projeto:P.id});
-   const da=$('#pjDecAdd'),dt=$('#pjDec');if(da){const reg=()=>{const x=dt.value.trim();if(!x)return;Store.commit({k:'pjItem',pid:P.id,lista:'decisoes',it:{id:uid('dc'),txt:x,porId:euId()||'',por:vacPessoa.nome(euId(),user())||user()||''}});render()};da.onclick=reg;dt.onkeydown=e=>{if(e.key==='Enter')reg()}}
+   const da=$('#pjDecAdd'),dt=$('#pjDec');if(da){const reg=()=>{if(!podeLancar())return;const x=dt.value.trim();if(!x)return;Store.commit({k:'pjItem',pid:P.id,lista:'decisoes',it:{id:uid('dc'),txt:x,porId:euId()||'',por:vacPessoa.nome(euId(),user())||user()||''}});render()};da.onclick=reg;dt.onkeydown=e=>{if(e.key==='Enter')reg()}}
    const en=$('#pjEnt');if(en)en.onclick=()=>formEntrega(P);$$('[data-pjent]').forEach(x=>x.onclick=e=>{e.preventDefault();const it=(P.entregas||[]).find(y=>y.id===x.dataset.pjent);if(it)formEntrega(P,it)});
    $('[data-pjrel]').onclick=()=>{App.euVis='rel';App.euRel={modelo:'projeto',per:App.euPer||'semana',secoes:null,acao:'',projeto:P.id};App.euVerRel=null;App.euCmp=null;ir('eu')}}}
  $$('[data-kas]').forEach(el=>el.onclick=()=>{App.kasSel=App.kasSel===el.dataset.kas?null:el.dataset.kas;render()});
@@ -55900,70 +55902,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "2.6.51",
-      "sha256": "b8c2f8698d3408de928c4149193c1086bc6f4599507e430250d43ac6fb843dd1",
-      "bytes": 2402552
+      "sha256": "84ba93110af9c6ee84c4e3941271a4f50d10d5bb2c4a79a19837b27cfeeee84b",
+      "bytes": 2402559
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "1.12.23",
-      "sha256": "f14150ca692ef6eacfbc915b47a4f7243ddabdd572ba7d859c1c896aec27b15d",
-      "bytes": 990633
+      "sha256": "d40ff35700c6169098436ad8b159c959fef2f90e2ac6280e83606b11b0c33fbc",
+      "bytes": 990640
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "2.54",
-      "sha256": "3ff037de57e004ff14f66f57eeaecbf3eeaeda0b813130f77af37ee321e30668",
-      "bytes": 1634073
+      "sha256": "d619ceb8490212d22e52e875a15bf19cd101dad6770cb149fce2f04d31b9f4e2",
+      "bytes": 1634080
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "1.2.23",
-      "sha256": "4ea87eadebd9d4f37631449ffd71a4954f29a81cb07ed64f080ed9b232f85516",
-      "bytes": 957624
+      "sha256": "d03746103d74cdb721bd181b01d64ccb2624f060eb7e8432fca461c595c08e07",
+      "bytes": 957631
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "1.0.23",
-      "sha256": "17054a512f2a2cd31ae8b927ea9bf9ba949aa7234ece58616ff90877031907de",
-      "bytes": 748665
+      "sha256": "7ac9fb2c2bda1e5bbcceb80987368be6af9beaac8d4735a5a147baae2402d64d",
+      "bytes": 748672
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "1.8.0",
-      "sha256": "f775fae5b4710f802ba8ef6005aafdf04e73ab84aed755baa66b6683fffe7892",
-      "bytes": 828737
+      "sha256": "6a0988ed905756ff60c46253d8fc392e3a6e58f4b68398fc4ab2c8e6792de253",
+      "bytes": 829141
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "1.7.2",
-      "sha256": "e86260d593fea7b74e1e6d148c99d643797320dc1132d371d674ae8f7c02f7a1",
-      "bytes": 1011103
+      "sha256": "e633665bc34c1b4ed98b300e8f06b0ca9336ba76e0b8e0bc7fae172fbd9028ae",
+      "bytes": 1011110
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "0.2.0",
-      "sha256": "23c654afb3e3963cb61f635177dbe2725a96494b684669b9f63be1b64e5f0852",
-      "bytes": 681058
+      "sha256": "53d26318a8862608ac21367f2a8fa011865e41c082279576933a6c1c7c972304",
+      "bytes": 681065
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.112",
-      "sha256": "0253b478b5b8bfe23204bce176dc47b10d0995e1b73f068c4433cc524332bfd8",
-      "bytes": 1383849
+      "sha256": "a2e4252257384b94cd22d100cfed4a8f2785b6d87a461bf35481a3ef812f93ef",
+      "bytes": 1383856
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4b3d07b573cb96680acef6950c7fe7f66ee9f78137ae7f1eca05f984ae09b5f4",
+  "enginesSha256": "6f36e1d32a9e7b02ac16224440aecdbdd979928c6133d62e27ad1ba3e0cc8a91",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
