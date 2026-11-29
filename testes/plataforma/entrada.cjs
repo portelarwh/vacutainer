@@ -44,7 +44,7 @@ function bases() {
       await p.locator('.porta-card').getByRole('button', { name: 'Conectar pasta da linha' }).click();
       await p.locator('.porta-login').waitFor({ timeout: 30000 });
       await p.evaluate(() => localStorage.setItem('vac.app.' + vacAppHost.scope + '.vac.login.forcar', '1'));
-      const f = await (await p.locator('iframe[title="Módulo Administração"]').elementHandle()).contentFrame();
+      const f = await (await p.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
       await f.waitForSelector('.vlog #vlId', { timeout: 30000 }); return f;
     };
 
