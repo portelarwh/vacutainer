@@ -67,8 +67,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.waitForFunction(() => App.tab === 'eu' && App.euVis === 'rel' && App.euRel.modelo === 'projeto');
     const doc = await f.evaluate(() => docRel(App.euRel));
     assert.match(doc.titulo, /Reduzir setup da linha \(fictício\) · projeto/);
-    assert.deepEqual(doc.blocos.map(b => b.titulo || b.tipo), ['kpis', 'Projeto', 'Ações do projeto', 'Próximos passos']);
-    assert.ok(doc.blocos[3].linhas.some(l => /Testar no turno 2/.test(l[1])));
+    assert.deepEqual(doc.blocos.map(b => b.titulo || b.tipo), ['kpis', 'Projeto', 'Ações do projeto', 'Decisões', 'Entregas e métricas', 'Próximos passos']);   /* decisões e entregas: fase 5 */
+    assert.ok(doc.blocos.find(b => b.titulo === 'Próximos passos').linhas.some(l => /Testar no turno 2/.test(l[1])));
     console.log('ok relatório do projeto com ações e próximos passos');
 
     // revisão do Codex (PR 215): perfil sem "lançar" não cria nem edita projeto (botões travados e gravação recusada)

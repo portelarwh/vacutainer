@@ -2669,7 +2669,7 @@ const VAC_PODE_MAPA = {
   inic: {
     lancar: '#btNova,#kNovo,#osmNova,#pgNova,#s5Nova,#ckAdd,#coAdd,#evAdd,[data-st],[data-tr],[data-pz],[data-ed],[data-ked],[data-kac],'
       /* 1.8.119 · revisão do Codex (PR 215): Projetos e Minha área (o que grava ação ou projeto; Meu dia, caixa, matriz e nota são da pessoa) */
-      + '#pjNovo,[data-pjed],[data-pjac],#pjDecAdd,#pjEnt,[data-pjent],#euNova,[data-euprog],[data-eusup],[data-cxvira],#evArqBt,[data-ckpeso]',
+      + '#pjNovo,[data-pjed],[data-pjac],#pjDec,#pjDecAdd,#pjEnt,[data-pjent],#euNova,[data-euprog],[data-eusup],[data-cxvira],#evArqBt,[data-ckpeso]',
     importar: '[data-importar],#iaPrev',
     configurar: '[data-novoprog]'
   }
@@ -5415,6 +5415,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.120',d:'2026-11-29',itens:[
+  ['novo','Iniciativas › Projetos: decisões registradas no projeto e entregas com métrica (antes, depois, unidade e fonte); portfólio de entregas com totais por unidade (sem unidade não soma).'],
+  ['novo','Minha área: diário de trabalho e nota privada na ação, que só a própria pessoa vê e não saem em relatório, busca nem exportação.']]},
  {v:'1.8.119',d:'2026-11-29',itens:[
   ['novo','Iniciativas › Projetos (primeira parte do módulo Projetos): nome, objetivo, dono, prazo e situação; as ações ligam ao projeto e o progresso é a média delas, sem as canceladas.'],
   ['novo','Relatório de um projeto na Minha área › Relatórios (Outlook, PDF e Excel). A página Projetos leva à lista.']]},
@@ -34715,7 +34718,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.7.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.8.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34820,6 +34823,8 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'item',ac,lista,it}    inclui/substitui por id em checklist, comentarios ou evidencias
    {k:'kas',it}              inclui/substitui um KAS
    {k:'proj',it}             1.7.0 · inclui/substitui um projeto (E15, parte 1); a ação liga pelo campo projeto (ID do projeto)
+   {k:'pjItem',pid,lista,it} 1.8.0 · decisão ou entrega do projeto (lista decisoes ou entregas), incluída/substituída por id; del remove
+   pes 1.8.0: diario add/del (diário de trabalho) e nota (nota privada da ação; txt vazio apaga) — só a pessoa vê, nunca em relatório.
    {k:'pes',pid,…}           1.5.0 · bloco pessoal da pessoa pid (ID do cadastro): dia add/del (Meu dia), caixa add/del, matriz (flags
                              urgente/importante; v null volta ao automático), filtro add/del; 1.6.0: preset add/del, rel add (histórico de
                              relatórios emitidos, os 30 mais recentes). Só a própria pessoa vê; fora dos exports e da busca.
@@ -34839,7 +34844,11 @@ function applyOp(D,op){
   if(op.preset==='add'&amp;&amp;op.it)X.presets=(X.presets||[]).filter(x=>x.id!==op.it.id).concat([clone(op.it)]);if(op.preset==='del')X.presets=(X.presets||[]).filter(x=>x.id!==op.itId);
   if(op.rel==='add'&amp;&amp;op.it&amp;&amp;!(X.relatorios||[]).some(x=>x.id===op.it.id))X.relatorios=(X.relatorios||[]).concat([clone(op.it)]).slice(-30);   /* histórico: os 30 mais recentes */
   if(op.filtro==='add'&amp;&amp;op.it)X.filtros=(X.filtros||[]).filter(x=>x.id!==op.it.id).concat([clone(op.it)]);if(op.filtro==='del')X.filtros=(X.filtros||[]).filter(x=>x.id!==op.itId);
+  if(op.diario==='add'&amp;&amp;op.it&amp;&amp;!(X.diario||[]).some(x=>x.id===op.it.id))(X.diario||(X.diario=[])).push(clone(op.it));if(op.diario==='del')X.diario=(X.diario||[]).filter(x=>x.id!==op.itId);
+  if(op.nota){const N=X.notas||(X.notas={});if(op.txt)N[op.nota]={txt:op.txt,em:op.em};else delete N[op.nota]}
   X.atualizadoEm=op.em}
+ else if(op.k==='pjItem'&amp;&amp;['decisoes','entregas'].includes(op.lista)){const pj=(D.projetos||[]).find(x=>x.id===op.pid);if(!pj)return D;const L=pj[op.lista]||(pj[op.lista]=[]),iid=op.it?op.it.id:op.itId,i=L.findIndex(x=>x.id===iid);
+  if(op.del){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]={...L[i],...op.it};else L.push({...clone(op.it),em:op.em,por:op.por});pj.atualizadoEm=op.em}
  else if(op.k==='proj'){const L=D.projetos||(D.projetos=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it,atualizadoEm:op.em};else L.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  else if(op.k==='kas'){const K=D.kas||(D.kas=[]);const i=K.findIndex(x=>x.id===op.it.id);if(i>=0)K[i]={...K[i],...op.it,atualizadoEm:op.em};else K.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  return D}
@@ -34972,7 +34981,7 @@ function viewPrograma(){const p=progDe(App.tab);if(!p)return viewAcoes();const t
  return`<div class="card"><div class="prog-h">${p.cor?`<span class="sw" style="background:${esc(p.cor)}"></span>`:''}<h2 class="ttl" style="margin:0">${esc(p.nome||p.codigo)}</h2>${p.sigla?`<span class="pill">${esc(p.sigla)}</span>`:''}<span class="sp"></span><button class="b pri" id="pgNova">+ Ação</button><button class="b" data-importar="${esc(App.tab)}">Importar dados</button><a class="b sm" href="${esc(typeof vacPortalHref==='function'?vacPortalHref('cadastros/programas/'+encodeURIComponent(p.codigo)):'Portal.html')}" target="_blank" rel="noopener">Cadastro na Administração ↗</a></div>
  ${p.descricao?`<p class="small">${esc(p.descricao)}</p>`:''}<p class="small muted">Responsável: ${esc(p.responsavel||'—')} · ${L.filter(aberta).length} ação(ões) aberta(s) de ${L.length}.</p>
  <div class="cards" style="margin-top:10px">${L.map(cardHtml).join('')||'<div class="vz">Nenhuma ação deste programa ainda.</div>'}</div></div>`}
-const App={tab:'acoes',euPer:LS.get('inic.eu.per','semana'),euVis:LS.get('inic.eu.vis','painel'),euCal:null,fSel:'',euRel:null,euPre:'',euVerRel:null,euCmp:null,projSel:null,vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
+const App={tab:'acoes',euPer:LS.get('inic.eu.per','semana'),euVis:LS.get('inic.eu.vis','painel'),euCal:null,fSel:'',euRel:null,euPre:'',euVerRel:null,euCmp:null,projSel:null,pjVis:'lista',vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -35073,14 +35082,14 @@ function euCal(D){const C=App.euCal||(App.euCal={modo:'mes',ref:hoje()}),h=hoje(
 function viewEu(){const id=euId();
  if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" onclick="VacEntrar.abrir()">Entrar</button></div>`;
  const vis=App.euVis||'painel',cxN=(pesDe().caixa||[]).length,dN=meuDiaIds().length;
- const navEu=`<span class="seg" role="group" aria-label="Visão da Minha área" style="flex-wrap:wrap">${[['painel','Painel'],['dia','Meu dia'],['caixa','Caixa de entrada'],['matriz','Matriz'],['cal','Calendário'],['rel','Relatórios']].map(([k,n])=>`<button class="b sm${vis===k?' pri':''}" data-euvis="${k}" aria-pressed="${vis===k}">${n}${k==='caixa'&amp;&amp;cxN?' ('+cxN+')':''}${k==='dia'&amp;&amp;dN?' ('+dN+')':''}</button>`).join('')}</span>`;
+ const navEu=`<span class="seg" role="group" aria-label="Visão da Minha área" style="flex-wrap:wrap">${[['painel','Painel'],['dia','Meu dia'],['caixa','Caixa de entrada'],['matriz','Matriz'],['cal','Calendário'],['diario','Diário'],['rel','Relatórios']].map(([k,n])=>`<button class="b sm${vis===k?' pri':''}" data-euvis="${k}" aria-pressed="${vis===k}">${n}${k==='caixa'&amp;&amp;cxN?' ('+cxN+')':''}${k==='dia'&amp;&amp;dN?' ('+dN+')':''}</button>`).join('')}</span>`;
  const D=dadosEu(),P=D.P,eq=equipeEu(),nm=vacPessoa.nome(id,user()),sec=(tit,L,vz)=>`<div class="sec2"><h3>${tit} <span class="pill">${L.length}</span></h3><div class="cards">${L.map(cartaoEu).join('')||`<div class="vz">${vz}</div>`}</div></div>`;
  const kp=[['Abertas',D.ab.length,'',''],['Atrasadas',D.atr.length,'',D.atr.length?'crit':'ok'],['Concluídas na '+P.nome,D.conc.length,br(P.ini)+' a '+br(P.fim),'ok'],['Pedem suporte',D.sup.length,'',D.sup.length?'warn':''],['Sem atualização',D.sem7.length,'há 7 dias ou mais',D.sem7.length?'warn':''],['Progresso médio',D.prog==null?'—':D.prog+'%','das abertas','']];
  return`<div class="row barra"><h2 style="margin:0">Minha área · ${esc(nm)}</h2><span class="sp"></span>
   <span class="seg" role="group" aria-label="Período">${[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']].map(([k,n])=>`<button class="b sm${P.p===k?' pri':''}" data-euper="${k}" aria-pressed="${P.p===k}">${n}</button>`).join('')}</span>
   <button class="b sm pri" id="euNova">+ Atividade pessoal</button><button class="b sm" id="euOutlook">Copiar para o Outlook</button><button class="b sm" id="euPrint">Imprimir / PDF</button></div>
   <div class="row" style="margin:6px 0">${navEu}</div>
-  ${vis!=='painel'?({dia:euDia,caixa:euCaixa,matriz:euMatriz,cal:euCal,rel:euRel}[vis]||euDia)(D):`<div class="ik" role="list" aria-label="Minhas atividades">${kp.map(([l,v,s,c])=>`<div class="ik-c ${c}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(String(v))}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
+  ${vis!=='painel'?({dia:euDia,caixa:euCaixa,matriz:euMatriz,cal:euCal,diario:euDiario,rel:euRel}[vis]||euDia)(D):`<div class="ik" role="list" aria-label="Minhas atividades">${kp.map(([l,v,s,c])=>`<div class="ik-c ${c}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(String(v))}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
   <label class="small" style="display:block;margin:8px 0">Comentário do período (vai no relatório)<textarea id="euCom" rows="2" style="width:100%">${esc(LS.get('inic.eu.com.'+id,''))}&lt;/textarea></label>
   ${(()=>{/* cada atividade aparece uma vez, na seção mais importante: suporte › atrasada › em andamento › a fazer */const ja=new Set(),pega=L=>L.filter(a=>!ja.has(a.id)&amp;&amp;ja.add(a.id));
    const S1=pega(D.sup),S2=pega(D.atr),S3=pega(D.andam),S4=pega(D.ab.slice().sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')));
@@ -35092,8 +35101,8 @@ function viewEu(){const id=euId();
    com os dados do relatório emitido (não muda depois de editar as atividades) e comparação dos indicadores com um relatório anterior.
    Tudo no molde comum (vacEmail/vacPdf/XLSX). Só as atividades da própria pessoa. */
 const MODELOS=[['status','Status das atividades',['kpis','feito','andamento','proximas','suporte']],['executivo','Resumo executivo',['kpis','destaques','riscos','suporte']],
- ['entregas','Entregas',['kpis','feito']],['suporte','Pedidos de suporte',['suporte','resolvidos']],['atividade','Uma atividade',['detalhe','checklist','historico']],['projeto','Um projeto',['kpis','acoes','proximos']]];
-const SECOES={kpis:'Indicadores',feito:'O que foi feito',andamento:'Em andamento',proximas:'Próximas atividades',suporte:'Precisa de suporte',destaques:'Destaques',riscos:'Riscos e atrasos',resolvidos:'Suporte resolvido no período',detalhe:'Detalhe',checklist:'Etapas',historico:'Histórico',acoes:'Ações do projeto',proximos:'Próximos passos'};
+ ['entregas','Entregas',['kpis','feito']],['suporte','Pedidos de suporte',['suporte','resolvidos']],['atividade','Uma atividade',['detalhe','checklist','historico']],['projeto','Um projeto',['kpis','acoes','proximos','decisoes','entregas']]];
+const SECOES={kpis:'Indicadores',feito:'O que foi feito',andamento:'Em andamento',proximas:'Próximas atividades',suporte:'Precisa de suporte',destaques:'Destaques',riscos:'Riscos e atrasos',resolvidos:'Suporte resolvido no período',detalhe:'Detalhe',checklist:'Etapas',historico:'Histórico',acoes:'Ações do projeto',proximos:'Próximos passos',decisoes:'Decisões',entregas:'Entregas e métricas'};
 const PERS=[['semana','Semana atual'],['semana-1','Semana anterior'],['quinzena','Últimos 14 dias'],['mes','Mês atual'],['mes-1','Mês anterior']];
 const VERSAO_MOLDE=1;
 const evTexto=e=>e.tipo==='status'?'Situação: '+stNome(e.de)+' → '+stNome(e.para):e.tipo==='criação'?'Criada':e.tipo==='prazo'?'Prazo: '+br(e.de)+' → '+br(e.para):e.tipo==='prioridade'?'Prioridade: '+prNome(e.de)+' → '+prNome(e.para):(e.tipo||'')+(e.para?': '+e.para:'');
@@ -35106,6 +35115,8 @@ function docRel(cfg={}){const id=euId(),c={modelo:'status',per:App.euPer||'seman
   if(!pj)return{...base,titulo:M[1]+' · '+nm,periodo:'',blocos:[{tipo:'texto',titulo:'Projeto',texto:'Escolha o projeto.'}]};const r=resumoProj(pj.id),A=acoesDoProj(pj.id).filter(visivel);
   if(S.has('kpis'))B.push({tipo:'kpis',itens:[['Progresso',pc(r.progresso),'média de '+r.total+' ação(ões)',''],['Concluídas',String(r.concluidas),'','good'],['Abertas',String(r.abertas),'',''],['Atrasadas',String(r.atrasadas),'',r.atrasadas?'bad':'good']]},{tipo:'texto',titulo:'Projeto',texto:[pj.objetivo?'Objetivo: '+pj.objetivo:'','Dono: '+(vacPessoa.nome(pj.donoId,pj.dono)||'—'),pj.prazo?'Prazo: '+br(pj.prazo):'Sem prazo','Situação: '+pjNome(pj.status||'ativo')].filter(Boolean).join('\n')});
   if(S.has('acoes'))B.push(tab('Ações do projeto',['Ação','Responsável','Prazo','Situação','Progresso'],A.map(a=>[a.titulo,nomeResp(a)||'—',L(a),sit(a),pc(progDeA(a))]),[4]));
+  if(S.has('decisoes'))B.push(tab('Decisões',['Quando','Decisão','Quem'],(pj.decisoes||[]).slice().sort((x,y)=>String(x.em).localeCompare(String(y.em))).map(d=>[brh(d.em),d.txt,vacPessoa.nome(d.porId,d.por)||'—'])));
+  if(S.has('entregas'))B.push(tab('Entregas e métricas',['Entrega','Métrica','Unidade','Antes','Depois','Diferença','Fonte'],(pj.entregas||[]).map(e=>[e.titulo,e.metrica||'—',e.unidade||'sem unidade',fmtNum(e.base),fmtNum(e.depois),e.base!=null&amp;&amp;e.depois!=null?fmtNum(e.depois-e.base):'—',e.fonte||'—'])));
   if(S.has('proximos'))B.push(tab('Próximos passos',['Ação','Próximos passos'],A.filter(a=>aberta(a)&amp;&amp;a.proximosPassos).map(a=>[a.titulo,a.proximosPassos])));
   return{...base,titulo:pj.nome+' · projeto',periodo:'Situação em '+br(hoje()),arquivo:'projeto-'+pj.id,blocos:B}}
  if(M[0]==='atividade'){const a=D.A.find(x=>x.id===c.acao);
@@ -35196,6 +35207,9 @@ function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-eusup]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=A(b.dataset.eusup);if(a)suporteEu(a)});
  const o=$('#euOutlook');if(o)o.onclick=()=>emitirRel({modelo:'status',per:App.euPer},'outlook').then(()=>render());
  const p=$('#euPrint');if(p)p.onclick=()=>emitirRel({modelo:'status',per:App.euPer},'pdf').then(()=>render());
+ /* 1.8.0 · diário de trabalho */
+ const di=$('#diAdd');if(di)di.onclick=()=>{const x=$('#diTxt').value.trim();if(!x){toast('Escreva a anotação',1);return}Store.commit({k:'pes',pid:id,diario:'add',it:{id:uid('di'),dia:$('#diDia').value||hoje(),txt:x,acao:$('#diAc').value||null,em:new Date().toISOString()}});render()};
+ $$('[data-didel]').forEach(b=>b.onclick=()=>{Store.commit({k:'pes',pid:id,diario:'del',itId:b.dataset.didel});render()});
  /* 1.6.0 · central de relatórios */
  const C=App.euRel,rc=()=>({modelo:C.modelo,per:C.per,secoes:C.secoes,acao:C.acao,projeto:C.projeto||null});
  const pv=$('#relPrev');if(pv){const H=pesDe().relatorios||[],v=App.euVerRel&amp;&amp;H.find(r=>r.id===App.euVerRel);vacEmail.deDoc(v?v.doc:docRel(rc()),{img:false}).then(x=>{const q=$('#relPrev');if(q)q.srcdoc=vacEmail.html(x)}).catch(e=>console.warn('prévia',e))}
@@ -35272,6 +35286,7 @@ function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>
  <div class="sec2"><h4>Responsável e prazo</h4><div class="small">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?' · apoio '+esc(nomesApoio(a).join(', ')):''} · prioridade ${esc(prNome(a.prioridade))}<br>Prazo ${a.prazoOriginal&amp;&amp;a.prazoOriginal!==a.prazo?`original ${br(a.prazoOriginal)} · atual <b>${br(a.prazo)}</b> (adiado ${ev.filter(e=>e.tipo==='prazo').length}×)`:br(a.prazo)}${a.concluidaEm?' · concluída '+br(diaDe(a.concluidaEm)):''}</div></div>
  <div class="sec2"><h4>Checklist ${help('Peso (opcional): quanto cada etapa vale no progresso. Sem peso, as etapas valem igual; com peso em alguma, a etapa sem peso vale 0.')}${(a.checklist||[]).length?` <span class="small muted">progresso ${progCk(a.checklist)}%</span>`:''}</h4><div class="ck">${(a.checklist||[]).map(i=>`<div class="row" style="gap:6px;align-items:center"><label style="flex:1"><input type="checkbox" data-ck="${esc(i.id)}"${i.feito?' checked':''}> ${esc(i.txt)}</label><input type="number" min="0" step="1" data-ckpeso="${esc(i.id)}" value="${temPeso(i)?esc(i.peso):''}" placeholder="peso" aria-label="Peso de ${esc(i.txt)}" style="width:70px"></div>`).join('')}</div><div class="row"><input id="ckNovo" placeholder="Novo item" style="flex:1"><button class="b sm" id="ckAdd">+</button></div></div>
  <div class="sec2"><h4>Tempo (dias corridos) ${help('Calculado pelo histórico: quanto tempo a ação ficou em cada situação e com cada responsável (só enquanto aberta). Dias corridos, sem desconto de fim de semana; dias úteis e prazos por prioridade ficam para depois.')}</h4><div class="small">${T.porRs.length?T.porRs.map(([r,d])=>`com ${esc(r)} ${dias(d)}`).join(' → '):'—'}<br>${Object.entries(T.porSt).filter(([s])=>ABERTOS.includes(s)).map(([s,d])=>`${esc(stNome(s))} ${dias(d)}`).join(' · ')}${T.aberto!=null?` · aberta no total ${dias(T.aberto)}`:''}</div></div>
+ ${euId()?`<div class="sec2"><h4>Nota privada ${help('Só você vê. Não sai em relatório, busca, ficha nem exportação. Use os comentários para o que a equipe deve ler.')}</h4><textarea id="notaTxt" rows="2" style="width:100%" maxlength="2000">${esc(((pesDe().notas||{})[a.id]||{}).txt||'')}&lt;/textarea><div class="row"><button class="b sm" id="notaGrava">Gravar nota</button></div></div>`:''}
  <div class="sec2"><h4>Comentários</h4>${(a.comentarios||[]).map(c=>`<div class="small"><span class="muted">${brh(c.em)} ${esc(c.por||'')}</span> ${esc(c.txt)}</div>`).join('')}<div class="row"><input id="coNovo" placeholder="Comentar" style="flex:1"><button class="b sm" id="coAdd">Enviar</button></div></div>
  <div class="sec2"><h4>Evidências ${help('Link para a foto, o documento ou a pasta onde está a evidência (a página não guarda arquivos).')}</h4>${(a.evidencias||[]).map(x=>`<div class="small">${vacLinkSeguro(x.url)?`<a href="${esc(vacLinkSeguro(x.url))}" target="_blank" rel="noopener">${esc(x.txt||x.url)}</a>`:esc(x.txt||x.url)} <span class="muted">${brh(x.em)} ${esc(x.por||'')}</span></div>`).join('')}<div class="row"><input id="evUrl" placeholder="Link ou caminho" style="flex:1"><input id="evTxt" placeholder="Descrição" style="flex:1"><button class="b sm" id="evAdd">+</button></div></div>
  <div class="sec2"><h4>Histórico</h4><div class="hist">${ev.map(e=>`<div><span class="muted">${brh(e.em)}</span><span>${evTxt(e)}${e.por?` · <span class="muted">${esc(e.por)}</span>`:''}${e.motivo?` <i>(“${esc(e.motivo)}”)</i>`:''}</span></div>`).join('')||'<div class="muted">—</div>'}</div></div>`}
@@ -35366,9 +35381,10 @@ const ImpAcoes={
       origem:{tipo,ref:r.ref,resumo:'Importada em '+brh(em)+' ('+impId+')'},vinculos:[],checklist:[],comentarios:[],evidencias:[]}})});
     Store.commit({k:'imp',it:{id:impId,em,por:user()||'',programa:tipo,nome,linhas:nov.length}});toast(`${nov.length} ação(ões) importada(s) em ${nome}.`);render()}})}};
 /* KAS (E8): kaizen com problema, proposta, linha de base, ações ligadas e resultado */
-function viewProj(){const L=(Store.data.projetos||[]).slice().sort((a,b)=>(a.status==='ativo'?0:1)-(b.status==='ativo'?0:1)||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));const sel=App.projSel&amp;&amp;L.find(p=>p.id===App.projSel);
+function viewProj(){if(App.pjVis==='port'){const n=(Store.data.projetos||[]).length;return`<div class="row barra"><span class="small muted">${n} projeto(s)</span><span class="sp"></span><span class="seg" role="group" aria-label="Visão dos projetos"><button class="b sm" data-pjvis="lista" aria-pressed="false">Lista</button><button class="b sm pri" data-pjvis="port" aria-pressed="true">Portfólio de entregas</button></span></div>${viewPortfolio()}`}
+const L=(Store.data.projetos||[]).slice().sort((a,b)=>(a.status==='ativo'?0:1)-(b.status==='ativo'?0:1)||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));const sel=App.projSel&amp;&amp;L.find(p=>p.id===App.projSel);
  const pc=v=>v==null?'—':v+'%';
- return`<div class="row barra"><span class="small muted">${L.length} projeto(s) · ${L.filter(p=>(p.status||'ativo')==='ativo').length} ativo(s)</span><span class="sp"></span><button class="b pri" id="pjNovo">+ Novo projeto</button></div>
+ return`<div class="row barra"><span class="small muted">${L.length} projeto(s) · ${L.filter(p=>(p.status||'ativo')==='ativo').length} ativo(s)</span><span class="sp"></span><span class="seg" role="group" aria-label="Visão dos projetos"><button class="b sm${App.pjVis!=='port'?' pri':''}" data-pjvis="lista" aria-pressed="${App.pjVis!=='port'}">Lista</button><button class="b sm${App.pjVis==='port'?' pri':''}" data-pjvis="port" aria-pressed="${App.pjVis==='port'}">Portfólio de entregas</button></span><button class="b pri" id="pjNovo">+ Novo projeto</button></div>
  <p class="small muted">Primeira parte do módulo Projetos (E15): a lista e as ações ligadas. Progresso = média das ações do projeto, sem as canceladas e sem as atividades pessoais; ação sem progresso conta 0.</p>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${L.length?`<div class="tw"><table class="t" id="pjTab"><tr><th>Projeto</th><th>Nome</th><th>Situação</th><th>Dono</th><th>Prazo</th><th class="n">Progresso</th><th class="n">Ações abertas</th><th class="n">Atrasadas</th></tr>${L.map(p=>{const r=resumoProj(p.id);return`<tr class="clk${App.projSel===p.id?' on':''}" data-pj="${esc(p.id)}"><td class="code">${esc(p.id)}</td><td>${esc(p.nome)}</td><td><span class="pill ${p.status==='concluido'?'ok':p.status==='cancelado'?'':p.status==='pausado'?'warn':'info'}">${esc(pjNome(p.status||'ativo'))}</span></td><td>${esc(vacPessoa.nome(p.donoId,p.dono)||'—')}</td><td>${p.prazo?br(p.prazo):'—'}</td><td class="n">${pc(r.progresso)}</td><td class="n">${r.abertas} de ${r.total}</td><td class="n${r.atrasadas?' atr':''}">${r.atrasadas}</td></tr>`}).join('')}</table></div>`:'<div class="card empty"><p>Nenhum projeto ainda. Crie o primeiro e ligue as ações a ele (no formulário da ação, campo Projeto).</p></div>'}</div>
  ${sel?(()=>{const r=resumoProj(sel.id),A=acoesDoProj(sel.id).filter(visivel);return`<aside class="card det" id="pjDet"><div class="row"><span class="pill info">Projeto</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-pjx aria-label="Fechar">✕</button></div><h2 class="dt">${esc(sel.nome)}</h2>
@@ -35376,7 +35392,39 @@ function viewProj(){const L=(Store.data.projetos||[]).slice().sort((a,b)=>(a.sta
   <div class="sec2"><h4>Objetivo</h4><div class="small">${esc(sel.objetivo||'—')}</div></div>
   <div class="sec2"><h4>Dono e prazo</h4><div class="small">${esc(vacPessoa.nome(sel.donoId,sel.dono)||'—')} · ${sel.prazo?'prazo '+br(sel.prazo):'sem prazo'} · ${esc(pjNome(sel.status||'ativo'))}</div></div>
   <div class="sec2"><h4>Progresso ${pc(r.progresso)}</h4><div class="small muted">Média de ${r.total} ação(ões) (sem canceladas e sem atividades pessoais): ${r.concluidas} concluída(s), ${r.abertas} aberta(s), ${r.atrasadas} atrasada(s).</div>${r.progresso!=null?`<div style="height:6px;border-radius:4px;background:var(--line,#dde3ea);overflow:hidden;margin-top:4px"><span style="display:block;height:100%;width:${r.progresso}%;background:var(--accent,#0d5e9c)"></span></div>`:''}</div>
-  <div class="sec2"><h4>Ações</h4>${A.map(a=>`<div class="small"><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.id)}</a> ${esc(a.titulo)} · <span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span>${(a.origem||{}).tipo==='pessoal'?' <span class="muted">(pessoal, fora do progresso)</span>':''}</div>`).join('')||'<div class="small muted">Nenhuma ação ligada.</div>'}</div></aside>`})():''}</div>`}
+  <div class="sec2"><h4>Ações</h4>${A.map(a=>`<div class="small"><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.id)}</a> ${esc(a.titulo)} · <span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span>${(a.origem||{}).tipo==='pessoal'?' <span class="muted">(pessoal, fora do progresso)</span>':''}</div>`).join('')||'<div class="small muted">Nenhuma ação ligada.</div>'}</div>
+  <div class="sec2"><h4>Decisões</h4>${(sel.decisoes||[]).slice().sort((a,b)=>String(b.em).localeCompare(String(a.em))).map(d=>`<div class="small"><span class="muted">${brh(d.em)} ${esc(vacPessoa.nome(d.porId,d.por)||'')}</span> ${esc(d.txt)}</div>`).join('')||'<div class="small muted">Nenhuma decisão registrada.</div>'}<div class="row"><input id="pjDec" placeholder="O que foi decidido" style="flex:1;min-width:0" maxlength="500"><button class="b sm" id="pjDecAdd">Registrar</button></div></div>
+  <div class="sec2"><h4>Entregas <button class="b sm" id="pjEnt">+ Entrega</button></h4>${(sel.entregas||[]).map(e=>`<div class="small"><a href="#" data-pjent="${esc(e.id)}">${esc(e.titulo)}</a>${e.metrica?' · '+esc(e.metrica):''} · ${fmtNum(e.base)} → ${fmtNum(e.depois)} ${esc(e.unidade||'(sem unidade)')}${e.fonte?' · fonte: '+esc(e.fonte):''}</div>`).join('')||'<div class="small muted">Nenhuma entrega registrada.</div>'}</div></aside>`})():''}</div>`}
+/* 1.8.0 · Meu espaço fase 5: decisões do projeto, portfólio de entregas com métricas, diário de trabalho e nota privada da ação.
+   Decisões e entregas são do projeto (todos veem, entram no relatório do projeto). Diário e nota privada ficam no bloco pessoal: só a
+   pessoa vê; não saem em relatório, busca, ficha nem export. Métrica: diferença = depois − antes; só soma entregas da mesma unidade e com
+   os dois números; sem unidade não soma (fica listada). */
+const numBR=v=>{const s=String(v??'').trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');return s!==''&amp;&amp;isFinite(+s)?+s:null};
+const fmtNum=v=>v==null?'—':(Math.round(v*100)/100).toLocaleString('pt-BR');
+function portfolio(){const E=[];for(const p of Store.data.projetos||[])for(const e of p.entregas||[])E.push({p,e,d:e.base!=null&amp;&amp;e.depois!=null?e.depois-e.base:null});
+ const U=new Map();for(const x of E){const u=String(x.e.unidade||'').trim();if(!u||x.d==null)continue;const k=u.toLowerCase(),o=U.get(k)||{u,n:0,soma:0};o.n++;o.soma+=x.d;U.set(k,o)}
+ return{E,tot:[...U.values()],semU:E.filter(x=>!String(x.e.unidade||'').trim()).length}}
+function viewPortfolio(){const P=portfolio();
+ return`<p class="small muted">Entregas dos projetos com a métrica de antes e de depois. Diferença = depois − antes. Os totais somam só entregas da mesma unidade e com os dois números; sem unidade não soma.</p>
+  ${P.E.length?`<div class="tw"><table class="t" id="pfTab"><tr><th>Projeto</th><th>Entrega</th><th>Métrica</th><th>Unidade</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Diferença</th><th>Fonte</th></tr>${P.E.map(x=>`<tr><td>${esc(x.p.nome)}</td><td>${esc(x.e.titulo)}</td><td>${esc(x.e.metrica||'—')}</td><td>${esc(x.e.unidade||'sem unidade')}</td><td class="n">${fmtNum(x.e.base)}</td><td class="n">${fmtNum(x.e.depois)}</td><td class="n">${fmtNum(x.d)}</td><td>${esc(x.e.fonte||'—')}</td></tr>`).join('')}</table></div>
+  <div class="sec2"><h4>Totais por unidade</h4>${P.tot.length?`<div class="tw"><table class="t" id="pfTot"><tr><th>Unidade</th><th class="n">Entregas</th><th class="n">Diferença somada</th></tr>${P.tot.map(o=>`<tr><td>${esc(o.u)}</td><td class="n">${o.n}</td><td class="n">${fmtNum(o.soma)}</td></tr>`).join('')}</table></div>`:'<div class="vz">Nenhuma entrega com unidade e os dois números.</div>'}${P.semU?`<p class="small muted">${P.semU} entrega(s) sem unidade: listadas, mas fora dos totais.</p>`:''}</div>`
+  :'<div class="card empty"><p>Nenhuma entrega registrada. Na ficha do projeto, use "+ Entrega" para registrar o resultado com a métrica.</p></div>'}`}
+/* revisão do Codex (PR 216): a gravação de decisão e entrega confere "lançar" (a trava do kit desliga os controles; o Enter no campo não passa pelo clique) */
+const podeLancar=()=>{if(typeof vacPodeAqui==='function'&amp;&amp;!vacPodeAqui('lancar')){toast('Seu perfil não permite lançar ou editar nesta página.',1);return false}return true};
+function formEntrega(pj,e0){const e=e0||{titulo:'',metrica:'',unidade:'',base:null,depois:null,fonte:''};
+ janela({titulo:(e0?'Editar entrega · ':'Nova entrega · ')+pj.nome,ok:e0?'Gravar':'Registrar',corpo:`<div class="fgrid"><label class="wf">Entrega *<input id="enT" maxlength="160" value="${esc(e.titulo)}"></label>
+  <label class="w2">Métrica (o que foi medido)<input id="enM" maxlength="120" value="${esc(e.metrica||'')}"></label><label>Unidade<input id="enU" maxlength="30" placeholder="min, %, R$/mês…" value="${esc(e.unidade||'')}"></label>
+  <label>Antes<input id="enB" inputmode="decimal" value="${e.base==null?'':esc(String(e.base).replace('.',','))}"></label><label>Depois<input id="enD" inputmode="decimal" value="${e.depois==null?'':esc(String(e.depois).replace('.',','))}"></label>
+  <label class="w2">Fonte (de onde vem o número)<input id="enF" maxlength="160" value="${esc(e.fonte||'')}"></label></div>`,
+  acao:bg=>{if(!podeLancar())return false;const g=id=>$('#'+id,bg).value.trim(),t=g('enT');if(!t){toast('Diga qual foi a entrega',1);return false}const b=numBR(g('enB')),d=numBR(g('enD'));
+   if((g('enB')&amp;&amp;b==null)||(g('enD')&amp;&amp;d==null)){toast('Antes e depois precisam ser números (ex.: 48 ou 12,5)',1);return false}
+   Store.commit({k:'pjItem',pid:pj.id,lista:'entregas',it:{id:e0?e0.id:uid('en'),titulo:t,metrica:g('enM'),unidade:g('enU'),base:b,depois:d,fonte:g('enF')}});render()}})}
+function euDiario(D){const L=(pesDe().diario||[]).slice().sort((a,b)=>String(b.dia+b.em).localeCompare(String(a.dia+a.em))),dias=[...new Set(L.map(x=>x.dia))];
+ return`<div class="sec2"><h3>Diário de trabalho <span class="pill">${L.length}</span></h3><p class="small muted">Anotações do dia a dia: só você vê. Não saem em relatório, busca nem exportação.</p>
+  <div class="fgrid"><label class="wf">O que aconteceu<textarea id="diTxt" rows="2" maxlength="2000">&lt;/textarea></label><label>Dia<input type="date" id="diDia" value="${hoje()}"></label>
+  <label class="w2">Atividade (opcional)<select id="diAc"><option value="">—</option>${D.ab.map(a=>`<option value="${esc(a.id)}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
+  <div class="row"><button class="b sm pri" id="diAdd">Registrar</button></div>
+  ${dias.map(d=>`<h4>${br(d)}</h4>${L.filter(x=>x.dia===d).map(x=>{const a=x.acao&amp;&amp;Store.data.acoes.find(y=>y.id===x.acao);return`<div class="small row" style="gap:6px;align-items:flex-start"><span style="flex:1;white-space:pre-wrap">${esc(x.txt)}${a?` <span class="muted">· ${esc(a.titulo)}</span>`:''}</span><button class="b sm" data-didel="${esc(x.id)}" aria-label="Apagar anotação">Apagar</button></div>`}).join('')}`).join('')||'<div class="vz">Nenhuma anotação ainda.</div>'}</div>`}
 function formProj(p0){const p=p0||{nome:'',objetivo:'',dono:vacPessoa.nome(euId(),user())||'',donoId:euId()||'',prazo:'',status:'ativo'};
  janela({titulo:p0?'Editar projeto':'Novo projeto',ok:p0?'Gravar':'Criar projeto',corpo:`${dlPessoas()}<div class="fgrid"><label class="wf">Nome *<input id="pjN" maxlength="120" value="${esc(p.nome)}"></label>
   <label class="wf">Objetivo<textarea id="pjO" rows="2">${esc(p.objetivo||'')}&lt;/textarea></label>
@@ -35456,10 +35504,14 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
   $$('#det [data-ckpeso]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ckpeso);if(!it)return;const v=c.value===''?null:Math.max(0,+c.value);if(v!==null&amp;&amp;!isFinite(v))return;if((temPeso(it)?+it.peso:null)===v)return;Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:it.id,peso:v}})});
   const ad=()=>{const i=$('#ckNovo'),t=i.value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:uid('c'),txt:t,feito:false}})};q('#ckAdd').onclick=ad;$('#ckNovo').onkeydown=e=>{if(e.key==='Enter')ad()};
   const co=()=>{const t=$('#coNovo').value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'comentarios',it:{id:uid('m'),txt:t,em:new Date().toISOString(),por:user()||''}})};q('#coAdd').onclick=co;$('#coNovo').onkeydown=e=>{if(e.key==='Enter')co()};
+  const ng=q('#notaGrava');if(ng)ng.onclick=()=>{const x=$('#notaTxt').value.trim(),ant=((pesDe().notas||{})[a.id]||{}).txt||'';if(x===ant)return;Store.commit({k:'pes',pid:euId(),nota:a.id,txt:x});toast(x?'Nota privada gravada.':'Nota privada apagada.')};
   q('#evAdd').onclick=()=>{const u=$('#evUrl').value.trim(),t=$('#evTxt').value.trim();if(u||t)Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),url:u,txt:t,em:new Date().toISOString(),por:user()||''}})}}
+ $$('[data-pjvis]').forEach(b=>b.onclick=()=>{App.pjVis=b.dataset.pjvis;render()});
  $$('[data-pj]').forEach(el=>el.onclick=()=>{App.projSel=App.projSel===el.dataset.pj?null:el.dataset.pj;render()});
  {const pn=$('#pjNovo');if(pn)pn.onclick=()=>formProj();const P=App.projSel&amp;&amp;projDe(App.projSel);
   if(P&amp;&amp;$('[data-pjx]')){$('[data-pjx]').onclick=()=>{App.projSel=null;render()};$('[data-pjed]').onclick=()=>formProj(P);$('[data-pjac]').onclick=()=>formAcao(null,{projeto:P.id});
+   const da=$('#pjDecAdd'),dt=$('#pjDec');if(da){const reg=()=>{if(!podeLancar())return;const x=dt.value.trim();if(!x)return;Store.commit({k:'pjItem',pid:P.id,lista:'decisoes',it:{id:uid('dc'),txt:x,porId:euId()||'',por:vacPessoa.nome(euId(),user())||user()||''}});render()};da.onclick=reg;dt.onkeydown=e=>{if(e.key==='Enter')reg()}}
+   const en=$('#pjEnt');if(en)en.onclick=()=>formEntrega(P);$$('[data-pjent]').forEach(x=>x.onclick=e=>{e.preventDefault();const it=(P.entregas||[]).find(y=>y.id===x.dataset.pjent);if(it)formEntrega(P,it)});
    $('[data-pjrel]').onclick=()=>{App.euVis='rel';App.euRel={modelo:'projeto',per:App.euPer||'semana',secoes:null,acao:'',projeto:P.id};App.euVerRel=null;App.euCmp=null;ir('eu')}}}
  $$('[data-kas]').forEach(el=>el.onclick=()=>{App.kasSel=App.kasSel===el.dataset.kas?null:el.dataset.kas;render()});
  const kn=$('#kNovo');if(kn)kn.onclick=()=>formKas();const K=App.kasSel&amp;&amp;(Store.data.kas||[]).find(k=>k.id===App.kasSel);
@@ -55850,70 +55902,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "2.6.51",
-      "sha256": "b8c2f8698d3408de928c4149193c1086bc6f4599507e430250d43ac6fb843dd1",
-      "bytes": 2402552
+      "sha256": "84ba93110af9c6ee84c4e3941271a4f50d10d5bb2c4a79a19837b27cfeeee84b",
+      "bytes": 2402559
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "1.12.23",
-      "sha256": "f14150ca692ef6eacfbc915b47a4f7243ddabdd572ba7d859c1c896aec27b15d",
-      "bytes": 990633
+      "sha256": "d40ff35700c6169098436ad8b159c959fef2f90e2ac6280e83606b11b0c33fbc",
+      "bytes": 990640
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "2.54",
-      "sha256": "3ff037de57e004ff14f66f57eeaecbf3eeaeda0b813130f77af37ee321e30668",
-      "bytes": 1634073
+      "sha256": "d619ceb8490212d22e52e875a15bf19cd101dad6770cb149fce2f04d31b9f4e2",
+      "bytes": 1634080
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "1.2.23",
-      "sha256": "4ea87eadebd9d4f37631449ffd71a4954f29a81cb07ed64f080ed9b232f85516",
-      "bytes": 957624
+      "sha256": "d03746103d74cdb721bd181b01d64ccb2624f060eb7e8432fca461c595c08e07",
+      "bytes": 957631
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "1.0.23",
-      "sha256": "17054a512f2a2cd31ae8b927ea9bf9ba949aa7234ece58616ff90877031907de",
-      "bytes": 748665
+      "sha256": "7ac9fb2c2bda1e5bbcceb80987368be6af9beaac8d4735a5a147baae2402d64d",
+      "bytes": 748672
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "1.7.0",
-      "sha256": "57d6ece7f6a09df4e22e531c0faca1d3565d9e356f4dc483be3da1fd715b812c",
-      "bytes": 818357
+      "version": "1.8.0",
+      "sha256": "6a0988ed905756ff60c46253d8fc392e3a6e58f4b68398fc4ab2c8e6792de253",
+      "bytes": 829141
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "1.7.2",
-      "sha256": "e86260d593fea7b74e1e6d148c99d643797320dc1132d371d674ae8f7c02f7a1",
-      "bytes": 1011103
+      "sha256": "e633665bc34c1b4ed98b300e8f06b0ca9336ba76e0b8e0bc7fae172fbd9028ae",
+      "bytes": 1011110
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "0.2.0",
-      "sha256": "23c654afb3e3963cb61f635177dbe2725a96494b684669b9f63be1b64e5f0852",
-      "bytes": 681058
+      "sha256": "53d26318a8862608ac21367f2a8fa011865e41c082279576933a6c1c7c972304",
+      "bytes": 681065
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.112",
-      "sha256": "6e59ea550f556e1f839ae8623222d7da5b9136b044b83ed6eec6b2b4e133ff12",
-      "bytes": 1383454
+      "sha256": "a2e4252257384b94cd22d100cfed4a8f2785b6d87a461bf35481a3ef812f93ef",
+      "bytes": 1383856
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4f9243432cfa09276bcd363c47fe9cbc96be77d346e357fe16fa7f72c9429407",
+  "enginesSha256": "6f36e1d32a9e7b02ac16224440aecdbdd979928c6133d62e27ad1ba3e0cc8a91",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -55984,7 +56036,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.7.0","linha":"1.7.2","projetos":"0.2.0","portal":"1.9.112"};
+const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.8.0","linha":"1.7.2","projetos":"0.2.0","portal":"1.9.112"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -56586,7 +56638,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.119";
+const VERSION = "1.8.120";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
