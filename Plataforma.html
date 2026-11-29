@@ -35133,7 +35133,8 @@ let XLSXp=null;
 function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(XLSXp)return XLSXp;
  const tryS=src=>new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=()=>window.XLSX?ok(window.XLSX):err();s.onerror=err;document.head.appendChild(s)});
  return XLSXp=tryS('xlsx.full.min.js').catch(()=>{XLSXp=null;throw new Error('Biblioteca de planilhas incorporada ao aplicativo não carregou.')})}
-async function emitirRel(cfg,saida){const doc=docRel(cfg),P=['atividade','projeto'].includes(cfg.modelo)?{ini:hoje(),fim:hoje(),nome:'dia'}:periodoEu(cfg.per);
+async function emitirRel(cfg,saida,docFixo,perFixo){if(!docFixo&amp;&amp;Array.isArray(cfg.secoes)&amp;&amp;!cfg.secoes.length){toast('Escolha pelo menos uma seção.',1);return false}
+ const doc=docFixo?clone(docFixo):docRel(cfg),P=perFixo||(['atividade','projeto'].includes(cfg.modelo)?{ini:hoje(),fim:hoje(),nome:'dia'}:periodoEu(cfg.per));   /* revisão do Codex (PR 214): "Ver" + saída envia o relatório como saiu */
  const w=saida==='pdf'?window.open('','_blank'):null;if(saida==='pdf'&amp;&amp;!w){toast('Libere as janelas pop-up para imprimir.',1);return false}
  try{if(saida==='outlook'){const ok=await vacEmail.copiar(await vacEmail.deDoc(doc,{img:false}));toast(ok?'Relatório copiado. Cole no corpo do e-mail do Outlook.':'Copiado só como texto: o navegador não deixou copiar a formatação.')}
   else if(saida==='pdf'){const h=vacEmail.html(await vacEmail.deDoc(doc,{img:false}));w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.titulo)}</title><style>@page{size:A4 portrait;margin:12mm}body{margin:0;background:#fff}</style></head><body>${h}</body></html>`);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(e){}},300)}
@@ -35201,7 +35202,7 @@ function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  const ra=$('#relAc');if(ra)ra.onchange=()=>{C.acao=ra.value;App.euVerRel=null;render()};
  const rj=$('#relPj');if(rj)rj.onchange=()=>{C.projeto=rj.value;App.euVerRel=null;render()};
  $$('[data-relsec]').forEach(x=>x.onchange=()=>{C.secoes=$$('[data-relsec]').filter(y=>y.checked).map(y=>y.dataset.relsec);App.euVerRel=null;render()});
- $$('[data-relsai]').forEach(b=>b.onclick=()=>emitirRel(rc(),b.dataset.relsai).then(()=>render()));
+ $$('[data-relsai]').forEach(b=>b.onclick=()=>{const v=App.euVerRel&amp;&amp;(pesDe().relatorios||[]).find(r=>r.id===App.euVerRel);emitirRel(v?v.cfg:rc(),b.dataset.relsai,v?v.doc:null,v?v.per:null).then(()=>render())});
  const pre=$('#relPre');if(pre)pre.onchange=()=>{const x=(pesDe().presets||[]).find(y=>y.id===pre.value);App.euPre=pre.value;if(x)Object.assign(C,{modelo:x.cfg.modelo,per:x.cfg.per||C.per,secoes:x.cfg.secoes||null,acao:x.cfg.acao||'',projeto:x.cfg.projeto||null});App.euVerRel=null;render()};
  const ps=$('#relPreSalva');if(ps)ps.onclick=()=>janela({titulo:'Salvar preset de relatório',ok:'Salvar',corpo:'<label>Nome<input id="rpNome" maxlength="60" style="width:100%"></label><p class="small muted">Guarda o modelo, o período relativo (ex.: semana anterior) e as seções. Só você vê.</p>',
   acao:bg=>{const nome=$('#rpNome',bg).value.trim();if(!nome){toast('Dê um nome ao preset',1);return false}const it={id:uid('rp'),nome,cfg:clone(rc())};Store.commit({k:'pes',pid:id,preset:'add',it});App.euPre=it.id;toast('Preset salvo: '+nome);render()}});
@@ -55882,8 +55883,8 @@ body.vac-porta{overflow:hidden}
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "1.7.0",
-      "sha256": "481f534b27716f75974020742621bad16b553cf3c794e36874b9b6bb6b5cb5a9",
-      "bytes": 817559
+      "sha256": "fc31988c8082eda41a50f96556e31408ab4c767e30b0c2bdcb66087e8cc6830e",
+      "bytes": 817919
     },
     {
       "id": "linha",
@@ -55910,7 +55911,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "af5aa2be8e8bb8709f75cbbc029e19f69e150770ab5aa309471182dc8c5a92e9",
+  "enginesSha256": "35845ccf05fd7a902b22dd3c8bbbe40461ba3f8f484e3e7569d50fc5a613a0e0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
