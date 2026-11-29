@@ -30,6 +30,17 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const dec = await f.evaluate(() => Store.data.projetos.find(p => p.id === 'PJ-T1').decisoes[0]);
     assert.equal(dec.porId, '9001', 'decisão guarda quem decidiu pelo ID');
     console.log('ok decisão registrada no projeto, com quem pelo ID');
+    // revisão do Codex (PR 216): perfil sem "lançar" não registra decisão nem pelo Enter, nem entrega
+    const sem = await f.evaluate(async () => {
+      const v0 = window.vacPode; window.vacPode = (m, fn) => fn !== 'lancar'; render(); await new Promise(r => setTimeout(r, 50));
+      const inp = document.querySelector('#pjDec'), r = { campo: inp.disabled };
+      inp.disabled = false; inp.value = 'Decisão proibida (fictícia)'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      formEntrega(Store.data.projetos.find(p => p.id === 'PJ-T1')); document.querySelector('#enT').value = 'Entrega proibida'; document.querySelector('.mod-bg [data-ok]').click(); await new Promise(r => setTimeout(r, 50));
+      const pj = Store.data.projetos.find(p => p.id === 'PJ-T1'); r.dec = (pj.decisoes || []).length; r.ent = (pj.entregas || []).length;
+      document.querySelector('.mod-bg')?.remove(); window.vacPode = v0; render(); return r;
+    });
+    assert.deepEqual(sem, { campo: true, dec: 1, ent: 0 }, 'sem lançar: campo travado e nada gravado, nem pelo Enter');
+    console.log('ok perfil sem "lançar" não registra decisão (nem pelo Enter) nem entrega');
 
     // 2. entregas
     const ent = async (titulo, u, b, d) => { await topo(); await f.click('#pjEnt'); await f.fill('#enT', titulo); await f.fill('#enU', u); await f.fill('#enB', b); await f.fill('#enD', d); await ok(); };
