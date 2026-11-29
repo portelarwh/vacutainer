@@ -40,6 +40,19 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await f.locator('[data-euvis="dia"]').innerText(), /Meu dia \(1\)/);
     console.log('ok Meu dia: ☀ põe a atividade no dia; sugestões atrasada e em risco');
 
+    // revisão do Codex (PR 213): a lista do dia anterior não se perde ao marcar a primeira atividade de hoje; concluída às 22:30 é do dia na planta
+    const ant = await f.evaluate(() => {
+      Store.commit({ k: 'pes', pid: '9001', dia: 'del', data: hoje(), ac: 'G-HOJE' });
+      const X = Store.data.pessoal['9001']; X.meuDia = { dia: '2026-11-26', ids: ['G-LONGE'] }; delete X.meuDiaAnt;   /* ontem: G-LONGE no Meu dia */
+      Store.commit({ k: 'pes', pid: '9001', dia: 'add', data: hoje(), ac: 'G-HOJE' }); render();
+      return { ant: (pesDe().meuDiaAnt || {}).ids, txt: document.querySelector('#main').innerText.includes('1 atividade(s) do dia 26/11/2026 continuam abertas'), dz: diaDe('2026-11-30T01:30:00Z') };
+    });
+    assert.deepEqual(ant, { ant: ['G-LONGE'], txt: true, dz: '2026-11-29' }, 'lista de ontem guardada até trazer; 22:30 de domingo em São Paulo é domingo');
+    await f.click('#euTrazer');
+    assert.deepEqual(await f.evaluate(() => [meuDiaIds().slice().sort(), !!pesDe().meuDiaAnt]), [['G-HOJE', 'G-LONGE'], false], 'Trazer para hoje leva as de ontem e limpa o aviso');
+    await f.evaluate(() => { Store.commit({ k: 'pes', pid: '9001', dia: 'del', data: hoje(), ac: 'G-LONGE' }); render(); });
+    console.log('ok lista do dia anterior guardada até trazer; data da conclusão no fuso da planta');
+
     // 3. matriz automática e ajuste
     await f.click('[data-euvis="matriz"]');
     const q = () => f.$$eval('.mq', L => L.map(x => [...x.querySelectorAll('.mqi')].map(i => i.dataset.ac).filter(id => /^G-/.test(id)).sort()));

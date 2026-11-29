@@ -34829,7 +34829,9 @@ function applyOp(D,op){
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
  else if(op.k==='imp'){const I=D.importacoes||(D.importacoes=[]);if(!I.some(x=>x.id===op.it.id))I.push(clone(op.it))}
  else if(op.k==='pes'){if(!op.pid)return D;const P=D.pessoal||(D.pessoal={}),X=P[op.pid]||(P[op.pid]={});
-  if(op.dia){const md=X.meuDia&amp;&amp;X.meuDia.dia===op.data?X.meuDia:{dia:op.data,ids:[]};if(op.dia==='add'&amp;&amp;!md.ids.includes(op.ac))md.ids.push(op.ac);if(op.dia==='del')md.ids=md.ids.filter(i=>i!==op.ac);X.meuDia=md}
+  if(op.dia==='dispensar')delete X.meuDiaAnt;   /* revisão do Codex (PR 213): a lista do dia anterior fica guardada até trazer ou dispensar */
+  else if(op.dia){if(X.meuDia&amp;&amp;X.meuDia.dia!==op.data&amp;&amp;X.meuDia.dia<op.data&amp;&amp;(X.meuDia.ids||[]).length)X.meuDiaAnt={dia:X.meuDia.dia,ids:[...X.meuDia.ids]};
+   const md=X.meuDia&amp;&amp;X.meuDia.dia===op.data?X.meuDia:{dia:op.data,ids:[]};if(op.dia==='add'&amp;&amp;!md.ids.includes(op.ac))md.ids.push(op.ac);if(op.dia==='del')md.ids=md.ids.filter(i=>i!==op.ac);X.meuDia=md}
   if(op.caixa==='add'&amp;&amp;op.it&amp;&amp;!(X.caixa||[]).some(c=>c.id===op.it.id))(X.caixa||(X.caixa=[])).push(clone(op.it));if(op.caixa==='del')X.caixa=(X.caixa||[]).filter(c=>c.id!==op.itId);
   if(op.matriz){const M=X.matriz||(X.matriz={});if(op.v)M[op.matriz]={urg:!!op.v.urg,imp:!!op.v.imp};else delete M[op.matriz]}
   if(op.preset==='add'&amp;&amp;op.it)X.presets=(X.presets||[]).filter(x=>x.id!==op.it.id).concat([clone(op.it)]);if(op.preset==='del')X.presets=(X.presets||[]).filter(x=>x.id!==op.itId);
@@ -34991,6 +34993,9 @@ const visivel=a=>(a.origem||{}).tipo!=='pessoal'||ehMeu(a);
    impacto, comentário para o relatório, próximos passos e "sem atualização há 7 dias". Tudo cálculo de tela ou campo opcional da ação.
    Peso: opcional no item do checklist. Sem nenhum peso, cada item vale igual (como antes); com algum peso, item sem peso vale 0.
    Soma dos pesos 0 → 0%. Concluída → 100%. O progresso digitado (0 a 100) continua valendo acima do checklist. */
+/* revisão do Codex (PR 213): data de um instante (ISO) no fuso da planta, a mesma régua de hoje() (vacHoje); concluir às 22:30 de domingo é domingo */
+const diaDe=iso=>{const s=String(iso||'');if(!s)return'';if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);if(isNaN(d))return s.slice(0,10);
+ try{const tz=typeof vacFuso==='function'?vacFuso():'';return new Intl.DateTimeFormat('en-CA',{timeZone:tz||undefined,year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}catch(e){const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}};
 const temPeso=i=>i.peso!=null&amp;&amp;i.peso!==''&amp;&amp;isFinite(+i.peso);
 const progCk=L=>{const algum=L.some(temPeso),w=i=>algum?(temPeso(i)?Math.max(0,+i.peso):0):1,tot=L.reduce((s,i)=>s+w(i),0);return tot>0?Math.round(L.filter(i=>i.feito).reduce((s,i)=>s+w(i),0)/tot*100):0};
 const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progresso!==''?+a.progresso:(a.checklist||[]).length?progCk(a.checklist):null;
@@ -34998,7 +35003,7 @@ const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progre
 const saudeA=a=>{if(!aberta(a))return null;if(a.status==='suspensa')return['suspensa','Suspensa','none'];if(!a.prazo)return['semprazo','Sem prazo',''];const h=hoje();
  if(a.prazo<h)return['atrasada','Atrasada','crit'];if(a.prazo<=addDias(h,3))return['risco','Em risco','warn'];return['noprazo','No prazo','ok']};
 const saudePill=a=>{const s=saudeA(a);return s&amp;&amp;!['atrasada','semprazo'].includes(s[0])?`<span class="pill ${s[2]}">${s[1]}</span>`:''};   /* atrasada e sem prazo já aparecem no texto do cartão */
-const diasSemAtu=a=>{const u=String(a.atualizadaEm||a.criadaEm||'').slice(0,10);return u?Math.round((Date.parse(hoje())-Date.parse(u))/864e5):null};
+const diasSemAtu=a=>{const u=diaDe(a.atualizadaEm||a.criadaEm);return u?Math.round((Date.parse(hoje())-Date.parse(u))/864e5):null};
 const parada7=a=>aberta(a)&amp;&amp;a.status!=='suspensa'&amp;&amp;(diasSemAtu(a)??0)>=7;
 const paradaPill=a=>parada7(a)?`<span class="pill warn">sem atualização há ${diasSemAtu(a)} d</span>`:'';
 /* suporte: necessário → solicitado → em atendimento → resolvido; o pedido antigo (sem estado) vale como solicitado. Resolvido sai do painel e
@@ -35042,8 +35047,8 @@ const mesMais=(ref,n)=>{const[y,m]=ref.split('-').map(Number);return new Date(Da
 const diaSem=d=>(new Date(d+'T12:00:00Z').getUTCDay()+6)%7;
 function euDia(D){const md=pesDe().meuDia,ids=meuDiaIds(),L=ids.map(i=>D.A.find(a=>a.id===i)).filter(Boolean),ab=L.filter(aberta),fe=L.filter(a=>!aberta(a));
  const sug=D.ab.filter(a=>!ids.includes(a.id)&amp;&amp;(atrasada(a)||temSup(a)||(saudeA(a)||[])[0]==='risco'));
- const antes=md&amp;&amp;md.dia!==hoje()?(md.ids||[]).map(i=>D.ab.find(a=>a.id===i)).filter(Boolean):[];
- return`<div class="sec2"><h3>Meu dia · ${br(hoje())} <span class="pill">${ab.length}</span></h3>${antes.length?`<p class="small">${antes.length} atividade(s) do dia ${br(md.dia)} continuam abertas. <button class="b sm" id="euTrazer">Trazer para hoje</button></p>`:''}
+ const ant=md&amp;&amp;md.dia!==hoje()?md:(pesDe().meuDiaAnt&amp;&amp;pesDe().meuDiaAnt.dia!==hoje()?pesDe().meuDiaAnt:null),antes=ant?(ant.ids||[]).filter(i=>!ids.includes(i)).map(i=>D.ab.find(a=>a.id===i)).filter(Boolean):[];
+ return`<div class="sec2"><h3>Meu dia · ${br(hoje())} <span class="pill">${ab.length}</span></h3>${antes.length?`<p class="small">${antes.length} atividade(s) do dia ${br(ant.dia)} continuam abertas. <button class="b sm" id="euTrazer">Trazer para hoje</button> <button class="b sm" id="euDispensa">Dispensar</button></p>`:''}
   <div class="cards">${ab.map(cartaoEu).join('')||'<div class="vz">Escolha as atividades de hoje com ☀ Meu dia.</div>'}</div>${fe.length?`<h4>Feitas</h4><div class="cards">${fe.map(cartaoEu).join('')}</div>`:''}</div>
   <div class="sec2"><h3>Sugestões para hoje <span class="pill">${sug.length}</span></h3><p class="small muted">Atrasadas, em risco ou esperando suporte.</p><div class="cards">${sug.map(cartaoEu).join('')||'<div class="vz">Nada atrasado, em risco ou esperando suporte.</div>'}</div></div>`}
 function euCaixa(){const C=pesDe().caixa||[];
@@ -35058,7 +35063,7 @@ function euCal(D){const C=App.euCal||(App.euCal={modo:'mes',ref:hoje()}),h=hoje(
  if(C.modo==='semana'){ini=addDias(C.ref,-diaSem(C.ref));fim=addDias(ini,6);tit=br(ini)+' a '+br(fim)}
  else{const p=C.ref.slice(0,8)+'01',ult=addDias(mesMais(p,1),-1);ini=addDias(p,-diaSem(p));fim=addDias(ult,6-diaSem(ult));tit=new Date(p+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})}
  const ev={},pon=(d,a,tp)=>{if(d&amp;&amp;d>=ini&amp;&amp;d<=fim)(ev[d]||(ev[d]=[])).push({a,tp})};
- for(const a of D.A){if(aberta(a))pon(a.prazo,a,'prazo');if(a.status==='concluída')pon(String(a.concluidaEm||'').slice(0,10),a,'feita');if(temSup(a)&amp;&amp;a.suporte.ate)pon(a.suporte.ate,a,'suporte')}
+ for(const a of D.A){if(aberta(a))pon(a.prazo,a,'prazo');if(a.status==='concluída')pon(diaDe(a.concluidaEm),a,'feita');if(temSup(a)&amp;&amp;a.suporte.ate)pon(a.suporte.ate,a,'suporte')}
  const rot={prazo:'Prazo',feita:'✓',suporte:'Suporte'},dias=[];for(let d=ini;d<=fim;d=addDias(d,1))dias.push(d);
  return`<div class="row barra"><b>${esc(tit.charAt(0).toUpperCase()+tit.slice(1))}</b><span class="sp"></span><span class="seg" role="group" aria-label="Calendário">${[['mes','Mês'],['semana','Semana']].map(([k,n])=>`<button class="b sm${C.modo===k?' pri':''}" data-calm="${k}" aria-pressed="${C.modo===k}">${n}</button>`).join('')}</span>
   <span class="calnav" style="display:inline-flex;gap:4px;flex:0 0 auto"><button class="b sm" data-calnav="-1" aria-label="Anterior">‹</button><button class="b sm" data-calnav="0">Hoje</button><button class="b sm" data-calnav="1" aria-label="Próximo">›</button></span></div>
@@ -35167,7 +35172,9 @@ function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  /* clicar na atividade (fora dos botões) abre a ação com o detalhe */
  $$('#main [data-ac]').forEach(el=>el.onclick=e=>{if(e.target.closest('button,select,input,textarea,label,a'))return;App.sel=el.dataset.ac;App.f.fechadas=true;ir('acoes')});
  $$('[data-eudia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const ac=b.dataset.eudia;Store.commit({k:'pes',pid:id,dia:meuDiaIds().includes(ac)?'del':'add',data:hoje(),ac});render()});
- const tr=$('#euTrazer');if(tr)tr.onclick=()=>{const ids=[...((pesDe().meuDia||{}).ids||[])];for(const ac of ids)if(Store.data.acoes.some(a=>a.id===ac&amp;&amp;aberta(a)))Store.commit({k:'pes',pid:id,dia:'add',data:hoje(),ac});render()};
+ const antDe=()=>{const X=pesDe(),m=X.meuDia;return m&amp;&amp;m.dia!==hoje()?m:(X.meuDiaAnt&amp;&amp;X.meuDiaAnt.dia!==hoje()?X.meuDiaAnt:null)};
+ const tr=$('#euTrazer');if(tr)tr.onclick=()=>{const ids=[...((antDe()||{}).ids||[])];for(const ac of ids)if(Store.data.acoes.some(a=>a.id===ac&amp;&amp;aberta(a)))Store.commit({k:'pes',pid:id,dia:'add',data:hoje(),ac});Store.commit({k:'pes',pid:id,dia:'dispensar'});render()};
+ const dsp=$('#euDispensa');if(dsp)dsp.onclick=()=>{const m=pesDe().meuDia;if(m&amp;&amp;m.dia!==hoje())Store.commit({k:'pes',pid:id,dia:'del',data:hoje(),ac:'__nenhuma__'});Store.commit({k:'pes',pid:id,dia:'dispensar'});render()};
  const cx=$('#cxTxt'),cxa=()=>{const t=cx.value.trim();if(!t)return;Store.commit({k:'pes',pid:id,caixa:'add',it:{id:uid('cx'),txt:t,em:new Date().toISOString()}});render();const n=$('#cxTxt');if(n)n.focus()};
  if(cx){cx.onkeydown=e=>{if(e.key==='Enter')cxa()};$('#cxAdd').onclick=cxa}
  $$('[data-cxdel]').forEach(b=>b.onclick=()=>{Store.commit({k:'pes',pid:id,caixa:'del',itId:b.dataset.cxdel});render()});
@@ -35226,7 +35233,7 @@ function cardHtml(a){const ck=a.checklist||[],cf=ck.filter(i=>i.feito).length;
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?` (+${a.apoios.length})`:''} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}${ck.length?` · ☑ ${cf}/${ck.length}`:''}</div></div>`}
 function viewAcoes(){const L=filtradas(),u=user();let corpo='';
  const ate14=addDias(hoje(),-14);
- if(App.vis==='quadro'){corpo=`<div class="quadro">${STATUS.filter(s=>s[0]!=='cancelada').map(([s,n])=>{const C=L.filter(a=>a.status===s&amp;&amp;(s!=='concluída'||App.f.fechadas||String(a.concluidaEm||'').slice(0,10)>=ate14)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
+ if(App.vis==='quadro'){corpo=`<div class="quadro">${STATUS.filter(s=>s[0]!=='cancelada').map(([s,n])=>{const C=L.filter(a=>a.status===s&amp;&amp;(s!=='concluída'||App.f.fechadas||diaDe(a.concluidaEm)>=ate14)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
    return`<div class="col" data-col="${esc(s)}"><h3>${esc(n)} <span class="pill">${C.length}${s==='concluída'&amp;&amp;!App.f.fechadas?' · 14 d':''}</span></h3>${C.map(cardHtml).join('')||'<div class="vz">—</div>'}</div>`}).join('')}</div>`}
  else if(App.vis==='lista'){const S=L.slice().sort((a,b)=>(aberta(b)-aberta(a))||(a.prazo||'9999').localeCompare(b.prazo||'9999'));
   corpo=S.length?`<div class="tw"><table class="t"><tr><th>ID</th><th>Ação</th><th>Origem</th><th>Responsável</th><th>Prazo</th><th>Status</th><th>Prioridade</th><th>Vínculos</th></tr>${S.map(a=>`<tr class="clk${App.sel===a.id?' on':''}" data-ac="${esc(a.id)}"><td class="code">${esc(a.id)}</td><td>${esc(a.titulo)}</td><td><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span></td><td>${esc(nomeResp(a)||'—')}</td><td class="${atrasada(a)?'atr':''}">${br(a.prazo)}</td><td><span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span></td><td>${esc(prNome(a.prioridade))}</td><td>${vincHtml(a)}</td></tr>`).join('')}</table></div>`:'<div class="card empty">Nenhuma ação com esses filtros.</div>'}
