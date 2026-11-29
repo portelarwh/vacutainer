@@ -90,7 +90,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
 
     // 5. filtros salvos
     await f.evaluate(() => { App.f.origem = 'pessoal'; App.f.q = 'G-'; ir('acoes'); }); await topo();
-    await f.click('#fSalvar'); await f.fill('#fsNome', 'Minhas pessoais'); await f.locator('button', { hasText: /^Salvar$/ }).last().click();
+    await f.click('#fSalvar'); await f.fill('#fsNome', 'Minhas pessoais'); await f.locator('button', { hasText: /^Salvar$/ }).last().evaluate(b => b.click());
     await f.waitForFunction(() => (pesDe().filtros || []).some(x => x.nome === 'Minhas pessoais'));
     await f.evaluate(() => { App.f.origem = ''; App.f.q = ''; App.fSel = ''; render(); });
     const fid = await f.evaluate(() => pesDe().filtros[0].id);
