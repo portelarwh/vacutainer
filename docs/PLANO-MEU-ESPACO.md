@@ -112,3 +112,5 @@ Cada fase:
 As decisões 3 e 4 entram na fase 1, antes das demais, porque mudam o domínio compartilhado.
 
 **Feito (plataforma 1.8.115, ST-PRIO):** situações "em validação" e "suspensa" (abertas; a suspensa não conta como atrasada, a vencer nem pendência de prazo) e prioridade "crítica" (chave `critica`) em Iniciativas 1.3.0; a Reunião diária ordena crítica antes de alta; o Waste mostra a ação com prioridade crítica. Testes `status-prioridade` e `core.test.mjs` (ST-PRIO).
+
+**Feito (plataforma 1.8.116, fase 1 completa):** saúde da atividade (no prazo, em risco até 3 dias, atrasada, suspensa), peso opcional nas etapas do checklist (sem peso, etapas iguais; com peso em alguma, a sem peso vale 0; soma 0 → 0%), suporte com situação (necessário, solicitado, em atendimento, resolvido) e impacto, com histórico, próximos passos e comentário para o relatório (campos `proximosPassos`, `comentarioPublico`), aviso "sem atualização há 7 dias". Teste `meu-espaco-f1`.
