@@ -18,8 +18,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.waitForFunction(() => window.vacPagina && vacPagina.pronto(), null, { timeout: 60000 });
     const entrar = id => f.evaluate(i => { window.__eu0 = window.__eu0 || vacPessoa.eu; vacPessoa.eu = () => ({ id: i, nome: i ? vacPessoa.nome(i, '') : '' }); ir('eu'); }, id);   /* a demonstração fixa a pessoa; aqui ela troca */
 
-    await entrar('');
-    assert.match(await f.locator('#main').innerText(), /Entre com o seu ID/, 'sem login, pede para entrar');
+    await entrar('');   /* a primeira montagem da página pode voltar para Ações depois do ir('eu'): reabre até a Minha área aparecer */
+    await f.waitForFunction(() => { if (App.tab !== 'eu') ir('eu'); return /Entre com o seu ID/.test(document.querySelector('#main').innerText); }, null, { timeout: 30000, polling: 200 });
     console.log('ok sem login: a Minha área pede ID e senha');
 
     const r = await f.evaluate(() => {
