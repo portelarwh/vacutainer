@@ -15,7 +15,6 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/oee?tab=launch'; });
     const o = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle()).contentFrame(); await o.waitForFunction(() => window.vacPagina?.pronto());
-    const mostra = ps => o.evaluate(id => { const sec = document.getElementById('tl-' + id); if (sec) sec.classList.remove('tr-oculto'); }, ps);   // só a visão: a aba mostra um turno por vez
     const clica = (ps, sel) => o.evaluate(([id, s]) => { const sec = document.getElementById('tl-' + id); if (sec) sec.classList.remove('tr-oculto'); const b = document.querySelector(s); if (!b) throw new Error('não achei ' + s); b.click(); }, [ps, sel]);   // mostra e clica de uma vez: um redesenho no meio esconde o turno de novo
     const estado = () => o.evaluate(() => { const day = curDay(), ps = day.shifts.filter(p => !p.deleted).sort((a, b) => a.intervals[0].start - b.intervals[0].start)[0], res = Engine.computeDay(db(), day), sr = res.shifts.find(x => x.ps.id === ps.id);
       return { ps: ps.id, nome: ps.snap.name, extra: ps.intervals.filter(i => !i.deleted && i.kind === 'extra').map(i => U.range(i.start, i.end)), gross: sr.agg.grossMin, meta: Math.round(sr.agg.metaDec), cap: Math.round(sr.agg.cap), card: (document.querySelector(`[data-hxps="${ps.id}"]`) || {}).textContent || '' }; });
