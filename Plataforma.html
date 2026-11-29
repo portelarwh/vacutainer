@@ -5413,6 +5413,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.117',d:'2026-11-29',itens:[
+  ['novo','Iniciativas › Minha área: Meu dia (as atividades escolhidas para hoje e sugestões), caixa de entrada para anotar rápido e virar atividade, matriz urgente × importante e calendário do mês e da semana.'],
+  ['novo','Iniciativas › Ações: filtros salvos com nome, de cada pessoa.']]},
  {v:'1.8.116',d:'2026-11-29',itens:[
   ['novo','Iniciativas › Minha área: saúde de cada atividade (no prazo, em risco, atrasada, suspensa), aviso de sem atualização há 7 dias, suporte com situação (necessário, solicitado, em atendimento, resolvido) e impacto.'],
   ['novo','Ações: peso opcional nas etapas do checklist para o progresso, próximos passos e comentário para o relatório de status.']]},
@@ -34649,6 +34652,11 @@ nav .tabs .cnt{display:inline-block;min-width:18px;padding:0 var(--sp-4,4px);bor
 .ac.st-atrasada{background:color-mix(in srgb,var(--crit) 10%,var(--surface));border-left:4px solid var(--crit)}
 .ac .ef{font-size:11.5px}
 .prog-h{display:flex;gap:var(--sp-8,8px);align-items:center;flex-wrap:wrap}.prog-h .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+.matriz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-8,8px)}.mq{border:1px solid var(--line);border-radius:10px;padding:var(--sp-8,8px);min-width:0}.mq.crit{border-left:4px solid var(--crit)}.mq.warn{border-left:4px solid var(--warn)}.mq.ok{border-left:4px solid var(--ok)}
+.mqi{display:flex;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line);cursor:pointer}.mqi .mqt{flex:1;min-width:0;overflow-wrap:anywhere}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal .cd{border:1px solid var(--line);border-radius:6px;min-height:72px;padding:4px;font-size:12px;min-width:0;overflow:hidden}.cal .cd.fora{opacity:.45}.cal .cd.hj{outline:2px solid var(--accent)}
+.cal .ci{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:4px;padding:0 2px}.cal .ci:hover{background:var(--line)}.cal .ci.atr{color:var(--crit)}
+@media(max-width:600px){.matriz{grid-template-columns:1fr}.cal{grid-template-columns:1fr}.cal .cdh,.cal .cd.fora,.cal .cd.vazio{display:none}.cal .cd{min-height:0}}
 .quadro{display:grid;grid-template-columns:repeat(6,minmax(180px,1fr));gap:var(--sp-8,8px);overflow-x:auto;padding-bottom:var(--sp-4,4px)}
 .col{background:var(--surface-2);border-radius:var(--r);padding:var(--sp-8,8px);min-height:340px;transition:outline .1s}
 .col.alvo{outline:2px dashed var(--accent)}
@@ -34699,7 +34707,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.4.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.5.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34796,13 +34804,15 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
 /* ---------- base e operações ---------- */
 function vazio(){return{schema:'vac-iniciativas',schemaVersion:1,rev:0,revBy:'',revAt:'',revId:'',appVersion:APP_VERSION,acoes:[],eventos:[],kas:[],auditoria:[],exports:null}}
 function completar(D){const V=vazio();for(const k of Object.keys(V))if(D[k]==null)D[k]=V[k];return D}
-function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um objeto'];for(const k of['acoes','eventos','kas'])if(D[k]!=null&amp;&amp;!Array.isArray(D[k]))e.push(k+' não é lista');
+function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um objeto'];if(D.pessoal!=null&amp;&amp;(typeof D.pessoal!=='object'||Array.isArray(D.pessoal)))e.push('pessoal não é objeto');for(const k of['acoes','eventos','kas'])if(D[k]!=null&amp;&amp;!Array.isArray(D[k]))e.push(k+' não é lista');
  (D.acoes||[]).forEach((a,i)=>{if(!a.id)e.push('ação '+i+' sem id')});return e.slice(0,10)}
 /* operações (idempotentes; reaplicadas sobre a versão mais nova da base):
    {k:'nova',a}              cria a ação (se o id ainda não existe) e o evento de criação
    {k:'campos',ac,f,ev}      muda campos da ação; ev = evento do histórico {tipo,de,para,motivo} (status, responsável, prazo…)
    {k:'item',ac,lista,it}    inclui/substitui por id em checklist, comentarios ou evidencias
    {k:'kas',it}              inclui/substitui um KAS
+   {k:'pes',pid,…}           1.5.0 · bloco pessoal da pessoa pid (ID do cadastro): dia add/del (Meu dia), caixa add/del, matriz (flags
+                             urgente/importante; v null volta ao automático), filtro add/del. Só a própria pessoa vê; fora dos exports e da busca.
    Campos diferentes mudados em duas estações ao mesmo tempo ficam os dois; o mesmo campo fica com a última gravação, e as duas ficam no histórico. */
 function applyOp(D,op){
  const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...x})};
@@ -34810,6 +34820,14 @@ function applyOp(D,op){
  else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;for(const[k,v]of Object.entries(op.f))a[k]=v;a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
  else if(op.k==='imp'){const I=D.importacoes||(D.importacoes=[]);if(!I.some(x=>x.id===op.it.id))I.push(clone(op.it))}
+ else if(op.k==='pes'){if(!op.pid)return D;const P=D.pessoal||(D.pessoal={}),X=P[op.pid]||(P[op.pid]={});
+  if(op.dia==='dispensar')delete X.meuDiaAnt;   /* revisão do Codex (PR 213): a lista do dia anterior fica guardada até trazer ou dispensar */
+  else if(op.dia){if(X.meuDia&amp;&amp;X.meuDia.dia!==op.data&amp;&amp;X.meuDia.dia<op.data&amp;&amp;(X.meuDia.ids||[]).length)X.meuDiaAnt={dia:X.meuDia.dia,ids:[...X.meuDia.ids]};
+   const md=X.meuDia&amp;&amp;X.meuDia.dia===op.data?X.meuDia:{dia:op.data,ids:[]};if(op.dia==='add'&amp;&amp;!md.ids.includes(op.ac))md.ids.push(op.ac);if(op.dia==='del')md.ids=md.ids.filter(i=>i!==op.ac);X.meuDia=md}
+  if(op.caixa==='add'&amp;&amp;op.it&amp;&amp;!(X.caixa||[]).some(c=>c.id===op.it.id))(X.caixa||(X.caixa=[])).push(clone(op.it));if(op.caixa==='del')X.caixa=(X.caixa||[]).filter(c=>c.id!==op.itId);
+  if(op.matriz){const M=X.matriz||(X.matriz={});if(op.v)M[op.matriz]={urg:!!op.v.urg,imp:!!op.v.imp};else delete M[op.matriz]}
+  if(op.filtro==='add'&amp;&amp;op.it)X.filtros=(X.filtros||[]).filter(x=>x.id!==op.it.id).concat([clone(op.it)]);if(op.filtro==='del')X.filtros=(X.filtros||[]).filter(x=>x.id!==op.itId);
+  X.atualizadoEm=op.em}
  else if(op.k==='kas'){const K=D.kas||(D.kas=[]);const i=K.findIndex(x=>x.id===op.it.id);if(i>=0)K[i]={...K[i],...op.it,atualizadoEm:op.em};else K.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  return D}
 
@@ -34928,7 +34946,7 @@ function viewPrograma(){const p=progDe(App.tab);if(!p)return viewAcoes();const t
  return`<div class="card"><div class="prog-h">${p.cor?`<span class="sw" style="background:${esc(p.cor)}"></span>`:''}<h2 class="ttl" style="margin:0">${esc(p.nome||p.codigo)}</h2>${p.sigla?`<span class="pill">${esc(p.sigla)}</span>`:''}<span class="sp"></span><button class="b pri" id="pgNova">+ Ação</button><button class="b" data-importar="${esc(App.tab)}">Importar dados</button><a class="b sm" href="${esc(typeof vacPortalHref==='function'?vacPortalHref('cadastros/programas/'+encodeURIComponent(p.codigo)):'Portal.html')}" target="_blank" rel="noopener">Cadastro na Administração ↗</a></div>
  ${p.descricao?`<p class="small">${esc(p.descricao)}</p>`:''}<p class="small muted">Responsável: ${esc(p.responsavel||'—')} · ${L.filter(aberta).length} ação(ões) aberta(s) de ${L.length}.</p>
  <div class="cards" style="margin-top:10px">${L.map(cardHtml).join('')||'<div class="vz">Nenhuma ação deste programa ainda.</div>'}</div></div>`}
-const App={tab:'acoes',euPer:LS.get('inic.eu.per','semana'),vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
+const App={tab:'acoes',euPer:LS.get('inic.eu.per','semana'),euVis:LS.get('inic.eu.vis','painel'),euCal:null,fSel:'',vis:LS.get('inic.vis','quadro'),sel:null,f:{origem:'',resp:'',equip:'',q:'',ordem:'',fechadas:false},kasSel:null};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -34951,6 +34969,9 @@ const visivel=a=>(a.origem||{}).tipo!=='pessoal'||ehMeu(a);
    impacto, comentário para o relatório, próximos passos e "sem atualização há 7 dias". Tudo cálculo de tela ou campo opcional da ação.
    Peso: opcional no item do checklist. Sem nenhum peso, cada item vale igual (como antes); com algum peso, item sem peso vale 0.
    Soma dos pesos 0 → 0%. Concluída → 100%. O progresso digitado (0 a 100) continua valendo acima do checklist. */
+/* revisão do Codex (PR 213): data de um instante (ISO) no fuso da planta, a mesma régua de hoje() (vacHoje); concluir às 22:30 de domingo é domingo */
+const diaDe=iso=>{const s=String(iso||'');if(!s)return'';if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);if(isNaN(d))return s.slice(0,10);
+ try{const tz=typeof vacFuso==='function'?vacFuso():'';return new Intl.DateTimeFormat('en-CA',{timeZone:tz||undefined,year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}catch(e){const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}};
 const temPeso=i=>i.peso!=null&amp;&amp;i.peso!==''&amp;&amp;isFinite(+i.peso);
 const progCk=L=>{const algum=L.some(temPeso),w=i=>algum?(temPeso(i)?Math.max(0,+i.peso):0):1,tot=L.reduce((s,i)=>s+w(i),0);return tot>0?Math.round(L.filter(i=>i.feito).reduce((s,i)=>s+w(i),0)/tot*100):0};
 const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progresso!==''?+a.progresso:(a.checklist||[]).length?progCk(a.checklist):null;
@@ -34958,7 +34979,7 @@ const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progre
 const saudeA=a=>{if(!aberta(a))return null;if(a.status==='suspensa')return['suspensa','Suspensa','none'];if(!a.prazo)return['semprazo','Sem prazo',''];const h=hoje();
  if(a.prazo<h)return['atrasada','Atrasada','crit'];if(a.prazo<=addDias(h,3))return['risco','Em risco','warn'];return['noprazo','No prazo','ok']};
 const saudePill=a=>{const s=saudeA(a);return s&amp;&amp;!['atrasada','semprazo'].includes(s[0])?`<span class="pill ${s[2]}">${s[1]}</span>`:''};   /* atrasada e sem prazo já aparecem no texto do cartão */
-const diasSemAtu=a=>{const u=String(a.atualizadaEm||a.criadaEm||'').slice(0,10);return u?Math.round((Date.parse(hoje())-Date.parse(u))/864e5):null};
+const diasSemAtu=a=>{const u=diaDe(a.atualizadaEm||a.criadaEm);return u?Math.round((Date.parse(hoje())-Date.parse(u))/864e5):null};
 const parada7=a=>aberta(a)&amp;&amp;a.status!=='suspensa'&amp;&amp;(diasSemAtu(a)??0)>=7;
 const paradaPill=a=>parada7(a)?`<span class="pill warn">sem atualização há ${diasSemAtu(a)} d</span>`:'';
 /* suporte: necessário → solicitado → em atendimento → resolvido; o pedido antigo (sem estado) vale como solicitado. Resolvido sai do painel e
@@ -34972,7 +34993,7 @@ const temSup=a=>{const e=supEst(a.suporte);return!!e&amp;&amp;e!=='resolvido'};
 function periodoEu(){const h=hoje(),p=App.euPer||'semana';if(p==='mes')return{p,ini:h.slice(0,8)+'01',fim:h,nome:'mês'};
  if(p==='quinzena')return{p,ini:addDias(h,-13),fim:h,nome:'quinzena'};const wd=(new Date(h+'T12:00:00').getDay()+6)%7;return{p,ini:addDias(h,-wd),fim:h,nome:'semana'}}
 function dadosEu(id=euId()){const P=periodoEu(),h=hoje(),lim=addDias(h,14),A=Store.data.acoes.filter(a=>ehMeu(a,id));
- const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,10)>=P.ini&amp;&amp;String(a.concluidaEm||'').slice(0,10)<=P.fim);
+ const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;diaDe(a.concluidaEm)>=P.ini&amp;&amp;diaDe(a.concluidaEm)<=P.fim);
  const sup=ab.filter(temSup),sem7=ab.filter(parada7),atr=ab.filter(atrasada),prox=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=lim).sort((a,b)=>a.prazo.localeCompare(b.prazo));
  const andam=ab.filter(a=>a.status!=='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')),pg=ab.map(progDeA).filter(v=>v!=null);
  return{P,A,ab,conc,sup,sem7,atr,prox,andam,prog:pg.length?Math.round(pg.reduce((x,y)=>x+y,0)/pg.length):null}}
@@ -34983,25 +35004,61 @@ function cartaoEu(a){const p=progDeA(a),s=temSup(a)?a.suporte:null;
  return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${prPill(a)}${saudePill(a)}${paradaPill(a)}${s?`<span class="pill warn">suporte: ${esc(supNome(supEst(s)).toLowerCase())}</span>`:''}</div>
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(stNome(a.status))} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}</div>
  ${aberta(a)?`<div class="m" style="gap:6px;align-items:center"><label class="small">Progresso <select data-euprog="${esc(a.id)}">${['',0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}"${String(a.progresso??'')===String(v)?' selected':''}>${v===''?(p==null?'—':p+'% (auto)'):v+'%'}</option>`).join('')}</select></label>
+ <button class="b sm${meuDiaIds().includes(a.id)?' pri':''}" data-eudia="${esc(a.id)}" aria-pressed="${meuDiaIds().includes(a.id)}" title="Pôr ou tirar do Meu dia">☀ ${meuDiaIds().includes(a.id)?'No meu dia':'Meu dia'}</button>
  <button class="b sm${s?' crit':''}" data-eusup="${esc(a.id)}">${s?'Suporte: '+esc(s.de||supNome(supEst(s))):'Preciso de suporte'}</button></div>`:''}
  ${p!=null?`<div style="height:6px;border-radius:4px;background:var(--line,#dde3ea);overflow:hidden" aria-label="Progresso ${p}%"><span style="display:block;height:100%;width:${p}%;background:${p>=100?'var(--ok,#14804a)':'var(--accent,#0d5e9c)'}"></span></div>`:''}
  ${s?`<div class="m small">↳ ${esc(s.txt)} · ${esc(supNome(supEst(s)))}${s.impacto?' · impacto '+esc(impNome(s.impacto).toLowerCase()):''}${s.ate?' · até '+brc(s.ate):''}</div>`:''}
  ${a.proximosPassos&amp;&amp;aberta(a)?`<div class="m small">→ Próximo: ${esc(a.proximosPassos)}</div>`:''}</div>`}
+/* 1.5.0 · Meu espaço fase 2 (docs/PLANO-MEU-ESPACO.md): Meu dia, caixa de entrada, matriz urgente × importante, calendário (mês e
+   semana) e filtros salvos. Ficam no bloco pessoal da base (pessoal[<ID do cadastro>], aditivo): só a própria pessoa vê; não entra nos
+   exports, na busca, na ficha da ordem nem no pacote do celular. As atividades são as mesmas ações: mudar a situação vale em todas as visões. */
+const pesDe=(id=euId())=>((Store.data.pessoal||{})[id])||{};
+const meuDiaIds=()=>{const m=pesDe().meuDia;return m&amp;&amp;m.dia===hoje()?(m.ids||[]):[]};
+const matrizDe=a=>{const m=(pesDe().matriz||{})[a.id];if(m)return m;const s=saudeA(a);return{urg:!!s&amp;&amp;(s[0]==='atrasada'||s[0]==='risco'),imp:['critica','alta'].includes(a.prioridade),auto:true}};
+const novaAcaoId=()=>{const d=new Date(),p2=n=>String(n).padStart(2,'0');return`AC-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`};
+const mesMais=(ref,n)=>{const[y,m]=ref.split('-').map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,10)};
+const diaSem=d=>(new Date(d+'T12:00:00Z').getUTCDay()+6)%7;
+function euDia(D){const md=pesDe().meuDia,ids=meuDiaIds(),L=ids.map(i=>D.A.find(a=>a.id===i)).filter(Boolean),ab=L.filter(aberta),fe=L.filter(a=>!aberta(a));
+ const sug=D.ab.filter(a=>!ids.includes(a.id)&amp;&amp;(atrasada(a)||temSup(a)||(saudeA(a)||[])[0]==='risco'));
+ const ant=md&amp;&amp;md.dia!==hoje()?md:(pesDe().meuDiaAnt&amp;&amp;pesDe().meuDiaAnt.dia!==hoje()?pesDe().meuDiaAnt:null),antes=ant?(ant.ids||[]).filter(i=>!ids.includes(i)).map(i=>D.ab.find(a=>a.id===i)).filter(Boolean):[];
+ return`<div class="sec2"><h3>Meu dia · ${br(hoje())} <span class="pill">${ab.length}</span></h3>${antes.length?`<p class="small">${antes.length} atividade(s) do dia ${br(ant.dia)} continuam abertas. <button class="b sm" id="euTrazer">Trazer para hoje</button> <button class="b sm" id="euDispensa">Dispensar</button></p>`:''}
+  <div class="cards">${ab.map(cartaoEu).join('')||'<div class="vz">Escolha as atividades de hoje com ☀ Meu dia.</div>'}</div>${fe.length?`<h4>Feitas</h4><div class="cards">${fe.map(cartaoEu).join('')}</div>`:''}</div>
+  <div class="sec2"><h3>Sugestões para hoje <span class="pill">${sug.length}</span></h3><p class="small muted">Atrasadas, em risco ou esperando suporte.</p><div class="cards">${sug.map(cartaoEu).join('')||'<div class="vz">Nada atrasado, em risco ou esperando suporte.</div>'}</div></div>`}
+function euCaixa(){const C=pesDe().caixa||[];
+ return`<div class="sec2"><h3>Caixa de entrada <span class="pill">${C.length}</span></h3><p class="small muted">Anote rápido o que apareceu; depois transforme em atividade pessoal ou descarte. Só você vê.</p>
+  <div class="row"><input id="cxTxt" placeholder="O que apareceu? (Enter guarda)" style="flex:1;min-width:0" maxlength="160" aria-label="Nova anotação"><button class="b sm pri" id="cxAdd">Guardar</button></div>
+  <div class="tw"><table class="t">${C.map(c=>`<tr><td>${esc(c.txt)}</td><td class="small muted">${brh(c.em)}</td><td style="white-space:nowrap"><button class="b sm" data-cxvira="${esc(c.id)}">Virar atividade</button> <button class="b sm" data-cxdel="${esc(c.id)}">Descartar</button></td></tr>`).join('')||'<tr><td class="muted">Caixa vazia.</td></tr>'}</table></div></div>`}
+function euMatriz(D){const L=D.ab.map(a=>({a,m:matrizDe(a)}));
+ const Q=[['Urgente e importante','Fazer agora',m=>m.urg&amp;&amp;m.imp,'crit'],['Importante, não urgente','Planejar',m=>!m.urg&amp;&amp;m.imp,'ok'],['Urgente, não importante','Pedir ajuda ou combinar',m=>m.urg&amp;&amp;!m.imp,'warn'],['Nem urgente nem importante','Deixar para depois',m=>!m.urg&amp;&amp;!m.imp,'']];
+ return`<p class="small muted">Automático: urgente = atrasada ou vence em até 3 dias; importante = prioridade crítica ou alta. Ajuste cada atividade em U (urgente) e I (importante); ↺ volta ao automático. Só você vê.</p>
+  <div class="matriz">${Q.map(([t,s,f,c])=>{const X=L.filter(x=>f(x.m));return`<div class="mq ${c}"><h4>${t} <span class="pill">${X.length}</span></h4><div class="small muted">${s}</div>${X.map(x=>`<div class="mqi" data-ac="${esc(x.a.id)}"><span class="mqt">${esc(x.a.titulo)}</span><button class="b sm${x.m.urg?' pri':''}" data-mzu="${esc(x.a.id)}" aria-pressed="${!!x.m.urg}" title="Urgente">U</button><button class="b sm${x.m.imp?' pri':''}" data-mzi="${esc(x.a.id)}" aria-pressed="${!!x.m.imp}" title="Importante">I</button>${x.m.auto?'':`<button class="b sm" data-mzx="${esc(x.a.id)}" title="Voltar ao automático">↺</button>`}</div>`).join('')||'<div class="vz">—</div>'}</div>`}).join('')}</div>`}
+function euCal(D){const C=App.euCal||(App.euCal={modo:'mes',ref:hoje()}),h=hoje();let ini,fim,tit;
+ if(C.modo==='semana'){ini=addDias(C.ref,-diaSem(C.ref));fim=addDias(ini,6);tit=br(ini)+' a '+br(fim)}
+ else{const p=C.ref.slice(0,8)+'01',ult=addDias(mesMais(p,1),-1);ini=addDias(p,-diaSem(p));fim=addDias(ult,6-diaSem(ult));tit=new Date(p+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})}
+ const ev={},pon=(d,a,tp)=>{if(d&amp;&amp;d>=ini&amp;&amp;d<=fim)(ev[d]||(ev[d]=[])).push({a,tp})};
+ for(const a of D.A){if(aberta(a))pon(a.prazo,a,'prazo');if(a.status==='concluída')pon(diaDe(a.concluidaEm),a,'feita');if(temSup(a)&amp;&amp;a.suporte.ate)pon(a.suporte.ate,a,'suporte')}
+ const rot={prazo:'Prazo',feita:'✓',suporte:'Suporte'},dias=[];for(let d=ini;d<=fim;d=addDias(d,1))dias.push(d);
+ return`<div class="row barra"><b>${esc(tit.charAt(0).toUpperCase()+tit.slice(1))}</b><span class="sp"></span><span class="seg" role="group" aria-label="Calendário">${[['mes','Mês'],['semana','Semana']].map(([k,n])=>`<button class="b sm${C.modo===k?' pri':''}" data-calm="${k}" aria-pressed="${C.modo===k}">${n}</button>`).join('')}</span>
+  <span class="calnav" style="display:inline-flex;gap:4px;flex:0 0 auto"><button class="b sm" data-calnav="-1" aria-label="Anterior">‹</button><button class="b sm" data-calnav="0">Hoje</button><button class="b sm" data-calnav="1" aria-label="Próximo">›</button></span></div>
+  <div class="cal" role="grid" aria-label="Calendário das atividades">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(n=>`<div class="cdh small muted">${n}</div>`).join('')}${dias.map(d=>`<div class="cd${C.modo==='mes'&amp;&amp;d.slice(0,7)!==C.ref.slice(0,7)?' fora':''}${d===h?' hj':''}${(ev[d]||[]).length?'':' vazio'}" role="gridcell" data-dia="${d}"><div class="small muted">${d.slice(8)}/${d.slice(5,7)}</div>${(ev[d]||[]).map(x=>`<span class="ci ${x.tp==='prazo'&amp;&amp;atrasada(x.a)?'atr':''}" data-ac="${esc(x.a.id)}" title="${esc(rot[x.tp]+' · '+x.a.titulo)}">${esc(rot[x.tp])} ${esc(x.a.titulo)}</span>`).join('')}</div>`).join('')}</div>`}
 function viewEu(){const id=euId();
  if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" onclick="VacEntrar.abrir()">Entrar</button></div>`;
+ const vis=App.euVis||'painel',cxN=(pesDe().caixa||[]).length,dN=meuDiaIds().length;
+ const navEu=`<span class="seg" role="group" aria-label="Visão da Minha área" style="flex-wrap:wrap">${[['painel','Painel'],['dia','Meu dia'],['caixa','Caixa de entrada'],['matriz','Matriz'],['cal','Calendário']].map(([k,n])=>`<button class="b sm${vis===k?' pri':''}" data-euvis="${k}" aria-pressed="${vis===k}">${n}${k==='caixa'&amp;&amp;cxN?' ('+cxN+')':''}${k==='dia'&amp;&amp;dN?' ('+dN+')':''}</button>`).join('')}</span>`;
  const D=dadosEu(),P=D.P,eq=equipeEu(),nm=vacPessoa.nome(id,user()),sec=(tit,L,vz)=>`<div class="sec2"><h3>${tit} <span class="pill">${L.length}</span></h3><div class="cards">${L.map(cartaoEu).join('')||`<div class="vz">${vz}</div>`}</div></div>`;
  const kp=[['Abertas',D.ab.length,'',''],['Atrasadas',D.atr.length,'',D.atr.length?'crit':'ok'],['Concluídas na '+P.nome,D.conc.length,br(P.ini)+' a '+br(P.fim),'ok'],['Pedem suporte',D.sup.length,'',D.sup.length?'warn':''],['Sem atualização',D.sem7.length,'há 7 dias ou mais',D.sem7.length?'warn':''],['Progresso médio',D.prog==null?'—':D.prog+'%','das abertas','']];
  return`<div class="row barra"><h2 style="margin:0">Minha área · ${esc(nm)}</h2><span class="sp"></span>
   <span class="seg" role="group" aria-label="Período">${[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']].map(([k,n])=>`<button class="b sm${P.p===k?' pri':''}" data-euper="${k}" aria-pressed="${P.p===k}">${n}</button>`).join('')}</span>
   <button class="b sm pri" id="euNova">+ Atividade pessoal</button><button class="b sm" id="euOutlook">Copiar para o Outlook</button><button class="b sm" id="euPrint">Imprimir / PDF</button></div>
-  <div class="ik" role="list" aria-label="Minhas atividades">${kp.map(([l,v,s,c])=>`<div class="ik-c ${c}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(String(v))}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
+  <div class="row" style="margin:6px 0">${navEu}</div>
+  ${vis!=='painel'?({dia:euDia,caixa:euCaixa,matriz:euMatriz,cal:euCal}[vis]||euDia)(D):`<div class="ik" role="list" aria-label="Minhas atividades">${kp.map(([l,v,s,c])=>`<div class="ik-c ${c}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(String(v))}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
   <label class="small" style="display:block;margin:8px 0">Comentário do período (vai no relatório)<textarea id="euCom" rows="2" style="width:100%">${esc(LS.get('inic.eu.com.'+id,''))}&lt;/textarea></label>
   ${(()=>{/* cada atividade aparece uma vez, na seção mais importante: suporte › atrasada › em andamento › a fazer */const ja=new Set(),pega=L=>L.filter(a=>!ja.has(a.id)&amp;&amp;ja.add(a.id));
    const S1=pega(D.sup),S2=pega(D.atr),S3=pega(D.andam),S4=pega(D.ab.slice().sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')));
    return sec('Precisam de suporte',S1,'Nenhum pedido de suporte.')+sec('Atrasadas',S2,'Nada atrasado.')+sec('Em andamento',S3,'Nenhuma em andamento.')+sec('A fazer',S4,'Nada a fazer.')})()}
   ${sec('Concluídas na '+P.nome,D.conc,'Nenhuma concluída no período.')}
   ${eq?`<div class="sec2"><h3>Minha equipe${eq.area?' · '+esc(eq.area):''} <span class="pill">${eq.L.length}</span></h3>${eq.L.length?`<div class="tw"><table class="t"><tr><th>Pessoa</th><th>Abertas</th><th>Atrasadas</th><th>Suporte</th><th>Concluídas na ${P.nome}</th><th>Progresso médio</th></tr>${eq.L.map(x=>`<tr><td>${esc(x.u.nome)}</td><td>${x.d.ab.length}</td><td${x.d.atr.length?' class="atr"':''}>${x.d.atr.length}</td><td>${x.d.sup.length}</td><td>${x.d.conc.length}</td><td>${x.d.prog==null?'—':x.d.prog+'%'}</td></tr>`).join('')}</table></div>
-   ${eq.L.some(x=>x.d.sup.length)?`<p class="small"><b>Pedidos de suporte da equipe</b></p><ul class="small">${eq.L.flatMap(x=>x.d.sup.map(a=>`<li>${esc(x.u.nome)}: ${esc((a.origem||{}).tipo==='pessoal'?'atividade pessoal':a.titulo)} → ${esc(a.suporte.txt)}${a.suporte.de?' (de '+esc(a.suporte.de)+')':''}${a.suporte.ate?' · até '+brc(a.suporte.ate):''}</li>`)).join('')}</ul>`:''}`:'<div class="vz">Ninguém da equipe com atividades.</div>'}</div>`:''}`}
+   ${eq.L.some(x=>x.d.sup.length)?`<p class="small"><b>Pedidos de suporte da equipe</b></p><ul class="small">${eq.L.flatMap(x=>x.d.sup.map(a=>`<li>${esc(x.u.nome)}: ${esc((a.origem||{}).tipo==='pessoal'?'atividade pessoal':a.titulo)} → ${esc(a.suporte.txt)}${a.suporte.de?' (de '+esc(a.suporte.de)+')':''}${a.suporte.ate?' · até '+brc(a.suporte.ate):''}</li>`)).join('')}</ul>`:''}`:'<div class="vz">Ninguém da equipe com atividades.</div>'}</div>`:''}`}`}
 function docEu(){const id=euId(),D=dadosEu(),P=D.P,nm=vacPessoa.nome(id,user()),pc=v=>v==null?'—':v+'%',L=a=>a.prazo?br(a.prazo):'—';
  const tab=(titulo,cab,linhas,num=[])=>linhas.length?{tipo:'tabela',titulo,cab,linhas,num}:{tipo:'texto',titulo,texto:'Nada no período.'};
  return{titulo:'Status das atividades · '+nm,subtitulo:'Iniciativas · Minha área',periodo:br(P.ini)+' a '+br(P.fim),comentario:LS.get('inic.eu.com.'+id,''),arquivo:'status-atividades-'+P.fim,
@@ -35021,6 +35078,25 @@ function suporteEu(a){const s=a.suporte||{};
    Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null}},ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
 function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
+ $$('[data-euvis]').forEach(b=>b.onclick=()=>{App.euVis=b.dataset.euvis;LS.set('inic.eu.vis',App.euVis);render()});
+ /* clicar na atividade (fora dos botões) abre a ação com o detalhe */
+ $$('#main [data-ac]').forEach(el=>el.onclick=e=>{if(e.target.closest('button,select,input,textarea,label,a'))return;App.sel=el.dataset.ac;App.f.fechadas=true;ir('acoes')});
+ $$('[data-eudia]').forEach(b=>b.onclick=e=>{e.stopPropagation();const ac=b.dataset.eudia;Store.commit({k:'pes',pid:id,dia:meuDiaIds().includes(ac)?'del':'add',data:hoje(),ac});render()});
+ const antDe=()=>{const X=pesDe(),m=X.meuDia;return m&amp;&amp;m.dia!==hoje()?m:(X.meuDiaAnt&amp;&amp;X.meuDiaAnt.dia!==hoje()?X.meuDiaAnt:null)};
+ const tr=$('#euTrazer');if(tr)tr.onclick=()=>{const ids=[...((antDe()||{}).ids||[])];for(const ac of ids)if(Store.data.acoes.some(a=>a.id===ac&amp;&amp;aberta(a)))Store.commit({k:'pes',pid:id,dia:'add',data:hoje(),ac});Store.commit({k:'pes',pid:id,dia:'dispensar'});render()};
+ const dsp=$('#euDispensa');if(dsp)dsp.onclick=()=>{const m=pesDe().meuDia;if(m&amp;&amp;m.dia!==hoje())Store.commit({k:'pes',pid:id,dia:'del',data:hoje(),ac:'__nenhuma__'});Store.commit({k:'pes',pid:id,dia:'dispensar'});render()};
+ const cx=$('#cxTxt'),cxa=()=>{const t=cx.value.trim();if(!t)return;Store.commit({k:'pes',pid:id,caixa:'add',it:{id:uid('cx'),txt:t,em:new Date().toISOString()}});render();const n=$('#cxTxt');if(n)n.focus()};
+ if(cx){cx.onkeydown=e=>{if(e.key==='Enter')cxa()};$('#cxAdd').onclick=cxa}
+ $$('[data-cxdel]').forEach(b=>b.onclick=()=>{Store.commit({k:'pes',pid:id,caixa:'del',itId:b.dataset.cxdel});render()});
+ $$('[data-cxvira]').forEach(b=>b.onclick=()=>{const c=(pesDe().caixa||[]).find(x=>x.id===b.dataset.cxvira);if(!c)return;const agora=new Date().toISOString();
+  Store.commit({k:'nova',a:{id:novaAcaoId(),titulo:c.txt,descricao:'',status:'a fazer',prioridade:'media',responsavel:vacPessoa.nome(id,user()),responsavelId:id,apoios:[],apoiosIds:[],prazo:null,prazoOriginal:null,criadaEm:agora,criadaPor:user()||'',criadaPorId:id,origem:{tipo:'pessoal'},vinculos:[],checklist:[],comentarios:[],evidencias:[]}});
+  Store.commit({k:'pes',pid:id,caixa:'del',itId:c.id});toast('Atividade pessoal criada: '+c.txt);render()});
+ const mz=(ac,k)=>{const a=Store.data.acoes.find(x=>x.id===ac);if(!a)return;const m=matrizDe(a),v={urg:!!m.urg,imp:!!m.imp};v[k]=!v[k];Store.commit({k:'pes',pid:id,matriz:ac,v});render()};
+ $$('[data-mzu]').forEach(b=>b.onclick=e=>{e.stopPropagation();mz(b.dataset.mzu,'urg')});
+ $$('[data-mzi]').forEach(b=>b.onclick=e=>{e.stopPropagation();mz(b.dataset.mzi,'imp')});
+ $$('[data-mzx]').forEach(b=>b.onclick=e=>{e.stopPropagation();Store.commit({k:'pes',pid:id,matriz:b.dataset.mzx,v:null});render()});
+ $$('[data-calm]').forEach(b=>b.onclick=()=>{App.euCal.modo=b.dataset.calm;render()});
+ $$('[data-calnav]').forEach(b=>b.onclick=()=>{const C=App.euCal,n=+b.dataset.calnav;C.ref=n===0?hoje():C.modo==='semana'?addDias(C.ref,7*n):mesMais(C.ref,n);render()});
  const n=$('#euNova');if(n)n.onclick=()=>formAcao(null,{origem:{tipo:'pessoal'},responsavel:vacPessoa.nome(id,user()),responsavelId:id});
  const c=$('#euCom');if(c)c.oninput=()=>LS.set('inic.eu.com.'+id,c.value);
  $$('[data-euprog]').forEach(s=>s.onchange=()=>{const a=A(s.dataset.euprog);if(!a)return;const v=s.value===''?null:+s.value;Store.commit({k:'campos',ac:a.id,f:{progresso:v},ev:{tipo:'progresso',de:a.progresso??'',para:v??''}})});
@@ -35051,7 +35127,7 @@ function cardHtml(a){const ck=a.checklist||[],cf=ck.filter(i=>i.feito).length;
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?` (+${a.apoios.length})`:''} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}${ck.length?` · ☑ ${cf}/${ck.length}`:''}</div></div>`}
 function viewAcoes(){const L=filtradas(),u=user();let corpo='';
  const ate14=addDias(hoje(),-14);
- if(App.vis==='quadro'){corpo=`<div class="quadro">${STATUS.filter(s=>s[0]!=='cancelada').map(([s,n])=>{const C=L.filter(a=>a.status===s&amp;&amp;(s!=='concluída'||App.f.fechadas||String(a.concluidaEm||'').slice(0,10)>=ate14)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
+ if(App.vis==='quadro'){corpo=`<div class="quadro">${STATUS.filter(s=>s[0]!=='cancelada').map(([s,n])=>{const C=L.filter(a=>a.status===s&amp;&amp;(s!=='concluída'||App.f.fechadas||diaDe(a.concluidaEm)>=ate14)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
    return`<div class="col" data-col="${esc(s)}"><h3>${esc(n)} <span class="pill">${C.length}${s==='concluída'&amp;&amp;!App.f.fechadas?' · 14 d':''}</span></h3>${C.map(cardHtml).join('')||'<div class="vz">—</div>'}</div>`}).join('')}</div>`}
  else if(App.vis==='lista'){const S=L.slice().sort((a,b)=>(aberta(b)-aberta(a))||(a.prazo||'9999').localeCompare(b.prazo||'9999'));
   corpo=S.length?`<div class="tw"><table class="t"><tr><th>ID</th><th>Ação</th><th>Origem</th><th>Responsável</th><th>Prazo</th><th>Status</th><th>Prioridade</th><th>Vínculos</th></tr>${S.map(a=>`<tr class="clk${App.sel===a.id?' on':''}" data-ac="${esc(a.id)}"><td class="code">${esc(a.id)}</td><td>${esc(a.titulo)}</td><td><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span></td><td>${esc(nomeResp(a)||'—')}</td><td class="${atrasada(a)?'atr':''}">${br(a.prazo)}</td><td><span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span></td><td>${esc(prNome(a.prioridade))}</td><td>${vincHtml(a)}</td></tr>`).join('')}</table></div>`:'<div class="card empty">Nenhuma ação com esses filtros.</div>'}
@@ -35072,6 +35148,7 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
   <input id="fQ" placeholder="Buscar (texto, ordem, ID…)" value="${esc(App.f.q)}" style="min-width:180px">
   ${App.f.ordem?`<span class="pill" id="fOrdem">Ordem ${esc(App.f.ordem)} <button class="b sm" id="fOrdemX" title="Tirar o filtro da ordem" aria-label="Tirar o filtro da ordem">✕</button></span>`:''}
   <label class="small"><input type="checkbox" id="fFe"${App.f.fechadas?' checked':''}> concluídas e canceladas</label>
+  ${euId()?`<select id="fSalvos" title="Filtros salvos (só você vê)" aria-label="Filtros salvos"><option value="">Filtros salvos</option>${(pesDe().filtros||[]).map(x=>`<option value="${esc(x.id)}"${App.fSel===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select><button class="b sm" id="fSalvar" title="Guardar os filtros de agora com um nome">Salvar filtro</button>${App.fSel&amp;&amp;(pesDe().filtros||[]).some(x=>x.id===App.fSel)?'<button class="b sm" id="fApagar" title="Apagar o filtro escolhido">Apagar filtro</button>':''}`:''}
   </div>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${corpo}</div>${sel?`<aside class="card det" id="det">${detalheHtml(sel)}</aside>`:''}</div>`}
 
@@ -35235,7 +35312,11 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  {const ef=$('#efSel');if(ef)ef.onchange=()=>{const a=A(App.sel);if(!a)return;const v=ef.value||null;if((a.eficacia||null)===v)return;Store.commit({k:'campos',ac:a.id,f:{eficacia:v},ev:{tipo:'eficácia',de:a.eficacia||'',para:v||''}});toast('Eficácia/Confirmação de Processo: '+(v?efNome(v):'não avaliada'));render()}}
  $$('[data-vis]').forEach(b=>b.onclick=()=>{App.vis=b.dataset.vis;LS.set('inic.vis',App.vis);render()});
  const fo=$('#fOr');if(fo){fo.onchange=()=>{App.f.origem=fo.value;render()};$('#fRs').onchange=e=>{App.f.resp=e.target.value;render()};$('#fEq').onchange=e=>{App.f.equip=e.target.value;render()};
-  const q=$('#fQ');q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#fQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};$('#fFe').onchange=e=>{App.f.fechadas=e.target.checked;render()};const fx=$('#fOrdemX');if(fx)fx.onclick=()=>{App.f.ordem='';render()}}
+  const q=$('#fQ');q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#fQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};$('#fFe').onchange=e=>{App.f.fechadas=e.target.checked;render()};
+  const fs=$('#fSalvos');if(fs)fs.onchange=()=>{const x=(pesDe().filtros||[]).find(y=>y.id===fs.value);App.fSel=fs.value;if(x){App.f={...App.f,...x.f,ordem:''};if(x.vis)App.vis=x.vis}render()};
+  const fsv=$('#fSalvar');if(fsv)fsv.onclick=()=>janela({titulo:'Salvar filtro',ok:'Salvar',corpo:'<label>Nome do filtro<input id="fsNome" maxlength="60" style="width:100%"></label><p class="small muted">Guarda a origem, o responsável, o equipamento, a busca, "concluídas e canceladas" e a visão. Só você vê.</p>',
+   acao:bg=>{const nome=$('#fsNome',bg).value.trim();if(!nome){toast('Dê um nome ao filtro',1);return false}const it={id:uid('fs'),nome,vis:App.vis,f:{origem:App.f.origem,resp:App.f.resp,equip:App.f.equip,q:App.f.q,fechadas:!!App.f.fechadas}};Store.commit({k:'pes',pid:euId(),filtro:'add',it});App.fSel=it.id;toast('Filtro salvo: '+nome);render()}});
+  const fap=$('#fApagar');if(fap)fap.onclick=()=>{Store.commit({k:'pes',pid:euId(),filtro:'del',itId:App.fSel});App.fSel='';render()};const fx=$('#fOrdemX');if(fx)fx.onclick=()=>{App.f.ordem='';render()}}
  $$('[data-ac]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-vac-ordem],[data-vac-lote]'))return;App.sel=App.sel===el.dataset.ac?null:el.dataset.ac;render()});
  $$('.col').forEach(c=>{c.ondragover=e=>{e.preventDefault();c.classList.add('alvo')};c.ondragleave=()=>c.classList.remove('alvo');c.ondrop=e=>{e.preventDefault();c.classList.remove('alvo');const a=A(e.dataTransfer.getData('text/plain'));if(a)mudaStatus(a,c.dataset.col)}});
  $$('.ac[draggable]').forEach(x=>x.ondragstart=e=>e.dataTransfer.setData('text/plain',x.dataset.ac));
@@ -55666,9 +55747,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "1.4.0",
-      "sha256": "5be4a763176eaab9257ac90c0e8330c5fbc9b69ab84476011fbd3e3e7332a42f",
-      "bytes": 778161
+      "version": "1.5.0",
+      "sha256": "40266bbe56d77f164f58b038afa1b9218b017e4bd78b97112044dbf70f36cc72",
+      "bytes": 793422
     },
     {
       "id": "linha",
@@ -55688,14 +55769,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.112",
-      "sha256": "24db1e898ed5d3997498a111e52adb3ab9e528f114196ce69bf3f796f67d94e2",
-      "bytes": 1382022
+      "sha256": "313f898737b189e79dd746510884c8f2df0dae1c075ab7b9b25080c0a925b71e",
+      "bytes": 1382363
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a2d6f392054ea876725e3eb734875e886391f9f41deb1987fa764f6df59fc9f3",
+  "enginesSha256": "2de240be998719288bedb3d3cc21dace1d8c071b342ee27541359c74c70d025a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -55766,7 +55847,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.4.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.112"};
+const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.5.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.112"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -56368,7 +56449,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.116";
+const VERSION = "1.8.117";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
