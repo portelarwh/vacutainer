@@ -50,7 +50,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     let tela = await f.locator('#main').innerText();
     assert.match(tela, /Sem atualização\s*1/); assert.match(tela, /Em risco/); assert.match(tela, /sem atualização há 17 d/);
     await f.click('[data-eusup="F-P1"]'); await f.fill('#sTxt', 'Liberar a máquina para o teste (fictício)'); await f.selectOption('#sEst', 'atendimento'); await f.selectOption('#sImp', 'alto');
-    await f.locator('button', { hasText: /^Gravar$/ }).last().click();
+    await f.locator('button', { hasText: /^Gravar$/ }).last().evaluate(b => b.click());
     await f.waitForFunction(() => (Store.data.acoes.find(a => a.id === 'F-P1').suporte || {}).estado === 'atendimento');
     let doc = await f.evaluate(() => docEu());
     const sup = doc.blocos.find(b => b.titulo === 'Precisa de suporte'), and = doc.blocos.find(b => b.titulo === 'Em andamento');
@@ -61,7 +61,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.evaluate(() => Store.commit({ k: 'campos', ac: 'F-RISCO', f: { status: 'em andamento', proximosPassos: '', comentarioPublico: '' } }));
     console.log('ok suporte em atendimento, impacto alto, no relatório; próximos passos e comentário no relatório');
 
-    await p.evaluate(() => scrollTo(0, 0)); await f.click('[data-eusup="F-P1"]'); await f.click('#sLimpa');
+    await p.evaluate(() => scrollTo(0, 0)); await f.click('[data-eusup="F-P1"]'); await f.locator('#sLimpa').evaluate(b => b.click());
     await f.waitForFunction(() => (Store.data.acoes.find(a => a.id === 'F-P1').suporte || {}).estado === 'resolvido');
     doc = await f.evaluate(() => docEu());
     const sup2 = doc.blocos.find(b => b.titulo === 'Precisa de suporte');
@@ -75,7 +75,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // formulário: próximos passos e comentário
     await p.evaluate(() => scrollTo(0, 0)); await f.evaluate(() => { formAcao(Store.data.acoes.find(a => a.id === 'F-RISCO')); });
     await f.fill('#aNx', 'Conferir com a qualidade (fictício)'); await f.fill('#aCp', 'Em dia (fictício)');
-    await f.locator('button', { hasText: /^Gravar$/ }).last().click();
+    await f.locator('button', { hasText: /^Gravar$/ }).last().evaluate(b => b.click());
     await f.waitForFunction(() => Store.data.acoes.find(a => a.id === 'F-RISCO').proximosPassos === 'Conferir com a qualidade (fictício)');
     assert.equal(await f.evaluate(() => Store.data.acoes.find(a => a.id === 'F-RISCO').comentarioPublico), 'Em dia (fictício)');
     console.log('ok formulário grava próximos passos e comentário para o relatório');

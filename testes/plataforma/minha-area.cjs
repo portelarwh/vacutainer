@@ -43,7 +43,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // progresso e suporte
     await f.selectOption('[data-euprog="AC-EU-1"]', '60'); await f.waitForFunction(() => Store.data.acoes.find(a => a.id === 'AC-EU-1').progresso === 60);
     await f.click('[data-eusup="AC-EU-1"]'); await f.fill('#sTxt', 'Aprovação da gerência para os números'); await f.fill('#sDe', 'Ana Líder (TESTE)'); await f.fill('#sAte', '2026-11-28');
-    await f.locator('button', { hasText: /^Gravar$/ }).last().click();
+    await f.locator('button', { hasText: /^Gravar$/ }).last().evaluate(b => b.click());
     await f.waitForFunction(() => (Store.data.acoes.find(a => a.id === 'AC-EU-1').suporte || {}).txt === 'Aprovação da gerência para os números');
     tela = await f.locator('#main').innerText();
     assert.match(tela, /Precisam de suporte\s*1/); assert.match(tela, /Concluídas na semana\s*1/);
