@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await new Promise(r => srv.listen(0, '127.0.0.1', r));
     browser = await chromium.launch(require('./chromium.cjs')());
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
-    const page = await ctx.newPage(), erros = [];
+    const page = await ctx.newPage(), erros = []; await page.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));   /* dia útil fixo: no domingo o cenário não tem turno (29/11/2026) */
     page.on('pageerror', e => erros.push(e.message));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();

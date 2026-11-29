@@ -72,9 +72,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     console.log('ok a pessoal de outra pessoa fica fora da busca e não abre o detalhe nem por seleção');
     // homônimo: o nome da sessão não identifica a pessoa, o ID da sessão sim
     await f.evaluate(() => { window.__dt = vacPessoa.deTexto; vacPessoa.deTexto = t => ({ nome: t, id: '' }); ir('eu'); });   /* dois cadastros com o mesmo nome: o nome não resolve o ID */
-    await f.click('#euNova'); await f.fill('#aT', 'Atividade de homônimo (fictícia)');
+    await p.evaluate(() => scrollTo(0, 0)); await f.click('#euNova');   /* a janela abre no alto do módulo */ await f.fill('#aT', 'Atividade de homônimo (fictícia)');
     assert.equal(await f.inputValue('#aR'), 'Pessoa de demonstração');
-    await f.locator('button', { hasText: /^Criar ação$/ }).last().click();
+    await f.locator('button', { hasText: /^Criar ação$/ }).last().evaluate(b => b.click());   /* a janela pode passar da altura da tela; a página principal rola */
     const nv = await f.evaluate(() => { const a = Store.data.acoes.find(x => x.titulo === 'Atividade de homônimo (fictícia)'); return a && { id: a.responsavelId, tipo: a.origem.tipo, meu: ehMeu(a, '9001') }; });
     await f.evaluate(() => { vacPessoa.deTexto = window.__dt; });
     assert.deepEqual(nv, { id: '9001', tipo: 'pessoal', meu: true }, 'a atividade pessoal nova guarda o ID da sessão');

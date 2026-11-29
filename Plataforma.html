@@ -5413,6 +5413,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.116',d:'2026-11-29',itens:[
+  ['novo','Iniciativas › Minha área: saúde de cada atividade (no prazo, em risco, atrasada, suspensa), aviso de sem atualização há 7 dias, suporte com situação (necessário, solicitado, em atendimento, resolvido) e impacto.'],
+  ['novo','Ações: peso opcional nas etapas do checklist para o progresso, próximos passos e comentário para o relatório de status.']]},
  {v:'1.8.115',d:'2026-11-28',itens:[
   ['novo','Ações (Iniciativas e todos os programas): novas situações Em validação e Suspensa (a suspensa não conta como atrasada) e a prioridade Crítica, acima de Alta.']]},
  {v:'1.8.114',d:'2026-11-28',itens:[
@@ -34696,7 +34699,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.3.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"1.4.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34944,28 +34947,50 @@ function navHtml(){sincProgramas();const at=Store.data.acoes.filter(visivel).fil
 const euId=()=>vacPessoa.eu().id;
 const ehMeu=(a,id=euId())=>!!id&amp;&amp;(String(a.responsavelId||'')===String(id)||(a.apoiosIds||[]).map(String).includes(String(id)));
 const visivel=a=>(a.origem||{}).tipo!=='pessoal'||ehMeu(a);
-const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progresso!==''?+a.progresso:(a.checklist||[]).length?Math.round(a.checklist.filter(i=>i.feito).length/a.checklist.length*100):null;
+/* 1.4.0 · Meu espaço fase 1 (docs/PLANO-MEU-ESPACO.md): progresso por etapas com peso, saúde da atividade, suporte com estado e
+   impacto, comentário para o relatório, próximos passos e "sem atualização há 7 dias". Tudo cálculo de tela ou campo opcional da ação.
+   Peso: opcional no item do checklist. Sem nenhum peso, cada item vale igual (como antes); com algum peso, item sem peso vale 0.
+   Soma dos pesos 0 → 0%. Concluída → 100%. O progresso digitado (0 a 100) continua valendo acima do checklist. */
+const temPeso=i=>i.peso!=null&amp;&amp;i.peso!==''&amp;&amp;isFinite(+i.peso);
+const progCk=L=>{const algum=L.some(temPeso),w=i=>algum?(temPeso(i)?Math.max(0,+i.peso):0):1,tot=L.reduce((s,i)=>s+w(i),0);return tot>0?Math.round(L.filter(i=>i.feito).reduce((s,i)=>s+w(i),0)/tot*100):0};
+const progDeA=a=>a.status==='concluída'?100:a.progresso!=null&amp;&amp;a.progresso!==''?+a.progresso:(a.checklist||[]).length?progCk(a.checklist):null;
+/* saúde: no prazo; em risco (vence em até 3 dias); atrasada; sem prazo; suspensa (o prazo está parado) */
+const saudeA=a=>{if(!aberta(a))return null;if(a.status==='suspensa')return['suspensa','Suspensa','none'];if(!a.prazo)return['semprazo','Sem prazo',''];const h=hoje();
+ if(a.prazo<h)return['atrasada','Atrasada','crit'];if(a.prazo<=addDias(h,3))return['risco','Em risco','warn'];return['noprazo','No prazo','ok']};
+const saudePill=a=>{const s=saudeA(a);return s&amp;&amp;!['atrasada','semprazo'].includes(s[0])?`<span class="pill ${s[2]}">${s[1]}</span>`:''};   /* atrasada e sem prazo já aparecem no texto do cartão */
+const diasSemAtu=a=>{const u=String(a.atualizadaEm||a.criadaEm||'').slice(0,10);return u?Math.round((Date.parse(hoje())-Date.parse(u))/864e5):null};
+const parada7=a=>aberta(a)&amp;&amp;a.status!=='suspensa'&amp;&amp;(diasSemAtu(a)??0)>=7;
+const paradaPill=a=>parada7(a)?`<span class="pill warn">sem atualização há ${diasSemAtu(a)} d</span>`:'';
+/* suporte: necessário → solicitado → em atendimento → resolvido; o pedido antigo (sem estado) vale como solicitado. Resolvido sai do painel e
+   do relatório, mas fica na ação e no histórico. */
+const SUP_EST=[['necessario','Necessário'],['solicitado','Solicitado'],['atendimento','Em atendimento'],['resolvido','Resolvido']];
+const IMPACTO=[['baixo','Baixo'],['medio','Médio'],['alto','Alto']];
+const supEst=s=>s&amp;&amp;s.txt?(s.estado||'solicitado'):null;
+const supNome=e=>(SUP_EST.find(x=>x[0]===e)||[e,e||'—'])[1];
+const impNome=v=>(IMPACTO.find(x=>x[0]===v)||[v,'—'])[1];
+const temSup=a=>{const e=supEst(a.suporte);return!!e&amp;&amp;e!=='resolvido'};
 function periodoEu(){const h=hoje(),p=App.euPer||'semana';if(p==='mes')return{p,ini:h.slice(0,8)+'01',fim:h,nome:'mês'};
  if(p==='quinzena')return{p,ini:addDias(h,-13),fim:h,nome:'quinzena'};const wd=(new Date(h+'T12:00:00').getDay()+6)%7;return{p,ini:addDias(h,-wd),fim:h,nome:'semana'}}
 function dadosEu(id=euId()){const P=periodoEu(),h=hoje(),lim=addDias(h,14),A=Store.data.acoes.filter(a=>ehMeu(a,id));
  const ab=A.filter(aberta),conc=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,10)>=P.ini&amp;&amp;String(a.concluidaEm||'').slice(0,10)<=P.fim);
- const sup=ab.filter(a=>a.suporte&amp;&amp;a.suporte.txt),atr=ab.filter(atrasada),prox=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=lim).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+ const sup=ab.filter(temSup),sem7=ab.filter(parada7),atr=ab.filter(atrasada),prox=ab.filter(a=>a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=lim).sort((a,b)=>a.prazo.localeCompare(b.prazo));
  const andam=ab.filter(a=>a.status!=='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')),pg=ab.map(progDeA).filter(v=>v!=null);
- return{P,A,ab,conc,sup,atr,prox,andam,prog:pg.length?Math.round(pg.reduce((x,y)=>x+y,0)/pg.length):null}}
+ return{P,A,ab,conc,sup,sem7,atr,prox,andam,prog:pg.length?Math.round(pg.reduce((x,y)=>x+y,0)/pg.length):null}}
 function equipeEu(){const u=vacUsuario();if(!u||!['LIDER','ADMIN'].includes(String(u.perfil||'').toUpperCase()))return null;const c=vacCad();
  const L=((c&amp;&amp;c.usuarios)||[]).filter(x=>x.ativo!==false&amp;&amp;String(x.codigo)!==String(u.codigo)&amp;&amp;(!u.area||x.area===u.area));
  return{area:u.area||'',L:L.map(x=>({u:x,d:dadosEu(String(x.codigo))})).filter(x=>x.d.A.length)}}
-function cartaoEu(a){const p=progDeA(a),s=a.suporte&amp;&amp;a.suporte.txt?a.suporte:null;
- return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${prPill(a)}${s?'<span class="pill warn">precisa de suporte</span>':''}</div>
+function cartaoEu(a){const p=progDeA(a),s=temSup(a)?a.suporte:null;
+ return`<div class="ac ${stCard(a)}" data-ac="${esc(a.id)}"><div class="m"><span class="pill ${orCls((a.origem||{}).tipo)}">${esc(orNome((a.origem||{}).tipo))}</span>${prPill(a)}${saudePill(a)}${paradaPill(a)}${s?`<span class="pill warn">suporte: ${esc(supNome(supEst(s)).toLowerCase())}</span>`:''}</div>
  <div class="t">${esc(a.titulo)}</div><div class="m">${esc(stNome(a.status))} · ${a.status==='concluída'?'concluída '+brc(a.concluidaEm):atrasada(a)?`<span class="atr">atrasada ${Math.round((Date.parse(hoje())-Date.parse(a.prazo))/864e5)} d</span>`:a.prazo?'vence '+brc(a.prazo):'sem prazo'}</div>
  ${aberta(a)?`<div class="m" style="gap:6px;align-items:center"><label class="small">Progresso <select data-euprog="${esc(a.id)}">${['',0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}"${String(a.progresso??'')===String(v)?' selected':''}>${v===''?(p==null?'—':p+'% (auto)'):v+'%'}</option>`).join('')}</select></label>
- <button class="b sm${s?' crit':''}" data-eusup="${esc(a.id)}">${s?'Suporte: '+esc(s.de||'pedido'):'Preciso de suporte'}</button></div>`:''}
+ <button class="b sm${s?' crit':''}" data-eusup="${esc(a.id)}">${s?'Suporte: '+esc(s.de||supNome(supEst(s))):'Preciso de suporte'}</button></div>`:''}
  ${p!=null?`<div style="height:6px;border-radius:4px;background:var(--line,#dde3ea);overflow:hidden" aria-label="Progresso ${p}%"><span style="display:block;height:100%;width:${p}%;background:${p>=100?'var(--ok,#14804a)':'var(--accent,#0d5e9c)'}"></span></div>`:''}
- ${s?`<div class="m small">↳ ${esc(s.txt)}${s.ate?' · até '+brc(s.ate):''}</div>`:''}</div>`}
+ ${s?`<div class="m small">↳ ${esc(s.txt)} · ${esc(supNome(supEst(s)))}${s.impacto?' · impacto '+esc(impNome(s.impacto).toLowerCase()):''}${s.ate?' · até '+brc(s.ate):''}</div>`:''}
+ ${a.proximosPassos&amp;&amp;aberta(a)?`<div class="m small">→ Próximo: ${esc(a.proximosPassos)}</div>`:''}</div>`}
 function viewEu(){const id=euId();
  if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" onclick="VacEntrar.abrir()">Entrar</button></div>`;
  const D=dadosEu(),P=D.P,eq=equipeEu(),nm=vacPessoa.nome(id,user()),sec=(tit,L,vz)=>`<div class="sec2"><h3>${tit} <span class="pill">${L.length}</span></h3><div class="cards">${L.map(cartaoEu).join('')||`<div class="vz">${vz}</div>`}</div></div>`;
- const kp=[['Abertas',D.ab.length,'',''],['Atrasadas',D.atr.length,'',D.atr.length?'crit':'ok'],['Concluídas na '+P.nome,D.conc.length,br(P.ini)+' a '+br(P.fim),'ok'],['Pedem suporte',D.sup.length,'',D.sup.length?'warn':''],['Progresso médio',D.prog==null?'—':D.prog+'%','das abertas','']];
+ const kp=[['Abertas',D.ab.length,'',''],['Atrasadas',D.atr.length,'',D.atr.length?'crit':'ok'],['Concluídas na '+P.nome,D.conc.length,br(P.ini)+' a '+br(P.fim),'ok'],['Pedem suporte',D.sup.length,'',D.sup.length?'warn':''],['Sem atualização',D.sem7.length,'há 7 dias ou mais',D.sem7.length?'warn':''],['Progresso médio',D.prog==null?'—':D.prog+'%','das abertas','']];
  return`<div class="row barra"><h2 style="margin:0">Minha área · ${esc(nm)}</h2><span class="sp"></span>
   <span class="seg" role="group" aria-label="Período">${[['semana','Semana'],['quinzena','Quinzena'],['mes','Mês']].map(([k,n])=>`<button class="b sm${P.p===k?' pri':''}" data-euper="${k}" aria-pressed="${P.p===k}">${n}</button>`).join('')}</span>
   <button class="b sm pri" id="euNova">+ Atividade pessoal</button><button class="b sm" id="euOutlook">Copiar para o Outlook</button><button class="b sm" id="euPrint">Imprimir / PDF</button></div>
@@ -34981,17 +35006,19 @@ function docEu(){const id=euId(),D=dadosEu(),P=D.P,nm=vacPessoa.nome(id,user()),
  const tab=(titulo,cab,linhas,num=[])=>linhas.length?{tipo:'tabela',titulo,cab,linhas,num}:{tipo:'texto',titulo,texto:'Nada no período.'};
  return{titulo:'Status das atividades · '+nm,subtitulo:'Iniciativas · Minha área',periodo:br(P.ini)+' a '+br(P.fim),comentario:LS.get('inic.eu.com.'+id,''),arquivo:'status-atividades-'+P.fim,
   blocos:[{tipo:'kpis',itens:[['Concluídas na '+P.nome,String(D.conc.length),'','good'],['Abertas',String(D.ab.length),'',''],['Atrasadas',String(D.atr.length),'',D.atr.length?'bad':'good'],['Pedem suporte',String(D.sup.length),'',D.sup.length?'warn':''],['Progresso médio',pc(D.prog),'das abertas','']]},
-   tab('O que foi feito',['Atividade','Origem','Concluída em'],D.conc.map(a=>[a.titulo,orNome((a.origem||{}).tipo),br(a.concluidaEm)])),
-   tab('Em andamento',['Atividade','Progresso','Prazo','Status'],D.andam.map(a=>[a.titulo,pc(progDeA(a)),L(a),stNome(a.status)+(atrasada(a)?' · atrasada':'')]),[1]),
-   tab('Próximas atividades',['Atividade','Prazo','Status'],D.ab.filter(a=>a.status==='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).map(a=>[a.titulo,L(a),stNome(a.status)+(atrasada(a)?' · atrasada':'')])),
-   tab('Precisa de suporte',['Atividade','Suporte','De quem','Até'],D.sup.map(a=>[a.titulo,a.suporte.txt,a.suporte.de||'—',a.suporte.ate?br(a.suporte.ate):'—']))]}}
+   tab('O que foi feito',['Atividade','Origem','Concluída em','Resultado'],D.conc.map(a=>[a.titulo,orNome((a.origem||{}).tipo),br(a.concluidaEm),a.comentarioPublico||'—'])),
+   tab('Em andamento',['Atividade','Progresso','Prazo','Situação','Próximos passos'],D.andam.map(a=>[a.titulo,pc(progDeA(a)),L(a),stNome(a.status)+(saudeA(a)&amp;&amp;saudeA(a)[0]!=='noprazo'&amp;&amp;saudeA(a)[0]!=='semprazo'?' · '+saudeA(a)[1].toLowerCase():''),[a.proximosPassos,a.comentarioPublico].filter(Boolean).join(' · ')||'—']),[1]),
+   tab('Próximas atividades',['Atividade','Prazo','Status','Próximos passos'],D.ab.filter(a=>a.status==='a fazer').sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).map(a=>[a.titulo,L(a),stNome(a.status)+(atrasada(a)?' · atrasada':''),[a.proximosPassos,a.comentarioPublico].filter(Boolean).join(' · ')||'—'])),   /* revisão do Codex (PR 212): a fazer também leva os campos do relatório */
+   tab('Precisa de suporte',['Atividade','Suporte','Situação','Impacto','De quem','Até'],D.sup.map(a=>[a.titulo,a.suporte.txt,supNome(supEst(a.suporte)),a.suporte.impacto?impNome(a.suporte.impacto):'—',a.suporte.de||'—',a.suporte.ate?br(a.suporte.ate):'—']))]}}
 function suporteEu(a){const s=a.suporte||{};
  janela({titulo:'Preciso de suporte · '+a.titulo,ok:'Gravar',corpo:`<label>O que precisa<textarea id="sTxt" rows="3" style="width:100%">${esc(s.txt||'')}&lt;/textarea></label>
   <div class="g2"><label>De quem<input id="sDe" list="sPes" value="${esc(s.de||'')}"><datalist id="sPes">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label><label>Até quando<input id="sAte" type="date" value="${esc(s.ate||'')}"></label></div>
-  ${s.txt?'<p class="small"><button class="b sm" type="button" id="sLimpa">Suporte resolvido (tirar o pedido)</button></p>':''}`,
-  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{Store.commit({k:'campos',ac:a.id,f:{suporte:null},ev:{tipo:'suporte',de:s.txt||'',para:'resolvido'}});bg.remove();render()}},
+  <div class="g2"><label>Situação do suporte<select id="sEst">${SUP_EST.map(([v,n])=>`<option value="${v}"${(supEst(s)||'solicitado')===v?' selected':''}>${n}</option>`).join('')}</select></label><label>Impacto se não vier<select id="sImp">${IMPACTO.map(([v,n])=>`<option value="${v}"${(s.impacto||'medio')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
+  ${temSup(a)?'<p class="small"><button class="b sm" type="button" id="sLimpa">Suporte resolvido</button></p>':''}`,
+  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{Store.commit({k:'campos',ac:a.id,f:{suporte:{...s,estado:'resolvido',resolvidoEm:new Date().toISOString()}},ev:{tipo:'suporte',de:supNome(supEst(s)),para:'Resolvido: '+(s.txt||'')}});bg.remove();render()}},
   acao:bg=>{const txt=$('#sTxt',bg).value.trim();if(!txt){toast('Diga o que precisa',1);return false}const de=$('#sDe',bg).value.trim(),dp=vacPessoa.deTexto?vacPessoa.deTexto(de):{id:'',nome:de};
-   Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:new Date().toISOString()}},ev:{tipo:'suporte',de:s.txt||'',para:txt}});render()}})}
+   const est=$('#sEst',bg).value,imp=$('#sImp',bg).value,agora=new Date().toISOString();
+   Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null}},ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
 function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
  const n=$('#euNova');if(n)n.onclick=()=>formAcao(null,{origem:{tipo:'pessoal'},responsavel:vacPessoa.nome(id,user()),responsavelId:id});
@@ -35051,13 +35078,13 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
 function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>e.acao===a.id).sort((x,y)=>String(y.em).localeCompare(String(x.em))),o=a.origem||{},ab=aberta(a);
  const evTxt=e=>e.tipo==='criação'?`criada${o.tipo&amp;&amp;o.tipo!=='manual'?' a partir de '+esc(orNome(o.tipo)):''}${e.resp?' · responsável '+esc(e.resp):''}`:e.tipo==='status'?`${esc(stNome(e.de))} → <b>${esc(stNome(e.para))}</b>`:e.tipo==='responsável'?`transferida de ${esc(e.de||'(ninguém)')} para <b>${esc(e.para||'(ninguém)')}</b>`:e.tipo==='prazo'?`prazo ${br(e.de)} → <b>${br(e.para)}</b>`:e.tipo==='prioridade'?`prioridade ${esc(prNome(e.de))} → ${esc(prNome(e.para))}`:esc(e.tipo==='eficácia'?'Eficácia/Confirmação de Processo':e.tipo)+(e.para?': '+esc(e.para):'');
  const foto=o.foto&amp;&amp;Object.keys(o.foto).length?`<div class="small muted">Fotografia de ${brh(o.foto.em||a.criadaEm)}: ${Object.entries(o.foto).filter(([k])=>k!=='em').map(([k,v])=>`${esc(k)} ${esc(v)}`).join(' · ')}</div>`:'';
- return`<div class="row"><span class="pill ${orCls(o.tipo)}">${esc(orNome(o.tipo))}</span><span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span>${a.eficacia?`<span class="pill ${efCls(a.eficacia)}">Eficácia/Confirmação de Processo: ${esc(efNome(a.eficacia))}</span>`:''}${atrasada(a)?'<span class="pill crit">atrasada</span>':''}<span class="sp"></span><span class="code small muted">${esc(a.id)}</span><button class="b sm" data-fx title="Fechar o detalhe">✕</button></div>
- <h2 class="dt">${esc(a.titulo)}</h2>${a.descricao?`<p class="small">${esc(a.descricao)}</p>`:''}
+ return`<div class="row"><span class="pill ${orCls(o.tipo)}">${esc(orNome(o.tipo))}</span><span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span>${a.eficacia?`<span class="pill ${efCls(a.eficacia)}">Eficácia/Confirmação de Processo: ${esc(efNome(a.eficacia))}</span>`:''}${atrasada(a)?'<span class="pill crit">atrasada</span>':''}${saudePill(a)}${paradaPill(a)}<span class="sp"></span><span class="code small muted">${esc(a.id)}</span><button class="b sm" data-fx title="Fechar o detalhe">✕</button></div>
+ <h2 class="dt">${esc(a.titulo)}</h2>${a.descricao?`<p class="small">${esc(a.descricao)}</p>`:''}${a.proximosPassos?`<p class="small"><b>Próximos passos:</b> ${esc(a.proximosPassos)}</p>`:''}${a.comentarioPublico?`<p class="small"><b>Comentário para o relatório:</b> ${esc(a.comentarioPublico)}</p>`:''}${supEst(a.suporte)?`<p class="small"><b>Suporte (${esc(supNome(supEst(a.suporte)))}):</b> ${esc(a.suporte.txt)}${a.suporte.de?' · de '+esc(a.suporte.de):''}${a.suporte.impacto?' · impacto '+esc(impNome(a.suporte.impacto).toLowerCase()):''}${a.suporte.ate?' · até '+br(a.suporte.ate):''}</p>`:''}
  <div class="row btns">${ab?`${a.status!=='em andamento'?'<button class="b sm" data-st="em andamento">▶ Em andamento</button>':''}${a.status!=='aguardando'?'<button class="b sm" data-st="aguardando">⏸ Aguardando</button>':''}${a.status!=='em validação'?'<button class="b sm" data-st="em validação">◎ Em validação</button>':''}${a.status!=='suspensa'?'<button class="b sm" data-st="suspensa">⏹ Suspender</button>':''}<button class="b sm pri" data-st="concluída">✓ Concluir</button><button class="b sm" data-tr>Transferir</button><button class="b sm" data-pz>${a.prazo?'Adiar prazo':'Pôr prazo'}</button>`:'<button class="b sm" data-st="em andamento">Reabrir</button>'}<button class="b sm" data-ed>Editar</button>${ab?'<button class="b sm crit" data-st="cancelada">Cancelar</button>':''}</div>
  <div class="sec2"><h4>Origem e vínculos</h4><div class="small">${esc(orNome(o.tipo))}${o.resumo?' · '+esc(o.resumo):''}${vacLinkSeguro(o.link)?` · <a href="${esc(vacLinkSeguro(o.link))}">reconsultar ↗</a>`:''}</div>${foto}${MigWaste.legadoHtml(a)}${(a.vinculos||[]).length?`<div class="small" style="margin-top:4px">${(a.vinculos||[]).map(v=>`${esc(viNome(v.tipo))} ${v.tipo==='ordem'?`<a href="#" class="code" data-vac-ordem="${esc(v.cod)}">${esc(v.cod)}</a>`:v.tipo==='lote'?`<a href="#" class="code" data-vac-lote="${esc(v.cod)}">${esc(v.cod)}</a>`:`<span class="code">${esc(v.cod)}</span>`}`).join(' · ')}</div>`:''}</div>
  ${a.status==='concluída'?`<div class="sec2"><h4>Eficácia/Confirmação de Processo ${help('Depois de concluída, a ação fica em acompanhamento até confirmar se resolveu (eficaz) ou não (sem eficácia). Sem eficácia, abra uma nova ação.')}</h4><div class="row"><select id="efSel"><option value="">— não avaliada</option>${EFIC.map(([k,n])=>`<option value="${k}"${a.eficacia===k?' selected':''}>${n}</option>`).join('')}</select></div></div>`:''}
  <div class="sec2"><h4>Responsável e prazo</h4><div class="small">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?' · apoio '+esc(nomesApoio(a).join(', ')):''} · prioridade ${esc(prNome(a.prioridade))}<br>Prazo ${a.prazoOriginal&amp;&amp;a.prazoOriginal!==a.prazo?`original ${br(a.prazoOriginal)} · atual <b>${br(a.prazo)}</b> (adiado ${ev.filter(e=>e.tipo==='prazo').length}×)`:br(a.prazo)}${a.concluidaEm?' · concluída '+br(a.concluidaEm):''}</div></div>
- <div class="sec2"><h4>Checklist</h4><div class="ck">${(a.checklist||[]).map(i=>`<label><input type="checkbox" data-ck="${esc(i.id)}"${i.feito?' checked':''}> ${esc(i.txt)}</label>`).join('')}</div><div class="row"><input id="ckNovo" placeholder="Novo item" style="flex:1"><button class="b sm" id="ckAdd">+</button></div></div>
+ <div class="sec2"><h4>Checklist ${help('Peso (opcional): quanto cada etapa vale no progresso. Sem peso, as etapas valem igual; com peso em alguma, a etapa sem peso vale 0.')}${(a.checklist||[]).length?` <span class="small muted">progresso ${progCk(a.checklist)}%</span>`:''}</h4><div class="ck">${(a.checklist||[]).map(i=>`<div class="row" style="gap:6px;align-items:center"><label style="flex:1"><input type="checkbox" data-ck="${esc(i.id)}"${i.feito?' checked':''}> ${esc(i.txt)}</label><input type="number" min="0" step="1" data-ckpeso="${esc(i.id)}" value="${temPeso(i)?esc(i.peso):''}" placeholder="peso" aria-label="Peso de ${esc(i.txt)}" style="width:70px"></div>`).join('')}</div><div class="row"><input id="ckNovo" placeholder="Novo item" style="flex:1"><button class="b sm" id="ckAdd">+</button></div></div>
  <div class="sec2"><h4>Tempo (dias corridos) ${help('Calculado pelo histórico: quanto tempo a ação ficou em cada situação e com cada responsável (só enquanto aberta). Dias corridos, sem desconto de fim de semana; dias úteis e prazos por prioridade ficam para depois.')}</h4><div class="small">${T.porRs.length?T.porRs.map(([r,d])=>`com ${esc(r)} ${dias(d)}`).join(' → '):'—'}<br>${Object.entries(T.porSt).filter(([s])=>ABERTOS.includes(s)).map(([s,d])=>`${esc(stNome(s))} ${dias(d)}`).join(' · ')}${T.aberto!=null?` · aberta no total ${dias(T.aberto)}`:''}</div></div>
  <div class="sec2"><h4>Comentários</h4>${(a.comentarios||[]).map(c=>`<div class="small"><span class="muted">${brh(c.em)} ${esc(c.por||'')}</span> ${esc(c.txt)}</div>`).join('')}<div class="row"><input id="coNovo" placeholder="Comentar" style="flex:1"><button class="b sm" id="coAdd">Enviar</button></div></div>
  <div class="sec2"><h4>Evidências ${help('Link para a foto, o documento ou a pasta onde está a evidência (a página não guarda arquivos).')}</h4>${(a.evidencias||[]).map(x=>`<div class="small">${vacLinkSeguro(x.url)?`<a href="${esc(vacLinkSeguro(x.url))}" target="_blank" rel="noopener">${esc(x.txt||x.url)}</a>`:esc(x.txt||x.url)} <span class="muted">${brh(x.em)} ${esc(x.por||'')}</span></div>`).join('')}<div class="row"><input id="evUrl" placeholder="Link ou caminho" style="flex:1"><input id="evTxt" placeholder="Descrição" style="flex:1"><button class="b sm" id="evAdd">+</button></div></div>
@@ -35087,6 +35114,8 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.
   ${o.tipo!=='manual'?`<div class="small muted" style="margin-bottom:8px">Origem: <b>${esc(orNome(o.tipo))}</b>${o.resumo?' · '+esc(o.resumo):''}${vacLinkSeguro(o.link)?` · <a href="${esc(vacLinkSeguro(o.link))}" target="_blank" rel="noopener">ver na origem ↗</a>`:''}</div>`:''}
   <div class="fgrid"><label class="wf">O que fazer *<input id="aT" value="${esc(a.titulo)}" maxlength="160"></label>
   <label class="wf">Detalhe<textarea id="aD">${esc(a.descricao||'')}&lt;/textarea></label>
+  <label class="w2">Próximos passos<textarea id="aNx" rows="2">${esc(a.proximosPassos||'')}&lt;/textarea></label>
+  <label class="w2"><span>Comentário para o relatório ${help('Vai no relatório de status da Minha área (Outlook e PDF). Escreva só o que pode ser compartilhado.')}</span><textarea id="aCp" rows="2">${esc(a.comentarioPublico||'')}&lt;/textarea></label>
   <label><span>Responsável ${help("Quem conduz a ação. Pode ficar vazio: aparece em \"Sem responsável\" em Pendências e ações da Visão da linha.")}</span><input id="aR" list="dlP" value="${esc(nomeResp(a))}"></label>
   <label><span>Apoio ${help('Outras pessoas que ajudam (separadas por vírgula). A ação aparece em "Minhas" para elas também.')}</span><input id="aA" list="dlP" value="${esc(nomesApoio(a).join(', '))}"></label>
   <label>Prioridade<select id="aP">${PRIO.map(([v,n])=>`<option value="${v}"${a.prioridade===v?' selected':''}>${n}</option>`).join('')}</select></label>
@@ -35101,14 +35130,15 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{titulo:p.titulo||'',descricao:p.
    const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean);const vs=[];for(const[tp,id]of[['ordem','vOr'],['equipamento','vEq'],['codigo','vCo'],['lote','vLo']]){const el=$('#'+id,bg);for(const c of el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):lista(el.value))vs.push({tipo:tp,cod:c})}
    for(const v of(a.vinculos||[]))if(!['ordem','equipamento','codigo','lote'].includes(v.tipo))vs.push(v);
    const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:(p.responsavelId?{responsavel:p.responsavel,responsavelId:p.responsavelId}:null));   /* ATV-PES: o responsável sugerido com ID (a sessão) fica com o ID se não for trocado */
-   if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};
+   const Nx=$('#aNx',bg).value.trim(),Cp=$('#aCp',bg).value.trim();
+   if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};if(Nx!==(a0.proximosPassos||''))f.proximosPassos=Nx;if(Cp!==(a0.comentarioPublico||''))f.comentarioPublico=Cp;
     const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;Store.commit({k:'campos',ac:a0.id,f,ev:{tipo:'edição',para:''}});
     if(Pr!==a0.prioridade)Store.commit({k:'campos',ac:a0.id,f:{prioridade:Pr},ev:{tipo:'prioridade',de:a0.prioridade,para:Pr}});
     if(!mesmaR)Store.commit({k:'campos',ac:a0.id,f:{responsavel:PC.responsavel,responsavelId:PC.responsavelId},ev:{tipo:'responsável',de:nomeResp(a0),deId:vacPessoa.id(a0.responsavel,a0.responsavelId),para:PC.responsavel,paraId:PC.responsavelId}});return}
    const d=new Date(),p2=n=>String(n).padStart(2,'0'),id=`AC-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
    const Z=$('#aZ',bg).value||null,O=$('#aO',bg).value;
    const nova={id,titulo:t,descricao:$('#aD',bg).value.trim(),status:'a fazer',prioridade:Pr,responsavel:PC.responsavel,responsavelId:PC.responsavelId,apoios:PC.apoios,apoiosIds:PC.apoiosIds,prazo:Z,prazoOriginal:Z,criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,
-    origem:{...(o.tipo===O?o:{}),tipo:O},vinculos:vs,checklist:(p.checklist||[]).map(x=>({id:uid('c'),txt:x,feito:false})),comentarios:[],evidencias:[]};
+    origem:{...(o.tipo===O?o:{}),tipo:O},vinculos:vs,checklist:(p.checklist||[]).map(x=>({id:uid('c'),txt:x,feito:false})),comentarios:[],evidencias:[],...(Nx?{proximosPassos:Nx}:{}),...(Cp?{comentarioPublico:Cp}:{})};
    Store.commit({k:'nova',a:nova});App.sel=id;App.tab='acoes';toast('Ação criada: '+id);render()},
   aoAbrir:bg=>{bg.querySelectorAll('[data-ir-acao]').forEach(x=>x.onclick=e=>{e.preventDefault();bg.remove();App.sel=x.dataset.irAcao;ir('acoes')})}})}
 
@@ -35212,6 +35242,7 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  const a=App.sel&amp;&amp;$('#det')&amp;&amp;A(App.sel);if(a){$$('#det [data-st]').forEach(b=>b.onclick=()=>mudaStatus(a,b.dataset.st));const q=s=>$('#det '+s);
   q('[data-fx]').onclick=()=>{App.sel=null;render()};const tr=q('[data-tr]');if(tr)tr.onclick=()=>transferir(a);const pz=q('[data-pz]');if(pz)pz.onclick=()=>adiar(a);q('[data-ed]').onclick=()=>formAcao(a);
   $$('#det [data-ck]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ck);Store.commit({k:'item',ac:a.id,lista:'checklist',it:{...it,feito:c.checked,por:user(),em:new Date().toISOString()}})});
+  $$('#det [data-ckpeso]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ckpeso);if(!it)return;const v=c.value===''?null:Math.max(0,+c.value);if(v!==null&amp;&amp;!isFinite(v))return;if((temPeso(it)?+it.peso:null)===v)return;Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:it.id,peso:v}})});
   const ad=()=>{const i=$('#ckNovo'),t=i.value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:uid('c'),txt:t,feito:false}})};q('#ckAdd').onclick=ad;$('#ckNovo').onkeydown=e=>{if(e.key==='Enter')ad()};
   const co=()=>{const t=$('#coNovo').value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'comentarios',it:{id:uid('m'),txt:t,em:new Date().toISOString(),por:user()||''}})};q('#coAdd').onclick=co;$('#coNovo').onkeydown=e=>{if(e.key==='Enter')co()};
   q('#evAdd').onclick=()=>{const u=$('#evUrl').value.trim(),t=$('#evTxt').value.trim();if(u||t)Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),url:u,txt:t,em:new Date().toISOString(),por:user()||''}})}}
@@ -55635,9 +55666,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "1.3.0",
-      "sha256": "b23dd99e2194122152102562f8053aab5d1b53d2e57fac004b94551f7aa654cc",
-      "bytes": 772365
+      "version": "1.4.0",
+      "sha256": "5be4a763176eaab9257ac90c0e8330c5fbc9b69ab84476011fbd3e3e7332a42f",
+      "bytes": 778161
     },
     {
       "id": "linha",
@@ -55657,14 +55688,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.112",
-      "sha256": "02be1ee71a7e6c0b2dbe94d7b132d133d03b9c5997f0af9393eef09508c9fcc8",
-      "bytes": 1381608
+      "sha256": "24db1e898ed5d3997498a111e52adb3ab9e528f114196ce69bf3f796f67d94e2",
+      "bytes": 1382022
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9253a584869171f19c7f28dbfde504d7f9ccb849a17b6ae4d1b7ff7dee828fe5",
+  "enginesSha256": "a2d6f392054ea876725e3eb734875e886391f9f41deb1987fa764f6df59fc9f3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -55735,7 +55766,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.3.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.112"};
+const VERSOES = {"oee":"2.6.51","perdas":"1.12.23","gel":"2.54","paradas":"1.2.23","equip":"1.0.23","inic":"1.4.0","linha":"1.7.2","projetos":"0.1.16","portal":"1.9.112"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -56337,7 +56368,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.115";
+const VERSION = "1.8.116";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
