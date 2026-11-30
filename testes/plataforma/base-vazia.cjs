@@ -57,7 +57,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       await ctx.close(); }
     // 3) os leitores das outras páginas tratam 0 bytes como ausente
     const leitor = {
-      oee: async () => { for (let i = 0; i < 60; i++) { if (/não tem o arquivo oee-vacutainer-base\.json/.test(document.body.innerText)) return 'ausente'; if (Store.S && Store.S.backend) { const r = await Store.S.backend.read(); return r === null ? 'ausente' : 'lido'; } await new Promise(r => setTimeout(r, 500)); } return 'sem resposta'; },   /* pasta sem a base: a Produção pergunta "Criar base nesta pasta?" */
+      oee: async () => { for (let i = 0; i < 120; i++) { if (/não tem o arquivo oee-vacutainer-base\.json/.test(document.body.innerText)) return 'ausente'; if (Store.S && Store.S.backend) { const r = await Store.S.backend.read(); return r === null ? 'ausente' : 'lido'; } await new Promise(r => setTimeout(r, 500)); } return 'sem resposta'; },   /* pasta sem a base: a Produção pergunta "Criar base nesta pasta?"; até 60 s (a CI do PR 220 passou dos 30 s) */
       paradas: async () => { const r = await Store.readJSON(PAGE.baseFile); return r === null ? 'ausente' : 'lido'; },
       perdas: async () => { try { await readRemote(); return 'lido'; } catch (e) { return vacNaoAchou(e) ? 'ausente' : 'erro:' + e.message; } },
       gel: async () => { const r = await fsReadBase(); return r === null ? 'ausente' : 'lido'; },
