@@ -19,8 +19,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       await f.locator(`[data-eq="${alvo}"]`).scrollIntoViewIfNeeded(); await f.click(`[data-eq="${alvo}"]`); await f.waitForTimeout(600);
       const r = await f.evaluate(() => ({ eq: App.eq, top: document.querySelector('.ficha').getBoundingClientRect().top, titulo: document.querySelector('.ficha h2, .ficha h3').textContent }));
       const topo = (await (await fr.elementHandle()).boundingBox()).y + r.top;
+      const barra = await p.evaluate(() => { const tb = document.querySelector('.topbar'); return tb && /sticky|fixed/.test(getComputedStyle(tb).position) ? tb.getBoundingClientRect().bottom : 0; });   /* revisão do Codex (PR 221): abaixo da barra fixa do topo */
       assert.ok(r.eq === alvo && r.titulo.includes(alvo), `${w}px: ficha do equipamento clicado (${alvo}): ` + JSON.stringify(r));
-      assert.ok(topo >= 0 && topo < h * 0.6, `${w}px: topo da ficha na tela (${Math.round(topo)} px de ${h})`);
+      assert.ok(topo >= barra && topo < h * 0.6, `${w}px: topo da ficha na tela, abaixo da barra do topo (${Math.round(topo)} px; barra até ${Math.round(barra)} px; tela ${h})`);
       assert.deepEqual(erros, [], 'sem erro de JavaScript');
       console.log(`ok ${w} px: clique em ${alvo} mostra a ficha dele na tela (topo a ${Math.round(topo)} px)`);
       await ctx.close();

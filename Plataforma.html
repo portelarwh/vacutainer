@@ -34898,9 +34898,11 @@ function falhas(eq){const P=Ext.par;if(!P)return null;const h=hoje(),L=(P.evento
 /* 3.1.1 · EQ-FICHA (relato do responsável, 30/11/2026): ao clicar num equipamento mais abaixo na lista (ou no celular, com a ficha abaixo da
    lista), a ficha trocava fora da área visível e parecia que nada abria. Depois de trocar, leva o topo da ficha para a tela quando ele não está
    à vista (a página roda dentro da plataforma: o scrollIntoView rola também a janela de fora). */
-function eqMostraFicha(){const fi=document.querySelector('.ficha');if(!fi)return;let top=fi.getBoundingClientRect().top,alt=innerHeight;
- try{if(window.frameElement){const fr=window.frameElement.getBoundingClientRect();top+=fr.top;alt=window.parent.innerHeight}}catch(e){}
- if(top<0||top>alt*0.6)fi.scrollIntoView({block:'start'})}
+/* revisão do Codex (PR 221): desconta a barra fixa do topo da plataforma (.topbar, sticky), na conferência e na rolagem */
+function eqMostraFicha(){const fi=document.querySelector('.ficha');if(!fi)return;let top=fi.getBoundingClientRect().top,alt=innerHeight,hdr=0,W=window;
+ try{if(window.frameElement){const fr=window.frameElement.getBoundingClientRect();top+=fr.top;W=window.parent;alt=W.innerHeight;
+   const tb=W.document.querySelector('.topbar');if(tb&amp;&amp;/sticky|fixed/.test(W.getComputedStyle(tb).position))hdr=Math.max(0,tb.getBoundingClientRect().bottom)}}catch(e){}
+ if(top<hdr||top>alt*0.6)W.scrollBy(0,top-hdr-8)}
 function viewEquip(){const E=eqs(),q=norm(App.f.q);if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
  const lista=`<div class="card lista"><input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q)).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length;return`<div class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</div>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
  if(!e)return`<div class="lay2">${lista}<div class="card"><p>Os equipamentos vêm do cadastro da Administração (Administração › Equipamentos). <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir na Administração ↗</a></p></div></div>`;
@@ -56412,8 +56414,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.0.1",
-      "sha256": "5e45895f618d984aa9c6438393c84f330309a8e11fcf6e2ac9f4477d4b61e115",
-      "bytes": 752020
+      "sha256": "d515b44ca4cf3384365d3bdacebc97d04dc03a07450a4b9264fe46d8106ce79b",
+      "bytes": 752315
     },
     {
       "id": "inic",
@@ -56447,7 +56449,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "488684300c40df565cb0192303aee583551de6794ad4ece86b0d875a639d39cd",
+  "enginesSha256": "0dfc60ca69cd6af0f716eecc87461e539f6391a1f553a53f655436fe733a6c43",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
