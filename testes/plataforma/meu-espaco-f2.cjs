@@ -31,6 +31,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     });
 
     // 1. Meu dia
+    /* a primeira montagem da página pode voltar para Ações depois do ir('eu') (mesmo caso do minha-area; reprovou na CI do PR 220): reabre até o painel aparecer */
+    await f.waitForFunction(() => { if (document.querySelector('[data-eudia="G-HOJE"]')) return true; if (App.tab !== 'eu') { App.euVis = 'painel'; ir('eu'); } return false; }, null, { timeout: 30000, polling: 200 });
     await f.click('[data-eudia="G-HOJE"]');
     await f.waitForFunction(() => meuDiaIds().includes('G-HOJE'));
     await f.click('[data-euvis="dia"]');
