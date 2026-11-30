@@ -5423,6 +5423,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'1.8.126',d:'2026-11-30',itens:[
+  ['correcao','Gestão de Gel e Waste numa pasta nova: base com o arquivo vazio (0 bytes) não deixa mais a plataforma em "Erro a conferir"; conta como base ainda não criada, como já valia dentro das páginas.']]},
  {v:'1.8.125',d:'2026-11-30',itens:[
   ['novo','Produção › Plano do mês › Simulação do plano: sugere a ordem dos catálogos com menor tempo de troca, divide em lotes, monta o cronograma com startup e mostra término, folga e trocas. Tempos padrão da Administração e média medida nas paradas de troca, lado a lado. Nada é gravado.']]},
  {v:'1.8.124',d:'2026-11-30',itens:[
@@ -56274,14 +56276,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "1.9.114",
-      "sha256": "2743bec4f55eb05835d6ec0ed531b91fe639f4f9dcbf10c849d06f16f2ee709c",
-      "bytes": 1391500
+      "sha256": "2f841b1232063af6be02164bb6c65f7bcd9ed66d0d151d721ac23b37f463fcff",
+      "bytes": 1391754
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ea6808e3dd9668d51cf56f5de64d807eba39d55f91625c04d8783c71f3ec71fd",
+  "enginesSha256": "aa21e87e1f7055aa12b56a262e584bbbbc0eb739f048188dc4b26b31cf945926",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -56954,7 +56956,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "1.8.125";
+const VERSION = "1.8.126";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -58435,7 +58437,11 @@ async function readSources(root) {
   const sources = await Promise.all(Object.entries(FILES).filter(([id]) => id !== "projetos").map(async ([key, file]) => {
     const id = key;
     try {
-      return sourceFrom(id, JSON.parse(await lerTextoComPrazo(dir, file)));
+      /* 1.8.126 · BASE-VAZIA na casca (30/11/2026): base com 0 bytes conta como ausente, como nas páginas (1.8.122) e no cadastro (E02);
+         antes o chip da casca ficava em "Erro a conferir" com o Gel e o Waste numa pasta nova */
+      const texto = await lerTextoComPrazo(dir, file);
+      if (texto === "") throw new DOMException(file + " vazio (0 bytes)", "NotFoundError");
+      return sourceFrom(id, JSON.parse(texto));
     } catch (e) {
       return { id, state: e.name === "NotFoundError" ? "ausente" : "erro", message: e.name === "NotFoundError" ? "Base n\xE3o encontrada." : String(e.message) };
     }

@@ -1,4 +1,4 @@
-// Plataforma 1.8.122 · BASE-VAZIA (pedido do responsável, 30/11/2026): numa pasta nova, a base de uma página com exatamente 0 bytes (gravação
+// Plataforma 1.8.122/1.8.126 · BASE-VAZIA (pedido do responsável, 30/11/2026): numa pasta nova, a base de uma página com exatamente 0 bytes (gravação
 // interrompida ao criar o arquivo) conta como ausente, como o cadastro (E02): a página não diz "não consegui ler" e a primeira gravação cria a
 // base no lugar do arquivo vazio. Conteúdo inválido continua erro (não é apagado). Pasta fictícia em OPFS, dados fictícios.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), generate = require('./generate-fixtures.cjs');
@@ -64,13 +64,16 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       portal: async () => { try { await Store.readRemote(); return 'lido'; } catch (e) { return vacNaoAchou(e) ? 'ausente' : 'erro:' + e.message; } }
     };
     for (const alvo of ['oee', 'paradas', 'perdas', 'gel', 'portal']) {
-      const { ctx, f, arquivo } = await abrir(alvo, '');
+      const { ctx, p, f, arquivo } = await abrir(alvo, '');
       await f.waitForFunction(alvo === 'oee' ? () => typeof Store !== 'undefined' && Store.S && Store.S.backend : alvo === 'paradas' ? () => typeof Store !== 'undefined' && Store.readJSON && Store.dir : alvo === 'perdas' ? () => typeof ST !== 'undefined' && ST.dir : alvo === 'gel' ? () => typeof FS !== 'undefined' && FS.base : () => typeof Store !== 'undefined' && Store.dir, null, { timeout: 60000 }).catch(() => {});
       let r = await f.evaluate(leitor[alvo]).catch(e => 'falhou: ' + e.message);
       if (r === 'lido') { const a = await arquivo(); try { if (a.size > 0 && JSON.parse(a.txt).schemaVersion) r = 'criada'; } catch (e) { } }   /* a página já criou a base no lugar do arquivo vazio */
       assert.ok(['ausente', 'criada'].includes(r), alvo + ': base com 0 bytes conta como ausente (ou já foi criada): ' + r);
       const t0 = (await f.locator('body').innerText()).replace(/\s+/g, ' ');
       assert.doesNotMatch(t0, /Unexpected end of JSON input|JSON inválido/, alvo + ': sem erro de JSON na tela');
+      /* 1.8.126 · a casca também conta 0 bytes como ausente: o chip de situação não fica em "Erro a conferir" (relato do Gel e do Waste) */
+      const casca = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+      assert.doesNotMatch(casca, /Erro a conferir/, alvo + ': a casca não marca erro pela base vazia');
       console.log(`ok ${alvo}: base com 0 bytes conta como ausente (${r})`);
       await ctx.close();
     }
