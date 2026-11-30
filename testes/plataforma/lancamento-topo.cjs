@@ -26,8 +26,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const { ctx, page, f, erros } = await abrir();
     /* abas: ordem e rótulos da imagem; a primeira (Visão geral) abre por padrão */
     const abas = await page.evaluate(() => [...document.querySelectorAll('.module-tabs button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('.tab-selo').forEach(x => x.remove()); return [b.dataset.tabId, c.textContent.trim()]; }));
-    assert.deepEqual(abas.map(a => a[1]), ['Visão geral', 'Lançamento', 'Pendências', 'Paradas', 'Resultados', 'Plano do mês', 'Relatórios', 'Equipamentos', 'Config.', 'Ordens e lotes', 'SQDCP']);
-    assert.deepEqual(abas.map(a => a[0]), ['overview', 'launch', 'pend', 'stops', 'history', 'plan', 'reports', 'equip', 'config', 'ordens', 'sqdcp'], 'as rotas não mudam');
+    assert.deepEqual(abas.map(a => a[1]), ['Visão geral', 'Lançamento', 'Pendências', 'Paradas', 'Setup', 'Resultados', 'Plano do mês', 'Relatórios', 'Equipamentos', 'Config.', 'Ordens e lotes', 'SQDCP']);
+    assert.deepEqual(abas.map(a => a[0]), ['overview', 'launch', 'pend', 'stops', 'setup', 'history', 'plan', 'reports', 'equip', 'config', 'ordens', 'sqdcp'], 'as rotas não mudam');
     await page.waitForFunction(() => document.querySelector('.module-tabs button.active')?.dataset.tabId === 'overview', null, { timeout: 6000 });
     console.log('ok abas: ordem e rótulos da imagem, rotas iguais; abre em Visão geral');
     /* cabeçalho: chip de situação (Demonstração) que abre o mesmo painel; Trocar pasta fora da Demonstração; ? e Atualizar */

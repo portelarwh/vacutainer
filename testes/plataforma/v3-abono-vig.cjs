@@ -16,9 +16,10 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.ok(vs > 0);
     const html0 = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'), 'utf8');
     const mapa = JSON.parse(html0.match(/\{"oee":"[^}]+\}/)[0]);
-    assert.ok(Object.values(mapa).every(v => v === '3.0.0') && Object.keys(mapa).length >= 9, 'todos os módulos em 3.0.0: ' + JSON.stringify(mapa));
-    assert.match(html0, /const VERSION = "3\.0\.0"/, 'plataforma 3.0.0');
-    console.log('ok versão única 3.0.0 na plataforma e nos ' + Object.keys(mapa).length + ' módulos');
+    /* a partir de 3.0.0 cada módulo evolui pelo seu número (ex.: Produção 3.1.0 com a aba Setup): todos começam em 3 */
+    assert.ok(Object.values(mapa).every(v => /^3\.\d+\.\d+$/.test(v)) && Object.keys(mapa).length >= 9, 'todos os módulos a partir de 3.0.0: ' + JSON.stringify(mapa));
+    assert.match(html0, /const VERSION = "3\.\d+\.\d+"/, 'plataforma 3.x');
+    console.log('ok versão 3.x na plataforma e nos ' + Object.keys(mapa).length + ' módulos');
 
     // 2. abono com a última caixa do servidor
     const f = await (await p.locator('iframe[title="Módulo Produção"]').elementHandle({ timeout: 60000 })).contentFrame();
