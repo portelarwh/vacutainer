@@ -1,0 +1,32 @@
+# Simulação do plano na Produção (SIM-PLANO)
+
+Origem: o documento "SIMULADOR DE PRODUÇÃO" do responsável (Google Drive, 30/11/2026), um HTML avulso que sequencia os SKUs do mês, divide em lotes e monta o cronograma com trocas e startup. Decisões do responsável (30/11/2026):
+
+1. **Incorporar à Produção**: uma visão "Simulação" dentro de Plano do mês. Não há base nova: a simulação roda em memória a partir do cadastro, dos turnos, do calendário e do plano.
+2. **Tempos de troca e startup**: o padrão vem do cadastro da Administração (com vigência). Ao lado aparece a média medida nas paradas de troca lançadas (TRC, TRL, 3HD, com catálogo anterior e seguinte), para comparar e recalibrar.
+3. **Eficiência**: o tempo de produção usa velocidade × performance (sem as paradas planejadas). As trocas e o startup são somados à parte. Assim as perdas não são contadas duas vezes, como acontecia no avulso, que usava a meta de OEE da família.
+
+## O que o avulso tinha e como fica
+
+| Avulso | Plataforma |
+|---|---|
+| SKU com família, tubo, tampa, rolha, velocidade, lote mín./máx. no localStorage | Catálogo da Administração: família, formato e PPH nominal já existem; entram **tampa**, **rolha** (texto) e **caixas por lote (mínimo)** na vigência. O máximo é o "Caixas por lote" de hoje. |
+| Tempos de troca digitados na tela | Cadastro novo **Tempos de troca (plano)**, com vigência: tipo (sem troca de componente, tampa ou rolha, tampa e rolha, tubo, família, lote, startup), família de origem e de destino (opcionais) e minutos. |
+| Dia de 06:00 a 23:13, segunda a sexta | Turnos vigentes de cada data, menos as pausas que descontam; dias disponíveis do plano (exceções, dias extras e a jornada 5x2 de 1.8.123). |
+| Startup só na segunda-feira | Startup no primeiro dia de trabalho depois de um dia sem turno (segunda, ou terça depois de feriado). |
+| Performance por família digitada | Performance realizada da família nos últimos 3 meses (editável na simulação). |
+| Busca de todas as ordens (trava com 12 SKUs ou mais) | Programação dinâmica exata até 14 catálogos; acima disso, agrupamento por família e melhoria 2-opt. |
+| Campo `delay` sem uso | Coberto pelo tipo "família" (ex.: EDTA → SST com o enchimento de 3 h). |
+| JSON e CSV | CSV do cronograma; nada é gravado na base. |
+
+## Fases
+
+- **Fase 1 · cadastro (Administração)**: campos do catálogo, cadastro Tempos de troca (plano), validação, importação em tabela e cenário fictício.
+- **Fase 2 · Simulação (Produção)**: motor puro (transição, sequência, lotes, cronograma), visão em Plano do mês, comparação padrão × medido, alertas e CSV.
+- **Fase 3 · ligações**: avaliar a ordem do PCP colada (sem otimizar) e mandar a programação para o Gel (Programação e simulador).
+
+## Contratos
+
+- A Administração é a única dona do cadastro. O tipo novo é aditivo; nenhuma vigência gravada muda.
+- O cálculo de OEE, turnos e paradas não muda. O "OEE estimado" da simulação (tempo ideal ÷ tempo programado) é só da simulação e não entra nos resultados.
+- Dados de teste e cenário fictícios.

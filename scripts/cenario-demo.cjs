@@ -70,6 +70,17 @@ async function COMPLEMENTO([mod, id, desloc]) {
       for (const p of cad.perfis) if (!p.assuntos) { const s = DEFAULT_PERFIS.find(x => x.codigo === p.codigo); p.assuntos = s ? JSON.parse(JSON.stringify(s.assuntos)) : Object.fromEntries(ADM_ASSUNTOS.map(a => [a.id, 'ver'])); }
       notas.push('perfis com os assuntos explícitos');
     }
+    // SIM-PLANO (1.8.124, docs/PLANO-SIMULADOR.md): tampa, rolha e lote mínimo dos catálogos e os tempos de troca do plano, fictícios
+    if (!cad.trocasPlano) {
+      const comp = { '360060': ['Dourada', 'Vermelha'], '360051': ['Vermelha', 'Vermelha'], '360056': ['Lavanda', 'Cinza'] };
+      for (const c of cad.catalogos || []) { const k = comp[c.codigo]; if (!k) continue; c.tampa = k[0]; c.rolha = k[1]; for (const v of c.vigencias || []) if (v.caixasLoteMin == null) v.caixasLoteMin = 800; }
+      const V = m => [{ de: '2025-01-01', ate: null, minutos: m }], T = (codigo, nome, tipo, deFamilia, paraFamilia, m) => ({ codigo, nome, tipo, deFamilia, paraFamilia, ativo: true, vigencias: V(m) });
+      cad.trocasPlano = [T('TR-COMP0', 'Só etiqueta, lote e parâmetros (fictício)', 'comp0', null, null, 20), T('TR-COMP1', 'Tampa ou rolha (fictício)', 'comp1', null, null, 40),
+        T('TR-COMP2', 'Tampa e rolha (fictício)', 'comp2', null, null, 60), T('TR-TUBO', 'Formato do tubo (fictício)', 'tubo', null, null, 30),
+        T('TR-PARA-SST', 'Entrada em SST com o enchimento de 3 h (fictício)', 'familia', null, 'SST', 270), T('TR-SST-EDTA', 'SST para EDTA (fictício)', 'familia', 'SST', 'EDTA', 60),
+        T('TR-LOTE', 'Troca de lote (fictício)', 'lote', null, null, 20), T('ST-EDTA', 'Startup EDTA (fictício)', 'startup', null, 'EDTA', 30), T('ST-SST', 'Startup SST (fictício)', 'startup', null, 'SST', 90)];
+      notas.push('tempos de troca do plano, tampa, rolha e lote mínimo (fictícios)');
+    }
     if (!notas.length) return '';
     gravar(cad); return 'cadastro: ' + notas.join('; ');
   }
