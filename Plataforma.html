@@ -19212,7 +19212,8 @@ const SimPlano = (() => {
   function transicao(R, a, b, usar) {
     if (!a || !b || a.code === b.code) return { min: 0, tipo: null, regra: null, label: 'Continuidade' };
     const m = r => r ? (usar &amp;&amp; usar[r.code] != null ? usar[r.code] : r.min) : null;
-    if (a.fam !== b.fam) { const r = acha(R, 'familia', a.fam, b.fam); if (r) return { min: m(r), tipo: 'familia', regra: r, label: `${a.fam || '?'} → ${b.fam || '?'}` }; }
+    /* revisão do Codex (PR 220): família diferente é sempre troca de família; sem regra, avisa (não cai na regra de tampa e rolha) */
+    if (a.fam !== b.fam) { const r = acha(R, 'familia', a.fam, b.fam), lab = `${a.fam || '?'} → ${b.fam || '?'}`; return r ? { min: m(r), tipo: 'familia', regra: r, label: lab } : { min: 0, tipo: 'familia', regra: null, label: lab + ' (sem tempo cadastrado)', semTempo: true }; }
     const sabe = a.tampa &amp;&amp; b.tampa &amp;&amp; a.rolha &amp;&amp; b.rolha, cap = sabe &amp;&amp; a.tampa !== b.tampa, rol = sabe &amp;&amp; a.rolha !== b.rolha, tubo = !!(a.formato &amp;&amp; b.formato &amp;&amp; a.formato !== b.formato);
     const tc = cap &amp;&amp; rol ? 'comp2' : cap || rol ? 'comp1' : 'comp0', rc = acha(R, tc, a.fam, b.fam), rt = tubo ? acha(R, 'tubo', a.fam, b.fam) : null;
     const mc = m(rc), mt = m(rt);
@@ -19272,21 +19273,21 @@ const SimPlano = (() => {
     function gasta(min, semStartup) {
       while (min > 1e-9) {
         if (jd >= J.length) { excesso += min; return; }
-        if (!semStartup) startup();
+        if (!semStartup) { startup(); if (jd >= J.length) { excesso += min; return; } }   /* revisão do Codex (PR 220): o startup pode ter usado o resto do calendário */
         const s = J[jd].segs[sg]; if (pos < s[0]) pos = s[0];
         const livre = s[1] - pos; if (livre <= 1e-9) { if (++sg >= J[jd].segs.length) { jd++; sg = 0; if (jd < J.length) pos = J[jd].segs[0][0]; } else pos = J[jd].segs[sg][0]; continue; }
         const u = Math.min(min, livre); pos += u; min -= u;
       }
     }
     const linhas = [], trocas = []; let prev = ini, lotesTroca = 0, loteMin = 0, catMin = 0, prodMin = 0, idealMin = 0;
-    const rLote = () => { const r = acha(R, 'lote', '', ''); return r ? { r, m: opt.usar &amp;&amp; opt.usar[r.code] != null ? opt.usar[r.code] : r.min } : { r: null, m: 0 }; };
+    const rLote = f => { const r = acha(R, 'lote', f, f); return r ? { r, m: opt.usar &amp;&amp; opt.usar[r.code] != null ? opt.usar[r.code] : r.min } : { r: null, m: 0 }; };
     for (const x of seq) {
       fam = x.fam; startup();
       const tr = transicao(R, prev, x, opt.usar); let evento = prev ? (tr.min ? `${tr.label} (${dur(tr.min)})` : 'Continuidade') : 'Início do mês';
       if (prev &amp;&amp; prev.code !== x.code) { trocas.push({ de: prev.code, para: x.code, ...tr }); catMin += tr.min || 0; if (tr.min) gasta(tr.min); }
       const L = lotes(x); x.lotes = L; const ef = x.perf > 0 ? x.perf : 1;
       L.arr.forEach((q, k) => {
-        if (k > 0) { const { m } = rLote(); lotesTroca++; loteMin += m; if (m) gasta(m); evento = `Troca de lote (${dur(m)})`; }
+        if (k > 0) { const { m } = rLote(x.fam); lotesTroca++; loteMin += m; if (m) gasta(m); evento = `Troca de lote (${dur(m)})`; }
         const ini0 = agora(), mins = x.pph ? q / (x.pph * ef) * 60 : 0; prodMin += mins; idealMin += x.pph ? q / x.pph * 60 : 0;
         gasta(mins); linhas.push({ n: linhas.length + 1, code: x.code, fam: x.fam, qty: q, ini: ini0, fim: agora(), mins, evento, fora: !ini0 || !agora() });
         evento = 'Continuidade';
@@ -19303,7 +19304,7 @@ const SimPlano = (() => {
     const cod = id => (Engine.byId(db.catalogs, id) || {}).code;
     for (const e of ev) {
       const k = e.code &amp;&amp; e.code.code; if (!['TRC', '3HD', 'TRL'].includes(k) || !(e.minutes > 0)) continue;
-      if (k === 'TRL') { const r = acha(R, 'lote', '', ''); if (r) (por[r.code] = por[r.code] || []).push(e.minutes); continue; }
+      if (k === 'TRL') { const c = Engine.byId(db.catalogs, e.catalogId), f = c ? ((db.families || []).find(x => x.id === c.familyId) || {}).code || '' : '', r = acha(R, 'lote', f, f); if (r) (por[r.code] = por[r.code] || []).push(e.minutes); continue; }   /* revisão do Codex (PR 220): regra de lote da família */
       const a = cod(e.ev.prevCatalogId), b = cod(e.ev.nextCatalogId); if (!a || !b || a === b) continue;
       const key = e.day.date + '|' + a + '|' + b; pares[key] = pares[key] || { a, b, data: e.day.date, min: 0 }; pares[key].min += e.minutes;
     }
@@ -56217,8 +56218,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "2.6.54",
-      "sha256": "28e0264beae471cd07b9cebd78cec64caa13a3400bd8f75a17ccb05df738ac74",
-      "bytes": 2436380
+      "sha256": "79ae544270746e791a6eb21e5187c5a3b198639ceffc645eeb4b3839aa4394c8",
+      "bytes": 2436952
     },
     {
       "id": "perdas",
@@ -56280,7 +56281,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a4b181e13baa5f6a06da17b7267d0282ddf7a9192b2c9142dd9598e3be8573d5",
+  "enginesSha256": "ea6808e3dd9668d51cf56f5de64d807eba39d55f91625c04d8783c71f3ec71fd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

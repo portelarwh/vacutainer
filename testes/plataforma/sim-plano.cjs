@@ -48,6 +48,12 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       out.big = { term: big.S.termino, ex: big.S.excesso > 0, al: big.alertas.some(a => /não cabe no mês/.test(a)) };
       out.medido = SimPlano.medido(d, C, R, '2026-11-27', PLAN_LINE);
       out.semGravar = JSON.stringify(d).includes('pl_sim');
+      // revisão do Codex (PR 220): família sem regra avisa; regra de lote da família vale; startup que passa do calendário não quebra
+      const Rsf = R.filter(x => x.tipo !== 'familia'), fs = SimPlano.transicao(Rsf, K['360056'], K['360060']); out.famSem = [fs.tipo, fs.min, !!fs.semTempo];
+      const C2 = JSON.parse(JSON.stringify(C)); C2.trocasPlano.push({ codigo: 'TR-LOTE-SST', nome: 'Lote SST (fictício)', tipo: 'lote', deFamilia: 'SST', paraFamilia: 'SST', ativo: true, vigencias: [{ de: '2025-01-01', ate: null, minutos: 15 }] });
+      out.loteSst = SimPlano.simular(d, C2, plan, { itens: [{ code: '360060', qty: 1700000, on: true }], perf: { SST: 0.8 }, prev: '', fim: '', modo: 'auto', usar: {} }).S.loteMin;
+      const Jc = [{ date: '2026-12-01', segs: [[360, 420]], startup: false }, { date: '2026-12-02', segs: [[360, 420]], startup: true }], x1 = { ...K['360060'], qty: K['360060'].pph * 100 / 60, perf: 1 };
+      try { const S1 = SimPlano.cronograma(Jc, [x1], R, null, { usar: {} }); out.stCap = [S1.termino, S1.excesso > 0]; } catch (e) { out.stCap = 'quebrou: ' + e.message; }
       return out;
     });
     assert.deepEqual(r.tr, [['familia', 270], ['familia', 60], ['comp1', 40], [null, 0]], 'EDTA→SST 270 (família), SST→EDTA 60, SST 13x100→13x75 com tampa diferente 40, continuidade 0');
@@ -60,6 +66,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(r.primeiro, 2, 'dezembro/26 começa na terça (dia 1)');
     assert.ok(!r.alertas.some(a => /não cabe/.test(a)), 'sem alerta de capacidade: ' + r.alertas.join(' | '));
     assert.deepEqual([r.big.term, r.big.ex, r.big.al], [null, true, true], 'volume acima da capacidade: sem término e com alerta');
+    assert.deepEqual(r.famSem, ['familia', 0, true], 'troca de família sem regra fica como família, com aviso de tempo faltando');
+    assert.equal(r.loteSst, 15, 'regra de lote da família SST vale sobre a genérica');
+    assert.deepEqual(r.stCap, [null, true], 'startup que passa do fim do calendário dá "não cabe", sem quebrar');
     assert.equal(typeof r.medido, 'object'); assert.equal(r.semGravar, false, 'nada gravado na base');
     console.log('ok Simulação: trocas por família, tampa/rolha e tubo; melhor ordem; lotes; cronograma com startup; capacidade; nada gravado');
 
