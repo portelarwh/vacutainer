@@ -18003,7 +18003,7 @@ const GelTurno = {
   },
   /* para o exports (porDiaTurno[].gel): as pesagens como foram registradas e o gel por categoria */
   exp(ps, date) { const gs = ps.gelScrap; if (!gs) return undefined; const C = this.ctx(), k = this.soma(gs, date, C), r3 = v => Math.round(v * 1000) / 1000;
-    return { none: !!gs.none, pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
+    return { none: !!gs.none, ...(gs.noneCats ? { noneCats: gs.noneCats } : {}), pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
   salvar(dayId, psId, gs) {
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); const ps = day &amp;&amp; day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted); if (!ps) throw new Error('Turno não encontrado.');
@@ -18066,11 +18066,15 @@ const GelTurno = {
   /* 2.6.40 · o formulário é uma peça: o popup próprio (abrir) e o "Lançar / Editar scrap" lado a lado (TurnoCard) usam o mesmo.
      form() devolve { html, ligar(box), coletar() → { gs } ou { erro } } */
   /* 3.1.7 · SCRAP-CAT: grava o gel de UM catálogo sem apagar as pesagens dos outros ("sem scrap" num catálogo não zera o outro) */
-  mesclarCat(gs0, cat, gsNovo) { const outros = ((gs0 &amp;&amp; gs0.eq) || []).filter(x => x.cat !== cat), eq = outros.concat((gsNovo &amp;&amp; gsNovo.eq) || []); return { none: !outros.length &amp;&amp; !!(gsNovo &amp;&amp; gsNovo.none) &amp;&amp; !eq.length, eq }; },
+  /* revisão do Codex (PR 226): "sem scrap de gel" declarado num catálogo fica guardado por catálogo (noneCats), para reabrir marcado e o card
+     dizer "sem scrap" (zero informado) em vez de "sem registro" */
+  mesclarCat(gs0, cat, gsNovo) { const outros = ((gs0 &amp;&amp; gs0.eq) || []).filter(x => x.cat !== cat), eq = outros.concat((gsNovo &amp;&amp; gsNovo.eq) || []), sem = !!(gsNovo &amp;&amp; gsNovo.none);
+    const noneCats = [...new Set(((gs0 &amp;&amp; gs0.noneCats) || []).filter(c => c !== cat).concat(sem ? [cat] : []))];
+    return { none: !outros.length &amp;&amp; sem &amp;&amp; !eq.length, eq, ...(noneCats.length ? { noneCats } : {}) }; },
   form(day, ps, res, opt = {}) {
     const C = this.ctx(); if (!ps || !C || vacGel.avisoCadastro(day.date)) return null;
     const cats = opt.cat ? [opt.cat] : this.catsDoTurno(res, ps).filter(c => C.usaGel(c)), eqs = C.equips(), f3 = v => U.fmt(v, 3), f0 = v => U.fmt(Math.round(v || 0));
-    const gT = ps.gelScrap || {}, g0 = opt.cat ? { none: false, eq: (gT.eq || []).filter(x => x.cat === opt.cat) } : gT, W = { none: !!g0.none, cat: opt.cat || ((g0.eq || []).find(x => x.cat) || {}).cat || cats[0] || '', eq: JSON.parse(JSON.stringify(g0.eq || [])) };
+    const gT = ps.gelScrap || {}, g0 = opt.cat ? { none: (gT.noneCats || []).includes(opt.cat) || (!!gT.none &amp;&amp; !(gT.eq || []).length &amp;&amp; !(gT.noneCats || []).length), eq: (gT.eq || []).filter(x => x.cat === opt.cat) } : gT, W = { none: !!g0.none, cat: opt.cat || ((g0.eq || []).find(x => x.cat) || {}).cat || cats[0] || '', eq: JSON.parse(JSON.stringify(g0.eq || [])) };
     const kgTxt = v => v == null || v === '' || v === 0 ? '' : String(v).replace('.', ',');
     const ent = (e, d, criar) => {
       let x = W.eq.find(z => vacGel.localGel(z.e, z.d)?.id === d);
@@ -19186,7 +19190,7 @@ const TurnoCard = {
       ${this.catsScrap(day, sr, res).map(c => { const v = x(c), tem = v &amp;&amp; v.total != null; return `<div class="tl-sccat"><span class="pill">${c === '' ? 'sem catálogo' : esc(c)}</span><span class="tl-a">${tem ? `${U.fmt(v.total)} peças · ${v.maq ? 'por máquina' : 'só o total'}` : 'não informado'}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}</span>
         <button type="button" class="btn" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : tem ? 'Editar scrap' : 'Lançar scrap'}</button></div>`; }).join('')}`; },
   gelTxtCat(day, ps, res, cat) { let C = null; try { C = GelTurno.ctx(); if (!C || !cat || !C.usaGel(cat)) return ''; } catch (e) { return ''; }
-    const eq = ((ps.gelScrap || {}).eq || []).filter(x => x.cat === cat); if (!eq.length) return ' · gel: sem registro'; const k = GelTurno.soma({ none: false, eq }, day.date, C); return k.pendentes.length ? ' · gel: cálculo indisponível' : ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`; },
+    const gs = ps.gelScrap || {}, eq = (gs.eq || []).filter(x => x.cat === cat); if (!eq.length) return (gs.noneCats || []).includes(cat) ? ' · gel: sem scrap' : ' · gel: sem registro'; const k = GelTurno.soma({ none: false, eq }, day.date, C); return k.pendentes.length ? ' · gel: cálculo indisponível' : ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`; },
   scrapBtn(day, sr, res, lk) {
     const cs = this.catsScrap(day, sr, res);
     if (cs.length) { const ps = sr.ps, SC = ps.scrapCat || {}, v = c => { const x = c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c]; return !x || x.total == null ? '<span class="muted">não informado</span>' : `${U.fmt(x.total)} peças${x.maq ? ' · por máquina' : ' · só o total'}`; };
@@ -56514,8 +56518,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.3",
-      "sha256": "fb63f14826a13bd20afd1eae8d0ae71d10d7806574c0c3d11f323bb78d62d745",
-      "bytes": 2469230
+      "sha256": "94283525737b95753f3ba9ebe5614888169521498c66e5408117077f03c031f5",
+      "bytes": 2469835
     },
     {
       "id": "perdas",
@@ -56577,7 +56581,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6b582c9428a30eacf8d12fac9699eabf120afef2014269107690b8c4d059d4f9",
+  "enginesSha256": "83e1a2e6c519dea0ef65378f19b50e17aadedb1947ff7270be52ab61a7483dd7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

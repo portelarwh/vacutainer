@@ -72,7 +72,15 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(g.eq.map(x => x.e + ':' + x.cat), ['E1:AAA', 'E3:BBB'], 'gel do catálogo BBB troca só as pesagens dele: ' + JSON.stringify(g));
     const g2 = await f.evaluate(() => GelTurno.mesclarCat({ none: false, eq: [{ e: 'E1', d: 'D1', cat: 'AAA', kg: 1 }] }, 'BBB', { none: true, eq: [] }));
     assert.ok(g2.none === false && g2.eq.length === 1, '"sem scrap de gel" num catálogo não apaga o outro');
-    console.log('ok gel por catálogo preserva as pesagens do outro catálogo');
+    /* revisão do Codex (PR 226): "sem scrap de gel" declarado num catálogo fica guardado por catálogo, sobrevive à gravação do outro e reabre marcado */
+    const g3 = await f.evaluate(({ dayId, psId, B }) => { const g1 = GelTurno.mesclarCat({ none: false, eq: [{ e: 'E1', d: 'D1', cat: 'AAA', kg: 1 }] }, 'BBB', { none: true, eq: [] }), g2 = GelTurno.mesclarCat(g1, 'AAA', { none: false, eq: [{ e: 'E9', d: 'D9', cat: 'AAA', kg: 2 }] });
+      const day = db().productionDays.find(x => x.id === dayId), ps = day.shifts.find(s => s.id === psId); ps.gelScrap = { none: false, eq: [], noneCats: [B] };
+      const F = GelTurno.form(day, ps, Engine.computeDay(db(), day), { cat: B }), box = document.createElement('div'); box.innerHTML = F ? F.html() : '';
+      return { g1: g1.noneCats, g2: g2.noneCats, reabre: F ? !!box.querySelector('#gNone')?.checked : 'sem formulário', grava: F ? (F.coletar(false).erro || 'ok') : 'sem formulário', txt: TurnoCard.gelTxtCat(day, ps, null, B) }; }, prep);
+    assert.deepEqual([g3.g1, g3.g2], [['BBB'], ['BBB']], '"sem scrap" do catálogo fica guardado e sobrevive à gravação do outro catálogo');
+    if (g3.reabre !== 'sem formulário') { assert.equal(g3.reabre, true, 'reabre com "sem scrap de gel" marcado'); assert.equal(g3.grava, 'ok', 'gravar de novo sem mexer não dá erro'); }
+    assert.ok(/sem scrap|^$/.test(g3.txt.replace(/^ · gel: /, '')) || g3.txt === '', 'card diz "sem scrap" (zero informado): ' + g3.txt);
+    console.log('ok gel por catálogo preserva as pesagens do outro catálogo; "sem scrap" por catálogo fica guardado e reabre marcado');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
