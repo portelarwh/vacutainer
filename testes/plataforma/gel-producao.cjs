@@ -21,28 +21,30 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const o = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle()).contentFrame(); await o.waitForFunction(() => window.vacPagina?.pronto());
     const w = ms => page.waitForTimeout(ms || 500);
 
-    // 1) catálogo com gel e sem equipamento de gel na Administração: o botão aparece, desabilitado, com o motivo
+    // 1) catálogo com gel e sem equipamento de gel na Administração: 3.1.9 · SCRAP-CARD, o "Scrap gel" saiu do card (o gel é lançado no
+    // "Lançar scrap" do catálogo); o card mostra o motivo de não poder lançar o gel
     // (o cenário agora traz equipamentos de gel; aqui eles são tirados só na memória da página)
     const ps2 = await o.evaluate(async () => { const C00 = GelTurno.ctx() || {}; GelTurno.ctx = () => ({ ...C00, equips: () => [], eq: () => null }); const day = curDay(), ps = day.shifts[1]; TurnoResumo.escolher(day, ps.id); render(); await new Promise(r => setTimeout(r, 400)); return ps.id; });
-    const b1 = await o.evaluate(id => { const b = document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap [data-gelscrap]`); const cel = b && b.closest('.tl-s-scrap');
-      return b && { txt: b.textContent.trim(), dis: b.disabled, depoisDoScrap: !!cel.querySelector('[data-scrapturno]') && cel.querySelector('[data-scrapturno]').compareDocumentPosition(b) === 4, motivo: cel.textContent }; }, ps2);
-    assert.ok(b1 && b1.txt === 'Scrap gel' && b1.dis && b1.depoisDoScrap, 'botão Scrap gel abaixo do Editar scrap ' + JSON.stringify(b1));
+    const b1 = await o.evaluate(id => { const cel = document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap`);
+      return cel && { gelBtn: !!cel.querySelector('[data-gelscrap]'), scrapBtn: !!cel.querySelector('[data-scrapturno]'), motivo: cel.textContent }; }, ps2);
+    assert.ok(b1 && !b1.gelBtn && b1.scrapBtn, 'sem o botão "Scrap gel"; fica o "Lançar scrap" ' + JSON.stringify(b1));
     assert.match(b1.motivo, /Cadastre os locais de descarte na Administração › Gel/);
-    console.log('ok Produção: "Scrap gel" abaixo do "Editar scrap", desabilitado sem equipamento de gel na Administração (com o motivo)');
+    console.log('ok Produção: sem o botão "Scrap gel" no card; sem equipamento de gel na Administração, o motivo aparece');
 
-    // 2) com equipamento e data de corte (simulados): habilita e abre o formulário de sempre; antes do corte, desabilita
+    // 2) com equipamento e data de corte (simulados): o "Lançar scrap" abre o gel ao lado da máquina; antes do corte, o gel fica com a Gestão de Gel
     const r2 = await o.evaluate(async id => {
       const C0 = GelTurno.ctx(); const eq = { codigo: 'EQ-GEL-T', nome: 'Balança fictícia', tara: 0.5, descs: [{ id: 'd1', comp: 'completo', cat: 'T' }] };
       const fake = { ...C0, equips: () => [eq], eq: c => c === eq.codigo ? eq : null, corte: '2026-11-01' };
       GelTurno.ctx = () => fake; render(); await new Promise(r => setTimeout(r, 400));
-      const b = document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap [data-gelscrap]`), hab = !b.disabled; b.click(); await new Promise(r => setTimeout(r, 300));
-      const modal = !!document.querySelector('.overlay'); document.querySelectorAll('.overlay').forEach(x => x.remove());
+      const abre = async () => { const bs = [...document.querySelectorAll(`section.tl[data-tl="${id}"] .tl-s-scrap [data-scrapturno]`)], b = bs.find(x => !x.dataset.scrapcat || fake.usaGel(x.dataset.scrapcat)) || bs[0];
+        b.click(); await new Promise(r => setTimeout(r, 300)); const ov = document.querySelector('.overlay'), x = { gel: !!(ov && ov.querySelector('#gBox')), txt: ov ? ov.textContent : '' }; document.querySelectorAll('.overlay').forEach(y => y.remove()); return x; };
+      const a = await abre();
       fake.corte = '2026-12-01'; render(); await new Promise(r => setTimeout(r, 400));
-      const b2 = document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap [data-gelscrap]`);
-      return { hab, modal, antes: b2.disabled, motivo: b2.closest('.tl-s-scrap').textContent };
+      const b = await abre();
+      return { hab: a.gel, antes: !b.gel && /Antes de 01\/12\/2026/.test(b.txt), motivo: document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap`).textContent };
     }, ps2);
-    assert.ok(r2.hab && r2.modal, 'habilitado abre o formulário'); assert.ok(r2.antes && /Antes de 01\/12\/2026/.test(r2.motivo), 'antes do corte: Gestão de Gel');
-    console.log('ok Produção: com equipamento e a partir do corte abre o formulário; antes do corte fica com a Gestão de Gel');
+    assert.ok(r2.hab, 'a partir do corte, o Lançar scrap abre o formulário do gel'); assert.ok(r2.antes && /Antes de 01\/12\/2026/.test(r2.motivo), 'antes do corte: Gestão de Gel, sem formulário de gel');
+    console.log('ok Produção: com equipamento e a partir do corte o Lançar scrap abre o gel; antes do corte fica com a Gestão de Gel');
 
     // 3) atalho #dia=…&turno=… abre o Lançamento do dia com o turno aberto
     const r3 = await o.evaluate(async () => { const day = curDay(), ps = day.shifts[0]; TurnoResumo.escolher(day, null); go('ordens'); await new Promise(r => setTimeout(r, 300));
