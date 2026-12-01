@@ -9,7 +9,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
   const b = await chromium.launch(require('./chromium.cjs')());
   const abrir = async (alvo, conteudo, semJanela) => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), erros = [];
-    p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+    p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept().catch(() => {}));   /* o diálogo de criar base de uma página pode chegar enquanto o contexto fecha (CI do PR 222): aceitar sem derrubar o processo */
     await p.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/');
     await p.evaluate(async ({ bases, files, alvo, conteudo }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
