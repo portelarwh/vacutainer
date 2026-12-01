@@ -2864,7 +2864,7 @@ window.vacPagina = (() => {
       case 'oee': await connectFolder(dir, false); if (Store.S.mode === 'pasta') document.querySelector('#wFolder')?.closest('.overlay')?.remove(); break;
       case 'portal': await Store.connect(dir); await App.onConnect(); break;
       case 'perdas': await connectDir(dir, { ask: false }); break;
-      case 'gel': await fsUse(dir, { create: false }); break;
+      case 'gel': await fsUsarOuCriar(dir); break;   /* 3.1.2 · GEL-VAZIA: base ausente ou com 0 bytes pergunta se cria, como o Waste */
       case 'projetos': return;
       default: await Store.usar(dir);
     } } finally { conectando = false; }
@@ -5441,6 +5441,8 @@ const NOVIDADES=[
  {v:'3.1.3',d:'2026-12-01',itens:[
   ['correcao','Equipamentos: trocar de equipamento na lista não trava mais a tela; o item clicado fica destacado na hora e, no celular, a lista não volta para o topo.'],
   ['melhoria','Todas as páginas: datas do dia (fuso da planta) calculadas mais rápido; telas que contam muitos itens por data respondem melhor.']]},
+ {v:'3.1.2',d:'2026-12-01',itens:[
+  ['correcao','Gestão de Gel: numa pasta sem a base do Gel (ou com o arquivo vazio, 0 bytes), a plataforma pergunta se cria a base, como no Waste; antes o Gel avisava que não achava a base e, ao escolher a pasta de novo, dizia "Base carregada" sem carregar nada.']]},
  {v:'3.1.1',d:'2026-11-30',itens:[
   ['correcao','Equipamentos: ao clicar num equipamento mais abaixo na lista (ou no celular), a ficha dele aparece na tela; antes ela trocava fora da área visível e parecia não abrir.']]},
  {v:'3.1.0',d:'2026-11-30',itens:[
@@ -23962,7 +23964,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.0.0',   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.0.1',   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25175,7 +25177,7 @@ window.addEventListener('storage',e=>{if(['vac.user','vac.userId','vac.cadastros
 const GEL={fn:'fifo-base.json',src:null,mod:0,err:'',at:0};
 async function loadGel(force){
  if((ST.mode!=='pasta'&amp;&amp;!vacDemo.ativo)||!ST.dir)return;if(!force&amp;&amp;Date.now()-GEL.at<60000)return;GEL.at=Date.now();
- try{const fh=await ST.dir.getFileHandle(GEL.fn);const f=await fh.getFile();if(f.lastModified===GEL.mod&amp;&amp;GEL.src)return;const d=JSON.parse(await f.text());
+ try{const fh=await ST.dir.getFileHandle(GEL.fn);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(GEL.fn);   /* 3.1.2 · GEL-VAZIA: 0 bytes = Gel ainda sem base, não erro de JSON */if(f.lastModified===GEL.mod&amp;&amp;GEL.src)return;const d=JSON.parse(await f.text());
   GEL.src={exports:d.exports||null,full:d.exports?null:d,updatedAt:d.updatedAt||d.savedAt||null};GEL.mod=f.lastModified;GEL.err=''}
  catch(e){GEL.err=e.name==='NotFoundError'?'Não encontrei '+GEL.fn+' na pasta.':String(e.message||e);GEL.src=null}}
 function gelFind(ordem){if(!GEL.src)return null;
@@ -26957,6 +26959,7 @@ const fsKnown=()=>({mod:FS.mod,rev:FS.rev||0,by:FS.revBy||''});
 async function fsBackup(force){
   const day=todayISO().replace(/-/g,'');if(!force&amp;&amp;FS.bkDay===day)return FS.bk;const name=bkNome('diario');
   let cur;try{cur=await (await FS.base.getFileHandle(BASE_FILE)).getFile()}catch(e){return FS.bk}
+  if(!cur.size)return FS.bk;   /* 3.1.2 · GEL-VAZIA: o arquivo de 0 bytes não vira o backup do dia (nem marca o dia como feito); o backup fica para a base gravada em seguida */
   const put=async dir=>{const bf=await dir.getFileHandle(name,{create:true});const old=await bf.getFile();if(old.size&amp;&amp;!force)return 'já existia';const w=await bf.createWritable();await w.write(await cur.text());await w.close();return 'gravado'};
   const dirBk=()=>fsSub(PAGE.backupDir);
   try{const bd=await dirBk();const r=await put(bd);FS.bk={day,where:PAGE.backupDir+'/'+name,st:r};fsLog('Backup '+r+': '+PAGE.backupDir+'/'+name);if(r==='gravado')await vacBackupRegistro.registrar('gel',{ok:true,arquivo:name,dir:bd})}
@@ -27004,7 +27007,7 @@ const fileBackend={kind:'file',async commit(ch){applyLocal(ch);FS.pending.push(c
 async function fsRefresh(){if(S.mode!=='file'||FS.busy||ui.demo)return;try{const cur=await fsReadBase(fsKnown());if(cur&amp;&amp;!cur.same){FS.mod=cur.mod;FS.rev=cur.rev;FS.revBy=cur.by;loadData(cur.data);FS.pending.forEach(applyLocal);localBackend.save();render()}}catch(e){}}
 /* ================= V1.89 · integração com as outras páginas (Portal, OEE, Perdas) ================= */
 // versão da página (topo, Guia e base gravada)
-const APP_VERSION='3.0.0';   /* ORD-CHAVE: ordem com ou sem zeros à esquerda */   /* A01/A09 (auditoria 28/11/2026): fila inteira reaplicada; reserva da fila lida; base sumida não é recriada */   /* ritmo e indicador de scrap vêm da Administração; sem preço próprio */   /* BASE-LIMPA: base anterior só consulta */   /* 2.50 · GEL-FMT: perdas teóricas por formato do tubo */   /* 2.49 · ADM-CENTRAL: formatos e locais pelo cadastro */   /* 2.48 · GEL-09: local de cada descarte no registro e nas pesagens da Produção */   /* 2.47 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.46 · CFG-ADM etapa 2: cadastros do gel só na Administração */   /* 2.45 · CFG-ADM: seções com cadastro na Administração abrem direto lá */   /* 2.44 · REL-02: cabeçalho, rodapé e tabela dos PDFs no molde comum */   /* 2.43 · padrão visual: rótulo do barril na fonte da marca (era Barlow Condensed); cabeçalho das abas e Limpar filtros pela peça comum */   /* 2.42 · GEL-07: OEE e produção da Produção em todo dia que ela tem; OP/lote e relatório comum */   /* 2.41 · GEL-06: dia da Produção com pesagens, ordem/lote e "Editar na Produção" */   /* 2.35 · #aba=relatorios (Portal › Relatórios) abre as fichas e relatórios em PDF */   /* 2.34 · D8: Pareto comum do kit (vacPareto) */   /* 2.33 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 2.32 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 2.29 · Design System (barra lateral, paleta, grade de gráficos) */   /* 2.28 · gráficos: "Valores em …" (kg, tubos, barris, dias, índice) onde o eixo não diz a unidade (docs/graficos-padrao.md) */   /* 2.27 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises do painel, explorar */   /* 2.26 · kit: padrão visual comum (vacLayout) */   /* 2.25 · kit: login com ID e senha */   /* 2.22 · UX-02: guia por aba */   /* 2.21 · Fase 7 (UX-03, GEL-01): Painel → Visão Geral */   /* 2.20 · Fase 4 · 4e: exports porDiaGel (teórico × real por dia) */   /* 2.19 · Fase 4 · 4d: lê da Produção a partir do corte (GelProd); Resumo do dia */   /* 2.18 · Fase 4 · 4b: pesagem pela conta comum do kit (vacGel) */   /* 2.17 · Fase 4 · 4a: parâmetros do gel do Portal (processo, formatos, motivos, descartes, gel do catálogo) */   /* 2.16 · Fase 3 (IMP-04): importações no exports; #importar abre a importação */   /* 2.15 · ARQ-05/ARQ-07: catálogos e equipamentos do Portal (GelCad); contas do gel iguais */   /* 2.14 · ARQ-09: sem entrada própria de "Modo exemplo" */   /* 2.11 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 2.10 · C1: alterações pendentes na fila durável do kit (sem perda entre abas) */   /* 2.09 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 2.08 · E8: kit com "+ Abrir ação" na ficha da ordem */   /* 2.07 · E5: ficha da ordem comum (botão na ordem) e busca por ordem, lote e LP */   /* 2.06 · E3: número digitado só aceito inteiro; E4: cobertura das ordens no exports */   /* 2.05 · E2: a versão da tela vem desta constante (o rótulo estava fixo em v2.01); kit com data local e meta do mês ponderada */   /* 2.04 · revisão 065fe6f: restauração por arquivo confirma e não segue sem a cópia anterior; CSV sem fórmulas; índice por dia no Painel */
+const APP_VERSION='3.0.1';   /* 3.0.1 · GEL-VAZIA (01/12/2026): conectar pela plataforma com a base ausente ou de 0 bytes pergunta se cria a base, como o Waste */   /* ORD-CHAVE: ordem com ou sem zeros à esquerda */   /* A01/A09 (auditoria 28/11/2026): fila inteira reaplicada; reserva da fila lida; base sumida não é recriada */   /* ritmo e indicador de scrap vêm da Administração; sem preço próprio */   /* BASE-LIMPA: base anterior só consulta */   /* 2.50 · GEL-FMT: perdas teóricas por formato do tubo */   /* 2.49 · ADM-CENTRAL: formatos e locais pelo cadastro */   /* 2.48 · GEL-09: local de cada descarte no registro e nas pesagens da Produção */   /* 2.47 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.46 · CFG-ADM etapa 2: cadastros do gel só na Administração */   /* 2.45 · CFG-ADM: seções com cadastro na Administração abrem direto lá */   /* 2.44 · REL-02: cabeçalho, rodapé e tabela dos PDFs no molde comum */   /* 2.43 · padrão visual: rótulo do barril na fonte da marca (era Barlow Condensed); cabeçalho das abas e Limpar filtros pela peça comum */   /* 2.42 · GEL-07: OEE e produção da Produção em todo dia que ela tem; OP/lote e relatório comum */   /* 2.41 · GEL-06: dia da Produção com pesagens, ordem/lote e "Editar na Produção" */   /* 2.35 · #aba=relatorios (Portal › Relatórios) abre as fichas e relatórios em PDF */   /* 2.34 · D8: Pareto comum do kit (vacPareto) */   /* 2.33 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 2.32 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 2.29 · Design System (barra lateral, paleta, grade de gráficos) */   /* 2.28 · gráficos: "Valores em …" (kg, tubos, barris, dias, índice) onde o eixo não diz a unidade (docs/graficos-padrao.md) */   /* 2.27 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises do painel, explorar */   /* 2.26 · kit: padrão visual comum (vacLayout) */   /* 2.25 · kit: login com ID e senha */   /* 2.22 · UX-02: guia por aba */   /* 2.21 · Fase 7 (UX-03, GEL-01): Painel → Visão Geral */   /* 2.20 · Fase 4 · 4e: exports porDiaGel (teórico × real por dia) */   /* 2.19 · Fase 4 · 4d: lê da Produção a partir do corte (GelProd); Resumo do dia */   /* 2.18 · Fase 4 · 4b: pesagem pela conta comum do kit (vacGel) */   /* 2.17 · Fase 4 · 4a: parâmetros do gel do Portal (processo, formatos, motivos, descartes, gel do catálogo) */   /* 2.16 · Fase 3 (IMP-04): importações no exports; #importar abre a importação */   /* 2.15 · ARQ-05/ARQ-07: catálogos e equipamentos do Portal (GelCad); contas do gel iguais */   /* 2.14 · ARQ-09: sem entrada própria de "Modo exemplo" */   /* 2.11 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 2.10 · C1: alterações pendentes na fila durável do kit (sem perda entre abas) */   /* 2.09 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 2.08 · E8: kit com "+ Abrir ação" na ficha da ordem */   /* 2.07 · E5: ficha da ordem comum (botão na ordem) e busca por ordem, lote e LP */   /* 2.06 · E3: número digitado só aceito inteiro; E4: cobertura das ordens no exports */   /* 2.05 · E2: a versão da tela vem desta constante (o rótulo estava fixo em v2.01); kit com data local e meta do mês ponderada */   /* 2.04 · revisão 065fe6f: restauração por arquivo confirma e não segue sem a cópia anterior; CSV sem fórmulas; índice por dia no Painel */
 /* 2.03 · situação "em atualização" (kit: selo, pílula e faixa; docs/paginas-construcao.md) */
 /* 2.02 · relatório montado: todas as linhas no PDF, comentário, aviso de corte no texto; Painel em 1º; aba inicial do perfil; impressão e PDF no tema claro */
 /* 1.99 · menu Mais do cabeçalho (vac-visual v1): fecha ao escolher uma ação, ao clicar fora e com Esc */
@@ -27268,6 +27271,14 @@ async function fsUse(h,{create}={}){
   else return false;
   FS.on=true;S.mode='file';backend=fileBackend;FS.sapOther=await idb.get('sap');FS.lastWatch=Date.now();await fsLoadLogo();render();fsBackup().catch(()=>{});return true;
 }
+/* 3.1.2 · GEL-VAZIA (relato do responsável, 01/12/2026): a plataforma conecta a pasta por aqui. Antes o retorno de fsUse era ignorado: com
+   fifo-base.json ausente ou de 0 bytes a página ficava só neste navegador, mas se dizia conectada. Agora, como o Waste, pergunta se cria a base;
+   recusando, solta a pasta (não se diz conectada) e nada é gravado. Base ilegível ou de outra versão continua erro (fsUse lança). */
+async function fsUsarOuCriar(h){
+  if(await fsUse(h))return true;
+  if(!confirm(`A pasta escolhida não tem ${BASE_FILE}. Criar a base nesta pasta com os dados deste navegador?`)){
+    FS.base=null;FS.on=false;if(S.mode==='file'){backend=localBackend;S.mode='local'}fsLog(`${BASE_FILE} não encontrado na pasta; base não criada.`);render();return false}
+  await fsUse(h,{create:true});fsLog('Base criada na pasta.');return true}
 async function fsBoot(){
   if(!FS_OK()){fsLog('Navegador sem acesso a pastas (use Chrome ou Edge).');return}
   const h=await idb.get('base');
@@ -27305,8 +27316,9 @@ function fsPickError(e,mode){
   });
 }
 async function fsChooseBase(h){await idb.set('base',h);FS.base=vacRaiz(h);
-    let exists=false;try{await FS.base.getFileHandle(BASE_FILE);exists=true}catch(e){/* 2.01 · só "não encontrado" é base ausente */if(!vacNaoAchou(e)){toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: confira a pasta e tente de novo.');return}}
-    const go=async create=>{await idb.set('base',h);try{await fsUse(h,{create});closeModal();toast(create?`Base criada em ${h.name}.`:`Base carregada de ${h.name}.`);await fsCheckReport()}catch(e){fsLog(`Falha ao ${create?'criar':'ler'} a base: ${e.name} – ${e.message}`);fsPickError(e,'readwrite')}};
+    /* 3.1.2 · GEL-VAZIA: arquivo com 0 bytes conta como ausente, como em fsReadBase (1.8.122); antes aparecia "Base encontrada" e a página não carregava nem criava a base */
+    let exists=false;try{exists=(await (await FS.base.getFileHandle(BASE_FILE)).getFile()).size>0}catch(e){/* 2.01 · só "não encontrado" é base ausente */if(!vacNaoAchou(e)){toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: confira a pasta e tente de novo.');return}}
+    const go=async create=>{await idb.set('base',h);try{if(!(await fsUse(h,{create}))){closeModal();fsLog(`${BASE_FILE} não encontrado na pasta.`);toast(`Não achei o arquivo ${BASE_FILE} na pasta ${h.name}. Escolha a pasta de novo para criar a base.`);return}closeModal();toast(create?`Base criada em ${h.name}.`:`Base carregada de ${h.name}.`);await fsCheckReport()}catch(e){fsLog(`Falha ao ${create?'criar':'ler'} a base: ${e.name} – ${e.message}`);fsPickError(e,'readwrite')}};
     if(exists)modal('Base encontrada',`<p>A pasta <b>${esc(h.name)}</b> já tem uma base (${BASE_FILE}). A página vai passar a usar essa base; os dados que estão só neste navegador não entram nela.</p>`,`<button class="btn" data-close>Cancelar</button><button class="btn primary" id="fsUseB">Usar a base da pasta</button>`,()=>$('#fsUseB').addEventListener('click',()=>go(false)));
     else modal('Criar a base na pasta',`<p>A pasta <b>${esc(h.name)}</b> ainda não tem base. A página vai criar o arquivo ${BASE_FILE} com os dados que estão hoje neste navegador (${S.lps.size} LPs, ${S.imports.length} importações).</p>`,`<button class="btn" data-close>Cancelar</button><button class="btn primary" id="fsNew">Criar base</button>`,()=>$('#fsNew').addEventListener('click',()=>go(true)));
 }
@@ -56408,70 +56420,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.0",
-      "sha256": "1db7464eee06f2263ccdc25e2e518948ebb1823494a0c648485b797df65d8ee1",
-      "bytes": 2458237
+      "sha256": "1a610f1a0a4c11b6bf87bad252c066fcef14a4c43cd0081f90e16c68dcb0c3ad",
+      "bytes": 2458313
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.0.0",
-      "sha256": "dc8cb45b95c4acd744e6c99edb5024c37c960086061ad3e372c2a1eda66de5c9",
-      "bytes": 994693
+      "version": "3.0.1",
+      "sha256": "b39120c8833790f570b00ca847212045532b830812baf1b4c7568014187ca02a",
+      "bytes": 994993
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
-      "version": "3.0.0",
-      "sha256": "6bedd7ac07da0aafe1b1318daed0468827bdd7ed61b9368a41a563cc9322063f",
-      "bytes": 1638122
+      "version": "3.0.1",
+      "sha256": "5e4cda61b429ddec2bf19ab8a532bac78ca4e71224dc1f679694422c06c6bb02",
+      "bytes": 1639754
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "6ff8a32255ded4b3edacdce666e08c6e5c18d63d8ae19bb004577290eb7bd296",
-      "bytes": 961670
+      "sha256": "baa729ebbf4a8a6195b385f0ae261492bdcb86e662e337d1cbc097060f21249c",
+      "bytes": 961746
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.0.2",
-      "sha256": "90e47dddaeb0c843b03278f9a2a175bcd58613821a967bccf44eb839df220e44",
-      "bytes": 754674
+      "sha256": "887c6d4bc1def877ae835688771e27dc290ca4d23b047ef68223317a925a36e2",
+      "bytes": 754750
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "4cde31eeca3a9e0e93f876c706c5c21700e9847b20440c329b60803290d477fd",
-      "bytes": 837495
+      "sha256": "8c87d506d30c3f566c6593b4264c1db9b3efdd327514d48cf42d4086977acd94",
+      "bytes": 837571
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.0.0",
-      "sha256": "0f3d0d169e3eb60de3cfde38b59c2dc476ae6800fafb573a784496712105dca5",
-      "bytes": 1015150
+      "sha256": "bc8d6d17cd2e4513ee892ecfb11b71786543ea64a14f1f14711ebba8b131c55f",
+      "bytes": 1015226
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2525e00d58383c22192bcd70b7264b674b9c810dce139f1fd3139d9f3b494093",
-      "bytes": 684824
+      "sha256": "8565c5edf8e22f54a85c5dba1eef7c32a1652c671ca933e2f0c196195f5c3782",
+      "bytes": 684900
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.0",
-      "sha256": "0ab6b9ca44edf266ac5384a175bf82d870c82a65240f4ac5b5918684db779eb6",
-      "bytes": 1396972
+      "sha256": "ae5bad7fbc2809b80daefef71a552614ef8ffc79c93ac627d0056fafeb940c87",
+      "bytes": 1397353
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2edcedf5712751d4f15f91c9d5c421239878fdd41b0da93f36befed392c84ecc",
+  "enginesSha256": "068b976125c9535229faa4a1e9a11b0c10242aa91838ae3b7763d70790fd298c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -56542,7 +56554,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.0","perdas":"3.0.0","gel":"3.0.0","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.0"};
+const VERSOES = {"oee":"3.1.0","perdas":"3.0.1","gel":"3.0.1","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.0"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
