@@ -13,6 +13,7 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
     browser = await chromium.launch(require('./chromium.cjs')());
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), erros = [];
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept('Pessoa de teste'));
+    await page.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));   /* o cenário fictício tem a ordem em 11/2026; com a data real, a partir de 1º/12 a demonstração muda de mês */
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/perdas'; });
