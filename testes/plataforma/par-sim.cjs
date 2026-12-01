@@ -43,7 +43,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await f.evaluate(() => { const it = Cad.D.paradas.find(x => x.codigo === 'FME'); delete it.pareto; delete it.relatorio; location.hash = '#cadastros/paradas'; });
     await f.waitForSelector('#cadNovo');
     await f.evaluate(() => Ficha.abrir('paradas', 'FME')); await f.waitForSelector('#fBox [data-p="pareto"]');
-    const ck = await f.evaluate(() => ({ pareto: document.querySelector('#fBox [data-p="pareto"]').checked, relatorio: document.querySelector('#fBox [data-p="relatorio"]').checked, afetaQ: document.querySelector('#fBox [data-p="afetaQ"]').checked }));
+    const ck = await f.evaluate(() => ({ pareto: document.querySelector('#fBox [data-p="pareto"]').checked, relatorio: document.querySelector('#fBox [data-p="relatorio"]').checked, afetaQ: document.querySelector('#fBox [data-p="afetaQ"]')?.checked ?? (document.querySelector('#fBox [data-p="__tipo"]') ? false : null) }));   /* 3.1.8 · PAR-MATRIZ: afeta D/P/Q vêm do Tipo de perda (sem caixa solta na ficha) */
     assert.deepEqual(ck, { pareto: true, relatorio: true, afetaQ: false }, 'ficha: pareto e relatório não preenchidos aparecem marcados');
     console.log('ok ficha mostra pareto e relatório marcados quando não preenchidos');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
