@@ -5443,6 +5443,11 @@ const NOVIDADES=[
   ['novo','Subcategoria em lista por família, com "+ nova". Pausas operacionais (refeição, ginástica, revezamento) ficam fora do OEE: tipo U na família 4, subcategoria Pausa.'],
   ['melhoria','Importar planilha aplica as mesmas regras: combinação fora da matriz vira erro e os ajustes automáticos aparecem na prévia. A lista avisa os códigos fora da matriz.'],
   ['melhoria','Código de parada ganha a marcação "Falta de material / logística": a Produção usa ela para mostrar a linha bloqueada.']]},
+ {v:'3.1.7',d:'2026-12-01',itens:[
+  ['novo','Produção › Lançamento: turno com mais de um catálogo mostra no card Scrap uma pílula por catálogo, cada uma com o seu Lançar scrap (máquina e gel do catálogo). O total do turno é a soma e continua sendo o que entra no OEE.'],
+  ['melhoria','Scrap gel num turno com dois catálogos grava as pesagens só do catálogo escolhido, sem apagar as do outro.']]},
+ {v:'3.1.6',d:'2026-12-01',itens:[
+  ['melhoria','Produção › Lançamento: na barra do servidor, o trecho "sem caixa" (paradas acima de 10 min) ficou com listras escuras e borda, visível sobre qualquer cor de catálogo.']]},
  {v:'3.1.5',d:'2026-12-01',itens:[
   ['correcao','Administração › Códigos de parada: Relatório e Pareto não preenchidos aparecem como SIM na lista, na ficha e na planilha exportada (como a Produção sempre considerou); importar NÃO nesses campos agora grava, inclusive em código novo.']]},
  {v:'3.1.4',d:'2026-12-01',itens:[
@@ -8669,9 +8674,10 @@ tr.late td{background:var(--pend-bg)}
 .srv-ev{position:absolute;top:0;bottom:0;border-radius:3px}
 .srv-ev.catalogo{background:color-mix(in srgb,var(--crit) 22%,transparent);border:1px solid var(--crit)}
 .srv-ev.lote{background:color-mix(in srgb,var(--warn) 30%,transparent);border:1px solid var(--warn)}
-.srv-ev.parada{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 35%,transparent) 0 4px,transparent 4px 8px);top:14px;bottom:14px}
+/* 3.1.6 · SRV-CONTRASTE (01/12/2026): "sem caixa > N min" em listras tinta/superfície com borda, visível sobre qualquer cor de catálogo e no tema escuro (antes: cinza a 35% sobre transparente) */
+.srv-ev.parada{background:repeating-linear-gradient(135deg,var(--ink) 0 2.5px,var(--surface) 2.5px 6px);border:1.5px solid var(--ink);box-shadow:0 0 0 1px var(--surface);top:10px;bottom:10px;z-index:1}
 .srv-lg{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:var(--sp-4,4px)}
-.srv-lg.seg{background:var(--accent)}.srv-lg.catalogo{background:color-mix(in srgb,var(--crit) 22%,transparent);border:1px solid var(--crit)}.srv-lg.lote{background:color-mix(in srgb,var(--warn) 30%,transparent);border:1px solid var(--warn)}.srv-lg.parada{background:repeating-linear-gradient(135deg,var(--muted) 0 2px,transparent 2px 4px)}.srv-lg.rw{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--surface-2) 3px 6px)}
+.srv-lg.seg{background:var(--accent)}.srv-lg.catalogo{background:color-mix(in srgb,var(--crit) 22%,transparent);border:1px solid var(--crit)}.srv-lg.lote{background:color-mix(in srgb,var(--warn) 30%,transparent);border:1px solid var(--warn)}.srv-lg.parada{background:repeating-linear-gradient(135deg,var(--ink) 0 2px,var(--surface) 2px 4.5px);border:1px solid var(--ink)}.srv-lg.rw{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--surface-2) 3px 6px)}
 .srvh{display:block;font-size:10.5px;line-height:1.2;color:var(--info);white-space:nowrap;margin-top:2px}
 .srvh.diff{color:var(--warn);font-weight:600}.srvh.ok{color:var(--ok)}
 td.srv-diag{background:var(--surface-2)}
@@ -8970,7 +8976,7 @@ function tipoParadaOpts(codes, sel) {
 /* 2.6.51 · A08 (auditoria 28/11/2026): o ponto de medição do OEE da linha é o equipamento de papel OEE do cadastro (mac_<código>); só sem ele
    vale o ponto em memória mac_line. Antes, o lançamento gravava mac_line mesmo com o MEDIDOR cadastrado (sem a meta específica da máquina) */
 function pontoOee(L, D) { try { const d = typeof D === 'function' ? D() : D || db(), l = L || 'line_vac'; const M = ((d &amp;&amp; d.machines) || []).filter(x => x.role === 'oee' &amp;&amp; x.lineId === l), m = M.find(x => x.active !== false) || M[0]; return m ? m.id : 'mac_line'; } catch (e) { return 'mac_line'; } }
-const APP_VERSION = '3.1.4';   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
+const APP_VERSION = '3.1.4';   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
 const SCHEMA_VERSION = 2;   /* 2 (bloco 3): a base da Produção não guarda as tabelas de cadastro; a de versão 1 abre só para consulta */
 const BASE_FILE = 'oee-vacutainer-base.json';
 const BACKUP_DIR = '00. Backups';
@@ -10542,8 +10548,32 @@ const Actions = (() => {
       if (field === 'initialCatalogId') { const first = ps.intervals.filter(i => !i.deleted).sort((x, y) => x.start - y.start)[0]; if (first &amp;&amp; first.catalogId) { delete first.catalogId; ps.intervals.forEach(i => { delete i.tgt; }); } else if (before === value) return; }
       else if (before === value) return;
       ps[field] = value; if (field === 'responsible' &amp;&amp; typeof vacPessoa !== 'undefined') ps.responsibleId = vacPessoa.deTexto(value).id || null;   /* 2.4.78 · R-02: ID ao lado do nome */
+      /* 3.1.7 · SCRAP-CAT: o total gravado por outra tela (tela do operador, app do celular, popup de um catálogo só) passa a valer sozinho;
+         o detalhe por catálogo sai, para nunca haver total e detalhe contraditórios */
+      if (field === 'scrap' &amp;&amp; ps.scrapCat) { audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'scrapCat', before: ps.scrapCat, after: null }); delete ps.scrapCat; ps.scrapMaq = null; }
       touch(d); startEditing(d);
       audit({ action: 'edição', entity: 'turno', entityId: ps.id, field, before, after: value, coalesce: true });
+    });
+  }
+
+  /* 3.1.7 · SCRAP-CAT (pedido do responsável, 01/12/2026): scrap de máquina por catálogo quando o turno tem mais de um catálogo.
+     ps.scrapCat = { código do catálogo: { total, maq } } (chave '' = total lançado antes, sem catálogo); ps.scrap continua o TOTAL (soma),
+     que é o que o OEE e os exports usam; ps.scrapMaq = soma por máquina só quando todos os catálogos com valor foram lançados por máquina. */
+  function setScrapCatalogo(dayId, psId, cat, total, maq) {
+    Store.mutate((db, audit) => {
+      const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId); assertEditable(d, ps);
+      if (d.scrapMode === 'day') throw new Error('O scrap deste dia é lançado como total diário. Mude o modo para "por turno" para lançar por turno.');
+      const C = ps.scrapCat ? JSON.parse(JSON.stringify(ps.scrapCat)) : (ps.scrap != null &amp;&amp; cat !== '' ? { '': { total: ps.scrap, maq: ps.scrapMaq || null } } : {});
+      if (total == null) delete C[cat]; else C[cat] = { total, maq: maq || null };
+      const L = Object.values(C).filter(x => x.total != null), soma = L.length ? U.sum(L, x => x.total) : null;
+      conferirScrapTurno(db, d, ps, soma);
+      let mq = null; if (L.length &amp;&amp; L.every(x => x.maq)) { mq = {}; for (const x of L) for (const [k, v] of Object.entries(x.maq)) mq[k] = (mq[k] || 0) + v; }
+      const before = { scrap: ps.scrap ?? null, scrapCat: ps.scrapCat || null };
+      if (Object.keys(C).length) ps.scrapCat = C; else delete ps.scrapCat;
+      ps.scrap = soma; ps.scrapMaq = mq;
+      touch(d); startEditing(d);
+      audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'scrapCat', before: before.scrapCat, after: ps.scrapCat || null, note: 'catálogo ' + (cat || 'sem catálogo') });
+      if (before.scrap !== soma) audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'scrap', before: before.scrap, after: soma, coalesce: true });
     });
   }
 
@@ -11502,7 +11532,7 @@ const Actions = (() => {
     });
   }
 
-  return { shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -12609,7 +12639,7 @@ const Exports = (() => {
           /* 2.6.51 · A03 (revisão do PR 206): turno sem nenhum intervalo lançado continua publicado (gel, hora extra e "sem produção" do
              turno são lidos pela Gestão de Gel), mas sem produção, OEE, capacidade e metas (ausência, não zero) */
           const ivT = res.flat.filter(f => f.ps.id === sr.ps.id), semT = !sr.ps.off &amp;&amp; ivT.length > 0 &amp;&amp; ivT.every(f => f.good == null) &amp;&amp; !(sr.r.good > 0);
-          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: n0(sr.r.scrap), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined }); }
+          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: n0(sr.r.scrap), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined, scrapCat: sr.ps.scrapCat || undefined }); }
       }
     }
     const paradas = {}, d90 = U.addDays(today, -89);
@@ -18092,7 +18122,7 @@ const GelTurno = {
   },
   /* para o exports (porDiaTurno[].gel): as pesagens como foram registradas e o gel por categoria */
   exp(ps, date) { const gs = ps.gelScrap; if (!gs) return undefined; const C = this.ctx(), k = this.soma(gs, date, C), r3 = v => Math.round(v * 1000) / 1000;
-    return { none: !!gs.none, pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
+    return { none: !!gs.none, ...(gs.noneCats ? { noneCats: gs.noneCats } : {}), pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
   salvar(dayId, psId, gs) {
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); const ps = day &amp;&amp; day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted); if (!ps) throw new Error('Turno não encontrado.');
@@ -18154,10 +18184,16 @@ const GelTurno = {
      "+ motivo" com o kg de cada motivo (vazio = o restante). Campo vazio = não teve. Mesmo registro (ps.gelScrap) e mesma conta (vacGel). */
   /* 2.6.40 · o formulário é uma peça: o popup próprio (abrir) e o "Lançar / Editar scrap" lado a lado (TurnoCard) usam o mesmo.
      form() devolve { html, ligar(box), coletar() → { gs } ou { erro } } */
-  form(day, ps, res) {
+  /* 3.1.7 · SCRAP-CAT: grava o gel de UM catálogo sem apagar as pesagens dos outros ("sem scrap" num catálogo não zera o outro) */
+  /* revisão do Codex (PR 226): "sem scrap de gel" declarado num catálogo fica guardado por catálogo (noneCats), para reabrir marcado e o card
+     dizer "sem scrap" (zero informado) em vez de "sem registro" */
+  mesclarCat(gs0, cat, gsNovo) { const outros = ((gs0 &amp;&amp; gs0.eq) || []).filter(x => x.cat !== cat), eq = outros.concat((gsNovo &amp;&amp; gsNovo.eq) || []), sem = !!(gsNovo &amp;&amp; gsNovo.none);
+    const noneCats = [...new Set(((gs0 &amp;&amp; gs0.noneCats) || []).filter(c => c !== cat).concat(sem ? [cat] : []))];
+    return { none: !outros.length &amp;&amp; sem &amp;&amp; !eq.length, eq, ...(noneCats.length ? { noneCats } : {}) }; },
+  form(day, ps, res, opt = {}) {
     const C = this.ctx(); if (!ps || !C || vacGel.avisoCadastro(day.date)) return null;
-    const cats = this.catsDoTurno(res, ps).filter(c => C.usaGel(c)), eqs = C.equips(), f3 = v => U.fmt(v, 3), f0 = v => U.fmt(Math.round(v || 0));
-    const g0 = ps.gelScrap || {}, W = { none: !!g0.none, cat: ((g0.eq || []).find(x => x.cat) || {}).cat || cats[0] || '', eq: JSON.parse(JSON.stringify(g0.eq || [])) };
+    const cats = opt.cat ? [opt.cat] : this.catsDoTurno(res, ps).filter(c => C.usaGel(c)), eqs = C.equips(), f3 = v => U.fmt(v, 3), f0 = v => U.fmt(Math.round(v || 0));
+    const gT = ps.gelScrap || {}, g0 = opt.cat ? { none: (gT.noneCats || []).includes(opt.cat) || (!!gT.none &amp;&amp; !(gT.eq || []).length &amp;&amp; !(gT.noneCats || []).length), eq: (gT.eq || []).filter(x => x.cat === opt.cat) } : gT, W = { none: !!g0.none, cat: opt.cat || ((g0.eq || []).find(x => x.cat) || {}).cat || cats[0] || '', eq: JSON.parse(JSON.stringify(g0.eq || [])) };
     const kgTxt = v => v == null || v === '' || v === 0 ? '' : String(v).replace('.', ',');
     const ent = (e, d, criar) => {
       let x = W.eq.find(z => vacGel.localGel(z.e, z.d)?.id === d);
@@ -18228,14 +18264,20 @@ const GelTurno = {
       if (eq.some(en => !this.calc(en, day.date, C) &amp;&amp; !(g0.eq || []).some(a => a.e === en.e &amp;&amp; a.d === en.d &amp;&amp; a.kg === en.kg &amp;&amp; a.nb === en.nb))) {
         return { erro: 'Confira o cadastro do local, da composição e da embalagem em Administração › Gel.' };
       }
-      if (!W.none &amp;&amp; !eq.length) return opcional &amp;&amp; !ps.gelScrap ? { nada: true } : { erro: 'Gel: informe o peso de algum ponto ou marque "Sem scrap de gel neste turno".' };
-      return { gs: { none: W.none, eq } };
+      if (!W.none &amp;&amp; !eq.length) return opcional &amp;&amp; !(opt.cat ? g0.eq.length : ps.gelScrap) ? { nada: true } : { erro: 'Gel: informe o peso de algum ponto ou marque "Sem scrap de gel neste turno".' };
+      return { gs: opt.cat ? this.mesclarCat(ps.gelScrap, opt.cat, { none: W.none, eq }) : { none: W.none, eq } };
     };
     return { html, ligar, coletar, salvar: gs => self.salvar(day.id, ps.id, gs) };
   },
-  abrir(day, psId, res) {
-    const ps = day.shifts.find(p => p.id === psId), F = this.form(day, ps, res); if (!F) return;
-    modal(`Registrar scrap de gel · ${ps.snap.name} · ${U.brDate(day.date)}`, `<div id="gBox">${F.html()}</div>`, `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="gOk">Gravar</button>`, (el, close) => {
+  abrir(day, psId, res, cat) {
+    const ps = day.shifts.find(p => p.id === psId); if (!ps) return;
+    /* 3.1.7 · SCRAP-CAT: turno com mais de um catálogo grava o gel por catálogo (sem reescrever as pesagens do outro); com dois catálogos
+       de gel, pergunta de qual é o scrap antes de abrir */
+    if (cat == null) { const C = this.ctx(), todos = this.catsDoTurno(res, ps), cg = C ? todos.filter(c => C.usaGel(c)) : [];
+      if (todos.length > 1 &amp;&amp; cg.length > 1) return modal(`Scrap de gel · ${ps.snap.name} · ${U.brDate(day.date)}`, `<p class="small">O turno teve mais de um catálogo com gel. De qual catálogo é este scrap?</p><div class="row" style="gap:8px;flex-wrap:wrap">${cg.map(c => `<button type="button" class="btn" data-gcatesc="${esc(c)}">${esc(c)}</button>`).join('')}</div>`, '<button class="btn" data-close>Cancelar</button>', (el, close) => el.querySelectorAll('[data-gcatesc]').forEach(b => b.onclick = () => { close(); this.abrir(day, psId, res, b.dataset.gcatesc); }));
+      if (todos.length > 1 &amp;&amp; cg.length === 1) cat = cg[0]; }
+    const F = this.form(day, ps, res, cat ? { cat } : {}); if (!F) return;
+    modal(`Registrar scrap de gel${cat ? ' · ' + cat : ''} · ${ps.snap.name} · ${U.brDate(day.date)}`, `<div id="gBox">${F.html()}</div>`, `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="gOk">Gravar</button>`, (el, close) => {
       F.ligar(el.querySelector('#gBox'));
       el.querySelector('#gOk').onclick = () => { const c = F.coletar(false); if (c.erro) return toast(c.erro, true); run(() => F.salvar(c.gs), 'Scrap de gel gravado.').then(() => { close(); render(); }); };
     }, { wide: true });
@@ -19257,18 +19299,33 @@ const TurnoCard = {
     const gs = sr.ps.gelScrap; if (!gs) return ' · gel: sem registro'; if (gs.none) return ' · gel: sem scrap';
     const k = GelTurno.soma(gs, day.date, C); if (k.pendentes.length) return ' · gel: cálculo indisponível'; return ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`;
   },
+  /* 3.1.7 · SCRAP-CAT: catálogos do scrap do turno = os produzidos no turno + os já lançados ('' = total antigo, sem catálogo) */
+  catsScrap(day, sr, res) { const ps = sr.ps, L = res ? GelTurno.catsDoTurno(res, ps) : [], K = Object.keys(ps.scrapCat || {});
+    const todos = [...new Set((ps.scrap != null &amp;&amp; !ps.scrapCat &amp;&amp; L.length > 1 ? [''] : []).concat(K.filter(k => k === ''), L, K.filter(k => k !== '')))];
+    return todos.length > 1 ? todos : []; },
+  /* célula do turno (Lançamento) com mais de um catálogo: total do turno no topo; depois, por catálogo, a pílula, o valor e o mesmo botão de hoje */
+  celulaCats(day, sr, res, lk) { const ps = sr.ps, r = sr.r || {}, SC = ps.scrapCat || {}, x = c => c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c];
+    return `${ps.scrap == null ? '<span class="tl-pend">● Não informado</span>' : `<span class="tl-v sm">${U.fmt(ps.scrap)} <small>peças</small></span><span class="tl-a">${U.pct(r.scrapPct, 2)} · total do turno</span>`}
+      ${this.catsScrap(day, sr, res).map(c => { const v = x(c), tem = v &amp;&amp; v.total != null; return `<div class="tl-sccat"><span class="pill">${c === '' ? 'sem catálogo' : esc(c)}</span><span class="tl-a">${tem ? `${U.fmt(v.total)} peças · ${v.maq ? 'por máquina' : 'só o total'}` : 'não informado'}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}</span>
+        <button type="button" class="btn" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : tem ? 'Editar scrap' : 'Lançar scrap'}</button></div>`; }).join('')}`; },
+  gelTxtCat(day, ps, res, cat) { let C = null; try { C = GelTurno.ctx(); if (!C || !cat || !C.usaGel(cat)) return ''; } catch (e) { return ''; }
+    const gs = ps.gelScrap || {}, eq = (gs.eq || []).filter(x => x.cat === cat); if (!eq.length) return (gs.noneCats || []).includes(cat) ? ' · gel: sem scrap' : ' · gel: sem registro'; const k = GelTurno.soma({ none: false, eq }, day.date, C); return k.pendentes.length ? ' · gel: cálculo indisponível' : ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`; },
   scrapBtn(day, sr, res, lk) {
+    const cs = this.catsScrap(day, sr, res);
+    if (cs.length) { const ps = sr.ps, SC = ps.scrapCat || {}, v = c => { const x = c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c]; return !x || x.total == null ? '<span class="muted">não informado</span>' : `${U.fmt(x.total)} peças${x.maq ? ' · por máquina' : ' · só o total'}`; };
+      return `<span class="v small sc-cats">${cs.map(c => `<span class="sc-cat"><span class="pill">${c === '' ? 'sem catálogo' : esc(c)}</span><span>${v(c)}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}</span><button type="button" class="btn sm" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" ${ps.summary ? 'disabled' : ''}>${lk ? 'Ver scrap' : 'Lançar scrap'}</button></span>`).join('')}<span class="muted">Total do turno: ${ps.scrap == null ? 'não informado' : U.fmt(ps.scrap) + ' peças'}</span></span>`; }
     const ps = sr.ps, txt = ps.scrap == null ? '<span class="muted">não informado</span>' : `${U.fmt(ps.scrap)} peças${ps.scrapMaq ? ' · por máquina' : ' · só o total'}`;
     return `<span class="v small">${txt}${res ? this.gelTxt(day, sr, res) : ''}</span><button type="button" class="btn sm" data-scrapturno="${ps.id}" ${ps.summary ? 'disabled' : ''}>${lk ? 'Ver scrap' : 'Lançar scrap'}</button>`;
   },
   num(v) { const s = String(v ?? '').trim(); if (!s) return null; const n = +s.replace(/\./g, '').replace(',', '.'); return Number.isFinite(n) &amp;&amp; n >= 0 &amp;&amp; Math.round(n) === n ? n : NaN; },
-  abrir(day0, psId) {
+  abrir(day0, psId, cat) {
     const d = db(), day = d.productionDays.find(x => x.id === day0.id) || day0, ps = day.shifts.find(p => p.id === psId); if (!ps) return;
     const res = Engine.computeDay(d, day), sr = res.shifts.find(s => s.ps.id === ps.id), lk = locked(day, ps), M = this.maquinas(d, day);
-    const W = { so: !ps.scrapMaq, total: ps.scrap == null ? '' : String(ps.scrap), maq: Object.assign({}, ps.scrapMaq || {}) };
-    let C = null, temGel = false; try { C = GelTurno.ctx(); temGel = GelTurno.mostra(res, ps, C); } catch (e) { }
+    const porCat = cat != null, x0 = !porCat ? { total: ps.scrap, maq: ps.scrapMaq } : (ps.scrapCat || {})[cat] || (cat === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : {});
+    const W = { so: !x0.maq, total: x0.total == null ? '' : String(x0.total), maq: Object.assign({}, x0.maq || {}) };
+    let C = null, temGel = false; try { C = GelTurno.ctx(); temGel = porCat ? !!(cat &amp;&amp; C &amp;&amp; C.equips().length &amp;&amp; C.usaGel(cat)) : GelTurno.mostra(res, ps, C); } catch (e) { }
     const soma = () => Object.values(W.maq).reduce((s, v) => { const n = this.num(v); return s + (Number.isFinite(n) &amp;&amp; n ? n : 0); }, 0);
-    const body = `<p class="small muted">Scrap de peças do turno, por máquina ou só o total. O total entra na Qualidade (Q) do OEE.${temGel ? ' O gel tem a pesagem própria (mesma conta da Gestão de Gel).' : ''}</p>
+    const body = `<p class="small muted">${porCat ? `Scrap de peças do catálogo <b>${cat === '' ? 'sem catálogo (lançado antes)' : esc(cat)}</b> neste turno, por máquina ou só o total. O total do turno é a soma dos catálogos e entra na Qualidade (Q) do OEE.` : 'Scrap de peças do turno, por máquina ou só o total. O total entra na Qualidade (Q) do OEE.'}${temGel ? ' O gel tem a pesagem própria (mesma conta da Gestão de Gel).' : ''}</p>
       <label class="chk"><input type="checkbox" id="scSo" ${W.so ? 'checked' : ''} ${lk ? 'disabled' : ''}> Reportar só o total do turno</label>
       <div class="form" style="margin:8px 0"><label class="f"><span>Total do turno (peças)</span><input type="text" inputmode="numeric" class="n" id="scTot" value="${esc(W.total)}" placeholder="não informado" ${!W.so || lk ? 'disabled' : ''}></label></div>
       <div class="tw" id="scMaqBox" style="${W.so ? 'opacity:.5' : ''}"><table><thead><tr><th>Máquina</th><th class="n">Scrap (peças)</th></tr></thead><tbody>
@@ -19278,10 +19335,10 @@ const TurnoCard = {
     /* 2.6.40 · pedido do responsável (23/11/2026): com gel no turno, o popup fica largo com o scrap de máquina (40%) e o de gel (60%) lado
        a lado e um só Gravar. O gel usa o mesmo formulário do Registrar scrap de gel (GelTurno.form); sem poder lançar o gel (antes da data
        de corte, sem equipamento ou turno fechado), o lado do gel mostra a situação e o motivo (turno fechado: só consulta). */
-    const gEst = temGel ? GelTurno.estado(day, ps, res) : null, GF = temGel &amp;&amp; !lk ? GelTurno.form(day, ps, res) : null;   /* como o antigo botão do gel deste popup: lança com o turno aberto */
+    const gEst = temGel ? GelTurno.estado(day, ps, res) : null, GF = temGel &amp;&amp; !lk ? GelTurno.form(day, ps, res, porCat ? { cat } : {}) : null;   /* como o antigo botão do gel deste popup: lança com o turno aberto */
     const corpo = !temGel ? body : `<div class="sc-lado"><section class="sc-col"><h3>Scrap de máquina <span class="small muted">(peças)</span></h3>${body}</section>
       <section class="sc-col"><h3>Scrap de gel <span class="small muted">(pesagem)</span></h3>${GF ? `<div id="gBox">${GF.html()}</div>` : `<p class="small">${esc((gEst &amp;&amp; gEst.txt) || this.gelTxt(day, sr, res).replace(/^ · /, '') || 'sem registro')}</p>${gEst &amp;&amp; gEst.motivo ? `<p class="small muted">${esc(gEst.motivo)}</p>` : ''}`}</section></div>`;
-    modal(`Scrap${temGel ? ' do turno (máquina e gel)' : ''} · ${ps.snap.name} · ${U.brDate(day.date)}`, corpo, `<button class="btn" data-close>${lk ? 'Fechar' : 'Cancelar'}</button>${lk ? '' : '<button class="btn primary" id="scOk">Gravar</button>'}`, (el, close) => {
+    modal(`Scrap${temGel ? ' do turno (máquina e gel)' : ''}${porCat ? ' · ' + (cat === '' ? 'sem catálogo' : cat) : ''} · ${ps.snap.name} · ${U.brDate(day.date)}`, corpo, `<button class="btn" data-close>${lk ? 'Fechar' : 'Cancelar'}</button>${lk ? '' : '<button class="btn primary" id="scOk">Gravar</button>'}`, (el, close) => {
       if (temGel) el.classList.add('sc-largo'); if (GF) GF.ligar(el.querySelector('#gBox'));
       const so = el.querySelector('#scSo'), tot = el.querySelector('#scTot'), box = el.querySelector('#scMaqBox');
       if (so) so.onchange = () => { W.so = so.checked; tot.disabled = !W.so; box.style.opacity = W.so ? '.5' : ''; el.querySelectorAll('[data-scm]').forEach(i => { i.disabled = W.so; }); };
@@ -19294,11 +19351,11 @@ const TurnoCard = {
           if (e.some(([, n]) => Number.isNaN(n))) return toast('Valor inválido numa máquina: informe peças (número inteiro).', true);
           const L = e.filter(([, n]) => n != null); maq = L.length ? Object.fromEntries(L) : null; total = L.length ? U.sum(L, x => x[1]) : null;
         }
-        run(() => { Actions.setShiftField(day.id, ps.id, 'scrap', total); Actions.setShiftField(day.id, ps.id, 'scrapMaq', maq); if (g &amp;&amp; g.gs) GF.salvar(g.gs); }, g &amp;&amp; g.gs ? 'Scrap de máquina e de gel gravados.' : 'Scrap gravado.').then(() => { close(); render(); });
+        run(() => { if (porCat) Actions.setScrapCatalogo(day.id, ps.id, cat, total, maq); else { Actions.setShiftField(day.id, ps.id, 'scrap', total); Actions.setShiftField(day.id, ps.id, 'scrapMaq', maq); } if (g &amp;&amp; g.gs) GF.salvar(g.gs); }, g &amp;&amp; g.gs ? 'Scrap de máquina e de gel gravados.' : 'Scrap gravado.').then(() => { close(); render(); });
       };
     });
   },
-  ligar(root, day) { root.querySelectorAll('[data-scrapturno]').forEach(b => b.onclick = e => { e.preventDefault(); this.abrir(day, b.dataset.scrapturno); }); }
+  ligar(root, day) { root.querySelectorAll('[data-scrapturno]').forEach(b => b.onclick = e => { e.preventDefault(); this.abrir(day, b.dataset.scrapturno, b.dataset.scrapcat); }); }
 };
 /* ---------- Painel: indicadores novos ---------- */
 Object.assign(PN_K, {
@@ -19959,7 +20016,10 @@ const TurnoUI = (() => {
   const ic = (k, n = 20) => `<svg class="tl-svg" width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true">${SV[k] || ''}</svg>`;
   const css = `
 /* 2.4.54 · botão Lançar scrap em vermelho pastel com texto branco (pedido do usuário) */
-.modal.sc-largo{width:min(1500px,96vw);max-width:min(1500px,96vw)}.sc-lado{display:grid;grid-template-columns:minmax(300px,2fr) minmax(420px,3fr);gap:18px;align-items:start}.sc-col{border:1px solid var(--line,#dde3ea);border-radius:10px;padding:12px;min-width:0}.sc-col>h3{margin:0 0 6px;font-size:16px}@media(max-width:900px){.sc-lado{grid-template-columns:1fr}}
+.modal.sc-largo{width:min(1500px,96vw);max-width:min(1500px,96vw)}.sc-lado{display:grid;grid-template-columns:minmax(300px,2fr) minmax(420px,3fr);gap:18px;align-items:start}
+/* 3.1.7 · SCRAP-CAT: uma linha por catálogo no card Scrap (pílula · valor · Lançar scrap) */
+.sc-cats{display:flex;flex-direction:column;gap:var(--sp-8,8px);align-items:flex-start}
+.sc-cat{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8,8px)}.sc-col{border:1px solid var(--line,#dde3ea);border-radius:10px;padding:12px;min-width:0}.sc-col>h3{margin:0 0 6px;font-size:16px}@media(max-width:900px){.sc-lado{grid-template-columns:1fr}}
 button[data-scrapturno]{background:var(--crit-fill,#C62828);border-color:var(--crit-fill,#C62828);color:var(--on-fill,#fff);font-weight:600}button[data-scrapturno]:hover:not(:disabled){background:var(--crit-fill);border-color:var(--crit);color:var(--on-fill);box-shadow:0 0 0 1px var(--crit)}button[data-scrapturno]:focus-visible{outline:2px solid #b23b3b;outline-offset:2px}button[data-scrapturno]:disabled{opacity:.55}
 .tl-list{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .tl{--t-card:var(--surface);--t-ink:var(--ink);--t-mute:var(--muted);--t-line:var(--line);--t-soft:var(--surface-2);--t-blue:var(--info,#1565A8);--t-blue-soft:var(--info-bg,#E7F0FA);--t-pri:var(--heading,#0D4778);--t-pri-ink:#fff;
@@ -20044,6 +20104,7 @@ section.tl.tr-oculto{display:none}
 .tl .tl-s-prod .tl-bar{margin-top:4px;gap:10px}.tl .tl-s-prod .tl-tr{height:10px}.tl .tl-s-prod .tl-pct{font-size:18px;min-width:52px}
 .tl .tl-s-prod .tl-pinfo{display:block;margin:0}.tl .tl-fbt{font-weight:600}.tl .tl-fbt.ok{color:var(--t-ok-ink)}
 .tl .tl-s-scrap .btn{min-height:34px!important;margin-top:4px!important;align-self:flex-start}
+.tl-sccat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:var(--sp-8,8px);padding-top:var(--sp-8,8px);border-top:1px solid var(--line)}
 .tl .tl-gel{display:grid;gap:3px;margin-top:4px}.tl .tl-gelr{display:flex;flex-wrap:wrap;gap:4px}.rp-gel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}.rp-gel a.btn,.tl .tl-gelr a.btn{text-decoration:none;color:var(--ink);font-weight:600}.rp-gel a.btn:hover,.tl .tl-gelr a.btn:hover{border-color:var(--accent,#1d4b73)}.tl .tl-gelb{background:#FEF4E6!important;border-color:#C97A16!important;color:#8A4F06!important;font-weight:700}.tl .tl-gelb[disabled]{opacity:.55}.tl .tl-gelp{color:#8A4F06;font-weight:600}
 html[data-theme="dark"] .tl .tl-gelb{background:#3a2a12!important;color:#F2C27A!important}
 .tl .tl-in.tl-sug{font-style:italic;color:var(--t-mute)}.tl .tl-lk{all:unset;cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline}.tl .tl-lk:focus-visible{outline:2px solid var(--accent)}
@@ -20093,6 +20154,7 @@ html[data-theme="dark"] .tl .tl-gelb{background:#3a2a12!important;color:#F2C27A!
     const metaTxt = (v, txt) => { const t = semT(v); return t === 'ok' ? `<span class="tl-okt">${ic('check', 15)} ${txt}</span>` : t === 'warn' ? `<span class="tl-warnt">${txt}</span>` : `<span class="tl-bad">${txt}</span>`; };
     const hh = it => `${U.hhmm(it.t0 % 1440)} – ${U.hhmm(it.t1 % 1440)}${it.data !== day.date ? ' de ' + U.brDate(it.data).slice(0, 5) : ''}`;
     const scr = day.scrapMode === 'day' ? `<span class="tl-v sm">${U.fmt(r.scrap)} <small>peças</small></span><span class="tl-a">rateado do total diário</span>`
+      : TurnoCard.catsScrap(day, sr, res).length ? TurnoCard.celulaCats(day, sr, res, lk)   /* 3.1.7 · SCRAP-CAT: mais de um catálogo no turno */
       : `${ps.scrap == null ? '<span class="tl-pend">● Não informado</span>' : `<span class="tl-v sm">${U.fmt(ps.scrap)} <small>peças</small></span><span class="tl-a">${U.pct(r.scrapPct, 2)} · ${ps.scrapMaq ? 'por máquina' : 'só o total'}${TurnoCard.gelTxt(day, sr, res)}</span>`}
         <button type="button" class="btn" data-scrapturno="${ps.id}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : ps.scrap == null ? 'Lançar scrap' : 'Editar scrap'}</button>`;
     const trocas = mx &amp;&amp; mx.trocas &amp;&amp; mx.trocas.length ? `<div class="tl-a" style="display:grid;gap:2px;margin-top:4px">${mx.trocas.map(t => `<div>Troca de ${t.kind === 'catalogo' ? 'catálogo' : 'lote'}: <b>${esc(t.de || '?')}</b>${t.kind === 'catalogo' ? ` (${esc(t.deCat || '')})` : ''} terminou ${OeeReal.hhmm(t.fim, mx.base)} → <b>${esc(t.para || '?')}</b>${t.kind === 'catalogo' ? ` (${esc(t.paraCat || '')})` : ''} começou ${OeeReal.hhmm(t.ini, mx.base)} · <b>${OeeReal.dur(t.min)}</b></div>`).join('')}<div>Total de troca no turno: <b>${OeeReal.dur(U.sum(mx.trocas, t => t.min))}</b></div></div>` : '';
@@ -56575,8 +56637,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.4",
-      "sha256": "cde43581c7f217afc4e99294faeff12d31e037901e9c79fac66b3e7e8dd65240",
-      "bytes": 2460682
+      "sha256": "ab2ec8114e9fd80f7720230d04b801ef724ee731cf9fc2b94dcd40a1c5cfeca4",
+      "bytes": 2470086
     },
     {
       "id": "perdas",
@@ -56631,14 +56693,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.3",
-      "sha256": "d2f8d77430884db78946b7a6f6c10c355a4e58831294570e5d332b42a8deffe4",
-      "bytes": 1416967
+      "sha256": "0fdfeefe3c04f8ab46d8111788eec876eac9d94cb34e5e6a6d226ad97d0c80f2",
+      "bytes": 1417610
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d50311aa1990341b7620a9db152b70cd21812d1e745a965610f44d2e67a5e267",
+  "enginesSha256": "e6743fabbf51a20c0639a9ab04410fb3cf2116b7167950cff5e44d2254db6cbc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
