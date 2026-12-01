@@ -45,6 +45,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     }, ps2);
     assert.ok(r2.hab, 'a partir do corte, o Lançar scrap abre o formulário do gel'); assert.ok(r2.antes && /Antes de 01\/12\/2026/.test(r2.motivo), 'antes do corte: Gestão de Gel, sem formulário de gel');
     console.log('ok Produção: com equipamento e a partir do corte o Lançar scrap abre o gel; antes do corte fica com a Gestão de Gel');
+    // revisão do Codex (PR 228): scrap lançado como total diário não tem "Lançar scrap" no turno; o gel continua com o botão próprio
+    const r2b = await o.evaluate(async id => { const day = curDay(), m0 = day.scrapMode; day.scrapMode = 'day'; day._rev = (day._rev || 0) + 1000; render(); await new Promise(r => setTimeout(r, 400));
+      const b = document.querySelector(`section.tl[data-tl="${id}"] .tl-s-scrap [data-gelscrap]`), x = { tem: !!b, txt: b ? b.textContent.trim() : '' }; day.scrapMode = m0; day._rev += 1000; render(); await new Promise(r => setTimeout(r, 300)); return x; }, ps2);
+    assert.deepEqual(r2b, { tem: true, txt: 'Scrap gel' }, 'modo diário mantém o "Scrap gel" no turno');
+    console.log('ok Produção: com o scrap como total diário, o "Scrap gel" continua no turno');
 
     // 3) atalho #dia=…&turno=… abre o Lançamento do dia com o turno aberto
     const r3 = await o.evaluate(async () => { const day = curDay(), ps = day.shifts[0]; TurnoResumo.escolher(day, null); go('ordens'); await new Promise(r => setTimeout(r, 300));
