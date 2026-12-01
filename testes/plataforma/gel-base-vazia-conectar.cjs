@@ -39,7 +39,11 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       await f.waitForFunction(() => FS.on === true && S.mode === 'file', null, { timeout: 60000 });
       assert.ok(dialogos.some(m => /fifo-base\.json/.test(m) && /Criar/.test(m)), nome + ': pergunta se cria a base (como o Waste): ' + JSON.stringify(dialogos));
       baseValida(await arquivo());
-      assert.ok(!(await backups()).some(x => x.size === 0), nome + ': nenhum backup vazio (o arquivo de 0 bytes não é copiado)');
+      /* o backup do dia é gravado depois de conectar (sem esperar): conferir quando ele termina (FS.bkDay), não no meio da escrita (CI do PR 222) */
+      await f.waitForFunction(() => !!FS.bkDay, null, { timeout: 60000 });
+      const bks = await backups(), diario = bks.filter(x => /^fifo-base_.*\.json$/.test(x.n));
+      assert.ok(!bks.some(x => x.size === 0), nome + ': nenhum backup vazio (o arquivo de 0 bytes não é copiado): ' + JSON.stringify(bks));
+      assert.ok(diario.length && diario.every(x => x.size > 0), nome + ': o backup do dia tem a base criada: ' + JSON.stringify(bks));
       assert.deepEqual(erros, [], nome + ': sem erro de JavaScript');
       console.log(`ok conectar (${nome}, aceita): o Gel pergunta, cria a base e fica na pasta`);
       await ctx.close();
