@@ -38,6 +38,13 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     t = await f.evaluate(() => [...document.querySelectorAll('#descWasteT tbody tr')].map(r => [...r.cells].map(c => c.innerText.trim())));
     assert.deepEqual(t[0].slice(1), ['Material fictício', '20', '30', '-10', 'UN'], JSON.stringify(t));
     console.log('ok com o Waste lido: SAP = real − estrutura (30), diferença apontado − SAP (−10)');
+    // revisão do Codex (PR 231): cópia guardada (pasta sem acesso) aparece como cópia, com o motivo; e o Waste é relido depois de 1 minuto
+    await f.evaluate(() => { DescWaste.w = { ...DescWaste.w, estado: 'cache' }; DescWaste.motivo = 'pasta sem acesso (fictício)'; render(); });
+    await f.waitForFunction(() => /Cópia do Waste/.test(document.querySelector('#descWaste').textContent), null, { timeout: 15000 });
+    assert.match(await f.locator('#descWaste').textContent(), /pasta sem acesso \(fictício\)/);
+    const rel = await f.evaluate(async () => { let n = 0; const o = DescWaste.ler; DescWaste.ler = function () { n++; return Promise.resolve(); }; DescWaste.lidoEm = Date.now() - 61000; DescWaste.secao(App.planMonth); DescWaste.ler = o; return n; });
+    assert.equal(rel, 1, 'relê o Waste depois de 1 minuto mesmo com dados já lidos');
+    console.log('ok cópia guardada aparece como cópia (com o motivo) e o Waste é relido a cada minuto');
     const depois = await f.evaluate(() => JSON.stringify(vacFicha.dados('perdas') || null));
     assert.equal(depois, prep.wasteAntes, 'nada muda no Waste');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');

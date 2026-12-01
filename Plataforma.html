@@ -20076,7 +20076,7 @@ function simCenLigar(root, redesenha) {
 const DescWaste = {
   w: null, lendo: false, lidoEm: 0, motivo: '',
   ler() { if (this.lendo || typeof vacFicha === 'undefined') return Promise.resolve(); this.lendo = true;
-    return vacFicha.carregar().then(() => { const x = vacFicha.dados('perdas'); this.w = x &amp;&amp; x.d ? x : null; this.motivo = x &amp;&amp; !x.d ? (x.estado === 'versao' ? x.motivo || 'Waste em versão anterior' : x.estado === 'ausente' ? 'base do Waste não encontrada na pasta' : x.motivo || '') : ''; this.lidoEm = Date.now(); })
+    return vacFicha.carregar().then(() => { const x = vacFicha.dados('perdas'), antes = this.w ? this.w.geradoEm + '|' + this.w.estado : ''; this.w = x &amp;&amp; x.d ? x : null; this.motivo = x &amp;&amp; !x.d ? (x.estado === 'versao' ? x.motivo || 'Waste em versão anterior' : x.estado === 'ausente' ? 'base do Waste não encontrada na pasta' : x.motivo || '') : (x &amp;&amp; x.estado === 'cache' ? x.motivo || '' : ''); this.lidoEm = Date.now(); this.mudou = (this.w ? this.w.geradoEm + '|' + this.w.estado : '') !== antes; })
       .catch(e => { this.motivo = 'não consegui ler o Waste: ' + (e.message || e); this.lidoEm = Date.now(); }).finally(() => { this.lendo = false; }); },
   /* apontado do mês: soma dos ps.scrapDesc dos turnos da linha, por material SAP (× fator); tipo sem material fica à parte */
   apontado(M) {
@@ -20090,7 +20090,8 @@ const DescWaste = {
   },
   q(v) { const r = Math.round((+v || 0) * 1000) / 1000; return U.fmt(r, Number.isInteger(r) ? 0 : 3); },
   secao(M) {
-    if (!this.w &amp;&amp; !this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.w) render(); });
+    /* revisão do Codex (PR 231): relê o Waste a cada minuto também depois da 1ª leitura (outra pessoa pode ter importado o SAP); redesenha só se mudou */
+    if (!this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.mudou) render(); });
     const A = this.apontado(M), T = simCad().descartes || [], mats = new Set(T.filter(t => t.material &amp;&amp; t.ativo !== false).map(t => String(t.material)).concat(Object.keys(A.por)));
     if (!mats.size &amp;&amp; !Object.keys(A.sem).length) return '';
     const W = this.w &amp;&amp; this.w.d ? (this.w.d.porComponenteMes || []).filter(c => c.per === M) : null, Mt = simCad().materiais || [];
@@ -20098,7 +20099,9 @@ const DescWaste = {
       const sap = c ? (+c.qtdReal || 0) - (+c.qtdMeta || 0) : null, dif = sap == null ? null : ap - sap, un = (c &amp;&amp; c.un) || mt.unidade || '';
       return `<tr><td class="mono">${esc(m)}</td><td>${esc((c &amp;&amp; c.descricao) || mt.nome || '')}</td><td class="n">${this.q(ap)}</td><td class="n">${sap == null ? '<span class="muted">—</span>' : this.q(sap)}</td><td class="n ${dif == null ? '' : Math.abs(dif) > Math.max(1, Math.abs(sap) * 0.1) ? 'bad' : ''}">${dif == null ? '—' : (dif > 0 ? '+' : '') + this.q(dif)}</td><td>${esc(un)}</td></tr>`; }).join('');
     const semTxt = Object.values(A.sem).map(s => `${esc(s.t.nome || s.t.codigo)} (${esc(s.t.codigo)}) ${this.q(s.q)} ${esc(s.t.unidade || '')}`).join(' · ');
-    const estado = W ? `Waste lido${this.w.geradoEm ? ' (gerado em ' + esc(U.brDate(String(this.w.geradoEm).slice(0, 10))) + ')' : ''}` : this.lendo ? 'lendo o Waste…' : `Waste não lido${this.motivo ? ': ' + esc(this.motivo) : ''}. A coluna do SAP fica vazia (não é zero).`;
+    const ger = this.w &amp;&amp; this.w.geradoEm ? ' de ' + esc(U.brDate(String(this.w.geradoEm).slice(0, 10))) : '';
+    /* revisão do Codex (PR 231): cópia guardada neste computador (pasta sem acesso) não é "Waste lido": aparece como cópia, com o motivo */
+    const estado = W &amp;&amp; this.w.estado === 'cache' ? `<b class="warnt">Cópia do Waste${ger} guardada neste computador: a pasta não foi lida agora${this.motivo ? ' (' + esc(this.motivo) + ')' : ''}. Pode estar desatualizada.</b>` : W ? `Waste lido${ger ? ' (gerado' + ger.replace(' de ', ' em ') + ')' : ''}` : this.lendo ? 'lendo o Waste…' : `Waste não lido${this.motivo ? ': ' + esc(this.motivo) : ''}. A coluna do SAP fica vazia (não é zero).`;
     return `<section class="card" id="descWaste"><details><summary><b>Descartes apontados × Waste (SAP)</b> <span class="muted small">· ${simMesLab(M)} · só conferência</span></summary>
       <p class="q">O Waste (SAP) é o oficial. Aqui fica só a conferência: o que a operação apontou em "Outros descartes" no Scrap do turno, por material SAP (Administração › Equipamentos › Tipos de descarte), ao lado da perda do SAP no mês (consumo real − estrutura). ${estado}</p>
       <div class="tw"><table data-nosort="1" id="descWasteT"><thead><tr><th>Material SAP</th><th>Descrição</th><th class="n">Apontado na Produção</th><th class="n">Waste SAP (real − estrutura)</th><th class="n">Diferença</th><th>Unidade SAP</th></tr></thead><tbody>${linhas || '<tr><td colspan="6" class="muted">Nenhum tipo de descarte com material SAP no cadastro.</td></tr>'}</tbody></table></div>
@@ -57035,8 +57038,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.8",
-      "sha256": "ea6017474ea1e3de76bb9d66b204fd497c00287b97e6c0ecc60bd96147eec2f4",
-      "bytes": 2522014
+      "sha256": "2a960d964d50c3cc8857951035de878837ffc46de9d85c440d5847370ccddb74",
+      "bytes": 2522783
     },
     {
       "id": "perdas",
@@ -57098,7 +57101,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "04a5f4ba3b7bfbe33410cb12c4ae9c80f61664d100c423409aec460b669334a2",
+  "enginesSha256": "8daa8d844a7feb64e07c0b287e6ae80de278087d4dfff25585e42cb22d873eeb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
