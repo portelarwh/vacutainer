@@ -19679,7 +19679,8 @@ const SimPlano = (() => {
     for (const e of Engine.eventsIn(db, dias)) { if (!e.code || !['TRC', 'TRL', '3HD'].includes(e.code.code) || !(e.minutes > 0)) continue; tt += e.minutes; const f = famDe(e.catalogId); tf[f] = (tf[f] || 0) + e.minutes; }
     let off = 0;
     for (const d of Engine.daysIn(db, { from: de, to: ate, lineId, includeOff: true })) for (const ps of d.shifts || []) {
-      if (ps.deleted || !ps.off || !ps.snap) continue; const s = U.toMin(ps.snap.start); let e = U.toMin(ps.snap.end); if (s == null || e == null) continue; if (e <= s) e += 1440;
+      /* revisão do Codex (PR 229): turno "sem produção" não programado (offType 'np') já entra no tempo planejado do OEE (perda); só o programado fica fora e é somado aqui */
+      if (ps.deleted || !ps.off || ps.offType === 'np' || !ps.snap) continue; const s = U.toMin(ps.snap.start); let e = U.toMin(ps.snap.end); if (s == null || e == null) continue; if (e <= s) e += 1440;
       let b = 0; try { b = Engine.shiftBreakMinutes(ps.snap, d.date) || 0; } catch (x) { } off += Math.max(0, e - s - b);
     }
     const semTr = (r, t) => r &amp;&amp; r.oee != null &amp;&amp; r.netMin > 0 ? Math.min(1, r.oee / Math.max(0.05, 1 - (t || 0) / r.netMin)) : null;
@@ -19746,7 +19747,7 @@ const simCad = () => Store.S.cadDoc || ((typeof vacDemo !== 'undefined' &amp;&am
    produtivo (sem o tempo das trocas, que a simulação soma à parte) ou valor manual. Trocas: o tempo medido nos lançamentos entra sozinho
    quando há 5 ou mais medições (dá para ligar ou desligar regra por regra). Paradas simuladas, em horas ou dias, ficam só na simulação.
    Tudo em memória: nada é gravado e nenhum resultado de OEE muda. ---------- */
-const SimS = { M: null, base: null, inp: null, res: null, med: null, aberta: false, efModo: 'P', ef: null, perfMan: {}, medAuto: true, usarSel: {}, paradas: [], vista: 'cal', hz: null, semPar: null, pf: null, erro: '' };
+const SimS = { porMes: {}, M: null, base: null, inp: null, res: null, med: null, aberta: false, efModo: 'P', ef: null, perfMan: {}, medAuto: true, usarSel: {}, paradas: [], vista: 'cal', hz: null, semPar: null, pf: null, erro: '' };
 const SIM_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const simMesAdd = (M, k) => { const [y, m] = M.split('-').map(Number), t = y * 12 + (m - 1) + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
 const simMesLab = M => `${SIM_MES[+M.slice(5) - 1]}/${M.slice(2, 4)}`;
@@ -19772,7 +19773,9 @@ function simPerf() { const E = SimS.ef || {}, src = SimS.efModo === 'manual' ? S
   for (const f of fams) out[f] = src[f] != null ? Math.round(src[f] * 1000) / 1000 : null; return out; }
 /* tempos de troca usados: medido quando há 5 ou mais medições (automático) ou quando a regra foi ligada à mão; padrão nos demais */
 function simUsar() { const u = {}; for (const [k, m] of Object.entries(SimS.med || {})) { const s = SimS.usarSel[k]; if (s === true || (s !== false &amp;&amp; SimS.medAuto &amp;&amp; m.n >= 5)) u[k] = Math.round(m.media); } return u; }
-function simInicia(M) { SimS.M = M; SimS.res = null; SimS.hz = null; SimS.inp = { M, itens: simItensDe(M), perf: {}, prev: '', prevAuto: true, fim: '', modo: 'auto', seq: null, usar: {} }; }
+/* revisão do Codex (PR 229): as entradas de cada mês ficam em memória (SimS.porMes) enquanto a simulação está aberta: voltar a um mês mantém o que foi mudado, e a faixa usa as mesmas entradas */
+const simInpNovo = M => ({ M, itens: simItensDe(M), perf: {}, prev: '', prevAuto: true, fim: '', modo: 'auto', seq: null, usar: {} });
+function simInicia(M) { SimS.M = M; SimS.res = null; SimS.hz = null; SimS.inp = SimS.porMes[M] || (SimS.porMes[M] = simInpNovo(M)); }
 /* roda a faixa de 6 meses (cada mês continua do catálogo em que o anterior terminou) e o mês escolhido com as premissas da tela */
 function simRoda() {
   const d = db(), C = simCad(); simPrem(); SimS.erro = '';
@@ -19780,7 +19783,7 @@ function simRoda() {
   const hz = []; let prev = SimPlano.catAnterior(d, SimS.base + '-01', PLAN_LINE) || '';
   for (let i = 0; i < 6; i++) {
     const M = simMesAdd(SimS.base, i), plan = simPlanDe(M), sel = M === SimS.M;
-    const inp = sel ? { ...SimS.inp, prev: SimS.inp.prevAuto ? prev : SimS.inp.prev, paradas: SimS.paradas } : { itens: simItensDe(M), perf, prev, fim: '', modo: 'auto', seq: null, usar, paradas: SimS.paradas };
+    const I0 = sel ? SimS.inp : SimS.porMes[M], inp = I0 ? { ...I0, perf, usar, prev: I0.prevAuto ? prev : I0.prev, paradas: SimS.paradas } : { itens: simItensDe(M), perf, prev, fim: '', modo: 'auto', seq: null, usar, paradas: SimS.paradas };
     let X = null; try { X = SimPlano.simular(d, C, plan, inp); } catch (e) { SimS.erro = e.message; }
     hz.push({ M, X, tem: inp.itens.some(x => x.on &amp;&amp; x.qty > 0), plano: !!Engine.planFor(d, M, PLAN_LINE), prev: inp.prev });
     if (sel) { SimS.res = X; SimS.inp.prevUsado = inp.prev; SimS.semPar = null;
@@ -19794,7 +19797,7 @@ const simOcc = X => X &amp;&amp; X.S.capTot > 0 ? X.S.total / X.S.capTot : null;
 const simTag = (o, tem) => !tem ? ['sem', 'sem plano'] : o == null ? ['crit', 'sem turno'] : o > 1 ? ['crit', 'falta'] : o >= 0.95 ? ['warn', 'justo'] : ['ok', 'folga'];
 function simSecao(M) {
   if (!SimS.aberta) return `<section class="card section" id="simPlano"><header><h3>Simulação do plano</h3><span class="spacer"></span><button class="btn" id="simAbre">Simular os próximos meses</button></header><p class="q">Como estamos nos próximos 6 meses? Em que ordem rodar os catálogos, quanto tempo vai em trocas, lotes e startup, e o plano cabe no mês? Usa o calendário cadastrado (turnos, pausas, feriados e dias extras) e a eficiência medida; dá para simular paradas. Roda em memória: nada é gravado.</p></section>`;
-  if (SimS.base !== M) { SimS.base = M; SimS.ef = null; SimS.med = null; simInicia(M); }
+  if (SimS.base !== M) { SimS.base = M; SimS.ef = null; SimS.med = null; SimS.porMes = {}; simInicia(M); }
   if (!SimS.inp || SimS.inp.M !== SimS.M) simInicia(SimS.M);
   if (!SimS.hz) { try { simRoda(); } catch (e) { SimS.erro = e.message; SimS.hz = []; } }
   const I = SimS.inp, C = simCad(), K = SimPlano.catalogos(C, SimS.M + '-01'), cods = Object.keys(K).sort(), X = SimS.res, E = SimS.ef || { linha: {} }, plan = simPlanDe(SimS.M), planReal = Engine.planFor(db(), SimS.M, PLAN_LINE);
@@ -56919,8 +56922,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.6",
-      "sha256": "3a8991c8ed7730bb438076db9c0e2ec8bb43c7b298a6a5a376f51a6934442549",
-      "bytes": 2507695
+      "sha256": "1dc002e46cd423f4b2af2aa57e3438c1e791c35933e3fafb9ae2e0cda4739280",
+      "bytes": 2508244
     },
     {
       "id": "perdas",
@@ -56982,7 +56985,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5afe5777a3cd83fdf9b488d155cfee87cf117423fc44ba0f0b9a018e5b8655e0",
+  "enginesSha256": "09378a53d318b965d1c118f7456652abbdc60b8bd450dbe4727fee8ea2ba12d4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
