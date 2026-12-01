@@ -5745,8 +5745,8 @@ const ParMatriz={
      conta:'Parada planejada fora do OEE: o tempo sai do tempo planejado, não é perda e não entra no Pareto.'},
   D:{nome:'D · Parada (disponibilidade)',campos:{pilar:'D',classe:'fixa',descontaPlanejado:false,afetaD:true,afetaP:false,afetaQ:false},
      conta:'Parada: o tempo é perda de disponibilidade (D).'},
-  PD:{nome:'P/D · Parada pela duração',campos:{pilar:'P ou D',classe:'porDuracao',descontaPlanejado:false,afetaD:true,afetaP:true,afetaQ:false},
-     conta:'Parada pela duração: curta (abaixo do limite de microparada) é microparada (P); longa é parada (D).'},
+  PD:{nome:'P/D · Parada pela duração',campos:{pilar:'P ou D',classe:'porDuracao',descontaPlanejado:false,afetaQ:false},   /* revisão do Codex (PR 227): afeta D/P ficam como estão (a Produção escolhe D antes de P e não olha a duração); a matriz só garante um */
+     conta:'Parada pela duração: no Paradas, curta (abaixo do limite de microparada) é microparada (P) e longa é parada (D).'},
   P:{nome:'P · Velocidade (sem parada)',campos:{pilar:'P',classe:'calculada',descontaPlanejado:false,afetaD:false,afetaP:true,afetaQ:false},
      conta:'Não é parada: perda de velocidade (P), calculada pelo ritmo real × PPH; apontada pela liderança.'},
   Q:{nome:'Q · Refugo (em peças)',campos:{pilar:'Q',classe:'emPecas',descontaPlanejado:false,afetaD:false,afetaP:false,afetaQ:true},
@@ -5782,7 +5782,7 @@ const ParMatriz={
   return T},
  /* aplica a matriz (no próprio objeto): categoria, campos do tipo e regras travadas */
  normalizar(it){const f=this.fam(it);if(f==null)return it;const t=this.tipoDe(it);if(!(this.PERMITE[f]||[]).includes(t))return it;
-  it.categoria=this.FAM[f];Object.assign(it,this.TIPOS[t].campos);
+  it.categoria=this.FAM[f];Object.assign(it,this.TIPOS[t].campos);if(t==='PD'){it.afetaD=!!it.afetaD;it.afetaP=!!it.afetaP;if(!it.afetaD&amp;&amp;!it.afetaP)it.afetaD=true}
   it.planejada=t==='U'?true:(f in this.PLAN?this.PLAN[f]:!!it.planejada);
   if(t==='U'||t==='P'||t==='Q')it.pareto=false;
   it.exigeTrocaPeca=f===8;it.temporario=f===0;if(f===0)it.exigeObservacao=true;
@@ -5800,7 +5800,7 @@ const ParMatriz={
   return e},
  /* frase do painel "Como este código conta" */
  texto(it){const f=this.fam(it),t=this.tipoDe(it);if(f==null)return'Informe o nº (3 dígitos): a centena define a família e as regras deste código.';
-  const p=[this.TIPOS[t].conta];
+  const p=[this.TIPOS[t].conta];if(t==='PD')p.push(`Na Produção conta como ${it.afetaD?'parada (D)':'microparada (P)'}.`);
   if(t!=='U')p.push(it.planejada?'Parada planejada.':'Parada não planejada.');
   if(t==='D'||t==='PD')p.push(it.pareto===false?'Fora do Pareto.':'Entra no Pareto de paradas.');
   if(it.exigeTrocaPeca)p.push('O operador informa a peça trocada (MTBF).');
@@ -6894,7 +6894,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(this.t==='paradas'&amp;&amp;!p.includes('.')){   /* 3.1.8 · PAR-MATRIZ: os campos conversam */
    if(p==='__tipo'){delete this.W.__tipo;ParMatriz.setTipo(this.W,v)}
    if(p==='numero'&amp;&amp;e.type==='change'){const fm=ParMatriz.fam(this.W);if(fm!=null&amp;&amp;!ParMatriz.PERMITE[fm].includes(ParMatriz.tipoDe(this.W)))ParMatriz.setTipo(this.W,ParMatriz.PERMITE[fm][0])}   /* nº de outra família: passa para o 1º tipo que ela aceita */
-   if(p==='subcategoria'&amp;&amp;v==='__nova'){const nv=prompt('Nome da nova subcategoria:');this.W.subcategoria=nv&amp;&amp;nv.trim()?nv.trim():null}
+   if(p==='subcategoria'&amp;&amp;v==='__nova'&amp;&amp;e.type==='change'){   /* revisão do Codex (PR 227): uma pergunta só (input e change chegam os dois) */const nv=prompt('Nome da nova subcategoria:');this.W.subcategoria=nv&amp;&amp;nv.trim()?nv.trim():null}
    if(p==='exigeHorario'&amp;&amp;v)this.W.duracaoManual=false;if(p==='duracaoManual'&amp;&amp;v)this.W.exigeHorario=false;
    if(e.type==='change'&amp;&amp;['__tipo','numero','subcategoria','ondeAponta','exigeHorario','duracaoManual'].includes(p)){ParMatriz.normalizar(this.W);return this.draw()}}
   if(k==='dia'&amp;&amp;this.t==='turnos'&amp;&amp;/^vigencias\.\d+\.dias$/.test(p))return this.draw();   /* 1.9.50 · TUR-04: atualiza os dias livres das outras linhas */
@@ -56693,14 +56693,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.3",
-      "sha256": "0fdfeefe3c04f8ab46d8111788eec876eac9d94cb34e5e6a6d226ad97d0c80f2",
-      "bytes": 1417610
+      "sha256": "7008823b9f1ae1b46f6e1ec78651e43fe7cb06d9dc900333129dc252e908cd04",
+      "bytes": 1418042
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e6743fabbf51a20c0639a9ab04410fb3cf2116b7167950cff5e44d2254db6cbc",
+  "enginesSha256": "345bee96221c6a04ef964ac3f619b57c4b22fc5738b781406155ec9c7cbaa75b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -26,7 +26,15 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(r1.p9, [true, 'Liderança', false, false], 'refugo: Q, apontado pela liderança, sem duração, fora do Pareto');
     assert.ok(r1.u4.some(e => /Pausa/.test(e)) && r1.u4p.length === 0, 'U na família 4 só com subcategoria Pausa');
     assert.deepEqual(r1.u1, [true, false, false, 'U'], 'U: planejada, fora do Pareto, não afeta D');
-    console.log('ok regra: família × tipo × regras (9xx sem D, 8xx exige peça, P/Q pela liderança, U na 4 só Pausa)');
+    /* revisão do Codex (PR 227): P/D não muda a conta da Produção (que escolhe D antes de P): a matriz não liga afeta D/P sozinha; só garante um */
+    const pd = await f.evaluate(() => { const N = it => ParMatriz.normalizar(JSON.parse(JSON.stringify(it)));
+      const soP = N({ numero: '705', classe: 'porDuracao', afetaP: true, afetaD: false }), nada = N({ numero: '706', classe: 'porDuracao' }), daD = ParMatriz.setTipo({ numero: '702', afetaD: true }, 'PD');
+      return { soP: [soP.afetaD, soP.afetaP, soP.classe], nada: [nada.afetaD, nada.afetaP], daD: [daD.afetaD, daD.afetaP, daD.classe], texto: ParMatriz.texto(soP) }; });
+    assert.deepEqual(pd.soP, [false, true, 'porDuracao'], 'P/D só com afeta P continua só P (a Produção conta igual): ' + JSON.stringify(pd));
+    assert.deepEqual(pd.nada, [true, false], 'P/D sem nenhum: liga afeta D');
+    assert.deepEqual(pd.daD, [true, false, 'porDuracao'], 'D → P/D mantém afeta D');
+    assert.match(pd.texto, /Produção/, 'o painel diz como conta na Produção');
+    console.log('ok regra: família × tipo × regras (9xx sem D, 8xx exige peça, P/Q pela liderança, U na 4 só Pausa); P/D não muda a conta da Produção');
     // 2) ficha: código novo 405 → só D e U; escolher U põe Pausa e grava fora do OEE
     await f.evaluate(() => { location.hash = '#cadastros/paradas'; }); await f.waitForSelector('#cadNovo');
     await f.click('#cadNovo'); await f.waitForSelector('#fBox [data-p="numero"]');
@@ -36,6 +44,12 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(ops, ['D', 'U'], 'família 4 oferece só D e U: ' + JSON.stringify(ops));
     assert.match(await f.inputValue('#fBox label:has-text("Família") input'), /^4 · Organização/, 'família mostrada pelo nº');
     await f.selectOption('#fBox [data-p="__tipo"]', 'U'); await f.waitForTimeout(200);
+    /* revisão do Codex (PR 227): "+ nova" pergunta uma vez só (no change) e guarda o nome */
+    let prompts = 0; page.on('dialog', d => { if (d.type() === 'prompt') prompts++; });
+    await f.selectOption('#fBox [data-p="subcategoria"]', '__nova'); await f.waitForTimeout(300);
+    assert.equal(prompts, 1, '"+ nova" pergunta uma vez só: ' + prompts);
+    assert.equal(await f.evaluate(() => Ficha.W.subcategoria), 'Pausa nova (fictícia)', 'guarda a subcategoria digitada');
+    await f.evaluate(() => { Ficha.W.subcategoria = 'Pausa'; Ficha.draw(); });
     const w = await f.evaluate(() => ({ sub: Ficha.W.subcategoria, d: Ficha.W.descontaPlanejado, pl: Ficha.W.planejada, pa: Ficha.W.pareto, conta: document.querySelector('.pm-conta')?.innerText || '' }));
     assert.deepEqual([w.sub, w.d, w.pl, w.pa], ['Pausa', true, true, false], 'U na família 4: Pausa, desconta, planejada, fora do Pareto');
     assert.match(w.conta, /fora do OEE/i, 'painel "Como este código conta": ' + w.conta);
