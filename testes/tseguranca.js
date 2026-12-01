@@ -88,6 +88,7 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
   // ---------- 4. Produção: dica e clique dos gráficos depois de sair da TV
   {
     const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); const pe = []; p.on('pageerror', e => pe.push(e.message)); p.on('dialog', d => d.accept());
+    await p.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));   /* o Painel abre no mês corrente: no 1º dia do mês o exemplo ainda não tem gráfico (reprovou em 01/12/2026) */
     await p.goto(PG + 'OEE-Vacutainer.html'); await p.waitForTimeout(1200);
     await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); Demo.enterExample(); const db = Store.S.db; for (const k of ['productionDays', 'monthPlans', 'calendar']) (db[k] || []).forEach(d => delete d.demo); Engine.bumpConfig(); document.querySelectorAll('.overlay').forEach(o => o.remove()); go('overview'); });
     await p.waitForTimeout(1500);
