@@ -28,6 +28,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const c1 = await f.evaluate(() => { const c = db().simCenarios[0], au = (db().audit || db().auditoria || []).filter(a => a.entity === 'cenário da simulação'); return { nome: c.nome, base: c.base, por: c.por, temId: 'porId' in c, itens: c.entradas.porMes['2026-12'].itens, ef: c.entradas.efModo, sst: c.entradas.perfMan.SST, par: c.entradas.paradas.length, resumo: c.resumo.length, temRes: !!c.entradas.res, au: au.length }; });
     assert.deepEqual([c1.nome, c1.base, c1.ef, c1.sst, c1.par, c1.resumo, c1.temRes, c1.temId], ['Base com preventiva (fictício)', '2026-12', 'manual', 0.7, 1, 6, false, true], JSON.stringify(c1));
     assert.deepEqual(c1.itens, [{ code: '360060', qty: 5400000, on: true }]);
+    // revisão do Codex (PR 230): os 6 meses da faixa ficam no cenário, também os não abertos
+    assert.equal(await f.evaluate(() => Object.keys(db().simCenarios[0].entradas.porMes).length), 6, 'demanda dos 6 meses no cenário');
+    // revisão do Codex (PR 230): sem permissão, salvar e excluir são barrados também no clique
+    const perm = await f.evaluate(() => { const o = window.vacPodeAqui, pr = window.prompt; window.prompt = () => 'sem permissão'; const n = db().simCenarios.length; let sem, com; try { window.vacPodeAqui = () => false; simCenLigar(document, () => {}); document.querySelector('#simCenSalvar').onclick(); sem = db().simCenarios.length; window.vacPodeAqui = () => true; document.querySelector('#simCenSalvar').onclick(); com = db().simCenarios.length; } finally { window.vacPodeAqui = o; window.prompt = pr; } const x = db().simCenarios.pop(); return { mapa: VAC_PODE_MAPA.oee.lancar.includes('#simCenSalvar') && VAC_PODE_MAPA.oee.excluir.includes('#simCenDel'), igual: sem === n && com === n + 1 && x.nome === 'sem permissão' }; });
+    assert.deepEqual(perm, { mapa: true, igual: true }, 'permissão: lançar para salvar, excluir para excluir');
     console.log('ok salvar: grava na base da Produção só as entradas, com nome, quem e o resumo dos 6 meses');
     // 2) mexer na tela e abrir o cenário de volta
     await f.locator('[data-simq]').last().fill('100000'); await f.locator('[data-simq]').last().dispatchEvent('change'); await f.waitForFunction(() => SimS.hz && SimS.inp.itens[0].qty === 100000);
