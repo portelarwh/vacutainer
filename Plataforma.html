@@ -1727,7 +1727,7 @@ const vacFicha = (() => {
   const FONTES = [
     { id: 'oee', nome: 'Produção', base: 'oee-vacutainer-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], cob: ex.porOrdemCobertura || null, lotes: ex.lotes || [], porDia: ex.porDia || [], calendario: ex.calendario || [], porDiaTurno: ex.porDiaTurno || [], porDiaCatalogo: ex.porDiaCatalogo || [], trechos: ex.trechos || [], trocas: ex.trocas || [], paradasEventos: ex.paradasEventos || [] }) },   /* Fase 4: ficha do trecho */   /* Fase 4 · 4d: o Gel lê os turnos da Produção */
     { id: 'ordens', nome: 'SAP (Produção › Ordens)', sis: 'oee', base: 'ordens-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [] }) },
-    { id: 'perdas', nome: 'Waste', base: 'perdas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [] }) },
+    { id: 'perdas', nome: 'Waste', base: 'perdas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], porComponenteMes: ex.porComponenteMes || [] }) },   /* 3.2.2 · DESC-WASTE: componentes por mês para a conferência da Produção */
     { id: 'gel', nome: 'Gestão de Gel', base: 'fifo-base.json', pega: ex => ({ ordens: ex.ordens || [], cob: ex.ordensCobertura || null, porDiaGel: ex.porDiaGel || [] }) },   /* Fase 4 · 4e */
     { id: 'paradas', nome: 'Paradas', base: 'paradas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], eventos: (ex.eventos || []).filter(e => e &amp;&amp; e.ordem), todos: (ex.eventos || []).filter(e => e &amp;&amp; e.dia).map(e => ({ id: e.id, dia: e.dia, turno: e.turno, inicio: e.inicio, minutos: e.minutos, equipamento: e.equipamento, codigo: e.codigo, descricao: e.descricao, ordem: e.ordem, lote: e.lote, ordemFonte: e.ordemFonte || null, eventoId: e.eventoId || null })) }) },
     { id: 'inic', nome: 'Iniciativas / Ações', base: 'iniciativas-base.json', pega: ex => ({ acoes: ex.acoes || [] }) },
@@ -4558,7 +4558,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.4',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.5',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5224,7 +5224,7 @@ const CAD_T={
 CAD_T.componentes={nome:'Componentes',um:'componente',campos:[['codigo','Código (<EQ>-Cnn)','cod'],['equipamento','Equipamento','refcod','equipamentos'],['nome','Nome','txt',null,{w:2}],['sistema','Sistema','sel',['mecânico','elétrico','pneumático','hidráulico','automação','visão','ferramental','outro']],['criticidade','Criticidade','sel',['A','B','C']],['materialSAP','Material SAP','txt']]};
 /* 3.1.9 · SCRAP-DESC (pedido do responsável, 01/12/2026): tipos de descarte de material por equipamento (EQ01 · Tubos, EQ01 · Rótulos, EQ01 · Tampa).
    Lançados no Scrap do turno, por catálogo. São material jogado fora, não conjunto: não entram no Q do OEE (o conjunto continua no scrap por máquina). */
-CAD_T.descartes={nome:'Tipos de descarte',um:'tipo de descarte',campos:[['codigo','Código (<EQ>-Dnn)','cod'],['equipamento','Equipamento','ref','equipamentos'],['nome','Descarte (o que vai fora)','txt',null,{w:2}],['unidade','Unidade','sel',['un','kg']]]};
+CAD_T.descartes={nome:'Tipos de descarte',um:'tipo de descarte',campos:[['codigo','Código (<EQ>-Dnn)','cod'],['equipamento','Equipamento','ref','equipamentos'],['nome','Descarte (o que vai fora)','txt',null,{w:2}],['unidade','Unidade','sel',['un','kg']],['material','Material SAP (para conferir com o Waste)','ref','materiais'],['fator','Quantidade no SAP por unidade apontada','num']]};
 /* 26/11/2026 · tags da linha do tempo (decisão 5): cada tag do equipamento ou do MES vira um dos quatro estados da Linha do tempo da Produção. Antes ficava na Produção (Config › Mapa de tags).
    Código = identificador da linha; "Tag" é o texto que chega do equipamento/MES (vazio = o próprio código); "Máquina" vazia vale para todas. Estado, categoria e prioridade vão na vigência: o evento antigo mantém o estado que valia na data dele. */
 /* 1.8.124 · SIM-PLANO fase 1 (docs/PLANO-SIMULADOR.md, decisão do responsável em 30/11/2026): tampa e rolha do catálogo, lote mínimo na vigência e o cadastro Tempos de troca (plano), usados pela Simulação do plano na Produção. Aditivo: nenhuma vigência gravada muda. */
@@ -5304,7 +5304,7 @@ const AJUDA_CAMPO={
  'equipamentos.tipo':'EQUIPAMENTO = máquina da linha (tem formulário de paradas e coluna na Matriz). LINHA = a linha inteira (código LINHA, posição 0): recebe paradas que não são de uma máquina (troca de lote, falta de material, reunião). Será trocado por "Tipo do ativo" na fase Equipamentos.',
  'equipamentos.papel':'OEE = ponto onde a produção é contada e o OEE de reporte é calculado (hoje a LINHA, normalmente a última máquina). EQUIPAMENTO = só recebe paradas. Será trocado por "Participação no OEE" na fase Equipamentos, quando cada máquina tiver OEE próprio.',
  'equipamentos.fabricante':'Fabricante do equipamento.','equipamentos.modelo':'Modelo do fabricante.','equipamentos.numeroSerie':'Número de série (placa do equipamento).','equipamentos.ano':'Ano de fabricação.',
- 'descartes.codigo':'Código do tipo de descarte: <equipamento>-Dnn (ex.: EQ01-D02). Imutável.','descartes.equipamento':'Equipamento que descarta este material.','descartes.nome':'O que vai fora (ex.: Tubos, Rótulos, Tampa, Rolha + tampa).','descartes.unidade':'Como a operação conta: un (peças) ou kg (pesado).',
+ 'descartes.codigo':'Código do tipo de descarte: <equipamento>-Dnn (ex.: EQ01-D02). Imutável.','descartes.equipamento':'Equipamento que descarta este material.','descartes.nome':'O que vai fora (ex.: Tubos, Rótulos, Tampa, Rolha + tampa).','descartes.unidade':'Como a operação conta: un (peças) ou kg (pesado).','descartes.material':'Opcional. Material SAP deste descarte: a Produção compara o apontado com o Waste (SAP), que é o oficial.','descartes.fator':'Opcional (vazio = 1). Quanto 1 unidade apontada vale na unidade do material no SAP (ex.: rótulos apontados em un e SAP em milheiro: 0,001).',
  'componentes.codigo':'Código do componente: <equipamento>-Cnn (ex.: EQ02-C07). Imutável.','componentes.equipamento':'Equipamento a que o componente pertence (não muda depois de criado).',
  'componentes.sistema':'Sistema do componente (mecânico, elétrico, pneumático…): agrupa as falhas no Paradas.','componentes.criticidade':'A = crítico (para a linha), B = importante, C = baixo impacto. Prioriza manutenção e estoque de peças.',
  'componentes.materialSAP':'Código SAP da peça de reposição, se houver.',
@@ -5443,6 +5443,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.2',d:'2026-12-01',itens:[
+  ['novo','Produção › Plano do mês: "Descartes apontados × Waste (SAP)", só para conferência. O Waste (SAP) continua o oficial; os descartes apontados no turno não entram nele.'],
+  ['melhoria','Administração › Tipos de descarte: material SAP e fator (quanto 1 unidade apontada vale no SAP), usados na conferência.']]},
  {v:'3.2.1',d:'2026-12-01',itens:[
   ['novo','Simulação do plano: salvar cenário (nome, demanda de cada mês, eficiência, tempos de troca e paradas simuladas). Fica na base da Produção; abrir recalcula com os dados de hoje.'],
   ['novo','Comparar: a ocupação dos 6 meses de cada cenário salvo lado a lado com a da tela. Excluir tira o cenário da lista (fica na auditoria).']]},
@@ -5918,7 +5921,7 @@ function cadValidarItem(t,it,D,{novo=false}={}){const T=CAD_T[t],k=kOf(t),e=[];c
   if(t==='paradas')e.push(...ParMatriz.erros(it));   /* 3.1.8 · PAR-MATRIZ: escolha que a família não aceita */   /* 3.1.4 · PAR-DUP: item novo compara o nº com todos (a cópia ainda com o código de origem também acusa o nº) */
   if(it.pilar&amp;&amp;!PAR_PILAR.includes(it.pilar))e.push('pilar inválido ('+it.pilar+')');if(it.classe&amp;&amp;!PAR_CLASSE.includes(it.classe))e.push('classe inválida ('+it.classe+')');if(it.ondeAponta&amp;&amp;!PAR_ONDE.includes(it.ondeAponta))e.push('"onde se aponta" inválido ('+it.ondeAponta+')');
   if(it.equipamentos!=null){if(!Array.isArray(it.equipamentos))e.push('máquinas: lista inválida');else for(const q of it.equipamentos)if(!has('equipamentos',q))e.push(`máquina ${q} não existe em Equipamentos`)}}
- if(t==='descartes'){if(!it.equipamento)e.push('informe o equipamento');if(!String(it.nome||'').trim())e.push('informe o que vai fora');if(!['un','kg'].includes(it.unidade))e.push('unidade: un ou kg')}
+ if(t==='descartes'){if(!it.equipamento)e.push('informe o equipamento');if(!String(it.nome||'').trim())e.push('informe o que vai fora');if(!['un','kg'].includes(it.unidade))e.push('unidade: un ou kg');if(it.fator!=null&amp;&amp;it.fator!==''&amp;&amp;!(+it.fator>0))e.push('fator: número maior que zero (vazio = 1)')}
  if(t==='componentes'){if(!it.equipamento)e.push('informe o equipamento');else if(cod&amp;&amp;!new RegExp('^'+String(it.equipamento).replace(/[.*+?^${}()|[\]\\]/g,'\\$&amp;')+'-C\\d{2,}$').test(cod))e.push(`código do componente deve ser ${it.equipamento}-Cnn (ex.: ${it.equipamento}-C01)`)}
  return[...new Set(e)]}
 function cadProblemas(D){if(!D)return[];if(Cad._probD===D)return Cad._prob;const P=[];
@@ -6434,7 +6437,7 @@ function cadCols(t,D){const fam=c=>{if(!c)return'';const f=cadItem('familias',c,
   bom:[['Catálogo',cod],['Nome do catálogo',it=>esc((cadItem('catalogos',it.catalogo,D)||{}).nome||'')],['Vigente desde',it=>vigHoje(it).de?fmtD(vigHoje(it).de):'<span class="warn">sem vigência hoje</span>'],['Fonte',it=>esc(vigHoje(it).fonte||(vigHoje(it).de?'manual / anterior':''))],['Itens N1',it=>String((vigHoje(it).itens||[]).length),'n'],['Estrutura',it=>(vigHoje(it).estrutura||[]).length?String(vigHoje(it).estrutura.length):'','n'],['Origem',it=>`<span class="small">${esc(vigHoje(it).origem||'')}</span>`],['Vigências',it=>String((it.vigencias||[]).length),'n']],
   equipamentos:[['Pos.',it=>it.posicao==null||it.posicao===''?'–':fmtN(it.posicao),'n'],['Código',cod],['Código MES',it=>`<span class="mono">${esc(it.codigoMes||'')}</span>`],['Foto',it=>it.foto?`<span class="eq-foto" data-eqfoto="${esc(it.foto)}" data-nome="${esc(it.nome||it.codigo)}" title="Foto de ${esc(it.nome||it.codigo)}"><span class="eq-sr">sim</span></span>`:'<span class="eq-semfoto" title="Sem foto"></span>'],['Nome',it=>esc(it.nome)],['Tipo',it=>esc(String(it.tipo||'').toUpperCase())],['Papel',it=>esc(String(it.papel||'').toUpperCase())]],   /* 1.9.51 · EQ-ORD: sem Fabricante/modelo, Comp. e Docs (continuam na ficha); foto ao lado do Código MES */
   turnos:[['Horas (vigência de hoje)',it=>{const h=todayISO(),L=(it.vigencias||[]).filter(v=>v.de<=h&amp;&amp;(!v.ate||v.ate>=h)&amp;&amp;v.inicio);return esc(L.map(turnoResumo).join(' · '))}],['Código',it=>`${safeCor(it.cor)?`<i class="sw" style="background:${safeCor(it.cor)}"></i>`:''}<b class="mono">${esc(it.codigo)}</b>`],['Nome',it=>esc(it.nome)],['Horário',it=>{const v=vigHoje(it);return v.inicio?`${esc(v.inicio)}–${esc(v.fim)}${v.ativo===false?' <span class="muted">(desligado)</span>':''}`:'<span class="warn">sem vigência hoje</span>'}],['Dias',it=>diasTxt(vigHoje(it).dias)],['Pausas',it=>esc((vigHoje(it).pausas||[]).map(p=>p.inicio+'–'+p.fim).join(', '))],['Vigente desde',it=>fmtD(vigHoje(it).de)]],
-  descartes:[['Código',cod],['Equipamento',it=>{const q=cadItem('equipamentos',it.equipamento,D);return`<span class="mono">${esc(it.equipamento||'')}</span>${q?' · '+esc(q.nome):''}`}],['Descarte',it=>esc(it.nome)],['Unidade',it=>esc(it.unidade||'')]],
+  descartes:[['Código',cod],['Equipamento',it=>{const q=cadItem('equipamentos',it.equipamento,D);return`<span class="mono">${esc(it.equipamento||'')}</span>${q?' · '+esc(q.nome):''}`}],['Descarte',it=>esc(it.nome)],['Unidade',it=>esc(it.unidade||'')],['Material SAP',it=>`<span class="mono">${esc(it.material||'')}</span>`]],
   componentes:[['Código',cod],['Equipamento',it=>{const q=cadItem('equipamentos',it.equipamento,D);return`<span class="mono">${esc(it.equipamento||'')}</span>${q?' · '+esc(q.nome):''}`}],['Nome',it=>esc(it.nome)],['Sistema',it=>esc(it.sistema||'')],['Crit.',it=>esc(it.criticidade||'')],['Material SAP',it=>`<span class="mono">${esc(it.materialSAP||'')}</span>`]],
   modosFalha:[['Código',cod],['Nome',it=>esc(it.nome)]],
   trocasPlano:[['Código',cod],['Descrição',it=>esc(it.nome||'')],['Tipo',it=>esc((TROCA_TIPOS.find(x=>x[0]===it.tipo)||[0,it.tipo||''])[1])],['De',it=>esc(it.deFamilia||'qualquer')],['Para',it=>esc(it.paraFamilia||'qualquer')],['Minutos vigentes',it=>{const v=vigEm(it.vigencias||[],todayISO());return v?fmtN(v.minutos):'<span class="warn small">sem vigência hoje</span>'},'n']],
@@ -6698,7 +6701,7 @@ function cadModelo(t){const h=todayISO(),D=Cad.D,L0=(D.linhas.find(l=>l.ativo!==
   bom:{catalogo:'',vigencias:[{de:h,ate:null,origem:'cadastro manual',itens:[]}]},
   equipamentos:{codigo:'',nome:'',linha:L0,posicao:(Math.max(0,...D.equipamentos.map(e=>+e.posicao||0))+1),tipo:'equipamento',papel:'equipamento',categoria:'linha',fabricante:null,modelo:null,numeroSerie:null,ano:null,codigoMes:null,departamento:null,centroTrabalho:null,dados:{},foto:null,documentos:[],ativo:true},
   turnos:{codigo:'',nome:'',linha:L0,cor:null,ativo:true,vigencias:[{de:h,ate:null,inicio:'06:00',fim:'14:30',dias:[1,2,3,4,5,6],ativo:true,pausas:[],regraPedacoFinal:30,intervalos:[]}]},
-  descartes:{codigo:'',equipamento:null,nome:'',unidade:'un',ativo:true},
+  descartes:{codigo:'',equipamento:null,nome:'',unidade:'un',material:null,fator:null,ativo:true},
   componentes:{codigo:'',equipamento:null,nome:'',sistema:'mecânico',criticidade:'B',materialSAP:null,ativo:true},
   modosFalha:{codigo:'',nome:'',ativo:true},
   trocasPlano:{codigo:'',nome:'',tipo:'comp0',deFamilia:null,paraFamilia:null,ativo:true,vigencias:[{de:h,ate:null,minutos:null}]},
@@ -9005,7 +9008,7 @@ function tipoParadaOpts(codes, sel) {
 /* 2.6.51 · A08 (auditoria 28/11/2026): o ponto de medição do OEE da linha é o equipamento de papel OEE do cadastro (mac_<código>); só sem ele
    vale o ponto em memória mac_line. Antes, o lançamento gravava mac_line mesmo com o MEDIDOR cadastrado (sem a meta específica da máquina) */
 function pontoOee(L, D) { try { const d = typeof D === 'function' ? D() : D || db(), l = L || 'line_vac'; const M = ((d &amp;&amp; d.machines) || []).filter(x => x.role === 'oee' &amp;&amp; x.lineId === l), m = M.find(x => x.active !== false) || M[0]; return m ? m.id : 'mac_line'; } catch (e) { return 'mac_line'; } }
-const APP_VERSION = '3.1.7';   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
+const APP_VERSION = '3.1.8';   /* 3.1.8 · DESC-WASTE (01/12/2026): conferência dos descartes apontados com o Waste (SAP) no Plano do mês */   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
 const SCHEMA_VERSION = 2;   /* 2 (bloco 3): a base da Produção não guarda as tabelas de cadastro; a de versão 1 abre só para consulta */
 const BASE_FILE = 'oee-vacutainer-base.json';
 const BACKUP_DIR = '00. Backups';
@@ -20065,6 +20068,47 @@ function simCenLigar(root, redesenha) {
   if (q('#simCmpBtn')) q('#simCmpBtn').onclick = () => { SimS.cmp = !SimS.cmp; SimS.cmpRes = null; redesenha(); };
 }
 (() => { const P = App.views.plan; App.views.plan = { ...P, render() { return P.render.apply(P, arguments) + simSecao(App.planMonth); }, mount(root) { if (P.mount) P.mount.call(P, root); simLigar(root); } }; })();
+
+/* ---------- 3.2.2 · DESC-WASTE (decisão do responsável, 01/12/2026): o Waste (SAP) é o oficial das perdas de material. Os "Outros descartes"
+   apontados no Scrap do turno não entram no Waste; aqui, no Plano do mês, só para conferência, o apontado do mês por material SAP (Administração ›
+   Equipamentos › Tipos de descarte: material e fator) ao lado do Waste do SAP (consumo real − estrutura, por componente e mês, do exports do
+   Waste). Sem o Waste lido, a coluna do SAP fica "—" (ausência, nunca zero). Nada é gravado e nenhum número do Waste ou do OEE muda. ---------- */
+const DescWaste = {
+  w: null, lendo: false, lidoEm: 0, motivo: '',
+  ler() { if (this.lendo || typeof vacFicha === 'undefined') return Promise.resolve(); this.lendo = true;
+    return vacFicha.carregar().then(() => { const x = vacFicha.dados('perdas'), antes = this.w ? this.w.geradoEm + '|' + this.w.estado : ''; this.w = x &amp;&amp; x.d ? x : null; this.motivo = x &amp;&amp; !x.d ? (x.estado === 'versao' ? x.motivo || 'Waste em versão anterior' : x.estado === 'ausente' ? 'base do Waste não encontrada na pasta' : x.motivo || '') : (x &amp;&amp; x.estado === 'cache' ? x.motivo || '' : ''); this.lidoEm = Date.now(); this.mudou = (this.w ? this.w.geradoEm + '|' + this.w.estado : '') !== antes; })
+      .catch(e => { this.motivo = 'não consegui ler o Waste: ' + (e.message || e); this.lidoEm = Date.now(); }).finally(() => { this.lendo = false; }); },
+  /* apontado do mês: soma dos ps.scrapDesc dos turnos da linha, por material SAP (× fator); tipo sem material fica à parte */
+  apontado(M) {
+    const T = (simCad().descartes || []), por = {}, sem = {};
+    for (const d of db().productionDays || []) { if (d.deleted || !String(d.date).startsWith(M) || (d.lineId &amp;&amp; d.lineId !== PLAN_LINE)) continue;
+      for (const ps of d.shifts || []) { if (ps.deleted || !ps.scrapDesc) continue;
+        for (const o of Object.values(ps.scrapDesc)) for (const [cod, q] of Object.entries(o || {})) { const t = T.find(x => String(x.codigo) === cod) || { codigo: cod, nome: cod };
+          if (t.material) { const k = String(t.material); por[k] = (por[k] || 0) + (+q || 0) * (+t.fator > 0 ? +t.fator : 1); }
+          else { const s = sem[cod] || (sem[cod] = { t, q: 0 }); s.q += +q || 0; } } } }
+    return { por, sem };
+  },
+  q(v) { const r = Math.round((+v || 0) * 1000) / 1000; return U.fmt(r, Number.isInteger(r) ? 0 : 3); },
+  secao(M) {
+    /* revisão do Codex (PR 231): relê o Waste a cada minuto também depois da 1ª leitura (outra pessoa pode ter importado o SAP); redesenha só se mudou */
+    if (!this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.mudou) render(); });
+    const A = this.apontado(M), T = simCad().descartes || [], mats = new Set(T.filter(t => t.material &amp;&amp; t.ativo !== false).map(t => String(t.material)).concat(Object.keys(A.por)));
+    if (!mats.size &amp;&amp; !Object.keys(A.sem).length) return '';
+    const W = this.w &amp;&amp; this.w.d ? (this.w.d.porComponenteMes || []).filter(c => c.per === M) : null, Mt = simCad().materiais || [];
+    const linhas = [...mats].sort().map(m => { const c = W ? W.find(x => String(x.componente) === m) : null, mt = Mt.find(x => String(x.codigo) === m) || {}, ap = A.por[m] || 0;
+      const sap = c ? (+c.qtdReal || 0) - (+c.qtdMeta || 0) : null, dif = sap == null ? null : ap - sap, un = (c &amp;&amp; c.un) || mt.unidade || '';
+      return `<tr><td class="mono">${esc(m)}</td><td>${esc((c &amp;&amp; c.descricao) || mt.nome || '')}</td><td class="n">${this.q(ap)}</td><td class="n">${sap == null ? '<span class="muted">—</span>' : this.q(sap)}</td><td class="n ${dif == null ? '' : Math.abs(dif) > Math.max(1, Math.abs(sap) * 0.1) ? 'bad' : ''}">${dif == null ? '—' : (dif > 0 ? '+' : '') + this.q(dif)}</td><td>${esc(un)}</td></tr>`; }).join('');
+    const semTxt = Object.values(A.sem).map(s => `${esc(s.t.nome || s.t.codigo)} (${esc(s.t.codigo)}) ${this.q(s.q)} ${esc(s.t.unidade || '')}`).join(' · ');
+    const ger = this.w &amp;&amp; this.w.geradoEm ? ' de ' + esc(U.brDate(String(this.w.geradoEm).slice(0, 10))) : '';
+    /* revisão do Codex (PR 231): cópia guardada neste computador (pasta sem acesso) não é "Waste lido": aparece como cópia, com o motivo */
+    const estado = W &amp;&amp; this.w.estado === 'cache' ? `<b class="warnt">Cópia do Waste${ger} guardada neste computador: a pasta não foi lida agora${this.motivo ? ' (' + esc(this.motivo) + ')' : ''}. Pode estar desatualizada.</b>` : W ? `Waste lido${ger ? ' (gerado' + ger.replace(' de ', ' em ') + ')' : ''}` : this.lendo ? 'lendo o Waste…' : `Waste não lido${this.motivo ? ': ' + esc(this.motivo) : ''}. A coluna do SAP fica vazia (não é zero).`;
+    return `<section class="card" id="descWaste"><details><summary><b>Descartes apontados × Waste (SAP)</b> <span class="muted small">· ${simMesLab(M)} · só conferência</span></summary>
+      <p class="q">O Waste (SAP) é o oficial. Aqui fica só a conferência: o que a operação apontou em "Outros descartes" no Scrap do turno, por material SAP (Administração › Equipamentos › Tipos de descarte), ao lado da perda do SAP no mês (consumo real − estrutura). ${estado}</p>
+      <div class="tw"><table data-nosort="1" id="descWasteT"><thead><tr><th>Material SAP</th><th>Descrição</th><th class="n">Apontado na Produção</th><th class="n">Waste SAP (real − estrutura)</th><th class="n">Diferença</th><th>Unidade SAP</th></tr></thead><tbody>${linhas || '<tr><td colspan="6" class="muted">Nenhum tipo de descarte com material SAP no cadastro.</td></tr>'}</tbody></table></div>
+      ${semTxt ? `<p class="small">Apontado sem material SAP no cadastro (não entra na conferência): ${semTxt}</p>` : ''}</details></section>`;
+  }
+};
+(() => { const P = App.views.plan; App.views.plan = { ...P, render() { return P.render.apply(P, arguments) + DescWaste.secao(App.planMonth); }, mount(root) { if (P.mount) P.mount.call(P, root); } }; })();
 
 /* ---------- 3.1.0 · SETUP (pedido do responsável, 30/11/2026): aba Setup na Produção, estudo dos tempos de troca de catálogo e de lote.
    Fontes: as trocas lançadas no turno (paradas TRC e 3HD somadas por dia e par de catálogos; TRL por lote, com catálogo anterior e seguinte) e as
@@ -56993,71 +57037,71 @@ body.vac-porta{overflow:hidden}
     {
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
-      "version": "3.1.7",
-      "sha256": "f2bcb51ce85a3289e44ce2b3b2093b211e314a9225e702d0f0a67aefd56122b1",
-      "bytes": 2516605
+      "version": "3.1.8",
+      "sha256": "2a960d964d50c3cc8857951035de878837ffc46de9d85c440d5847370ccddb74",
+      "bytes": 2522783
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.1",
-      "sha256": "4debe556b886660dd6d10c9cb33ed15f93c6c56834a15af3c074f96f8f7e60b1",
-      "bytes": 995065
+      "sha256": "28fdc92e6f04bce83aee78e826af4e40d6450dc710868604e3b3571a12727d75",
+      "bytes": 995194
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "775603ec625dec2aec16466312863b2e487563e3d3bd82a4be035df5a49cd7a7",
-      "bytes": 1639826
+      "sha256": "1733eba9d7fa91f60c4471a9e2564ed7fa73da41f048ce919a2280186f128352",
+      "bytes": 1639955
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "d668fbec586d8bb025808a53b384f7b66a50128b7279b1ade2327b779dd1f40f",
-      "bytes": 961818
+      "sha256": "15e16caa1cdf5b9bc48e5a824f95a4502741773a63eb928fb6ea4d903c3450a9",
+      "bytes": 961947
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.0.2",
-      "sha256": "644ec24f207e48153b2ac53b5d1c7a78c5487455ce18e186839a0d36048d5a81",
-      "bytes": 754822
+      "sha256": "aec326fe2d14c4c2ace9464ad3aa67e8ade187769b94c7e72823d41cb5869e6c",
+      "bytes": 754951
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "97cfeeb43dcff99f6a2871f0afc8b522ed8647ecce3e2ec209a2175f498a1b8a",
-      "bytes": 837643
+      "sha256": "061eb55cc0f7e84a0bb6a88bf2ae631ea0478bbe928b1627db051510f2ad03b9",
+      "bytes": 837772
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.0.0",
-      "sha256": "35f7a5c776106f331b7dfaea45b3666be6f45e94f7759abd30b32a509ea76f55",
-      "bytes": 1015298
+      "sha256": "cbc921e4550cf9121c993ffca1a2ed47d1eabc59bd5ff1b923c0afc5619a733d",
+      "bytes": 1015427
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "dd143dcc9506366bc072e982ffbab0da5e839c9e6f51b870f4feed8b1096d13c",
-      "bytes": 684972
+      "sha256": "2e8d434eb4269fc77ad83cc7e52549aa758bdaa680dfc851ad125d37638341ff",
+      "bytes": 685101
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.4",
-      "sha256": "e00c03766c8584feaaf5d3a5e040689a7b78c06a63a52572fdca85c91312a6ea",
-      "bytes": 1423560
+      "version": "3.0.5",
+      "sha256": "4b3660e0babfa0585d39b6df7359515d676cb55989d3ba9007f010de5c438788",
+      "bytes": 1424680
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "63546374ac85dff1e4d88b796837f0b271f6674309eebb594e8397177b9ebd6b",
+  "enginesSha256": "8daa8d844a7feb64e07c0b287e6ae80de278087d4dfff25585e42cb22d873eeb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -57128,7 +57172,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.7","perdas":"3.0.1","gel":"3.0.1","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.4"};
+const VERSOES = {"oee":"3.1.8","perdas":"3.0.1","gel":"3.0.1","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.5"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -57730,7 +57774,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.1";
+const VERSION = "3.2.2";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
