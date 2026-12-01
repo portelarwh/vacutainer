@@ -1376,11 +1376,26 @@ const vacPareto = (() => {
    Os leitores abaixo usam a data do fato quando recebem uma; vacHoje() é só o padrão quando não recebem. */
 /* A04 (auditoria 26/11/2026, autorizado pelo responsável): "hoje" e o relógio dos turnos seguem o fuso da planta (parametros.fusoHorario do cadastro);
    sem ele, ou se inválido, o fuso do navegador (como antes). vacAgora() devolve um objeto com os getters de Date (getHours...) lendo os campos da planta, sem passar por um Date local (que deslocaria a hora numa lacuna de horário de verão do navegador). */
-function vacFuso() { try { const f = typeof vacCad === 'function' &amp;&amp; vacCad.param ? vacCad.param('fusoHorario') : null; if (f) { new Intl.DateTimeFormat('pt-BR', { timeZone: String(f) }); return String(f); } } catch (e) { } return ''; }
+/* 3.1.3 · EQ-TROCA (relato do responsável, 01/12/2026): cada "hoje" relia o cadastro inteiro (na plataforma, JSON.stringify + JSON.parse) e criava
+   dois formatadores de data; numa contagem por item (ex.: OS atrasadas) a tela travava segundos. Agora: (1) o fuso lido vale só até o fim da
+   tarefa atual (queueMicrotask limpa), então todas as datas de um mesmo redesenho usam uma leitura e a tarefa seguinte relê o cadastro, sem
+   valor velho; na Administração (Cad.D, leitura direta e barata) não há cache; (2) o formatador de cada fuso é criado uma vez (é puro).
+   O resultado é o mesmo de antes: fuso da planta, ou o do navegador sem fuso ou com fuso inválido. */
+let vacFusoTarefa = null; const vacFusoFmt = new Map();
+function vacFusoFormatador(tz) { let f = vacFusoFmt.get(tz); if (f === undefined) { try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { f = null; } vacFusoFmt.set(tz, f); } return f; }
+function vacFuso() {
+  let adm = false; try { adm = typeof Cad !== 'undefined' &amp;&amp; !!Cad &amp;&amp; !!Cad.D; } catch (e) { }
+  /* a leitura guardada só vale para a mesma fonte do cadastro (as mesmas funções vacCad e vacCad.param): trocar a fonte relê na hora */
+  const fonte = typeof vacCad === 'function' ? vacCad : null, par = fonte &amp;&amp; fonte.param;
+  if (!adm &amp;&amp; vacFusoTarefa &amp;&amp; vacFusoTarefa.fonte === fonte &amp;&amp; vacFusoTarefa.par === par) return vacFusoTarefa.v;
+  let v = ''; try { const f = par ? par('fusoHorario') : null; if (f &amp;&amp; vacFusoFormatador(String(f))) v = String(f); } catch (e) { }
+  if (!adm) { const memo = vacFusoTarefa = { v, fonte, par }; queueMicrotask(() => { if (vacFusoTarefa === memo) vacFusoTarefa = null; }); }
+  return v;
+}
 function vacAgora() {
   const tz = vacFuso(); if (!tz) return new Date();
   try {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+    const p = Object.fromEntries(vacFusoFormatador(tz).formatToParts(new Date()).map(x => [x.type, x.value]));
     const Y = +p.year, M = +p.month - 1, D = +p.day, h = +p.hour, mi = +p.minute, se = +p.second, z = n => String(n).padStart(2, '0');
     return { getFullYear: () => Y, getMonth: () => M, getDate: () => D, getHours: () => h, getMinutes: () => mi, getSeconds: () => se, toTimeString: () => z(h) + ':' + z(mi) + ':' + z(se) };
   } catch (e) { return new Date(); }
@@ -5423,6 +5438,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.1.3',d:'2026-12-01',itens:[
+  ['correcao','Equipamentos: trocar de equipamento na lista não trava mais a tela; o item clicado fica destacado na hora e, no celular, a lista não volta para o topo.'],
+  ['melhoria','Todas as páginas: datas do dia (fuso da planta) calculadas mais rápido; telas que contam muitos itens por data respondem melhor.']]},
  {v:'3.1.1',d:'2026-11-30',itens:[
   ['correcao','Equipamentos: ao clicar num equipamento mais abaixo na lista (ou no celular), a ficha dele aparece na tela; antes ela trocava fora da área visível e parecia não abrir.']]},
  {v:'3.1.0',d:'2026-11-30',itens:[
@@ -34637,7 +34655,7 @@ table.t tr.on td{background:var(--accent-soft)}
 @media(max-width:600px){.quadro{grid-template-columns:repeat(4,minmax(230px,1fr))}.barra>*{flex:1 1 140px}.barra .seg{flex:1 1 100%}.barra .seg button{flex:1}}
 @media print{.barra,.det .row input,.det .row button,.vpage .vacts{display:none!important}}
 .lay2{display:grid;grid-template-columns:250px minmax(0,1fr);gap:var(--sp-12,12px);align-items:start}
-.lista input{width:100%;margin-bottom:var(--sp-8,8px)}.eqi{display:flex;gap:var(--sp-8,8px);align-items:center;padding:var(--sp-8,8px) var(--sp-8,8px);border-radius:8px;cursor:pointer}.eqi:hover{background:var(--surface-2)}.eqi.on{background:var(--accent-soft)}.eqi .code{min-width:44px}.eqi .sp1{flex:1;min-width:0}
+.lista input{width:100%;margin-bottom:var(--sp-8,8px)}.eqi{display:flex;gap:var(--sp-8,8px);align-items:center;padding:var(--sp-8,8px) var(--sp-8,8px);border-radius:8px;cursor:pointer}.eqi:hover{background:var(--surface-2)}.eqi.on{background:var(--accent-soft)}.ficha.trocando{opacity:.55;transition:opacity .12s}.eqi .code{min-width:44px}.eqi .sp1{flex:1;min-width:0}
 .ficha{display:grid;gap:var(--sp-12,12px);min-width:0}.ficha>*{min-width:0}.ficha .topo{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center}.ficha .topo>div{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ficha .topo>.sp{display:none}
 .ttl2{font-family:var(--f-display);font-size:17px;margin:0;letter-spacing:.03em;text-transform:uppercase}.card .row{margin-bottom:var(--sp-4,4px)}
 .vazio{border:1px dashed var(--line);border-radius:8px;padding:var(--sp-8,8px);color:var(--muted);font-size:13px}
@@ -34666,7 +34684,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.0.1",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.0.2",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -34734,6 +34752,7 @@ const TAG_TIPO=[['contador','Contador'],['estado','Estado (liga/desliga)'],['ana
 const PAD_TIPO=[['limpeza','Limpeza'],['inspecao','Inspeção'],['lubrificacao','Lubrificação'],['centerline','Center Line']];
 const osAberta=o=>OS_ABERTA.includes(o.status);
 const osAtrasada=o=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<hoje();
+const osAtrasadaEm=(o,h)=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<h;   /* 3.1.3 · EQ-TROCA: mesma regra, com "hoje" lido uma vez por quem conta muitas OS (não usar direto em filter/map: o 2º argumento seria o índice) */
 function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:e.apelidos||[],papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 const vigDe=(t,d=hoje())=>vacCad.vigente(t.vigencias||[],d);
@@ -34858,7 +34877,7 @@ function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-3
   porEvento,
   tags:D.tags.filter(t=>t.ativo!==false).map(t=>{const v=vigDe(t);return{codigo:t.codigo,equipamento:t.equipamento,proposito:t.proposito||'',tipo:v?v.tipo:null,nomeMes:v?v.nomeMes:null,unidade:v?v.unidade:null,vigenteDesde:v?v.de:null}}),
   pendencias:pend,
-  kpis:[['OS abertas',String(ab.length),`${ab.filter(osAtrasada).length} atrasada(s)`,ab.some(osAtrasada)?'bad':'good'],['Anomalias sem OS',String(D.anomalias.filter(a=>!a.os).length),'AM/TPM',''],['TAGs',String(D.tags.filter(t=>t.ativo!==false).length),'cadastradas',''],['Padrões AM/TPM',String(D.padroes.filter(p=>p.ativo!==false).length),'pontos','']]}}
+  kpis:[['OS abertas',String(ab.length),`${ab.filter(o=>osAtrasadaEm(o,h)).length} atrasada(s)`,ab.some(o=>osAtrasadaEm(o,h))?'bad':'good'],['Anomalias sem OS',String(D.anomalias.filter(a=>!a.os).length),'AM/TPM',''],['TAGs',String(D.tags.filter(t=>t.ativo!==false).length),'cadastradas',''],['Padrões AM/TPM',String(D.padroes.filter(p=>p.ativo!==false).length),'pontos','']]}}
 
 /* ---------- interface ---------- */
 const ABAS=[['equip','Equipamentos'],['os','Ordens de serviço'],['tags','TAGs'],['am','Padrões AM/TPM'],['config','Configuração']];
@@ -34872,7 +34891,7 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  else if(S.readErr||S.lastErr)h+=` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span> ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
-function navHtml(){const at=Store.data.os.filter(osAtrasada).length;return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
+function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
 function ir(tab){App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 const osLinha=o=>`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code">${esc(o.id)}</td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${osAtrasada(o)?'atr':''}">${br(o.programadaPara)}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`;
@@ -35022,7 +35041,10 @@ function formPad(){janela({titulo:'Ponto do padrão AM/TPM',corpo:`<p class="sma
  acao:bg=>{const g=id=>$('#'+id,bg).value.trim();if(!g('pE')||!g('pP')){toast('Equipamento e ponto são obrigatórios',1);return false}Store.commit({k:'pad',it:{id:uid('pd'),equipamento:g('pE'),tipo:g('pT'),ponto:g('pP'),periodicidade:g('pR'),faixa:g('pF'),habilitacao:g('pH'),referencia:g('pX'),ativo:true}})}})}
 function mudaOS(o,para){if(o.status===para)return;const f={status:para};if(para==='concluída')f.concluidaEm=new Date().toISOString();if(OS_ABERTA.includes(para))f.concluidaEm=null;Store.commit({k:'osc',ac:o.id,f,ev:{tipo:'status',de:o.status,para}});toast(`${o.id}: ${osNome(para)}`)}
 function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
- $$('[data-eq]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eq;render();eqMostraFicha()});const q=$('#eqQ');if(q)q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#eqQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};
+ /* 3.1.3 · EQ-TROCA: o item clicado fica destacado na hora (e a ficha atual esmaecida) e a troca vem no quadro seguinte, depois de pintar;
+    a lista (que rola sozinha no celular) volta para a mesma posição em vez de ir para o topo */
+ $$('[data-eq]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eq;$$('.eqi.on').forEach(o=>o.classList.remove('on'));x.classList.add('on');const fi=$('.ficha');if(fi)fi.classList.add('trocando');
+  const l=$('.card.lista'),st=l?l.scrollTop:0;clearTimeout(App.eqT);requestAnimationFrame(()=>{App.eqT=setTimeout(()=>{render();const l2=$('.card.lista');if(l2)l2.scrollTop=st;eqMostraFicha()},0)})});const q=$('#eqQ');if(q)q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#eqQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};
  const b1=$('#eqOS');if(b1)b1.onclick=()=>formOS(null);const b2=$('#eqAn');if(b2)b2.onclick=()=>formAnom();const b3=$('#eqTag');if(b3)b3.onclick=()=>formTag();const b4=$('#tagNova');if(b4)b4.onclick=()=>formTag();const b5=$('#padNovo');if(b5)b5.onclick=()=>formPad();const b6=$('#osNova');if(b6)b6.onclick=()=>formOS(null);const b7=$('#osImpCel');if(b7)b7.onclick=()=>EqImp.abrir();   /* 1.0.22 · MAN-01 */
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
  $$('[data-os]').forEach(x=>x.onclick=()=>{App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
@@ -56386,70 +56408,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.0",
-      "sha256": "c4a2b824c12cfea3d563463460f38d2798bb686b21c4d35803dd7b8329bf1922",
-      "bytes": 2456803
+      "sha256": "1db7464eee06f2263ccdc25e2e518948ebb1823494a0c648485b797df65d8ee1",
+      "bytes": 2458237
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.0",
-      "sha256": "f49d4fcc4418e5a20270d32f930b7647ccbaf95b2c400c37ff2c438acfbe79a6",
-      "bytes": 993259
+      "sha256": "dc8cb45b95c4acd744e6c99edb5024c37c960086061ad3e372c2a1eda66de5c9",
+      "bytes": 994693
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.0",
-      "sha256": "8131c79556685c422d214e077940345b1b82bff8839ffbbfcb5e0447c401b20e",
-      "bytes": 1636688
+      "sha256": "6bedd7ac07da0aafe1b1318daed0468827bdd7ed61b9368a41a563cc9322063f",
+      "bytes": 1638122
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "dc1ad9fa11e65f097946c8da8035908ad937bc208686be4443ed725a14e42a9a",
-      "bytes": 960236
+      "sha256": "6ff8a32255ded4b3edacdce666e08c6e5c18d63d8ae19bb004577290eb7bd296",
+      "bytes": 961670
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.0.1",
-      "sha256": "d515b44ca4cf3384365d3bdacebc97d04dc03a07450a4b9264fe46d8106ce79b",
-      "bytes": 752315
+      "version": "3.0.2",
+      "sha256": "90e47dddaeb0c843b03278f9a2a175bcd58613821a967bccf44eb839df220e44",
+      "bytes": 754674
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "79c6c63c960e37195226baa25650f2e4671498f2deebf7ddf7a1fc3fd35acf0e",
-      "bytes": 836061
+      "sha256": "4cde31eeca3a9e0e93f876c706c5c21700e9847b20440c329b60803290d477fd",
+      "bytes": 837495
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.0.0",
-      "sha256": "a6cfa3fc6ec04d3427994e2203e7b00d27f1cb6831b7dd7f6b019bcfc50457ab",
-      "bytes": 1013716
+      "sha256": "0f3d0d169e3eb60de3cfde38b59c2dc476ae6800fafb573a784496712105dca5",
+      "bytes": 1015150
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "773d0fe649aacef42225c37b88f06a5419d63a8005c002c8eb4cfd8f4dfc766c",
-      "bytes": 683390
+      "sha256": "2525e00d58383c22192bcd70b7264b674b9c810dce139f1fd3139d9f3b494093",
+      "bytes": 684824
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.0",
-      "sha256": "4d8caeb745bf9d178fd47299674a2d0dc5e548e614ea9ff2f65942ea00cdf0af",
-      "bytes": 1395180
+      "sha256": "0ab6b9ca44edf266ac5384a175bf82d870c82a65240f4ac5b5918684db779eb6",
+      "bytes": 1396972
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0dfc60ca69cd6af0f716eecc87461e539f6391a1f553a53f655436fe733a6c43",
+  "enginesSha256": "2edcedf5712751d4f15f91c9d5c421239878fdd41b0da93f36befed392c84ecc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -56520,7 +56542,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.0","perdas":"3.0.0","gel":"3.0.0","paradas":"3.0.0","equip":"3.0.1","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.0"};
+const VERSOES = {"oee":"3.1.0","perdas":"3.0.0","gel":"3.0.0","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.0"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -57122,7 +57144,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.1.1";
+const VERSION = "3.1.3";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
