@@ -23,6 +23,10 @@ Origem: o documento "SIMULADOR DE PRODUÇÃO" do responsável (Google Drive, 30/
 
 - **Fase 1 · cadastro (Administração)**: campos do catálogo, cadastro Tempos de troca (plano), validação, importação em tabela e cenário fictício.
 - **Fase 2 · Simulação (Produção)**: motor puro (transição, sequência, lotes, cronograma), visão em Plano do mês, comparação padrão × medido, alertas e CSV.
+- **Fase 2b · Simulação v2 (plataforma 3.2.0, desenho aprovado em 01/12/2026)**: faixa dos próximos 6 meses (ocupação = horas necessárias ÷ horas disponíveis; folga abaixo de 95%, justo até 100%, falta acima), cada mês continuando do catálogo em que o anterior terminou; passos Demanda, Premissas e Paradas simuladas; resultado do mês com e sem as paradas simuladas; distribuição no calendário (barra de horas por dia: produção na cor do catálogo, troca/lote/startup, parada simulada, capacidade livre; feriados e dias sem produção do cadastro) ou no Gantt.
+  - Eficiência base (90 dias antes do 1º mês da faixa, até ontem): P da família; OEE do horário padrão sem as trocas lançadas (TRC, TRL, 3HD) = OEE ÷ (1 − troca ÷ tempo planejado); OEE com o 3º turno não produtivo = o anterior × planejado ÷ (planejado + horas dos turnos marcados sem produção); ou valor manual por família.
+  - Tempos medidos entram sozinhos com 5 ou mais medições (liga/desliga por regra).
+  - Parada simulada em horas (corta os turnos a partir da data e hora, atravessando turnos e meia-noite) ou em dias (dia inteiro fora, startup no dia seguinte). Só em memória: não vira cadastro (decisão do responsável).
 - **Fase 3 · ligações**: avaliar a ordem do PCP colada (sem otimizar) e mandar a programação para o Gel (Programação e simulador).
 
 ## Contratos
