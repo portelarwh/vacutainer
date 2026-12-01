@@ -6372,7 +6372,7 @@ const ParLote={
  celula(k,v){const t=this.tipo(k);if(v==null)return t==='bool'?(PAR_PADRAO_SIM.has(k)?'SIM':'NÃO'):'';if(t==='bool')return v?'SIM':'NÃO';if(typeof v==='object')return JSON.stringify(v);return v},
  txt(k,v){return v==null||v===''?'(vazio)':String(this.celula(k,v))},
  ler(k,raw){const t=this.tipo(k),s=raw==null?'':String(raw).trim();
-  if(t==='bool'){if(s==='')return{v:k==='ativo'?null:false};   /* ativo vazio = não mexe (no código novo, ativo) */if(/^(sim|s|true|verdadeiro|1|x)$/i.test(norm(s)))return{v:true};if(/^(nao|n|false|falso|0)$/i.test(norm(s)))return{v:false};return{erro:`${this.rotulo(k)}: "${s}" não é SIM ou NÃO`}}
+  if(t==='bool'){if(s==='')return{v:PAR_PADRAO_SIM.has(k)?null:false};   /* 3.1.5 · revisão do Codex (PR 225): ativo, pareto e relatório em branco = não mexe (no código novo, o padrão SIM) */   /* ativo vazio = não mexe (no código novo, ativo) */if(/^(sim|s|true|verdadeiro|1|x)$/i.test(norm(s)))return{v:true};if(/^(nao|n|false|falso|0)$/i.test(norm(s)))return{v:false};return{erro:`${this.rotulo(k)}: "${s}" não é SIM ou NÃO`}}
   if(s==='')return{v:null};
   if(t==='sel'){const ops=this.campos().find(x=>x[0]===k)[3];const o=ops.find(x=>norm(x)===norm(s));return o?{v:o}:{erro:`${this.rotulo(k)}: "${s}" não é um valor aceito (${ops.join(', ')})`}}
   if(t==='date'){const br=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s),iso=br?`${br[3]}-${br[2]}-${br[1]}`:s;return/^\d{4}-\d{2}-\d{2}$/.test(iso)&amp;&amp;!isNaN(new Date(iso+'T12:00:00'))?{v:iso}:{erro:`${this.rotulo(k)}: "${s}" não é uma data AAAA-MM-DD`}}
@@ -6380,7 +6380,7 @@ const ParLote={
   if(t==='json'&amp;&amp;/^[[{]/.test(s)){try{return{v:JSON.parse(s)}}catch(e){return{erro:`${this.rotulo(k)}: lista ou objeto inválido`}}}
   if(t==='json'&amp;&amp;/^(true|false)$/i.test(s))return{v:/^true$/i.test(s)};
   return{v:s}},
- igual(k,a,b){if(k==='ativo'&amp;&amp;b==null)return true;if(this.tipo(k)==='bool')return parBool(k,a)===parBool(k,b);if((a==null||a==='')&amp;&amp;(b==null||b===''))return true;if(a!=null&amp;&amp;b!=null&amp;&amp;typeof a!=='object'&amp;&amp;typeof b!=='object')return String(a)===String(b);return deq(a??null,b??null)},
+ igual(k,a,b){if(PAR_PADRAO_SIM.has(k)&amp;&amp;b==null)return true;if(this.tipo(k)==='bool')return parBool(k,a)===parBool(k,b);if((a==null||a==='')&amp;&amp;(b==null||b===''))return true;if(a!=null&amp;&amp;b!=null&amp;&amp;typeof a!=='object'&amp;&amp;typeof b!=='object')return String(a)===String(b);return deq(a??null,b??null)},
  async exportar(D,L){const X=await Libs.xlsx(),C=this.colunas(D);
   const linhas=[C].concat((L||D.paradas||[]).map(it=>C.map(k=>this.celula(k,it[k]))));
   const info=[['Coluna','Campo','Valores aceitos']].concat(C.map(k=>{const c=this.campos().find(x=>x[0]===k),t=this.tipo(k);return[k,this.rotulo(k),t==='bool'?'SIM ou NÃO':t==='sel'?c[3].join(' | '):t==='num3'?'3 dígitos (ex.: 101)':t==='cor'?'#RRGGBB':t==='json'?'texto ou lista (JSON) como veio':'texto']}));
@@ -56512,14 +56512,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.2",
-      "sha256": "7e8591b25171b6f9f38eb92ff6f95bed7141bb884781eb6bb519750551f57dd7",
-      "bytes": 1400339
+      "sha256": "a371eb0e64007f3f587b90fe5ece5999f80e9f5f8b3fce8f28ed552839ca9a8a",
+      "bytes": 1400486
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9afcb79c6e11e2064fee454c1b4a0079717fc86b7bd38bcbefe2e2a6995d8199",
+  "enginesSha256": "3628a66b64c251c63ec6bf04abed03e233372c95a965e105f7e62f8fa9bbd62a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
