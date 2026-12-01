@@ -44,14 +44,14 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.ok(cmp.o[1] > cmp.o[0], 'o cenário (mais volume, parada) ocupa mais que a tela: ' + JSON.stringify(cmp.o));
     console.log('ok comparar: tela e cenário nos mesmos 6 meses; a tela continua como estava');
     const id = await f.evaluate(() => db().simCenarios[0].id);
-    await f.selectOption('#simCen', id); await f.waitForFunction(() => SimS.cenId && SimS.inp.itens[0].qty === 5400000);
+    await f.selectOption('#simCen', id); await f.waitForFunction(() => SimS.cenId && SimS.inp.itens[0].qty === 5400000); await f.waitForFunction(() => /salvo por/.test(document.querySelector('.sim-cen').innerText), null, { timeout: 15000 });   /* a tela é redesenhada no próximo quadro (requestAnimationFrame) */
     const ab = await f.evaluate(() => ({ par: SimS.paradas.length, ef: SimS.efModo, sst: SimS.perfMan.SST, txt: document.querySelector('.sim-cen').innerText }));
     assert.deepEqual([ab.par, ab.ef, ab.sst], [1, 'manual', 0.7], JSON.stringify(ab)); assert.match(ab.txt, /salvo por/);
     console.log('ok abrir: demanda, eficiência manual e parada simulada voltam e o resultado é recalculado');
     // 4) excluir
     p.once('dialog', d => d.accept());
     await f.click('#simCenDel'); await f.waitForFunction(() => db().simCenarios[0].deleted === true && !SimS.cenId);
-    assert.equal(await f.locator('#simCen option').count(), 1, 'excluído sai da lista');
+    await f.waitForFunction(() => document.querySelectorAll('#simCen option').length === 1, null, { timeout: 15000 });   /* excluído sai da lista (tela redesenhada no próximo quadro) */
     console.log('ok excluir: marca como excluído e sai da lista');
     const depois = await f.evaluate(() => JSON.stringify(db().monthPlans || []) + JSON.stringify(db().calendar || []));
     assert.equal(depois, antes, 'plano do mês e calendário não mudam');
