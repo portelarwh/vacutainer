@@ -16,7 +16,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       // com a ficha à vista (1º da lista em tela larga), o clique não rola
       if (w > 1000) { const y0 = await p.evaluate(() => scrollY); await f.click('[data-eq]:nth-of-type(2)'); await f.waitForTimeout(400); assert.equal(await p.evaluate(() => scrollY), y0, 'ficha já à vista: sem rolagem'); }
       const alvo = await f.$$eval('[data-eq]', L => L[L.length - 1].dataset.eq);
-      await f.locator(`[data-eq="${alvo}"]`).scrollIntoViewIfNeeded(); await f.click(`[data-eq="${alvo}"]`); await f.waitForTimeout(600);
+      /* CI do PR 225: a lista pode ser redesenhada (dados do Paradas chegando) no instante da rolagem; o item é procurado de novo, até 3 vezes */
+      for (let t = 0; ; t++) { try { await f.locator(`[data-eq="${alvo}"]`).scrollIntoViewIfNeeded({ timeout: 10000 }); break; } catch (e) { if (t >= 3 || !/not attached|not stable/.test(e.message)) throw e; await f.waitForTimeout(500); } }
+      await f.click(`[data-eq="${alvo}"]`); await f.waitForTimeout(600);
       const r = await f.evaluate(() => ({ eq: App.eq, top: document.querySelector('.ficha').getBoundingClientRect().top, titulo: document.querySelector('.ficha h2, .ficha h3').textContent }));
       const topo = (await (await fr.elementHandle()).boundingBox()).y + r.top;
       const barra = await p.evaluate(() => { const tb = document.querySelector('.topbar'); return tb && /sticky|fixed/.test(getComputedStyle(tb).position) ? tb.getBoundingClientRect().bottom : 0; });   /* revisão do Codex (PR 221): abaixo da barra fixa do topo */
