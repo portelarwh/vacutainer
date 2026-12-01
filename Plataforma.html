@@ -2657,10 +2657,10 @@ document.addEventListener('click', ev => { const b = ev.target.closest('.vk-mais
 const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar' };
 const VAC_PODE_MAPA = {
   oee: {
-    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk',
+    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar',
     fechar: '#dClose,#dReopen,#dPend,#clsOk,#enOk,[data-closeps],#horRecalc',
     importar: '#imMeta,#imPar,#imPlan,#imRel,#imSrv,#ltImp,#mGo,#bImport,#rMap',
-    excluir: '#dDel,#hdDel,#hdMv,#dmDel',
+    excluir: '#dDel,#hdDel,#hdMv,#dmDel,#simCenDel',
     configurar: '#cNew,#dcNew,#brAdd,#pSave,#omSave,#pnSaveAs,#pnDel'
   },
   perdas: {
@@ -20004,6 +20004,8 @@ function simLigar(root) {
    comparar. Não muda o plano do mês, o calendário nem nenhum número do OEE. Excluir marca como excluído (nada se apaga). ---------- */
 const simCenarios = () => ((db().simCenarios) || []).filter(c => c &amp;&amp; !c.deleted).sort((a, b) => String(b.em).localeCompare(String(a.em)));
 function simEntradas() {
+  /* revisão do Codex (PR 230): a demanda dos 6 meses da faixa fica no cenário (também a dos meses não abertos), para o plano mudar depois sem mudar o cenário */
+  for (let i = 0; i < 6; i++) { const M = simMesAdd(SimS.base, i); if (!SimS.porMes[M]) SimS.porMes[M] = simInpNovo(M); }
   const pm = {}; for (const [M, I] of Object.entries(SimS.porMes || {})) pm[M] = { itens: I.itens.map(x => ({ code: x.code, qty: +x.qty || 0, on: !!x.on })), modo: I.modo, seq: I.seq ? I.seq.slice() : null, fim: I.fim || '', prev: I.prev || '', prevAuto: I.prevAuto !== false };
   return { porMes: pm, efModo: SimS.efModo, perfMan: Object.assign({}, SimS.perfMan), medAuto: SimS.medAuto, usarSel: Object.assign({}, SimS.usarSel), paradas: SimS.paradas.map(p => ({ motivo: p.motivo, date: p.date, ini: p.ini, qtd: +p.qtd, un: p.un })) };
 }
@@ -20054,10 +20056,11 @@ function simCenLigar(root, redesenha) {
   const q = s => root.querySelector(s);
   if (q('#simCen')) q('#simCen').onchange = e => { const v = e.target.value; if (v) simCenAbrir(v); else { SimS.cenId = null; } SimS.hz = null; render(); };
   if (q('#simCenSalvar')) q('#simCenSalvar').onclick = () => {
+    if (!vacPodeAqui('lancar')) return toast('Seu perfil não permite lançar ou editar nesta página.', true);   /* revisão do Codex (PR 230): a permissão vale também na gravação */
     const pad = `Cenário ${simMesLab(SimS.base)} · ${new Date().toLocaleDateString('pt-BR')}`, n = window.prompt('Nome do cenário:', pad); if (n == null) return; const nome = String(n).trim().slice(0, 60);
     if (!nome) return toast('Informe um nome para o cenário.', true);
     try { simCenSalvar(nome); toast('Cenário salvo na base da Produção.'); } catch (e) { return toast('Não consegui salvar o cenário: ' + e.message, true); } redesenha(); };
-  if (q('#simCenDel')) q('#simCenDel').onclick = () => { const c = simCenarios().find(x => x.id === SimS.cenId); if (!c || !window.confirm(`Excluir o cenário "${c.nome}"? Ele sai da lista (fica no histórico da auditoria).`)) return;
+  if (q('#simCenDel')) q('#simCenDel').onclick = () => { if (!vacPodeAqui('excluir')) return toast('Seu perfil não permite excluir nesta página.', true); const c = simCenarios().find(x => x.id === SimS.cenId); if (!c || !window.confirm(`Excluir o cenário "${c.nome}"? Ele sai da lista (fica no histórico da auditoria).`)) return;
     try { simCenExcluir(c.id); toast('Cenário excluído.'); } catch (e) { return toast('Não consegui excluir: ' + e.message, true); } redesenha(); };
   if (q('#simCmpBtn')) q('#simCmpBtn').onclick = () => { SimS.cmp = !SimS.cmp; SimS.cmpRes = null; redesenha(); };
 }
@@ -56991,70 +56994,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "8f85453e417ebb74381431ba183715fd414a25583ff3728c075683381918ea1b",
-      "bytes": 2516004
+      "sha256": "f2bcb51ce85a3289e44ce2b3b2093b211e314a9225e702d0f0a67aefd56122b1",
+      "bytes": 2516605
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.1",
-      "sha256": "f60418199b6f7a225649b4ade610423a8ea8f2d211eaae61e799976c9e3cf8a8",
-      "bytes": 995040
+      "sha256": "4debe556b886660dd6d10c9cb33ed15f93c6c56834a15af3c074f96f8f7e60b1",
+      "bytes": 995065
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "92ffa0acbcde5eb115f9367f0ce53022d6a4417ddcae6818d50c77a3c88b53e9",
-      "bytes": 1639801
+      "sha256": "775603ec625dec2aec16466312863b2e487563e3d3bd82a4be035df5a49cd7a7",
+      "bytes": 1639826
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "b462063983e45f1ebc9c95341f3f5fee8734dd595623db960e1a90a198813c9a",
-      "bytes": 961793
+      "sha256": "d668fbec586d8bb025808a53b384f7b66a50128b7279b1ade2327b779dd1f40f",
+      "bytes": 961818
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.0.2",
-      "sha256": "f8a0d3dd7c0e5fffdc41416552de6ac831c987901655f8ffb06db6afe5f014e4",
-      "bytes": 754797
+      "sha256": "644ec24f207e48153b2ac53b5d1c7a78c5487455ce18e186839a0d36048d5a81",
+      "bytes": 754822
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "eb812eafb841bbe95a073f0e398b87b93cab54664401cc61ed2f17138d470997",
-      "bytes": 837618
+      "sha256": "97cfeeb43dcff99f6a2871f0afc8b522ed8647ecce3e2ec209a2175f498a1b8a",
+      "bytes": 837643
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.0.0",
-      "sha256": "affc62018a1c1c271b9c69a988d2cb2a249166860e26e653631fd26771561850",
-      "bytes": 1015273
+      "sha256": "35f7a5c776106f331b7dfaea45b3666be6f45e94f7759abd30b32a509ea76f55",
+      "bytes": 1015298
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "fd0d53f9b748280db342fa8f51f2491996e5f7bd4be434465b19c3ba4284856b",
-      "bytes": 684947
+      "sha256": "dd143dcc9506366bc072e982ffbab0da5e839c9e6f51b870f4feed8b1096d13c",
+      "bytes": 684972
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.4",
-      "sha256": "6a6e81f52edb9a1eecca3b0396e4d8acb612ecec43acfec4ebe766cdb22ac6cf",
-      "bytes": 1423535
+      "sha256": "e00c03766c8584feaaf5d3a5e040689a7b78c06a63a52572fdca85c91312a6ea",
+      "bytes": 1423560
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3e5db5f0a6666c39f2a7976d0e8d139836a94de026d4afed4bb915c9fdae40c8",
+  "enginesSha256": "63546374ac85dff1e4d88b796837f0b271f6674309eebb594e8397177b9ebd6b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
