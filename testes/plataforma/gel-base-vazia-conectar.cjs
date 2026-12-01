@@ -12,7 +12,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
   /* gel: '' (0 bytes) ou null (sem o arquivo); aceitar: resposta ao "Criar a base nesta pasta?" */
   const abrir = async ({ gel, aceitar, alvo = 'gel' }) => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), erros = [], dialogos = [];
-    p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => { dialogos.push(d.message()); aceitar ? d.accept() : d.dismiss(); });
+    p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => { dialogos.push(d.message()); (aceitar ? d.accept() : d.dismiss()).catch(() => {}); });   /* diálogo que chega com o contexto fechando não derruba o processo */
     await p.clock.setFixedTime(new Date('2026-12-01T13:00:00Z'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/');
     await p.evaluate(async ({ bases, files, gel }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Gel-Ficticia', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
