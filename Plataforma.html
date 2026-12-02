@@ -16507,6 +16507,15 @@ const Decide = {
     for (const x of P.scrap) out.push({ sev: 3, txt: `${U.brDate(x.day.date)}: scrap não informado${x.ps ? ' (' + x.ps.snap.name + ')' : ''}`, btn: 'Informar', go: open(x.day.date) });
     for (const x of P.targets) out.push({ sev: 2, txt: x.plan ? `Plano de ${x.when} não cadastrado` : `Família ${x.fam.code} sem meta vigente ${x.when}`, btn: x.plan ? 'Plano' : 'Metas', go: () => { if (x.plan) { App.planMonth = x.plan; go('plan'); } else cfgAbrir('metas'); } });
     for (const x of P.classify || []) out.push({ sev: 3, txt: `${U.brDate(x.day.date)} · ${x.ps.snap.name}: turno sem produção a classificar`, btn: 'Classificar', go: () => shiftOffModal(x.day, x.ps.id) });
+    /* QP1 (crítica visual): os alertas do Lançamento (cobertura, divergência, sugestões) também entram na ação prioritária; só dias abertos dos últimos 14 dias, e sem repetir quem já tem erro */
+    try {
+      const lim = U.addDays(U.today(), -14);
+      for (const day of db().productionDays.filter(y => !y.deleted &amp;&amp; y.lineId === 'line_vac' &amp;&amp; y.status !== 'fechado' &amp;&amp; y.date >= lim)) {
+        if (P.errors.some(x => x.day === day)) continue;
+        const chk = Actions.closingCheck(db(), day, null), n = (chk.msgs || []).filter(m => m.level === 'alerta').length;
+        if (n) out.push({ sev: 2, txt: `${U.brDate(day.date)}: ${n} ${n > 1 ? 'alertas' : 'alerta'} de apontamento no lançamento`, btn: 'Ver alertas', go: open(day.date) });
+      }
+    } catch (e) { /* a ação prioritária nunca deixa de aparecer por causa desta leitura extra */ }
     return out.sort((a, b) => a.sev - b.sev);
   },
   html() {
@@ -56986,8 +56995,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "b955be69ba9ad917bd2f688f5a5f1baa5d569c8ddb35051e3971b1d939e05588",
-      "bytes": 2512185
+      "sha256": "868074c0d4ccd7ecd2687e27139ec68ca513989e6b539eb534802c8f7548c041",
+      "bytes": 2513052
     },
     {
       "id": "perdas",
@@ -57049,7 +57058,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b05c9b762556c18f50e55f97b28b476300752af4d86c219983bf2f11000e31ec",
+  "enginesSha256": "233cfe8e10a0bbde972018bf0197a161e0f0b3ac5acd8b38f281944cc7754d83",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
