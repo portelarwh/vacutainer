@@ -13926,9 +13926,12 @@ function shiftBlock(day, sr, res) {
 function closeFlow(day, psId) {
   const chk = Actions.closingCheck(db(), day, psId);
   const ps = psId ? day.shifts.find(s => s.id === psId) : null;
-  modal(psId ? `Fechar ${ps.snap.name}` : `Fechar o dia ${U.brDate(day.date)}`, `<p>Ao fechar, os indicadores são calculados e guardados como registro de auditoria, as metas usadas ficam congeladas e um backup é criado.</p>${msgList(chk.msgs, 60, { ajuste: true, r: chk.res.r })}`,
-    `<button class="btn" data-close>Voltar</button><button class="btn primary" id="cfOk" ${chk.blocking ? 'disabled' : ''}>${I.lock} ${chk.blocking ? 'Corrija os erros para fechar' : 'Fechar'}</button>`, (el, close) => {
-      const b = el.querySelector('#cfOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); run(() => psId ? Actions.closeShift(day.id, psId) : Actions.closeDay(day.id), psId ? 'Turno fechado.' : 'Dia fechado.'); };
+  /* QP7 (crítica visual): com alertas (que não bloqueiam), "Fechar" só habilita depois de marcar a ciência; nada é gravado a mais */
+  const nAl = chk.blocking ? 0 : chk.msgs.filter(m => m.level === 'alerta').length;
+  modal(psId ? `Fechar ${ps.snap.name}` : `Fechar o dia ${U.brDate(day.date)}`, `<p>Ao fechar, os indicadores são calculados e guardados como registro de auditoria, as metas usadas ficam congeladas e um backup é criado.</p>${msgList(chk.msgs, 60, { ajuste: true, r: chk.res.r })}${nAl ? `<label class="kvrow" style="margin-top:12px"><input type="checkbox" id="cfCiente"> <span>Estou ciente de ${nAl} ${nAl > 1 ? 'alertas' : 'alerta'} e quero fechar assim.</span></label>` : ''}`,
+    `<button class="btn" data-close>Voltar</button><button class="btn primary" id="cfOk" ${chk.blocking || nAl ? 'disabled' : ''}>${I.lock} ${chk.blocking ? 'Corrija os erros para fechar' : 'Fechar'}</button>`, (el, close) => {
+      const b = el.querySelector('#cfOk'); const ck = el.querySelector('#cfCiente'); if (b &amp;&amp; ck) ck.onchange = () => { b.disabled = !ck.checked; };
+      if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); run(() => psId ? Actions.closeShift(day.id, psId) : Actions.closeDay(day.id), psId ? 'Turno fechado.' : 'Dia fechado.'); };
       el.querySelectorAll('[data-ajuste]').forEach(x => x.onclick = () => { close(); const root = document.querySelector('#main'); if (root) Ajuste.ir(root, day, x.dataset.ajuste, x.dataset.ajArg || ''); });   /* LANC-03 · Ir para Segurança e qualidade */
     });
 }
@@ -56974,8 +56977,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "5727858c606a44a5427223f86c68e37fab4236611bd6d71812b09681b4748cf0",
-      "bytes": 2510360
+      "sha256": "f7fcd900858280c9c375dbd0484f82789dec19b6bb45ff171eb4b80362b28512",
+      "bytes": 2510900
     },
     {
       "id": "perdas",
@@ -57037,7 +57040,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f3f52c3480a4fbe1972b4c49f402e376ce07b8a034a3205f9944e75e4c5aee39",
+  "enginesSha256": "56d2992bc2bb4db74fdd02d697fcb4c7d5e1863c5a6f29a9074503ceea8a7627",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
