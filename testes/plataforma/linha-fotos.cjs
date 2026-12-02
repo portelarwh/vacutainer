@@ -77,6 +77,24 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
     assert.deepEqual(d2, { ativo: false, nao: 'Não colocadas (7)' }, 'tirar do mapa: ativo:false e volta para Não colocadas');
     console.log('ok a foto abre grande; "Tirar do mapa" grava ativo:false e ela volta para Não colocadas');
 
+    // pedido do responsável (02/12/2026): miniatura no pino em qualquer zoom e como tirar a foto do mapa sem abrir a janela
+    const ativas = () => f.evaluate(() => Store.data.fotos.filter(x => x.ativo !== false).length);
+    assert.equal(await ativas(), 1, 'sobra uma foto no mapa');
+    assert.equal(await f.locator('.l3-ft.mini img').count(), 1, 'o pino mostra a miniatura');
+    await f.evaluate(() => document.querySelector('[data-ftx]').click());
+    await f.waitForFunction(() => !document.querySelector('.l3-ft'));
+    assert.equal(await ativas(), 0, '× no pino tira a foto do mapa');
+    await f.evaluate(a => colocarFoto(a, [30, 40]), arq); await f.waitForSelector('.l3-ft');
+    await f.evaluate(() => document.querySelector('[data-fimg].on [data-fdel]').click());
+    await f.waitForFunction(() => !document.querySelector('.l3-ft'));
+    assert.equal(await ativas(), 0, '× na miniatura do banco tira a foto do mapa');
+    await f.evaluate(a => colocarFoto(a, [30, 40]), arq); await f.waitForSelector('.l3-ft');
+    await f.focus('.l3-ft'); await page.keyboard.press('Delete');
+    await f.waitForFunction(() => !document.querySelector('.l3-ft'));
+    assert.equal(await ativas(), 0, 'Delete no pino tira a foto do mapa');
+    console.log('ok o pino mostra a miniatura; × no pino, × no banco e Delete tiram a foto do mapa');
+    await f.evaluate(a => colocarFoto(a, [41.5, 51]), arq2); await f.waitForSelector('.l3-ft');
+
     await f.evaluate(() => { window.__F = null; fmBanco(async F => { window.__F = F.map(x => [x.name, x.size > 0]); }); });
     await f.waitForSelector('#fmBancoModal [data-fbsel]');
     const cks = f.locator('#fmBancoModal [data-fbsel]'); await cks.nth(0).check(); await cks.nth(3).check();
@@ -125,6 +143,7 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
         window.createImageBitmap = async () => { throw new Error('miniatura indisponível'); };
         render();
         const mini = document.querySelector('#fGrid img');
+        if (mini.dataset.lazyImg) { mini.dataset.vacImg = mini.dataset.lazyImg; mini.removeAttribute('data-lazy-img'); } /* banco carrega ao rolar; aqui força a leitura */
         await vacImagens.preencher(raiz, mini.parentElement); await mini.decode();
         mini.parentElement.click();
         const grande = document.querySelector('#l3FotoModal img');

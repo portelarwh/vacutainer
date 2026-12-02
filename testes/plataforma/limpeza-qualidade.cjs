@@ -1,4 +1,4 @@
-// Plataforma 3.2.9 (Linha 360° 3.3.0) · CIL-01: desafios de qualidade (categoria QUA), validades e autoclave da Limpeza e organização.
+// Plataforma 3.2.11 (Linha 360° 3.3.0) · CIL-01: desafios de qualidade (categoria QUA), validades e autoclave da Limpeza e organização.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova:
 //  1. desafio (visão, metal, vácuo, draw) na execução: Aprovado / Reprovado / NA, valor medido, peça-desafio (texto livre, em branco),
 //     tempo gasto (aviso acima de 10 min) e verificador pelo ID, diferente do executor (vazio = o verificador GMP da execução);

@@ -1,4 +1,4 @@
-// Plataforma 3.2.9 (Linha 360° 3.3.0) · CIL-01: semente v1.3, tempo pela equipe e Plano do dia da Limpeza e organização em 3 níveis.
+// Plataforma 3.2.11 (Linha 360° 3.3.0) · CIL-01: semente v1.3, tempo pela equipe e Plano do dia da Limpeza e organização em 3 níveis.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova:
 //  1. a semente v1.3 de docs/checklist-3-niveis/itens.json (91 atividades, categoria QUA) com os campos de planejamento;
 //     soma das durações 375 / 595 / 1130 min (42 / 65 / 91 atividades) e tempo pela equipe = esforço ÷ equipe, nunca menor que a
