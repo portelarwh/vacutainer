@@ -17736,7 +17736,7 @@ const SrvUI = (() => {
     const tot = k => U.sum(S.lots.filter(x => x.kind === k), x => x.n);
     const pend = S.lots.filter(x => x.kind === 'pendente');
     const chg = S.events.filter(e => e.type === 'catalogo' || e.type === 'lote');
-    return `<section class="card section" id="srvCard"><header><h3>Servidor (MES)</h3><span class="small muted">${boxes(tot('normal'))} = ${fq(tot('normal') * q)} ${esc(unitLbl())}${tot('retrabalho') ? ` · retrabalho ${boxes(tot('retrabalho'))}` : ''}${tot('pendente') ? ` · a confirmar ${boxes(tot('pendente'))}` : ''} · ${chg.length} troca(s)</span>${ib('serverData')}<span class="spacer"></span>${P.goods.length + P.cats.length + P.evs.length ? `<button class="btn sm primary" id="srvRev">Revisar sugestões (${P.goods.length + P.cats.length + P.evs.length})</button>` : '<span class="small muted">lançamento confere com o servidor</span>'}</header>
+    return `<section class="card section" id="srvCard"><header><h3>Servidor (MES)</h3><span class="small muted">${boxes(tot('normal'))} = ${fq(tot('normal') * q)} ${esc(unitLbl())}${tot('retrabalho') ? ` · retrabalho ${boxes(tot('retrabalho'))}` : ''}${tot('pendente') ? ` · a confirmar ${boxes(tot('pendente'))}` : ''} · ${chg.length} troca(s)</span>${ib('serverData')}<span class="spacer"></span>${P.goods.length + P.cats.length + P.evs.length ? `<button class="btn sm primary" id="srvRev">Revisar sugestões (${P.goods.length + P.cats.length + P.evs.length})</button>` : '<span class="small muted">lançamento confere com o servidor</span><button class="btn sm" id="srvRev" data-todas="1">Rever lançamento</button>'}</header>
       ${pend.length ? `<div class="banner warn"><p><b>${pend.length === 1 ? 'Um lote rodou' : pend.length + ' lotes rodaram'} sem ordem no plano:</b> ${pend.map(x => `${esc(x.lot)} (${esc(x.cat)}, ${boxes(x.n)})`).join(', ')}. É retrabalho? Confirme para as caixas entrarem certo na sugestão. <button type="button" class="btn xs" id="srvCls">Confirmar lotes</button></p></div>` : ''}
       ${timeline(S)}
       <div class="srv-lots"><span class="small muted">Lotes do dia ${ib('serverRework')}</span>${S.lots.map(x => { const rw = x.kind === 'retrabalho', has = (day.events || []).some(e => !e.deleted &amp;&amp; e.srvRework === x.lot); const nt = (((db().server || {}).lotNotes || {})[x.lot] || {}).text; return `<label class="srv-lot${rw ? ' rw' : ''}" title="${esc(nt || '')}">${pill(x.cat)} <span class="mono">${esc(x.lot)}</span> <span class="small muted">${boxes(x.n)}</span> <input type="checkbox" data-rw="${esc(x.lot)}" ${rw ? 'checked' : ''} ${day.status === 'fechado' ? 'disabled' : ''}> <span class="small">retrabalho</span>${rw &amp;&amp; !has ? ` <button type="button" class="btn xs warnb" data-rwapply="${esc(x.lot)}" title="O lote está marcado como retrabalho, mas o tempo ainda não foi descontado neste dia">descontar o tempo</button>` : ''}${rw &amp;&amp; has ? ' <span class="small muted">fora do OEE</span>' : ''}${nt ? ` <span class="small muted">· ${esc(nt.slice(0, 40))}</span>` : ''}</label>`; }).join('')}<button type="button" class="btn xs ghost" data-route="lots">Histórico de lotes ›</button></div></section>`;
@@ -17773,9 +17773,12 @@ const SrvUI = (() => {
         el.querySelector('#clsOk').onclick = () => run(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Lotes confirmados.');
       });
   }
-  function reviewModal(day0) {
+  /* todas=true ("Rever lançamento", depois de Dados conferidos): lista todas as horas com produção ou valor lançado, não só as pendentes,
+     para voltar e corrigir o que já foi aplicado. As horas que já conferem vêm desmarcadas; nada é gravado sem confirmar. */
+  function reviewModal(day0, todas) {
     const day = db().productionDays.find(x => x.id === day0.id) || day0;
     const res = Engine.computeDay(db(), day), S = sug(day, res), P = pendingRows(S), lk = day.status === 'fechado';
+    if (todas) P.goods = S.ivs.filter(x => !x.off &amp;&amp; !x.total &amp;&amp; (x.lots.length || x.cur != null));
     const shiftLocked = ivId => { const ps = day.shifts.find(p => p.intervals.some(i => i.id === ivId)); return lk || (ps &amp;&amp; ps.status === 'fechado'); };
     const codes = db().downtimeCodes.filter(c => c.active !== false &amp;&amp; !c.deleted);
     const codeSel = (i, id) => `<select data-evc="${i}" aria-label="Tipo da parada"><option value="">— escolha o tipo —</option>${tipoParadaOpts(codes, id)}</select>`;
@@ -17807,7 +17810,7 @@ const SrvUI = (() => {
       }, { wide: true });
   }
   function bindDay(root, day) {
-    const b = root.querySelector('#srvRev'); if (b) b.onclick = () => reviewModal(day);
+    const b = root.querySelector('#srvRev'); if (b) b.onclick = () => reviewModal(day, b.dataset.todas === '1');
     root.querySelectorAll('[data-rw]').forEach(c => c.onchange = () => reworkModal(day, c.dataset.rw, c.checked));
     root.querySelectorAll('[data-rwapply]').forEach(b => b.onclick = () => reworkModal(day, b.dataset.rwapply, true));
     const c = root.querySelector('#srvCls'); if (c) c.onclick = () => { const res = Engine.computeDay(db(), day); classifyModal(sug(day, res).lots.filter(x => x.kind === 'pendente')); };
@@ -20922,7 +20925,7 @@ tr.aj-alvo{outline:0!important}tr.aj-alvo>td{background:var(--accent-soft)!impor
       return `<button type="button" class="lc-ev ${e.type}" style="left:${pct((e.start + e.end) / 2)}%" aria-label="${esc(`${t} ${hm(c.first) || U.hhmm(e.start)}: ${c.fromCat || ''} lote ${c.fromLot || ''} para ${c.toCat || ''} lote ${c.toLot || ''}`)}"><i></i><span class="lc-tip"><b>${t} · ${hm(c.first) || U.hhmm(e.start)}</b><br>Catálogo: ${esc(c.fromCat || '?')} → ${esc(c.toCat || '?')}<br>Lote: ${esc(c.fromLot || '?')} → ${esc(c.toLot || '?')}<br>Última caixa ${hm(c.last)} · 1ª caixa ${hm(c.first)} (${U.fmt(e.end - e.start)} min)</span></button>`; }).join('');
     const gaps = S.events.filter(e => e.type === 'parada').map(e => `<div class="lc-gap" style="left:${pct(e.start)}%;width:${Math.max(0.3, pct(e.end) - pct(e.start))}%" title="${esc(`${U.range(e.start, e.end)} · ${e.note}`)}"></div>`).join('');
     const valid = n ? `<div class="lc-k warn"><span class="ki">${ic('alert', 18)}</span><div><div class="kl">Validação</div><div class="kv">${n} sugest${n === 1 ? 'ão' : 'ões'} para revisar</div></div><button class="btn primary" id="srvRev">Revisar</button></div>`
-      : `<div class="lc-k ok"><span class="ki">${ic('check', 18)}</span><div><div class="kl">Validação</div><div class="kv">Dados conferidos</div><div class="kl">Lançamento confere com o servidor</div></div></div>`;
+      : `<div class="lc-k ok"><span class="ki">${ic('check', 18)}</span><div><div class="kl">Validação</div><div class="kv">Dados conferidos</div><div class="kl">Lançamento confere com o servidor</div></div><button class="btn" id="srvRev" data-todas="1" title="Voltar à tela de revisão para conferir ou corrigir o que foi lançado">Rever lançamento</button></div>`;
     const lotes = S.lots.map(x => { const rw = x.kind === 'retrabalho', has = (day.events || []).some(e => !e.deleted &amp;&amp; e.srvRework === x.lot), nt = (((db().server || {}).lotNotes || {})[x.lot] || {}).text, c = catBy(x.cat);
       return `<div class="lc-lot${rw ? ' rw' : ''}"><div class="tags">${c ? catPill(c.id) : `<span class="catpill" style="--cc:#768290">${esc(x.cat)}</span>`}${x.kind === 'pendente' ? '<span class="lc-tag" style="background:var(--l-warn-soft);color:var(--l-warn-ink)">a confirmar</span>' : ''}</div>
         ${c &amp;&amp; c.name ? `<div class="small muted" style="overflow-wrap:anywhere">${esc(c.name)}</div>` : ''}<div class="lt">Lote <span class="mono">${esc(x.lot)}</span></div><div class="cx">${cx(x.n)}</div>${x.fora ? `<div class="small muted" title="Caixas fora do horário dos turnos que contam neste dia (OEE reportado)">${cx(x.fora)} fora do turno</div>` : ''}
@@ -57552,8 +57555,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.10",
-      "sha256": "083a3441f4daf436ac9d46b6c59c38c16ee4aaa4aef14791d4358ca1f9bf473c",
-      "bytes": 2529841
+      "sha256": "ba4cd548617900d1d83cc55c223a57ed4e39a146ad3cd5bbe7caa0c9476c8c31",
+      "bytes": 2530477
     },
     {
       "id": "perdas",
@@ -57615,7 +57618,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "047c33386e62b43a5fd78bdd6ab54a789be5621f980d308e73068a5e554bc745",
+  "enginesSha256": "1f6f605a154fb926c833e84da4852a6d135631eb4e6b5b946fb8b6f58db3e76c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
