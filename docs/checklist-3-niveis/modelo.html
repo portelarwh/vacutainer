@@ -9,7 +9,7 @@
 :root{
   --bg:#121518;--panel:#1a1e23;--panel2:#20252b;--line:#2c333b;--tx:#e8ebee;--mut:#8f99a4;
   --acc:#5aa9ff;--onacc:#04121f;--ok:#3fb27f;--crit:#ec5b52;--warn:#dba844;--gmp:#c58ae0;
-  --c-SEG:#8b78d6;--c-LIM:#5aa9ff;--c-INS:#3fb27f;--c-LUB:#dba844;--c-CL:#e48a5f;--c-GMP:#c58ae0;--c-REG:#8f99a4;
+  --c-SEG:#8b78d6;--c-LIM:#5aa9ff;--c-INS:#3fb27f;--c-LUB:#dba844;--c-CL:#e48a5f;--c-GMP:#c58ae0;--c-REG:#8f99a4;--c-QUA:#4fc3c8;
   --chipbg:#3a2a14;--chiptx:#f2c97a;--chipbd:#6a4e1d;--okbg:#12301f;--oktx:#7fdca9;--okbd:#245f3e;--badbg:#3a1a18;--badtx:#ff9a93;--badbd:#7a2f2a;
   --alertbg:#2a2112;--alertbd:#6a4e1d;--alerttx:#f2d79b;--sub:#c4ccd4;
   --n1:#9fd0ff;--n1b:#3b5f85;--n2:#e9d08a;--n2b:#7a6430;--n3:#f1a07f;--n3b:#85472f;--gmpb:#6d4a80;
@@ -18,7 +18,7 @@
 :root[data-tema=claro]{
   --bg:#f3f5f8;--panel:#ffffff;--panel2:#eef1f5;--line:#d3d9e1;--tx:#151a20;--mut:#566170;
   --acc:#0b63ce;--onacc:#ffffff;--ok:#16794a;--crit:#c0302a;--warn:#8f6200;--gmp:#7d32a8;
-  --c-SEG:#6a52c4;--c-LIM:#0b63ce;--c-INS:#16794a;--c-LUB:#b07b00;--c-CL:#c4561f;--c-GMP:#7d32a8;--c-REG:#6b7684;
+  --c-SEG:#6a52c4;--c-LIM:#0b63ce;--c-INS:#16794a;--c-LUB:#b07b00;--c-CL:#c4561f;--c-GMP:#7d32a8;--c-REG:#6b7684;--c-QUA:#0f7f86;
   --chipbg:#fff1cf;--chiptx:#6b4a00;--chipbd:#e2c36e;--okbg:#dcf3e6;--oktx:#0f5c37;--okbd:#9fd6b6;--badbg:#fde3e1;--badtx:#8e1f1a;--badbd:#eba6a1;
   --alertbg:#fff6df;--alertbd:#e2c36e;--alerttx:#5b3f00;--sub:#35404d;
   --n1:#0b4f9e;--n1b:#8db8ea;--n2:#7a5600;--n2b:#d9bb62;--n3:#9a3d12;--n3b:#e5a583;--gmpb:#c9a3de;
@@ -171,6 +171,7 @@ const dias=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/8
 const NIV=Object.fromEntries(DADOS.niveis.map(n=>[n.n,n]));
 const CATG=Object.fromEntries(DADOS.categorias.map(c=>[c.id,c]));
 const ESC3={1:"Baixa",2:"Média",3:"Alta"};
+const DIAS=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 const aviso=m=>{const e=$("#savest");e.textContent=m;clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.textContent=""},3500)};
 
 /* ===== Armazenamento local (try/catch: a página funciona sem ele) ===== */
@@ -200,8 +201,8 @@ function histSet(id,data,on,por){if(!data)return;const L=(H[id]||[]).filter(x=>(
 
 /* ===== Estado ===== */
 const ui=lerJ("ui",{});
-const S={aba:"visao",blank:false,docs:{},agrup:ui.agrup||"cat",equipe:ui.equipe||DADOS.equipeReferencia||2,
-  plano:{data:hoje(),turno:"3",tempo:ui.tempo||180,pessoas:ui.pessoas||2,naoVenc:false,exec:ui.exec||"",...{}},cat:{q:"",eq:"",niv:"",ver:"ativos"}};
+const S={aba:"visao",blank:false,docs:{},agrup:ui.agrup||"cat",equipe:ui.equipe||DADOS.equipeReferencia||3,
+  plano:{data:hoje(),turno:"3",tempo:ui.tempo||180,pessoas:ui.pessoas||DADOS.equipeReferencia||3,naoVenc:false,troca:false,exec:ui.exec||"",...{}},cat:{q:"",eq:"",niv:"",ver:"ativos"}};
 const salvaUi=()=>gravaJ("ui",{agrup:S.agrup,equipe:S.equipe,tempo:S.plano.tempo,pessoas:S.plano.pessoas,exec:S.plano.exec});
 const doc0=n=>({schema:"cil-3-niveis",versao:DADOS.versao,nivel:n,meta:{linha:"",data:hoje(),turno:"3",inicio:"",fim:"",executor:"",verificador:"",qualidade:""},res:{},cl:{},anom:[{},{},{},{},{}]});
 function carrega(n){const d=lerJ("doc"+n,null);return d&&d.schema==="cil-3-niveis"?d:doc0(n)}
@@ -235,14 +236,19 @@ function resumo(n){const d=D(n),L=itensAte(n);let ok=0,nok=0,na=0;
 /* ===== Plano do dia: escolhe por vencimento, criticidade, efetividade, duração, tempo e pessoas ===== */
 function planejar(){const p=S.plano,ref=p.data||hoje(),A=ativos(),cap=p.tempo*p.pessoas;
   const ess=A.filter(i=>i.essencial),usEss=esforco(ess);
-  const C=A.filter(i=>!i.essencial).map(i=>{const u=ultima(i.id,ref),d=u?dias(u,ref):null,atraso=u==null?3:Math.min(3,d/i.freq),venc=u==null||d>=i.freq;
-    return{i,u,d,atraso,venc,score:.4*atraso/3+.3*i.criticidade/3+.3*i.efetividade/3}});
+  const dow=new Date(ref+"T12:00:00").getDay();
+  const C=A.filter(i=>!i.essencial).map(i=>{const u=ultima(i.id,ref),d=u?dias(u,ref):null;let atraso,venc,tag="";
+    const hojeDia=i.diaSemana!=null&&i.diaSemana===dow;
+    if(i.evento==="troca"){venc=(p.troca||hojeDia)&&d!==0;atraso=venc?3:0;tag=p.troca?"troca de catálogo/setup hoje":hojeDia?"programada para hoje ("+DIAS[dow]+")":""}
+    else if(i.diaSemana!=null){venc=(hojeDia&&d!==0)||(u!=null&&d>7);atraso=venc?Math.max(1,Math.min(3,u?d/i.freq:3)):0;tag=hojeDia?"programada para hoje ("+DIAS[dow]+")":""}
+    else{atraso=u==null?3:Math.min(3,d/i.freq);venc=u==null||d>=i.freq}
+    return{i,u,d,atraso,venc,tag,score:.4*atraso/3+.3*i.criticidade/3+.3*i.efetividade/3}});
   const pool=C.filter(c=>c.venc||p.naoVenc).sort((a,b)=>b.score-a.score||a.i.min*a.i.pessoas-b.i.min*b.i.pessoas);
   let livre=cap-usEss;const esc=[],fora=[];
   for(const c of pool){const custo=c.i.min*c.i.pessoas;if(c.i.pessoas<=p.pessoas&&c.i.min<=p.tempo&&custo<=livre){esc.push(c);livre-=custo}else fora.push(c)}
   const usado=usEss+esforco(esc.map(c=>c.i));
   return{cap,usEss,ess,esc,fora,usado,tempo:tempoEq([...ess,...esc.map(c=>c.i)],p.pessoas),cabe:[1,2,3].map(n=>[n,esforco(itensAte(n))<=cap])}}
-const motivo=c=>{const m=[];m.push(c.u==null?'<span class="chip bad">nunca registrada</span>':c.d>=c.i.freq?`<span class="chip bad">vencida: feita há ${c.d} d (freq. ${c.i.freq} d)</span>`:`<span class="chip neu">em dia (feita há ${c.d} d)</span>`);
+const motivo=c=>{const m=[];if(c.tag)m.push(`<span class="chip bad">${esc(c.tag)}</span>`);else m.push(c.u==null?'<span class="chip bad">nunca registrada</span>':c.d>=c.i.freq?`<span class="chip bad">vencida: feita há ${c.d} d (freq. ${c.i.freq} d)</span>`:`<span class="chip neu">em dia (feita há ${c.d} d)</span>`);
   if(c.i.criticidade===3)m.push('<span class="chip">crítica</span>');if(c.i.efetividade===3)m.push('<span class="chip">alta efetividade</span>');
   if(c.i.pessoas>1)m.push(`<span class="chip neu">${c.i.pessoas} pessoas</span>`);return m.join(" ")};
 
@@ -263,6 +269,15 @@ function render(){tabs();const n=nivAtual();
 const selEquipe=()=>`<label class="small mut noprint">Equipe <select class="sel" data-equipe>${[1,2,3,4].map(p=>`<option value="${p}"${S.equipe===p?" selected":""}>${p} pessoa${p>1?"s":""}</option>`).join("")}</select></label>`;
 const eqTag=i=>`<span class="tag eq">${esc(i.equip||"GERAL")}</span>`;
 
+function tabEquip(){const A=ativos(),f=(L,fn)=>L.reduce((a,i)=>a+fn(i),0);let T={dia:0,sem:0,troca:0};
+  const rows=eqs().map(e=>{const L=A.filter(i=>(i.equip||"GERAL")===e);if(!L.length)return"";
+    const dia=f(L.filter(i=>!i.evento&&i.freq<=1),i=>i.min),sem=f(L.filter(i=>!i.evento&&i.freq>1),i=>i.min*7/i.freq),troca=f(L.filter(i=>i.evento),i=>i.min),ef=f(L,i=>i.min*i.pessoas);
+    T.dia+=dia;T.sem+=sem;T.troca+=troca;
+    return `<tr><td><span class="tag eq">${esc(e)}</span></td><td class="min">${dia?hm(dia):"—"}</td><td class="min">${sem?hm(sem):"—"}</td><td class="min">${troca?hm(troca):"—"}</td><td class="min">${hm(dia*7+sem)}</td><td class="min">${L.length}</td></tr>`}).join("");
+  return `<div class="card"><h3 class="cat" style="--cc:var(--acc)">Tempo estimado de limpeza por equipamento</h3>
+   <table><thead><tr><th>Equipamento</th><th class="min">Todo dia</th><th class="min">Itens semanais (por semana)</th><th class="min">Troca de catálogo / setup</th><th class="min">Total por semana*</th><th class="min">Atividades</th></tr></thead><tbody>${rows}
+   <tr><td><b>Total</b></td><td class="min"><b>${hm(T.dia)}</b></td><td class="min"><b>${hm(T.sem)}</b></td><td class="min"><b>${hm(T.troca)}</b></td><td class="min"><b>${hm(T.dia*7+T.sem)}</b></td><td class="min"><b>${A.length}</b></td></tr></tbody></table>
+   <div class="small mut" style="margin-top:6px">Durações estimadas das atividades (~, a validar), sem multiplicar por pessoas. *Todo dia × 7 + itens semanais; a troca de catálogo/setup é contada à parte (cada ocorrência).</div></div>`}
 function viewVisao(){
   const Ls=[1,2,3].map(itensAte),P=S.equipe;
   const catMin=(L,c)=>L.filter(i=>i.cat===c).reduce((a,i)=>a+i.min,0);
@@ -280,6 +295,7 @@ function viewVisao(){
    <table><tr><th>Nível</th><th class="min">Esforço</th>${[1,2,3,4].map(p=>`<th class="min">${p} pess.</th>`).join("")}<th>Janela</th></tr>
    ${DADOS.niveis.map((l,k)=>`<tr><td><b>${esc(l.nome.split("·")[0])}</b></td><td class="min">${hm(esforco(Ls[k]))}</td>${[1,2,3,4].map(p=>{const t=tempoEq(Ls[k],p);return `<td class="min"${t>l.janelaMax?' style="color:var(--crit);font-weight:700"':""}>${hm(t)}</td>`}).join("")}<td>${esc(l.janela)}</td></tr>`).join("")}</table>
    <div class="small mut" style="margin-top:6px">Tempo = esforço (pessoas × minutos) ÷ equipe, nunca menor que a atividade mais longa. Aproximação: assume que as atividades podem ser divididas entre as pessoas.</div></div>
+  ${tabEquip()}
   <div class="card"><h3 class="cat" style="--cc:var(--acc)">Minutos por categoria (soma das durações, cumulativo)</h3>
    <table><tr><th>Categoria</th>${[1,2,3].map(n=>`<th class="min">N${n}</th>`).join("")}</tr>
    ${DADOS.categorias.map(c=>`<tr><td><span class="tag" style="border-color:var(--c-${c.id})">${esc(c.nome)}</span></td>${Ls.map(L=>`<td class="min">${catMin(L,c.id)}</td>`).join("")}</tr>`).join("")}
@@ -317,6 +333,7 @@ function viewPlano(){const p=S.plano,R=planejar(),pr=(n)=>esc(String(n));
    <label>Tempo disponível (min)<input type="number" min="15" max="600" step="5" data-p="tempo" value="${pr(p.tempo)}"></label>
    <label>Pessoas disponíveis<input type="number" min="1" max="10" data-p="pessoas" value="${pr(p.pessoas)}"></label>
    <label>Executor (quem registra)<input data-p="exec" value="${esc(p.exec)}"></label>
+   <label class="chk wf" style="flex-direction:row"><input type="checkbox" data-p="troca" ${p.troca?"checked":""}> Hoje tem troca de catálogo ou setup (puxa as tarefas de troca)</label>
    <label class="chk wf" style="flex-direction:row"><input type="checkbox" data-p="naoVenc" ${p.naoVenc?"checked":""}> Incluir também atividades ainda em dia (se sobrar tempo)</label></div></div>
   <div class="card noprint"><div class="sum"><div class="kpi"><span>Capacidade</span><b>${hm(R.cap)}</b></div><div class="kpi ${R.usado>R.cap?"bad":""}"><span>Planejado (pessoa·min)</span><b>${hm(R.usado)}</b></div>
    <div class="kpi"><span>Tempo estimado</span><b>${hm(R.tempo)}</b></div><div class="kpi ${R.fora.some(c=>c.venc&&c.i.criticidade===3)?"bad":"good"}"><span>Vencidas de fora</span><b>${R.fora.filter(c=>c.venc).length}</b></div>
@@ -402,18 +419,19 @@ function abreEdicao(id){const novo=!id,base=novo?{cat:"LIM",nivel:2,equip:"GERAL
    <label>Pessoas necessárias *<input name="pessoas" type="number" min="1" max="10" value="${esc(base.pessoas)}" required></label>
    <label>Frequência<select name="freq">${opt(FREQS,base.freq)}</select></label>
    <label>Texto da frequência (opcional)<input name="freqTxt" value="${esc(base.freqTxt||"")}" placeholder="ex.: A cada purga"></label>
+   <label>Dia fixo da semana<select name="dia"><option value="">Nenhum</option>${DIAS.map((x,k)=>`<option value="${k}"${base.diaSemana===k?" selected":""}>${x}</option>`).join("")}</select></label>
    <label>Criticidade<select name="criticidade">${opt([[3,"Alta"],[2,"Média"],[1,"Baixa"]],base.criticidade)}</select></label>
    <label>Efetividade<select name="efetividade">${opt([[3,"Alta"],[2,"Média"],[1,"Baixa"]],base.efetividade)}</select></label>
    <div class="wf"><label style="margin-bottom:4px">Bloqueio / energias</label><div class="chk">${DADOS.bloqueios.map(x=>`<label><input type="checkbox" name="bloq" value="${esc(x)}"${(r.bloqueio||[]).includes(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div></div>
    <label class="wf">Ferramentas / materiais (separar por ;)<input name="ferr" value="${esc((r.ferramentas||[]).join("; "))}"></label>
    <label class="wf">Autorizações / quem pode (separar por ;)<input name="aut" value="${esc((r.autorizacao||[]).join("; "))}"></label>
-   <div class="wf chk"><label><input type="checkbox" name="parada"${base.parada?" checked":""}> Exige máquina parada</label><label><input type="checkbox" name="gmp"${base.gmp?" checked":""}> Item GMP</label><label><input type="checkbox" name="essencial"${base.essencial?" checked":""}> Essencial (entra sempre no plano)</label></div></div>
+   <div class="wf chk"><label><input type="checkbox" name="parada"${base.parada?" checked":""}> Exige máquina parada</label><label><input type="checkbox" name="gmp"${base.gmp?" checked":""}> Item GMP</label><label><input type="checkbox" name="essencial"${base.essencial?" checked":""}> Essencial (entra sempre no plano)</label><label><input type="checkbox" name="evento"${base.evento==="troca"?" checked":""}> Só em troca de catálogo ou setup</label></div></div>
    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
   const dlg=$("#dlg");dlg.showModal();
   $("#fed").onsubmit=e=>{if(e.submitter&&e.submitter.value!=="ok")return;const f=new FormData(e.target),g=k=>String(f.get(k)||"").trim(),L=s=>s.split(";").map(x=>x.trim()).filter(Boolean);
     const freq=+g("freq"),fx=FREQS.find(x=>x[0]===freq),it={cat:g("cat"),nivel:+g("nivel"),equip:g("equip")||"GERAL",o:g("o"),como:g("como"),crit:g("crit"),min:Math.max(1,Math.min(600,+g("min")||1)),resp:g("resp")||"Operador",
       gmp:f.has("gmp"),freq,freqTxt:g("freqTxt")||(fx?fx[1]:""),criticidade:+g("criticidade"),efetividade:+g("efetividade"),pessoas:Math.max(1,Math.min(10,+g("pessoas")||1)),
-      req:{bloqueio:f.getAll("bloq"),ferramentas:L(g("ferr")),autorizacao:L(g("aut"))},parada:f.has("parada")||f.getAll("bloq").length>0,essencial:f.has("essencial"),est:[]};
+      req:{bloqueio:f.getAll("bloq"),ferramentas:L(g("ferr")),autorizacao:L(g("aut"))},parada:f.has("parada")||f.getAll("bloq").length>0,essencial:f.has("essencial"),evento:f.has("evento")?"troca":"",diaSemana:g("dia")===""?null:+g("dia"),gatilho:f.has("evento")?"evento":"calendário",est:[]};
     if(novo){it.id="U-"+String(++CU.seq).padStart(3,"0");it.origem="criada aqui";it.ativo=true;CU.novos.push(it)}
     else if(CU.novos.some(x=>x.id===id)){Object.assign(CU.novos.find(x=>x.id===id),it)}
     else CU.itens[id]={...(CU.itens[id]||{}),...it};

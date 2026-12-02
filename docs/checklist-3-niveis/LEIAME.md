@@ -20,3 +20,11 @@ Na plataforma (Linha 360° › Limpeza e organização), `itens.json` é só a *
 - **Atividades**: criar, editar e desativar atividades (ficam no navegador e no arquivo exportado).
 - **Tempo por equipe**: esforço (pessoas × minutos) ÷ equipe; com 2 pessoas os níveis ficam em 1h38, 3h48 e 6h00.
 - `itens.json` agora é a semente v1.1. A aba da plataforma (Linha 360°) ainda usa a semente v1.0 de 41 itens.
+
+## Versão 1.2 (02/12/2026)
+
+- Atividades do **checklist atual do 3º turno** (foto) incorporadas: Silica coater, EDTA coater, Gel machine, Cap placer/Metro e lubrificador de rolhas, Packout, Herma, Evacuator, Kallfass, Label printer e controle de vencimentos. Ao todo 89 atividades.
+- Categoria nova **Desafios e verificações de qualidade** (visão, metal, vácuo, draw): entram sempre no plano.
+- **Dia fixo da semana** e **gatilho de troca de catálogo/setup** no Plano do dia.
+- Tabela **tempo estimado de limpeza por equipamento** na Visão geral. O conteúdo completo cabe nas janelas com **equipe de 3 pessoas** (N1 2h03, N2 3h17, N3 7h23).
+- Versão final na plataforma: [ESPECIFICACAO-PLATAFORMA.md](ESPECIFICACAO-PLATAFORMA.md).
