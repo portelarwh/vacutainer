@@ -27,13 +27,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     // 2. Waste: grade de gráficos
     { const { p, f } = await abre('#/perdas');
       const r = await f.evaluate(async () => { const espera = ms => new Promise(r => setTimeout(r, ms)), it = id => [...document.getElementById(id).children].filter(c => c.dataset.vgKey && c.offsetParent);
-        const soltos = ['pareto-por-componente-i', 'pareto-por-catalogo-i'].every(k => document.querySelector('#vkg-perdas-B > [data-vg-key="' + k + '"] > .vg-barra'));
-        // arrastar o Pareto do MUV (grupo B) para o grupo A, à direita da Tendência
+        // 3.2.6: o grupo B tem o cartão "Onde está a perda" (um Pareto por vez, #pvBox) em lugar dos três Paretos soltos
+        const soltos = !!document.querySelector('#vkg-perdas-B #pvBox > [data-vg-key="pv-comp-muv"] > .vg-barra');
+        // arrastar o cartão por competência para a direita da Tendência (mesmo grupo A)
         const dt = new DataTransfer(), ev = (t, el, x, y) => el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
-        const src = document.querySelector('[data-vg-key="pareto-do-muv-i"]'), dst = document.querySelector('[data-vg-key="tendencia-mensal-do-muv-i"]'), q = dst.getBoundingClientRect();
+        const src = document.querySelector('[data-vg-key="porComp"]'), dst = document.querySelector('[data-vg-key="tendencia-mensal-do-muv-i"]'), q = dst.getBoundingClientRect();
         ev('dragstart', src.querySelector('.vg-pega'), 5, 5); ev('dragover', dst, q.right - 40, q.top + 40); ev('drop', dst, q.right - 40, q.top + 40); ev('dragend', src, 0, 0); await espera(400);
         const ordemA = it('vkg-perdas-A').sort((a, b) => a.style.order - b.style.order).map(c => c.dataset.vgKey);
-        renderAll(); await espera(500); const depois = document.querySelectorAll('[data-vg-key="pareto-do-muv-i"]'), noA = depois.length === 1 && depois[0].parentElement.id === 'vkg-perdas-A' && !!depois[0].querySelector('svg');
+        renderAll(); await espera(500); const depois = document.querySelectorAll('[data-vg-key="porComp"]'), noA = depois.length === 1 && depois[0].parentElement.id === 'vkg-perdas-A' && !!depois[0].querySelector('svg');
         // metade lado a lado; um terço sem rolagem lateral
         const [a1, a2] = it('vkg-perdas-A').sort((a, b) => a.style.order - b.style.order); for (const c of [a1, a2]) c.querySelector(':scope > .vg-barra [data-vg="l3"]').click();
         document.querySelectorAll('#pvBox > [data-vg-key]').forEach(c => c.querySelector(':scope > .vg-barra [data-vg="l2"]').click()); await espera(500);
@@ -45,12 +46,12 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         document.querySelector('[data-vg-exibir] [data-vg-exall="1"]').click(); await espera(300); const volta = !!document.querySelector('[data-vg-key="tendencia-mensal-do-muv-i"]').offsetParent;
         return { soltos, ordemA, noA, lado, terco, rola, n0, oculto, volta, txt: document.querySelector('[data-vg-exibir] summary').textContent }; });
       assert.ok(r.soltos, 'Pareto por componente e por catálogo são cartões do grupo, com barra própria');
-      assert.deepEqual(r.ordemA.slice(0, 2), ['tendencia-mensal-do-muv-i', 'pareto-do-muv-i'], 'arrastar para outro grupo põe o gráfico ao lado do alvo ' + r.ordemA);
+      assert.deepEqual(r.ordemA.slice(0, 2), ['tendencia-mensal-do-muv-i', 'porComp'], 'arrastar para outro grupo põe o gráfico ao lado do alvo ' + r.ordemA);
       assert.ok(r.noA, 'depois de redesenhar, o gráfico continua no grupo para onde foi, sem cópia, e desenhado');
       assert.ok(r.lado, 'dois cartões em 1/2 ficam lado a lado');
-      assert.ok(r.terco.length === 9 && r.terco.every(w => w < 420), 'três por linha em 1/3 ' + r.terco);
+      assert.ok(r.terco.length === 1 && r.terco.every(w => w < 420), 'três por linha em 1/3 ' + r.terco);
       assert.deepEqual(r.rola, [], 'gráfico em 1/3 cabe no cartão, sem rolagem lateral');
-      assert.ok(r.n0 >= 12 && r.oculto && r.volta && /Exibição · \d+ de \d+/.test(r.txt), 'Exibição oculta e mostra os gráficos ' + JSON.stringify(r));
+      assert.ok(r.n0 >= 4 && r.oculto && r.volta && /Exibição · \d+ de \d+/.test(r.txt), 'Exibição oculta e mostra os gráficos ' + JSON.stringify(r));
       console.log('ok Waste: arrastar entre grupos, 1/2, 1/3 sem rolagem lateral e Exibição');
       // 3. Comparativos: sem a lista de todas as ordens
       await p.locator('.module-tabs button[data-tab-id="comp"]').click(); await p.waitForTimeout(1200);
