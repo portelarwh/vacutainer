@@ -128,7 +128,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await f.evaluate(id => { App.cil.e = clone(Store.data.cil.execucoes.find(x => x.id === id)); render(); }, ex.id); await f.waitForSelector('#cilCsv');
     assert.equal(await f.locator('[data-cili]').count(), 44); assert.equal(await f.locator('[data-cili="LIM-101"] .cil-selo').count(), 1);
     const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#cilCsv')]);
-    const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '').split('\r\n');
+    const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
     assert.equal(csv.length, 1 + 44 + 9, '44 itens avaliados + 9 parâmetros do Center Line do Nível 3'); assert.match(csv[0], /;Origem$/);
     assert.ok(csv.some(l => /;LIM-101;/.test(l) && /;criado aqui$/.test(l)) && csv.some(l => /;LIM-01;/.test(l) && /;semente$/.test(l)));
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cilJson')]);
