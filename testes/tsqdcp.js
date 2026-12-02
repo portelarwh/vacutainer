@@ -66,11 +66,11 @@ const srv = require('../scripts/servidor-testes.cjs').server();
     const estat = await p.evaluate(() => ({ s: Sqdcp.relatorio('S0'), q: Sqdcp.relatorio('Q0') }));
     ok(estat.s.valor === 2 && estat.q.valor === 2 && !estat.s.parcial, 'total diário de acidentes e QNs únicas vem dos turnos');
     const alinhadas = await p.evaluate(() => {
-      const cols = [...document.querySelectorAll('.sq-coluna')]; return [0, 1, 2, 3, 4].every(i => {
-        const ys = cols.map(c => c.querySelectorAll('.sq-vaga')[i].getBoundingClientRect().top); return Math.max(...ys) - Math.min(...ys) < 2;
-      });
+      /* QP12 (crítica visual, aprovada pelo responsável): na tela as colunas têm altura própria (só os indicadores que existem e uma posição livre); a 1ª linha continua alinhada e as 5 posições de cada pilar continuam no quadro (a folha A4 não muda) */
+      const cols = [...document.querySelectorAll('.sq-coluna')]; const ys = cols.map(c => c.querySelectorAll('.sq-vaga')[0].getBoundingClientRect().top);
+      return cols.length === 5 && cols.every(c => c.querySelectorAll('.sq-vaga').length === 5) && Math.max(...ys) - Math.min(...ys) < 2;
     });
-    ok(alinhadas, 'as cinco linhas do quadro ficam alinhadas entre os pilares');
+    ok(alinhadas, 'o quadro tem 5 pilares com 5 posições cada, com a primeira linha alinhada (na tela, só as posições com indicador e uma livre ficam visíveis)');
     await p.locator('[data-sq-editar="P4"]').click(); await p.locator('#sqIndicador').selectOption('manual');
     await p.locator('#sqTitulo').fill('Presença da equipe'); await p.locator('#sqUnidade').fill('pessoas');
     await p.locator('#sqMeta').fill('12'); await p.locator('#sqValorManual').fill('11');

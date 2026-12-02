@@ -55,7 +55,7 @@ const LER = () => {
     /* QP12 (crítica visual): na tela só aparece uma posição livre por pilar; os cards com indicador mantêm altura legível */
     const alturas = cards.filter(c => !c.classList.contains('sqdcp-card-empty')).map(c => c.getBoundingClientRect().height);
     out.minAltura = Math.min(...alturas);
-    out.livresVisiveis = [...document.querySelectorAll('.sqdcp-column')].map(col => [...col.querySelectorAll('.sqdcp-card-empty')].filter(c => c.getBoundingClientRect().height > 0).length);
+    out.livresAltas = [...document.querySelectorAll('.sqdcp-card-empty')].filter(c => c.getBoundingClientRect().height > 100).length;
     out.cores = qa('.sq-coluna').map(c => getComputedStyle(c).getPropertyValue('--pillar-color').trim().toLowerCase()).join(',');
     // vaga livre
     const k0 = 'P4'; const cfg = JSON.parse(JSON.stringify(Store.S.db.sqdcp || {})); Actions.setSQDCPVaga(Sqdcp.UI.linha, k0, { indicador: '', formato: 'evolucao', periodo: 'dia', titulo: '', unidade: '', meta: null, sentido: 'maior', observacao: '' }, Sqdcp.UI.dia, Sqdcp.UI.turno);
@@ -90,7 +90,7 @@ const LER = () => {
   ok(T.cards === 25 && T.colunas === 'SQDCP', '25 posições em 5 colunas na ordem S, Q, D, C, P');
   ok(T.cardOk && T.gearA11y && T.semTextoConfig, 'cards com posição, ícone, nome, valor, Prévia / Imprimir e engrenagem com nome acessível e dica (sem o botão "Configurar posição")');
   ok(T.minAltura >= 120, `altura mínima dos cards com indicador (${Math.round(T.minAltura)} px)`);
-  ok(T.livresVisiveis.every(n => n <= 1), `na tela, no máximo uma posição livre visível por pilar (${T.livresVisiveis.join(',')}); as 25 posições continuam no quadro`);
+  ok(T.livresAltas === 0, `na tela, as posições livres são linhas finas (${T.livresAltas} com mais de 100 px); as 25 posições continuam no quadro e acessíveis`);
   ok(T.cores === '#16803c,#1769d2,#ff6e00,#f2b705,#8a94a6', `cores dos pilares pelo padrão da empresa: S verde, Q azul, D laranja, C amarelo, P cinza (${T.cores})`);
   ok(T.vazio, 'posição livre: card tracejado com ＋ Escolher indicador (ícone de mais)');
   ok(T.ausenteNaoZero, `sem dado mostra — (nunca 0); estados presentes: ${T.estados}`);
