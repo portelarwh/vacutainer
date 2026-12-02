@@ -75,7 +75,8 @@ const LER = () => {
     console.log('     layout:', JSON.stringify({ ...L, sit: L.sit.replace(/\s+/g, ' ').slice(0, 120) }));
     ok(L.secoes.join('|') === 'Situação do período|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'cinco seções na ordem: Situação, Números, Diagnóstico, Análises, Ordens');
     ok(L.pz && L.pz.comp === 9 && L.pz.top5 === 5 && L.pz.sku === 4 && /por SKU/.test(L.pz.skuTxt) && L.pz.estr && /^MUV favorável/.test(L.pz.fav) && L.pz.lembra, `Pareto do MUV: componente ${L.pz && L.pz.comp}, Top 5 = ${L.pz && L.pz.top5}, SKU ${L.pz && L.pz.sku}, estrutura sem desfavorável, favorável, escolha lembrada`);
-    ok(L.grupos.join(' ') === 'A:3 B:3 D:9 C:1', `gráficos e quadro em 4 grupos; D = Paretos da controladoria, 1.12.0 (${L.grupos.join(' ')})`);
+    /* QW4 (02/12/2026): B, D e C viraram o cartão "Onde está a perda" (um Pareto por vez, escolhido por Dimensão e Medida); os 9 Paretos da controladoria seguem desenhados dentro dele */
+    ok(L.grupos.join(' ') === 'A:3 B:10', `gráficos e quadro em 2 grupos; B = Onde está a perda com os 9 Paretos da controladoria, só um visível (${L.grupos.join(' ')})`);
     ok(/MUV do período/.test(L.sit) && /meta|Sem meta/i.test(L.sit) && /(Acima|Dentro) da meta|Sem meta/.test(L.sit), 'Situação: MUV × meta com estado em texto');
     ok(L.diag === 3 && L.resumoOculto, 'Diagnóstico com 3 cartões; Resumo antigo junto dos indicadores (sem totais repetidos)');
     ok(L.fechou && L.lembrou, 'grupo recolhido lembra a escolha (vac.grupos.perdas)');
