@@ -24242,6 +24242,8 @@ th,td{padding:var(--sp-4,4px) var(--sp-8,8px);border-bottom:1px solid var(--line
 th{font-family:var(--f-display);font-weight:600;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface-3);position:sticky;top:0;z-index:1;cursor:pointer;white-space:nowrap}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-3)}tr.click:focus-visible{outline:2px solid var(--focus,#1D74FF);outline-offset:-2px}
+/* alvos de clique: no mínimo 32 px de altura nos controles segmentados e no resumo de exibição; links de ordem com área maior */
+.seg>button,summary.vg-exib-b{min-height:32px}td>a,#cIrOrd{display:inline-block;padding:var(--sp-4,4px) 0;min-height:24px}
 /* destaque: fora do ideal = fonte vermelha (alta em negrito); bem acima = linha vermelha, fonte branca */
 tr.hl1 td{color:var(--crit)}tr.hl2 td{color:var(--crit);font-weight:600}
 tr.hl3 td{background:var(--crit-strong);color:#fff;font-weight:600}tr.hl3:hover td{background:#741010}
@@ -26660,7 +26662,10 @@ window.VAC_GUIA.perdas = {
 /* Waste · acessibilidade (crítica visual de 02/12/2026): nome nas caixas de texto, escopo e nome das tabelas, nome dos gráficos grandes e linhas clicáveis por teclado. Só atributos: nenhum número, filtro ou regra muda. */
 (function(){
  const NOMES={cfgAlias:'Nomes de cabeçalho reconhecidos',cfgTipos:'Tipos de item',cfgCausas:'Causas de perda',rOrd:'Número da ordem'};
- const titulo=el=>{const c=el.closest('section,.card,.vg-grp,div[id]');const h=c&amp;&amp;c.querySelector('h2,h3,h4');return h?h.textContent.replace(/[▾▸ⓘ]/g,'').replace(/\s+/g,' ').trim():''};
+ const limpa=h=>h.textContent.replace(/[▾▸ⓘ]/g,'').replace(/\s+/g,' ').replace(/\s+i$/,'').trim();
+ /* título do bloco: sobe pelos ancestrais procurando o cabeçalho que vem antes do elemento ou o cabeçalho do cartão que o contém */
+ const titulo=el=>{for(let a=el,n=0;a&amp;&amp;a!==document.body&amp;&amp;n<8;a=a.parentElement,n++){for(let q=a.previousElementSibling;q;q=q.previousElementSibling){if(/^H[2-4]$/.test(q.tagName))return limpa(q);const h=q.matches('header,.hd,.card-h')?q.querySelector('h2,h3,h4'):null;if(h)return limpa(h);}
+   if((a.tagName==='SECTION'||a.classList.contains('card'))&amp;&amp;a!==el){const h=a.querySelector('h2,h3,h4');if(h)return limpa(h);}}return ''};
  function melhorar(){
   try{
    for(const id in NOMES){const e=document.getElementById(id);if(e&amp;&amp;!e.getAttribute('aria-label')&amp;&amp;!(e.labels&amp;&amp;e.labels.length))e.setAttribute('aria-label',NOMES[id]);}
@@ -26670,11 +26675,15 @@ window.VAC_GUIA.perdas = {
    });
    document.querySelectorAll('svg:not([role]):not([aria-hidden])').forEach(s=>{
     const vb=(s.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number),tt=s.querySelector(':scope > title');
-    if(vb.length===4&amp;&amp;vb[2]>=500&amp;&amp;s.querySelectorAll('rect,path,circle').length>=3){s.setAttribute('role','img');s.setAttribute('aria-label',(titulo(s)+(tt?': '+tt.textContent:'')).trim()||'Gráfico');}
+    if(vb.length===4&amp;&amp;vb[2]>=500&amp;&amp;s.querySelectorAll('rect,path,circle,line,polyline,text').length>=4){s.setAttribute('role','img');s.setAttribute('aria-label',(titulo(s)+(tt?': '+tt.textContent:'')).trim()||'Gráfico');}
    });
    document.querySelectorAll('tr.click:not([tabindex])').forEach(tr=>tr.setAttribute('tabindex','0'));
+   /* texto dos gráficos: nunca abaixo de 12 px renderizados (o tamanho em unidades do SVG é ajustado pela escala atual) */
+   document.querySelectorAll('svg[role="img"]').forEach(s=>{const r=s.getBoundingClientRect(),vb=(s.getAttribute('viewBox')||'').split(/[ ,]+/).map(Number);if(r.width<300||vb.length<4||!vb[2])return;const sc=r.width/vb[2];
+    s.querySelectorAll('text').forEach(t=>{const base=parseFloat(t.getAttribute('data-fs0')||getComputedStyle(t).fontSize);if(!t.hasAttribute('data-fs0'))t.setAttribute('data-fs0',String(base));t.style.fontSize=(base*sc<12?12/sc:base)+'px';});});
   }catch(e){}
  }
+ window.addEventListener('resize',()=>{clearTimeout(window.__wzR);window.__wzR=setTimeout(melhorar,150);});
  document.addEventListener('keydown',e=>{const tr=e.target&amp;&amp;e.target.matches&amp;&amp;e.target.matches('tr.click')?e.target:null;if(tr&amp;&amp;(e.key==='Enter'||e.key===' ')){e.preventDefault();tr.click();}});
  let t=0;const agenda=()=>{clearTimeout(t);t=setTimeout(melhorar,120);};
  new MutationObserver(agenda).observe(document.body,{childList:true,subtree:true});
@@ -57169,8 +57178,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.1",
-      "sha256": "438b6df9f483def8b99ff8c2ea33b9dfa15b4f80b36fe0f1d477221efca0c157",
-      "bytes": 998121
+      "sha256": "c765518b04c2fae180417e2be2fbf7cbb3c3f2a92a206639dce3d6244aa9994e",
+      "bytes": 999584
     },
     {
       "id": "gel",
@@ -57225,7 +57234,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8ff9eb00b2cce38a8140ed7b7490c139a9600d0293a005410f9443cc8e9f0e1d",
+  "enginesSha256": "6dbd53d28442d6df1527b3e76373b90ccc8b50ef3a2b2461525ea6333abea5db",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
