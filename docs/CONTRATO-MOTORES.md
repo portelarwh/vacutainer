@@ -27,14 +27,16 @@ O carregador monta os documentos a partir dos blocos do próprio HTML. As adapta
 
 Essas proteções são controles do aplicativo, sem substituir permissões de arquivo da rede. Não constituem comprovação de concorrência segura em SMB: essa homologação continua obrigatória antes do corte.
 
-## CIL-01 · Limpeza e organização em 3 níveis · Linha 360° 3.1.0, plataforma 3.2.4 (02/12/2026)
+## CIL-01 · Limpeza e organização em 3 níveis · Linha 360° 3.1.0, plataforma 3.2.4 (02/12/2026); 3.3.0, plataforma 3.2.9 (02/12/2026)
 
 Pedido do responsável (autorização expressa para o bloco aditivo novo; fórmulas, OEE, classificação de paradas e estruturas existentes não mudam).
 Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção Autônoma, CIL) + GMP, na Linha 360° (aba `cil`, "Limpeza e organização").
 
-- **Conteúdo:** semeado de `docs/checklist-3-niveis/itens.json` (fonte única do conteúdo; o motor guarda uma cópia como semente). 41 itens em 7 categorias
-  (SEG, LIM, INS, LUB, CL, GMP, REG) e 9 parâmetros de Center Line. **Cumulativo:** o Nível 2 inclui os itens do 1 e o Nível 3 os do 2; cada item
-  guarda o nível mínimo. Com a semente: N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min. O previsto de cada nível é a soma do
+- **Conteúdo:** semeado de `docs/checklist-3-niveis/itens.json` (fonte única do conteúdo; o motor guarda uma cópia como semente). Até a Linha 360° 3.2.0:
+  semente v1.0, 41 itens em 7 categorias (N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min). **Desde a Linha 360° 3.3.0 (plataforma 3.2.9):
+  semente v1.3**, 91 atividades em 8 categorias (SEG, LIM, INS, LUB, CL, **QUA**, GMP, REG) e 9 parâmetros de Center Line; soma das durações
+  N1 = 42 atividades / 375 min, N2 = 65 / 595 min, N3 = 91 / 1130 min (ver "Tempo pela equipe" abaixo). **Cumulativo:** o Nível 2 inclui os itens do 1 e o Nível 3 os do 2; cada item
+  guarda o nível mínimo. O previsto de cada nível (soma das durações) é a soma do
   catálogo **ativo** (semente editada + itens criados; desativados ficam de fora). As faixas do Center Line nascem em branco
   (nada é inventado; a Manutenção preenche nominal, mín. e máx.).
 - **Itens criados (Linha 360° 3.2.0, plataforma 3.2.7, 02/12/2026; autorizado pelo responsável):** "+ Novo item" na aba cria um item com
@@ -83,7 +85,48 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Limites:** `docs/checklist-3-niveis/itens.json` continua sendo só a semente (itens criados ficam na base, não no arquivo); não se criam categorias
   nem parâmetros de Center Line; item da semente edita só tempo, critério, nível mínimo e ativo; a execução não gera
   a parada 203 CIL no Paradas (lançamento continua lá); a OS nasce em Equipamentos só depois da confirmação da pessoa.
-- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs` e `testes/plataforma/limpeza-itens-novos.cjs` (itens criados).
+- **Planejamento, qualidade e validades (Linha 360° 3.3.0, plataforma 3.2.9, 02/12/2026; autorizado pelo responsável; fases 1, 2, 3, 5 e parte da 4 de
+  `docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md`):**
+  - **Campos por atividade** (semente e itens criados): `equip` (texto da semente), `sub`, `area`, `equipCod` (vínculo opcional), `freq` (dias) e `freqTxt`,
+    `diaSemana` (0 = domingo … 6 = sábado), `evento` (`'troca'` = troca de catálogo/setup), `criticidade` e `efetividade` (1–3), `pessoas`,
+    `req {bloqueio[], ferramentas[], autorizacao[]}`, `parada`, `essencial`, `est[]` (campos estimados, mostrados com "~"; o campo editado deixa de ser
+    estimativa), `origem`, `gatilho`. Item criado antes da 3.3.0 recebe padrão na leitura (frequência pelo nível, criticidade/efetividade 2, 1 pessoa,
+    marcados como estimativa). "Editar" vale para todos os itens: o criado edita tudo menos a categoria; o da semente mantém o texto do itens.json
+    (o que, como fazer, categoria, responsável) e ajusta tempo, critério, nível, GMP, ativo, equipamento e os campos de planejamento.
+  - **Tempo pela equipe:** tempo do nível = esforço (min × pessoas) ÷ equipe, nunca menor que a atividade mais longa (`cilTempoEq`). Equipe de
+    referência 3 (`equipeReferencia`); seletor 1–4 em "Tempos e equipe". Com a semente v1.3 e 3 pessoas: N1 ≈ 2h05, N2 ≈ 3h18, N3 ≈ 7h28; com 2 pessoas
+    o N3 (≈ 11h13) passa da janela. Janelas: N1 120–180, N2 210–270, N3 360–450 min ("cabe com folga" abaixo, "acima da janela" acima). Tabela de tempo
+    por equipamento: todo dia, itens semanais por semana (min × 7 ÷ freq), troca de catálogo (cada ocorrência) e total por semana; durações sem multiplicar
+    por pessoas. A execução guarda `equipe` e, ao concluir/cancelar, `tempoEquipeMin`; `previstoMin` continua a soma das durações.
+  - **Plano do dia** (`cilPlanejar`, regra do protótipo `docs/checklist-3-niveis/modelo.html`): entradas data (início do turno, por `turnoEm`), turno,
+    tempo disponível, pessoas, "hoje tem troca de catálogo" (manual: a leitura da Produção não foi ligada) e "incluir em dia". Essenciais entram sempre.
+    As demais entram se vencidas: atraso = dias desde a última ÷ frequência (máximo 3; nunca registrada = 3); dia fixo vence no dia ou depois de 7 dias;
+    evento `troca` vence na troca ou no dia fixo. Pontuação = 0,40 × atraso/3 + 0,30 × criticidade/3 + 0,30 × efetividade/3 (`CIL_PESOS`); ordem
+    decrescente (empate: menor esforço); cabe se pessoas ≤ equipe, duração ≤ tempo e esforço ≤ capacidade restante (tempo × pessoas). Mostra o que
+    fica para depois e o motivo (pessoas, tempo, capacidade).
+  - **Histórico por atividade:** `cil.feitos` (`{id: '<item>|<dia>|<turno>', item, dia, turno, feito, porId, por, em}`; marcar "Feito" no plano;
+    desmarcar grava `feito: false`) + itens OK de execuções não canceladas (pela `dia` da execução). A última data ≤ data do plano define o vencimento.
+  - **Desafios de qualidade (QUA):** na execução, Aprovado / Reprovado / NA (`v` ok/nok/na), `valor` medido, `peca` (peça-desafio, texto livre; ainda
+    não definida), `tempo` gasto (aviso acima de 10 min, `CIL_DESAFIO_MAX`) e verificador (`verId`/`ver` pelo ID; vazio = o verificador GMP da execução),
+    sempre diferente do executor. Reprovado exige a observação, mostra "parar a linha e acionar a Qualidade" e o atalho de anomalia/OS em Equipamentos.
+  - **Validades** (`cil.validades`: `{id, componente, local, inicio, validade, obs, ativo, criado…, baixada…, substituidaPor}`): vencida, "vence em
+    breve" (até `CIL_VAL_AVISO_DIAS` = 2 dias, só na tela), troca (a anterior é baixada) e baixa; nada se apaga. **Autoclave** (`cil.autoclave`:
+    `{id, data, ciclo, carga, indicador: 'aprovado'|'reprovado', executorId, executor, validade, obs}`).
+  - **Operações** `{k:'cil', t:'feito'|'val'|'auto', it}`: idempotentes, mesclam pelo `id`; o array nasce na 1ª operação do tipo. Permissão: lançar
+    (`[data-cilfeito]`, `#cilValSalvar`, `#cilAutoSalvar`, `[data-cilvaltr]`, `[data-cilvalbx]`); editar item continua em configurar.
+  - **Vínculo com o cadastro (fase 4, parcial):** só leitura de `vacCad().equipamentos`. `equipCod` (seletor "Equipamento do cadastro", gravado na base
+    da Linha 360°) vale; sem ele, correspondência pelo nome normalizado (sub, equip e os apelidos do glossário/hierarquia da semente) igual a código, nome
+    ou apelido do cadastro; ambíguo ou sem correspondência fica no texto original. Nada é criado nem gravado no cadastro. A leitura da troca de catálogo da
+    Produção não foi implementada.
+  - **Exports (aditivo, `exportsVersion` continua 1):** por nível `tempoEquipeMin`, `janelaMin`, `janelaMax`; `equipeReferencia`; `desafios {aprovados,
+    reprovados, semOS[], ultimosReprovados[]}`; `validades {ativas, vencidas, vencendo, vencidasLista[]}`; `autoclave {ciclos, reprovados, ultimo, vencida}`.
+    Pendências **sev 2**: `cilValidadeVencida` (por validade ativa vencida), `cilAutoclaveVencida` (último ciclo com validade vencida) e
+    `cilDesafioReprovado` (reprovado em execução concluída sem número de anomalia/OS). Nada de parada 203 lançada nem OEE recalculado.
+  - **Arquivos:** folha A4 do Plano do dia e de Validades e autoclave (mesmo cabeçalho, paginação medida e `imprimirFolhas`), folha da execução com os
+    campos do desafio; JSON `vac-linha360-cil-plano` e `vac-linha360-cil-validades` (só exportação); CSV do plano, das validades/autoclave e da
+    execução (colunas Equipamento, Pessoas, Peça-desafio, Tempo gasto, Verificador do desafio antes de Origem); JSON da execução leva os campos do desafio e a equipe.
+- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`, `testes/plataforma/limpeza-itens-novos.cjs` (itens criados), `testes/plataforma/limpeza-plano-dia.cjs`
+  (semente v1.3, tempo pela equipe, Plano do dia, histórico, vínculo com o cadastro) e `testes/plataforma/limpeza-qualidade.cjs` (desafios, validades, autoclave, exports).
 
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
