@@ -4566,7 +4566,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.8',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.9',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5451,6 +5451,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.6',d:'2026-12-02',itens:[
+  ['melhoria','Waste › Visão Geral: cinco indicadores principais à vista (MUV, MUV %, Desfavorável, Críticas/altas sem causa e Acumulado no FY) e os demais em Mais indicadores; com uma só competência o Diagnóstico não repete o MUV.'],
+  ['melhoria','Waste › Configuração: a tela diz que a meta da Administração (Metas da área) vale primeiro e que o campo do Waste só vale na falta dela, e mostra como cada nível de criticidade vira prioridade no Portal (Crítica = urgente, Alta = atenção).'],
+  ['melhoria','Waste: as mensagens de "sem meta" apontam para os dois lugares onde a meta pode ser cadastrada.']]},
  {v:'3.2.5',d:'2026-12-02',itens:[
   ['melhoria','Waste: sem meta cadastrada, o MUV e os desvios ficam em tinta neutra (sem verde nem vermelho) e o painel diz por escrito se é ganho ou perda; o semáforo só aparece com meta.'],
   ['melhoria','Waste: o texto dos gráficos nunca fica abaixo de 12 px, os gráficos grandes têm nome para leitor de tela, as tabelas têm escopo e nome, e as linhas clicáveis abrem por Enter ou Espaço.'],
@@ -24630,6 +24634,7 @@ button.b,label.b,a.b{border-radius:8px}
         <label>Piso p/ usar % (R$ de custo meta)<input type="number" id="thPiso"></label>
         <label>Meta de perda líquida por mês (R$) <span id="cfgMetaPortal" class="small muted"></span><input type="number" id="cfgMeta" placeholder="sem meta"></label>
       </div>
+      <p class="small muted" id="thMapaSev" style="margin:6px 0 0">Como cada nível vira prioridade no Portal (contrato: sev 1 = urgente, sev 2 = atenção): <b>Crítica</b> = urgente (sev 1) · <b>Alta</b> = atenção (sev 2) · <b>Atenção</b> = só aparece no Waste, sem pendência no Portal. As pendências do Portal só nascem de ordens Alta ou Crítica sem causa.</p>
       <button class="b p" id="btnSaveCfg">Salvar configuração</button>
     </div>
   </div>
@@ -24666,7 +24671,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.0.2',   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.0.3',   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25510,6 +25515,11 @@ function renderChips(){const c=[];
  if(F.de||F.ate)c.push(['per',`Competência: ${F.de?fmtM(F.de):'início'} → ${F.ate?fmtM(F.ate):'última'}`]);if(F.st)c.push(['st','Status: '+F.st]);if(F.fy)c.push(['fy',F.fy]);if(F.prod)c.push(['prod','Catálogo: '+F.prod]);if(F.tipoItem)c.push(['tipoItem','Tipo de item: '+({tubo:'Tubo',preparacao:'Preparação',sem:'Sem cadastro'}[F.tipoItem]||F.tipoItem)]);if(F.tipoOrd)c.push(['tipoOrd','Tipo de ordem: '+F.tipoOrd]);if(F.linha)c.push(['linha','Linha: '+linhaNome(F.linha)]);if(F.sem)c.push(['sem','Semana: '+semanaTxt(F.sem)]);if(F.comp)c.push(['comp','Componente: '+F.comp]);if(F.nivel)c.push(['nivel','Nível ≥ '+LV[F.nivel]]);if(F.busca)c.push(['busca','Busca: '+F.busca]);
  $('#chips').innerHTML=c.map(([k,t])=>`<span class="chip" data-k="${k}">${esc(t)}</span>`).join('');
  $$('#chips .chip').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k==='per'){F.de=F.ate=''}else F[k]='';if(k==='linha')_metaMes.clear();renderPainel()})}
+/* QW4 (crítica visual): 5 indicadores principais à vista e os demais em "Mais indicadores" (continuam no painel e nos relatórios; só mudam de lugar) */
+const KPI_PRINCIPAIS=new Set(['MUV','Desfavorável','MUV %','Críticas/altas sem causa','Acumulado no FY (MUV)']);   /* "Ações vencidas" já aparece em Ação prioritária */
+function kpiHtml(linhas){const card=([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
+ const m=linhas.filter(r=>KPI_PRINCIPAIS.has(r[0])).map(card).join(''),x=linhas.filter(r=>!KPI_PRINCIPAIS.has(r[0]));
+ return m+(x.length?`<details class="vg-mais-ind" style="grid-column:1/-1"><summary>Mais indicadores (${x.length})</summary><div class="kpis" style="margin-top:8px">${x.map(card).join('')}</div></details>`:'')}
 function renderPainel(){
  fillFilters();renderChips();
  const has=vigRows().length;
@@ -25535,7 +25545,7 @@ function renderPainel(){
  renderPorComp(ords);
  /* 1.10.0 · indicadores da controladoria: MUV (oficial, × meta), Desv. estrutura, Desv. empregado; preço de input e desvio total à parte */
  const apx=nAprox?` · <span class="warn" title="Ordens no formato antigo (sem Desv. empregado): o MUV delas usa o desvio total até serem reimportadas">${nAprox} ordem(ns) aprox.</span>`:'';
- $('#kpis').innerHTML=has?[
+ $('#kpis').innerHTML=has?kpiHtml([
   ['MUV',fmtC(muv),semMeta?'':muv>0?'bad':'good',(metaP!=null?`meta ${fmtC(metaP)} · ${muv>metaP?'acima':'dentro'} (${fmtC(muv-metaP)})`:`estrutura + empregado · ${pers.length} ${pers.length===1?'mês':'meses'}`)+apx],
   ['Desv. estrutura',fmtC(estr),semMeta?'':estr>0?'bad':'good',`material fora da estrutura${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
   ['Desv. empregado',fmtC(emp),semMeta?'':emp>0?'bad':'good','quantidade empregada × teórica'],
@@ -25551,12 +25561,12 @@ function renderPainel(){
   ['Críticas/altas sem causa',fmtN(semC),semC?'warn':'good','comentar causa no detalhe'],
   ['Acumulado no FY (MUV)',fyAc!=null?fmtC(fyAc):'–',semMeta?'':fyAc>0?'bad':'good',(F.ate||allPers().slice(-1)[0])?fyOf(F.ate||allPers().slice(-1)[0])+' até '+fmtM(F.ate||allPers().slice(-1)[0]):''],
   ['Ações vencidas',fmtN(venc),venc?'bad':'good','em todo o plano']
- ].map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join(''):'';
+ ]):'';
  // gráficos
  const pm={};for(const o of ords){pm[o.per]=(pm[o.per]||0)+o.muv}
  const trend=Object.keys(pm).sort().map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):(pm[p]>0?'var(--bad)':'var(--good)')}));
  $('#chTrend').innerHTML=has?barChart(trend,{h:220,click:'per',unit:msim()}):'';
- {const el=$('#chAcum');if(el){const ac=acumFY(trend);el.innerHTML=has?(ac.length?barChart(ac,{h:220,click:'per',unit:msim()})+`<p class="small muted" style="margin:4px 0 0">${esc(ac[0].fy)} · ${ac.some(x=>x.meta!=null)?"target pela Administração (Metas da área)":"sem target cadastrado na Administração"}</p>`:'<p class="muted small">Sem competência no período.</p>'):''}}   /* 1.11.0 */
+ {const el=$('#chAcum');if(el){const ac=acumFY(trend);el.innerHTML=has?(ac.length?barChart(ac,{h:220,click:'per',unit:msim()})+`<p class="small muted" style="margin:4px 0 0">${esc(ac[0].fy)} · ${ac.some(x=>x.meta!=null)?"target pela Administração (Metas da área)":"sem meta cadastrada (Administração › Metas da área; na falta dela, Configuração › Meta de perda líquida)"}</p>`:'<p class="muted small">Sem competência no período.</p>'):''}}   /* 1.11.0 */
  const cr=(F._compRows||rows).filter(r=>!isDelivery(r));const cmap=new Map();for(const r of cr){const k=compKey(r);const x=cmap.get(k)||{v:0,d:compName(r)};x.v+=muvOf(r);cmap.set(k,x)}
  const par=[...cmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10);
  $('#chComp').innerHTML=has?paretoChart(par,'comp'):'';
@@ -25587,7 +25597,7 @@ function wasteVK(x){if(typeof vacLayout==='undefined'){if(!wasteVK._esp){wasteVK
    <section class="vk-card"><h4>Maior perda do período</h4>${top.length?`<ul class="vk-list">${top.join('')}</ul><span class="small muted">Os mesmos números dos Paretos abaixo.</span>`:'<p class="small muted" style="margin:0">Sem perda (desvio positivo) no período.</p>'}</section></div></div>`;
  const tr=x.trend.filter(t=>t.value!=null),pior=tr.length?tr.reduce((a,b)=>b.value>a.value?b:a):null,melhor=tr.length?tr.reduce((a,b)=>b.value<a.value?b:a):null,um=tr.length===1;
  const dc=(t,rot,sub)=>t?`<button type="button" class="vk-dc" data-fk="per" data-fv="${esc(t.key)}"><span class="l">${rot}</span><span class="v">${fmtC(t.value)}</span><span class="s">${esc(t.label)}${t.meta!=null?' · meta '+fmtC(t.meta):''} · ${sub}</span></button>`:`<button type="button" class="vk-dc" disabled><span class="l">${rot}</span><span class="v">—</span><span class="s">Sem competência no período</span></button>`;
- $('#vkDiag').innerHTML=L.sec('03','Diagnóstico rápido','Pior e melhor competência, e o que falta analisar')+`<div class="vk-dg">${dc(pior,um?'Única competência':'Pior competência (maior MUV)','filtrar o mês')}${um?'<button type="button" class="vk-dc" disabled><span class="l">Melhor competência</span><span class="v">—</span><span class="s">Só 1 competência no período</span></button>':dc(melhor,'Melhor competência (menor MUV)','filtrar o mês')}
+ $('#vkDiag').innerHTML=L.sec('03','Diagnóstico rápido','Pior e melhor competência, e o que falta analisar')+`<div class="vk-dg">${um?'':dc(pior,'Pior competência (maior MUV)','filtrar o mês')}${um?'':dc(melhor,'Melhor competência (menor MUV)','filtrar o mês')}
   <button type="button" class="vk-dc" data-vk-prior="1"><span class="l">Críticas e altas sem causa</span><span class="v">${fmtN(x.semC)}</span><span class="s">${fmtN(x.crit)} críticas · ${fmtN(x.alta)} altas · ver prioridades</span></button></div>`;
  T.querySelectorAll('.vk-grp').forEach(g=>{const fe=L.fechado('perdas',g.dataset.vkGrupo),b=g.querySelector('.vk-gh');g.classList.toggle('fechado',fe);b.setAttribute('aria-expanded',!fe);b.querySelector('.seta').textContent=fe?'▸':'▾'});
  L.ligar(T,'perdas');
@@ -26408,7 +26418,7 @@ function qualityIssues(){
  /* QW7 (crítica visual): perda sem causa registrada (em R$ e % da perda) e meta de perda cadastrada */
  {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
   if(vSem>0&amp;&amp;perdaTot>0)add(1,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
-  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Configuração › Meta de perda líquida por mês).`,[])}
+  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
  return out.sort((a,b)=>b.sev-a.sev)}
 /* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
 const QUAL_CHECAGENS=[['Desvio do SAP diferente do calculado','Desvio do SAP × custo real − meta'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
@@ -26437,7 +26447,7 @@ async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x
 async function reopenMonth(p){const m=prompt(`Motivo para reabrir ${fmtM(p)}:`);if(!m)return;
  await commit('Mês reaberto',b=>{const c=b.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();if(c){c.status='reaberto';c.reabertoEm=nowISO();c.reabertoPor=user();c.motivo=m}},`${fmtM(p)} · ${m}`)}
 function renderConfig(){const c=CFG();
- $('#cfgUser').value=user();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent=''}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMoedaPad').value=c.moedaPadrao||'BRL';$('#cfgMeta').value=c.meta??'';
+ $('#cfgUser').value=user();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent='· usada só enquanto a Administração (Metas da área › WASTE-MES ou WASTE-MUV) não tiver meta'}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMoedaPad').value=c.moedaPadrao||'BRL';$('#cfgMeta').value=c.meta??'';
  for(const[k,id]of[['finAt','thFinAt'],['finHigh','thFinHigh'],['finCrit','thFinCrit'],['pctAt','thPctAt'],['pctHigh','thPctHigh'],['pctCrit','thPctCrit'],['piso','thPiso']])$('#'+id).value=c.thr[k];
  $('#cfgAlias').value=FIELDS.map(f=>`${f.k}: ${c.alias[f.k]||''}`).join('\n')+(Object.keys(c.layouts).length?'\n# escolhas feitas na prévia (cabeçalho = campo):\n'+Object.entries(c.layouts).map(([h,k])=>`= ${h} = ${k||'(ignorar)'}`).join('\n'):'');
  renderBackups();$('#cfgCausas').value=c.causas||'';$('#cfgTipos').value=c.tipos||'';{const sug=(id,txt)=>{const b=$(id);if(b)b.onclick=()=>{const t=$(b.dataset.alvo);if(t.value.trim()&amp;&amp;!confirm('Substituir o texto atual pela sugestão de partida? Nada é salvo até você clicar em Salvar.'))return;t.value=txt;toast('Sugestão colocada no campo: confira e salve.')}};sug('#btnSugTipos',DEFAULT_TIPOS);sug('#btnSugCausas',DEFAULT_CAUSAS)}
@@ -26660,7 +26670,7 @@ window.VAC_GUIA.perdas = {
       { sel: '#fLinha', nome: 'Linha', o: "Linha do catálogo da ordem (cadastro da Administração). Com uma linha escolhida, a meta é o target MUV dessa linha.", ex: 'Linha Vacutainer.' },
       { sel: '#fSem', nome: 'Semana', o: 'Semana em que a ordem começou a produzir, pela Produção. A KKBC é mensal: a semana só escolhe as ordens.' },
       { sel: '#fComp', nome: 'Componente', o: 'Um material da estrutura (rolha, etiqueta, gel…).' },
-      { sel: '#fNivel', nome: 'Nível', o: 'Criticidade pelo desvio em R$ e em % (limites na Configuração).', ex: 'Alta ou mais, para a reunião.' },
+      { sel: '#fNivel', nome: 'Nível', o: 'Criticidade pelo desvio em R$ e em % (limites na Configuração). Crítica = urgente (sev 1) e Alta = atenção (sev 2) no Portal.', ex: 'Alta ou mais, para a reunião.' },
       { sel: '#fBusca', nome: 'Busca livre', o: 'Ordem, lote, material, status.' },
       { sel: '#segView', nome: 'Ordens · Componentes · Prioridades · Excluídas', o: 'Visões da tabela. Prioridades ordena pela nota (desvio, %, recorrência, sem causa, sem ação).' },
       { sel: '#btnExpXlsx', nome: 'Excel / CSV', o: 'Exporta o que está na tela.' },
@@ -57202,9 +57212,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.0.2",
-      "sha256": "fd90eb13b587912644c72fd108aa5611052880c8ebae2b29984720b304ba5fb5",
-      "bytes": 1004960
+      "version": "3.0.3",
+      "sha256": "5ed917344070f8e7423fa3d50fafafa609a3155c7a1989f19be7899208f845d7",
+      "bytes": 1006361
     },
     {
       "id": "gel",
@@ -57251,15 +57261,15 @@ body.vac-porta{overflow:hidden}
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.8",
-      "sha256": "285c779a40fc7f2b5b0fb140f9f844fce540a1c7e327de45d4450ffaf03ef857",
-      "bytes": 1431257
+      "version": "3.0.9",
+      "sha256": "d48028162407fa81d4757e295ae37b9b68172d0096360347e293ac210f7f3757",
+      "bytes": 1431923
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "23fddf5525184cad34c53839d806dbec3a30f6e7eeff8fd9e157dc6307f4f048",
+  "enginesSha256": "50db5a3f3b22ceb0725772b35004b47aea72b4e443f2b989d5ed2398860071b4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -57330,7 +57340,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.10","perdas":"3.0.2","gel":"3.0.1","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.8"};
+const VERSOES = {"oee":"3.1.10","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.0.2","inic":"3.0.0","linha":"3.0.0","projetos":"3.0.0","portal":"3.0.9"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -57932,7 +57942,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.5";
+const VERSION = "3.2.6";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
