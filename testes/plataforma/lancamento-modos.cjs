@@ -22,9 +22,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     /* 1) pílulas no cabeçalho do dia */
     const pil = await f.evaluate(() => ({ lanc: [...document.querySelectorAll('[data-modolanc]')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed')), scrap: [...document.querySelectorAll('[data-scrapmode]')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed')) }));
     assert.deepEqual(pil, { lanc: ['Hora a hora:true', 'Por turno:false', 'Dia:false'], scrap: ['Por turno:true', 'Diário:false'] });
-    /* 2) Por turno: confirmação, nada apagado, os números do dia iguais; o turno mostra o total e as paradas, sem o hora a hora */
-    await f.click('[data-modolanc="turno"]'); const t1 = await confirmar(false); assert.match(t1, /Nada é apagado/); assert.equal((await estado()).modo, 'hh', 'cancelar não muda');
-    await f.click('[data-modolanc="turno"]'); await confirmar(true); await f.waitForFunction(() => curDay().modoLanc === 'turno');
+    /* 2) Por turno (QP10): a troca entre Hora a hora e Por turno é direta, sem confirmação; nada apagado, os números do dia iguais; o turno mostra o total e as paradas, sem o hora a hora */
+    await f.click('[data-modolanc="turno"]'); await f.waitForFunction(() => curDay().modoLanc === 'turno');
+    assert.equal(await f.locator('.modal.on, dialog[open]').count(), 0, 'sem diálogo de confirmação ao trocar Hora a hora ⇄ Por turno');
     const e1 = await estado(); assert.deepEqual([e1.good, e1.scrap, e1.oee, e1.horas], [e0.good, e0.scrap, e0.oee, e0.horas], 'trocar o modo não muda dados nem contas');
     await f.click('[data-trturno]');
     const t = await f.evaluate(() => { const s = [...document.querySelectorAll('section.tl')].find(x => !x.classList.contains('tr-oculto')); const vis = q => { const el = s.querySelector(q); return !!(el && el.offsetParent); };
@@ -32,9 +32,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         audit: (db().audit || db().auditLog || []).some(a => a.field === 'modoLanc') }; });
     assert.deepEqual(t, { mt: true, total: true, parada: true, tabela: false, graf: false, rodape: false, audit: true });
     await f.click('[data-addevps]'); await f.locator('.modal.on, .overlay, dialog[open]').last().waitFor(); await page.keyboard.press('Escape'); await f.evaluate(() => document.querySelectorAll('.overlay,.modal.on').forEach(x => x.remove()));
-    await f.click('[data-modolanc="hh"]'); await confirmar(true); await f.waitForFunction(() => !curDay().modoLanc);
+    await f.click('[data-modolanc="hh"]'); await f.waitForFunction(() => !curDay().modoLanc);
     await f.waitForSelector('.lc-rodape [data-hhps=""]', { timeout: 5000 });   /* Abrir hora a hora volta no modo Hora a hora */
-    console.log('ok Lançamento: Hora a hora / Por turno com confirmação; nada apagado; total e paradas do turno; auditoria');
+    console.log('ok Lançamento: Hora a hora / Por turno sem confirmação; nada apagado; total e paradas do turno; auditoria');
     /* 3) Scrap: Diário sugere a soma dos turnos e guarda os valores por turno; voltar traz tudo; a conta usa só o modo atual */
     await f.click('[data-scrapmode="day"]'); const s1 = await confirmar(true); assert.match(s1, /soma dos turnos/); assert.match(s1, /ficam guardados e deixam de contar/);
     await f.waitForFunction(() => curDay().scrapMode === 'day');
