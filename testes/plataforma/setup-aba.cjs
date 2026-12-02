@@ -67,6 +67,12 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const sq = await f.evaluate(() => ({ seq: SetupB.seq.slice(), kp: document.querySelector('#suSeqKpis').innerText }));
     assert.equal(sq.seq.length, 3, 'sequência montada pela lista'); assert.match(sq.kp, /Tempo de troca da sequência/i);
     await f.click('[data-sudn="0"]'); assert.equal(await f.evaluate(() => SetupB.seq[1]), sq.seq[0], 'seta ↓ move o catálogo');
+    // melhor ordem mantém o 1º catálogo no começo, mesmo com custos assimétricos (A→B, B→A e A→C custam 1; o resto 100)
+    const mo = await f.evaluate(() => {
+      const K = { A: { code: 'A' }, B: { code: 'B' }, C: { code: 'C' } }, custo = (a, b) => ['AB', 'BA', 'AC'].includes(a + b) ? 1 : 100;
+      return setupMelhorOrdem(['A', 'B', 'C'], K, custo);
+    });
+    assert.equal(mo.ord[0], 'A', 'o 1º catálogo continua no começo: ' + JSON.stringify(mo)); assert.equal([...mo.ord].sort().join(''), 'ABC', 'usa todos os catálogos uma vez'); assert.equal(mo.total, 101, 'total da melhor ordem que começa em A');
     await f.evaluate(() => { SetupB.a = SetupB.b = ''; SetupB.seq = []; render(); });
     console.log('ok bancada de trocas: atributos, padrão × medido, ranking e sequência (em memória, nada gravado)');
     // 2. troca do servidor registrada como parada

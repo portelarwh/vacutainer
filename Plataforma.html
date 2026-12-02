@@ -20435,13 +20435,18 @@ function setupBancadaHtml(X) {
   /* sequência: soma das trocas da ordem montada e a melhor ordem possível */
   const S = B.seq, custo = (a, b) => { const t = D.t(a, b); return t.semTempo ? 0 : t.min; }, total = S.reduce((s, c, i) => s + (i ? custo(S[i - 1], c) : 0), 0);
   const semT = S.some((c, i) => i &amp;&amp; D.t(S[i - 1], c).semTempo);
-  let melhor = null; if (S.length >= 3 &amp;&amp; S.length <= 13) { const q = SimPlano.ordem(S.map(c => K[c]), (a, b) => custo(a.code, b.code), K[S[0]], null), ord = q.map(x => x.code); melhor = { ord, total: ord.reduce((s, c, i) => s + (i ? custo(ord[i - 1], c) : 0), 0) }; }
+  let melhor = null; if (S.length >= 3 &amp;&amp; S.length <= 13) melhor = setupMelhorOrdem(S, K, custo);
   h += `<h4 style="margin:var(--sp-16,16px) 0 var(--sp-4,4px)">Sequência</h4><p class="small muted" style="margin:0 0 var(--sp-8,8px)">Monte a ordem em que os catálogos vão correr: arraste os catálogos para cá, reordene arrastando ou com ↑ ↓. O total soma as trocas entre vizinhos.</p>
     <div id="suSeq" data-suslot="seq" style="min-height:56px;border:2px dashed var(--line);border-radius:var(--r,8px);padding:var(--sp-8,8px);display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;align-items:center">${S.length ? S.map((c, i) => `${i ? `<span class="small muted" title="Troca ${esc(S[i - 1])} → ${esc(c)}">${D.t(S[i - 1], c).semTempo ? 'sem tempo' : dur(D.t(S[i - 1], c).min)} →</span>` : ''}<span class="su-it" draggable="true" data-suit="${i}" style="display:inline-flex;gap:var(--sp-4,4px);align-items:center;border:1px solid var(--line);border-radius:var(--r,8px);padding:var(--sp-4,4px) var(--sp-8,8px);background:var(--surface-2,var(--surface))"><b class="mono">${esc(c)}</b><button type="button" class="btn xs ghost" data-suup="${i}" aria-label="Mover ${esc(c)} para trás" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn xs ghost" data-sudn="${i}" aria-label="Mover ${esc(c)} para frente" ${i < S.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="btn xs ghost" data-surm="${i}" aria-label="Tirar ${esc(c)} da sequência">×</button></span>`).join('') : '<span class="small muted">Arraste catálogos para cá ou use a lista ao lado.</span>'}</div>
     <div style="display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;align-items:center;margin-top:var(--sp-8,8px)"><label class="f"><span>Adicionar à sequência</span><select id="suSeqAdd"><option value="">Escolher catálogo</option>${D.cods.map(c => `<option value="${esc(c)}">${esc(c)} · ${esc(K[c].name)}</option>`).join('')}</select></label>${S.length ? '<button type="button" class="btn" id="suSeqLimpa">Limpar sequência</button>' : ''}</div>`;
   if (S.length >= 2) h += `<div class="kpis" id="suSeqKpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:var(--sp-12,12px)">${kpi('Tempo de troca da sequência', dur(total), '', `${S.length - 1} ${S.length === 2 ? 'troca' : 'trocas'} entre vizinhos${semT ? ' · há troca sem tempo cadastrado (conta 0)' : ''}`)}${melhor ? kpi('Melhor ordem', dur(melhor.total), '', melhor.total < total ? `economiza ${dur(total - melhor.total)} · começando em ${esc(S[0])}` : 'a sequência já é a melhor') : ''}</div>`
     + (melhor &amp;&amp; melhor.total < total ? `<p class="small" style="margin:var(--sp-8,8px) 0 0">Melhor ordem: <b class="mono">${melhor.ord.map(esc).join(' → ')}</b> <button type="button" class="btn xs" id="suSeqMelhor">Aplicar esta ordem</button></p>` : '');
   return h + '</section>';
+}
+/* melhor ordem mantendo o 1º catálogo da sequência no começo: SimPlano.ordem recebe o antecessor FORA da lista, então só o resto entra nela */
+function setupMelhorOrdem(S, K, custo) {
+  const resto = SimPlano.ordem(S.slice(1).map(c => K[c]), (a, b) => custo(a.code, b.code), K[S[0]], null).map(x => x.code), ord = [S[0], ...resto];
+  return { ord, total: ord.reduce((s, c, i) => s + (i ? custo(ord[i - 1], c) : 0), 0) };
 }
 function setupBancadaLigar(root) {
   const B = SetupB, q = s => root.querySelector(s), ok = c => /^[\w.-]+$/.test(c || '');
@@ -20468,7 +20473,7 @@ function setupBancadaLigar(root) {
   root.querySelectorAll('[data-sudn]').forEach(b => b.onclick = () => mv(+b.dataset.sudn, 1));
   root.querySelectorAll('[data-surm]').forEach(b => b.onclick = () => { B.seq.splice(+b.dataset.surm, 1); atual(); });
   const lp = q('#suSeqLimpa'); if (lp) lp.onclick = () => { B.seq = []; atual(); };
-  const mh = q('#suSeqMelhor'); if (mh) mh.onclick = () => { const D = setupBancadaDados(setupDados(SetupV.de, SetupV.ate)), S = B.seq, custo = (a, b) => { const t = D.t(a, b); return t.semTempo ? 0 : t.min; }; B.seq = SimPlano.ordem(S.map(c => D.K[c]), (a, b) => custo(a.code, b.code), D.K[S[0]], null).map(x => x.code); atual(); };
+  const mh = q('#suSeqMelhor'); if (mh) mh.onclick = () => { const D = setupBancadaDados(setupDados(SetupV.de, SetupV.ate)), custo = (a, b) => { const t = D.t(a, b); return t.semTempo ? 0 : t.min; }; B.seq = setupMelhorOrdem(B.seq, D.K, custo).ord; atual(); };
 }
 function podeLancarProd() { try { return typeof vacPode !== 'function' || vacPode('oee', 'lancar') !== false; } catch (e) { return true; } }
 
@@ -57743,8 +57748,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.12",
-      "sha256": "5016d89fed90a0087dd6bd6d0a2c7e8ae246a3f1492e92a932a65dd232d7e489",
-      "bytes": 2556706
+      "sha256": "f8ed6ec7b863c8a4ad783b816b23963a863ee1e1cb4b024523bbdd3eea1e9cb4",
+      "bytes": 2556892
     },
     {
       "id": "perdas",
@@ -57806,7 +57811,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7d40f8f3a0748af641f2366ab2d230db2a8e88324c260bef715fd0fc7f61bf2f",
+  "enginesSha256": "477275a63df0e2009071af39104ad523a33e6317b1c17f1ed5b9996f1c4e6d9b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
