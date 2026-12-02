@@ -1,8 +1,9 @@
-// Plataforma 3.2.7 (Linha 360° 3.2.0) · CIL-01: itens novos no catálogo da Limpeza e organização em 3 níveis.
+// Plataforma 3.2.7 (Linha 360° 3.2.0; semente v1.3 desde a 3.2.9) · CIL-01: itens novos no catálogo da Limpeza e organização em 3 níveis.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova:
 //  1. "+ Novo item" cria o item (categoria, atividade, como fazer, critério, responsável, tempo, nível mínimo, GMP) com o código
-//     <CAT>-101, -102… e o selo "criado aqui"; a soma por nível passa a ser a do catálogo ativo (125/240/420 só com a semente);
-//  2. a sequência nunca reaproveita número, também depois de desativar; nada colide com os 41 itens semeados;
+//     <CAT>-101, -102… e o selo "criado aqui"; a soma por nível passa a ser a do catálogo ativo (375/595/1130 só com a semente v1.3;
+//     antes 125/240/420 com a semente de 41 itens);
+//  2. a sequência nunca reaproveita número, também depois de desativar; nada colide com os 91 itens semeados;
 //  3. a operação {k:'cil', t:'novo'} é idempotente (pela chave) e duas estações que criam ao mesmo tempo ficam com códigos
 //     diferentes quando a fila é reaplicada sobre a base mais nova (edição pela chave acha o item certo);
 //  4. edição e desativação ficam no histórico (de → para, quem pelo ID, quando); item nunca é apagado;
@@ -25,8 +26,8 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForSelector('#ficha');
     await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNovoItem');
-    assert.deepEqual(await f.evaluate(() => [1, 2, 3].map(n => cilPrevisto(n))), [125, 240, 420], 'semente sem itens novos: 125/240/420');
-    assert.equal(fonte.itens.length, 41);
+    assert.deepEqual(await f.evaluate(() => [1, 2, 3].map(n => cilPrevisto(n))), [375, 595, 1130], 'semente sem itens novos: 375/595/1130');
+    assert.equal(fonte.itens.length, 91);
 
     // 1) criar pela tela
     await f.click('#cilNovoItem'); await f.waitForSelector('#cilItemForm');
@@ -37,12 +38,12 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     const c1 = await f.evaluate(() => { const i = cilItens(null, true).find(x => x.id === 'LIM-101'), h = Store.data.cil.historico.slice(-1)[0];
       return { i: i && [i.cat, i.o, i.min, i.nivel, i.gmp, i.criado, i.ativo, i.resp], som: [1, 2, 3].map(n => cilPrevisto(n)), form: !!document.querySelector('#cilItemForm'),
         selo: !!document.querySelector('tr[data-cilit="LIM-101"] .cil-selo'), seloSemente: !!document.querySelector('tr[data-cilit="LIM-01"] .cil-selo'),
-        h: [h.tipo, h.alvo, !!h.porId && h.porId === vacPessoa.eu().id, !!h.em, h.mudou.o[0], h.mudou.o[1], h.mudou.min[1]], ordem: cilItens().map(x => x.id).indexOf('LIM-101') === cilItens().map(x => x.id).indexOf('LIM-15') + 1 }; });
+        h: [h.tipo, h.alvo, !!h.porId && h.porId === vacPessoa.eu().id, !!h.em, h.mudou.o[0], h.mudou.o[1], h.mudou.min[1]], ordem: cilItens().map(x => x.id).indexOf('LIM-101') === cilItens().map(x => x.id).indexOf('HER-01') + 1 }; });
     assert.deepEqual(c1.i, ['LIM', 'Limpar a calha de saída do coater (descoberto na semana)', 7, 2, true, true, true, 'Operador']);
-    assert.deepEqual(c1.som, [125, 247, 427], 'soma por nível = catálogo ativo (N2 e N3 ganham 7 min)');
+    assert.deepEqual(c1.som, [375, 602, 1137], 'soma por nível = catálogo ativo (N2 e N3 ganham 7 min)');
     assert.deepEqual([c1.form, c1.selo, c1.seloSemente, c1.ordem], [false, true, false, true], 'selo só no item criado; item na sua categoria');
     assert.deepEqual(c1.h, ['novo', 'LIM-101', true, true, '', 'Limpar a calha de saída do coater (descoberto na semana)', 7], 'criação no histórico (quem pelo ID)');
-    console.log('ok + Novo item: LIM-101 criado (N2, 7 min, GMP), selo "criado aqui", histórico; N1 125, N2 247, N3 427 min');
+    console.log('ok + Novo item: LIM-101 criado (N2, 7 min, GMP), selo "criado aqui", histórico; N1 375, N2 602, N3 1137 min somados');
 
     // validação: atividade vazia, tempo inválido, categoria inexistente não gravam
     const inval = await f.evaluate(() => { const n = cilItens(null, true).length, b = { cat: 'LIM', o: 'Item', como: '', crit: '', resp: '', min: 5, nivel: 1, gmp: false };
@@ -61,9 +62,9 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
         som: [1, 2, 3].map(n => cilPrevisto(n)), h: h && h.mudou.ativo }; });
     assert.deepEqual([sq.id2, sq.id3, sq.id4, sq.ed], ['LIM-102', 'SEG-101', 'LIM-103', 1], 'LIM-102 desativado não volta: o próximo é LIM-103');
     assert.ok(sq.unicos && sq.ainda, 'códigos únicos; desativado continua guardado');
-    assert.deepEqual([sq.n, sq.ativos, sq.seq], [45, 44, { LIM: 103, SEG: 101 }]);
+    assert.deepEqual([sq.n, sq.ativos, sq.seq], [95, 94, { LIM: 103, SEG: 101 }]);
     assert.deepEqual(sq.h, [true, false], 'desativação no histórico (de → para)');
-    assert.deepEqual(sq.som, [125 + 3 + 2, 247 + 3 + 2, 427 + 3 + 2], 'desativado sai da soma; ativos entram');
+    assert.deepEqual(sq.som, [375 + 3 + 2, 602 + 3 + 2, 1137 + 3 + 2], 'desativado sai da soma; ativos entram');
     console.log('ok sequência sem reuso: LIM-102 desativado, próximo LIM-103; SEG-101; desativado fica guardado e sai da soma');
 
     // 3) idempotência e mesclagem entre duas estações
@@ -101,12 +102,12 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
       return { ok, id: e.id, prevG: g.previstoMin, antes: [antes.total, antes.previsto, antes.ok], depois: [depois.total, depois.previsto, depois.ok], ids, l101: g2.catalogo.find(i => i.id === 'LIM-101'),
         tem101: ids.includes('LIM-101'), tem102: ids.includes('LIM-102'), cat: x.catalogo, prev3: x.niveis[2].previstoMin, atual3: cilPrevisto(3) };
     });
-    assert.equal(ex.ok, true); assert.equal(ex.prevG, 425 + 7, 'previsto gravado: 420 + LIM-101 (7) + SEG-101 (3) + LIM-103 (2)');
-    assert.deepEqual(ex.antes, [44, 432, 44]); assert.deepEqual(ex.depois, ex.antes, 'mudar o catálogo depois não muda a execução concluída');
+    assert.equal(ex.ok, true); assert.equal(ex.prevG, 1130 + 12, 'previsto gravado: 1130 + LIM-101 (7) + SEG-101 (3) + LIM-103 (2)');
+    assert.deepEqual(ex.antes, [94, 1142, 94]); assert.deepEqual(ex.depois, ex.antes, 'mudar o catálogo depois não muda a execução concluída');
     assert.ok(ex.tem101 && !ex.tem102, 'catálogo avaliado: com LIM-101, sem LIM-102 (desativado antes)');
-    assert.deepEqual(ex.l101, { id: 'LIM-101', cat: 'LIM', o: 'Limpar a calha de saída do coater (descoberto na semana)', como: 'Retirar o pó acumulado da calha com pano seco da cor da área.', crit: 'Calha sem pó visível.', resp: 'Operador', min: 7, nivel: 2, gmp: true, criado: true });
-    assert.deepEqual(ex.cat, { ativos: 44, criados: 5, criadosAtivos: 3, desativados: 2 }); assert.equal(ex.prev3, 420 + 3 + 2 + 11 + 99 - 10, 'exports: previsto atual = catálogo ativo');
-    console.log(`ok execução concluída guarda o catálogo avaliado (44 itens, 432 min); editar/desativar LIM-101 e mudar LIM-01 depois não muda nada nela`);
+    assert.deepEqual(ex.l101, { id: 'LIM-101', cat: 'LIM', o: 'Limpar a calha de saída do coater (descoberto na semana)', como: 'Retirar o pó acumulado da calha com pano seco da cor da área.', crit: 'Calha sem pó visível.', resp: 'Operador', min: 7, nivel: 2, gmp: true, equip: 'GERAL', pessoas: 1, criado: true });
+    assert.deepEqual(ex.cat, { ativos: 94, criados: 5, criadosAtivos: 3, desativados: 2 }); assert.equal(ex.prev3, 1130 + 3 + 2 + 11 + 99 - 10, 'exports: previsto atual = catálogo ativo');
+    console.log(`ok execução concluída guarda o catálogo avaliado (94 itens, 1142 min); editar/desativar LIM-101 e mudar LIM-01 depois não muda nada nela`);
 
     // 5) folha A4 (com item longo), CSV e JSON
     const longo = await f.evaluate(() => cilCriarItem({ cat: 'GMP', o: 'Item longo '.repeat(18).trim(), como: 'Texto longo de como fazer, com muitos passos. '.repeat(13).slice(0, 600), crit: 'Critério longo de aceite. '.repeat(12).slice(0, 300), resp: 'Operador + Qualidade', min: 6, nivel: 1, gmp: true }));
@@ -120,23 +121,23 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
       const cp = [...pre.querySelectorAll('.cil-fl li .cil-cod')].map(x => x.textContent), cortP = [...pre.querySelectorAll('.fm-pg .fm-corpo')].some(c => c.scrollHeight > c.clientHeight + 2); pre.remove();
       return { n: P.length, cods, cortado, selo, pn, cp, cortP, esperado: cilItens().map(i => i.id) };
     }, ex.id);
-    assert.deepEqual(A4.cods, A4.esperado, 'folha em branco N3 com todos os itens ativos, na ordem do catálogo'); assert.equal(A4.cods.length, 45);
+    assert.deepEqual(A4.cods, A4.esperado, 'folha em branco N3 com todos os itens ativos, na ordem do catálogo'); assert.equal(A4.cods.length, 95);
     assert.ok(A4.cods.includes('GMP-101') && A4.cods.includes('REG-101') && !A4.cods.includes('LIM-101'));
     assert.equal(A4.cortado, false, 'item longo não corta a página'); assert.equal(A4.selo, 4, 'selo "criado aqui" nos 4 itens criados ativos');
     assert.deepEqual(A4.pn, A4.pn.map((_, i) => `Página ${i + 1} de ${A4.n}`));
-    assert.equal(A4.cp.length, 44); assert.ok(A4.cp.includes('LIM-101') && !A4.cp.includes('GMP-101'), 'folha preenchida: itens avaliados, não o catálogo de hoje'); assert.equal(A4.cortP, false);
+    assert.equal(A4.cp.length, 94); assert.ok(A4.cp.includes('LIM-101') && !A4.cp.includes('GMP-101'), 'folha preenchida: itens avaliados, não o catálogo de hoje'); assert.equal(A4.cortP, false);
     await f.evaluate(id => { App.cil.e = clone(Store.data.cil.execucoes.find(x => x.id === id)); render(); }, ex.id); await f.waitForSelector('#cilCsv');
-    assert.equal(await f.locator('[data-cili]').count(), 44); assert.equal(await f.locator('[data-cili="LIM-101"] .cil-selo').count(), 1);
+    assert.equal(await f.locator('[data-cili]').count(), 94); assert.equal(await f.locator('[data-cili="LIM-101"] .cil-selo').count(), 1);
     const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#cilCsv')]);
     const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
-    assert.equal(csv.length, 1 + 44 + 9, '44 itens avaliados + 9 parâmetros do Center Line do Nível 3'); assert.match(csv[0], /;Origem$/);
+    assert.equal(csv.length, 1 + 94 + 9, '94 itens avaliados + 9 parâmetros do Center Line do Nível 3'); assert.match(csv[0], /;Origem$/);
     assert.ok(csv.some(l => /;LIM-101;/.test(l) && /;criado aqui$/.test(l)) && csv.some(l => /;LIM-01;/.test(l) && /;semente$/.test(l)));
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cilJson')]);
     const js = JSON.parse(fs.readFileSync(await dj.path(), 'utf8')), lido = await f.evaluate(t => { const r = cilLerJson(t); return r.e ? { n: r.e.catalogo.length, p: r.e.previstoMin, l: r.e.catalogo.find(i => i.id === 'LIM-101').min, prev: cilResumo(r.e).previsto } : r; }, JSON.stringify(js));
-    assert.ok(js.execucao.catalogo.some(i => i.id === 'LIM-101' && i.criado)); assert.deepEqual(lido, { n: 44, p: 432, l: 7, prev: 432 });
+    assert.ok(js.execucao.catalogo.some(i => i.id === 'LIM-101' && i.criado)); assert.deepEqual(lido, { n: 94, p: 1142, l: 7, prev: 1142 });
     assert.ok(await f.evaluate(() => !!cilLerJson(JSON.stringify({ schema: CIL_SCHEMA, execucao: { id: 'CIL-X-1', nivel: 1, dia: '2026-12-01', catalogo: [{ id: 'X', cat: 'NAO', nivel: 1 }] } })).erro), 'catálogo inválido no JSON é recusado');
     await f.evaluate(() => { App.cil.e = null; render(); });
-    console.log(`ok folha A4 (N3 em ${A4.n} páginas, 45 itens, item longo sem corte, selo nos criados), CSV (coluna Origem) e JSON com o catálogo avaliado`);
+    console.log(`ok folha A4 (N3 em ${A4.n} páginas, 95 itens, item longo sem corte, selo nos criados), CSV (coluna Origem) e JSON com o catálogo avaliado`);
 
     // 6) edição pela tela (formulário) e permissão configurar
     await f.evaluate(() => { document.querySelector('#cilCat').open = true; App.cil.catAberto = true; });

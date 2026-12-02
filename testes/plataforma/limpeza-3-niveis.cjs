@@ -1,6 +1,7 @@
 // Plataforma 3.2.6 (Linha 360° 3.1.0) · CIL-01: Limpeza e organização em 3 níveis (TPM/CIL + GMP), aba "cil" da Linha 360°.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova:
-//  1. o catálogo semeado de docs/checklist-3-niveis/itens.json é cumulativo e soma 125 / 240 / 420 min (19 / 32 / 41 itens);
+//  1. o catálogo semeado de docs/checklist-3-niveis/itens.json é cumulativo; com a semente v1.3 (plataforma 3.2.9) soma 375 / 595 / 1130 min
+//     de durações (42 / 65 / 91 atividades; antes 125/240/420 com 41 itens: a semente nova traz as atividades do chão de fábrica e da foto);
 //  2. a operação {k:'cil'} é idempotente (reaplicada sobre a base, não duplica nem muda o resultado; itens da execução mesclam por item);
 //  3. a execução do 3º turno que passa da meia-noite fica na data de INÍCIO do turno (turnos do cadastro, vacTurnosEm);
 //  4. concluir exige todos os itens avaliados, observação no NOK, início/fim, executor e verificador GMP pelo ID e verificador ≠ executor;
@@ -28,13 +29,14 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
 
     // 1) catálogo semeado, cumulativo
     const cat = await f.evaluate(() => ({ som: [1, 2, 3].map(n => cilPrevisto(n)), n: [1, 2, 3].map(n => cilDoNivel(cilItens(), n).length), ids: cilItens().map(i => i.id), cl: cilCL().map(c => [c.id, c.nominal, c.min, c.max]), base: 'cil' in Store.data }));
-    assert.deepEqual(cat.som, [125, 240, 420]); assert.deepEqual(cat.n, [19, 32, 41]);
-    assert.deepEqual(cat.ids, fonte.itens.map(i => i.id), 'mesmos itens e ordem do itens.json');
+    assert.deepEqual(cat.som, [375, 595, 1130]); assert.deepEqual(cat.n, [42, 65, 91]);
+    const ord = Object.fromEntries(fonte.categorias.map(c => [c.id, c.ordem]));
+    assert.deepEqual(cat.ids, fonte.itens.map((i, k) => [i, k]).sort((a, b) => ord[a[0].cat] - ord[b[0].cat] || a[1] - b[1]).map(x => x[0].id), 'mesmos itens do itens.json, por categoria e na ordem do arquivo');
     assert.ok(cat.cl.length === 9 && cat.cl.every(c => c[1] === '' && c[2] === '' && c[3] === ''), 'Center Line sem faixa inventada');
     assert.equal(cat.base, false, 'abrir a aba não cria o bloco "cil" na base');
     const ex0 = await f.evaluate(() => { const e = calcExports(Store.data); return { cil: 'cil' in e, p: e.pendencias.filter(p => p.tipo === 'cilVencido').length }; });
     assert.deepEqual(ex0, { cil: false, p: 0 }, 'sem o bloco, exports e pendências não mudam');
-    console.log('ok catálogo cumulativo: N1 125 min (19 itens), N2 240 min (32), N3 420 min (41); Center Line em branco; base intacta até a 1ª operação');
+    console.log('ok catálogo cumulativo (semente v1.3): N1 375 min somados (42 atividades), N2 595 (65), N3 1130 (91); Center Line em branco; base intacta até a 1ª operação');
 
     // 2) idempotência da operação
     const id = await f.evaluate(() => {
@@ -54,7 +56,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
 
     // 4) tela: nova execução do Nível 1, validações
     await f.click('[data-cilniv="1"]'); await f.click('#cilNova'); await f.waitForSelector('#cilItens');
-    assert.equal(await f.locator('[data-cili]').count(), 19);
+    assert.equal(await f.locator('[data-cili]').count(), 42);
     await f.fill('#cilIni', '2026-12-03T02:30'); await f.dispatchEvent('#cilIni', 'change');
     assert.deepEqual(await f.evaluate(() => [App.cil.e.dia, App.cil.e.turno]), ['2026-12-02', 'T3'], 'início às 02:30 → 3º turno de 02/12');
     await f.click('#cilConcluir'); assert.equal(await f.evaluate(() => App.cil.e && App.cil.e.status), 'aberta', 'sem avaliar não conclui');
@@ -85,22 +87,22 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await f.fill('tr[data-cilcl="CLP-01"] [data-c=min]', '5,5'); await f.fill('tr[data-cilcl="CLP-01"] [data-c=max]', '7'); await f.fill('tr[data-cilcl="CLP-01"] [data-c=nominal]', '6,2');
     await f.fill('tr[data-cilit="LIM-02"] [data-c=min]', '12'); await f.click('#cilCatSalvar');
     const au = await f.evaluate(() => ({ h: Store.data.cil.historico.map(h => [h.alvo, Object.keys(h.mudou).sort().join(',')]), min: cilItens().find(i => i.id === 'LIM-02').min, prev: cilPrevisto(1)}));
-    assert.deepEqual(au.h, [['LIM-02', 'min'], ['CLP-01', 'max,min,nominal']]); assert.equal(au.min, 12); assert.equal(au.prev, 125 + 12 - (fonte.itens.find(i => i.id === 'LIM-02').min));
+    assert.deepEqual(au.h, [['LIM-02', 'min'], ['CLP-01', 'max,min,nominal']]); assert.equal(au.min, 12); assert.equal(au.prev, 375 + 12 - (fonte.itens.find(i => i.id === 'LIM-02').min));
     await f.fill('tr[data-cilit="LIM-02"] [data-c=min]', String(fonte.itens.find(i => i.id === 'LIM-02').min)); await f.click('#cilCatSalvar');
-    assert.equal(await f.evaluate(() => cilPrevisto(1)), 125, 'tempo voltou ao do itens.json');
+    assert.equal(await f.evaluate(() => cilPrevisto(1)), 375, 'tempo voltou ao do itens.json');
     await f.click('[data-cilab]'); await f.waitForSelector('#cilItens');
     await f.fill('[data-cilv="CLP-01"]', '7,9');
     assert.equal(await f.locator('[data-cilst="CLP-01"]').textContent(), 'fora da faixa');
     await f.fill('[data-cilv="CLP-02"]', '300');
     await f.click('#cilConcluir'); await page.waitForTimeout(200);
     const e1 = await f.evaluate(() => { const e = Store.data.cil.execucoes[0]; return { st: e.status, dia: e.dia, turno: e.turno, ex: e.executorId, ver: e.verificadorId, ok: Object.values(e.itens).filter(x => x.v === 'ok').length, nok: e.itens[cilDoNivel(cilItens(), 1)[3].id], fora: e.cl['CLP-01'], real: cilReal(e), aberto: !!App.cil.e }; });
-    assert.deepEqual(e1, { st: 'concluida', dia: '2026-12-02', turno: 'T3', ex: '1001', ver: '9001', ok: 17, nok: { v: 'nok', obs: 'Intertravamento da porta 2 não responde (teste)', os: 'OS-T-0100' }, fora: { valor: '7,9', nominal: '6,2', min: '5,5', max: '7', un: 'bar', fora: true }, real: 130, aberto: false });
+    assert.deepEqual(e1, { st: 'concluida', dia: '2026-12-02', turno: 'T3', ex: '1001', ver: '9001', ok: 40, nok: { v: 'nok', obs: 'Intertravamento da porta 2 não responde (teste)', os: 'OS-T-0100' }, fora: { valor: '7,9', nominal: '6,2', min: '5,5', max: '7', un: 'bar', fora: true }, real: 130, aberto: false });
     console.log('ok Center Line fora da faixa (7,9 bar com 5,5–7); catálogo e faixas editados com histórico de → para; execução do 3º turno concluída em 02/12');
 
     // 6) exports e pendências
     const ex = await f.evaluate(() => { const e = calcExports(Store.data); return { v: e.exportsVersion, cil: e.cil, p: e.pendencias.filter(p => p.tipo === 'cilVencido').map(p => [p.sev, p.nivel]) }; });
     assert.equal(ex.v, 1, 'exportsVersion compatível');
-    assert.deepEqual(ex.cil.niveis.map(n => [n.nivel, n.ultima && n.ultima.dia, n.tempoRealMin, n.pctOk, n.nok, n.clFora, n.vencido]), [[1, '2026-12-02', 130, 94.4, 1, 1, false], [2, null, null, null, null, null, true], [3, null, null, null, null, null, true]]);
+    assert.deepEqual(ex.cil.niveis.map(n => [n.nivel, n.ultima && n.ultima.dia, n.tempoRealMin, n.pctOk, n.nok, n.clFora, n.vencido]), [[1, '2026-12-02', 130, 97.6, 1, 1, false], [2, null, null, null, null, null, true], [3, null, null, null, null, null, true]]);
     assert.equal(ex.cil.codigoParada, '203 CIL'); assert.deepEqual(ex.p, [[2, 2], [2, 3]], 'sev 2 para N2 e N3 sem execução');
     const venc = await f.evaluate(() => { const D = clone(Store.data); D.cil.execucoes[0].dia = '2026-11-29'; return calcExports(D).pendencias.filter(p => p.tipo === 'cilVencido').map(p => p.nivel); });
     assert.deepEqual(venc, [1, 2, 3], 'N1 vencido sem execução hoje nem ontem');
@@ -121,20 +123,20 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     });
     assert.ok(A4.n >= 3, 'nível 3 em várias páginas: ' + A4.n); assert.deepEqual(A4.mm, [210, 297]); assert.ok(A4.cab, 'cabeçalho repetido em todas');
     assert.deepEqual(A4.pn, A4.pn.map((_, i) => `Página ${i + 1} / ${A4.n}`)); assert.deepEqual(A4.rod, A4.rod.map((_, i) => `Página ${i + 1} de ${A4.n}`));
-    assert.equal(A4.itens, 41); assert.equal(A4.cortado, false, 'nenhum corpo de página transborda'); assert.equal(A4.marcadas, 0, 'em branco: nada marcado');
-    assert.deepEqual([A4.R.ok, A4.R.nok, A4.R.fora, A4.R.lib], [17, 1, 1, 1]); assert.match(A4.R.dados, /02\/12\/2026/);
+    assert.equal(A4.itens, 91); assert.equal(A4.cortado, false, 'nenhum corpo de página transborda'); assert.equal(A4.marcadas, 0, 'em branco: nada marcado');
+    assert.deepEqual([A4.R.ok, A4.R.nok, A4.R.fora, A4.R.lib], [40, 1, 1, 1]); assert.match(A4.R.dados, /02\/12\/2026/);
     assert.ok(A4.imp.n >= 1 && A4.imp.cls, 'Imprimir / PDF leva só as folhas');
-    console.log(`ok folha A4 (210 × 297 mm): em branco (N3, ${A4.n} páginas, 41 itens) e preenchida; cabeçalho e "Página x de N" em todas; impressão pelo mecanismo dos Formulários`);
+    console.log(`ok folha A4 (210 × 297 mm): em branco (N3, ${A4.n} páginas, 91 itens) e preenchida; cabeçalho e "Página x de N" em todas; impressão pelo mecanismo dos Formulários`);
 
     // 8) JSON (salvar e abrir) e CSV
     const js = await f.evaluate(() => { const e = Store.data.cil.execucoes[0], txt = JSON.stringify({ schema: CIL_SCHEMA, versao: 1, execucao: e });
       const r = cilLerJson(txt), ruim = [cilLerJson('{'), cilLerJson('{"schema":"x"}'), cilLerJson(JSON.stringify({ schema: CIL_SCHEMA, execucao: { ...e, nivel: 4 } })), cilLerJson(JSON.stringify({ schema: CIL_SCHEMA, execucao: { ...e, itens: { a: { v: 'talvez' } } } }))].map(x => !!x.erro);
       return { id: r.e && r.e.id, dia: r.e && r.e.dia, n: r.e && Object.keys(r.e.itens).length, ruim }; });
-    assert.deepEqual(js, { id: await f.evaluate(() => Store.data.cil.execucoes[0].id), dia: '2026-12-02', n: 19, ruim: [true, true, true, true] });
+    assert.deepEqual(js, { id: await f.evaluate(() => Store.data.cil.execucoes[0].id), dia: '2026-12-02', n: 42, ruim: [true, true, true, true] });
     await f.click('[data-cilab]'); await f.waitForSelector('#cilCsv');
     const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#cilCsv')]);
     const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
-    assert.equal(csv.length, 1 + 19 + 3, '19 itens + 3 parâmetros do Center Line do Nível 1'); assert.match(csv[0], /^Execução;Nível;Data \(início do turno\)/);
+    assert.equal(csv.length, 1 + 42 + 3, '42 itens + 3 parâmetros do Center Line do Nível 1'); assert.match(csv[0], /^Execução;Nível;Data \(início do turno\)/);
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cilJson')]);
     assert.equal(JSON.parse(fs.readFileSync(await dj.path(), 'utf8')).schema, 'vac-linha360-cil-execucao');
     console.log('ok JSON da execução (salvar e abrir, com validação) e CSV');
