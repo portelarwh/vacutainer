@@ -56687,6 +56687,20 @@ td { font-size:15px; }
 .metric-open { position:absolute; inset:0; display:flex; align-items:flex-end; justify-content:flex-end; width:100%; height:100%; min-height:40px; padding:var(--sp-12,12px); border:0; border-radius:12px; background:transparent; }
 .metric-open > svg { position:absolute; right:14px; bottom:15px; }
 .metric-open:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+/* F1 (crítica visual): o desvio da meta é o sinal do cartão; ícone + texto, e borda inteira na cor do semáforo */
+.metric-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.metric-delta.metric-status { display:inline-flex; align-items:center; gap:var(--sp-8,8px); align-self:flex-start; max-width:calc(100% - 28px); margin-top:var(--sp-8,8px); padding:var(--sp-4,4px) var(--sp-8,8px); border-radius:8px; font-size:14px; font-weight:600; line-height:1.3; }
+.metric-delta.metric-status > svg { flex:none; }
+.metric.negative .metric-delta.metric-status { background:var(--crit-bg); }
+.metric.attention .metric-delta.metric-status { background:var(--warn-bg); }
+.metric.positive .metric-delta.metric-status { background:var(--ok-bg); }
+.executive-metrics .metric.negative { border-color:var(--crit); }
+.executive-metrics .metric.attention { border-color:var(--warn); }
+.executive-metrics .metric.positive { border-color:var(--ok); }
+@media (min-width:1251px) {
+ .executive-metrics { grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr)); }
+ .executive-metrics .metric:first-child .metric-value { font-size:clamp(44px,4vw,60px); }
+}
 .metric:has(.metric-open:hover) { border-color:var(--accent); }
 .executive-analysis { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); gap:var(--sp-16,16px); margin-bottom:var(--sp-16,16px); }
 .executive-analysis > .panel { min-width:0; }
@@ -58654,7 +58668,13 @@ function Metric({ label, value, unit, note, icon, tone = "", delta, onOpen }) {
       unit &amp;&amp; jsxs("small", { children: [" ",unit] })
     ] }),
     jsx("div", { className: "metric-note", children: note }),
-    delta &amp;&amp; jsx("div",{className:"metric-delta",children:delta}),
+    /* F1 (crítica visual): quem já tem tom de semáforo mostra o desvio como selo com ícone e texto, nunca só por cor */
+    delta &amp;&amp; jsxs("div",{className:"metric-delta"+(tone?" metric-status":""),children:[
+      (tone==="negative"||tone==="attention") &amp;&amp; jsx(Icon,{name:"alert",size:15}),
+      tone==="positive" &amp;&amp; jsx(Icon,{name:"check",size:15}),
+      tone &amp;&amp; jsx("span",{className:"metric-sr",children:{negative:"Abaixo da meta: ",attention:"Atenção: ",positive:"Na meta: "}[tone]||""}),
+      delta
+    ]}),
     onOpen &amp;&amp; jsx("button",{className:"metric-open","aria-label":"Abrir "+label,onClick:onOpen,children:jsx(Icon,{name:"chevron",size:18})})
   ] });
 }
