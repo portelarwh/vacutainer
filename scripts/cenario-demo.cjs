@@ -97,24 +97,7 @@ async function COMPLEMENTO([mod, id, desloc]) {
       if (d.status === 'fechado') { const r = Actions.recalcClosedSchedule(d.id); if (!r.fechado) throw new Error(d.date + ': ' + r.erro); hor.push(d.date + ' ' + r.resumo); }
       else hor.push(d.date + ' ' + Actions.applyShiftSchedule(d.id));
     }
-    /* SETUP-VIS (02/12/2026): trocas de catálogo fictícias no dia da demonstração, para a aba Setup ter o que mostrar (gráficos, par com mais de
-       uma troca, padrão × real). Pelo próprio Actions.saveEvent do Lançamento; só entram uma vez (se já há parada TRC no dia, nada muda). */
-    const setupNotas = [];
-    {
-      const d0 = db.productionDays.find(x => !x.deleted), trc = db.downtimeCodes.find(c => c.code === 'TRC' && c.active !== false);
-      const catId = n => ((db.catalogs || []).find(c => String(c.code) === n) || {}).id;
-      const NOTA = 'Troca fictícia para demonstração';
-      if (d0 && trc && !(d0.events || []).some(e => e.codeId === trc.id && !e.deleted && e.note !== NOTA)) {
-        d0.events = (d0.events || []).filter(e => e.note !== NOTA);   // refaz as trocas fictícias com a lista atual (as já gravadas saem)
-        const T = [[480, 525, '360060', '360051'], [600, 640, '360051', '360060'], [660, 695, '360060', '360056'], [900, 1185, '360056', '360060'], [1200, 1275, '360060', '360056']];
-        for (const [a, z, de, para] of T) {
-          if (!catId(de) || !catId(para)) continue;
-          Actions.saveEvent(d0.id, { codeId: trc.id, start: a, end: z, prevCatalogId: catId(de), nextCatalogId: catId(para), note: NOTA });
-          setupNotas.push(`${de} → ${para} ${z - a} min`);
-        }
-      }
-    }
-    const pre = [hor.length ? 'horário vigente dos turnos: ' + hor.join(' | ') : '', setupNotas.length ? 'Setup: ' + setupNotas.length + ' troca(s) de catálogo fictícias (' + setupNotas.join(', ') + ')' : ''].filter(Boolean).join('; '), junta = x => [pre, x].filter(Boolean).join('; ');
+    const pre = hor.length ? 'horário vigente dos turnos: ' + hor.join(' | ') : '', junta = x => [pre, x].filter(Boolean).join('; ');
     if ((db.server && db.server.segments || []).length) { if ((db.server.dayLot || {})[dia + '|6275187']) return junta(''); await Srv.markDayLot(dia, '6275187', 'normal'); return junta('MES: lote 6275187 confirmado no dia'); }
     const [a, m, dd] = dia.split('-').map(Number), p2 = n => String(n).padStart(2, '0');
     const hora = s => { const h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60, ap = h < 12 ? 'AM' : 'PM'; return `${m}/${dd}/${a} ${h % 12 || 12}:${p2(mi)}:${p2(se)}.000 ${ap}`; };
