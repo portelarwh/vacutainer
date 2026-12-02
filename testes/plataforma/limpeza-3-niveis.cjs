@@ -133,7 +133,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(js, { id: await f.evaluate(() => Store.data.cil.execucoes[0].id), dia: '2026-12-02', n: 19, ruim: [true, true, true, true] });
     await f.click('[data-cilab]'); await f.waitForSelector('#cilCsv');
     const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#cilCsv')]);
-    const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '').split('\r\n');
+    const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
     assert.equal(csv.length, 1 + 19 + 3, '19 itens + 3 parâmetros do Center Line do Nível 1'); assert.match(csv[0], /^Execução;Nível;Data \(início do turno\)/);
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cilJson')]);
     assert.equal(JSON.parse(fs.readFileSync(await dj.path(), 'utf8')).schema, 'vac-linha360-cil-execucao');
