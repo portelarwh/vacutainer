@@ -49,6 +49,8 @@ próximo clique numa foto do banco a coloca ali. Passar o mouse num pino de foto
   ponto mais perto e quem a colocou; ali também fica **Tirar do mapa** (o arquivo continua na pasta).
   Em Configuração, o pino mostra a miniatura em qualquer zoom e traz um **×** para tirar do mapa; também vale o **×** na miniatura do banco e a tecla **Delete** no pino focado.
 - Afastado, as fotos próximas viram um pino com o número de fotos; clique para aproximar. A partir de 200%, cada foto aparece com a miniatura.
+- **Modo de exibição** (3.2.12): seletor **Fotos | Pinos** no topo do banco, em Configuração e na Visão da linha. Fotos mostra a miniatura no mapa; Pinos mostra um pino por foto (clique abre a foto) e o agrupamento com número continua. Preferência do navegador (`vac.linha.fotosModo`), não vai para a base nem altera `fotos`.
+- **Mira ao posicionar**: ao arrastar do banco ou mover um pino, a foto sai de cena e o cursor vira um pino com a ponta no ponto exato (mais uma mira no mapa); ao soltar volta a foto ou o pino.
 - Gravação: bloco aditivo `fotos` em `linha360-base.json` (`{k:'foto'}`), com id = caminho do arquivo, `x`/`y` em %, `em`, `por`, `porId`.
   Nada se apaga: tirar do mapa grava `ativo:false` com quem e quando.
 
