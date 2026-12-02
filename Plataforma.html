@@ -13844,9 +13844,10 @@ App.views.launch = {
       const comTotal = day.shifts.filter(p => typeof TotalTurno !== 'undefined' &amp;&amp; TotalTurno.ehTotal(p)).map(p => p.snap.name);
       const abT = (day.events || []).filter(e => !e.deleted &amp;&amp; e.abono &amp;&amp; !e.dayLevel).length, evD = (day.events || []).filter(e => !e.deleted &amp;&amp; e.nivel === 'dia').length;
       const msg = m === 'dia' ? `A produção passa a ser lançada só no dia, sem divisão por turno ou hora. Os turnos e as horas ficam ocultos e este dia não entra nas visões por turno e hora a hora (entra nos totais).${day.shifts.some(p => p.intervals.some(i => !i.deleted &amp;&amp; i.good != null)) ? ' A produção já lançada por hora ou por turno fica guardada e deixa de contar enquanto o dia estiver no modo Dia.' : ''}${abT ? ` ${abT} abono(s) por turno ficam guardados e deixam de contar (lance o abono do dia).` : ''} O scrap passa a ser Diário. Nada é apagado.`
-        : (day.modoLanc === 'dia' ? `A produção do dia (${day.lancDia &amp;&amp; day.lancDia.good != null ? fq(day.lancDia.good) + ' ' + unitLbl() : 'vazia'})${evD ? `, ${evD} parada(s) ou abono(s) do dia` : ''} ficam guardados e deixam de contar; voltam a contar a produção, as paradas e os abonos dos turnos. ` : '') + (m === 'turno' ? `Cada turno mostra o campo "Produção do turno" e as paradas do turno; o hora a hora fica oculto.${comHoras.length ? ` ${comHoras.join(' e ')} já tem produção por hora: ela continua e conta como antes (para lançar só o total, apague as horas).` : ''} Nada é apagado.`
-        : `Cada turno volta a mostrar o hora a hora.${comTotal.length ? ` ${comTotal.join(' e ')} foi lançado pelo total: o total continua e conta como antes (para voltar às horas, use "Voltar ao hora a hora" no turno).` : ''} Nada é apagado.`);
-      if (!(await confirmDlg('Mudar o modo de lançamento?', msg, 'Mudar modo'))) return;
+        : (day.modoLanc === 'dia' ? `A produção do dia (${day.lancDia &amp;&amp; day.lancDia.good != null ? fq(day.lancDia.good) + ' ' + unitLbl() : 'vazia'})${evD ? `, ${evD} parada(s) ou abono(s) do dia` : ''} ficam guardados e deixam de contar; voltam a contar a produção, as paradas e os abonos dos turnos. ` : '') + (m === 'turno' ? `Cada turno mostra o campo "Produção do turno" e as paradas do turno; o hora a hora fica oculto.${comHoras.length ? ` ${comHoras.join(' e ')} ${comHoras.length > 1 ? 'já têm' : 'já tem'} produção por hora: ela continua e conta como antes (para lançar só o total, apague as horas).` : ''} Nada é apagado.`
+        : `Cada turno volta a mostrar o hora a hora.${comTotal.length ? ` ${comTotal.join(' e ')} ${comTotal.length > 1 ? 'foram lançados' : 'foi lançado'} pelo total: o total continua e conta como antes (para voltar às horas, use "Voltar ao hora a hora" no turno).` : ''} Nada é apagado.`);
+      /* QP10 (crítica visual): entre Hora a hora e Por turno nada deixa de contar, então a troca é direta; a confirmação fica só quando o modo Dia entra ou sai */
+      if ((m === 'dia' || day.modoLanc === 'dia') &amp;&amp; !(await confirmDlg('Mudar o modo de lançamento?', msg, 'Mudar modo'))) return;
       run(() => Actions.setModoLanc(day.id, m));
     }));
     root.querySelectorAll('[data-scrapmode]').forEach(b => b.addEventListener('click', async () => {
@@ -16665,7 +16666,7 @@ App.views.plan = {
   versions(plan) {
     const tot = v => U.sum(v.items, i => i.qty);
     return `<section class="card"><header><h3>Versões do plano</h3></header><p class="q">A 1ª versão fica guardada como plano inicial; cada revisão registra quem, quando e por quê.</p>
-      <div class="tw"><table data-nosort="1"><thead><tr><th>Versão</th><th>Quando</th><th>Por</th><th class="n">Total</th><th class="n">Δ</th><th>Motivo</th></tr></thead><tbody>${plan.versions.slice().reverse().map((v, i, arr) => { const p = arr[i + 1]; return `<tr><td>v${v.n} · ${esc(v.kind)}</td><td>${U.brDT(v.at)}</td><td>${esc(v.by || '—')}</td><td class="n">${fq(tot(v))}</td><td class="n">${p ? fqs(tot(v) - tot(p)) : ''}</td><td class="small wrap">${esc(v.reason || '')}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+      <div class="tw"><table data-nosort="1"><thead><tr><th>Versão</th><th>Quando</th><th>Por</th><th class="n">Total</th><th class="n">Δ</th><th>Motivo</th></tr></thead><tbody>${plan.versions.slice().reverse().map((v, i, arr) => { const p = arr[i + 1]; return `<tr><td>v${v.n != null ? v.n : arr.length - i}${v.kind ? ' · ' + esc(v.kind) : ''}</td><td>${U.brDT(v.at)}</td><td>${esc(v.by || '—')}</td><td class="n">${fq(tot(v))}</td><td class="n">${p ? fqs(tot(v) - tot(p)) : ''}</td><td class="small wrap">${esc(v.reason || '')}</td></tr>`; }).join('')}</tbody></table></div></section>`;
   },
   external() {
     const ext = [['OSM válidos', 'Ordens de serviço de melhoria aprovadas no mês.'], ['KAS registrados', 'Lançado só para relatório: você cola o número do relatório do mês e ele aparece no painel.'], ['Nota 5S', 'Nota média das auditorias de 5S do mês.']];
@@ -22602,7 +22603,7 @@ const Sqdcp = (() => {
     const letra = key[0], pilar = { S: 'Segurança', Q: 'Qualidade', D: 'Entrega', C: 'Custo', P: quadro().p === 'produtividade' ? 'Produtividade' : 'Pessoas' }[letra];
     return '<article class="sq-folha"><header class="sq-fhead"><b class="sq-letra">' + letra + '</b><div><h1>' + e(r.titulo) + '</h1><p>' + e(pilar + ' · ' + nomeLinha()) +
       '</p></div><div class="sq-ref"><b>' + e(U.brDate(UI.dia)) + '</b><span>' + e(UI.turno ? ((db().shifts || []).find(s => s.id === UI.turno) || {}).name || UI.turno : 'Todos os turnos') + '</span><span>' + e(U.brDate(r.de) + ' a ' + U.brDate(r.ate)) + '</span></div></header>' +
-      '<div class="sq-resultado"><div><strong style="font-size:' + tamanho + '">' + e(valorFormatado) + '</strong><span>' + e(r.unidade) + '</span></div><div><span>Meta</span><b>' + (r.meta == null ? 'Não cadastrada' : e((r.sentido === 'menor' ? '≤ ' : '≥ ') + fmt(r.meta) + ' ' + r.unidade)) + '</b><b class="sq-situacao ' + r.estado + '">' + e(rotEstado(r)) + '</b></div></div>' +
+      '<div class="sq-resultado"><div><strong style="font-size:' + tamanho + '">' + e(valorFormatado) + '</strong><span>' + e(unidadeDe(r)) + '</span></div><div><span>Meta</span><b>' + (r.meta == null ? 'Não cadastrada' : e((r.sentido === 'menor' ? '≤ ' : '≥ ') + fmt(r.meta) + ' ' + r.unidade)) + '</b><b class="sq-situacao ' + r.estado + '">' + e(rotEstado(r)) + '</b></div></div>' +
       '<p class="sq-nota">' + e(r.nota) + '</p><section class="sq-conteudo">' + (r.cfg.formato === 'calendario' ? calendario(r) : r.cfg.formato === 'desvios' ? tabelaItens(r) : grafico(r)) + '</section>' +
       '<div class="sq-comentario"><b>Observação / ação</b><p>' + e(r.cfg.observacao || '') + '</p><span>Responsável: __________________________ Prazo: ______________</span></div>' +
       '<footer>' + e(r.fonte) + ' · Gerado em ' + e(U.brDT(U.nowIso())) + ' · ' + e(vacDemo.ativo ? 'DEMONSTRAÇÃO — DADOS FICTÍCIOS' : 'SQDCP · Produção') + '</footer></article>';
@@ -22703,7 +22704,9 @@ const Sqdcp = (() => {
   /* estado mostrado na tela: o do cálculo (ok, crit, parcial, info, sem) + erro de leitura da fonte e carregando */
   const estadoTela = r => r.erroFonte ? 'erro' : r.carregandoFonte ? 'carregando' : r.estado;
   const ROT_TELA = { ok: 'Dentro da meta', crit: 'Fora da meta', parcial: 'Dados parciais', info: 'Sem meta cadastrada', sem: 'Não informado', erro: 'Erro na fonte', carregando: 'Carregando a fonte…' };
-  const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'menor' ? '≤ ' : '≥ ') + fmt(r.meta) + (r.unidade ? ' ' + r.unidade : '');
+  /* QP12 (crítica visual): com o valor 1 a unidade vai ao singular ("1 ocorrência"), sem mexer em número nem em meta */
+const unidadeDe = r => Number(r.valor) === 1 ? ({ 'ocorrências': 'ocorrência', 'notificações': 'notificação', 'dia(s)': 'dia', 'dias': 'dia' }[String(r.unidade || '').trim()] || r.unidade) : r.unidade;
+const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'menor' ? '≤ ' : '≥ ') + fmt(r.meta) + (r.unidade ? ' ' + r.unidade : '');
   const nomeP = () => quadro().p === 'produtividade' ? 'Produtividade' : 'Pessoas';
   const nomeTurno = () => UI.turno ? ((db().shifts || []).find(s => s.id === UI.turno) || {}).name || UI.turno : 'Todos os turnos';
   function cardHtml(key, r, n) {
@@ -22718,7 +22721,7 @@ const Sqdcp = (() => {
       '<div class="sqdcp-card-actions">' + prev + gear + '</div></article>';
     const v = fmt(r.valor);
     return '<article class="sq-vaga sqdcp-card sqdcp-st-' + est + '" data-sq-key="' + key + '" data-sq-estado="' + est + '"><div class="sqdcp-card-top">' + pos + ic + '</div><h4>' + e(r.titulo) + '</h4>' +
-      '<div class="sqdcp-vline"><strong class="sqdcp-card-value sq-v' + (v.length > 10 ? ' sqdcp-v-long' : '') + '">' + e(v) + '</strong><span class="sqdcp-un">' + e(r.valor == null ? '' : r.unidade) + '</span></div>' +
+      '<div class="sqdcp-vline"><strong class="sqdcp-card-value sq-v' + (v.length > 10 ? ' sqdcp-v-long' : '') + '">' + e(v) + '</strong><span class="sqdcp-un">' + e(r.valor == null ? '' : unidadeDe(r)) + '</span></div>' +
       '<div class="sqdcp-meta"><span>' + e(metaTxt(r)) + '</span><span class="sq-tag ' + est + '">' + e(est === r.estado ? rotEstado(r) : ROT_TELA[est]) + '</span></div>' +
       '<small class="sqdcp-nota" title="' + e(r.nota) + '">' + e(r.nota) + '</small>' +
       (est === 'erro' ? '<button type="button" class="btn sqdcp-retry" data-sq-retry="1">' + svg('atual', 15) + ' Tentar novamente</button>' : '') +
@@ -56961,8 +56964,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.6",
-      "sha256": "771522dafe35853ed3a9ce3fbab62cd45688411db828a91a65895299bca9679b",
-      "bytes": 2509467
+      "sha256": "11e54fd393804f244a2e6de71235d0011dc35dd96703b23c2c61ace8e25e3806",
+      "bytes": 2510153
     },
     {
       "id": "perdas",
@@ -57024,7 +57027,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "46da9741614602b327a12266140f9ae6ede7c61883aede02d36642e1d47aa03b",
+  "enginesSha256": "a6c4f859c1b4f16235f1d031433fdc61426ee4290aad010670478cc012500e80",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
