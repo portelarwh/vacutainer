@@ -4809,7 +4809,7 @@ function viewGeral(m){
 function pendCard(P,urg,at,ok,nPag,st){const tot=P.length,pc=(a,b)=>b?(a/b*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%':'—',ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
  const est=urg?'crit':tot?'warn':'ok',frase=urg?'Requer atenção nesta linha.':tot?'Só pendências de atenção.':'Nada pendente em nenhuma página.',wu=tot?urg/tot*100:0,wa=tot?at/tot*100:0;
  return`<section class="vk-card vk-main pd-card" aria-label="Pendências da linha">
-  <header class="pd-h"><span class="pd-ic ${est}" aria-hidden="true">${ic(est==='ok'?'ok':'alerta','xl')}</span><div class="pd-tt"><span class="l">Pendências da linha</span><span class="pd-sub">Somadas de todas as páginas, do cadastro e das versões.</span></div><button type="button" class="b pd-ver" data-pd-todas="1">Ver todas ${ic('seta','sm')}</button></header>
+  <header class="pd-h"><span class="pd-ic ${est}" aria-hidden="true">${ic(est==='ok'?'ok':'alerta','xl')}</span><div class="pd-tt"><span class="l">Pendências da linha</span><span class="pd-sub">Somadas de todas as páginas, do cadastro e das versões. Não inclui as ações de Iniciativas, que ficam em Pendências e ações.</span></div><button type="button" class="b pd-ver" data-pd-todas="1">Ver todas ${ic('seta','sm')}</button></header>
   <div class="pd-b"><div class="pd-tot"><span class="pd-rot">Total de pendências</span><span class="vk-big">${tot}</span>${vacLayout.estado(st[0],st[1])}<span class="pd-fr ${est}">${ic(est==='ok'?'ok':'alerta')}<span>${frase}</span></span></div>
    <div class="pd-r"><div class="pd-qs">
      <div class="pd-q crit"><span class="pd-qi" aria-hidden="true">${ic('alerta','lg')}</span><div><span class="vk-mt"><span>Urgentes</span><b>${urg}</b></span><small>${tot?pc(urg,tot)+' do total':'sem pendências'}</small></div></div>
@@ -8048,12 +8048,16 @@ function viewFila(m){const Q=filaQuem(),I=filaItens(),h=todayISO(),fim=addDays(h
  const G=Fila.agr==='pagina'?modsOrd.filter(id=>!Fila.pag||id===Fila.pag).map(id=>[sysOf(id).nome,L.filter(i=>i.mod===id),L.some(i=>i.mod===id&amp;&amp;i.sev===1)?'crit':'none'])
   :[['Atrasadas',L.filter(i=>i.prazo&amp;&amp;i.prazo<h),'crit'],['Hoje e próximos 7 dias',L.filter(i=>i.prazo&amp;&amp;i.prazo>=h&amp;&amp;i.prazo<=fim),'warn'],['Mais adiante',L.filter(i=>i.prazo&amp;&amp;i.prazo>fim),'none'],['Sem prazo',L.filter(i=>!i.prazo),'none']];
  const maisAc=Fila.seg==='linha'&amp;&amp;acLinha.length>acAtr.length?`<div class="card" style="margin:8px 0"><p class="small" style="margin:0">${Fila.todas?`Mostrando todas as ${acLinha.length} ações abertas de Iniciativas.`:`Ações de Iniciativas: só as ${acAtr.length} atrasadas de ${acLinha.length} abertas.`} <button type="button" class="b sm" id="flTodas">${Fila.todas?'Mostrar só as atrasadas':'Ver todas as ações ('+acLinha.length+')'}</button></p></div>`:'';
+ /* F6 (crítica visual): cada visão diz de que é feito o número da aba, com as mesmas listas que a tela já usa; nada é recalculado */
+ const nP=base.filter(i=>i.tipo!=='acao').length,nA=base.length-nP,pl=(k,s,p)=>k+' '+(k===1?s:p),pend=pl(nP,'pendência','pendências'),aVencer=acLinha.length-acAtr.length;
+ const detNota=Fila.seg==='linha'?(Fila.todas?pend+' das páginas e '+pl(nA,'ação aberta','ações abertas')+' de Iniciativas':pend+' das páginas e '+pl(nA,'ação atrasada','ações atrasadas')+(aVencer>0?'. Das '+acLinha.length+' ações abertas em Iniciativas, '+aVencer+(aVencer===1?' ainda não venceu':' ainda não venceram'):'')):Fila.seg==='sem'?pend+(nA?' das páginas e '+pl(nA,'ação','ações')+' de Iniciativas (todas, vencidas ou não)':' das páginas'):pend+' e '+pl(nA,'ação','ações');
+ const nota=aviso?'':`<p class="small fl-nota" style="margin:var(--sp-8,8px) 0 var(--sp-12,12px)"><b>${{minhas:'Minhas',equipe:'Minha equipe',sem:'Sem responsável',linha:'Linha'}[Fila.seg]||'Minhas'} · ${pl(base.length,'item','itens')}:</b> ${detNota}.</p>`;
  m.innerHTML=`<div class="fl-bar"><span class="seg" id="flSeg">${[['minhas','Minhas'],['equipe','Minha equipe'],['sem','Sem responsável'],['linha','Linha']].map(([k,t])=>`<button data-fs="${k}" class="${Fila.seg===k?'on':''}">${t} (${seg[k].length})</button>`).join('')}</span>
   <span class="seg" id="flAgr" title="Agrupar por">${[['prazo','Por prazo'],['pagina','Por página']].map(([k,t])=>`<button data-fa="${k}" class="${Fila.agr===k?'on':''}">${t}</button>`).join('')}</span>
   <select id="flPag"><option value="">Página: todas</option>${modsOrd.map(x=>`<option value="${esc(x)}"${Fila.pag===x?' selected':''}>${esc(sysOf(x).nome)}</option>`).join('')}</select><span class="sp"></span>
   <button type="button" class="b sm" id="flRel" title="Pendências da linha (PDF, Excel, texto, Outlook ou impressão), para a reunião diária">Relatório da linha</button>
   <span class="small muted">${Q.u?esc(Q.u)+(Q.area?' · área '+esc(Q.area):''):'sem usuário'} · ${MOD.at?'lido às '+new Date(MOD.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'leitura pendente'} ${ib('Pendências e ações','Junta as pendências que as páginas publicam e as ações abertas de Iniciativas. Só leitura: cada item abre na página dona, onde se resolve.\nMinhas = você é responsável ou apoio. Minha equipe = pessoas da mesma área no cadastro de usuários. Sem responsável = itens sem pessoa definida ou com nome sem vínculo inequívoco. Abra o item e informe o ID do cadastro para confirmar. Linha = tudo da linha, de qualquer pessoa (as ações de Iniciativas começam só com as atrasadas).')}</span></div>
-  ${cont}${aviso?`<div class="card"><p>${aviso}</p></div>`:''}${maisAc}
+  ${nota}${cont}${aviso?`<div class="card"><p>${aviso}</p></div>`:''}${maisAc}
   ${!aviso?(G.filter(g=>g[1].length).map(([t,X,c])=>`<h3 class="fl-g">${esc(t)} <span class="pill ${c}">${X.length}</span></h3><div class="fl">${X.sort(ord).map(lin).join('')}</div>`).join('')||'<div class="card"><p class="good">Nada aqui.</p></div>'):''}`;
  $$('#flSeg [data-fs]').forEach(b=>b.onclick=()=>{Fila.seg=b.dataset.fs;App.render()});$$('#flAgr [data-fa]').forEach(b=>b.onclick=()=>{Fila.agr=b.dataset.fa;App.render()});
  $$('#flCont [data-fc]').forEach(b=>b.onclick=()=>{Fila.pag=Fila.pag===b.dataset.fc?'':b.dataset.fc;App.render()});const t=$('#flTodas');if(t)t.onclick=()=>{Fila.todas=!Fila.todas;App.render()};
@@ -56999,14 +57003,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.4",
-      "sha256": "ddc428aeb75da680800c25a8357c9e8260eca766fda98007e781ea9deb2d9f48",
-      "bytes": 1423147
+      "sha256": "2dc836d18c2c9f049e2d46838782c01c9e27eb6e0cb712a1a4b849f75d449fa0",
+      "bytes": 1424313
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "09378a53d318b965d1c118f7456652abbdc60b8bd450dbe4727fee8ea2ba12d4",
+  "enginesSha256": "5d6fd2081101699df716e1b0cc7d82743b5147a44d8a69702bb482b757689042",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58200,7 +58204,7 @@ function App() {
           modules.filter((m) => m.group === group &amp;&amp; moduleAllowed(m.id)).map((m) => /* @__PURE__ */ jsxs("button", { "aria-label": m.name, className: "nav-item " + (route.page === m.id ? "active" : ""), onClick: () => navigate(m.id), children: [
             /* @__PURE__ */ jsx(Icon, { name: m.icon }),
             /* @__PURE__ */ jsx("span", { children: m.name }),
-            m.id === "inic" &amp;&amp; openActions != null &amp;&amp; /* @__PURE__ */ jsx("b", { className: "nav-count", children: openActions }),
+            m.id === "inic" &amp;&amp; openActions != null &amp;&amp; /* @__PURE__ */ jsx("b", { className: "nav-count", title: openActions + (openActions === 1 ? " ação aberta" : " ações abertas") + " em Iniciativas", children: openActions }),
             m.id === "projetos" &amp;&amp; /* @__PURE__ */ jsx("span", { className: "nav-dot", title: "Escopo em defini\xE7\xE3o" })
           ] }, m.id)),
           group === "Sistema" &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
