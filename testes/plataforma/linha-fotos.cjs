@@ -113,7 +113,19 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
     assert.equal(await f.locator('#l3FotoModal [data-ftirar]').count(), 0, 'na Visão não há "Tirar do mapa"');
     await f.evaluate(() => document.querySelector('#l3FotoModal [data-fx]').click());
     console.log('ok Visão da linha: só as fotos colocadas, sem arrastar nem tirar do mapa, com o atalho para Configuração › Fotos');
+    // Modo Pinos (3.2.12): seletor também na Visão; sem miniatura no mapa, pino que abre a foto; escolha lembrada; arrasto troca a foto por mira
+    const modo = await f.evaluate(async () => { const r = {}; document.querySelector('[data-fmodo="pinos"]').click();
+      r.pino = document.querySelectorAll('.l3-ft.pino').length; r.mini = document.querySelectorAll('.l3-ft.mini').length; r.ls = localStorage.getItem('vac.linha.fotosModo');
+      document.querySelector('[data-foto]').click(); r.abre = !!document.querySelector('#l3FotoModal'); document.querySelector('#l3FotoModal [data-fx]').click();
+      document.querySelector('[data-fmodo="fotos"]').click(); r.volta = document.querySelectorAll('.l3-ft.mini').length; return r; });
+    assert.ok(modo.pino > 0 && modo.mini === 0 && modo.ls === 'pinos' && modo.abre && modo.volta > 0, 'seletor Fotos | Pinos: ' + JSON.stringify(modo));
+    console.log('ok seletor Fotos | Pinos também na Visão da linha: pino abre a foto, escolha lembrada, volta às miniaturas');
     await f.evaluate(() => { App.tab = 'config'; render(); });
+    const mira = await f.evaluate(() => { const b = document.querySelector('[data-foto]'), r = b.getBoundingClientRect(), o = { clientX: r.left + 5, clientY: r.top + 5, pointerId: 1, bubbles: true };
+      b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: o.clientX + 40 }));
+      const r1 = { arr: b.classList.contains('arr'), cv: document.querySelector('#cv').classList.contains('l3-arrastando') }; b.onpointermove = b.onpointerup = null; document.querySelector('#cv').classList.remove('l3-arrastando'); render(); return r1; });
+    assert.ok(mira.arr && mira.cv, 'ao arrastar o pino a foto sai e fica a mira');
+    console.log('ok ao arrastar o pino no mapa a foto sai de cena e fica a mira');
 
     // Botão direito num local vazio da planta (Configuração): grupos e "Colocar foto aqui" → clicar na foto do banco a coloca no local
     const alvo = await f.evaluate(async () => { App.cfFotos = false; render(); const cv = document.querySelector('#cv'), r = cv.getBoundingClientRect();
