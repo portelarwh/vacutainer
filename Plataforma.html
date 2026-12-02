@@ -16561,13 +16561,15 @@ App.views.plan = {
     const R = Engine.monthPlanResult(d, plan, U.today());
     const unit = unitLbl(), S = st.semaphore;
     const semPace = Engine.sem(R.pace, S), semProj = Engine.sem(R.projAttain, S);
+    /* QP5 (crítica visual): nos primeiros dias do mês o ritmo e a projeção ainda não dizem nada (ex.: 2.700% no dia 1); a tela mostra "—" com a nota, sem mudar a fórmula */
+    const cedo = R.elapsed < 3;
     const lastV = plan.versions[plan.versions.length - 1];
     h += `<div class="kpis k3">
       ${kpi('Plano do mês', fq(R.PL.total), unit, plan.versions.length > 1 ? `inicial ${fq(R.P0.total)} · revisão ${fqs(R.revised)} (v${lastV.n})` : 'plano inicial')}
       ${kpi('Realizado no mês', fq(R.real), unit, `${U.pct(R.mtd, 1)} do plano${R.vsFirst != null ? ` · vs plano inicial ${fqs(R.vsFirst)}` : ''}`)}
-      ${kpi('Ritmo do plano', U.pct(R.pace, 1), '', R.saldo == null ? 'sem dias decorridos' : semB(semPace, `saldo ${fqs(Math.round(R.saldo / UNIT()) * UNIT())} ${unit}`))}
+      ${kpi('Ritmo do plano', cedo ? '—' : U.pct(R.pace, 1), '', cedo ? 'ritmo disponível a partir de 3 dias decorridos' : R.saldo == null ? 'sem dias decorridos' : semB(semPace, `saldo ${fqs(Math.round(R.saldo / UNIT()) * UNIT())} ${unit}`))}
       ${kpi('Necessidade por dia', R.needRem == null ? '—' : fq(R.needRem, 0), R.needRem == null ? '' : unit, `no restante · plano previa ${fq(R.need, 0)}/dia${R.avgDay != null ? ` · média ${fq(R.avgDay, 0)}` : ''}`)}
-      ${kpi('Projeção do mês', fq(R.projection, 0), R.projection == null ? '' : unit, R.projAttain == null ? 'sem dias decorridos' : semB(semProj, `${U.pct(R.projAttain, 1)} do plano`) + (R.remaining > 0 ? ` <span class="muted">· média dos últimos ${R.recentDays} dias</span>` : ''))}
+      ${kpi('Projeção do mês', cedo ? '—' : fq(R.projection, 0), cedo || R.projection == null ? '' : unit, cedo ? 'projeção disponível a partir de 3 dias decorridos' : R.projAttain == null ? 'sem dias decorridos' : semB(semProj, `${U.pct(R.projAttain, 1)} do plano`) + (R.remaining > 0 ? ` <span class="muted">· média dos últimos ${R.recentDays} dias</span>` : ''))}
       ${kpi('Dias', `${R.elapsed}/${R.nAvail}`, '', `${R.remaining} restante(s)${R.cal.excCount ? ` · ${R.cal.excCount} exceção(ões) importada(s)` : plan.exc.length ? ` · ${plan.exc.length} sem produção prevista` : ''}`)}</div>`;
     const x = R.series.map(s => String(+s.date.slice(8))), xf = R.series.map(s => U.brDate(s.date) + ' ' + U.WD[U.weekday(s.date)]);
     const card = (t, q, body, span) => `<section class="card" ${span ? 'style="grid-column:1/-1"' : ''}><header><h3>${t}</h3></header><p class="q">${q}</p>${body}</section>`;
@@ -56977,8 +56979,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "f7fcd900858280c9c375dbd0484f82789dec19b6bb45ff171eb4b80362b28512",
-      "bytes": 2510900
+      "sha256": "0f0e02def59d38f7fb8b4caad40f0be95fc891279c13497fb468aa5811f4b8ac",
+      "bytes": 2511275
     },
     {
       "id": "perdas",
@@ -57040,7 +57042,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "56d2992bc2bb4db74fdd02d697fcb4c7d5e1863c5a6f29a9074503ceea8a7627",
+  "enginesSha256": "317c1d6573f86612a051ed99135a5958adffb26f2f1f77333f9a18de1e4084f3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
