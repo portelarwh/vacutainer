@@ -10,7 +10,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage(), erros = [];
       p.on('pageerror', e => erros.push(e.message)); await p.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));
-      await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/equip');
+      await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/equip?rota=%23aba%3Dequip');
       const fr = p.locator('iframe[title="Módulo Equipamentos"]'), f = await (await fr.elementHandle({ timeout: 60000 })).contentFrame();
       await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await f.waitForSelector('[data-eq]');
       // com a ficha à vista (1º da lista em tela larga), o clique não rola

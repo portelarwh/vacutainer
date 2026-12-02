@@ -43,6 +43,12 @@ const D = '2031-03-10', D2 = '2031-03-11';   // segunda e terça, sem nada lanç
         return { t: m.t, total: m.total, soma: m.soma, util: m.util, cont, n: S.length, estados: S.map(s => s.state + ':' + Math.round(s.b - s.a)), semH: m.semHorario.length, oc: m.nOcorr, maior: m.maiorPerda && m.maiorPerda.m.id, m0: db().machines.filter(x => x.role !== 'oee')[0].id, m1: db().machines.filter(x => x.role !== 'oee')[1].id, maq }; }, D);
       ok(r.total === 480 && r.t.prod === 395 && r.t.parada === 25 && r.t.bloq === 40 && r.t.ociosa === 20, `CA-03/CA-04: turno de 480 min = 395 Produzindo + 25 Parada + 40 Bloqueada + 20 Ociosa ${JSON.stringify(r.t)}`);
       ok(Math.abs(r.soma - r.total) < 1e-9 && Math.abs(r.util - 395 / 480) < 1e-9, 'CA-18: a soma dos quatro estados é exatamente o período; % de produção útil = Produzindo ÷ total');
+      /* EST-EQ: o export da Produção traz o tempo por estado de cada equipamento (só turno produtivo, só dias lançados) */
+      const ee = await p.evaluate(D => { const J = Timeline.janelas(db(), 'line_vac', D, D).todas[0], x = Exports.build(db(), '2031-03-12', J.b + 600).estadosEquipamento; return x && { dias: x.dias, itens: x.itens }; }, D);
+      const q0 = ee && ee.itens.filter(i => i.dia === D);
+      ok(ee && ee.dias === 14 && q0.length > 0 && q0.every(i => Math.abs(i.prodMin + i.paradaMin + i.bloqMin + i.ociosaMin - 480) < 0.2), 'EST-EQ: por equipamento, produzindo + parada + bloqueada + ociosa = 480 min do turno produtivo');
+      ok(q0 && q0.some(i => i.paradaMin === 25 && i.prodMin === 455) && q0.some(i => i.bloqMin === 40 && i.prodMin === 440), 'EST-EQ: parada de 25 min e bloqueada de 40 min caem no equipamento certo');
+      ok(ee && ee.itens.every(i => i.dia === D), 'EST-EQ: dia sem lançamento não aparece (ausência, não zero)');
       ok(r.cont && r.n === 7, `CA-11/CA-12: trechos contínuos, sem buraco e sem sobreposição (${r.estados.join(' ')})`);
       ok(r.semH === 1, 'parada lançada só com a duração é avisada (não cabe na linha do tempo e não some em silêncio)');
       const a = r.maq.find(x => x.id === r.m0), c = r.maq.find(x => x.id === r.m1), o = r.maq.find(x => x.id !== r.m0 && x.id !== r.m1);

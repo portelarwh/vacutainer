@@ -27,6 +27,21 @@ O carregador monta os documentos a partir dos blocos do próprio HTML. As adapta
 
 Essas proteções são controles do aplicativo, sem substituir permissões de arquivo da rede. Não constituem comprovação de concorrência segura em SMB: essa homologação continua obrigatória antes do corte.
 
+## EST-EQ · ITP e utilização por equipamento · Produção 3.1.13, Equipamentos 3.1.0, Linha 360° 3.4.0, plataforma 3.2.13 (02/12/2026)
+
+Pedido do responsável (autorização expressa; nenhuma fórmula de OEE, interpretação de turnos nem classificação de paradas muda).
+
+- **Export novo e aditivo da Produção** (`exportsVersion` continua 1): `estadosEquipamento = { dias: 14, itens: [{dia, equipamento, prodMin, paradaMin, bloqMin, ociosaMin, limitouMin}] }`.
+  Vem da Timeline Operacional (`Timeline.modelo`), por equipamento (código do cadastro) e dia de produção. Conta só o tempo **dentro dos turnos produtivos** e **já decorrido**, de dias com lançamento
+  (dia sem lançamento é ausência, não zero; turno que cruza a meia-noite fica no dia em que começa). `limitouMin` = minutos em que as outras máquinas ficaram bloqueadas ou ociosas durante paradas deste equipamento.
+  Erro na Timeline não impede a gravação: o campo sai `null`. Quem lê trata ausência como "sem dados".
+- **Definições (validadas pelo responsável):** **ITP** = produzindo ÷ (produzindo + parada); **Utilização** = produzindo ÷ tempo total (bloqueada e ociosa dentro do total, fora do ITP).
+  Ociosa por "sem ordem" não conta como perda da máquina; bloqueada e ociosa são perda de fora. **Gargalo** = menor ITP entre os equipamentos com tempo ativo (produzindo + parada) ≥ 50% do total, pelo dia inteiro.
+  **Mais limitante** = maior `limitouMin` somado. **Perdendo tempo por espera** = ITP ≥ 92% e utilização < 90%. **Saúde:** crítica com ITP < 85%; atenção com ITP < 92%, OS ou ação atrasada, ou 5 paradas ou mais no período.
+  Ponto da Linha 360° com vários equipamentos: soma os minutos e só então divide (nunca média simples de taxas).
+- **Leitores:** Equipamentos (aba **Quadro de saúde**, inicial) e Linha 360° (camadas **ITP**, **Utilização** e **Estado**, cartão ao clicar no ponto, `#camada=itp|util|est`). Só leitura dos exports; Equipamentos passou a ler `oee-vacutainer-base.json`.
+- Testes: `testes/ttimeline.js` (EST-EQ), `testes/plataforma/linha-estados.cjs`, `testes/plataforma/equip-saude.cjs`.
+
 ## CIL-01 · Limpeza e organização em 3 níveis · Linha 360° 3.1.0, plataforma 3.2.4 (02/12/2026); 3.3.0, plataforma 3.2.9 (02/12/2026)
 
 Pedido do responsável (autorização expressa para o bloco aditivo novo; fórmulas, OEE, classificação de paradas e estruturas existentes não mudam).

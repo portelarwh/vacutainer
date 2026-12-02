@@ -46,7 +46,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       await p.locator('.module-tabs button[data-tab-id="config"]').click(); await p.waitForTimeout(1500);
       const fs = await f.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.kv .v')).fontSize)); assert.ok(fs <= 18, 'dados da base em texto normal (' + fs + ' px)');
       await p.locator('.module-tabs button[data-tab-id="equip"]').click(); await p.waitForTimeout(2000);
-      assert.equal(await p.evaluate(() => location.hash), '#/equip', 'aba Equipamentos da Produção abre a página Equipamentos');
+      assert.match(await p.evaluate(() => location.hash), /^#\/equip(\?|$)/, 'aba Equipamentos da Produção abre a página Equipamentos');
       await p.goBack(); await p.waitForTimeout(800); assert.match(await p.evaluate(() => location.hash), /^#\/oee/, 'Voltar retorna à Produção');
       console.log('ok Produção: Ordens em uma faixa, Configurações em texto normal, Equipamentos'); await p.close(); }
     // 3. Agora na linha: previsão do catálogo
