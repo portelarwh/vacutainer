@@ -1,4 +1,4 @@
-// Plataforma 3.2.4 (Linha 360° 3.1.0) · CIL-01: Limpeza e organização em 3 níveis (TPM/CIL + GMP), aba "cil" da Linha 360°.
+// Plataforma 3.2.5 (Linha 360° 3.1.0) · CIL-01: Limpeza e organização em 3 níveis (TPM/CIL + GMP), aba "cil" da Linha 360°.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova:
 //  1. o catálogo semeado de docs/checklist-3-niveis/itens.json é cumulativo e soma 125 / 240 / 420 min (19 / 32 / 41 itens);
 //  2. a operação {k:'cil'} é idempotente (reaplicada sobre a base, não duplica nem muda o resultado; itens da execução mesclam por item);
