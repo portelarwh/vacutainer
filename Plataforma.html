@@ -17559,9 +17559,13 @@ const Srv = (() => {
   // aplica o que o usuário marcou na revisão do dia
   async function applyDay(day, sel) {
     const out = { goods: 0, cats: 0, events: 0, errors: [] };
-    if (sel.goods.length) Store.mutate((d, audit) => {
+    /* valor digitado em "Rever lançamento" (manual) segue o caminho da edição manual (Actions.setIv: limite de capacidade e auditoria de hora a hora);
+       só o valor que o servidor sugeriu entra como "servidor (confirmado)" */
+    const manuais = sel.goods.filter(g => g.manual), doServidor = sel.goods.filter(g => !g.manual);
+    for (const g of manuais) { try { Actions.setIv(day.id, g.ivId, 'good', g.good); out.goods++; } catch (e) { out.errors.push(`Produção de ${U.range(g.start, g.end)}: ${e.message}`); } }
+    if (doServidor.length) Store.mutate((d, audit) => {
       const dd = d.productionDays.find(x => x.id === day.id);
-      for (const g of sel.goods) {
+      for (const g of doServidor) {
         const ps = dd.shifts.find(p => p.intervals.some(i => i.id === g.ivId)), iv = ps.intervals.find(i => i.id === g.ivId);
         if (dd.status === 'fechado' || ps.status === 'fechado') throw new Error('O dia ou o turno está fechado. Reabra para aplicar.');
         if (ps.lancamento &amp;&amp; ps.lancamento.modo === 'total') { out.errors.push(`${ps.snap.name}: lançado pelo total; troque pelo hora a hora antes de aplicar a produção do servidor.`); continue; }
@@ -17748,7 +17752,7 @@ const SrvUI = (() => {
     const tot = k => U.sum(S.lots.filter(x => x.kind === k), x => x.n);
     const pend = S.lots.filter(x => x.kind === 'pendente');
     const chg = S.events.filter(e => e.type === 'catalogo' || e.type === 'lote');
-    return `<section class="card section" id="srvCard"><header><h3>Servidor (MES)</h3><span class="small muted">${boxes(tot('normal'))} = ${fq(tot('normal') * q)} ${esc(unitLbl())}${tot('retrabalho') ? ` · retrabalho ${boxes(tot('retrabalho'))}` : ''}${tot('pendente') ? ` · a confirmar ${boxes(tot('pendente'))}` : ''} · ${chg.length} troca(s)</span>${ib('serverData')}<span class="spacer"></span>${P.goods.length + P.cats.length + P.evs.length ? `<button class="btn sm primary" id="srvRev">Revisar sugestões (${P.goods.length + P.cats.length + P.evs.length})</button>` : '<span class="small muted">lançamento confere com o servidor</span>'}</header>
+    return `<section class="card section" id="srvCard"><header><h3>Servidor (MES)</h3><span class="small muted">${boxes(tot('normal'))} = ${fq(tot('normal') * q)} ${esc(unitLbl())}${tot('retrabalho') ? ` · retrabalho ${boxes(tot('retrabalho'))}` : ''}${tot('pendente') ? ` · a confirmar ${boxes(tot('pendente'))}` : ''} · ${chg.length} troca(s)</span>${ib('serverData')}<span class="spacer"></span>${P.goods.length + P.cats.length + P.evs.length ? `<button class="btn sm primary" id="srvRev">Revisar sugestões (${P.goods.length + P.cats.length + P.evs.length})</button>` : '<span class="small muted">lançamento confere com o servidor</span><button class="btn sm" id="srvRev" data-todas="1">Rever lançamento</button>'}</header>
       ${pend.length ? `<div class="banner warn"><p><b>${pend.length === 1 ? 'Um lote rodou' : pend.length + ' lotes rodaram'} sem ordem no plano:</b> ${pend.map(x => `${esc(x.lot)} (${esc(x.cat)}, ${boxes(x.n)})`).join(', ')}. É retrabalho? Confirme para as caixas entrarem certo na sugestão. <button type="button" class="btn xs" id="srvCls">Confirmar lotes</button></p></div>` : ''}
       ${timeline(S)}
       <div class="srv-lots"><span class="small muted">Lotes do dia ${ib('serverRework')}</span>${S.lots.map(x => { const rw = x.kind === 'retrabalho', has = (day.events || []).some(e => !e.deleted &amp;&amp; e.srvRework === x.lot); const nt = (((db().server || {}).lotNotes || {})[x.lot] || {}).text; return `<label class="srv-lot${rw ? ' rw' : ''}" title="${esc(nt || '')}">${pill(x.cat)} <span class="mono">${esc(x.lot)}</span> <span class="small muted">${boxes(x.n)}</span> <input type="checkbox" data-rw="${esc(x.lot)}" ${rw ? 'checked' : ''} ${day.status === 'fechado' ? 'disabled' : ''}> <span class="small">retrabalho</span>${rw &amp;&amp; !has ? ` <button type="button" class="btn xs warnb" data-rwapply="${esc(x.lot)}" title="O lote está marcado como retrabalho, mas o tempo ainda não foi descontado neste dia">descontar o tempo</button>` : ''}${rw &amp;&amp; has ? ' <span class="small muted">fora do OEE</span>' : ''}${nt ? ` <span class="small muted">· ${esc(nt.slice(0, 40))}</span>` : ''}</label>`; }).join('')}<button type="button" class="btn xs ghost" data-route="lots">Histórico de lotes ›</button></div></section>`;
@@ -17785,9 +17789,12 @@ const SrvUI = (() => {
         el.querySelector('#clsOk').onclick = () => run(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Lotes confirmados.');
       });
   }
-  function reviewModal(day0) {
+  /* todas=true ("Rever lançamento", depois de Dados conferidos): lista todas as horas com produção ou valor lançado, não só as pendentes,
+     para voltar e corrigir o que já foi aplicado. As horas que já conferem vêm desmarcadas; nada é gravado sem confirmar. */
+  function reviewModal(day0, todas) {
     const day = db().productionDays.find(x => x.id === day0.id) || day0;
     const res = Engine.computeDay(db(), day), S = sug(day, res), P = pendingRows(S), lk = day.status === 'fechado';
+    if (todas) P.goods = S.ivs.filter(x => !x.off &amp;&amp; !x.total &amp;&amp; (x.lots.length || x.cur != null));
     const shiftLocked = ivId => { const ps = day.shifts.find(p => p.intervals.some(i => i.id === ivId)); return lk || (ps &amp;&amp; ps.status === 'fechado'); };
     const codes = db().downtimeCodes.filter(c => c.active !== false &amp;&amp; !c.deleted);
     const codeSel = (i, id) => `<select data-evc="${i}" aria-label="Tipo da parada"><option value="">— escolha o tipo —</option>${tipoParadaOpts(codes, id)}</select>`;
@@ -17797,18 +17804,27 @@ const SrvUI = (() => {
       return `<div class="banner warn"><p><b>${esc(ps.snap.name)}: existem dados apontados de produção.</b> O turno foi lançado pelo total (${fq(sr ? sr.agg.good : 0)} ${esc(unitLbl())}) e o servidor tem ${U.fmt(cx)} caixa(s) normais dele, hora a hora. Para aceitar o servidor, troque o total pelo hora a hora: as horas abrem com as sugestões marcadas para você conferir. ${trava ? '<b class="ferr">Turno ou dia fechado: reabra para trocar.</b>' : `<button type="button" class="btn xs primary" data-ttsrv="${ps.id}">Trocar o total pelo hora a hora do servidor</button>`}</p></div>`; }).join('');
     modal(`Sugestões do servidor · ${U.brDate(day.date)}`, `<p class="small">Marque o que deve entrar no lançamento. Nada é gravado sem você confirmar. ${lk ? '<b class="ferr">O dia está fechado: reabra para aplicar.</b>' : ''}</p>${totaisHtml}
       <h4 class="section">Produção boa por intervalo <span class="small muted">(caixas × ${U.fmt(S.qty)} peças; só lotes normais)</span></h4>
-      ${P.goods.length ? `<div class="tw" style="max-height:30vh"><table data-nosort="1"><thead><tr><th><input type="checkbox" id="gAll" aria-label="Marcar todos"></th><th>Intervalo</th><th class="n">Lançado</th><th class="n">Servidor</th><th class="n">Diferença</th><th>Lotes (caixas)</th></tr></thead><tbody>${P.goods.map((x, i) => `<tr><td><input type="checkbox" data-g="${i}" ${x.cur == null &amp;&amp; !shiftLocked(x.ivId) ? 'checked' : ''} ${shiftLocked(x.ivId) ? 'disabled' : ''}></td><td class="mono">${U.range(x.start, x.end)}</td><td class="n">${x.cur == null ? '<span class="muted">vazio</span>' : fq(x.cur)}</td><td class="n"><b>${fq(x.sug)}</b></td><td class="n">${x.cur == null ? '' : `<span class="${x.sug < x.cur ? 'delta-down' : 'delta-up'}">${fqs(x.sug - x.cur)}</span>`}</td><td class="small">${lotTxt(x)}${x.n.pendente ? ' <b class="ferr">· lote a confirmar</b>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Horas já lançadas com valor diferente vêm desmarcadas: marque só se o servidor estiver certo.</p>` : P.totais.length ? '<p class="small muted">Turno lançado pelo total fica de fora até a troca acima; os demais conferem com o servidor.</p>' : '<p class="small muted">A produção lançada confere com o servidor.</p>'}${P.corte.length ? `<p class="small muted">${P.corte.length} hora(s) com diferença compensada na hora vizinha (linha de corte: ${P.corte.map(x => `${U.range(x.start, x.end)} ${fqs(x.diff)}`).join(', ')}). Não precisam de ajuste.</p>` : ''}
+      ${P.goods.length ? `<div class="tw" style="max-height:30vh"><table data-nosort="1"><thead><tr><th><input type="checkbox" id="gAll" aria-label="Marcar todos"></th><th>Intervalo</th><th class="n">Lançado</th><th class="n">Servidor</th><th class="n">Diferença</th><th>Lotes (caixas)</th></tr></thead><tbody>${P.goods.map((x, i) => `<tr><td><input type="checkbox" data-g="${i}" ${x.cur == null &amp;&amp; !shiftLocked(x.ivId) ? 'checked' : ''} ${shiftLocked(x.ivId) ? 'disabled' : ''}></td><td class="mono">${U.range(x.start, x.end)}</td><td class="n">${todas ? `<input type="number" min="0" step="any" data-gv="${i}" data-orig="${x.cur == null ? '' : x.cur / DISP()}" value="${x.cur == null ? '' : x.cur / DISP()}" ${shiftLocked(x.ivId) ? 'disabled' : ''} style="width:7em;text-align:right" aria-label="Produção lançada de ${U.range(x.start, x.end)}">` : x.cur == null ? '<span class="muted">vazio</span>' : fq(x.cur)}</td><td class="n"><b>${fq(x.sug)}</b></td><td class="n">${x.cur == null ? '' : `<span class="${x.sug < x.cur ? 'delta-down' : 'delta-up'}">${fqs(x.sug - x.cur)}</span>`}</td><td class="small">${lotTxt(x)}${x.n.pendente ? ' <b class="ferr">· lote a confirmar</b>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Horas já lançadas com valor diferente vêm desmarcadas: marque só se o servidor estiver certo.</p>` : P.totais.length ? '<p class="small muted">Turno lançado pelo total fica de fora até a troca acima; os demais conferem com o servidor.</p>' : '<p class="small muted">A produção lançada confere com o servidor.</p>'}${P.corte.length ? `<p class="small muted">${P.corte.length} hora(s) com diferença compensada na hora vizinha (linha de corte: ${P.corte.map(x => `${U.range(x.start, x.end)} ${fqs(x.diff)}`).join(', ')}). Não precisam de ajuste.</p>` : ''}
       ${P.cats.length ? `<h4 class="section">Catálogo</h4><div class="tw"><table data-nosort="1"><thead><tr><th></th><th>A partir de</th><th>Lançado</th><th>Servidor</th></tr></thead><tbody>${P.cats.map((x, i) => `<tr><td><input type="checkbox" data-c="${i}" ${shiftLocked(x.ivId) ? 'disabled' : 'checked'}></td><td class="mono">${U.range(x.start, x.end)}</td><td>${x.catCur ? catPill(x.catCur) : '—'}</td><td>${catPill(x.catSug)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <h4 class="section">Paradas</h4>
       ${allEv.length ? `<div class="tw" style="max-height:34vh"><table data-nosort="1"><thead><tr><th></th><th>Horário</th><th class="n">Min</th><th>O quê</th><th>Tipo da parada</th><th>Detalhe</th></tr></thead><tbody>${allEv.map((e, i) => { const dup = e.dup &amp;&amp; day.events.find(x => x.id === e.dup); const dc = dup &amp;&amp; db().downtimeCodes.find(c => c.id === dup.codeId); return `<tr class="${dup ? 'muted' : ''}"><td><input type="checkbox" data-e="${i}" ${dup || lk ? 'disabled' : (e.type === 'catalogo' || e.type === 'lote') &amp;&amp; !e.long ? 'checked' : ''}></td><td class="mono">${U.range(e.start, e.end)}</td><td class="n">${U.fmt(e.end - e.start)}</td><td>${{ catalogo: 'Troca de catálogo', lote: 'Troca de lote', parada: 'Sem caixa', retrabalho: 'Retrabalho' }[e.type]}${e.long ? ' <span class="pill warn" title="Passa do limite de setup: provavelmente inclui parada longa. Ajuste o horário depois de lançar.">inclui parada longa?</span>' : ''}</td><td>${dup ? `já lançado: ${esc(dc ? dc.code : '')}` : codeSel(i, e.codeId)}</td><td class="small wrap">${esc(e.note)}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Trocas vêm marcadas com Troca de catálogo/lote. Paradas sem caixa e retrabalho vêm desmarcadas: escolha o tipo e marque as que quer lançar. Depois de lançadas, as paradas editam normalmente no Hora a hora.</p>` : '<p class="small muted">Sem paradas sugeridas.</p>'}`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rvGo" ${lk ? 'disabled' : ''}>Aplicar selecionados</button>`, (el, close) => {
-        const ga = el.querySelector('#gAll'); if (ga) ga.onchange = () => el.querySelectorAll('[data-g]:not(:disabled)').forEach(c => c.checked = ga.checked);
+        /* Rever lançamento: o campo "Lançado" é editável; marcar a linha preenche com o valor do servidor, e só o que mudou é gravado */
+        const setG = (c, on) => { const inp = el.querySelector(`[data-gv="${c.dataset.g}"]`); if (!inp || inp.disabled) return; const x = P.goods[+c.dataset.g]; inp.value = on ? x.sug / DISP() : inp.dataset.orig; };
+        const ga = el.querySelector('#gAll'); if (ga) ga.onchange = () => el.querySelectorAll('[data-g]:not(:disabled)').forEach(c => { c.checked = ga.checked; if (todas) setG(c, c.checked); });
+        if (todas) { el.querySelectorAll('[data-g]').forEach(c => { c.checked = false; c.onchange = () => setG(c, c.checked); }); }
         el.querySelectorAll('[data-ttsrv]').forEach(b => b.onclick = () => confirmDlg('Trocar o total pelo hora a hora do servidor?', 'O total informado deste turno é apagado e as horas voltam a abrir. Em seguida as sugestões do servidor aparecem marcadas para você conferir e aplicar. Paradas, scrap, segurança e qualidade não mudam.', 'Trocar e conferir', true).then(async ok => { if (!ok) return; const r = await run(() => Actions.voltarHoraAHora(day.id, b.dataset.ttsrv, true)); if (!r) return; close(); reviewModal(day); }));
         if (typeof vacFiltroSelect === 'function') el.querySelectorAll('[data-evc]').forEach(s => vacFiltroSelect(s, { placeholder: 'Buscar o tipo (ex.: setup)' }));   /* 2.6.18 · PAR-CAT */
         el.querySelectorAll('[data-evc]').forEach(s => s.onchange = () => { const c = el.querySelector(`[data-e="${s.dataset.evc}"]`); if (c &amp;&amp; !c.disabled &amp;&amp; s.value) c.checked = true; });
         const go = el.querySelector('#rvGo'); if (go) go.onclick = async () => {
           const sel = { goods: [], cats: [], events: [] };
-          el.querySelectorAll('[data-g]:checked').forEach(c => { const x = P.goods[+c.dataset.g]; sel.goods.push({ ivId: x.ivId, good: x.sug }); });
+          if (todas) {
+            for (const inp of el.querySelectorAll('[data-gv]:not(:disabled)')) {
+              if (inp.value === inp.dataset.orig) continue; const x = P.goods[+inp.dataset.gv], v = parseFloat(String(inp.value).replace(',', '.'));
+              if (inp.value === '' || !isFinite(v) || v < 0) { toast(`Valor inválido em ${U.range(x.start, x.end)}.`, true); return; }
+              { const good = Math.round(v * DISP()); sel.goods.push({ ivId: x.ivId, good, manual: good !== x.sug, start: x.start, end: x.end }); }
+            }
+          } else el.querySelectorAll('[data-g]:checked').forEach(c => { const x = P.goods[+c.dataset.g]; sel.goods.push({ ivId: x.ivId, good: x.sug }); });
           el.querySelectorAll('[data-c]:checked').forEach(c => { const x = P.cats[+c.dataset.c]; sel.cats.push({ ivId: x.ivId, catalogId: x.catSug, start: x.start, end: x.end }); });
           for (const c of el.querySelectorAll('[data-e]:checked')) { const i = +c.dataset.e, e = allEv[i], code = el.querySelector(`[data-evc="${i}"]`).value; if (!code) { toast(`Escolha o tipo da parada de ${U.range(e.start, e.end)}.`, true); return; } sel.events.push({ codeId: code, start: e.start, end: e.end, prevCatalogId: e.prevCatalogId || null, nextCatalogId: e.nextCatalogId || null, note: e.note }); }
           if (!sel.goods.length &amp;&amp; !sel.cats.length &amp;&amp; !sel.events.length) { toast('Marque ao menos uma sugestão.', true); return; }
@@ -17819,7 +17835,7 @@ const SrvUI = (() => {
       }, { wide: true });
   }
   function bindDay(root, day) {
-    const b = root.querySelector('#srvRev'); if (b) b.onclick = () => reviewModal(day);
+    const b = root.querySelector('#srvRev'); if (b) b.onclick = () => reviewModal(day, b.dataset.todas === '1');
     root.querySelectorAll('[data-rw]').forEach(c => c.onchange = () => reworkModal(day, c.dataset.rw, c.checked));
     root.querySelectorAll('[data-rwapply]').forEach(b => b.onclick = () => reworkModal(day, b.dataset.rwapply, true));
     const c = root.querySelector('#srvCls'); if (c) c.onclick = () => { const res = Engine.computeDay(db(), day); classifyModal(sug(day, res).lots.filter(x => x.kind === 'pendente')); };
@@ -20934,7 +20950,7 @@ tr.aj-alvo{outline:0!important}tr.aj-alvo>td{background:var(--accent-soft)!impor
       return `<button type="button" class="lc-ev ${e.type}" style="left:${pct((e.start + e.end) / 2)}%" aria-label="${esc(`${t} ${hm(c.first) || U.hhmm(e.start)}: ${c.fromCat || ''} lote ${c.fromLot || ''} para ${c.toCat || ''} lote ${c.toLot || ''}`)}"><i></i><span class="lc-tip"><b>${t} · ${hm(c.first) || U.hhmm(e.start)}</b><br>Catálogo: ${esc(c.fromCat || '?')} → ${esc(c.toCat || '?')}<br>Lote: ${esc(c.fromLot || '?')} → ${esc(c.toLot || '?')}<br>Última caixa ${hm(c.last)} · 1ª caixa ${hm(c.first)} (${U.fmt(e.end - e.start)} min)</span></button>`; }).join('');
     const gaps = S.events.filter(e => e.type === 'parada').map(e => `<div class="lc-gap" style="left:${pct(e.start)}%;width:${Math.max(0.3, pct(e.end) - pct(e.start))}%" title="${esc(`${U.range(e.start, e.end)} · ${e.note}`)}"></div>`).join('');
     const valid = n ? `<div class="lc-k warn"><span class="ki">${ic('alert', 18)}</span><div><div class="kl">Validação</div><div class="kv">${n} sugest${n === 1 ? 'ão' : 'ões'} para revisar</div></div><button class="btn primary" id="srvRev">Revisar</button></div>`
-      : `<div class="lc-k ok"><span class="ki">${ic('check', 18)}</span><div><div class="kl">Validação</div><div class="kv">Dados conferidos</div><div class="kl">Lançamento confere com o servidor</div></div></div>`;
+      : `<div class="lc-k ok"><span class="ki">${ic('check', 18)}</span><div><div class="kl">Validação</div><div class="kv">Dados conferidos</div><div class="kl">Lançamento confere com o servidor</div></div><button class="btn" id="srvRev" data-todas="1" title="Voltar à tela de revisão para conferir ou corrigir o que foi lançado">Rever lançamento</button></div>`;
     const lotes = S.lots.map(x => { const rw = x.kind === 'retrabalho', has = (day.events || []).some(e => !e.deleted &amp;&amp; e.srvRework === x.lot), nt = (((db().server || {}).lotNotes || {})[x.lot] || {}).text, c = catBy(x.cat);
       return `<div class="lc-lot${rw ? ' rw' : ''}"><div class="tags">${c ? catPill(c.id) : `<span class="catpill" style="--cc:#768290">${esc(x.cat)}</span>`}${x.kind === 'pendente' ? '<span class="lc-tag" style="background:var(--l-warn-soft);color:var(--l-warn-ink)">a confirmar</span>' : ''}</div>
         ${c &amp;&amp; c.name ? `<div class="small muted" style="overflow-wrap:anywhere">${esc(c.name)}</div>` : ''}<div class="lt">Lote <span class="mono">${esc(x.lot)}</span></div><div class="cx">${cx(x.n)}</div>${x.fora ? `<div class="small muted" title="Caixas fora do horário dos turnos que contam neste dia (OEE reportado)">${cx(x.fora)} fora do turno</div>` : ''}
@@ -57918,8 +57934,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.10",
-      "sha256": "13e545e068575972544bf5b7ae4c0ac56b6f0001adde1b05433231b920e5aa67",
-      "bytes": 2529982
+      "sha256": "1ca270d2cbc36edc6f98f9dd1f8441feeb02ea7c77d616fe27f90e00b29eb98b",
+      "bytes": 2532535
     },
     {
       "id": "perdas",
@@ -57981,7 +57997,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "85666fdcaa7bc51b7187c60d9fb6c3e186dfc460b6d82e786a9a777db034c292",
+  "enginesSha256": "dc00e4b6853f0c004a76d33f00a6ee8738622e146f753c29423ef046b3dd1751",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
