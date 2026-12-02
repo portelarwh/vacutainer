@@ -27,6 +27,47 @@ O carregador monta os documentos a partir dos blocos do próprio HTML. As adapta
 
 Essas proteções são controles do aplicativo, sem substituir permissões de arquivo da rede. Não constituem comprovação de concorrência segura em SMB: essa homologação continua obrigatória antes do corte.
 
+## CIL-01 · Limpeza e organização em 3 níveis · Linha 360° 3.1.0, plataforma 3.2.4 (02/12/2026)
+
+Pedido do responsável (autorização expressa para o bloco aditivo novo; fórmulas, OEE, classificação de paradas e estruturas existentes não mudam).
+Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção Autônoma, CIL) + GMP, na Linha 360° (aba `cil`, "Limpeza e organização").
+
+- **Conteúdo:** semeado de `docs/checklist-3-niveis/itens.json` (fonte única do conteúdo; o motor guarda uma cópia como semente). 41 itens em 7 categorias
+  (SEG, LIM, INS, LUB, CL, GMP, REG) e 9 parâmetros de Center Line. **Cumulativo:** o Nível 2 inclui os itens do 1 e o Nível 3 os do 2; cada item
+  guarda o nível mínimo. Com a semente: N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min. As faixas do Center Line nascem em branco
+  (nada é inventado; a Manutenção preenche nominal, mín. e máx.).
+- **Base:** bloco aditivo `cil` em `linha360-base.json` (`schemaVersion` continua 1; o bloco só nasce na 1ª operação, como `formularios`, então abrir ou
+  conectar não muda uma base): `cil.itens` (só os itens editados, por cima da semente: `min`, `crit`, `nivel`, `ativo`, `atualizadoEm/PorId/Por`),
+  `cil.centerline` (`unidade`, `nominal`, `min`, `max`, `ativo`), `cil.execucoes` e `cil.historico` (edição do catálogo: `{id, em, porId, por, tipo, alvo,
+  mudou:{campo:[de, para]}}`). O catálogo não tem vigência (não é cadastro com data do fato), mas toda edição fica no histórico e na auditoria da base.
+- **Operação** `{k:'cil', t:'item'|'cl'|'exec', it, h?}`: idempotente e reaplicada sobre a base mais nova (mescla pelo `id`; em `exec`, `itens` e `cl`
+  mesclam item a item, então duas estações avaliando itens diferentes não se apagam); `h` entra uma vez por `id`. Nada se apaga: cancelar é situação.
+- **Execução:** `{id, nivel, dia, turno, ponto, posto, inicio, fim, itens:{<item>:{v:'ok'|'nok'|'na', obs, os}}, cl:{<parâmetro>:{valor, nominal, min, max,
+  un, fora}}, executorId, executor, verificadorId, verificador, anomalias, status:'aberta'|'concluida'|'cancelada', criado…/concluida…/cancelada…}`.
+  `dia` é a **data de início do turno**: `turnoEm(início, turno)` usa os turnos vigentes do cadastro (`vacTurnosEm`, fim em 24 h+, ex.: 23:00–30:00), como a
+  sessão e o Lançamento da Produção; o 3º turno de 02/12 que termina às 06:00 de 03/12 fica em 02/12. `turnoAgora()` (Checklists) não mudou.
+  Concluir exige todos os itens do nível avaliados, observação em todo NOK, início e fim (fim depois do início), executor e verificador GMP **pelo ID do
+  cadastro** (contrato 8: nome digitado ambíguo ou não cadastrado fica sem ID e não conclui) e verificador diferente do executor. O Center Line marca
+  `fora` só quando mín. e máx. são números e o valor medido também; a faixa usada fica gravada na execução. % OK = OK ÷ (OK + NOK); NA fica de fora.
+- **Anomalia/OS:** item NOK mostra "Abrir anomalia/OS em Equipamentos", pelo caminho que já existia (`#novaOS=` de Equipamentos, tipo `anomalia`, origem
+  `linha360` com `ref` `cil|<execução>|<item>` e o equipamento do ponto escolhido); a Linha 360° só guarda o número informado (`os`).
+- **Folha A4 e arquivos:** a mesma folha dos Formulários (`.fm-pg`, `fmCabecalho`, `#fmPrint`, `@page fmA4`, função comum `imprimirFolhas`): A4 retrato,
+  cabeçalho com marca, título, código e "Página x / N" em todas, rodapé "Página x de N", dados na 1ª e "Continuação do registro" nas seguintes, seções
+  por categoria, Center Line, legenda OK / NOK / NA e o quadro A Execução · B Anomalias · C Liberação GMP. Em branco (nível escolhido, para caneta) ou
+  preenchida; paginação pela altura medida de cada bloco (item nunca é cortado). "Salvar como PDF" na janela de impressão. JSON da execução
+  (`schema: 'vac-linha360-cil-execucao'`, salvar e abrir, com validação; abrir grava pela operação normal) e CSV (itens e Center Line da execução, e
+  o histórico).
+- **Exports (aditivo, `exportsVersion` 1):** `cil: {codigoParada:'203 CIL', nota, niveis:[{nivel, nome, gatilho, previstoMin, ultima:{id, nivel, dia,
+  turno, executorId, verificadorId}|null, tempoRealMin, pctOk, nok, clFora, vencido}], concluidas, emAndamento, tempoRealMin}` e a pendência **sev 2**
+  `cilVencido` por nível com o gatilho vencido (N1 sem execução hoje nem ontem; N2 há mais de 7 dias; N3 há mais de 31 dias; uma execução de nível maior
+  cumpre os menores). Sem o bloco `cil` na base, nada disso aparece. O tempo real executado é **só informação**: a parada continua lançada e classificada
+  como 203 CIL no Paradas; a casca e a Linha 360° não recalculam OEE.
+- **Permissões (VAC_PODE_MAPA.linha):** lançar = nova execução, avaliar, salvar, concluir, cancelar e abrir JSON; fechar = reabrir uma execução concluída;
+  configurar = salvar o catálogo e o Center Line. As funções que gravam recusam sem a permissão.
+- **Limites:** o catálogo não cria itens novos (edita os 41 da semente; mudar o conteúdo-base é no `itens.json` e numa nova versão); a execução não gera
+  a parada 203 CIL no Paradas (lançamento continua lá); a OS nasce em Equipamentos só depois da confirmação da pessoa.
+- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`.
+
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
 - A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 2) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
