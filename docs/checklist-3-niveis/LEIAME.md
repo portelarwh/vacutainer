@@ -11,3 +11,12 @@ Método TPM (Manutenção Autônoma / CIL) + boas práticas GMP. Níveis cumulat
 Modelo sugerido: critérios, tempos e pontos devem ser validados com Manutenção, Processo e Qualidade. Faixas do Center Line ficam em branco de propósito (preencher com o padrão). O Nível 3 deve ser lançado como parada programada (203 CIL).
 
 Na plataforma (Linha 360° › Limpeza e organização), `itens.json` é só a **semente** do catálogo: os 125/240/420 min valem para ela. Atividades descobertas na semana entram pelo botão "+ Novo item" da aba (código `<CAT>-101`…, selo "criado aqui", gravadas na base `linha360-base.json`, não neste arquivo); o previsto de cada nível passa a ser a soma do catálogo ativo. Contrato: `docs/CONTRATO-MOTORES.md` › CIL-01.
+
+## Versão 1.1 (02/12/2026)
+
+- **Tema claro e escuro** (botão Tema; segue o sistema na primeira vez). A impressão é sempre clara.
+- **59 atividades**: as 41 do modelo + 18 informadas pelo responsável (TULLIP, METRO, SPRAYS, GEL DOSADOR, EQ TRAYLOADER, LABEL PRINTER, GERAL, KALLFASS), cada uma com equipamento, frequência, criticidade, efetividade, duração, pessoas, bloqueio/energias, ferramentas e autorizações. Valores com `~` são estimativas ou padrões a validar.
+- **Plano do dia**: escolhe as atividades pelo vencimento da frequência, criticidade, efetividade, duração, tempo disponível e pessoas; segurança, liberação de linha e registro entram sempre. Marcar "Feito" (ou OK numa folha) grava o histórico.
+- **Atividades**: criar, editar e desativar atividades (ficam no navegador e no arquivo exportado).
+- **Tempo por equipe**: esforço (pessoas × minutos) ÷ equipe; com 2 pessoas os níveis ficam em 1h38, 3h48 e 6h00.
+- `itens.json` agora é a semente v1.1. A aba da plataforma (Linha 360°) ainda usa a semente v1.0 de 41 itens.
