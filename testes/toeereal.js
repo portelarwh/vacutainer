@@ -88,6 +88,7 @@ const { chromium } = require('playwright');
       RS.tab.mod = 'lotes'; render(); await w(300); out.tab.lotes = lin();
       RS.tab.mod = 'diasemana'; render(); await w(300); out.tab.ds = lin(); out.tab.titulo = (document.querySelector('#rpDoc') || {}).textContent.slice(0, 80); }
     // Visão Geral do período X..X1
+    App.prefs.kcOff = [];   /* QP8: por padrão OEE reportado e OEE real começam desligados em Editar cards; aqui a pessoa os ligou */
     App.filters.from = X; App.filters.to = X1; App.filters.lineId = LINE; Panel.st().view = 'padrao'; go('overview'); await w(400);
     out.vg = [...document.querySelectorAll('.kpi .l')].map(l => l.childNodes[0].textContent.trim()).filter(t => /^(OEE reportado|OEE real|Fora de turno)$/.test(t));
     out.vgCards = [...document.querySelectorAll('section.vg-ind .kpi .l')].map(l => l.childNodes[0].textContent.trim());

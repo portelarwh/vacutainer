@@ -5460,6 +5460,9 @@ const NOVIDADES=[
   ['melhoria','Plano do mês: nos primeiros dias do mês, ritmo e projeção mostram "—" com a nota de quando passam a valer; a fórmula não muda.'],
   ['melhoria','SQDCP: legenda curta do semáforo (verde na meta, vermelho fora). Setup: título da página e uma linha-resumo quando não há trocas no período.'],
   ['melhoria','Gráficos de Produção sem título ganham um rótulo para leitor de tela.'],
+  ['melhoria','Lançamento: o Resumo do dia abre recolhido (o OEE do dia com o semáforo continua na linha do cabeçalho), para a grade do turno aparecer logo abaixo da data. Quem já expandiu continua expandido.'],
+  ['melhoria','Produção › Visão geral: OEE reportado e OEE real começam desligados na grade (ligue em Editar cards); com 1 dia no período o diagnóstico não repete o OEE como melhor e pior dia.'],
+  ['melhoria','Visão geral: a ação prioritária passa a mostrar os alertas de apontamento do Lançamento (cobertura e divergência), em vez de "Nada urgente".'],
   ['correcao','Plano do mês: a coluna Versão deixa de mostrar "vundefined".'],
   ['correcao','Lançamento e SQDCP: concordâncias ("já têm", "foram lançados") e a unidade no singular quando o valor é 1.'],
   ['correcao','Demonstração: as datas do cenário seguem o fuso da planta, como o "Hoje" da plataforma.']]},
@@ -19151,7 +19154,9 @@ const ResumoDia = {
 document.addEventListener('click', e => { if (e.target.closest &amp;&amp; e.target.closest('#lcResTg')) ResumoDia.alternar(); });
 const KC = {
   chave(el) { if (el.classList.contains('kpi-cat')) return 'Catálogo'; const l = el.querySelector('.l'); if (!l) return ''; const c = l.cloneNode(true); c.querySelectorAll('.ib,button').forEach(b => b.remove()); return c.textContent.trim(); },
-  off() { const L = App.prefs.kcOff; return Array.isArray(L) ? L : []; },
+  /* QP8 (crítica visual): quem ainda não escolheu os cards começa sem "OEE reportado" e "OEE real" (nomes diferentes para o mesmo OEE na maioria dos dias); continuam em Editar cards e em Mais indicadores */
+  PADRAO_OFF: ['OEE reportado', 'OEE real'],
+  off() { const L = App.prefs.kcOff; return Array.isArray(L) ? L : this.PADRAO_OFF; },
   /* 1.8.3 · o gráfico "OEE do dia" entra depois (LancV2.kpis); vem como extra para aparecer na lista e poder ser desligado */
   OEE_DIA: 'OEE do dia (evolução por hora)',
   filtrar(html, extras = []) {
@@ -21009,7 +21014,8 @@ const VGL = (() => {
     const dia = (x, rot) => x ? `<button type="button" class="vgl-dc" data-vgl-dia="${esc(x.d.id)}"><span class="l">${rot}</span><span class="v">${U.pct(x.r.oee)}</span><span class="s">${U.brDate(x.d.date)} ${U.WD[U.weekday(x.d.date)]} · meta ${x.r.oeeTarget == null ? '—' : U.pct(x.r.oeeTarget)} · abrir o dia</span></button>`
       : `<button type="button" class="vgl-dc" disabled><span class="l">${rot}</span><span class="v">—</span><span class="s">Sem OEE calculado no período</span></button>`;
     const um = v.length === 1;
-    return `<div class="vgl-dg">${dia(best, um ? 'Único dia com OEE' : 'Melhor dia (OEE)')}${um ? `<button type="button" class="vgl-dc" disabled><span class="l">Pior dia (OEE)</span><span class="v">—</span><span class="s">Só 1 dia no período</span></button>` : dia(worst, 'Pior dia (OEE)')}
+    /* QP8: com 1 dia no período o melhor e o pior dia repetiriam o OEE da situação; ficam só a confiabilidade */
+    return `<div class="vgl-dg">${um ? '' : dia(best, 'Melhor dia (OEE)') + dia(worst, 'Pior dia (OEE)')}
       <button type="button" class="vgl-dc" data-vgl-rel="1"><span class="l">Confiabilidade do apontamento</span><span class="v">${esc(D.rel.level)}</span><span class="s">${esc(D.rel.txt)} · ver pendências</span></button></div>`;
   }
   function aviso(t, D) {
@@ -56996,8 +57002,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "4050a8599d79d06906dc878cf47fbed8b601ca24eb74d676b01d6e5da8e8b033",
-      "bytes": 2513279
+      "sha256": "815eb9a4296d97473652bfa888f79104176d55d85592bcc264a39dce6b507701",
+      "bytes": 2513476
     },
     {
       "id": "perdas",
@@ -57052,14 +57058,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.5",
-      "sha256": "a871a70ea239f1e9ea486379296e6fb926811ea74ecf560ae3fedb6d7f7d1cab",
-      "bytes": 1426699
+      "sha256": "24672b8f3736ce54975fdf109749b127f5f1650736e203df4574c17d198357f2",
+      "bytes": 1427285
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e7ce395aacb46386aa6ff241fba20bc57bafb6dd276042f7a825e883efbbd77f",
+  "enginesSha256": "0214e4d76a6c622eb4ccd68261e844a5f57bd7c87679b9def122591666366720",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
