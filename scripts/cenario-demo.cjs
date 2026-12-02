@@ -106,7 +106,7 @@ async function COMPLEMENTO([mod, id, desloc]) {
       const NOTA = 'Troca fictícia para demonstração';
       if (d0 && trc && !(d0.events || []).some(e => e.codeId === trc.id && !e.deleted && e.note !== NOTA)) {
         d0.events = (d0.events || []).filter(e => e.note !== NOTA);   // refaz as trocas fictícias com a lista atual (as já gravadas saem)
-        const T = [[480, 525, '360060', '360051'], [600, 640, '360051', '360060'], [660, 695, '360060', '360056'], [780, 1065, '360056', '360060'], [1080, 1155, '360060', '360056']];
+        const T = [[480, 525, '360060', '360051'], [600, 640, '360051', '360060'], [660, 695, '360060', '360056'], [900, 1185, '360056', '360060'], [1200, 1275, '360060', '360056']];
         for (const [a, z, de, para] of T) {
           if (!catId(de) || !catId(para)) continue;
           Actions.saveEvent(d0.id, { codeId: trc.id, start: a, end: z, prevCatalogId: catId(de), nextCatalogId: catId(para), note: NOTA });
