@@ -121,7 +121,8 @@ const LER = () => {
       App.filters.from = '2026-03-10'; App.filters.to = '2026-03-10'; App.filters.status = ''; render(); await w(500);
       out.umDia = [...document.querySelectorAll('#main .vgl-est')].filter(x => /1 dia no período/.test(x.textContent)).length;
       out.umDiaFechados = [...document.querySelectorAll('#main .vgl-grp')].every(g => g.classList.contains('fechado'));
-      out.umDiaPior = /Só 1 dia/.test((document.querySelector('#main .vgl-dg') || {}).textContent || '');
+      /* QP8: com 1 dia o diagnóstico não repete o OEE como melhor/pior dia; fica só a confiabilidade do apontamento */
+      { const dg = (document.querySelector('#main .vgl-dg') || {}).textContent || ''; out.umDiaPior = /Confiabilidade do apontamento/.test(dg) && !/Único dia com OEE|Melhor dia|Pior dia/.test(dg); }
       App.filters.from = '2026-03-09'; App.filters.to = '2026-03-11'; App.prefs.vgGrupo = {}; render(); await w(500);
       // Meu painel não recebe a organização da visão padrão
       Panel.st().view = 'mine'; render(); await w(500); out.painelSemVgl = !document.querySelector('#main .vgl-sec, #main .vgl-grp');
