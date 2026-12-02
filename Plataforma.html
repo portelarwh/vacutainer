@@ -5453,6 +5453,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.6',d:'2026-12-02',itens:[
   ['melhoria','Waste › Visão Geral: cinco indicadores principais à vista (MUV, MUV %, Desfavorável, Críticas/altas sem causa e Acumulado no FY) e os demais em Mais indicadores; com uma só competência o Diagnóstico não repete o MUV.'],
+  ['melhoria','Waste › Visão Geral: o cartão "Onde está a perda" mostra um Pareto por vez, escolhido por Dimensão (Componente, Catálogo, Linha ou Causa) e Medida (MUV, Desv. estrutura ou Desv. empregado), no lugar de 13 gráficos empilhados; os números são os mesmos e a escolha fica lembrada neste computador.'],
   ['melhoria','Waste › Configuração: a tela diz que a meta da Administração (Metas da área) vale primeiro e que o campo do Waste só vale na falta dela, e mostra como cada nível de criticidade vira prioridade no Portal (Crítica = urgente, Alta = atenção).'],
   ['melhoria','Waste: as mensagens de "sem meta" apontam para os dois lugares onde a meta pode ser cadastrada.']]},
  {v:'3.2.5',d:'2026-12-02',itens:[
@@ -24257,6 +24258,8 @@ th,td{padding:var(--sp-4,4px) var(--sp-8,8px);border-bottom:1px solid var(--line
 th{font-family:var(--f-display);font-weight:600;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface-3);position:sticky;top:0;z-index:1;cursor:pointer;white-space:nowrap}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-3)}tr.click:focus-visible{outline:2px solid var(--focus,#1D74FF);outline-offset:-2px}
+/* QW4: o Pareto escolhido dentro de "Onde está a perda" não vira cartão dentro de cartão */
+#pvBox>.card{border:0;box-shadow:none;background:transparent;padding:0;margin:0}#pvBox>.card>h3{font-size:15px;text-transform:none;letter-spacing:0;margin:var(--sp-8,8px) 0}
 /* alvos de clique: no mínimo 32 px de altura nos controles segmentados e no resumo de exibição; links de ordem com área maior */
 .seg>button,summary.vg-exib-b{min-height:32px}td>a,#cIrOrd{display:inline-block;padding:var(--sp-4,4px) 0;min-height:24px}
 /* destaque: fora do ideal = fonte vermelha (alta em negrito); bem acima = linha vermelha, fonte branca */
@@ -24486,19 +24489,20 @@ button.b,label.b,a.b{border-radius:8px}
     <div class="card"><h3>MUV × target acumulado no FY <i class="i" title="Barras: MUV acumulado do ano fiscal até cada mês (com os filtros). Traço: target acumulado (soma das metas de cada mês; com uma linha escolhida, o target dessa linha). Vermelho = acumulado acima do target. Clique numa barra para filtrar o mês.">i</i></h3><div id="chAcum"></div></div>
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
-  <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Quais linhas, SKUs e componentes concentram o MUV?</span></span></button><div class="vk-gb" id="vkg-perdas-B">
+  <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
+    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: MUV (Desv. estrutura + Desv. empregado), Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
+      <div id="ondeCtl" class="pz-ctl"></div>
+      <div id="pvCtl" class="pz-ctl"></div>
+      <p class="small muted pv-leg" id="pvLeg"></p>
+      <div id="pvBox" class="pv-grid"></div>
+      <div id="ondeCausa" hidden><div id="chCausa"></div></div>
+    </div>
+  </div></section>
+  <div id="paretosOrig" hidden>
     <div class="card"><h3>Pareto do MUV <i class="i" title="Escolha a dimensão (Linha, SKU = catálogo, Componente), a métrica (MUV, Desv. estrutura, Desv. empregado), o sentido (desfavorável = positivo, favorável = negativo) e quantos itens mostrar. Clique num item de SKU ou Componente para filtrar.">i</i></h3><div id="pzCtl" class="pz-ctl"></div><div id="chPz"></div></div>
     <div class="card" data-vg-larg="3"><h3>Pareto por componente <i class="i" title="Componentes com maior MUV desfavorável. Coluna da direita = % acumulado. Clique para filtrar.">i</i></h3><div id="chComp"></div></div>
     <div class="card" data-vg-larg="3"><h3>Pareto por catálogo <i class="i" title="MUV desfavorável por produto produzido pela ordem. Clique para filtrar.">i</i></h3><div id="chProd"></div></div>
-  </div></section>
-  <section class="vk-grp vk-dados" data-vk-grupo="D"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-D"><span class="seta" aria-hidden="true">▾</span><span><span class="t">D · Paretos da controladoria</span><br><span class="q">MUV, Desv. estrutura e Desv. empregado por linha, SKU e componente, com favoráveis e desfavoráveis no mesmo gráfico</span></span></button><div class="vk-gb" id="vkg-perdas-D">
-    <div id="pvCtl" class="pz-ctl"></div>
-    <p class="small muted pv-leg" id="pvLeg"></p>
-    <div id="pvBox" class="pv-grid"></div>
-  </div></section>
-  <section class="vk-grp vk-dados" data-vk-grupo="C"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-C"><span class="seta" aria-hidden="true">▾</span><span><span class="t">C · Causas</span><br><span class="q">O que já foi explicado e o que falta analisar?</span></span></button><div class="vk-gb" id="vkg-perdas-C">
-    <div class="card"><h3>Pareto por causa <i class="i" title="Perda das ordens/componentes que já têm causa registrada em comentário. 'Sem causa' = ainda não analisado.">i</i></h3><div id="chCausa"></div></div>
-  </div></section>
+</div>
   <div class="vk-sec vk-dados"><h3>Ordens e componentes</h3><span>Tabela com os mesmos filtros: ordens, componentes, prioridades e excluídas</span></div>
   <div class="card">
     <h3>
@@ -25735,6 +25739,16 @@ function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios
  const y80=T+ph*.2;g+=`<line x1="${L}" x2="${W-Rm}" y1="${y80}" y2="${y80}" stroke="var(--info-fill,#1972AE)" stroke-dasharray="5 4" opacity=".55"/><text x="${L+4}" y="${y80-4}" style="fill:var(--info,#1466A0)">80%</text>`;
  const cl=v=>v>0?'pos':v<0?'neg':'',big=arr.filter(x=>x.v>0)[0];
  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras do mais desfavorável ao mais favorável e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
+/* QW4 (decisão do responsável, 02/12/2026): um cartão "Onde está a perda" mostra um Pareto por vez (dimensão × medida); os nove gráficos continuam sendo desenhados (ids pv-<dim>-<med>) e o da Causa também, só um fica visível */
+const ONDE_DIM={comp:'Componente',sku:'Catálogo (SKU)',linha:'Linha',causa:'Causa'},ONDE_MED={muv:'MUV',estr:'Desv. estrutura',emp:'Desv. empregado'};
+function ondeSt(){let s={};try{s=JSON.parse(localStorage.getItem('vac.waste.onde')||'{}')}catch(e){}return{dim:ONDE_DIM[s.dim]?s.dim:'comp',med:ONDE_MED[s.med]?s.med:'muv'}}
+function ondeAplicar(){const ctl=$('#ondeCtl');if(!ctl)return;const st=ondeSt(),causa=st.dim==='causa';
+ const grp=(k,obj)=>`<span class="pz-g" role="group" aria-label="${k==='dim'?'Dimensão':'Medida'}"><span class="small muted" style="margin-right:6px">${k==='dim'?'Dimensão':'Medida'}</span>${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${st[k]===v?' p':''}" data-onde="${k}" data-ondev="${v}" aria-pressed="${st[k]===v}">${t}</button>`).join('')}</span>`;
+ ctl.innerHTML=grp('dim',ONDE_DIM)+(causa?'':grp('med',ONDE_MED));
+ ctl.querySelectorAll('[data-onde]').forEach(b=>b.onclick=()=>{const n=ondeSt();n[b.dataset.onde]=b.dataset.ondev;try{localStorage.setItem('vac.waste.onde',JSON.stringify(n))}catch(e){}ondeAplicar()});
+ const cs=$('#ondeCausa'),box=$('#pvBox');if(cs)cs.hidden=!causa;
+ ['#pvCtl','#pvLeg'].forEach(q=>{const e=$(q);if(e)e.style.display=causa?'none':''});
+ if(box){box.style.display=causa?'none':'block';box.querySelectorAll(':scope > .card').forEach(c=>{const on=c.id==='pv-'+st.dim+'-'+st.med;c.style.display=on?'':'none';c.style.width='100%'})}}
 function renderParetoV(ords,rows){const ctl=$('#pvCtl'),box=$('#pvBox');if(!ctl||!box)return;const st=pvSt();
  const grp=(kk,obj)=>`<span class="pz-g" role="group" aria-label="${kk}">${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${String(st[kk])===String(v)?' p':''}" data-pv="${kk}" data-pvv="${v}" aria-pressed="${String(st[kk])===String(v)}">${t}</button>`).join('')}</span>`;
  ctl.innerHTML=grp('modo',PV_MODO)+grp('top',Object.fromEntries(PV_TOP.map(n=>[n,'Top '+n])));
@@ -25742,7 +25756,7 @@ function renderParetoV(ords,rows){const ctl=$('#pvCtl'),box=$('#pvBox');if(!ctl|
  const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['muv','MUV (Desv. estrutura + Desv. empregado)',1],['estr','Desv. estrutura',0],['emp','Desv. empregado',0]];
  box.innerHTML=DIM.map(([d,dn,fk,sel])=>MET.map(([m,mn,wide])=>`<div class="card${wide?' pv-w':''}" id="pv-${d}-${m}" data-pvf="${fk}"><h3>Pareto por ${dn} · ${mn}</h3>${pvSvg(pvItens(ords,rows,d,m,st.modo),+st.top||15,{wide:!!wide,sel,useSub:d==='comp'})}</div>`).join('')).join('');
  ctl.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{st[b.dataset.pv]=b.dataset.pv==='top'?+b.dataset.pvv:b.dataset.pvv;try{localStorage.setItem('vac.waste.paretov',JSON.stringify(st))}catch(e){}renderParetoV(ords,rows)});
- box.querySelectorAll('.pv-bar').forEach(b=>{const f=()=>{const fk=b.closest('[data-pvf]').dataset.pvf,v=b.dataset.pvk;F[fk]=String(F[fk]||'')===String(v)?'':v;renderPainel()};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}})}
+ box.querySelectorAll('.pv-bar').forEach(b=>{const f=()=>{const fk=b.closest('[data-pvf]').dataset.pvf,v=b.dataset.pvk;F[fk]=String(F[fk]||'')===String(v)?'':v;renderPainel()};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});ondeAplicar()}
 
 /* ===================== OEE (somente leitura) =====================
    Lê oee-vacutainer-base.json da mesma pasta. Usa o bloco "exports" (contrato entre páginas) e, se ele
@@ -57213,8 +57227,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.3",
-      "sha256": "5ed917344070f8e7423fa3d50fafafa609a3155c7a1989f19be7899208f845d7",
-      "bytes": 1006361
+      "sha256": "98f91389d2962bf2acb828e083f08bfaf11d3ff1d8b33c3d715356accc6bad32",
+      "bytes": 1007809
     },
     {
       "id": "gel",
@@ -57262,14 +57276,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.9",
-      "sha256": "d48028162407fa81d4757e295ae37b9b68172d0096360347e293ac210f7f3757",
-      "bytes": 1431923
+      "sha256": "d494542e91c4d4a5671683c44309f64f3199186fb5ce3f10d263fd94199d1162",
+      "bytes": 1432246
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "50db5a3f3b22ceb0725772b35004b47aea72b4e443f2b989d5ed2398860071b4",
+  "enginesSha256": "1e2d2120ae3a511ce6b6ac3757b27353c9e1a531ef8d3cb931100ed9e88648b9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
