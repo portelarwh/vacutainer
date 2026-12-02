@@ -27,6 +27,7 @@ Origem: o documento "SIMULADOR DE PRODUÇÃO" do responsável (Google Drive, 30/
   - Eficiência base (90 dias antes do 1º mês da faixa, até ontem): P da família; OEE do horário padrão sem as trocas lançadas (TRC, TRL, 3HD) = OEE ÷ (1 − troca ÷ tempo planejado); OEE com o 3º turno não produtivo = o anterior × planejado ÷ (planejado + horas dos turnos marcados sem produção); ou valor manual por família.
   - Tempos medidos entram sozinhos com 5 ou mais medições (liga/desliga por regra).
   - Parada simulada em horas (corta os turnos a partir da data e hora, atravessando turnos e meia-noite) ou em dias (dia inteiro fora, startup no dia seguinte). Só em memória: não vira cadastro (decisão do responsável).
+- **Cenários salvos (plataforma 3.2.1)**: bloco aditivo `simCenarios` na base da Produção (oee-vacutainer-base.json), gravado como o resto da base (releitura, backup, fila, auditoria). Guarda só as entradas (demanda por mês, eficiência, tempos medidos, sequência, paradas simuladas), nome, quem (ID ao lado do nome) e o resumo da ocupação ao salvar. Abrir e Comparar recalculam com os dados de hoje. Excluir marca `deleted` (nada se apaga).
 - **Fase 3 · ligações**: avaliar a ordem do PCP colada (sem otimizar) e mandar a programação para o Gel (Programação e simulador).
 
 ## Contratos
