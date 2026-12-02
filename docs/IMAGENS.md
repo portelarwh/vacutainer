@@ -43,9 +43,11 @@ localiza na planta, sem arrastar nem tirar do mapa. No botão direito da planta 
 próximo clique numa foto do banco a coloca ali. Passar o mouse num pino de foto mostra a miniatura e o nome.
 
 - Ao lado da planta abre o banco `IMAGENS/Linha`, com o filtro **Todas** ou **Não colocadas**, subpasta e busca pelo nome.
+- O banco rola dentro do painel (estilo Explorador do Windows), com miniaturas **P / M / G**; só as miniaturas visíveis são lidas e reduzidas, então 200+ fotos abrem rápido. O filtro por nome busca em todas.
 - **Clique na miniatura** para ampliar a foto, inclusive antes de colocá-la na planta. Na janela de uma foto já posicionada, **Localizar na planta** centraliza o mapa.
 - **Arraste** uma foto do banco até o local na planta. Para mudar de lugar, arraste o pino da foto. Clique no pino para ver a foto grande, o
   ponto mais perto e quem a colocou; ali também fica **Tirar do mapa** (o arquivo continua na pasta).
+  Em Configuração, o pino mostra a miniatura em qualquer zoom e traz um **×** para tirar do mapa; também vale o **×** na miniatura do banco e a tecla **Delete** no pino focado.
 - Afastado, as fotos próximas viram um pino com o número de fotos; clique para aproximar. A partir de 200%, cada foto aparece com a miniatura.
 - Gravação: bloco aditivo `fotos` em `linha360-base.json` (`{k:'foto'}`), com id = caminho do arquivo, `x`/`y` em %, `em`, `por`, `porId`.
   Nada se apaga: tirar do mapa grava `ativo:false` com quem e quando.
