@@ -20,7 +20,7 @@ const espera = p => p.waitForFunction(() => !Store.saving && !Store.queue.length
   const abre = async (arq, h = '') => { const p = await ctx.newPage(); p.on('pageerror', e => pe.push(arq + ': ' + e.message)); p.on('dialog', d => d.accept('corrigido')); await p.goto(U + arq + h); await p.waitForTimeout(800); return p; };
   // 1. modo de teste: ficha
   {
-    const p = await abre('Equipamentos.html', '#teste'); await p.waitForTimeout(300);
+    const p = await abre('Equipamentos.html', '#teste'); await p.waitForTimeout(300); await p.evaluate(() => ir('equip')); await p.waitForTimeout(200);   /* a aba inicial passou a ser o Quadro de saúde (EST-EQ) */
     const t = await p.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
     ok(/EQ03 · Tampadora/.test(t) && /histórico · Paradas/.test(t) && /OS-T-0091/.test(t) && /L1\.TMP\.CNT_OUT/.test(t) && /Sem conteúdo/.test(t), 'ficha: cadastro, falhas (histórico do Paradas), OS, TAGs e AM/TPM sem conteúdo inventado');
     ok(await p.evaluate(() => (v => { const n = String(v).replace(/^v/, '').split('.').map(Number); return n[0] > 1 || (n[0] === 1 && (n[1] > 0 || n[2] >= 5)); })(document.getElementById('appVer').textContent)), 'versão 1.0.5+ (saiu do gerador na 1.0.0)');
