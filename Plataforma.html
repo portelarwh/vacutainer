@@ -16331,7 +16331,7 @@ const DateFields = {
       if (src.style.fontSize) txt.style.fontSize = src.style.fontSize;
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dpick'; btn.tabIndex = -1; btn.setAttribute('aria-label', 'Abrir calendário'); btn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="3" width="13" height="11.5" rx="1.5" fill="none" stroke="currentColor"/><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3" stroke="currentColor"/></svg>'; btn.disabled = src.disabled;
       src.parentNode.insertBefore(wrap, src); wrap.appendChild(txt); wrap.appendChild(btn); wrap.appendChild(src);
-      src.classList.add('dsrc');
+      src.classList.add('dsrc'); src.tabIndex = -1; src.setAttribute('aria-hidden', 'true');   /* B2: a fonte nativa fica fora do Tab; o campo visível tem nome e foco */
       let last = src.value;
       const commit = () => { const iso = this.parse(txt.value, dt); if (iso === null) { txt.classList.add('bad'); toast('Data inválida. Use dd/mm/aaaa' + (dt ? ' hh:mm' : '') + '.', true); return; } txt.classList.remove('bad'); txt.value = this.toTxt(iso, dt); if (iso !== last) { last = iso; src.value = iso; src.dispatchEvent(new Event('input', { bubbles: true })); src.dispatchEvent(new Event('change', { bubbles: true })); } };
       txt.addEventListener('input', e => { if (e.inputType &amp;&amp; e.inputType.startsWith('delete')) return; const pos = txt.value.length; txt.value = this.mask(txt.value, dt); });
@@ -17215,7 +17215,7 @@ App.views.reports = {
       <button class="btn sm primary" id="rpPdf">${I.down} PDF</button><button class="btn sm" id="rpXls">${I.down} Excel</button><button class="btn sm" id="rpTxt">Copiar texto</button><button class="btn sm" id="rpOut">Copiar para Outlook</button>${EmailDia.vale(R.type) ? '<button class="btn sm" id="rpItens" title="Escolher e ordenar o que vai no e-mail, com prévia. Fica gravado neste computador.">Itens do e-mail</button>' : ''}<button class="btn sm" id="rpPrint">${I.print} Imprimir</button></div>
       <div class="row small" style="margin-top:6px"><label class="chk"><input type="checkbox" id="rpImg" ${App.prefs.rpImg === false ? '' : 'checked'}> gráficos como imagem no e-mail</label>${R.type === 'day' || R.type === 'shift' ? `<label class="chk" title="Desmarcado: relatório só de performance"><input type="checkbox" id="rpSQ" ${RelSQ.incluir() ? 'checked' : ''}> incluir Segurança e Qualidade</label>` : ''}<span class="muted">O que está na prévia é o que sai no PDF, no Excel e no e-mail.</span></div></div>`;
     h += `<div class="grid g2 section" style="align-items:start"><section class="card"><header><h3>Resumo</h3><button class="btn xs" id="rpReset" ${R.summary == null ? 'disabled' : ''}>Refazer automático</button></header><p class="q">Gerado dos números do relatório. Pode editar à vontade antes de enviar.</p><textarea id="rpSum" rows="8" class="rp-ta">${esc(R.summary == null ? M.auto : R.summary)}&lt;/textarea></section>
-      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}</header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(note ? note.text : '')}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
+      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}</header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" aria-label="Comentário ou análise do relatório" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(note ? note.text : '')}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
     h += `<article class="rp-doc section" id="rpDoc">${rpDocHtml(M, R.summary == null ? M.auto : R.summary, note ? note.text : '')}</article>`;
     return h;
   },
@@ -21461,7 +21461,12 @@ const LancV2 = (() => {
 #main[data-rota="launch"] .v2-kpis .kpi .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-self:start;max-width:100%}
 @media (min-width:1281px){#main[data-rota="launch"] .v2-kpis .kpi{padding:12px 10px;column-gap:6px}#main[data-rota="launch"] .v2-kpis .kpi .kic{width:20px}#main[data-rota="launch"] .v2-kpis .kpi .kic svg{width:18px;height:18px}#main[data-rota="launch"] .v2-kpis .kpi .l{font-size:12.5px;letter-spacing:-.1px}}
 #main .v2-help{cursor:help;text-decoration:underline dotted color-mix(in srgb,var(--muted) 70%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}
-#main .v2-help:hover,#main .v2-help:focus-visible{text-decoration-color:var(--accent);outline:none}
+#main .v2-help:hover,#main .v2-help:focus-visible{text-decoration-color:var(--accent)}
+#main .v2-help:focus-visible{outline:2px solid var(--focus,#1D74FF);outline-offset:3px;border-radius:2px}   /* B1 (crítica visual): o foco por teclado aparece nos títulos de ajuda */
+/* B5: áreas de clique maiores sem mudar o desenho (pseudo-área invisível) e linhas de resumo recolhível com altura mínima */
+#main .ib,#main .tog{position:relative}
+#main .ib::after,#main .tog::after{content:'';position:absolute;inset:-4px}
+#main details>summary{padding-block:var(--sp-4,4px)}
 #main .v2-ibh{display:none!important}
 #main[data-rota="launch"] .v2-kpis .kpi .v{font-size:28px;margin-top:4px}
 #main[data-rota="launch"] .v2-kpis .kpi.k-ok{border-left:4px solid var(--ok)}
@@ -56705,6 +56710,9 @@ td { font-size:15px; }
 .chart-value.chart-value-in { font-size:20px; font-weight:700; }
 .chart-pct { font-size:13px; font-weight:600; }
 .chart-label.chart-goal { font-size:12px; }
+.skip-link { position:absolute; left:var(--sp-8,8px); top:-56px; z-index:1000; padding:var(--sp-8,8px) var(--sp-16,16px); background:var(--surface); color:var(--link,var(--accent)); border:2px solid var(--focus,#1D74FF); border-radius:8px; font-weight:600; }
+.skip-link:focus { top:var(--sp-8,8px); }
+#conteudo:focus { outline:none; }
 .metric-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .metric-delta.metric-status { display:inline-flex; align-items:center; gap:var(--sp-8,8px); align-self:flex-start; max-width:calc(100% - 28px); margin-top:var(--sp-8,8px); padding:var(--sp-4,4px) var(--sp-8,8px); border-radius:8px; font-size:14px; font-weight:600; line-height:1.3; }
 .metric-delta.metric-status > svg { flex:none; }
@@ -56953,8 +56961,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.6",
-      "sha256": "5d796881a529a6774317fea286822f0eb4b24a42f96fbb1186c5f38c63a2ab75",
-      "bytes": 2508806
+      "sha256": "771522dafe35853ed3a9ce3fbab62cd45688411db828a91a65895299bca9679b",
+      "bytes": 2509467
     },
     {
       "id": "perdas",
@@ -57016,7 +57024,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "42f3bad3c3e386e2373d468c33d50816fb9329009e7cf4353aefd861f9567cfb",
+  "enginesSha256": "46da9741614602b327a12266140f9ae6ede7c61883aede02d36642e1d47aa03b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58149,6 +58157,8 @@ function App() {
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
   return /* @__PURE__ */ jsxs("div", { className: "app-shell", children: [
+    /* B (crítica visual): a casca ganha o seu próprio "Ir para o conteúdo"; o link foca o conteúdo sem mexer no hash das rotas */
+    /* @__PURE__ */ jsx("a", { className: "skip-link", href: "#conteudo", onClick: e => { e.preventDefault(); const m = document.getElementById("conteudo"); if (m) m.focus(); }, children: "Ir para o conteúdo" }),
     porta &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "porta" + (portaPasso === "login" ? " porta-login" : ""), role: portaPasso === "login" ? void 0 : "dialog", "aria-modal": portaPasso === "login" ? void 0 : "true", "aria-label": "Entrada da plataforma", children: [
       /* @__PURE__ */ jsx(PortaFundo, {}),
       portaPasso !== "login" &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "porta-card", children: [
@@ -58281,7 +58291,7 @@ function App() {
           /* @__PURE__ */ jsx(Icon, { name: "arrow", size: 14 })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs("main", { className: current ? "workbench-main" : "page-main", children: [
+      /* @__PURE__ */ jsxs("main", { id: "conteudo", tabIndex: -1, className: current ? "workbench-main" : "page-main", children: [
         /* @__PURE__ */ jsxs("div", { className: "page-heading", children: [
           /* @__PURE__ */ jsxs("div", { children: [
             /* @__PURE__ */ jsx("span", { className: "eyebrow", children: (embedded ? null : current)?.group || "GEST\xC3O INTEGRADA" }),
