@@ -31,11 +31,50 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // indicadores do estudo
     const st = await f.evaluate(() => setupStats([10, 20, 30, 100].map(min => ({ min, padrao: 20 }))));
     assert.deepEqual([st.n, st.media, st.mediana, st.min, st.max, st.total, st.desvio], [4, 40, 25, 10, 100, 160, 20], 'média, mediana, menor, maior, total e desvio do padrão');
-    assert.ok(await f.locator('#suKCat').count() && await f.locator('#suKLot').count(), 'cartões de troca de catálogo e de lote');
-    assert.match(await f.locator('#suKCat').innerText(), /Mediana[\s\S]*Menor tempo[\s\S]*Maior tempo/i);
+    assert.ok(await f.locator('#suKpis').count(), 'indicadores de decisão');
+    assert.match(await f.locator('#suKpis').innerText(), /Tempo em troca[\s\S]*Troca média[\s\S]*Dentro do padrão[\s\S]*Acima do padrão/i);
+    const st2 = await f.evaluate(() => setupStats([{ min: 30, padrao: 20 }, { min: 10, padrao: 20 }, { min: 50, padrao: null }]));
+    assert.deepEqual([st2.nPad, st2.nAcima, st2.pctDentro, st2.excesso], [2, 1, 0.5, 10], 'dentro do padrão e minutos acima do padrão só contam trocas com padrão');
+    assert.ok(await f.locator('#suFaixa svg').count(), 'gráfico de dispersão por par');
+    assert.ok(await f.locator('#suFiltros .vac-limpar, #suLimpa').count(), 'Limpar filtros');
     await f.click('#suPares tbody tr[data-supar^="catalogo|360056|360060"]'); await f.waitForSelector('#suOcorr');
     assert.match(await f.locator('#suOcorr').innerText(), /45 min/, 'ocorrências do par 360056 → 360060');
-    console.log('ok estudo: cartões (média, mediana, menor, maior) por tipo; par de → para com as ocorrências');
+    console.log('ok estudo: indicadores de decisão, dispersão e par de → para com as ocorrências abertas na própria linha');
+    // F7: duas paradas do mesmo par no mesmo dia, em intervalos separados, são duas trocas (só somam quando são seguidas)
+    const n2 = await f.evaluate(() => {
+      const d = db(), day = d.productionDays.find(x => x.date === SetupV.ate && !x.deleted), cat = k => (d.catalogs.find(c => c.code === k) || {}).id, code = d.downtimeCodes.find(c => c.code === 'TRC');
+      const conta = () => { SetupV.fonte = 'lancadas'; SetupV.tipo = 'catalogo'; return setupDados(SetupV.de, SetupV.ate).est.lancadas.filter(r => r.tipo === 'catalogo' && r.de === '360056' && r.para === '360060').length; }, antes = conta();
+      const livre = i => !day.events.some(e => !e.deleted && e.start != null && U.overlap(e.start, e.end, i.start, i.start + 20) > 0);
+      const ivs = day.shifts.flatMap(s => s.intervals).filter(i => !i.deleted && i.end - i.start >= 20 && livre(i)).slice(0, 2);
+      for (const i of ivs) Actions.saveEvent(day.id, { codeId: code.id, start: i.start, end: i.start + 20, prevCatalogId: cat('360056'), nextCatalogId: cat('360060'), note: 'Troca fictícia F7' });
+      const trocas = conta();
+      for (const e of day.events.filter(x => !x.deleted && x.note === 'Troca fictícia F7')) Actions.deleteEvent(day.id, e.id, 'teste F7');   /* só para a prova: libera os horários para o passo seguinte */
+      return { feitas: ivs.length, antes, trocas };
+    });
+    assert.ok(n2.feitas >= 2, 'o dia da demonstração tem dois intervalos livres: ' + JSON.stringify(n2));
+    assert.equal(n2.trocas, n2.antes + n2.feitas, 'paradas separadas do mesmo par e dia contam como trocas separadas: ' + JSON.stringify(n2));
+    console.log('ok trocas separadas no mesmo dia e par contam separadas (' + n2.trocas + ' trocas)');
+    // bancada de trocas: A e B pelas listas (o arrastar usa os mesmos dados), atributos, padrão × medido, ranking e sequência
+    const bb = await f.evaluate(() => {
+      const c = Object.keys(SimPlano.catalogos(simCad(), SetupV.ate)).sort(); SetupB.a = c.includes('360056') ? '360056' : c[0]; SetupB.b = c.includes('360060') ? '360060' : c[1]; SetupB.seq = [];
+      render(); return { c };
+    });
+    await f.waitForSelector('#suAtrib'); await f.waitForSelector('#suCusto');
+    assert.match(await f.locator('#suAtrib').innerText(), /Família[\s\S]*Tampa[\s\S]*Rolha/i, 'atributos que mudam entre A e B');
+    assert.match(await f.locator('#suCusto').innerText(), /270 min/, 'tempo padrão do cadastro (EDTA → SST)');
+    await f.selectOption('#suSeqAdd', bb.c[0]); await f.selectOption('#suSeqAdd', bb.c[1]); await f.selectOption('#suSeqAdd', bb.c[0]);
+    await f.waitForSelector('#suSeqKpis');
+    const sq = await f.evaluate(() => ({ seq: SetupB.seq.slice(), kp: document.querySelector('#suSeqKpis').innerText }));
+    assert.equal(sq.seq.length, 3, 'sequência montada pela lista'); assert.match(sq.kp, /Tempo de troca da sequência/i);
+    await f.click('[data-sudn="0"]'); assert.equal(await f.evaluate(() => SetupB.seq[1]), sq.seq[0], 'seta ↓ move o catálogo');
+    // melhor ordem mantém o 1º catálogo no começo, mesmo com custos assimétricos (A→B, B→A e A→C custam 1; o resto 100)
+    const mo = await f.evaluate(() => {
+      const K = { A: { code: 'A' }, B: { code: 'B' }, C: { code: 'C' } }, custo = (a, b) => ['AB', 'BA', 'AC'].includes(a + b) ? 1 : 100;
+      return setupMelhorOrdem(['A', 'B', 'C'], K, custo);
+    });
+    assert.equal(mo.ord[0], 'A', 'o 1º catálogo continua no começo: ' + JSON.stringify(mo)); assert.equal([...mo.ord].sort().join(''), 'ABC', 'usa todos os catálogos uma vez'); assert.equal(mo.total, 101, 'total da melhor ordem que começa em A');
+    await f.evaluate(() => { SetupB.a = SetupB.b = ''; SetupB.seq = []; render(); });
+    console.log('ok bancada de trocas: atributos, padrão × medido, ranking e sequência (em memória, nada gravado)');
     // 2. troca do servidor registrada como parada
     const s = await f.evaluate(() => {
       /* a demonstração tem um só trecho de lote do servidor: divide em dois lotes (fictícios) com um intervalo de pelo menos 25 min, só em memória */
@@ -43,7 +82,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       const A = { ...s0, id: s0.id + '_a', t1: ServerData.fromMin(mins[k - 1]), n: k, ...ServerData.enc(mins.slice(0, k)) }, B = { ...s0, id: s0.id + '_b', lot: '9999001', cat: '360051', resumed: false, t0: ServerData.fromMin(mins[j]), n: mins.length - j, ...ServerData.enc(mins.slice(j)) };
       segs.splice(0, 1, A, B);
       const meses = [...new Set(((db().server || {}).segments || []).map(x => x.t0.slice(0, 7)))].sort();
-      for (const M of meses) { const a = M + '-01', b = U.monthEnd(a), X = setupDados(a, b), c = X.srv.find(r => !r.lancada && !r.longa && r.alvo && r.alvo.day.status !== 'fechado'); if (c) { SetupV.de = a; SetupV.ate = b; render(); return { M, id: c.id, tipo: c.tipo, n: X.srv.length }; } }
+      for (const M of meses) { const a = M + '-01', b = U.monthEnd(a), X = setupDados(a, b), c = X.srv.find(r => !r.lancada && !r.longa && r.alvo && r.alvo.day.status !== 'fechado'); if (c) { SetupV.de = a; SetupV.ate = b; SetupV.fonte = 'servidor'; SetupV.tipo = 'todos'; render(); return { M, id: c.id, tipo: c.tipo, n: X.srv.length }; } }
       return { meses };
     });
     assert.ok(s.id, 'a demonstração tem troca do servidor sem parada: ' + JSON.stringify(s));
