@@ -26,7 +26,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const { ctx, page, f, erros } = await abrir();
     /* abas: ordem e rótulos da imagem; a primeira (Visão geral) abre por padrão */
     const abas = await page.evaluate(() => [...document.querySelectorAll('.module-tabs button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('.tab-selo').forEach(x => x.remove()); return [b.dataset.tabId, c.textContent.trim()]; }));
-    assert.deepEqual(abas.map(a => a[1]), ['Visão geral', 'Lançamento', 'Pendências', 'Paradas', 'Setup', 'Resultados', 'Plano do mês', 'Relatórios', 'Equipamentos', 'Config.', 'Ordens e lotes', 'SQDCP']);
+    assert.deepEqual(abas.map(a => a[1]), ['Visão geral', 'Lançamento', 'Pendências', 'Paradas', 'Setup', 'Resultados', 'Plano do mês', 'Relatórios', 'Equipamentos ↗', 'Config.', 'Ordens e lotes', 'SQDCP']);
     assert.deepEqual(abas.map(a => a[0]), ['overview', 'launch', 'pend', 'stops', 'setup', 'history', 'plan', 'reports', 'equip', 'config', 'ordens', 'sqdcp'], 'as rotas não mudam');
     await page.waitForFunction(() => document.querySelector('.module-tabs button.active')?.dataset.tabId === 'overview', null, { timeout: 6000 });
     console.log('ok abas: ordem e rótulos da imagem, rotas iguais; abre em Visão geral');
@@ -80,10 +80,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.selectOption('#gFilters select[name="shiftId"]', { index: 1 }); await f.waitForFunction(() => App.filters.shiftId && !/Todos os turnos/.test(document.querySelector('.vgl-f3').textContent));
     await f.click('#vglLimpar'); await f.waitForFunction(() => App.filters.shiftId === '' && /Todos os turnos/.test(document.querySelector('.vgl-f3').textContent));
     console.log('ok Visão geral: período e filtros num cartão (Hoje · Ontem · 7 dias · 30 dias · Personalizado, Visão; Turno … Status, Limpar filtros; resumo)');
-    /* Resumo do dia: expandido por padrão; recolher mantém o OEE do dia com o semáforo; o estado fica neste navegador */
+    /* Resumo do dia: recolhido por padrão (QP6); expandir e recolher mantêm o OEE do dia com o semáforo; o estado fica neste navegador */
     await page.locator('.module-tabs button[data-tab-id="launch"]').click(); await f.waitForSelector('#lcResumo');
     const r0 = await f.evaluate(() => ({ exp: document.querySelector('#lcResTg').getAttribute('aria-expanded'), ctl: document.querySelector('#lcResTg').getAttribute('aria-controls'), cards: document.querySelectorAll('#lcResCorpo .kpis > .kpi').length, linha: document.querySelector('#lcResLinha').hidden }));
-    assert.deepEqual([r0.exp, r0.ctl, r0.linha], ['true', 'lcResCorpo', true]); assert.ok(r0.cards >= 6, 'cards dentro do bloco');
+    assert.deepEqual([r0.exp, r0.ctl, r0.linha], ['false', 'lcResCorpo', false]); assert.ok(r0.cards >= 6, 'cards dentro do bloco');
+    await f.click('#lcResTg'); assert.equal(await f.evaluate(() => document.querySelector('#lcResTg').getAttribute('aria-expanded')), 'true', 'expande ao clicar');
     const oee = await f.evaluate(() => { const k = [...document.querySelectorAll('#lcResCorpo .kpis > .kpi')].find(x => /OEE realizado/.test(x.textContent)); return k.querySelector('.v').textContent.trim(); });
     await f.click('#lcResTg');
     const r1 = await f.evaluate(() => ({ exp: document.querySelector('#lcResTg').getAttribute('aria-expanded'), corpo: document.querySelector('#lcResCorpo').hidden, linha: document.querySelector('#lcResLinha').textContent, sem: !!document.querySelector('#lcResLinha .sem'), guardado: localStorage.getItem('vac.oee.resumoAberto') }));
@@ -97,9 +98,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     /* sem armazenamento: volta expandido e recolher continua funcionando */
     const s = await abrir({ semArmazenamento: true });
     await s.page.locator('.module-tabs button[data-tab-id="launch"]').click(); await s.f.waitForSelector('#lcResumo');
-    assert.equal(await s.f.evaluate(() => document.querySelector('#lcResTg').getAttribute('aria-expanded')), 'true');
-    await s.f.click('#lcResTg'); assert.equal(await s.f.evaluate(() => document.querySelector('#lcResCorpo').hidden), true);
+    assert.equal(await s.f.evaluate(() => document.querySelector('#lcResTg').getAttribute('aria-expanded')), 'false');
+    await s.f.click('#lcResTg'); assert.equal(await s.f.evaluate(() => document.querySelector('#lcResCorpo').hidden), false);
     assert.deepEqual(s.erros, [], 'sem armazenamento: sem erro de JavaScript'); await s.ctx.close();
-    console.log('ok Resumo do dia: expandido por padrão, recolhe com o OEE do dia e o semáforo, só neste navegador, e sem armazenamento abre expandido');
+    console.log('ok Resumo do dia: recolhido por padrão, expande e recolhe com o OEE do dia e o semáforo, só neste navegador, e sem armazenamento abre recolhido');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
