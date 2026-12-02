@@ -5463,6 +5463,7 @@ const NOVIDADES=[
   ['melhoria','Lançamento: o Resumo do dia abre recolhido (o OEE do dia com o semáforo continua na linha do cabeçalho), para a grade do turno aparecer logo abaixo da data. Quem já expandiu continua expandido.'],
   ['melhoria','Produção › Visão geral: OEE reportado e OEE real começam desligados na grade (ligue em Editar cards); com 1 dia no período o diagnóstico não repete o OEE como melhor e pior dia.'],
   ['melhoria','Visão geral: a ação prioritária passa a mostrar os alertas de apontamento do Lançamento (cobertura e divergência), em vez de "Nada urgente".'],
+  ['melhoria','Visão da linha: títulos dos cartões menores que os valores dos KPIs; links de apoio com área de clique maior; "2 ações vencidas" no plural correto.'],
   ['correcao','Plano do mês: a coluna Versão deixa de mostrar "vundefined".'],
   ['correcao','Lançamento e SQDCP: concordâncias ("já têm", "foram lançados") e a unidade no singular quando o valor é 1.'],
   ['correcao','Demonstração: as datas do cenário seguem o fuso da planta, como o "Hoje" da plataforma.']]},
@@ -56754,6 +56755,10 @@ td { font-size:15px; }
 .skip-link { position:absolute; left:var(--sp-8,8px); top:-56px; z-index:1000; padding:var(--sp-8,8px) var(--sp-16,16px); background:var(--surface); color:var(--link,var(--accent)); border:2px solid var(--focus,#1D74FF); border-radius:8px; font-weight:600; }
 .skip-link:focus { top:var(--sp-8,8px); }
 #conteudo:focus { outline:none; }
+/* P2/P3 da Visão da linha (crítica visual): títulos de cartão em escala menor que os valores dos KPIs, e alvos de clique mais altos nos links de apoio */
+.panel-heading h2 { font-size:18px; font-weight:600; letter-spacing:-.01em; }
+.executive-provenance .text-button { min-height:32px; }
+.executive-link.button { min-height:40px; }
 .metric-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .metric-delta.metric-status { display:inline-flex; align-items:center; gap:var(--sp-8,8px); align-self:flex-start; max-width:calc(100% - 28px); margin-top:var(--sp-8,8px); padding:var(--sp-4,4px) var(--sp-8,8px); border-radius:8px; font-size:14px; font-weight:600; line-height:1.3; }
 .metric-delta.metric-status > svg { flex:none; }
@@ -57058,14 +57063,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.5",
-      "sha256": "24672b8f3736ce54975fdf109749b127f5f1650736e203df4574c17d198357f2",
-      "bytes": 1427285
+      "sha256": "8217c4382c3d9f49b13b95f9d4ae07768d0c07a0dd92b6fa321ebcc15c03138f",
+      "bytes": 1427457
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0214e4d76a6c622eb4ccd68261e844a5f57bd7c87679b9def122591666366720",
+  "enginesSha256": "23c7f78b7d383e612dd79f98686ffd02b750838589701f52144dd5c29bb58a63",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58790,7 +58795,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
       ]})
     ]}),
     jsxs('section',{className:'panel action-priorities',children:[
-      jsxs('header',{className:'panel-heading',children:[jsxs('div',{children:[jsx('h2',{children:'Prioridades para a reunião'}),jsx('p',{className:'subtle',children:'Posição atual do Planner · não limitada ao filtro de produção'})]}),jsxs('div',{className:'priority-heading-actions',children:[jsx(Badge,{tone:view.overdue?'red':'neutral',children:view.actionsAvailable?view.overdue+' ação(ões) vencida(s)':'Fonte não disponível'}),link('Abrir Planner','inic')]} )]}),
+      jsxs('header',{className:'panel-heading',children:[jsxs('div',{children:[jsx('h2',{children:'Prioridades para a reunião'}),jsx('p',{className:'subtle',children:'Posição atual do Planner · não limitada ao filtro de produção'})]}),jsxs('div',{className:'priority-heading-actions',children:[jsx(Badge,{tone:view.overdue?'red':'neutral',children:view.actionsAvailable?view.overdue+(view.overdue===1?' ação vencida':' ações vencidas'):'Fonte não disponível'}),link('Abrir Planner','inic')]} )]}),
       view.actions.length ? jsx('div',{className:'table-scroll',children:jsxs('table',{className:'priority-table',children:[jsx('thead',{children:jsxs('tr',{children:['Prioridade','Ação','Responsável','Prazo','Situação',''].map(t=>jsx('th',{children:t},t))})}),jsx('tbody',{children:view.actions.slice(0,detail?12:3).map(a=>{
         const name=(cad?.usuarios || []).find(u=>String(u.codigo)===String(a.responsavelId || ''))?.nome || a.responsavel || 'Confirmar responsável';
         return jsxs('tr',{children:[jsx('td',{children:jsx(Badge,{tone:a.prioridade==='alta'||a.prioridade==='critica'?'red':'neutral',children:({critica:'crítica',media:'média'})[a.prioridade]||a.prioridade || 'Não informada'})}),jsx('td',{children:jsxs('button',{className:'action-title text-button',onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:[jsx('strong',{children:a.titulo}),jsx('small',{children:a.id})]})}),jsx('td',{children:name}),jsx('td',{className:'nowrap',children:date(a.prazo)}),jsx('td',{children:jsx(Badge,{tone:a.atrasada?'red':'neutral',children:a.atrasada?'Vencida':a.status})}),jsx('td',{children:jsx('button',{className:'icon-button','aria-label':'Abrir ação '+a.id,onClick:()=>navigate('inic','','#acao='+encodeURIComponent(a.id)),children:jsx(Icon,{name:'chevron',size:18})})})]},a.id);
