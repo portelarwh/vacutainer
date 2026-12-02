@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checklist 3 níveis · Limpeza e organização</title>
+<style>
+/* ===== Tokens · dark industrial escandinavo na tela; claro no papel ===== */
+:root{
+  --bg:#121518;--panel:#1a1e23;--panel2:#20252b;--line:#2c333b;--tx:#e8ebee;--mut:#8f99a4;
+  --acc:#5aa9ff;--ok:#3fb27f;--crit:#ec5b52;--warn:#dba844;--gmp:#c58ae0;
+  --c-SEG:#8b78d6;--c-LIM:#5aa9ff;--c-INS:#3fb27f;--c-LUB:#dba844;--c-CL:#e48a5f;--c-GMP:#c58ae0;--c-REG:#8f99a4;
+  --r:10px;--fs:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:var(--fs)/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+button,input,select,textarea{font:inherit;color:inherit}
+.mut{color:var(--mut)}.small{font-size:12px}.sp{flex:1}
+/* ===== Barra (só tela) ===== */
+.bar{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar h1{font-size:15px;margin:0 8px 0 0;font-weight:650;letter-spacing:.2px}
+.tabs{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:9px;border:1px solid var(--line)}
+.tabs button{background:none;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--mut);font-weight:600}
+.tabs button[aria-selected=true]{background:var(--acc);color:#04121f}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);color:#04121f;border-color:var(--acc)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.savest{font-size:12px;color:var(--mut)}
+/* ===== Folha ===== */
+.folha{max-width:1100px;margin:16px auto 60px;padding:0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.doc-h{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.doc-h h2{margin:0;font-size:19px;letter-spacing:.2px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut);vertical-align:middle;white-space:nowrap}
+.tag.n1{color:#9fd0ff;border-color:#3b5f85}.tag.n2{color:#e9d08a;border-color:#7a6430}.tag.n3{color:#f1a07f;border-color:#85472f}
+.tag.gmp{color:var(--gmp);border-color:#6d4a80}
+.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.meta label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.meta input,.meta select,.obs input,.anom input,.cl input{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;color:var(--tx)}
+.meta input,.meta select{text-transform:none;letter-spacing:0;font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font-size:20px;line-height:1.2}.kpi span{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.kpi.bad b{color:var(--crit)}.kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warn)}
+.prog{height:6px;border-radius:9px;background:var(--bg);margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok);width:0}
+.pend{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12px;padding:2px 9px;border-radius:99px;background:#3a2a14;color:#f2c97a;border:1px solid #6a4e1d}
+.chip.ok{background:#12301f;color:#7fdca9;border-color:#245f3e}
+h3.cat{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+h3.cat::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--cc,var(--acc))}
+h3.cat .sp{flex:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.it.nok td{background:rgba(236,91,82,.09)}
+tr.it.ok td:first-child{box-shadow:inset 3px 0 0 var(--ok)}tr.it.nok td:first-child{box-shadow:inset 3px 0 0 var(--crit)}
+td.id{font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--mut);white-space:nowrap;width:68px}
+td.min,th.min{text-align:right;white-space:nowrap;width:46px}
+td .o{font-weight:650}td .c{color:var(--mut);font-size:12.5px;margin-top:2px}
+td.crit{width:20%;font-size:12.5px;color:#c4ccd4}
+td.resp{width:92px;font-size:12px;color:var(--mut)}
+.res{display:flex;gap:4px;width:max-content}
+.res button{display:flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:700}
+.res button i{width:13px;height:13px;border:1.5px solid var(--mut);border-radius:3px;display:inline-grid;place-items:center;font:800 10px/1 system-ui;font-style:normal;color:transparent}
+.res button[aria-pressed=true][data-v=ok]{border-color:var(--ok)}.res button[aria-pressed=true][data-v=ok] i{background:var(--ok);border-color:var(--ok);color:#04140c}
+.res button[aria-pressed=true][data-v=nok]{border-color:var(--crit)}.res button[aria-pressed=true][data-v=nok] i{background:var(--crit);border-color:var(--crit);color:#1a0705}
+.res button[aria-pressed=true][data-v=na]{border-color:var(--mut)}.res button[aria-pressed=true][data-v=na] i{background:var(--mut);border-color:var(--mut);color:#0d0f11}
+td.rs{width:200px}td.ob{width:17%}
+.cl table td,.anom table td{padding:5px 6px}.cl input,.anom input{padding:5px 6px}
+.st{font-weight:700;font-size:12px}.st.ok{color:var(--ok)}.st.fora{color:var(--crit)}
+.assin{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.assin .linha{border-bottom:1px solid var(--mut);height:34px;margin-top:6px}
+.assin label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.assin input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;color:var(--tx)}
+.aviso{font-size:12px;color:var(--mut);border-left:3px solid var(--warn);padding:2px 10px;margin:8px 0}
+/* ===== Visão geral ===== */
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lv{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lv h4{margin:0 0 2px;font-size:15px}.lv .big{font-size:30px;font-weight:700;line-height:1.1;margin:6px 0 2px}
+.lv ul{margin:8px 0 0;padding-left:16px;font-size:12.5px;color:#c4ccd4}
+.stack{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.stack span{height:100%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#0b0e11;overflow:hidden}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:12px;color:var(--mut)}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;background:var(--cc)}
+.row3{display:grid;grid-template-columns:100px 1fr 70px;gap:10px;align-items:center;margin:8px 0}
+.alert{border:1px solid #6a4e1d;background:#2a2112;border-radius:10px;padding:10px 14px;color:#f2d79b}
+.alert ul{margin:6px 0 0;padding-left:18px}
+ul.dicas{margin:6px 0 0;padding-left:18px;columns:2;column-gap:28px}ul.dicas li{margin-bottom:4px;break-inside:avoid}
+@media screen and (max-width:820px){.meta{grid-template-columns:1fr 1fr}.sum{grid-template-columns:1fr 1fr}.cards3,.assin{grid-template-columns:1fr}ul.dicas{columns:1}td.crit,td.resp{display:none}}
+/* ===== Impressão · A4 retrato, fundo branco ===== */
+@media print{
+  :root{--bg:#fff;--panel:#fff;--panel2:#fff;--line:#9aa3ad;--tx:#111;--mut:#444;--acc:#111;--ok:#111;--crit:#111;--warn:#111}
+  body{background:#fff;color:#111;font-size:10.5px}
+  .noprint,.bar{display:none!important}
+  .folha{max-width:none;margin:0;padding:0}
+  .card{border:1px solid #9aa3ad;border-radius:4px;padding:6px 8px;margin-bottom:8px;box-shadow:none;break-inside:auto}
+  .meta{grid-template-columns:repeat(4,1fr);gap:6px}
+  .meta input,.meta select,.assin input,.cl input,.anom input,.obs input{border:0;border-bottom:1px solid #666;border-radius:0;background:#fff;color:#111;padding:2px 2px;font-size:10.5px;-webkit-appearance:none;appearance:none}
+  .kpi{border:1px solid #9aa3ad}.kpi b{font-size:13px;color:#111!important}
+  .prog,.pend{display:none}
+  table{table-layout:fixed}
+  th.w-id,td.id{width:46px}th.w-cr,td.crit{width:21%}th.w-rp,td.resp{width:58px}th.min,td.min{width:30px}th.w-rs,td.rs{width:132px}th.w-ob,td.ob{width:15%}
+  td.crit{color:#222;font-size:9.5px}td.resp{color:#333;font-size:9.5px}td .c{color:#333;font-size:9.5px}td .o{font-size:10.5px}
+  .res{gap:2px}.res button{padding:1px 2px}
+  tr{break-inside:avoid}h3.cat{break-after:avoid;margin-top:2px}
+  table{font-size:10px}th{color:#222;border-bottom:1.5px solid #222}td{border-bottom:1px solid #bbb;padding:4px 5px}
+  tr.it.nok td,tr.it.nok td:first-child,tr.it.ok td:first-child{background:none;box-shadow:none}
+  .res button{border:0;padding:1px 3px;background:none;color:#111;font-size:10px}
+  .res button i{border:1.4px solid #222;width:12px;height:12px;background:#fff!important;color:#111!important}
+  .res button[aria-pressed=true] i{background:#111!important;color:#fff!important}
+  .tag{border:1px solid #666;color:#222!important}
+  .assin .linha{border-bottom:1px solid #111;height:30px}
+  .alert{border:1px solid #666;background:#fff;color:#111}
+  .lv{border:1px solid #9aa3ad;break-inside:avoid}.stack{border:1px solid #666}.stack span{color:#000}
+  .kpi.bad b,.st.fora{font-weight:800;text-decoration:underline}
+  .cl,.anom,.assin,.avisos{break-inside:avoid}
+  a{color:#111;text-decoration:none}
+}
+</style>
+<style id="pageDyn">@page{size:A4 portrait;margin:14mm 11mm 16mm}</style>
+</head>
+<body>
+<div class="bar noprint" role="toolbar" aria-label="Ações">
+  <h1>Limpeza e organização · 3 níveis</h1>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <span class="sp"></span>
+  <span class="savest" id="savest" aria-live="polite"></span>
+  <button class="btn" id="bAbrir" title="Abrir um arquivo .json salvo antes">Abrir</button>
+  <button class="btn" id="bSalvar" title="Salvar a execução como arquivo .json">Salvar (.json)</button>
+  <button class="btn" id="bCsv" title="Exportar itens e Center Line em CSV (Excel)">Exportar CSV</button>
+  <button class="btn" id="bBranco" title="Imprimir a folha sem nenhum preenchimento, para usar no papel">Imprimir em branco</button>
+  <button class="btn pri" id="bPrint" title="Imprimir ou escolher 'Salvar como PDF' na janela de impressão">Imprimir / Salvar PDF</button>
+  <button class="btn" id="bLimpar" title="Apaga o preenchimento deste nível">Limpar</button>
+  <input type="file" id="fArq" accept=".json,application/json" hidden>
+</div>
+<main class="folha" id="doc"></main>
+
+<script>
+/* ===== Dados: gerados de itens.json (fonte única) ===== */
+const DADOS=/*__DADOS__*/null;
+</script>
+<script>
+"use strict";
+/* ===== Utilidades ===== */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return h?`${h}h${mm}`:`${m} min`};
+const hoje=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+const brData=iso=>iso?iso.split("-").reverse().join("/"):"";
+const CAT=Object.fromEntries(DADOS.categorias.map(c=>[c.id,c]));
+const NIV=Object.fromEntries(DADOS.niveis.map(n=>[n.n,n]));
+const itensAte=n=>DADOS.itens.filter(i=>i.nivel<=n);
+const clAte=n=>DADOS.centerline.filter(p=>p.nivel<=n);
+const minAte=n=>itensAte(n).reduce((a,i)=>a+i.min,0);
+const TURNO_MIN=480;
+const aviso=m=>{const e=$("#savest");e.textContent=m;clearTimeout(aviso.t);aviso.t=setTimeout(()=>{e.textContent=""},3500)};
+
+/* ===== Estado e persistência (localStorage com try/catch: a página funciona sem ele) ===== */
+const KEY="cil3n:v1:";
+const doc0=n=>({schema:"cil-3-niveis",versao:DADOS.versao,nivel:n,
+  meta:{linha:"",data:hoje(),turno:"3",inicio:"",fim:"",executor:"",verificador:"",qualidade:""},res:{},cl:{},anom:[{},{},{},{},{}]});
+let S={aba:"visao",blank:false,docs:{}};
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+function carrega(n){const r=ls.get(KEY+n);if(r){try{const d=JSON.parse(r);if(d&&d.schema==="cil-3-niveis")return d}catch(e){}}return doc0(n)}
+function padrao(){try{return JSON.parse(ls.get(KEY+"clpadrao")||"{}")}catch(e){return{}}}   /* nominal/mín/máx valem para todos os níveis */
+const PAD=padrao();
+const D=n=>S.docs[n]||(S.docs[n]=carrega(n));
+const nivAtual=()=>+S.aba||0;
+let tSave;
+function salva(){clearTimeout(tSave);tSave=setTimeout(()=>{const n=nivAtual();if(!n)return;const ok=ls.set(KEY+n,JSON.stringify(D(n)))&&ls.set(KEY+"clpadrao",JSON.stringify(PAD));aviso(ok?"Salvo neste navegador":"Sem armazenamento local: use Salvar (.json)")},250)}
+
+/* ===== Regras ===== */
+function minutosReais(m){ /* 3º turno cruza a meia-noite: se o fim for menor que o início, soma 24 h */
+  if(!m.inicio||!m.fim)return null;const f=h=>{const[a,b]=h.split(":").map(Number);return a*60+b};let d=f(m.fim)-f(m.inicio);if(d<0)d+=1440;return d}
+function foraFaixa(c,med){const v=n=>{const x=parseFloat(String(n??"").replace(",","."));return isFinite(x)?x:null};const a=v(c.min),b=v(c.max),m=v(med);if(m==null||(a==null&&b==null))return null;return (a!=null&&m<a)||(b!=null&&m>b)}
+function resumo(n){const d=D(n),L=itensAte(n);let ok=0,nok=0,na=0,prev=minAte(n),restante=0;
+  for(const i of L){const r=(d.res[i.id]||{}).s;if(r==="ok")ok++;else if(r==="nok")nok++;else if(r==="na")na++;else restante+=i.min}
+  const resp=ok+nok+na,fora=clAte(n).filter(p=>foraFaixa(PAD[p.id]||{},(d.cl[p.id]||{}).med)===true).length;
+  const pend=[];if(resp<L.length)pend.push(`${L.length-resp} item(ns) sem resposta`);
+  const med=clAte(n).filter(p=>!((d.cl[p.id]||{}).med||"").trim()).length;if(med)pend.push(`${med} parâmetro(s) de Center Line sem valor medido`);
+  if(!d.meta.executor.trim())pend.push("executor não informado");
+  if(!d.meta.verificador.trim())pend.push("verificador GMP não informado");
+  else if(d.meta.verificador.trim().toLowerCase()===d.meta.executor.trim().toLowerCase())pend.push("verificador precisa ser outra pessoa (não o executor)");
+  if(n===3&&!d.meta.qualidade.trim())pend.push("verificação da Qualidade (Nível 3)");
+  const real=minutosReais(d.meta);
+  return{ok,nok,na,resp,total:L.length,prev,restante,fora,pend,real}}
+
+/* ===== Render ===== */
+function tabs(){const t=[["visao","Visão geral"],["1","Nível 1"],["2","Nível 2"],["3","Nível 3"]];
+  $("#tabs").innerHTML=t.map(([v,n])=>`<button role="tab" data-aba="${v}" aria-selected="${S.aba===v}">${n}</button>`).join("")}
+function paginaCss(titulo){const t=titulo.replace(/"/g,"'");
+  $("#pageDyn").textContent=`@page{size:A4 portrait;margin:14mm 11mm 16mm;
+  @top-left{content:"Vacutainer · ${t}";font:8.5pt system-ui,Arial,sans-serif;color:#444}
+  @top-right{content:"Rev. ${DADOS.versao}";font:8.5pt system-ui,Arial,sans-serif;color:#444}
+  @bottom-left{content:"${DADOS.metodo.replace(/"/g,"'")}";font:8pt system-ui,Arial,sans-serif;color:#555}
+  @bottom-right{content:"Página " counter(page) " de " counter(pages);font:8.5pt system-ui,Arial,sans-serif;color:#444}}`}
+function render(){tabs();const n=nivAtual();$("#doc").innerHTML=n?viewNivel(n):viewVisao();
+  paginaCss(n?NIV[n].nome:"Visão geral dos 3 níveis");if(n)atualiza(n)}
+
+function viewVisao(){
+  const mins=[1,2,3].map(minAte);
+  const catMin=(n,c)=>itensAte(n).filter(i=>i.cat===c).reduce((a,i)=>a+i.min,0);
+  const stack=n=>`<div class="stack" role="img" aria-label="Tempo por categoria no nível ${n}">${DADOS.categorias.map(c=>{const m=catMin(n,c.id);const w=m/mins[n-1]*100;return m?`<span style="width:${w}%;background:var(--c-${c.id})" title="${esc(c.nome)}: ${m} min">${w>9?m:""}</span>`:""}).join("")}</div>`;
+  const leg=`<div class="leg">${DADOS.categorias.map(c=>`<span style="--cc:var(--c-${c.id})"><i></i>${esc(c.nome.replace(/^\d · /,""))}</span>`).join("")}</div>`;
+  const novos=n=>DADOS.itens.filter(i=>i.nivel===n);
+  return `<div class="card"><div class="doc-h"><div><h2>${esc(DADOS.titulo)}</h2><div class="mut small">${esc(DADOS.metodo)} · modelo sugerido, ajustar com Manutenção, Processo e Qualidade</div></div><div class="small mut">Revisão ${esc(DADOS.versao)}</div></div>
+   <p class="mut" style="margin:10px 0 0">${esc(DADOS.regra)}</p></div>
+  <div class="cards3">${DADOS.niveis.map(l=>{const m=mins[l.n-1];const p=Math.round(m/TURNO_MIN*100);return `<div class="lv"><h4>${esc(l.nome)}</h4><div class="mut small">Janela ${esc(l.janela)} · gatilho: ${esc(l.gatilho)}</div>
+    <div class="big">${hm(m)}</div><div class="small mut">${itensAte(l.n).length} itens · ${p}% de um turno de 8 h</div>${stack(l.n)}
+    <div class="small mut" style="margin-top:6px">Acrescenta ${novos(l.n).length} item(ns) (${hm(novos(l.n).reduce((a,i)=>a+i.min,0))})</div></div>`}).join("")}</div>
+  <div class="leg" style="margin:8px 2px 14px">${leg}</div>
+  <div class="card"><h3 class="cat" style="--cc:var(--acc)">Minutos por categoria (cumulativo)</h3>
+   <table><tr><th>Categoria</th><th class="min">N1</th><th class="min">N2</th><th class="min">N3</th></tr>
+   ${DADOS.categorias.map(c=>`<tr><td><span class="tag" style="border-color:var(--c-${c.id});color:inherit">${esc(c.nome)}</span></td>${[1,2,3].map(n=>`<td class="min">${catMin(n,c.id)}</td>`).join("")}</tr>`).join("")}
+   <tr><td><b>Total</b></td>${mins.map(m=>`<td class="min"><b>${m}</b></td>`).join("")}</tr></table></div>
+  <div class="card"><h3 class="cat" style="--cc:var(--acc)">O que cada nível acrescenta</h3><div class="cards3">
+   ${[1,2,3].map(n=>`<div><b>${n===1?"Base (N1)":`+ no Nível ${n}`}</b><ul class="small" style="padding-left:16px;margin:6px 0 0">${novos(n).map(i=>`<li>${esc(i.o)} <span class="mut">· ${i.min} min</span></li>`).join("")}</ul></div>`).join("")}</div></div>
+  <div class="alert avisos"><b>Alertas de impacto</b><ul>
+   <li><b>Nível 3 ocupa ${Math.round(mins[2]/TURNO_MIN*100)}% do turno:</b> equivale a linha parada. Lançar como parada <b>programada</b> (código <b>203 CIL · Limpeza, inspeção e lubrificação</b>) para não distorcer o OEE. Confirmar com a gestão a regra de desconto desse código.</li>
+   <li>Definir se Nível 1 e Nível 2 são feitos com a linha parada ou em paralelo à produção: muda o tempo de linha disponível.</li>
+   <li>Sem gatilho definido o Nível 3 nunca é executado: sugerido N1 todo turno, N2 semanal, N3 mensal em parada programada.</li>
+   <li>3º turno: menos supervisão. Exigir verificador independente (Líder/Qualidade) e registrar a passagem de turno para o 1º turno.</li></ul></div>
+  <div class="card avisos"><h3 class="cat" style="--cc:var(--gmp)">Boas práticas GMP embutidas nos itens</h3><ul class="dicas">
+   <li>Panos e ferramentas por cor de área, para evitar contaminação cruzada.</li>
+   <li>Só produtos de limpeza e sanitizantes aprovados pela Qualidade, com diluição e validade.</li>
+   <li>Lubrificante identificado por ponto; grau H1 onde houver risco de contato com o produto.</li>
+   <li>Contagem de ferramentas na entrada e na saída; nada quebrável na linha.</li>
+   <li>Liberação de linha (line clearance): nada do lote anterior no posto.</li>
+   <li>Verificação por segunda pessoa, com assinatura (executor ≠ verificador).</li>
+   <li>Registro legível, no momento, assinado e sem rasura (ALCOA).</li>
+   <li>Descarte de resíduos e panos em coletor identificado; higiene e paramentação.</li></ul></div>
+  <p class="mut small noprint">Escolha um nível acima para preencher, imprimir ou salvar a folha.</p>`}
+
+function viewNivel(n){
+  const d=D(n),b=S.blank,m=b?{}:d.meta,nv=NIV[n],tot=minAte(n);
+  const inp=(f,t="text",ph="")=>`<input type="${t}" data-m="${f}" value="${esc(m[f]||"")}" placeholder="${ph}">`;
+  const cats=DADOS.categorias.map(c=>{const L=itensAte(n).filter(i=>i.cat===c.id);if(!L.length)return"";
+    const sub=L.reduce((a,i)=>a+i.min,0);
+    return `<div class="card" style="--cc:var(--c-${c.id})"><h3 class="cat">${esc(c.nome)}<span class="sp"></span><span class="mut small">${sub} min</span></h3>
+    <table><thead><tr><th class="w-id">ID</th><th>Atividade</th><th class="w-cr">Critério de aceitação</th><th class="w-rp">Resp.</th><th class="min">Min</th><th class="w-rs">Resultado</th><th class="w-ob">Obs.</th></tr></thead><tbody>
+    ${L.map(i=>{const r=b?{}:(d.res[i.id]||{});return `<tr class="it ${r.s||""}" data-id="${i.id}"><td class="id">${i.id}</td>
+     <td><div class="o">${esc(i.o)} <span class="tag n${i.nivel}">N${i.nivel}</span>${i.gmp?' <span class="tag gmp">GMP</span>':""}</div><div class="c">${esc(i.como)}</div></td>
+     <td class="crit">${esc(i.crit)}</td><td class="resp">${esc(i.resp)}</td><td class="min">${i.min}</td>
+     <td class="rs"><div class="res">${[["ok","OK","✓"],["nok","NOK","✕"],["na","N/A","–"]].map(([v,t,g])=>`<button type="button" data-res="${i.id}" data-v="${v}" aria-pressed="${r.s===v}"><i>${g}</i>${t}</button>`).join("")}</div></td>
+     <td class="ob obs"><input data-obs="${i.id}" value="${esc(r.obs||"")}" aria-label="Observação ${i.id}"></td></tr>`}).join("")}</tbody></table></div>`}).join("");
+  const cl=`<div class="card cl" style="--cc:var(--c-CL)"><h3 class="cat">Center Line · valores medidos</h3>
+   <div class="aviso">${esc(DADOS.avisoCenterLine)}</div>
+   <table><thead><tr><th>Parâmetro</th><th>Un.</th><th>Nominal</th><th>Mín.</th><th>Máx.</th><th>Medido</th><th>Situação</th></tr></thead><tbody>
+   ${clAte(n).map(p=>{const pad=PAD[p.id]||{},med=b?"":((d.cl[p.id]||{}).med||"");return `<tr data-clrow="${p.id}"><td><b>${esc(p.parametro)}</b> <span class="tag n${p.nivel}">N${p.nivel}</span></td><td>${esc(p.unidade)}</td>
+    <td><input data-pad="${p.id}" data-k="nom" value="${esc(pad.nom||"")}" aria-label="Nominal ${esc(p.parametro)}"></td>
+    <td><input data-pad="${p.id}" data-k="min" value="${esc(pad.min||"")}" aria-label="Mínimo ${esc(p.parametro)}"></td>
+    <td><input data-pad="${p.id}" data-k="max" value="${esc(pad.max||"")}" aria-label="Máximo ${esc(p.parametro)}"></td>
+    <td><input data-med="${p.id}" value="${esc(med)}" aria-label="Medido ${esc(p.parametro)}"></td><td class="st" data-st="${p.id}"></td></tr>`}).join("")}</tbody></table></div>`;
+  const an=`<div class="card anom"><h3 class="cat" style="--cc:var(--crit)">Anomalias encontradas (abrir cartão e registrar no sistema)</h3>
+   <table><thead><tr><th>Descrição</th><th>Local / equipamento</th><th>Nº anomalia / OS</th><th>Responsável</th></tr></thead><tbody>
+   ${[0,1,2,3,4].map(k=>{const a=b?{}:(d.anom[k]||{});return `<tr>${["desc","local","os","resp"].map(f=>`<td><input data-an="${k}" data-f="${f}" value="${esc(a[f]||"")}" aria-label="Anomalia ${k+1} ${f}"></td>`).join("")}</tr>`}).join("")}</tbody></table></div>`;
+  const ass=`<div class="card assin"><div><label>Executor (operador)</label>${inp("executor")}<div class="linha"></div><div class="small mut">Assinatura e data/hora</div></div>
+   <div><label>Verificador GMP (líder, ≠ executor)</label>${inp("verificador")}<div class="linha"></div><div class="small mut">Assinatura e data/hora</div></div>
+   <div><label>Qualidade${n===3?" (obrigatória no Nível 3)":""}</label>${inp("qualidade")}<div class="linha"></div><div class="small mut">Assinatura e data/hora</div></div></div>`;
+  return `<div class="card"><div class="doc-h"><div><h2>${esc(DADOS.titulo)}</h2><div class="mut small">${esc(nv.nome)} · janela ${esc(nv.janela)} · gatilho: ${esc(nv.gatilho)}</div></div>
+    <div style="text-align:right"><span class="tag n${n}">NÍVEL ${n}</span><div class="small mut">Lançar a parada como ${esc(nv.codigoParada)}</div></div></div>
+   <div class="meta"><label>Linha / equipamento${inp("linha","text","ex.: Linha 1")}</label><label>Data (início do turno)${inp("data","date")}</label>
+   <label>Turno<select data-m="turno">${["1","2","3"].map(t=>`<option value="${t}"${(m.turno||"3")===t?" selected":""}>${t}º turno</option>`).join("")}</select></label>
+   <label>Executor${inp("executor")}</label><label>Início${inp("inicio","time")}</label><label>Fim${inp("fim","time")}</label>
+   <label>Verificador GMP${inp("verificador")}</label><label>Qualidade${inp("qualidade")}</label></div>
+   <div class="small mut" style="margin-top:6px">Turno que passa da meia-noite: o registro fica na data em que o turno começou; o tempo real considera a virada do dia.</div></div>
+  <div class="card noprint"><div class="sum" id="sum"></div><div class="prog"><i id="prog"></i></div><div class="pend" id="pend"></div></div>
+  <div class="card" style="display:none" id="sumPrint"></div>
+  ${cats}${cl}${an}${ass}
+  <div class="small mut">Tempo previsto ${tot} min (${hm(tot)}). Modelo sugerido: ajustar critérios, tempos e pontos com a Manutenção e a Qualidade antes de adotar como padrão.</div>`}
+
+/* Atualiza só os números (sem redesenhar: preserva foco ao digitar) */
+function atualiza(n){const r=resumo(n),d=D(n);
+  const k=(v,l,c="")=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`;
+  const sum=$("#sum");if(sum)sum.innerHTML=k(hm(r.prev),"tempo previsto")+k(r.real==null?"—":hm(r.real),"tempo real",r.real!=null&&r.real>r.prev?"warn":"")+k(`${r.resp}/${r.total}`,"itens respondidos")+k(r.nok,"NOK",r.nok?"bad":"good")+k(r.fora,"Center Line fora",r.fora?"bad":"good");
+  const p=$("#prog");if(p)p.style.width=(r.total?r.resp/r.total*100:0)+"%";
+  const pe=$("#pend");if(pe)pe.innerHTML=r.pend.length?r.pend.map(x=>`<span class="chip">${esc(x)}</span>`).join(""):'<span class="chip ok">Pronto para fechar</span>';
+  clAte(n).forEach(c=>{const e=$(`[data-st="${c.id}"]`);if(!e)return;const f=S.blank?null:foraFaixa(PAD[c.id]||{},(d.cl[c.id]||{}).med);e.className="st "+(f===true?"fora":f===false?"ok":"");e.textContent=f===true?"FORA":f===false?"OK":"—"})}
+
+/* ===== Eventos ===== */
+document.addEventListener("click",e=>{
+  const ab=e.target.closest("[data-aba]");if(ab){S.aba=ab.dataset.aba;render();window.scrollTo(0,0);return}
+  const rb=e.target.closest("[data-res]");if(rb&&!S.blank){const n=nivAtual(),d=D(n),id=rb.dataset.res,v=rb.dataset.v,o=d.res[id]||(d.res[id]={});o.s=o.s===v?"":v;
+    const tr=rb.closest("tr");tr.className="it "+(o.s||"");$$("[data-res]",tr).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===o.s)));atualiza(n);salva()}});
+document.addEventListener("input",e=>{const n=nivAtual();if(!n||S.blank)return;const t=e.target,d=D(n);
+  if(t.dataset.m){d.meta[t.dataset.m]=t.value}
+  else if(t.dataset.obs){(d.res[t.dataset.obs]||(d.res[t.dataset.obs]={})).obs=t.value}
+  else if(t.dataset.pad){(PAD[t.dataset.pad]||(PAD[t.dataset.pad]={}))[t.dataset.k]=t.value}
+  else if(t.dataset.med){(d.cl[t.dataset.med]||(d.cl[t.dataset.med]={})).med=t.value}
+  else if(t.dataset.an!==undefined){(d.anom[+t.dataset.an]||(d.anom[+t.dataset.an]={}))[t.dataset.f]=t.value}
+  else return;atualiza(n);salva()});
+document.addEventListener("change",e=>{const n=nivAtual();if(n&&e.target.dataset.m==="turno"){D(n).meta.turno=e.target.value;salva()}});
+
+/* ===== Imprimir / PDF ===== */
+const imprimir=(branco)=>{S.blank=!!branco;render();setTimeout(()=>window.print(),60)};
+window.addEventListener("afterprint",()=>{if(S.blank){S.blank=false;render()}});
+$("#bPrint").onclick=()=>{if(!nivAtual())S.blank=false;imprimir(false)};
+$("#bBranco").onclick=()=>{if(!nivAtual()){S.aba="1"}imprimir(true)};
+
+/* ===== Salvar / abrir (.json) ===== */
+function paraArquivo(n){const d=D(n);return JSON.stringify({...d,padraoCenterLine:PAD,salvoEm:new Date().toISOString()},null,2)}
+function nomeArq(n,ext){const d=D(n).meta;return `cil-nivel${n}-${d.data||hoje()}-T${d.turno||"3"}.${ext}`}
+async function gravaArquivo(nome,texto,tipo){
+  if(window.showSaveFilePicker){try{const h=await window.showSaveFilePicker({suggestedName:nome,types:[{description:nome.split(".").pop().toUpperCase(),accept:{[tipo]:["."+nome.split(".").pop()]}}]});const w=await h.createWritable();await w.write(texto);await w.close();return true}catch(e){if(e&&e.name==="AbortError")return false}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return true}
+$("#bSalvar").onclick=async()=>{const n=nivAtual();if(!n){aviso("Escolha um nível para salvar");return}if(await gravaArquivo(nomeArq(n,"json"),paraArquivo(n),"application/json"))aviso("Arquivo salvo")};
+$("#bAbrir").onclick=()=>$("#fArq").click();
+$("#fArq").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.schema!=="cil-3-niveis"||![1,2,3].includes(j.nivel))throw 0;
+    const base=doc0(j.nivel);S.docs[j.nivel]={...base,...j,meta:{...base.meta,...j.meta}};Object.assign(PAD,j.padraoCenterLine||{});
+    S.aba=String(j.nivel);ls.set(KEY+j.nivel,JSON.stringify(S.docs[j.nivel]));render();aviso("Arquivo aberto")}
+  catch(err){aviso("Arquivo inválido: não é um checklist 3 níveis")}};
+/* ===== CSV (Excel pt-BR: separador ; e BOM) ===== */
+$("#bCsv").onclick=async()=>{const n=nivAtual();if(!n){aviso("Escolha um nível para exportar");return}
+  const d=D(n),q=v=>`"${String(v??"").replace(/"/g,'""')}"`,m=d.meta;
+  const cab=["tipo","nivel_folha","data_inicio_turno","turno","linha","id","categoria","atividade","criterio","resp","min_previsto","resultado","obs","nominal","min","max","medido","situacao","executor","verificador","qualidade"];
+  const lin=[cab.join(";")];
+  for(const i of itensAte(n)){const r=d.res[i.id]||{};lin.push(["item",n,m.data,m.turno,m.linha,i.id,CAT[i.cat].nome,i.o,i.crit,i.resp,i.min,r.s||"",r.obs||"","","","","","",m.executor,m.verificador,m.qualidade].map(q).join(";"))}
+  for(const p of clAte(n)){const pd=PAD[p.id]||{},c=d.cl[p.id]||{},f=foraFaixa(pd,c.med);lin.push(["centerline",n,m.data,m.turno,m.linha,p.id,"Center Line",p.parametro,"","","","","",pd.nom||"",pd.min||"",pd.max||"",c.med||"",f===true?"FORA":f===false?"OK":"",m.executor,m.verificador,m.qualidade].map(q).join(";"))}
+  if(await gravaArquivo(nomeArq(n,"csv"),"﻿"+lin.join("\r\n"),"text/csv"))aviso("CSV exportado")};
+$("#bLimpar").onclick=()=>{const n=nivAtual();if(!n){aviso("Escolha um nível para limpar");return}
+  if(!confirm(`Apagar todo o preenchimento do Nível ${n}? (Nominal/mín/máx do Center Line são mantidos.)`))return;
+  S.docs[n]=doc0(n);ls.set(KEY+n,JSON.stringify(S.docs[n]));render();aviso("Preenchimento apagado")};
+render();
+</script>
+</body>
+</html>
