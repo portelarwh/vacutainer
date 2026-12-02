@@ -2936,6 +2936,8 @@ window.vacPagina = (() => {
         if (t.id === 'equip') t.label = 'Equipamentos ↗';   /* QP2: avisa que a aba leva ao módulo Equipamentos */
       }
     }
+    /* Waste: a aba Importar abre a Central de importações (outro módulo); o rótulo avisa, como em Equipamentos ↗ */
+    if (id() === 'perdas') for (const t of abas) if (t.id === 'importar') t.label = 'Importar ↗';
     return abas;
   }
   function comandos() {
@@ -5453,7 +5455,10 @@ const NOVIDADES=[
   ['melhoria','Waste: sem meta cadastrada, o MUV e os desvios ficam em tinta neutra (sem verde nem vermelho) e o painel diz por escrito se é ganho ou perda; o semáforo só aparece com meta.'],
   ['melhoria','Waste: o texto dos gráficos nunca fica abaixo de 12 px, os gráficos grandes têm nome para leitor de tela, as tabelas têm escopo e nome, e as linhas clicáveis abrem por Enter ou Espaço.'],
   ['melhoria','Waste: caixas de texto da Configuração e o número da ordem dos Relatórios com nome; alvos de clique maiores; botão de centavos com rótulo; Registro de alterações com mensagem de vazio.'],
-  ['melhoria','Waste › Fechamento: as colunas distinguem MUV atual de Desvio líquido atual/oficial (o que o fechamento congela não muda), e a confirmação de fechar diz o que será congelado e as pendências do mês (ordens sem causa, abertas, alertas de Qualidade, ações vencidas), sem bloquear.'],
+  ['melhoria','Waste › Fechamento: o fechamento passa a congelar o MUV (o número da Visão Geral). Fechamentos antigos, que congelaram o desvio líquido, mostram o MUV somado das ordens guardadas neles, sem alterar o que foi gravado; o desvio líquido continua como informação. A confirmação de fechar diz o que será congelado e as pendências do mês, sem bloquear.'],
+  ['melhoria','Waste › Qualidade dos dados: a aba lista as 13 checagens com pendências e as que estão sem pendência, quando foi verificado e sobre quantas ordens; novas checagens de perda sem causa (em R$ e %) e de meta cadastrada.'],
+  ['melhoria','Waste: a aba Importar passa a mostrar ↗, porque abre a Central de importações.'],
+  ['melhoria','Visão da linha: abre no mês corrente (a reunião diária escolhe Hoje ou Ontem), e as telas de consulta da Produção herdam o recorte.'],
   ['correcao','Waste: removidos o texto de versão na aba Ações e o nome de arquivo legado nos Relatórios.']]},
  {v:'3.2.4',d:'2026-12-02',itens:[
   ['melhoria','Produção › Visão geral, Paradas e Resultados: o período tem o atalho Mês (Hoje · Ontem · 7 dias · 30 dias · Mês · Personalizado).'],
@@ -24567,7 +24572,7 @@ button.b,label.b,a.b{border-radius:8px}
 <!-- ================= QUALIDADE ================= -->
 <section class="tab" id="t-qualidade">
   <div class="vk-hd"><div><h2>Qualidade dos dados</h2><p>Pontos a conferir antes de confiar nos números.</p></div></div>   <!-- 1.12.18 · padrão visual: cabeçalho da aba -->
-  <div class="card"><h3>Pontos a conferir <i class="i" title="Pontos a conferir antes de confiar nos números: sinal do SAP, ordens sem quantidade entregue, componentes com unidades diferentes, desvio do SAP diferente do calculado etc.">i</i></h3><div id="qList"></div></div>
+  <div class="card"><h3>Pontos a conferir <i class="i" title="Pontos a conferir antes de confiar nos números: sinal do SAP, ordens sem quantidade entregue, componentes com unidades diferentes, desvio do SAP diferente do calculado etc.">i</i></h3><div id="qResumo"></div><div id="qList"></div><div id="qOk"></div></div>
 </section>
 
 <!-- ================= FECHAMENTO ================= -->
@@ -26400,24 +26405,35 @@ function qualityIssues(){
  const ex=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;(i.extras||[]).length);const exc=[...new Set(ex.flatMap(i=>i.extras))];if(exc.length)add(0,'Colunas não usadas',`Colunas guardadas sem uso na análise: ${exc.slice(0,20).join(', ')}. Mapeie em Configuração › Nomes de cabeçalho se alguma for útil.`,[]);
  const rj=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;i.rejeitadas);if(rj.length)add(1,'Linhas rejeitadas na importação',`${sum(rj,i=>i.rejeitadas)} linhas rejeitadas em ${rj.length} importações (ver Histórico).`,[]);
  const lastPer=allPers().slice(-1)[0];if(lastPer&amp;&amp;lastPer<addM(curM(),-1))add(1,'Importação atrasada',`Último mês importado: ${fmtM(lastPer)}.`,[]);
+ /* QW7 (crítica visual): perda sem causa registrada (em R$ e % da perda) e meta de perda cadastrada */
+ {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
+  if(vSem>0&amp;&amp;perdaTot>0)add(1,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
+  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Configuração › Meta de perda líquida por mês).`,[])}
  return out.sort((a,b)=>b.sev-a.sev)}
+/* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
+const QUAL_CHECAGENS=[['Desvio do SAP diferente do calculado','Desvio do SAP × custo real − meta'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
 function renderQualidade(){const q=qualityIssues();
- $('#qList').innerHTML=q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhum problema encontrado.</p>'}
+ {const ok=QUAL_CHECAGENS.filter(([t])=>!q.some(x=>x.tit===t)),lastP=allPers().slice(-1)[0],rows=vigRows(),ords=aggOrders(rows);
+  $('#qResumo')&amp;&amp;($('#qResumo').innerHTML=`<p class="small muted" style="margin:0 0 8px">Verificado agora, sobre ${fmtN(ords.length)} ordens e ${fmtN(rows.length)} linhas${lastP?' · último mês importado: '+fmtM(lastP):''}. <b>${QUAL_CHECAGENS.length-ok.length}</b> de ${QUAL_CHECAGENS.length} checagens com pendência.</p>`);
+  $('#qOk')&amp;&amp;($('#qOk').innerHTML=ok.length?`<details class="small" style="margin-top:8px"><summary>Checagens sem pendência (${ok.length})</summary><ul style="margin:6px 0 0;padding-left:18px">${ok.map(([,n])=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:'')}
+ $('#qList').innerHTML=q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>'}
+/* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
+function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
 function renderFechamento(){
  const ps=allPers().slice().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
- $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). É o número que o fechamento congela.">Desvio líquido atual</th><th>Status</th><th class="n" title="Desvio líquido congelado no último fechamento.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
- ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const chg=c&amp;&amp;c.status==='fechado'&amp;&amp;Math.abs((cur.liquido||0)-c.liquido)>0.5;
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtR(cur.muv)}</td><td class="n">${fmtR(cur.liquido)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o">fechado com alterações</span>':''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
+ $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
+ ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null;const chg=c&amp;&amp;c.status==='fechado'&amp;&amp;(ofM!=null?Math.abs((cur.muv||0)-ofM)>0.5:Math.abs((cur.liquido||0)-c.liquido)>0.5);
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
   <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sem meses.</td></tr>'}</table></div>`}
 async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
  /* QW3 (crítica visual): o que será congelado e o que está pendente, antes de confirmar; não bloqueia o fechamento */
  const abertas=ords.filter(o=>o.aberta).length,qual=qualityIssues().filter(x=>x.sev>=1).length,venc=(B.acoes||[]).filter(acVencida).length;
  const pend=[sem?`${sem} ordens altas/críticas sem causa`:'',abertas?`${abertas} ordens ainda abertas (valores provisórios)`:'',qual?`${qual} alertas na aba Qualidade dos dados`:'',venc?`${venc} ações vencidas`:''].filter(Boolean);
- if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: desvio líquido ${fmtR(pm.liquido)} em ${pm.ordens} ordens (perda ${fmtR(pm.perda)}, ganho ${fmtR(pm.ganho)}).\nPara conferência, o MUV do mês é ${pm.muv==null?'–':fmtR(pm.muv)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
+ if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel||0)}, favorável ${fmtC(pm.muvFavoravel||0)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
  await commit('Mês fechado',b=>{const v=b.closings.filter(x=>x.per===p).length+1;b.closings.forEach(x=>{if(x.per===p&amp;&amp;x.status==='reaberto')x.status='substituído'});
-  b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:nowISO(),user:user(),perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,ordens:pm.ordens,obs,snapshot:ords})},fmtM(p))}
+  b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:nowISO(),user:user(),perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens,obs,snapshot:ords})},fmtM(p))}
 async function reopenMonth(p){const m=prompt(`Motivo para reabrir ${fmtM(p)}:`);if(!m)return;
  await commit('Mês reaberto',b=>{const c=b.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();if(c){c.status='reaberto';c.reabertoEm=nowISO();c.reabertoPor=user();c.motivo=m}},`${fmtM(p)} · ${m}`)}
 function renderConfig(){const c=CFG();
@@ -57180,70 +57196,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.10",
-      "sha256": "119cde847c04446ce8d3c7da77ef530bbfb678bc841fc96836d4ed34271dab39",
-      "bytes": 2529408
+      "sha256": "227f6a7201450a2a629f823c8c8ba6cf5e5bda6d20d0afde8a8ba46b46d5042d",
+      "bytes": 2529631
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.2",
-      "sha256": "5b620451676e38db7d8a45f12f6b6f5ce1cb299903abca7b7e270e5a71cd2461",
-      "bytes": 1001335
+      "sha256": "fd90eb13b587912644c72fd108aa5611052880c8ebae2b29984720b304ba5fb5",
+      "bytes": 1004960
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "57ac57c74484cfd42a9ef710b065313868ac1a92c4824f0e15b53a2b3ed9635a",
-      "bytes": 1640460
+      "sha256": "d191c17a3f4d88f6b6138ea5695cef79beeaece8c5a4e15bb514edcf14a30033",
+      "bytes": 1640683
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "093972236a78fc7694972bc869729af86840ad65eef51aa20f3fa350ceacd844",
-      "bytes": 962452
+      "sha256": "5aacf6700e7a57040219ffabe9f8d1b51287a1fa0a2dd8d1be5ee984b6429578",
+      "bytes": 962675
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.0.2",
-      "sha256": "4a3169973246f7d87ddcc684af1e4004bda6bb801ea09ed9906f26f054b5d2c1",
-      "bytes": 755456
+      "sha256": "e59931954d1822adba96f7a36a48afae75a5656e7f8d88bb7ce3b1340ae96b5e",
+      "bytes": 755679
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b7adfd38542df0d00e04087dd8e25e881907a3427144423c2b3d0dd51ae6f248",
-      "bytes": 838277
+      "sha256": "f7b39d92a757ab8b7b143897e0c202aa01c503b12cdc1582a91defd2ff6360b1",
+      "bytes": 838500
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.0.0",
-      "sha256": "7965a4ead57a1e10b09a5792c8c600646749e8b4d2863db3f7365511f97b04c8",
-      "bytes": 1015932
+      "sha256": "b6527ac069884ccd5390a567aa92b979a4b512be4e4638112c40caa84cda5872",
+      "bytes": 1016155
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "0f92e2dd4097b3bec1c4840e1da3d047919187d6ed80a729ebde258e39e3997e",
-      "bytes": 685606
+      "sha256": "d2cc3e8aedcb7d243e5cbe49208a3666dd133bfc5e0fe432d06557c66b556fca",
+      "bytes": 685829
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.8",
-      "sha256": "d360709b888223866b4010bdaba5699db1fa1b2ee894b1c038b24bfab2a2a6da",
-      "bytes": 1430466
+      "sha256": "285c779a40fc7f2b5b0fb140f9f844fce540a1c7e327de45d4450ffaf03ef857",
+      "bytes": 1431257
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "befc6c31459afdda720594e344a562443a15559638d35f826fb30615dcc7f388",
+  "enginesSha256": "23fddf5525184cad34c53839d806dbec3a30f6e7eeff8fd9e157dc6307f4f048",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58031,7 +58047,8 @@ function App() {
     setTimeout(() => { location.hash = "#/portal?tab=cadastros"; }, 50);
   }
   const [statusOpen,setStatusOpen] = useState(false);
-  const [period, setPeriod] = useState(demo ? "hoje" : "ontem"), [from, setFrom] = useState(today()), [to, setTo] = useState(today()), [turno, setTurno] = useState(""), [detail, setDetail] = useState(false), [navOpen, setNavOpen] = useState(false), [help, setHelp] = useState(false), [search, setSearch] = useState(false), [query, setQuery] = useState(""), [selectedOrder, setSelectedOrder] = useState(null), [userDialog, setUserDialog] = useState(false);
+  /* QP3 (decisão do responsável, 02/12/2026): a Visão da linha e, por herança, as telas de consulta da Produção abrem no mês corrente; a reunião diária escolhe Hoje ou Ontem */
+  const [period, setPeriod] = useState("mes"), [from, setFrom] = useState(today()), [to, setTo] = useState(today()), [turno, setTurno] = useState(""), [detail, setDetail] = useState(false), [navOpen, setNavOpen] = useState(false), [help, setHelp] = useState(false), [search, setSearch] = useState(false), [query, setQuery] = useState(""), [selectedOrder, setSelectedOrder] = useState(null), [userDialog, setUserDialog] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(demo ? "vac.platform.demo.theme" : "vac.platform.theme") || "light"), [userId, setUserId] = useState(() => demo ? localStorage.getItem("vac.platform.demo.user") || "9001" : "");
   definirFuso(cad?.parametros?.fusoHorario);   /* 1.8.109 · A17: hoje e ontem no fuso da planta */
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;

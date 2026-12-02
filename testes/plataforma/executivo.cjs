@@ -16,6 +16,8 @@ const H=require('../../scripts/html.cjs');
    const metric=label=>page.locator('.executive-metrics .metric').filter({has:page.locator('.metric-label',{hasText:label})});
    assert.equal(await page.locator('.executive-metrics .metric').count(),4);
    assert.match(await metric('Produção boa').innerText(),/949\.000/);assert.match(await metric('Scrap informado').innerText(),/8\.610/);assert.match(await metric('Paradas registradas').innerText(),/369/);
+   /* a Visão da linha abre no mês (QP3); a contagem de QN do dia aparece no recorte Hoje */
+   assert.equal(await page.locator('.period-select select').inputValue(),'mes');{const btn=page.locator('.period-presets button',{hasText:'Hoje'});if(await btn.isVisible())await btn.click();else await page.locator('.period-select select').selectOption('hoje');}await page.locator('.safety-strip',{hasText:'1 QN informada'}).waitFor();
    assert.match(await page.locator('.safety-strip').innerText(),/1 QN informada/);assert.doesNotMatch(await page.locator('.safety-strip').innerText(),/QN aberta/);
    assert.equal(await page.locator('.priority-table tbody tr').count(),3);assert.equal(await page.locator('.executive-details').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'resumo sem rolagem horizontal '+width);
