@@ -20097,11 +20097,12 @@ App.views.setup = {
     const cat = filt.filter(r => r.tipo === 'catalogo'), lot = filt.filter(r => r.tipo === 'lote');
     const hoje = U.today(), diaSel = hoje >= V.de &amp;&amp; hoje <= V.ate ? hoje : V.ate;
     const optCat = (sel, vazio) => `<option value="">${vazio}</option>` + cats.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
-    let h = `<div class="filters"><div class="row"><label class="f"><span>De</span><input type="date" id="suDe" value="${V.de}"></label><label class="f"><span>Até</span><input type="date" id="suAte" value="${V.ate}"></label>
+    /* QP9 (crítica visual): título e subtítulo da página no padrão; com zero trocas o bloco vira uma linha-resumo */
+    let h = `<h2 style="margin:0 0 var(--sp-4,4px)">Setup</h2><p class="small muted" style="margin:0 0 var(--sp-12,12px)">Trocas de catálogo e de lote no período: quantidade, tempo médio e variação.</p><div class="filters"><div class="row"><label class="f"><span>De</span><input type="date" id="suDe" value="${V.de}"></label><label class="f"><span>Até</span><input type="date" id="suAte" value="${V.ate}"></label>
       <label class="f"><span>Fonte</span><select id="suFonte"><option value="lancadas" ${V.fonte === 'lancadas' ? 'selected' : ''}>Lançadas no turno (paradas)</option><option value="servidor" ${V.fonte === 'servidor' ? 'selected' : ''}>Medidas pelo servidor (MES)</option></select></label>
       <label class="f"><span>Catálogo de</span><select id="suFDe">${optCat(V.fDe, 'todos')}</select></label><label class="f"><span>Catálogo para</span><select id="suFPara">${optCat(V.fPara, 'todos')}</select></label>
       <span class="spacer"></span>${ib('setup')}<label class="f"><span>Dia</span><input type="date" id="suD" value="${diaSel}"></label><button class="btn primary" id="suNova">${I.plus} Registrar troca</button></div></div>`;
-    const bloco = (titulo, L, id) => { const S = setupStats(L); return `<h4 class="section" style="margin:10px 0 4px">${titulo}</h4><div class="kpis k3" id="${id}">
+    const bloco = (titulo, L, id) => { const S = setupStats(L); if (!S.n) return `<h4 class="section" style="margin:10px 0 4px">${titulo}</h4><p class="small muted" id="${id}">Nenhuma troca no período.</p>`; return `<h4 class="section" style="margin:10px 0 4px">${titulo}</h4><div class="kpis k3" id="${id}">
       ${kpi('Trocas', String(S.n || 0), '', S.n ? `total ${dur(S.total)}` : 'nenhuma no período')}
       ${kpi('Troca média', dur(S.media), '', S.nPad ? `padrão ${dur(S.padrao)} · ${S.desvio > 0 ? semB('warn', sgn(S.desvio) + ' por troca') : semB('ok', sgn(S.desvio) + ' por troca')}` : 'sem padrão para comparar')}
       ${kpi('Mediana', dur(S.mediana), '', 'metade das trocas abaixo deste tempo')}
@@ -56981,8 +56982,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.7",
-      "sha256": "224348bc638d7cc4821bfbf4037bf7faba1176efae6308f0ef522b82bf5daa19",
-      "bytes": 2511656
+      "sha256": "622667d5fd24a3d6317a8f0d631a35c9d56298adec6dd6700d3880f87c69f9c0",
+      "bytes": 2512118
     },
     {
       "id": "perdas",
@@ -57044,7 +57045,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a3bb487d6ef078cb0ce731c3f91b9315c64b194efe0244a73bbe39008ee821f1",
+  "enginesSha256": "a784165f1ada40f8cb435c84f1db6dadfacbb8c7a5295f2fb3154b00d36c0824",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
