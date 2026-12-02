@@ -65,11 +65,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         pers: [...fm.querySelectorAll('.vgl-pers-m [data-qp]')].map(b => b.dataset.qp), resumo: tx(fm.querySelector('.vgl-f3')),
         sobra: [...fm.querySelectorAll('label.f, div.f')].filter(x => !x.querySelector('input,select,button,details')).length,
         acoes: [...document.querySelectorAll('.vgl-hd .vg-bar button')].map(b => b.id) }; });
-    assert.deepEqual(vg.l1, ['Hoje', 'Ontem', '7 dias', '30 dias', 'Mês', 'Personalizado']); assert.equal(vg.ativo, 'Hoje');
+    assert.deepEqual(vg.l1, ['Hoje', 'Ontem', '7 dias', '30 dias', 'Mês', 'Personalizado']); assert.equal(vg.ativo, 'Mês');
     assert.deepEqual(vg.datas, ['from', 'to']); assert.ok(vg.visao, 'Visão na primeira linha');
     assert.deepEqual(vg.l2, ['shiftId', 'lineId', 'machineId', 'catalogId', 'status']); assert.equal(vg.limpar, 'Limpar filtros');
     assert.deepEqual(vg.pers, ['wk', 'pwk', 'pm', 'fy'], 'Semana, Semana anterior, Mês anterior e Ano fiscal em Personalizado (Mês é atalho)');
-    assert.match(vg.resumo, /^\d{2}\/\d{2}\/\d{4} · Todos os turnos · (?:Linha )?Vacutainer · Todas as máquinas$/); assert.equal(vg.sobra, 0, 'sem rótulo vazio');
+    assert.match(vg.resumo, /^\d{2}\/\d{2}\/\d{4}(?: – \d{2}\/\d{2}\/\d{4})? · Todos os turnos · (?:Linha )?Vacutainer · Todas as máquinas$/); assert.equal(vg.sobra, 0, 'sem rótulo vazio');
     assert.deepEqual(vg.acoes.filter(Boolean).sort(), ['ovExp', 'vgPers', 'vgPrint', 'vgTv'].sort(), 'ações da visão à direita do título');
     await f.click('.vgl-qp [data-qp="d1"]'); await f.waitForSelector('.vgl-qp [data-qp="d1"][aria-pressed="true"]');
     const ontem = await f.evaluate(() => [App.filters.from === U.addDays(U.today(), -1) && App.filters.to === App.filters.from, document.querySelector('.vgl-f3').textContent.startsWith(U.brDate(U.addDays(U.today(), -1)))]);
