@@ -56688,6 +56688,13 @@ td { font-size:15px; }
 .metric-open > svg { position:absolute; right:14px; bottom:15px; }
 .metric-open:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
 /* F1 (crítica visual): o desvio da meta é o sinal do cartão; ícone + texto, e borda inteira na cor do semáforo */
+/* F4 (crítica visual): tinta do número dentro da barra, por estado e tema (contraste medido em claro e escuro) */
+:root { --bar-ink-ok:#FFFFFF; --bar-ink-crit:#FFFFFF; --bar-ink-primary:#FFFFFF; --bar-ink-warn:#0B1033; }
+:root[data-theme="dark"] { --bar-ink-ok:#0B1620; --bar-ink-crit:#0B1620; --bar-ink-primary:#0B1620; --bar-ink-warn:#0B1620; }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --bar-ink-ok:#0B1620; --bar-ink-crit:#0B1620; --bar-ink-primary:#0B1620; --bar-ink-warn:#0B1620; } }
+.chart-value.chart-value-in { font-size:20px; font-weight:700; }
+.chart-pct { font-size:13px; font-weight:600; }
+.chart-label.chart-goal { font-size:12px; }
 .metric-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .metric-delta.metric-status { display:inline-flex; align-items:center; gap:var(--sp-8,8px); align-self:flex-start; max-width:calc(100% - 28px); margin-top:var(--sp-8,8px); padding:var(--sp-4,4px) var(--sp-8,8px); border-radius:8px; font-size:14px; font-weight:600; line-height:1.3; }
 .metric-delta.metric-status > svg { flex:none; }
@@ -58985,12 +58992,18 @@ function BarChart({ rows, onDay, byShift = false, semaforo = [1, 0.9] }) {
     [0,.5,1].map((v,i)=>jsxs('g',{children:[jsx('line',{x1:left,x2:w-right,y1:y(max*v),y2:y(max*v),stroke:'var(--line)',strokeDasharray:'3 4'}),jsx('text',{x:left-10,y:y(max*v)+4,textAnchor:'end',className:'chart-label',children:scale(max*v)})]},i)),
     rows.map((r,i)=>{
       const x=left+(i+.5)*step, value=r.boa, goal=typeof r.metaOp==='number'&amp;&amp;Number.isFinite(r.metaOp)?r.metaOp:null;
+      /* estado do semáforo: o mesmo cálculo de antes, agora nomeado para a cor da barra e do número dentro dela */
+      const state=goal==null?'primary':(goal>0?value/goal>=semaforo[0]-1e-9:value>=goal)?'ok':goal>0&amp;&amp;value/goal>=semaforo[1]-1e-9?'warn':'crit';
+      /* F4 (crítica visual): por turno, o resultado vai dentro da barra com o % da meta e a meta rotulada na linha tracejada */
+      const barH=h-y(value), inBar=byShift&amp;&amp;bar>=64&amp;&amp;barH>=64, showPct=inBar&amp;&amp;goal!=null&amp;&amp;goal>0, showGoal=inBar&amp;&amp;goal!=null&amp;&amp;goal>value;
       const label=(byShift?r.turno+' · ':'')+dateLabel(r.dia), open=onDay&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(String(r.dia))?()=>onDay(r.dia):undefined;
       return jsxs('g',{className:open?'bar-day':undefined,role:open?'button':undefined,tabIndex:open?0:undefined,'aria-label':label+': '+fmt(value)+' peças; meta '+fmt(goal)+(open?'. Abrir o resumo do dia':''),onClick:open,onKeyDown:open?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}}:undefined,children:[
         jsx('rect',{x:x-step/2,y:0,width:step,height:h,fill:'transparent'}),
-        jsx('rect',{x:x-bar/2,y:y(value),width:bar,height:Math.max(1,h-y(value)),rx:4,fill:goal==null?'var(--chart-primary)':(goal>0?value/goal>=semaforo[0]-1e-9:value>=goal)?'var(--green)':goal>0&amp;&amp;value/goal>=semaforo[1]-1e-9?'var(--warn-fill, var(--amber))':'var(--red)',children:jsx('title',{children:label+': '+fmt(value)+' peças · meta '+fmt(goal)})}),
+        jsx('rect',{x:x-bar/2,y:y(value),width:bar,height:Math.max(1,h-y(value)),rx:4,fill:{primary:'var(--chart-primary)',ok:'var(--green)',warn:'var(--warn-fill, var(--amber))',crit:'var(--red)'}[state],children:jsx('title',{children:label+': '+fmt(value)+' peças · meta '+fmt(goal)})}),
         goal!=null&amp;&amp;jsx('line',{x1:x-bar/2-4,x2:x+bar/2+4,y1:y(goal),y2:y(goal),stroke:'var(--heading)',strokeWidth:2,strokeDasharray:'5 3'}),
-        jsx('text',{x,y:Math.max(16,y(Math.max(value,goal ?? 0))-10),textAnchor:'middle',className:'chart-value',children:scale(value)}),
+        inBar?jsx('text',{x,y:y(value)+26,textAnchor:'middle',className:'chart-value chart-value-in',style:{fill:'var(--bar-ink-'+state+')'},children:scale(value)}):jsx('text',{x,y:Math.max(16,y(Math.max(value,goal ?? 0))-10),textAnchor:'middle',className:'chart-value',children:scale(value)}),
+        showPct&amp;&amp;jsx('text',{x,y:y(value)+45,textAnchor:'middle',className:'chart-pct',style:{fill:'var(--bar-ink-'+state+')'},children:Math.round(value/goal*100)+'% da meta'}),
+        showGoal&amp;&amp;jsx('text',{x,y:Math.max(12,y(goal)-7),textAnchor:'middle',className:'chart-label chart-goal',children:'meta '+scale(goal)}),
         jsx('text',{x,y:h+24,textAnchor:'middle',className:'chart-label',children:byShift?r.turno:String(r.dia).slice(8)+'/'+String(r.dia).slice(5,7)})
       ]},r.dia+'-'+r.turno+'-'+i);
     })
