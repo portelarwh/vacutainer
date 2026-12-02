@@ -5453,6 +5453,7 @@ const NOVIDADES=[
   ['melhoria','Waste: sem meta cadastrada, o MUV e os desvios ficam em tinta neutra (sem verde nem vermelho) e o painel diz por escrito se é ganho ou perda; o semáforo só aparece com meta.'],
   ['melhoria','Waste: o texto dos gráficos nunca fica abaixo de 12 px, os gráficos grandes têm nome para leitor de tela, as tabelas têm escopo e nome, e as linhas clicáveis abrem por Enter ou Espaço.'],
   ['melhoria','Waste: caixas de texto da Configuração e o número da ordem dos Relatórios com nome; alvos de clique maiores; botão de centavos com rótulo; Registro de alterações com mensagem de vazio.'],
+  ['melhoria','Waste › Fechamento: as colunas distinguem MUV atual de Desvio líquido atual/oficial (o que o fechamento congela não muda), e a confirmação de fechar diz o que será congelado e as pendências do mês (ordens sem causa, abertas, alertas de Qualidade, ações vencidas), sem bloquear.'],
   ['correcao','Waste: removidos o texto de versão na aba Ações e o nome de arquivo legado nos Relatórios.']]},
  {v:'3.2.4',d:'2026-12-02',itens:[
   ['melhoria','Produção › Visão geral, Paradas e Resultados: o período tem o atalho Mês (Hoje · Ontem · 7 dias · 30 dias · Mês · Personalizado).'],
@@ -26404,13 +26405,16 @@ function renderQualidade(){const q=qualityIssues();
  $('#qList').innerHTML=q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhum problema encontrado.</p>'}
 function renderFechamento(){
  const ps=allPers().slice().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
- $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n">Líquido atual</th><th>Status</th><th class="n">Líquido oficial</th><th>Fechado por</th><th></th></tr>
+ $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). É o número que o fechamento congela.">Desvio líquido atual</th><th>Status</th><th class="n" title="Desvio líquido congelado no último fechamento.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
  ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const chg=c&amp;&amp;c.status==='fechado'&amp;&amp;Math.abs((cur.liquido||0)-c.liquido)>0.5;
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${fmtR(cur.liquido)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o">fechado com alterações</span>':''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
-  <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">Sem meses.</td></tr>'}</table></div>`}
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtR(cur.muv)}</td><td class="n">${fmtR(cur.liquido)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o">fechado com alterações</span>':''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
+  <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sem meses.</td></tr>'}</table></div>`}
 async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
- if(!confirm(`Fechar ${fmtM(p)}? Líquido ${fmtR(pm.liquido)} em ${pm.ordens} ordens.${sem?`\n\nAtenção: ${sem} ordens altas/críticas sem causa.`:''}`))return;
+ /* QW3 (crítica visual): o que será congelado e o que está pendente, antes de confirmar; não bloqueia o fechamento */
+ const abertas=ords.filter(o=>o.aberta).length,qual=qualityIssues().filter(x=>x.sev>=1).length,venc=(B.acoes||[]).filter(acVencida).length;
+ const pend=[sem?`${sem} ordens altas/críticas sem causa`:'',abertas?`${abertas} ordens ainda abertas (valores provisórios)`:'',qual?`${qual} alertas na aba Qualidade dos dados`:'',venc?`${venc} ações vencidas`:''].filter(Boolean);
+ if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: desvio líquido ${fmtR(pm.liquido)} em ${pm.ordens} ordens (perda ${fmtR(pm.perda)}, ganho ${fmtR(pm.ganho)}).\nPara conferência, o MUV do mês é ${pm.muv==null?'–':fmtR(pm.muv)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
  await commit('Mês fechado',b=>{const v=b.closings.filter(x=>x.per===p).length+1;b.closings.forEach(x=>{if(x.per===p&amp;&amp;x.status==='reaberto')x.status='substituído'});
   b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:nowISO(),user:user(),perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,ordens:pm.ordens,obs,snapshot:ords})},fmtM(p))}
@@ -57183,8 +57187,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.2",
-      "sha256": "e283ebb82979bc15dd6c1de61f095842156fc6fc345999d06a735781c7bdd9fc",
-      "bytes": 1000208
+      "sha256": "5b620451676e38db7d8a45f12f6b6f5ce1cb299903abca7b7e270e5a71cd2461",
+      "bytes": 1001335
     },
     {
       "id": "gel",
@@ -57232,14 +57236,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.8",
-      "sha256": "3b1da070d1a32b239ced281050b1de68ad9a6c4fd5c9a4f3fea65c0c73b1fbb1",
-      "bytes": 1430159
+      "sha256": "d360709b888223866b4010bdaba5699db1fa1b2ee894b1c038b24bfab2a2a6da",
+      "bytes": 1430466
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3bf2b03ce5622d4f14663d6f112d0f44b2f6b0f064c17cf586fa8af908c44dee",
+  "enginesSha256": "befc6c31459afdda720594e344a562443a15559638d35f826fb30615dcc7f388",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
