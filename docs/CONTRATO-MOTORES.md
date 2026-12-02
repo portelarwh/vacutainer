@@ -34,14 +34,29 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 
 - **Conteúdo:** semeado de `docs/checklist-3-niveis/itens.json` (fonte única do conteúdo; o motor guarda uma cópia como semente). 41 itens em 7 categorias
   (SEG, LIM, INS, LUB, CL, GMP, REG) e 9 parâmetros de Center Line. **Cumulativo:** o Nível 2 inclui os itens do 1 e o Nível 3 os do 2; cada item
-  guarda o nível mínimo. Com a semente: N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min. As faixas do Center Line nascem em branco
+  guarda o nível mínimo. Com a semente: N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min. O previsto de cada nível é a soma do
+  catálogo **ativo** (semente editada + itens criados; desativados ficam de fora). As faixas do Center Line nascem em branco
   (nada é inventado; a Manutenção preenche nominal, mín. e máx.).
+- **Itens criados (Linha 360° 3.2.0, plataforma 3.2.7, 02/12/2026; autorizado pelo responsável):** "+ Novo item" na aba cria um item com
+  categoria (uma das 7), atividade (`o`), como fazer, critério, responsável, tempo previsto (min, inteiro 0–600), nível mínimo (1/2/3) e GMP.
+  Código `<CAT>-101`, `-102`… (a semente usa 2 dígitos, então não colide), sempre maior que todos os já dados na categoria e que `cil.seq`:
+  nunca é reaproveitado, nem depois de desativar. Item criado leva `criado: true` e o selo "criado aqui" (tela, folha A4; coluna Origem no CSV);
+  pode ser editado (a categoria e o código não mudam) e desativado, **nunca apagado**. Criação, edição e desativação entram em `cil.historico`
+  (`tipo: 'novo'|'item'`, `mudou: {campo: [de, para]}`, `porId`/`por`, `em`).
+- **Instantâneo da execução:** ao concluir ou cancelar, a execução grava `catalogo` (itens do nível naquele momento: `id, cat, o, como, crit, resp,
+  min, nivel, gmp, criado?`) e `previstoMin`. Concluída ou cancelada, ela é mostrada, impressa, exportada e resumida por esse catálogo: mudar,
+  desativar ou criar itens depois não muda o previsto nem os itens dela. Em andamento (ou reaberta), segue o catálogo atual. Execuções concluídas
+  na 3.2.6, sem `catalogo`, continuam pelo catálogo atual.
 - **Base:** bloco aditivo `cil` em `linha360-base.json` (`schemaVersion` continua 1; o bloco só nasce na 1ª operação, como `formularios`, então abrir ou
   conectar não muda uma base): `cil.itens` (só os itens editados, por cima da semente: `min`, `crit`, `nivel`, `ativo`, `atualizadoEm/PorId/Por`),
-  `cil.centerline` (`unidade`, `nominal`, `min`, `max`, `ativo`), `cil.execucoes` e `cil.historico` (edição do catálogo: `{id, em, porId, por, tipo, alvo,
-  mudou:{campo:[de, para]}}`). O catálogo não tem vigência (não é cadastro com data do fato), mas toda edição fica no histórico e na auditoria da base.
-- **Operação** `{k:'cil', t:'item'|'cl'|'exec', it, h?}`: idempotente e reaplicada sobre a base mais nova (mescla pelo `id`; em `exec`, `itens` e `cl`
+  `cil.centerline` (`unidade`, `nominal`, `min`, `max`, `ativo`), `cil.execucoes`, `cil.historico` (criação e edição do catálogo: `{id, em, porId, por, tipo, alvo,
+  mudou:{campo:[de, para]}}`) e `cil.seq` (maior número dado por categoria aos itens criados; só cresce). `cil.itens` também guarda os itens criados
+  (`chave`, `criado: true`, `cat`, `o`, `como`, `crit`, `resp`, `min`, `nivel`, `gmp`, `ativo`, `criadoEm/PorId/Por`). O catálogo não tem vigência (não é cadastro com data do fato), mas toda edição fica no histórico e na auditoria da base.
+- **Operação** `{k:'cil', t:'item'|'novo'|'cl'|'exec', it, h?}`: idempotente e reaplicada sobre a base mais nova (mescla pelo `id`; em `exec`, `itens` e `cl`
   mesclam item a item, então duas estações avaliando itens diferentes não se apagam); `h` entra uma vez por `id`. Nada se apaga: cancelar é situação.
+  `novo` leva uma `chave` única e **não** leva o código: o código é dado na aplicação, sobre a base em que a fila é reaplicada (a mais nova ao gravar),
+  então duas estações que criam ao mesmo tempo ficam com `-101` e `-102`; reaplicar a mesma chave não cria outro. `item` com `chave` acha o item
+  criado pela chave (a edição feita antes de gravar acerta o código definitivo).
 - **Execução:** `{id, nivel, dia, turno, ponto, posto, inicio, fim, itens:{<item>:{v:'ok'|'nok'|'na', obs, os}}, cl:{<parâmetro>:{valor, nominal, min, max,
   un, fora}}, executorId, executor, verificadorId, verificador, anomalias, status:'aberta'|'concluida'|'cancelada', criado…/concluida…/cancelada…}`.
   `dia` é a **data de início do turno**: `turnoEm(início, turno)` usa os turnos vigentes do cadastro (`vacTurnosEm`, fim em 24 h+, ex.: 23:00–30:00), como a
@@ -58,15 +73,17 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
   (`schema: 'vac-linha360-cil-execucao'`, salvar e abrir, com validação; abrir grava pela operação normal) e CSV (itens e Center Line da execução, e
   o histórico).
 - **Exports (aditivo, `exportsVersion` 1):** `cil: {codigoParada:'203 CIL', nota, niveis:[{nivel, nome, gatilho, previstoMin, ultima:{id, nivel, dia,
-  turno, executorId, verificadorId}|null, tempoRealMin, pctOk, nok, clFora, vencido}], concluidas, emAndamento, tempoRealMin}` e a pendência **sev 2**
+  turno, executorId, verificadorId}|null, tempoRealMin, pctOk, nok, clFora, vencido}], catalogo:{ativos, criados, criadosAtivos, desativados},
+  concluidas, emAndamento, tempoRealMin}` (`previstoMin` = soma do catálogo ativo) e a pendência **sev 2**
   `cilVencido` por nível com o gatilho vencido (N1 sem execução hoje nem ontem; N2 há mais de 7 dias; N3 há mais de 31 dias; uma execução de nível maior
   cumpre os menores). Sem o bloco `cil` na base, nada disso aparece. O tempo real executado é **só informação**: a parada continua lançada e classificada
   como 203 CIL no Paradas; a casca e a Linha 360° não recalculam OEE.
 - **Permissões (VAC_PODE_MAPA.linha):** lançar = nova execução, avaliar, salvar, concluir, cancelar e abrir JSON; fechar = reabrir uma execução concluída;
-  configurar = salvar o catálogo e o Center Line. As funções que gravam recusam sem a permissão.
-- **Limites:** o catálogo não cria itens novos (edita os 41 da semente; mudar o conteúdo-base é no `itens.json` e numa nova versão); a execução não gera
+  configurar = salvar o catálogo e o Center Line, criar e editar item ("+ Novo item", Editar). As funções que gravam recusam sem a permissão.
+- **Limites:** `docs/checklist-3-niveis/itens.json` continua sendo só a semente (itens criados ficam na base, não no arquivo); não se criam categorias
+  nem parâmetros de Center Line; item da semente edita só tempo, critério, nível mínimo e ativo; a execução não gera
   a parada 203 CIL no Paradas (lançamento continua lá); a OS nasce em Equipamentos só depois da confirmação da pessoa.
-- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`.
+- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs` e `testes/plataforma/limpeza-itens-novos.cjs` (itens criados).
 
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
