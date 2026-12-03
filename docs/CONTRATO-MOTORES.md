@@ -39,6 +39,13 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
+## EQ-LINHA-TEMPO · Linha do tempo das máquinas · Equipamentos 3.7.0, Produção 3.1.14, Paradas 3.1.0, plataforma 3.2.22 (03/12/2026)
+
+- **Produção (export aditivo; `exportsVersion` continua 1):** `exports.estadosEquipamento` ganha `trechosDias` (3), `trechos` (`dia`, `equipamento`, `estado` prod|parada|bloq|ociosa, `ini`, `fim` em AAAA-MM-DDTHH:MM, `min`, `evento`, `codigo`) e `turnos` (`dia`, `turno`, `ini`, `fim`). Mesma regra dos minutos por estado (dentro do turno produtivo, já decorrido, só dias com lançamento; ausência = null, nunca zero); só leitura da Timeline, nada é recalculado. Export de Produção sem esses campos: o Equipamentos avisa que precisa da Produção 3.1.14.
+- **Equipamentos:** visualização `vizTempo` (eixo de horas comum, marca de turno, escolha do dia); clicar numa parada marca o intervalo e soma, por máquina, os minutos bloqueada e ociosa dentro dele. O link primário do Paradas (peça, ficha, gaveta e parada) leva equipamento e período.
+- **Paradas:** `#janela=EQUIPAMENTO|DE|ATE|EVENTO` abre a lista de paradas já filtrada e a parada marcada (EVENTO opcional); as chaves antigas (`equipamento=`, `evento=`) continuam.
+- Testes: `testes/plataforma/equip-linha-tempo.cjs`, `paradas-janela.cjs`. Cenário da demonstração regenerado (`node scripts/cenario-demo.cjs --gravar`).
+
 ## EQ-LIMPEZA · Acessibilidade, ficha enxuta, Pareto em barras e OS com prazos · Equipamentos 3.6.0, plataforma 3.2.21 (03/12/2026)
 
 - Lista de equipamentos e linhas de OS por teclado (`button.eqi`, `button.lk`); abas TAGs e Padrões AM/TPM da ficha só com itens; um botão de OS por tela (a casca monta a barra de comandos lendo os botões da página, então o botão da página sai do DOM quando a ficha tem o seu).

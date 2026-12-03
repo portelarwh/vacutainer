@@ -33,7 +33,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 
 | ID | Requisito | Estado | Observação |
 |---|---|---|---|
-| E-01 | Seletor de visualização na página: Quadro de saúde (padrão), Linha do tempo, Planta · Linha 360°, Diagnóstico e regras; a escolha fica gravada no navegador | Parcial (3.5.0) | Seletor com Quadro, Planta e Diagnóstico, gravado no navegador (`equip-viz`, `equip-planta`). Falta a Linha do tempo (fatia 5). |
+| E-01 | Seletor de visualização na página: Quadro de saúde (padrão), Linha do tempo, Planta · Linha 360°, Diagnóstico e regras; a escolha fica gravada no navegador | Entregue (3.7.0) | Seletor com Quadro de saúde, Linha do tempo, Planta · Linha 360° e Diagnóstico e regras, gravado no navegador (`equip-viz`, `equip-planta`, `equip-linha-tempo`). |
 | E-02 | Topo fixo igual nas visualizações: Gargalo, Máquinas com problema, Perdendo por espera, Mais tempo produzindo (+ o limitante) | Entregue (3.3.0) | Fica acima do seletor e vale para todas as visualizações (`equip-viz`). |
 | E-03 | Legenda das quatro cores e das duas fórmulas (ITP e Utilização) sempre visível | Entregue (3.3.0) | `legEst`, acima do seletor. |
 | E-04 | Quadro: uma peça por máquina com faixa de estados, ITP, utilização, parado, paradas, OS, ações e motivos | Entregue | `tileSaude`, `equip-saude` |
@@ -44,13 +44,13 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 | E-09 | Ficha única da máquina, igual em todas as visualizações, com a cascata de tempo (tempo total, ociosa, bloqueada, tempo ativo, parada, produzindo e a conta do ITP) | Entregue (3.3.0) | `gaveta`; a mesma gaveta serve às visualizações que abrirem máquinas. |
 | E-10 | Ficha: Paradas por motivo com barra, OS e Ações lado a lado, botão "Abrir no Paradas" em destaque | Entregue (3.3.0) | `gaveta` (o link ainda leva só o equipamento; a janela de tempo está em E-18). |
 | E-11 | Ficha: "nas paradas dela, as outras máquinas esperaram X" | Entregue (3.3.0) | `gaveta`, a partir de `limitouMin`. |
-| E-12 | Linha do tempo: todas as máquinas no mesmo eixo de horas, com marca de turno | **Pendente** | Precisa de export aditivo da Produção com os trechos por máquina. |
-| E-13 | Linha do tempo: clicar numa parada marca o intervalo e lista o que ficou bloqueado e ocioso ao mesmo tempo nas outras | **Pendente** | Idem. |
+| E-12 | Linha do tempo: todas as máquinas no mesmo eixo de horas, com marca de turno | Entregue (3.7.0) | Lê `exports.estadosEquipamento.trechos` e `turnos` (Produção 3.1.14, aditivo, últimos 3 dias); escolha do dia (`equip-linha-tempo`). |
+| E-13 | Linha do tempo: clicar numa parada marca o intervalo e lista o que ficou bloqueado e ocioso ao mesmo tempo nas outras | Entregue (3.7.0) | Minutos de cada máquina dentro do intervalo, somados; clicar de novo desmarca (`equip-linha-tempo`). |
 | E-14 | Planta · Linha 360°: a visualização abre a Linha 360° já na camada escolhida (ITP, Utilização, Estado). Um mapa só | Entregue (3.5.0) | Visualização Planta · Linha 360°: camada ITP, Utilização ou Estado, ponto de cada equipamento, link para a Linha 360° já na camada e no ponto (`camada=itp&ponto=ID`), "Ver na planta" na gaveta; os sem ponto vão para o aviso (`equip-planta`). |
 | E-15 | Planta: lista "Sem ponto na planta" com o aviso para vincular na Configuração | Entregue (na Linha 360°) | `l3-av`, `linha-estados` |
 | E-16 | Diagnóstico e regras: as regras (ITP, utilização, gargalo, limitante, espera, saúde) e de onde vêm os números | Entregue (3.3.0) | `vizDiag`. A "leitura da página atual" do mockup era a auditoria desta conversa e não faz parte do produto. |
 | E-17 | Seletor de turno (Dia todo, T1, T2, T3) | **Adiado** | Decisão do responsável em 03/12/2026: fica para depois. Hoje há período (hoje, ontem, 7 e 14 dias). |
-| E-18 | Link do Paradas com janela de tempo e a parada marcada | **Pendente** | Hoje abre só filtrado por equipamento. Precisa de parâmetros de período e evento no Paradas. |
+| E-18 | Link do Paradas com janela de tempo e a parada marcada | Entregue (3.7.0) | `#janela=EQUIPAMENTO\|DE\|ATE\|EVENTO` no Paradas 3.1.0 abre a lista no equipamento e no período, com a parada aberta (`paradas-janela`). |
 | E-19 | Cor de estado ≠ cor de resultado: Produzindo azul; verde, amarelo e vermelho só para saúde | Entregue | `sq-m` |
 
 ## D. Equipamentos · críticas da auditoria que viraram requisito (mockup, "O que a página atual faz")
@@ -61,7 +61,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 | A-02 | Mostrar estado, utilização e ITP por máquina | Entregue | |
 | A-03 | Lista de equipamentos e linhas de OS acessíveis por teclado (botão ou link real, foco visível, nome acessível) | Entregue (3.6.0) | Lista lateral em `button` com nome acessível e `aria-current`; cada OS tem botão com o número (`equip-limpeza`). |
 | A-04 | Só aparece o que tem conteúdo; TAGs e Padrões AM/TPM vazios não ocupam a ficha | Entregue (3.6.0) | As abas TAGs e Padrões AM/TPM só aparecem com itens; sem eles, uma linha na Visão geral (`equip-limpeza`). |
-| A-05 | Link para o Paradas como ação primária em cada ficha, linha e peça | Parcial | Existe na peça e na ficha só com o equipamento (ver E-18). |
+| A-05 | Link para o Paradas como ação primária em cada ficha, linha e peça | Entregue (3.7.0) | Peça, ficha (cabeçalho), gaveta e parada da linha do tempo levam o equipamento e o período (`equip-saude`, `equip-viz`). |
 | A-06 | Um título, um botão de OS na ficha; sem "Voltar" sem destino; "Nova OS" não duplicada | Parcial (3.6.0) | Entregue: um só botão de OS por tela (na ficha e na gaveta, o da ficha; nas demais, o da página). **Fica fora:** o título da aba e o "Voltar" são do padrão da casca para todos os módulos (`vacCabAba`, `vacVoltar`); mudar é decisão da casca, não de Equipamentos (ver PENDENCIAS). |
 | A-07 | Falhas com Pareto em barras, no mesmo período do restante da página | Entregue (3.6.0) | Resumo, Pareto por código (com barras) e catálogo seguem o período da página; sem as janelas 7/30/90 (`equip-limpeza`). |
 | A-08 | Alerta de cada máquina (OS atrasada, ação atrasada) visível sem abrir a ficha | Entregue | Peça do Quadro e ponto na lista |
@@ -104,7 +104,7 @@ Cada fatia é uma PR, com a matriz atualizada, teste novo e captura de tela conf
 2. **Fatia 2 · Quadro (E-05, E-06): feita na 3.4.0.** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
 3. **Fatia 3 · Planta (E-14): feita na 3.5.0.**
 4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07): feita na 3.6.0**, junto com a aba Ordens de serviço.
-5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18):** export aditivo da Produção com os trechos por máquina; visualização; link do Paradas com janela e parada marcada (parâmetros novos no Paradas).
+5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18, A-05): feita na 3.7.0.**
 6. **Adiado:** E-17, seletor de turno.
 
 As Ordens de serviço (X-01) entram na main pela PR própria, depois que as fatias 1 e 4 definirem o desenho da página, para não haver retrabalho.
