@@ -5549,6 +5549,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.18',d:'2026-12-03',itens:[
+  ['novo','Equipamentos › Quadro de saúde: filtros Todas, Críticas, Atenção e Saudáveis (com a contagem de cada uma) e agrupamento por saúde ou pelo fluxo da Linha 360° (Comum, SST, EDTA).']]},
  {v:'3.2.17',d:'2026-12-03',itens:[
   ['novo','Equipamentos › Quadro de saúde: clicar numa máquina abre a ficha ao lado, sem sair do quadro. Ela mostra para onde foi o tempo (total, ociosa, bloqueada, ativo, parada e produzindo), a conta do ITP, as paradas por motivo, as OS e as ações, com o botão para abrir no Paradas.'],
   ['novo','Equipamentos: seletor de visualização (Quadro de saúde e Diagnóstico e regras), com a legenda dos quatro estados e das fórmulas sempre à vista. A escolha fica gravada no navegador.']]},
@@ -35798,6 +35800,8 @@ table.t tr.on td{background:var(--accent-soft)}
 .sq-r{display:flex;gap:var(--sp-12,12px);flex-wrap:wrap;list-style:none;margin:0;padding:0;font-size:12.5px}.sq-r .atr a{color:var(--crit,#C23B3A);font-weight:700}.sq-p{margin:0;padding-left:16px;font-size:12.5px;color:var(--muted)}
 .sq-d{margin-top:var(--sp-16,16px)}.sq-d summary{cursor:pointer;font-weight:700}.sq-d dt{font-weight:700;margin-top:8px}.sq-d dd{margin:2px 0 0;color:var(--muted)}
 .sq-lg{display:flex;flex-wrap:wrap;gap:6px var(--sp-16,16px);align-items:center;font-size:12.5px;margin:var(--sp-8,8px) 0}.sq-lg .sq-m{display:inline-flex;width:28px;vertical-align:middle;margin-right:4px}.sq-lg .sq-fm{flex-basis:100%;color:var(--muted)}.sq-lg .sq-fm b{color:var(--ink)}
+.sq-fb{align-items:center;margin-bottom:var(--sp-8,8px)}.sq-fq{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.sq-fq button{border:0;background:var(--surface);color:var(--muted);padding:7px 14px;font:600 13px var(--f-body);cursor:pointer;border-right:1px solid var(--line)}.sq-fq button:last-child{border-right:0}.sq-fq button b{color:var(--ink);margin-left:2px}.sq-fq button.on{background:var(--brand,#1A62E8);color:#fff}.sq-fq button.on b{color:#fff}
+.sq-gt{margin:var(--sp-12,12px) 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
 .sq-viz{margin:var(--sp-8,8px) 0 var(--sp-12,12px)}
 .sq-dg{display:grid;gap:var(--sp-12,12px)}.sq-dgg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--sp-12,12px)}.sq-dg h4{margin:0 0 6px;font-size:14px}.sq-dg p{margin:0;font-size:13.5px;color:var(--muted)}
 .gav{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);overflow:auto;z-index:40;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.18);padding:var(--sp-16,16px);display:grid;gap:var(--sp-8,8px);align-content:start}
@@ -35840,7 +35844,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.3.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.4.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -35972,8 +35976,11 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async reload(){if(this.test||!this.dir||!this.perm)return;
   try{await this.preparar();const r=await this.ler();this.readErr='';await this.recarga(r)}
   catch(e){this.readErr='Não consegui ler '+PAGE.baseFile+' ('+(e.message||e.name)+'). Nada será gravado até a leitura voltar; as alterações ficam pendentes neste navegador.';toast(this.readErr,1)}
-  await this.lerParadas();await this.lerInic();await this.lerOee()},
+  await this.lerParadas();await this.lerInic();await this.lerOee();await this.lerLinha()},
  /* 3.1.0 · EST-EQ: tempo por estado (produzindo, parada, bloqueada, ociosa) de cada equipamento, só leitura pelos exports da Produção */
+ /* 3.4.0 · EQ-QUADRO: fluxo de cada equipamento (Comum, SST, EDTA), só leitura do export dos pontos da Linha 360° */
+ async lerLinha(){if(this.test||!this.dir||!this.perm)return;try{const f=await(await this.dir.getFileHandle('linha360-base.json')).getFile();const j=JSON.parse(await f.text());const v=typeof vacExportsOk==='function'?vacExportsOk(j.exports):{ok:!!j.exports};
+  Ext.lin=v.ok?j.exports:null;Ext.linErr=v.ok?'':v.motivo}catch(e){Ext.lin=null;Ext.linErr=vacNaoAchou(e)?'linha360-base.json não está na pasta':'não consegui ler linha360-base.json ('+(e.message||e.name)+')'}},
  async lerOee(){if(this.test||!this.dir||!this.perm)return;try{const f=await(await this.dir.getFileHandle('oee-vacutainer-base.json')).getFile();const j=JSON.parse(await f.text());const v=typeof vacExportsOk==='function'?vacExportsOk(j.exports):{ok:!!j.exports};
   Ext.oee=v.ok?j.exports:null;Ext.oeeErr=v.ok?'':v.motivo}catch(e){Ext.oee=null;Ext.oeeErr=vacNaoAchou(e)?'oee-vacutainer-base.json não está na pasta':'não consegui ler oee-vacutainer-base.json ('+(e.message||e.name)+')'}},
  /* 1.0.21 · EQP-01: ações de Iniciativas ligadas ao equipamento, só leitura pelos exports (mesmo cuidado do Paradas: versão compatível) */
@@ -36019,7 +36026,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
 /* dia local de um ISO (o exports guarda UTC) */
 const diaLocal=iso=>{const d=new Date(iso||'');return isNaN(d)?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function bkNome(t){const d=new Date(),p=n=>String(n).padStart(2,'0');return`equipamentos-base_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}${t==='diario'?'':'_'+p(d.getHours())+'h'+p(d.getMinutes())+'m'+p(d.getSeconds())+'s_'+t}.json`}
-const Ext={par:null,parErr:'',parEm:null,ini:null,iniErr:'',oee:null,oeeErr:''};   /* 3.1.0 · EST-EQ: + exports da Produção (tempo por estado de cada equipamento) */   /* 1.0.21 · EQP-01: + exports de Iniciativas (ações ligadas ao equipamento) */
+const Ext={par:null,parErr:'',parEm:null,ini:null,iniErr:'',oee:null,oeeErr:'',lin:null,linErr:''};   /* 3.1.0 · EST-EQ: + exports da Produção (tempo por estado de cada equipamento) */   /* 1.0.21 · EQP-01: + exports de Iniciativas (ações ligadas ao equipamento) */
 function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* AT-04 · aba aberta na virada do dia: ao voltar, relê e, se o resumo (exports) é de outro dia, grava de novo (mesma regra do init) */
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();render()})}
@@ -36040,7 +36047,7 @@ function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-3
 
 /* ---------- interface ---------- */
 const ABAS=[['saude','Quadro de saúde'],['equip','Equipamentos'],['os','Ordens de serviço'],['tags','TAGs'],['am','Padrões AM/TPM'],['config','Configuração']];
-const App={tab:'saude',eq:null,osSel:null,sp:'7',fsub:'visao',viz:'quadro',gav:null,f:{st:'abertas',eq:'',q:''}};
+const App={tab:'saude',eq:null,osSel:null,sp:'7',fsub:'visao',viz:'quadro',gav:null,fq:'todas',agr:'saude',f:{st:'abertas',eq:'',q:''}};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -36111,6 +36118,16 @@ function barraEst(c){return`<div class="sq-m" role="img" aria-label="Produzindo 
 /* ---------- 3.3.0 · EQ-VIZ · seletor de visualização, legenda e ficha em gaveta (desenho combinado, mockup v5) ----------
    As visualizações são formas de olhar os mesmos dados (mesmas funções de cálculo): o topo (respostas), a legenda e a ficha da máquina valem para todas.
    A escolha fica gravada no navegador. Só leitura: nenhuma conta nova. */
+/* 3.4.0 · EQ-QUADRO: filtros por saúde e agrupamento por saúde ou pelo fluxo da Linha 360° (Comum, SST, EDTA). Equipamento em mais de um ponto de fluxos
+   diferentes aparece em cada um; sem ponto, em "Sem fluxo". Só reorganiza as peças: nada é recalculado. */
+const FLX_NOME={comum:'Comum',sst:'SST',edta:'EDTA'},FLX_ORD=['comum','sst','edta'];
+const fluxosDe=cod=>{const pts=(Ext.lin&amp;&amp;Ext.lin.pontos)||[],r=[];for(const p of pts)if(p.fluxo&amp;&amp;(p.equipamentos||[]).some(c=>String(c)===String(cod))&amp;&amp;!r.includes(p.fluxo))r.push(p.fluxo);return r};
+const FQ=[['todas','Todas'],['crit','Críticas'],['warn','Atenção'],['ok','Saudáveis']];
+function quadroGrupos(L){const fq=App.fq,f=fq==='todas'?L:L.filter(x=>x.nv===fq);
+ if(App.agr!=='fluxo'||!Ext.lin)return[[null,f]];
+ const G={};for(const x of f){const fl=fluxosDe(x.e.codigo);(fl.length?fl:['_sem']).forEach(k=>(G[k]||(G[k]=[])).push(x))}
+ const ks=Object.keys(G).sort((a,b)=>{const ia=FLX_ORD.indexOf(a),ib=FLX_ORD.indexOf(b);return(ia<0?9:ia)-(ib<0?9:ib)||a.localeCompare(b)});
+ return ks.map(k=>[k==='_sem'?'Sem fluxo na Linha 360°':'Fluxo '+(FLX_NOME[k]||k),G[k]])}
 const VIZ=[['quadro','Quadro de saúde'],['diag','Diagnóstico e regras']];
 try{const v=localStorage.getItem('equip.viz');if(VIZ.some(x=>x[0]===v))App.viz=v}catch(e){}
 const legEst=()=>`<div class="card sq-lg"><span><span class="sq-m"><i class="eP" style="width:100%"></i></span> Produzindo</span><span><span class="sq-m"><i class="eD" style="width:100%"></i></span> Parada <small class="muted">entra no índice</small></span><span><span class="sq-m"><i class="eB" style="width:100%"></i></span> Bloqueada <small class="muted">fora do índice</small></span><span><span class="sq-m"><i class="eO" style="width:100%"></i></span> Ociosa <small class="muted">fora do índice</small></span><span class="sq-fm"><b>Utilização</b> = produzindo ÷ tempo total · <b>ITP</b> = produzindo ÷ (produzindo + parada)</span></div>`;
@@ -36159,7 +36176,11 @@ function viewSaude(){const est=estEq(),E=eqs(),L=E.map(e=>saudeEq(e,est)),[de,at
  ${legEst()}
  <nav class="fs-tabs sq-viz" role="tablist" aria-label="Visualização">${VIZ.map(([k,n])=>`<button type="button" role="tab" aria-selected="${App.viz===k}" class="${App.viz===k?'on':''}" data-viz="${k}">${n}</button>`).join('')}</nav>
  ${gaveta(est,L)}
- ${App.viz==='diag'?vizDiag(est,L):`<div class="sq-g">${L.map(x=>tileSaude(x,est)).join('')||'<p class="small muted">Nenhum equipamento no cadastro.</p>'}</div>`}`}
+ ${App.viz==='diag'?vizDiag(est,L):quadroCorpo(est,L)}`}
+function quadroCorpo(est,L){const cn=k=>k==='todas'?L.length:L.filter(x=>x.nv===k).length,G=quadroGrupos(L);
+ return`<div class="row barra sq-fb"><div class="sq-fq" role="group" aria-label="Filtrar por saúde">${FQ.map(([k,n])=>`<button type="button" class="${App.fq===k?'on':''}" aria-pressed="${App.fq===k}" data-fq="${k}">${n} <b>${cn(k)}</b></button>`).join('')}</div><span class="sp"></span><label class="small">Agrupar por <select id="sqAgr"><option value="saude"${App.agr==='saude'?' selected':''}>Saúde (os que pedem atenção primeiro)</option><option value="fluxo"${App.agr==='fluxo'?' selected':''}>Fluxo da Linha 360°</option></select></label></div>
+ ${App.agr==='fluxo'&amp;&amp;!Ext.lin?`<p class="sq-av">Sem os pontos da Linha 360° para agrupar por fluxo${Ext.linErr?': '+esc(Ext.linErr):''}. Mostrando por saúde.</p>`:''}
+ ${G.every(g=>!g[1].length)?'<p class="small muted">Nenhum equipamento neste filtro.</p>':G.map(([t,l])=>`${t?`<h3 class="sq-gt">${esc(t)} <small class="muted">${l.length}</small></h3>`:''}<div class="sq-g">${l.map(x=>tileSaude(x,est)).join('')}</div>`).join('')}`}
 
 function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
  const lista=`<div class="card lista"><input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q)).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length,sx=saudeEq(x,est0,hj0,jn0);return`<div class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"><i class="fs-d ${sx.nv}" title="${esc(sx.rot)}"></i><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</div>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
@@ -36302,6 +36323,8 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
  {const sp=$('#sqPer');if(sp)sp.onchange=()=>{App.sp=sp.value;render()}}
  $$('[data-eqficha]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eqficha;ir('equip')});
+ $$('[data-fq]').forEach(x=>x.onclick=()=>{App.fq=x.dataset.fq;render()});
+ {const ag=$('#sqAgr');if(ag)ag.onchange=()=>{App.agr=ag.value;render()}}
  $$('[data-viz]').forEach(x=>x.onclick=()=>{App.viz=x.dataset.viz;try{localStorage.setItem('equip.viz',App.viz)}catch(e){}render()});
  $$('[data-eqgav]').forEach(x=>x.onclick=()=>{App.gav=x.dataset.eqgav;render();const f=$('#gvX');if(f){f.focus({preventScroll:true});if(innerWidth<=760){const g=$('.gav');if(g)g.scrollIntoView({block:'start'})}}});
  {const gx=$('#gvX');if(gx)gx.onclick=()=>{const c=App.gav;App.gav=null;render();const b=document.querySelector('[data-eqgav="'+c+'"]');if(b)b.focus()}}
@@ -36353,7 +36376,7 @@ function vacAoTrocarUsuario(){render()}
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b pri" id="btNovaOS">+ Nova OS</button>';$('.vpage .wrap').appendChild(va);$('#btNovaOS').onclick=()=>{const eq=App.tab==='equip'?App.eq:'';ir('os');formOS(null,eq?{equipamento:eq}:{})};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(ABAS.some(a=>a[0]===t))App.tab=t}else if(!h0&amp;&amp;typeof vacAbaInicial==='function'){const ai=vacAbaInicial('equip');const m=ai&amp;&amp;/^aba=(\w+)$/.exec(ai);if(m&amp;&amp;ABAS.some(a=>a[0]===m[1]))App.tab=m[1]}
- render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
+ render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
 </script>
 <script>
 /* ===== UX-02 · guia por aba (briefing 09/11/2026): conteúdo do painel "?" do kit (vacGuia). Editar aqui quando a tela mudar. ===== */
@@ -58504,9 +58527,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.3.0",
-      "sha256": "165b848a370cf905489af1b05415719e0275b13895f3cd71a2358c2e546e630b",
-      "bytes": 789109
+      "version": "3.4.0",
+      "sha256": "7dcb25285a8a207d873b19c414eed39e452b370b4d586931a2080da9311c4a6d",
+      "bytes": 792679
     },
     {
       "id": "inic",
@@ -58533,14 +58556,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "100a541c776f890b280a33f2974a8a7eb5302a185469fa9313c97ca042447441",
-      "bytes": 1457796
+      "sha256": "940c3a35645e97a1fa636bc5f301b49a9fce8adcd2b2bb5edc231045ee432243",
+      "bytes": 1458035
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0e1f72aab3fe1bae15f920479c2d87ae349730399317b529bc37a484c75fd964",
+  "enginesSha256": "3f21b3497bcae47abfdbd1c8c2863ad20e14ac58abec88b798de154bc5c6a663",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58611,7 +58634,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.3.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59213,7 +59236,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.17";
+const VERSION = "3.2.18";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
