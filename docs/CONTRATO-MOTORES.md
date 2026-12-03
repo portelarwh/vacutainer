@@ -39,6 +39,11 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
+## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
+
+- Faixa no topo da aba: abertas, atrasadas, vencem em 7 dias e sem data; cada uma filtra a lista (`App.f.pz`) e os contadores respeitam o filtro de equipamento. A OS atrasada mostra "há N dias". Mesma regra de atraso de antes (`osAtrasadaEm`); só disposição, sem base nova.
+- Teste: `testes/plataforma/equip-os-prazos.cjs`.
+
 ## EQ-QUADRO · Filtros e agrupamento do Quadro de saúde · Equipamentos 3.4.0, plataforma 3.2.18 (03/12/2026)
 
 - Filtros Todas / Críticas / Atenção / Saudáveis com contagem (`App.fq`) e agrupamento por saúde ou por fluxo da Linha 360° (`App.agr`, `quadroGrupos`). Só reorganiza as peças já calculadas: nenhuma conta nova.
