@@ -4876,9 +4876,17 @@ const REL_OUTROS=[['oee','SQDCP','Quadro de gestão diária (Segurança, Qualida
    ===================================================================== */
 const NEWS_MODOS=[['dia','Diária · ontem'],['semana','Semanal · semana passada (seg a dom)'],['mes','Mensal · mês passado'],['mesAtual','Mês até hoje'],['livre','Período livre']];
 const NEWS_SECS=[['proc','Produção e OEE'],['eq','Equipamentos: gargalo e ITP'],['par','Paradas'],['waste','Perdas (Waste)'],['atr','OS e ações atrasadas']];
-const News={modo:'semana',de:null,ate:null,secs:{proc:true,eq:true,par:true,waste:true,atr:true},
- load(){try{const x=JSON.parse(localStorage.getItem('portal.newsletter')||'null');if(x&amp;&amp;typeof x==='object'){if(NEWS_MODOS.some(m=>m[0]===x.modo))this.modo=x.modo;this.de=x.de||null;this.ate=x.ate||null;if(x.secs&amp;&amp;typeof x.secs==='object')NEWS_SECS.forEach(q=>{if(typeof x.secs[q[0]]==='boolean')this.secs[q[0]]=x.secs[q[0]]})}}catch(e){}},
- save(){try{localStorage.setItem('portal.newsletter',JSON.stringify({modo:this.modo,de:this.de,ate:this.ate,secs:this.secs}))}catch(e){}}};
+/* Modelos prontos: período + assuntos. Mexer no período ou nas caixas volta para "Personalizado". */
+const NEWS_MODELOS=[
+ ['dia','Diária da operação','dia',['proc','par','atr'],'Ontem: produção e OEE, paradas e o que está atrasado. Para o início do turno.'],
+ ['ger','Semanal da gerência','semana',['proc','eq','par','waste','atr'],'A semana completa: números, gargalo, paradas, perdas e atrasos.'],
+ ['exe','Semanal executiva (só números)','semana',['proc'],'Produção e OEE contra a meta, em uma página curta.'],
+ ['man','Semanal de manutenção','semana',['eq','par','atr'],'Gargalo, ITP por equipamento, paradas e OS atrasadas.'],
+ ['qld','Semanal de perdas e qualidade','semana',['proc','waste','par'],'Scrap, perdas do Waste e as principais paradas.'],
+ ['mes','Fechamento do mês','mes',['proc','eq','par','waste','atr'],'O mês passado inteiro, para a reunião de resultados.']];
+const News={modo:'semana',de:null,ate:null,modelo:'',secs:{proc:true,eq:true,par:true,waste:true,atr:true},
+ load(){try{const x=JSON.parse(localStorage.getItem('portal.newsletter')||'null');if(x&amp;&amp;typeof x==='object'){if(NEWS_MODOS.some(m=>m[0]===x.modo))this.modo=x.modo;this.de=x.de||null;this.ate=x.ate||null;this.modelo=NEWS_MODELOS.some(q=>q[0]===x.modelo)?x.modelo:'';if(x.secs&amp;&amp;typeof x.secs==='object')NEWS_SECS.forEach(q=>{if(typeof x.secs[q[0]]==='boolean')this.secs[q[0]]=x.secs[q[0]]})}}catch(e){}},
+ save(){try{localStorage.setItem('portal.newsletter',JSON.stringify({modo:this.modo,de:this.de,ate:this.ate,secs:this.secs,modelo:this.modelo}))}catch(e){}}};
 News.load();
 const diasEntre=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)+1;
 function newsRange(){const h=todayISO();
@@ -4939,13 +4947,14 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
  return{titulo:'Newsletter da linha Vacutainer · '+tipo,subtitulo:'Desempenho da linha',periodo:rot+(cur||ant?' · comparação com '+rotAnt:''),arquivo:'Newsletter_linha_'+News.modo+'_'+a+'_'+b,blocos}}
 function newsUi(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b);
  return`<div class="card"><h3>Newsletter da linha ${ib('Newsletter da linha','Resumo do desempenho da linha para enviar à equipe: a soma do que foi produzido e o OEE em %, contra a meta e o período anterior; gargalo e equipamento mais limitante; paradas, scrap e perdas; OS e ações atrasadas. Sai em PDF, Excel, texto ou Outlook, e você escreve o comentário antes de enviar.')}</h3>
-  <div class="row wf" style="gap:var(--sp-8,8px);align-items:flex-end"><label class="small">Período <select id="nwModo">${NEWS_MODOS.map(m=>`<option value="${m[0]}"${News.modo===m[0]?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
+  <div class="row wf" style="gap:var(--sp-8,8px);align-items:flex-end"><label class="small">Modelo <select id="nwMod"><option value="">Personalizado</option>${NEWS_MODELOS.map(q=>`<option value="${q[0]}"${News.modelo===q[0]?' selected':''}>${esc(q[1])}</option>`).join('')}</select></label><label class="small">Período <select id="nwModo">${NEWS_MODOS.map(m=>`<option value="${m[0]}"${News.modo===m[0]?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
    ${News.modo==='livre'?`<label class="small">De <input type="date" id="nwDe" value="${esc(a)}"></label><label class="small">Até <input type="date" id="nwAte" value="${esc(b)}"></label>`:''}
    <span class="small muted">${a===b?fmtD(a):fmtD(a)+' a '+fmtD(b)} · compara com ${pa===pb?fmtD(pa):fmtD(pa)+' a '+fmtD(pb)}</span><span class="sp"></span><button class="b p" id="nwAbrir">Montar newsletter</button></div>
-  <div class="row wf" style="gap:var(--sp-12,12px);margin-top:var(--sp-8,8px)"><span class="small muted">Incluir:</span>${NEWS_SECS.map(q=>`<label class="small"><input type="checkbox" data-nws="${q[0]}"${News.secs[q[0]]?' checked':''}> ${esc(q[1])}</label>`).join('')}</div></div>`}
-function newsWire(){const m=$('#nwModo');if(m)m.onchange=()=>{News.modo=m.value;News.save();viewRel($('#main'))};const d=$('#nwDe'),u=$('#nwAte');
+  <div class="row wf" style="gap:var(--sp-12,12px);margin-top:var(--sp-8,8px)">${(NEWS_MODELOS.find(q=>q[0]===News.modelo)||[])[4]?`<span class="small muted" style="flex-basis:100%">${esc(NEWS_MODELOS.find(q=>q[0]===News.modelo)[4])}</span>`:''}<span class="small muted">Incluir:</span>${NEWS_SECS.map(q=>`<label class="small"><input type="checkbox" data-nws="${q[0]}"${News.secs[q[0]]?' checked':''}> ${esc(q[1])}</label>`).join('')}</div></div>`}
+function newsWire(){const mm=$('#nwMod');if(mm)mm.onchange=()=>{const q=NEWS_MODELOS.find(x=>x[0]===mm.value);News.modelo=q?q[0]:'';if(q){News.modo=q[2];NEWS_SECS.forEach(c=>{News.secs[c[0]]=q[3].includes(c[0])})}News.save();viewRel($('#main'))};
+ const m=$('#nwModo');if(m)m.onchange=()=>{News.modo=m.value;News.modelo='';News.save();viewRel($('#main'))};const d=$('#nwDe'),u=$('#nwAte');
  if(d)d.onchange=()=>{News.de=d.value||null;News.save();viewRel($('#main'))};if(u)u.onchange=()=>{News.ate=u.value||null;News.save();viewRel($('#main'))};
- document.querySelectorAll('[data-nws]').forEach(c=>c.onchange=()=>{News.secs[c.dataset.nws]=c.checked;News.save()});
+ document.querySelectorAll('[data-nws]').forEach(c=>c.onchange=()=>{News.secs[c.dataset.nws]=c.checked;News.modelo='';News.save();const sel=$('#nwMod');if(sel)sel.value=''});
  const bt=$('#nwAbrir');if(bt)bt.onclick=()=>{if(!NEWS_SECS.some(q=>News.secs[q[0]])){toast('Marque ao menos um assunto para a newsletter.');return}const[a,b]=newsRange();Report.open(newsDoc(),{notaKey:'news:'+News.modo+':'+a+'_'+b})}}
 function viewRel(m){const it=(sis,[t,d,h],i)=>`<li><span class="t"><b>${esc(t)}</b><br><span class="small muted">${esc(d)}</span></span><button class="b sm" data-rel-ir="${esc(sis)}|${esc(h)}">Abrir</button></li>`;
  const bloco=(tit,sub,lis)=>`<div class="card"><h3>${esc(tit)}${sub?` <span class="small muted">· ${esc(sub)}</span>`:''}</h3><ul class="pl">${lis}</ul></div>`;
@@ -5535,7 +5544,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.14',d:'2026-12-03',itens:[
-  ['nova','Relatórios › Newsletter da linha: resumo diário, semanal, mensal ou de um período livre para enviar à equipe. Traz a soma da produção e o OEE em % contra a meta e o período anterior, gargalo e equipamento mais limitante, ITP por equipamento, principais paradas, perdas do Waste e OS e ações atrasadas. Sai em PDF, Excel, texto ou Outlook, com espaço para o seu comentário.']]},
+  ['nova','Relatórios › Newsletter da linha: resumo diário, semanal, mensal ou de um período livre para enviar à equipe. Traz a soma da produção e o OEE em % contra a meta e o período anterior, gargalo e equipamento mais limitante, ITP por equipamento, principais paradas, perdas do Waste e OS e ações atrasadas. Você escolhe quais assuntos entram, ou usa um modelo pronto (diária da operação, semanal da gerência, executiva, de manutenção, de perdas e fechamento do mês). Sai em PDF, Excel, texto ou Outlook, com espaço para o seu comentário.']]},
  {v:'3.2.13',d:'2026-12-02',itens:[
   ['nova','Equipamentos › Quadro de saúde (abre por padrão): um cartão por equipamento com ITP (produzindo ÷ produzindo + parada), utilização (produzindo ÷ tempo total), paradas, OS e ações, mais as respostas do período: gargalo, equipamento mais limitante, máquinas com problema, perda por espera e quem mais produziu. Atalho para o Paradas em cada equipamento.'],
   ['nova','Linha 360° › camadas ITP, Utilização e Estado sobre a planta, com os selos de gargalo, mais limitante e espera. Ao clicar num ponto abre um cartão com a conta explicada e o link para o Paradas.'],
@@ -58449,14 +58458,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.11",
-      "sha256": "58ff6d50de4cb9489723c178b7bb70fd99d13e81953cbb0eae231a0f32c07080",
-      "bytes": 1453312
+      "sha256": "dbf9b14d28a7ce82057926e91c34e1d6241e4e0236ea1896d36d8c16ef61cf56",
+      "bytes": 1455161
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5901001f90cd0476f55b4a78b435762eaaa87730043ba6b08b4b9d9ea11c84e2",
+  "enginesSha256": "36c7f37b6d0ef72061eb5f89fade9c207e1af629903988d5b114d0e676952c00",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

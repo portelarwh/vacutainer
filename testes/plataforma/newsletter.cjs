@@ -33,6 +33,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.uncheck('[data-nws="eq"]'); await f.click('#nwAbrir'); await page.waitForTimeout(300);
     assert.equal(await f.locator('#coreModal.on').count(), 0, 'sem assunto marcado não abre o relatório');
     for (const k of ['proc', 'eq', 'par', 'waste', 'atr']) await f.check('[data-nws="' + k + '"]');
+    /* modelos prontos: aplicam período e assuntos; mexer em uma caixa volta para Personalizado */
+    await f.selectOption('#nwMod', 'exe'); await page.waitForTimeout(300);
+    assert.equal(await f.locator('#nwModo').inputValue(), 'semana'); assert.equal(await f.locator('[data-nws]:checked').count(), 1); assert.ok(await f.locator('[data-nws="proc"]').isChecked());
+    await f.selectOption('#nwMod', 'dia'); await page.waitForTimeout(300);
+    assert.equal(await f.locator('#nwModo').inputValue(), 'dia'); assert.equal(await f.locator('[data-nws]:checked').count(), 3); assert.ok(!(await f.locator('[data-nws="eq"]').isChecked()));
+    await f.check('[data-nws="eq"]'); assert.equal(await f.locator('#nwMod').inputValue(), '', 'ajuste manual = Personalizado');
+    await f.selectOption('#nwMod', 'ger'); await page.waitForTimeout(300); assert.equal(await f.locator('[data-nws]:checked').count(), 5);
     await f.selectOption('#nwModo', 'semana'); await page.waitForTimeout(300);
     const mes = await abrir(); assert.notEqual(mes, sem, 'trocar o período muda o relatório'); assert.match(mes, /Nenhum dia lançado/, 'semana sem dado: aviso claro, nunca zero');
     assert.deepEqual(erros, [], 'erros de JavaScript: ' + erros.join(' | '));
