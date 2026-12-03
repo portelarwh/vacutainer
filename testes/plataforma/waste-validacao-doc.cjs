@@ -57,7 +57,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       th: [...document.querySelectorAll('#tblMain th')].map(x => x.textContent.replace(/[▲▼]/g, '').trim())
     }));
     assert.equal(await f.evaluate(() => document.querySelector('#vkSit .vk-big').className.trim()), 'vk-big', 'Real vs Teórico não usa cor de semáforo');
-    assert.equal(await f.evaluate(() => /Desvio Real vs Teórico/.test(document.querySelector('#kpis .kpi .l').textContent) && !/bad|good/.test(document.querySelector('#kpis .kpi .v').className)), true, 'KPI do Real vs Teórico sem semáforo');
+    assert.equal(await f.evaluate(() => /Desvio Real vs Teórico/.test([...document.querySelectorAll('#kpis .kpi')].find(k => /Desvio Real vs Teórico/.test(k.querySelector('.l').textContent)).querySelector('.l').textContent) && !/bad|good/.test([...document.querySelectorAll('#kpis .kpi')].find(k => /Desvio Real vs Teórico/.test(k.querySelector('.l').textContent)).querySelector('.v').className)), true, 'KPI do Real vs Teórico sem semáforo');
     assert.match(t.sit, /Desvio Real vs Teórico do período/); assert.match(t.sit, /MUV · desperdício \(vs meta\)/);
     assert.match(t.dec, /Efeito quantidade/); assert.match(t.dec, /Efeito preço/); assert.match(t.dec, /Desvio de estrutura/);
     assert.match(t.kpi, /Desvio Real vs Teórico/); assert.match(t.kpi, /Efeito quantidade/); assert.match(t.kpi, /Efeito preço/);
