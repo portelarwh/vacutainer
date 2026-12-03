@@ -114,7 +114,7 @@ const PREP = () => {
   const q = await c.newPage(); q.on('pageerror', e => pe.push('Equipamentos: ' + e.message));
   await q.goto('file://' + RAIZ + '__modulos__/Equipamentos.html'); await q.waitForTimeout(900);
   const EQ = await q.evaluate(ex => { document.querySelectorAll('.overlay,.mod-bg').forEach(x => x.remove()); Store.test = true;
-    const h = hoje(); Ext.par = { ...ex, eventos: ex.eventos.map(e => ({ ...e, dia: h })) }; App.tab = 'equip'; App.eq = 'EQ09'; render();
+    const h = hoje(); Ext.par = { ...ex, eventos: ex.eventos.map(e => ({ ...e, dia: h })) }; App.tab = 'equip'; App.eq = 'EQ09'; App.fsub = 'falhas'; render();
     const lin = sel => [...document.querySelectorAll(sel + ' tr')].slice(1).map(r => [...r.cells].map(td => td.innerText.trim().replace(/\s+/g, ' ')));
     return { cat: lin('[data-eq-cat]'), par: lin('[data-eq-pareto]'), botoes: document.querySelectorAll('[data-eq-cat] .vficha-bt').length, ver: PAGE.versao }; }, R.exPar);
   const cx = k => (EQ.cat.find(r => r[0] === k) || []);

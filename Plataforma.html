@@ -5549,6 +5549,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.16',d:'2026-12-03',itens:[
+  ['melhoria','Equipamentos › ficha: abre com o estado do equipamento (saudável, atenção ou crítica), ITP, utilização, paradas, OS e ações, e o que precisa de atenção agora. As seções (Falhas, Ordens de serviço, Anomalias, TAGs, Ações, Padrões AM/TPM) ficam em abas, com a contagem; a lista lateral mostra o estado de cada máquina.']]},
  {v:'3.2.15',d:'2026-12-03',itens:[
   ['melhoria','Newsletter da linha no Outlook: resumo em marcadores e indicadores em cartões, por seção, com gráfico e tabelas no mesmo e-mail.']]},
  {v:'3.2.14',d:'2026-12-03',itens:[
@@ -35792,6 +35794,11 @@ table.t tr.on td{background:var(--accent-soft)}
 .sq-n{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0}.sq-n dt{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.sq-n dd{margin:0;font:700 16px var(--f-body)}.sq-n dd.g{font-size:20px}
 .sq-r{display:flex;gap:var(--sp-12,12px);flex-wrap:wrap;list-style:none;margin:0;padding:0;font-size:12.5px}.sq-r .atr a{color:var(--crit,#C23B3A);font-weight:700}.sq-p{margin:0;padding-left:16px;font-size:12.5px;color:var(--muted)}
 .sq-d{margin-top:var(--sp-16,16px)}.sq-d summary{cursor:pointer;font-weight:700}.sq-d dt{font-weight:700;margin-top:8px}.sq-d dd{margin:2px 0 0;color:var(--muted)}
+.fs-d{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok,#1D8048)}.fs-d.warn{background:var(--warn,#D78B11)}.fs-d.crit{background:var(--crit,#C23B3A)}
+.fs-k{display:grid;gap:var(--sp-8,8px)}.fs-n{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.fs-n .atr dd{color:var(--crit,#C23B3A)}
+.fs-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.fs-tabs button{border:0;background:none;padding:8px 12px;font:600 13.5px var(--f-body);color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}.fs-tabs button:hover{color:var(--ink)}.fs-tabs button.on{color:var(--ink);border-bottom-color:var(--brand,#1A62E8)}
+.fs-c{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--surface-2);font-size:11.5px;text-align:center}.fs-c.atr{background:var(--crit-bg);color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}
+.fs-at{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
 .lay2{display:grid;grid-template-columns:250px minmax(0,1fr);gap:var(--sp-12,12px);align-items:start}
 .lista input{width:100%;margin-bottom:var(--sp-8,8px)}.eqi{display:flex;gap:var(--sp-8,8px);align-items:center;padding:var(--sp-8,8px) var(--sp-8,8px);border-radius:8px;cursor:pointer}.eqi:hover{background:var(--surface-2)}.eqi.on{background:var(--accent-soft)}.ficha.trocando{opacity:.55;transition:opacity .12s}.eqi .code{min-width:44px}.eqi .sp1{flex:1;min-width:0}
 .ficha{display:grid;gap:var(--sp-12,12px);min-width:0}.ficha>*{min-width:0}.ficha .topo{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center}.ficha .topo>div{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ficha .topo>.sp{display:none}
@@ -35822,7 +35829,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.1.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.2.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -36022,7 +36029,7 @@ function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-3
 
 /* ---------- interface ---------- */
 const ABAS=[['saude','Quadro de saúde'],['equip','Equipamentos'],['os','Ordens de serviço'],['tags','TAGs'],['am','Padrões AM/TPM'],['config','Configuração']];
-const App={tab:'saude',eq:null,osSel:null,sp:'7',f:{st:'abertas',eq:'',q:''}};
+const App={tab:'saude',eq:null,osSel:null,sp:'7',fsub:'visao',f:{st:'abertas',eq:'',q:''}};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -36078,7 +36085,7 @@ function estEq(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!ex||!A
  const L=Object.entries(R).filter(([c,o])=>o.tot>0);
  const g=L.filter(([c,o])=>o.ativo>=ATIVO_MIN&amp;&amp;o.itp!=null).sort((a,b)=>(a[1].itp-b[1].itp)||(b[1].D-a[1].D))[0],l=L.filter(([c,o])=>o.L>0).sort((a,b)=>b[1].L-a[1].L)[0];
  return{R,ge:g?g[0]:null,le:l?l[0]:null,de,ate,dias:+ex.dias||14}}
-function saudeEq(e,est){const c=est&amp;&amp;est.R[e.codigo],[de,ate]=spJanela(),h=hoje(),m=[];let nv='ok';
+function saudeEq(e,est,h0,j0){const c=est&amp;&amp;est.R[e.codigo],[de,ate]=j0||spJanela(),h=h0||hoje(),m=[];let nv='ok';
  const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(x=>x.equipamento===e.codigo&amp;&amp;x.dia>=de&amp;&amp;x.dia<=ate),nP=ev.reduce((t,x)=>t+(+x.ocorrencias||1),0),minP=ev.reduce((t,x)=>t+(+x.minutos||0),0);
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)),osAtr=os.filter(o=>osAtrasadaEm(o,h)).length;
  const ac=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)),acAtr=ac.filter(a=>a.atrasada||(a.prazo&amp;&amp;a.prazo<h)).length;
@@ -36114,26 +36121,40 @@ function viewSaude(){const est=estEq(),E=eqs(),L=E.map(e=>saudeEq(e,est)),[de,at
  <div class="sq-g">${L.map(x=>tileSaude(x,est)).join('')||'<p class="small muted">Nenhum equipamento no cadastro.</p>'}</div>
  <details class="sq-d card"><summary>Como ler os números</summary><dl><dt>ITP (índice de tempo produtivo)</dt><dd>Produzindo ÷ (produzindo + parada). Fica fora do índice o tempo bloqueada e ociosa: perda que vem de outra máquina ou do planejamento.</dd><dt>Utilização</dt><dd>Produzindo ÷ tempo total do turno produtivo, com bloqueada e ociosa dentro do total. É o que o OEE da linha enxerga.</dd><dt>Gargalo</dt><dd>Menor ITP entre os equipamentos com tempo ativo (produzindo + parada) de pelo menos ${Math.round(ATIVO_MIN*100)}% do total. Máquina com ITP alto e utilização baixa é vítima da espera, não o gargalo.</dd><dt>Mais limitante</dt><dd>O equipamento cujas paradas coincidiram com mais tempo de outras máquinas bloqueadas ou ociosas (soma em minutos-máquina).</dd><dt>Saúde</dt><dd>Crítica: ITP abaixo de ${Math.round(ITP_CRIT*100)}%. Atenção: ITP abaixo de ${Math.round(ITP_META*100)}%, OS ou ação atrasada, ou 5 paradas ou mais no período. Equipamento sem tempo por estado é avaliado só por OS, ações e paradas.</dd></dl><p class="small muted">Quando os apontamentos de parada e o scrap entrarem, o ITP se abre em disponibilidade, performance e qualidade.</p></details>`}
 
-function viewEquip(){const E=eqs(),q=norm(App.f.q);if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
- const lista=`<div class="card lista"><input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q)).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length;return`<div class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</div>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
+function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
+ const lista=`<div class="card lista"><input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q)).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length,sx=saudeEq(x,est0,hj0,jn0);return`<div class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"><i class="fs-d ${sx.nv}" title="${esc(sx.rot)}"></i><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</div>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
  if(!e)return`<div class="lay2">${lista}<div class="card"><p>Os equipamentos vêm do cadastro da Administração (Administração › Equipamentos). <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir na Administração ↗</a></p></div></div>`;
  const F=falhas(e.codigo),OS=D.os.filter(o=>o.equipamento===e.codigo).sort((a,b)=>(osAberta(b)-osAberta(a))||String(b.criadaEm).localeCompare(String(a.criadaEm))),T=D.tags.filter(t=>t.equipamento===e.codigo&amp;&amp;t.ativo!==false),PD=D.padroes.filter(p=>p.equipamento===e.codigo&amp;&amp;p.ativo!==false),AN=D.anomalias.filter(a=>a.equipamento===e.codigo).sort((a,b)=>String(b.em).localeCompare(String(a.em)));
- return`<div class="lay2">${lista}<div class="ficha">
- <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div></div><span class="sp"></span><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
- <div class="grid g2">
-  <div class="card"><div class="row"><h3 class="ttl2">Falhas</h3><span class="pill">histórico · Paradas</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('paradas','equipamento='+e.codigo))}">Abrir no Paradas ›</a></div>
+
+ const SX=saudeEq(e,est0,hj0,jn0),[de0,ate0]=jn0,h0=hj0,osAb=OS.filter(osAberta),osAt=osAb.filter(o=>osAtrasadaEm(o,h0)),anSem=AN.filter(a=>!a.os),
+  acAt=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))&amp;&amp;(a.atrasada||(a.prazo&amp;&amp;a.prazo<h0)));
+ const cFal=`  <div class="card"><div class="row"><h3 class="ttl2">Falhas</h3><span class="pill">histórico · Paradas</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('paradas','equipamento='+e.codigo))}">Abrir no Paradas ›</a></div>
    ${F?`<div class="tw"><table class="t"><tr><th>Período</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th>Maior código</th></tr>${F.lin.map(([d,n,m,c])=>`<tr><td>últimos ${d} d</td><td class="n">${nf(n)}</td><td class="n">${nf(m)}</td><td class="code">${esc(c)}</td></tr>`).join('')}</table></div>
    ${F.mes.length?`<p class="small muted">Por mês (MTBF / MTTR do Paradas): ${F.mes.map(x=>`${esc(String(x.mes).split('-').reverse().join('/'))} ${nf(x.minutos)} min${x.mtbfH!=null?' · MTBF '+nf(x.mtbfH,1)+' h':''}${x.mttrMin!=null?' · MTTR '+nf(x.mttrMin)+' min':''}`).join(' | ')}</p>`:''}
    ${F.comp.length?`<p class="small muted">Componentes que mais quebram (90 d): ${F.comp.map(c=>`${esc(c.componente)} (${nf(c.ocorrencias)}×)`).join(', ')}</p>`:''}
    ${F.pareto.length?`<h4 class="small" style="margin:10px 0 4px">Pareto por código · últimos 90 d</h4><div class="tw"><table class="t" data-eq-pareto><tr><th>Código</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th class="n">% · acumulado</th></tr>${F.pareto.map(x=>`<tr><td class="code">${esc(x.cod)}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td><td class="n">${nf(x.pct*100)} % · ${nf(x.acum*100)} %</td></tr>`).join('')}</table></div>`:''}
    ${F.porCat.length?`<h4 class="small" style="margin:10px 0 4px">Por catálogo e ordem · últimos 90 d</h4>${F.tem?'':'<p class="small muted">O Paradas desta pasta ainda não publica o catálogo da parada (precisa do Paradas 1.2.5).</p>'}<div class="tw"><table class="t" data-eq-cat><tr><th>Catálogo</th><th>Ordens (minutos)</th><th class="n">Ocorrências</th><th class="n">Minutos</th></tr>${F.porCat.map(x=>`<tr><td class="code">${x.cat?esc(x.cat):'<span class="muted">sem catálogo</span>'}</td><td>${[...x.ord.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([o,m])=>`<span class="code">${esc(o)}</span>${typeof vacFichaBotao==='function'?' '+vacFichaBotao(o):''} <span class="small muted">${nf(m)} min</span>`).join(' ')||'<span class="muted">—</span>'}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td></tr>`).join('')}</table></div><p class="small muted">Catálogo e ordem: pelo lote digitado no Forms ou pelo trecho do MES no horário da parada (Paradas). "Sem catálogo" = parada sem lote e fora dos trechos.</p>`:''}
    <p class="small muted">É o histórico do que foi apontado no Paradas, não o estado atual da máquina (estado em tempo real só com o MES, na E12).</p>`:`<p class="small muted">${esc(Ext.parErr||'Sem o resumo do Paradas (conecte a pasta).')}</p>`}</div>
-  <div class="card"><div class="row"><h3 class="ttl2">Ordens de serviço</h3><span class="sp"></span><a class="small" href="#" data-ir="os">Ver todas ›</a></div>${OS.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>O quê</th><th>Situação</th></tr>${OS.slice(0,8).map(o=>`<tr class="clk" data-os="${esc(o.id)}"><td class="code">${esc(o.id)}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span>${o.programadaPara&amp;&amp;osAberta(o)?` <span class="small${osAtrasada(o)?' atr':''}">${brc(o.programadaPara)}</span>`:''}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma OS deste equipamento.</p>'}</div>
- </div>
- <div class="card"><div class="row"><h3 class="ttl2">TAGs</h3><span class="sp"></span><button class="b sm" id="eqTag">+ TAG</button></div>${tagTabela(T)}</div>
- <div class="card"><div class="row"><h3 class="ttl2">Anomalias (AM/TPM)</h3></div>${AN.length?`<div class="tw"><table class="t"><tr><th>Quando</th><th>Anomalia</th><th>Quem</th><th>OS</th></tr>${AN.map(a=>`<tr><td>${brh(a.em)}</td><td>${esc(a.descricao)}</td><td>${esc(a.por||'')}</td><td>${a.os?`<a href="#" class="code" data-osir="${esc(a.os)}">${esc(a.os)}</a>`:`<button class="b sm" data-an2os="${esc(a.id)}">Gerar OS</button>`}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma anomalia registrada.</p>'}</div>
- ${acoesDoEq(e)}
- <div class="card"><div class="row"><h3 class="ttl2">Padrões AM/TPM</h3></div>${PD.length?padTabela(PD):'<div class="vazio">Estrutura pronta: limpeza, inspeção, lubrificação e Center Line, cada ponto com periodicidade, faixa e quem pode executar. <b>Sem conteúdo</b> até a manutenção mandar os padrões técnicos (E13). Nenhum procedimento é inventado aqui.</div>'}</div>
+`,cOS=`  <div class="card"><div class="row"><h3 class="ttl2">Ordens de serviço</h3><span class="sp"></span><a class="small" href="#" data-ir="os">Ver todas ›</a></div>${OS.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>O quê</th><th>Situação</th></tr>${OS.slice(0,8).map(o=>`<tr class="clk" data-os="${esc(o.id)}"><td class="code">${esc(o.id)}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span>${o.programadaPara&amp;&amp;osAberta(o)?` <span class="small${osAtrasada(o)?' atr':''}">${brc(o.programadaPara)}</span>`:''}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma OS deste equipamento.</p>'}</div>
+`,cTag=` <div class="card"><div class="row"><h3 class="ttl2">TAGs</h3><span class="sp"></span><button class="b sm" id="eqTag">+ TAG</button></div>${tagTabela(T)}</div>
+`,cAn=` <div class="card"><div class="row"><h3 class="ttl2">Anomalias (AM/TPM)</h3></div>${AN.length?`<div class="tw"><table class="t"><tr><th>Quando</th><th>Anomalia</th><th>Quem</th><th>OS</th></tr>${AN.map(a=>`<tr><td>${brh(a.em)}</td><td>${esc(a.descricao)}</td><td>${esc(a.por||'')}</td><td>${a.os?`<a href="#" class="code" data-osir="${esc(a.os)}">${esc(a.os)}</a>`:`<button class="b sm" data-an2os="${esc(a.id)}">Gerar OS</button>`}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma anomalia registrada.</p>'}</div>
+`,cPad=` <div class="card"><div class="row"><h3 class="ttl2">Padrões AM/TPM</h3></div>${PD.length?padTabela(PD):'<div class="vazio">Estrutura pronta: limpeza, inspeção, lubrificação e Center Line, cada ponto com periodicidade, faixa e quem pode executar. <b>Sem conteúdo</b> até a manutenção mandar os padrões técnicos (E13). Nenhum procedimento é inventado aqui.</div>'}</div>
+`;
+ /* 3.2.0 · Visão geral da ficha: o que precisa de atenção agora (OS atrasadas, ações atrasadas, anomalias sem OS) e o resumo de falhas */
+ const lin=(rot,txt,dir)=>`<li><span class="pill ${dir||'warn'}">${rot}</span> ${txt}</li>`;
+ const cAt=`<div class="card"><div class="row"><h3 class="ttl2">Precisa de atenção</h3></div>${osAt.length||acAt.length||anSem.length?`<ul class="fs-at">${osAt.map(o=>lin('OS atrasada',`<a href="#" class="code" data-osir="${esc(o.id)}">${esc(o.id)}</a> ${esc(o.titulo)} <span class="small atr">${brc(o.programadaPara)}</span>`,'crit')).join('')}${acAt.map(a=>lin('Ação atrasada',`${esc(a.titulo||a.descricao||a.id||'')} <span class="small muted">${esc(a.responsavel||'sem responsável')} · ${a.prazo?brc(a.prazo):'sem prazo'}</span>`,'crit')).join('')}${anSem.map(a=>lin('Anomalia sem OS',`${esc(a.descricao)} <button class="b sm" data-an2os="${esc(a.id)}">Gerar OS</button>`,'warn')).join('')}</ul>`:'<p class="small muted">Nenhuma OS ou ação atrasada e nenhuma anomalia sem OS neste equipamento.</p>'}</div>`;
+ const cFalRes=`<div class="card"><div class="row"><h3 class="ttl2">Falhas</h3><span class="pill">histórico · Paradas</span><span class="sp"></span><a class="small" href="#" data-fsub="falhas">Ver detalhe ›</a></div>${F?`<div class="tw"><table class="t"><tr><th>Período</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th>Maior código</th></tr>${F.lin.map(([d,n,m,c])=>`<tr><td>últimos ${d} d</td><td class="n">${nf(n)}</td><td class="n">${nf(m)}</td><td class="code">${esc(c)}</td></tr>`).join('')}</table></div>`:`<p class="small muted">${esc(Ext.parErr||'Sem o resumo do Paradas (conecte a pasta).')}</p>`}</div>`;
+ const SUBS=[['visao','Visão geral',null],['falhas','Falhas',null],['os','Ordens de serviço',{n:osAb.length,atr:osAt.length>0}],['an','Anomalias',{n:AN.length,atr:anSem.length>0}],['tag','TAGs',T.length?{n:T.length}:null],['ac','Ações',SX.ac?{n:SX.ac,atr:SX.acAtr>0}:null],['pad','Padrões AM/TPM',PD.length?{n:PD.length}:null]];
+ if(!SUBS.some(x=>x[0]===App.fsub))App.fsub='visao';
+ const CORPO={visao:cAt+cFalRes,falhas:cFal,os:cOS,an:cAn,tag:cTag,ac:acoesDoEq(e),pad:cPad}[App.fsub];
+ return`<div class="lay2">${lista}<div class="ficha">
+ <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)} <span class="pill ${SX.nv==='crit'?'crit':SX.nv==='warn'?'warn':'ok'}">${SX.rot}</span>${est0&amp;&amp;est0.ge===e.codigo?' <span class="pill crit">Gargalo</span>':''}${est0&amp;&amp;est0.le===e.codigo?' <span class="pill warn">Mais limitante</span>':''}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div></div><span class="sp"></span><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
+ <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta ›</a></div>
+  ${SX.c?barraEst(SX.c):''}
+  <dl class="sq-n fs-n"><div><dt>ITP</dt><dd class="g">${pctF(SX.c&amp;&amp;SX.c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(SX.c&amp;&amp;SX.c.util)}</dd></div><div><dt>Parado</dt><dd>${SX.c?durM(SX.c.D):'—'}</dd></div><div><dt>Paradas</dt><dd>${SX.nP}${SX.nP?' · '+durM(SX.minP):''}</dd></div><div class="${SX.osAtr?'atr':''}"><dt>OS abertas</dt><dd>${SX.os}${SX.osAtr?' ('+SX.osAtr+' atras.)':''}</dd></div><div class="${SX.acAtr?'atr':''}"><dt>Ações</dt><dd>${SX.ac}${SX.acAtr?' ('+SX.acAtr+' atras.)':''}</dd></div></dl>
+  <ul class="sq-p">${SX.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+ <nav class="fs-tabs" role="tablist" aria-label="Seções da ficha">${SUBS.map(([k,n,c])=>`<button type="button" role="tab" aria-selected="${App.fsub===k}" class="${App.fsub===k?'on':''}" data-fsub="${k}">${n}${c?` <span class="fs-c${c.atr?' atr':''}">${c.n}</span>`:''}</button>`).join('')}</nav>
+ ${CORPO}
  </div></div>`}
 const sysHrefDe=(id,h)=>{const s=systems().find(x=>x.id===id);return s?sysHref(s,h):'#'};
 function tagTabela(T){return T.length?`<div class="tw"><table class="t"><tr><th>TAG</th><th>Propósito</th><th>Nome no MES</th><th>Tipo</th><th>Unidade</th><th>Vigência</th><th></th></tr>${T.map(t=>{const v=vigDe(t);return`<tr><td class="code">${esc(t.codigo)}</td><td>${esc(t.proposito||'')}</td><td class="code">${v&amp;&amp;v.nomeMes?esc(v.nomeMes):'<span class="muted">a definir</span>'}</td><td>${esc(v?((TAG_TIPO.find(x=>x[0]===v.tipo)||[0,v.tipo||''])[1]):'')}</td><td>${esc(v&amp;&amp;v.unidade||'—')}</td><td>${v?'desde '+br(v.de):'<span class="muted">sem vigência hoje</span>'}${(t.vigencias||[]).length>1?` <span class="small muted">(${t.vigencias.length} vigências)</span>`:''}</td><td><button class="b sm" data-tagv="${esc(t.codigo)}">Nova vigência</button> <button class="b sm" data-tagh="${esc(t.codigo)}">Histórico</button></td></tr>`}).join('')}</table></div>`:'<p class="small muted">Nenhuma TAG. Cadastre o propósito, o nome no MES, o tipo e a unidade (vigência a partir de uma data), para preparar a leitura do MES.</p>'}
@@ -36241,6 +36262,7 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
  {const sp=$('#sqPer');if(sp)sp.onchange=()=>{App.sp=sp.value;render()}}
  $$('[data-eqficha]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eqficha;ir('equip')});
+ $$('[data-fsub]').forEach(x=>x.onclick=ev=>{ev.preventDefault();App.fsub=x.dataset.fsub;render()});
  $$('[data-eqos]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=x.dataset.eqos;App.f.st='abertas';ir('os')});
  $$('[data-os]').forEach(x=>x.onclick=()=>{App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
  $$('[data-osir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.osSel=x.dataset.osir;ir('os')});
@@ -58437,9 +58459,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.1.0",
-      "sha256": "b4f349ac2bd83788788e32811d23fd1a3bc30b5e0cfdd79228f3cd2d2696f7df",
-      "bytes": 773488
+      "version": "3.2.0",
+      "sha256": "99bb8dd2205d1c41344f0daddfb304fa1c2fbc5ab3ead7e905f39f78014c3a14",
+      "bytes": 778889
     },
     {
       "id": "inic",
@@ -58466,14 +58488,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "f6e283cb89138798def296a42ab029c78d37c07a325397de0dfb2d97a7ede027",
-      "bytes": 1456869
+      "sha256": "a4b2ed6f2a9cf7c6218077f33f03d97eefbf4ebb13ada8fab3442649ec3b2130",
+      "bytes": 1457261
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "997bc715667659894d64765ea320c82383226271276e3191684582788ae1bc02",
+  "enginesSha256": "14986f0378d4144acbdc69a2d073a7c52f25b10090462d9779c21693832f2d89",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58544,7 +58566,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.1.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.2.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59146,7 +59168,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.15";
+const VERSION = "3.2.16";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
