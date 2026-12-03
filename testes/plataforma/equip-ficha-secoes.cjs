@@ -22,8 +22,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.ok(await f.locator('.eqi .fs-d').count() >= 5, 'ponto de saúde na lista lateral');
     assert.equal(await f.locator('.fs-tabs [aria-selected="true"]').innerText().then(x => x.trim()), 'Visão geral');
     const abas = await f.locator('.fs-tabs button').allInnerTexts();
-    assert.ok(abas.length === 7 && /Ordens de serviço/.test(abas.join('|')), 'sete seções');
+    const vazias = await f.evaluate(() => { const c = App.eq, D = Store.data; return { tag: !D.tags.some(x => x.equipamento === c && x.ativo !== false), pad: !D.padroes.some(x => x.equipamento === c && x.ativo !== false) }; });
+    assert.ok(abas.length === 7 - (vazias.tag ? 1 : 0) - (vazias.pad ? 1 : 0) && /Ordens de serviço/.test(abas.join('|')), 'seções com conteúdo (TAGs e Padrões AM/TPM só quando há itens): ' + abas.join(','));
     for (const [k, re] of [['falhas', /histórico · Paradas/i], ['os', /Ordens de serviço/i], ['an', /Anomalias/i], ['tag', /TAGs/i], ['ac', /Ações/i], ['pad', /Padrões AM\/TPM/i]]) {
+      if (!await f.locator('.fs-tabs [data-fsub="' + k + '"]').count()) { assert.ok(k === 'tag' || k === 'pad', 'só TAGs e padrões vazios saem das abas'); continue; }
       await f.click('.fs-tabs [data-fsub="' + k + '"]'); await page.waitForTimeout(150);
       assert.match(await txt(), re, 'seção ' + k);
       assert.equal(await f.locator('.fs-tabs button.on').getAttribute('data-fsub'), k);

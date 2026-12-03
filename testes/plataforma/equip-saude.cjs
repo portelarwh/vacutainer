@@ -20,7 +20,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const rs = await f.locator('.sq-c .rt').allInnerTexts();
     assert.deepEqual(rs.map(x => x.toLowerCase()), ['gargalo do período', 'equipamento mais limitante', 'máquinas com problema', 'perdendo tempo por espera', 'mais tempo produzindo']);
     const href = decodeURIComponent(await f.locator('.sq-r a[href*="paradas"]').first().getAttribute('href'));
-    assert.match(href, /paradas.*equipamento=EQ\d+/, 'link para o Paradas com o equipamento');
+    assert.match(decodeURIComponent(href), /paradas.*janela=EQ\d+/, 'link para o Paradas com o equipamento e o período');
     assert.match(await f.locator('.sq-n dd.g').first().innerText(), /^(\d{1,3},\d%|—)$/, 'ITP em percentual');
     const janela = async v => { await f.selectOption('#sqPer', v); await page.waitForTimeout(300); return f.locator('.sq-av').count(); };
     const vazios = (await janela('hoje')) + (await janela('ontem'));
