@@ -34,7 +34,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.ok(txt['MUV'] && txt['Desvio Real vs Teórico'] && Number.isFinite(v0.muv));
 
     // 2b) sentido por escrito onde a cor indica resultado
-    const sin = await f.evaluate(() => [...document.querySelectorAll('#kpis .kpi')].filter(k => /^(MUV|Desv\. estrutura|Efeito quantidade)$/.test(k.querySelector('.l').textContent.trim())).map(k => [k.querySelector('.v').className, k.querySelector('.s').textContent]));
+    const sin = await f.evaluate(() => [...document.querySelectorAll('#kpis .kpi')].filter(k => /^(MUV|Desv\. estrutura|Efeito quantidade)$/.test(k.querySelector('.l').textContent.trim())).map(k => [k.querySelector('.v').className, k.textContent]));
     for (const [c, t] of sin) if (/bad|good/.test(c)) assert.match(t, /▲ Desfavorável|▼ Favorável/);
     assert.ok(!/Desfavorável|Favorável/.test(txt['Custo real'] + ''), 'sem sentido em card neutro');
 

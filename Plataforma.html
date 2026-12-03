@@ -24869,12 +24869,14 @@ button.b,label.b,a.b{border-radius:8px}
   <div class="card" id="resumo" style="display:none"></div>
   <div class="kpis" id="kpis"></div>
   <div id="vkDiag" class="vk-dados"></div>
+  <div class="vk-dados" style="margin-bottom:12px">
+<div class="card" id="cardLinhaMeta" style="margin:0"><h3>MUV × target por linha <i class="i" title="Por linha: MUV do período (com os filtros), target MUV cadastrado para a linha (Administração › Metas da área, WASTE-MUV-&amp;lt;linha&amp;gt; + WASTE-SUS-&amp;lt;linha&amp;gt; (Sustaining); soma dos meses do período, na moeda de exibição) e a diferença. Target é teto de perda: acima = desfavorável. Linha sem target aparece sem comparação. Total = soma das linhas.">i</i></h3><div id="chLinhaMeta"></div></div>
+  </div>
   <div class="vk-sec vk-dados"><h3>Análises</h3><span>Clique num grupo para recolher ou abrir · arraste pelo ⠿ para mudar de lugar, também entre grupos</span><span data-vg-exibir="#t-painel" data-vg-nao="1"></span></div>
   <section class="vk-grp vk-dados" data-vk-grupo="A"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-A"><span class="seta" aria-hidden="true">▾</span><span><span class="t">A · Evolução por competência</span><br><span class="q">O MUV está dentro da meta mês a mês?</span></span></button><div class="vk-gb" id="vkg-perdas-A">
     <div class="card"><h3>Tendência mensal do MUV <i class="i" title="MUV (Desv. estrutura + Desv. empregado) por mês. Verde = dentro da meta; amarelo = pouco acima (atenção, pelo semáforo da Administração); vermelho = acima da meta (ou desfavorável, sem meta). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrend"></div></div>
     <div class="card"><h3>Tendência mensal do Desvio Real vs Teórico <i class="i" title="Custo real − custo teórico por mês, ao lado do MUV: o MUV mostra o desperdício operacional técnico (estrutura + empregado); o Real vs Teórico, o impacto financeiro total (inclui o efeito preço). Impacto financeiro total, sem meta e sem semáforo (a meta é do MUV). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrendR"></div></div>
     <div class="card"><h3>MUV × target acumulado no FY <i class="i" title="Barras: MUV acumulado do ano fiscal até cada mês (com os filtros). Traço: target acumulado (soma das metas de cada mês; com uma linha escolhida, o target dessa linha). Vermelho = acumulado acima do target. Clique numa barra para filtrar o mês.">i</i></h3><div id="chAcum"></div></div>
-    <div class="card" id="cardLinhaMeta"><h3>MUV × target por linha <i class="i" title="Por linha: MUV do período (com os filtros), target MUV cadastrado para a linha (Administração › Metas da área, WASTE-MUV-&amp;lt;linha&amp;gt; + WASTE-SUS-&amp;lt;linha&amp;gt; (Sustaining); soma dos meses do período, na moeda de exibição) e a diferença. Target é teto de perda: acima = desfavorável. Linha sem target aparece sem comparação. Total = soma das linhas.">i</i></h3><div id="chLinhaMeta"></div></div>
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
   <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
@@ -25932,7 +25934,7 @@ const KPI_ALIAS={'Efeito quantidade':'Desv. empregado'};
 function kpiEscolha(){let v=null;try{v=JSON.parse(localStorage.getItem('vac.waste.kpis')||'null')}catch(e){}return Array.isArray(v)&amp;&amp;v.every(x=>typeof x==='string')?v:null}
 function kpiGravar(v){try{if(v==null)localStorage.removeItem('vac.waste.kpis');else localStorage.setItem('vac.waste.kpis',JSON.stringify(v))}catch(e){}try{if(typeof vacPrefs!=='undefined'&amp;&amp;vacPrefs.mudou)vacPrefs.mudou()}catch(e){}}
 function kpiHtml(linhas){const SIN=new Set(['MUV','Desv. estrutura','Efeito quantidade','Efeito preço','MUV %','Acumulado no FY (MUV)']);   /* 3.2.22 · o sentido também por escrito (acessibilidade): vermelho = desfavorável, verde = favorável; só onde a cor já indica resultado */
- const card=([l,v,c,s],d)=>`<div class="kpi${d?' kpi-d':''}"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${SIN.has(l)&amp;&amp;(c==='bad'||c==='good')?`<b class="${c}">${c==='bad'?'▲ Desfavorável':'▼ Favorável'}</b> · `:''}${s}</div></div>`;
+ const card=([l,v,c,s],d)=>`<div class="kpi${d?' kpi-d':''}"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div>${SIN.has(l)&amp;&amp;(c==='bad'||c==='good')?`<div class="s sin"><b class="${c}">${c==='bad'?'▲ Desfavorável':'▼ Favorável'}</b></div>`:''}</div>`;
  const por=new Map(linhas.map(r=>[r[0],r])),sv=kpiEscolha();let dest=(sv||KPI_PADRAO).filter(k=>por.has(k));
  if(!dest.length&amp;&amp;!(sv&amp;&amp;sv.length===0))dest=KPI_PADRAO.filter(k=>por.has(k));   /* escolha vazia vale (tudo em "Mais indicadores"); escolha só com nomes que não existem mais volta ao padrão */
  const x=linhas.filter(r=>!dest.includes(r[0])),nome=k=>KPI_ALIAS[k]?`${k} (${KPI_ALIAS[k]})`:k;
@@ -58685,8 +58687,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "87961abb33209b7da7caf3f981e057906309353dd93c6eabc7c4aa5d10701825",
-      "bytes": 1034657
+      "sha256": "ba5cc1b0564f5c0e8211ee8f5067075334505ce5ee1b6b2321147feb94c0ffb6",
+      "bytes": 1034752
     },
     {
       "id": "gel",
@@ -58741,7 +58743,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cb391e627a7919ec45e6720333ff1ac7ab6299300ebe1f1657f54731ecaf7d51",
+  "enginesSha256": "cb329c99f9522806b6917913a4aba3f001b650de5176c9d4cc00291c0350b134",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
