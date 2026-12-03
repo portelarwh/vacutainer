@@ -5455,7 +5455,7 @@ const AJUDA_CAMPO={
  'metasOee.metaDiaria':'Meta diária de referência, só informativa: a meta do dia é recalculada pelos intervalos do turno. Ex.: 600.000 peças.',
  'metasOee.coberturaMinPct':'Mínimo do tempo planejado que precisa estar apontado (produção + paradas) para o dia ser considerado bem apontado. Ex.: 95.',
  'metasOee.divergenciaMaxPct':'Divergência máxima aceita entre o produzido apontado e o planejado/SAP antes de virar pendência. Ex.: 2.',
- 'metasArea.codigo':'Código curto do indicador. Ex.: WASTE-MES, SCRAP-GEL, MTBF-LINHA. Target MUV do Waste por linha: WASTE-MUV-<linha> (ex.: WASTE-MUV-VAC) com o campo Linha preenchido; o Waste soma os das linhas e, com o filtro de uma linha, usa só o dela.',
+ 'metasArea.codigo':'Código curto do indicador. Ex.: WASTE-MES, SCRAP-GEL, MTBF-LINHA. Target MUV do Waste por linha: WASTE-MUV-<linha> (ex.: WASTE-MUV-VAC) com o campo Linha preenchido; o Waste soma os das linhas e, com o filtro de uma linha, usa só o dela. Sustaining MUV: WASTE-SUS-<linha>, mesmo formato; o target do Waste passa a ser MUV + Sustaining.',
  'metasArea.nome':'Indicador medido. Ex.: "Perda líquida do Waste", "Scrap de gel por milhão de tubos".',
  'metasArea.pagina':'Página que calcula o indicador e mostra a meta. Ex.: Waste para a perda líquida mensal.',
  'metasArea.unidade':"Unidade da meta. Ex.: R$ para o Waste; % para scrap; ppm; nº para quantidade de ocorrências. Target MUV em US$: o Waste converte pela cotação da Administração (Câmbio) no fim de cada mês.",
@@ -5549,6 +5549,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.24',d:'2026-12-03',itens:[
+  ['novo','Waste: o target pode ter Sustaining MUV (item WASTE-SUS da linha em Metas da área). O target do mês passa a ser MUV + Sustaining nos gráficos, no acumulado e na tabela por linha.']]},
  {v:'3.2.23',d:'2026-12-03',itens:[
   ['novo','Waste: tabela MUV × target por linha, com o MUV, o target cadastrado, a diferença e o percentual do target de cada linha e o total.']]},
  {v:'3.2.22',d:'2026-12-03',itens:[
@@ -24857,7 +24859,7 @@ button.b,label.b,a.b{border-radius:8px}
     <div class="card"><h3>Tendência mensal do MUV <i class="i" title="MUV (Desv. estrutura + Desv. empregado) por mês. Verde = dentro da meta; amarelo = pouco acima (atenção, pelo semáforo da Administração); vermelho = acima da meta (ou desfavorável, sem meta). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrend"></div></div>
     <div class="card"><h3>Tendência mensal do Desvio Real vs Teórico <i class="i" title="Custo real − custo teórico por mês, ao lado do MUV: o MUV mostra o desperdício operacional técnico (estrutura + empregado); o Real vs Teórico, o impacto financeiro total (inclui o efeito preço). Impacto financeiro total, sem meta e sem semáforo (a meta é do MUV). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrendR"></div></div>
     <div class="card"><h3>MUV × target acumulado no FY <i class="i" title="Barras: MUV acumulado do ano fiscal até cada mês (com os filtros). Traço: target acumulado (soma das metas de cada mês; com uma linha escolhida, o target dessa linha). Vermelho = acumulado acima do target. Clique numa barra para filtrar o mês.">i</i></h3><div id="chAcum"></div></div>
-    <div class="card" id="cardLinhaMeta"><h3>MUV × target por linha <i class="i" title="Por linha: MUV do período (com os filtros), target MUV cadastrado para a linha (Administração › Metas da área, WASTE-MUV-&amp;lt;linha&amp;gt;; soma dos meses do período, na moeda de exibição) e a diferença. Target é teto de perda: acima = desfavorável. Linha sem target aparece sem comparação. Total = soma das linhas.">i</i></h3><div id="chLinhaMeta"></div></div>
+    <div class="card" id="cardLinhaMeta"><h3>MUV × target por linha <i class="i" title="Por linha: MUV do período (com os filtros), target MUV cadastrado para a linha (Administração › Metas da área, WASTE-MUV-&amp;lt;linha&amp;gt; + WASTE-SUS-&amp;lt;linha&amp;gt; (Sustaining); soma dos meses do período, na moeda de exibição) e a diferença. Target é teto de perda: acima = desfavorável. Linha sem target aparece sem comparação. Total = soma das linhas.">i</i></h3><div id="chLinhaMeta"></div></div>
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
   <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
@@ -25046,7 +25048,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.1.3',   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.4',   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25211,7 +25213,7 @@ const _metaMes=new Map();
    vigência (vacMetaAreaMes: duas vigências no mês = ponderada pelos dias), Período (mês; ano ÷ 12; trimestre ÷ 3; semana e dia pelos dias do mês)
    e Unidade R$ ou US$ (convertida pela cotação do Portal no fim do mês, a mesma dos valores). Meta do mês = soma dos targets das linhas
    (ou só da linha escolhida no filtro). Sem nenhum WASTE-MUV no Portal: a meta WASTE-MES de antes (área inteira; com filtro de linha, sem meta). */
-function metasMuv(){let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}return((c&amp;&amp;c.metasArea)||[]).filter(m=>m&amp;&amp;m.ativo!==false&amp;&amp;/^WASTE-MUV/i.test(String(m.codigo||'')))}
+function metasMuv(){let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}return((c&amp;&amp;c.metasArea)||[]).filter(m=>m&amp;&amp;m.ativo!==false&amp;&amp;/^WASTE-(MUV|SUS)/i.test(String(m.codigo||'')))}
 function metaConv(v,un,per){if(v==null)return null;const de=/US|USD|U\$/i.test(String(un||''))?'USD':'BRL',para=moedaVer();if(de===para)return v;const q=cotUSD(per);if(!q)return null;return de==='USD'?v*q:v/q}
 function metaNoMes(valor,periodo,per){const[y,m]=per.split('-').map(Number),dias=new Date(y,m,0).getDate();const p=String(periodo||'mês');return p==='ano'?valor/12:p==='trimestre'?valor/3:p==='semana'?valor*dias/7:p==='dia'?valor*dias:valor}
 function metaMesInfo(per){if(!per)return null;const P=portalCad(),ln=F.linha||'',k=per+'|'+P.t+'|'+ln+'|'+moedaVer();if(_metaMes.has(k))return _metaMes.get(k);
@@ -25240,7 +25242,7 @@ function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAr
  const lin=(nome,r,m,tot)=>{const g=m!=null?r-m:null,cl=g==null?'':g>0?'bad':'good';return`<tr${tot?' class="tot"':''}><td>${tot?'<b>'+nome+'</b>':esc(nome)}</td><td class="n">${fmtC(r)}</td><td class="n">${m!=null?fmtC(m):'–'}</td><td class="n ${cl}">${g!=null?(g>0?'▲ ':'▼ ')+fmtC(Math.abs(g)):'–'}</td><td class="n ${cl}">${m&amp;&amp;r>=0?fmtN(Math.round(r/m*100))+'%':'–'}</td></tr>`};
  let tr=0,tm=0,algum=false;const rows=ks.map(k=>{const r=real.get(k)||0,m=meta.has(k)?meta.get(k):null;tr+=r;if(m!=null){tm+=m;algum=true}return lin(linhaNome(k)+(semCamb.has(k)?' (sem cotação)':''),r,m,false)}).join('');
  if(!ks.length)return'<p class="muted small">Sem dados no período.</p>';
- return`<div class="tw"><table class="t"><thead><tr><th>Linha</th><th class="n">MUV</th><th class="n">Target</th><th class="n">Diferença</th><th class="n">% do target</th></tr></thead><tbody>${rows}${ks.length>1?lin('Total',tr,algum?tm:null,true):''}</tbody></table></div><p class="small muted" style="margin:4px 0 0">${pers.length} ${pers.length===1?'mês':'meses'} do período · ${algum?'o total compara só as linhas com target':'nenhuma linha com target no período'}</p>`}
+ return`<div class="tw"><table class="t"><thead><tr><th>Linha</th><th class="n">MUV</th><th class="n">Target</th><th class="n">Diferença</th><th class="n">% do target</th></tr></thead><tbody>${rows}${ks.length>1?lin('Total',tr,algum?tm:null,true):''}</tbody></table></div><p class="small muted" style="margin:4px 0 0">${pers.length} ${pers.length===1?'mês':'meses'} do período · ${algum?'o total compara só as linhas com target':'nenhuma linha com target no período'}${MS.some(m=>/^WASTE-SUS/i.test(String(m.codigo||'')))?' · target = MUV + Sustaining (WASTE-SUS-&amp;lt;linha&amp;gt;)':''}</p>`}
 /* 3.2.22 · resumo do acumulado no FY (do Teste "Dashboard Scrap FY27"): MUV acumulado, target acumulado, folga ou excesso e % do target consumido. Só leitura dos mesmos números do gráfico; target é teto de perda (menor é melhor), então acima do target é desfavorável. */
 function acumResumo(ac){const u=ac[ac.length-1];if(!u||u.meta==null)return'';const gap=u.value-u.meta,cl=gap>0?'bad':'good',pc=u.meta?u.value/u.meta*100:null;
  return`<p class="small" style="margin:0 0 6px"><b>${esc(u.fy)} até ${esc(u.label)}:</b> MUV ${fmtC(u.value)} · target ${fmtC(u.meta)} · <b class="${cl}">${gap>0?'▲ '+fmtC(gap)+' acima do target':'▼ '+fmtC(-gap)+' dentro do target'}</b>${pc!=null&amp;&amp;isFinite(pc)&amp;&amp;u.value>=0?` · <b class="${cl}">${fmtN(Math.round(pc))}% do target consumido</b>`:''}</p>`}
@@ -58601,9 +58603,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.1.3",
-      "sha256": "a4906d6d2cd6effb7e66738cf9b15cbf4b585c0e4d2828dbd88e534d4cbb2ab7",
-      "bytes": 1030159
+      "version": "3.1.4",
+      "sha256": "0451d457c0fc4995e37a21891cacc264497536fa60db5007d16a33217ab1a067",
+      "bytes": 1030320
     },
     {
       "id": "gel",
@@ -58651,14 +58653,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "6a751e82b67ff8af585c35de0783521d6a6fd7aac0220d643fa063d4a0a235e0",
-      "bytes": 1459803
+      "sha256": "3bb1a2998a84a352ad2876e5769df2d85d95694869844b31ae45a34deaea98fc",
+      "bytes": 1460135
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3747e560e028ce246e6d37e7ca61f22d0af41dcb0199e349fcb83caf4dd57f07",
+  "enginesSha256": "d4c40f3cc9732529dd45a51f3124057a59384847658db16a786d3c86f169615f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58729,7 +58731,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.1.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.1","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.1.4","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.1","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59331,7 +59333,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.23";
+const VERSION = "3.2.24";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

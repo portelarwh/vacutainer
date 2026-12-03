@@ -43,6 +43,10 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 
 Só disposição: números, fórmulas, relatórios e bases não mudam. Em Números do período, seis cards ficam em destaque (levemente maiores) nesta ordem padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado (cartão "Efeito quantidade"), MUV e Desvio Real vs Teórico; os demais ficam em "Mais indicadores". O botão "Configurar cards" permite incluir, retirar e reordenar os destaques. A escolha fica na chave `vac.waste.kpis` (lista de rótulos) e entra no arquivo de preferências da pessoa por `vacPrefs` (chave solta, como o Pareto); sem escolha salva, ou com valor inválido/nomes que não existem mais, vale o padrão. Escolha vazia é respeitada (tudo em "Mais indicadores"). Teste: `waste-kpi-config`.
 
+## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.22 a 3.2.24 (03/12/2026)
+
+Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
+
 ## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
 
 - Faixa no topo da aba: abertas, atrasadas, vencem em 7 dias e sem data; cada uma filtra a lista (`App.f.pz`) e os contadores respeitam o filtro de equipamento. A OS atrasada mostra "há N dias". Mesma regra de atraso de antes (`osAtrasadaEm`); só disposição, sem base nova.

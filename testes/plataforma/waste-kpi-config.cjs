@@ -88,6 +88,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(lm2, /R\$ 100,00▼ R\$ 164,00/, 'target de R$ 100 por mês no período');
     console.log('ok linha × target: ' + lm2.slice(0, 200));
     assert.ok(!/NaN|undefined/.test(lm2));
+    // 8) Sustaining (3.2.24): WASTE-SUS soma ao target MUV da linha
+    const su = await f.evaluate(() => { const m0 = window.metasMuv, v0 = window.vacMetaAreaMes, ln = (linhasOpc()[0] || ['-'])[0]; window.metasMuv = () => [{ codigo: 'WASTE-MUV-X', ativo: true, linha: ln, periodo: 'mês', unidade: 'R$' }, { codigo: 'WASTE-SUS-X', ativo: true, linha: ln, periodo: 'mês', unidade: 'R$' }]; window.vacMetaAreaMes = c => ({ valor: /SUS/.test(c) ? 40 : 100 });
+      try { _metaMes.clear(); return { m: metaPer(B.rows[0].per), t: (renderPainel(), document.querySelector('#chLinhaMeta').textContent.replace(/\s+/g, ' ')) }; } finally { window.metasMuv = m0; window.vacMetaAreaMes = v0; _metaMes.clear(); renderPainel(); } });
+    assert.equal(su.m, 140, 'target do mês = MUV 100 + Sustaining 40'); assert.match(su.t, /R\$ 140,00/); assert.match(su.t, /MUV \+ Sustaining/);
+    console.log('ok Sustaining: target = MUV + Sustaining');
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     console.log('ok waste-kpi-config');
   } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }
