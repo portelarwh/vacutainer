@@ -25897,7 +25897,8 @@ const KPI_PADRAO=['Custo teórico','Custo real','Desv. estrutura','Efeito quanti
 const KPI_ALIAS={'Efeito quantidade':'Desv. empregado'};
 function kpiEscolha(){let v=null;try{v=JSON.parse(localStorage.getItem('vac.waste.kpis')||'null')}catch(e){}return Array.isArray(v)&amp;&amp;v.every(x=>typeof x==='string')?v:null}
 function kpiGravar(v){try{if(v==null)localStorage.removeItem('vac.waste.kpis');else localStorage.setItem('vac.waste.kpis',JSON.stringify(v))}catch(e){}try{if(typeof vacPrefs!=='undefined'&amp;&amp;vacPrefs.mudou)vacPrefs.mudou()}catch(e){}}
-function kpiHtml(linhas){const card=([l,v,c,s],d)=>`<div class="kpi${d?' kpi-d':''}"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
+function kpiHtml(linhas){const SIN=new Set(['MUV','Desv. estrutura','Efeito quantidade','Efeito preço','MUV %','Acumulado no FY (MUV)']);   /* 3.2.21 · o sentido também por escrito (acessibilidade): vermelho = desfavorável, verde = favorável; só onde a cor já indica resultado */
+ const card=([l,v,c,s],d)=>`<div class="kpi${d?' kpi-d':''}"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${SIN.has(l)&amp;&amp;(c==='bad'||c==='good')?`<b class="${c}">${c==='bad'?'▲ Desfavorável':'▼ Favorável'}</b> · `:''}${s}</div></div>`;
  const por=new Map(linhas.map(r=>[r[0],r])),sv=kpiEscolha();let dest=(sv||KPI_PADRAO).filter(k=>por.has(k));
  if(!dest.length&amp;&amp;!(sv&amp;&amp;sv.length===0))dest=KPI_PADRAO.filter(k=>por.has(k));   /* escolha vazia vale (tudo em "Mais indicadores"); escolha só com nomes que não existem mais volta ao padrão */
  const x=linhas.filter(r=>!dest.includes(r[0])),nome=k=>KPI_ALIAS[k]?`${k} (${KPI_ALIAS[k]})`:k;
@@ -58583,8 +58584,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.1",
-      "sha256": "ad2c644a573da3fbea89177ecf05d2b852a5c7ff0e4701bf205d20e6c3b1c66e",
-      "bytes": 1026102
+      "sha256": "ccc0827f407893944f95e9800938de6333d09f9e4bf48cd694f09b6f6b55d2b2",
+      "bytes": 1026482
     },
     {
       "id": "gel",
@@ -58639,7 +58640,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9cb0e3093a624d7f1b1058f45cc41e64d58a5a0798897c2e688df353a498583f",
+  "enginesSha256": "e15093a7823838effd942b75c2d6595d8d735f549b48c8eae363e8035328e145",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
