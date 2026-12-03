@@ -28,7 +28,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     { const { p, f } = await abre('#/perdas');
       const r = await f.evaluate(async () => { const espera = ms => new Promise(r => setTimeout(r, ms)), it = id => [...document.getElementById(id).children].filter(c => c.dataset.vgKey && c.offsetParent);
         // 3.2.6: o grupo B tem o cartão "Onde está a perda" (um Pareto por vez, #pvBox) em lugar dos três Paretos soltos
-        const soltos = !!document.querySelector('#vkg-perdas-B #pvBox > [data-vg-key="pv-comp-muv"] > .vg-barra');
+        const soltos = !!document.querySelector('#vkg-perdas-B #pvBox > [data-vg-key="pv-comp-rvt"] > .vg-barra');
         // arrastar o cartão por competência para a direita da Tendência (mesmo grupo A)
         const dt = new DataTransfer(), ev = (t, el, x, y) => el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
         const src = document.querySelector('[data-vg-key="porComp"]'), dst = document.querySelector('[data-vg-key="tendencia-mensal-do-muv-i"]'), q = dst.getBoundingClientRect();

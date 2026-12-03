@@ -37,7 +37,7 @@ const PAGS = [['portal', 'Portal.html'], ['oee', 'OEE-Vacutainer.html'], ['perda
   { const { c, p } = await nova(1440, 900); await p.goto(PG + 'Perdas-Ordem.html?demo=1'); await p.waitForTimeout(2500);
     const pv = await p.evaluate(() => ({ cartoes: document.querySelectorAll('#pvBox > .card').length, barras: document.querySelectorAll('#pvBox .pv-bar').length, grade: document.getElementById('pvBox').classList.contains('vg-grade'), barrasCtl: document.querySelectorAll('#pvBox .vg-barra').length,
       soma: (() => { const t = (document.querySelector('#pv-comp-muv .pv-sum') || {}).textContent || ''; return /Saldo líquido/.test(t) && /Desfavorável/.test(t) && /Favorável/.test(t); })() }));
-    ok(pv.cartoes === 9 && pv.barras > 0 && pv.soma, `Waste: 9 Paretos da controladoria (3 dimensões × 3 métricas), ${pv.barras} barras, saldo líquido com favorável e desfavorável`);
+    ok(pv.cartoes === 15 && pv.barras > 0 && pv.soma, `Waste: 15 Paretos (3 dimensões × 5 métricas: Real vs Teórico, MUV, Efeito preço, estrutura e empregado), ${pv.barras} barras, saldo líquido com favorável e desfavorável`);
     ok(pv.grade && pv.barrasCtl >= 1, `grade de gráficos ligada nos Paretos (${pv.barrasCtl} cartões com controle)`);
     const comp = await p.evaluate(() => { const b = document.querySelector('#pv-comp-muv .pv-bar'); const k = b.dataset.pvk; b.dispatchEvent(new MouseEvent('click', { bubbles: true })); return k; }); await p.waitForTimeout(500);
     ok(await p.evaluate(k => String(F.comp) === String(k) && !!document.querySelector('#pv-comp-muv .pv-bar[stroke]'), comp), 'clique na barra do Pareto aplica o filtro e destaca a barra');

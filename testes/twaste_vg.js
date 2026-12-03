@@ -41,8 +41,8 @@ const LER = () => {
     ok(!difK.length, 'mesmos valores em todos os indicadores da referência' + (difK.length ? ': ' + difK.map(k => `${k} [${ref.kpis[k]}] → [${atual.kpis[k] || 'ausente'}]`).join(' ; ') : ` (${Object.keys(ref.kpis).length})`));
     // 1.10.0 · MUV oficial: MUV = Desv. estrutura + Desv. empregado; o Desv. real × teórico é o antigo Desvio líquido (R$ 92.350,83 antes da 1.10.0)
     const v = k => (atual.kpis[k] || '').split(' | ')[0], num = t => +String(t).replace(/[^\d,-]/g, '').replace(',', '.');
-    ok(Math.abs(num(v('MUV')) - (num(v('DESV. ESTRUTURA')) + num(v('DESV. EMPREGADO')))) < 0.02, `MUV = estrutura + empregado (${v('MUV')} = ${v('DESV. ESTRUTURA')} + ${v('DESV. EMPREGADO')})`);
-    ok(v('DESV. REAL × TEÓRICO') === 'R$ 92.350,83', `Desv. real × teórico igual ao Desvio líquido de antes da 1.10.0 (${v('DESV. REAL × TEÓRICO')})`);
+    ok(Math.abs(num(v('MUV')) - (num(v('DESV. ESTRUTURA')) + num(v('EFEITO QUANTIDADE')))) < 0.02, `MUV = estrutura + empregado = efeito quantidade (${v('MUV')} = ${v('DESV. ESTRUTURA')} + ${v('EFEITO QUANTIDADE')})`);
+    ok(v('DESVIO REAL VS TEÓRICO') === 'R$ 92.350,83', `Desvio Real vs Teórico igual ao Desvio líquido de antes da 1.10.0 (${v('DESVIO REAL VS TEÓRICO')})`);
     for (const k of ['trend', 'comp', 'prod', 'causa', 'porComp', 'tabela', 'info']) ok(ref[k] === atual[k], `mesmo conteúdo: ${k}`);
   }
   // 1.8.36 · gráficos (docs/graficos-padrao.md): unidade na Tendência, moeda que acompanha a escolha, eixo sem rótulos repetidos
@@ -73,12 +73,12 @@ const LER = () => {
       pzC('dim', 'comp'); pzC('sen', 'desf'); pzC('top', '10'); try { localStorage.removeItem('vac.waste.pareto'); } catch (e) { }
       return out; });
     console.log('     layout:', JSON.stringify({ ...L, sit: L.sit.replace(/\s+/g, ' ').slice(0, 120) }));
-    ok(L.secoes.join('|') === 'Situação do período|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'cinco seções na ordem: Situação, Números, Diagnóstico, Análises, Ordens');
+    ok(L.secoes.join('|') === 'Situação do período|De onde vem o desvio|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'seis seções na ordem: Situação, De onde vem o desvio, Números, Diagnóstico, Análises, Ordens');
     ok(L.pz && L.pz.comp === 9 && L.pz.top5 === 5 && L.pz.sku === 4 && /por SKU/.test(L.pz.skuTxt) && L.pz.estr && /^MUV favorável/.test(L.pz.fav) && L.pz.lembra, `Pareto do MUV: componente ${L.pz && L.pz.comp}, Top 5 = ${L.pz && L.pz.top5}, SKU ${L.pz && L.pz.sku}, estrutura sem desfavorável, favorável, escolha lembrada`);
     /* QW4 (02/12/2026): B, D e C viraram o cartão "Onde está a perda" (um Pareto por vez, escolhido por Dimensão e Medida); os 9 Paretos da controladoria seguem desenhados dentro dele */
-    ok(L.grupos.join(' ') === 'A:3 B:10', `gráficos e quadro em 2 grupos; B = Onde está a perda com os 9 Paretos da controladoria, só um visível (${L.grupos.join(' ')})`);
-    ok(/MUV do período/.test(L.sit) && /meta|Sem meta/i.test(L.sit) && /(Acima|Dentro) da meta|Sem meta/.test(L.sit), 'Situação: MUV × meta com estado em texto');
-    ok(L.diag === 3 && L.resumoOculto, 'Diagnóstico com 3 cartões; Resumo antigo junto dos indicadores (sem totais repetidos)');
+    ok(L.grupos.join(' ') === 'A:4 B:16', `gráficos e quadro em 2 grupos; A = duas tendências (MUV e Real vs Teórico); B = Onde está a perda com os 15 Paretos, só um visível (${L.grupos.join(' ')})`);
+    ok(/Desvio Real vs Teórico do período/.test(L.sit) && /MUV · desperdício/.test(L.sit) && /meta|Sem meta/i.test(L.sit) && /(Acima|Dentro) da meta|Sem meta/.test(L.sit), 'Situação: Real vs Teórico como principal e MUV × meta com estado em texto');
+    ok(L.diag === 7 && L.resumoOculto, 'Decomposição com 4 cartões + Diagnóstico com 3; Resumo antigo junto dos indicadores (sem totais repetidos)');
     ok(L.fechou && L.lembrou, 'grupo recolhido lembra a escolha (vac.grupos.perdas)');
     await o.emulateMedia({ media: 'print' }); await o.evaluate(() => document.querySelector('#t-painel [data-vk-grupo="A"] .vk-gh').click());
     const imp = await o.evaluate(() => getComputedStyle(document.querySelector('#t-painel [data-vk-grupo="A"] .vk-gb')).display); await o.emulateMedia({ media: 'screen' });
