@@ -45,7 +45,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok Ações: cartões com os mesmos indicadores publicados (' + ik.tela.map(x => x.join(' ')).join(' · ') + ')');
     await page.locator('.sidebar').getByRole('button', { name: 'Equipamentos' }).first().click();
     const fe = await (await page.waitForSelector('iframe[title="Módulo Equipamentos"]')).contentFrame(); await fe.waitForFunction(() => typeof App !== 'undefined' && typeof render === 'function');
-    const eq = await fe.evaluate(async () => { await new Promise(r => setTimeout(r, 1000)); App.eq = 'EQ03'; ir('equip'); await new Promise(r => setTimeout(r, 400)); const h = [...document.querySelectorAll('h3')].find(x => x.textContent.trim() === 'Ações'), card = h && h.closest('.card');
+    const eq = await fe.evaluate(async () => { await new Promise(r => setTimeout(r, 1000)); App.eq = 'EQ03'; App.fsub = 'ac'; ir('equip'); await new Promise(r => setTimeout(r, 400)); const h = [...document.querySelectorAll('h3')].find(x => x.textContent.trim() === 'Ações'), card = h && h.closest('.card');
       const esperadas = (Ext.ini && Ext.ini.acoes || []).filter(a => !['concluída', 'cancelada'].includes(a.status) && (a.vinculos || []).some(v => v.tipo === 'equipamento' && String(v.cod) === 'EQ03')).map(a => a.titulo).sort();
       return { tem: !!card, links: card ? [...card.querySelectorAll('a')].filter(a => /acao(=|%3D)/.test(a.getAttribute('href') || '')).map(a => a.textContent).sort() : [], esperadas }; });
     assert.ok(eq.tem && eq.esperadas.length && JSON.stringify(eq.links) === JSON.stringify(eq.esperadas), 'ficha do EQ03 lista as ações abertas ligadas a ele ' + JSON.stringify(eq));

@@ -27,6 +27,12 @@ O carregador monta os documentos a partir dos blocos do próprio HTML. As adapta
 
 Essas proteções são controles do aplicativo, sem substituir permissões de arquivo da rede. Não constituem comprovação de concorrência segura em SMB: essa homologação continua obrigatória antes do corte.
 
+## EQ-FICHA · Ficha do equipamento em seções · Equipamentos 3.2.0, plataforma 3.2.16 (03/12/2026)
+
+- A ficha abre com o estado de saúde (mesma regra do Quadro de saúde, `saudeEq`), a faixa de indicadores do período (ITP, utilização, parado, paradas, OS e ações) e o que precisa de atenção. Só disposição: nenhuma conta nova, nenhuma base nova.
+- Seções em abas com contagem (`App.fsub`): Visão geral, Falhas, Ordens de serviço, Anomalias, TAGs, Ações e Padrões AM/TPM. A lista lateral ganha o ponto de saúde; `saudeEq` recebe o dia e o período já calculados para não consultar "hoje" a cada item.
+- Teste: `testes/plataforma/equip-ficha-secoes.cjs`.
+
 ## NEWS-01 · Newsletter da linha · administração 3.0.11, plataforma 3.2.14 (03/12/2026)
 
 - Fica em Relatórios e formulários (motor/portal, `newsUi`/`newsDoc`). Só lê exports (Produção, Paradas, Waste, Equipamentos, Iniciativas); não grava base nova nem altera fórmula.
