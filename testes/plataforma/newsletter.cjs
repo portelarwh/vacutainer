@@ -25,6 +25,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     for (const r of ['pdf', 'xlsx', 'txt']) assert.equal(await f.locator('[data-r="' + r + '"]').count(), 1, 'ação ' + r);
     assert.ok(await f.locator('[data-r="mail"]').count() >= 1, 'ação Outlook');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    /* escolher os assuntos: só Equipamentos → sem OEE/produção, sem paradas; nenhum assunto → aviso */
+    for (const k of ['proc', 'par', 'waste', 'atr']) await f.uncheck('[data-nws="' + k + '"]');
+    const so = await abrir();
+    assert.match(so, /ITP e utilização por equipamento/i); assert.doesNotMatch(so, /produção boa \(soma\)/i); assert.doesNotMatch(so, /principais paradas/i); assert.doesNotMatch(so, /OS e ações/i);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await f.uncheck('[data-nws="eq"]'); await f.click('#nwAbrir'); await page.waitForTimeout(300);
+    assert.equal(await f.locator('#coreModal.on').count(), 0, 'sem assunto marcado não abre o relatório');
+    for (const k of ['proc', 'eq', 'par', 'waste', 'atr']) await f.check('[data-nws="' + k + '"]');
     await f.selectOption('#nwModo', 'semana'); await page.waitForTimeout(300);
     const mes = await abrir(); assert.notEqual(mes, sem, 'trocar o período muda o relatório'); assert.match(mes, /Nenhum dia lançado/, 'semana sem dado: aviso claro, nunca zero');
     assert.deepEqual(erros, [], 'erros de JavaScript: ' + erros.join(' | '));

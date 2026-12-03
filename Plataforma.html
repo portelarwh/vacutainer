@@ -4875,9 +4875,10 @@ const REL_OUTROS=[['oee','SQDCP','Quadro de gestão diária (Segurança, Qualida
    gargalo, equipamento mais limitante e ITP por equipamento; paradas, scrap e perdas; ações e OS atrasadas. Ausência de dado nunca vira zero.
    ===================================================================== */
 const NEWS_MODOS=[['dia','Diária · ontem'],['semana','Semanal · semana passada (seg a dom)'],['mes','Mensal · mês passado'],['mesAtual','Mês até hoje'],['livre','Período livre']];
-const News={modo:'semana',de:null,ate:null,
- load(){try{const x=JSON.parse(localStorage.getItem('portal.newsletter')||'null');if(x&amp;&amp;typeof x==='object'){if(NEWS_MODOS.some(m=>m[0]===x.modo))this.modo=x.modo;this.de=x.de||null;this.ate=x.ate||null}}catch(e){}},
- save(){try{localStorage.setItem('portal.newsletter',JSON.stringify({modo:this.modo,de:this.de,ate:this.ate}))}catch(e){}}};
+const NEWS_SECS=[['proc','Produção e OEE'],['eq','Equipamentos: gargalo e ITP'],['par','Paradas'],['waste','Perdas (Waste)'],['atr','OS e ações atrasadas']];
+const News={modo:'semana',de:null,ate:null,secs:{proc:true,eq:true,par:true,waste:true,atr:true},
+ load(){try{const x=JSON.parse(localStorage.getItem('portal.newsletter')||'null');if(x&amp;&amp;typeof x==='object'){if(NEWS_MODOS.some(m=>m[0]===x.modo))this.modo=x.modo;this.de=x.de||null;this.ate=x.ate||null;if(x.secs&amp;&amp;typeof x.secs==='object')NEWS_SECS.forEach(q=>{if(typeof x.secs[q[0]]==='boolean')this.secs[q[0]]=x.secs[q[0]]})}}catch(e){}},
+ save(){try{localStorage.setItem('portal.newsletter',JSON.stringify({modo:this.modo,de:this.de,ate:this.ate,secs:this.secs}))}catch(e){}}};
 News.load();
 const diasEntre=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)+1;
 function newsRange(){const h=todayISO();
@@ -4899,51 +4900,53 @@ function newsEstados(ex,a,b){const it=ex&amp;&amp;ex.estadosEquipamento&amp;&amp
  const g=L.filter(x=>x.ativo>=.5&amp;&amp;x.itp!=null).sort((x,y)=>(x.itp-y.itp)||(y.D-x.D))[0],l=L.filter(x=>x.L>0).sort((x,y)=>y.L-x.L)[0];
  return{L,g,l,espera:L.filter(x=>x.itp!=null&amp;&amp;x.itp>=.92&amp;&amp;x.util!=null&amp;&amp;x.util<.90)}}
 function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.data.oee||{}).ex,nomeEq=c=>{const q=((Cad.D&amp;&amp;Cad.D.equipamentos)||[]).find(e=>String(e.codigo)===String(c));return q&amp;&amp;q.nome?q.nome+' ('+c+')':String(c)};
- const tipo={dia:'diária',semana:'semanal',mes:'mensal',mesAtual:'do mês até hoje',livre:'do período'}[News.modo],cur=oeePer(oex,a,b),ant=oeePer(oex,pa,pb),blocos=[],frases=[];
+ const fr=(k,t)=>{if(News.secs[k])frases.push(t)},bl=(k,o)=>{if(News.secs[k])blocos.push(o)},tipo={dia:'diária',semana:'semanal',mes:'mensal',mesAtual:'do mês até hoje',livre:'do período'}[News.modo],cur=oeePer(oex,a,b),ant=oeePer(oex,pa,pb),blocos=[],frases=[];
  const rot=a===b?fmtD(a):fmtD(a)+' a '+fmtD(b),rotAnt=pa===pb?fmtD(pa):fmtD(pa)+' a '+fmtD(pb),lim=!oex?'A Produção não foi lida.':'';
  /* 1 · a soma do processo e o OEE em % */
  if(cur){const at=cur.metaOp?cur.boa/cur.metaOp:null,sc=cur.boa+cur.scrap>0?cur.scrap/(cur.boa+cur.scrap):null;
-  frases.push(`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}, ${cur.oee>=cur.meta?'dentro':'abaixo'} da meta)`:''}${ant&amp;&amp;ant.oee!=null?`, ${ppF(cur.oee,ant.oee)} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
-  frases.push(`Produção boa de ${fmtN(cur.boa)} tubos${cur.metaOp?`, ${perPct(at)} da meta operacional de ${fmtN(cur.metaOp)}`:''}${ant&amp;&amp;ant.boa?` (${varF(cur.boa,ant.boa)} contra ${fmtN(ant.boa)})`:''}.`);
-  blocos.push({tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),(cur.meta!=null?'meta '+perPct(cur.meta):'')+(ant&amp;&amp;ant.oee!=null?' · '+ppF(cur.oee,ant.oee)+' vs anterior':''),cur.oee!=null&amp;&amp;cur.meta!=null?(cur.oee>=cur.meta?'good':'bad'):''],
+  fr('proc',`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}, ${cur.oee>=cur.meta?'dentro':'abaixo'} da meta)`:''}${ant&amp;&amp;ant.oee!=null?`, ${ppF(cur.oee,ant.oee)} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
+  fr('proc',`Produção boa de ${fmtN(cur.boa)} tubos${cur.metaOp?`, ${perPct(at)} da meta operacional de ${fmtN(cur.metaOp)}`:''}${ant&amp;&amp;ant.boa?` (${varF(cur.boa,ant.boa)} contra ${fmtN(ant.boa)})`:''}.`);
+  bl('proc',{tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),(cur.meta!=null?'meta '+perPct(cur.meta):'')+(ant&amp;&amp;ant.oee!=null?' · '+ppF(cur.oee,ant.oee)+' vs anterior':''),cur.oee!=null&amp;&amp;cur.meta!=null?(cur.oee>=cur.meta?'good':'bad'):''],
    ['Produção boa (soma)',fmtN(cur.boa),(cur.metaOp?'meta '+fmtN(cur.metaOp)+' · '+perPct(at):'')+(ant&amp;&amp;ant.boa?' · '+varF(cur.boa,ant.boa)+' vs anterior':''),cur.metaOp?(cur.boa>=cur.metaOp?'good':'bad'):''],
    ['Scrap',fmtN(cur.scrap),sc!=null?perPct(sc)+' do total produzido':'',''],['Dias lançados',String(cur.dias),'de '+diasEntre(a,b)+' no período',cur.dias<diasEntre(a,b)?'bad':'']]});
   const ser=cur.L.slice().sort((x,y)=>x.dia<y.dia?-1:1);
-  if(ser.length>1&amp;&amp;ser.length<=62){blocos.push({tipo:'svg',titulo:'Produção boa por dia (tubos)',svg:barChart(ser.map(r=>({label:r.dia.slice(8,10)+'/'+r.dia.slice(5,7),value:+r.boa||0,key:r.dia})),{h:200,fmt:fmtK})});
-   blocos.push({tipo:'tabela',titulo:'Dia a dia',cab:['Dia','Produção boa','Meta operacional','Atendimento','OEE','Meta OEE'],linhas:ser.map(r=>[fmtD(r.dia),fmtN(r.boa),r.metaOp?fmtN(r.metaOp):'–',r.metaOp?perPct(r.boa/r.metaOp):'–',perPct(r.cap>0?r.boa/r.cap:r.oee),perPct(r.cap>0&amp;&amp;r.metaDec>0?r.metaDec/r.cap:r.oeeMeta)])})}}
- else blocos.push({tipo:'texto',titulo:'O processo em números',texto:(lim||'Nenhum dia lançado na Produção em '+rot+'.')+' Sem dado, o OEE não é calculado.'});
+  if(ser.length>1&amp;&amp;ser.length<=62){bl('proc',{tipo:'svg',titulo:'Produção boa por dia (tubos)',svg:barChart(ser.map(r=>({label:r.dia.slice(8,10)+'/'+r.dia.slice(5,7),value:+r.boa||0,key:r.dia})),{h:200,fmt:fmtK})});
+   bl('proc',{tipo:'tabela',titulo:'Dia a dia',cab:['Dia','Produção boa','Meta operacional','Atendimento','OEE','Meta OEE'],linhas:ser.map(r=>[fmtD(r.dia),fmtN(r.boa),r.metaOp?fmtN(r.metaOp):'–',r.metaOp?perPct(r.boa/r.metaOp):'–',perPct(r.cap>0?r.boa/r.cap:r.oee),perPct(r.cap>0&amp;&amp;r.metaDec>0?r.metaDec/r.cap:r.oeeMeta)])})}}
+ else bl('proc',{tipo:'texto',titulo:'O processo em números',texto:(lim||'Nenhum dia lançado na Produção em '+rot+'.')+' Sem dado, o OEE não é calculado.'});
  /* 2 · equipamentos: gargalo, mais limitante, ITP */
  const E=newsEstados(oex,a,b);
- if(E){frases.push(`Gargalo: ${nomeEq(E.g?E.g.c:'')}${E.g?` (ITP ${perPct(E.g.itp)})`:''}${E.l?`; equipamento mais limitante: ${nomeEq(E.l.c)} (as outras máquinas esperaram ${fmtN(E.l.L,0)} min nas paradas dele)`:''}.`);
+ if(E){fr('eq',`Gargalo: ${nomeEq(E.g?E.g.c:'')}${E.g?` (ITP ${perPct(E.g.itp)})`:''}${E.l?`; equipamento mais limitante: ${nomeEq(E.l.c)} (as outras máquinas esperaram ${fmtN(E.l.L,0)} min nas paradas dele)`:''}.`);
   const o=E.L.slice().sort((x,y)=>(x.itp==null)-(y.itp==null)||x.itp-y.itp).slice(0,8);
-  blocos.push({tipo:'kpis',titulo:'Equipamentos',itens:[['Gargalo',E.g?nomeEq(E.g.c):'–',E.g?'ITP '+perPct(E.g.itp)+' · menor índice com tempo ativo suficiente':'sem equipamento com tempo ativo suficiente',E.g&amp;&amp;E.g.itp!=null&amp;&amp;E.g.itp<.92?'bad':''],['Mais limitante',E.l?nomeEq(E.l.c):'–',E.l?'esperas de '+fmtN(E.l.L,0)+' min nas outras máquinas':'nenhuma parada travou outra máquina',''],['Perdendo tempo por espera',String(E.espera.length),E.espera.length?E.espera.map(x=>x.c).join(', '):'ITP na meta e utilização acima de 90%','']]});
-  blocos.push({tipo:'tabela',titulo:'ITP e utilização por equipamento (os 8 menores ITP)',cab:['Equipamento','ITP','Utilização','Parada (min)','Bloqueada (min)','Ociosa (min)'],linhas:o.map(x=>[nomeEq(x.c),perPct(x.itp),perPct(x.util),fmtN(x.D,0),fmtN(x.B,0),fmtN(x.O,0)]),destaque:o.map(x=>x.itp!=null&amp;&amp;x.itp<.85?'hl2':x.itp!=null&amp;&amp;x.itp<.92?'hl1':'')});
-  blocos.push({tipo:'texto',titulo:'Como ler',texto:'ITP = produzindo ÷ (produzindo + parada). Utilização = produzindo ÷ tempo total do turno produtivo. Bloqueada e ociosa ficam fora do ITP: perda que vem de outra máquina ou do planejamento. Gargalo = menor ITP; mais limitante = quem mais segurou as outras máquinas.'})}
- else blocos.push({tipo:'texto',titulo:'Equipamentos',texto:oex?'Sem tempo por estado dos equipamentos em '+rot+'. A Produção publica os últimos 14 dias dos dias lançados.':lim});
+  bl('eq',{tipo:'kpis',titulo:'Equipamentos',itens:[['Gargalo',E.g?nomeEq(E.g.c):'–',E.g?'ITP '+perPct(E.g.itp)+' · menor índice com tempo ativo suficiente':'sem equipamento com tempo ativo suficiente',E.g&amp;&amp;E.g.itp!=null&amp;&amp;E.g.itp<.92?'bad':''],['Mais limitante',E.l?nomeEq(E.l.c):'–',E.l?'esperas de '+fmtN(E.l.L,0)+' min nas outras máquinas':'nenhuma parada travou outra máquina',''],['Perdendo tempo por espera',String(E.espera.length),E.espera.length?E.espera.map(x=>x.c).join(', '):'ITP na meta e utilização acima de 90%','']]});
+  bl('eq',{tipo:'tabela',titulo:'ITP e utilização por equipamento (os 8 menores ITP)',cab:['Equipamento','ITP','Utilização','Parada (min)','Bloqueada (min)','Ociosa (min)'],linhas:o.map(x=>[nomeEq(x.c),perPct(x.itp),perPct(x.util),fmtN(x.D,0),fmtN(x.B,0),fmtN(x.O,0)]),destaque:o.map(x=>x.itp!=null&amp;&amp;x.itp<.85?'hl2':x.itp!=null&amp;&amp;x.itp<.92?'hl1':'')});
+  bl('eq',{tipo:'texto',titulo:'Como ler',texto:'ITP = produzindo ÷ (produzindo + parada). Utilização = produzindo ÷ tempo total do turno produtivo. Bloqueada e ociosa ficam fora do ITP: perda que vem de outra máquina ou do planejamento. Gargalo = menor ITP; mais limitante = quem mais segurou as outras máquinas.'})}
+ else bl('eq',{tipo:'texto',titulo:'Equipamentos',texto:oex?'Sem tempo por estado dos equipamentos em '+rot+'. A Produção publica os últimos 14 dias dos dias lançados.':lim});
  /* 3 · paradas */
  const pk=kpisPer('paradas'),pex=(MOD.data.paradas||{}).ex,ev=pex&amp;&amp;Array.isArray(pex.eventos)?pex.eventos.filter(e=>e.dia>=a&amp;&amp;e.dia<=b):null;
  if(ev&amp;&amp;ev.length){const g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=+e.ocorrencias||1});const tm=ev.reduce((t,e)=>t+(+e.minutos||0),0),q=ev.filter(e=>e.classe==='quebra');
   const eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
-  frases.push(`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}.`);
-  blocos.push({tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
-  if(q.length)blocos.push({tipo:'texto',titulo:'Quebras',texto:q.length+' quebra(s), MTTR médio de '+fmtN(q.reduce((t,e)=>t+(+e.minutos||0),0)/q.length)+' min.'})}
- else blocos.push({tipo:'texto',titulo:'Paradas',texto:pex?'Sem paradas publicadas pelo Paradas em '+rot+'.':'O Paradas não foi lido.'});
+  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}.`);
+  bl('par',{tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
+  if(q.length)bl('par',{tipo:'texto',titulo:'Quebras',texto:q.length+' quebra(s), MTTR médio de '+fmtN(q.reduce((t,e)=>t+(+e.minutos||0),0)/q.length)+' min.'})}
+ else bl('par',{tipo:'texto',titulo:'Paradas',texto:pex?'Sem paradas publicadas pelo Paradas em '+rot+'.':'O Paradas não foi lido.'});
  /* 4 · perdas (Waste) */
- const wk=kpisPer('perdas');if(wk&amp;&amp;wk.kpis)blocos.push({tipo:'kpis',titulo:'Perdas do Waste · '+(wk.nota||'por competência'),itens:wk.kpis});
+ const wk=kpisPer('perdas');if(wk&amp;&amp;wk.kpis)bl('waste',{tipo:'kpis',titulo:'Perdas do Waste · '+(wk.nota||'por competência'),itens:wk.kpis});
  /* 5 · ações e OS atrasadas */
  const at=allPend().filter(x=>(x.mod==='equip'||x.mod==='inic')&amp;&amp;(/atras/i.test(x.tipo||'')||+x.sev===1));
- if(at.length){frases.push(`${at.length} item(ns) atrasado(s) entre OS e ações.`);blocos.push({tipo:'tabela',titulo:'OS e ações atrasadas',cab:['Onde','O quê','Responsável','Prazo'],linhas:at.slice(0,12).map(x=>[sysOf(x.mod).nome,x.txt,x.responsavel||'sem responsável',x.prazo?fmtD(x.prazo):'–'])})}
- else if((MOD.data.equip&amp;&amp;!MOD.data.equip.erro)||(MOD.data.inic&amp;&amp;!MOD.data.inic.erro))blocos.push({tipo:'texto',titulo:'OS e ações',texto:'Nenhuma OS ou ação atrasada.'});
+ if(at.length){fr('atr',`${at.length} item(ns) atrasado(s) entre OS e ações.`);bl('atr',{tipo:'tabela',titulo:'OS e ações atrasadas',cab:['Onde','O quê','Responsável','Prazo'],linhas:at.slice(0,12).map(x=>[sysOf(x.mod).nome,x.txt,x.responsavel||'sem responsável',x.prazo?fmtD(x.prazo):'–'])})}
+ else if((MOD.data.equip&amp;&amp;!MOD.data.equip.erro)||(MOD.data.inic&amp;&amp;!MOD.data.inic.erro))bl('atr',{tipo:'texto',titulo:'OS e ações',texto:'Nenhuma OS ou ação atrasada.'});
  blocos.unshift({tipo:'texto',titulo:'Resumo',texto:frases.length?frases.join('\n'):'Sem dados suficientes para resumir '+rot+'.'});
  return{titulo:'Newsletter da linha Vacutainer · '+tipo,subtitulo:'Desempenho da linha',periodo:rot+(cur||ant?' · comparação com '+rotAnt:''),arquivo:'Newsletter_linha_'+News.modo+'_'+a+'_'+b,blocos}}
 function newsUi(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b);
  return`<div class="card"><h3>Newsletter da linha ${ib('Newsletter da linha','Resumo do desempenho da linha para enviar à equipe: a soma do que foi produzido e o OEE em %, contra a meta e o período anterior; gargalo e equipamento mais limitante; paradas, scrap e perdas; OS e ações atrasadas. Sai em PDF, Excel, texto ou Outlook, e você escreve o comentário antes de enviar.')}</h3>
   <div class="row wf" style="gap:var(--sp-8,8px);align-items:flex-end"><label class="small">Período <select id="nwModo">${NEWS_MODOS.map(m=>`<option value="${m[0]}"${News.modo===m[0]?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
    ${News.modo==='livre'?`<label class="small">De <input type="date" id="nwDe" value="${esc(a)}"></label><label class="small">Até <input type="date" id="nwAte" value="${esc(b)}"></label>`:''}
-   <span class="small muted">${a===b?fmtD(a):fmtD(a)+' a '+fmtD(b)} · compara com ${pa===pb?fmtD(pa):fmtD(pa)+' a '+fmtD(pb)}</span><span class="sp"></span><button class="b p" id="nwAbrir">Montar newsletter</button></div></div>`}
+   <span class="small muted">${a===b?fmtD(a):fmtD(a)+' a '+fmtD(b)} · compara com ${pa===pb?fmtD(pa):fmtD(pa)+' a '+fmtD(pb)}</span><span class="sp"></span><button class="b p" id="nwAbrir">Montar newsletter</button></div>
+  <div class="row wf" style="gap:var(--sp-12,12px);margin-top:var(--sp-8,8px)"><span class="small muted">Incluir:</span>${NEWS_SECS.map(q=>`<label class="small"><input type="checkbox" data-nws="${q[0]}"${News.secs[q[0]]?' checked':''}> ${esc(q[1])}</label>`).join('')}</div></div>`}
 function newsWire(){const m=$('#nwModo');if(m)m.onchange=()=>{News.modo=m.value;News.save();viewRel($('#main'))};const d=$('#nwDe'),u=$('#nwAte');
  if(d)d.onchange=()=>{News.de=d.value||null;News.save();viewRel($('#main'))};if(u)u.onchange=()=>{News.ate=u.value||null;News.save();viewRel($('#main'))};
- const bt=$('#nwAbrir');if(bt)bt.onclick=()=>{const[a,b]=newsRange();Report.open(newsDoc(),{notaKey:'news:'+News.modo+':'+a+'_'+b})}}
+ document.querySelectorAll('[data-nws]').forEach(c=>c.onchange=()=>{News.secs[c.dataset.nws]=c.checked;News.save()});
+ const bt=$('#nwAbrir');if(bt)bt.onclick=()=>{if(!NEWS_SECS.some(q=>News.secs[q[0]])){toast('Marque ao menos um assunto para a newsletter.');return}const[a,b]=newsRange();Report.open(newsDoc(),{notaKey:'news:'+News.modo+':'+a+'_'+b})}}
 function viewRel(m){const it=(sis,[t,d,h],i)=>`<li><span class="t"><b>${esc(t)}</b><br><span class="small muted">${esc(d)}</span></span><button class="b sm" data-rel-ir="${esc(sis)}|${esc(h)}">Abrir</button></li>`;
  const bloco=(tit,sub,lis)=>`<div class="card"><h3>${esc(tit)}${sub?` <span class="small muted">· ${esc(sub)}</span>`:''}</h3><ul class="pl">${lis}</ul></div>`;
  m.innerHTML=`${perBar(true)}<div class="card"><h3>Relatórios ${ib('Relatórios',"Todos os relatórios das páginas, por página. Os da Administração abrem aqui; os das outras páginas abrem a página já na tela do relatório, que é gerado lá (PDF, Excel, texto, Outlook ou impressão). Em \"Outros\", os atalhos para as páginas de gestão.")}</h3><p class="small muted" style="margin:0">Iniciativas, Equipamentos e Linha 360° não têm relatório próprio: use a impressão da tela (Ctrl+P).</p></div>
@@ -58446,14 +58449,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.11",
-      "sha256": "510c1f347617fefb1fe446f1d0b9edcd735d77a7ad310bd79504eb398b54ae4f",
-      "bytes": 1452430
+      "sha256": "58ff6d50de4cb9489723c178b7bb70fd99d13e81953cbb0eae231a0f32c07080",
+      "bytes": 1453312
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "54ac4f191a8e66cd86afded3d002a4230b6fc7998f31ed7bbe6af8977b3121fe",
+  "enginesSha256": "5901001f90cd0476f55b4a78b435762eaaa87730043ba6b08b4b9d9ea11c84e2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
