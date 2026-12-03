@@ -33,7 +33,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 
 | ID | Requisito | Estado | Observação |
 |---|---|---|---|
-| E-01 | Seletor de visualização na página: Quadro de saúde (padrão), Linha do tempo, Planta · Linha 360°, Diagnóstico e regras; a escolha fica gravada no navegador | Parcial (3.3.0) | Seletor com Quadro e Diagnóstico, gravado no navegador (`equip-viz`). Planta entra na fatia 3 e Linha do tempo na fatia 5. |
+| E-01 | Seletor de visualização na página: Quadro de saúde (padrão), Linha do tempo, Planta · Linha 360°, Diagnóstico e regras; a escolha fica gravada no navegador | Parcial (3.5.0) | Seletor com Quadro, Planta e Diagnóstico, gravado no navegador (`equip-viz`, `equip-planta`). Falta a Linha do tempo (fatia 5). |
 | E-02 | Topo fixo igual nas visualizações: Gargalo, Máquinas com problema, Perdendo por espera, Mais tempo produzindo (+ o limitante) | Entregue (3.3.0) | Fica acima do seletor e vale para todas as visualizações (`equip-viz`). |
 | E-03 | Legenda das quatro cores e das duas fórmulas (ITP e Utilização) sempre visível | Entregue (3.3.0) | `legEst`, acima do seletor. |
 | E-04 | Quadro: uma peça por máquina com faixa de estados, ITP, utilização, parado, paradas, OS, ações e motivos | Entregue | `tileSaude`, `equip-saude` |
@@ -46,7 +46,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 | E-11 | Ficha: "nas paradas dela, as outras máquinas esperaram X" | Entregue (3.3.0) | `gaveta`, a partir de `limitouMin`. |
 | E-12 | Linha do tempo: todas as máquinas no mesmo eixo de horas, com marca de turno | **Pendente** | Precisa de export aditivo da Produção com os trechos por máquina. |
 | E-13 | Linha do tempo: clicar numa parada marca o intervalo e lista o que ficou bloqueado e ocioso ao mesmo tempo nas outras | **Pendente** | Idem. |
-| E-14 | Planta · Linha 360°: a visualização abre a Linha 360° já na camada escolhida (ITP, Utilização, Estado). Um mapa só | Parcial | As camadas existem na Linha 360° (3.4.0); falta a visualização no seletor que leva até elas. |
+| E-14 | Planta · Linha 360°: a visualização abre a Linha 360° já na camada escolhida (ITP, Utilização, Estado). Um mapa só | Entregue (3.5.0) | Visualização Planta · Linha 360°: camada ITP, Utilização ou Estado, ponto de cada equipamento, link para a Linha 360° já na camada e no ponto (`camada=itp&ponto=ID`), "Ver na planta" na gaveta; os sem ponto vão para o aviso (`equip-planta`). |
 | E-15 | Planta: lista "Sem ponto na planta" com o aviso para vincular na Configuração | Entregue (na Linha 360°) | `l3-av`, `linha-estados` |
 | E-16 | Diagnóstico e regras: as regras (ITP, utilização, gargalo, limitante, espera, saúde) e de onde vêm os números | Entregue (3.3.0) | `vizDiag`. A "leitura da página atual" do mockup era a auditoria desta conversa e não faz parte do produto. |
 | E-17 | Seletor de turno (Dia todo, T1, T2, T3) | **Adiado** | Decisão do responsável em 03/12/2026: fica para depois. Hoje há período (hoje, ontem, 7 e 14 dias). |
@@ -102,7 +102,7 @@ Cada fatia é uma PR, com a matriz atualizada, teste novo e captura de tela conf
 
 1. **Fatia 1 · Estrutura (E-02, E-03, E-08, E-09, E-10, E-11, E-16 e parte de E-01): feita na 3.3.0** (PR desta branch).
 2. **Fatia 2 · Quadro (E-05, E-06): feita na 3.4.0.** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
-3. **Fatia 3 · Planta (E-14):** visualização que abre a Linha 360° na camada escolhida, mantendo a máquina selecionada.
+3. **Fatia 3 · Planta (E-14): feita na 3.5.0.**
 4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07):** botões reais na lista e nas OS, títulos e botões sem repetição, Pareto em barras.
 5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18):** export aditivo da Produção com os trechos por máquina; visualização; link do Paradas com janela e parada marcada (parâmetros novos no Paradas).
 6. **Adiado:** E-17, seletor de turno.

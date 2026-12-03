@@ -39,6 +39,12 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
+## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.20 (03/12/2026)
+
+- A planta continua sendo um mapa só, o da Linha 360°. A visualização do Equipamentos (`vizPlanta`, `App.cam` gravado em `equip.cam`) lista cada equipamento com o ponto dele (`Ext.lin`, mesmo export do EQ-QUADRO) e o valor da camada, com os mesmos números do Quadro; equipamento sem ponto vai para o aviso, continua no Quadro e nos totais.
+- Link para a Linha 360°: `camada=itp|util|est` e, opcional, `&ponto=ID`. A rota da Linha 360° passou a aceitar os dois juntos (`camada=itp&ponto=ID`); o formato antigo (`camada=...`, `ponto=...` sozinhos) continua valendo. Só navegação: nenhuma base, export ou conta mudou.
+- Teste: `testes/plataforma/equip-planta.cjs`.
+
 ## EQ-QUADRO · Filtros e agrupamento do Quadro de saúde · Equipamentos 3.4.0, plataforma 3.2.18 (03/12/2026)
 
 - Filtros Todas / Críticas / Atenção / Saudáveis com contagem (`App.fq`) e agrupamento por saúde ou por fluxo da Linha 360° (`App.agr`, `quadroGrupos`). Só reorganiza as peças já calculadas: nenhuma conta nova.
