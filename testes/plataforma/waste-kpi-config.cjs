@@ -78,6 +78,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(ac2, /FY\d+ até .*MUV .*target .*(acima|dentro) do target.*/, 'resumo com meta: ' + ac2);
     assert.ok(!/NaN|undefined/.test(ac2));
     console.log('ok resumo com target: ' + ac2.slice(0, 160));
+    // 7) MUV × target por linha (3.2.23): total = soma do MUV das linhas; sem target cadastrado, sem comparação
+    const lm = await f.evaluate(() => { const { ords } = filtered(); return { t: document.querySelector('#chLinhaMeta').textContent.replace(/\s+/g, ' '), muv: sum(ords, o => o.muv) }; });
+    assert.ok(!/NaN|undefined/.test(lm.t), 'sem NaN: ' + lm.t);
+    assert.ok(/Sem target por linha|Linha MUV Target/.test(lm.t), 'tabela ou aviso: ' + lm.t);
+    const lm2 = await f.evaluate(() => { const m0 = window.metasMuv, v0 = window.vacMetaAreaMes, ln = (linhasOpc()[0] || ['-'])[0]; window.metasMuv = () => [{ codigo: 'WASTE-MUV-X', ativo: true, linha: ln, periodo: 'mês', unidade: 'R$' }]; window.vacMetaAreaMes = () => ({ valor: 100 });
+      try { _metaMes.clear(); renderPainel(); return document.querySelector('#chLinhaMeta').textContent.replace(/\s+/g, ' '); } finally { window.metasMuv = m0; window.vacMetaAreaMes = v0; _metaMes.clear(); renderPainel(); } });
+    assert.match(lm2, /LinhaMUVTargetDiferença% do target/, 'tabela com target: ' + lm2);
+    assert.match(lm2, /R\$ 100,00▼ R\$ 164,00/, 'target de R$ 100 por mês no período');
+    console.log('ok linha × target: ' + lm2.slice(0, 200));
+    assert.ok(!/NaN|undefined/.test(lm2));
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     console.log('ok waste-kpi-config');
   } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }
