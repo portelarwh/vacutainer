@@ -59,11 +59,11 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 |---|---|---|---|
 | A-01 | Abrir na visão da linha inteira, não na ficha da primeira máquina | Entregue | Quadro de saúde é a aba inicial |
 | A-02 | Mostrar estado, utilização e ITP por máquina | Entregue | |
-| A-03 | Lista de equipamentos e linhas de OS acessíveis por teclado (botão ou link real, foco visível, nome acessível) | **Pendente** | A lista lateral e as linhas de OS continuam `div` e `tr` com clique. |
-| A-04 | Só aparece o que tem conteúdo; TAGs e Padrões AM/TPM vazios não ocupam a ficha | Parcial | Na ficha ficam em abas com contagem, mas continuam visíveis vazios. |
+| A-03 | Lista de equipamentos e linhas de OS acessíveis por teclado (botão ou link real, foco visível, nome acessível) | Entregue (3.6.0) | Lista lateral em `button` com nome acessível e `aria-current`; cada OS tem botão com o número (`equip-limpeza`). |
+| A-04 | Só aparece o que tem conteúdo; TAGs e Padrões AM/TPM vazios não ocupam a ficha | Entregue (3.6.0) | As abas TAGs e Padrões AM/TPM só aparecem com itens; sem eles, uma linha na Visão geral (`equip-limpeza`). |
 | A-05 | Link para o Paradas como ação primária em cada ficha, linha e peça | Parcial | Existe na peça e na ficha só com o equipamento (ver E-18). |
-| A-06 | Um título, um botão de OS na ficha; sem "Voltar" sem destino; "Nova OS" não duplicada | **Pendente** | O título "Equipamentos" ainda se repete e há "Nova OS" na barra e "Abrir OS" na ficha. |
-| A-07 | Falhas com Pareto em barras, no mesmo período do restante da página | **Pendente** | Continua em tabelas com janelas fixas 7/30/90. |
+| A-06 | Um título, um botão de OS na ficha; sem "Voltar" sem destino; "Nova OS" não duplicada | Parcial (3.6.0) | Entregue: um só botão de OS por tela (na ficha e na gaveta, o da ficha; nas demais, o da página). **Fica fora:** o título da aba e o "Voltar" são do padrão da casca para todos os módulos (`vacCabAba`, `vacVoltar`); mudar é decisão da casca, não de Equipamentos (ver PENDENCIAS). |
+| A-07 | Falhas com Pareto em barras, no mesmo período do restante da página | Entregue (3.6.0) | Resumo, Pareto por código (com barras) e catálogo seguem o período da página; sem as janelas 7/30/90 (`equip-limpeza`). |
 | A-08 | Alerta de cada máquina (OS atrasada, ação atrasada) visível sem abrir a ficha | Entregue | Peça do Quadro e ponto na lista |
 
 ## E. Linha 360° · indicadores sobre o mapa (P17, P19)
@@ -93,7 +93,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 
 | ID | Item | Estado |
 |---|---|---|
-| X-01 | Outras abas de Equipamentos: ficha (#248, mesclada) e Ordens de serviço (faixa de prazos, branch `claude/equipamentos-os`, em teste) | Parcial |
+| X-01 | Outras abas de Equipamentos: ficha (#248) e Ordens de serviço com faixa de prazos (3.6.0, `equip-os-prazos`) | Entregue |
 | X-02 | `base-limpa-formato` corrigido (relógio e texto do aviso) | Entregue (#247) |
 
 ## Rota de implementação (ordem)
@@ -103,7 +103,7 @@ Cada fatia é uma PR, com a matriz atualizada, teste novo e captura de tela conf
 1. **Fatia 1 · Estrutura (E-02, E-03, E-08, E-09, E-10, E-11, E-16 e parte de E-01): feita na 3.3.0** (PR desta branch).
 2. **Fatia 2 · Quadro (E-05, E-06): feita na 3.4.0.** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
 3. **Fatia 3 · Planta (E-14): feita na 3.5.0.**
-4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07):** botões reais na lista e nas OS, títulos e botões sem repetição, Pareto em barras.
+4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07): feita na 3.6.0**, junto com a aba Ordens de serviço.
 5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18):** export aditivo da Produção com os trechos por máquina; visualização; link do Paradas com janela e parada marcada (parâmetros novos no Paradas).
 6. **Adiado:** E-17, seletor de turno.
 

@@ -39,6 +39,13 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
+## EQ-LIMPEZA · Acessibilidade, ficha enxuta, Pareto em barras e OS com prazos · Equipamentos 3.6.0, plataforma 3.2.21 (03/12/2026)
+
+- Lista de equipamentos e linhas de OS por teclado (`button.eqi`, `button.lk`); abas TAGs e Padrões AM/TPM da ficha só com itens; um botão de OS por tela (a casca monta a barra de comandos lendo os botões da página, então o botão da página sai do DOM quando a ficha tem o seu).
+- Falhas: resumo, Pareto por código (com barras) e por catálogo usam o período da página (`spJanela`), no lugar das janelas 7/30/90. O resumo de componentes continua o do Paradas (90 d), rotulado.
+- Aba Ordens de serviço: faixa de prazos (abertas, atrasadas, vencem em 7 dias, sem data), cada uma filtra a lista (`App.f.pz`); "há N dias" nas atrasadas. Mesma regra de atraso (`osAtrasadaEm`); só disposição, sem base nova.
+- Testes: `testes/plataforma/equip-limpeza.cjs`, `equip-os-prazos.cjs`.
+
 ## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.20 (03/12/2026)
 
 - A planta continua sendo um mapa só, o da Linha 360°. A visualização do Equipamentos (`vizPlanta`, `App.cam` gravado em `equip.cam`) lista cada equipamento com o ponto dele (`Ext.lin`, mesmo export do EQ-QUADRO) e o valor da camada, com os mesmos números do Quadro; equipamento sem ponto vai para o aviso, continua no Quadro e nos totais.
