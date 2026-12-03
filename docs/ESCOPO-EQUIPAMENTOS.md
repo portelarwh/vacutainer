@@ -1,0 +1,110 @@
+# Escopo combinado · Equipamentos, Linha 360° e Newsletter (matriz de rastreio)
+
+Criado em 03/12/2026, depois que se constatou que parte do desenho combinado para Equipamentos (seletor de visualizações, ficha única) não tinha sido construída. Esta é a lista única do que foi pedido e combinado, linha por linha, com o estado real **conferido no código da main** e o teste que prova. Regra daqui em diante: nenhuma entrega é dada como concluída sem que cada linha desta matriz esteja **Entregue** (com teste) ou **Adiado por decisão** (com data e quem decidiu). Toda PR de Equipamentos atualiza este arquivo.
+
+Fontes: pedidos do responsável nesta conversa (P1 a P39) e o mockup aprovado (versão 5, "Quadro de saúde · Linha do tempo · Planta · Diagnóstico e regras").
+
+Legenda: **Entregue** (na main, com teste) · **Parcial** (existe, falta parte) · **Pendente** (não construído) · **Adiado** (decisão do responsável).
+
+## A. Linha 360° · fotos (P1, P3)
+
+| ID | Requisito | Estado | Onde / teste |
+|---|---|---|---|
+| F-01 | Alternar Fotos ou Pinos no mapa; pinos agrupam com a contagem ao afastar o zoom | Entregue (#244) | `motor/linha`, teste de fotos |
+| F-02 | Mesma chave também na Visão da linha (P3) | Entregue (#244) | idem |
+| F-03 | Guia exato ao arrastar: a foto some, vira ponteiro, ao soltar vira foto ou pino conforme a escolha | Entregue (#244) | idem |
+
+## B. Equipamentos · definições (P5, P11, P13, P19)
+
+| ID | Requisito | Estado | Onde / teste |
+|---|---|---|---|
+| D-01 | Quatro estados: Produzindo, Parada, Bloqueada, Ociosa; bloqueada e ociosa fora do índice, dentro da utilização | Entregue | `estadosEquipamento` (Produção 3.1.13), `EST-EQ` no `ttimeline.js` |
+| D-02 | ITP = produzindo ÷ (produzindo + parada); Utilização = produzindo ÷ tempo total | Entregue | `estEq` |
+| D-03 | Gargalo = menor ITP entre máquinas com tempo ativo ≥ 50%, dia inteiro | Entregue | `estEq`, `equip-saude` |
+| D-04 | Equipamento mais limitante (quem mais travou as outras, minutos-máquina) | Entregue | idem |
+| D-05 | Perdendo tempo por espera: ITP ≥ 92% e utilização < 90% | Entregue | idem |
+| D-06 | Ociosa "sem ordem" não é perda da máquina; bloqueada e ociosa são perdas externas | Entregue | `estadosEquipamento` |
+| D-07 | Ponto com várias máquinas: soma os minutos e divide, nunca média simples | Entregue | `estadosNum` (Linha 360°) |
+| D-08 | Saúde: crítica ITP < 85%; atenção ITP < 92%, OS ou ação atrasada, ou ≥ 5 paradas | Entregue | `saudeEq` |
+
+## C. Equipamentos · o desenho combinado (P11, P15, P16, P17, P19)
+
+Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
+
+| ID | Requisito | Estado | Observação |
+|---|---|---|---|
+| E-01 | Seletor de visualização na página: Quadro de saúde (padrão), Linha do tempo, Planta · Linha 360°, Diagnóstico e regras; a escolha fica gravada no navegador | **Pendente** | Não existe seletor no código. A página tem abas de conteúdo, não visualizações. |
+| E-02 | Topo fixo igual nas visualizações: Gargalo, Máquinas com problema, Perdendo por espera, Mais tempo produzindo (+ o limitante) | Parcial | Existe só dentro do Quadro. Precisa subir para valer em todas as visualizações. |
+| E-03 | Legenda das quatro cores e das duas fórmulas (ITP e Utilização) sempre visível | Parcial | As fórmulas estão em "Como ler os números", recolhido, só no Quadro. |
+| E-04 | Quadro: uma peça por máquina com faixa de estados, ITP, utilização, parado, paradas, OS, ações e motivos | Entregue | `tileSaude`, `equip-saude` |
+| E-05 | Quadro: filtros Todas / Críticas / Atenção / Saudáveis, com contagem | **Pendente** | Só ordena por gravidade. |
+| E-06 | Quadro: agrupar por saúde ou pelo fluxo da Linha 360° (Comum, SST, EDTA) | **Pendente** | Equipamentos ainda não lê os fluxos da Linha 360°. |
+| E-07 | Etiqueta "Esperando" na peça | Entregue | `tileSaude` |
+| E-08 | Clicar numa peça abre a ficha numa gaveta, sem sair da visualização | **Pendente** | Hoje troca de página para a aba Equipamentos. |
+| E-09 | Ficha única da máquina, igual em todas as visualizações, com a cascata de tempo (tempo total, ociosa, bloqueada, tempo ativo, parada, produzindo e a conta do ITP) | **Pendente** | A ficha atual (3.2.0) tem seções, mas não a cascata e não é a mesma em todas as visualizações. |
+| E-10 | Ficha: Paradas por motivo com barra, OS e Ações lado a lado, botão "Abrir no Paradas" em destaque | Parcial | Há os dados em seções; falta o desenho combinado. |
+| E-11 | Ficha: "nas paradas dela, as outras máquinas esperaram X" | **Pendente** | O dado existe (`limitouMin`); só o Quadro usa. |
+| E-12 | Linha do tempo: todas as máquinas no mesmo eixo de horas, com marca de turno | **Pendente** | Precisa de export aditivo da Produção com os trechos por máquina. |
+| E-13 | Linha do tempo: clicar numa parada marca o intervalo e lista o que ficou bloqueado e ocioso ao mesmo tempo nas outras | **Pendente** | Idem. |
+| E-14 | Planta · Linha 360°: a visualização abre a Linha 360° já na camada escolhida (ITP, Utilização, Estado). Um mapa só | Parcial | As camadas existem na Linha 360° (3.4.0); falta a visualização no seletor que leva até elas. |
+| E-15 | Planta: lista "Sem ponto na planta" com o aviso para vincular na Configuração | Entregue (na Linha 360°) | `l3-av`, `linha-estados` |
+| E-16 | Diagnóstico e regras: leitura da página atual, as regras (ITP, utilização, gargalo, limitante, espera) e as decisões pendentes | Parcial | As regras existem em "Como ler", dentro do Quadro. Falta a visualização própria. |
+| E-17 | Seletor de turno (Dia todo, T1, T2, T3) | **Adiado** | Decisão do responsável em 03/12/2026: fica para depois. Hoje há período (hoje, ontem, 7 e 14 dias). |
+| E-18 | Link do Paradas com janela de tempo e a parada marcada | **Pendente** | Hoje abre só filtrado por equipamento. Precisa de parâmetros de período e evento no Paradas. |
+| E-19 | Cor de estado ≠ cor de resultado: Produzindo azul; verde, amarelo e vermelho só para saúde | Entregue | `sq-m` |
+
+## D. Equipamentos · críticas da auditoria que viraram requisito (mockup, "O que a página atual faz")
+
+| ID | Requisito | Estado | Observação |
+|---|---|---|---|
+| A-01 | Abrir na visão da linha inteira, não na ficha da primeira máquina | Entregue | Quadro de saúde é a aba inicial |
+| A-02 | Mostrar estado, utilização e ITP por máquina | Entregue | |
+| A-03 | Lista de equipamentos e linhas de OS acessíveis por teclado (botão ou link real, foco visível, nome acessível) | **Pendente** | A lista lateral e as linhas de OS continuam `div` e `tr` com clique. |
+| A-04 | Só aparece o que tem conteúdo; TAGs e Padrões AM/TPM vazios não ocupam a ficha | Parcial | Na ficha ficam em abas com contagem, mas continuam visíveis vazios. |
+| A-05 | Link para o Paradas como ação primária em cada ficha, linha e peça | Parcial | Existe na peça e na ficha só com o equipamento (ver E-18). |
+| A-06 | Um título, um botão de OS na ficha; sem "Voltar" sem destino; "Nova OS" não duplicada | **Pendente** | O título "Equipamentos" ainda se repete e há "Nova OS" na barra e "Abrir OS" na ficha. |
+| A-07 | Falhas com Pareto em barras, no mesmo período do restante da página | **Pendente** | Continua em tabelas com janelas fixas 7/30/90. |
+| A-08 | Alerta de cada máquina (OS atrasada, ação atrasada) visível sem abrir a ficha | Entregue | Peça do Quadro e ponto na lista |
+
+## E. Linha 360° · indicadores sobre o mapa (P17, P19)
+
+| ID | Requisito | Estado | Onde / teste |
+|---|---|---|---|
+| L-01 | Camadas ITP, Utilização e Estado na Visão da linha, lendo o export da Produção | Entregue (#245) | `CAMADAS_EST`, `linha-estados` |
+| L-02 | Cor do ITP pela meta (92% e 85%), não escala relativa | Entregue | idem |
+| L-03 | Selos de Gargalo, Limitante e Espera nos pontos | Entregue | idem |
+| L-04 | Ao clicar no índice, um cartão pequeno ao lado com o detalhe explicado | Entregue | `l3-cart` |
+| L-05 | Equipamento sem ponto: aviso, entra no total | Entregue | `l3-av` |
+| L-06 | Abrir a Linha 360° já na camada (`camada=itp\|util\|est`) | Entregue | `rota()` |
+
+## F. Relatórios · Newsletter da linha (P23, P25, P26)
+
+| ID | Requisito | Estado | Onde / teste |
+|---|---|---|---|
+| N-01 | Resumo semanal, diário, mensal e período livre | Entregue (#246) | `newsletter.cjs` |
+| N-02 | Soma da produção e OEE em % contra a meta e o período anterior | Entregue | idem (confirmado pelo responsável em 03/12/2026) |
+| N-03 | Gargalo, mais limitante e ITP por equipamento; paradas, scrap e Waste; OS e ações atrasadas | Entregue | idem |
+| N-04 | PDF, Excel, texto e Outlook | Entregue | `rel02-formatos`, `outlook` |
+| N-05 | Escolher quais assuntos entram (P25) | Entregue (#246) | `newsletter.cjs` |
+| N-06 | Modelos prontos (P26) | Entregue (#246) | idem |
+| N-07 | E-mail do Outlook em formato de newsletter (cartões, marcadores) | Entregue (#247) | idem |
+
+## G. Outros pontos abertos
+
+| ID | Item | Estado |
+|---|---|---|
+| X-01 | Outras abas de Equipamentos: ficha (#248, mesclada) e Ordens de serviço (faixa de prazos, branch `claude/equipamentos-os`, em teste) | Parcial |
+| X-02 | `base-limpa-formato` corrigido (relógio e texto do aviso) | Entregue (#247) |
+
+## Rota de implementação (ordem)
+
+Cada fatia é uma PR, com a matriz atualizada, teste novo e captura de tela conferida contra o mockup v5.
+
+1. **Fatia 1 · Estrutura (E-01, E-02, E-03, E-08, E-09, E-10, E-11, E-16):** seletor de visualização gravado no navegador; topo fixo e legenda em todas; ficha única em gaveta com a cascata de tempo; visualização Diagnóstico e regras.
+2. **Fatia 2 · Quadro (E-05, E-06):** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
+3. **Fatia 3 · Planta (E-14):** visualização que abre a Linha 360° na camada escolhida, mantendo a máquina selecionada.
+4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07):** botões reais na lista e nas OS, títulos e botões sem repetição, Pareto em barras.
+5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18):** export aditivo da Produção com os trechos por máquina; visualização; link do Paradas com janela e parada marcada (parâmetros novos no Paradas).
+6. **Adiado:** E-17, seletor de turno.
+
+As Ordens de serviço (X-01) entram na main pela PR própria, depois que as fatias 1 e 4 definirem o desenho da página, para não haver retrabalho.
