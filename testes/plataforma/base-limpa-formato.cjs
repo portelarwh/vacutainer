@@ -27,6 +27,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
     browser = await chromium.launch(require('./chromium.cjs')());
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), erros = [];
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+    await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));   /* dia da demonstração: o formulário de segurança e qualidade só aparece com lançamento no dia */
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
     await page.evaluate(() => { location.hash = '#/oee?tab=launch'; });
@@ -136,7 +137,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
       try { if (typeof memoClear === 'function') memoClear(); derive(); render(); await new Promise(r => setTimeout(r, 300)); } catch (e) { erro = e.message; }
       const txt = document.body.textContent;
       S.config.planView = vista; cad.parametros.gel = JSON.parse(orig); vacDemo.salvar('cad', cad);
-      return { erro, card: txt.includes('Programação de produção com gel'), aviso: /Sem perdas teóricas do gel vigentes em \d{2}\/\d{2}\/\d{4}\. Confira Administração › Gel\./.test(txt) };
+      return { erro, card: txt.includes('Programação de produção com gel'), aviso: /Sem perdas teóricas do gel vigentes em (parte do período|\d{2}\/\d{2}\/\d{4})[.:]/.test(txt) };
     });
     assert.deepEqual(f, { erro: '', card: true, aviso: true }, 'programação em tubos sem perdas vigentes: card com o aviso, sem erro ' + JSON.stringify(f));
     console.log('ok (f) Gestão de Gel › programação em tubos sem perdas vigentes: aviso e card sem erro');

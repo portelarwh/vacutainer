@@ -27,12 +27,13 @@ O carregador monta os documentos a partir dos blocos do próprio HTML. As adapta
 
 Essas proteções são controles do aplicativo, sem substituir permissões de arquivo da rede. Não constituem comprovação de concorrência segura em SMB: essa homologação continua obrigatória antes do corte.
 
-## NEWS-01 · Newsletter da linha · Administração 3.0.11, plataforma 3.2.14 (03/12/2026)
+## NEWS-01 · Newsletter da linha · administração 3.0.11, plataforma 3.2.14 (03/12/2026)
 
 - Fica em Relatórios e formulários (motor/portal, `newsUi`/`newsDoc`). Só lê exports (Produção, Paradas, Waste, Equipamentos, Iniciativas); não grava base nova nem altera fórmula.
 - Períodos: diário (ontem), semanal (segunda a domingo anterior), mensal (mês anterior), mês até hoje e período livre. Comparação com o período anterior de mesmo tamanho.
 - OEE reaproveita `oeePer` (mesma conta de `kpisPer`); produção boa é a soma do período. Ausência de dado aparece como "sem dado", nunca como zero.
 - Sai pelo `Report` existente: PDF, Excel, texto e Outlook, com comentário salvo.
+- Assuntos escolhidos por caixa e seis modelos prontos (`NEWS_MODELOS`); o e-mail do Outlook usa cartões e marcadores (`doc.news` em `vacEmail.deDoc`, Administração 3.0.12, plataforma 3.2.15).
 - Teste: `testes/plataforma/newsletter.cjs`.
 
 ## EST-EQ · ITP e utilização por equipamento · Produção 3.1.13, Equipamentos 3.1.0, Linha 360° 3.4.0, plataforma 3.2.13 (02/12/2026)

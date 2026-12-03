@@ -25,6 +25,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     for (const r of ['pdf', 'xlsx', 'txt']) assert.equal(await f.locator('[data-r="' + r + '"]').count(), 1, 'ação ' + r);
     assert.ok(await f.locator('[data-r="mail"]').count() >= 1, 'ação Outlook');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    /* e-mail do Outlook no formato de newsletter: resumo em marcadores e cartões de indicador por seção */
+    const mail = await f.evaluate(async () => vacEmail.html(await vacEmail.deDoc(newsDoc(), { img: false })));
+    assert.match(mail, /Resumo/); assert.match(mail, /&bull;/, 'resumo em marcadores'); assert.match(mail, /font-size:22px/, 'cartões de indicador'); assert.match(mail, /Produção boa \(soma\)/); assert.match(mail, /Gargalo/);
     /* escolher os assuntos: só Equipamentos → sem OEE/produção, sem paradas; nenhum assunto → aviso */
     for (const k of ['proc', 'par', 'waste', 'atr']) await f.uncheck('[data-nws="' + k + '"]');
     const so = await abrir();
