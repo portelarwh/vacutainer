@@ -5549,6 +5549,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.20',d:'2026-12-03',itens:[
+  ['melhoria','Equipamentos › Ordens de serviço: faixa com abertas, atrasadas, vencem em 7 dias e sem data. Clique em uma para filtrar a lista. As atrasadas mostram há quantos dias.']]},
  {v:'3.2.19',d:'2026-12-03',itens:[
   ['melhoria','Waste: o indicador principal passa a ser o Desvio Real vs Teórico (custo real − custo teórico), com o MUV, o efeito quantidade, o efeito preço e o desvio de estrutura logo abaixo, cada um com a pergunta que responde.'],
   ['novo','Waste: quatro validações automáticas (MUV, Real vs Teórico, Efeito preço e Desvio quantidade) em todas as linhas importadas, com alerta vermelho quando passar de R$ 0,01 de diferença.'],
@@ -35858,6 +35860,7 @@ table.t tr.on td{background:var(--accent-soft)}
 .fs-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.fs-tabs button{border:0;background:none;padding:8px 12px;font:600 13.5px var(--f-body);color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}.fs-tabs button:hover{color:var(--ink)}.fs-tabs button.on{color:var(--ink);border-bottom-color:var(--brand,#1A62E8)}
 .fs-c{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--surface-2);font-size:11.5px;text-align:center}.fs-c.atr{background:var(--crit-bg);color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}
 .fs-at{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.os-k{display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;margin-bottom:var(--sp-8,8px)}.os-ch{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:8px 14px;font:600 13px var(--f-body);cursor:pointer}.os-ch b{font:800 20px var(--f-body);color:var(--ink)}.os-ch:hover{border-color:var(--muted)}.os-ch.on{border-color:var(--brand,#1A62E8);box-shadow:inset 0 0 0 1px var(--brand,#1A62E8)}.os-ch.crit b{color:var(--crit)}
 .lay2{display:grid;grid-template-columns:250px minmax(0,1fr);gap:var(--sp-12,12px);align-items:start}
 .lista input{width:100%;margin-bottom:var(--sp-8,8px)}.eqi{display:flex;gap:var(--sp-8,8px);align-items:center;padding:var(--sp-8,8px) var(--sp-8,8px);border-radius:8px;cursor:pointer}.eqi:hover{background:var(--surface-2)}.eqi.on{background:var(--accent-soft)}.ficha.trocando{opacity:.55;transition:opacity .12s}.eqi .code{min-width:44px}.eqi .sp1{flex:1;min-width:0}
 .ficha{display:grid;gap:var(--sp-12,12px);min-width:0}.ficha>*{min-width:0}.ficha .topo{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center}.ficha .topo>div{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ficha .topo>.sp{display:none}
@@ -35888,7 +35891,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.4.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.4.1",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -36104,10 +36107,10 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
 function ir(tab){App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
-const osLinha=o=>`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code">${esc(o.id)}</td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${osAtrasada(o)?'atr':''}">${br(o.programadaPara)}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`;
+const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code">${esc(o.id)}</td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 function nomeOS(o){return o&amp;&amp;(o.responsavel||o.responsavelId)?vacPessoa.nome(o.responsavelId,o.responsavel):''}
-const osTabela=L=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.map(osLinha).join('')}</table></div>`:'<p class="small muted">Nenhuma OS.</p>';
+const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.map(o=>osLinha(o,h)).join('')}</table></div>`:'<p class="small muted">Nenhuma OS.</p>';
 
 /* 1.0.21 · EQP-01: ações abertas de Iniciativas ligadas ao equipamento (vínculo por código), do prazo mais curto ao mais longo; o título abre a ação */
 function acoesDoEq(e){const I=Ext.ini,hd=`<div class="row"><h3 class="ttl2">Ações</h3><span class="pill">Iniciativas / Ações</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div>`;
@@ -36264,12 +36267,16 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
 const sysHrefDe=(id,h)=>{const s=systems().find(x=>x.id===id);return s?sysHref(s,h):'#'};
 function tagTabela(T){return T.length?`<div class="tw"><table class="t"><tr><th>TAG</th><th>Propósito</th><th>Nome no MES</th><th>Tipo</th><th>Unidade</th><th>Vigência</th><th></th></tr>${T.map(t=>{const v=vigDe(t);return`<tr><td class="code">${esc(t.codigo)}</td><td>${esc(t.proposito||'')}</td><td class="code">${v&amp;&amp;v.nomeMes?esc(v.nomeMes):'<span class="muted">a definir</span>'}</td><td>${esc(v?((TAG_TIPO.find(x=>x[0]===v.tipo)||[0,v.tipo||''])[1]):'')}</td><td>${esc(v&amp;&amp;v.unidade||'—')}</td><td>${v?'desde '+br(v.de):'<span class="muted">sem vigência hoje</span>'}${(t.vigencias||[]).length>1?` <span class="small muted">(${t.vigencias.length} vigências)</span>`:''}</td><td><button class="b sm" data-tagv="${esc(t.codigo)}">Nova vigência</button> <button class="b sm" data-tagh="${esc(t.codigo)}">Histórico</button></td></tr>`}).join('')}</table></div>`:'<p class="small muted">Nenhuma TAG. Cadastre o propósito, o nome no MES, o tipo e a unidade (vigência a partir de uma data), para preparar a leitura do MES.</p>'}
 function padTabela(P){return`<div class="tw"><table class="t"><tr><th>Tipo</th><th>Ponto</th><th>Periodicidade</th><th>Faixa / critério</th><th>Quem executa</th></tr>${P.map(p=>`<tr><td>${esc((PAD_TIPO.find(x=>x[0]===p.tipo)||[0,p.tipo])[1])}</td><td>${esc(p.ponto||'')}</td><td>${esc(p.periodicidade||'')}</td><td>${esc(p.faixa||'')}</td><td>${esc(p.habilitacao||'')}</td></tr>`).join('')}</table></div>`}
-function viewOS(){const D=Store.data,q=norm(App.f.q2||'');let L=D.os.slice();if(App.f.st==='abertas')L=L.filter(osAberta);else if(App.f.st)L=L.filter(o=>o.status===App.f.st);if(App.f.eq)L=L.filter(o=>o.equipamento===App.f.eq);
+function viewOS(){const D=Store.data,q=norm(App.f.q2||'');let L=D.os.slice();
+ /* 3.2.1 · faixa de prazos: abertas, atrasadas, vencem em 7 dias e sem data (respeita o filtro de equipamento); cada uma filtra a lista */
+ const h=hoje(),h7=addDias(h,7),ab0=D.os.filter(o=>(!App.f.eq||o.equipamento===App.f.eq)&amp;&amp;osAberta(o)),venc=o=>o.programadaPara&amp;&amp;o.programadaPara>=h&amp;&amp;o.programadaPara<=h7,
+  PZ={atr:o=>osAtrasadaEm(o,h),sete:venc,sem:o=>!o.programadaPara},C={'':ab0.length,atr:ab0.filter(PZ.atr).length,sete:ab0.filter(venc).length,sem:ab0.filter(PZ.sem).length};if(App.f.st==='abertas')L=L.filter(osAberta);else if(App.f.st)L=L.filter(o=>o.status===App.f.st);if(App.f.eq)L=L.filter(o=>o.equipamento===App.f.eq);if(App.f.pz&amp;&amp;PZ[App.f.pz])L=L.filter(o=>osAberta(o)&amp;&amp;PZ[App.f.pz](o));
  if(q)L=L.filter(o=>norm([o.id,o.titulo,o.descricao,o.responsavel,o.sapNota,(o.origem||{}).resumo].join(' ')).includes(q));L.sort((a,b)=>(osAberta(b)-osAberta(a))||(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999'));
  const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
- return`<div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
+ const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
+ return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
   <select id="fEq"><option value="">Equipamento: todos</option>${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
- <div class="lay${sel?' comdet':''}"><div>${osTabela(L)}</div>${sel?`<aside class="card det">${osDetalhe(sel)}</aside>`:''}</div>`}
+ <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
  <h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
@@ -36380,6 +36387,7 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
  $$('[data-osir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.osSel=x.dataset.osir;ir('os')});
  $$('[data-an2os]').forEach(x=>x.onclick=()=>{const a=D.anomalias.find(y=>y.id===x.dataset.an2os);formOS(null,{equipamento:a.equipamento,titulo:'Anomalia: '+a.descricao.slice(0,80),descricao:a.descricao,tipo:'anomalia',origem:{tipo:'anomalia',ref:a.id,resumo:'Anomalia de '+brh(a.em)},anomalia:a})});
  $$('[data-tagv]').forEach(x=>x.onclick=()=>formTagVig(D.tags.find(t=>t.codigo===x.dataset.tagv)));$$('[data-tagh]').forEach(x=>x.onclick=()=>tagHist(D.tags.find(t=>t.codigo===x.dataset.tagh)));
+ $$('[data-ospz]').forEach(x=>x.onclick=()=>{const k=x.dataset.ospz;App.f.pz=App.f.pz===k?'':k;if(k)App.f.st='abertas';render()});
  const fs=$('#fSt');if(fs){fs.onchange=()=>{App.f.st=fs.value;render()};$('#fEq').onchange=e=>{App.f.eq=e.target.value;render()};const q2=$('#fQ2');q2.oninput=()=>{App.f.q2=q2.value;clearTimeout(q2._t);q2._t=setTimeout(()=>{render();const x=$('#fQ2');x.focus();x.setSelectionRange(x.value.length,x.value.length)},250)}}
  const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){$$('.det [data-st]').forEach(b=>b.onclick=()=>mudaOS(o,b.dataset.st));$('.det [data-fx]').onclick=()=>{App.osSel=null;render()};$('.det [data-ed]').onclick=()=>formOS(o);
   const ap=()=>{const t=$('#apNovo').value.trim();if(t)Store.commit({k:'apont',ac:o.id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||''}})};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
@@ -58571,9 +58579,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.4.0",
-      "sha256": "7dcb25285a8a207d873b19c414eed39e452b370b4d586931a2080da9311c4a6d",
-      "bytes": 792679
+      "version": "3.4.1",
+      "sha256": "2cbd178bbb4acacacf483e5184e687fe1eef6daa6e9782f0f7ca814eb3790b16",
+      "bytes": 794463
     },
     {
       "id": "inic",
@@ -58600,14 +58608,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "f48b5d8edf16b96a011fbeb80343d6271421bf9911efdcf0702c29ba14a26f45",
-      "bytes": 1458743
+      "sha256": "6bc93ab2f751df28f1bab836e167b5cd931648df12b5f991eff3d64f5e01f748",
+      "bytes": 1458970
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "27a71bfc3c267e3b037984eef0584f091fb5164eb51d1e87929b1510c56205f0",
+  "enginesSha256": "cd5fbdb0b670d239d909c0477621eaa235a78216e2b0eca3f550c8ae39c0ec7e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58678,7 +58686,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.1.0","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.1.0","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.1","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59280,7 +59288,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.19";
+const VERSION = "3.2.20";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
