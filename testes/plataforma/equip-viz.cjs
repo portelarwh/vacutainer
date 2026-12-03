@@ -33,7 +33,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(await f.locator('.gav').count(), 1, 'gaveta aberta');
     const g = await txt('.gav');
     for (const re of [/Tempo total/, /Ociosa/, /Bloqueada/, /Tempo ativo/, /Parada/, /Produzindo/, /Índice de tempo produtivo/, /Paradas/, /Ordens de serviço/, /Ações/]) assert.match(g, re);
-    const hp = await f.locator('.gav .gv-a a').first().getAttribute('href'); assert.ok(/equipamento(=|%3D)/.test(hp), 'link do Paradas com o equipamento: ' + hp);
+    const hp = await f.locator('.gav .gv-a a').first().getAttribute('href'); assert.ok(/janela(=|%3D)EQ\d+/.test(decodeURIComponent(hp)) || /janela(=|%3D)EQ\d+/.test(hp), 'link do Paradas com o equipamento e o período: ' + hp);
     assert.equal(await f.evaluate(() => document.activeElement && document.activeElement.id), 'gvX', 'foco vai para fechar');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     assert.equal(await f.locator('.gav').count(), 0, 'Esc fecha');

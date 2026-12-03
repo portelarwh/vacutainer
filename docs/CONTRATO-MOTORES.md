@@ -39,11 +39,31 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
-## KPI-CFG · Cards em destaque configuráveis no Waste · Waste 3.1.1, plataforma 3.2.21 (03/12/2026)
+## EQ-LINHA-TEMPO · Linha do tempo das máquinas · Equipamentos 3.7.0, Produção 3.1.14, Paradas 3.1.0, plataforma 3.2.22 (03/12/2026)
+
+- **Produção (export aditivo; `exportsVersion` continua 1):** `exports.estadosEquipamento` ganha `trechosDias` (3), `trechos` (`dia`, `equipamento`, `estado` prod|parada|bloq|ociosa, `ini`, `fim` em AAAA-MM-DDTHH:MM, `min`, `evento`, `codigo`) e `turnos` (`dia`, `turno`, `ini`, `fim`). Mesma regra dos minutos por estado (dentro do turno produtivo, já decorrido, só dias com lançamento; ausência = null, nunca zero); só leitura da Timeline, nada é recalculado. Export de Produção sem esses campos: o Equipamentos avisa que precisa da Produção 3.1.14.
+- **Equipamentos:** visualização `vizTempo` (eixo de horas comum, marca de turno, escolha do dia); clicar numa parada marca o intervalo e soma, por máquina, os minutos bloqueada e ociosa dentro dele. O link primário do Paradas (peça, ficha, gaveta e parada) leva equipamento e período.
+- **Paradas:** `#janela=EQUIPAMENTO|DE|ATE|EVENTO` abre a lista de paradas já filtrada e a parada marcada (EVENTO opcional); as chaves antigas (`equipamento=`, `evento=`) continuam.
+- Testes: `testes/plataforma/equip-linha-tempo.cjs`, `paradas-janela.cjs`. Cenário da demonstração regenerado (`node scripts/cenario-demo.cjs --gravar`).
+
+## EQ-LIMPEZA · Acessibilidade, ficha enxuta, Pareto em barras e OS com prazos · Equipamentos 3.6.0, plataforma 3.2.22 (03/12/2026)
+
+- Lista de equipamentos e linhas de OS por teclado (`button.eqi`, `button.lk`); abas TAGs e Padrões AM/TPM da ficha só com itens; um botão de OS por tela (a casca monta a barra de comandos lendo os botões da página, então o botão da página sai do DOM quando a ficha tem o seu).
+- Falhas: resumo, Pareto por código (com barras) e por catálogo usam o período da página (`spJanela`), no lugar das janelas 7/30/90. O resumo de componentes continua o do Paradas (90 d), rotulado.
+- Aba Ordens de serviço: faixa de prazos (abertas, atrasadas, vencem em 7 dias, sem data), cada uma filtra a lista (`App.f.pz`); "há N dias" nas atrasadas. Mesma regra de atraso (`osAtrasadaEm`); só disposição, sem base nova.
+- Testes: `testes/plataforma/equip-limpeza.cjs`, `equip-os-prazos.cjs`.
+
+## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.22 (03/12/2026)
+
+- A planta continua sendo um mapa só, o da Linha 360°. A visualização do Equipamentos (`vizPlanta`, `App.cam` gravado em `equip.cam`) lista cada equipamento com o ponto dele (`Ext.lin`, mesmo export do EQ-QUADRO) e o valor da camada, com os mesmos números do Quadro; equipamento sem ponto vai para o aviso, continua no Quadro e nos totais.
+- Link para a Linha 360°: `camada=itp|util|est` e, opcional, `&ponto=ID`. A rota da Linha 360° passou a aceitar os dois juntos (`camada=itp&ponto=ID`); o formato antigo (`camada=...`, `ponto=...` sozinhos) continua valendo. Só navegação: nenhuma base, export ou conta mudou.
+- Teste: `testes/plataforma/equip-planta.cjs`.
+
+## KPI-CFG · Cards em destaque configuráveis no Waste · Waste 3.1.1, plataforma 3.2.22 (03/12/2026)
 
 Só disposição: números, fórmulas, relatórios e bases não mudam. Em Números do período, seis cards ficam em destaque (levemente maiores) nesta ordem padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado (cartão "Efeito quantidade"), MUV e Desvio Real vs Teórico; os demais ficam em "Mais indicadores". O botão "Configurar cards" permite incluir, retirar e reordenar os destaques. A escolha fica na chave `vac.waste.kpis` (lista de rótulos) e entra no arquivo de preferências da pessoa por `vacPrefs` (chave solta, como o Pareto); sem escolha salva, ou com valor inválido/nomes que não existem mais, vale o padrão. Escolha vazia é respeitada (tudo em "Mais indicadores"). Teste: `waste-kpi-config`.
 
-## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.22 a 3.2.24 (03/12/2026)
+## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.23 a 3.2.25 (03/12/2026)
 
 Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
 

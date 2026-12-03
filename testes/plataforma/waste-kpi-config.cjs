@@ -1,4 +1,4 @@
-// Plataforma 3.2.21 (Waste 3.1.1) · KPI-CFG: cards em destaque configuráveis por pessoa (03/12/2026).
+// Plataforma 3.2.22 (Waste 3.1.1) · KPI-CFG: cards em destaque configuráveis por pessoa (03/12/2026).
 // Padrão: Custo teórico, Custo real, Desv. estrutura, Efeito quantidade (Desv. empregado), MUV, Desvio Real vs Teórico, nesta ordem.
 // Só disposição: os valores dos cards não mudam. Dados fictícios (demonstração); nada é gravado na pasta.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
