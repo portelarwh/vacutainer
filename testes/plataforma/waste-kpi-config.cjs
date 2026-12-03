@@ -70,6 +70,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal((await mais()).length >= 15, true, 'tudo em Mais indicadores');
     await f.evaluate(() => { localStorage.removeItem('vac.waste.kpis'); renderPainel(); });
     console.log('ok padrão, escolha vazia e valor inválido');
+    // 6) resumo do acumulado no FY (3.2.22): coerente com a última barra do gráfico quando há meta
+    const ac = await f.evaluate(() => { const r = document.querySelector('#chAcum'); return { t: r.textContent.replace(/\s+/g, ' '), tem: !!r.querySelector('svg, .bars, *') }; });
+    assert.ok(!/NaN|undefined/.test(ac.t), 'sem NaN no resumo: ' + ac.t);
+    console.log('ok acumulado FY: ' + ac.t.slice(0, 120));
+    const ac2 = await f.evaluate(() => { const c = B.config.meta; B.config.meta = 50; try { _metaMes.clear(); renderPainel(); return document.querySelector('#chAcum').textContent.replace(/\s+/g, ' '); } finally { B.config.meta = c; _metaMes.clear(); renderPainel(); } });
+    assert.match(ac2, /FY\d+ até .*MUV .*target .*(acima|dentro) do target.*/, 'resumo com meta: ' + ac2);
+    assert.ok(!/NaN|undefined/.test(ac2));
+    console.log('ok resumo com target: ' + ac2.slice(0, 160));
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     console.log('ok waste-kpi-config');
   } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }
