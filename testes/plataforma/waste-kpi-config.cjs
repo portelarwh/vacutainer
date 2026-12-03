@@ -1,0 +1,72 @@
+// Plataforma 3.2.21 (Waste 3.1.1) · KPI-CFG: cards em destaque configuráveis por pessoa (03/12/2026).
+// Padrão: Custo teórico, Custo real, Desv. estrutura, Efeito quantidade (Desv. empregado), MUV, Desvio Real vs Teórico, nesta ordem.
+// Só disposição: os valores dos cards não mudam. Dados fictícios (demonstração); nada é gravado na pasta.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+(async () => {
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  let browser;
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    browser = await chromium.launch(require('./chromium.cjs')());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), erros = [];
+    page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept('Pessoa de teste'));
+    await page.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
+    await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
+    await page.evaluate(() => { location.hash = '#/perdas'; });
+    const f = await (await page.locator('iframe[title="Módulo Waste"]').elementHandle()).contentFrame();
+    await f.waitForFunction(() => typeof B !== 'undefined' && B && B.rows && B.rows.length);
+    await f.evaluate(() => { localStorage.removeItem('vac.waste.kpis'); renderPainel(); });
+    const dest = () => f.evaluate(() => [...document.querySelectorAll('#kpis .kpis-d .kpi .l')].map(x => x.textContent.trim()));
+    const mais = () => f.evaluate(() => [...document.querySelectorAll('#kpis details .kpi .l')].map(x => x.textContent.trim()));
+
+    // 1) padrão sem nada salvo, na ordem pedida, e maiores que os demais
+    assert.deepEqual(await dest(), ['Custo teórico', 'Custo real', 'Desv. estrutura', 'Efeito quantidade', 'MUV', 'Desvio Real vs Teórico']);
+    assert.ok((await mais()).includes('Efeito preço') && !(await mais()).includes('MUV'), 'os outros ficam em Mais indicadores');
+    const tam = await f.evaluate(() => ({ d: parseFloat(getComputedStyle(document.querySelector('.kpi-d .v')).fontSize), m: parseFloat(getComputedStyle(document.querySelector('details .kpi .v')).fontSize) }));
+    assert.ok(tam.d > tam.m, 'destaque maior que os demais ' + JSON.stringify(tam));
+    console.log('ok padrão: seis destaques na ordem pedida, maiores que os demais');
+
+    // 2) o valor do card não muda de lugar para lugar
+    const v0 = await f.evaluate(() => { const { ords } = filtered(); return { muv: sum(ords, o => o.muv), rvt: sum(ords, o => o.rvt) }; });
+    const txt = await f.evaluate(() => Object.fromEntries([...document.querySelectorAll('#kpis .kpi')].map(k => [k.querySelector('.l').textContent.trim(), k.querySelector('.v').textContent.trim()])));
+    assert.ok(txt['MUV'] && txt['Desvio Real vs Teórico'] && Number.isFinite(v0.muv));
+
+    // 3) configurar: abrir, subir, tirar e incluir; fica salvo por pessoa (chave vac.waste.kpis)
+    await f.click('[data-kpi-cfg]');
+    await f.click('[data-kpi-m="5:-1"]');
+    assert.deepEqual((await dest()).slice(4), ['Desvio Real vs Teórico', 'MUV'], 'subir troca a ordem');
+    await f.click('input[data-kpi-t="Custo real"]');
+    await f.click('input[data-kpi-t="Efeito preço"]');
+    const d = await dest();
+    assert.ok(!d.includes('Custo real') && d[d.length - 1] === 'Efeito preço', 'tirar e incluir: ' + d);
+    assert.ok((await mais()).includes('Custo real'));
+    const salvo = await f.evaluate(() => JSON.parse(localStorage.getItem('vac.waste.kpis')));
+    assert.deepEqual(salvo, d, 'a escolha fica salva');
+    console.log('ok configuração: ordem, retirar, incluir e gravar');
+
+    // 4) sobrevive a novo desenho e os valores continuam os mesmos
+    await f.evaluate(() => renderPainel());
+    assert.deepEqual(await dest(), d);
+    const txt2 = await f.evaluate(() => Object.fromEntries([...document.querySelectorAll('#kpis .kpi')].map(k => [k.querySelector('.l').textContent.trim(), k.querySelector('.v').textContent.trim()])));
+    assert.deepEqual(txt2, txt, 'valores iguais; só mudou o lugar');
+
+    // 5) restaurar padrão; escolha vazia e escolha inválida
+    await f.click('[data-kpi-padrao]');
+    assert.equal(await f.evaluate(() => localStorage.getItem('vac.waste.kpis')), null);
+    assert.equal((await dest()).length, 6);
+    await f.evaluate(() => { localStorage.setItem('vac.waste.kpis', JSON.stringify(['Card que não existe'])); renderPainel(); });
+    assert.equal((await dest()).length, 6, 'nomes que não existem mais voltam ao padrão');
+    await f.evaluate(() => { localStorage.setItem('vac.waste.kpis', '{lixo'); renderPainel(); });
+    assert.equal((await dest()).length, 6, 'valor corrompido volta ao padrão');
+    await f.evaluate(() => { localStorage.setItem('vac.waste.kpis', '[]'); renderPainel(); });
+    assert.equal((await dest()).length, 0, 'escolha vazia: nenhum destaque');
+    assert.equal((await mais()).length >= 15, true, 'tudo em Mais indicadores');
+    await f.evaluate(() => { localStorage.removeItem('vac.waste.kpis'); renderPainel(); });
+    console.log('ok padrão, escolha vazia e valor inválido');
+    assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
+    console.log('ok waste-kpi-config');
+  } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }
+  finally { if (browser) await browser.close(); srv.close(); }
+})();

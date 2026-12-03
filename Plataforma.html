@@ -2739,7 +2739,7 @@ const vacTravas = (() => {
    demonstração: nada é lido nem gravado (como antes). Padrão do perfil: perfis[].layout no cadastro (o Portal copia de um usuário);
    vale para o que a pessoa nunca mudou. "Restaurar meu layout" (menu da pessoa) apaga as escolhas dela e volta ao padrão do perfil. */
 const vacPrefs = (() => {
-  const DIR = 'Preferencias', SOLTAS = ['vac.ficha.modo', 'vac.theme', 'vac.waste.pareto', 'vac.waste.paretov', 'vac.paradas.p80'];
+  const DIR = 'Preferencias', SOLTAS = ['vac.ficha.modo', 'vac.theme', 'vac.waste.pareto', 'vac.waste.paretov', 'vac.waste.kpis', 'vac.paradas.p80'];
   const CHAVE = k => typeof k === 'string' &amp;&amp; (/^vac\.(grade|grupos)\./.test(k) || SOLTAS.includes(k));
   const fontes = {}; let tmr = 0, quieto = 0, ultimo = null;
   const L = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { quieto++; try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } finally { quieto--; } } };
@@ -5549,6 +5549,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.21',d:'2026-12-03',itens:[
+  ['melhoria','Waste: os seis cards principais (Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV e Real vs Teórico) ficam em destaque, um pouco maiores; os demais vão para Mais indicadores.'],
+  ['novo','Waste: botão Configurar cards. Escolha quais cards ficam em destaque e a ordem deles; vale só para você e, sem escolha salva, vale o padrão.']]},
  {v:'3.2.20',d:'2026-12-03',itens:[
   ['melhoria','Equipamentos › Ordens de serviço: faixa com abertas, atrasadas, vencem em 7 dias e sem data. Clique em uma para filtrar a lista. As atrasadas mostram há quantos dias.']]},
  {v:'3.2.19',d:'2026-12-03',itens:[
@@ -24580,6 +24583,10 @@ main{padding-block:var(--sp-16,16px) 60px}
 .kpi .l{font-family:var(--f-display);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .kpi .v{font-family:var(--f-display);font-weight:600;font-size:24px;line-height:1.1;overflow-wrap:anywhere}
 .kpi .s{font-size:12px;color:var(--muted)}
+.kpis-d{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.kpi-d{padding:calc(var(--sp-12,12px) + 6px) calc(var(--sp-12,12px) + 2px)}
+.kpis.kpis-d>.kpi.kpi-d>.l{font-size:13px}.kpis.kpis-d>.kpi.kpi-d>.v:not([style]){font-size:30px}   /* destaque levemente maior (pedido do responsável); vence a regra de 28 px do padrão visual só nestes cartões */
+.kpi-cfg-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px;margin-top:6px}.kpi-cfg-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0}.kpi-cfg-i label{cursor:pointer}
 .big{font-family:var(--f-display);font-weight:600;font-size:30px;line-height:1.1}
 .bad{color:var(--bad)}.good{color:var(--good)}.warn{color:var(--warn)}.muted{color:var(--muted)}
 
@@ -25034,7 +25041,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.1.0',   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.1',   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25885,11 +25892,28 @@ function renderChips(){const c=[];
  if(F.de||F.ate)c.push(['per',`Competência: ${F.de?fmtM(F.de):'início'} → ${F.ate?fmtM(F.ate):'última'}`]);if(F.st)c.push(['st','Status: '+F.st]);if(F.fy)c.push(['fy',F.fy]);if(F.prod)c.push(['prod','Catálogo: '+F.prod]);if(F.tipoItem)c.push(['tipoItem','Tipo de item: '+({tubo:'Tubo',preparacao:'Preparação',sem:'Sem cadastro'}[F.tipoItem]||F.tipoItem)]);if(F.tipoOrd)c.push(['tipoOrd','Tipo de ordem: '+F.tipoOrd]);if(F.linha)c.push(['linha','Linha: '+linhaNome(F.linha)]);if(F.sem)c.push(['sem','Semana: '+semanaTxt(F.sem)]);if(F.comp)c.push(['comp','Componente: '+F.comp]);if(F.nivel)c.push(['nivel','Nível ≥ '+LV[F.nivel]]);if(F.busca)c.push(['busca','Busca: '+F.busca]);
  $('#chips').innerHTML=c.map(([k,t])=>`<span class="chip" data-k="${k}">${esc(t)}</span>`).join('');
  $$('#chips .chip').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k==='per'){F.de=F.ate=''}else F[k]='';if(k==='linha')_metaMes.clear();renderPainel()})}
-/* QW4 (crítica visual): 5 indicadores principais à vista e os demais em "Mais indicadores" (continuam no painel e nos relatórios; só mudam de lugar) */
-const KPI_PRINCIPAIS=new Set(['Desvio Real vs Teórico','MUV','Efeito quantidade','Efeito preço','Desv. estrutura','Críticas/altas sem causa']);   /* 1.13.0 · documento de validação: o indicador principal é o Real vs Teórico */   /* "Ações vencidas" já aparece em Ação prioritária */
-function kpiHtml(linhas){const card=([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
- const m=linhas.filter(r=>KPI_PRINCIPAIS.has(r[0])).map(card).join(''),x=linhas.filter(r=>!KPI_PRINCIPAIS.has(r[0]));
- return m+(x.length?`<details class="vg-mais-ind" style="grid-column:1/-1"><summary>Mais indicadores (${x.length})</summary><div class="kpis" style="margin-top:8px">${x.map(card).join('')}</div></details>`:'')}
+/* 3.2.21 · cards em destaque configuráveis por usuário. Padrão (pedido do responsável, 03/12/2026): Custo teórico, Custo real, Desv. estrutura, Desv. empregado (= Efeito quantidade), MUV e Desvio Real vs Teórico, nesta ordem. Os demais ficam em "Mais indicadores". Só muda onde o cartão aparece: números, fórmulas e relatórios não mudam. A escolha vai para a chave 'vac.waste.kpis' (no navegador e, via vacPrefs, no arquivo de preferências da pessoa); sem escolha salva vale o padrão. */
+const KPI_PADRAO=['Custo teórico','Custo real','Desv. estrutura','Efeito quantidade','MUV','Desvio Real vs Teórico'];
+const KPI_ALIAS={'Efeito quantidade':'Desv. empregado'};
+function kpiEscolha(){let v=null;try{v=JSON.parse(localStorage.getItem('vac.waste.kpis')||'null')}catch(e){}return Array.isArray(v)&amp;&amp;v.every(x=>typeof x==='string')?v:null}
+function kpiGravar(v){try{if(v==null)localStorage.removeItem('vac.waste.kpis');else localStorage.setItem('vac.waste.kpis',JSON.stringify(v))}catch(e){}try{if(typeof vacPrefs!=='undefined'&amp;&amp;vacPrefs.mudou)vacPrefs.mudou()}catch(e){}}
+function kpiHtml(linhas){const card=([l,v,c,s],d)=>`<div class="kpi${d?' kpi-d':''}"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
+ const por=new Map(linhas.map(r=>[r[0],r])),sv=kpiEscolha();let dest=(sv||KPI_PADRAO).filter(k=>por.has(k));
+ if(!dest.length&amp;&amp;!(sv&amp;&amp;sv.length===0))dest=KPI_PADRAO.filter(k=>por.has(k));   /* escolha vazia vale (tudo em "Mais indicadores"); escolha só com nomes que não existem mais volta ao padrão */
+ const x=linhas.filter(r=>!dest.includes(r[0])),nome=k=>KPI_ALIAS[k]?`${k} (${KPI_ALIAS[k]})`:k;
+ const cfg=F.kpiCfg?`<div class="card kpi-cfg" style="grid-column:1/-1;margin:0"><h3>Cards em destaque <span class="muted small">· ficam maiores, na ordem abaixo · a escolha vale só para você</span></h3>
+  <div class="kpi-cfg-l">${dest.map((k,i)=>`<div class="kpi-cfg-i"><label><input type="checkbox" checked data-kpi-t="${esc(k)}"> ${esc(nome(k))}</label><span><button class="b sm" data-kpi-m="${i}:-1" ${i?'':'disabled'} aria-label="Subir">↑</button> <button class="b sm" data-kpi-m="${i}:1" ${i<dest.length-1?'':'disabled'} aria-label="Descer">↓</button></span></div>`).join('')}${x.map(r=>`<div class="kpi-cfg-i"><label><input type="checkbox" data-kpi-t="${esc(r[0])}"> ${esc(nome(r[0]))}</label></div>`).join('')}</div>
+  <div style="display:flex;gap:6px;margin-top:8px"><button class="b" data-kpi-padrao>Restaurar padrão</button><button class="b p" data-kpi-fechar>Pronto</button></div></div>`:'';
+ return `<div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="b sm" data-kpi-cfg aria-expanded="${F.kpiCfg?'true':'false'}">⚙ Configurar cards</button></div>${cfg}`+(dest.length?`<div class="kpis kpis-d" style="grid-column:1/-1;margin:0">${dest.map(k=>card(por.get(k),true)).join('')}</div>`:'')+(x.length?`<details class="vg-mais-ind" style="grid-column:1/-1"${dest.length?'':' open'}><summary>Mais indicadores (${x.length})</summary><div class="kpis" style="margin-top:8px">${x.map(r=>card(r)).join('')}</div></details>`:'')}
+/* 3.2.21 · cliques da configuração dos cards (um só ouvinte; o painel é redesenhado a cada filtro) */
+document.addEventListener('click',e=>{const t=e.target.closest&amp;&amp;e.target.closest('#kpis [data-kpi-cfg],#kpis [data-kpi-fechar],#kpis [data-kpi-padrao],#kpis [data-kpi-m],#kpis [data-kpi-t]');if(!t)return;
+ const ins=[...document.querySelectorAll('#kpis [data-kpi-t]')],on=ins.filter(i=>i.checked).map(i=>i.dataset.kpiT);
+ if(t.matches('[data-kpi-cfg]'))F.kpiCfg=!F.kpiCfg;
+ else if(t.matches('[data-kpi-fechar]'))F.kpiCfg=false;
+ else if(t.matches('[data-kpi-padrao]'))kpiGravar(null);
+ else if(t.matches('[data-kpi-m]')){const[i,d]=t.dataset.kpiM.split(':').map(Number),j=i+d;if(j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];kpiGravar(on)}
+ else kpiGravar(on);   /* marcar/desmarcar: a ordem é a da lista (destaques primeiro); o que se marca entra no fim dos destaques */
+ renderPainel()});
 function renderPainel(){
  fillFilters();renderChips();
  const has=vigRows().length;
@@ -58552,70 +58576,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.13",
-      "sha256": "862f771e0bfd75f25f70be4edd2e1ec695548816fd24529114d85227e1efce35",
-      "bytes": 2565052
+      "sha256": "1bf8cb7e2722580ea8217b8811be104d85f73ebf0b7bec55c02d335776b51d03",
+      "bytes": 2565070
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.1.0",
-      "sha256": "1633aa81410f307ca3503fbb1a84eba626fce594fc89af7e670a2a8edd808b48",
-      "bytes": 1022174
+      "version": "3.1.1",
+      "sha256": "ad2c644a573da3fbea89177ecf05d2b852a5c7ff0e4701bf205d20e6c3b1c66e",
+      "bytes": 1026102
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "bb75fef62d466c92f980f754d917c0a0c386d1ec1e7b7ada29ea35136f2079a2",
-      "bytes": 1644078
+      "sha256": "3b41ee3f06f21e59ec1d07962f6041a5fa9b0ea42a1baa9bc00dcec7952fe25b",
+      "bytes": 1644096
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "3af07e0da6ac18a7cc6a486d802aaf638ae46e1fb75e2655374f1034bee64980",
-      "bytes": 966070
+      "sha256": "5ab0d4824cf2a738235b995eef32fd1ad5b327dc356fcd9e55aa7debaf124336",
+      "bytes": 966088
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.4.1",
-      "sha256": "2cbd178bbb4acacacf483e5184e687fe1eef6daa6e9782f0f7ca814eb3790b16",
-      "bytes": 794463
+      "sha256": "3832b5a4465ab2109118538cb0879a4c25e90d7bc04366b53cf2ba7cb83e6e55",
+      "bytes": 794481
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "2aa0650738069c416ca33e211482abd7cfa1872f042896a13133daea2191de64",
-      "bytes": 841895
+      "sha256": "d194bd2a0c62a6ed8272fead364f31951ce95ae850408739bf0cbe5ac7e628e1",
+      "bytes": 841913
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.0",
-      "sha256": "5d096eae6afa7c6e91103bf11b7c60cf71218cd0e27cbb29ccac1b53bce45552",
-      "bytes": 1220319
+      "sha256": "3b0759177af9ed04abc7dd711a1219001d094711c9376a777b88d4e3429e7f97",
+      "bytes": 1220337
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "e28878b2c7ed4fe16bd648fef4630a53197e5c7dd4865346b1081d1641090adb",
-      "bytes": 689224
+      "sha256": "3647f03e5de99931a0e480b38df46f3fb8c42709c85fa2f1947a721bde3ebc01",
+      "bytes": 689242
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "6bc93ab2f751df28f1bab836e167b5cd931648df12b5f991eff3d64f5e01f748",
-      "bytes": 1458970
+      "sha256": "c22f1be3756bc8ed1044baadb6a30c47471a3e5e17548418e1f58cbfca640da1",
+      "bytes": 1459397
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cd5fbdb0b670d239d909c0477621eaa235a78216e2b0eca3f550c8ae39c0ec7e",
+  "enginesSha256": "9cb0e3093a624d7f1b1058f45cc41e64d58a5a0798897c2e688df353a498583f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58686,7 +58710,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.1.0","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.1","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.1.1","gel":"3.0.1","paradas":"3.0.0","equip":"3.4.1","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59288,7 +59312,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.20";
+const VERSION = "3.2.21";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
