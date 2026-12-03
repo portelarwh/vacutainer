@@ -28,7 +28,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(await f.locator('.sq-t').first().innerText(), /—|Sem tempo por estado/, 'cartão sem dado mostra traço, não zero');
     await f.selectOption('#sqPer', '7'); await page.waitForTimeout(300);
     await f.locator('.sq-t h3 button').first().click(); await page.waitForTimeout(300);
-    assert.equal((await f.locator('#nav .on').innerText()).trim(), 'Equipamentos', 'o título leva à ficha do equipamento');
+    assert.equal(await f.locator('.gav').count(), 1, 'o título abre a ficha do equipamento em gaveta (3.3.0)');
+    await f.click('.gav [data-eqficha]'); await page.waitForTimeout(300);
+    assert.equal((await f.locator('#nav .on').innerText()).trim(), 'Equipamentos', 'Ficha completa leva à aba Equipamentos');
     assert.deepEqual(erros, [], 'erros de JavaScript: ' + erros.join(' | '));
     console.log('equip-saude: ok');
   } catch (e) { console.error('FALHA equip-saude:', e.message); process.exitCode = 1; }
