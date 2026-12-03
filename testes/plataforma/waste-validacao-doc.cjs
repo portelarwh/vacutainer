@@ -56,7 +56,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       trend: !!document.querySelector('#chTrendR svg, #chTrendR .bars, #chTrendR *'),
       th: [...document.querySelectorAll('#tblMain th')].map(x => x.textContent.replace(/[▲▼]/g, '').trim())
     }));
-    assert.match(t.sit, /Desvio Real vs Teórico do período/); assert.match(t.sit, /MUV \(estrutura \+ empregado\)/);
+    assert.equal(await f.evaluate(() => document.querySelector('#vkSit .vk-big').className.trim()), 'vk-big', 'Real vs Teórico não usa cor de semáforo');
+    assert.equal(await f.evaluate(() => /Desvio Real vs Teórico/.test(document.querySelector('#kpis .kpi .l').textContent) && !/bad|good/.test(document.querySelector('#kpis .kpi .v').className)), true, 'KPI do Real vs Teórico sem semáforo');
+    assert.match(t.sit, /Desvio Real vs Teórico do período/); assert.match(t.sit, /MUV · desperdício \(vs meta\)/);
     assert.match(t.dec, /Efeito quantidade/); assert.match(t.dec, /Efeito preço/); assert.match(t.dec, /Desvio de estrutura/);
     assert.match(t.kpi, /Desvio Real vs Teórico/); assert.match(t.kpi, /Efeito quantidade/); assert.match(t.kpi, /Efeito preço/);
     assert.match(t.val, /divergência/i, 'alerta no dashboard quando passa de R$ 0,01');

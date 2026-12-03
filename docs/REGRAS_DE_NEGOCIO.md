@@ -113,4 +113,4 @@ Fonte: documento "Objetivo - Validação Dashboard Waste" (Controladoria, aba "W
 - MUV = Desvio de estrutura + Desvio empregado. Efeito quantidade = Desvio empregado. Efeito preço = Real vs Teórico − MUV. Desvio quantidade = Qtd real − Qtd teórica (só somada por ordem quando todos os componentes têm a mesma UMB).
 - Linha sem Desvio empregado (formato antigo): sem efeito preço (zero) e ordem marcada "aprox."; o efeito quantidade usa a fórmula antiga até reimportar.
 - Quatro validações em todas as linhas vigentes, tolerância ± 0,01 (`validacaoDoc`): V1 MUV, V2 Real vs Teórico × desvio do SAP, V3 Efeito preço, V4 Desvio quantidade × coluna do SAP. Divergência gera alerta na Visão Geral e pendência em Qualidade dos dados; coluna ausente conta como "sem dado", não como divergência.
-- Paretos e a tabela de ordens ordenam por |Real vs Teórico|. A meta e o semáforo continuam sendo do MUV.
+- Paretos e a tabela de ordens ordenam por |Real vs Teórico|. A meta (Metas da área) e o semáforo comparam só com o MUV (decisão do responsável, 03/12/2026); o Real vs Teórico é mostrado como impacto financeiro total, sem meta e sem cor de semáforo.
