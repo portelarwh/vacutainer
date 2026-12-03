@@ -39,7 +39,7 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
-## EQ-LINHA-TEMPO · Linha do tempo das máquinas · Equipamentos 3.7.0, Produção 3.1.14, Paradas 3.1.0, plataforma 3.2.22 (03/12/2026)
+## EQ-LINHA-TEMPO · Linha do tempo das máquinas · Equipamentos 3.7.0, Produção 3.1.14, Paradas 3.1.0, plataforma 3.2.21 (03/12/2026)
 
 - **Produção (export aditivo; `exportsVersion` continua 1):** `exports.estadosEquipamento` ganha `trechosDias` (3), `trechos` (`dia`, `equipamento`, `estado` prod|parada|bloq|ociosa, `ini`, `fim` em AAAA-MM-DDTHH:MM, `min`, `evento`, `codigo`) e `turnos` (`dia`, `turno`, `ini`, `fim`). Mesma regra dos minutos por estado (dentro do turno produtivo, já decorrido, só dias com lançamento; ausência = null, nunca zero); só leitura da Timeline, nada é recalculado. Export de Produção sem esses campos: o Equipamentos avisa que precisa da Produção 3.1.14.
 - **Equipamentos:** visualização `vizTempo` (eixo de horas comum, marca de turno, escolha do dia); clicar numa parada marca o intervalo e soma, por máquina, os minutos bloqueada e ociosa dentro dele. O link primário do Paradas (peça, ficha, gaveta e parada) leva equipamento e período.
@@ -53,11 +53,16 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Aba Ordens de serviço: faixa de prazos (abertas, atrasadas, vencem em 7 dias, sem data), cada uma filtra a lista (`App.f.pz`); "há N dias" nas atrasadas. Mesma regra de atraso (`osAtrasadaEm`); só disposição, sem base nova.
 - Testes: `testes/plataforma/equip-limpeza.cjs`, `equip-os-prazos.cjs`.
 
-## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.20 (03/12/2026)
+## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.21 (03/12/2026)
 
 - A planta continua sendo um mapa só, o da Linha 360°. A visualização do Equipamentos (`vizPlanta`, `App.cam` gravado em `equip.cam`) lista cada equipamento com o ponto dele (`Ext.lin`, mesmo export do EQ-QUADRO) e o valor da camada, com os mesmos números do Quadro; equipamento sem ponto vai para o aviso, continua no Quadro e nos totais.
 - Link para a Linha 360°: `camada=itp|util|est` e, opcional, `&ponto=ID`. A rota da Linha 360° passou a aceitar os dois juntos (`camada=itp&ponto=ID`); o formato antigo (`camada=...`, `ponto=...` sozinhos) continua valendo. Só navegação: nenhuma base, export ou conta mudou.
 - Teste: `testes/plataforma/equip-planta.cjs`.
+
+## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
+
+- Faixa no topo da aba: abertas, atrasadas, vencem em 7 dias e sem data; cada uma filtra a lista (`App.f.pz`) e os contadores respeitam o filtro de equipamento. A OS atrasada mostra "há N dias". Mesma regra de atraso de antes (`osAtrasadaEm`); só disposição, sem base nova.
+- Teste: `testes/plataforma/equip-os-prazos.cjs`.
 
 ## EQ-QUADRO · Filtros e agrupamento do Quadro de saúde · Equipamentos 3.4.0, plataforma 3.2.18 (03/12/2026)
 
