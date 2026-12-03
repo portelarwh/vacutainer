@@ -1,4 +1,4 @@
-// Plataforma 3.2.18 (Waste 3.1.0) · VAL-DOC: documento "Validação Dashboard Waste" (03/12/2026).
+// Plataforma 3.2.19 (Waste 3.1.0) · VAL-DOC: documento "Validação Dashboard Waste" (03/12/2026).
 // Real vs Teórico = Real − Teórico (indicador principal); MUV = Estrutura + Empregado; Efeito quantidade = Desv. empregado;
 // Efeito preço = Real vs Teórico − MUV; Desvio quantidade = Qtd real − Qtd teórica; quatro validações ± 0,01 com alerta.
 // Dados fictícios (demonstração + linhas injetadas na memória; nada é gravado).

@@ -37,8 +37,8 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 | E-02 | Topo fixo igual nas visualizações: Gargalo, Máquinas com problema, Perdendo por espera, Mais tempo produzindo (+ o limitante) | Entregue (3.3.0) | Fica acima do seletor e vale para todas as visualizações (`equip-viz`). |
 | E-03 | Legenda das quatro cores e das duas fórmulas (ITP e Utilização) sempre visível | Entregue (3.3.0) | `legEst`, acima do seletor. |
 | E-04 | Quadro: uma peça por máquina com faixa de estados, ITP, utilização, parado, paradas, OS, ações e motivos | Entregue | `tileSaude`, `equip-saude` |
-| E-05 | Quadro: filtros Todas / Críticas / Atenção / Saudáveis, com contagem | **Pendente** | Só ordena por gravidade. |
-| E-06 | Quadro: agrupar por saúde ou pelo fluxo da Linha 360° (Comum, SST, EDTA) | **Pendente** | Equipamentos ainda não lê os fluxos da Linha 360°. |
+| E-05 | Quadro: filtros Todas / Críticas / Atenção / Saudáveis, com contagem | Entregue (3.4.0) | `quadroCorpo`, `equip-quadro`. |
+| E-06 | Quadro: agrupar por saúde ou pelo fluxo da Linha 360° (Comum, SST, EDTA) | Entregue (3.4.0) | Lê o export dos pontos da Linha 360° (`Ext.lin`); `equip-quadro`. |
 | E-07 | Etiqueta "Esperando" na peça | Entregue | `tileSaude` |
 | E-08 | Clicar numa peça abre a ficha numa gaveta, sem sair da visualização | Entregue (3.3.0) | Peça, nome nas respostas e etiquetas abrem a gaveta; Esc fecha e devolve o foco; "Ficha completa" abre a ficha em seções (`equip-viz`). |
 | E-09 | Ficha única da máquina, igual em todas as visualizações, com a cascata de tempo (tempo total, ociosa, bloqueada, tempo ativo, parada, produzindo e a conta do ITP) | Entregue (3.3.0) | `gaveta`; a mesma gaveta serve às visualizações que abrirem máquinas. |
@@ -101,7 +101,7 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 Cada fatia é uma PR, com a matriz atualizada, teste novo e captura de tela conferida contra o mockup v5.
 
 1. **Fatia 1 · Estrutura (E-02, E-03, E-08, E-09, E-10, E-11, E-16 e parte de E-01): feita na 3.3.0** (PR desta branch).
-2. **Fatia 2 · Quadro (E-05, E-06):** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
+2. **Fatia 2 · Quadro (E-05, E-06): feita na 3.4.0.** filtros por saúde; agrupar por fluxo (leitura aditiva do export dos pontos da Linha 360°).
 3. **Fatia 3 · Planta (E-14):** visualização que abre a Linha 360° na camada escolhida, mantendo a máquina selecionada.
 4. **Fatia 4 · Acessibilidade e limpeza (A-03, A-04, A-06, A-07):** botões reais na lista e nas OS, títulos e botões sem repetição, Pareto em barras.
 5. **Fatia 5 · Linha do tempo (E-12, E-13, E-18):** export aditivo da Produção com os trechos por máquina; visualização; link do Paradas com janela e parada marcada (parâmetros novos no Paradas).
