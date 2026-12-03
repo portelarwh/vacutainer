@@ -33,6 +33,12 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Seções em abas com contagem (`App.fsub`): Visão geral, Falhas, Ordens de serviço, Anomalias, TAGs, Ações e Padrões AM/TPM. A lista lateral ganha o ponto de saúde; `saudeEq` recebe o dia e o período já calculados para não consultar "hoje" a cada item.
 - Teste: `testes/plataforma/equip-ficha-secoes.cjs`.
 
+## EQ-VIZ · Seletor de visualização e ficha em gaveta · Equipamentos 3.3.0, plataforma 3.2.17 (03/12/2026)
+
+- Desenho combinado (mockup v5): o topo (respostas) e a legenda dos estados valem para todas as visualizações; o seletor (`VIZ`, gravado em `equip.viz`) troca a forma de olhar os mesmos dados; a ficha da máquina abre em gaveta (`gaveta`) com a cascata de tempo, a conta do ITP, as paradas por motivo, as OS e as ações. Só leitura: nenhuma conta nova, nenhuma base ou export novo.
+- Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
+- Teste: `testes/plataforma/equip-viz.cjs`.
+
 ## NEWS-01 · Newsletter da linha · administração 3.0.11, plataforma 3.2.14 (03/12/2026)
 
 - Fica em Relatórios e formulários (motor/portal, `newsUi`/`newsDoc`). Só lê exports (Produção, Paradas, Waste, Equipamentos, Iniciativas); não grava base nova nem altera fórmula.
