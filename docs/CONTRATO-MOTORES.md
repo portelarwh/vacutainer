@@ -39,6 +39,12 @@ Essas proteções são controles do aplicativo, sem substituir permissões de ar
 - Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
 - Teste: `testes/plataforma/equip-viz.cjs`.
 
+## EQ-QUADRO · Filtros e agrupamento do Quadro de saúde · Equipamentos 3.4.0, plataforma 3.2.18 (03/12/2026)
+
+- Filtros Todas / Críticas / Atenção / Saudáveis com contagem (`App.fq`) e agrupamento por saúde ou por fluxo da Linha 360° (`App.agr`, `quadroGrupos`). Só reorganiza as peças já calculadas: nenhuma conta nova.
+- O fluxo de cada equipamento vem da leitura (somente leitura) do export aditivo dos pontos da Linha 360° (`Ext.lin`, `lerLinha`, `linha360-base.json`; na demonstração, `vacDemo.exports('linha')`). Equipamento em pontos de fluxos diferentes aparece em cada um; sem ponto, em "Sem fluxo na Linha 360°". Sem o export, aviso e quadro por saúde, nunca zero.
+- Teste: `testes/plataforma/equip-quadro.cjs`.
+
 ## NEWS-01 · Newsletter da linha · administração 3.0.11, plataforma 3.2.14 (03/12/2026)
 
 - Fica em Relatórios e formulários (motor/portal, `newsUi`/`newsDoc`). Só lê exports (Produção, Paradas, Waste, Equipamentos, Iniciativas); não grava base nova nem altera fórmula.
