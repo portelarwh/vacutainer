@@ -106,3 +106,11 @@ Não inventar fórmulas nem apresentar hipóteses como regras aprovadas.
 Mudanças estruturais ou matemáticas dependem de aprovação explícita.
 
 Correções exclusivamente visuais devem preservar integralmente os motores de cálculo e os dados.
+
+## Waste: fórmulas oficiais (autorizadas pelo responsável em 03/12/2026)
+Fonte: documento "Objetivo - Validação Dashboard Waste" (Controladoria, aba "Waste Report" / KKBC). Valem sobre os componentes da ordem, sem a linha de entrega do produto acabado.
+- Desvio Real vs Teórico = Custo real − Custo teórico (indicador principal; não depende da opção "Desvio usado na análise").
+- MUV = Desvio de estrutura + Desvio empregado. Efeito quantidade = Desvio empregado. Efeito preço = Real vs Teórico − MUV. Desvio quantidade = Qtd real − Qtd teórica (só somada por ordem quando todos os componentes têm a mesma UMB).
+- Linha sem Desvio empregado (formato antigo): sem efeito preço (zero) e ordem marcada "aprox."; o efeito quantidade usa a fórmula antiga até reimportar.
+- Quatro validações em todas as linhas vigentes, tolerância ± 0,01 (`validacaoDoc`): V1 MUV, V2 Real vs Teórico × desvio do SAP, V3 Efeito preço, V4 Desvio quantidade × coluna do SAP. Divergência gera alerta na Visão Geral e pendência em Qualidade dos dados; coluna ausente conta como "sem dado", não como divergência.
+- Paretos e a tabela de ordens ordenam por |Real vs Teórico|. A meta e o semáforo continuam sendo do MUV.

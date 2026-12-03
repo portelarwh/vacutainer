@@ -5549,6 +5549,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.17',d:'2026-12-03',itens:[
+  ['melhoria','Waste: o indicador principal passa a ser o Desvio Real vs Teórico (custo real − custo teórico), com o MUV, o efeito quantidade, o efeito preço e o desvio de estrutura logo abaixo, cada um com a pergunta que responde.'],
+  ['novo','Waste: quatro validações automáticas (MUV, Real vs Teórico, Efeito preço e Desvio quantidade) em todas as linhas importadas, com alerta vermelho quando passar de R$ 0,01 de diferença.'],
+  ['melhoria','Waste: Paretos ordenados pelo valor absoluto do Real vs Teórico, tendência mensal do MUV ao lado da do Real vs Teórico, e a tabela de ordens com tipo de ordem, efeito preço e quantidades teórica e real.']]},
  {v:'3.2.16',d:'2026-12-03',itens:[
   ['melhoria','Equipamentos › ficha: abre com o estado do equipamento (saudável, atenção ou crítica), ITP, utilização, paradas, OS e ações, e o que precisa de atenção agora. As seções (Falhas, Ordens de serviço, Anomalias, TAGs, Ações, Padrões AM/TPM) ficam em abas, com a contagem; a lista lateral mostra o estado de cada máquina.']]},
  {v:'3.2.15',d:'2026-12-03',itens:[
@@ -24823,19 +24827,22 @@ button.b,label.b,a.b{border-radius:8px}
   <div class="chips" id="chips"></div>
   <div class="selo small muted" id="selo"></div>
   <div id="emptyMsg"></div>
+  <div id="vkValid" class="vk-dados"></div>
   <div id="vkSit" class="vk-dados"></div>
+  <div id="vkDec" class="vk-dados"></div>
   <div class="vk-sec vk-dados"><h3>Números do período</h3><span>Indicadores com os filtros acima</span></div>
   <div class="card" id="resumo" style="display:none"></div>
   <div class="kpis" id="kpis"></div>
   <div id="vkDiag" class="vk-dados"></div>
   <div class="vk-sec vk-dados"><h3>Análises</h3><span>Clique num grupo para recolher ou abrir · arraste pelo ⠿ para mudar de lugar, também entre grupos</span><span data-vg-exibir="#t-painel" data-vg-nao="1"></span></div>
   <section class="vk-grp vk-dados" data-vk-grupo="A"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-A"><span class="seta" aria-hidden="true">▾</span><span><span class="t">A · Evolução por competência</span><br><span class="q">O MUV está dentro da meta mês a mês?</span></span></button><div class="vk-gb" id="vkg-perdas-A">
-    <div class="card"><h3>Tendência mensal do MUV <i class="i" title="MUV (Desv. estrutura + Desv. empregado) por mês. Verde = dentro da meta; amarelo = pouco acima (atenção, pelo semáforo da Administração); vermelho = acima da meta (ou desfavorável, sem meta). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrend"></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start"><div class="card"><h3>Tendência mensal do MUV <i class="i" title="MUV (Desv. estrutura + Desv. empregado) por mês. Verde = dentro da meta; amarelo = pouco acima (atenção, pelo semáforo da Administração); vermelho = acima da meta (ou desfavorável, sem meta). Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrend"></div></div>
+    <div class="card"><h3>Tendência mensal do Desvio Real vs Teórico <i class="i" title="Custo real − custo teórico por mês, ao lado do MUV: o MUV mostra o desperdício operacional técnico (estrutura + empregado); o Real vs Teórico, o impacto financeiro total (inclui o efeito preço). Vermelho = desfavorável; verde = favorável. Clique numa barra para filtrar o mês.">i</i></h3><div id="chTrendR"></div></div></div>
     <div class="card"><h3>MUV × target acumulado no FY <i class="i" title="Barras: MUV acumulado do ano fiscal até cada mês (com os filtros). Traço: target acumulado (soma das metas de cada mês; com uma linha escolhida, o target dessa linha). Vermelho = acumulado acima do target. Clique numa barra para filtrar o mês.">i</i></h3><div id="chAcum"></div></div>
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
   <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
-    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: MUV (Desv. estrutura + Desv. empregado), Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
+    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: Real vs Teórico (padrão, ordenado por |valor|), MUV, Efeito preço, Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
       <div id="ondeCtl" class="pz-ctl"></div>
       <div id="pvCtl" class="pz-ctl"></div>
       <p class="small muted pv-leg" id="pvLeg"></p>
@@ -25020,7 +25027,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.0.3',   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.0',   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/graficos-padrao.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25685,7 +25692,7 @@ let _lvK={m:'',k:1,at:0};function lvK(){const m=moedaVer();if(m==='BRL')return 1
 function level(d,base){const t0=CFG().thr,K=lvK(),t={...t0,finAt:t0.finAt*K,finHigh:t0.finHigh*K,finCrit:t0.finCrit*K,piso:t0.piso*K};if(!(d>0))return 0;let l=d>=t.finCrit?3:d>=t.finHigh?2:d>=t.finAt?1:0;
  if(base&amp;&amp;Math.abs(base)>=t.piso){const p=d/Math.abs(base)*100;l=Math.max(l,p>=t.pctCrit?3:p>=t.pctHigh?2:p>=t.pctAt?1:0)}return l}
 /* desvio separado: quantidade (a preço padrão da meta) × preço/custo */
-function split(r){const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}
+function split(r){if(r.dEmp!=null)return{eq:dEmpOf(r),ep:rvtOf(r)-muvOf(r)};const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}   /* 1.13.0 · documento: eq = Desv. empregado; ep = Real vs Teórico − MUV */
 /* Resumo: VAR. MATERIAL = desvio de estrutura do SAP (Desv.estr.); SCRAP = desvio total − desvio de estrutura */
 const dEst=r=>r.dEstr==null?0:r.dEstr*(CFG().sapInv?-1:1);
 const scrapOf=r=>dev(r)-dEst(r);
@@ -25695,6 +25702,13 @@ const dEmpOf=r=>r.dEmp==null?null:r.dEmp*(CFG().sapInv?-1:1);
 const dPrecoOf=r=>r.dPreco==null?null:r.dPreco*(CFG().sapInv?-1:1);
 const muvOf=r=>{const e=dEmpOf(r);return e==null?dev(r):dEst(r)+e};
 const muvAprox=r=>r.dEmp==null;
+/* 1.13.0 · VAL-DOC (03/12/2026): fórmulas oficiais do documento "Validação Dashboard Waste" (SAP KKBC = Controladoria).
+   Real vs Teórico = Custo Real − Custo Teórico (independe de cfgSign); MUV = Estrutura + Empregado; Efeito Quantidade = Desv. empregado;
+   Efeito Preço = Real vs Teórico − MUV; Desvio Quantidade = Qtd Real − Qtd Teórica. Linha sem Desv. empregado (formato antigo): sem efeito preço (fica 0, ordem "aprox."). */
+const TOL_DOC=0.01;
+const rvtOf=r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):0);
+const precoDoc=r=>r.dEmp==null?0:rvtOf(r)-muvOf(r);
+const qEmpOf=r=>dEmpOf(r)||0;
 /* linha de produção da ordem: catálogo → Portal (catalogos[].linha → linhas[].nome) */
 let _lnC={t:0,m:null};function linhaDe(o){const n=Date.now();if(!_lnC.m||n-_lnC.t>10000){const m=new Map();let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}
   const nl=new Map(((c&amp;&amp;c.linhas)||[]).map(l=>[String(l.codigo),l.nome||l.codigo]));for(const x of(c&amp;&amp;c.catalogos)||[])if(x.linha)m.set(String(x.codigo),{cod:String(x.linha),nome:nl.get(String(x.linha))||String(x.linha)});_lnC={t:n,m}}
@@ -25704,13 +25718,13 @@ const compName=r=>r.comp?(r.compDesc||''):(r.elDesc||r.compDesc||'');
 function isDelivery(r){return r.comp&amp;&amp;r.prod&amp;&amp;r.comp===r.prod}
 function aggOrders(rows){const m=new Map();
  for(const r of rows){const k=CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;let o=m.get(k);
-   if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,mDesf:0,mFav:0,aprox:0,rows:[]});
+   if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,rvt:0,efP:0,qT:0,qR:0,uns:new Set(),qTem:0,mDesf:0,mFav:0,aprox:0,rows:[]});
    const d=dev(r);o.rows.push(r);o.cT+=r.cT||0;o.cR+=r.cR||0;if(!isDelivery(r)){o.cTc+=r.cT||0;o.cRc+=r.cR||0}o.d+=d;if(d>0)o.perda+=d;else o.ganho+=d;
    if(!isDelivery(r)&amp;&amp;(r.cT||0)>0)o.base+=r.cT;
-   if(!isDelivery(r)){const mv=muvOf(r);o.muv+=mv;if(mv>0)o.mDesf+=mv;else o.mFav+=mv;o.estr+=dEst(r);o.emp+=dEmpOf(r)||0;o.preco+=dPrecoOf(r)||0;if(muvAprox(r))o.aprox++}
+   if(!isDelivery(r)){const mv=muvOf(r);o.muv+=mv;if(mv>0)o.mDesf+=mv;else o.mFav+=mv;o.estr+=dEst(r);o.emp+=dEmpOf(r)||0;o.preco+=dPrecoOf(r)||0;o.rvt+=rvtOf(r);o.efP+=precoDoc(r);if(r.qT!=null||r.qR!=null){o.qT+=r.qT||0;o.qR+=r.qR||0;o.uns.add(r.un||'');o.qTem++}if(muvAprox(r))o.aprox++}
    if(r.qEnt!=null)o.qEnt=Math.max(o.qEnt||0,Math.abs(r.qEnt));if(r.qOrd!=null)o.qOrd=Math.max(o.qOrd||0,Math.abs(r.qOrd));
    if(isDelivery(r)&amp;&amp;r.qR!=null&amp;&amp;o.qEnt==null)o.qEnt=Math.abs(r.qR);}
- for(const o of m.values()){if(OEE.src&amp;&amp;(!o.cat||!o.lote)){const q=oeeQuick(o.ordem);if(q){if(!o.cat&amp;&amp;q.cat)o.cat=q.cat;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;o.oee=true}}o.lvl=level(o.muv,o.base);o.pct=o.base?o.muv/o.base:null;o.pm=o.qEnt?o.muv/o.qEnt*1e6:null;o.pctD=o.base?o.d/o.base:null;   /* 1.10.0 · situação pelo MUV */o.aberta=isOpen(o.status)}
+ for(const o of m.values()){if(OEE.src&amp;&amp;(!o.cat||!o.lote)){const q=oeeQuick(o.ordem);if(q){if(!o.cat&amp;&amp;q.cat)o.cat=q.cat;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;o.oee=true}}o.lvl=level(o.muv,o.base);o.pct=o.base?o.muv/o.base:null;o.pm=o.qEnt?o.muv/o.qEnt*1e6:null;o.arvt=Math.abs(o.rvt);o.qUn=o.uns.size===1?[...o.uns][0]:'';o.qOk=o.qTem>0&amp;&amp;o.uns.size===1;o.dq=o.qOk?o.qR-o.qT:null;o.tipoO=tipoOrdDe(o.ordem);if(o.tipoO==='sem dado do COOIS'){const rt=o.rows.find(x=>x.tipo);if(rt)o.tipoO=rt.tipo}delete o.uns;o.pctD=o.base?o.d/o.base:null;   /* 1.10.0 · situação pelo MUV */o.aberta=isOpen(o.status)}
  return[...m.values()]}
 function isOpen(st){const s=String(st||'').toUpperCase();if(!s)return null;if(/TECO|CLSD|ENTE|ENCE|DLFL/.test(s))return false;return /REL|LIB|CRTD|ABER|PCNF|CNF|PDLV|DLV/.test(s)?true:null}
 /* estatística por componente (todas as ordens vigentes, histórico inteiro) */
@@ -25810,7 +25824,7 @@ function semCambioExports(out,semCot,ordSem){const zera=(o,ks)=>{for(const k of 
  out.semCambio=[...semCot].sort();return out}
 
 /* ===================== FILTROS / PAINEL ===================== */
-const F={de:'',ate:'',fy:'',prod:'',tipoItem:'',tipoOrd:'',linha:'',sem:'',comp:'',nivel:'',st:'',busca:'',view:'ordens',sort:{k:'muv',dir:-1},lim:200};
+const F={de:'',ate:'',fy:'',prod:'',tipoItem:'',tipoOrd:'',linha:'',sem:'',comp:'',nivel:'',st:'',busca:'',view:'ordens',sort:{k:'rvt',dir:-1},lim:200};
 function allPers(){return[...new Set(vigRows().map(r=>r.per))].sort()}
 function filtered(){
  STAT=compStats();
@@ -25865,7 +25879,7 @@ function renderChips(){const c=[];
  $('#chips').innerHTML=c.map(([k,t])=>`<span class="chip" data-k="${k}">${esc(t)}</span>`).join('');
  $$('#chips .chip').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k==='per'){F.de=F.ate=''}else F[k]='';if(k==='linha')_metaMes.clear();renderPainel()})}
 /* QW4 (crítica visual): 5 indicadores principais à vista e os demais em "Mais indicadores" (continuam no painel e nos relatórios; só mudam de lugar) */
-const KPI_PRINCIPAIS=new Set(['MUV','Desfavorável','MUV %','Críticas/altas sem causa','Acumulado no FY (MUV)']);   /* "Ações vencidas" já aparece em Ação prioritária */
+const KPI_PRINCIPAIS=new Set(['Desvio Real vs Teórico','MUV','Efeito quantidade','Efeito preço','Desv. estrutura','Críticas/altas sem causa']);   /* 1.13.0 · documento de validação: o indicador principal é o Real vs Teórico */   /* "Ações vencidas" já aparece em Ação prioritária */
 function kpiHtml(linhas){const card=([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
  const m=linhas.filter(r=>KPI_PRINCIPAIS.has(r[0])).map(card).join(''),x=linhas.filter(r=>!KPI_PRINCIPAIS.has(r[0]));
  return m+(x.length?`<details class="vg-mais-ind" style="grid-column:1/-1"><summary>Mais indicadores (${x.length})</summary><div class="kpis" style="margin-top:8px">${x.map(card).join('')}</div></details>`:'')}
@@ -25877,7 +25891,7 @@ function renderPainel(){
  const t=CFG().thr;
  const perda=sum(ords,o=>o.perda),ganho=sum(ords,o=>o.ganho),liq=sum(ords,o=>o.d),cT=sum(ords,o=>o.cT),cR=sum(ords,o=>o.cR),base=sum(ords,o=>o.base);
  /* 1.10.0 · MUV oficial */
- const muv=sum(ords,o=>o.muv),estr=sum(ords,o=>o.estr),emp=sum(ords,o=>o.emp),preco=sum(ords,o=>o.preco),mDesf=sum(ords,o=>o.mDesf),mFav=sum(ords,o=>o.mFav),cTc=sum(ords,o=>o.cTc),cRc=sum(ords,o=>o.cRc),nAprox=ords.filter(o=>o.aprox).length;
+ const muv=sum(ords,o=>o.muv),estr=sum(ords,o=>o.estr),emp=sum(ords,o=>o.emp),preco=sum(ords,o=>o.preco),rvt=sum(ords,o=>o.rvt),efP=sum(ords,o=>o.efP),mDesf=sum(ords,o=>o.mDesf),mFav=sum(ords,o=>o.mFav),cTc=sum(ords,o=>o.cTc),cRc=sum(ords,o=>o.cRc),nAprox=ords.filter(o=>o.aprox).length;
  const qE=sum(ords,o=>o.qEnt||0);const crit=ords.filter(o=>o.lvl===3).length,alta=ords.filter(o=>o.lvl===2).length;
  const semC=ords.filter(o=>o.lvl>=2&amp;&amp;!causeOf(o.ordem)).length;const venc=WAc.todas().filter(acVencida).length;
  const pers=[...new Set(ords.map(o=>o.per))];const _mp=pers.map(metaPer).filter(v=>v!=null);const metaP=_mp.length?_mp.reduce((a,b)=>a+b,0):null; const semMeta=metaP==null;   /* QW1 (crítica visual): sem meta cadastrada não há semáforo; o valor fica em tinta neutra e o sinal vai por escrito */   /* 1.8.17 · soma das metas de cada mês */
@@ -25895,13 +25909,14 @@ function renderPainel(){
  /* 1.10.0 · indicadores da controladoria: MUV (oficial, × meta), Desv. estrutura, Desv. empregado; preço de input e desvio total à parte */
  const apx=nAprox?` · <span class="warn" title="Ordens no formato antigo (sem Desv. empregado): o MUV delas usa o desvio total até serem reimportadas">${nAprox} ordem(ns) aprox.</span>`:'';
  $('#kpis').innerHTML=has?kpiHtml([
+  ['Desvio Real vs Teórico',fmtC(rvt),rvt>0?'bad':'good','custo real − custo teórico · impacto financeiro total'+apx],
   ['MUV',fmtC(muv),semMeta?'':muv>0?'bad':'good',(metaP!=null?`meta ${fmtC(metaP)} · ${muv>metaP?'acima':'dentro'} (${fmtC(muv-metaP)})`:`estrutura + empregado · ${pers.length} ${pers.length===1?'mês':'meses'}`)+apx],
-  ['Desv. estrutura',fmtC(estr),semMeta?'':estr>0?'bad':'good',`material fora da estrutura${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
-  ['Desv. empregado',fmtC(emp),semMeta?'':emp>0?'bad':'good','quantidade empregada × teórica'],
-  ['Desv. preço de input',fmtC(preco),semMeta?'':preco>0?'bad':'good','fora do MUV'],
-  ['Desv. real × teórico',fmtC(liq),semMeta?'':liq>0?'bad':'good','custo real − custo teórico (todos os desvios)'],
-  ['Custo teórico',fmtC(cTc),'','componentes das ordens'],
-  ['Custo real',fmtC(cRc),'','componentes das ordens'],
+  ['Efeito quantidade',fmtC(emp),emp>0?'bad':'good','Desv. empregado · consumimos mais ou menos do que o previsto?'],
+  ['Efeito preço',fmtC(efP),efP>0?'bad':'good','Real vs Teórico − MUV · consumo ou preço de compra?'],
+  ['Desv. estrutura',fmtC(estr),estr>0?'bad':'good',`BOM, substituição de material ou cadastro${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
+  ['Desv. preço de input (SAP)',fmtC(preco),'','coluna do SAP · fora do MUV'],
+  ['Custo teórico',fmtC(cTc),'','componentes das ordens (sem a linha de entrega)'],
+  ['Custo real',fmtC(cRc),'','componentes · Real − Teórico = Desvio Real vs Teórico'],
   ['MUV %',fmtP(base?muv/base:null),semMeta?'':muv>0?'bad':'good','sobre o custo teórico dos componentes'],
   ['MUV por milhão',qE?fmtC(muv/qE*1e6):'–','',qE?'por milhão de tubos entregues':'sem quantidade entregue'],
   ['Desfavorável',fmtC(mDesf),'bad','soma do MUV positivo (perdas)'],
@@ -25914,7 +25929,8 @@ function renderPainel(){
  // gráficos
  const pm={};for(const o of ords){pm[o.per]=(pm[o.per]||0)+o.muv}
  const trend=Object.keys(pm).sort().map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):(pm[p]>0?'var(--bad)':'var(--good)')}));
- $('#chTrend').innerHTML=has?barChart(trend,{h:220,click:'per',unit:msim()}):'';
+ $('#chTrend').innerHTML=has?barChart(trend,{h:220,click:'per',unit:msim(),minW:300}):'';
+ $('#vkValid')&amp;&amp;($('#vkValid').innerHTML=has?validacaoHtml(false):'');
  {const el=$('#chAcum');if(el){const ac=acumFY(trend);el.innerHTML=has?(ac.length?barChart(ac,{h:220,click:'per',unit:msim()})+`<p class="small muted" style="margin:4px 0 0">${esc(ac[0].fy)} · ${ac.some(x=>x.meta!=null)?"target pela Administração (Metas da área)":"sem meta cadastrada (Administração › Metas da área; na falta dela, Configuração › Meta de perda líquida)"}</p>`:'<p class="muted small">Sem competência no período.</p>'):''}}   /* 1.11.0 */
  const cr=(F._compRows||rows).filter(r=>!isDelivery(r));const cmap=new Map();for(const r of cr){const k=compKey(r);const x=cmap.get(k)||{v:0,d:compName(r)};x.v+=muvOf(r);cmap.set(k,x)}
  const par=[...cmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10);
@@ -25923,9 +25939,15 @@ function renderPainel(){
  $('#chProd').innerHTML=has?paretoChart([...pmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10),'prod'):'';
  const cau=new Map();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;const c=causeOf(o.ordem,r.comp)||'Sem causa registrada';cau.set(c,(cau.get(c)||0)+d)}}
  $('#chCausa').innerHTML=has?paretoChart([...cau].map(([k,v])=>({label:k,value:v,key:k})).sort((a,b)=>b.value-a.value).slice(0,10),null):'';
+ const cmR=new Map();for(const r of cr){const k=compKey(r),x=cmR.get(k)||{v:0,d:compName(r)};x.v+=rvtOf(r);cmR.set(k,x)}
+ const parR=[...cmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+ const pmR=new Map();for(const o of ords){const k=o.cat||o.prod||'?',x=pmR.get(k)||{v:0,d:o.prodDesc};x.v+=o.rvt;pmR.set(k,x)}
+ const prodParR=[...pmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+ const trendR=Object.keys(pm).sort().map(p=>{const v=sum(ords.filter(o=>o.per===p),o=>o.rvt);return{label:fmtM(p),value:v,key:p,color:v>0?'var(--bad)':'var(--good)'}});
+ $('#chTrendR')&amp;&amp;($('#chTrendR').innerHTML=has?barChart(trendR,{h:220,click:'per',unit:msim(),minW:300}):'');
  renderParetoMuv(ords,cr);   /* 1.10.0 */
  renderParetoV(ords,cr);   /* 1.12.0 */
- wasteVK({has,liq:muv,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par,prodPar:[...pmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value)});   /* 1.8.35 */
+ wasteVK({has,liq:muv,rvt,efP,emp,estr,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par:parR,prodPar:prodParR});   /* 1.8.35 */
  $$('[data-fk]').forEach(e=>e.onclick=()=>{const k=e.dataset.fk,v=e.dataset.fv;if(k==='per'){F.de=F.ate=v}else F[k]=v;renderPainel()});
  F._ords=ords;F._rows=rows;renderTable(ords,rows);
 }
@@ -25938,12 +25960,15 @@ function wasteVK(x){if(typeof vacLayout==='undefined'){if(!wasteVK._esp){wasteVK
  if(x.venc)prior.push(`<li><span><b>${fmtN(x.venc)}</b> ação(ões) vencida(s)</span><span class="sp"></span><button type="button" class="b sm" data-vk-acoes="1">Abrir ações</button></li>`);
  const top=[];if(x.par[0])top.push(`<li><span>Componente: <b>${esc(x.par[0].label)}</b> ${x.par[0].sub?'<span class="muted small">'+esc(x.par[0].sub)+'</span>':''}</span><span class="sp"></span><span class="v">${fmtC(x.par[0].value)}</span><button type="button" class="b sm" data-fk="comp" data-fv="${esc(x.par[0].key)}">Filtrar</button></li>`);
  if(x.prodPar[0])top.push(`<li><span>Catálogo: <b>${esc(x.prodPar[0].label)}</b> ${x.prodPar[0].sub?'<span class="muted small">'+esc(x.prodPar[0].sub)+'</span>':''}</span><span class="sp"></span><span class="v">${fmtC(x.prodPar[0].value)}</span><button type="button" class="b sm" data-fk="prod" data-fv="${esc(x.prodPar[0].key)}">Filtrar</button></li>`);
- $('#vkSit').innerHTML=L.sec('01','Situação do período','Como estamos e onde atuar agora')+`<div class="vk-sit"><section class="vk-card vk-main" aria-label="MUV do período"><span class="l">MUV do período <i class="i" title="MUV = Desv. estrutura + Desv. empregado (como na análise da controladoria), somado nas ordens filtradas. Positivo = desfavorável. O desvio de preço de input não entra.">i</i></span>
-  <div class="row1"><span class="vk-big ${x.metaP==null?'':x.liq>0?'bad':'good'}">${fmtC(x.liq)}</span><span class="vk-mt"><span>Meta do período</span><b>${x.metaP==null?'—':fmtC(x.metaP)}</b></span><span class="vk-mt"><span>Diferença</span><b>${x.metaP==null?'—':fmtC(x.liq-x.metaP)}</b></span></div>
+ $('#vkSit').innerHTML=L.sec('01','Situação do período','Como estamos e onde atuar agora')+`<div class="vk-sit"><section class="vk-card vk-main" aria-label="Desvio Real vs Teórico do período"><span class="l">Desvio Real vs Teórico do período <i class="i" title="Indicador principal (documento de validação): Custo real − Custo teórico dos componentes das ordens filtradas. É o impacto financeiro efetivo e consolidado. Positivo = desfavorável. Abaixo, o MUV (Desv. estrutura + Desv. empregado) com a meta e o semáforo da Administração.">i</i></span>
+  <div class="row1"><span class="vk-big ${x.rvt>0?'bad':'good'}">${fmtC(x.rvt)}</span><span class="vk-mt"><span>MUV (estrutura + empregado)</span><b>${fmtC(x.liq)}</b></span><span class="vk-mt"><span>Meta do MUV</span><b>${x.metaP==null?'—':fmtC(x.metaP)}</b></span><span class="vk-mt"><span>MUV − meta</span><b>${x.metaP==null?'—':fmtC(x.liq-x.metaP)}</b></span></div>
   ${pc==null?'':`<div class="vk-bar" role="progressbar" aria-label="Desvio em relação à meta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i class="${st[0]}" style="width:${pc.toFixed(1)}%"></i></div>`}
-  ${L.estado(st[0],st[1])}${x.metaP==null?`<span class="small muted"><b>${x.liq<0?'Ganho líquido (a favor)':x.liq>0?'Perda líquida':'Sem desvio'}</b>; sem meta, sem semáforo.</span>`:''}<span class="small muted">${fmtN(x.ords.length)} ordens · ${x.pers.length} competência(s)${x.fyAc!=null&amp;&amp;cmp?` · acumulado ${fyOf(cmp)} até ${fmtM(cmp)}: ${fmtC(x.fyAc)}`:''}</span></section>
+  ${L.estado(st[0],'MUV: '+st[1])}${x.metaP==null?`<span class="small muted"><b>${x.rvt<0?'Ganho líquido (a favor)':x.rvt>0?'Perda líquida':'Sem desvio'}</b> no Real vs Teórico; sem meta de MUV, sem semáforo.</span>`:''}<span class="small muted">${fmtN(x.ords.length)} ordens · ${x.pers.length} competência(s)${x.fyAc!=null&amp;&amp;cmp?` · acumulado ${fyOf(cmp)} até ${fmtM(cmp)}: ${fmtC(x.fyAc)}`:''}</span></section>
   <div class="vk-side"><section class="vk-card"><h4>Ação prioritária</h4>${prior.length?`<ul class="vk-list">${prior.join('')}</ul>`:'<p class="small muted" style="margin:0">Nada urgente: ordens críticas e altas com causa e nenhuma ação vencida.</p>'}</section>
-   <section class="vk-card"><h4>Maior perda do período</h4>${top.length?`<ul class="vk-list">${top.join('')}</ul><span class="small muted">Os mesmos números dos Paretos abaixo.</span>`:'<p class="small muted" style="margin:0">Sem perda (desvio positivo) no período.</p>'}</section></div></div>`;
+   <section class="vk-card"><h4>Maior impacto do período</h4>${top.length?`<ul class="vk-list">${top.join('')}</ul><span class="small muted">Maior |Desvio Real vs Teórico|: os mesmos números dos Paretos abaixo.</span>`:'<p class="small muted" style="margin:0">Sem desvio no período.</p>'}</section></div></div>`;
+ {const pcR=v=>x.rvt?Math.round(v/Math.abs(x.rvt)*100)+'% do Real vs Teórico':'',cd=(k,rot,v,perg,lei)=>`<button type="button" class="vk-dc" data-vk-med="${k}"><span class="l">${rot}</span><span class="v ${v>0?'bad':'good'}">${fmtC(v)}</span><span class="s">${perg} · ${lei}</span></button>`;
+  $('#vkDec').innerHTML=L.sec('02','De onde vem o desvio','Consumo, preço ou estrutura: clique para ver o Pareto do indicador')+`<div class="vk-dg">${cd('emp','Efeito quantidade (Desv. empregado)',x.emp,'Consumimos mais ou menos material do que o previsto?',x.emp>0?'consumo acima do previsto':x.emp<0?'consumo abaixo do previsto':'no previsto')}${cd('preco','Efeito preço (Real vs Teórico − MUV)',x.efP,'Veio do consumo ou do preço de compra?',x.efP>0?'preço/valorização desfavorável':x.efP<0?'preço/valorização favorável':'sem efeito de preço')}${cd('estr','Desvio de estrutura',x.estr,'Há problema de BOM, substituição de material ou cadastro?',x.estr>0?'estrutura desfavorável':x.estr<0?'estrutura favorável':'estrutura em dia')}${cd('muv','MUV (estrutura + empregado)',x.liq,'Desperdício operacional técnico',x.rvt?pcR(x.liq):'')}</div>`;
+  $('#vkDec').querySelectorAll('[data-vk-med]').forEach(b=>b.onclick=()=>{const n=ondeSt();n.med=b.dataset.vkMed;if(n.dim==='causa'&amp;&amp;n.med!=='muv')n.dim='comp';try{localStorage.setItem('vac.waste.onde',JSON.stringify(n))}catch(e){}ondeAplicar();const g=$('#vkg-perdas-B');if(g)g.scrollIntoView({behavior:'smooth',block:'start'})})}
  const tr=x.trend.filter(t=>t.value!=null),pior=tr.length?tr.reduce((a,b)=>b.value>a.value?b:a):null,melhor=tr.length?tr.reduce((a,b)=>b.value<a.value?b:a):null,um=tr.length===1;
  const dc=(t,rot,sub)=>t?`<button type="button" class="vk-dc" data-fk="per" data-fv="${esc(t.key)}"><span class="l">${rot}</span><span class="v">${fmtC(t.value)}</span><span class="s">${esc(t.label)}${t.meta!=null?' · meta '+fmtC(t.meta):''} · ${sub}</span></button>`:`<button type="button" class="vk-dc" disabled><span class="l">${rot}</span><span class="v">—</span><span class="s">Sem competência no período</span></button>`;
  $('#vkDiag').innerHTML=L.sec('03','Diagnóstico rápido','Pior e melhor competência, e o que falta analisar')+`<div class="vk-dg">${um?'':dc(pior,'Pior competência (maior MUV)','filtrar o mês')}${um?'':dc(melhor,'Melhor competência (menor MUV)','filtrar o mês')}
@@ -25993,22 +26018,22 @@ function renderTable(ords,rows){
    for(const[o,e]of EX)if(!data.some(x=>x.ordem===o)&amp;&amp;!all.some(x=>x.ordem===o))data.push({ordem:o,exEm:e.em,exPor:e.por,exMot:e.motivo,lvl:0});
    cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['d','Desvio','n'],['exEm','Excluída em'],['exPor','Por'],['exMot','Justificativa'],['rest','']];
  }else if(F.view==='ordens'){
-   cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['lote','Lote'],['status','Status'],['qEnt','Qtd entregue','n'],['cTc','Custo teórico','n'],['cRc','Custo real','n'],['estr','Desv. estrutura','n'],['emp','Desv. empregado','n'],['muv','MUV','n'],['d','Desv. real × teórico','n'],['pct','MUV %','n'],['pm','MUV R$/milhão','n'],['lvl','Nível'],['causa','Causa'],['ac','Ações']];
+   cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['tipoO','Tipo de ordem'],['lote','Lote'],['status','Status'],['qEnt','Qtd entregue','n'],['cTc','Custo teórico total','n'],['cRc','Custo real total','n'],['estr','Desv. estrutura','n'],['emp','Desv. empregado','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['efP','Efeito preço','n'],['qT','Qtd teórica total (UMB)','n'],['qR','Qtd real total (UMB)','n'],['dq','Desv. qtd (UMB)','n'],['qUn','UMB'],['pct','MUV %','n'],['pm','MUV R$/milhão','n'],['lvl','Nível'],['causa','Causa'],['ac','Ações']];
    data=ords.map(o=>({...o,causa:causeOf(o.ordem),ac:WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;!DONE_AC.includes(a.status)).length}));
  }else if(F.view==='comps'){
-   const m=new Map();for(const r of (F._compRows||rows)){if(isDelivery(r))continue;const k=compKey(r)+'|'+(r.un||'');let x=m.get(k);if(!x)m.set(k,x={comp:compKey(r),desc:compName(r),un:r.un||'',qT:0,qR:0,cT:0,d:0,muv:0,es:0,em:0,ords:new Set(),pers:new Set(),out:0});x.qT+=r.qT||0;x.qR+=r.qR||0;x.cT+=r.cT||0;x.d+=dev(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;const sp_=split(r);x.eq=(x.eq||0)+sp_.eq;x.ep=(x.ep||0)+sp_.ep;x.ords.add(r.ordem);x.pers.add(r.per);if(statLevel(r)>=2)x.out++}
+   const m=new Map();for(const r of (F._compRows||rows)){if(isDelivery(r))continue;const k=compKey(r)+'|'+(r.un||'');let x=m.get(k);if(!x)m.set(k,x={comp:compKey(r),desc:compName(r),un:r.un||'',qT:0,qR:0,cT:0,d:0,muv:0,es:0,em:0,ords:new Set(),pers:new Set(),out:0});x.qT+=r.qT||0;x.qR+=r.qR||0;x.cT+=r.cT||0;x.d+=rvtOf(r);x.rvt=(x.rvt||0)+rvtOf(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;const sp_=split(r);x.eq=(x.eq||0)+sp_.eq;x.ep=(x.ep||0)+sp_.ep;x.ords.add(r.ordem);x.pers.add(r.per);if(statLevel(r)>=2)x.out++}
    data=[...m.values()].map(x=>({...x,lvl:level(x.muv,x.cT),n:x.ords.size,dq:x.qR-x.qT,pq:x.qT?(x.qR-x.qT)/x.qT:null,rec:STAT.recSet.has(x.comp),ords:undefined}));
-   cols=[['comp','Componente'],['desc','Descrição'],['un','Un'],['n','Ordens','n'],['qT','Qtd meta','n'],['qR','Qtd real','n'],['dq','Desv. qtde','n'],['pq','Desv. qtde %','n'],['es','Desv. estrutura','n'],['em','Desv. empregado','n'],['muv','MUV','n'],['d','Desv. real × teórico','n'],['eq','Efeito qtd','n'],['ep','Efeito preço','n'],['lvl','Nível'],['out','Outliers','n'],['rec','Recorrente']];
+   cols=[['comp','Componente'],['desc','Descrição'],['un','Un'],['n','Ordens','n'],['qT','Qtd meta','n'],['qR','Qtd real','n'],['dq','Desv. qtde','n'],['pq','Desv. qtde %','n'],['es','Desv. estrutura','n'],['em','Desv. empregado (efeito qtd)','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['ep','Efeito preço','n'],['lvl','Nível'],['out','Outliers','n'],['rec','Recorrente']];
  }else{
    data=ords.filter(o=>o.muv>0).map(o=>({...o,score:priority(o),causa:causeOf(o.ordem),stat:Math.max(0,...o.rows.map(statLevel)),rec:o.rows.some(r=>STAT.recSet.has(compKey(r))&amp;&amp;dev(r)>0),ac:WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;!DONE_AC.includes(a.status)).length}));
    cols=[['score','Prioridade','n'],['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['muv','MUV','n'],['pct','MUV %','n'],['lvl','Nível'],['stat','Estatística'],['rec','Recorrente'],['causa','Causa'],['ac','Ações']];
-   if((F.sort.k==='d'||F.sort.k==='muv')&amp;&amp;!F._ps){F.sort={k:'score',dir:-1};F._ps=1}
+   if((F.sort.k==='d'||F.sort.k==='muv'||F.sort.k==='rvt')&amp;&amp;!F._ps){F.sort={k:'score',dir:-1};F._ps=1}
  }
  if(F.tq){const toks=normB(F.tq).split(/\s+/).filter(Boolean);data=data.filter(r=>{const t=(r.rows&amp;&amp;r.ordem?ordemTexto(r):'')+' '+normB(cols.map(([c])=>{const v=r[c];return v==null?'':c==='per'?v+' '+fmtM(v):c==='lvl'?LV[v]||'':String(v)}).concat([r.comp,r.desc,r.un,r.exMot]).join(' '));return toks.every(w=>t.includes(w))})}
- const{k,dir}=F.sort;if(cols.some(c=>c[0]===k))data.sort((a,b)=>{const x=a[k],y=b[k];if(x==null&amp;&amp;y==null)return 0;if(x==null)return 1;if(y==null)return-1;return(x>y?1:x<y?-1:0)*dir});
+ const{k,dir}=F.sort;if(cols.some(c=>c[0]===k))data.sort((a,b)=>{const ab=k==='rvt'?Math.abs:(v=>v);const x=a[k]==null?a[k]:ab(a[k]),y=b[k]==null?b[k]:ab(b[k]);   /* Real vs Teórico ordena por |valor| */if(x==null&amp;&amp;y==null)return 0;if(x==null)return 1;if(y==null)return-1;return(x>y?1:x<y?-1:0)*dir});
  const fmt=(c,r)=>{const v=r[c];switch(c){
-   case 'per':return fmtM(v);case 'qEnt':case 'qT':case 'qR':case 'dq':return fmtQ(v);
-   case 'cT':case 'cR':case 'cTc':case 'cRc':case 'eq':case 'ep':return fmtR(v);case 'd':case 'muv':case 'estr':case 'emp':case 'es':case 'em':return `<span class="${v>0?'bad':'good'}">${fmtR(v)}</span>`;
+   case 'per':return fmtM(v);case 'qEnt':case 'qT':case 'qR':case 'dq':return v==null?'<span class="muted" title="Unidades diferentes entre os componentes: a soma por ordem não faz sentido; veja por componente">—</span>':fmtQ(v);
+   case 'cT':case 'cR':case 'cTc':case 'cRc':case 'eq':return fmtR(v);case 'qUn':return esc(v||'—');case 'd':case 'rvt':case 'efP':case 'muv':case 'estr':case 'emp':case 'es':case 'em':case 'ep':return `<span class="${v>0?'bad':'good'}">${fmtR(v)}</span>`;
    case 'pct':case 'pq':return fmtP(v);case 'pm':return v==null?'–':fmtR(v);case 'lvl':return lvTag(v);
    case 'stat':return v>=2?'<span class="tag r">outlier</span>':v===1?'<span class="tag o">atenção</span>':'';
    case 'rec':return v?'<span class="tag r">recorrente</span>':'';case 'ac':return v?`<span class="tag b">${v} aberta${v>1?'s':''}</span>`:'';
@@ -26063,14 +26088,14 @@ function paretoChart(d,fk,o={}){
    Clique numa barra filtra a linha, o SKU ou o componente (segundo clique tira o filtro). Escolhas em vac.waste.paretov, por computador. */
 const PV_MODO={all:'Todos',unf:'Só desfavoráveis',fav:'Só favoráveis'},PV_TOP=[10,15,20,30];
 function pvSt(){if(!F.pv){let v=null;try{v=JSON.parse(localStorage.getItem('vac.waste.paretov')||'null')}catch(e){}F.pv=Object.assign({modo:'all',top:15},v&amp;&amp;typeof v==='object'?v:{})}return F.pv}
-function pvItens(ords,rows,dim,met,modo){const m=new Map(),vr=r=>met==='estr'?dEst(r):met==='emp'?(dEmpOf(r)||0):muvOf(r),vo=o=>met==='estr'?o.estr:met==='emp'?o.emp:o.muv;
+function pvItens(ords,rows,dim,met,modo){const m=new Map(),vr=r=>met==='rvt'?rvtOf(r):met==='preco'?precoDoc(r):met==='estr'?dEst(r):met==='emp'?(dEmpOf(r)||0):muvOf(r),vo=o=>met==='rvt'?o.rvt:met==='preco'?o.efP:met==='estr'?o.estr:met==='emp'?o.emp:o.muv;
  const add=(k,l,sub,v)=>{const x=m.get(k)||{k,l,sub,v:0};x.v+=(+v||0);m.set(k,x)};
  if(dim==='comp')for(const r of rows){if(isDelivery(r))continue;const k=compKey(r);add(k,k,compName(r),vr(r))}
  else for(const o of ords){if(dim==='sku'){const k=o.cat||o.prod||'?';add(k,k,o.prodDesc||'',vo(o))}else{const l=linhaDe(o);add(l.cod||'?',l.nome||l.cod||'?',l.cod?'linha '+l.cod:'',vo(o))}}
  return[...m.values()].map(x=>(x.v=Math.round(x.v*100)/100,x)).filter(x=>x.v!==0&amp;&amp;(modo==='all'||(modo==='unf'?x.v>0:x.v<0))).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
 function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios para os filtros escolhidos.</p>';
  const absT=sum(arr,x=>Math.abs(x.v)),net=sum(arr,x=>x.v),unf=sum(arr.filter(x=>x.v>0),x=>x.v),fav=sum(arr.filter(x=>x.v<0),x=>x.v);
- vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n).sort((a,b)=>b.v-a.v);
+ vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n);   /* 1.13.0 · documento: Pareto ordenado por |valor| (a linha acumulada fica coerente) */
  const W=o.wide?1240:620,H=360,L=78,Rm=40,T=20,B=120,w=(W-L-Rm)/A.length,mxP=Math.max(0,...A.map(x=>x.v)),mxN=Math.min(0,...A.map(x=>x.v)),span=(mxP-mxN)||1,ph=H-T-B,Y=v=>T+ph*(mxP-v)/span,y0=Y(0);let c=0,pts=[],g='';
  const k=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':v.toLocaleString('pt-BR',{maximumFractionDigits:0});
  for(let i=0;i<=5;i++){const v=mxN+span*i/5,yy=Y(v);g+=`<line x1="${L}" x2="${W-Rm}" y1="${yy}" y2="${yy}" stroke="var(--grid,#E4EBF2)"/><text x="${L-5}" y="${yy+3}" text-anchor="end">${k(v)}</text>`}
@@ -26083,10 +26108,10 @@ function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios
  g+=`<polyline fill="none" stroke="var(--info-fill,#1972AE)" stroke-width="1.8" points="${pts.map(q=>q[0]+','+q[1]).join(' ')}"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="var(--info-fill,#1972AE)"/>`).join('');
  const y80=T+ph*.2;g+=`<line x1="${L}" x2="${W-Rm}" y1="${y80}" y2="${y80}" stroke="var(--info-fill,#1972AE)" stroke-dasharray="5 4" opacity=".55"/><text x="${L+4}" y="${y80-4}" style="fill:var(--info,#1466A0)">80%</text>`;
  const cl=v=>v>0?'pos':v<0?'neg':'',big=arr.filter(x=>x.v>0)[0];
- return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras do mais desfavorável ao mais favorável e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras ordenadas pelo valor absoluto do desvio e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
 /* QW4 (decisão do responsável, 02/12/2026): um cartão "Onde está a perda" mostra um Pareto por vez (dimensão × medida); os nove gráficos continuam sendo desenhados (ids pv-<dim>-<med>) e o da Causa também, só um fica visível */
-const ONDE_DIM={comp:'Componente',sku:'Catálogo (SKU)',linha:'Linha',causa:'Causa'},ONDE_MED={muv:'MUV',estr:'Desv. estrutura',emp:'Desv. empregado'};
-function ondeSt(){let s={};try{s=JSON.parse(localStorage.getItem('vac.waste.onde')||'{}')}catch(e){}return{dim:ONDE_DIM[s.dim]?s.dim:'comp',med:ONDE_MED[s.med]?s.med:'muv'}}
+const ONDE_DIM={comp:'Componente',sku:'Catálogo (SKU)',linha:'Linha',causa:'Causa'},ONDE_MED={rvt:'Real vs Teórico',muv:'MUV',preco:'Efeito preço',estr:'Desv. estrutura',emp:'Desv. empregado'};
+function ondeSt(){let s={};try{s=JSON.parse(localStorage.getItem('vac.waste.onde')||'{}')}catch(e){}return{dim:ONDE_DIM[s.dim]?s.dim:'comp',med:ONDE_MED[s.med]?s.med:'rvt'}}
 function ondeAplicar(){const ctl=$('#ondeCtl');if(!ctl)return;const st=ondeSt(),causa=st.dim==='causa';
  const grp=(k,obj)=>`<span class="pz-g" role="group" aria-label="${k==='dim'?'Dimensão':'Medida'}"><span class="small muted" style="margin-right:6px">${k==='dim'?'Dimensão':'Medida'}</span>${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${st[k]===v?' p':''}" data-onde="${k}" data-ondev="${v}" aria-pressed="${st[k]===v}">${t}</button>`).join('')}</span>`;
  ctl.innerHTML=grp('dim',ONDE_DIM)+(causa?'':grp('med',ONDE_MED));
@@ -26097,8 +26122,8 @@ function ondeAplicar(){const ctl=$('#ondeCtl');if(!ctl)return;const st=ondeSt(),
 function renderParetoV(ords,rows){const ctl=$('#pvCtl'),box=$('#pvBox');if(!ctl||!box)return;const st=pvSt();
  const grp=(kk,obj)=>`<span class="pz-g" role="group" aria-label="${kk}">${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${String(st[kk])===String(v)?' p':''}" data-pv="${kk}" data-pvv="${v}" aria-pressed="${String(st[kk])===String(v)}">${t}</button>`).join('')}</span>`;
  ctl.innerHTML=grp('modo',PV_MODO)+grp('top',Object.fromEntries(PV_TOP.map(n=>[n,'Top '+n])));
- $('#pvLeg').innerHTML=`Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
- const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['muv','MUV (Desv. estrutura + Desv. empregado)',1],['estr','Desv. estrutura',0],['emp','Desv. empregado',0]];
+ $('#pvLeg').innerHTML=`Ordenado por |valor| (maior impacto primeiro) · Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
+ const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['rvt','Desvio Real vs Teórico (ordenado por |valor|)',1],['muv','MUV (Desv. estrutura + Desv. empregado)',0],['preco','Efeito preço (Real vs Teórico − MUV)',0],['estr','Desv. estrutura',0],['emp','Desv. empregado (Efeito quantidade)',0]];
  box.innerHTML=DIM.map(([d,dn,fk,sel])=>MET.map(([m,mn,wide])=>`<div class="card${wide?' pv-w':''}" id="pv-${d}-${m}" data-pvf="${fk}"><h3>Pareto por ${dn} · ${mn}</h3>${pvSvg(pvItens(ords,rows,d,m,st.modo),+st.top||15,{wide:!!wide,sel,useSub:d==='comp'})}</div>`).join('')).join('');
  ctl.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{st[b.dataset.pv]=b.dataset.pv==='top'?+b.dataset.pvv:b.dataset.pvv;try{localStorage.setItem('vac.waste.paretov',JSON.stringify(st))}catch(e){}renderParetoV(ords,rows)});
  box.querySelectorAll('.pv-bar').forEach(b=>{const f=()=>{const fk=b.closest('[data-pvf]').dataset.pvf,v=b.dataset.pvk;F[fk]=String(F[fk]||'')===String(v)?'':v;renderPainel()};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});ondeAplicar()}
@@ -26761,6 +26786,7 @@ function renderAcoes(){
 }
 function qualityIssues(){
  const rows=vigRows();const ords=aggOrders(rows);const out=[];const add=(sev,tit,txt,list)=>out.push({sev,tit,txt,list});
+ {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
  const sd=rows.filter(r=>r.dSap!=null&amp;&amp;r.cT!=null&amp;&amp;r.cR!=null&amp;&amp;Math.abs(Math.abs(r.dSap)-Math.abs(r.cR-r.cT))>Math.max(1,Math.abs(r.cR-r.cT)*.01));
  if(sd.length)add(2,'Desvio do SAP diferente do calculado',`${sd.length} linhas em que o desvio informado pelo SAP não bate com custo real − custo meta.`,[...new Set(sd.map(r=>r.ordem))]);
  const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
@@ -26779,13 +26805,31 @@ function qualityIssues(){
   if(vSem>0&amp;&amp;perdaTot>0)add(1,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
   const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
  return out.sort((a,b)=>b.sev-a.sev)}
+/* 1.13.0 · VAL-DOC: quatro validações obrigatórias do documento "Validação Dashboard Waste", em TODAS as linhas importadas vigentes (valores originais, sem conversão de moeda), tolerância ± 0,01.
+   V1 MUV = Estrutura + Empregado · V2 Real vs Teórico = Real − Teórico (confere com o desvio do SAP) · V3 Efeito preço = Real vs Teórico − MUV · V4 Desvio quantidade = Qtd real − Qtd teórica (confere com a coluna do SAP).
+   "sem dado" = a coluna necessária não veio na importação: não é divergência, mas a validação não pôde ser feita. */
+function validacaoDoc(){const ex=exclMap(),rows=vigRowsAll0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)),inv=CFG().sapInv?-1:1;
+ const V=[1,2,3,4].map(id=>({id,div:[],sem:0,ok:0})),nm=['MUV = Desv. estrutura + Desv. empregado','Real vs Teórico = Custo real − Custo teórico','Efeito preço = Real vs Teórico − MUV','Desvio quantidade = Qtd real − Qtd teórica'];V.forEach((v,i)=>v.nome=nm[i]);
+ const dv=(v,r,esp,got,nota)=>v.div.push({ordem:r.ordem,comp:compKey(r),esp,got,dif:got-esp,nota:nota||''});
+ for(const r of rows){
+  {const v=V[0];if(r.dEstr==null||r.dEmp==null)v.sem++;else{const esp=(r.dEstr+r.dEmp)*inv,got=muvOf(r);Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got):v.ok++}}
+  {const v=V[1];if(r.dSap==null||r.cR==null||r.cT==null)v.sem++;else{const esp=r.cR-r.cT,got=r.dSap*inv;Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got,Math.abs(got+esp)<=TOL_DOC+1e-9?'sinal invertido':''):v.ok++}}
+  {const v=V[2];if(r.dEmp==null||r.dEstr==null||r.cR==null||r.cT==null)v.sem++;else{const esp=(r.cR-r.cT)-(r.dEstr*inv+r.dEmp*inv),got=precoDoc(r);Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got):v.ok++}}
+  {const v=V[3];if(r.qT==null||r.qR==null||r.dQtd==null)v.sem++;else{const esp=r.qR-r.qT,got=r.dQtd;Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got,Math.abs(got+esp)<=TOL_DOC+1e-9?'sinal invertido':''):v.ok++}}}
+ return{n:rows.length,V,div:V.reduce((a,v)=>a+v.div.length,0),sem:V.reduce((a,v)=>a+v.sem,0)}}
+function validacaoHtml(det){const R=validacaoDoc();if(!R.n)return'';
+ const lin=v=>`<li><b>V${v.id}</b> ${esc(v.nome)}: ${v.div.length?`<span class="bad"><b>${fmtN(v.div.length)} divergência(s)</b></span>`:'<span class="good">sem divergência</span>'}${v.sem?` <span class="muted small">· ${fmtN(v.sem)} linha(s) sem a coluna para validar</span>`:''}</li>`;
+ if(!det)return R.div?`<div class="note e" role="alert"><b>Alerta de validação: ${fmtN(R.div)} divergência(s) acima de R$ 0,01 entre o dashboard e a base oficial (KKBC).</b> Investigue a base de origem. <a href="#" onclick="showTab('qualidade');return false">Ver as linhas em Qualidade dos dados</a><ul class="small" style="margin:6px 0 0;padding-left:18px">${R.V.filter(v=>v.div.length).map(lin).join('')}</ul></div>`
+  :`<div class="note small"><span class="good"><b>✓ Validações oficiais sem divergência</b></span> em ${fmtN(R.n)} linhas (tolerância ± R$ 0,01): MUV, Real vs Teórico, Efeito preço e Desvio quantidade.${R.sem?` <span class="muted">${fmtN(R.sem)} verificação(ões) não feita(s) por falta de coluna na importação (ver Qualidade dos dados).</span>`:''}</div>`;
+ const tab=v=>v.div.length?`<details ${v.div.length<=40?'open':''} style="margin-top:6px"><summary class="small"><b>V${v.id}</b> ${esc(v.nome)} · ${fmtN(v.div.length)} divergência(s)</summary><div class="tw" style="max-height:260px"><table><tr><th>Ordem</th><th>Componente</th><th class="n">Esperado</th><th class="n">Encontrado</th><th class="n">Diferença</th><th>Nota</th></tr>${v.div.slice(0,200).map(d=>`<tr><td><a href="#" onclick="openOrder(${jsArg(d.ordem)});return false">${esc(d.ordem)}</a></td><td>${esc(d.comp)}</td><td class="n">${fmtR(d.esp,2)}</td><td class="n">${fmtR(d.got,2)}</td><td class="n bad">${fmtR(d.dif,2)}</td><td class="small">${esc(d.nota)}</td></tr>`).join('')}</table></div>${v.div.length>200?'<p class="small muted">Mostrando as 200 primeiras.</p>':''}</details>`:'';
+ return`<div class="card" id="qValid" style="border-left:4px solid ${R.div?'var(--bad,#b3261e)':'var(--good,#15803d)'}"><h3>Validações oficiais do Waste Report <i class="i" title="Documento 'Validação Dashboard Waste': as 4 conferências obrigatórias em todas as linhas importadas, com tolerância de ± R$ 0,01 (ou ± 0,01 na quantidade). Divergência = investigar a base de origem.">i</i></h3><ul class="small" style="margin:0;padding-left:18px">${R.V.map(lin).join('')}</ul>${R.V.map(tab).join('')}</div>`}
 /* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
-const QUAL_CHECAGENS=[['Desvio do SAP diferente do calculado','Desvio do SAP × custo real − meta'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
+const QUAL_CHECAGENS=[['Validação oficial do Waste Report','Validações oficiais (MUV, Real vs Teórico, Efeito preço, Desvio quantidade)'],['Desvio do SAP diferente do calculado','Desvio do SAP × custo real − meta'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
 function renderQualidade(){const q=qualityIssues();
  {const ok=QUAL_CHECAGENS.filter(([t])=>!q.some(x=>x.tit===t)),lastP=allPers().slice(-1)[0],rows=vigRows(),ords=aggOrders(rows);
   $('#qResumo')&amp;&amp;($('#qResumo').innerHTML=`<p class="small muted" style="margin:0 0 8px">Verificado agora, sobre ${fmtN(ords.length)} ordens e ${fmtN(rows.length)} linhas${lastP?' · último mês importado: '+fmtM(lastP):''}. <b>${QUAL_CHECAGENS.length-ok.length}</b> de ${QUAL_CHECAGENS.length} checagens com pendência.</p>`);
   $('#qOk')&amp;&amp;($('#qOk').innerHTML=ok.length?`<details class="small" style="margin-top:8px"><summary>Checagens sem pendência (${ok.length})</summary><ul style="margin:6px 0 0;padding-left:18px">${ok.map(([,n])=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:'')}
- $('#qList').innerHTML=q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>'}
+ $('#qList').innerHTML=validacaoHtml(true)+(q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>')}
 /* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
 function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
 function renderFechamento(){
@@ -58438,9 +58482,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.0.3",
-      "sha256": "0703628852a02a04e373378330c9713b795777de900df70fa9eefee83619cdfd",
-      "bytes": 1011204
+      "version": "3.1.0",
+      "sha256": "737446b3f299e745209e20b22f163b9cd558911537ce92c6d013ab59c3f8e00c",
+      "bytes": 1022179
     },
     {
       "id": "gel",
@@ -58488,14 +58532,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "a4b2ed6f2a9cf7c6218077f33f03d97eefbf4ebb13ada8fab3442649ec3b2130",
-      "bytes": 1457261
+      "sha256": "da2e85528072c491bd619cdc104889b18f511c41fdcdbf51cc16ac267d7be993",
+      "bytes": 1457969
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "14986f0378d4144acbdc69a2d073a7c52f25b10090462d9779c21693832f2d89",
+  "enginesSha256": "73669ee698d1bf66e1000162d47e1b70b9de2c0e78f843024e73b556055a2e06",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59168,7 +59212,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.16";
+const VERSION = "3.2.17";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
