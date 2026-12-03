@@ -3414,6 +3414,9 @@ const vacEmail = (() => {
     const d = { area: doc.subtitulo || '', titulo: doc.titulo, periodo: doc.periodo || '', comentario: doc.comentario || '', kpis: [], blocos: [] };
     let primeiro = true;
     for (const b of doc.blocos || []) {
+      /* newsletter (doc.news): cada grupo de indicadores vira cartões na própria seção e o resumo vira marcadores; o resto segue o molde comum */
+      if (doc.news &amp;&amp; b.tipo === 'kpis') { d.blocos.push({ titulo: b.titulo || 'Indicadores', html: cartoes((b.itens || []).map(k => ({ nome: k[0], valor: k[1] == null ? '—' : String(k[1]), sub: k[2] || '', cor: corK(k[3]) }))) }); continue; }
+      if (doc.news &amp;&amp; b.tipo === 'texto' &amp;&amp; /^resumo$/i.test(b.titulo || '')) { d.blocos.push({ titulo: 'Resumo', html: marcadores(String(b.texto || '').split(/\n+/).map(x => x.trim()).filter(Boolean)) }); continue; }
       if (b.tipo === 'kpis') { const it = (b.itens || []).map(k => ({ nome: k[0], valor: k[1] == null ? '—' : String(k[1]), sub: k[2] || '', cor: corK(k[3]) }));
         const resto = primeiro ? it.slice(4) : it; if (primeiro) { d.kpis = it.slice(0, 4); primeiro = false; }
         if (resto.length) d.blocos.push({ titulo: b.titulo &amp;&amp; resto === it ? b.titulo : 'Outros indicadores', html: tabela(['Indicador', 'Valor', 'Detalhe'], resto.map(k => [k.nome, k.valor, k.sub]), [1], 40) }); }
@@ -3425,6 +3428,9 @@ const vacEmail = (() => {
     return d;
   }
   const img_ = (src, alt) => img(src, alt);
+  /* cartões de indicador em linhas de até 2 (nome, valor grande, detalhe; faixa lateral na cor do estado): só dispõe valores prontos */
+  const cartoes = it => { const L = []; for (let i = 0; i < it.length; i += 2) L.push(it.slice(i, i + 2));
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="6" border="0">${L.map(r => `<tr>${r.map(k => `<td width="50%" valign="top" style="border:1px solid ${LIN};border-left:4px solid ${COR[k.cor] || COR.info};padding:10px 12px;${F}"><div style="font-size:11px;color:${MUT};text-transform:uppercase">${H(k.nome)}</div><div style="font-size:22px;font-weight:bold;color:${k.cor === 'crit' ? COR.crit : k.cor === 'ok' ? COR.ok : INK}">${H(k.valor)}</div>${k.sub ? `<div style="font-size:11px;color:${MUT}">${H(k.sub)}</div>` : ''}</td>`).join('')}${r.length < 2 ? '<td width="50%"></td>' : ''}</tr>`).join('')}</table>`; };
   Object.assign(pecas, { tabela, paragrafos });
   return { html, texto, assunto, svgPng, copiar, pecas, medidor, deDoc };
 })();
@@ -4566,7 +4572,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.11',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.12',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -4944,7 +4950,7 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
  if(at.length){fr('atr',`${at.length} item(ns) atrasado(s) entre OS e ações.`);bl('atr',{tipo:'tabela',titulo:'OS e ações atrasadas',cab:['Onde','O quê','Responsável','Prazo'],linhas:at.slice(0,12).map(x=>[sysOf(x.mod).nome,x.txt,x.responsavel||'sem responsável',x.prazo?fmtD(x.prazo):'–'])})}
  else if((MOD.data.equip&amp;&amp;!MOD.data.equip.erro)||(MOD.data.inic&amp;&amp;!MOD.data.inic.erro))bl('atr',{tipo:'texto',titulo:'OS e ações',texto:'Nenhuma OS ou ação atrasada.'});
  blocos.unshift({tipo:'texto',titulo:'Resumo',texto:frases.length?frases.join('\n'):'Sem dados suficientes para resumir '+rot+'.'});
- return{titulo:'Newsletter da linha Vacutainer · '+tipo,subtitulo:'Desempenho da linha',periodo:rot+(cur||ant?' · comparação com '+rotAnt:''),arquivo:'Newsletter_linha_'+News.modo+'_'+a+'_'+b,blocos}}
+ return{news:true,titulo:'Newsletter da linha Vacutainer · '+tipo,subtitulo:'Desempenho da linha',periodo:rot+(cur||ant?' · comparação com '+rotAnt:''),arquivo:'Newsletter_linha_'+News.modo+'_'+a+'_'+b,blocos}}
 function newsUi(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b);
  return`<div class="card"><h3>Newsletter da linha ${ib('Newsletter da linha','Resumo do desempenho da linha para enviar à equipe: a soma do que foi produzido e o OEE em %, contra a meta e o período anterior; gargalo e equipamento mais limitante; paradas, scrap e perdas; OS e ações atrasadas. Sai em PDF, Excel, texto ou Outlook, e você escreve o comentário antes de enviar.')}</h3>
   <div class="row wf" style="gap:var(--sp-8,8px);align-items:flex-end"><label class="small">Modelo <select id="nwMod"><option value="">Personalizado</option>${NEWS_MODELOS.map(q=>`<option value="${q[0]}"${News.modelo===q[0]?' selected':''}>${esc(q[1])}</option>`).join('')}</select></label><label class="small">Período <select id="nwModo">${NEWS_MODOS.map(m=>`<option value="${m[0]}"${News.modo===m[0]?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
@@ -5543,6 +5549,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.15',d:'2026-12-03',itens:[
+  ['melhoria','Newsletter da linha no Outlook: resumo em marcadores e indicadores em cartões, por seção, com gráfico e tabelas no mesmo e-mail.']]},
  {v:'3.2.14',d:'2026-12-03',itens:[
   ['nova','Relatórios › Newsletter da linha: resumo diário, semanal, mensal ou de um período livre para enviar à equipe. Traz a soma da produção e o OEE em % contra a meta e o período anterior, gargalo e equipamento mais limitante, ITP por equipamento, principais paradas, perdas do Waste e OS e ações atrasadas. Você escolhe quais assuntos entram, ou usa um modelo pronto (diária da operação, semanal da gerência, executiva, de manutenção, de perdas e fechamento do mês). Sai em PDF, Excel, texto ou Outlook, com espaço para o seu comentário.']]},
  {v:'3.2.13',d:'2026-12-02',itens:[
@@ -58402,70 +58410,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.13",
-      "sha256": "a2a2df162cb9f37c82e17dabc4f1edef72ae123eadbf80ab58dff026b57dc797",
-      "bytes": 2563543
+      "sha256": "862f771e0bfd75f25f70be4edd2e1ec695548816fd24529114d85227e1efce35",
+      "bytes": 2565052
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.0.3",
-      "sha256": "c04faa7414edec1db045006aa36595a42497badd1177538d8bc0e4af3d06de10",
-      "bytes": 1009695
+      "sha256": "0703628852a02a04e373378330c9713b795777de900df70fa9eefee83619cdfd",
+      "bytes": 1011204
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "c3a5764edb3183efc6a957694353d8b32d23e95c51aff88fc4cc089afff8c688",
-      "bytes": 1642569
+      "sha256": "bb75fef62d466c92f980f754d917c0a0c386d1ec1e7b7ada29ea35136f2079a2",
+      "bytes": 1644078
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.0.0",
-      "sha256": "1f651b2c3ff3fd6bd38e4e10401c9c2e94c19400e2d6c4dc82af26fa991d13f1",
-      "bytes": 964561
+      "sha256": "3af07e0da6ac18a7cc6a486d802aaf638ae46e1fb75e2655374f1034bee64980",
+      "bytes": 966070
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.1.0",
-      "sha256": "8b0fc055bc138c70e935c113248c214feb4495e210d743b50c1a2114b337d1d4",
-      "bytes": 771979
+      "sha256": "b4f349ac2bd83788788e32811d23fd1a3bc30b5e0cfdd79228f3cd2d2696f7df",
+      "bytes": 773488
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "eb175d84167843a14967b7aca0e68de70805526e6fb115d5f0a4ef53edffd3e8",
-      "bytes": 840386
+      "sha256": "2aa0650738069c416ca33e211482abd7cfa1872f042896a13133daea2191de64",
+      "bytes": 841895
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.0",
-      "sha256": "c476eb1db6dcb97c45476030888fbaf992cfeadc8ab31c843d95b7b31e9b24d3",
-      "bytes": 1218810
+      "sha256": "5d096eae6afa7c6e91103bf11b7c60cf71218cd0e27cbb29ccac1b53bce45552",
+      "bytes": 1220319
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "5d73ee27c4717ee417cb0a77eac858503fc5af8d15f8bc19251f33fb3a1bffbe",
-      "bytes": 687715
+      "sha256": "e28878b2c7ed4fe16bd648fef4630a53197e5c7dd4865346b1081d1641090adb",
+      "bytes": 689224
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.11",
-      "sha256": "dbf9b14d28a7ce82057926e91c34e1d6241e4e0236ea1896d36d8c16ef61cf56",
-      "bytes": 1455161
+      "version": "3.0.12",
+      "sha256": "f6e283cb89138798def296a42ab029c78d37c07a325397de0dfb2d97a7ede027",
+      "bytes": 1456869
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "36c7f37b6d0ef72061eb5f89fade9c207e1af629903988d5b114d0e676952c00",
+  "enginesSha256": "997bc715667659894d64765ea320c82383226271276e3191684582788ae1bc02",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58536,7 +58544,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.1.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.11"};
+const VERSOES = {"oee":"3.1.13","perdas":"3.0.3","gel":"3.0.1","paradas":"3.0.0","equip":"3.1.0","inic":"3.0.0","linha":"3.4.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59138,7 +59146,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.14";
+const VERSION = "3.2.15";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
