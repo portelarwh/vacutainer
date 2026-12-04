@@ -2910,7 +2910,7 @@ window.vacPagina = (() => {
         if (aba in secoes) { Cad.ui.sec = secoes[aba]; App.show('cad'); } else App.show(aba); break;
       }
       case 'perdas': showTab(aba); break;
-      case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render(); } break;
+      case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render({ aba: true }); } break;
       case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { App.tab = aba; App.render(); } break;
       case 'projetos': show(aba); break;
       default: ir(aba);
@@ -5552,6 +5552,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.28',d:'2026-12-07',itens:[
+  ['melhoria','Gel, Waste e Equipamentos: trocar de aba ficou mais rápido, mesmo com bases grandes.']]},
  {v:'3.2.27',d:'2026-12-04',itens:[
   ['correcao','Produção · Scrap: lançar só o scrap de gel não deixa mais o turno "Não informado". Os tubos completos pesados no gel agora contam como peças de scrap (e no Q do OEE).'],
   ['melhoria','Produção · Scrap: o card mostra os tubos completos jogados fora, ao lado dos kg de gel, por catálogo e no total do turno.']]},
@@ -28161,7 +28163,7 @@ function computeImport(st,rows,at,fileName){
 }
 
 /* ================= persistence ================= */
-function applyLocal(ch){memoClear();
+function applyLocal(ch){memoClear();DV++;
   for(const d of ch.lps.del)S.lps.delete(d);
   for(const d of ch.closed.del)S.closed.delete(d);
   for(const d of ch.lps.set)S.lps.set(d.lp,d);
@@ -28221,7 +28223,7 @@ function configGelBase(){
   return config;
 }
 const snapshotData=()=>({schemaVersion:1,version:1,savedAt:nowDT(),lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg});
-function loadData(d){memoClear();resetState();(d.lps||[]).forEach(l=>S.lps.set(l.lp,l));(d.closed||[]).forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})}}
+function loadData(d){memoClear();DV++;resetState();(d.lps||[]).forEach(l=>S.lps.set(l.lp,l));(d.closed||[]).forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})}}
 async function fsPerm(h,ask,mode){if(!h)return false;try{const o={mode:mode||'readwrite'};if(await h.queryPermission(o)==='granted')return true;if(!ask)return false;return (await h.requestPermission(o))==='granted'}catch(e){return false}}
 // known = {mod, rev, by} da última leitura/gravação: igual (data e rev) = não precisa reler o arquivo inteiro
 async function fsReadBase(known){let fh;try{fh=await FS.base.getFileHandle(BASE_FILE)}catch(e){if(vacNaoAchou(e))return null;throw e}   /* C10: erro de leitura (permissão, rede) não é arquivo ausente; quem chamou preserva a fila e tenta de novo */const h=await fsReadHead(fh);const f=h?h.f:await fh.getFile();
@@ -28869,7 +28871,7 @@ function openGuide(sec){
   });
 }
 
-function resetState(){memoClear();S.lps=new Map();S.closed=new Map();S.events=[];S.imports=[];S.config={...DEFAULT_CFG};S.plan={};S.catalogs=[];S.prodlog={};S.supply={};S.supplyOn=false;S.supplyCfg={kg:200,shelf:180,lag:1}}
+function resetState(){memoClear();DV++;S.lps=new Map();S.closed=new Map();S.events=[];S.imports=[];S.config={...DEFAULT_CFG};S.plan={};S.catalogs=[];S.prodlog={};S.supply={};S.supplyOn=false;S.supplyCfg={kg:200,shelf:180,lag:1}}
 
 let liveCache=null,applyLive=null;
 async function connectDb(){
@@ -28959,6 +28961,14 @@ function sapLiveMap(){return memo('sapLive',()=>{const M=new Map();const last=S.
     M.set(lp,{end,loc,iss})});return M})}
 /* ================= derive ================= */
 let D=null;
+/* 3.2.27 · desempenho: a troca de aba não recalcula os barris. derive() só roda de novo quando uma entrada dele muda:
+   a base (DV sobe em applyLocal/loadData/resetState e quando GelCad/GelProd.aplicar mudam algo), o dia de hoje, o cadastro
+   (identidade do objeto lido por vacCad, que só muda com o texto) ou os exports da Produção (GelProd.oee). Qualquer render()
+   sem {aba:true} continua recalculando tudo, como antes. */
+let DV=0,DSIG=null,ASIG=null;
+const derivaSig=()=>[todayISO(),DV,vacCad(),S.config,S.plan,S.events,S.imports,S.prodlog,S.catalogs,S.supply,S.supplyCfg,S.supplyOn,S.lps,S.lps.size,S.closed.size,S.events.length,S.imports.length,GelProd.oee];
+const aplicSig=()=>[DV,vacCad(),GelProd.oee,S.catalogs,S.prodlog];
+const mesmaSig=(a,b)=>!!a&amp;&amp;!!b&amp;&amp;a.length===b.length&amp;&amp;a.every((x,i)=>x===b[i]);
 function derive(){
   const asOf=todayISO();const cfg=S.config;
   const act=[...S.lps.values()];calcLotMin(act);const SL=sapLiveMap();
@@ -30388,10 +30398,15 @@ function evText0(e){
 }
 
 /* ================= render ================= */
-function render(){memoClear();try{GelCad.aplicar()}catch(e){console.warn('GelCad',e)}try{GelProd.aplicar();GelProd.talvez();const tp=TABS.find(t=>t[0]==='prod');if(tp)tp[1]=GelProd.corte()?'Resumo do dia':'Registro de produção'}catch(e){console.warn('GelProd',e)}
+function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
+  let refaz=!soAba||!mesmaSig(ASIG,aplicSig());
+  if(refaz){try{if(GelCad.aplicar())DV++}catch(e){console.warn('GelCad',e)}}
+  try{if(refaz&amp;&amp;GelProd.aplicar())DV++;GelProd.talvez();const tp=TABS.find(t=>t[0]==='prod');if(tp)tp[1]=GelProd.corte()?'Resumo do dia':'Registro de produção'}catch(e){console.warn('GelProd',e)}
+  ASIG=aplicSig();
   applyLogo();applyName();applyTheme();if(!ui.sysDone){ui.sysDone=true;try{renderSysNav();renderUser();wireCabecalho()}catch(e){console.warn(e)}}if(ui.hashGo)setTimeout(hashTry,0);
   if(!visibleTabs().some(t=>t[0]===ui.tab))ui.tab=visibleTabs()[0][0];
-  derive();renderMeta();renderKpis();renderTabs();
+  if(!(soAba&amp;&amp;D&amp;&amp;!refaz&amp;&amp;mesmaSig(DSIG,derivaSig()))){derive();DSIG=derivaSig()}
+  renderMeta();renderKpis();renderTabs();
   const f={op:renderOp,sim:renderSim,prod:renderProd,painel:renderDash,val:renderVal,cons:renderCons,adh:renderAdh,pend:renderPend,aud:renderAud,lotes:renderLotes,hist:renderHist}[ui.tab]||renderOp;
   const aviso=vacGel.avisoCadastro(todayISO());
   $('#panel').innerHTML=(aviso?`<div class="alert">${esc(aviso)}</div>`:'')+f();
@@ -31106,7 +31121,9 @@ const catOptions=sel=>`<option value="">Sem catálogo</option>${activeCats().map
 const DEF_SHIFT={from:'2000-01-01',days:[1,2,3,4,5,6],turns:[{n:'T1',a:'06:00',b:'14:20',p:0},{n:'T2',a:'14:20',b:'22:40',p:0},{n:'T3',a:'22:40',b:'06:00',p:0}]};
 const shiftList=()=>(S.config.shifts&amp;&amp;S.config.shifts.length?S.config.shifts:[DEF_SHIFT]).slice().sort((a,b)=>a.from<b.from?-1:1);
 /* 1.95 · turnos, abono e preço do gel vêm do cadastro geral do Portal quando ele tiver; sem cadastro, vale o que está aqui */
-function cadTurnosGel(date){if(typeof vacTurnosEm!=='function')return null;const T=vacTurnosEm(date);if(!T.length)return null;
+let CTG={c:null,m:new Map()};
+function cadTurnosGel(date){if(typeof vacTurnosEm!=='function')return null;const c=vacCad();if(CTG.c!==c)CTG={c,m:new Map()};if(CTG.m.has(date))return CTG.m.get(date);const r=cadTurnosGel0(date);CTG.m.set(date,r);return r}
+function cadTurnosGel0(date){const T=vacTurnosEm(date);if(!T.length)return null;
  const hm=s=>{const[a,b]=String(s||'').split(':').map(Number);return isFinite(a)?a*60+(b||0):null},fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
  const days=new Set(),turns=[];for(const v of T.slice().sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)))){const ds=v.dias||[];if(v.ativo!==false)ds.forEach(d=>days.add(d));
   const p=(v.pausas||[]).filter(x=>x.desconta!==false&amp;&amp;(!(x.dias||[]).length||ds.every(d=>x.dias.includes(d)))).reduce((t,x)=>{const i=hm(x.inicio),j=hm(x.fim);return t+(i!=null&amp;&amp;j!=null&amp;&amp;j>i?j-i:(+x.duracaoMin||0))},0);
@@ -31153,7 +31170,7 @@ const GelProd={oee:null,lendo:false,lidoEm:0,
  ler(){if(typeof vacFicha==='undefined')return Promise.resolve();if(this.lendo&amp;&amp;this._p)return this._p;this.lendo=true;
   return this._p=vacFicha.carregar().then(()=>{const x=vacFicha.dados('oee');const tinha=!!this.oee;this.oee=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();if(this.oee&amp;&amp;!tinha&amp;&amp;ui._grDraw&amp;&amp;$('#grOut'))ui._grDraw()}).catch(e=>console.warn('GelProd',e)).finally(()=>{this.lendo=false;this._p=null})},
  /* chamado no render: lê de novo depois de 1 min e redesenha quando chega */
- talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000)this.ler().then(()=>{if(this.oee)render()})},
+ talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000){const antes=this.oee&amp;&amp;this.oee.geradoEm;this.ler().then(()=>{if(this.oee&amp;&amp;(!antes||this.oee.geradoEm!==antes))render()})}},
  rec(dia,x){const catId=code=>{const k=(S.catalogs||[]).find(c=>String(c.num)===String(code));return k?k.id:null};
   const turns={};let anyGel=false;
   for(const t of x.turnos){const g=t.gel||null,tt={t:+t.boa||0,x:t.extraMin?+(t.extraMin/60).toFixed(4):0,off:t.semProducao==='programado'};
@@ -33427,7 +33444,7 @@ function gelVkDiag(x){const B=(x.G.B||[]).filter(b=>b.s&amp;&amp;b.s.idx!=null),
   return vacLayout.sec('03','Diagnóstico rápido','Pior e melhor período do índice, e pendências do almoxarifado')+`<div class="vk-dg">${dc(pior,um?'Único período com índice':'Pior período (maior índice)')}${um?'<div class="vk-dc"><span class="l">Melhor período</span><span class="v">—</span><span class="s">Só 1 período com índice</span></div>':dc(melhor,'Melhor período (menor índice)')}
    <button type="button" class="vk-dc" data-vk-go="pend"><span class="l">Pendências do almoxarifado</span><span class="v">${P?nf0.format(P.total):'—'}</span><span class="s">abrir a aba Pendências</span></button></div>`}
 function gelVkExp(){const V=visibleTabs().filter(t=>t[0]!=='painel');return vacLayout.sec('05','Explorar dados','As outras abas da página')+`<section class="vk-card"><div style="display:flex;gap:8px;flex-wrap:wrap">${V.map(([id,n])=>`<button type="button" class="btn" data-vk-go="${esc(id)}">${esc(n)}</button>`).join('')}</div></section>`}
-document.addEventListener('click',ev=>{const g=ev.target.closest('#panel [data-vk-go]');if(g){ui.tab=g.dataset.vkGo;render();scrollTo(0,0);return}
+document.addEventListener('click',ev=>{const g=ev.target.closest('#panel [data-vk-go]');if(g){ui.tab=g.dataset.vkGo;render({aba:true});scrollTo(0,0);return}
   const f=ev.target.closest('#panel [data-vk-f]');if(f){const[k,v]=f.dataset.vkF.split('|');const s2=document.querySelector(`#panel [data-dbfs="${k}"]`);if(s2){s2.value=v;s2.dispatchEvent(new Event('change',{bubbles:true}))}}});
 /* ---- edição do painel ---- */
 const dbClone=v=>JSON.parse(JSON.stringify(v));
@@ -33925,7 +33942,7 @@ document.addEventListener('click',e=>{
   if(v){if(v.dataset.tvexit!==undefined)exitTV();else if(v.dataset.tvpause!==undefined)tvTogglePause();else tvGo(+v.dataset.tvgo);return}
   const t=e.target.closest('[data-tab],[data-baixa],[data-obs],[data-detail],[data-release],[data-cancel],[data-resolve],[data-lotfilter],[data-group],[data-sort],[data-lv],[data-act],[data-dayorders],[data-online],[data-unline],[data-planview],[data-rgday],[data-rgbx],[data-zres],[data-sapres],[data-regbx],[data-bxedit],[data-linedit],[data-lnres],[data-pcp],[data-pcpplan],[data-pcpplandel],[data-hmdel],[data-tvkind2],[data-drum],[data-hmeas],[data-pcpfreeze],[data-pcpbdel],[data-pcpoldb],[data-pcpfin],[data-pcpreopen],[data-alhide],[data-alshow],[data-audit],[data-audclose],[data-rok],[data-rnf],[data-roth],[data-rdiv],[data-rxrm],[data-roundpdf],[data-rdiscard]');if(!t)return;
   const d=t.dataset;
-  if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render();window.scrollTo({top:0})}
+  if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render({aba:true});window.scrollTo({top:0})}
   else if(d.baixa)openBaixa(d.baixa);else if(d.obs)openObs(d.obs);else if(d.detail)openDetail(d.detail);
   else if(d.release)quickRelease(d.release);else if(d.cancel)openCancel(d.cancel);else if(d.resolve)openResolve(d.resolve);
   else if(d.lotfilter){ui.q=d.lotfilter;ui.group='lp';ui.tab='op';render()}
