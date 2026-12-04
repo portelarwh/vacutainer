@@ -652,7 +652,10 @@ const vacNaoAchou = e => !!e &amp;&amp; (e.name === 'NotFoundError' || e.name ==
    e pode mudar no Portal. Quem grava guarda o ID ao lado do nome; quem mostra usa o nome atual do cadastro;
    quem compara usa o ID. Registro sem ID não é ligado a ninguém pelo nome. */
 // Documento do cadastro: Cad.D na Administração, senão a cópia vac.cadastros, senão null. Único lugar.
-function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D)return Cad.D;try{return JSON.parse(localStorage.getItem('vac.cadastros')||'null')}catch(e){return null}}
+/* Apelidos do equipamento: o cadastro grava texto separado por ponto e vírgula; aceita também lista. Sempre devolve lista de textos. */
+function vacApelidos(e){const a=e&amp;&amp;e.apelidos;return(Array.isArray(a)?a:String(a==null?'':a).split(';')).map(x=>String(x).trim()).filter(Boolean)}
+/* Desempenho: o texto do cadastro no navegador só é lido de novo (JSON.parse) quando muda; antes cada chamada relia o cadastro inteiro. */
+function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D)return Cad.D;try{const t=localStorage.getItem('vac.cadastros')||'null',c=vacCad.c;if(!c||c.t!==t)vacCad.c={t,v:JSON.parse(t)};return vacCad.c.v}catch(e){return null}}
 /* H01 etapa 1 (27/11/2026) · nomes do sistema e pessoa/perfil atuais: antes copiados, iguais, nos nove motores */
 const VAC_NOMES_V2={oee:{OEE:'Produção'},perdas:{Perdas:'Waste'},gel:{Gel:'Gestão de Gel'}};
 const VAC_OUTROS_V2=['maquinas','manut'],vacEhOutros=s=>s.grupo==='outros'||VAC_OUTROS_V2.includes(s.id);
@@ -1814,8 +1817,8 @@ const vacFicha = (() => {
     const C = vacCad(), href = h => typeof vacPortalHref === 'function' ? vacPortalHref(h) : 'Portal.html#' + h;
     if (C) {
       for (const c of (C.catalogos || []).filter(c => c.ativo !== false &amp;&amp; (nk(c.codigo).includes(k) || semAc(c.nome).includes(ks))).slice(0, 5)) R.push({ tipo: 'Catálogo', txt: tx(c.codigo) + (c.nome ? ' · ' + c.nome : ''), sub: "cadastro da Administração", href: href('cadastros/catalogos/' + encodeURIComponent(c.codigo)), r: nk(c.codigo) === k ? 0 : 2 });
-      for (const e of (C.equipamentos || []).filter(e => e.ativo !== false &amp;&amp; (nk(e.codigo).includes(k) || semAc(e.nome).includes(ks) || (e.apelidos || []).some(a => semAc(a).includes(ks)))).slice(0, 5)) {
-        const ap = (e.apelidos || []).find(a => semAc(a).includes(ks));
+      for (const e of (C.equipamentos || []).filter(e => e.ativo !== false &amp;&amp; (nk(e.codigo).includes(k) || semAc(e.nome).includes(ks) || vacApelidos(e).some(a => semAc(a).includes(ks)))).slice(0, 5)) {
+        const ap = vacApelidos(e).find(a => semAc(a).includes(ks));
         R.push({ tipo: 'Equipamento', txt: tx(e.codigo) + (e.nome ? ' · ' + e.nome : ''), sub: (ap ? `apelido “${ap}” · ` : '') + 'ficha do equipamento', href: typeof vacEquipHref === 'function' ? vacEquipHref(e.codigo) : (() => { const s = (typeof systems === 'function' ? systems() : []).find(x => x.id === 'equip'); return s &amp;&amp; !s.futuro &amp;&amp; (typeof vacEstadoDe !== 'function' || (vacEstadoDe('equip') || {}).estado !== 'construcao') &amp;&amp; typeof sysHref === 'function' ? sysHref(s, 'eq=' + encodeURIComponent(e.codigo)) : href('cadastros/equipamentos/' + encodeURIComponent(e.codigo)); })(), r: nk(e.codigo) === k ? 0 : 2 });
       }
     }
@@ -5549,6 +5552,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.26',d:'2026-12-04',itens:[
+  ['correcao','Equipamentos: clicar num equipamento com apelidos não trava mais a ficha.'],
+  ['melhoria','Gel e Waste abrem e trocam de aba mais rápido com muitos dados.']]},
  {v:'3.2.25',d:'2026-12-03',itens:[
   ['novo','Waste: o target pode ter Sustaining MUV (item WASTE-SUS da linha em Metas da área). O target do mês passa a ser MUV + Sustaining nos gráficos, no acumulado e na tabela por linha.']]},
  {v:'3.2.24',d:'2026-12-03',itens:[
@@ -25328,7 +25334,7 @@ async function commitBase(label,mut,det=''){
  let lida=null;if(ST.mode==='pasta'){try{lida=await readRemote()}catch(e){lida=null}
    if(lida){const r=lida;if(ST.pending){if(!semMudanca(r.data,r.mod))await conflitoPendente(r.data,r.mod)}
    else if(r.data.rev!==B.rev){B=fixBase(r.data);ST.mod=r.mod;toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}}}
- const aplicar=()=>{const b0=B.rev;mut(B);B.rev=(B.rev||0)+1;B.updatedAt=nowISO();B.updatedBy=user();B.appVersion=APP_VER;
+ const aplicar=()=>{const b0=B.rev;mut(B);wcLimpa();B.rev=(B.rev||0)+1;B.updatedAt=nowISO();B.updatedBy=user();B.appVersion=APP_VER;
   B.audit.push({t:B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=B.audit.length>3000?B.audit.splice(0,B.audit.length-3000):[];
   B.exports=buildExports();return b0};
  let cortadas=[];
@@ -25795,7 +25801,10 @@ function statLevel(r){if(!STAT||isDelivery(r))return 0;const x=STAT.g.get(compKe
  const v=r.qT?((r.qR||0)-r.qT)/Math.abs(r.qT):r.cT?dev(r)/Math.abs(r.cT):null;if(v==null||!(v>0))return 0;let l=0;
  if(x.up!=null){if(v>x.ext)l=3;else if(v>x.up)l=2}
  if(x.mad){const z=.6745*(v-x.med)/x.mad;l=Math.max(l,z>5?3:z>3.5?2:z>2.5?1:0)}return l}
-function causeOf(ordem,comp){const cs=B.comments.filter(c=>c.ativo!==false&amp;&amp;c.ordem===ordem&amp;&amp;c.causa&amp;&amp;(comp==null||c.comp===comp||!c.comp));const conf=cs.filter(c=>c.tipo==='causa confirmada');return(conf[conf.length-1]||cs[cs.length-1])?.causa||''}
+/* Desempenho: caches de uma passada (zerados em renderAll e a cada alteração da base). Mesmo resultado, sem varrer todos os comentários por ordem. */
+let _wc={};function wcLimpa(){_wc={}}
+function comsCausa(ordem){const k=B.comments;let m=_wc.cm;if(!m||_wc.cmB!==k||_wc.cmN!==k.length){m=new Map();for(const c of k)if(c.ativo!==false&amp;&amp;c.causa){const l=m.get(c.ordem);if(l)l.push(c);else m.set(c.ordem,[c])}_wc.cm=m;_wc.cmB=k;_wc.cmN=k.length}return m.get(ordem)||[]}
+function causeOf(ordem,comp){const cs=comsCausa(ordem).filter(c=>comp==null||c.comp===comp||!c.comp);const conf=cs.filter(c=>c.tipo==='causa confirmada');return(conf[conf.length-1]||cs[cs.length-1])?.causa||''}
 const DONE_AC=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
 /* 1.8.28 · WST-03 / INI-04 (Fase 6, I1): as ações do Waste vivem em Iniciativas / Ações (regra 1: o Waste não grava lá).
    - "+ Ação" abre Iniciativas com o formulário preenchido (origem waste, vínculo com a ordem).
@@ -25815,7 +25824,8 @@ const WAc={x:null,lendo:false,lidoEm:0,
   pri:PR[a.prioridade]||'média',eficacia:a.eficacia||null,comp:'',causa:'',area:'',econ:null,obs:''}))},
  migradas(){const S=new Set();for(const a of this.brutas()){const r=/^waste\|(.+)$/.exec((a&amp;&amp;a.origem||{}).ref||'');if(r)S.add(r[1])}return S},
  legado(){const M=this.migradas();return B.actions.filter(a=>!M.has(a.id))},
- todas(){return this.legado().concat(this.inic())},
+ todas(){const b=this.brutas(),k=B.actions;if(_wc.ac&amp;&amp;_wc.acB===b&amp;&amp;_wc.acN===b.length&amp;&amp;_wc.acK===k&amp;&amp;_wc.acL===k.length&amp;&amp;_wc.acT===this.lidoEm)return _wc.ac;_wc.ac=this.legado().concat(this.inic());_wc.acB=b;_wc.acN=b.length;_wc.acK=k;_wc.acL=k.length;_wc.acT=this.lidoEm;_wc.acM=null;return _wc.ac},
+ daOrdem(ordem){const t=this.todas();if(!_wc.acM){const m=new Map();for(const a of t){const l=m.get(a.ordem);if(l)l.push(a);else m.set(a.ordem,[a])}_wc.acM=m}return _wc.acM.get(ordem)||[]},
  href(h){if(typeof PAGE!=='undefined'&amp;&amp;PAGE.id==='inic')return'#'+h;let s=null;try{s=(typeof systems==='function'?systems():[]).find(x=>x.id==='inic')}catch(e){}return s&amp;&amp;typeof sysHref==='function'?sysHref(s,h):'Iniciativas.html#'+h},
  nova(ordem){const o=ordem?cleanOrd(ordem)||ordem:'';const d={titulo:'',descricao:'',origem:{tipo:'waste',ref:o?'ordem|'+o:'waste',resumo:o?'Waste · ordem '+o:'Waste',link:typeof vacAquiHref==='function'?vacAquiHref(o?'ordem='+o:'aba=acoes'):''},vinculos:o?[{tipo:'ordem',cod:String(o)}]:[]};
   window.open(typeof vacNovaAcaoHref==='function'?vacNovaAcaoHref(d):this.href('nova='+encodeURIComponent(JSON.stringify(d))),'_blank','noopener')},
@@ -25831,7 +25841,7 @@ function priority(o){const t=CFG().thr;let s=0;
  if(o.rows.some(r=>STAT.recSet.has(compKey(r))&amp;&amp;dev(r)>0))s+=15;
  s+=Math.max(0,...o.rows.map(statLevel))/3*15;
  const hasC=!!causeOf(o.ordem);if(!hasC&amp;&amp;o.muv>0)s+=10;
- const acs=WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;a.status!=='cancelada');
+ const acs=WAc.daOrdem(o.ordem).filter(a=>a.status!=='cancelada');
  if(o.lvl>=2&amp;&amp;!acs.length)s+=10;if(acs.some(acVencida))s+=10;
  return Math.round(Math.min(100,s))}
 
@@ -25859,7 +25869,7 @@ function buildExports0(){
  const out={exportsVersion:1,geradoEm:nowISO(),modulo:'perdas',appVersion:APP_VER,oficial:'muv',pendencias,ultimaImportacao,importacoes,
   ordensExcluidas:[...exclMap().values()].map(e=>({ordem:e.ordem,em:e.em,por:e.por,motivo:e.motivo})),
   porOrdem:ords.map(o=>({ordem:o.ordem,per:o.per,catalogo:o.cat||'',produto:o.prod||'',lote:o.lote||'',status:o.status||'',qtdEntregue:o.qEnt,custoMeta:+o.cTc.toFixed(2),custoReal:+o.cRc.toFixed(2),desvio:+o.d.toFixed(2),perda:+o.perda.toFixed(2),varMaterial:+sum(o.rows.filter(r=>!isDelivery(r)),dEst).toFixed(2),scrap:+sum(o.rows.filter(r=>!isDelivery(r)),scrapOf).toFixed(2),muv:+o.muv.toFixed(2),estrutura:+o.estr.toFixed(2),empregado:+o.emp.toFixed(2),precoInput:+o.preco.toFixed(2),muvAprox:!!o.aprox,nivel:LV[o.lvl],causa:causeOf(o.ordem),
-    comentarios:B.comments.filter(c=>c.ordem===o.ordem&amp;&amp;c.ativo!==false).length,acoesAbertas:WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;!DONE_AC.includes(a.status)).length})),
+    comentarios:B.comments.filter(c=>c.ordem===o.ordem&amp;&amp;c.ativo!==false).length,acoesAbertas:WAc.daOrdem(o.ordem).filter(a=>!DONE_AC.includes(a.status)).length})),
   porMes:Object.values(pm).sort((a,b)=>a.per<b.per?-1:1).map(p=>({...p,metaFonte:(metaMesInfo(p.per)||{}).fonte||null,muv:+p.muv.toFixed(2),estrutura:+p.estrutura.toFixed(2),empregado:+p.empregado.toFixed(2),precoInput:+p.precoInput.toFixed(2),muvDesfavoravel:+p.muvDesfavoravel.toFixed(2),muvFavoravel:+p.muvFavoravel.toFixed(2),meta:metaPer(p.per),perda:+p.perda.toFixed(2),ganho:+p.ganho.toFixed(2),liquido:+p.liquido.toFixed(2),custoMeta:+p.custoMeta.toFixed(2),custoReal:+p.custoReal.toFixed(2),fechado:closedPers().has(p.per)})),
   porComponenteMes:Object.values(cm).map(c=>({...c,ordens:c.ordens.size,desvio:+c.desvio.toFixed(2),muv:c.muv==null?null:+c.muv.toFixed(2),estrutura:c.estrutura==null?null:+c.estrutura.toFixed(2),empregado:c.empregado==null?null:+c.empregado.toFixed(2)})),
   /* 1.8.28 · WST-03: ações antigas do Waste, para Iniciativas › Trazer ações do Waste (uma vez) */
@@ -25901,7 +25911,7 @@ const normB=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toL
 function ordemTexto(o){const r0=o.rows||[];const parts=[o.ordem,o.lote,o.prod,o.prodDesc,o.cat,o.status,o.centro,o.per,fmtM(o.per),o.per?fmtML(o.per):'',o.per?fyOf(o.per)+' P'+fpOf(o.per):'',LV[o.lvl||0],o.aberta===true?'aberta':o.aberta===false?'encerrada':'sem status',causeOf(o.ordem)];
  for(const r of r0){parts.push(r.comp,r.compDesc,r.el,r.elDesc,r.un,r.grupo,r.tipo);if(r.x)for(const k in r.x)parts.push(r.x[k])}
  for(const c of B.comments)if(c.ordem===o.ordem&amp;&amp;c.ativo!==false)parts.push(c.texto,c.causa,c.sub,autorC(c),c.tipo);
- for(const a of WAc.todas())if(a.ordem===o.ordem)parts.push(a.desc,a.resp,a.status,a.causa,a.area);
+ for(const a of WAc.daOrdem(o.ordem))parts.push(a.desc,a.resp,a.status,a.causa,a.area);
  return normB(parts.filter(v=>v!=null&amp;&amp;v!=='').join(' | '))}
 function buscaOk(o,q){const t=ordemTexto(o);return normB(q).split(/\s+/).filter(Boolean).every(w=>t.includes(w))}
 /* atalhos de competência (mês de referência da KKBC_ORD) */
@@ -26088,13 +26098,13 @@ function renderTable(ords,rows){
    cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['d','Desvio','n'],['exEm','Excluída em'],['exPor','Por'],['exMot','Justificativa'],['rest','']];
  }else if(F.view==='ordens'){
    cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['tipoO','Tipo de ordem'],['lote','Lote'],['status','Status'],['qEnt','Qtd entregue','n'],['cTc','Custo teórico total','n'],['cRc','Custo real total','n'],['estr','Desv. estrutura','n'],['emp','Desv. empregado','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['efP','Efeito preço','n'],['qT','Qtd teórica total (UMB)','n'],['qR','Qtd real total (UMB)','n'],['dq','Desv. qtd (UMB)','n'],['qUn','UMB'],['pct','MUV %','n'],['pm','MUV R$/milhão','n'],['lvl','Nível'],['causa','Causa'],['ac','Ações']];
-   data=ords.map(o=>({...o,causa:causeOf(o.ordem),ac:WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;!DONE_AC.includes(a.status)).length}));
+   data=ords.map(o=>({...o,causa:causeOf(o.ordem),ac:WAc.daOrdem(o.ordem).filter(a=>!DONE_AC.includes(a.status)).length}));
  }else if(F.view==='comps'){
    const m=new Map();for(const r of (F._compRows||rows)){if(isDelivery(r))continue;const k=compKey(r)+'|'+(r.un||'');let x=m.get(k);if(!x)m.set(k,x={comp:compKey(r),desc:compName(r),un:r.un||'',qT:0,qR:0,cT:0,d:0,muv:0,es:0,em:0,ords:new Set(),pers:new Set(),out:0});x.qT+=r.qT||0;x.qR+=r.qR||0;x.cT+=r.cT||0;x.d+=rvtOf(r);x.rvt=(x.rvt||0)+rvtOf(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;const sp_=split(r);x.eq=(x.eq||0)+sp_.eq;x.ep=(x.ep||0)+sp_.ep;x.ords.add(r.ordem);x.pers.add(r.per);if(statLevel(r)>=2)x.out++}
    data=[...m.values()].map(x=>({...x,lvl:level(x.muv,x.cT),n:x.ords.size,dq:x.qR-x.qT,pq:x.qT?(x.qR-x.qT)/x.qT:null,rec:STAT.recSet.has(x.comp),ords:undefined}));
    cols=[['comp','Componente'],['desc','Descrição'],['un','Un'],['n','Ordens','n'],['qT','Qtd meta','n'],['qR','Qtd real','n'],['dq','Desv. qtde','n'],['pq','Desv. qtde %','n'],['es','Desv. estrutura','n'],['em','Desv. empregado (efeito qtd)','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['ep','Efeito preço','n'],['lvl','Nível'],['out','Outliers','n'],['rec','Recorrente']];
  }else{
-   data=ords.filter(o=>o.muv>0).map(o=>({...o,score:priority(o),causa:causeOf(o.ordem),stat:Math.max(0,...o.rows.map(statLevel)),rec:o.rows.some(r=>STAT.recSet.has(compKey(r))&amp;&amp;dev(r)>0),ac:WAc.todas().filter(a=>a.ordem===o.ordem&amp;&amp;!DONE_AC.includes(a.status)).length}));
+   data=ords.filter(o=>o.muv>0).map(o=>({...o,score:priority(o),causa:causeOf(o.ordem),stat:Math.max(0,...o.rows.map(statLevel)),rec:o.rows.some(r=>STAT.recSet.has(compKey(r))&amp;&amp;dev(r)>0),ac:WAc.daOrdem(o.ordem).filter(a=>!DONE_AC.includes(a.status)).length}));
    cols=[['score','Prioridade','n'],['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['muv','MUV','n'],['pct','MUV %','n'],['lvl','Nível'],['stat','Estatística'],['rec','Recorrente'],['causa','Causa'],['ac','Ações']];
    if((F.sort.k==='d'||F.sort.k==='muv'||F.sort.k==='rvt')&amp;&amp;!F._ps){F.sort={k:'score',dir:-1};F._ps=1}
  }
@@ -26246,13 +26256,28 @@ function tipoItemDe(r){const c=typeof vacCad==='function'?vacCad():null;if(c!==_
  const cod=k.split('|')[0],it=c&amp;&amp;(c.catalogos||[]).find(x=>String(x.codigo).toUpperCase()===cod||(x.codigoSAP&amp;&amp;String(x.codigoSAP).toUpperCase().replace(/^NS/,'')===cod));
  let t=it?(it.tipoItem||'tubo'):null;if(!t){const x=ordX(r.ordem);t=x&amp;&amp;x.ums.length&amp;&amp;x.ums.every(u=>/^(L|ML|G|KG|MG)$/.test(u))?'preparacao':'sem'}_tiCache.set(k,t);return t}
 /* percorre o JSON e devolve {path, obj} de todo objeto que tenha um campo-chave com o valor procurado */
+/* Desempenho: antes cada ordem varria o exports inteiro da Produção (ordens × tamanho do arquivo). Agora uma única passagem por
+   (arquivo, chaves, caminho-base) agrupa os objetos por valor da chave; a busca de cada ordem vira uma consulta. Mesmos objetos, mesma ordem
+   (pré-ordem), mesmos caminhos e mesmo limite de 401 achados que a varredura direta (oeeWalkRaw). */
+const _walkIdx=new WeakMap();
+function oeeWalkIdxBuild(root,keyRe,base,m,depth){
+ if(!root||depth>7)return;
+ if(Array.isArray(root)){for(const x of root)oeeWalkIdxBuild(x,keyRe,base,m,depth+1);return}
+ if(typeof root!=='object')return;
+ let vistos=null;for(const k in root){const v=root[k];if(keyRe.test(k)&amp;&amp;(typeof v==='string'||typeof v==='number')){const c=cleanOrd(v);if(vistos&amp;&amp;vistos.has(c))continue;(vistos||(vistos=new Set())).add(c);const l=m.get(c);if(l)l.push({path:base,obj:root});else m.set(c,[{path:base,obj:root}])}}
+ for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalkIdxBuild(v,keyRe,base?base+' › '+k:k,m,depth+1)}}
 function oeeWalk(root,keyRe,val,base,out,depth=0){
+ if(!root||typeof root!=='object'||depth!==0)return oeeWalkRaw(root,keyRe,val,base,out,depth);
+ let por=_walkIdx.get(root);if(!por){por=new Map();_walkIdx.set(root,por)}
+ const ck=keyRe.source+'|'+keyRe.flags+'|'+base;let m=por.get(ck);if(!m){m=new Map();oeeWalkIdxBuild(root,keyRe,base,m,0);por.set(ck,m)}
+ const l=m.get(val);if(!l)return out;for(let i=0;i<l.length&amp;&amp;out.length<=400;i++)out.push({path:l[i].path,obj:l[i].obj});return out}
+function oeeWalkRaw(root,keyRe,val,base,out,depth=0){
  if(!root||depth>7||out.length>400)return out;
- if(Array.isArray(root)){root.forEach((x,i)=>oeeWalk(x,keyRe,val,base,out,depth+1));return out}
+ if(Array.isArray(root)){root.forEach((x,i)=>oeeWalkRaw(x,keyRe,val,base,out,depth+1));return out}
  if(typeof root!=='object')return out;
  let hit=false;for(const k in root){const v=root[k];if(keyRe.test(k)&amp;&amp;(typeof v==='string'||typeof v==='number')&amp;&amp;cleanOrd(v)===val){hit=true;break}}
  if(hit)out.push({path:base,obj:root});
- for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalk(v,keyRe,val,base?base+' › '+k:k,out,depth+1)}
+ for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalkRaw(v,keyRe,val,base?base+' › '+k:k,out,depth+1)}
  return out}
 function oeeFind(ordem){
  if(!OEE.src)return null;const src=OEE.src;
@@ -27022,7 +27047,7 @@ function faltaRender(){const el=$('#faltaBox');if(!el)return;const L=faltaKKBC()
   <div style="margin-top:4px">${Object.entries(per).sort((a,b)=>a[0]<b[0]?1:-1).map(([p,n])=>`<span class="tag">${esc(fmtML(p))}${p===curM()?' (atual)':''}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div style="max-height:180px;overflow:auto">${L.slice(0,800).map(o=>`<span class="pill crit mono" title="${esc(fmtML(o.per)+' · '+[...o.fontes].join(' e '))}">${esc(o.ordem)}</span>`).join(' ')}${L.length>800?' …':''}</div><button class="b sm" id="faltaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
  const b=$('#faltaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(L.map(o=>o.ordem).join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
-function renderAll(){renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
+function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
 
 /* ===================== EVENTOS ===================== */
 /* 1.8.27 · IMP-06/WST-02: a aba Importar leva ao Portal › Importação › Waste; a tela abre direto por #aba=importar (o botão do Portal) */
@@ -31548,7 +31573,7 @@ function rgInitDraft(date){
   ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),obs:'',exists:false};
 }
 // teórico do dia (registro; sem registro, usa a programação em tubos como estimativa)
-function teoDayEst(k){const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0}   /* null: sem perdas teóricas vigentes */
+function teoDayEst(k){return memo('teoDay|'+k,()=>{const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0})}   /* null: sem perdas teóricas vigentes */
 const nextDay=k=>isoDate(new Date(toDate(k).getTime()+DAY+3600e3));
 // barril na linha agora: saldo estimado = kg − consumo teórico desde que entrou na linha
 // barris na linha agora, com saldo estimado (consumo teórico dividido entre os barris em paralelo)
@@ -32092,7 +32117,9 @@ function prodCalc(date,rec){
     dev:teo>0&amp;&amp;baixKg?baixKg/teo-1:null};
 }
 // período: baixas do período, menos a parte do primeiro barril gasta antes, mais a parte do barril da linha gasta dentro
-function prodPeriod(a,b){
+/* Desempenho: baixas do período por índice de dia (como dbCtx) em vez de varrer todos os eventos por dia. Mesmo resultado. */
+function prodPeriod(a,b){if(RGX)return prodPeriod0(a,b);RGX=rgIndice();try{return prodPeriod0(a,b)}finally{RGX=null}}
+function prodPeriod0(a,b){
   const days=[];for(let k=a;k<=b;k=nextDay(k)){const r=rgRecord(k);const bx=rgBaixas(k);if(r||bx.length)days.push({k,r,c:prodCalc(k,r||{orders:[]})})}
   // a comparação vai até o último dia com registro de produção (baixas depois disso ainda não têm teórico)
   const recDays=days.filter(x=>x.r);const bEff=recDays.length?recDays[recDays.length-1].k:null;
@@ -36031,7 +36058,7 @@ const PAD_TIPO=[['limpeza','Limpeza'],['inspecao','Inspeção'],['lubrificacao',
 const osAberta=o=>OS_ABERTA.includes(o.status);
 const osAtrasada=o=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<hoje();
 const osAtrasadaEm=(o,h)=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<h;   /* 3.1.3 · EQ-TROCA: mesma regra, com "hoje" lido uma vez por quem conta muitas OS (não usar direto em filter/map: o 2º argumento seria o índice) */
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:e.apelidos||[],papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 const vigDe=(t,d=hoje())=>vacCad.vigente(t.vigencias||[],d);
 
@@ -36418,7 +36445,9 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Equipamentos e apelidos vêm do cadastro da Administração; aqui ficam as OS, as TAGs, as anomalias e os padrões AM/TPM (estrutura).</li><li>O histórico de falhas é lido do resumo do Paradas (exports): é histórico, não estado atual.</li><li>OS aberta a partir de um evento do Paradas guarda só a referência do evento; o Paradas mostra a OS no evento, lendo o resumo desta página.</li><li>Situação da OS: aberta · programada · em execução · concluída · cancelada. A nota/OS do SAP PM é um campo opcional.</li></ul></div></div>`}
 
-function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;$('#main').innerHTML=v();ligar();if(window.eqNovaOS)window.eqNovaOS()}
+function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
+ try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
+ ligar();if(window.eqNovaOS)window.eqNovaOS()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
  bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});bg.querySelector('[data-ok]').onclick=()=>{if(acao(bg)!==false)fecha()};aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
@@ -38370,7 +38399,7 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
 /* 1.4.1 · barra de gravação dos pontos (em cima e embaixo da tabela) */
 function ptBarra(){const n=Object.keys(App.ptRasc||{}).length;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n?'':'disabled'}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
 function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n;b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:e.apelidos||[],pontoLinha360:e.pontoLinha360})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 function turnos(){const c=typeof vacCad==='function'?vacCad():null;const L=((c&amp;&amp;c.turnos)||[]).filter(t=>t.ativo!==false).map(t=>({codigo:String(t.codigo),nome:t.nome||t.codigo}));return L.length?L:[{codigo:'T1',nome:'1º turno'},{codigo:'T2',nome:'2º turno'},{codigo:'T3',nome:'3º turno'}]}
 /* equipamentos de um ponto: o vínculo gravado vale; sem vínculo, sugere pelo nome ou apelido do cadastro (marcado como "sugerido") */
@@ -58680,70 +58709,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "6679fbcf69247bfb7e34a2c6e0de6545502418b12ee6073d1a8a0788849cb45a",
-      "bytes": 2570843
+      "sha256": "7cf200f59cd00e044deb9be422831b1bcad08db48ed3eba475e46d63e285adc8",
+      "bytes": 2571325
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "ba5cc1b0564f5c0e8211ee8f5067075334505ce5ee1b6b2321147feb94c0ffb6",
-      "bytes": 1034752
+      "sha256": "ac1a83303f9bdf94ac3c049b73bf53fa977f1328a8997ec97309ea7d33d33bf8",
+      "bytes": 1037605
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "a1edb9f84e926ef0e2e44d6cd4ca74b5edb7b66be220f38316efcb7b32d0d656",
-      "bytes": 1648433
+      "sha256": "19525f2c7a5bac4637d73d59f30b2ae0a4759900e28271d17d42b7f65d66095b",
+      "bytes": 1649194
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "bd086bc8a08cc5f47900be7a4950d324f700b5be656d64c8c712a543a412516a",
-      "bytes": 970769
+      "sha256": "33457836592a7e53ff4a57de1e0e966a7de61a8710e255e537e3fd860bb2bf66",
+      "bytes": 971251
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "6174d3c65f5a0e0f0d088e82192aaef1b451213583ad92908516a356bb509246",
-      "bytes": 813554
+      "sha256": "32eeed585922a71fd7176390ee34bdef3caeca178596664b5ff104dc66662c83",
+      "bytes": 814484
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "e9da9225612550e58ab0b4acf3e945040bf0743ff61a9fd044670a5c3709e11e",
-      "bytes": 846250
+      "sha256": "c50ca1b891bbb6035ecd405a352ff985e25d304c599eeafb501fc3564d1af0cc",
+      "bytes": 846732
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.1",
-      "sha256": "05d0608d805a4fca6578edc7105c0fab6e6ecbed6d59adf7f8670d2679dd2b54",
-      "bytes": 1224839
+      "sha256": "b25b0db18cb569e51839835881858f83572ad1a623adcf5887a80ab5d5a76bb0",
+      "bytes": 1225321
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "4e28a99f3f6c3b7ded040e79b7e1e317f7780de5f17680489609b1779c736752",
-      "bytes": 693579
+      "sha256": "8733c20e4fdc84b14504c6ef45ebb476bf0fbab8ae1381d8f3c9e4eb133806bc",
+      "bytes": 694061
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "20eb8c8b6692c4bfa08f9b85ec16fc9d66333843b5ceb30b01000f35af425d60",
-      "bytes": 1465347
+      "sha256": "22f7c7690d718b5d83625c0b3c286e9bf00253e49ee22e082a53229e165b601b",
+      "bytes": 1466043
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cb329c99f9522806b6917913a4aba3f001b650de5176c9d4cc00291c0350b134",
+  "enginesSha256": "b038214c82fb408452998c22c2bdfb66db346a30275e8638dfc19dd34dc49d84",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59416,7 +59445,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.25";
+const VERSION = "3.2.26";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
