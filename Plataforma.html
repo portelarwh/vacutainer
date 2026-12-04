@@ -31574,7 +31574,7 @@ function rgInitDraft(date){
   ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),obs:'',exists:false};
 }
 // teórico do dia (registro; sem registro, usa a programação em tubos como estimativa)
-function teoDayEst(k){const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0}   /* null: sem perdas teóricas vigentes */
+function teoDayEst(k){return memo('teoDay|'+k,()=>{const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0})}   /* null: sem perdas teóricas vigentes */
 const nextDay=k=>isoDate(new Date(toDate(k).getTime()+DAY+3600e3));
 // barril na linha agora: saldo estimado = kg − consumo teórico desde que entrou na linha
 // barris na linha agora, com saldo estimado (consumo teórico dividido entre os barris em paralelo)
@@ -32118,7 +32118,9 @@ function prodCalc(date,rec){
     dev:teo>0&amp;&amp;baixKg?baixKg/teo-1:null};
 }
 // período: baixas do período, menos a parte do primeiro barril gasta antes, mais a parte do barril da linha gasta dentro
-function prodPeriod(a,b){
+/* Desempenho: baixas do período por índice de dia (como dbCtx) em vez de varrer todos os eventos por dia. Mesmo resultado. */
+function prodPeriod(a,b){if(RGX)return prodPeriod0(a,b);RGX=rgIndice();try{return prodPeriod0(a,b)}finally{RGX=null}}
+function prodPeriod0(a,b){
   const days=[];for(let k=a;k<=b;k=nextDay(k)){const r=rgRecord(k);const bx=rgBaixas(k);if(r||bx.length)days.push({k,r,c:prodCalc(k,r||{orders:[]})})}
   // a comparação vai até o último dia com registro de produção (baixas depois disso ainda não têm teórico)
   const recDays=days.filter(x=>x.r);const bEff=recDays.length?recDays[recDays.length-1].k:null;
@@ -58722,8 +58724,8 @@ body.vac-porta{overflow:hidden}
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "4be6f1e028dd794b63346f2c9838a273e5bd084b0760224037004f34f96277dc",
-      "bytes": 1648963
+      "sha256": "08769e2e89cc4b0914e73fbbe1330caf10bbf0a054b1c62c26afadf8d4278b28",
+      "bytes": 1649242
     },
     {
       "id": "paradas",
@@ -58771,7 +58773,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5d1dba809eaa93189821cd7e490ff5aa464cba4622a26525611505b6e7d7fff9",
+  "enginesSha256": "0ea3b6f33eaf28d2ba7bca110abb704fa5d9ca8a635fdded08b2c8b8ff8e9dec",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
