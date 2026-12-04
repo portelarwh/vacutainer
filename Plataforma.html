@@ -26581,6 +26581,8 @@ const msim=()=>moedaVer()==='USD'?'US$':'R$';   /* 1.8.36 · símbolo da moeda v
 const MET={pm:{get l(){return msim()+'/milhão'},f:v=>fmtR(v,2)},pq:{l:'desvio qtd',f:v=>fmtP(v)},d:{get l(){return msim()},f:v=>fmtR(v)},pp:{get l(){return 'efeito preço '+msim()+'/milhão'},f:v=>fmtR(v,2)}};
 function metricOf(a){/* a: {d,ep,qT,qR,tubes} */
  if(C.met==='pm')return a.tubes?a.d/a.tubes*1e6:null;if(C.met==='pp')return a.tubes?a.ep/a.tubes*1e6:null;if(C.met==='pq')return a.qT?(a.qR-a.qT)/a.qT:null;return a.d}
+/* 3.2.27 · listas longas: 100 linhas por vez, com "Mostrar mais"; a janela volta a 100 quando muda o filtro/escolha (assinatura) */
+const WLm={};const wlim=(k,sig,d=100)=>{let w=WLm[k];if(!w||w.s!==sig)w=WLm[k]={s:sig,n:d};return w.n};const wmais=(k,n=100)=>{if(WLm[k])WLm[k].n+=n};
 function compObs(){
  let rows=vigRows().filter(r=>!isDelivery(r));if(C.de)rows=rows.filter(r=>r.per>=C.de);if(C.ate)rows=rows.filter(r=>r.per<=C.ate);
  if(C.tipo)rows=rows.filter(r=>itemType(r)===C.tipo);if(C.cat)rows=rows.filter(r=>(r.cat||'')===C.cat);
@@ -26663,8 +26665,10 @@ function renderCompOrders(obs){
  list=[...list].sort((a,b)=>(metricOf(b)??-1e18)-(metricOf(a)??-1e18));
  const one=!!(C.tipo||(C.cell&amp;&amp;C.cell.t)||(C.by==='tipo'&amp;&amp;C.cell&amp;&amp;C.cell.k!=null));const qh=one?'<th class="n">Qtd teórica</th><th class="n">Qtd real</th>':'';
  $('#cOrdTit').innerHTML=`${tit} <span class="muted small">· ${list.length} · ordenado por ${M.l}</span> ${C.cell?'<button class="b sm" id="cClr">limpar escolha</button>':''}`;
+ const nOrd=wlim('cOrd',JSON.stringify([C.cell,C.tipo,C.cat,C.by,C.met,C.de,C.ate]));
  $('#cOrd').innerHTML=`<table><tr><th>Ordem</th><th>Mês</th><th>Data (OEE)</th><th>Catálogo</th><th>Descrição</th>${list.some(x=>x.tipo)?'<th>Tipo de item</th>':''}<th class="n">Tubos</th>${qh}<th class="n">Desvio qtd</th><th class="n">Desvio ${msim()}</th><th class="n">Efeito preço</th><th class="n">${M.l}</th></tr>
- ${list.slice(0,400).map(x=>`<tr class="click ${hl(x.lvl)}" data-o="${esc(x.ordem)}"><td>${esc(x.ordem)}</td><td>${fmtM(x.per)}</td><td>${fmtD(x.dt)}</td><td>${esc(x.cat||'')}</td><td class="small">${esc(x.prodDesc||'')}</td>${list.some(y=>y.tipo)?`<td>${esc(x.tipo)}</td>`:''}<td class="n">${fmtQ(x.tubes)}</td>${one?`<td class="n">${fmtQ(x.qT)}</td><td class="n">${fmtQ(x.qR)}</td>`:''}<td class="n">${x.qT?fmtP((x.qR-x.qT)/x.qT):'–'}</td><td class="n">${fmtR(x.d,2)}</td><td class="n">${fmtR(x.ep,2)}</td><td class="n"><b>${(v=>v==null?'–':M.f(v))(metricOf(x))}</b></td></tr>`).join('')}</table>`;
+ ${list.slice(0,nOrd).map(x=>`<tr class="click ${hl(x.lvl)}" data-o="${esc(x.ordem)}"><td>${esc(x.ordem)}</td><td>${fmtM(x.per)}</td><td>${fmtD(x.dt)}</td><td>${esc(x.cat||'')}</td><td class="small">${esc(x.prodDesc||'')}</td>${list.some(y=>y.tipo)?`<td>${esc(x.tipo)}</td>`:''}<td class="n">${fmtQ(x.tubes)}</td>${one?`<td class="n">${fmtQ(x.qT)}</td><td class="n">${fmtQ(x.qR)}</td>`:''}<td class="n">${x.qT?fmtP((x.qR-x.qT)/x.qT):'–'}</td><td class="n">${fmtR(x.d,2)}</td><td class="n">${fmtR(x.ep,2)}</td><td class="n"><b>${(v=>v==null?'–':M.f(v))(metricOf(x))}</b></td></tr>`).join('')}</table>${list.length>nOrd?`<p class="small" style="text-align:center"><button type="button" class="b" id="cOrdMais">Mostrar mais ${Math.min(100,list.length-nOrd)} (${list.length-nOrd} restantes de ${list.length})</button></p>`:''}`;
+ {const m=$('#cOrdMais');if(m)m.onclick=()=>{wmais('cOrd');renderCompOrders(obs)}}
  $$('#cOrd tr.click').forEach(tr=>tr.onclick=()=>openOrder(tr.dataset.o));const b=$('#cClr');if(b)b.onclick=()=>{C.cell=null;renderCompOrders(null)};
 }
 
@@ -26898,8 +26902,10 @@ async function undoImport(id){const i=B.imports.find(x=>x.id===id);const pers=(i
   for(const iid of restored){const y=b.imports.find(z=>z.id===iid);if(y&amp;&amp;y.status==='substituído por versão posterior')y.status='importado'}},`${i.arquivo}${mot?' · '+mot:''}`)}
 function renderAcoes(){
  WAc.talvez();const all=$('#acTodas').checked;const acs=WAc.todas().filter(a=>all||!DONE_AC.includes(a.status)).sort((a,b)=>(a.prazo||'9')<(b.prazo||'9')?-1:1);
+ const nAc=wlim('ac',String(all));
  $('#tblAcoes').innerHTML=`<table><tr><th>Ação</th><th>Ordem</th><th>Componente</th><th>Causa</th><th>Responsável</th><th>Abertura</th><th>Prazo</th><th class="n">Atraso</th><th>Status</th><th class="n">Econ. estimada</th></tr>
- ${acs.map(a=>{const late=acVencida(a)?Math.round((new Date(todayISO())-new Date(a.prazo))/864e5):0;return`<tr class="click" data-id="${a.id}"><td>${esc(a.desc)}</td><td>${a.ordem?`<a href="#" onclick="event.stopPropagation();openOrder(${jsArg(a.ordem)});return false">${esc(a.ordem)}</a>`:''}</td><td>${esc(a.comp||'')}</td><td>${esc(a.causa||'')}</td><td>${esc(a.resp||'')}</td><td>${fmtD(a.abertura)}</td><td>${fmtD(a.prazo)}</td><td class="n ${late?'bad':''}">${late?late+' d':''}</td><td>${esc(WAc.statusTxt(a))}</td><td class="n">${a.econ!=null?fmtR(a.econ):''}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Nenhuma ação.</td></tr>'}</table>`;
+ ${acs.slice(0,nAc).map(a=>{const late=acVencida(a)?Math.round((new Date(todayISO())-new Date(a.prazo))/864e5):0;return`<tr class="click" data-id="${a.id}"><td>${esc(a.desc)}</td><td>${a.ordem?`<a href="#" onclick="event.stopPropagation();openOrder(${jsArg(a.ordem)});return false">${esc(a.ordem)}</a>`:''}</td><td>${esc(a.comp||'')}</td><td>${esc(a.causa||'')}</td><td>${esc(a.resp||'')}</td><td>${fmtD(a.abertura)}</td><td>${fmtD(a.prazo)}</td><td class="n ${late?'bad':''}">${late?late+' d':''}</td><td>${esc(WAc.statusTxt(a))}</td><td class="n">${a.econ!=null?fmtR(a.econ):''}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Nenhuma ação.</td></tr>'}</table>${acs.length>nAc?`<p class="small" style="text-align:center"><button type="button" class="b" id="acMais">Mostrar mais ${Math.min(100,acs.length-nAc)} (${acs.length-nAc} restantes de ${acs.length})</button></p>`:''}`;
+ {const m=$('#acMais');if(m)m.onclick=()=>{wmais('ac');renderAcoes()}}
  $$('#tblAcoes tr.click').forEach(tr=>tr.onclick=()=>actionForm(tr.dataset.id));
 }
 function qualityIssues(){
@@ -29408,11 +29414,15 @@ function renderOp(){
   const build=(list,stage)=>{
     let html='';const byMat=new Map();
     list.forEach(l=>{if(!byMat.has(l.material))byMat.set(l.material,[]);byMat.get(l.material).push(l)});
+    const porLote=ui.group==='lote'&amp;&amp;stage!=='fin',key='op:'+stage,max=porLote?Infinity:limOf(key,50);let shown=0;
     for(const [m,ls] of byMat){
+      if(shown>=max)break;
       if(multi)html+=`<div class="matgrp">${esc(m)} · ${esc(ls[0].desc)}</div>`;
       const qs=l=>l._col==='line'?'line':(stage==='next'&amp;&amp;l._col==='queue')?'queue':stage;
-      html+=ui.group==='lote'&amp;&amp;stage!=='fin'?ls.filter(l=>l._col==='line').map(l=>drumCard(l,'line')).join('')+lotCards(ls.filter(l=>l._col!=='line'&amp;&amp;qs(l)===stage),stage)+lotCards(ls.filter(l=>qs(l)==='queue'),'queue'):ls.map(l=>drumCard(l,qs(l))).join('');
+      if(porLote)html+=ls.filter(l=>l._col==='line').map(l=>drumCard(l,'line')).join('')+lotCards(ls.filter(l=>l._col!=='line'&amp;&amp;qs(l)===stage),stage)+lotCards(ls.filter(l=>qs(l)==='queue'),'queue');
+      else{const parte=ls.slice(0,max-shown);html+=parte.map(l=>drumCard(l,qs(l))).join('');shown+=parte.length}
     }
+    if(!porLote&amp;&amp;list.length>shown)html+=`<div class="more"><button type="button" class="btn" data-mais="${key}" data-mais-n="50">Mostrar mais ${Math.min(50,list.length-shown)} (${list.length-shown} barris restantes de ${list.length})</button></div>`;
     return {html,n:list.length,kg:list.reduce((s,l)=>s+(l.qtyKg||0),0)};
   };
   const now=vis.filter(l=>l._col==='now').sort(sortPrio); // os barris da linha ficam na faixa do topo
@@ -30365,12 +30375,12 @@ function renderLotes(){
   if(ui.lotView==='lote'){
     const CB=capByBatch();h+=drumCapSummary(sinceDays(30),todayISO(),'últimos 30 dias');
     h+=`<div class="tw"><table><thead><tr>${th('pos','Pos.',1)}<th>Material</th>${th('batch','Lote')}${th('lps','LPs',1)}${th('kg','kg',1)}${th('exp','Validade')}${th('age','Idade máx.',1)}<th>Situação</th><th>Locais</th>${th('val',valLabel(),1)}<th class="n" title="Média dos barris deste lote já consumidos">Enchimento ${ib('enchimento')}</th><th class="n" title="Média dos barris deste lote já consumidos">Aproveitamento ${ib('aproveitamento')}</th></tr></thead><tbody>
-    ${rows.map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):nf0.format(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}
+    ${rows.slice(0,janela('lotes:lote',rows.length)).map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):nf0.format(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}${maisLinha('lotes:lote',rows.length,janela('lotes:lote',rows.length),12)}
     </tbody></table></div>`;
   }else{
     const list=act.slice().sort((a,b)=>(a._pos??9e9)-(b._pos??9e9)||sortPrio(a,b));
     h+=`<div class="tw"><table><thead><tr><th class="n">Pos.</th><th>Etapa</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Validade</th><th class="n">Idade</th><th>Created On</th><th>Zona</th><th>Local</th><th>Status</th><th>Restrito</th><th>Programado</th></tr></thead><tbody>
-    ${list.map(l=>`<tr><td class="n">${l._pos??'—'}</td><td><span class="pill ${l._col==='now'?'p-ok':l._col==='next'?'p-next':l._col==='blk'?'p-hold':l._col==='fin'?'p-done':'p-acc'}">${STAGE[l._col]}</span></td><td>${esc(l.batch)} ${isRemix(l)?'<span class="pill p-remix">REMIX</span>':''}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l._remain)}</td><td>${fmtD(l.expiry)} ${sevPill(l)}</td><td class="n">${l._age??'—'}</td><td>${fmtDT(l.createdOn)}</td><td>${esc(l.zone)}</td><td>${esc(l.location)}</td><td>${esc(l.status)}</td><td>${esc(l.restricted)}</td><td>${l._planDate?dayLabel(l._planDate):'—'}</td></tr>`).join('')}
+    ${list.slice(0,janela('lotes:lp',list.length)).map(l=>`<tr><td class="n">${l._pos??'—'}</td><td><span class="pill ${l._col==='now'?'p-ok':l._col==='next'?'p-next':l._col==='blk'?'p-hold':l._col==='fin'?'p-done':'p-acc'}">${STAGE[l._col]}</span></td><td>${esc(l.batch)} ${isRemix(l)?'<span class="pill p-remix">REMIX</span>':''}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l._remain)}</td><td>${fmtD(l.expiry)} ${sevPill(l)}</td><td class="n">${l._age??'—'}</td><td>${fmtDT(l.createdOn)}</td><td>${esc(l.zone)}</td><td>${esc(l.location)}</td><td>${esc(l.status)}</td><td>${esc(l.restricted)}</td><td>${l._planDate?dayLabel(l._planDate):'—'}</td></tr>`).join('')}${maisLinha('lotes:lp',list.length,janela('lotes:lp',list.length),13)}
     </tbody></table></div>`;
   }
   return h;
@@ -30399,6 +30409,7 @@ function evText0(e){
 
 /* ================= render ================= */
 function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
+  if(ui._limTab!==ui.tab){ui.lim={};ui._limTab=ui.tab}
   let refaz=!soAba||!mesmaSig(ASIG,aplicSig());
   if(refaz){try{if(GelCad.aplicar())DV++}catch(e){console.warn('GelCad',e)}}
   try{if(refaz&amp;&amp;GelProd.aplicar())DV++;GelProd.talvez();const tp=TABS.find(t=>t[0]==='prod');if(tp)tp[1]=GelProd.corte()?'Resumo do dia':'Registro de produção'}catch(e){console.warn('GelProd',e)}
@@ -32532,6 +32543,13 @@ const tabQ=()=>ui.tab==='op'?ui.q:(ui.qs[ui.tab]||'');
 const SEARCH_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 function tabSearch(){return `<div class="search inl">${SEARCH_ICON}<input type="text" id="q2" value="${esc(tabQ())}" placeholder="${ui.tab==='op'?'Buscar LP, lote, catálogo ou local':ui.tab==='aud'&amp;&amp;ui.round?'Buscar ou bipar LP · Enter = achei aqui':'Buscar nesta aba'}" aria-label="Buscar"></div><span class="tcount" id="qcount"></span>`}
 const dataRows=tb=>tb.tBodies[0]?[...tb.tBodies[0].rows].filter(r=>!(r.cells.length===1&amp;&amp;r.cells[0].colSpan>1)):[];
+/* 3.2.27 · desempenho: listas longas desenham só uma janela (100 linhas, ou 50 cards por coluna) com "Mostrar mais".
+   Busca e ordenação das tabelas agem sobre as linhas do DOM, por isso, com busca ou ordem ativa, a tabela é desenhada inteira (como antes).
+   Totais, filtros por dados e exportações não passam pelo DOM: seguem sobre o conjunto completo. */
+const limOf=(k,d)=>(ui.lim&amp;&amp;ui.lim[k])||d;
+const janelaOn=()=>!tabQ()&amp;&amp;!Object.keys(ui.tsort||{}).some(k=>k.startsWith(ui.tab+':'));
+const janela=(k,n,d=100)=>janelaOn()?Math.min(n,limOf(k,d)):n;
+const maisLinha=(k,total,shown,cols)=>total>shown?`<tr class="mais-row"><td colspan="${cols}" style="text-align:center"><button type="button" class="btn" data-mais="${k}" data-mais-n="100">Mostrar mais ${Math.min(100,total-shown)} (${total-shown} restantes de ${total})</button></td></tr>`:'';
 function enhanceTables(){
   [...document.querySelectorAll('#panel .tw > table')].forEach((tb,i)=>{
     const key=ui.tab+':'+i;const body=tb.tBodies[0];if(!body||!tb.tHead)return;
@@ -33940,9 +33958,10 @@ function makeSortable(box,onChange){if(!box)return;let drag=null;
 document.addEventListener('click',e=>{
   const v=e.target.closest('[data-tvgo],[data-tvexit],[data-tvpause]');
   if(v){if(v.dataset.tvexit!==undefined)exitTV();else if(v.dataset.tvpause!==undefined)tvTogglePause();else tvGo(+v.dataset.tvgo);return}
-  const t=e.target.closest('[data-tab],[data-baixa],[data-obs],[data-detail],[data-release],[data-cancel],[data-resolve],[data-lotfilter],[data-group],[data-sort],[data-lv],[data-act],[data-dayorders],[data-online],[data-unline],[data-planview],[data-rgday],[data-rgbx],[data-zres],[data-sapres],[data-regbx],[data-bxedit],[data-linedit],[data-lnres],[data-pcp],[data-pcpplan],[data-pcpplandel],[data-hmdel],[data-tvkind2],[data-drum],[data-hmeas],[data-pcpfreeze],[data-pcpbdel],[data-pcpoldb],[data-pcpfin],[data-pcpreopen],[data-alhide],[data-alshow],[data-audit],[data-audclose],[data-rok],[data-rnf],[data-roth],[data-rdiv],[data-rxrm],[data-roundpdf],[data-rdiscard]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-mais],[data-baixa],[data-obs],[data-detail],[data-release],[data-cancel],[data-resolve],[data-lotfilter],[data-group],[data-sort],[data-lv],[data-act],[data-dayorders],[data-online],[data-unline],[data-planview],[data-rgday],[data-rgbx],[data-zres],[data-sapres],[data-regbx],[data-bxedit],[data-linedit],[data-lnres],[data-pcp],[data-pcpplan],[data-pcpplandel],[data-hmdel],[data-tvkind2],[data-drum],[data-hmeas],[data-pcpfreeze],[data-pcpbdel],[data-pcpoldb],[data-pcpfin],[data-pcpreopen],[data-alhide],[data-alshow],[data-audit],[data-audclose],[data-rok],[data-rnf],[data-roth],[data-rdiv],[data-rxrm],[data-roundpdf],[data-rdiscard]');if(!t)return;
   const d=t.dataset;
-  if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render({aba:true});window.scrollTo({top:0})}
+  if(d.mais){ui.lim=ui.lim||{};ui.lim[d.mais]=limOf(d.mais,d.mais.startsWith('op:')?50:100)+(+d.maisN||100);render({aba:true})}
+  else if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render({aba:true});window.scrollTo({top:0})}
   else if(d.baixa)openBaixa(d.baixa);else if(d.obs)openObs(d.obs);else if(d.detail)openDetail(d.detail);
   else if(d.release)quickRelease(d.release);else if(d.cancel)openCancel(d.cancel);else if(d.resolve)openResolve(d.resolve);
   else if(d.lotfilter){ui.q=d.lotfilter;ui.group='lp';ui.tab='op';render()}
@@ -36248,12 +36267,13 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
-function ir(tab){App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 function nomeOS(o){return o&amp;&amp;(o.responsavel||o.responsavelId)?vacPessoa.nome(o.responsavelId,o.responsavel):''}
-const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.map(o=>osLinha(o,h)).join('')}</table></div>`:'<p class="small muted">Nenhuma OS.</p>';
+/* 3.2.27 · a lista desenha 100 OS por vez; filtros, ordem e contadores da faixa agem sobre o conjunto completo (a janela só corta o desenho) */
+const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.slice(0,App.limOS||100).map(o=>osLinha(o,h)).join('')}</table></div>${L.length>(App.limOS||100)?`<p class="small" style="text-align:center"><button type="button" class="b" data-mais="os">Mostrar mais ${Math.min(100,L.length-(App.limOS||100))} (${L.length-(App.limOS||100)} restantes de ${L.length})</button></p>`:''}`:'<p class="small muted">Nenhuma OS.</p>';
 
 /* 1.0.21 · EQP-01: ações abertas de Iniciativas ligadas ao equipamento (vínculo por código), do prazo mais curto ao mais longo; o título abre a ação */
 function acoesDoEq(e){const I=Ext.ini,hd=`<div class="row"><h3 class="ttl2">Ações</h3><span class="pill">Iniciativas / Ações</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div>`;
@@ -36568,6 +36588,7 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
   const l=$('.card.lista'),st=l?l.scrollTop:0;clearTimeout(App.eqT);requestAnimationFrame(()=>{App.eqT=setTimeout(()=>{render();const l2=$('.card.lista');if(l2)l2.scrollTop=st;eqMostraFicha()},0)})});const q=$('#eqQ');if(q)q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#eqQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};
  const b1=$('#eqOS');if(b1)b1.onclick=()=>formOS(null);const b2=$('#eqAn');if(b2)b2.onclick=()=>formAnom();const b3=$('#eqTag');if(b3)b3.onclick=()=>formTag();const b4=$('#tagNova');if(b4)b4.onclick=()=>formTag();const b5=$('#padNovo');if(b5)b5.onclick=()=>formPad();const b6=$('#osNova');if(b6)b6.onclick=()=>formOS(null);const b7=$('#osImpCel');if(b7)b7.onclick=()=>EqImp.abrir();   /* 1.0.22 · MAN-01 */
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
+ $$('[data-mais="os"]').forEach(x=>x.onclick=()=>{App.limOS=(App.limOS||100)+100;render()});
  {const sp=$('#sqPer');if(sp)sp.onchange=()=>{App.sp=sp.value;render()}}
  $$('[data-eqficha]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eqficha;ir('equip')});
  $$('[data-cam]').forEach(x=>x.onclick=()=>{App.cam=x.dataset.cam;try{localStorage.setItem('equip.cam',App.cam)}catch(e){}render()});

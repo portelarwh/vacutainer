@@ -16,10 +16,13 @@ const mod = process.env.MOD || 'gel', tabs = (process.argv[2] || '').split(',').
     await cdp.send('Profiler.start');
     const s = Date.now(); await p.click(`.module-tabs button[data-tab-id="${t}"]`); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); const ms = Date.now() - s;
     const { profile } = await cdp.send('Profiler.stop');
-    const self = new Map(), byId = new Map(profile.nodes.map(n => [n.id, n])), dt = profile.timeDeltas;
-    profile.samples.forEach((id, i) => { const n = byId.get(id); const k = n.callFrame.functionName + ':' + n.callFrame.lineNumber; self.set(k, (self.get(k) || 0) + (dt[i] || 0)); });
+    const self = new Map(), incl = new Map(), byId = new Map(profile.nodes.map(n => [n.id, n])), dt = profile.timeDeltas, par = new Map();
+    profile.nodes.forEach(n => (n.children || []).forEach(c => par.set(c, n.id)));
+    const nm = n => n.callFrame.functionName + ':' + n.callFrame.lineNumber;
+    profile.samples.forEach((id, i) => { const k = nm(byId.get(id)), t = dt[i] || 0; self.set(k, (self.get(k) || 0) + t); const seen = new Set(); for (let x = id; x != null; x = par.get(x)) { const kk = nm(byId.get(x)); if (!seen.has(kk)) { seen.add(kk); incl.set(kk, (incl.get(kk) || 0) + t); } } });
     console.log('\n== ' + mod + '/' + t, ms + 'ms');
-    [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).forEach(([k, v]) => console.log((v / 1000).toFixed(0).padStart(6) + 'ms', k));
+    [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).forEach(([k, v]) => console.log((v / 1000).toFixed(0).padStart(6) + 'ms próprio', k));
+    if (process.env.INCL) [...incl.entries()].filter(([k]) => !/^\((root|program|idle)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, +process.env.INCL).forEach(([k, v]) => console.log((v / 1000).toFixed(0).padStart(6) + 'ms inclusivo', k));
   }
   await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
