@@ -27043,7 +27043,7 @@ function enterTest(){
 
 function exitTest(){if(ST.mode!=='teste')return;document.body.classList.remove('teste');history.replaceState(null,'',location.pathname+location.search);location.reload()}
 /* ===================== NAVEGAÇÃO / RENDER ===================== */
-function showTab(t){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));localStorage.setItem('perdas.tab',t);renderTab(t)}
+function showTab(t,sem){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));localStorage.setItem('perdas.tab',t);if(!sem)renderTab(t)}
 function curTab(){return($('#nav button.on')||{}).dataset?.t||'painel'}
 function renderTab(t){({painel:renderPainel,comp:renderComp,relatorios:renderRelatorios,historico:renderHistorico,acoes:renderAcoes,qualidade:renderQualidade,fechamento:renderFechamento,config:renderConfig,importar:()=>{if(!$('#impPer').value)$('#impPer').value=addM(curM(),todayISO().slice(8)<'10'?-1:0)}}[t]||(()=>{}))()}
 function renderMeta(){
@@ -27181,7 +27181,12 @@ function kkbcPedRender(){const sec=$('#t-importar');if(!sec)return;let el=$('#kk
  try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p){ST.pending=!!p.p;ST.pendFrom=p.from||0}}catch(e){console.warn(e)}
  try{const h=await IDB.get('dir');if(h){if(!(await connectDir(h)))ST.handleWaiting=true}}catch(e){console.warn(e);ST.handleWaiting=true}
  }
- const t=localStorage.getItem('perdas.tab');showTab(t&amp;&amp;$('#t-'+t)?t:'painel');renderAll();renderEntrada();
+ /* 3.2.27 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
+    antes a aba era desenhada duas vezes (showTab e renderAll). Sem pintura (aba em segundo plano), um limite de 120 ms libera o desenho. */
+ const t=localStorage.getItem('perdas.tab');showTab(t&amp;&amp;$('#t-'+t)?t:'painel',true);
+ const carr=document.createElement('div');carr.id='wCarr';carr.className='muted';carr.style.cssText='padding:12px';carr.textContent='Carregando…';{const al=$('.tab.on');if(al)al.prepend(carr)}
+ await new Promise(r=>{let d=0;const go=()=>{if(!d){d=1;setTimeout(r,0)}};requestAnimationFrame(go);setTimeout(go,120)});
+ try{renderAll();renderEntrada()}finally{carr.remove()}
  const m=location.hash.match(/ordem=([^&amp;]+)/);if(m)openOrder(decodeURIComponent(m[1]));
  const a=location.hash.match(/aba=(\w+)/);if(a&amp;&amp;$('#t-'+a[1]))showTab(a[1]);kkbcPedLer();
  if(location.hash==='#tv')startTV();
@@ -61400,11 +61405,13 @@ function demoSources() {
   }
   return { sources: ["portal", "oee", "perdas", "gel", "paradas", "equip", "inic"].map((id) => sourceFrom(id, bases[id])), cad: bases.cad };
 }
-function moveScenario(value) {
-  if (Array.isArray(value)) return value.map(moveScenario);
-  if (value &amp;&amp; typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [moveScenario(k), moveScenario(v)]));
+function moveScenario(value, ctx) {
+  /* 3.2.27 · desempenho: o dia de hoje e o deslocamento em dias são calculados uma vez por chamada (antes, a cada texto do cenário inteiro) */
+  if (!ctx) { const ref0 = scenario.referencia, h0 = today(); ctx = { ref: ref0, h: h0, days: Math.round((Date.parse(h0 + "T12:00:00Z") - Date.parse(ref0 + "T12:00:00Z")) / 864e5) }; }
+  if (Array.isArray(value)) return value.map((v) => moveScenario(v, ctx));
+  if (value &amp;&amp; typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [moveScenario(k, ctx), moveScenario(v, ctx)]));
   if (typeof value !== "string") return value;
-  const ref = scenario.referencia, h = today(), days = Math.round((Date.parse(h + "T12:00:00Z") - Date.parse(ref + "T12:00:00Z")) / 864e5);
+  const ref = ctx.ref, h = ctx.h, days = ctx.days;
   if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) return new Date(Date.parse(value.slice(0, 10) + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10) + value.slice(10);
   if (/^\d{4}-\d{2}$/.test(value)) {
     const n = (+h.slice(0, 4) - +ref.slice(0, 4)) * 12 + (+h.slice(5, 7) - +ref.slice(5, 7));
