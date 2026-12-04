@@ -35,7 +35,7 @@ Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou co
 - Abrir o dia, abrir o turno, lançar a produção hora a hora (ou pelo total do turno).
 - Lançar uma parada com código e comentário; lançar scrap; marcar "Turno sem produção"; informar hora extra.
 - Mostrar o OEE do turno aparecendo na hora, com D · P · Q e o semáforo.
-- Se houver, mostre o app de celular **Meu Turno** (pasta CELULAR).
+- Se houver, mostre o app de celular **Meu Turno** (pasta CELULAR). Ele é independente da plataforma: os dados ficam no celular e saem por WhatsApp ou PDF, sem ligação com as bases. O lançamento oficial continua na plataforma.
 - Mensagem ao operador: "o que você lança aqui é o que aparece na reunião de amanhã". Peça a um operador que lance ao vivo.
 
 **4. Demo 2: da perda à causa (20)**
@@ -91,3 +91,8 @@ Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou co
 - Escopo ainda em construção: o módulo Projetos. Não prometa data.
 - Tags automáticas das máquinas dependem de importação e do mapa de tags; trate como evolução, a menos que já esteja homologado.
 - Pergunta sobre período de transição e comparação com o modelo antigo: leve uma proposta de dias em paralelo.
+
+## Materiais de apoio (pasta docs/reuniao-oee)
+- `slides-reuniao-oee.pptx`: 20 slides com imagens reais da plataforma (dados fictícios) e notas do apresentador.
+- `apresentacao-interativa.html`: apresentação interativa; abra no navegador. Clique nos retângulos laranja para ver o que cada área faz. Roteiro da reunião mais perfis: completa, OEE, Waste, Gel, manutenção, operação, gestão e relatórios.
+- `folha-de-apoio.pdf`: uma página A4 para entregar aos participantes.
