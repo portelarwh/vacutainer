@@ -1,0 +1,5077 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "vacutainer-plataforma",
+    "languages": [
+      "csv",
+      "html",
+      "javascript",
+      "json",
+      "markdown",
+      "python",
+      "yaml"
+    ],
+    "frameworks": [
+      "React",
+      "Zod",
+      "Playwright",
+      "ESLint",
+      "GitHub Actions"
+    ],
+    "description": "Plataforma industrial (MES/OEE) da linha de Vacutainer, entregue como um único arquivo Plataforma.html editável que reúne Produção/OEE, Portal, Waste, Gel, Paradas, Equipamentos, Iniciativas, Linha 360° e Projetos, com apps de celular independentes na pasta CELULAR.",
+    "analyzedAt": "2026-12-04T23:44:27.314Z",
+    "gitCommitHash": "728d039539a5cde42272da61c6c62598e110b6cd"
+  },
+  "nodes": [
+    {
+      "id": "file:scripts/bloco.mjs",
+      "type": "file",
+      "name": "bloco.mjs",
+      "filePath": "scripts/bloco.mjs",
+      "summary": "Editor genérico de um bloco nomeado (data-vac-source) dentro de Plataforma.html: sem novo conteúdo imprime o bloco; com arquivo de entrada substitui o bloco, atualiza os metadados e grava o HTML de forma atômica.",
+      "tags": [
+        "script",
+        "cli",
+        "editor-de-bloco",
+        "arquivo-unico",
+        "build-system"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Módulo ES que usa gravação via arquivo temporário e rename para manter o HTML canônico íntegro."
+    },
+    {
+      "id": "file:scripts/celular-site.mjs",
+      "type": "file",
+      "name": "celular-site.mjs",
+      "filePath": "scripts/celular-site.mjs",
+      "summary": "Gera a página pública do app da linha no celular (index.html, manifesto, service worker, ícone e versao.json) a partir dos blocos do HTML único, sem cadastro embutido e com configuração CFG0 neutra, para publicar no GitHub Pages.",
+      "tags": [
+        "script",
+        "pwa",
+        "service-worker",
+        "celular",
+        "deployment"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Mistura ES modules com createRequire para carregar html.cjs; gera o service worker como template string."
+    },
+    {
+      "id": "file:scripts/check-setup.mjs",
+      "type": "file",
+      "name": "check-setup.mjs",
+      "filePath": "scripts/check-setup.mjs",
+      "summary": "Verifica a configuração de marca e documentação: dez cores BD contra as diretrizes, ausência de fonte/folha remota, documentos obrigatórios, árvore antiga removida e links Markdown locais válidos.",
+      "tags": [
+        "script",
+        "validacao",
+        "marca",
+        "documentacao",
+        "verificacao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/html.cjs",
+      "type": "file",
+      "name": "html.cjs",
+      "filePath": "scripts/html.cjs",
+      "summary": "Infraestrutura central de verificação: analisa os blocos textarea data-vac-source de Plataforma.html, monta fontes com referências @@vac:@@, expõe motores, manifesto, bibliotecas e modelos, e materializa módulos de teste.",
+      "tags": [
+        "utility",
+        "infraestrutura",
+        "parser",
+        "arquivo-unico",
+        "build-system"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "CommonJS que usa vm e Module._compile para carregar código incorporado no HTML; consumido por módulos ES via importação padrão."
+    },
+    {
+      "id": "file:scripts/preparar-testes.mjs",
+      "type": "file",
+      "name": "preparar-testes.mjs",
+      "filePath": "scripts/preparar-testes.mjs",
+      "summary": "Extrai os módulos de teste (modulo, recurso, vendor) do HTML único para a pasta .test-cache, sem criar arquivos operacionais.",
+      "tags": [
+        "script",
+        "testes",
+        "preparacao",
+        "cli"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/reprodutibilidade.mjs",
+      "type": "file",
+      "name": "reprodutibilidade.mjs",
+      "filePath": "scripts/reprodutibilidade.mjs",
+      "summary": "Executa checkSetup e verify duas vezes e confere que o HTML canônico não foi modificado e que os SHA-256 coincidem, garantindo verificação reprodutível.",
+      "tags": [
+        "script",
+        "testes",
+        "reprodutibilidade",
+        "verificacao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/servir.mjs",
+      "type": "file",
+      "name": "servir.mjs",
+      "filePath": "scripts/servir.mjs",
+      "summary": "Servidor HTTP mínimo apenas para desenvolvimento, que serve Plataforma.html em 127.0.0.1:5173; o produto real abre direto pelo arquivo.",
+      "tags": [
+        "script",
+        "servidor-dev",
+        "entry-point",
+        "cli"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/testar-plataforma.mjs",
+      "type": "file",
+      "name": "testar-plataforma.mjs",
+      "filePath": "scripts/testar-plataforma.mjs",
+      "summary": "Orquestrador dos testes da plataforma: prepara os módulos, roda os testes unitários com node --test e, sem --unit, executa as suítes de integração .cjs e os testes tlogin, tpermissoes e tsqdcp_layout.",
+      "tags": [
+        "script",
+        "testes",
+        "orquestracao",
+        "entry-point",
+        "ci"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Lista longa de suítes embutida em arrays; usa execFileSync com stdio herdado."
+    },
+    {
+      "id": "file:scripts/verificar.mjs",
+      "type": "file",
+      "name": "verificar.mjs",
+      "filePath": "scripts/verificar.mjs",
+      "summary": "Verifica o HTML único (motores registrados, versões, recursos externos, sintaxe e hashes) e pode atualizar o manifesto dados/manifesto; exporta metadata, checkResources, verify e updateMetadata.",
+      "tags": [
+        "script",
+        "verificacao",
+        "metadados",
+        "hash",
+        "build-system"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/html.cjs:parse",
+      "type": "function",
+      "name": "parse",
+      "filePath": "scripts/html.cjs",
+      "lineRange": [
+        17,
+        28
+      ],
+      "summary": "Extrai os blocos textarea data-vac-source do HTML, valida duplicidade, quebra inicial e codificação, e devolve um Map id-para-texto.",
+      "tags": [
+        "parser",
+        "validacao",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/html.cjs:registry",
+      "type": "function",
+      "name": "registry",
+      "filePath": "scripts/html.cjs",
+      "lineRange": [
+        45,
+        52
+      ],
+      "summary": "Lê e valida o registro literal de módulos (modulo/core/modules) avaliando-o em contexto vm isolado, com cache por aplicativo.",
+      "tags": [
+        "registro",
+        "vm",
+        "validacao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/html.cjs:library",
+      "type": "function",
+      "name": "library",
+      "filePath": "scripts/html.cjs",
+      "lineRange": [
+        55,
+        60
+      ],
+      "summary": "Carrega uma biblioteca incorporada (biblioteca/<nome>) compilando seu código como módulo Node.",
+      "tags": [
+        "biblioteca",
+        "vm",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/html.cjs:model",
+      "type": "function",
+      "name": "model",
+      "filePath": "scripts/html.cjs",
+      "lineRange": [
+        61,
+        66
+      ],
+      "summary": "Extrai e avalia em vm o modelo SQDCPModelo do motor OEE para uso em testes.",
+      "tags": [
+        "modelo",
+        "vm",
+        "sqdcp"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/html.cjs:materialize",
+      "type": "function",
+      "name": "materialize",
+      "filePath": "scripts/html.cjs",
+      "lineRange": [
+        67,
+        75
+      ],
+      "summary": "Grava como arquivos .mjs os blocos modulo, recurso e vendor, reescrevendo os imports vac: para URLs de arquivo, para os testes.",
+      "tags": [
+        "testes",
+        "materializacao",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/check-setup.mjs:validateBrand",
+      "type": "function",
+      "name": "validateBrand",
+      "filePath": "scripts/check-setup.mjs",
+      "lineRange": [
+        6,
+        12
+      ],
+      "summary": "Confere as dez cores BD das diretrizes contra os tokens CSS e rejeita @import, @font-face ou URLs remotas.",
+      "tags": [
+        "validacao",
+        "marca",
+        "css"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/check-setup.mjs:contrast",
+      "type": "function",
+      "name": "contrast",
+      "filePath": "scripts/check-setup.mjs",
+      "lineRange": [
+        13,
+        16
+      ],
+      "summary": "Calcula a razão de contraste WCAG entre duas cores hexadecimais RGB.",
+      "tags": [
+        "utility",
+        "acessibilidade",
+        "cor"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/check-setup.mjs:checkSetup",
+      "type": "function",
+      "name": "checkSetup",
+      "filePath": "scripts/check-setup.mjs",
+      "lineRange": [
+        17,
+        26
+      ],
+      "summary": "Valida documentos obrigatórios, marca, ausência de árvore antiga e links Markdown locais; devolve contagem de cores e documentos.",
+      "tags": [
+        "verificacao",
+        "documentacao",
+        "validacao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/verificar.mjs:metadata",
+      "type": "function",
+      "name": "metadata",
+      "filePath": "scripts/verificar.mjs",
+      "lineRange": [
+        9,
+        23
+      ],
+      "summary": "Monta o manifesto com versão, SHA-256 e tamanho de cada motor registrado e o hash agregado dos motores e bibliotecas.",
+      "tags": [
+        "manifesto",
+        "hash",
+        "metadados"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/verificar.mjs:checkResources",
+      "type": "function",
+      "name": "checkResources",
+      "filePath": "scripts/verificar.mjs",
+      "lineRange": [
+        24,
+        29
+      ],
+      "summary": "Rejeita scripts externos, folhas de estilo remotas e @import de URLs http no texto verificado.",
+      "tags": [
+        "validacao",
+        "seguranca",
+        "recursos"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/verificar.mjs:verify",
+      "type": "function",
+      "name": "verify",
+      "filePath": "scripts/verificar.mjs",
+      "lineRange": [
+        30,
+        52
+      ],
+      "summary": "Verifica o HTML canônico por inteiro (motores, versões, recursos externos, sintaxe e manifesto) e devolve módulos, blocos e SHA-256.",
+      "tags": [
+        "verificacao",
+        "integridade",
+        "hash"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/verificar.mjs:updateMetadata",
+      "type": "function",
+      "name": "updateMetadata",
+      "filePath": "scripts/verificar.mjs",
+      "lineRange": [
+        53,
+        58
+      ],
+      "summary": "Regrava o bloco dados/manifesto com os metadados calculados e verifica o HTML resultante.",
+      "tags": [
+        "manifesto",
+        "atualizacao",
+        "metadados"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/a01.cjs",
+      "type": "file",
+      "name": "a01.cjs",
+      "filePath": "scripts/auditoria/comum/a01.cjs",
+      "summary": "Script de auditoria que abre a Produção em modo demonstração e mede como valores de produção boa nulos ou zerados nos intervalos afetam Engine.computeDay, Exports.build e Engine.periodResult, imprimindo os resultados em JSON.",
+      "tags": [
+        "auditoria",
+        "script-de-teste",
+        "oee",
+        "playwright",
+        "diagnostico"
+      ],
+      "complexity": "simple",
+      "languageNotes": "CommonJS; o corpo roda dentro do navegador via frame.evaluate, usando globais da plataforma (db, Engine, Exports)."
+    },
+    {
+      "id": "file:scripts/auditoria/comum/f01b.cjs",
+      "type": "file",
+      "name": "f01b.cjs",
+      "filePath": "scripts/auditoria/comum/f01b.cjs",
+      "summary": "Script de auditoria que testa a exportação XLSX do módulo Relatórios (tabelas por hora): ajusta produção e código de catálogo, captura o arquivo gerado e imprime os formatos de célula das colunas D-F. Tenta as abas reports, relatorios e rel até encontrar uma válida.",
+      "tags": [
+        "auditoria",
+        "script-de-teste",
+        "relatorios",
+        "exportacao-xlsx",
+        "playwright"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Intercepta a função global download() dentro da página para capturar o Blob e lê-o com SheetJS."
+    },
+    {
+      "id": "file:scripts/auditoria/comum/f03.cjs",
+      "type": "file",
+      "name": "f03.cjs",
+      "filePath": "scripts/auditoria/comum/f03.cjs",
+      "summary": "Script de auditoria que conta linhas de paradas por família de equipamento no relatório Paradas de novembro de 2026, comparando o filtro de família com o evento bruto de Engine.eventsIn.",
+      "tags": [
+        "auditoria",
+        "script-de-teste",
+        "paradas",
+        "relatorios",
+        "diagnostico"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/h.cjs",
+      "type": "file",
+      "name": "h.cjs",
+      "filePath": "scripts/auditoria/comum/h.cjs",
+      "summary": "Harness compartilhado das auditorias: sobe um servidor HTTP local que serve Plataforma.html, abre a Produção em modo demonstração com Playwright/Chromium (relógio fixo em 2026-11-19) e entrega o frame do módulo à função de auditoria.",
+      "tags": [
+        "harness",
+        "playwright",
+        "auditoria",
+        "utilitario",
+        "modo-demonstracao"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Exporta uma única função assíncrona via module.exports; o relógio e o fuso UTC são fixados para tornar as medições reprodutíveis."
+    },
+    {
+      "id": "file:scripts/auditoria/comum/p1.cjs",
+      "type": "file",
+      "name": "p1.cjs",
+      "filePath": "scripts/auditoria/comum/p1.cjs",
+      "summary": "Script de auditoria com três verificações: valores não finitos em Engine.computeDayRaw com Number.MAX_VALUE (A04), efeito do filtro de turno em Lotes do relatório (F04) e desempenho de Engine.periodResult para 30, 365 e 730 dias (G03).",
+      "tags": [
+        "auditoria",
+        "script-de-teste",
+        "desempenho",
+        "oee",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/p2.cjs",
+      "type": "file",
+      "name": "p2.cjs",
+      "filePath": "scripts/auditoria/comum/p2.cjs",
+      "summary": "Script de auditoria que extrai do relatório Lotes (novembro de 2026) o trecho tabular sem filtro e com os turnos sh_t1 e sh_t3, para inspecionar visualmente o efeito do filtro de turno.",
+      "tags": [
+        "auditoria",
+        "script-de-teste",
+        "relatorios",
+        "lotes",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "function",
+      "name": "abrir",
+      "filePath": "scripts/auditoria/comum/h.cjs",
+      "lineRange": [
+        3,
+        14
+      ],
+      "summary": "Abre a Produção em modo demonstração a partir de um worktree: serve Plataforma.html em HTTP local, inicia Chromium, fixa o relógio, aguarda o iframe do módulo ficar pronto e executa o callback com o frame, a página e os erros de página; fecha tudo ao final.",
+      "tags": [
+        "harness",
+        "playwright",
+        "utilitario",
+        "async"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/b01.cjs",
+      "type": "file",
+      "name": "b01.cjs",
+      "filePath": "scripts/auditoria/comum/b01.cjs",
+      "summary": "Script de auditoria que verifica no módulo Gestão de Gel a releitura antes da gravação: simula outra estação gravando rev 8 em fifo-base.json e uma leitura transitória negada, e confere se a alteração externa e a local sobrevivem.",
+      "tags": [
+        "auditoria",
+        "teste-e2e",
+        "gel",
+        "concorrencia",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/b02.cjs",
+      "type": "file",
+      "name": "b02.cjs",
+      "filePath": "scripts/auditoria/comum/b02.cjs",
+      "summary": "Script de auditoria que grava em portal-base.json uma schemaVersion 99 com campo desconhecido e confere se a sincronização da Administração preserva a base de versão mais nova, sem apagar o campo nem sobrescrever o arquivo.",
+      "tags": [
+        "auditoria",
+        "teste-e2e",
+        "administracao",
+        "schema-version",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/b03.cjs",
+      "type": "file",
+      "name": "b03.cjs",
+      "filePath": "scripts/auditoria/comum/b03.cjs",
+      "summary": "Script de auditoria que injeta uma escrita externa em perdas-base.json durante a releitura do módulo Waste e confere se o commit local preserva tanto a alteração externa quanto a local.",
+      "tags": [
+        "auditoria",
+        "teste-e2e",
+        "waste",
+        "concorrencia",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/b04.cjs",
+      "type": "file",
+      "name": "b04.cjs",
+      "filePath": "scripts/auditoria/comum/b04.cjs",
+      "summary": "Script de auditoria que tenta restaurar no módulo Paradas um backup sem schemaVersion (base de versão anterior) e confere se a restauração é recusada, mantendo base e fila intactas, conforme o contrato de base limpa.",
+      "tags": [
+        "auditoria",
+        "teste-e2e",
+        "paradas",
+        "base-limpa",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/c01.cjs",
+      "type": "file",
+      "name": "c01.cjs",
+      "filePath": "scripts/auditoria/comum/c01.cjs",
+      "summary": "Script de auditoria que faz um commit de teste nos módulos Waste e Administração e imprime as chaves do último registro de audit, para verificar o formato da trilha de auditoria.",
+      "tags": [
+        "auditoria",
+        "teste-e2e",
+        "trilha-de-auditoria",
+        "waste",
+        "playwright"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "file",
+      "name": "h2.cjs",
+      "filePath": "scripts/auditoria/comum/h2.cjs",
+      "summary": "Harness 2 das auditorias: sobe um servidor HTTP local com Plataforma.html, carrega bases fictícias em uma pasta OPFS, conecta a pasta, simula sessão e abre um módulo em iframe via Playwright, exportando a função abrir.",
+      "tags": [
+        "harness",
+        "playwright",
+        "opfs",
+        "fixture",
+        "utilitario"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "CommonJS que exporta uma única função assíncrona (module.exports = async function abrir); injeta código no navegador via page.evaluate para montar a pasta OPFS e substituir showDirectoryPicker."
+    },
+    {
+      "id": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "function",
+      "name": "abrir",
+      "filePath": "scripts/auditoria/comum/h2.cjs",
+      "lineRange": [
+        4,
+        22
+      ],
+      "summary": "Abre a plataforma em Chromium com pasta fictícia em OPFS preenchida com as bases das fixtures, conecta, define a sessão e navega até o módulo pedido, executando o callback no iframe do módulo e fechando navegador e servidor ao final.",
+      "tags": [
+        "harness",
+        "playwright",
+        "exportada",
+        "fixture"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:eslint-rules/core-rules.cjs",
+      "type": "file",
+      "name": "core-rules.cjs",
+      "filePath": "eslint-rules/core-rules.cjs",
+      "summary": "Define as três regras ESLint customizadas do projeto (max-lines, no-direct-console, no-direct-data-access), usando os auxiliares de utils.cjs para decidir quais arquivos checar.",
+      "tags": [
+        "eslint",
+        "regras-de-qualidade",
+        "lint",
+        "ast",
+        "quality-gate"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Regras no formato ESLint 9 (meta + create) em CommonJS; visitam nós AST como Program, MemberExpression e ImportDeclaration."
+    },
+    {
+      "id": "file:eslint-rules/index.cjs",
+      "type": "file",
+      "name": "index.cjs",
+      "filePath": "eslint-rules/index.cjs",
+      "summary": "Agrega as regras de core-rules.cjs em um plugin ESLint local (namespace quality) exposto como rules.",
+      "tags": [
+        "entry-point",
+        "barrel",
+        "eslint",
+        "plugin"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Plugin ESLint em CommonJS com module.exports.rules."
+    },
+    {
+      "id": "file:eslint-rules/utils.cjs",
+      "type": "file",
+      "name": "utils.cjs",
+      "filePath": "eslint-rules/utils.cjs",
+      "summary": "Utilitários compartilhados pelas regras: normalização de caminho, detecção de arquivos de teste, arquivos-fonte checáveis e baseline ignorado, além de constantes como os métodos de console proibidos.",
+      "tags": [
+        "utility",
+        "eslint",
+        "file-path",
+        "helpers"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:eslint.config.mjs",
+      "type": "file",
+      "name": "eslint.config.mjs",
+      "filePath": "eslint.config.mjs",
+      "summary": "Configuração flat do ESLint 9: aplica regras recomendadas e as regras quality/* a scripts/, testes/ e eslint-rules/, define globais, overrides para testes Playwright e ignora Plataforma.html.",
+      "tags": [
+        "configuration",
+        "eslint",
+        "lint",
+        "build-system",
+        "quality-gate"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Flat config com defineConfig/globalIgnores; sourceType commonjs por padrão e module apenas para .mjs."
+    },
+    {
+      "id": "function:eslint-rules/core-rules.cjs:importsGuardedBinding",
+      "type": "function",
+      "name": "importsGuardedBinding",
+      "filePath": "eslint-rules/core-rules.cjs",
+      "lineRange": [
+        16,
+        30
+      ],
+      "summary": "Verifica se uma ImportDeclaration importa um binding protegido (default, namespace ou nomeado) de um módulo vigiado.",
+      "tags": [
+        "ast",
+        "validation",
+        "eslint",
+        "helper"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:eslint-rules/utils.cjs:fileName",
+      "type": "function",
+      "name": "fileName",
+      "filePath": "eslint-rules/utils.cjs",
+      "lineRange": [
+        56,
+        58
+      ],
+      "summary": "Obtém o nome do arquivo do contexto ESLint (context.filename ou getFilename) já normalizado para barras.",
+      "tags": [
+        "utility",
+        "eslint",
+        "file-path"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:eslint-rules/utils.cjs:isTestFile",
+      "type": "function",
+      "name": "isTestFile",
+      "filePath": "eslint-rules/utils.cjs",
+      "lineRange": [
+        60,
+        64
+      ],
+      "summary": "Indica por expressão regular se o caminho é de teste, mock ou fixture.",
+      "tags": [
+        "utility",
+        "test-detection",
+        "eslint"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:eslint-rules/utils.cjs:isCheckableSourceFile",
+      "type": "function",
+      "name": "isCheckableSourceFile",
+      "filePath": "eslint-rules/utils.cjs",
+      "lineRange": [
+        66,
+        74
+      ],
+      "summary": "Decide se o arquivo é fonte JS/TS escrito à mão, excluindo diretórios ignorados, testes e arquivos de configuração/stories.",
+      "tags": [
+        "utility",
+        "validation",
+        "eslint"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:eslint-rules/utils.cjs:isBaselineIgnored",
+      "type": "function",
+      "name": "isBaselineIgnored",
+      "filePath": "eslint-rules/utils.cjs",
+      "lineRange": [
+        79,
+        83
+      ],
+      "summary": "Informa se o arquivo consta na lista baseline de isenções de uma regra.",
+      "tags": [
+        "utility",
+        "baseline",
+        "eslint"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/base.cjs",
+      "type": "file",
+      "name": "base.cjs",
+      "filePath": "scripts/auditoria/base.cjs",
+      "summary": "Auxiliar de auditoria que sobe um servidor HTTP local servindo o Plataforma.html, abre o Chromium via Playwright com relógio fixo em 2026-11-09 e o modo demo, aguarda o iframe do módulo Produção ficar pronto e entrega o frame à função de auditoria recebida.",
+      "tags": [
+        "auditoria",
+        "playwright",
+        "utilitário",
+        "teste-e2e"
+      ],
+      "complexity": "simple",
+      "languageNotes": "CommonJS que expõe abrir(fn); usa caminhos absolutos de /home/user/vacutainer e garante o fechamento do navegador e do servidor em finally."
+    },
+    {
+      "id": "file:scripts/auditoria/casos.cjs",
+      "type": "file",
+      "name": "casos.cjs",
+      "filePath": "scripts/auditoria/casos.cjs",
+      "summary": "Script de auditoria que roda no frame da Produção casos extremos de paradas e turnos (parada de 24h, maior que o turno, fora do turno, duplicada, turno 06:00-06:00, produção x1000) e imprime D, P, Q, OEE e mensagens do Engine para cada cenário.",
+      "tags": [
+        "auditoria",
+        "oee",
+        "casos-limite",
+        "script"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/export.cjs",
+      "type": "file",
+      "name": "export.cjs",
+      "filePath": "scripts/auditoria/export.cjs",
+      "summary": "Script de auditoria que confere a consistência entre as tabelas do Exporter (Resumo, Turnos, Hora a hora, Paradas) e o resultado do Engine.periodResult, comparando somas de produção boa, minutos de parada, descontos, OEE e meta.",
+      "tags": [
+        "auditoria",
+        "exportação",
+        "oee",
+        "consistência"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/auditoria/fuzz.cjs",
+      "type": "file",
+      "name": "fuzz.cjs",
+      "filePath": "scripts/auditoria/fuzz.cjs",
+      "summary": "Fuzzer determinístico (semente fixa) que aplica mutações de dados absurdos a um dia de produção e combinações aleatórias delas, verificando se o Engine devolve NaN/Infinity, valores fora de [0,1], exceções ou OEE diferente de D*P*Q; também registra provas de madrugada, refugo e turno inválido.",
+      "tags": [
+        "auditoria",
+        "fuzz",
+        "oee",
+        "validação",
+        "robustez"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Gerador pseudoaleatório congruencial linear com semente 20261126 para reprodutibilidade; mutações aplicadas sobre clone profundo via JSON."
+    },
+    {
+      "id": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "function",
+      "name": "abrir",
+      "filePath": "scripts/auditoria/base.cjs",
+      "lineRange": [
+        3,
+        15
+      ],
+      "summary": "Inicia servidor HTTP e Chromium, carrega a plataforma em modo demo na aba de lançamento da Produção, espera o motor estar pronto e executa o callback com o frame, a página e os erros de página, encerrando tudo ao final.",
+      "tags": [
+        "auditoria",
+        "playwright",
+        "setup",
+        "assíncrono"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/cenario-demo.cjs",
+      "type": "file",
+      "name": "cenario-demo.cjs",
+      "filePath": "scripts/cenario-demo.cjs",
+      "summary": "Script de manutenção que abre cada módulo em modo demonstração via Playwright, deixa o código da página completar a base fictícia e publicar o exports, devolve as datas ao dia de referência e, com --gravar, regrava o bloco dados/cenario. Não usa base real nem altera regras.",
+      "tags": [
+        "script",
+        "cenario-demo",
+        "playwright",
+        "manutencao",
+        "dados-ficticios"
+      ],
+      "complexity": "complex",
+      "languageNotes": "CommonJS que injeta a função COMPLEMENTO no navegador com page.evaluate; ela roda no contexto da página (usa vacDemo, Actions, Srv, ProdCad etc.), por isso referencia globais ausentes no Node."
+    },
+    {
+      "id": "function:scripts/cenario-demo.cjs:COMPLEMENTO",
+      "type": "function",
+      "name": "COMPLEMENTO",
+      "filePath": "scripts/cenario-demo.cjs",
+      "summary": "Função executada dentro da página de cada módulo que aplica uma única vez dados fictícios ausentes no cenário antigo (planta SAP, formato e locais do Gel, perfis, horários, lotes e importações da Produção), usando o próprio código da página e sem calcular nada no script.",
+      "tags": [
+        "cenario",
+        "dados-ficticios",
+        "demonstracao",
+        "browser-context"
+      ],
+      "complexity": "complex",
+      "lineRange": [
+        14,
+        126
+      ]
+    },
+    {
+      "id": "file:scripts/cenario-ids-bloco3.cjs",
+      "type": "file",
+      "name": "cenario-ids-bloco3.cjs",
+      "filePath": "scripts/cenario-ids-bloco3.cjs",
+      "summary": "Script de uso único (bloco 3) que migra a base oee do cenário fictício para a Produção sem cópia dos cadastros: remove as 7 tabelas de cadastro e troca os ids antigos pelos derivados do ProdCad, sem mudar números.",
+      "tags": [
+        "script",
+        "migracao-pontual",
+        "cenario",
+        "playwright",
+        "dados-ficticios"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Usa Playwright para chamar ProdCad.montar no navegador e reescreve ids recursivamente (troca) no lado Node."
+    },
+    {
+      "id": "file:scripts/servidor-testes.cjs",
+      "type": "file",
+      "name": "servidor-testes.cjs",
+      "filePath": "scripts/servidor-testes.cjs",
+      "summary": "Transporte HTTP de teste que serve o código incorporado do Plataforma.html: monta páginas de módulo virtuais, bibliotecas e ferramentas a partir de blocos e entrega arquivos estáticos do repositório. Não é servidor do produto.",
+      "tags": [
+        "script",
+        "test-server",
+        "http",
+        "infraestrutura-de-teste"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Bloqueia caminhos fora da raiz do repositório (startsWith(ROOT+path.sep)) e responde 404 em qualquer erro."
+    },
+    {
+      "id": "function:scripts/servidor-testes.cjs:virtual",
+      "type": "function",
+      "name": "virtual",
+      "filePath": "scripts/servidor-testes.cjs",
+      "summary": "Resolve uma URL para conteúdo virtual (HTML de módulo montado, bibliotecas SheetJS/jsPDF/AutoTable ou ferramentas Verificar/Comparar) a partir dos blocos do HTML único; retorna null se não for virtual.",
+      "tags": [
+        "roteamento",
+        "test-server",
+        "virtual-files"
+      ],
+      "complexity": "simple",
+      "lineRange": [
+        4,
+        13
+      ]
+    },
+    {
+      "id": "function:scripts/servidor-testes.cjs:handler",
+      "type": "function",
+      "name": "handler",
+      "filePath": "scripts/servidor-testes.cjs",
+      "summary": "Manipulador HTTP que responde favicon vazio, conteúdo virtual ou arquivo local com tipo MIME, protegendo contra saída da raiz do repositório e devolvendo 404 em erros.",
+      "tags": [
+        "http-handler",
+        "test-server",
+        "static-files"
+      ],
+      "complexity": "simple",
+      "lineRange": [
+        14,
+        24
+      ]
+    },
+    {
+      "id": "pipeline:.github/workflows/app-linha.yml",
+      "type": "pipeline",
+      "name": "app-linha.yml",
+      "filePath": ".github/workflows/app-linha.yml",
+      "summary": "Workflow do GitHub Actions que monta o app de celular da Linha (só o código, sem cadastro) com scripts/celular-site.mjs e o publica no GitHub Pages. Roda em push na main para os caminhos relevantes ou manualmente, condicionado à variável PUBLICAR_APP_LINHA.",
+      "tags": [
+        "ci-cd",
+        "deployment",
+        "github-pages",
+        "celular",
+        "pipeline"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Dois jobs encadeados (montar e publicar) com concurrency para cancelar execuções antigas e permissões mínimas (contents: read, pages: write, id-token: write)."
+    },
+    {
+      "id": "pipeline:.github/workflows/testes.yml",
+      "type": "pipeline",
+      "name": "testes.yml",
+      "filePath": ".github/workflows/testes.yml",
+      "summary": "Workflow de CI que verifica o Plataforma.html pronto (npm run build) e roda a regressão dos motores em 4 shards, além dos testes de reprodutibilidade e da plataforma com Playwright. Garante que a verificação não reescreve o aplicativo e guarda evidências como artefatos.",
+      "tags": [
+        "ci-cd",
+        "testes",
+        "playwright",
+        "matrix-sharding",
+        "pipeline"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Usa strategy.matrix com fail-fast desligado para dividir npm test em shards (TEST_SHARD) e git diff --exit-code para garantir que Plataforma.html não muda durante a verificação."
+    },
+    {
+      "id": "document:AGENTS.md",
+      "type": "document",
+      "name": "AGENTS.md",
+      "filePath": "AGENTS.md",
+      "summary": "Orientações obrigatórias para agentes (Codex, Claude e outros): declara Plataforma.html como única fonte executável e a pasta CELULAR como única exceção autorizada.",
+      "tags": [
+        "documentacao",
+        "orientacoes-agentes",
+        "regras-projeto",
+        "entry-point"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:CLAUDE.md",
+      "type": "document",
+      "name": "CLAUDE.md",
+      "filePath": "CLAUDE.md",
+      "summary": "Instruções do projeto: mapa dos blocos data-vac-source dentro de Plataforma.html, os 10 contratos que não podem mudar incidentalmente (Portal dono do cadastro, vigências, gravação, sessão, base limpa etc.) e os comandos da raiz.",
+      "tags": [
+        "documentacao",
+        "contratos",
+        "arquitetura",
+        "orientacoes-agentes",
+        "entry-point"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:Linha.html",
+      "type": "file",
+      "name": "Linha.html",
+      "filePath": "Linha.html",
+      "summary": "App de celular 'Linha no celular': menu que abre os módulos Operação e Manutenção embutidos (VAC_MODS), recebe cadastro e pacote do dia da plataforma por QR em partes (jsQR) ou arquivo JSON e exibe o resumo do dia só para consulta.",
+      "tags": [
+        "celular",
+        "pwa-offline",
+        "qr-code",
+        "entry-point",
+        "markup"
+      ],
+      "complexity": "complex",
+      "languageNotes": "HTML único com JavaScript inline em IIFE; módulos embutidos como strings e injetados via document.write; descompressão de pacotes com DecompressionStream deflate-raw."
+    },
+    {
+      "id": "document:PENDENCIAS.md",
+      "type": "document",
+      "name": "PENDENCIAS.md",
+      "filePath": "PENDENCIAS.md",
+      "summary": "Fonte única do estado das entregas em aberto (atualizada em 04/12/2026): itens a fazer, parciais, pendentes de teste e aguardando decisão do responsável, com aceite e limites.",
+      "tags": [
+        "documentacao",
+        "pendencias",
+        "planejamento",
+        "roadmap"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:Plataforma.html",
+      "type": "file",
+      "name": "Plataforma.html",
+      "filePath": "Plataforma.html",
+      "summary": "Aplicativo completo e única fonte executável do produto: HTML de ~62 mil linhas com blocos data-vac-source nomeados contendo React, Zod, CSS, módulos da casca e motores (portal, OEE, perdas, gel, paradas, equipamentos, iniciativas, linha 360°, projetos), bibliotecas, cenário fictício e apps de celular.",
+      "tags": [
+        "entry-point",
+        "plataforma",
+        "mes-oee",
+        "single-file-app",
+        "react"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Arquivo monolítico: cada bloco fica em <textarea data-vac-source=\"...\"> editável e é lido pelo verificador e pelos testes; não há build a partir de fontes separadas."
+    },
+    {
+      "id": "document:README.md",
+      "type": "document",
+      "name": "README.md",
+      "filePath": "README.md",
+      "summary": "Visão geral do projeto: apresenta Plataforma.html como aplicativo completo, explica como testar com demonstração e lista os comandos de build e teste e os links para a documentação.",
+      "tags": [
+        "documentacao",
+        "readme",
+        "entry-point",
+        "visao-geral"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:package.json",
+      "type": "config",
+      "name": "package.json",
+      "filePath": "package.json",
+      "summary": "Manifesto npm privado (versão 1.8.51) com engine Node >=22 e scripts de verificação, testes (unitários, plataforma, celular, reprodutibilidade), servidor de desenvolvimento e lint; dependências apenas de desenvolvimento (eslint, playwright 1.63.0).",
+      "tags": [
+        "configuracao",
+        "npm",
+        "build-system",
+        "testes"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:CELULAR/LEIAME.md",
+      "type": "document",
+      "name": "LEIAME.md",
+      "filePath": "CELULAR/LEIAME.md",
+      "summary": "Guia do app de celular \"Meu Turno\", do lançador Linha e do app Manutenção: telas, regras de cálculo, geração pela plataforma, envio por QR/arquivo, distribuição, publicação em página e limites. Documenta também os blocos embutidos no Plataforma.html e os testes associados.",
+      "tags": [
+        "documentation",
+        "mobile",
+        "meu-turno",
+        "qr-code",
+        "distribuicao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:CELULAR/index.html",
+      "type": "file",
+      "name": "index.html",
+      "filePath": "CELULAR/index.html",
+      "summary": "App de celular \"Meu Turno\" em arquivo único (HTML, CSS e JS nativos, com qrcode-generator embutido): o operador lança hora a hora, paradas, scrap e gel, calcula OEE do turno e do dia, e envia o resultado por WhatsApp, PDF, QR ou arquivo .mt.json para a plataforma. Funciona offline e guarda dados em localStorage e IndexedDB.",
+      "tags": [
+        "mobile",
+        "offline-app",
+        "meu-turno",
+        "qr-code",
+        "entry-point"
+      ],
+      "complexity": "complex",
+      "lineRange": "Aplicativo SPA monolítico sem framework: renderização por template strings (vInicio, vTurno, vRel...) e ligação de eventos em funções lig*. O arquivo se auto-reproduz (gerarApp) trocando o marcador /*CFG*/ pela configuração embutida."
+    },
+    {
+      "id": "file:CELULAR/linha.html",
+      "type": "file",
+      "name": "linha.html",
+      "filePath": "CELULAR/linha.html",
+      "summary": "Lançador \"Linha no celular\": no repositório é só o modelo (VAC_MODS e VAC_JSQR nulos); a plataforma o gera embutindo Operação (Meu Turno) e Manutenção. Permite escolher o módulo, receber cadastro ou pacote do dia por QR (jsQR) ou arquivo e consultar o dia.",
+      "tags": [
+        "mobile",
+        "launcher",
+        "qr-code",
+        "template",
+        "offline-app"
+      ],
+      "complexity": "moderate",
+      "lineRange": "Substitui a página com document.open/write pelo HTML do módulo escolhido; cada módulo mantém suas chaves de localStorage (mt. e mm.)."
+    },
+    {
+      "id": "file:CELULAR/manutencao.html",
+      "type": "file",
+      "name": "manutencao.html",
+      "filePath": "CELULAR/manutencao.html",
+      "summary": "App de celular do técnico de manutenção (MAN-01) em arquivo único: registra atendimento corretivo (equipamento, modo de falha, parada, sintoma, causa, ação, peças, situação) e envia à plataforma por QR ou arquivo .mm.json para virar OS corretiva.",
+      "tags": [
+        "mobile",
+        "manutencao",
+        "offline-app",
+        "qr-code",
+        "service-order"
+      ],
+      "complexity": "complex",
+      "lineRange": "Mesmo molde do Meu Turno: SPA em JavaScript nativo com gerador de QR embutido e armazenamento local no aparelho."
+    },
+    {
+      "id": "function:CELULAR/index.html:resumo",
+      "type": "function",
+      "name": "resumo",
+      "filePath": "CELULAR/index.html",
+      "summary": "Calcula o resumo do turno (plano, produção informada, aderência, paradas, scrap, OEE) sem tratar hora não informada como zero.",
+      "tags": [
+        "calculo",
+        "oee",
+        "resumo",
+        "turno"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2469,
+        2481
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:vTurno",
+      "type": "function",
+      "name": "vTurno",
+      "filePath": "CELULAR/index.html",
+      "summary": "Monta a tela Meu turno com operador, catálogo, lote/OP, grade hora a hora, paradas, scrap, gel, foto e observações.",
+      "tags": [
+        "ui",
+        "view",
+        "turno",
+        "template"
+      ],
+      "complexity": "complex",
+      "lineRange": [
+        2517,
+        2550
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:fecharTurno",
+      "type": "function",
+      "name": "fecharTurno",
+      "filePath": "CELULAR/index.html",
+      "summary": "Valida e fecha o turno: gera avisos, exige operador e lote, mantém o turno aberto se a gravação falhar.",
+      "tags": [
+        "turno",
+        "validation",
+        "persistencia",
+        "fluxo"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2587,
+        2607
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:waCampos",
+      "type": "function",
+      "name": "waCampos",
+      "filePath": "CELULAR/index.html",
+      "summary": "Monta os campos e blocos (desempenho, paradas, scrap, gel, hora a hora) usados nos marcadores da mensagem do WhatsApp.",
+      "tags": [
+        "whatsapp",
+        "formatacao",
+        "relatorio",
+        "template"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2618,
+        2637
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:ligEnv",
+      "type": "function",
+      "name": "ligEnv",
+      "filePath": "CELULAR/index.html",
+      "summary": "Liga a tela Enviar para a plataforma: QR com partes alternadas automaticamente e download do arquivo .mt.json.",
+      "tags": [
+        "qr-code",
+        "envio",
+        "event-handler",
+        "plataforma"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2704,
+        2713
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:vCfg",
+      "type": "function",
+      "name": "vCfg",
+      "filePath": "CELULAR/index.html",
+      "summary": "Renderiza a tela de Configuração com linha, turnos, catálogos (meta e gel), máquinas e motivos.",
+      "tags": [
+        "ui",
+        "view",
+        "configuracao",
+        "template"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2761,
+        2770
+      ]
+    },
+    {
+      "id": "function:CELULAR/index.html:ligCfg",
+      "type": "function",
+      "name": "ligCfg",
+      "filePath": "CELULAR/index.html",
+      "summary": "Liga eventos da Configuração: salvar, compartilhar, receber configuração e gerar app com a configuração embutida.",
+      "tags": [
+        "event-handler",
+        "configuracao",
+        "distribuicao",
+        "persistencia"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2771,
+        2783
+      ]
+    },
+    {
+      "id": "function:CELULAR/manutencao.html:vAt",
+      "type": "function",
+      "name": "vAt",
+      "filePath": "CELULAR/manutencao.html",
+      "summary": "Renderiza o formulário de atendimento corretivo (técnico, equipamento, modo de falha, tempos, causa, ação, peças, situação).",
+      "tags": [
+        "ui",
+        "view",
+        "manutencao",
+        "template"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2421,
+        2439
+      ]
+    },
+    {
+      "id": "function:CELULAR/manutencao.html:ligAt",
+      "type": "function",
+      "name": "ligAt",
+      "filePath": "CELULAR/manutencao.html",
+      "summary": "Liga os eventos do formulário de atendimento, salvando alterações e preservando a rolagem ao re-renderizar.",
+      "tags": [
+        "event-handler",
+        "manutencao",
+        "persistencia",
+        "formulario"
+      ],
+      "complexity": "moderate",
+      "lineRange": [
+        2440,
+        2449
+      ]
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-25-prompt-contraparte.md",
+      "type": "document",
+      "name": "2026-11-25-prompt-contraparte.md",
+      "filePath": "Relatórios Atualizações/2026-11-25-prompt-contraparte.md",
+      "summary": "Prompt de 25/11/2026 para o agente contraparte revisar o relatório de pendências; marcado como substituído pela versão de 26/11/2026.",
+      "tags": [
+        "documentacao",
+        "prompt",
+        "revisao",
+        "historico"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-25-relatorio-pendencias.md",
+      "type": "document",
+      "name": "2026-11-25-relatorio-pendencias.md",
+      "filePath": "Relatórios Atualizações/2026-11-25-relatorio-pendencias.md",
+      "summary": "Relatório de pendências e estado técnico de 25/11/2026: resumo executivo, mapa de PRs/branches/SHAs, entregas verificáveis na main, decisões do responsável e pendências abertas (estrutura de fábrica da Produção, carga por tabela, migração).",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "pendencias",
+        "estado-tecnico"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-analise-comum-perguntas.md",
+      "type": "document",
+      "name": "2026-11-26-analise-comum-perguntas.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-analise-comum-perguntas.md",
+      "summary": "Lista de perguntas ao responsável derivadas da análise comum das auditorias, separadas em respondidas, respondidas depois e em aberto.",
+      "tags": [
+        "documentacao",
+        "perguntas",
+        "decisoes",
+        "auditoria"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "table:Relatórios Atualizações/2026-11-26-analise-comum.csv:analise-comum",
+      "type": "table",
+      "name": "2026-11-26-analise-comum.csv",
+      "filePath": "Relatórios Atualizações/2026-11-26-analise-comum.csv",
+      "summary": "Tabela CSV (separador ponto e vírgula) da análise comum das duas auditorias: um achado por linha (C01...), com frente, local, quem viu, classificação, prova, reprodução em dois SHAs, esforço, benefício e situação.",
+      "tags": [
+        "dados",
+        "auditoria",
+        "csv",
+        "achados"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "type": "document",
+      "name": "2026-11-26-analise-comum.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "summary": "Análise comum das auditorias do agente de desenvolvimento e da contraparte: SHAs, placar, sete críticos, divergências resolvidas e pendentes, e achados exclusivos de cada lado.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "analise",
+        "relatorio"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "table:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.csv:auditoria-agente-dev",
+      "type": "table",
+      "name": "2026-11-26-auditoria-agente-dev.csv",
+      "filePath": "Relatórios Atualizações/2026-11-26-auditoria-agente-dev.csv",
+      "summary": "Tabela CSV com os achados da auditoria do agente de desenvolvimento (A01...), com categoria, local, evidência, gravidade, esforço, benefício, confiança e classe do roadmap.",
+      "tags": [
+        "dados",
+        "auditoria",
+        "csv",
+        "achados"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+      "type": "document",
+      "name": "2026-11-26-auditoria-agente-dev.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+      "summary": "Relatório da auditoria completa feito pelo agente de desenvolvimento: método, números da varredura, pontos fortes, achados por frente, roadmap por classes e perguntas de negócio com decisões do responsável.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "relatorio",
+        "roadmap"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-prompt-auditoria-contraparte.md",
+      "type": "document",
+      "name": "2026-11-26-prompt-auditoria-contraparte.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-prompt-auditoria-contraparte.md",
+      "summary": "Prompt para a contraparte conduzir a auditoria completa de forma independente, sem ler os relatórios do agente de desenvolvimento.",
+      "tags": [
+        "documentacao",
+        "prompt",
+        "auditoria",
+        "revisao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-prompt-contraparte.md",
+      "type": "document",
+      "name": "2026-11-26-prompt-contraparte.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-prompt-contraparte.md",
+      "summary": "Prompt de revisão técnica de 26/11/2026 para a contraparte, a ser usado com o relatório de estado e com leitura obrigatória dos contratos do CLAUDE.md.",
+      "tags": [
+        "documentacao",
+        "prompt",
+        "revisao",
+        "contratos"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "type": "document",
+      "name": "2026-11-26-relatorio-estado.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "summary": "Relatório de estado técnico de 26/11/2026: PRs e main, mudanças desde 25/11, exceção do primeiro uso do contrato 4, pendências, testes e o que não foi provado.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "estado-tecnico",
+        "primeiro-uso"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-26-roteiro-auditoria.md",
+      "type": "document",
+      "name": "2026-11-26-roteiro-auditoria.md",
+      "filePath": "Relatórios Atualizações/2026-11-26-roteiro-auditoria.md",
+      "summary": "Roteiro da auditoria completa: princípios, frentes e ordem de execução, método de varredura, formato padrão de achado, entregas, análise comum e limites.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "roteiro",
+        "processo"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-28-auditoria-tecnica-codex.md",
+      "type": "document",
+      "name": "2026-11-28-auditoria-tecnica-codex.md",
+      "filePath": "Relatórios Atualizações/2026-11-28-auditoria-tecnica-codex.md",
+      "summary": "Auditoria técnica de 28/11/2026 sobre a Plataforma 1.8.105 com achados de prioridade alta (perda silenciosa de alterações, distorção de consolidados, exposição de nomes) e demais achados.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "seguranca",
+        "relatorio"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:Relatórios Atualizações/2026-11-28-revisao-auditoria-codex.md",
+      "type": "document",
+      "name": "2026-11-28-revisao-auditoria-codex.md",
+      "filePath": "Relatórios Atualizações/2026-11-28-revisao-auditoria-codex.md",
+      "summary": "Revisão dos achados A01 a A22 da auditoria do Codex, com vereditos, achados adicionais, análise de CI e testes intermitentes e itens que ficam para homologação.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "revisao",
+        "testes"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/ARQUITETURA-REQUISITOS.md",
+      "type": "document",
+      "name": "ARQUITETURA-REQUISITOS.md",
+      "filePath": "docs/ARQUITETURA-REQUISITOS.md",
+      "summary": "Requisitos de arquitetura do Vacutainer em 13 seções: identificadores centrais, integração obrigatória entre módulos, rastreabilidade, separação de responsabilidades, escalabilidade e auditoria antes de alterações.",
+      "tags": [
+        "documentacao",
+        "arquitetura",
+        "requisitos",
+        "integracao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/ARQUITETURA.md",
+      "type": "document",
+      "name": "ARQUITETURA.md",
+      "filePath": "docs/ARQUITETURA.md",
+      "summary": "Descreve a arquitetura implementada hoje: Plataforma.html como fonte e executável únicos, blocos nomeados incorporados, dados por motor e bibliotecas locais.",
+      "tags": [
+        "documentacao",
+        "arquitetura",
+        "arquivo-unico",
+        "visao-geral"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/BASE-LIMPA.md",
+      "type": "document",
+      "name": "BASE-LIMPA.md",
+      "filePath": "docs/BASE-LIMPA.md",
+      "summary": "Inventário do que sai do código com a decisão de base limpa (24/11/2026), listado por bloco (comum, motores, módulos, ferramentas, celular) e conferido contra o desenho.",
+      "tags": [
+        "documentacao",
+        "base-limpa",
+        "schema-version",
+        "inventario"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/BD_Dashboard_Brand_Guidelines.md",
+      "type": "document",
+      "name": "BD_Dashboard_Brand_Guidelines.md",
+      "filePath": "docs/BD_Dashboard_Brand_Guidelines.md",
+      "summary": "Guia de marca BD para dashboards: paleta, tipografia, layout, componentes, gráficos, estados semânticos, acessibilidade, tokens CSS e tema Power BI.",
+      "tags": [
+        "documentacao",
+        "marca",
+        "design",
+        "tokens-css"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/COMECE-AQUI.md",
+      "type": "document",
+      "name": "COMECE-AQUI.md",
+      "filePath": "docs/COMECE-AQUI.md",
+      "summary": "Porta de entrada para agentes e desenvolvedores: referências obrigatórias, como localizar e editar blocos em Plataforma.html e regras de verificação e trabalho entre agentes.",
+      "tags": [
+        "documentacao",
+        "entry-point",
+        "onboarding",
+        "agentes"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/CONFIGURACOES.md",
+      "type": "document",
+      "name": "CONFIGURACOES.md",
+      "filePath": "docs/CONFIGURACOES.md",
+      "summary": "Inventário de configurações comparado com as nove páginas antigas, agrupado em oito assuntos (planta, produto, gel, equipamentos, turnos, paradas, pessoas, sistema), com achados e decisões pendentes.",
+      "tags": [
+        "documentacao",
+        "configuracao",
+        "inventario",
+        "administracao"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/CONSOLIDACAO.md",
+      "type": "document",
+      "name": "CONSOLIDACAO.md",
+      "filePath": "docs/CONSOLIDACAO.md",
+      "summary": "Resume a consolidação em um único arquivo: entrega, o que foi removido da árvore ativa, validação e como continuar o trabalho.",
+      "tags": [
+        "documentacao",
+        "consolidacao",
+        "historico",
+        "arquivo-unico"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/CONTRATO-MOTORES.md",
+      "type": "document",
+      "name": "CONTRATO-MOTORES.md",
+      "filePath": "docs/CONTRATO-MOTORES.md",
+      "summary": "Contrato entre casca e motores (window.vacPagina) e registro por tema das mudanças de contrato: EQ-*, CIL-01, FORM-01, TUR-*, GEL-*, Timeline e demais, com versões de motor e plataforma.",
+      "tags": [
+        "documentacao",
+        "contrato",
+        "motores",
+        "vacpagina",
+        "changelog"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/CORTE.md",
+      "type": "document",
+      "name": "CORTE.md",
+      "filePath": "docs/CORTE.md",
+      "summary": "Roteiro, ainda não executado, do corte para a plataforma única: homologação, cópia só do Plataforma.html, preservação de bases e backups e plano de reversão.",
+      "tags": [
+        "documentacao",
+        "implantacao",
+        "corte",
+        "homologacao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/DECISOES-HISTORICAS.md",
+      "type": "document",
+      "name": "DECISOES-HISTORICAS.md",
+      "filePath": "docs/DECISOES-HISTORICAS.md",
+      "summary": "Histórico preservado de auditorias externas e decisões (NV, V, C, P, R, L e respostas a diagnósticos), com achados, correções e versões afetadas.",
+      "tags": [
+        "documentacao",
+        "historico",
+        "auditoria",
+        "decisoes"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/DESIGN_SYSTEM.md",
+      "type": "document",
+      "name": "DESIGN_SYSTEM.md",
+      "filePath": "docs/DESIGN_SYSTEM.md",
+      "summary": "Design system do Vacutainer: princípios, estrutura de páginas, cards, gráficos, filtros, perfis, cores, tipografia, acessibilidade, validação e estado da adoção.",
+      "tags": [
+        "documentacao",
+        "design-system",
+        "visual",
+        "acessibilidade"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/ESCOPO-EQUIPAMENTOS.md",
+      "type": "document",
+      "name": "ESCOPO-EQUIPAMENTOS.md",
+      "filePath": "docs/ESCOPO-EQUIPAMENTOS.md",
+      "summary": "Escopo combinado para Equipamentos, Linha 360° e Newsletter, em matriz de rastreio de pedidos (fotos, definições, indicadores no mapa, relatórios) com rota de implementação.",
+      "tags": [
+        "documentacao",
+        "escopo",
+        "equipamentos",
+        "linha-360"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/HANDOFF-PROXIMO-AGENTE.md",
+      "type": "document",
+      "name": "HANDOFF-PROXIMO-AGENTE.md",
+      "filePath": "docs/HANDOFF-PROXIMO-AGENTE.md",
+      "summary": "Passagem de trabalho de 26/11/2026: estado da main, modo de trabalho, decisões do responsável, PRs feitos, pendências priorizadas e prompt para o Codex.",
+      "tags": [
+        "documentacao",
+        "handoff",
+        "agentes",
+        "pendencias"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/HOMOLOGACAO-REDE.md",
+      "type": "document",
+      "name": "HOMOLOGACAO-REDE.md",
+      "filePath": "docs/HOMOLOGACAO-REDE.md",
+      "summary": "Roteiro de homologação para pasta de rede e duas estações: preparação, casos de teste, critério de aceite e relatório.",
+      "tags": [
+        "documentacao",
+        "homologacao",
+        "rede",
+        "testes"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/IMAGENS.md",
+      "type": "document",
+      "name": "IMAGENS.md",
+      "filePath": "docs/IMAGENS.md",
+      "summary": "Explica a pasta IMAGENS: banco de imagens, planta da linha, fotos na planta da Linha 360° e uso nos Formulários A4.",
+      "tags": [
+        "documentacao",
+        "imagens",
+        "linha-360",
+        "planta"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/MARCA.md",
+      "type": "document",
+      "name": "MARCA.md",
+      "filePath": "docs/MARCA.md",
+      "summary": "Descreve como colocar fontes e logos oficiais na pasta externa Marca/, como o fallback funciona, o que não fazer e a estrutura da pasta operacional.",
+      "tags": [
+        "documentacao",
+        "marca",
+        "fontes",
+        "logos"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/MODELO-DE-ACESSO.md",
+      "type": "document",
+      "name": "MODELO-DE-ACESSO.md",
+      "filePath": "docs/MODELO-DE-ACESSO.md",
+      "summary": "Explica o modelo de acesso: ID e senha identificam, mas a proteção real é a permissão da pasta de rede; lista o que a plataforma faz e quando isso não basta.",
+      "tags": [
+        "documentacao",
+        "seguranca",
+        "acesso",
+        "permissoes"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/PLANO-APP-CELULAR.md",
+      "type": "document",
+      "name": "PLANO-APP-CELULAR.md",
+      "filePath": "docs/PLANO-APP-CELULAR.md",
+      "summary": "Plano de ideias futuras para o app de celular da linha (27/11/2026): situação atual, decisões do responsável e fases.",
+      "tags": [
+        "documentacao",
+        "plano",
+        "celular",
+        "roadmap"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/PLANO-DE-MELHORIAS.md",
+      "type": "document",
+      "name": "PLANO-DE-MELHORIAS.md",
+      "filePath": "docs/PLANO-DE-MELHORIAS.md",
+      "summary": "Plano de melhorias em ordem recomendada, com recorte visual aprovado em 16/11/2026, recortes da etapa 6 e padrão de entrega.",
+      "tags": [
+        "documentacao",
+        "plano",
+        "melhorias",
+        "roadmap"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/PLANO-H01-CODIGO-REPETIDO.md",
+      "type": "document",
+      "name": "PLANO-H01-CODIGO-REPETIDO.md",
+      "filePath": "docs/PLANO-H01-CODIGO-REPETIDO.md",
+      "summary": "Plano H01 para unificar código repetido (auditoria de 26/11/2026): etapas da menos à mais arriscada, pré-requisito técnico e andamento.",
+      "tags": [
+        "documentacao",
+        "plano",
+        "refatoracao",
+        "codigo-repetido"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/PLANO-MEU-ESPACO.md",
+      "type": "document",
+      "name": "PLANO-MEU-ESPACO.md",
+      "filePath": "docs/PLANO-MEU-ESPACO.md",
+      "summary": "Análise do protótipo My Workspace (gestão individual de atividades) e proposta de integração à plataforma: onde a plataforma já resolve, falhas do protótipo, o que vale trazer, proposta técnica, fases e decisões do responsável de 28/11/2026.",
+      "tags": [
+        "documentacao",
+        "plano",
+        "meu-espaco",
+        "iniciativas",
+        "proposta"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/PLANO-SIMULADOR.md",
+      "type": "document",
+      "name": "PLANO-SIMULADOR.md",
+      "filePath": "docs/PLANO-SIMULADOR.md",
+      "summary": "Plano SIM-PLANO para incorporar à Produção a simulação do plano do mês (sequência de SKUs, lotes, trocas e startup), rodando em memória a partir do cadastro, com fases e contratos definidos.",
+      "tags": [
+        "documentacao",
+        "plano",
+        "simulador",
+        "producao",
+        "planejamento"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/PRIMEIRO-USO.md",
+      "type": "document",
+      "name": "PRIMEIRO-USO.md",
+      "filePath": "docs/PRIMEIRO-USO.md",
+      "summary": "Roteiro de primeiro uso da plataforma em pasta nova: preparar a pasta, criar o cadastro inicial na Administração, cadastrar em ordem, abrir páginas, importações do dia a dia, conferência e limites conhecidos.",
+      "tags": [
+        "documentacao",
+        "guia",
+        "primeiro-uso",
+        "administracao",
+        "onboarding"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/REGRAS_DE_NEGOCIO.md",
+      "type": "document",
+      "name": "REGRAS_DE_NEGOCIO.md",
+      "filePath": "docs/REGRAS_DE_NEGOCIO.md",
+      "summary": "Regras de negócio protegidas do Vacutainer: indicadores intocáveis, rastreabilidade, origem dos dados, fórmulas, OEE, paradas, perdas, testes obrigatórios, autorização e fórmulas oficiais do Waste.",
+      "tags": [
+        "documentacao",
+        "regras-de-negocio",
+        "governanca",
+        "indicadores",
+        "oee"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/linha-360-especificacao.md",
+      "type": "document",
+      "name": "linha-360-especificacao.md",
+      "filePath": "docs/linha-360-especificacao.md",
+      "summary": "Especificação funcional extensa da Linha 360°: estrutura da tela, desenho de áreas produtivas, equipamentos no mapa, painéis, gestão e comportamento visual da central operacional da linha.",
+      "tags": [
+        "documentacao",
+        "especificacao",
+        "linha-360",
+        "mapa-da-planta",
+        "requisitos"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Documento muito longo (cerca de 11,6 mil linhas, 684 seções) organizado em capítulos numerados."
+    },
+    {
+      "id": "document:docs/production-module.md",
+      "type": "document",
+      "name": "production-module.md",
+      "filePath": "docs/production-module.md",
+      "summary": "Especificação funcional do módulo de Produção: escopo, navegação, filtros globais, indicadores, timeline operacional, fontes de dados, mapeamento de tags, conflitos, modelo de evento, permissões e auditoria.",
+      "tags": [
+        "documentacao",
+        "especificacao",
+        "producao",
+        "timeline",
+        "requisitos"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/proposta-lancamento-modos.md",
+      "type": "document",
+      "name": "proposta-lancamento-modos.md",
+      "filePath": "docs/proposta-lancamento-modos.md",
+      "summary": "Proposta LANC-03/LANC-04 para a aba Lançamento da Produção por modo (hora a hora, turno, dia) e scrap por turno ou diário, com topo da página, menu de ações, validações e decisões do responsável de 20/11/2026.",
+      "tags": [
+        "documentacao",
+        "proposta",
+        "lancamento",
+        "producao",
+        "decisoes"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/timeline-operacional-acceptance-criteria.md",
+      "type": "document",
+      "name": "timeline-operacional-acceptance-criteria.md",
+      "filePath": "docs/timeline-operacional-acceptance-criteria.md",
+      "summary": "Critérios de aceite CA-01 a CA-20 da Timeline Operacional de Produção, com tabela de validação da Produção 2.5.0 indicando situação e forma de verificação de cada critério.",
+      "tags": [
+        "documentacao",
+        "criterios-de-aceite",
+        "timeline",
+        "producao",
+        "validacao"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/timeline-operacional.md",
+      "type": "document",
+      "name": "timeline-operacional.md",
+      "filePath": "docs/timeline-operacional.md",
+      "summary": "Especificação aprovada da Timeline Operacional (estados, níveis macro e por máquina, interação, definition of done) e registro da implementação na Produção 2.5.0 e plataforma 1.7.0.",
+      "tags": [
+        "documentacao",
+        "especificacao",
+        "timeline",
+        "producao",
+        "implementacao"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "type": "file",
+      "name": "Checklist-3-Niveis.html",
+      "filePath": "docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "summary": "Aplicativo HTML autônomo gerado a partir do itens.json: visão geral, plano do dia e folhas por nível do checklist de limpeza e organização (TPM/CIL + GMP), com tema claro/escuro, impressão A4, PDF, JSON e CSV, sem depender da plataforma.",
+      "tags": [
+        "checklist",
+        "tpm-cil",
+        "gerado",
+        "impressao",
+        "protótipo"
+      ],
+      "complexity": "complex",
+      "languageNotes": "HTML único com CSS e JavaScript embutidos; os dados do itens.json estão incorporados na constante DADOS e o preenchimento fica no armazenamento do navegador."
+    },
+    {
+      "id": "file:docs/checklist-3-niveis/modelo.html",
+      "type": "file",
+      "name": "modelo.html",
+      "filePath": "docs/checklist-3-niveis/modelo.html",
+      "summary": "Modelo (template) do checklist idêntico ao HTML final, exceto pelo marcador /*__DADOS__*/ no lugar da constante DADOS; usado pelo gerador montar.mjs para recriar Checklist-3-Niveis.html.",
+      "tags": [
+        "template",
+        "checklist",
+        "gerador",
+        "tpm-cil",
+        "html"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Diferença única em relação ao arquivo gerado: a linha `const DADOS=/*__DADOS__*/null;` é substituída pelo conteúdo de itens.json."
+    },
+    {
+      "id": "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+      "type": "document",
+      "name": "ESPECIFICACAO-PLATAFORMA.md",
+      "filePath": "docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+      "summary": "Especificação da versão final da aba Limpeza e organização na plataforma: achados da foto do checklist do 3º turno, modelo de dados do bloco aditivo cil, regra do Plano do dia, tempo por equipe, integrações e entrega em fases.",
+      "tags": [
+        "documentation",
+        "especificacao",
+        "cil",
+        "plano-do-dia",
+        "tpm"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/checklist-3-niveis/LEIAME.md",
+      "type": "document",
+      "name": "LEIAME.md",
+      "filePath": "docs/checklist-3-niveis/LEIAME.md",
+      "summary": "Guia do checklist de 3 níveis (N1 125 min, N2 240 min, N3 420 min): descreve os arquivos da pasta, o papel de itens.json como semente na plataforma e o histórico das versões 1.1 e 1.2.",
+      "tags": [
+        "documentation",
+        "readme",
+        "checklist",
+        "tpm-cil",
+        "changelog"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "config:docs/checklist-3-niveis/itens.json",
+      "type": "config",
+      "name": "itens.json",
+      "filePath": "docs/checklist-3-niveis/itens.json",
+      "summary": "Fonte única do conteúdo do checklist (versão 1.3): níveis, categorias, itens/atividades com tempos, critérios, pessoas, bloqueios e frequências, Center Line, equipamentos, escalas e avisos; semente do catálogo da aba Limpeza e organização da Linha 360°.",
+      "tags": [
+        "configuration",
+        "dados",
+        "checklist",
+        "semente",
+        "cil"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Estrutura com chaves de primeiro nível versao, niveis, categorias, itens, centerline, equipamentos, bloqueios e escalas; valores com ~ indicam estimativas a validar."
+    },
+    {
+      "id": "document:docs/licencas/LEIA-ME.md",
+      "type": "document",
+      "name": "LEIA-ME.md",
+      "filePath": "docs/licencas/LEIA-ME.md",
+      "summary": "Índice das licenças do código incorporado (SheetJS, jsPDF, AutoTable, React, ReactDOM, Zod, Lucide), com versões, blocos do Plataforma.html e a observação de que nada é baixado em execução.",
+      "tags": [
+        "documentation",
+        "licenses",
+        "third-party",
+        "compliance"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-Lucide.txt",
+      "type": "document",
+      "name": "LICENSE-Lucide.txt",
+      "filePath": "docs/licencas/LICENSE-Lucide.txt",
+      "summary": "Texto da licença ISC dos ícones Lucide incorporados ao kit de interface.",
+      "tags": [
+        "license",
+        "isc",
+        "icons",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-React.txt",
+      "type": "document",
+      "name": "LICENSE-React.txt",
+      "filePath": "docs/licencas/LICENSE-React.txt",
+      "summary": "Licença MIT do React 19.1.0 incorporado no bloco vendor/react.",
+      "tags": [
+        "license",
+        "mit",
+        "react",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-ReactDOM.txt",
+      "type": "document",
+      "name": "LICENSE-ReactDOM.txt",
+      "filePath": "docs/licencas/LICENSE-ReactDOM.txt",
+      "summary": "Licença MIT do ReactDOM 19.1.0 incorporado no bloco vendor/react.",
+      "tags": [
+        "license",
+        "mit",
+        "react-dom",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-SheetJS.txt",
+      "type": "document",
+      "name": "LICENSE-SheetJS.txt",
+      "filePath": "docs/licencas/LICENSE-SheetJS.txt",
+      "summary": "Licença Apache 2.0 completa do SheetJS Community Edition 0.20.3, usado para ler e gravar planilhas no bloco biblioteca/xlsx.",
+      "tags": [
+        "license",
+        "apache-2",
+        "sheetjs",
+        "third-party"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-Zod.txt",
+      "type": "document",
+      "name": "LICENSE-Zod.txt",
+      "filePath": "docs/licencas/LICENSE-Zod.txt",
+      "summary": "Licença MIT do Zod 3.24.2, biblioteca de validação de esquemas incorporada no bloco vendor/zod.",
+      "tags": [
+        "license",
+        "mit",
+        "zod",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-jspdf-autotable.txt",
+      "type": "document",
+      "name": "LICENSE-jspdf-autotable.txt",
+      "filePath": "docs/licencas/LICENSE-jspdf-autotable.txt",
+      "summary": "Licença MIT do jsPDF-AutoTable 3.8.2, plugin de tabelas para PDF incorporado no bloco biblioteca/autotable.",
+      "tags": [
+        "license",
+        "mit",
+        "jspdf-autotable",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/licencas/LICENSE-jspdf.txt",
+      "type": "document",
+      "name": "LICENSE-jspdf.txt",
+      "filePath": "docs/licencas/LICENSE-jspdf.txt",
+      "summary": "Aviso de copyright e licença MIT do jsPDF 2.5.2, gerador de PDF incorporado no bloco biblioteca/jspdf.",
+      "tags": [
+        "license",
+        "mit",
+        "jspdf",
+        "third-party"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "type": "document",
+      "name": "LEIA-PRIMEIRO.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "summary": "Guia de retomada da sessão de 24/11/2026 do Bloco 1 (Administração central): ordem de leitura, estado das tarefas 1 a 9 com commits e próximos passos a partir da tarefa 8.",
+      "tags": [
+        "documentacao",
+        "handoff",
+        "retomada",
+        "plano"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+      "type": "document",
+      "name": "despacho-tarefa-8.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+      "summary": "Texto de despacho pronto para a tarefa 8 (Gel e Produção leem só de vacCad.gel), com contexto, contratos do projeto e APIs de vacCad.gel já disponíveis.",
+      "tags": [
+        "documentacao",
+        "handoff",
+        "despacho",
+        "gel"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/ledger.md",
+      "type": "document",
+      "name": "ledger.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/ledger.md",
+      "summary": "Ledger do desenvolvimento orientado a subagentes do plano do Bloco 1: pré-voo entre tarefas, decisões (Ruling) e pendências menores registradas durante a execução.",
+      "tags": [
+        "documentacao",
+        "ledger",
+        "decisoes",
+        "planejamento"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-1-relatorio.md",
+      "type": "document",
+      "name": "tarefa-1-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-1-relatorio.md",
+      "summary": "Relatório da tarefa 1: inventário das páginas antigas (script e docs/CONFIGURACOES.md), verificação de cobertura tela a tela e 14 decisões do responsável.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "inventario",
+        "configuracoes"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-2-relatorio.md",
+      "type": "document",
+      "name": "tarefa-2-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-2-relatorio.md",
+      "summary": "Relatório da tarefa 2: unificação de vacCad() em comum/bases, remoção de nove cópias idênticas nos motores e novo teste vaccad.test.mjs.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "vacCad",
+        "refatoracao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-3-relatorio.md",
+      "type": "document",
+      "name": "tarefa-3-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-3-relatorio.md",
+      "summary": "Relatório da tarefa 3: métodos vacCad.lista/item/vigente/param, remoção de vacVig e vacParam e troca dos chamadores.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "vacCad",
+        "vigencia"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-4-relatorio.md",
+      "type": "document",
+      "name": "tarefa-4-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-4-relatorio.md",
+      "summary": "Relatório da tarefa 4: Administração organizada por assunto e permissão por assunto (nivelAssunto, podeEditarAssunto) com regra de transição.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "administracao",
+        "permissoes"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-5-relatorio.md",
+      "type": "document",
+      "name": "tarefa-5-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-5-relatorio.md",
+      "summary": "Relatório da tarefa 5: formato v2 do cadastro com gel.formatos e gel.locais, API vacCad.gel (formato, composicao, locais) e regravação do cenário demo.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "gel",
+        "schema-v2"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-6-relatorio.md",
+      "type": "document",
+      "name": "tarefa-6-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-6-relatorio.md",
+      "summary": "Relatório da tarefa 6: tela Administração › Gel (formato do tubo, locais, vigências) e operação gel na fila, auditoria e rotas.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "administracao",
+        "gel"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-7-relatorio.md",
+      "type": "document",
+      "name": "tarefa-7-relatorio.md",
+      "filePath": "docs/superpowers/handoff/2026-11-24-bloco1/tarefa-7-relatorio.md",
+      "summary": "Relatório da tarefa 7: importador de uso único ImportarV1 que traz dados das bases atuais ao cadastro, via operação única na fila durável.",
+      "tags": [
+        "documentacao",
+        "relatorio",
+        "importador",
+        "migracao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-11-23-administracao-central-bloco1.md",
+      "type": "document",
+      "name": "2026-11-23-administracao-central-bloco1.md",
+      "filePath": "docs/superpowers/plans/2026-11-23-administracao-central-bloco1.md",
+      "summary": "Plano de implementação do Bloco 1 da Administração central: inventário das configurações contra as nove páginas antigas, porta única de leitura do cadastro (vacCad), Administração por assunto com permissão e entrega completa do assunto Gel. Define restrições globais, focos de revisão e nove tarefas.",
+      "tags": [
+        "documentacao",
+        "plano-de-implementacao",
+        "administracao",
+        "cadastro",
+        "gel"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md",
+      "type": "document",
+      "name": "2026-11-24-bloco2-base-limpa.md",
+      "filePath": "docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md",
+      "summary": "Plano do Bloco 2: remove todo caminho de compatibilidade com bases, cadastros e exports de versão anterior (base limpa) e cria o importador genérico CargaTab para carga por tabela (arquivo ou colagem do Excel). Detalha oito tarefas, o texto exato do bloqueio e o teste de contrato base-limpa.",
+      "tags": [
+        "documentacao",
+        "plano-de-implementacao",
+        "base-limpa",
+        "carga-por-tabela",
+        "contratos"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-11-25-bloco3-configuracoes.md",
+      "type": "document",
+      "name": "2026-11-25-bloco3-configuracoes.md",
+      "filePath": "docs/superpowers/plans/2026-11-25-bloco3-configuracoes.md",
+      "summary": "Levantamento (sem implementação) das configurações que ainda vivem na Produção, classificadas por destino (ADM, PREF, INFRA, PAGINA, AUT), com defaults embutidos, pontos que exigem autorização, riscos e ordem sugerida de execução.",
+      "tags": [
+        "documentacao",
+        "levantamento",
+        "configuracoes",
+        "producao",
+        "administracao"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+      "type": "document",
+      "name": "2026-11-25-bloco3-producao-sem-copia.md",
+      "filePath": "docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+      "summary": "Plano do Bloco 3 para a Produção deixar de guardar cópia de linhas, equipamentos, catálogos, turnos e metas: o montador ProdCad gera as tabelas em memória a partir do cadastro, o CadSync sai e a base sobe para schemaVersion 2, sem mudar fórmulas nem números.",
+      "tags": [
+        "documentacao",
+        "plano-de-implementacao",
+        "producao",
+        "oee",
+        "cadastro"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md",
+      "type": "document",
+      "name": "2026-11-25-bloco3b-configuracoes-execucao.md",
+      "filePath": "docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md",
+      "summary": "Plano de execução do Bloco 3b em sete grupos (G1 a G7): move para a Administração as configurações da Produção aprovadas no levantamento (planta e linha, parâmetros de cálculo, listas, turnos, defaults), registrando a autorização do responsável e o que segue sem autorização.",
+      "tags": [
+        "documentacao",
+        "plano-de-execucao",
+        "configuracoes",
+        "administracao",
+        "producao"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:.claude/skills/Find-Skills",
+      "type": "file",
+      "name": "Find-Skills",
+      "summary": "Skill de agente (arquivo sem extensão, com front matter) que ensina a descobrir e instalar skills do ecossistema aberto via `npx skills find/add/update`.",
+      "tags": [
+        "skill",
+        "agente",
+        "descoberta",
+        "documentacao"
+      ],
+      "complexity": "moderate",
+      "filePath": ".claude/skills/Find-Skills",
+      "languageNotes": "Arquivo sem extensão com conteúdo Markdown e front matter YAML; não é reconhecido por parser."
+    },
+    {
+      "id": "document:.claude/skills/i-have-adhd/SKILL.md",
+      "type": "document",
+      "name": "SKILL.md",
+      "summary": "Skill de estilo de saída para leitores com TDAH: ação seguinte primeiro, passos numerados, estado reafirmado a cada turno, sem tangentes e com estimativas de tempo específicas.",
+      "tags": [
+        "skill",
+        "estilo-de-saida",
+        "produtividade",
+        "documentacao"
+      ],
+      "complexity": "moderate",
+      "filePath": ".claude/skills/i-have-adhd/SKILL.md"
+    },
+    {
+      "id": "document:.claude/skills/padrao-visual/SKILL.md",
+      "type": "document",
+      "name": "SKILL.md",
+      "summary": "Skill do projeto que varre uma página da plataforma e a adequa ao modelo visual da Produção (marca, filtros, gráficos, botões), com passo a passo usando varredura-visual e bloco.mjs, sem tocar em fórmulas.",
+      "tags": [
+        "skill",
+        "padrao-visual",
+        "design-system",
+        "documentacao"
+      ],
+      "complexity": "moderate",
+      "filePath": ".claude/skills/padrao-visual/SKILL.md"
+    },
+    {
+      "id": "file:.gitattributes",
+      "type": "file",
+      "name": ".gitattributes",
+      "summary": "Define fim de linha LF para Plataforma.html e arquivos .mjs/.cjs/.js/.md, preservando fragmentos de terceiros byte a byte (sem alertas de espaço no fim da linha).",
+      "tags": [
+        "configuracao",
+        "git",
+        "fim-de-linha",
+        "build-system"
+      ],
+      "complexity": "simple",
+      "filePath": ".gitattributes"
+    },
+    {
+      "id": "file:.nvmrc",
+      "type": "file",
+      "name": ".nvmrc",
+      "summary": "Fixa a versão 22 do Node usada para verificar e testar o projeto.",
+      "tags": [
+        "configuracao",
+        "node",
+        "versao",
+        "build-system"
+      ],
+      "complexity": "simple",
+      "filePath": ".nvmrc"
+    },
+    {
+      "id": "document:.superpowers/sdd/2026-11-23-administracao-central-bloco1/task-2-report.md",
+      "type": "document",
+      "name": "task-2-report.md",
+      "summary": "Relatório da tarefa 2 do bloco 1 da Administração central: unificação de vacCad em comum/bases, remoção de 9 cópias e verificação TDD.",
+      "tags": [
+        "relatorio",
+        "administracao-central",
+        "vacCad",
+        "documentacao"
+      ],
+      "complexity": "simple",
+      "filePath": ".superpowers/sdd/2026-11-23-administracao-central-bloco1/task-2-report.md"
+    },
+    {
+      "id": "config:.ua/config.json",
+      "type": "config",
+      "name": "config.json",
+      "summary": "Configuração do Understand-Anything definindo o idioma de saída como português (pt).",
+      "tags": [
+        "configuracao",
+        "understand-anything",
+        "idioma"
+      ],
+      "complexity": "simple",
+      "filePath": ".ua/config.json"
+    },
+    {
+      "id": "file:docs/checklist-3-niveis/montar.mjs",
+      "type": "file",
+      "name": "montar.mjs",
+      "summary": "Gera Checklist-3-Niveis.html injetando itens.json (fonte única do conteúdo) no marcador de dados de modelo.html, escapando '<' no JSON embutido.",
+      "tags": [
+        "gerador",
+        "script",
+        "checklist",
+        "build-system"
+      ],
+      "complexity": "simple",
+      "filePath": "docs/checklist-3-niveis/montar.mjs",
+      "languageNotes": "ES module Node que usa import.meta.url para resolver caminhos locais."
+    },
+    {
+      "id": "document:docs/superpowers/specs/2026-11-23-administracao-central-design.md",
+      "type": "document",
+      "name": "2026-11-23-administracao-central-design.md",
+      "summary": "Desenho da Administração central: cadastro e configuração com fonte única na Administração, leitor comum vacCad, páginas apenas leem e teste de contrato contra cópias.",
+      "tags": [
+        "especificacao",
+        "administracao",
+        "design",
+        "documentacao"
+      ],
+      "complexity": "complex",
+      "filePath": "docs/superpowers/specs/2026-11-23-administracao-central-design.md"
+    },
+    {
+      "id": "document:docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md",
+      "type": "document",
+      "name": "2026-11-24-base-limpa-e-paginas-sem-copia-design.md",
+      "summary": "Desenho de base limpa, carga por tabela (arquivo ou colagem do Excel) e páginas sem cópia de cadastro, removendo compatibilidade com versões anteriores.",
+      "tags": [
+        "especificacao",
+        "base-limpa",
+        "cadastro",
+        "documentacao"
+      ],
+      "complexity": "complex",
+      "filePath": "docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md"
+    },
+    {
+      "id": "document:scripts/auditoria/LEIAME.md",
+      "type": "document",
+      "name": "LEIAME.md",
+      "summary": "Índice dos scripts da auditoria de 26/11/2026 e do que cada um faz (extração de blocos, ESLint, estrutura, segurança AST, fuzz, desempenho).",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "scripts"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/LEIAME.md"
+    },
+    {
+      "id": "document:scripts/auditoria/comum/LEIAME.md",
+      "type": "document",
+      "name": "LEIAME.md",
+      "summary": "Explica como reproduzir, sobre um SHA escolhido, os achados da análise comum das duas auditorias, com worktrees e mapa de scripts por achado.",
+      "tags": [
+        "documentacao",
+        "auditoria",
+        "reproducao"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/LEIAME.md"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/consolidar.py",
+      "type": "file",
+      "name": "consolidar.py",
+      "summary": "Tabela consolidada dos achados comuns das duas auditorias (IDs, gravidade, prova, situação), exportável em CSV, com conferência de cobertura dos IDs.",
+      "tags": [
+        "auditoria",
+        "consolidacao",
+        "python",
+        "dados"
+      ],
+      "complexity": "complex",
+      "filePath": "scripts/auditoria/comum/consolidar.py",
+      "languageNotes": "Python com dados embutidos em listas de linhas; funções auxiliares r, cobertura e escore."
+    },
+    {
+      "id": "function:scripts/auditoria/comum/consolidar.py:r",
+      "type": "function",
+      "name": "r",
+      "summary": "Acrescenta uma linha de achado à lista global R.",
+      "tags": [
+        "auxiliar",
+        "auditoria",
+        "dados"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/consolidar.py",
+      "lineRange": [
+        11,
+        13
+      ]
+    },
+    {
+      "id": "function:scripts/auditoria/comum/consolidar.py:cobertura",
+      "type": "function",
+      "name": "cobertura",
+      "summary": "Confere a cobertura dos IDs das duas auditorias na tabela consolidada.",
+      "tags": [
+        "auditoria",
+        "validacao",
+        "cobertura"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/consolidar.py",
+      "lineRange": [
+        126,
+        133
+      ]
+    },
+    {
+      "id": "function:scripts/auditoria/comum/consolidar.py:escore",
+      "type": "function",
+      "name": "escore",
+      "summary": "Calcula uma pontuação de priorização do achado a partir de gravidade, benefício e esforço.",
+      "tags": [
+        "auditoria",
+        "priorizacao",
+        "calculo"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/consolidar.py",
+      "lineRange": [
+        135,
+        138
+      ]
+    },
+    {
+      "id": "file:scripts/auditoria/comum/e02c.cjs",
+      "type": "file",
+      "name": "e02c.cjs",
+      "summary": "Prova Playwright do achado E02: com o cadastro de 0 bytes, conecta a pasta OPFS, cria o cadastro inicial pela Administração e mede o tamanho do arquivo depois.",
+      "tags": [
+        "teste",
+        "playwright",
+        "auditoria",
+        "e02"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/comum/e02c.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/e02d.cjs",
+      "type": "file",
+      "name": "e02d.cjs",
+      "summary": "Variante da prova E02: cria o cadastro inicial e aguarda 20 s para registrar o estado final da página e o tamanho do arquivo.",
+      "tags": [
+        "teste",
+        "playwright",
+        "auditoria",
+        "e02"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/comum/e02d.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/g02-heap-diff.cjs",
+      "type": "file",
+      "name": "g02-heap-diff.cjs",
+      "summary": "Compara snapshots de heap (CDP) após ciclos de navegação entre Gel e Início para achar objetos nativos que crescem (vazamento G02).",
+      "tags": [
+        "desempenho",
+        "vazamento-de-memoria",
+        "playwright",
+        "auditoria"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/comum/g02-heap-diff.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/g02-pares.cjs",
+      "type": "file",
+      "name": "g02-pares.cjs",
+      "summary": "Mede nós de DOM e listeners por ciclo de navegação entre pares de páginas, após coleta de lixo, para detectar vazamentos.",
+      "tags": [
+        "desempenho",
+        "vazamento-de-memoria",
+        "playwright",
+        "auditoria"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/comum/g02-pares.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/comum/gerar-md.py",
+      "type": "file",
+      "name": "gerar-md.py",
+      "summary": "Gera o resumo Markdown da análise comum a partir da tabela de consolidar.py: SHAs, contagens por classificação e achados abertos e corrigidos.",
+      "tags": [
+        "auditoria",
+        "relatorio",
+        "python",
+        "geracao-de-documento"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/comum/gerar-md.py"
+    },
+    {
+      "id": "function:scripts/auditoria/comum/gerar-md.py:esc",
+      "type": "function",
+      "name": "esc",
+      "summary": "Escapa barras verticais e quebras de linha para uso seguro em células de tabela Markdown.",
+      "tags": [
+        "utilitario",
+        "markdown",
+        "escape"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/gerar-md.py",
+      "lineRange": [
+        7,
+        7
+      ]
+    },
+    {
+      "id": "file:scripts/auditoria/comum/k03.cjs",
+      "type": "file",
+      "name": "k03.cjs",
+      "summary": "Prova do achado K03: mede o tamanho de fonte computado do texto em .import-row em tema claro e escuro, viewport de celular.",
+      "tags": [
+        "teste",
+        "playwright",
+        "auditoria",
+        "visual"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/comum/k03.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/eslint.cfg.mjs",
+      "type": "file",
+      "name": "eslint.cfg.mjs",
+      "summary": "Configuração ESLint flat da auditoria, com globais de navegador e bibliotecas incorporadas e regras como no-undef e no-unused-vars.",
+      "tags": [
+        "configuracao",
+        "eslint",
+        "auditoria",
+        "qualidade"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/eslint.cfg.mjs"
+    },
+    {
+      "id": "file:scripts/auditoria/estrutura.mjs",
+      "type": "file",
+      "name": "estrutura.mjs",
+      "summary": "Analisa com acorn os blocos JS extraídos: globais por bloco, nomes de topo repetidos entre blocos, funções grandes, catch vazios e comparações frouxas.",
+      "tags": [
+        "auditoria",
+        "analise-estatica",
+        "ast",
+        "qualidade"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/estrutura.mjs"
+    },
+    {
+      "id": "file:scripts/auditoria/extrair.mjs",
+      "type": "file",
+      "name": "extrair.mjs",
+      "summary": "Extrai os blocos data-vac-source de Plataforma.html para arquivos de texto e lista os maiores por tamanho.",
+      "tags": [
+        "auditoria",
+        "extracao",
+        "script",
+        "build-system"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/extrair.mjs"
+    },
+    {
+      "id": "file:scripts/auditoria/perf.cjs",
+      "type": "file",
+      "name": "perf.cjs",
+      "summary": "Mede tempo de carregamento, prontidão e contagem de nós DOM e iframes de Início, Produção, Gel e Administração no modo demonstração via Playwright.",
+      "tags": [
+        "desempenho",
+        "playwright",
+        "auditoria",
+        "medicao"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/perf.cjs"
+    },
+    {
+      "id": "file:scripts/auditoria/scripts.mjs",
+      "type": "file",
+      "name": "scripts.mjs",
+      "summary": "Extrai o conteúdo de <script> dos blocos motor/*, comum e ferramenta para arquivos .js a serem analisados pelo ESLint.",
+      "tags": [
+        "auditoria",
+        "extracao",
+        "script",
+        "eslint"
+      ],
+      "complexity": "simple",
+      "filePath": "scripts/auditoria/scripts.mjs"
+    },
+    {
+      "id": "file:scripts/auditoria/seg2.mjs",
+      "type": "file",
+      "name": "seg2.mjs",
+      "summary": "Varredura AST que acusa campos de texto livre interpolados sem esc() em innerHTML/insertAdjacentHTML, resumindo por bloco e propriedade.",
+      "tags": [
+        "seguranca",
+        "xss",
+        "analise-estatica",
+        "auditoria"
+      ],
+      "complexity": "moderate",
+      "filePath": "scripts/auditoria/seg2.mjs"
+    },
+    {
+      "id": "file:scripts/auditoria/telas.cjs",
+      "type": "file",
+      "name": "telas.cjs",
+      "filePath": "scripts/auditoria/telas.cjs",
+      "summary": "Script de auditoria que serve o Plataforma.html localmente, abre quatro telas (Produção Visão geral e Lançamento, Administração Cadastros, Gel) em desktop 1440 px e celular 390 px com Playwright, mede rolagem lateral e salva capturas de tela.",
+      "tags": [
+        "script",
+        "auditoria",
+        "playwright",
+        "visual",
+        "responsivo"
+      ],
+      "complexity": "simple",
+      "languageNotes": "CommonJS com IIFE assíncrona; usa caminhos absolutos fixos e relógio fixado (page.clock.setFixedTime) para capturas reproduzíveis."
+    },
+    {
+      "id": "file:scripts/inventario-paginas-antigas.mjs",
+      "type": "file",
+      "name": "inventario-paginas-antigas.mjs",
+      "filePath": "scripts/inventario-paginas-antigas.mjs",
+      "summary": "Utilitário de uso local que extrai do histórico Git as nove páginas HTML antigas e o Gel de 13/11/2026 para uma pasta, recusando repositórios rasos.",
+      "tags": [
+        "script",
+        "git",
+        "inventario",
+        "cli",
+        "historico"
+      ],
+      "complexity": "simple",
+      "languageNotes": "ES module que chama git via execFileSync; lê blobs binários com 'git show <rev>:<caminho>' e confere se o repositório é raso."
+    },
+    {
+      "id": "file:scripts/varredura-visual.mjs",
+      "type": "file",
+      "name": "varredura-visual.mjs",
+      "filePath": "scripts/varredura-visual.mjs",
+      "summary": "Varredura visual da skill padrao-visual: abre o Plataforma.html na demonstração com Playwright, entra no módulo e na aba pedidos e gera relatório em Markdown com o que foge do modelo visual (títulos, cores, fontes, espaçamento, botões, filtros, gráficos, emojis, rolagem lateral). Só lê a tela, sem gravar base nem checar fórmulas.",
+      "tags": [
+        "script",
+        "cli",
+        "playwright",
+        "visual",
+        "auditoria"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Define a função varrer() para rodar dentro do navegador via evaluate, tanto no quadro do módulo quanto na casca; bloqueia requisições externas e sempre termina com código 0."
+    },
+    {
+      "id": "function:scripts/varredura-visual.mjs:varrer",
+      "type": "function",
+      "name": "varrer",
+      "filePath": "scripts/varredura-visual.mjs",
+      "lineRange": [
+        19,
+        110
+      ],
+      "summary": "Roda no documento da página e verifica títulos em caixa alta, cores fora da paleta das variáveis --*, tamanhos de fonte, espaçamentos, botões primários, filtros, gráficos sem título ou unidade, emojis, rolagem lateral e estados vazios, devolvendo achados e resumo.",
+      "tags": [
+        "dom",
+        "auditoria",
+        "visual",
+        "paleta",
+        "validacao"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:verify.mjs",
+      "type": "file",
+      "name": "verify.mjs",
+      "filePath": "verify.mjs",
+      "summary": "Autoverificação das regras ESLint quality/* (max-lines, no-direct-console, no-direct-data-access) com o RuleTester do próprio ESLint, sem framework de teste. Falha com código não zero no primeiro caso reprovado.",
+      "tags": [
+        "eslint",
+        "test",
+        "script",
+        "qualidade",
+        "rule-tester"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Usa top-level await e import dinâmico do plugin informado em argv[2] (padrão ./eslint-rules/index.cjs); fontes de teste são JavaScript puro com nomes de arquivo .ts/.tsx, sem parser TypeScript. Parece vir de um kit externo, sem relação direta com o Plataforma.html."
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:scripts/html.cjs",
+      "target": "function:scripts/html.cjs:parse",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/html.cjs",
+      "target": "function:scripts/html.cjs:registry",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/html.cjs",
+      "target": "function:scripts/html.cjs:library",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/html.cjs",
+      "target": "function:scripts/html.cjs:model",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/html.cjs",
+      "target": "function:scripts/html.cjs:materialize",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:validateBrand",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:validateBrand",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:contrast",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:contrast",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:checkSetup",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "function:scripts/check-setup.mjs:checkSetup",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:metadata",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:metadata",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:checkResources",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:checkResources",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:verify",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:verify",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:updateMetadata",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "function:scripts/verificar.mjs:updateMetadata",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/bloco.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/bloco.mjs",
+      "target": "file:scripts/verificar.mjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/celular-site.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/check-setup.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/preparar-testes.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/reprodutibilidade.mjs",
+      "target": "file:scripts/check-setup.mjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/reprodutibilidade.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/reprodutibilidade.mjs",
+      "target": "file:scripts/verificar.mjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/servir.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/testar-plataforma.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/verificar.mjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/bloco.mjs",
+      "target": "function:scripts/verificar.mjs:updateMetadata",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/reprodutibilidade.mjs",
+      "target": "function:scripts/verificar.mjs:verify",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/reprodutibilidade.mjs",
+      "target": "function:scripts/check-setup.mjs:checkSetup",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/a01.cjs",
+      "target": "file:scripts/auditoria/comum/h.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/f01b.cjs",
+      "target": "file:scripts/auditoria/comum/h.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/f03.cjs",
+      "target": "file:scripts/auditoria/comum/h.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/p1.cjs",
+      "target": "file:scripts/auditoria/comum/h.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/p2.cjs",
+      "target": "file:scripts/auditoria/comum/h.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/h.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/h.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/a01.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/f01b.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/f03.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/p1.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/p2.cjs",
+      "target": "function:scripts/auditoria/comum/h.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b01.cjs",
+      "target": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b01.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b02.cjs",
+      "target": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b02.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b03.cjs",
+      "target": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b03.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b04.cjs",
+      "target": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/b04.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/c01.cjs",
+      "target": "file:scripts/auditoria/comum/h2.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/comum/c01.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/h2.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/h2.cjs",
+      "target": "function:scripts/auditoria/comum/h2.cjs:abrir",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "function:eslint-rules/core-rules.cjs:importsGuardedBinding",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:fileName",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isTestFile",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isCheckableSourceFile",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isBaselineIgnored",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:fileName",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isTestFile",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isCheckableSourceFile",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/utils.cjs",
+      "target": "function:eslint-rules/utils.cjs:isBaselineIgnored",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "function:eslint-rules/utils.cjs:fileName",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "function:eslint-rules/utils.cjs:isTestFile",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "function:eslint-rules/utils.cjs:isCheckableSourceFile",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "function:eslint-rules/utils.cjs:isBaselineIgnored",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:eslint-rules/core-rules.cjs",
+      "target": "file:eslint-rules/utils.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:eslint-rules/index.cjs",
+      "target": "file:eslint-rules/core-rules.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:eslint.config.mjs",
+      "target": "file:eslint-rules/index.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/base.cjs",
+      "target": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/base.cjs",
+      "target": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/casos.cjs",
+      "target": "file:scripts/auditoria/base.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/casos.cjs",
+      "target": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/export.cjs",
+      "target": "file:scripts/auditoria/base.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/export.cjs",
+      "target": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/fuzz.cjs",
+      "target": "file:scripts/auditoria/base.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/auditoria/fuzz.cjs",
+      "target": "function:scripts/auditoria/base.cjs:abrir",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/cenario-demo.cjs",
+      "target": "function:scripts/cenario-demo.cjs:COMPLEMENTO",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/servidor-testes.cjs",
+      "target": "function:scripts/servidor-testes.cjs:virtual",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/servidor-testes.cjs",
+      "target": "function:scripts/servidor-testes.cjs:handler",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/servidor-testes.cjs",
+      "target": "function:scripts/servidor-testes.cjs:virtual",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/servidor-testes.cjs",
+      "target": "function:scripts/servidor-testes.cjs:handler",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/servidor-testes.cjs:handler",
+      "target": "function:scripts/servidor-testes.cjs:virtual",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/cenario-demo.cjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/cenario-demo.cjs",
+      "target": "file:scripts/servidor-testes.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/cenario-ids-bloco3.cjs",
+      "target": "file:scripts/servidor-testes.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/servidor-testes.cjs",
+      "target": "file:scripts/html.cjs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "pipeline:.github/workflows/app-linha.yml",
+      "target": "file:scripts/celular-site.mjs",
+      "type": "deploys",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "pipeline:.github/workflows/app-linha.yml",
+      "target": "file:CELULAR/index.html",
+      "type": "deploys",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "pipeline:.github/workflows/testes.yml",
+      "target": "file:Plataforma.html",
+      "type": "triggers",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "document:AGENTS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:AGENTS.md",
+      "target": "file:Linha.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "file:Linha.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:CLAUDE.md",
+      "target": "config:package.json",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "config:package.json",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "document:AGENTS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "document:PENDENCIAS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:PENDENCIAS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:AGENTS.md",
+      "target": "document:CLAUDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "config:package.json",
+      "target": "file:Plataforma.html",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:Linha.html",
+      "target": "file:Plataforma.html",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:resumo",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:vTurno",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:fecharTurno",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:waCampos",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:ligEnv",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:vCfg",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "function:CELULAR/index.html:ligCfg",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/manutencao.html",
+      "target": "function:CELULAR/manutencao.html:vAt",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:CELULAR/manutencao.html",
+      "target": "function:CELULAR/manutencao.html:ligAt",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "document:CELULAR/LEIAME.md",
+      "target": "file:CELULAR/index.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:CELULAR/LEIAME.md",
+      "target": "file:CELULAR/linha.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:CELULAR/LEIAME.md",
+      "target": "file:CELULAR/manutencao.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:CELULAR/linha.html",
+      "target": "file:CELULAR/index.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:CELULAR/linha.html",
+      "target": "file:CELULAR/manutencao.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:CELULAR/index.html",
+      "target": "file:CELULAR/manutencao.html",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-25-prompt-contraparte.md",
+      "target": "document:Relatórios Atualizações/2026-11-25-relatorio-pendencias.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-prompt-contraparte.md",
+      "target": "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-prompt-auditoria-contraparte.md",
+      "target": "document:Relatórios Atualizações/2026-11-26-roteiro-auditoria.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "target": "table:Relatórios Atualizações/2026-11-26-analise-comum.csv:analise-comum",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "target": "document:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-analise-comum-perguntas.md",
+      "target": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+      "target": "table:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.csv:auditoria-agente-dev",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-roteiro-auditoria.md",
+      "target": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-28-revisao-auditoria-codex.md",
+      "target": "document:Relatórios Atualizações/2026-11-28-auditoria-tecnica-codex.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-25-relatorio-pendencias.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-28-auditoria-tecnica-codex.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-prompt-contraparte.md",
+      "target": "document:CLAUDE.md",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-prompt-auditoria-contraparte.md",
+      "target": "document:CLAUDE.md",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "target": "document:CLAUDE.md",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+      "target": "document:docs/PRIMEIRO-USO.md",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ARQUITETURA.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ARQUITETURA-REQUISITOS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/BASE-LIMPA.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CONFIGURACOES.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CONSOLIDACAO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CONTRATO-MOTORES.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CORTE.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/DECISOES-HISTORICAS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/DESIGN_SYSTEM.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ESCOPO-EQUIPAMENTOS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/HOMOLOGACAO-REDE.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/IMAGENS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/MARCA.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/MODELO-DE-ACESSO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-DE-MELHORIAS.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-H01-CODIGO-REPETIDO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-APP-CELULAR.md",
+      "target": "file:CELULAR/index.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ARQUITETURA.md",
+      "target": "document:docs/ARQUITETURA-REQUISITOS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ARQUITETURA.md",
+      "target": "document:docs/CONTRATO-MOTORES.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/BASE-LIMPA.md",
+      "target": "document:docs/CONTRATO-MOTORES.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/BD_Dashboard_Brand_Guidelines.md",
+      "target": "document:docs/DESIGN_SYSTEM.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/BD_Dashboard_Brand_Guidelines.md",
+      "target": "document:docs/MARCA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:docs/DESIGN_SYSTEM.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:docs/BD_Dashboard_Brand_Guidelines.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:docs/ARQUITETURA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:docs/CONTRATO-MOTORES.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:docs/CONSOLIDACAO.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CORTE.md",
+      "target": "document:docs/HOMOLOGACAO-REDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/ESCOPO-EQUIPAMENTOS.md",
+      "target": "document:docs/CONTRATO-MOTORES.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/HANDOFF-PROXIMO-AGENTE.md",
+      "target": "document:docs/COMECE-AQUI.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/IMAGENS.md",
+      "target": "document:docs/MARCA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/CONFIGURACOES.md",
+      "target": "document:docs/BASE-LIMPA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:PENDENCIAS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/HANDOFF-PROXIMO-AGENTE.md",
+      "target": "document:PENDENCIAS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-DE-MELHORIAS.md",
+      "target": "document:PENDENCIAS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:AGENTS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/COMECE-AQUI.md",
+      "target": "document:CLAUDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/HANDOFF-PROXIMO-AGENTE.md",
+      "target": "document:CLAUDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-MEU-ESPACO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PLANO-SIMULADOR.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PRIMEIRO-USO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PRIMEIRO-USO.md",
+      "target": "document:docs/MARCA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PRIMEIRO-USO.md",
+      "target": "document:CLAUDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/PRIMEIRO-USO.md",
+      "target": "document:PENDENCIAS.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/REGRAS_DE_NEGOCIO.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/linha-360-especificacao.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/production-module.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/production-module.md",
+      "target": "document:docs/timeline-operacional.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/production-module.md",
+      "target": "document:docs/timeline-operacional-acceptance-criteria.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/proposta-lancamento-modos.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/timeline-operacional.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/timeline-operacional.md",
+      "target": "document:docs/production-module.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/timeline-operacional.md",
+      "target": "document:docs/timeline-operacional-acceptance-criteria.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/timeline-operacional-acceptance-criteria.md",
+      "target": "document:docs/timeline-operacional.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "config:docs/checklist-3-niveis/itens.json",
+      "target": "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "config:docs/checklist-3-niveis/itens.json",
+      "target": "file:docs/checklist-3-niveis/modelo.html",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:docs/checklist-3-niveis/modelo.html",
+      "target": "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/LEIAME.md",
+      "target": "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/LEIAME.md",
+      "target": "config:docs/checklist-3-niveis/itens.json",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/LEIAME.md",
+      "target": "file:docs/checklist-3-niveis/modelo.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/LEIAME.md",
+      "target": "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+      "target": "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+      "target": "config:docs/checklist-3-niveis/itens.json",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-Lucide.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-React.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-ReactDOM.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-SheetJS.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-Zod.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-jspdf-autotable.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/licencas/LEIA-ME.md",
+      "target": "document:docs/licencas/LICENSE-jspdf.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-1-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-2-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-3-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-4-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-5-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-6-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-7-relatorio.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/ledger.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/ledger.md",
+      "target": "document:docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-1-relatorio.md",
+      "target": "document:docs/CONFIGURACOES.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-2-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-3-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-4-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-5-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-6-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-7-relatorio.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+      "target": "document:CLAUDE.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md",
+      "target": "document:docs/superpowers/plans/2026-11-23-administracao-central-bloco1.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+      "target": "document:docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+      "target": "document:docs/superpowers/plans/2026-11-25-bloco3-configuracoes.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md",
+      "target": "document:docs/superpowers/plans/2026-11-25-bloco3-configuracoes.md",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md",
+      "target": "document:docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:r",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:r",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:cobertura",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:cobertura",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:escore",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/consolidar.py",
+      "target": "function:scripts/auditoria/comum/consolidar.py:escore",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/gerar-md.py",
+      "target": "function:scripts/auditoria/comum/gerar-md.py:esc",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/auditoria/comum/gerar-md.py",
+      "target": "function:scripts/auditoria/comum/gerar-md.py:esc",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/auditoria/comum/gerar-md.py",
+      "target": "file:scripts/auditoria/comum/consolidar.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:.gitattributes",
+      "target": "file:Plataforma.html",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "document:.claude/skills/padrao-visual/SKILL.md",
+      "target": "file:scripts/varredura-visual.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:.claude/skills/padrao-visual/SKILL.md",
+      "target": "file:scripts/bloco.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:.superpowers/sdd/2026-11-23-administracao-central-bloco1/task-2-report.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md",
+      "target": "document:docs/superpowers/specs/2026-11-23-administracao-central-design.md",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/specs/2026-11-23-administracao-central-design.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md",
+      "target": "file:Plataforma.html",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/extrair.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/scripts.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/eslint.cfg.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/estrutura.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/seg2.mjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/LEIAME.md",
+      "target": "file:scripts/auditoria/perf.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/e02c.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/e02d.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/k03.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/g02-heap-diff.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/g02-pares.cjs",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/consolidar.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:scripts/auditoria/comum/LEIAME.md",
+      "target": "file:scripts/auditoria/comum/gerar-md.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:scripts/auditoria/extrair.mjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/perf.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/comum/e02c.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/comum/e02d.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/comum/g02-heap-diff.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/comum/g02-pares.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/comum/k03.cjs",
+      "target": "file:Plataforma.html",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/scripts.mjs",
+      "target": "file:scripts/auditoria/extrair.mjs",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/estrutura.mjs",
+      "target": "file:scripts/auditoria/scripts.mjs",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/seg2.mjs",
+      "target": "file:scripts/auditoria/scripts.mjs",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/auditoria/eslint.cfg.mjs",
+      "target": "file:scripts/auditoria/scripts.mjs",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/varredura-visual.mjs",
+      "target": "function:scripts/varredura-visual.mjs:varrer",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    }
+  ],
+  "layers": [
+    {
+      "id": "layer:aplicacao-web",
+      "name": "Aplicação Web (HTML único)",
+      "description": "Plataforma.html, fonte e executável únicos da plataforma MES/OEE com todos os motores (Portal, Produção, Paradas, Waste, Gel, Equipamentos, Iniciativas, Linha 360°), e Linha.html, a página pública do app da linha.",
+      "nodeIds": [
+        "file:Linha.html",
+        "file:Plataforma.html"
+      ]
+    },
+    {
+      "id": "layer:celular",
+      "name": "Apps de Celular",
+      "description": "Apps offline de arquivo único para o chão de fábrica (Meu Turno, Manutenção, lançador Linha com leitura de QR), independentes da plataforma e sem acesso às bases.",
+      "nodeIds": [
+        "document:CELULAR/LEIAME.md",
+        "file:CELULAR/index.html",
+        "file:CELULAR/linha.html",
+        "file:CELULAR/manutencao.html"
+      ]
+    },
+    {
+      "id": "layer:ferramentas",
+      "name": "Ferramentas de Build e Verificação",
+      "description": "Scripts Node na raiz de scripts/ que editam blocos do HTML único, verificam metadados e hashes, servem o arquivo em desenvolvimento, orquestram testes Playwright, geram o cenário de demonstração e a página pública do celular.",
+      "nodeIds": [
+        "file:scripts/bloco.mjs",
+        "file:scripts/celular-site.mjs",
+        "file:scripts/check-setup.mjs",
+        "file:scripts/html.cjs",
+        "file:scripts/preparar-testes.mjs",
+        "file:scripts/reprodutibilidade.mjs",
+        "file:scripts/servir.mjs",
+        "file:scripts/testar-plataforma.mjs",
+        "file:scripts/verificar.mjs",
+        "file:scripts/cenario-demo.cjs",
+        "file:scripts/cenario-ids-bloco3.cjs",
+        "file:scripts/servidor-testes.cjs",
+        "file:scripts/inventario-paginas-antigas.mjs",
+        "file:scripts/varredura-visual.mjs",
+        "file:verify.mjs"
+      ]
+    },
+    {
+      "id": "layer:auditoria",
+      "name": "Auditoria e Testes de Desempenho",
+      "description": "Harness Playwright, casos E2E, fuzz, análise estática, desempenho e segurança em scripts/auditoria/, usados para auditar a plataforma e reproduzir os relatórios.",
+      "nodeIds": [
+        "file:scripts/auditoria/comum/a01.cjs",
+        "file:scripts/auditoria/comum/f01b.cjs",
+        "file:scripts/auditoria/comum/f03.cjs",
+        "file:scripts/auditoria/comum/h.cjs",
+        "file:scripts/auditoria/comum/p1.cjs",
+        "file:scripts/auditoria/comum/p2.cjs",
+        "file:scripts/auditoria/comum/b01.cjs",
+        "file:scripts/auditoria/comum/b02.cjs",
+        "file:scripts/auditoria/comum/b03.cjs",
+        "file:scripts/auditoria/comum/b04.cjs",
+        "file:scripts/auditoria/comum/c01.cjs",
+        "file:scripts/auditoria/comum/h2.cjs",
+        "file:scripts/auditoria/base.cjs",
+        "file:scripts/auditoria/casos.cjs",
+        "file:scripts/auditoria/export.cjs",
+        "file:scripts/auditoria/fuzz.cjs",
+        "document:scripts/auditoria/LEIAME.md",
+        "document:scripts/auditoria/comum/LEIAME.md",
+        "file:scripts/auditoria/comum/consolidar.py",
+        "file:scripts/auditoria/comum/e02c.cjs",
+        "file:scripts/auditoria/comum/e02d.cjs",
+        "file:scripts/auditoria/comum/g02-heap-diff.cjs",
+        "file:scripts/auditoria/comum/g02-pares.cjs",
+        "file:scripts/auditoria/comum/gerar-md.py",
+        "file:scripts/auditoria/comum/k03.cjs",
+        "file:scripts/auditoria/eslint.cfg.mjs",
+        "file:scripts/auditoria/estrutura.mjs",
+        "file:scripts/auditoria/extrair.mjs",
+        "file:scripts/auditoria/perf.cjs",
+        "file:scripts/auditoria/scripts.mjs",
+        "file:scripts/auditoria/seg2.mjs",
+        "file:scripts/auditoria/telas.cjs"
+      ]
+    },
+    {
+      "id": "layer:lint",
+      "name": "Regras de Lint",
+      "description": "Configuração ESLint e plugin local de regras de qualidade que protegem o código incorporado ao Plataforma.html.",
+      "nodeIds": [
+        "file:eslint-rules/core-rules.cjs",
+        "file:eslint-rules/index.cjs",
+        "file:eslint-rules/utils.cjs",
+        "file:eslint.config.mjs"
+      ]
+    },
+    {
+      "id": "layer:infra-config",
+      "name": "Infraestrutura, CI/CD e Configuração",
+      "description": "Workflows do GitHub Actions (testes e publicação do app da linha no Pages), package.json, versão do Node, atributos do Git e skills de agentes.",
+      "nodeIds": [
+        "pipeline:.github/workflows/app-linha.yml",
+        "pipeline:.github/workflows/testes.yml",
+        "config:package.json",
+        "file:.claude/skills/Find-Skills",
+        "document:.claude/skills/i-have-adhd/SKILL.md",
+        "document:.claude/skills/padrao-visual/SKILL.md",
+        "file:.gitattributes",
+        "file:.nvmrc",
+        "config:.ua/config.json"
+      ]
+    },
+    {
+      "id": "layer:documentacao",
+      "name": "Documentação do Produto",
+      "description": "README, regras para agentes, contratos dos motores, regras de negócio, arquitetura, guias de uso, marca, planos e licenças de terceiros.",
+      "nodeIds": [
+        "document:AGENTS.md",
+        "document:CLAUDE.md",
+        "document:PENDENCIAS.md",
+        "document:README.md",
+        "document:docs/ARQUITETURA-REQUISITOS.md",
+        "document:docs/ARQUITETURA.md",
+        "document:docs/BASE-LIMPA.md",
+        "document:docs/BD_Dashboard_Brand_Guidelines.md",
+        "document:docs/COMECE-AQUI.md",
+        "document:docs/CONFIGURACOES.md",
+        "document:docs/CONSOLIDACAO.md",
+        "document:docs/CONTRATO-MOTORES.md",
+        "document:docs/CORTE.md",
+        "document:docs/DECISOES-HISTORICAS.md",
+        "document:docs/DESIGN_SYSTEM.md",
+        "document:docs/ESCOPO-EQUIPAMENTOS.md",
+        "document:docs/HANDOFF-PROXIMO-AGENTE.md",
+        "document:docs/HOMOLOGACAO-REDE.md",
+        "document:docs/IMAGENS.md",
+        "document:docs/MARCA.md",
+        "document:docs/MODELO-DE-ACESSO.md",
+        "document:docs/PLANO-APP-CELULAR.md",
+        "document:docs/PLANO-DE-MELHORIAS.md",
+        "document:docs/PLANO-H01-CODIGO-REPETIDO.md",
+        "document:docs/PLANO-MEU-ESPACO.md",
+        "document:docs/PLANO-SIMULADOR.md",
+        "document:docs/PRIMEIRO-USO.md",
+        "document:docs/REGRAS_DE_NEGOCIO.md",
+        "document:docs/linha-360-especificacao.md",
+        "document:docs/production-module.md",
+        "document:docs/proposta-lancamento-modos.md",
+        "document:docs/timeline-operacional-acceptance-criteria.md",
+        "document:docs/timeline-operacional.md",
+        "document:docs/licencas/LEIA-ME.md",
+        "document:docs/licencas/LICENSE-Lucide.txt",
+        "document:docs/licencas/LICENSE-React.txt",
+        "document:docs/licencas/LICENSE-ReactDOM.txt",
+        "document:docs/licencas/LICENSE-SheetJS.txt",
+        "document:docs/licencas/LICENSE-Zod.txt",
+        "document:docs/licencas/LICENSE-jspdf-autotable.txt",
+        "document:docs/licencas/LICENSE-jspdf.txt"
+      ]
+    },
+    {
+      "id": "layer:checklist",
+      "name": "Checklist de 3 Níveis (CIL/GMP)",
+      "description": "Especificação, itens-semente, modelo e gerador do checklist de limpeza e organização em 3 níveis usado pela aba CIL da Linha 360°.",
+      "nodeIds": [
+        "file:docs/checklist-3-niveis/Checklist-3-Niveis.html",
+        "file:docs/checklist-3-niveis/modelo.html",
+        "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md",
+        "document:docs/checklist-3-niveis/LEIAME.md",
+        "config:docs/checklist-3-niveis/itens.json",
+        "file:docs/checklist-3-niveis/montar.mjs"
+      ]
+    },
+    {
+      "id": "layer:historico",
+      "name": "Planejamento, Relatórios e Histórico",
+      "description": "Planos de implementação, especificações de design, relatórios de handoff e relatórios de auditoria datados (com CSVs) que registram decisões e o estado técnico ao longo do projeto.",
+      "nodeIds": [
+        "document:Relatórios Atualizações/2026-11-25-prompt-contraparte.md",
+        "document:Relatórios Atualizações/2026-11-25-relatorio-pendencias.md",
+        "document:Relatórios Atualizações/2026-11-26-analise-comum-perguntas.md",
+        "table:Relatórios Atualizações/2026-11-26-analise-comum.csv:analise-comum",
+        "document:Relatórios Atualizações/2026-11-26-analise-comum.md",
+        "table:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.csv:auditoria-agente-dev",
+        "document:Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md",
+        "document:Relatórios Atualizações/2026-11-26-prompt-auditoria-contraparte.md",
+        "document:Relatórios Atualizações/2026-11-26-prompt-contraparte.md",
+        "document:Relatórios Atualizações/2026-11-26-relatorio-estado.md",
+        "document:Relatórios Atualizações/2026-11-26-roteiro-auditoria.md",
+        "document:Relatórios Atualizações/2026-11-28-auditoria-tecnica-codex.md",
+        "document:Relatórios Atualizações/2026-11-28-revisao-auditoria-codex.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/LEIA-PRIMEIRO.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/despacho-tarefa-8.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/ledger.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-1-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-2-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-3-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-4-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-5-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-6-relatorio.md",
+        "document:docs/superpowers/handoff/2026-11-24-bloco1/tarefa-7-relatorio.md",
+        "document:docs/superpowers/plans/2026-11-23-administracao-central-bloco1.md",
+        "document:docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md",
+        "document:docs/superpowers/plans/2026-11-25-bloco3-configuracoes.md",
+        "document:docs/superpowers/plans/2026-11-25-bloco3-producao-sem-copia.md",
+        "document:docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md",
+        "document:.superpowers/sdd/2026-11-23-administracao-central-bloco1/task-2-report.md",
+        "document:docs/superpowers/specs/2026-11-23-administracao-central-design.md",
+        "document:docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md"
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "order": 1,
+      "title": "Visão geral do projeto",
+      "description": "O README apresenta o Plataforma.html como aplicativo completo e traz os comandos de build e teste. O CLAUDE.md complementa com o mapa dos blocos data-vac-source e os 10 contratos que não podem mudar incidentalmente. Leia os dois primeiro: eles explicam por que produto e código vivem em um único arquivo.",
+      "nodeIds": [
+        "document:README.md",
+        "document:CLAUDE.md"
+      ]
+    },
+    {
+      "order": 2,
+      "title": "Regras para agentes e onboarding",
+      "description": "O AGENTS.md declara o Plataforma.html como única fonte executável, com a pasta CELULAR como única exceção autorizada. O COMECE-AQUI, que é a porta de entrada, explica como localizar e editar blocos e quais verificações rodar. Com isso você sabe como trabalhar antes de mexer em qualquer coisa.",
+      "nodeIds": [
+        "document:AGENTS.md",
+        "document:docs/COMECE-AQUI.md"
+      ]
+    },
+    {
+      "order": 3,
+      "title": "Plataforma.html: o arquivo único",
+      "description": "O Plataforma.html é a única fonte executável do produto, com cerca de 62 mil linhas organizadas em blocos nomeados data-vac-source (React, Zod, CSS, motores e módulos). O ARQUITETURA.md descreve esse desenho: blocos incorporados, dados por motor e bibliotecas locais. É o centro de tudo o que vem depois, e quase todas as ferramentas existem para editar ou verificar esse arquivo.",
+      "nodeIds": [
+        "file:Plataforma.html",
+        "document:docs/ARQUITETURA.md"
+      ],
+      "languageLesson": "HTML aceita blocos <textarea> ou <script type=\"text/plain\"> como contêineres inertes: o navegador não os executa, e o código pode ler o conteúdo pelo atributo data-vac-source e montá-lo em tempo de execução."
+    },
+    {
+      "order": 4,
+      "title": "Contrato entre casca e motores",
+      "description": "Os motores (Portal, Produção, Paradas, Waste, Gel, Equipamentos, Iniciativas, Linha 360°) conversam com a casca pelo contrato window.vacPagina. O CONTRATO-MOTORES.md registra por tema cada mudança de contrato (EQ-*, CIL-01, FORM-01, GEL-*, Timeline) com as versões de motor e de plataforma. Esse contrato permite que cada motor grave só a sua base e leia dos outros apenas exports compatíveis.",
+      "nodeIds": [
+        "document:docs/CONTRATO-MOTORES.md",
+        "document:docs/timeline-operacional.md"
+      ]
+    },
+    {
+      "order": 5,
+      "title": "Regras de negócio, base limpa e acesso",
+      "description": "O REGRAS_DE_NEGOCIO.md lista indicadores, fórmulas de OEE, paradas e perdas que não podem ser alterados sem autorização. O BASE-LIMPA.md registra a decisão de 24/11/2026 de não carregar compatibilidade com bases antigas. O MODELO-DE-ACESSO.md explica que a proteção real vem da permissão da pasta de rede, não da senha. Juntos, esses três documentos fixam os limites que o código respeita.",
+      "nodeIds": [
+        "document:docs/REGRAS_DE_NEGOCIO.md",
+        "document:docs/BASE-LIMPA.md",
+        "document:docs/MODELO-DE-ACESSO.md"
+      ]
+    },
+    {
+      "order": 6,
+      "title": "Primeiro uso, marca e imagens",
+      "description": "O PRIMEIRO-USO.md é o roteiro para uma pasta nova: criar o cadastro inicial na Administração, cadastrar em ordem e importar os dados do dia a dia. O MARCA.md explica como fontes e logos oficiais ficam na pasta externa Marca/, com fallback local quando faltam. O IMAGENS.md cobre o banco de imagens usado na planta da Linha 360° e nos formulários A4.",
+      "nodeIds": [
+        "document:docs/PRIMEIRO-USO.md",
+        "document:docs/MARCA.md",
+        "document:docs/IMAGENS.md"
+      ]
+    },
+    {
+      "order": 7,
+      "title": "Ferramentas de edição e verificação",
+      "description": "O html.cjs analisa os blocos do Plataforma.html e serve de base para as demais ferramentas. O bloco.mjs imprime ou substitui um bloco nomeado atualizando os metadados e gravando de forma atômica. O verificar.mjs confere motores, versões, recursos externos, sintaxe e hashes, e o check-setup.mjs confere marca e documentação. O npm run build apenas verifica o arquivo pronto, sem reconstruí-lo.",
+      "nodeIds": [
+        "file:scripts/html.cjs",
+        "file:scripts/bloco.mjs",
+        "file:scripts/verificar.mjs",
+        "file:scripts/check-setup.mjs"
+      ],
+      "languageLesson": "O bloco.mjs grava em arquivo temporário e depois faz rename. Como o rename é atômico no mesmo sistema de arquivos, um erro no meio da escrita nunca deixa o HTML canônico pela metade."
+    },
+    {
+      "order": 8,
+      "title": "Testes e reprodutibilidade",
+      "description": "O preparar-testes.mjs extrai módulos do HTML único para .test-cache, e o servidor-testes.cjs serve o código incorporado sem acesso à internet. O testar-plataforma.mjs orquestra os testes unitários com node --test e as suítes de integração. O reprodutibilidade.mjs roda a verificação duas vezes e confere que o HTML e os SHA-256 não mudaram.",
+      "nodeIds": [
+        "file:scripts/preparar-testes.mjs",
+        "file:scripts/servidor-testes.cjs",
+        "file:scripts/testar-plataforma.mjs",
+        "file:scripts/reprodutibilidade.mjs"
+      ]
+    },
+    {
+      "order": 9,
+      "title": "CI e manifesto do projeto",
+      "description": "O package.json define os scripts npm (build, testes, reprodutibilidade, dev) e exige Node 22 ou superior. O testes.yml no GitHub Actions verifica o Plataforma.html pronto e roda a regressão dos motores em 4 shards. Assim os mesmos comandos locais rodam em cada push.",
+      "nodeIds": [
+        "config:package.json",
+        "pipeline:.github/workflows/testes.yml",
+        "file:.nvmrc"
+      ],
+      "languageLesson": "Em GitHub Actions, uma estratégia de matrix ou shards divide a suíte em jobs paralelos, o que reduz o tempo total de feedback."
+    },
+    {
+      "order": 10,
+      "title": "Apps de celular",
+      "description": "A pasta CELULAR é a exceção ao HTML único. O Meu Turno (index.html) é onde o operador lança produção, paradas e scrap, e o manutencao.html atende o técnico de manutenção. O linha.html é só o modelo do lançador, que a plataforma gera embutindo os dois apps. São apps offline em arquivo único, independentes das bases, e os dados voltam por QR ou arquivo. O CELULAR/LEIAME.md documenta telas, regras e testes.",
+      "nodeIds": [
+        "document:CELULAR/LEIAME.md",
+        "file:CELULAR/index.html",
+        "file:CELULAR/manutencao.html",
+        "file:CELULAR/linha.html"
+      ]
+    },
+    {
+      "order": 11,
+      "title": "Publicação do app da linha",
+      "description": "O celular-site.mjs monta a página pública do app da linha (index.html, manifesto, service worker, ícone e versao.json) a partir dos blocos do HTML único, sem cadastro embutido. O Linha.html é o resultado, o app 'Linha no celular' que abre Operação e Manutenção. O workflow app-linha.yml publica tudo no GitHub Pages.",
+      "nodeIds": [
+        "file:scripts/celular-site.mjs",
+        "file:Linha.html",
+        "pipeline:.github/workflows/app-linha.yml"
+      ],
+      "languageLesson": "Um service worker intercepta requisições e guarda arquivos em cache, o que permite ao PWA abrir sem rede. Aqui o celular-site.mjs gera o worker como template string."
+    },
+    {
+      "order": 12,
+      "title": "Checklist de 3 níveis (CIL/GMP)",
+      "description": "O itens.json é a fonte única do conteúdo do checklist (versão 1.3): níveis, categorias, itens, tempos e frequências. O montar.mjs injeta esse JSON no modelo.html para gerar o Checklist-3-Niveis.html autônomo. A mesma semente alimenta a aba CIL da Linha 360° dentro da plataforma, e a ESPECIFICACAO-PLATAFORMA.md descreve a integração.",
+      "nodeIds": [
+        "config:docs/checklist-3-niveis/itens.json",
+        "file:docs/checklist-3-niveis/montar.mjs",
+        "file:docs/checklist-3-niveis/modelo.html",
+        "document:docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md"
+      ]
+    },
+    {
+      "order": 13,
+      "title": "Auditoria com Playwright",
+      "description": "Em scripts/auditoria/ ficam o harness e as provas das auditorias técnicas. O base.cjs e os harnesses h.cjs e h2.cjs sobem um servidor local, abrem a plataforma no Chromium em modo demonstração e simulam sessão e pastas OPFS. Sobre essa base, fuzz.cjs aplica mutações determinísticas ao motor, e as provas pontuais (b01 a b04, e02) conferem releitura antes da gravação e recusa de versão anterior. O LEIAME.md explica como reproduzir os relatórios.",
+      "nodeIds": [
+        "document:scripts/auditoria/LEIAME.md",
+        "file:scripts/auditoria/base.cjs",
+        "file:scripts/auditoria/comum/h.cjs",
+        "file:scripts/auditoria/fuzz.cjs",
+        "file:scripts/auditoria/comum/b01.cjs"
+      ]
+    },
+    {
+      "order": 14,
+      "title": "Regras de lint do projeto",
+      "description": "O eslint.config.mjs aplica as regras recomendadas do ESLint 9 e as regras locais quality/*. O eslint-rules/index.cjs expõe essas regras como plugin, e o core-rules.cjs define max-lines, no-direct-console e no-direct-data-access. O verify.mjs testa as regras com o RuleTester do próprio ESLint. Elas ajudam a manter o código incorporado dentro dos padrões do projeto.",
+      "nodeIds": [
+        "file:eslint.config.mjs",
+        "file:eslint-rules/index.cjs",
+        "file:eslint-rules/core-rules.cjs",
+        "file:verify.mjs"
+      ]
+    },
+    {
+      "order": 15,
+      "title": "Estado atual, licenças e histórico",
+      "description": "O PENDENCIAS.md é a fonte única das entregas em aberto, e o CONSOLIDACAO.md resume o que mudou na consolidação em um único arquivo. O docs/licencas/LEIA-ME.md indexa as licenças do código de terceiros incorporado (SheetJS, jsPDF, React, Zod), que devem ser preservadas. Com isso você sabe onde continuar e o que não pode apagar.",
+      "nodeIds": [
+        "document:PENDENCIAS.md",
+        "document:docs/CONSOLIDACAO.md",
+        "document:docs/licencas/LEIA-ME.md"
+      ]
+    }
+  ]
+}
