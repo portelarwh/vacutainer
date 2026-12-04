@@ -5,25 +5,26 @@ Plataforma 3.2.26 (04/12/2026). Participantes: supervisora, especialistas de pro
 ## Objetivo
 Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou consulta, (3) como o dado vira ação.
 
-## Agenda
+## Agenda (atualizada com a sessão dos celulares)
 | Hora | Bloco | Min | Quem fala |
 |---|---|---|---|
-| 0:00 | 1. Abertura: por que mudar | 10 | Você |
-| 0:10 | 2. Como lemos o OEE (D · P · Q e os 4 estados) | 15 | Você |
-| 0:25 | 3. Demo 1: o turno do operador (Lançamento) | 20 | Você + 1 operador |
-| 0:45 | 4. Demo 2: da perda à causa (Paradas, Linha do tempo, Equipamentos) | 20 | Você + técnico |
-| 1:05 | 5. Demo 3: relatórios e rituais (SQDCP, Newsletter, Reunião diária) | 10 | Você |
-| 1:15 | 6. Combinados e próximos passos | 10 | Supervisora |
-| 1:25 | 7. Dúvidas | 5 | Todos |
+| 0:00 | 1. Abertura: por que mudar | 5 | Você |
+| 0:05 | 2. Como lemos o OEE (D · P · Q e os 4 estados) | 10 | Você |
+| 0:15 | 3. Demo 1: o turno do operador (Lançamento) | 15 | Você + 1 operador |
+| 0:30 | 4. Demo 2: celulares, apontar, enviar e importar | 15 | Você + operador e técnico |
+| 0:45 | 5. Demo 3: da perda à causa (Paradas, Linha do tempo, Equipamentos) | 20 | Você + técnico |
+| 1:05 | 6. Demo 4: relatórios e rituais (SQDCP, Newsletter, Reunião diária) | 10 | Você |
+| 1:15 | 7. Combinados e próximos passos | 10 | Supervisora |
+| 1:25 | 8. Dúvidas | 5 | Todos |
 
 ## Bloco a bloco
 
-**1. Abertura (10)**
+**1. Abertura (5)**
 - Problema de hoje: dado em vários lugares, números que não batem entre turnos e relatórios.
 - Promessa: um só número, mesma conta em todas as telas, rastreável até a ordem, lote e equipamento.
 - Enfatize: "ausência de dado aparece como *sem dado*, nunca como zero". Ninguém será cobrado por número que o sistema inventou.
 
-**2. Como lemos o OEE (15)**
+**2. Como lemos o OEE (10)**
 - Disponibilidade, Performance, Qualidade, sempre mostradas separadas, mais o OEE.
 - OEE do período = recalculado dos componentes (soma da produção boa ÷ capacidade), nunca média de percentuais.
 - Os 4 estados da máquina: Produzindo (verde), Parada (vermelho), Bloqueada (laranja), Ociosa (cinza). ITP = produzindo ÷ (produzindo + parada); Utilização = produzindo ÷ tempo total.
@@ -31,14 +32,22 @@ Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou co
 - Turno que vira a meia-noite pertence ao dia em que começou; turno sem produção (abono, revezamento) é marcado e não entra como perda; hora extra (até 60 min) conta no tempo.
 - Desenho no quadro: uma linha do tempo de 8h pintada com os 4 estados.
 
-**3. Demo 1: turno do operador (20)** Produção › Lançamento
+**3. Demo 1: turno do operador (15)** Produção › Lançamento
 - Abrir o dia, abrir o turno, lançar a produção hora a hora (ou pelo total do turno).
 - Lançar uma parada com código e comentário; lançar scrap; marcar "Turno sem produção"; informar hora extra.
 - Mostrar o OEE do turno aparecendo na hora, com D · P · Q e o semáforo.
 - Se houver, mostre o app de celular **Meu Turno** (pasta CELULAR). Ele é independente da plataforma: os dados ficam no celular e saem por WhatsApp ou PDF, sem ligação com as bases. O lançamento oficial continua na plataforma.
 - Mensagem ao operador: "o que você lança aqui é o que aparece na reunião de amanhã". Peça a um operador que lance ao vivo.
 
-**4. Demo 2: da perda à causa (20)**
+**4. Demo 2: celulares (15)** (sessão nova)
+- Dois apps de arquivo único, abertos no Chrome do celular, sem internet: **Meu Turno** (operador: hora a hora, paradas, scrap, gel, foto do quadro) e **Manutenção** (técnico: atendimento corretivo com equipamento, modo de falha, parou a linha, início e fim, causa, ação e peças). A Administração gera os apps com o cadastro de hoje (Administração › Apps de celular); o Linha.html junta os dois.
+- **Três saídas:** (1) WhatsApp ou PDF, para pessoas lerem; (2) **QR na tela**, lido pela webcam do computador da plataforma; (3) **arquivo** `.mt.json` (turno) ou `.mm.json` (atendimento), que pode ir por WhatsApp, Teams, e-mail ou cabo.
+- **Na plataforma:** Produção › Lançamento › Importar do celular (turno) e Equipamentos › Ordens de serviço › Importar do celular (atendimento). Abas Webcam (QR) e Arquivo do celular, **prévia antes de gravar** (o que entra, o que muda). Hora vazia no celular não apaga o lançado; reimportar não duplica; o atendimento vira OS corretiva com o técnico pelo ID.
+- **Da plataforma para o celular:** cadastro e pacote do dia (ordens e lotes, plano e meta, ações abertas, resumo de ontem) por QR ou arquivo.
+- **Cuidado para dizer em voz alta:** o texto da mensagem do WhatsApp **não é lido** pela plataforma. Para o administrador atualizar a base a partir de uma mensagem, o caminho é o arquivo (ou o QR), não o texto. Os dados do app ficam só no celular; use Exportar histórico como cópia.
+- Peça a um operador que feche um turno e mostre o QR, e a um técnico que registre um atendimento; importe os dois ao vivo.
+
+**5. Demo 3: da perda à causa (20)**
 - Produção › Visão geral: OEE contra meta, hora a hora, gráfico por turno.
 - Paradas: Pareto por código e por equipamento. Clique na maior barra.
 - Produção › Linha do tempo: todas as máquinas no mesmo eixo; clique numa parada e veja o que ficou *bloqueado* e *ocioso* nas outras. Aqui a parada de uma máquina deixa de ser "problema dela".
@@ -46,13 +55,13 @@ Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou co
 - Linha 360°: planta com camadas ITP/Utilização/Estado e selos de gargalo.
 - Peça a um técnico mecânico e a um eletricista para escolher um equipamento e ler a ficha em voz alta.
 
-**5. Demo 3: relatórios e rituais (10)**
+**6. Demo 4: relatórios e rituais (10)**
 - SQDCP: uma A4 paisagem, verde/vermelho contra a meta.
 - Relatórios › Newsletter da linha: resumo diário/semanal, copiar para o Outlook.
 - Visão da linha: Reunião diária e Pendências e ações (ações com responsável, itens sem responsável ficam visíveis).
 - Waste/Gel: só cite, para não desviar o foco (MUV contra o target e consumo de gel).
 
-**6. Combinados (10)** (a supervisora conduz)
+**7. Combinados (10)** (a supervisora conduz)
 - Quem lança o quê e até quando (prazo do lançamento após o turno).
 - Quem revisa as paradas sem causa.
 - Onde o OEE entra na rotina: reunião diária, 5 minutos, a partir da tela Reunião diária.
@@ -93,6 +102,6 @@ Sair com todos entendendo (1) como o OEE é lido, (2) o que cada um lança ou co
 - Pergunta sobre período de transição e comparação com o modelo antigo: leve uma proposta de dias em paralelo.
 
 ## Materiais de apoio (pasta docs/reuniao-oee)
-- `slides-reuniao-oee.pptx`: 20 slides com imagens reais da plataforma (dados fictícios) e notas do apresentador.
-- `apresentacao-interativa.html`: apresentação interativa; abra no navegador. Clique nos retângulos laranja para ver o que cada área faz. Roteiro da reunião mais perfis: completa, OEE, Waste, Gel, manutenção, operação, gestão e relatórios.
+- `slides-reuniao-oee.pptx`: 25 slides com imagens reais da plataforma (dados fictícios) e notas do apresentador.
+- `apresentacao-interativa.html`: apresentação interativa; abra no navegador. Clique nos retângulos laranja para ver o que cada área faz. Roteiro da reunião mais perfis: completa, Celulares, OEE, Waste, Gel, manutenção, operação, gestão e relatórios.
 - `folha-de-apoio.pdf`: uma página A4 para entregar aos participantes.
