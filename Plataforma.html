@@ -26257,13 +26257,28 @@ function tipoItemDe(r){const c=typeof vacCad==='function'?vacCad():null;if(c!==_
  const cod=k.split('|')[0],it=c&amp;&amp;(c.catalogos||[]).find(x=>String(x.codigo).toUpperCase()===cod||(x.codigoSAP&amp;&amp;String(x.codigoSAP).toUpperCase().replace(/^NS/,'')===cod));
  let t=it?(it.tipoItem||'tubo'):null;if(!t){const x=ordX(r.ordem);t=x&amp;&amp;x.ums.length&amp;&amp;x.ums.every(u=>/^(L|ML|G|KG|MG)$/.test(u))?'preparacao':'sem'}_tiCache.set(k,t);return t}
 /* percorre o JSON e devolve {path, obj} de todo objeto que tenha um campo-chave com o valor procurado */
+/* Desempenho: antes cada ordem varria o exports inteiro da Produção (ordens × tamanho do arquivo). Agora uma única passagem por
+   (arquivo, chaves, caminho-base) agrupa os objetos por valor da chave; a busca de cada ordem vira uma consulta. Mesmos objetos, mesma ordem
+   (pré-ordem), mesmos caminhos e mesmo limite de 401 achados que a varredura direta (oeeWalkRaw). */
+const _walkIdx=new WeakMap();
+function oeeWalkIdxBuild(root,keyRe,base,m,depth){
+ if(!root||depth>7)return;
+ if(Array.isArray(root)){for(const x of root)oeeWalkIdxBuild(x,keyRe,base,m,depth+1);return}
+ if(typeof root!=='object')return;
+ let vistos=null;for(const k in root){const v=root[k];if(keyRe.test(k)&amp;&amp;(typeof v==='string'||typeof v==='number')){const c=cleanOrd(v);if(vistos&amp;&amp;vistos.has(c))continue;(vistos||(vistos=new Set())).add(c);const l=m.get(c);if(l)l.push({path:base,obj:root});else m.set(c,[{path:base,obj:root}])}}
+ for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalkIdxBuild(v,keyRe,base?base+' › '+k:k,m,depth+1)}}
 function oeeWalk(root,keyRe,val,base,out,depth=0){
+ if(!root||typeof root!=='object'||depth!==0)return oeeWalkRaw(root,keyRe,val,base,out,depth);
+ let por=_walkIdx.get(root);if(!por){por=new Map();_walkIdx.set(root,por)}
+ const ck=keyRe.source+'|'+keyRe.flags+'|'+base;let m=por.get(ck);if(!m){m=new Map();oeeWalkIdxBuild(root,keyRe,base,m,0);por.set(ck,m)}
+ const l=m.get(val);if(!l)return out;for(let i=0;i<l.length&amp;&amp;out.length<=400;i++)out.push({path:l[i].path,obj:l[i].obj});return out}
+function oeeWalkRaw(root,keyRe,val,base,out,depth=0){
  if(!root||depth>7||out.length>400)return out;
- if(Array.isArray(root)){root.forEach((x,i)=>oeeWalk(x,keyRe,val,base,out,depth+1));return out}
+ if(Array.isArray(root)){root.forEach((x,i)=>oeeWalkRaw(x,keyRe,val,base,out,depth+1));return out}
  if(typeof root!=='object')return out;
  let hit=false;for(const k in root){const v=root[k];if(keyRe.test(k)&amp;&amp;(typeof v==='string'||typeof v==='number')&amp;&amp;cleanOrd(v)===val){hit=true;break}}
  if(hit)out.push({path:base,obj:root});
- for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalk(v,keyRe,val,base?base+' › '+k:k,out,depth+1)}
+ for(const k in root){const v=root[k];if(v&amp;&amp;typeof v==='object')oeeWalkRaw(v,keyRe,val,base?base+' › '+k:k,out,depth+1)}
  return out}
 function oeeFind(ordem){
  if(!OEE.src)return null;const src=OEE.src;
@@ -58700,8 +58715,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "2a9ab225690c0bd420740c63027e66ad194b4133608a80219fb5bd307b796612",
-      "bytes": 1036120
+      "sha256": "c170b49d6f3e7160abd42a7c2cdad443757889d676f1b1bb71e613f1335b5a6a",
+      "bytes": 1037653
     },
     {
       "id": "gel",
@@ -58756,7 +58771,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e394f02a2ecc0f0a45b49929ca97b3a20098547310794445e65bd4e361b86fff",
+  "enginesSha256": "5d1dba809eaa93189821cd7e490ff5aa464cba4622a26525611505b6e7d7fff9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
