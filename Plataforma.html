@@ -652,6 +652,8 @@ const vacNaoAchou = e => !!e &amp;&amp; (e.name === 'NotFoundError' || e.name ==
    e pode mudar no Portal. Quem grava guarda o ID ao lado do nome; quem mostra usa o nome atual do cadastro;
    quem compara usa o ID. Registro sem ID não é ligado a ninguém pelo nome. */
 // Documento do cadastro: Cad.D na Administração, senão a cópia vac.cadastros, senão null. Único lugar.
+/* Apelidos do equipamento: o cadastro grava texto separado por ponto e vírgula; aceita também lista. Sempre devolve lista de textos. */
+function vacApelidos(e){const a=e&amp;&amp;e.apelidos;return(Array.isArray(a)?a:String(a==null?'':a).split(';')).map(x=>String(x).trim()).filter(Boolean)}
 function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D)return Cad.D;try{return JSON.parse(localStorage.getItem('vac.cadastros')||'null')}catch(e){return null}}
 /* H01 etapa 1 (27/11/2026) · nomes do sistema e pessoa/perfil atuais: antes copiados, iguais, nos nove motores */
 const VAC_NOMES_V2={oee:{OEE:'Produção'},perdas:{Perdas:'Waste'},gel:{Gel:'Gestão de Gel'}};
@@ -1814,8 +1816,8 @@ const vacFicha = (() => {
     const C = vacCad(), href = h => typeof vacPortalHref === 'function' ? vacPortalHref(h) : 'Portal.html#' + h;
     if (C) {
       for (const c of (C.catalogos || []).filter(c => c.ativo !== false &amp;&amp; (nk(c.codigo).includes(k) || semAc(c.nome).includes(ks))).slice(0, 5)) R.push({ tipo: 'Catálogo', txt: tx(c.codigo) + (c.nome ? ' · ' + c.nome : ''), sub: "cadastro da Administração", href: href('cadastros/catalogos/' + encodeURIComponent(c.codigo)), r: nk(c.codigo) === k ? 0 : 2 });
-      for (const e of (C.equipamentos || []).filter(e => e.ativo !== false &amp;&amp; (nk(e.codigo).includes(k) || semAc(e.nome).includes(ks) || (e.apelidos || []).some(a => semAc(a).includes(ks)))).slice(0, 5)) {
-        const ap = (e.apelidos || []).find(a => semAc(a).includes(ks));
+      for (const e of (C.equipamentos || []).filter(e => e.ativo !== false &amp;&amp; (nk(e.codigo).includes(k) || semAc(e.nome).includes(ks) || vacApelidos(e).some(a => semAc(a).includes(ks)))).slice(0, 5)) {
+        const ap = vacApelidos(e).find(a => semAc(a).includes(ks));
         R.push({ tipo: 'Equipamento', txt: tx(e.codigo) + (e.nome ? ' · ' + e.nome : ''), sub: (ap ? `apelido “${ap}” · ` : '') + 'ficha do equipamento', href: typeof vacEquipHref === 'function' ? vacEquipHref(e.codigo) : (() => { const s = (typeof systems === 'function' ? systems() : []).find(x => x.id === 'equip'); return s &amp;&amp; !s.futuro &amp;&amp; (typeof vacEstadoDe !== 'function' || (vacEstadoDe('equip') || {}).estado !== 'construcao') &amp;&amp; typeof sysHref === 'function' ? sysHref(s, 'eq=' + encodeURIComponent(e.codigo)) : href('cadastros/equipamentos/' + encodeURIComponent(e.codigo)); })(), r: nk(e.codigo) === k ? 0 : 2 });
       }
     }
@@ -36031,7 +36033,7 @@ const PAD_TIPO=[['limpeza','Limpeza'],['inspecao','Inspeção'],['lubrificacao',
 const osAberta=o=>OS_ABERTA.includes(o.status);
 const osAtrasada=o=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<hoje();
 const osAtrasadaEm=(o,h)=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<h;   /* 3.1.3 · EQ-TROCA: mesma regra, com "hoje" lido uma vez por quem conta muitas OS (não usar direto em filter/map: o 2º argumento seria o índice) */
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:e.apelidos||[],papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 const vigDe=(t,d=hoje())=>vacCad.vigente(t.vigencias||[],d);
 
@@ -36418,7 +36420,9 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Equipamentos e apelidos vêm do cadastro da Administração; aqui ficam as OS, as TAGs, as anomalias e os padrões AM/TPM (estrutura).</li><li>O histórico de falhas é lido do resumo do Paradas (exports): é histórico, não estado atual.</li><li>OS aberta a partir de um evento do Paradas guarda só a referência do evento; o Paradas mostra a OS no evento, lendo o resumo desta página.</li><li>Situação da OS: aberta · programada · em execução · concluída · cancelada. A nota/OS do SAP PM é um campo opcional.</li></ul></div></div>`}
 
-function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;$('#main').innerHTML=v();ligar();if(window.eqNovaOS)window.eqNovaOS()}
+function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
+ try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
+ ligar();if(window.eqNovaOS)window.eqNovaOS()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
  bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});bg.querySelector('[data-ok]').onclick=()=>{if(acao(bg)!==false)fecha()};aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
@@ -38370,7 +38374,7 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
 /* 1.4.1 · barra de gravação dos pontos (em cima e embaixo da tabela) */
 function ptBarra(){const n=Object.keys(App.ptRasc||{}).length;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n?'':'disabled'}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
 function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n;b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:e.apelidos||[],pontoLinha360:e.pontoLinha360})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 function turnos(){const c=typeof vacCad==='function'?vacCad():null;const L=((c&amp;&amp;c.turnos)||[]).filter(t=>t.ativo!==false).map(t=>({codigo:String(t.codigo),nome:t.nome||t.codigo}));return L.length?L:[{codigo:'T1',nome:'1º turno'},{codigo:'T2',nome:'2º turno'},{codigo:'T3',nome:'3º turno'}]}
 /* equipamentos de um ponto: o vínculo gravado vale; sem vínculo, sugere pelo nome ou apelido do cadastro (marcado como "sugerido") */
@@ -58680,70 +58684,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "6679fbcf69247bfb7e34a2c6e0de6545502418b12ee6073d1a8a0788849cb45a",
-      "bytes": 2570843
+      "sha256": "84e52eef65d665cc69e6537b15e3e9cdb0c96b21b9c90e966b28e63392280ff7",
+      "bytes": 2571121
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "ba5cc1b0564f5c0e8211ee8f5067075334505ce5ee1b6b2321147feb94c0ffb6",
-      "bytes": 1034752
+      "sha256": "862b6b664c84fa902913b24cea1fc67ceabc1a962254cd083185f013c91a199d",
+      "bytes": 1035030
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "a1edb9f84e926ef0e2e44d6cd4ca74b5edb7b66be220f38316efcb7b32d0d656",
-      "bytes": 1648433
+      "sha256": "a809fa1f558a3d3a394ac62d808274092f77602022307207edfec496e98b95f0",
+      "bytes": 1648711
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "bd086bc8a08cc5f47900be7a4950d324f700b5be656d64c8c712a543a412516a",
-      "bytes": 970769
+      "sha256": "046d1a0001842981f89d7ad1c800eca0112de159c8b23feff568dea69a192a60",
+      "bytes": 971047
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "6174d3c65f5a0e0f0d088e82192aaef1b451213583ad92908516a356bb509246",
-      "bytes": 813554
+      "sha256": "c3c46776698e41086c71b3e642f1c26b5cf7f9438820c1a5236083f004fea99e",
+      "bytes": 814280
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "e9da9225612550e58ab0b4acf3e945040bf0743ff61a9fd044670a5c3709e11e",
-      "bytes": 846250
+      "sha256": "ac95d633c54aa2940f13dcf4254ab997e2dc6d50ea835b360a28f0914d850f50",
+      "bytes": 846528
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.1",
-      "sha256": "05d0608d805a4fca6578edc7105c0fab6e6ecbed6d59adf7f8670d2679dd2b54",
-      "bytes": 1224839
+      "sha256": "fd07f1264183f556c6e31ef4b9f1310ca83a36cfc3c34e13f9750d43a0fc6fc9",
+      "bytes": 1225117
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "4e28a99f3f6c3b7ded040e79b7e1e317f7780de5f17680489609b1779c736752",
-      "bytes": 693579
+      "sha256": "67d59a87cbac973c7c4e480225eabb4f3264c3ff78d91ede97c34dff1d898e50",
+      "bytes": 693857
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "20eb8c8b6692c4bfa08f9b85ec16fc9d66333843b5ceb30b01000f35af425d60",
-      "bytes": 1465347
+      "sha256": "ffb495248085b02db84b42abbf724a01a5d77e61a0ef14a0607e0e59174a1ae9",
+      "bytes": 1465625
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cb329c99f9522806b6917913a4aba3f001b650de5176c9d4cc00291c0350b134",
+  "enginesSha256": "c6ab802f7fd83b21a7846ab7e88a4c42f1f0d0fc49846923b3ccb42887461818",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
