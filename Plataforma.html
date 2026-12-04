@@ -25087,7 +25087,9 @@ const nowISO=()=>new Date().toISOString();
 const todayISO=()=>{if(typeof vacHoje==='function')return vacHoje();const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 /* R$ nas tabelas: com ou sem centavos (preferência de cada pessoa); quem passa as casas (ex.: fmtR(v,2)) não muda */
 const tabCentsOn=()=>localStorage.getItem('perdas.centsTab')==='1';
-const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;return v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{style:'currency',currency:moedaVer(),minimumFractionDigits:d,maximumFractionDigits:d})};
+/* 3.2.27 · desempenho: um Intl.NumberFormat por combinação (toLocaleString criava um novo a cada número; mesma saída) */
+const NFC=new Map();const nfmt=(k,o)=>{let f=NFC.get(k);if(!f)NFC.set(k,f=new Intl.NumberFormat('pt-BR',o));return f};
+const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;if(v==null||!isFinite(v))return'–';const cur=moedaVer();return nfmt('R'+cur+d,{style:'currency',currency:cur,minimumFractionDigits:d,maximumFractionDigits:d}).format(v)};
 /* 1.8.3 · moeda: cada linha guarda a moeda da KKBC_ORD (coluna Moeda; sem a coluna = moeda padrão da Configuração, BRL).
    A tela mostra tudo em BRL ou USD (botões no Painel; preferência de cada pessoa) convertendo pela cotação do dólar do cadastro geral
    (Portal › Câmbio, vigente no último dia da competência). Os exports (Portal, OEE, Gel) saem sempre em BRL. */
@@ -25100,9 +25102,9 @@ const MOEDA_FALTA=new Set();
 /* valores dos cards: centavos por padrão (preferência de cada pessoa, em Configuração) */
 const centsOn=()=>localStorage.getItem('perdas.cents')!=='0';
 const fmtC=v=>fmtR(v,centsOn()?2:0);
-const fmtN=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fmtQ=v=>v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{maximumFractionDigits:3});
-const fmtP=v=>v==null||!isFinite(v)?'–':(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const fmtN=(v,d=0)=>v==null||!isFinite(v)?'–':nfmt('N'+d,{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const fmtQ=v=>v==null||!isFinite(v)?'–':nfmt('Q',{maximumFractionDigits:3}).format(v);
+const fmtP=v=>v==null||!isFinite(v)?'–':nfmt('P',{minimumFractionDigits:1,maximumFractionDigits:1}).format(v*100)+'%';
 const fmtD=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtDT=iso=>{if(!iso)return'';const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -26561,7 +26563,14 @@ function metricOf(a){/* a: {d,ep,qT,qR,tubes} */
  if(C.met==='pm')return a.tubes?a.d/a.tubes*1e6:null;if(C.met==='pp')return a.tubes?a.ep/a.tubes*1e6:null;if(C.met==='pq')return a.qT?(a.qR-a.qT)/a.qT:null;return a.d}
 /* 3.2.27 · listas longas: 100 linhas por vez, com "Mostrar mais"; a janela volta a 100 quando muda o filtro/escolha (assinatura) */
 const WLm={};const wlim=(k,sig,d=100)=>{let w=WLm[k];if(!w||w.s!==sig)w=WLm[k]={s:sig,n:d};return w.n};const wmais=(k,n=100)=>{if(WLm[k])WLm[k].n+=n};
-function compObs(){
+/* 3.2.27 · cache dos agregados dos Comparativos: um resultado por combinação de filtros, enquanto a base (revisão, linhas, importações, exclusões),
+   a moeda, a configuração, o cadastro e os exports da Produção forem os mesmos; zerado em wcLimpa (renderAll e cada gravação) */
+const wcSig=()=>[B,B.rev,B.rows.length,B.imports.length,B.exclusoes,(B.exclusoes||[]).length,moedaVer(),OEE.src,CFG(),typeof vacCad==='function'?vacCad():null];
+const wcIgual=(a,b)=>!!a&amp;&amp;a.length===b.length&amp;&amp;a.every((x,i)=>x===b[i]);
+function compObs(){const k=[C.de,C.ate,C.tipo,C.cat,C.by].join('|'),s=wcSig();
+ if(!_wc.co||!wcIgual(_wc.coS,s)){_wc.co=new Map();_wc.coS=s}
+ if(_wc.co.has(k))return _wc.co.get(k);const v=compObs0();_wc.co.set(k,v);return v}
+function compObs0(){
  let rows=vigRows().filter(r=>!isDelivery(r));if(C.de)rows=rows.filter(r=>r.per>=C.de);if(C.ate)rows=rows.filter(r=>r.per<=C.ate);
  if(C.tipo)rows=rows.filter(r=>itemType(r)===C.tipo);if(C.cat)rows=rows.filter(r=>(r.cat||'')===C.cat);
  const ords=aggOrders(rows);const obs=[];
@@ -58760,8 +58769,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "bfc103a03b94245002a2bc618b0972f6c8595f6e71a38f3a75afa12f75d26419",
-      "bytes": 1038859
+      "sha256": "dcc81f4a4198edc327f0eeb975efa0f5a261ab41ec02c3761684ac615741b152",
+      "bytes": 1039862
     },
     {
       "id": "gel",
@@ -58816,7 +58825,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3c328c59ee21f141d25e16cc180cfc349d0d76298fce824a5baa3948a88c3b32",
+  "enginesSha256": "329bad523ea99f9b793fda1e56815b36df5af589950fa20507e2ed2b08424f8c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
