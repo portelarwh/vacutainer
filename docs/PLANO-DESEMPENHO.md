@@ -20,9 +20,10 @@ Limite desta medição: modo demonstração (`?demo=1`), dados sintéticos. Não
 
 ## Estado
 - [x] Cache do texto do cadastro (runtime e demonstração). Gel, Waste e Equipamentos se beneficiam.
-- [ ] Gel: não chamar `derive()`/`memoClear()` na troca de aba; só quando a base mudar (contador de versão incrementado onde a base é gravada). Garantir que mudanças de data/hoje, cadastro e exports da Produção também invalidem.
+- [x] Gel: `render({aba:true})` (troca de aba pela casca, `data-tab`, atalhos) não chama `derive()`/`memoClear()`: só quando a assinatura das entradas muda (base via `DV` em applyLocal/loadData/resetState, dia de hoje, objeto do cadastro, exports da Produção). Outros `render()` recalculam tudo. `cadTurnosGel` guarda o resultado por (cadastro, dia). Medido: `derive` ~10 ms (800 LPs) a ~40 ms (3200 LPs) por troca, agora 0; Resumo do dia 112 → 77 ms, Idade e validade 77 → 44 ms. O derive não era o gargalo principal neste cenário (o DOM era).
 - [ ] Gel: tabelas longas (Lotes e LPs, Operação, Idade e validade) com paginação ou renderização por janela (ex.: 100 linhas + "mostrar mais"). Filtros, totais e exportações continuam sobre o conjunto completo.
-- [ ] Equipamentos: Ordens de serviço paginada; `eqs()` chamado várias vezes por tela, calcular uma vez por render; `E.find` dentro de `map` em `viewSaude` (usar Map).
+- [x] Equipamentos: `eqs()` (lista ordenada + Map por código) refeito só quando o cadastro muda; `eqNome` deixa de ordenar o cadastro por linha de OS; `viewSaude` usa o Map e passa `hoje()`/janela uma vez. OS com todas as situações (3200 OS): render 875 → 106 ms.
+- [ ] Equipamentos: Ordens de serviço paginada (janela de 100 + mostrar mais).
 - [ ] Waste: cache dos agregados (Comparativos, Fechamento, Qualidade, Ações) por versão da base; zerar em `renderAll` e em cada gravação (já existe o padrão da 3.2.26: índice por ordem e lista de ações memoizada).
 - [ ] Primeira visita: abrir a tela com "Carregando…" e calcular no quadro seguinte (`requestAnimationFrame`/`setTimeout`), para a página responder.
 - [ ] Teste de desempenho com limite (ex.: aba do Gel < 600 ms no cenário grande) para não regredir.
