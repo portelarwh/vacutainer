@@ -604,7 +604,7 @@ const vacDemo = (() => {
     const padrao = {'vac.user':'Pessoa de demonstração','vac.userId':'9001','vac.sistemas':JSON.stringify(Object.entries(paginas).map(([id,html])=>({id,html,nome:({oee:'Produção',perdas:'Waste',gel:'Gestão de Gel',equip:'Equipamentos',inic:'Iniciativas / Ações',linha:'Linha 360°'})[id]||id[0].toUpperCase()+id.slice(1),futuro:false,estado:id==='projetos'?'construcao':undefined})))};
     const prefsPrefixo=prefixo+'pref.';
     const chaves=()=>{const s=new Set(Object.keys(padrao));try{for(let i=0;real&amp;&amp;i<real.length;i++){const k=real.key(i);if(k.startsWith(prefsPrefixo))s.add(k.slice(prefsPrefixo.length));}}catch(e){}for(const k of memoria.keys())if(k.startsWith(prefsPrefixo))s.add(k.slice(prefsPrefixo.length));return[...s]};
-    const metodos={getItem(k){k=String(k);if(k==='vac.cadastros')return JSON.stringify(ler('cad'));return lerTexto(prefsPrefixo+k)??padrao[k]??null},setItem(k,v){k=String(k);v=String(v);gravarTexto(prefsPrefixo+k,v)},removeItem(k){apagar(prefsPrefixo+String(k))},clear(){for(const k of chaves())apagar(prefsPrefixo+k)},key(i){return chaves()[i]??null}};
+    const cadMemo={s:undefined,t:null},metodos={getItem(k){k=String(k);if(k==='vac.cadastros'){/* desempenho: o texto só é refeito quando a base do cadastro muda (antes, a cada leitura) */const s=lerTexto(prefixo+'base.cad');if(cadMemo.s!==s||cadMemo.t===null){cadMemo.s=s;cadMemo.t=JSON.stringify(ler('cad'))}return cadMemo.t}return lerTexto(prefsPrefixo+k)??padrao[k]??null},setItem(k,v){k=String(k);v=String(v);gravarTexto(prefsPrefixo+k,v)},removeItem(k){apagar(prefsPrefixo+String(k))},clear(){for(const k of chaves())apagar(prefsPrefixo+k)},key(i){return chaves()[i]??null}};
     const storage=new Proxy({}, {get:(_,k)=>k==='length'?chaves().length:metodos[k]||metodos.getItem(k),set:(_,k,v)=>{metodos.setItem(k,v);return true},ownKeys:chaves,getOwnPropertyDescriptor:()=>({enumerable:true,configurable:true})});
     Object.defineProperty(window,'localStorage',{configurable:true,get:()=>storage});
     const abrir=indexedDB.open.bind(indexedDB),deletar=indexedDB.deleteDatabase.bind(indexedDB);
@@ -61525,8 +61525,15 @@ function runtimePrelude(config) {
   };
   if (config.route) location.hash = config.route.startsWith("#") ? config.route : "#" + config.route;
   if (!config.demo) {
-    const raw = window.localStorage, prefix = "vac.app." + config.scope + ".", methods = { getItem(k) {
-      if (k === "vac.cadastros") return host.cadastro ? JSON.stringify(host.cadastro) : raw.getItem(prefix + k);
+    const cadTexto = { o: null, t: "" }, raw = window.localStorage, prefix = "vac.app." + config.scope + ".", methods = { getItem(k) {
+      if (k === "vac.cadastros") {
+        /* Desempenho: o cadastro é substituído (nunca alterado no lugar), então o texto só é refeito quando o objeto muda.
+           Antes cada leitura (milhares por tela) refazia o JSON inteiro. */
+        const c = host.cadastro;
+        if (!c) return raw.getItem(prefix + k);
+        if (cadTexto.o !== c) { cadTexto.o = c; cadTexto.t = JSON.stringify(c); }
+        return cadTexto.t;
+      }
       return raw.getItem(prefix + k);
     }, setItem(k, v) {
       const old = raw.getItem(prefix + k);
