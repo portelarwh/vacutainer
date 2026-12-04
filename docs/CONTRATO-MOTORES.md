@@ -626,3 +626,14 @@ na máquina (ex.: "Caixa rejeição", "Funil berço", "Purga múltipla – cabe�
 vários ligados (`portal`) à mesma máquina da Administração. Os pontos da mesma máquina passam a se juntar, cada descarte com o Local tirado
 do nome (sem a máquina e sem a etiqueta, ex.: VATU01). Antes, cada ponto sobrescrevia o anterior; quando a máquina já tem descartes e falta
 algum ponto do Gel (ou o local), a proposta "Refazer descartes" acrescenta o que falta e mantém o que já está na Administração.
+
+## SCRAP-GEL-PECAS · tubos completos do scrap de gel contam como peças · plataforma 3.2.27 (04/12/2026)
+
+Decisão do responsável (04/12/2026), com autorização explícita para alterar o Q do OEE neste ponto.
+
+- O scrap de gel grava em `ps.gelScrap` (kg). Antes, só `ps.scrap` (peças) alimentava o OEE e o status "informado": lançar só o gel deixava o turno "Não informado" (card, Pendências, alerta de fechamento).
+- Agora as pesagens de composição **Tubo completo** (`GEL_COMP_PECA = ['completo']`) contam como peças de scrap do turno: `scrapGelPecas(ps, date[, cat])` = Σ `vacGel.pesagem(...).n`, arredondado. As demais composições (Tubo + gel, Spray, Gel puro, Barril) continuam só em kg. Para incluir outra composição, acrescente-a à constante.
+- **Calculado na hora, nunca gravado em `ps.scrap`.** `Engine`: `scrap = ps.scrap + tubos do gel` e `scrapKnown = ps.scrap != null || tubos > 0`. `ps.scrap`/`scrapCat` seguem sendo só o scrap de máquina: editar a máquina não soma duas vezes e corrigir a pesagem corrige o número.
+- "Informado" = `scrapInformado(ps, date)` (máquina informada ou ≥ 1 tubo completo no gel). Gel só em kg, ou "sem scrap de gel", não informa peças.
+- O card (Lançamento) mostra o total de peças com "inclui N tubo(s) completo(s) do gel", por catálogo e no total do turno, ao lado dos kg de gel.
+- Teste: `tgel` (SCRAP-GEL-PECAS).

@@ -5552,6 +5552,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.27',d:'2026-12-04',itens:[
+  ['correcao','Produção · Scrap: lançar só o scrap de gel não deixa mais o turno "Não informado". Os tubos completos pesados no gel agora contam como peças de scrap (e no Q do OEE).'],
+  ['melhoria','Produção · Scrap: o card mostra os tubos completos jogados fora, ao lado dos kg de gel, por catálogo e no total do turno.']]},
  {v:'3.2.26',d:'2026-12-04',itens:[
   ['correcao','Equipamentos: clicar num equipamento com apelidos não trava mais a ficha.'],
   ['melhoria','Gel e Waste abrem e trocam de aba mais rápido com muitos dados.']]},
@@ -9776,7 +9779,7 @@ const Engine = (() => {
       a.events = Object.values(evRes).filter(er => er.shiftIds.has(ps.id)).length;
       if (day.scrapMode === 'day') { a.scrap = 0; a.scrapKnown = false; }
       else if (ps.summary &amp;&amp; !fs.length) { a.scrap = sum(ps.summary.segments, s => s.scrap || 0); a.scrapKnown = true; }
-      else { a.scrap = +ps.scrap || 0; a.scrapKnown = ps.scrap != null; }
+      else { const gp = scrapGelPecas(ps, day.date); a.scrap = (+ps.scrap || 0) + gp; a.scrapKnown = ps.scrap != null || gp > 0; }
       a.scrapMin = a.cap > 0 ? a.scrap * a.netMin / a.cap : 0;
       shiftRes.push({ ps, agg: a, off: !!ps.off &amp;&amp; !npOff(ps), npOff: npOff(ps) });
       addAgg(dayAgg, a);
@@ -9855,7 +9858,7 @@ const Engine = (() => {
     for (const sr of shiftRes) {
       if (sr.r.perfAlert) M('alerta', `${sr.ps.snap.name}: Performance de ${U.pct(sr.r.P)} acima de 100%. Verifique PPH nominal, produção, minutos, classificação das paradas, scrap, catálogo e vigência.`, { ps: sr.ps.id });
       if (sr.agg.goodMissing) M('alerta', `${sr.ps.snap.name}: ${sr.agg.goodMissing} intervalo(s) sem produção informada (serão tratados como zero).`, { ps: sr.ps.id });
-      if (day.scrapMode !== 'day' &amp;&amp; sr.ps.scrap == null &amp;&amp; !sr.ps.summary &amp;&amp; sr.agg.good > 0) M('alerta', `${sr.ps.snap.name}: scrap não informado.`, { ps: sr.ps.id });
+      if (day.scrapMode !== 'day' &amp;&amp; !sr.agg.scrapKnown &amp;&amp; !sr.ps.summary &amp;&amp; sr.agg.good > 0) M('alerta', `${sr.ps.snap.name}: scrap não informado.`, { ps: sr.ps.id });
     }
     if (day.scrapMode === 'day' &amp;&amp; day.scrapDay == null &amp;&amp; dayAgg.good > 0) M('alerta', 'Scrap diário não informado.');
     if (dayR.cascade &amp;&amp; !dayR.cascade.ok &amp;&amp; dayR.cascade.check != null) M('alerta', `A cascata não fecha: diferença de ${U.fmt(dayR.cascade.check)} unidades.`);
@@ -16628,13 +16631,13 @@ const Pend = {
         const live = day.shifts.filter(p => !p.deleted), falta = [];
         const rev = live.filter(p => p.status === 'pendente de conferência').length, lanc = live.filter(p => !p.off &amp;&amp; p.status !== 'fechado' &amp;&amp; p.status !== 'pendente de conferência').length;
         const miss = res.flat.filter(f => f.good == null &amp;&amp; f.metaOp > 0 &amp;&amp; !f.ps.off).length, errs = res.msgs.filter(m => m.level === 'erro').length;
-        const sc = day.scrapMode === 'day' ? (day.scrapDay == null &amp;&amp; res.agg.good > 0) : live.some(p => !p.off &amp;&amp; !p.summary &amp;&amp; p.scrap == null &amp;&amp; p.intervals.some(i => +i.good > 0));
+        const sc = day.scrapMode === 'day' ? (day.scrapDay == null &amp;&amp; res.agg.good > 0) : live.some(p => !p.off &amp;&amp; !p.summary &amp;&amp; !scrapInformado(p, day.date) &amp;&amp; p.intervals.some(i => +i.good > 0));
         if (miss) falta.push(`${miss} hora(s) sem produção`); if (sc) falta.push('scrap'); if (errs) falta.push(`${errs} erro(s)`);
         if (rev) falta.push(`${rev} turno(s) para conferir`); if (lanc &amp;&amp; !miss) falta.push(`${lanc} turno(s) não enviado(s)`);
         out.open.push({ day, hours: Math.max(0, Math.floor(ageMin / 60)), overdue: ageMin > lim &amp;&amp; !live.every(p => p.off || p.status === 'pendente de conferência'), falta, rev: live.find(p => p.status === 'pendente de conferência'), ready: !falta.length || (falta.length === 1 &amp;&amp; rev) });
       }
       if (day.scrapMode === 'day') { if (day.scrapDay == null &amp;&amp; res.agg.good > 0 &amp;&amp; ageMin > 0) out.scrap.push({ day, ps: null }); }
-      else for (const sr of res.shifts) if (!sr.off &amp;&amp; !sr.ps.summary &amp;&amp; sr.ps.scrap == null &amp;&amp; sr.agg.good > 0 &amp;&amp; sr.ps.status !== 'em lançamento') out.scrap.push({ day, ps: sr.ps });
+      else for (const sr of res.shifts) if (!sr.off &amp;&amp; !sr.ps.summary &amp;&amp; !sr.agg.scrapKnown &amp;&amp; sr.agg.good > 0 &amp;&amp; sr.ps.status !== 'em lançamento') out.scrap.push({ day, ps: sr.ps });
       const errs = res.msgs.filter(m => m.level === 'erro');
       if (errs.length) out.errors.push({ day, errs });
     }
@@ -16709,7 +16712,7 @@ function reviewModal(dayId, psId) {
         <p class="small muted" style="margin-top:0">Enviado por <b>${esc(ps.submitted ? ps.submitted.by : '—')}</b> ${ps.submitted ? 'em ' + U.brDT(ps.submitted.at) : ''}</p>
         <div class="tw" style="max-height:52vh"><table data-nosort="1"><thead><tr><th>Horário</th><th>Catálogo</th><th class="n">Meta</th><th class="n">Produção</th><th class="n">Acum. turno</th><th>Situação</th><th class="n">Paradas</th><th>Obs.</th></tr></thead><tbody>${fs.map(f => { cg += f.good || 0; cm += f.metaOp; return `<tr><td class="mono">${U.range(f.iv.start, f.iv.end)}</td><td>${esc(catName(f.cat))}</td><td class="n">${fq(f.metaOp)}</td><td class="n"><b>${f.good == null ? '—' : fq(f.good)}</b></td><td class="n">${fq(cg)} / ${fq(cm)}</td><td>${f.metaOp === 0 &amp;&amp; f.deduct >= f.min ? '<span class="muted small">pausa</span>' : f.good == null ? semB('sem', 'vazio') : semB(f.sem, U.pct(f.attain, 0))}</td><td class="n">${U.fmt(f.a + f.p)} min</td><td class="small wrap">${esc(f.iv.note || '')}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">${ps.off ? 'Turno sem produção: ' + esc(ps.offReason || '') : 'Sem intervalos.'}</td></tr>`}</tbody></table></div>
         <div class="form section">
-          <div class="kv"><span class="l">Scrap</span><span class="v">${day.scrapMode === 'day' ? 'total do dia: ' + U.fmt(day.scrapDay) : ps.scrap == null ? '<span class="ferr">não informado</span>' : U.fmt(ps.scrap) + ' peças'}</span></div>
+          <div class="kv"><span class="l">Scrap</span><span class="v">${day.scrapMode === 'day' ? 'total do dia: ' + U.fmt(day.scrapDay) : !scrapInformado(ps, day.date) ? '<span class="ferr">não informado</span>' : U.fmt(scrapPecas(ps, day.date)) + ' peças'}</span></div>
           <div class="kv"><span class="l">Pausas e abonos</span><span class="v small">${abonos.map(e => esc((e.note || 'Abono') + ' ' + (e.start != null ? U.range(e.start, e.end) : Engine.eventMinutes(e) + ' min'))).join(' · ') || 'nenhum'}</span></div>
           <div class="kv"><span class="l">Paradas</span><span class="v small">${evs.map(e => esc(e.code.code + ' ' + U.fmt(e.minutes) + ' min')).join(' · ') || 'nenhuma'}</span></div>
           <div class="kv" style="grid-column:1/-1"><span class="l">Observações do turno</span><span class="small">${esc(ps.note || '—')}</span></div>
@@ -16771,7 +16774,7 @@ function oeeReliability(days) {
     if (day.date > today) continue;
     const res = Engine.computeDay(d, day);
     out.holes += res.flat.filter(f => f.good == null &amp;&amp; f.metaOp > 0 &amp;&amp; !f.ps.off &amp;&amp; !(day.date === today)).length;
-    if (day.scrapMode === 'day') { if (day.scrapDay == null &amp;&amp; res.agg.good > 0) out.scrap++; } else out.scrap += res.shifts.filter(sr => !sr.off &amp;&amp; !sr.ps.summary &amp;&amp; sr.ps.scrap == null &amp;&amp; sr.agg.good > 0).length;
+    if (day.scrapMode === 'day') { if (day.scrapDay == null &amp;&amp; res.agg.good > 0) out.scrap++; } else out.scrap += res.shifts.filter(sr => !sr.off &amp;&amp; !sr.ps.summary &amp;&amp; !sr.agg.scrapKnown &amp;&amp; sr.agg.good > 0).length;
     if (day.date < today) out.open += day.shifts.filter(p => !p.deleted &amp;&amp; !p.off &amp;&amp; p.status !== 'fechado').length;
     if (srv &amp;&amp; day.origin !== 'importação' &amp;&amp; day.date >= sFrom &amp;&amp; day.date <= sTo &amp;&amp; !srv.some(s => s.t0.slice(0, 10) <= day.date &amp;&amp; s.t1.slice(0, 10) >= day.date)) out.noSrv++;
   }
@@ -17437,7 +17440,7 @@ function rpShiftModel(R) {
     { l: 'Produção boa', v: fq(r.good), u, s: `meta ${fq(r.metaOp)} ${semB(r.semAttain, U.pct(r.attain, 0))}` },
     { l: 'OEE', v: U.pct(r.oee), s: `meta ${U.pct(r.oeeTarget)} ${semB(r.semOee, '')}` },
     { l: 'Disponibilidade', v: U.pct(r.D) }, { l: 'Performance', v: U.pct(r.P), s: r.perfAlert ? 'acima de 100%: confira o PPH do catálogo, os minutos e a produção (divergência de capacidade)' : undefined }, { l: 'Qualidade', v: U.pct(r.Q, 2) },
-    { l: 'Scrap', v: ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? '—' : U.fmt(r.scrap), u: 'un', s: ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? 'não informado' : U.pct(r.scrapPct, 2) },
+    { l: 'Scrap', v: !scrapInformado(ps, day.date) &amp;&amp; day.scrapMode !== 'day' ? '—' : U.fmt(r.scrap), u: 'un', s: !scrapInformado(ps, day.date) &amp;&amp; day.scrapMode !== 'day' ? 'não informado' : U.pct(r.scrapPct, 2) },
     { l: 'Paradas', v: U.fmt(r.apontMin), u: 'min', s: `${stops.length} registro(s)` }
   ];
   let cg = 0, cm = 0;
@@ -18386,7 +18389,7 @@ const TurnoNP = {
         audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'habilitado no dia', before: 'não produtivo', after: 'produtivo neste dia', reason: 'TUR-02' });
       } else {
         const ps = day.shifts.find(p => !p.deleted &amp;&amp; p.shiftId === shiftId &amp;&amp; p.enabledNP); if (!ps) return;
-        const temProd = ps.intervals.some(i => !i.deleted &amp;&amp; +i.good > 0) || ps.scrap != null || (day.events || []).some(e => !e.deleted &amp;&amp; !e.auto &amp;&amp; (e.productionShiftId === ps.id || ps.intervals.some(i => e.intervalId === i.id) || (e.start != null &amp;&amp; ps.intervals.some(i => !i.deleted &amp;&amp; e.start < i.end &amp;&amp; e.end > i.start))));
+        const temProd = ps.intervals.some(i => !i.deleted &amp;&amp; +i.good > 0) || scrapInformado(ps, day.date) || (day.events || []).some(e => !e.deleted &amp;&amp; !e.auto &amp;&amp; (e.productionShiftId === ps.id || ps.intervals.some(i => e.intervalId === i.id) || (e.start != null &amp;&amp; ps.intervals.some(i => !i.deleted &amp;&amp; e.start < i.end &amp;&amp; e.end > i.start))));
         if (temProd) throw new Error('Este turno já tem produção, scrap ou parada lançada no dia. Zere os lançamentos antes de desabilitar.');
         ps.deleted = true; for (const ev of day.events || []) if (ev.auto &amp;&amp; ev.productionShiftId === ps.id) ev.deleted = true;
         audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'habilitado no dia', before: 'produtivo neste dia', after: 'não produtivo', reason: 'TUR-02' });
@@ -18430,6 +18433,21 @@ HELP.foraTurnoOee = ['OEE real do trecho', [['Como é calculado?', 'Produção d
    (composição barril) e motivos (com kg opcional por motivo); "sem scrap de gel neste turno".
    A conta é a comum do kit (vacGel.pesagem) com os parâmetros do Portal (vacGel.ctx): o mesmo número que o Gel calcula.
    Entra no script principal pelo build.py (antes do boot). */
+/* 3.1.15 · SCRAP-GEL-PECAS (autorizado pelo responsável, 04/12/2026): os tubos COMPLETOS pesados no scrap de gel (composição "Tubo completo")
+   são peças jogadas fora: entram no scrap de peças do turno (e no Q do OEE) além do scrap de máquina. Calculado na hora a partir da pesagem
+   (vacGel.pesagem → n), nunca gravado em ps.scrap: editar o scrap de máquina não soma duas vezes e a pesagem corrigida corrige o número. */
+const GEL_COMP_PECA = ['completo'];
+function scrapGelPecas(ps, date, cat) {
+  const gs = ps &amp;&amp; ps.gelScrap; if (!gs || gs.none || !(gs.eq || []).length) return 0;
+  let C = null; try { C = GelTurno.ctx(); if (!C || vacGel.avisoCadastro(date)) return 0; } catch (e) { return 0; }
+  let n = 0;
+  for (const en of gs.eq) { if (cat != null &amp;&amp; (en.cat || '') !== cat) continue;
+    let c = null; try { c = GelTurno.calc(en, date, C); } catch (e) { c = null; }
+    if (c &amp;&amp; GEL_COMP_PECA.includes(c.comp) &amp;&amp; c.n > 0) n += c.n; }
+  return Math.round(n);
+}
+const scrapInformado = (ps, date) => !!ps &amp;&amp; (ps.scrap != null || scrapGelPecas(ps, date) > 0);
+const scrapPecas = (ps, date) => (+ps.scrap || 0) + scrapGelPecas(ps, date);
 const GelTurno = {
   ctx() { try { return vacGel.ctx(); } catch (e) { return null; } },
   /* códigos (Portal) dos catálogos produzidos no turno */
@@ -18550,15 +18568,15 @@ const GelTurno = {
       return `<div class="gsc-it"><div class="gsc-l"><span class="gsc-n"><b>${esc(e.nome || e.codigo)}</b>${ds.local ? ` · <b class="gsc-loc">${esc(ds.local)}</b>` : ''} <span class="small muted">${esc(e.codigo)} · ${esc(comp)}</span></span>${campos}<span class="small gsc-c" data-gc="${K}">${detalhe(c, en)}</span></div>
         ${mots}${ops.length ? `<div class="gsc-m"><button type="button" class="btn xs" data-gmotadd="${K}">+ motivo</button></div>` : ''}</div>`; };
     const totais = () => {
-      const o = { T: 0, B: 0, P: 0, n: 0, incompleto: false };
+      const o = { T: 0, B: 0, P: 0, n: 0, pecas: 0, incompleto: false };
       for (const en of W.eq.filter(temPeso)) {
         const c = calcDe(en);
         if (!c) { o.incompleto = true; continue; }
-        o[c.scat] += c.gel; o.n += c.n || 0;
+        o[c.scat] += c.gel; o.n += c.n || 0; if (GEL_COMP_PECA.includes(c.comp)) o.pecas += c.n || 0;
       }
       return o;
     };
-    const totalHtml = t => t.incompleto ? 'Gel líquido: cálculo indisponível' : `Gel líquido: <b>${f3(t.T + t.B + t.P)} kg</b> · Tubos ${f3(t.T)} · Barril ${f3(t.B)} · Purga ${f3(t.P)}${t.n ? ` · ≈${f0(t.n)} tubos` : ''}`;
+    const totalHtml = t => t.incompleto ? 'Gel líquido: cálculo indisponível' : `Gel líquido: <b>${f3(t.T + t.B + t.P)} kg</b> · Tubos ${f3(t.T)} · Barril ${f3(t.B)} · Purga ${f3(t.P)}${t.n ? ` · ≈${f0(t.n)} tubos` : ''}${t.pecas ? ` · <b>${f0(t.pecas)} tubo(s) completo(s) contam como peças de scrap</b>` : ''}`;
     const ativos = new Set(eqs.flatMap(e => e.descs.map(d => d.id)));
     const html = () => { const t = totais();
       const grupos = Object.entries(vacGel.SCAT).map(([sc, nome]) => { const L = eqs.flatMap(e => e.descs.filter(ds => ds.cat === sc).map(ds => ({ e, ds }))).sort((a,b) => (a.ds.ordem??0) - (b.ds.ordem??0)).map(({ e, ds }) => item(e, ds)); return L.length ? `<div class="gsc-g"><h4>${esc(nome)}</h4>${L.join('')}</div>` : ''; }).join('');
@@ -19118,12 +19136,12 @@ const OeeReal = {
    o turno em lançamento agora / o primeiro não fechado. Impressão: tudo aberto. ===== */
 const ScrapDia = {
   conhecido(day) { if (day.scrapMode === 'day') return day.scrapDay != null ? 'tudo' : '';
-    const P = (day.shifts || []).filter(p => !p.off), I = P.filter(p => p.scrap != null || (p.summary &amp;&amp; (p.summary.segments || []).some(x => x.scrap != null)));
+    const P = (day.shifts || []).filter(p => !p.off), I = P.filter(p => scrapInformado(p, day.date) || (p.summary &amp;&amp; (p.summary.segments || []).some(x => x.scrap != null)));
     return !I.length ? '' : I.length === P.length ? 'tudo' : 'parte'; },
   kpi(day, res) {
     const r = res.r || {}, k = this.conhecido(day);
     if (!k) return kpi('Scrap (total)', '—', '', 'nenhum scrap lançado no dia');
-    const falta = k === 'parte' ? (day.shifts || []).filter(p => !p.off &amp;&amp; p.scrap == null &amp;&amp; !p.summary).map(p => p.snap.name) : [];
+    const falta = k === 'parte' ? (day.shifts || []).filter(p => !p.off &amp;&amp; !scrapInformado(p, day.date) &amp;&amp; !p.summary).map(p => p.snap.name) : [];
     return kpi('Scrap (total)', U.fmt(r.scrap), 'peças', `${U.pct(r.scrapPct, 2)} da produção${day.scrapMode === 'day' ? ' · total diário' : ''}${falta.length ? ` · <span class="ferr">falta ${esc(falta.join(', '))}</span>` : ''}`);
   }
 };
@@ -19193,7 +19211,7 @@ const TurnoResumo = {
     const pc = meta > 0 &amp;&amp; dentro != null ? dentro / meta : null, st = pc == null ? '' : this.sem(pc) || '';
     const so = r.oeeTarget == null || r.oee == null ? '' : r.oeeTarget > 0 ? this.sem(r.oee / r.oeeTarget) || '' : r.oee >= r.oeeTarget ? 'ok' : 'crit';
     const [f, n] = ps.summary ? [0, 0] : HHPs.fill(ps), tot = typeof TotalTurno !== 'undefined' &amp;&amp; TotalTurno.ehTotal(ps);
-    const scr = day.scrapMode === 'day' ? 'rateado' : ps.scrap == null ? '<span class="tr-pend">não informado</span>' : U.fmt(ps.scrap);
+    const scr = day.scrapMode === 'day' ? 'rateado' : !scrapInformado(ps, day.date) ? '<span class="tr-pend">não informado</span>' : U.fmt(scrapPecas(ps, day.date));
     const est = ps.status === 'fechado' ? 'fe' : /pendente/.test(ps.status || '') ? 'pe' : '';
     return `<button type="button" class="tr-c${on ? ' on' : ''}${ps.off ? ' off' : ''}" data-trturno="${esc(ps.id)}" aria-expanded="${on}" aria-controls="tl-${esc(ps.id)}" title="${on ? 'Recolher o detalhe deste turno' : 'Abrir o detalhe deste turno'}">
       <span class="tr-hd"><b>${esc(ps.snap.name)}</b><span class="tr-hr">${esc(ps.snap.start || '')}–${ps.snap.end ? U.hhmm(U.toMin(ps.snap.end)) : ''}</span><span class="tr-sp"></span><span class="tr-st ${est}">${esc(ps.status || '—')}</span></span>
@@ -19634,7 +19652,7 @@ const TurnoCard = {
   gelTxt(day, sr, res) {
     let C = null; try { C = GelTurno.ctx(); if (!GelTurno.mostra(res, sr.ps, C)) return ''; } catch (e) { return ''; }
     const gs = sr.ps.gelScrap; if (!gs) return ' · gel: sem registro'; if (gs.none) return ' · gel: sem scrap';
-    const k = GelTurno.soma(gs, day.date, C); if (k.pendentes.length) return ' · gel: cálculo indisponível'; return ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`;
+    const k = GelTurno.soma(gs, day.date, C); if (k.pendentes.length) return ' · gel: cálculo indisponível'; const gp = scrapGelPecas(sr.ps, day.date); return ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg${gp ? ` · ${U.fmt(gp)} tubo(s) completo(s) = peças` : ''}`;
   },
   /* 3.1.7 · SCRAP-CAT: catálogos do scrap do turno = os produzidos no turno + os já lançados ('' = total antigo, sem catálogo) */
   catsScrap(day, sr, res) { const ps = sr.ps, L = res ? GelTurno.catsDoTurno(res, ps) : [], K = Object.keys(ps.scrapCat || {});
@@ -19649,9 +19667,13 @@ const TurnoCard = {
   gelTot(day, sr, res) { let C = null; try { C = GelTurno.ctx(); if (!res || !GelTurno.mostra(res, sr.ps, C)) return ''; } catch (e) { return ''; }
     const gs = sr.ps.gelScrap; let t = 'sem registro';
     if (gs) { const k = GelTurno.soma(gs.none ? { none: true, eq: [] } : gs, day.date, C); t = k.pendentes.length ? 'cálculo indisponível' : U.fmt(k.T + k.B + k.P, 3) + ' kg'; }
-    return `<span class="tl-a tl-scgel">Gel jogado fora no turno: <b>${t}</b></span>`; },
-  topo(day, sr, res) { const ps = sr.ps, r = sr.r || {};
-    return (ps.scrap == null ? '<span class="tl-pend">● Não informado</span>' : `<span class="tl-v sm">${U.fmt(ps.scrap)} <small>peças jogadas fora</small></span><span class="tl-a">${U.pct(r.scrapPct, 2)} de scrap · total do turno</span>`) + this.gelTot(day, sr, res); },
+    const gp = scrapGelPecas(sr.ps, day.date);
+    return `<span class="tl-a tl-scgel">Gel jogado fora no turno: <b>${t}</b>${gp ? ` · <b>${U.fmt(gp)} tubo(s) completo(s)</b> (contam como peças de scrap)` : ''}</span>`; },
+  topo(day, sr, res) { const ps = sr.ps, r = sr.r || {}, gp = scrapGelPecas(ps, day.date);
+    return (!scrapInformado(ps, day.date) ? '<span class="tl-pend">● Não informado</span>' : `<span class="tl-v sm">${U.fmt(scrapPecas(ps, day.date))} <small>peças jogadas fora</small></span><span class="tl-a">${U.pct(r.scrapPct, 2)} de scrap · total do turno${gp ? ` · inclui ${U.fmt(gp)} tubo(s) completo(s) do gel` : ''}</span>`) + this.gelTot(day, sr, res); },
+  /* texto de um catálogo: peças de máquina e/ou tubos completos do gel */
+  pecasCat(day, ps, v, c) { const tem = v &amp;&amp; v.total != null, gc = scrapGelPecas(ps, day.date, c);
+    return tem ? `${U.fmt(v.total)} peças · ${v.maq ? 'por máquina' : 'só o total'}${gc ? ` + ${U.fmt(gc)} tubo(s) do gel` : ''}` : gc ? `${U.fmt(gc)} tubo(s) completo(s) do gel` : 'não informado'; },
   /* tipos de descarte do cadastro para as máquinas da linha (sem máquina cadastrada: todos) */
   descCad(d, day) { const C = simCad(), M = new Set(this.maquinas(d, day).map(m => String(m.code)));
     return (C.descartes || []).filter(x => x &amp;&amp; x.codigo &amp;&amp; x.ativo !== false &amp;&amp; (!M.size || M.has(String(x.equipamento))))
@@ -19662,18 +19684,18 @@ const TurnoCard = {
   catUnico(res, ps) { const L = res ? GelTurno.catsDoTurno(res, ps) : []; return L.length === 1 ? L[0] : ''; },
   celula(day, sr, res, lk) { const ps = sr.ps, SC = ps.scrapCat || {}, x = c => c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c], cs = this.catsScrap(day, sr, res);
     if (!cs.length) { const c1 = this.catUnico(res, ps);
-      return `${this.topo(day, sr, res)}<div class="tl-sccat">${c1 ? this.pill(day, c1) : ''}<span class="tl-a">${ps.scrap == null ? 'não informado' : ps.scrapMaq ? 'por máquina' : 'só o total'}${this.descTxt(ps, c1)}</span>
-        <button type="button" class="btn" data-scrapturno="${ps.id}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : ps.scrap == null ? 'Lançar scrap' : 'Editar scrap'}</button></div>`; }
+      return `${this.topo(day, sr, res)}<div class="tl-sccat">${c1 ? this.pill(day, c1) : ''}<span class="tl-a">${ps.scrap == null ? (scrapGelPecas(ps, day.date) ? 'só os tubos do gel' : 'não informado') : ps.scrapMaq ? 'por máquina' : 'só o total'}${this.descTxt(ps, c1)}</span>
+        <button type="button" class="btn" data-scrapturno="${ps.id}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : !scrapInformado(ps, day.date) ? 'Lançar scrap' : 'Editar scrap'}</button></div>`; }
     return `${this.topo(day, sr, res)}
-      ${cs.map(c => { const v = x(c), tem = v &amp;&amp; v.total != null; return `<div class="tl-sccat">${this.pill(day, c)}<span class="tl-a">${tem ? `${U.fmt(v.total)} peças · ${v.maq ? 'por máquina' : 'só o total'}` : 'não informado'}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}${this.descTxt(ps, c)}</span>
+      ${cs.map(c => { const v = x(c), tem = (v &amp;&amp; v.total != null) || scrapGelPecas(ps, day.date, c) > 0; return `<div class="tl-sccat">${this.pill(day, c)}<span class="tl-a">${this.pecasCat(day, ps, v, c)}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}${this.descTxt(ps, c)}</span>
         <button type="button" class="btn" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" style="margin-top:6px;min-height:42px">${lk ? 'Ver scrap' : tem ? 'Editar scrap' : 'Lançar scrap'}</button></div>`; }).join('')}`; },
   gelTxtCat(day, ps, res, cat) { let C = null; try { C = GelTurno.ctx(); if (!C || !cat || !C.usaGel(cat)) return ''; } catch (e) { return ''; }
     const gs = ps.gelScrap || {}, eq = (gs.eq || []).filter(x => x.cat === cat); if (!eq.length) return (gs.noneCats || []).includes(cat) ? ' · gel: sem scrap' : ' · gel: sem registro'; const k = GelTurno.soma({ none: false, eq }, day.date, C); return k.pendentes.length ? ' · gel: cálculo indisponível' : ` · gel ${U.fmt(k.T + k.B + k.P, 3)} kg`; },
   scrapBtn(day, sr, res, lk) {
     const cs = this.catsScrap(day, sr, res);
-    if (cs.length) { const ps = sr.ps, SC = ps.scrapCat || {}, v = c => { const x = c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c]; return !x || x.total == null ? '<span class="muted">não informado</span>' : `${U.fmt(x.total)} peças${x.maq ? ' · por máquina' : ' · só o total'}`; };
-      return `<span class="v small sc-cats">${cs.map(c => `<span class="sc-cat">${this.pill(day, c)}<span>${v(c)}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}</span><button type="button" class="btn sm" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" ${ps.summary ? 'disabled' : ''}>${lk ? 'Ver scrap' : 'Lançar scrap'}</button></span>`).join('')}<span class="muted">Total do turno: ${ps.scrap == null ? 'não informado' : U.fmt(ps.scrap) + ' peças'}</span></span>`; }
-    const ps = sr.ps, txt = ps.scrap == null ? '<span class="muted">não informado</span>' : `${U.fmt(ps.scrap)} peças${ps.scrapMaq ? ' · por máquina' : ' · só o total'}`;
+    if (cs.length) { const ps = sr.ps, SC = ps.scrapCat || {}, v = c => { const x = c === '' &amp;&amp; !ps.scrapCat ? { total: ps.scrap, maq: ps.scrapMaq } : SC[c], t = this.pecasCat(day, ps, x, c); return t === 'não informado' ? '<span class="muted">não informado</span>' : t; };
+      return `<span class="v small sc-cats">${cs.map(c => `<span class="sc-cat">${this.pill(day, c)}<span>${v(c)}${c === '' ? '' : this.gelTxtCat(day, ps, res, c)}</span><button type="button" class="btn sm" data-scrapturno="${ps.id}" data-scrapcat="${esc(c)}" ${ps.summary ? 'disabled' : ''}>${lk ? 'Ver scrap' : 'Lançar scrap'}</button></span>`).join('')}<span class="muted">Total do turno: ${!scrapInformado(ps, day.date) ? 'não informado' : U.fmt(scrapPecas(ps, day.date)) + ' peças'}</span></span>`; }
+    const ps = sr.ps, txt = !scrapInformado(ps, day.date) ? '<span class="muted">não informado</span>' : `${U.fmt(scrapPecas(ps, day.date))} peças${ps.scrap == null ? ' · só os tubos do gel' : ps.scrapMaq ? ' · por máquina' : ' · só o total'}`;
     return `<span class="v small">${txt}${res ? this.gelTxt(day, sr, res) : ''}</span><button type="button" class="btn sm" data-scrapturno="${ps.id}" ${ps.summary ? 'disabled' : ''}>${lk ? 'Ver scrap' : 'Lançar scrap'}</button>`;
   },
   num(v) { const s = String(v ?? '').trim(); if (!s) return null; const n = +s.replace(/\./g, '').replace(',', '.'); return Number.isFinite(n) &amp;&amp; n >= 0 &amp;&amp; Math.round(n) === n ? n : NaN; },
@@ -19686,7 +19708,7 @@ const TurnoCard = {
     /* 3.1.9 · SCRAP-DESC: outros descartes (material) do catálogo; sem escolha de catálogo, o do turno quando é um só */
     const dkey = porCat ? cat : this.catUnico(res, ps), DS = this.descCad(d, day), D0 = Object.assign({}, (ps.scrapDesc || {})[dkey] || {});
     const soma = () => Object.values(W.maq).reduce((s, v) => { const n = this.num(v); return s + (Number.isFinite(n) &amp;&amp; n ? n : 0); }, 0);
-    const body = `<p class="small muted">${porCat ? `Scrap de peças do catálogo <b>${cat === '' ? 'sem catálogo (lançado antes)' : esc(cat)}</b> neste turno, por máquina ou só o total. O total do turno é a soma dos catálogos e entra na Qualidade (Q) do OEE.` : 'Scrap de peças do turno, por máquina ou só o total. O total entra na Qualidade (Q) do OEE.'}${temGel ? ' O gel tem a pesagem própria (mesma conta da Gestão de Gel).' : ''}</p>
+    const body = `<p class="small muted">${porCat ? `Scrap de peças do catálogo <b>${cat === '' ? 'sem catálogo (lançado antes)' : esc(cat)}</b> neste turno, por máquina ou só o total. O total do turno é a soma dos catálogos e entra na Qualidade (Q) do OEE.` : 'Scrap de peças do turno, por máquina ou só o total. O total entra na Qualidade (Q) do OEE.'}${temGel ? ' O gel tem a pesagem própria (mesma conta da Gestão de Gel); os <b>tubos completos</b> pesados no gel somam nas peças de scrap do turno (e no Q do OEE).' : ''}</p>
       <label class="chk"><input type="checkbox" id="scSo" ${W.so ? 'checked' : ''} ${lk ? 'disabled' : ''}> Reportar só o total do turno</label>
       <div class="form" style="margin:8px 0"><label class="f"><span>Total do turno (peças)</span><input type="text" inputmode="numeric" class="n" id="scTot" value="${esc(W.total)}" placeholder="não informado" ${!W.so || lk ? 'disabled' : ''}></label></div>
       <div class="tw" id="scMaqBox" style="${W.so ? 'opacity:.5' : ''}"><table><thead><tr><th>Máquina</th><th class="n">Scrap (peças)</th></tr></thead><tbody>
@@ -22333,7 +22355,7 @@ const EnviarRel = {
     const m = date.slice(0, 7); return L.find(w => String(w.per || '').slice(0, 7) === m) || L.slice().sort((a, b) => String(b.per || '').localeCompare(String(a.per || '')))[0]; },
   perdas(day) {
     const d = db(), res = Engine.computeDay(d, day), u = unitLbl();
-    const turnos = res.shifts.map(sr => ({ nome: sr.ps.snap.name, good: sr.r.good, scrap: sr.ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? null : sr.r.scrap, pct: sr.ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? null : sr.r.scrapPct }));
+    const turnos = res.shifts.map(sr => ({ nome: sr.ps.snap.name, good: sr.r.good, scrap: !sr.agg.scrapKnown &amp;&amp; day.scrapMode !== 'day' ? null : sr.r.scrap, pct: !sr.agg.scrapKnown &amp;&amp; day.scrapMode !== 'day' ? null : sr.r.scrapPct }));
     const ords = this.ordensDoDia(day).map(o => ({ ...o, w: o.ordem ? this.wasteDe(o.ordem, day.date) : null }));
     return { day, res, u, turnos, r: res.r, gel: GelDia.linhas(day, res), ords, wasteLido: !!this.waste };
   },
@@ -22414,7 +22436,7 @@ const EmailDia = {
     const r = turno ? sr.r : res.r, ps = sr ? sr.ps : null;
     const evs = Engine.eventsIn(d, [day]).filter(e => !turno || e.shifts.includes(ps.snap.name));
     const stops = evs.filter(e => !e.ev.abono), abonos = evs.filter(e => e.ev.abono);
-    const semScrap = turno &amp;&amp; ps.scrap == null &amp;&amp; day.scrapMode !== 'day';
+    const semScrap = turno &amp;&amp; !scrapInformado(ps, day.date) &amp;&amp; day.scrapMode !== 'day';
     const notas = turno ? [ps.off ? 'Turno sem produção' + (ps.offReason ? ': ' + ps.offReason : '') : '', ps.note, day.note ? 'Dia: ' + day.note : ''].filter(Boolean)
       : [day.note].concat(res.shifts.map(s => s.ps.note ? s.ps.snap.name + ': ' + s.ps.note : '')).filter(Boolean);
     if (abonos.length) notas.push('Pausas e abonos: ' + abonos.map(e => (e.ev.note || e.code.name) + ' ' + (e.ev.start != null ? U.range(e.ev.start, e.ev.end) : U.fmt(e.minutes) + ' min')).join('; '));
@@ -22985,7 +23007,7 @@ const Sqdcp = (() => {
         let conhecido = true;
         if (['scrap', 'scrapPct', 'qualidade'].includes(c.id)) conhecido = days.every(d => {
           if (d.scrapMode === 'day') return d.scrapDay != null;
-          return d.shifts.filter(p => !p.deleted &amp;&amp; !p.off &amp;&amp; (!UI.turno || p.shiftId === UI.turno)).every(p => p.scrap != null || p.summary);
+          return d.shifts.filter(p => !p.deleted &amp;&amp; !p.off &amp;&amp; (!UI.turno || p.shiftId === UI.turno)).every(p => scrapInformado(p, d.date) || p.summary);
         });
         ret.valor = conhecido &amp;&amp; r[c.campo] != null ? r[c.campo] * (c.fator || 1) : null;
         ret.parcial = r.goodMissing > 0 || !conhecido;
@@ -58709,8 +58731,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "7cf200f59cd00e044deb9be422831b1bcad08db48ed3eba475e46d63e285adc8",
-      "bytes": 2571325
+      "sha256": "0642dc29eb15c6d1008d376ea011e54fc3256837225e3e6aed65006978eeb97a",
+      "bytes": 2573804
     },
     {
       "id": "perdas",
@@ -58765,14 +58787,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "22f7c7690d718b5d83625c0b3c286e9bf00253e49ee22e082a53229e165b601b",
-      "bytes": 1466043
+      "sha256": "a8edb6affc18b58f4a8c8d5af5dbfa2813dce51d8fcdc074a272963e66525be9",
+      "bytes": 1466418
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b038214c82fb408452998c22c2bdfb66db346a30275e8638dfc19dd34dc49d84",
+  "enginesSha256": "e446ddc454b9c3af151e8b9dd247d9b2ab1819848b5468770475e792e74a8fbc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59445,7 +59467,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.26";
+const VERSION = "3.2.27";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
