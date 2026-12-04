@@ -1,5 +1,5 @@
-// Linha no celular 0.6 (plataforma 3.2.27): "Tirar foto do QR" lê o cadastro pela câmera nativa (input capture), também onde a câmera ao vivo
-// é bloqueada (página sem https: navigator.mediaDevices ausente). Cadastro em várias partes: uma foto por parte, em qualquer ordem. Demonstração, dados fictícios.
+// Linha no celular 0.7 (plataforma 3.2.28): "Enviar fotos dos QR" lê o cadastro por fotos enviadas (várias fotos de uma vez), também onde a câmera ao vivo
+// é bloqueada (página sem https: navigator.mediaDevices ausente). Cadastro em várias partes: todas as fotos de uma vez, em qualquer ordem. Demonstração, dados fictícios.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -35,18 +35,19 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.goto(base + '/Linha.html'); await m.click('#atu');
     await m.waitForFunction(() => /câmera ao vivo não abre/.test((document.getElementById('st') || {}).textContent || ''), null, { timeout: 10000 });
     console.log('ok sem câmera ao vivo: o app diz o motivo e oferece a foto');
-    assert.equal(await m.locator('#fotoArq').getAttribute('capture'), 'environment', 'a foto abre a câmera traseira nativa');
+    assert.equal(await m.locator('#fotoArq').getAttribute('multiple') !== null, true, 'aceita várias fotos');
     // foto sem QR: avisa e não grava
     const vazio = await page.evaluate(async () => { const cv = document.createElement('canvas'); cv.width = 800; cv.height = 600; const g = cv.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 800, 600);
       return Array.from(new Uint8Array(await new Promise(r => cv.toBlob(r, 'image/jpeg')).then(b => b.arrayBuffer()))); });
     await m.setInputFiles('#fotoArq', { name: 'vazio.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(vazio) });
-    await m.waitForFunction(() => /Não achei o QR na foto/.test(document.getElementById('st').textContent), null, { timeout: 10000 });
-    // as partes em ordem trocada
-    const ordem = fotos.map((_, i) => i).reverse();
-    for (let k = 0; k < ordem.length; k++) {
-      await m.setInputFiles('#fotoArq', { name: 'qr' + k + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(fotos[ordem[k]]) });
-      if (k < ordem.length - 1) await m.waitForFunction(n => new RegExp('Partes lidas: ' + n + ' de \\d+').test(document.getElementById('st').textContent), k + 1, { timeout: 15000 });
-    }
+    await m.waitForFunction(() => /Não achei o QR do cadastro nas fotos/.test(document.getElementById('st').textContent), null, { timeout: 10000 });
+    // só a primeira foto: avisa quantas partes faltam e não grava
+    await m.setInputFiles('#fotoArq', [{ name: 'qr0.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(fotos[fotos.length - 1]) }]);
+    await m.waitForFunction(() => /Partes lidas: 1 de \d+\..*Envie as fotos que faltam/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
+    // todas de uma vez, em ordem trocada e com uma foto sem QR no meio
+    const todas = fotos.map((b, i) => ({ name: 'qr' + i + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b) })).reverse();
+    todas.splice(1, 0, { name: 'vazio2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(vazio) });
+    await m.setInputFiles('#fotoArq', todas);
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 15000 });
     assert.match(await m.locator('header .sub').innerText(), /Operação e Manutenção/);
     console.log(`ok ${fotos.length} foto(s) do QR em ordem trocada viram o cadastro; foto sem QR é recusada com aviso`);
