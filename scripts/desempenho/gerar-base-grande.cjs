@@ -1,6 +1,7 @@
 // Gera Plataforma-grande.html: cópia com o cenário multiplicado. Uso: node escala.cjs <fator>
 const fs=require('fs'),h=require('../html.cjs');
-const F=+process.argv[2]||1;
+// Uso: SAIDA=/tmp/grande.html node gerar-base-grande.cjs <fator> (NLP/NEV ajustam LPs e eventos); ou require(...).gerar(fator) devolve {html,resumo} (usado pelo teste desempenho-abas).
+function gerar(F){F=F||1;
 const app=h.load();const j=JSON.parse(app.text('dados/cenario'));const b=j.bases;
 const addDays=(iso,d)=>{const t=new Date(iso.slice(0,10)+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)+iso.slice(10)};
 const ref=j.referencia;
@@ -30,5 +31,8 @@ for(let i=0;i<(+process.env.NLP||800)*F;i++){const o=clone(os0);o.id='OS-'+i;o.e
  for(let k=0;k<4;k++){const e=clone(ev1);e.id='e'+i+'_'+k;e.os=o.id;e.em=o.criadaEm;b.equip.eventos.push(e)}}
 const t0=b.equip.tags[0];b.equip.tags=[];for(let i=0;i<60*F;i++){const t=clone(t0);t.codigo=eqs[i%eqs.length].codigo+'-T'+i;t.equipamento=eqs[i%eqs.length].codigo;b.equip.tags.push(t)}
 const out=app.html.replace(/(<textarea data-vac-source="dados\/cenario" spellcheck="false">)[\s\S]*?(<\/textarea>)/,(_,a,z)=>a+h.encode(JSON.stringify(j))+z);
-fs.writeFileSync(process.env.SAIDA||'/tmp/Plataforma-grande.html',out);
-console.log('ok',(out.length/1e6).toFixed(1)+'MB','lps',lps.length,'events',b.gel.events.length,'rows',b.perdas.rows.length,'os',b.equip.os.length);
+return {html:out,resumo:'ok '+(out.length/1e6).toFixed(1)+'MB lps '+lps.length+' events '+b.gel.events.length+' rows '+b.perdas.rows.length+' os '+b.equip.os.length};
+
+}
+module.exports={gerar};
+if(require.main===module){const r=gerar(+process.argv[2]||1);fs.writeFileSync(process.env.SAIDA||'/tmp/Plataforma-grande.html',r.html);console.log(r.resumo)}
