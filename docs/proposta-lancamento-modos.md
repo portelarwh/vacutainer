@@ -1,8 +1,8 @@
 # Proposta LANC-03 · aba Lançamento por modo (hora a hora, por turno, dia) e scrap por turno ou diário
 
-Estado: proposta · atualizado 2026-11-28
+Estado: histórico (entregue) · atualizado 2026-11-28
 
-Pedido do responsável (20/11/2026). **LANC-04 (itens 0.1 e 0.2) entregue na Produção 2.6.22 / plataforma 1.8.31. LANC-03: etapa a (itens 0 e 1.1) entregue na Produção 2.6.23 / plataforma 1.8.32; etapa b (itens 1, 2 e 7) na Produção 2.6.24 / plataforma 1.8.33; etapa c (item 9) na Produção 2.6.25 / plataforma 1.8.34; etapa d (itens 3, 5 e 6) na Produção 2.6.26 / plataforma 1.8.35; etapa e1 (modo Dia) na Produção 2.6.27 / plataforma 1.8.36; etapa e2 (Segurança e qualidade obrigatórias e do dia, Excluir dia antigo) na Produção 2.6.28 / plataforma 1.8.37. LANC-03 concluída.** Muda a interface da aba Lançamento da Produção (`motor/oee`, LANC-02, cartões `lc-*`/`tl-*`). Os números, as fórmulas e as permissões continuam iguais (contrato 6), O modo "Dia" foi decidido como "só no dia" (item 4), sem rateio entre turnos ou horas.
+Pedido do responsável (20/11/2026). **Entregue por inteiro:** LANC-04 (itens 0.1 e 0.2) na plataforma 1.8.31; LANC-03 nas plataformas 1.8.32 a 1.8.37. Muda a interface da aba Lançamento da Produção (`motor/oee`, LANC-02, cartões `lc-*`/`tl-*`). Os números, as fórmulas e as permissões continuam iguais (contrato 6), O modo "Dia" foi decidido como "só no dia" (item 4), sem rateio entre turnos ou horas.
 
 ## Pedidos do responsável (conferência)
 
@@ -253,23 +253,6 @@ Regras de implementação:
 
 > **Entregue (etapa b).** Inventário: "Hora a hora" (todos os turnos) estava no cabeçalho do dia e passou para o rodapé como "Abrir hora a hora"; "Enviar relatório" ficou só no menu; "Hora a hora" de cada turno continua no cartão do turno (é outra ação: abre só aquele turno). O rodapé mostra "Alterações salvas", "Alterações pendentes de gravação" ou o aviso de erro de gravação, acompanhando a base.
 
-## 8. Testes, versão e entrega
-
-- **Ajustar testes:** `lancamento-unificado`, `enviar-relatorio`, `ajustes-usabilidade`, `semaforo`, `total-turno`, `servidor-dia`, `hora-extra` e `turno-virada`. Onde clicam num item do menu, abrir o menu antes.
-- **Teste novo `lancamento-modos`:**
-  - as pílulas e o que cada modo mostra ou esconde;
-  - a troca com confirmação;
-  - scrap diário × por turno;
-  - hora extra em um turno só;
-  - menu: grupos, Esc e travas por perfil;
-  - modo Dia fora das visões por turno e hora a hora, e dentro do total da semana;
-  - abono e observação no nível do modo (dia × turno), sem rateio no modo Dia;
-  - Fechar dia bloqueado sem Segurança e qualidade, liberado com "Sem ocorrência" e sem turno;
-  - botões da Validação levando ao campo certo e à seção certa da Administração;
-  - Resumo do dia recolhe, mantém o OEE visível e abre expandido sem armazenamento.
-- **Versão:** nova versão da Produção e da plataforma, com a entrada em **Administração › Novidades**.
-- **Telas:** enviar as telas antes do merge.
-
 ## 9. Validação: cada aviso leva ao lugar do ajuste (decisão do responsável, 20/11/2026)
 
 Hoje a seção **Validação** e o painel **Qualidade do apontamento** (cobertura, divergência, Performance acima de 100%) dizem o problema, mas não onde corrigir. Cada aviso passa a ter um botão **"Ir para o ajuste"**. Quando há mais de um lugar possível, aparecem até três botões curtos, na ordem da causa mais provável.
@@ -299,7 +282,3 @@ Regras:
 2. **Catálogo no modo Dia:** um campo "Catálogo do dia" dá o PPH da capacidade; vem preenchido com o catálogo inicial do 1º turno. Dia com troca de catálogo usa Por turno.
 3. **Troca do modo de scrap:** os dois valores ficam guardados (`ps.scrap` e `day.scrapDay`); só o do modo atual conta. Ao passar para Diário, a soma dos turnos é sugerida apenas quando o campo do dia está vazio, sempre com confirmação. Hoje `setScrapMode` apaga ou soma: muda na etapa d.
 4. **Segurança e qualidade para fechar o dia:** exigidas só nos dias a partir da data da versão que trouxer a regra; dias antigos reabertos não travam. **Pedido adicional do responsável:** para que os dias antigos sigam a mesma regra, deve ser possível excluir os lançamentos de um dia antigo, tenha ele lançamentos ou nem tenha sido iniciado, e relançá-lo; **Entregue (etapa e2):** Excluir dia (`#dDel`, permissão Excluir) aparece também em dia fechado, com o motivo; dia ainda não iniciado já podia ser excluído. A exclusão é lógica (continua na base e na auditoria), e o dia pode ser lançado de novo.
-
-## Maquete
-
-A maquete foi enviada ao responsável na conversa de 20/11/2026: hora a hora com scrap por turno, por turno com scrap diário, dia, e o menu Mais ações. Ela não está no repositório.
