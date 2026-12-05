@@ -12,7 +12,7 @@ Método TPM (Manutenção Autônoma / CIL) + boas práticas GMP. Níveis cumulat
 
 Modelo sugerido: critérios, tempos e pontos devem ser validados com Manutenção, Processo e Qualidade. Faixas do Center Line ficam em branco de propósito (preencher com o padrão). O Nível 3 deve ser lançado como parada programada (203 CIL).
 
-Na plataforma (Linha 360° › Limpeza e organização), `itens.json` é só a **semente** do catálogo: os 125/240/420 min valem para ela. Atividades descobertas na semana entram pelo botão "+ Novo item" da aba (código `<CAT>-101`…, selo "criado aqui", gravadas na base `linha360-base.json`, não neste arquivo); o previsto de cada nível passa a ser a soma do catálogo ativo. Contrato: `docs/CONTRATO-MOTORES.md` › CIL-01.
+Na plataforma (Linha 360° › Limpeza e organização), `itens.json` é só a **semente** do catálogo: os 125/240/420 min valem para ela. Atividades descobertas na semana entram pelo botão "+ Novo item" da aba (código `<CAT>-101`…, selo "criado aqui", gravadas na base `linha360-base.json`, não neste arquivo); o previsto de cada nível passa a ser a soma do catálogo ativo. Contrato: `docs/FUNCIONALIDADES.md` › CIL-01.
 
 ## Versão 1.1 (02/12/2026)
 
