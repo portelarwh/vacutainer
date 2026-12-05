@@ -22,6 +22,8 @@ const HISTORICO = [
   /^docs\/superpowers\//, /^Relatórios Atualizações\//, /^\.superpowers\//,
 ];
 const LIMITE_AVISO = 400, LIMITE_ALTO = 1000;
+// Nomes que parecem caminho mas são saída de comando ou arquivo externo ao repositório.
+const IGNORAR_CAMINHOS = new Set(['antes.md', 'depois.md', 'my-workspace-especificacao.md']);
 
 function listar() {
   try {
@@ -114,7 +116,7 @@ for (const [f, t] of texto) {
   for (const m of semCodigo(t).matchAll(new RegExp('`([\\w./-]+\\.' + EXT + ')`', 'g'))) {
     const c = m[1];
     if (/^\.|^\//.test(c) && !c.startsWith('./')) continue;
-    if (/[*<>{}]/.test(c)) continue;
+    if (/[*<>{}]/.test(c) || IGNORAR_CAMINHOS.has(c)) continue;
     // Só confere o que é do repositório: .md, ou caminho que começa em pasta existente na raiz.
     // Bases (*-base.json), Marca/ e HTMLs de runtime são externos ou históricos: ficam fora.
     const topo = c.replace(/^\.\//, '').split('/')[0];

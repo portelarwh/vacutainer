@@ -341,12 +341,9 @@ Também devem ser validados:
 
 ## 19. Documentos relacionados
 
-- `timeline-operacional.md`
-- `timeline-operacional-acceptance-criteria.md`
-- `data-model.md`
-- `mes-integration.md`
-- `dashboard-style-guide.md`
-- `architecture-decisions.md`
+- [timeline-operacional](timeline-operacional.md)
+- [timeline-operacional-acceptance-criteria](timeline-operacional-acceptance-criteria.md)
+- Modelo de dados, integração MES, guia visual e decisões: [CONTRATO-MOTORES](CONTRATO-MOTORES.md), [DESIGN_SYSTEM](DESIGN_SYSTEM.md) e [DECISOES-HISTORICAS](DECISOES-HISTORICAS.md).
 
 
 ## 20. Situação da implementação (Produção 2.5.0 · 17/11/2026)
