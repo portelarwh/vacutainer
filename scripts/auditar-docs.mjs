@@ -80,6 +80,14 @@ for (const [f, t] of texto) {
   }
 }
 
+// Menção sem link (`docs/X.md` ou nome único de arquivo em texto/crase) também liga um doc ao outro.
+const nomeBase = f => f.split('/').pop();
+const baseUnica = f => arquivos.filter(g => nomeBase(g) === nomeBase(f)).length === 1 && nomeBase(f).length >= 8;
+for (const [f, t] of texto) for (const g of arquivos) {
+  if (g === f || grafo.get(f).has(g)) continue;
+  if (t.includes(g) || (baseUnica(g) && t.includes(nomeBase(g)))) grafo.get(f).add(g);
+}
+
 // 3: órfãos (não alcançáveis a partir das entradas)
 const vistos = new Set(RAIZES.filter(r => texto.has(r)));
 const fila = [...vistos];
