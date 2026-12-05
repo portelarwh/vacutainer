@@ -69,4 +69,7 @@ npm run test:reprodutibilidade
 
 Use Node 22. Playwright é dependência de teste; Python, Vite e TypeScript foram retirados do processo. npm run build confere a fonte executável, sem gerar outro HTML. Para visualizar por HTTP local durante desenvolvimento, npm run dev e http://127.0.0.1:5173/?demo=1. Produção continua por arquivo, sem servidor.
 
+- Teste novo da plataforma: registre-o em `scripts/testar-plataforma.mjs`. Para persistência use `testes/plataforma/pasta-ficticia.cjs` (pasta OPFS fictícia).
+- `entrada.cjs`, `pasta.cjs` e `timeline.cjs` podem falhar sob carga paralela. Rode a suíte isolada antes de concluir que é regressão.
+
 Combine o bloco a editar com o outro agente e use uma branch por entrega. Faça alterações pequenas; Git ainda permite revisar blocos diferentes no mesmo arquivo. Mudança em comum/* exige verificar os nove módulos. Preserve dados, filtros, permissões e rastreabilidade. Nenhuma base real pode ser usada nesta preparação.
