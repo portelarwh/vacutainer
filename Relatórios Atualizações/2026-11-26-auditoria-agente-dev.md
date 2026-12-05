@@ -1,5 +1,7 @@
 # Auditoria completa da plataforma · lado do agente de desenvolvimento (26/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 Base: `main` em `e22cb92` (plataforma 1.8.71). Roteiro seguido: [roteiro-auditoria](2026-11-26-roteiro-auditoria.md). Tabela completa: [auditoria-agente-dev.csv](2026-11-26-auditoria-agente-dev.csv). Scripts para reproduzir: `scripts/auditoria/`.
 Esta é a análise **A**. A análise **B** (contraparte) ainda não foi entregue; a análise comum vem depois (seção 8).
 

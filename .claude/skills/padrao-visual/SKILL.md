@@ -1,6 +1,6 @@
 ---
 name: padrao-visual
-description: Varre a página da plataforma em que se está trabalhando e a adequa ao modelo visual da Produção (Visão geral e Lançamento, plataforma 1.8.38) — marca, identidade visual, formatação, estrutura da página, filtros, gráficos e disposição dos botões. Usar quando o pedido for "deixar a página no padrão", "falar a mesma língua", revisar o visual de uma aba ou módulo, ou antes de concluir qualquer mudança de layout. Não trata fórmulas, cálculos nem regras de negócio.
+description: Varre a página da plataforma em que se está trabalhando e a adequa ao modelo visual da Produção (Visão geral e Lançamento) — marca, identidade visual, formatação, estrutura da página, filtros, gráficos e disposição dos botões. Usar quando o pedido for "deixar a página no padrão", "falar a mesma língua", revisar o visual de uma aba ou módulo, ou antes de concluir qualquer mudança de layout. Não trata fórmulas, cálculos nem regras de negócio.
 ---
 
 # Padrão visual · uma página com a mesma cara da Produção
@@ -84,7 +84,7 @@ Peça comum para páginas fora da Produção: `vacLayout` (comum/interface: `sec
 - [ ] Nenhum aviso repetido em dois blocos.
 - [ ] Varredura de depois sem achados "ajustar"; números iguais aos de antes; testes do módulo passando.
 
-## Situação por módulo (21/11/2026, plataforma 1.8.42)
+## Situação por módulo (21/11/2026)
 
 - **Toda a plataforma** passou pela varredura (74 abas, Produção, Waste, Gel, Paradas, Equipamentos, Iniciativas / Ações, Linha 360°, Projetos, Administração e as páginas da casca): sem achados "ajustar" fora das exceções abaixo. Restam itens "revisar" (espaçamentos fora da escala, cores de catálogo e de séries vindas do cadastro, textos de 11–12 px).
 - **Peças comuns no padrão:** `vacLayout.sec` sem numeração; `vacCabAba` (cabeçalho automático da aba, com subtítulos por módulo); `vacLimparFiltros` ("Limpar filtros" em cartões de filtro com lista de escolha); `vacCampos` (mês e arquivo em português); títulos h1–h4 em caixa de frase (comum/visual); ícone de ajuda "i" com a fonte da marca; links sem classe na cor da marca; selo "em construção" com 12 px; tokens `--sqdcp-*`.

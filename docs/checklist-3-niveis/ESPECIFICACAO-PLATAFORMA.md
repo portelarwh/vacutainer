@@ -1,5 +1,7 @@
 # Limpeza e organização · versão final na plataforma (especificação)
 
+Estado: vigente · atualizado 2026-12-02
+
 Escopo pedido pelo responsável em 02/12/2026: contemplar (1) os 3 níveis com TPM + GMP, (2) a lista de atividades do chão de fábrica, (3) o checklist atual do 3º turno (foto `20261202_133518.jpg`), (4) escolha do que fazer no dia por frequência, criticidade, efetividade, duração, tempo disponível e pessoas, (5) cadastro de atividades com pessoas, ferramentas, autorizações e bloqueios, (6) impressão A4, salvar PDF, JSON e CSV, (7) tema claro e escuro. O protótipo está em `Checklist-3-Niveis.html` (versão 1.2) e o conteúdo em `itens.json` (89 atividades). Esta é a ponte para a aba **Limpeza e organização** da Linha 360° (hoje com a semente v1.0 de 41 itens; contrato CIL-01).
 
 ## 1. O que a foto do checklist atual mostra e o que melhorar

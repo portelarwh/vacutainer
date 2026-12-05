@@ -1,5 +1,7 @@
 # Roteiro da auditoria completa da plataforma (26/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 Este é o roteiro exato que o agente de desenvolvimento adotou. O mesmo roteiro, com o mesmo formato de saída, deve ser seguido pela contraparte, **de forma independente**, para depois as duas análises serem comparadas e unificadas.
 
 Repositório: `portelarwh/vacutainer`, branch `main`. Produto: `Plataforma.html` (único arquivo e único executável). Tudo é fictício; não existem dados reais.

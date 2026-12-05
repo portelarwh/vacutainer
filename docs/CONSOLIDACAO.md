@@ -1,5 +1,7 @@
 # Consolidação em um único arquivo
 
+Estado: histórico · atualizado 2026-11-28
+
 Pedido explícito do responsável, 15/11/2026: eliminar código/arquivos antigos e manter o aplicativo num único HTML. Referência inicial: main ffc9ee8c9883f171e478f15e33c5e938a9cb57a0, incluindo as PRs 76, 77, 80 e 81.
 
 ## Entrega
