@@ -18,6 +18,7 @@ Estado: vigente · atualizado 2026-12-05
 | [ARQUITETURA-REQUISITOS](ARQUITETURA-REQUISITOS.md) | Requisitos de evolução; não declara tudo implementado. A lista de módulos ali não manda duplicar Produção/OEE ou Iniciativas/Ações. |
 | [REGRAS_DE_NEGOCIO](REGRAS_DE_NEGOCIO.md) | Proteção dos cálculos e critérios para mudar regras. |
 | [CONTRATO-MOTORES](CONTRATO-MOTORES.md) | Integração do aplicativo e seus módulos internos. |
+| [FUNCIONALIDADES](FUNCIONALIDADES.md) | Regra em vigor de cada funcionalidade (ID, módulo, versão, data). |
 | [CONSOLIDACAO](CONSOLIDACAO.md) | O que foi incorporado/removido e como foi validado. |
 | [PLANO-DE-MELHORIAS](PLANO-DE-MELHORIAS.md) | Próximas jornadas de layout. |
 | [PENDENCIAS](../PENDENCIAS.md) | Lista ativa de material, decisões e homologação. |

@@ -1,0 +1,616 @@
+# Regras por funcionalidade
+
+Estado: vigente · atualizado 2026-12-05
+
+Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## EQ-FICHA · Ficha do equipamento em seções · Equipamentos 3.2.0, plataforma 3.2.16 (03/12/2026)
+
+- A ficha abre com o estado de saúde (mesma regra do Quadro de saúde, `saudeEq`), a faixa de indicadores do período (ITP, utilização, parado, paradas, OS e ações) e o que precisa de atenção. Só disposição: nenhuma conta nova, nenhuma base nova.
+- Seções em abas com contagem (`App.fsub`): Visão geral, Falhas, Ordens de serviço, Anomalias, TAGs, Ações e Padrões AM/TPM. A lista lateral ganha o ponto de saúde; `saudeEq` recebe o dia e o período já calculados para não consultar "hoje" a cada item.
+- Teste: `testes/plataforma/equip-ficha-secoes.cjs`.
+
+## EQ-VIZ · Seletor de visualização e ficha em gaveta · Equipamentos 3.3.0, plataforma 3.2.17 (03/12/2026)
+
+- Desenho combinado (mockup v5): o topo (respostas) e a legenda dos estados valem para todas as visualizações; o seletor (`VIZ`, gravado em `equip.viz`) troca a forma de olhar os mesmos dados; a ficha da máquina abre em gaveta (`gaveta`) com a cascata de tempo, a conta do ITP, as paradas por motivo, as OS e as ações. Só leitura: nenhuma conta nova, nenhuma base ou export novo.
+- Entregue: Quadro de saúde e Diagnóstico e regras. Planta (fatia 3) e Linha do tempo (fatia 5) entram pela matriz `docs/ESCOPO-EQUIPAMENTOS.md`, que toda PR de Equipamentos atualiza. Seletor de turno adiado por decisão do responsável (03/12/2026).
+- Teste: `testes/plataforma/equip-viz.cjs`.
+
+## EQ-LINHA-TEMPO · Linha do tempo das máquinas · Equipamentos 3.7.0, Produção 3.1.14, Paradas 3.1.0, plataforma 3.2.22 (03/12/2026)
+
+- **Produção (export aditivo; `exportsVersion` continua 1):** `exports.estadosEquipamento` ganha `trechosDias` (3), `trechos` (`dia`, `equipamento`, `estado` prod|parada|bloq|ociosa, `ini`, `fim` em AAAA-MM-DDTHH:MM, `min`, `evento`, `codigo`) e `turnos` (`dia`, `turno`, `ini`, `fim`). Mesma regra dos minutos por estado (dentro do turno produtivo, já decorrido, só dias com lançamento; ausência = null, nunca zero); só leitura da Timeline, nada é recalculado. Export de Produção sem esses campos: o Equipamentos avisa que precisa da Produção 3.1.14.
+- **Equipamentos:** visualização `vizTempo` (eixo de horas comum, marca de turno, escolha do dia); clicar numa parada marca o intervalo e soma, por máquina, os minutos bloqueada e ociosa dentro dele. O link primário do Paradas (peça, ficha, gaveta e parada) leva equipamento e período.
+- **Paradas:** `#janela=EQUIPAMENTO|DE|ATE|EVENTO` abre a lista de paradas já filtrada e a parada marcada (EVENTO opcional); as chaves antigas (`equipamento=`, `evento=`) continuam.
+- Testes: `testes/plataforma/equip-linha-tempo.cjs`, `paradas-janela.cjs`. Cenário da demonstração regenerado (`node scripts/cenario-demo.cjs --gravar`).
+
+## EQ-LIMPEZA · Acessibilidade, ficha enxuta, Pareto em barras e OS com prazos · Equipamentos 3.6.0, plataforma 3.2.22 (03/12/2026)
+
+- Lista de equipamentos e linhas de OS por teclado (`button.eqi`, `button.lk`); abas TAGs e Padrões AM/TPM da ficha só com itens; um botão de OS por tela (a casca monta a barra de comandos lendo os botões da página, então o botão da página sai do DOM quando a ficha tem o seu).
+- Falhas: resumo, Pareto por código (com barras) e por catálogo usam o período da página (`spJanela`), no lugar das janelas 7/30/90. O resumo de componentes continua o do Paradas (90 d), rotulado.
+- Aba Ordens de serviço: faixa de prazos (abertas, atrasadas, vencem em 7 dias, sem data), cada uma filtra a lista (`App.f.pz`); "há N dias" nas atrasadas. Mesma regra de atraso (`osAtrasadaEm`); só disposição, sem base nova.
+- Testes: `testes/plataforma/equip-limpeza.cjs`, `equip-os-prazos.cjs`.
+
+## EQ-PLANTA · Visualização Planta · Linha 360° · Equipamentos 3.5.0, Linha 360° 3.4.1, plataforma 3.2.22 (03/12/2026)
+
+- A planta continua sendo um mapa só, o da Linha 360°. A visualização do Equipamentos (`vizPlanta`, `App.cam` gravado em `equip.cam`) lista cada equipamento com o ponto dele (`Ext.lin`, mesmo export do EQ-QUADRO) e o valor da camada, com os mesmos números do Quadro; equipamento sem ponto vai para o aviso, continua no Quadro e nos totais.
+- Link para a Linha 360°: `camada=itp|util|est` e, opcional, `&ponto=ID`. A rota da Linha 360° passou a aceitar os dois juntos (`camada=itp&ponto=ID`); o formato antigo (`camada=...`, `ponto=...` sozinhos) continua valendo. Só navegação: nenhuma base, export ou conta mudou.
+- Teste: `testes/plataforma/equip-planta.cjs`.
+
+## KPI-CFG · Cards em destaque configuráveis no Waste · Waste 3.1.1, plataforma 3.2.22 (03/12/2026)
+
+Só disposição: números, fórmulas, relatórios e bases não mudam. Em Números do período, seis cards ficam em destaque (levemente maiores) nesta ordem padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado (cartão "Efeito quantidade"), MUV e Desvio Real vs Teórico; os demais ficam em "Mais indicadores". O botão "Configurar cards" permite incluir, retirar e reordenar os destaques. A escolha fica na chave `vac.waste.kpis` (lista de rótulos) e entra no arquivo de preferências da pessoa por `vacPrefs` (chave solta, como o Pareto); sem escolha salva, ou com valor inválido/nomes que não existem mais, vale o padrão. Escolha vazia é respeitada (tudo em "Mais indicadores"). Teste: `waste-kpi-config`.
+
+## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.23 a 3.2.25 (03/12/2026)
+
+Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
+
+## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
+
+- Faixa no topo da aba: abertas, atrasadas, vencem em 7 dias e sem data; cada uma filtra a lista (`App.f.pz`) e os contadores respeitam o filtro de equipamento. A OS atrasada mostra "há N dias". Mesma regra de atraso de antes (`osAtrasadaEm`); só disposição, sem base nova.
+- Teste: `testes/plataforma/equip-os-prazos.cjs`.
+
+## EQ-QUADRO · Filtros e agrupamento do Quadro de saúde · Equipamentos 3.4.0, plataforma 3.2.18 (03/12/2026)
+
+- Filtros Todas / Críticas / Atenção / Saudáveis com contagem (`App.fq`) e agrupamento por saúde ou por fluxo da Linha 360° (`App.agr`, `quadroGrupos`). Só reorganiza as peças já calculadas: nenhuma conta nova.
+- O fluxo de cada equipamento vem da leitura (somente leitura) do export aditivo dos pontos da Linha 360° (`Ext.lin`, `lerLinha`, `linha360-base.json`; na demonstração, `vacDemo.exports('linha')`). Equipamento em pontos de fluxos diferentes aparece em cada um; sem ponto, em "Sem fluxo na Linha 360°". Sem o export, aviso e quadro por saúde, nunca zero.
+- Teste: `testes/plataforma/equip-quadro.cjs`.
+
+## NEWS-01 · Newsletter da linha · administração 3.0.11, plataforma 3.2.14 (03/12/2026)
+
+- Fica em Relatórios e formulários (motor/portal, `newsUi`/`newsDoc`). Só lê exports (Produção, Paradas, Waste, Equipamentos, Iniciativas); não grava base nova nem altera fórmula.
+- Períodos: diário (ontem), semanal (segunda a domingo anterior), mensal (mês anterior), mês até hoje e período livre. Comparação com o período anterior de mesmo tamanho.
+- OEE reaproveita `oeePer` (mesma conta de `kpisPer`); produção boa é a soma do período. Ausência de dado aparece como "sem dado", nunca como zero.
+- Sai pelo `Report` existente: PDF, Excel, texto e Outlook, com comentário salvo.
+- Assuntos escolhidos por caixa e seis modelos prontos (`NEWS_MODELOS`); o e-mail do Outlook usa cartões e marcadores (`doc.news` em `vacEmail.deDoc`, Administração 3.0.12, plataforma 3.2.15).
+- Teste: `testes/plataforma/newsletter.cjs`.
+
+## EST-EQ · ITP e utilização por equipamento · Produção 3.1.13, Equipamentos 3.1.0, Linha 360° 3.4.0, plataforma 3.2.13 (02/12/2026)
+
+Pedido do responsável (autorização expressa; nenhuma fórmula de OEE, interpretação de turnos nem classificação de paradas muda).
+
+- **Export novo e aditivo da Produção** (`exportsVersion` continua 1): `estadosEquipamento = { dias: 14, itens: [{dia, equipamento, prodMin, paradaMin, bloqMin, ociosaMin, limitouMin}] }`.
+  Vem da Timeline Operacional (`Timeline.modelo`), por equipamento (código do cadastro) e dia de produção. Conta só o tempo **dentro dos turnos produtivos** e **já decorrido**, de dias com lançamento
+  (dia sem lançamento é ausência, não zero; turno que cruza a meia-noite fica no dia em que começa). `limitouMin` = minutos em que as outras máquinas ficaram bloqueadas ou ociosas durante paradas deste equipamento.
+  Erro na Timeline não impede a gravação: o campo sai `null`. Quem lê trata ausência como "sem dados".
+- **Definições (validadas pelo responsável):** **ITP** = produzindo ÷ (produzindo + parada); **Utilização** = produzindo ÷ tempo total (bloqueada e ociosa dentro do total, fora do ITP).
+  Ociosa por "sem ordem" não conta como perda da máquina; bloqueada e ociosa são perda de fora. **Gargalo** = menor ITP entre os equipamentos com tempo ativo (produzindo + parada) ≥ 50% do total, pelo dia inteiro.
+  **Mais limitante** = maior `limitouMin` somado. **Perdendo tempo por espera** = ITP ≥ 92% e utilização < 90%. **Saúde:** crítica com ITP < 85%; atenção com ITP < 92%, OS ou ação atrasada, ou 5 paradas ou mais no período.
+  Ponto da Linha 360° com vários equipamentos: soma os minutos e só então divide (nunca média simples de taxas).
+- **Leitores:** Equipamentos (aba **Quadro de saúde**, inicial) e Linha 360° (camadas **ITP**, **Utilização** e **Estado**, cartão ao clicar no ponto, `#camada=itp|util|est`). Só leitura dos exports; Equipamentos passou a ler `oee-vacutainer-base.json`.
+- Testes: `testes/ttimeline.js` (EST-EQ), `testes/plataforma/linha-estados.cjs`, `testes/plataforma/equip-saude.cjs`.
+
+## CIL-01 · Limpeza e organização em 3 níveis · Linha 360° 3.1.0, plataforma 3.2.4 (02/12/2026); 3.3.0, plataforma 3.2.9 (02/12/2026)
+
+Pedido do responsável (autorização expressa para o bloco aditivo novo; fórmulas, OEE, classificação de paradas e estruturas existentes não mudam).
+Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção Autônoma, CIL) + GMP, na Linha 360° (aba `cil`, "Limpeza e organização").
+
+- **Conteúdo:** semeado de `docs/checklist-3-niveis/itens.json` (fonte única do conteúdo; o motor guarda uma cópia como semente). Até a Linha 360° 3.2.0:
+  semente v1.0, 41 itens em 7 categorias (N1 = 19 itens / 125 min, N2 = 32 / 240 min, N3 = 41 / 420 min). **Desde a Linha 360° 3.3.0 (plataforma 3.2.9):
+  semente v1.3**, 91 atividades em 8 categorias (SEG, LIM, INS, LUB, CL, **QUA**, GMP, REG) e 9 parâmetros de Center Line; soma das durações
+  N1 = 42 atividades / 375 min, N2 = 65 / 595 min, N3 = 91 / 1130 min (ver "Tempo pela equipe" abaixo). **Cumulativo:** o Nível 2 inclui os itens do 1 e o Nível 3 os do 2; cada item
+  guarda o nível mínimo. O previsto de cada nível (soma das durações) é a soma do
+  catálogo **ativo** (semente editada + itens criados; desativados ficam de fora). As faixas do Center Line nascem em branco
+  (nada é inventado; a Manutenção preenche nominal, mín. e máx.).
+- **Itens criados (Linha 360° 3.2.0, plataforma 3.2.7, 02/12/2026; autorizado pelo responsável):** "+ Novo item" na aba cria um item com
+  categoria (uma das 7), atividade (`o`), como fazer, critério, responsável, tempo previsto (min, inteiro 0–600), nível mínimo (1/2/3) e GMP.
+  Código `<CAT>-101`, `-102`… (a semente usa 2 dígitos, então não colide), sempre maior que todos os já dados na categoria e que `cil.seq`:
+  nunca é reaproveitado, nem depois de desativar. Item criado leva `criado: true` e o selo "criado aqui" (tela, folha A4; coluna Origem no CSV);
+  pode ser editado (a categoria e o código não mudam) e desativado, **nunca apagado**. Criação, edição e desativação entram em `cil.historico`
+  (`tipo: 'novo'|'item'`, `mudou: {campo: [de, para]}`, `porId`/`por`, `em`).
+- **Instantâneo da execução:** ao concluir ou cancelar, a execução grava `catalogo` (itens do nível naquele momento: `id, cat, o, como, crit, resp,
+  min, nivel, gmp, criado?`) e `previstoMin`. Concluída ou cancelada, ela é mostrada, impressa, exportada e resumida por esse catálogo: mudar,
+  desativar ou criar itens depois não muda o previsto nem os itens dela. Em andamento (ou reaberta), segue o catálogo atual. Execuções concluídas
+  na 3.2.6, sem `catalogo`, continuam pelo catálogo atual.
+- **Base:** bloco aditivo `cil` em `linha360-base.json` (`schemaVersion` continua 1; o bloco só nasce na 1ª operação, como `formularios`, então abrir ou
+  conectar não muda uma base): `cil.itens` (só os itens editados, por cima da semente: `min`, `crit`, `nivel`, `ativo`, `atualizadoEm/PorId/Por`),
+  `cil.centerline` (`unidade`, `nominal`, `min`, `max`, `ativo`), `cil.execucoes`, `cil.historico` (criação e edição do catálogo: `{id, em, porId, por, tipo, alvo,
+  mudou:{campo:[de, para]}}`) e `cil.seq` (maior número dado por categoria aos itens criados; só cresce). `cil.itens` também guarda os itens criados
+  (`chave`, `criado: true`, `cat`, `o`, `como`, `crit`, `resp`, `min`, `nivel`, `gmp`, `ativo`, `criadoEm/PorId/Por`). O catálogo não tem vigência (não é cadastro com data do fato), mas toda edição fica no histórico e na auditoria da base.
+- **Operação** `{k:'cil', t:'item'|'novo'|'cl'|'exec', it, h?}`: idempotente e reaplicada sobre a base mais nova (mescla pelo `id`; em `exec`, `itens` e `cl`
+  mesclam item a item, então duas estações avaliando itens diferentes não se apagam); `h` entra uma vez por `id`. Nada se apaga: cancelar é situação.
+  `novo` leva uma `chave` única e **não** leva o código: o código é dado na aplicação, sobre a base em que a fila é reaplicada (a mais nova ao gravar),
+  então duas estações que criam ao mesmo tempo ficam com `-101` e `-102`; reaplicar a mesma chave não cria outro. `item` com `chave` acha o item
+  criado pela chave (a edição feita antes de gravar acerta o código definitivo).
+- **Execução:** `{id, nivel, dia, turno, ponto, posto, inicio, fim, itens:{<item>:{v:'ok'|'nok'|'na', obs, os}}, cl:{<parâmetro>:{valor, nominal, min, max,
+  un, fora}}, executorId, executor, verificadorId, verificador, anomalias, status:'aberta'|'concluida'|'cancelada', criado…/concluida…/cancelada…}`.
+  `dia` é a **data de início do turno**: `turnoEm(início, turno)` usa os turnos vigentes do cadastro (`vacTurnosEm`, fim em 24 h+, ex.: 23:00–30:00), como a
+  sessão e o Lançamento da Produção; o 3º turno de 02/12 que termina às 06:00 de 03/12 fica em 02/12. `turnoAgora()` (Checklists) não mudou.
+  Concluir exige todos os itens do nível avaliados, observação em todo NOK, início e fim (fim depois do início), executor e verificador GMP **pelo ID do
+  cadastro** (contrato 8: nome digitado ambíguo ou não cadastrado fica sem ID e não conclui) e verificador diferente do executor. O Center Line marca
+  `fora` só quando mín. e máx. são números e o valor medido também; a faixa usada fica gravada na execução. % OK = OK ÷ (OK + NOK); NA fica de fora.
+- **Anomalia/OS:** item NOK mostra "Abrir anomalia/OS em Equipamentos", pelo caminho que já existia (`#novaOS=` de Equipamentos, tipo `anomalia`, origem
+  `linha360` com `ref` `cil|<execução>|<item>` e o equipamento do ponto escolhido); a Linha 360° só guarda o número informado (`os`).
+- **Folha A4 e arquivos:** a mesma folha dos Formulários (`.fm-pg`, `fmCabecalho`, `#fmPrint`, `@page fmA4`, função comum `imprimirFolhas`): A4 retrato,
+  cabeçalho com marca, título, código e "Página x / N" em todas, rodapé "Página x de N", dados na 1ª e "Continuação do registro" nas seguintes, seções
+  por categoria, Center Line, legenda OK / NOK / NA e o quadro A Execução · B Anomalias · C Liberação GMP. Em branco (nível escolhido, para caneta) ou
+  preenchida; paginação pela altura medida de cada bloco (item nunca é cortado). "Salvar como PDF" na janela de impressão. JSON da execução
+  (`schema: 'vac-linha360-cil-execucao'`, salvar e abrir, com validação; abrir grava pela operação normal) e CSV (itens e Center Line da execução, e
+  o histórico).
+- **Exports (aditivo, `exportsVersion` 1):** `cil: {codigoParada:'203 CIL', nota, niveis:[{nivel, nome, gatilho, previstoMin, ultima:{id, nivel, dia,
+  turno, executorId, verificadorId}|null, tempoRealMin, pctOk, nok, clFora, vencido}], catalogo:{ativos, criados, criadosAtivos, desativados},
+  concluidas, emAndamento, tempoRealMin}` (`previstoMin` = soma do catálogo ativo) e a pendência **sev 2**
+  `cilVencido` por nível com o gatilho vencido (N1 sem execução hoje nem ontem; N2 há mais de 7 dias; N3 há mais de 31 dias; uma execução de nível maior
+  cumpre os menores). Sem o bloco `cil` na base, nada disso aparece. O tempo real executado é **só informação**: a parada continua lançada e classificada
+  como 203 CIL no Paradas; a casca e a Linha 360° não recalculam OEE.
+- **Permissões (VAC_PODE_MAPA.linha):** lançar = nova execução, avaliar, salvar, concluir, cancelar e abrir JSON; fechar = reabrir uma execução concluída;
+  configurar = salvar o catálogo e o Center Line, criar e editar item ("+ Novo item", Editar). As funções que gravam recusam sem a permissão.
+- **Limites:** `docs/checklist-3-niveis/itens.json` continua sendo só a semente (itens criados ficam na base, não no arquivo); não se criam categorias
+  nem parâmetros de Center Line; item da semente edita só tempo, critério, nível mínimo e ativo; a execução não gera
+  a parada 203 CIL no Paradas (lançamento continua lá); a OS nasce em Equipamentos só depois da confirmação da pessoa.
+- **Planejamento, qualidade e validades (Linha 360° 3.3.0, plataforma 3.2.9, 02/12/2026; autorizado pelo responsável; fases 1, 2, 3, 5 e parte da 4 de
+  `docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md`):**
+  - **Campos por atividade** (semente e itens criados): `equip` (texto da semente), `sub`, `area`, `equipCod` (vínculo opcional), `freq` (dias) e `freqTxt`,
+    `diaSemana` (0 = domingo … 6 = sábado), `evento` (`'troca'` = troca de catálogo/setup), `criticidade` e `efetividade` (1–3), `pessoas`,
+    `req {bloqueio[], ferramentas[], autorizacao[]}`, `parada`, `essencial`, `est[]` (campos estimados, mostrados com "~"; o campo editado deixa de ser
+    estimativa), `origem`, `gatilho`. Item criado antes da 3.3.0 recebe padrão na leitura (frequência pelo nível, criticidade/efetividade 2, 1 pessoa,
+    marcados como estimativa). "Editar" vale para todos os itens: o criado edita tudo menos a categoria; o da semente mantém o texto do itens.json
+    (o que, como fazer, categoria, responsável) e ajusta tempo, critério, nível, GMP, ativo, equipamento e os campos de planejamento.
+  - **Tempo pela equipe:** tempo do nível = esforço (min × pessoas) ÷ equipe, nunca menor que a atividade mais longa (`cilTempoEq`). Equipe de
+    referência 3 (`equipeReferencia`); seletor 1–4 em "Tempos e equipe". Com a semente v1.3 e 3 pessoas: N1 ≈ 2h05, N2 ≈ 3h18, N3 ≈ 7h28; com 2 pessoas
+    o N3 (≈ 11h13) passa da janela. Janelas: N1 120–180, N2 210–270, N3 360–450 min ("cabe com folga" abaixo, "acima da janela" acima). Tabela de tempo
+    por equipamento: todo dia, itens semanais por semana (min × 7 ÷ freq), troca de catálogo (cada ocorrência) e total por semana; durações sem multiplicar
+    por pessoas. A execução guarda `equipe` e, ao concluir/cancelar, `tempoEquipeMin`; `previstoMin` continua a soma das durações.
+  - **Plano do dia** (`cilPlanejar`, regra do protótipo `docs/checklist-3-niveis/modelo.html`): entradas data (início do turno, por `turnoEm`), turno,
+    tempo disponível, pessoas, "hoje tem troca de catálogo" (manual: a leitura da Produção não foi ligada) e "incluir em dia". Essenciais entram sempre.
+    As demais entram se vencidas: atraso = dias desde a última ÷ frequência (máximo 3; nunca registrada = 3); dia fixo vence no dia ou depois de 7 dias;
+    evento `troca` vence na troca ou no dia fixo. Pontuação = 0,40 × atraso/3 + 0,30 × criticidade/3 + 0,30 × efetividade/3 (`CIL_PESOS`); ordem
+    decrescente (empate: menor esforço); cabe se pessoas ≤ equipe, duração ≤ tempo e esforço ≤ capacidade restante (tempo × pessoas). Mostra o que
+    fica para depois e o motivo (pessoas, tempo, capacidade).
+  - **Histórico por atividade:** `cil.feitos` (`{id: '<item>|<dia>|<turno>', item, dia, turno, feito, porId, por, em}`; marcar "Feito" no plano;
+    desmarcar grava `feito: false`) + itens OK de execuções não canceladas (pela `dia` da execução). A última data ≤ data do plano define o vencimento.
+  - **Desafios de qualidade (QUA):** na execução, Aprovado / Reprovado / NA (`v` ok/nok/na), `valor` medido, `peca` (peça-desafio, texto livre; ainda
+    não definida), `tempo` gasto (aviso acima de 10 min, `CIL_DESAFIO_MAX`) e verificador (`verId`/`ver` pelo ID; vazio = o verificador GMP da execução),
+    sempre diferente do executor. Reprovado exige a observação, mostra "parar a linha e acionar a Qualidade" e o atalho de anomalia/OS em Equipamentos.
+  - **Validades** (`cil.validades`: `{id, componente, local, inicio, validade, obs, ativo, criado…, baixada…, substituidaPor}`): vencida, "vence em
+    breve" (até `CIL_VAL_AVISO_DIAS` = 2 dias, só na tela), troca (a anterior é baixada) e baixa; nada se apaga. **Autoclave** (`cil.autoclave`:
+    `{id, data, ciclo, carga, indicador: 'aprovado'|'reprovado', executorId, executor, validade, obs}`).
+  - **Operações** `{k:'cil', t:'feito'|'val'|'auto', it}`: idempotentes, mesclam pelo `id`; o array nasce na 1ª operação do tipo. Permissão: lançar
+    (`[data-cilfeito]`, `#cilValSalvar`, `#cilAutoSalvar`, `[data-cilvaltr]`, `[data-cilvalbx]`); editar item continua em configurar.
+  - **Vínculo com o cadastro (fase 4, parcial):** só leitura de `vacCad().equipamentos`. `equipCod` (seletor "Equipamento do cadastro", gravado na base
+    da Linha 360°) vale; sem ele, correspondência pelo nome normalizado (sub, equip e os apelidos do glossário/hierarquia da semente) igual a código, nome
+    ou apelido do cadastro; ambíguo ou sem correspondência fica no texto original. Nada é criado nem gravado no cadastro. A leitura da troca de catálogo da
+    Produção não foi implementada.
+  - **Exports (aditivo, `exportsVersion` continua 1):** por nível `tempoEquipeMin`, `janelaMin`, `janelaMax`; `equipeReferencia`; `desafios {aprovados,
+    reprovados, semOS[], ultimosReprovados[]}`; `validades {ativas, vencidas, vencendo, vencidasLista[]}`; `autoclave {ciclos, reprovados, ultimo, vencida}`.
+    Pendências **sev 2**: `cilValidadeVencida` (por validade ativa vencida), `cilAutoclaveVencida` (último ciclo com validade vencida) e
+    `cilDesafioReprovado` (reprovado em execução concluída sem número de anomalia/OS). Nada de parada 203 lançada nem OEE recalculado.
+  - **Arquivos:** folha A4 do Plano do dia e de Validades e autoclave (mesmo cabeçalho, paginação medida e `imprimirFolhas`), folha da execução com os
+    campos do desafio; JSON `vac-linha360-cil-plano` e `vac-linha360-cil-validades` (só exportação); CSV do plano, das validades/autoclave e da
+    execução (colunas Equipamento, Pessoas, Peça-desafio, Tempo gasto, Verificador do desafio antes de Origem); JSON da execução leva os campos do desafio e a equipe.
+- **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`, `testes/plataforma/limpeza-itens-novos.cjs` (itens criados), `testes/plataforma/limpeza-plano-dia.cjs`
+  (semente v1.3, tempo pela equipe, Plano do dia, histórico, vínculo com o cadastro) e `testes/plataforma/limpeza-qualidade.cjs` (desafios, validades, autoclave, exports).
+
+## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
+
+- A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 2) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
+- IDs derivados do código: `line_<código>`, `fam_<código>`, `mac_<código>`, `cat_<código>_<de>`, `sh_<código>`, versão de turno `sv_<código>_<de>_<dias>`, `dc_<código>`, meta `tg_<código da meta>_<de>`. Os lançamentos gravam esses ids; nenhum índice é guardado.
+- Vigência desativada na Administração continua na tabela, inativa, para o dia já lançado achar o catálogo (contrato 2).
+- O ponto de medição do OEE (`mac_line`, código LINHA, papel `oee`) é acrescentado em memória para a linha que não tiver equipamento de papel `oee` no cadastro.
+- Cadastro ausente (sem arquivo) e ilegível (JSON inválido ou outro tipo) são estados diferentes (`Store.S.cadastroEstado`: `ok`, `ausente`, `erro`); em ambos a Produção avisa e não calcula com ele.
+- Sai o `CadSync` e a semente (`Model.seed`). `CadPortal` guarda só o que as telas de Configuração usam (`dominios`, `portalHref`, `SEC_PORTAL`).
+- Prova: `testes/plataforma/prod-numeros.cjs` (OEE, D, P, Q, paradas, hora a hora e agregados do mês iguais aos de antes da troca), `prodcad-equivalencia` (contra a saída congelada do `CadSync`), `prodcad-casos` e `prodcad-memoria`.
+
+## Bloco 3b · Configurações da Produção vêm da Administração · Produção 2.6.48, plataforma 1.8.67, Administração 1.9.86 (25/11/2026)
+
+- `ProdCad.montar` passa a derivar também de `parametros` e `parametros.producao`: `unidade`→`unitName`, `setor`→`sector`, `fusoHorario`→`timezone`; `perfModo`, `perdaVelocidadePct`, `coberturaMinPct`, `divergenciaMaxPct`, `fimTurnoMaxMin`, `pendDias`, `pendHoras`, `servCaixaQtd`, `servLacunaMin`, `servTolHora`, `servTrocaMaxMin`, `horaExtraMaxMin`, `diasPlano` e `qnProblemas`. Campo vazio no cadastro = padrão do cálculo (os mesmos de antes; fórmulas e números não mudam). Os campos são opcionais: **não há troca de `schemaVersion`**.
+- Na Produção essas chaves de `settings` (lista `PARAM_ADM`) são só leitura: a tela mostra os valores com link para a Administração, `Actions.setSettings` as recusa e `serialize` não as grava (base antiga com cópia local é limpa na próxima gravação).
+- Administração › Parâmetros › Produção ganhou os campos acima e a lista de Problemas de QN; Parâmetros gerais ganhou `plantaSap`. A Ordens lê a planta do SAP de `parametros.plantaSap` (vazia se não cadastrada; a constante `4017` saiu do código).
+- Saíram dos padrões de código `unitName`, `sector`, `timezone`, `calendar` e `users`. A lista de nomes do "Quem está usando?" vem de `usuarios[]` do cadastro.
+- Ficam como estão, por contrato 7 ou por não terem tela na Administração: `abDefault` (abono padrão por dia), tags (`TAGS_PADRAO`, decisão 5), `DEFAULT_CAUSAS`/`DEFAULT_TIPOS` do Paradas (classificação).
+- Prova: `prod-numeros` e `prodcad-equivalencia` iguais; `prod-config-adm` (campos só leitura, recusa, sem cópia no arquivo, derivação e ausência sem invenção).
+
+## Carga por tabela e abono na Administração · Produção 2.6.49, plataforma 1.8.68, Administração 1.9.87 (26/11/2026)
+
+- `CargaTab` (motor/portal): ⇩ Modelo e ⇧ Importar planilha em Linhas, Famílias, Materiais, Equipamentos, Componentes, Modos de falha, Programas, Calendário, Catálogos e Turnos (`CARGA_T`). Prévia (novo, alterado campo a campo, igual, erro); só o marcado é gravado, pelas operações de sempre (`Cad.ops`: auditoria, fila, releitura) e com a mesma validação da ficha (`cadValidarItem`).
+- Célula vazia não apaga; código fora da planilha não muda; valor igual ao gravado não é erro, mesmo fora da lista de hoje. Catálogo e turno novos nascem com UMA vigência (`vigDe` e as colunas do período); em item existente a vigência gravada não muda (contrato 2): diferença vira aviso "use a ficha". A BOM segue pela importação CS12; Códigos de parada têm o seu lote (`ParLote`).
+- Abono: `parametros.producao.abonoPadrao` (`{dia: {min, motivo}}`) vem da Administração e o `ProdCad` o entrega como `abDefault`; os tipos continuam em `motivosAbono`. A Produção mostra somente leitura; o lançamento do abono por turno continua nela.
+- Prova: `carga-tabela` (ida e volta sem mudança nas 10 tabelas, importação em ordem, vigência única, existente só no cabeçalho, erros) e `prod-config-adm`.
+
+## Itens do contrato 7 autorizados e logo único · Produção 2.6.50, plataforma 1.8.69, Administração 1.9.88 (26/11/2026)
+
+Autorizados pelo responsável em 26/11/2026 (decisões 5, 7 e 9 de `CONFIGURACOES`) e o logo único (decisão 14).
+
+- **Tags (decisão 5):** o mapa de tags da Linha do tempo é cadastro da Administração, `CAD_T.tagsMapa` (Equipamentos › Tags da linha do tempo), com vigência (`estado`, `categoria`, `prioridade` por período), `tag` (texto do equipamento/MES; vazio = o código) e `equipamento` opcional. O `ProdCad` o entrega como `db.timeline.tagMap`, uma linha por vigência, id `tm_<código>_<de>`; o arquivo da Produção não o guarda (`semCadastro`). Cfg.tags na Produção é só leitura. Estados, regras de resolução e `TAGS_PADRAO` (mapeamento inicial) não mudam; as TAGs de Equipamentos (`D.tags`, base própria, TPM) não foram tocadas.
+- **Paradas (decisão 7):** `CAD_T.paradas` ganha `descricao`, `vigenciaDe` e `vigenciaAte` (opcionais). O `ProdCad` usa `vigenciaDe`/`vigenciaAte` como `validFrom`/`validTo` do código (sem eles, 2025-01-01 e sem fim, como antes) e `descricao` (ou a do guia). Classificação, pilar, classe e impacto não mudaram.
+- **Padrões do Waste (decisão 9):** a base nova do Waste nasce com `config.causas = ''` e `config.tipos = null`; `DEFAULT_TIPOS` e `DEFAULT_CAUSAS` só entram no campo pelo botão "Usar a sugestão de partida" e valem depois de salvar. Base já gravada mantém o que tem. Sem tipos, todo material fica em "Outros". (`GEL_FMT_DEF` já tinha saído; `DEFAULT_PERFIS` é só semente.)
+- **Logo (decisão 14):** o envio fica só na Administração (Configuração › Logo); com a pasta conectada grava `Logo.png` nela (as páginas já o liam) e a remoção apaga o arquivo. Waste e Gel perderam o envio próprio.
+- Prova: `prod-config-adm` (tagMap e códigos de parada derivados), `carga-tabela` (tagsMapa e validação das paradas), `logo-unico`, `padroes-embutidos`, `ttimeline`.
+
+## Primeiro uso: cadastro inicial com o primeiro administrador · Administração 1.9.89, plataforma 1.8.70 (26/11/2026)
+
+- Problema: numa pasta sem cadastro, a gravação exigia sessão e a sessão depende do cadastro; "Criar cadastro vazio" era recusado (a recusa chegava como `NotFoundError`).
+- Decisão do responsável (26/11/2026): a Administração cria o primeiro administrador. `cadCriarInicial` grava uma operação `carga` com `origem: 'bootstrap'` (um usuário ADMIN com senha de 6 números, perfis padrão, nenhuma outra tabela). A guarda do quadro (runtime) libera só `00. Bases` e `vacutainer-cadastros.json` (arquivo novo e vazio) enquanto `vacPagina.filaBootstrap()` for verdadeira; o documento é conferido por `validarDocumentoInicial` (rev 1, `appVersion`, mesmo conteúdo da operação). Com o cadastro criado, a exceção deixa de valer (`Cad.fonte !== 'nenhum'`).
+- A casca ganhou o botão "Criar o cadastro inicial (primeiro administrador)" no cartão "Cadastro não encontrado" e `vacAppHost.sairConsulta()`, usado depois da criação para a tela pedir ID e senha. A senha de edição inicial (`seguranca`) saiu da criação: o perfil ADMIN edita sem ela.
+- Prova: `testes/plataforma/primeiro-uso.cjs` (pasta nova → cadastro inicial → entrar → cadastrar → Produção monta; sem sessão e com o cadastro criado nada grava).
+
+## Gel, textos de local e MES no lote · Gel 2.52, Administração 1.9.90, plataforma 1.8.71 (26/11/2026)
+
+- `parametros.gel.ritmo` (`meta`, `nominal`, `avgDays`, `maxRate`, `oeeMeta` em %) e `parametros.gel.scrapBase` vêm de Administração › Parâmetros › Gel; o Gel os lê por `vacCad.param` (`pcpPar`, `relK`) e, no que faltar, usa o padrão do cálculo (900.000, 1.200.000, 10, 72.000 e 100). `S.config.pcpParams` e `S.config.scrapBase` saíram.
+- Preço do Gel: `priceRec`/`priceFrom` não leem mais `S.config.prices`; vale `precoGelPortal` e `fxCad` (Preços e Câmbio). Sem preço, o custo fica sem valor.
+- `cadVazio` e o modelo de linha não trazem mais unidade e setor de local; o fuso parte do navegador.
+- `CargaTab` (equipamentos): o código MES é conferido contra o estado resultante do lote (erro "ficaria em mais de um equipamento"; o lote que libera um MES e o entrega a outro passa).
+- Prova: `gel-ritmo`, `carga-tabela` (3b2, 3b3), `primeiro-uso`.
+
+## Troca de pasta com pendência (casca 1.0.2, 15/11/2026)
+
+Antes era só uma mensagem e a troca ficava bloqueada; um módulo parado conectando (por exemplo, esperando confirmação depois de escolher a pasta errada) prendia a pessoa na pasta. Agora a casca abre a janela "Há alterações pendentes nesta pasta", que diz o que está pendente e onde: cada módulo aberto com o motivo (ainda abrindo, conectando à pasta, alteração não gravada ou formulário aberto, não respondeu) e o que está guardado no navegador por módulo (`queueDetail`, em `modulo/core/scopes`; `pendingDetail`, em `modulo/core/runtime`). Falha ao consultar a fila aparece na janela e conta como pendência.
+
+"Voltar e conferir" mantém a pasta. "Trocar mesmo assim" troca: o que está guardado no navegador continua no escopo desta pasta e volta quando ela for conectada de novo; só um formulário aberto e não salvo se perde. Testes: `testes/plataforma/scopes.test.mjs` e `testes/plataforma/integracao.cjs`.
+
+
+## Pessoa pelo ID, registro do backup e cenário da demonstração (16/11/2026)
+
+Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.12.10, Gel 2.37, Paradas 1.2.13, Equipamentos 1.0.18, Iniciativas 1.1.14, Linha 360° 1.1.5 e Projetos 0.1.14.
+
+- **Pessoa = ID** (`vacPessoa`, em comum/bases). `id(nome, idGuardado)`, `nome(id, nomeGuardado)` (nome atual do cadastro), `mesma(aId, aNome, bId, bNome)` (verdadeiro apenas com dois IDs iguais e inequívocos), `eu()` (sessão), `deTexto(t)` (ID ou nome digitado → `{id, nome}`; fora do cadastro fica só o nome; nome repetido no cadastro fica sem ID). Registros antigos com nome único resolvem o ID na leitura, sem migração em lote; nome ambíguo ou não cadastrado nunca decide a comparação. `opcoes()` fornece IDs como valores e nomes como rótulos. Campos opcionais existentes: Iniciativas `responsavelId`, `apoiosIds`, `criadaPorId` e eventos `deId`/`paraId`; Equipamentos `responsavelId`, `criadaPorId`; Produção `ps.responsibleId`, `day.responsibleId` e `auditLog[].userId`. Os exports publicam nome atual e ID. Portal › Sem responsável inclui registros com vínculo a confirmar, preservando nome e origem; Minhas/Minha equipe só reconhecem pessoa pelo ID resolvido.
+- **Registro do backup** (`vacBackupRegistro`, em comum/bases): cada módulo aguarda o registro do resultado diário (ok/falha, erro, pessoa/ID e versão). Cada perfil do navegador escreve `00. Backups/<módulo>/registro-backup-<id>.log`, com até 50 linhas; `id` identifica o perfil na pasta, não o equipamento físico. Uma fila e Web Locks serializam abas do mesmo perfil. Sem suporte/permissão a Web Locks, o nome inclui ID de instância para separar escritores. `registrar()` devolve `registroArquivo`, `estacao` e `soLocal`; erro ao escrever o log mantém o resultado no cache local e `erroRegistro`. A extensão .log não conta como backup e nenhuma base JSON muda de formato.
+- `ler(pagina, dir)` é somente consulta: consolida logs por estação, o legado `registro-backup.log` e o último ok/falha do navegador, elimina cópias do mesmo evento e devolve `registros`, `ok`, `falha`, `aberta` e `erroLeitura`. Erro de leitura/linha inválida vira aviso, sem esconder outros logs. Falha com horário maior ou igual ao último ok permanece aberta: relógios empatados entre estações não provam recuperação. O Portal mostra aviso crítico e pendência urgente. Sem rede, o registro local não está disponível às outras estações e não é reenviado automaticamente; uma nova tentativa de backup gera outro evento. Produção mantém a regra existente de impedir gravação quando o próprio backup falha.
+- **Cenário da demonstração**: `node scripts/cenario-demo.cjs --gravar` abre cada módulo em demonstração, aplica pelo código da página os dados fictícios que faltavam (caixas do MES pelo importador, lote confirmado no dia, desvio da KKBC dividido em estrutura/empregado/preço, lote no PCP do Gel, data de leitura da produção pelo Gel) e grava as bases e exports atuais com as datas de volta ao dia de referência.
+- **Paradas 1.2.12**: na demonstração a 1ª tela era montada antes do kit carregar (vacLayout); agora espera o documento terminar.
+- **Testes sem internet**: `testes/http-local.cjs` atende as bibliotecas pela CDN com os blocos `biblioteca/*` e reprova qualquer outro pedido à internet.
+
+
+## Visão executiva 1.2.0 (16/11/2026)
+
+A apresentação consulta os mesmos exports. `executiveView` em modulo/core/data seleciona período/turno e organiza listas para a tela; `productionView` e as regras dos motores permanecem iguais. Nenhum campo foi acrescentado às bases ou aos exports. O hash dos motores é o mesmo da entrega anterior.
+
+Produção por turno vem de porDiaTurno; por dia vem de porDia. OEE só aparece com a taxa já publicada para o recorte, sem média de percentuais. Quantidade consolidada de QN é lida de sqdcp.porDia; entre vários dias não se inventa contagem consolidada. Paradas só recebem total com eventosCobertura compatível e minutos válidos; somar registros não elimina simultaneidade nem determina a perda de OEE. A fila mostra posição atual e atraso publicado; não é filtrada silenciosamente pela data de produção.
+**Produção em branco (análise comum, 26/11/2026, P2):** em `exports.porDia`, um dia cujos intervalos não têm nenhuma produção lançada sai com `semLancamento: true` e `boa`, `oee`, `cap`, `metaOp` e `metaDec` nulos (ausência, nunca zero; contrato 1). Quem consolida ignora o dia (Portal e Visão da linha já o fazem). Dia parcial sai com o lançado e `ausentes: <n>` (quantos intervalos faltam). Zero só quando alguém digita 0.
+
+Atalhos e impressão continuam usando as rotas e permissões existentes. O painel não abre uma base operacional para recalcular indicadores, nem grava dados para produzir o novo layout. A tipografia é injetada pelo css/brand, também nos documentos dos módulos, com regras de tela separadas da impressão.
+
+## Navegação 1.3.0 (16/11/2026): telas do Portal como abas da casca
+
+- `SHELL_TABS` (modulo/App): páginas da casca com abas. Uma aba com 3º campo mostra o quadro do Portal (motor da Administração) naquela aba, com o cabeçalho e as abas da página da casca: Visão da linha (`resultado`, `situacao`→geral, `pendencias`→fila, `reuniao`→reuniao), Relatórios (`resumo`, `todos`→rel), Importações (`central`, `por-pagina`→imp).
+- Administração (`#/portal`) mostra só as abas do Portal que não mudaram de lugar (hoje, `cad`); sem barra quando sobra uma aba.
+- Rotas antigas do Portal (`#/portal?tab=fila`, `#/portal?rota=#fila`, `#reuniao=…`, `#importacao/<sec>`, `#rel`, `#geral`) são normalizadas para a página nova (`normalizeRoute`), e o endereço é reescrito. Links dos módulos para o Portal (`vacPortalHref`) continuam valendo.
+- `vacPagina.info().aba` (opcional): a tela aberta no módulo (`App.tab`). A casca acompanha quando o Portal troca de aba sozinho (ex.: "Ver todas" vai para Pendências); o estado é publicado a cada 1,8 s e logo depois de um clique.
+- Nenhum dado, cálculo, permissão ou gravação mudou: o Portal é o mesmo motor, só mostrado em outro lugar.
+
+## Identidade e consulta de Status — 1.4.0 (16/11/2026)
+
+Extensão autorizada de R02-B, mantendo schemaVersion 1: Paradas acrescenta `tecnicoId` e `porId` na parte técnica e publica técnico/nome atual e ID nos eventos; Waste guarda `userId`, `alteradoPorId`, `excluidoPorId` e o ID do autor de cada versão no histórico do comentário; Linha 360° guarda `pessoasIds[turno]` ao lado de `pessoas[turno]`, publica os dois e registra `porId` na conclusão do checklist. Campos são opcionais e aditivos. Não há migração em lote de bases reais. Texto livre e homônimos sem ID continuam sem associação automática. Editar outro campo preserva o ID escolhido mesmo com nomes iguais.
+
+O Status usa `info()` para estado corrente e `diagnostico()` para consultar registros existentes do próprio módulo. Revisão/publicação das demais bases vêm dos resumos já lidos pela casca. Publicação não comprova importação completa; um log de sucesso não substitui verificar a cópia física. A operação não concede permissão, não calcula indicadores e não grava bases. A nomenclatura visual preserva IDs internos como portal e valores canônicos como paginaInicial=Portal.
+
+## Usabilidade 1.5.0 (17/11/2026)
+
+Plataforma 1.5.0, Produção 2.4.82, Administração 1.9.44.
+
+- `vacLayout` (comum/interface): seções numeradas (`.vk-sec`, e `.vgl-sec` da Visão Geral da Produção) ganham seta própria e uma barra "Recolher tudo / Expandir tudo" (`[data-vk-todos]`); a página que já tem a dela (Gel, `[data-colall]`) usa a dela, e o kit recolhe as seções junto. O kit liga sozinho (observa a tela); estado por pessoa em `vac.grupos.<página>` (chave `sec:<nº>:<título>`). O corpo escondido usa `display:none !important` inline (vence regras de display das próprias páginas) e volta ao original. Na impressão tudo aparece.
+- `vacPagina.guia()` abre o guia da aba aberta; o "?" da casca chama quando há módulo na tela.
+- Casca: `normalizeRoute` leva `#/oee?tab=equip` para a página Equipamentos. Botões em destaque: `parametros.destaques` = linhas "Página · texto do botão · cor" (laranja, azul, verde, vermelho; laranja com texto azul-marinho pelo contraste); sem configuração, "Produção · Lançar meu turno · laranja"; "nenhum" desliga. Só muda a cor.
+- Produção: `exports.atual.catalogoMes` = {mes, planejado, realizado, falta, previsaoFim} — o que falta do catálogo no Plano do mês ÷ ritmo da corrida atual (estimado; sem plano ou sem ritmo, sem previsão). O "Agora na linha" mostra.
+- Backups: `parametros.backupDias` (inteiro ≥ 7) e `vacBackupRegistro.limpar(dir)`, chamado pelo registro depois de um backup que deu certo.
+
+## Timeline Operacional — Produção 2.5.0, plataforma 1.7.0 (17/11/2026)
+
+Aba Linha do tempo da Produção (`docs/timeline-operacional.md`). Só leitura de `day.events` e `db.server`; não altera OEE, metas, classificação de paradas, turnos nem exports. Bloco **aditivo** na base da Produção, autorizado pela especificação: `db.timeline = { tagMap[], tagEvents[], comments{}, imports[] }` (base sem o bloco continua válida; `Model.ensure` completa). Vigência do mapa de tags segue o contrato 2 (encerra e cria outra). Comentário, importação de tags e mapa passam por `Store.mutate` (releitura, backup, fila, auditoria). Testes: `testes/ttimeline.js` e `testes/plataforma/timeline.cjs`.
+
+## TUR-05 e PAR-BUSCA · dia em aberto no horário vigente do turno e busca do tipo de parada · Produção 2.6.16, Paradas 1.2.18, plataforma 1.8.21 (19/11/2026)
+
+Pedidos do responsável: (1) com a vigência nova do turno (sábado 06:00–13:30), o lançamento de um sábado mostrava 14:30 e dava ao 1º turno mais produção do que devia; (2) escolher o tipo da parada digitando (ex.: "setup").
+- **Causa (1):** a Produção aplica o cadastro da Administração quando a revisão muda, mas o dia que já existia (criado antes de ler a vigência nova) mantinha o horário do momento da criação. O assistente que oferece o horário novo aos dias em aberto só rodava quando o turno era editado na própria Produção.
+- **TUR-05:** o Lançamento do dia em aberto avisa "O horário do turno mudou no cadastro" (turno, antes → depois) com **Aplicar o horário novo**: cada turno em aberto passa ao horário vigente da data; cada intervalo antigo vai para o intervalo novo que o contém (ex.: 12:00–13:00 → 12:00–13:30), levando produção, troca de catálogo, observação e paradas ligadas; lançamento num intervalo que não cabe em nenhum novo (ou dois intervalos com lançamento no mesmo novo) faz recusar, dizendo qual. "Mudou" é o horário cadastrado (início, fim e pausas da versão), não o desenho dos intervalos: turno lançado pelo total ou com intervalos divididos à mão não acusa mudança (revisão do PR #110). Turno lançado pelo total pede voltar ao hora a hora. Registro no histórico do dia. Depois de aplicar um cadastro com turno mudado, a Produção lista os dias em aberto com o horário antigo (sem produção: aplica com um clique). **Dias e turnos fechados nunca mudam** (a decisão de recalcular histórico ficou para depois).
+- **PAR-BUSCA:** campo de busca acima da lista do tipo de parada (Registrar parada e turno não produtivo, na Produção; reclassificação no Paradas): filtra pelo código, nome e grupo, sem diferença de acento e maiúscula, várias palavras = todas; uma opção só é escolhida sozinha; Enter escolhe a primeira. Função comum `vacFiltroSelect` (comum/interface). Não muda códigos nem valores.
+- Teste: `testes/plataforma/turno-vigente.cjs` (demonstração, dados fictícios).
+
+## TUR-07 · turno que passa da meia-noite dividido no total diário · Produção 2.6.21, plataforma 1.8.29 (20/11/2026)
+
+Decisão do responsável (20/11/2026; dias desde 01/11/2026, a mesma data da TUR-06): com o 3º turno habilitado (ou qualquer turno produtivo que passe de 00:00), o total do dia segue o calendário.
+- **Lançamento:** o turno continua um só, no dia em que começou, com o OEE do turno inteiro (resultado do turno não muda).
+- **Total do dia (`computeDayRaw`):** a parte depois de 00:00 (`res.virada`) sai do total do dia do turno e entra no total do dia seguinte (`res.vem`, lido de `computeDayRaw(diaAnterior, { semVizinho: true })`). Horas: pelos minutos de cada lado (a hora que atravessa 00:00 divide-se pelos minutos); paradas com horário: pelo horário real (`f.tAll`/`f.tPos`, mesmo dentro da hora que atravessa 00:00); paradas sem horário: proporcionais ao tempo; scrap do turno: proporcional à produção (sem produção, ao tempo); capacidade e meta: pela mesma escala do turno. Scrap diário (modo dia) e as contagens de intervalos e paradas ficam no dia do turno.
+- **Dia seguinte sem lançamento:** a parte fica no dia do turno (os relatórios só somam dias lançados) e o dia avisa; ao criar o lançamento do dia seguinte, ela passa para ele.
+- **Scrap diário no dia seguinte:** o scrap que veio do turno soma ao scrap do dia.
+- **Cache:** o resultado do dia guarda a revisão do dia anterior e se o dia seguinte existe.
+- **Avisos:** "X produzido(s) depois de 00:00 contam no total de dd/mm" no dia do turno e "Inclui X … de dd/mm" no seguinte.
+- **Limite:** turno lançado pelo total (sem horas) não se divide.
+- **Teste:** `testes/plataforma/turno-virada.cjs`.
+
+## HEX-01 · "Houve hora extra?" no cartão do turno · Produção 2.6.20, plataforma 1.8.28 (20/11/2026)
+
+Pedido do responsável: na aba Lançamento não havia como dizer se o turno fez hora extra; com hora extra (até 60 min) o OEE deve contar o tempo a mais (ex.: 500 → 560 min).
+- **O cálculo já existia:** o intervalo de hora extra (`kind: 'extra'`, botão "Hora extra / intervalo" do hora a hora) entra no tempo planejado, na meta e na capacidade do turno. Nada muda na fórmula.
+- **Novo:** bloco "HORA EXTRA" na coluna "Uma vez por turno" do cartão: minutos (padrão e máximo 60, `settings.horaExtraMax`) e "Antes do início" / "Depois do fim" com o horário; só aparece a opção cujo horário está livre no dia (o depois do fim do 1º turno é do 2º). Com hora extra: o horário, "Tempo do turno: 510 + 60 = 570 min" e "Remover" (só sem produção e sem parada na hora, regra do deleteInterval).
+- **Relação com TUR-06:** com a hora extra lançada, a produção do servidor nesse horário entra no hora a hora do turno; sem ela, conta pela regra da meia-noite e o dia avisa ("confira se faltou lançar a hora extra").
+- **Teste:** `testes/plataforma/hora-extra.cjs`.
+
+## TUR-06 · produção no turno não produtivo pela meia-noite · Produção 2.6.19, plataforma 1.8.27 (20/11/2026)
+
+Decisão do responsável (autorizada em 20/11/2026; muda a interpretação da madrugada, contrato 7): com o 3º turno não produtivo, a produção da janela dele vai pelo relógio, não pela continuidade.
+- **Regra (ForaTurno.doDiaRelogio):** na janela fora dos turnos produtivos, as caixas do servidor feitas **antes da meia-noite seguinte ao fim do turno anterior** contam nesse turno (o 2º até 00:00); as feitas **depois** contam no próximo turno produtivo (o 1º do dia seguinte), mesmo com paradas no meio. Sem turno anterior ou seguinte, vai para o que existir.
+- **Desde 01/11/2026** (`RELOGIO_DESDE`; `settings.foraTurnoRelogioDesde` muda a data): janelas de dias operacionais anteriores seguem a regra antiga (D1: trecho contínuo, até "Continuidade entre caixas", emendado com o fim do turno anterior conta nele; o resto vai para o próximo). Os dias de novembro, inclusive fechados, são recalculados.
+- **Hora extra (60 min, `settings.horaExtraMax`):** produção além de 60 min depois do fim do turno anterior (ex.: 2º até 23:47) ou antes de 60 min do início do próximo (1º a partir de 05:00) continua contando pela regra, mas o dia que recebe mostra um alerta.
+- **Sem mudança:** o hora a hora lançado, a hora real das caixas, o OEE real do trecho e o 3º turno habilitado no dia (produtivo: a produção é dele, como antes).
+- **Pendente (TUR-07):** com o 3º turno produtivo, separar a parte antes e depois de 00:00 no total diário.
+- **Teste:** `testes/plataforma/turno-meia-noite.cjs`.
+
+## PAR-CAT · tipo de parada por categoria e com busca · Produção 2.6.18, plataforma 1.8.26 (20/11/2026)
+
+Pedido do responsável: nas sugestões do servidor não havia digitação livre para o tipo de parada, e a lista vinha inteira.
+- **Onde:** "Sugestões do servidor" (seção Paradas), importação de paradas ("Observação → tipo de parada") e turno sem produção (tipo de parada não programada). O registro manual de parada já tinha as duas coisas (PAR-BUSCA, 2.6.16).
+- **Como:** `tipoParadaOpts` monta a lista com um grupo por categoria, na ordem do cadastro; `vacFiltroSelect` (comum/interface) filtra em tempo real pelo código, pelo nome ou pela categoria ("setup" deixa só os tipos de Setup), escolhe sozinho quando sobra um e aceita Enter.
+- **Sem mudança** de tipos, valores, filtros de vigência ou classificação de paradas: só a forma de escolher.
+- **Teste:** `testes/plataforma/parada-categorias.cjs`.
+
+## FORM-01 · Formulários A4 com fotos marcadas · Linha 360° 1.4.0, plataforma 1.8.25 (19/11/2026)
+
+Pedido do responsável: formulário de tarefas (checklist, limpeza, confirmação de processo, manutenção, AM, 5S), pontuais, recorrentes ou planejadas, em A4, com o local vindo da Linha 360° e fotos marcadas. A página **Relatórios** passa a se chamar **Relatórios e formulários**, com a aba **Formulários**.
+- **Dono:** Linha 360° (aba `form`), que já tem a planta, as áreas, os pontos e os checklists. Bloco aditivo `formularios` em `linha360-base.json` (bases antigas são completadas com lista vazia; `schemaVersion` continua 1) e a operação `{k:'form',it}` (idempotente, mescla campos; nada se apaga: cancelar é situação). A casca mostra essa aba pelo 4º campo de `SHELL_TABS` (módulo; sem ele, Portal).
+- **Folha A4 retrato:** título e cabeçalho repetidos em todas as páginas com "Página x de N". O cabeçalho traz área, máquina/local (ponto da planta e equipamento do cadastro), turno e pessoa responsáveis, aberto por, data de abertura, conclusão esperada (em vermelho quando vencida), quem confirma, tipo de tarefa (e frequência), código e situação, linhas de "Executado por / data" e "Confirmado por / data", e o recorte da planta com a área e o ponto. Logo abaixo, a observação. Depois, as tarefas sem foto e as fotos (1, 2 ou 4 por página).
+- **Fotos:** escolher uma ou várias abre o editor na primeira, com seta, círculo, retângulo ou só o número, em 6 cores. Cada marcação ganha o próximo número e uma linha com caixa de seleção na lista ao lado da foto; a numeração é única no formulário (tarefas primeiro, depois as fotos em ordem). Foto de outro ponto ou equipamento mostra a pílula com o local. Assim que escolhida, a foto é convertida para **WebP** e reduzida (lado maior até 1.600 px; JPEG só se o navegador não gerar WebP) e gravada em `Formularios/<formulário>/<foto>.webp` na pasta; **nunca dentro da base**. Sem pasta (ou na demonstração), fica só na sessão, e a tela avisa. As marcações são vetores em % da foto, guardados na base.
+- **Layout corporativo (modelo do responsável, 20/11/2026):** em todas as páginas, marca (`Marca/BD_2-Color_RGB.svg`; sem o arquivo, o texto "BD"), "BD Vacutainer / Linha 360°", título em caixa alta, tipo e o quadro com o código e "Página x / N". Na 1ª, a faixa Registro nº / Status e a grade (área principal, máquina/local, tipo/programação, emitido por, data de emissão, conclusão prevista, turno, responsável pela execução e pela confirmação) com o recorte da planta. Nas seguintes, "Continuação do registro". Corpo em seções numeradas: 01 Atividades com referência visual (faixa "PONTO x / LINHA 360° / local" acima de cada foto, legenda "marcadores a–b vinculados ao checklist" e itens com OK / NC / N/A), 02 Atividades complementares (sem foto), legenda e 03 Execução, desvios e confirmação: um quadro de três colunas (A Registro da execução, B Desvios (NC), com fundo rosado e o selo "com NC" quando houver, e C Confirmação), aprovado pelo responsável em 20/11/2026 no lugar das três seções separadas (cerca de 88 mm em vez de 180 mm). **Preenchimento a caneta:** campos de uma linha com 9 mm de altura e cerca de 56 mm de largura; pendências, ação corretiva e comentário com 3 linhas pautadas de 8 mm (24 mm; as linhas só saem com o campo vazio); caixas OK / NC / N/A de 4,5 mm e Confirmado / Devolver para ajuste de 5 mm. Imprimir em 100% (sem "ajustar à página"). Numeração: marcações das fotos primeiro, tarefas depois. A orientação geral (antes "Observação") tem a barra laranja.
+- **Execução item a item:** cada item (marcação ou tarefa) recebe OK, NC ou N/A na tela (`exec.aval`, pelo id do item). "Marcar como executado" exige todos avaliados e, havendo NC, a ação corretiva e o responsável pela tratativa (`desvio`: plano, respId, resp, acao). O atalho "+ Criar a ação corretiva em Iniciativas" abre Iniciativas com a ação preenchida (`vacNovaAcaoHref`, vínculo ao ponto e ao equipamento); a Linha 360° só guarda o número informado. A folha impressa traz os valores gravados (caixas marcadas, executado por, data e hora, tratativa e confirmação) ou em branco para preencher à mão.
+- **Confirmação:** quem confirma pode "Confirmar" (comentário opcional, `confComentario`) ou "Devolver para ajuste" (comentário obrigatório; volta para aberto e fica em `devolucoes`, com a avaliação preservada). "Nova emissão" limpa execução, tratativa, comentário e devoluções.
+- **Situação:** aberto → executado (botão "Marcar como executado") → confirmado (só quem está em "Quem confirma"; vazio, qualquer um com permissão). Executado e confirmado ficam só para consulta; "Reabrir" antes da confirmação; "Nova emissão" copia o formulário (fotos e marcações) com a data de hoje e o prazo pela frequência. Pessoa pelo ID do cadastro (`emissorId`, `respId`, `confId`, `concluidoPorId`, `confirmadoPorId`).
+- **Permissões (VAC_PODE_MAPA.linha):** configurar = criar, editar, salvar, nova emissão e cancelar; lançar = avaliar OK/NC/N/A e marcar como executado; fechar = confirmar, devolver para ajuste e reabrir. Os botões travam pelo perfil e as funções que gravam recusam sem a permissão.
+- **Base:** o bloco `formularios` só nasce no primeiro formulário (só abrir ou conectar não muda uma base antiga).
+- **Exports da Linha 360°:** `formularios: {abertos, vencidos, aguardandoConfirmacao, confirmados, comNaoConformidade}` e a pendência sev 2 `formularioVencido` quando há conclusão esperada vencida.
+- **Impressão:** "Imprimir / PDF" imprime só as folhas (página nomeada A4, sem margem do navegador); para PDF, "Salvar como PDF".
+- **Limites desta versão:** duas estações editando o mesmo formulário ao mesmo tempo ficam com a última gravação de cada campo; o formulário recorrente não gera as próximas emissões sozinho (usa "Nova emissão"); a estimativa de altura da paginação é conservadora (texto muito longo num item pode ser cortado na folha; a tela mostra tudo).
+- **Teste**: `testes/plataforma/formularios.cjs`.
+
+## SRV-DIA · aviso de produção do servidor em dia sem lançamento · Produção 2.6.17, plataforma 1.8.24 (19/11/2026)
+
+Pedido do responsável: dia sem lançamento (botão "Criar lançamento do dia") que tem produção nos dados importados do servidor (MES) mostra um aviso claro.
+- **Aviso** acima do quadro do dia: peças, caixas, primeiro e último horário e lotes, contados pela mesma `ServerData.countWindow` do cartão "Produção registrada no servidor", na janela dos turnos vigentes da data (sem turno, o dia civil a partir do início do dia de produção). Sem caixas no período, nada aparece.
+- **Botão** "Abrir o dia com os dados do servidor": usa a ação do próprio quadro (Criar lançamento; no dia marcado sem produção ou não útil, Iniciar a produção) e leva ao cartão do servidor, realçado. As sugestões continuam sendo revisadas e aplicadas como antes; nada é gravado só por ver o aviso.
+- **Sem mudança** de cálculo, turno, regra de lote ou base. Na demonstração, o deslocamento de datas (`vacDemo.mover` e o inverso em `scripts/cenario-demo.cjs`) agora também desloca o minuto absoluto `base` dos segmentos do servidor, para que as caixas fictícias caiam no dia da demonstração.
+- **Teste**: `testes/plataforma/servidor-dia.cjs`.
+
+## EQ-ORD · ordem dos equipamentos, gel do formato e lista enxuta · Administração 1.9.51, plataforma 1.8.20 (19/11/2026)
+
+Pedido do responsável (Administração › Cadastros › Equipamentos): reorganizar do primeiro ao último, sendo a Linha a posição 0, arrastando ou digitando a posição (a ocupada empurra as seguintes +1); no equipamento de gel que segue o formato, mostrar esses dados e o link para alterar; tirar da tabela Fabricante/modelo, Comp. e Docs e deixar a foto ao lado do Código MES.
+- **Arrastar e soltar** pela alça ⠿ (ponteiro: mouse, toque e caneta; vale para o tablet): os equipamentos **ativos** da mesma linha de produção ficam 1, 2, 3… na ordem nova; a Linha (`tipo` linha ou código `LINHA`) fica 0, no topo e sem alça. Só com a lista mostrando a ordem real (Ativos, sem busca e sem ordenar por coluna). Grava direto (sem confirmação, pedido do responsável em 1.9.52); a mudança fica na auditoria.
+- **Posição digitada na ficha**: se o número já é de outro equipamento ativo da mesma linha, ele e os seguintes em sequência andam +1 até o primeiro número livre (os demais não mudam). A posição 0 é recusada para quem não é a Linha. Sem confirmação; o aviso diz quantos andaram +1.
+- **Gravação**: uma operação de edição de `posicao` (antes → depois) por equipamento, numa mesma gravação da fila do cadastro: aparece na auditoria e passa pela reaplicação sobre a pasta (mudança concorrente vira conflito, não sobrescreve). Inativos não ocupam posição nem são renumerados. Nenhum campo novo.
+- **Ordem da lista**: corrigida a ordenação que mandava a posição 0 para o fim (`+posicao||999`); vale também para a prévia da importação do MES.
+- **Equipamento de gel** ("Embalagem própria · vazio = a do formato"): quadro com o formato vigente de Parâmetros › Gestão de Gel (saco da pesagem, folha da purga, sobra do barril e composição por tubo de 100 e 75), ou o padrão quando não há vigência, e "Alterar em Parâmetros › Gestão de Gel ↗" (fecha a ficha, perguntando se há alteração, e abre `#cadastros/parametros/gel`, já no bloco do gel).
+- **Tabela**: sem Fabricante/modelo, Comp. e Docs (continuam na ficha); Foto em miniatura ao lado do Código MES (arquivo da pasta; sem pasta, "–"). No Excel a coluna Foto continua "sim"/vazio.
+- Teste: `testes/plataforma/equip-ordem.cjs` (demonstração, dados fictícios).
+
+## REL-01 · gel nos relatórios da Produção e "Enviar relatório" na janela do dia · Produção 2.6.15, plataforma 1.8.19 (18/11/2026)
+
+Pedido do responsável: os relatórios da Produção não traziam o consumo nem o scrap de gel (o quadro "Gel · teórico × real" só aparecia na tela do Lançamento); e um botão na janela do dia para enviar o relatório do dia, de um turno, só do gel ou de scrap e perdas, ou levar à aba Relatórios. Decisões: gel como item padrão; Waste por ordem acumulado da competência; telas aprovadas.
+- **Gel no relatório e no e-mail (só apresentação, nenhuma conta nova):** "Gel do dia · teórico × real" no Relatório do dia (prévia, PDF, Excel) e no e-mail do dia; "Gel · scrap pesado no turno" na Passagem de turno e no e-mail do turno. Os números são os do quadro da tela (`GelDia.calc`: teórico, scrap pesado Tubos/Barril/Purga, índice, ganho sobre a BOM; barris baixados lidos do exports da Gestão de Gel). Aparece só com catálogo de gel. Item novo "Gel" em "Itens do e-mail", ligado por padrão (quem já tinha a lista gravada recebe o item no fim). Linha do gel no resumo automático e no texto.
+- **"Enviar relatório" (janela do dia, ao lado de "Hora a hora"):** pergunta Dia inteiro, Um turno (escolha do turno), Só o gel do dia ou Scrap e perdas; "Copiar para o Outlook" (o mesmo e-mail da aba Relatórios) ou "Abrir na aba Relatórios" (já no tipo, dia e turno). "Só o gel" abre o relatório da própria Gestão de Gel no dia (`#relgel`). "Scrap e perdas": scrap de tubos por turno (Produção), gel do dia e o **Waste (MUV) das ordens que rodaram no dia, por ordem e acumulado da competência** (o Waste não tem valor por dia; o e-mail diz isso). Ordens do dia pela ligação dia ↔ lote (a mesma dos `diasLote` do exports); Waste lido de `perdas-base.json › exports.porOrdem` (competência do mês do dia, ou a mais recente). Só leitura: nada é gravado.
+- Teste: `testes/plataforma/enviar-relatorio.cjs` (demonstração, dados fictícios).
+
+## ADM-CENTRAL · Gel e Produção (plataforma 1.8.63)
+
+A Administração grava os formatos com vigência e os locais em `vacutainer-cadastros.json`. Os motores Gel e Produção leem pelo `vacCad.gel` de `comum/bases`. A pesagem usa a vigência da data do fato. A embalagem própria é uma propriedade do local. A falta de cadastro, vigência ou peso necessário deixa o cálculo indisponível.
+
+Novas pesagens guardam o ID e o nome do local. A consulta exibe o nome atual quando o ID resolve e o nome gravado quando o local foi removido. A importação guarda as referências dos IDs antigos no cadastro e preserva os lançamentos originais. Locais de equipamentos inativos ficam fora dos novos lançamentos e continuam disponíveis na consulta.
+
+Na pasta real, a conversão é acionada em Administração › Sistema › **Importar das bases atuais**. Confira a prévia, importe e revise Administração › Gel. A data de corte do scrap entre Gel e Produção continua no cadastro.
+
+## GEL-07 · Gestão de Gel com os números da Produção e relatório completo · Produção 2.6.14, Gestão de Gel 2.42, plataforma 1.8.18 (18/11/2026)
+
+Pedido do responsável: o OEE do Gel deve estar certo e toda a produção deve vir do que foi lançado na Produção; o relatório do Gel deve trazer ordem e lote; a Produção deve abrir o relatório do Gel e das perdas de gel; o relatório do Gel ganha as funções das demais páginas (Copiar para o Outlook etc.).
+- **Produção como fonte (decisão do responsável: também os dias antes da data de corte, dentro dos 120 dias do exports):** tubos bons, catálogo e OEE do Gel vêm do `exports` da Produção (`porDiaTurno`: OEE = Σ boa ÷ Σ cap, sem média de taxas; meta ponderada pela capacidade). Sem dado da Produção o OEE fica "—" (ausência não vira zero). Nenhuma fórmula da Produção muda.
+- **Proteção de dados (revisão do PR #108):** antes da data de corte, os números da Produção entram só como vista em memória: a base do Gel, o cache local, o backup e os exports continuam com o registro original do dia (scrap, ordens, turnos, responsável), e o scrap da tela vem sempre desse original, por mais que a leitura da Produção se repita. Salvar o dia no Gel grava um registro novo, como antes. A partir do corte, o dia é o da Produção (GEL-02/GEL-06). A meta do OEE é a da Produção nos mesmos dias e turno do OEE mostrado (relatório, registro, painel do dia); painéis sem período próprio usam os últimos 30 dias.
+- **Relatório do Gel:** coluna "OP · lote" em Por dia e Pesagens (tela e PDF) e quadro "Ordens e lotes do período" (dias em que o lote rodou, mesma regra do GEL-06). Botões novos: Texto, Copiar para o Outlook (`vacEmail` comum, com comentário), Imprimir e Excel (abas Resumo, Por dia, Por turno, Pesagens, Ordens e lotes).
+- **Link direto do Gel:** `#relgel&de=AAAA-MM-DD&ate=AAAA-MM-DD[&foco=perdas]` abre o relatório da própria Gestão de Gel (não uma cópia) no período; `perdas` = indicadores, Paretos por equipamento e motivo, tipo de descarte, equipamento × descarte/motivo e pesagens.
+- **Produção:** "Relatório do Gel ↗" e "Perdas de gel ↗" no detalhe do turno com catálogo de gel (dia do turno) e na aba Relatórios (período do tipo escolhido: dia, semana, mês, intervalo).
+- **Casca (modulo/core/runtime):** um link entre módulos já adaptado ao endereço da plataforma (`…#/módulo?rota=…`) é aberto pela casca; antes o quadro do módulo abria outra plataforma dentro dele (afetava também o "Editar na Produção ↗" do GEL-06).
+- Teste: `testes/plataforma/gel-relatorio.cjs` (demonstração, dados fictícios).
+
+## GEL-06 · scrap de gel lançado na Produção · Produção 2.6.13, Gestão de Gel 2.41, plataforma 1.8.17 (18/11/2026)
+
+Pedido do responsável: o "Registrar scrap" da Gestão de Gel passa para a Produção; na Gestão de Gel fica só a consulta. Usa o que já existia (GEL-02/03/05): o registro do turno (`ps.gelScrap`, base da Produção) vai no `exports.porDiaTurno[].gel` e, a partir de "Gel lido da Produção a partir de" (Administração › Parâmetros › Gestão de Gel), a Gestão de Gel monta o dia com o exports. Nenhuma fórmula, campo ou estrutura de base muda.
+- **Produção › Lançamento › detalhe do turno:** botão "Scrap gel" abaixo do "Editar scrap", com o resumo (Tubos · Barril · Purga kg, "sem scrap" ou "sem registro"). Aparece quando o turno produziu catálogo que usa gel; fica desabilitado, com o motivo, sem equipamento de gel na Administração › Equipamentos, antes da data de corte (o dia ainda é da Gestão de Gel) ou com o turno fechado. Mesma regra no "Lançar meu turno".
+- **Link direto:** `#dia=AAAA-MM-DD&turno=CÓDIGO` abre o Lançamento do dia com o turno aberto.
+- **Gestão de Gel (dias a partir do corte, só consulta):** "Lançado na Produção neste dia" com tubos bons por catálogo, OP e lote (exports.porOrdem); aviso quando o catálogo lançado na Produção não está no cadastro do Gel (antes os tubos sumiam do teórico sem aviso); em cada turno, as pesagens lançadas e "Editar na Produção ↗".
+- Teste: `testes/plataforma/gel-producao.cjs` (equipamento de gel e data de corte simulados só na memória).
+
+## KKBC-02 · competência da KKBC amarrada à Produção · Waste 1.12.17, plataforma 1.8.16 (18/11/2026)
+
+A lista da KKBC_ORD copiada do SAP não traz data: antes, todas as ordens recebiam o "Mês de referência" da tela, e um mês errado levava a ordem para a competência errada sem aviso.
+- **Regra (só leitura dos exports, nada recalculado, nenhum campo novo nas linhas):** para cada ordem, (1) MB51 (`ordens-base.json › exports.porOrdem.competencia`): o mês da tela vale se for uma das competências da ordem; se ela tem uma só e é outra, vale a do MB51 ("ajustada"); com várias e nenhuma igual, a mais recente, marcada "conferir"; (2) sem MB51, o mês da ordem no Plano do mês (`oee-vacutainer-base.json › exports.porOrdem.mes`), com a mesma regra; (3) sem os dois, o mês da tela.
+- **Prévia:** coluna Competência por ordem (com a fonte), aviso "N ordem(ns) com a competência ajustada pela Produção (a tela dizia …)" e a opção "Usar o mês da tela para todas as ordens". O mês da tela só é obrigatório se alguma ordem não tiver MB51 nem plano.
+- **Arquivo com a coluna de mês:** vale o mês do arquivo; a prévia só avisa quando ele não é uma das competências da ordem na Produção.
+- Teste: `testes/plataforma/kkbc-competencia.cjs` (ordem e lista fictícias).
+
+## TUR-04 · turno com horário diferente no sábado · Administração 1.9.50, Produção 2.6.12, plataforma 1.8.15 (18/11/2026)
+
+Pedido do responsável: no sábado não há revezamento; o turno trabalha 1 h a menos (1º turno 06:00–13:30, 2º 13:30–21:00).
+- **Cadastro (`vacutainer-cadastros.json › turnos[].vigencias[]`, sem campo novo):** um turno pode ter **mais de uma linha no mesmo período** (mesmo `de`), cada uma com os próprios `inicio`, `fim`, `dias`, pausas e intervalos. Regra: o mesmo dia da semana não pode estar em duas linhas que se sobrepõem no tempo (`vigErrosTurno`, por dia; antes a regra recusava qualquer sobreposição de datas).
+- **Administração › Turnos:** a vigência nova ganha "+ Horário para outros dias" (linha nova com os dias que sobraram, ex.: Sáb). O dia já marcado numa linha fica desabilitado nas outras do mesmo período. "+ Nova vigência" copia todas as linhas do período anterior e encerra todas na véspera. Remover/desativar uma linha que tem irmã no período não mexe no período anterior. A vigência gravada continua imutável (regra 1.7).
+- **Leitura comum `vacTurnosEm(data)`:** devolve a linha que tem o dia da semana da data (sem nenhuma, a vigência mais recente, como antes).
+- **Produção:** a sincronização casa cada versão pelo início **e** pelos dias (`validFrom` + `weekdays`); o motor já escolhia a versão pelo dia da semana (`shiftVersionAt`). O dia novo de sábado nasce com a janela do sábado, os intervalos do sábado e a meta de cada hora pela fórmula de sempre (PPH × minutos × OEE meta): a meta diária oficial do sábado fica menor sozinha. Dias já lançados guardam o próprio turno (usar "Restaurar intervalos padrão" num sábado futuro já criado).
+- Teste: `testes/plataforma/turno-sabado.cjs`.
+
+## Abas agrupadas da Produção · Produção 2.6.11, plataforma 1.8.14 (18/11/2026)
+
+Proposta A aprovada pelo responsável. As telas são as mesmas; só mudam de lugar (nenhum número, filtro, relatório ou export muda).
+- **Barra da casca (11 abas):** Lançamento · Pendências · Visão Geral · Resultados · Paradas · Plano do mês · Ordens e lotes · Relatórios · SQDCP · Equipamentos · ⚙ Config.
+- **Ordens e lotes** (`ordens`): Ordens produzidas · Ordens (plano do mês) · Conciliação · Histórico de competências · Lotes (MES) · Importar ↗. "Ordens (plano do mês)" e "Lotes (MES)" abrem dentro da aba (`Ord.sub = 'plano' | 'lotes'`, com as views `plan` e `lots` de sempre); antes "Ordens (plano do mês)" saía para o Plano do mês e a barra sumia.
+- **Resultados** (`history`): Histórico (dia a dia) · Semanal · Mensal. **Paradas** (`stops`): Análise · Linha do tempo. A escolha fica em `App.prefs.grpSub` (por pessoa).
+- A barra de escolha (`GrpAbas.barra`) fica separada no topo da página, fora do cartão de filtros, e sempre à vista.
+- **Endereços antigos:** `weekly`, `monthly`, `timeline` e `lots` (go, `?tab=`, `#aba=`) abrem a aba do grupo já na tela certa (`GrpAbas.normalizar`). Guia, tabelas e a atualização automática da Linha do tempo usam a tela aberta (`GrpAbas.rota()`).
+- **Casca:** a Produção publica a aba aberta (`App.tab`, lido por `vacPagina.info().aba`) e a casca acompanha o destaque quando a página troca de aba sozinha (só o destaque; não navega de novo).
+- **Plano do mês:** a tela usa segunda a sábado quando o plano não tem `workdays` gravado, o mesmo padrão do cálculo (`Engine`); antes a tela quebrava na demonstração.
+- Teste: `testes/plataforma/abas-agrupadas.cjs`.
+
+## Ajustes da casca e do Lançamento · Produção 2.6.10, plataforma 1.8.13 (18/11/2026)
+
+- **Sem "Imprimir módulo"** na barra de comandos da casca (pedido do responsável: a impressão certa fica em Relatórios). Ctrl+P continua imprimindo a página ativa.
+- **Abas da Produção na casca:** `vacPagina.abas()` passa a publicar as abas visíveis (`visibleRoutes`), não a lista completa de rotas. Saem Painel (= Visão Geral, já escondido na página desde 2.6.3) e Hora a hora (agora no Lançamento); as abas escondidas pela pessoa também deixam de aparecer. Os endereços antigos continuam abrindo.
+- **Lançamento:** nenhum turno aberto por padrão; clicar abre o detalhe, clicar de novo fecha, clicar em outro troca. A escolha vale enquanto a página está aberta (`TurnoResumo.sel`, não é mais gravada nas preferências).
+
+## LANC-02 · Lançamento unificado · Produção 2.6.9, plataforma 1.8.12 (18/11/2026)
+
+Layout aprovado pelo responsável: as abas Lançamento e Hora a hora viram uma só (LANÇAMENTO). Nenhum número, fórmula, turno ou export muda; as telas usam o mesmo cálculo (`Engine.computeDay`).
+- **Turnos lado a lado:** os cartões de resumo de todos os turnos do dia ficam numa linha, inclusive o turno não produtivo do cadastro (ex.: 3º turno), mesmo sem produção. Clicar abre o detalhe; clicar de novo fecha; outro troca (`App.prefs.lcTurno`, por pessoa).
+- **Detalhe do turno:** faixa com catálogo, responsável, produção dentro do turno × meta, tempo planejado, scrap (Editar), paradas, OEE reportado, OEE real e D · P · Q. Embaixo, 1/3 "Uma vez por turno" (Segurança, Qualidade, ABONO/REVEZAMENTO com "Turno sem produção", Observações do turno) e 2/3 o hora a hora do turno (`hhLinhas`/`hhLigar`, as mesmas linhas e o mesmo comportamento da grade do dia: "Produção total do turno" no topo, todas as colunas, "ligado"; lançado pelo total, as horas ficam em cinza e as paradas continuam lançáveis). O gráfico "Atendimento hora a hora" fica embaixo, recolhível (`App.prefs.lcGraf`).
+- **3º turno (não produtivo):** o detalhe junta "Habilitar 3º turno neste dia" (TUR-02, sem mudança) e a produção fora do turno, agora só da janela do dia escolhido (antes juntava os trechos dos dias vizinhos). Trechos de outro dia que contam neste dia aparecem numa linha de texto.
+- **Faixa de indicadores:** um card "Produção · <turno>" por turno (r.good e r.metaOp do turno, editável em Editar cards). "Produção registrada no servidor" fica ao lado de "Lotes do dia".
+- **Hora a hora:** sai da navegação. O endereço continua (links antigos e "Ver o dia inteiro (24 h)" na barra do dia, que abre a visão Dia (24 h)).
+- **Responsável sugerido:** com o campo vazio, mostra o responsável mais frequente do mesmo turno (código) nos últimos 10 lançamentos, empate para o mais recente. Só grava quando a pessoa confirma ou altera.
+- **Segurança e qualidade:** Segurança em verde (#16803C, escudo) e Qualidade em azul (#1769D2, selo), as cores do SQDCP. Os campos só aparecem com "Sim". Campo opcional novo `sqdcp.qn.problema` (texto até 120, autorizado pelo responsável), escolhido na lista `settings.qnProblemas` (Configurações › Problemas de QN, um por linha); o campo "Resumo operacional" passa a se chamar Observação (mesmo campo `resumo`). Ao salvar, o formulário mostra "✓ Salvo · último registro: quem · quando".
+- Teste: `testes/plataforma/lancamento-unificado.cjs` (3º turno não produtivo e dias anteriores fictícios só na memória da página).
+
+## Semáforo sem amarelo e Parâmetros por cartão · plataforma 1.8.10, Administração 1.9.49, Produção 2.6.8 (18/11/2026)
+
+- **Novo parâmetro opcional `parametros.semaforoAmarelo`** (autorizado pelo responsável): `false` = só verde e vermelho; sem o campo, como antes (com amarelo). A regra comum `vacSemaforo` (igual nas nove páginas) usa o verde como início do amarelo quando ele está desligado; a Produção recebe `semaphore.yellow = green` pelo CadSync e esconde "atenção" nas legendas; a Visão da linha esconde "Atenção" na legenda. Metas de OEE com semáforo próprio continuam com as faixas delas.
+- **Administração › Parâmetros:** cada cartão (Parâmetros gerais, Semáforo, Produção e Gel) tem o próprio Salvar no topo, e a mensagem aparece logo abaixo dele. O Semáforo ganha "Usar amarelo (atenção)" e a prévia das faixas ao vivo. Com amarelo, ele continua precisando começar abaixo do verde.
+- **Avisos flutuantes (toast) dentro da plataforma:** o quadro de cada página tem a altura do conteúdo, e o aviso "fixo embaixo" ficava no fim da rolagem. O runtime da casca reposiciona os avisos fixos ancorados embaixo para a parte visível da tela, acompanhando a rolagem. O texto e a duração não mudam.
+- Teste: `testes/plataforma/parametros-semaforo.cjs`.
+
+## Tela de entrada · plataforma 1.8.9 (18/11/2026)
+
+Pedido do responsável: ao abrir, a plataforma só aparece depois do login ou da escolha "Entrar só para consulta".
+- **Casca (`modulo/App`):** tela de entrada em três passos: abrindo; sem pasta (Conectar ou Reconectar a pasta da linha); login. Fundo `Marca/login.png` ou `login.svg` desfocado, ou o azul da marca. Botões "Entrar só para consulta" e "Ver a demonstração". Ao entrar, a plataforma abre na página que estava no endereço.
+- **O login continua sendo do `vacLogin`** (contrato: a casca não cria sessão). No passo login, a casca abre a Administração atrás da tela e chama `vacAutenticacao.porta(true)` (comum/interface): a Administração mostra só a janela de login, centrada e com o fundo transparente, sobre a tela de entrada. Primeiro acesso, troca de senha, bloqueio por erros e sessão até o fim do turno não mudam.
+- **Consulta:** `sessionStorage vac.platform.consulta = 1`, só nesta aba do navegador. `vacAppHost.consulta` informa as páginas, e `vacLogin.dispensado()` não abre a janela de login nelas. Sem sessão, nada é gravado (`vacPodeAqui`), como antes. O login pode ser feito depois, pelo botão da pessoa no alto.
+- **Fora da tela:** demonstração e testes automáticos (mesma regra do `vacLogin`: `navigator.webdriver`, salvo `vac.login.forcar = 1`).
+- **Revisão do PR #103 (plataforma 1.8.11):** pasta lida sem cadastro válido mostra "Cadastro não encontrado", com "Escolher outra pasta" e "Entrar só para consulta", em vez de ficar em "abrindo". No modo consulta, `vacLogin` só deixa de abrir a janela automática; o login pedido pela pessoa (`vacAutenticacao.abrir` e `vacPagina.autenticar`, com `pedido: true`) continua aberto.
+- Teste: `testes/plataforma/entrada.cjs` (pasta e pessoa fictícias; login com ID e senha, consulta, demonstração).
+
+## IMP-01 · conferência das importações por período · Administração 1.9.47, plataforma 1.8.7 (17/11/2026)
+
+- **Exports (campos opcionais, autorizados pelo responsável em 17/11/2026):** cada item de `exports.importacoes` ganha `lidas`, `gravadas`, `duplicadas` e `rejeitadas` (número ou `null` quando o importador não guarda). Só o que já estava gravado na base de cada página; nada é recalculado. Produção 2.6.5 (MES: linhas encontradas, caixas, linhas ignoradas; planilhas: encontradas, novas + atualizadas, repetidas de paradas, inválidas), Paradas 1.2.16 (novas + atualizadas, erros), Gel 2.40 (linhas do relatório), Waste 1.12.16 (importadas, rejeitadas). `exportsVersion` não muda: leitores antigos ignoram os campos.
+- **Frequência e prazo por fonte** (Importações › Importação por página › "Frequência e prazo de cada importação"): `portal-base.json › config.importacao = { <fonte>: { freq: 'diaria'|'semanal'|'mensal'|'nao', prazo } }`; sem configuração, o padrão: MES, Forms e LPs diárias com prazo 1; MB51 e COOIS semanais com prazo 1; KKBC_ORD mensal com prazo 10 dias após o fim do mês; plano do PCP mensal até o dia 5. Fonte mensal só aceita mensal ou não obrigatória. Gravação pela fila da Administração, com a edição liberada.
+- **Conferência por período** (`impGrade`): Ontem, Últimos 7 dias, Mês atual ou Personalizado (até 62 dias). Grade fonte × dia operacional (06:00–06:00) para as diárias e semanais e competência para as mensais. Estados: coberto, parcial/desatualizado, falta (prazo vencido), no prazo, não obrigatória e sem leitura (página não lida; nunca vira zero nem completo). Resumo de dias completos, parciais e com falta; clique no dia mostra as importações e as contagens. O resumo do dia e a tabela da sequência passam a seguir a frequência configurada.
+- **Revisão do PR #101 (Produção 2.6.6, Administração 1.9.48, plataforma 1.8.8):** a Produção publica `planosMeses` (meses com plano do PCP gravado); o plano conta pela competência gravada, não pela data da importação. As contagens do período somam só as importações que cobrem os dias (ou as competências) do período, as mesmas do detalhe do dia.
+- Teste: `testes/plataforma/importacoes-periodo.cjs`; `testes/timportacao.js` lê a sequência por `#impSeq`. Cenário da demonstração regravado com os exports novos.
+
+## Piloto incorporado à Visão da linha · Linha 360° 1.3.0, plataforma 1.8.6 (17/11/2026)
+
+O Piloto de consulta (1.2.0) foi retirado a pedido do responsável, por repetir a Visão da linha. A ficha do ponto da Visão da linha (`fichaPonto`) recebeu o que só o piloto tinha: checklists previstos agora (`#fCk`), pessoas do posto por turno (`#fPes`), fontes de cada número (`fontesHtml`, `#fFontes`; página não lida = "sem dados") e a etiqueta do recorte de cada bloco (`secRc`: no período · agora · cadastro). Só leitura, como antes: nada novo é gravado e nenhum número muda. `ir()` leva aba desconhecida (ex.: o link antigo `#/linha?tab=piloto`) para a Visão da linha. Teste: `testes/plataforma/linha-ficha.cjs` (substitui `linha-piloto.cjs`).
+
+## Equipamentos do MES e conexão da Administração · Administração 1.9.46, plataforma 1.8.5 (17/11/2026)
+
+- **Campos novos, opcionais, no cadastro de equipamentos** (autorizados pelo responsável em 17/11/2026): `codigoMes` (Resource Name do MES; prefixo das TAGs; não repete), `departamento`, `centroTrabalho` (Work Center). Equipamento antigo sem eles continua válido. O código EQ continua o identificador.
+- **Importar › Equipamentos (MES)** (`EqMes`, `cadImportarEqMes`): cola Resource Name · Description · Department · Work Center · Resource Type. Liga por Código MES, outro nome ou nome igual; "1 - Collection" é o registro LINHA. Parecido pelo nome só vira sugestão ("confira"); empate ou pouco parecido fica para escolher. Description substitui o nome (desmarcável por linha) e o nome anterior vai para Outros nomes (de-para da Paradas). "+ Novo equipamento" recebe o próximo EQ. Nada é apagado; tudo pela fila do cadastro (backup e auditoria, origem "planilha do MES").
+- **Editar visível**: botão Editar/Ver em cada linha das listas de cadastro; edição bloqueada mostra o motivo (mesma regra de `Cad.podeEditar`, via `Cad.motivoEdicao`) com "Desbloquear edição" ou "Conectar agora".
+- **ADM-01**: a conexão da Administração que falha guarda o motivo (`Store.motivo`: permissão, leitura ou falta de `00. Bases/portal-base.json`) e `vacPagina.conectar` avisa a casca, que mostra "Tentar conexão novamente". O aviso "Sem a pasta da rede" traz o motivo e "Conectar agora". O pedido para criar `portal-base.json` explica que, com backup, restaurar é melhor.
+- Teste: `testes/plataforma/equipamentos-mes.cjs`.
+
+## Semáforo só pelas faixas configuradas · Produção 2.6.4, Waste 1.12.15, plataforma 1.8.4 (17/11/2026)
+
+Revisão do PR #98: a cor passa a sair só das faixas do semáforo (Administração › Parâmetros, copiadas para a Produção). Antes, "atingiu a meta" virava verde mesmo com o verde configurado acima de 100% (ex.: verde 110%, 105% da meta saía verde no gráfico e amarelo no cartão). Vale para `Charts.combo` (maior e menor é melhor), OEE do período, OEE do dia, resumo e cartão do turno, `BarChart` da Visão da linha e MUV do Waste (estado e tendência). Meta zero ou negativa: atingiu ou não. Com verde em 100% (padrão) nada muda. Teste: `testes/plataforma/semaforo.cjs`.
+
+## Lançamento mais enxuto · Produção 2.6.3, plataforma 1.8.3 (17/11/2026)
+
+- **Scrap (total)** no topo do Lançamento (`ScrapDia`): `r.scrap` e `r.scrapPct` do cálculo (soma dos turnos ou total diário, mesmo % do card Qualidade). Sem meta de scrap na Produção: card neutro. Nada lançado: "—" (contrato 1); lançamento parcial diz qual turno falta. Entra no Editar cards.
+- **OEE do dia** (gráfico por hora) passa a constar no Editar cards (`KC.filtrar(html, extras)`, chave `KC.OEE_DIA`) e pode ser desligado; barras pelo semáforo contra a meta de OEE do dia.
+- **Turnos em resumo** (`TurnoResumo`): resumo de cada turno lado a lado (produção × meta, OEE, paradas, scrap, hora a hora); o clicado abre o cartão completo embaixo, clicar no aberto recolhe. Escolha lembrada por dia neste computador (`App.prefs.lcTurno = {date, id}`); sem escolha, abre o turno em lançamento agora ou o primeiro não fechado. Todos os cartões continuam na página (o fechado fica escondido, `section.tl.tr-oculto`); "cartão ↓" abre o turno; impressão abre tudo. Turno não produtivo com caixas segue no cartão próprio abaixo.
+- **Cartão do turno** com semáforo de três cores na barra, no % e nas metas de produção e de OEE (lacuna da 1.8.2).
+- **Aba Painel** sai da barra: desde a 2.4.31 ela abre a Visão Geral (mesma tela). `#aba=panel` e `go('panel')` continuam abrindo a Visão Geral; visões do Painel seguem dentro dela.
+- Só apresentação: números, fórmulas, metas, filtros e bases iguais. Teste: `testes/plataforma/lancamento-183.cjs`.
+
+## Semáforo de três cores · plataforma 1.8.2, Produção 2.6.2, Waste 1.12.14 (17/11/2026)
+
+Indicador com meta segue o semáforo configurado (Produção: `settings.semaphore`, padrão verde ≥ 100 %, atenção ≥ 90 %; demais: `parametros.semaforoVerdePct/semaforoAmareloPct` via `vacSemaforo`): verde na meta, amarelo (atenção) perto dela, vermelho abaixo. Antes, gráficos e alguns cartões eram só verde/vermelho.
+
+- Produção: barras do `Charts.combo` com meta (`metaSem`, também "menor é melhor"), legenda e dica com "atenção"; número dos cartões em amarelo na atenção (`belowCls`); OEE do período (`vgl-oee`); legenda do e-mail.
+- Visão da linha: cartões OEE publicado e Produção boa (`semTone`) e gráfico por turno (`BarChart`, prop `semaforo`).
+- Waste: estado do MUV e gráfico de tendência com `vacSemaforo(..., {inverso:true})`.
+- Só cor: números, metas, fórmulas, filtros e períodos iguais. Fora, por decisão: SQDCP (verde/vermelho por contrato 6), Gel (regra própria dosagem × BOM) e medidores D/P/Q. Teste: `testes/plataforma/semaforo.cjs`.
+- Hora a hora: o bloco Produção total do turno passa a quebrar linha (`.tt-box{white-space:normal}`); antes, a tabela sem quebra deixava o campo sobre o título em 1440 px.
+
+## Ajustes de lançamento · Produção 2.6.1, plataforma 1.8.1 (17/11/2026)
+
+- Gráficos hora a hora (`hhChartOpts`, ritmo por hora e gráfico do e-mail do turno): o período de um turno lançado pelo total leva no eixo o código do turno (`snap.code`, ex.: 2T), não a hora de início; com troca de catálogo, `2T 1/2`, `2T 2/2` (`rotuloIv`).
+- Janelas da Produção: `.overlay .kv .v` e `.modal .kv .v` voltam a 15 px (a regra de KPI de `css/brand` deixava a categoria da parada com 28 px).
+- E-mail (`vacEmail.pecas.cabecalho`, comum/interface): cabeçalho claro com texto azul-marinho; ver `docs/DESIGN_SYSTEM.md` §19.
+
+## Produção total do turno · Produção 2.6.0, plataforma 1.8.0 (17/11/2026)
+
+Para o turno sem hora a hora (sem foto do quadro, servidor fora do ar), o bloco **Produção total do turno** aparece no "Lançar meu turno" e no Hora a hora. Preencher o total bloqueia as horas; lançar uma hora bloqueia o total; apagar o total volta ao hora a hora. Com troca de catálogo, o turno é dividido em **períodos** (hora da troca, catálogo e produção de cada um, com a média por hora).
+
+- **Base (campo novo, opcional, autorizado pelo responsável):** `productionDays[].shifts[].lancamento = { modo: 'total', em, por }`. Sem o campo, o turno é hora a hora, como antes; dias antigos não mudam. Os intervalos do turno viram os períodos (`kind: 'total'`); o catálogo do 1º período é o `initialCatalogId` do turno. `schemaVersion` continua 1.
+- **Ações:** `Actions.lancarTotal(dayId, psId, periodos)` e `Actions.voltarHoraAHora(dayId, psId, descartar)`, com auditoria (`field: 'produção total do turno'`). Os períodos precisam cobrir o turno inteiro, sem buraco; da 2ª em diante, com catálogo. Paradas com horário não mudam; paradas só com o tempo vão para o período (ou, na volta, para a hora) que contém a hora em que estavam. Turno ou dia fechado não muda. No modo total, `setIv` (produção e catálogo), `setGoods` (colar), dividir, excluir e mudar horário de intervalo recusam com a mensagem do bloco.
+- **Números:** mesmo cálculo de sempre. Produção, capacidade, meta oficial, D, P, Q e OEE iguais aos do turno lançado hora a hora; a meta operacional é arredondada por período e pode ficar um pouco abaixo da soma hora a hora (decisão do responsável). Exports não mudam de chave.
+- **Servidor (MES):** sugestões de produção e catálogo não entram num turno lançado pelo total. O Hora a hora e a revisão avisam "existem dados apontados de produção" e oferecem **Trocar o total pelo hora a hora do servidor**: o turno volta às horas e a revisão reabre com as sugestões marcadas para aceitar. `Srv.applyDay` recusa produção em turno pelo total. A prévia da importação lista os dias do arquivo que já têm produção apontada (por hora, pelo total ou resumo), marcando dia ou turno fechado.
+- **Teste:** `testes/plataforma/total-turno.cjs` (demonstração). Versão de referência da Produção em `ferramenta/verificar`: 2.6.0. O cenário da demonstração (`dados/cenario`) não foi regenerado: os exports de Produção, Waste e Linha 360° já estavam em versões anteriores e as chaves não mudaram.
+
+## Escala de espaçamento nos demais módulos · plataforma 1.7.5 (17/11/2026)
+
+Mesma regra da Produção nos blocos `<style>` de Administração (237 valores), Waste (153), Gel (370), Paradas (149), Equipamentos (44), Iniciativas (35) e Linha 360° (68). Mantidos: CSS montado no JavaScript, blocos `@media print` e `@page`, e as regras de relatório impresso (`.rep`, `.printarea`). Projetos não tem bloco `<style>`. Fora do `<style>` cada bloco é idêntico; versões dos motores não mudam. Verificado com 212 capturas antes e depois (todas as abas, 1440 e 1024 px, claro e escuro), sem erro nem rolagem lateral.
+
+Testes ajustados nesta etapa: `testes/tsqdcp_layout.js` volta a rodar (navegador da plataforma) e entra em `npm run test:plataforma`; `testes/ttimeline.js` (CA-13) centraliza o gráfico antes de passar o mouse, porque com a página mais compacta o ponto caía sob um aviso no rodapé da janela.
+
+## Escala de espaçamento na Produção · plataforma 1.7.4 (17/11/2026)
+
+`motor/oee`: 340 valores de padding, margin e gap dos blocos `<style>` convertidos para `var(--sp-N,Npx)`. Ficaram como estavam: o CSS montado no JavaScript (vai para relatórios e Outlook, que não leem `var()`), as 95 regras do SQDCP (A4 paisagem) e os 6 blocos `@media print`. Fora do `<style>` o bloco é idêntico. Versão do motor não muda. Verificado: capturas das 17 abas (1440 e 1024 px, claro e escuro) e o teste de layout do SQDCP rodado com o navegador da plataforma (`testes/tsqdcp_layout.js` ainda abre as páginas antigas e não roda sozinho).
+
+## Escala de espaçamento · plataforma 1.7.3 (17/11/2026)
+
+Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`, seção 11). `css/kit` e `css/style` passaram a usá-los em padding, margin e gap: 438 valores avulsos convertidos para o passo mais próximo; 32 mantidos (0, 1–3 px, acima de 32 px ou com calc). Só apresentação: nenhum ID, evento, cálculo, filtro ou dado muda. `modulo/App` volta a mostrar a versão da plataforma (`VERSION`, que tinha ficado em 1.7.0 nas entregas 1.7.1 e 1.7.2). Módulos (`motor/*`) ainda com os valores antigos; entram em etapas.
+
+## Favicon e ícones · plataforma 1.7.2 (17/11/2026)
+
+- Favicon: `aplicarFavicon` (modulo/design/marca), chamado em `modulo/main`, testa `Marca/favicon.svg` (nome definido pelo responsável) e só então insere `<link id="vacFavicon" rel="icon">`; sem o arquivo, nada é inserido. A marca continua fora do HTML (`docs/MARCA.md`). Teste: `testes/plataforma/favicon.cjs`.
+- Ícones: os ⚠ visíveis viraram `vacIcone('alerta','sm')` (Lucide, a biblioteca do kit): prévia de quantidade da Produção (`bindQtyPreview`, mesmo texto e mesmas regras), marcador "srv" do hora a hora e auditoria do Gel. Sem `vacIcone`, volta o ⚠. Mantidos de propósito: 🔒/🔓 do Portal (decisão do responsável); o ⌕ do botão Buscar e o ⚠ do selo de versão dos módulos, que ficam ocultos dentro da plataforma (a casca tem cabeçalho e busca próprios). Versões dos motores não mudaram.
+
+## Permissões da Linha 360° · plataforma 1.7.1 (17/11/2026)
+
+`VAC_PODE_MAPA.linha` (comum/interface) passa a listar os botões da própria Linha 360°; antes apontava para os de Equipamentos, que não existem na página, e nada ficava desligado na tela (a gravação já era barrada pela casca). A permissão continua sendo a do módulo `equip` (`VAC_PODE_MOD`); nenhum perfil ou ação nova no Portal. Opção A do responsável: **lançar** = marcar e desfazer checklist e salvar o posto; **configurar** = editar posições, desenhar e salvar áreas, salvar pontos e equipamentos, cadastrar, editar e desativar checklist. Sem sessão na plataforma, tudo desligado. Teste: `testes/tpermissoes.js` (telas Checklists, Pessoas e postos, Configuração e Piloto).
+
+## Linha 360° 1.2.0 · Piloto de consulta (17/11/2026) · encerrado
+
+A aba `piloto` foi retirada na plataforma 1.8.6 (Linha 360° 1.3.0): o que só ela tinha foi para a ficha do ponto da Visão da linha, e o link antigo `#/linha?tab=piloto` abre a Visão da linha. O documento do piloto saiu da árvore em 21/11/2026; o texto continua no Git.
+
+## Rolagem, gráficos e pasta 1.6.0 (17/11/2026)
+
+Plataforma 1.6.0, Waste 1.12.13, Administração 1.9.45. Nenhum número, filtro, cálculo ou base mudou.
+
+- Tela pulando para o topo: a faixa de abas da casca (`ModuleTabs`) usava `scrollIntoView` na aba ativa a cada mudança de tamanho, o que rolava a página inteira até as abas; agora só a faixa rola, na horizontal. O quadro do módulo (`host.resize`) só encolhe depois de 700 ms com o conteúdo menor (redesenho, sincronização) e, ao fechar janela/login, devolve a tela à posição de antes. Importações do Portal rola até a seção do link uma vez, não a cada redesenho.
+- `vacGrade` (comum/interface): arrastar pelo ⠿ também entre grupos (`prefs.__mov[cartão] = grupo`; a página redesenhando a grade de origem não duplica o cartão), com rolagem automática perto da borda; gráfico sempre cabe no cartão (sem a largura mínima que gerava rolagem lateral); `data-vg-larg` define a largura padrão; pílula Exibição (`<span data-vg-exibir="área">`, `prefs.__oculto`), por computador.
+- Waste: Pareto por componente e por catálogo viram cartões do grupo B (metade cada, por padrão); Exibição em 04 Análises; Comparativos mostra só as ordens do grupo escolhido (a lista de todas as ordens fica em Visão geral › 05).
+- Pasta: o handle já ficava salvo; ao reabrir, o Chrome pede permissão de novo. O botão vira "Reconectar pasta" e pede a permissão da pasta lembrada (`requestPermission`), sem abrir o seletor. "Permitir em todas as visitas", quando o Chrome oferece, evita o pedido nas próximas vezes.
+
+## Paradas 1.2.17 e Produção 2.6.7
+
+- **Importação Forms.** Cada lote novo guarda as versões anteriores dos eventos atualizados na própria base de Paradas. O desfazer restaura essas versões, remove inclusões do lote e preserva edições posteriores. Lotes antigos com atualizações e sem versões anteriores ficam disponíveis para consulta. O backup é a fonte para recuperar essas versões antigas. O histórico técnico continua pelo ID do evento.
+- **Validação diária.** Os filtros localizam dias, e a revisão inclui todos os eventos de cada dia. A validação guarda uma assinatura dos dados conferidos. Mudanças de duração, classificação, quantidade ou composição do dia exigem nova revisão, inclusive nos exports. Validações antigas sem assinatura aparecem como revisão necessária quando há eventos no dia.
+- **Programação e indicadores.** A Produção publica `exports.tempoProgramadoTurnos` para os últimos 120 dias, com `dia`, `turno`, `minutosProgramados`, `semProducao` e `fechado`. O campo é aditivo e deriva de `netMin` da Produção. Paradas usa o turno do filtro e explicita a cobertura. Horários estimados vêm da vigência da data. Paradas não programadas mantêm o turno no tempo planejado. O MTTR histórico continua sendo minutos de parada por registro de quebra. Espera e reparo têm médias próprias sobre os registros preenchidos, com contagem de cobertura.
+- **Paradas e planos de ação.** Recorrência aplica o mesmo recorte na tela e no relatório e conta as ocorrências agrupadas. Casos com ação do Planner vinculada à recorrência ou a um de seus eventos continuam visíveis sem novas falhas. A comparação mostra ocorrências por 100 horas estimadas de operação nos 30 dias de cada lado da conclusão, excluindo o dia da conclusão. Ela requer turnos de Produção fechados e dias planejados dentro de períodos de importação do Forms sem rejeições. A decisão de eficácia continua registrada em Iniciativas.
+- **Conciliação e Pareto.** O Forms continua sendo a fonte de eventos de Paradas. O melhor vínculo Forms × Produção é escolhido por início, duração e código, e empates, concorrência pelo mesmo evento e registros agrupados com candidatos aparecem para conferência. O Pareto calcula o acumulado sobre todos os itens da dimensão antes de limitar as barras exibidas.
+
+## Linha 360° · menu da planta em Configuração (1.6.0)
+
+Com permissão de configurar a Linha 360°, clique com o botão direito no local desejado. Equipamento e processo ganham um ponto próprio. Checklist e formulário usam o ponto clicado ou ganham um ponto no local livre. Ao clicar sobre uma área, também é possível alterar seu nome, os pontos vinculados e o contorno. Clique num ponto para voltar aos detalhes.
+
+A operação `local` em `linha360-base.json` cria o ponto e o registro associado e atualiza a área na mesma operação da fila. A posição usa porcentagens da planta. O número exibido é atribuído ao criar o ponto sobre a base relida. Os vínculos usam o ID estável do ponto.
+
+Em **Adicionar equipamento**, a Administração atribui o código e abre a ficha do cadastro geral. O campo opcional `pontoLinha360` conserva a ligação com a planta. Vínculos escolhidos manualmente em **Pontos e equipamentos** têm precedência. Se o cadastro estiver bloqueado para edição, o ponto continua disponível para concluir o cadastro pela ficha após desbloquear.
+
+Em **Configuração**, selecione a área e escolha **Redimensionar área**, ou use o botão direito sobre ela. Arraste os vértices do contorno existente ou clique numa borda para inserir um vértice. **Desfazer** reverte o último ajuste, **Cancelar** descarta a edição e **Salvar contorno** grava o perímetro. O nome e os pontos operacionais vinculados à área continuam preservados.
+
+## FORM-03 · campos do formulário A4 · Linha 360° 1.7.0, plataforma 1.8.56 (23/11/2026)
+
+Pedido do responsável. Campos **aditivos** do item de `formularios` (nada antigo muda de sentido):
+
+- `pontos` (lista de IDs de ponto) e `equipamentos` (lista de códigos do cadastro): o local com várias máquinas e vários equipamentos.
+  `ponto` continua com o 1º ponto e `equipamento` com o único equipamento (vazio quando há vários), para quem lia um só. Escolher a área marca
+  todos os pontos dela e os equipamentos de cada ponto (área → máquina → equipamento); marcar um ponto traz os equipamentos dele, desmarcar leva.
+- `tarefas[].sub` (verdadeiro = subtarefa da tarefa de cima): numeração 5, 5.1, 5.2… na tela e na folha; cada subtarefa tem a sua avaliação
+  OK / NC / N/A (pelo id, como os outros itens). Colar várias linhas numa tarefa cria uma tarefa por linha; linha recuada (tab ou 2 espaços),
+  numerada 1.1 ou na 2ª coluna do Excel vira subtarefa.
+- `obs` (orientação geral): texto livre até 4000 caracteres; o campo e o quadro da folha crescem com o texto (a altura da paginação acompanha).
+- `fotos[].marcas[].rot`: rotação em graus (−180 a 180) do retângulo e do círculo, em volta do centro, no editor e na folha.
+
+## GEL-09 · local do descarte · plataforma 1.8.59 (23/11/2026)
+
+Pedido do responsável. Campo **aditivo** `equipamentos[].gel.descs[].local` (texto) no `vacutainer-cadastros.json`: onde o descarte acontece
+na máquina (ex.: "Caixa rejeição", "Funil berço", "Purga múltipla – cabeçote A"). Nenhuma conta muda; o registro da pesagem continua
+`{e, d, cat, kg, nb, mots}` (equipamento e id do descarte). Produção e Gestão de Gel mostram máquina · local · tipo.
+
+**Trazer das páginas › Só no Gel:** no Gel antigo cada ponto era um equipamento com o local no nome ("TULLIP A - CAIXA REJEIÇÃO - VATU01"),
+vários ligados (`portal`) à mesma máquina da Administração. Os pontos da mesma máquina passam a se juntar, cada descarte com o Local tirado
+do nome (sem a máquina e sem a etiqueta, ex.: VATU01). Antes, cada ponto sobrescrevia o anterior; quando a máquina já tem descartes e falta
+algum ponto do Gel (ou o local), a proposta "Refazer descartes" acrescenta o que falta e mantém o que já está na Administração.
+
+## SCRAP-GEL-PECAS · tubos completos do scrap de gel contam como peças · plataforma 3.2.27 (04/12/2026)
+
+Decisão do responsável (04/12/2026), com autorização explícita para alterar o Q do OEE neste ponto.
+
+- O scrap de gel grava em `ps.gelScrap` (kg). Antes, só `ps.scrap` (peças) alimentava o OEE e o status "informado": lançar só o gel deixava o turno "Não informado" (card, Pendências, alerta de fechamento).
+- Agora as pesagens de composição **Tubo completo** (`GEL_COMP_PECA = ['completo']`) contam como peças de scrap do turno: `scrapGelPecas(ps, date[, cat])` = Σ `vacGel.pesagem(...).n`, arredondado. As demais composições (Tubo + gel, Spray, Gel puro, Barril) continuam só em kg. Para incluir outra composição, acrescente-a à constante.
+- **Calculado na hora, nunca gravado em `ps.scrap`.** `Engine`: `scrap = ps.scrap + tubos do gel` e `scrapKnown = ps.scrap != null || tubos > 0`. `ps.scrap`/`scrapCat` seguem sendo só o scrap de máquina: editar a máquina não soma duas vezes e corrigir a pesagem corrige o número.
+- "Informado" = `scrapInformado(ps, date)` (máquina informada ou ≥ 1 tubo completo no gel). Gel só em kg, ou "sem scrap de gel", não informa peças.
+- O card (Lançamento) mostra o total de peças com "inclui N tubo(s) completo(s) do gel", por catálogo e no total do turno, ao lado dos kg de gel.
+- Teste: `tgel` (SCRAP-GEL-PECAS).
