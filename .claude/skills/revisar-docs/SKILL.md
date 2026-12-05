@@ -79,6 +79,8 @@ Depois da tabela: **decisões que só o responsável toma** (conflito com contra
 ## Antes de mover, apagar ou renomear
 
 - `grep -rn "<nome-do-arquivo>" testes scripts Plataforma.html CELULAR .claude` e `docs`. Teste, skill e HTML podem ler ou citar o arquivo. Há referências hoje a docs que não existem; **não repetir** (o script as lista em `codigo`).
+- `npm run build` (check-setup) confere os links dos `.md` e a lista de docs obrigatórios. Rode depois de apagar ou mover; já reprovou uma exclusão que o auditor não pegou.
+- O auditor só lê arquivos versionados: `git add` antes de rodar, ou os arquivos novos ficam fora.
 - Nunca apagar entrada de `DECISOES-HISTORICAS.md`: "item recusado só volta com fato novo".
 - `docs/checklist-3-niveis/itens.json` e outros `.json` em `docs/` são dado de semente do código. Não são documentação.
 - `docs/BD_Dashboard_Brand_Guidelines.md` é do responsável e "preservada integralmente". Não editar.
