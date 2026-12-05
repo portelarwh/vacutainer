@@ -1,5 +1,7 @@
 # Bloco 2 · Base limpa e carga por tabela · Plano de implementação
 
+Estado: histórico · atualizado 2026-11-28
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Tirar do código todo caminho de compatibilidade com base, cadastro ou export de versão anterior (incluindo o que o bloco 1 deixou) e dar à Administração carga por tabela (arquivo ou colagem do Excel) para cada cadastro.

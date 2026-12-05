@@ -1,5 +1,7 @@
 # Comece aqui · plataforma única
 
+Estado: vigente · atualizado 2026-12-05
+
 15/11/2026. O aplicativo inteiro está em **Plataforma.html, na raiz**, incluindo código editável, componentes, estilos, motores, bibliotecas e ferramentas. Nenhum build procura paginas/, fontes/ ou outro projeto. O arquivo pode ser copiado sozinho para usar o sistema; bases e backups são dados externos obrigatórios para o uso real, não código.
 
 ## Referências obrigatórias

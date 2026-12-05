@@ -1,5 +1,7 @@
 # Provas da análise comum (26/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 Reproduzem, sobre um SHA escolhido, os achados da contraparte. Dados exclusivamente fictícios (demonstração e pasta em OPFS).
 
 Preparar um SHA (exemplo `a9d28b5` e a main atual):

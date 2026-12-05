@@ -1,5 +1,7 @@
 # Checklist de limpeza e organização · 3 níveis (3º turno)
 
+Estado: vigente · atualizado 2026-12-02
+
 Método TPM (Manutenção Autônoma / CIL) + boas práticas GMP. Níveis cumulativos: **N1 125 min (2h05)**, **N2 240 min (4h00)**, **N3 420 min (7h00)**.
 
 | Arquivo | Para quê |

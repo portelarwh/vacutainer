@@ -1,5 +1,7 @@
 # Base limpa (24/11/2026): inventário do que sai do código
 
+Estado: histórico · atualizado 2026-11-28
+
 Bloco 2 do desenho `docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-copia-design.md`. A plataforma recomeça com a base vazia. Não se escreve compatibilidade com base, cadastro ou export de versão anterior: versão diferente bloqueia a gravação ("Base de versão anterior. Comece uma base nova nesta pasta.") e o export de versão anterior de outro motor não é usado ("Dados de <página> em versão anterior").
 
 Este documento é a lista de trabalho das Tasks 2 a 5 do plano `docs/superpowers/plans/2026-11-24-bloco2-base-limpa.md`. Cada task remove exatamente o que está marcado "sai" para ela. O código foi lido com `node scripts/bloco.mjs <id>` no HEAD `ed2e313`; os números entre parênteses são a linha dentro do bloco naquele HEAD (servem só para achar o trecho, procure pelo nome).

@@ -1,5 +1,7 @@
 # Proposta LANC-03 · aba Lançamento por modo (hora a hora, por turno, dia) e scrap por turno ou diário
 
+Estado: proposta · atualizado 2026-11-28
+
 Pedido do responsável (20/11/2026). **LANC-04 (itens 0.1 e 0.2) entregue na Produção 2.6.22 / plataforma 1.8.31. LANC-03: etapa a (itens 0 e 1.1) entregue na Produção 2.6.23 / plataforma 1.8.32; etapa b (itens 1, 2 e 7) na Produção 2.6.24 / plataforma 1.8.33; etapa c (item 9) na Produção 2.6.25 / plataforma 1.8.34; etapa d (itens 3, 5 e 6) na Produção 2.6.26 / plataforma 1.8.35; etapa e1 (modo Dia) na Produção 2.6.27 / plataforma 1.8.36; etapa e2 (Segurança e qualidade obrigatórias e do dia, Excluir dia antigo) na Produção 2.6.28 / plataforma 1.8.37. LANC-03 concluída.** Muda a interface da aba Lançamento da Produção (`motor/oee`, LANC-02, cartões `lc-*`/`tl-*`). Os números, as fórmulas e as permissões continuam iguais (contrato 6), O modo "Dia" foi decidido como "só no dia" (item 4), sem rateio entre turnos ou horas.
 
 ## Pedidos do responsável (conferência)

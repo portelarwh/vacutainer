@@ -1,4 +1,7 @@
 Critérios de Aceite - Timeline Operacional de Produção
+
+Estado: vigente · atualizado 2026-11-28
+
 CA-01 - Exibição da Timeline Macro
 
 Dado que o usuário acessou a página de produção,

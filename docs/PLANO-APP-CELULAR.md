@@ -1,5 +1,7 @@
 # Plano · app da linha no celular (ideias futuras, 27/11/2026)
 
+Estado: proposta · atualizado 2026-11-28
+
 Pedido do responsável (27/11/2026): um app só com os módulos Operação e Manutenção, dados indo da plataforma para o celular por QR, base sempre atualizada e mensagem do WhatsApp ajustável. Não é prioridade imediata; o responsável está testando os apps atuais. Este plano organiza as etapas; nenhuma muda os contratos (o app continua sem acesso às bases; só a plataforma grava).
 
 ## Situação hoje

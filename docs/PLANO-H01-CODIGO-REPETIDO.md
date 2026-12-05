@@ -1,5 +1,7 @@
 # H01 · Plano para unificar o código repetido (auditoria 26/11/2026)
 
+Estado: proposta · atualizado 2026-12-05
+
 **Situação medida:** 132 nomes de topo aparecem em mais de um bloco (336 KB redundantes): `esc` ×8, `Store` ×7, `TV` ×4, `Busca`, `VacEntrar`, `renderSysNav`, `DEFAULT_SYSTEMS`, `PAGE`. Cada motor é uma página com `<script>` próprio e carrega o kit (`comum/interface`, `comum/bases`) por cópia, o que o cabeçalho "igual em todas as páginas" já avisa.
 
 **Decisão do responsável (26/11/2026):** unificar. Regra: nenhuma fórmula, base ou contrato muda; cada etapa é só mover código idêntico para o kit.

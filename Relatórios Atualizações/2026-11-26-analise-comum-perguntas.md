@@ -1,5 +1,7 @@
 # Perguntas ao responsável · análise comum (26/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 Lista única, sem repetição, das dúvidas de negócio das duas auditorias. Cada pergunta diz de onde veio (A, B) e qual linha da [tabela comum](2026-11-26-analise-comum.csv) ela destrava.
 
 ## Já respondidas em 26/11/2026

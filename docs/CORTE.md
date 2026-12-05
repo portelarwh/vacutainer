@@ -1,5 +1,7 @@
 # Corte para a plataforma única
 
+Estado: vigente · atualizado 2026-11-28
+
 **NÃO EXECUTADO.** Preparação documental. A rodada usa apenas dados fictícios; não há autorização para testar ou gravar nas bases reais.
 
 Antes do corte, concluir os itens 1 a 8 e aprovar a homologação de file:// no Chrome e Edge corporativos, SMB, perda de permissão/rede e duas estações. Comparar números com a referência atual, testar login/perfil Consulta, fila pendente e uma base mais nova em somente leitura. Registrar versão do artefato e hashes das bases da cópia usada.

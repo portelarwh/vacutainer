@@ -1,5 +1,7 @@
 # Roteiro de homologação · pasta de rede e duas estações (26/11/2026)
 
+Estado: vigente · atualizado 2026-11-28
+
 Objetivo: provar em rede real o que a análise comum só provou por simulação (casos C10 a C13 e o resumo em `Relatórios Atualizações/2026-11-26-analise-comum.md`). Todos os testes usam uma **pasta de teste** com a base de demonstração; nunca a pasta de produção.
 
 ## Preparação

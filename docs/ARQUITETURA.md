@@ -1,5 +1,7 @@
 # Arquitetura implementada · arquivo único
 
+Estado: vigente · atualizado 2026-11-28
+
 > O que existe hoje. Os requisitos de evolução ficam em [ARQUITETURA-REQUISITOS](ARQUITETURA-REQUISITOS.md).
 
 ## Fonte executável

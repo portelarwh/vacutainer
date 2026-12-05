@@ -1,5 +1,7 @@
 # Análise comum das duas auditorias do Vacutainer (26/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 Etapa de comparação e prova, seguindo a seção 6 do [roteiro](2026-11-26-roteiro-auditoria.md). Preserva as duas auditorias originais, o código do produto e a `main`. Tabela completa: [analise-comum.csv](2026-11-26-analise-comum.csv). Perguntas: [analise-comum-perguntas.md](2026-11-26-analise-comum-perguntas.md). Scripts de prova: `scripts/auditoria/comum/`.
 
 ## 1. SHAs analisados e onde reproduzi

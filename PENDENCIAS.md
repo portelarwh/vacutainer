@@ -1,5 +1,7 @@
 # Pendências atuais · Vacutainer
 
+Estado: vigente · atualizado 2026-12-05
+
 Atualizado em 04/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/CONTRATO-MOTORES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
 ## Como ler

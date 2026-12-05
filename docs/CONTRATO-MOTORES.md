@@ -1,5 +1,7 @@
 # Fronteira entre casca e motores
 
+Estado: vigente · atualizado 2026-12-04
+
 As regras estão nos blocos motor/* do Plataforma.html. O bloco compartilhado comum/interface publica window.vacPagina nos nove documentos internos, sem HTMLs externos nem build Python. A casca usa esse contrato; não executa eval nem consulta Store, Cad, FS ou nomes privados.
 
 | Operação | Contrato |

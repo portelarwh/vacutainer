@@ -86,7 +86,8 @@ Depois da tabela: **decisões que só o responsável toma** (conflito com contra
 
 ## Como escrever (concisa e objetiva)
 
-- Título; logo abaixo: `Estado: vigente | proposta | histórico · AAAA-MM-DD · dono: <quem atualiza>`.
+- Título; logo abaixo: `Estado: vigente | proposta | histórico · atualizado AAAA-MM-DD`. O dono do assunto está na tabela acima, não no doc.
+- Exceções sem `Estado:`: `README.md`, `CLAUDE.md`, `AGENTS.md`, skills e `docs/BD_Dashboard_Brand_Guidelines.md`.
 - Um assunto por arquivo; **até 400 linhas**. Passou disso, dividir por assunto.
 - Tabela e lista no lugar de parágrafo. Frase curta. Resposta primeiro, contexto depois.
 - Data absoluta (`2026-12-05`), nunca "ontem" ou "recentemente".

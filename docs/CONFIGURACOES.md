@@ -1,5 +1,7 @@
 # Configurações: inventário comparado com as nove páginas antigas
 
+Estado: histórico · atualizado 2026-11-28
+
 Etapa 0 do desenho [Administração central](superpowers/specs/2026-11-23-administracao-central-design.md). Data do levantamento: 23/11/2026, plataforma 1.9.x.
 
 Este documento lista **tudo o que hoje é configuração ou cadastro**, onde fica, quantas cópias existem, quem lê, o que se perdeu ou foi resumido em relação às páginas antigas e para onde vai no formato v2. As etapas 1 a 8 seguem esta tabela.

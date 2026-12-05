@@ -1,5 +1,7 @@
 # Modelo de acesso (quem pode o quê)
 
+Estado: vigente · atualizado 2026-11-28
+
 Decisão do responsável (26/11/2026, auditoria B02): documentar o modelo de acesso como ele é.
 
 ## O que o ID e a senha fazem

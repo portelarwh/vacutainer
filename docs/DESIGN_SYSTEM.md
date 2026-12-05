@@ -1,5 +1,7 @@
 # DESIGN SYSTEM — VACUTAINER
 
+Estado: vigente · atualizado 2026-11-28
+
 ## 1. Objetivo
 Garantir uma experiência moderna, intuitiva, consistente, responsiva e personalizável em todas as páginas do sistema industrial.
 

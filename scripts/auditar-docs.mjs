@@ -179,10 +179,10 @@ for (const f of existeEmQualquerLugar) {
   }
 }
 
-// 9: cabeçalho de estado (convenção sugerida: "Estado: vigente|proposta|histórico · AAAA-MM-DD")
+// 9: cabeçalho de estado (convenção: "Estado: vigente|proposta|histórico · atualizado AAAA-MM-DD")
 let semEstado = 0; const listaSemEstado = [];
 for (const [f, t] of texto) {
-  if (f.startsWith('.claude/') || /LEIAME|LEIA-ME|README/i.test(f)) continue;
+  if (f.startsWith('.claude/') || ['README.md', 'CLAUDE.md', 'AGENTS.md', 'docs/BD_Dashboard_Brand_Guidelines.md'].includes(f)) continue;
   if (!/^\s*(?:>\s*)?(?:\*\*)?Estado(?:\*\*)?\s*:/im.test(t.split('\n').slice(0, 12).join('\n'))) { semEstado++; listaSemEstado.push(f); }
 }
 if (semEstado) add('estado', 'info', '(vários)', 0, `${semEstado} arquivo(s) sem linha "Estado:" nas 12 primeiras linhas${flag('verbose') ? ': ' + listaSemEstado.join(', ') : ' (use --verbose para listar)'}`);

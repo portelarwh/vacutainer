@@ -1,5 +1,7 @@
 # Módulo de Produção
 
+Estado: proposta · atualizado 2026-12-05
+
 **Sistema:** Vacutainer · Plataforma da Linha  
 **Documento:** Especificação funcional do módulo de Produção  
 **Owner:** Pedro Portela  

@@ -1,5 +1,7 @@
 # Especificação Funcional — Linha 360°
 
+Estado: proposta · atualizado 2026-11-28
+
 ## 1. Visão geral
 
 A **Linha 360°** será a central visual e operacional para gestão integrada da linha produtiva.

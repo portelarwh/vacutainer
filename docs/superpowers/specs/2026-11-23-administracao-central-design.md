@@ -1,5 +1,7 @@
 # Administração central: desenho
 
+Estado: histórico · atualizado 2026-11-28
+
 Data: 23/11/2026 · Pedido do responsável · Caminho escolhido: **A** (reorganizar por assunto dentro de `Plataforma.html`, sem HTML novo).
 
 ## 1. Intenção

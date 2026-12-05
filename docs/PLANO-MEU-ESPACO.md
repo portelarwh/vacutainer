@@ -1,5 +1,7 @@
 # Meu espaço (gestão individual de atividades): análise do protótipo My Workspace e proposta de integração
 
+Estado: proposta · atualizado 2026-11-29
+
 28/11/2026 · Fontes analisadas:
 - `my-workspace.html`: protótipo de 88 KB, entregue pelo responsável e mantido fora do repositório;
 - `my-workspace-especificacao.md`;

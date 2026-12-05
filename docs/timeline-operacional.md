@@ -1,5 +1,7 @@
 # Timeline Operacional
 
+Estado: vigente · atualizado 2026-11-28
+
 Status: Approved
 
 Owner: Pedro Portela
