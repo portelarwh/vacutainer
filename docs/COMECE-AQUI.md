@@ -9,6 +9,7 @@
 | [AGENTS](../AGENTS.md) e [CLAUDE](../CLAUDE.md) | Procedimento, mapa do código e contratos protegidos, iguais para os dois agentes. |
 | [DESIGN_SYSTEM](DESIGN_SYSTEM.md) | Aplicação visual, componentes, acessibilidade e dashboards. |
 | [padrao-visual](../.claude/skills/padrao-visual/SKILL.md) | Modelo de página (Produção › Visão geral e Lançamento) e varredura para adequar outra página. |
+| [revisar-docs](../.claude/skills/revisar-docs/SKILL.md) | Auditoria e limpeza da documentação (`npm run auditar:docs`): dono único por assunto, sem duplicata nem link quebrado. |
 | [BD_Dashboard_Brand_Guidelines](BD_Dashboard_Brand_Guidelines.md) | Referência fornecida pelo responsável, preservada integralmente. |
 | [MARCA](MARCA.md) | Fontes e logos comerciais opcionais, fora do Git. |
 | [ARQUITETURA](ARQUITETURA.md) | Implementação atual em arquivo único. |
