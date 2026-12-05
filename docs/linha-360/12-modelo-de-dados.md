@@ -58,6 +58,8 @@ Regras:
 
 ### 17.2 Sistema de coordenadas
 
+> Atualização (2026-12-05): hoje os pontos e as áreas são guardados em % do desenho da planta.
+
 O posicionamento deverá utilizar coordenadas relativas ao mapa.
 
 Referência recomendada:
@@ -93,45 +95,10 @@ Coordenadas em pixels poderão ser utilizadas temporariamente durante a interaç
 
 ### 17.3 Versão do mapa
 
-Representa um rascunho ou uma publicação.
-
-Campos mínimos:
-
-    MapVersion
-    - id
-    - mapId
-    - versionNumber
-    - status
-    - changeDescription
-    - createdAt
-    - createdBy
-    - submittedAt
-    - submittedBy
-    - reviewedAt
-    - reviewedBy
-    - publishedAt
-    - publishedBy
-    - sourceVersionId
-    - validationStatus
-
-Estados recomendados:
-
-- Draft;
-- InReview;
-- Rejected;
-- Approved;
-- Published;
-- Archived.
-
-Regras:
-
-- A edição deverá ocorrer sobre uma versão;
-- A versão publicada não deverá ser alterada diretamente;
-- Alterações deverão gerar um novo rascunho;
-- Uma restauração deverá criar uma nova versão;
-- O histórico anterior não deverá ser apagado.
+Atualização (2026-12-05): não existe versão de mapa (rascunho, revisão, publicação). A planta é única e a alteração grava na base pelo contrato 3. Publicar versões seria uma nova proposta.
 
 ---
+
 
 ### 17.4 Área produtiva
 
@@ -831,82 +798,18 @@ O modelo deverá garantir:
 
 ### 17.22 Índices e desempenho de consulta
 
-A equipe técnica deverá prever índices para consultas frequentes, principalmente por:
-
-- `mapId`;
-- `mapVersionId`;
-- `lineId`;
-- `mapAreaId`;
-- `equipmentId`;
-- `personId`;
-- `sourceRecordId`;
-- `recordType`;
-- `status`;
-- `shiftId`;
-- `validFrom`;
-- `validTo`;
-- `referenceDateTime`;
-- `createdAt`.
-
-As consultas espaciais deverão ser otimizadas para:
-
-- Identificar equipamentos dentro de um polígono;
-- Identificar registros dentro de uma área;
-- Localizar elementos próximos;
-- Detectar sobreposição;
-- Agrupar pontos;
-- Calcular intensidade por região.
-
-Quando a tecnologia utilizada permitir, deverão ser avaliados recursos nativos de geometria ou dados espaciais.
+Atualização (2026-12-05): não se aplica. A base é o arquivo `linha360-base.json`, sem índices nem banco espacial.
 
 ---
+
 
 ### 17.23 Retenção e histórico
 
-A retenção deverá seguir as regras corporativas aplicáveis.
-
-O modelo deverá preservar:
-
-- Versões publicadas;
-- Histórico de posicionamento;
-- Histórico das áreas;
-- Histórico de vínculos;
-- Histórico de alocações;
-- Histórico de competências;
-- Auditoria;
-- Configurações usadas em cálculos;
-- Origem das informações.
-
-A inativação de um elemento não deverá remover sua participação em análises históricas correspondentes ao período em que estava ativo.
+Atualização (2026-12-05): backup diário em `00. Backups/Linha360` com retenção opcional (`parametros.backupDias`, contrato 9). Vigências gravadas são imutáveis (contrato 2).
 
 ---
 
+
 ### 17.24 Migração inicial
 
-A implantação deverá prever a migração ou criação inicial de:
-
-- Mapa por linha;
-- Imagem de fundo;
-- Áreas existentes;
-- Equipamentos;
-- Associação entre linha e equipamento;
-- Posição inicial;
-- Pontos fixos;
-- Usuários responsáveis;
-- Perfis e permissões;
-- Metas de OEE;
-- Requisitos de competência disponíveis;
-- Identificadores dos sistemas de origem.
-
-A migração deverá produzir relatório contendo:
-
-- Registros importados;
-- Registros rejeitados;
-- Equipamentos sem linha;
-- Equipamentos duplicados;
-- Equipamentos sem identificação;
-- Áreas sem responsável;
-- Vínculos não encontrados;
-- Dados que exigem correção manual.
-
-Nenhum dado inconsistente deverá ser descartado silenciosamente.
+Atualização (2026-12-05): não se aplica. Base limpa (contrato 10): a Linha 360° começa vazia numa pasta nova, sem migração.

@@ -257,6 +257,8 @@ Equipamentos, áreas, pessoas ou registros podem ser movimentados involuntariame
 
 ### 20.8 Risco de interpretação incorreta do mapa de calor
 
+> Atualização (2026-12-05): a planta atual colore ITP e Utilização pela meta, não por escala relativa (L-02 em [ESCOPO-EQUIPAMENTOS](../ESCOPO-EQUIPAMENTOS.md)). O mapa de calor desta seção segue como proposta, não construída.
+
 #### Descrição
 
 Uma área com maior quantidade de ocorrências pode ser considerada mais crítica mesmo quando os eventos possuem baixo impacto.
@@ -281,6 +283,8 @@ Nenhum índice ponderado deverá ser apresentado sem permitir consultar os fator
 ---
 
 ### 20.9 Risco de pesos inadequados no índice de criticidade
+
+> Atualização (2026-12-05): a planta atual colore ITP e Utilização pela meta, não por escala relativa (L-02 em [ESCOPO-EQUIPAMENTOS](../ESCOPO-EQUIPAMENTOS.md)). O mapa de calor desta seção segue como proposta, não construída.
 
 #### Descrição
 
@@ -579,6 +583,8 @@ Antes da Fase 4, deverão estar definidos:
 
 ### 20.20 Decisões funcionais pendentes
 
+> Atualização (2026-12-05): parte destas decisões já foi tomada. O registro vigente é [PENDENCIAS](../../PENDENCIAS.md) e [DECISOES-HISTORICAS](../DECISOES-HISTORICAS.md).
+
 As decisões abaixo deverão ser validadas antes da implementação correspondente.
 
 #### Decisão 1 — Quantidade de mapas por linha
@@ -730,6 +736,8 @@ Definir prazos para:
 
 ### 20.21 Decisões técnicas pendentes
 
+> Atualização (2026-12-05): parte destas decisões já foi tomada. O registro vigente é [PENDENCIAS](../../PENDENCIAS.md) e [DECISOES-HISTORICAS](../DECISOES-HISTORICAS.md).
+
 A equipe técnica deverá definir:
 
 - Tecnologia de renderização do mapa;
@@ -766,37 +774,10 @@ As escolhas técnicas deverão considerar:
 
 ### 20.22 Registro das decisões
 
-Cada decisão deverá registrar:
-
-    DecisionRecord
-    - id
-    - title
-    - description
-    - category
-    - optionsConsidered
-    - selectedOption
-    - justification
-    - impact
-    - responsible
-    - approver
-    - decisionDate
-    - reviewDate
-    - status
-    - relatedRequirement
-    - relatedRisk
-
-Estados recomendados:
-
-- Pending;
-- UnderAnalysis;
-- Approved;
-- Rejected;
-- Superseded;
-- ReviewRequired.
-
-Uma decisão alterada não deverá apagar a decisão anterior.
+Retirado (2026-12-05): o registro de decisões é [PENDENCIAS](../../PENDENCIAS.md) e [DECISOES-HISTORICAS](../DECISOES-HISTORICAS.md).
 
 ---
+
 
 ### 20.23 Registro dos riscos
 
@@ -832,159 +813,9 @@ Os riscos deverão ser revisados:
 
 ---
 
-### 20.24 Critérios para início do desenvolvimento
+### 20.24 a 20.29 · Processo de projeto (retirado)
 
-O desenvolvimento deverá iniciar quando:
-
-1. O escopo da fase estiver aprovado;
-
-2. Os critérios de aceite estiverem definidos;
-
-3. As fontes oficiais estiverem identificadas;
-
-4. Os responsáveis estiverem definidos;
-
-5. Os riscos críticos possuírem plano de tratamento;
-
-6. As decisões bloqueadoras estiverem concluídas;
-
-7. O protótipo da fase estiver validado, quando aplicável;
-
-8. As permissões estiverem definidas;
-
-9. O ambiente de homologação estiver disponível;
-
-10. Os dados mínimos para teste estiverem preparados.
-
----
-
-### 20.25 Critérios para avançar entre fases
-
-Uma fase poderá avançar quando:
-
-1. Os critérios obrigatórios estiverem aprovados;
-
-2. Não existirem erros impeditivos;
-
-3. Os riscos críticos estiverem controlados;
-
-4. A qualidade dos dados estiver dentro do limite aceito;
-
-5. Os usuários-chave tiverem validado os fluxos;
-
-6. A documentação estiver atualizada;
-
-7. As integrações necessárias estiverem estáveis;
-
-8. O desempenho estiver aprovado;
-
-9. As permissões estiverem testadas;
-
-10. O responsável funcional autorizar o avanço.
-
----
-
-### 20.26 Critérios para interrupção ou revisão
-
-A implementação deverá ser interrompida ou revisada quando:
-
-- A fonte oficial não estiver definida;
-- O cadastro de equipamentos não possuir identificadores confiáveis;
-- O cálculo do indicador não estiver validado;
-- Os dados apresentarem divergência relevante;
-- A integração gerar duplicidades;
-- A solução não atingir desempenho mínimo;
-- As permissões expuserem dados indevidos;
-- O protótipo não for compreendido pelos usuários;
-- O escopo da fase mudar significativamente;
-- Um risco crítico não possuir tratamento.
-
-A interrupção deverá gerar:
-
-- Registro do motivo;
-- Impacto;
-- Responsável;
-- Plano de correção;
-- Nova previsão;
-- Critério para retomada.
-
----
-
-### 20.27 Responsáveis mínimos
-
-Deverão ser definidos, no mínimo:
-
-- Patrocinador;
-- Proprietário funcional da Linha 360°;
-- Responsável pela Operação;
-- Responsável pela Manutenção;
-- Responsável pela Qualidade;
-- Responsável pela Segurança;
-- Responsável por Pessoas e competências;
-- Responsável pelos dados de OEE;
-- Responsável pela plataforma;
-- Responsável técnico;
-- Responsável pelas integrações;
-- Responsável pela homologação;
-- Responsável pela publicação dos mapas;
-- Responsável pelo suporte.
-
-Uma mesma pessoa poderá exercer mais de uma responsabilidade, desde que isso esteja formalmente definido.
-
----
-
-### 20.28 Matriz de responsabilidade
-
-Para cada entrega, deverá ser definido:
-
-- **Responsável:** executa a atividade;
-- **Aprovador:** responde pela decisão final;
-- **Consultado:** contribui antes da decisão;
-- **Informado:** recebe a comunicação do resultado.
-
-A matriz deverá abranger:
-
-- Cadastro de equipamentos;
-- Desenho das áreas;
-- Publicação;
-- OEE;
-- Mapas de calor;
-- Competências;
-- Requisitos mínimos;
-- Permissões;
-- Integrações;
-- Relatórios;
-- Homologação;
-- Suporte;
-- Revisão dos riscos.
-
----
-
-### 20.29 Revisão periódica
-
-Após a implantação, realizar revisão periódica para verificar:
-
-- Qualidade dos mapas;
-- Equipamentos sem área;
-- Registros sem localização;
-- Dados de OEE;
-- Pesos de criticidade;
-- Uso das camadas;
-- Relatórios utilizados;
-- Competências vencidas;
-- Requisitos mínimos;
-- Perfis e permissões;
-- Integrações;
-- Desempenho;
-- Riscos;
-- Decisões que precisam ser revistas.
-
-Frequência inicial recomendada:
-
-- Semanal durante o piloto;
-- Quinzenal durante a estabilização;
-- Mensal após a estabilização;
-- Revisão extraordinária após mudança relevante no processo.
+Critérios de início, avanço e interrupção, responsáveis mínimos, matriz de responsabilidade e revisão periódica não se aplicam ao processo atual: um responsável, agentes de desenvolvimento e as regras de [AGENTS](../../AGENTS.md) e [CLAUDE](../../CLAUDE.md). O texto original está no histórico do Git.
 
 ---
 
