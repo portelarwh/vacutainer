@@ -1,4 +1,4 @@
-/* Páginas em construção e em atualização (docs/paginas-construcao.md). Iniciativas e Equipamentos saíram da construção na 1.0.0 (E6 e E11, 08/11/2026): testes/tplanner.js e testes/tequip.js
+/* Páginas em construção e em atualização (situação das páginas). Iniciativas e Equipamentos saíram da construção na 1.0.0 (E6 e E11, 08/11/2026): testes/tplanner.js e testes/tequip.js
    node testes/tconstrucao.js  → sai com código 1 se alguma checagem falhar. Prints em testes/saida/construcao/. */
 const RAIZ = require('path').resolve(__dirname, '..') + '/', fs = require('fs');
 const { chromium } = require('playwright');

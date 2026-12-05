@@ -41,7 +41,7 @@ const LER = () => {
   if (TK.g) { await o.keyboard.press('Enter'); await o.waitForTimeout(300); }
   const TK2 = await o.evaluate(() => ({ eq: F.eq })); await o.evaluate(() => { F.eq = ''; App.render(); });
   ok(TK.g && TK.foco && TK.tab === '0' && TK2.eq === TK.k && TK.antes !== TK.k, `Pareto pelo teclado: o item recebe foco (Tab) e Enter filtra o equipamento (${TK.k})`);
-  // 1.0.33 · gráficos (docs/graficos-padrao.md): "% acum." no Pareto, unidade em Ocorrências, eixo sem rótulos repetidos
+  // 1.0.33 · gráficos (docs/DESIGN_SYSTEM.md): "% acum." no Pareto, unidade em Ocorrências, eixo sem rótulos repetidos
   const gr = await o.evaluate(async () => { const r = {}; r.acum = /% acum\./.test(document.getElementById('chEq').textContent);
     const d = document.createElement('div'); d.innerHTML = vbars([{ k: 'a', label: 'a' }, { k: 'b', label: 'b' }], [{ nome: 'x', cor: '#888', v: [1, 3] }], { fmt: fmtMin });
     const tk = [...d.querySelectorAll('svg > text[text-anchor="end"]')].map(x => x.textContent); r.tk = tk.join('|'); r.rep = new Set(tk).size < tk.length;

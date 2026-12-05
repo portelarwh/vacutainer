@@ -82,7 +82,7 @@ for (const [f, t] of texto) {
   }
 }
 
-// Menção sem link (`docs/X.md` ou nome único de arquivo em texto/crase) também liga um doc ao outro.
+// Menção sem link (`docs/<nome>.md` ou nome único de arquivo em texto/crase) também liga um doc ao outro.
 const nomeBase = f => f.split('/').pop();
 const baseUnica = f => arquivos.filter(g => nomeBase(g) === nomeBase(f)).length === 1 && nomeBase(f).length >= 8;
 for (const [f, t] of texto) for (const g of arquivos) {
