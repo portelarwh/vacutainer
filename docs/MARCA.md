@@ -1,5 +1,7 @@
 # Marca: fonte e logos oficiais (fora do repositório)
 
+Estado: vigente · atualizado 2026-11-28
+
 O repositório é público. A fonte **FS Albert Pro** é comercial e as logos são marca registrada da BD: **nenhum desses arquivos entra no git
 nem é embutido no `Plataforma.html`**. Eles ficam só na pasta da rede.
 

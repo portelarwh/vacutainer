@@ -1,5 +1,7 @@
 # Bloco 3b · Execução: configurações da Produção passam a vir da Administração
 
+Estado: histórico · atualizado 2026-11-28
+
 Data: 25/11/2026. Base: [levantamento](2026-11-25-bloco3-configuracoes.md).
 
 **Autorização do responsável (25/11/2026):** aprovado o levantamento. Fica autorizada a troca **só da origem** de `timezone`, `perfMode` e `speedLossPremise` (mesmo valor, mesma fórmula). Continuam **sem autorização**: unificar tags (decisão 5) e recuperar vigência/descrição das paradas (decisão 7); entram só quando o responsável pedir.

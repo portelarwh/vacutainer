@@ -1,5 +1,7 @@
 # Revisão da auditoria técnica do Codex (28/11/2026)
 
+Estado: histórico · atualizado 2026-11-28
+
 **Origem:** [2026-11-28-auditoria-tecnica-codex.md](2026-11-28-auditoria-tecnica-codex.md), guardado sem alteração.
 **Commit auditado:** `13eaa6e1b96bab27e3e82aabb45bbe96df8caf8f` (Plataforma 1.8.105).
 

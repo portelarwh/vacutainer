@@ -1,5 +1,7 @@
 # Scripts da auditoria de 26/11/2026
 
+Estado: histórico · atualizado 2026-11-28
+
 Reproduzem as varreduras do relatório `Relatórios Atualizações/2026-11-26-auditoria-agente-dev.md`. Os caminhos de saída são `/tmp/claude-0/auditoria/...` e os de entrada `/home/user/vacutainer/...`: ajuste no topo de cada arquivo.
 
 | Script | O que faz |

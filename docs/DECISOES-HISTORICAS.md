@@ -1,5 +1,7 @@
 # Histórico de decisões preservado
 
+Estado: histórico · atualizado 2026-11-28
+
 Referência anterior à consolidação de 15/11/2026. Os caminhos e comandos no corpo são históricos; consulte COMECE-AQUI.md para a estrutura atual. Item recusado não volta sem fato novo. Conteúdo preservado do commit ffc9ee8c9883f171e478f15e33c5e938a9cb57a0.
 
 # Auditorias externas · registro de decisões
