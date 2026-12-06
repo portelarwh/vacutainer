@@ -49,7 +49,7 @@ const LER = () => {
     ok(!difB.length, 'mesmo conteúdo em todos os blocos do painel' + (difB.length ? ': ' + difB.join(', ') : ` (${Object.keys(ref.blocos).length})`));
     ok(ref.sub === atual.sub, 'mesmo resumo do período');
   }
-  // 2.28 · gráficos (docs/graficos-padrao.md): unidade nos gráficos do painel cujo eixo não a traz
+  // 2.28 · gráficos (docs/DESIGN_SYSTEM.md): unidade nos gráficos do painel cujo eixo não a traz
   const un = await o.evaluate(() => { const r = {}; document.querySelectorAll('#panel .dbchart').forEach(ch => { const blk = ch.parentElement.closest('[data-dbb], .dbblk') || ch.parentElement;
     const h = (blk.querySelector('h3, h4, .dbbt') || {}).textContent || '?', ax = [...ch.querySelectorAll('svg > text[text-anchor="end"]')].map(x => x.textContent), u = blk.querySelector('.c-un');
     r[h.replace(/[▾▸]/g, '').trim()] = { u: u ? u.textContent.trim() : '', comUn: ax.length > 0 && ax.every(t => /%|kg/.test(t)) }; }); return r; });

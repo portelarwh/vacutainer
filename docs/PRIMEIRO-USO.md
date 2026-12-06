@@ -1,5 +1,7 @@
 # Primeiro uso da plataforma (pasta nova, sem dados)
 
+Estado: vigente · atualizado 2026-11-28
+
 Vale para instalar a plataforma pela primeira vez: pasta nova, nenhum cadastro, nenhuma pessoa cadastrada. Tudo é cadastrado na **Administração**; as outras páginas só leem. Fórmulas e cálculos não mudam.
 
 ## 1. Preparar

@@ -45,7 +45,7 @@ const LER = () => {
     ok(v('DESVIO REAL VS TEÓRICO') === 'R$ 92.350,83', `Desvio Real vs Teórico igual ao Desvio líquido de antes da 1.10.0 (${v('DESVIO REAL VS TEÓRICO')})`);
     for (const k of ['trend', 'comp', 'prod', 'causa', 'porComp', 'tabela', 'info']) ok(ref[k] === atual[k], `mesmo conteúdo: ${k}`);
   }
-  // 1.8.36 · gráficos (docs/graficos-padrao.md): unidade na Tendência, moeda que acompanha a escolha, eixo sem rótulos repetidos
+  // 1.8.36 · gráficos (docs/DESIGN_SYSTEM.md): unidade na Tendência, moeda que acompanha a escolha, eixo sem rótulos repetidos
   const gr = await o.evaluate(() => { const t = document.getElementById('chTrend'), u = t.querySelector('.c-un'), ax = [...t.querySelectorAll('svg > text[text-anchor="end"]')].map(x => x.textContent);
     const r = { un: u ? u.textContent.trim() : '', rep: new Set(ax).size < ax.length, met: MET.d.l };
     MOEDA_FORCAR = 'USD'; r.usd = MET.d.l + ' | ' + MET.pm.l; const h = barChart([{ label: 'a', value: 0.4 }, { label: 'b', value: 2.6 }], { unit: msim() }); MOEDA_FORCAR = null;

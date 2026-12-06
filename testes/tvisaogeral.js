@@ -1,4 +1,4 @@
-// Visão Geral da Produção (UX, docs/ux/UX_Wireframe_Visao_Geral_OEE_Vacutainer.md): os números não mudam com o layout.
+// Visão Geral da Produção (UX): os números não mudam com o layout.
 // Monta um período fixo (dados fictícios, mesmas regras do toeereal), lê todos os cartões (todos ligados, "Mais indicadores" aberto),
 // o texto dos 13 gráficos e o texto de "Meu painel" e compara com testes/bases/visaogeral-referencia.json.
 //   node testes/tvisaogeral.js --gravar   grava a referência (só antes de mudar a tela)

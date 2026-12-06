@@ -1,5 +1,7 @@
 # Plano de melhorias · Vacutainer
 
+Estado: proposta · atualizado 2026-11-28
+
 Atualizado em 16/11/2026. **Uma entrega por etapa, com os mesmos dados antes e depois.** O estado e o responsável de cada item ficam em [PENDENCIAS.md](../PENDENCIAS.md), evitando duas listas de progresso divergentes. Este documento define sequência, escopo e aceite.
 
 ## Ordem recomendada

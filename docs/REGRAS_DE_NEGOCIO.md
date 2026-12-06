@@ -1,5 +1,7 @@
 # REGRAS DE NEGÓCIO — VACUTAINER
 
+Estado: vigente · atualizado 2026-12-03
+
 ## 1. Objetivo
 Preservar a integridade dos cálculos, indicadores e regras operacionais do sistema Vacutainer.
 

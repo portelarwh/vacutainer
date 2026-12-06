@@ -1,5 +1,7 @@
 # Base limpa, carga por tabela e páginas sem cópia: desenho
 
+Estado: histórico · atualizado 2026-11-28
+
 Data: 24/11/2026 · Pedido do responsável · Aguardando aprovação · Continua o desenho [Administração central](2026-11-23-administracao-central-design.md) (o bloco 1 já entrou: PR #148 e o ajuste do PR #149).
 
 ## 1. Intenção
