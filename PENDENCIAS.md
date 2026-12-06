@@ -12,6 +12,31 @@ Atualizado em 04/12/2026. Só itens em aberto: o que está pronto e conferido sa
 - **Pendente de teste:** depende de validação no ambiente indicado.
 - **Aguardando material/decisão:** depende do responsável antes de implementar a parte técnica.
 
+## Painel de gestão (PRs, sessões e decisões)
+
+Local único para acompanhar o que está em andamento. Atualizado em 06/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
+
+**PRs abertos**
+
+| PR | Estado | CI | Próxima ação | Quem |
+|---|---|---|---|---|
+| #262 Documentação: skill revisar-docs, auditor e primeira limpeza | Pronto para revisão | Verde (7e026ed), sem conflito | Conferir se o Codex não abre achado novo e mesclar | Responsável |
+| #261 CELULAR: Linha.html gerado para teste por QR | Rascunho | Verde (6f1bc7e) | Testar por QR no celular e decidir o merge | Responsável |
+
+**Sessões com ação pendente**
+
+| Sessão | O que falta |
+|---|---|
+| Scrap gel lançamento e registro | Pronta para revisão; sem PR aberto. Abrir a sessão e decidir |
+| Travamento ao trocar de aba (plataforma 3.2.27) | Arquivar histórico por ano só com autorização explícita |
+| Plataforma atual avaliação | Motivos de parada, SCRAP e login por crachá (desenho da tela do operador pronto) |
+| Vibe coding toolkit setup | Gerar o PDF de um formulário real da Linha 360° e informar o tamanho |
+
+**Decisões que esperam o responsável**
+
+- Auditoria (revisão 08afedb, [parecer](docs/auditoria/CONTRAPARTE_CLAUDE.md)): VAC-03 (perda de gravação sem trava compartilhada) como P0 condicional; só se confirma em duas estações na SMB da fábrica. VAC-06 e VAC-07 propostos para P3.
+- Releituras ao abrir Equipamentos e ao voltar o foco: abrir Equipamentos num dia novo grava a base (CTRP-01). Corrigir exige autorização, pois mexe em persistência.
+
 ## Correções e próximos passos
 
 Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da Linha do tempo ficam como estão: tag de máquina não muda o estado da linha, e o registro do operador vale mais que o "sem caixas" do MES), E9 (a importação continua manual, como hoje), CEL-02 (leitura automática da foto do quadro: não será possível) e LANC-02 (a lista de problemas de QN será construída manualmente pelo responsável). Concluídos sem nada a fazer e retirados em 21/11/2026: KKBC-02, PAR-BUSCA, NOV-01, HEX-01, TUR-06, PAR-CAT, SRV-DIA, EQ-ORD, REL-01 (só o gel nos relatórios da Produção e o "Enviar relatório" na janela do dia, Produção 2.6.15; o resumo executivo segue na linha REL-01 / REL-02, parcial), GEL-07 (registro em Administração › Novidades e no Git).
