@@ -20,7 +20,6 @@ Local único para acompanhar o que está em andamento. Atualizado em 06/12/2026.
 
 | PR | Estado | CI | Próxima ação | Quem |
 |---|---|---|---|---|
-| #262 Documentação: skill revisar-docs, auditor e primeira limpeza | Pronto para revisão | Verde (7e026ed), sem conflito | Conferir se o Codex não abre achado novo e mesclar | Responsável |
 | #261 CELULAR: Linha.html gerado para teste por QR | Rascunho | Verde (6f1bc7e) | Testar por QR no celular e decidir o merge | Responsável |
 
 **Sessões com ação pendente**
