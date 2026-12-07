@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Enviar para a plataforma e "Não estou na lista" (Linha 0.13, Operação 1.2, Manutenção 0.4 · plataforma 3.2.40, 07/12/2026)
+
+- **Celular:** menu › **Enviar para a plataforma**. Lista o que ainda não foi enviado: turnos fechados (Operação) e atendimentos completos (Manutenção). Turno aberto e atendimento incompleto não vão. Dá para tirar item. **Gerar QR** mostra um QR só (partes de 450 caracteres, as mesmas `MT1:id:k/n:`) e **Compartilhar arquivo** leva o mesmo conteúdo (`linha-para-plataforma-<dia>.json`). Pacote `linha-plataforma`: `mt` com cada turno no formato `meu-turno` e `mm` com cada atendimento no formato `manutencao`.
+- **A plataforma leu tudo:** só depois disso os itens ficam marcados como enviados (`enviadoEm` no turno, `enviado` no atendimento). **Reenviar (7 dias)** manda de novo.
+- **Plataforma:** Importações › **07 Importação via celular** lê o QR (webcam) ou o arquivo e põe cada item na caixa de entrada (`vacCelCaixa`, no navegador; não grava base). **Gravar na Produção** abre o Lançamento com os turnos da caixa (um clique grava todos, com a mesma regra do Importar do celular). **Gravar em Equipamentos** cria a OS de cada atendimento. Cada item fica Gravado, com quem e quando.
+- **A mesma pessoa nos dois módulos** (ex.: o técnico que lança o turno nas férias): o QR leva os dois. Na Operação e na Manutenção, **Não estou na lista…** mostra todos os usuários do cadastro (`todos`, só ID, nome e turno) e grava o ID de quem escolheu. Sem essa lista, o nome é digitado e fica sem ID.
+- Parada de tipo que no cadastro não permite duração manual fica **Com problema** na gravação (o celular lança só a duração).
+- Teste: [testes/plataforma/imp-celular.cjs](../testes/plataforma/imp-celular.cjs).
+
 ## Hora a hora, paradas, meta e WhatsApp (Operação 1.1 · plataforma 3.2.39, 07/12/2026)
 
 - **Hora a hora (Opção A, escolha do responsável):** lista compacta, uma linha por hora (hora, plano, produzido, acumulado, ⏱). Digite e aperte **Próx.** (Enter): grava e vai para a próxima hora vazia, sem fechar o teclado. Tocar em outra hora também grava. A parada fica para depois, no ⏱ da linha, que passa a mostrar os minutos.

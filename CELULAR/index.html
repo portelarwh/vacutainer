@@ -29,6 +29,7 @@ main{padding:14px 16px;display:grid;gap:14px;max-width:640px;margin:0 auto}
 .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);font-weight:700;display:flex;align-items:center;gap:8px}
 .card h2 .sp{flex:1}
 label.f{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
+.lk{border:0;background:none;padding:2px 0;font:inherit;font-weight:700;color:var(--ac);text-align:left;justify-self:start}
 .in,select.in,textarea.in{width:100%;min-height:48px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);padding:10px 12px;font-size:17px;color:var(--ink);outline:none}
 .in:focus{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 30%,transparent)}
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.g2>*,.g3>*{min-width:0}input[type=date].in{min-width:0;-webkit-appearance:none;appearance:none}html,body{overflow-x:hidden}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -2416,7 +2417,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
-const VERSAO='1.1';
+const VERSAO='1.2';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2436,6 +2437,10 @@ const cat=c=>CFG.cats.find(x=>x.c===c);
 /* 0.4 · app gerado pela Administração da plataforma: CFG.motivosCod / CFG.maqsCod dão o código de cada nome (tipo de parada e
    equipamento do cadastro) e CFG.pessoas a lista de pessoas (só ID e nome). Cada apontamento guarda o código ao lado do nome. */
 const codMot=n=>(CFG.motivosCod||{})[n]||'',codMaq=n=>(CFG.maqsCod||{})[n]||'',pessoas=()=>Array.isArray(CFG.pessoas)?CFG.pessoas:[];
+/* 1.2 · "Não estou na lista" (07/12/2026): quem não é da produção (ex.: o técnico que lança o turno nas férias) escolhe na lista de todos do
+   cadastro (CFG.todos, com o ID); sem essa lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
+const todosP=()=>Array.isArray(CFG.todos)&&CFG.todos.length?CFG.todos:[],acharP=id=>pessoas().find(y=>String(y.id)===String(id))||todosP().find(y=>String(y.id)===String(id));
+let OPLISTA='';   /* '' = lista da produção · 'todos' = todos do cadastro · 'txt' = digitar o nome */
 const turnoDe=c=>CFG.turnos.find(t=>t.c===c);
 
 /* intervalos do turno: hora cheia; sobra final de até `junta` min vai para o intervalo anterior (como a plataforma) */
@@ -2530,7 +2535,9 @@ function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div cla
  return topo('Meu turno',`${(turnoDe(T.turno)||{}).n} · ${br(T.data)}`,'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  <div class="card"><h2>Turno</h2><div style="display:grid;gap:10px">
   <div class="chips" role="radiogroup" aria-label="Turno">${CFG.turnos.map(t=>`<button class="chip${T.turno===t.c?' on':''}" data-tc="${t.c}">${esc(t.n)}</button>`).join('')}</div>
-  ${pessoas().length?`<label class="f">Operador<select class="in" id="op"><option value="">— escolha seu nome —</option>${pessoas().map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(T.operadorId||'')?' selected':''}>${esc(x.n)}${x.t?' · '+esc(x.t):''}</option>`).join('')}</select></label>`:`<label class="f">Operador<input class="in" id="op" value="${esc(T.operador)}" placeholder="Seu nome" autocomplete="name"></label>`}
+  ${(()=>{const fora=T.operadorId&&!pessoas().some(y=>String(y.id)===String(T.operadorId)),modo=OPLISTA||(fora&&todosP().length?'todos':!T.operadorId&&T.operador&&pessoas().length?'txt':''),L=modo==='todos'?todosP():pessoas();
+   return L.length&&modo!=='txt'?`<label class="f">Operador<select class="in" id="op"><option value="">— escolha seu nome —</option>${L.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(T.operadorId||'')?' selected':''}>${esc(x.n)}${x.t?' · '+esc(x.t):''}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da produção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`
+   :`<label class="f">Operador<input class="in" id="op" value="${esc(T.operador)}" placeholder="Seu nome" autocomplete="name">${pessoas().length?'<button type="button" class="lk" id="opvolta">‹ escolher da lista</button>':''}</label>`})()}
   <label class="f">Catálogo<select class="in" id="cat">${CFG.cats.map(x=>`<option value="${esc(x.c)}"${x.c===T.cat?' selected':''}>${esc(x.c+' · '+x.n)}</option>`).join('')}</select></label>
   <div class="g2"><label class="f">Lote<input class="in" id="lote" inputmode="numeric" value="${esc(T.lote)}" placeholder="Ex.: 6275187"${ordensDia(T.data).length?' list="lotesDia"':''}></label>${ordensDia(T.data).length?`<datalist id="lotesDia">${ordensDia(T.data).map(o=>`<option value="${esc(o.lote)}">OP ${esc(o.ordem)} · catálogo ${esc(o.catalogo)}</option>`).join('')}</datalist>`:''}<label class="f">Ordem (OP)<input class="in" id="opn" inputmode="numeric" value="${esc(T.op)}" placeholder="opcional"></label></div>
   <div class="small muted">Meta ${nf(c.meta)} ${CFG.unidade}/h${c.gel?` · gel ${nf(c.gel,3)} g/tubo`:''}</div></div></div>
@@ -2569,7 +2576,9 @@ function cartaoDia(T){const D=diaDe(T),pc=v=>v==null?'—':nf(v*100,1)+'%';
   <div class="small"><b>OEE do dia:</b> ${D.oee==null?'— <span class="muted">(falta '+esc(D.faltam.join(', '))+')</span>':pc(D.oee)}${D.meta!=null?' · meta '+pc(D.meta):''}</div></div></div>`}
 function ligTurno(){const T=atual();comum();if(!T)return;const sv=()=>{salvarT()},rr=()=>{salvarT();const y=scrollY;render();scrollTo(0,y)};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&&!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(turnoDe(T.turno));T.slots=intervalos(turnoDe(T.turno)).map(s=>({...s,real:null,par:[]}));rr()});
- if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const x=pessoas().find(y=>String(y.id)===e.target.value);T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LS.set('operador',T.operador);LS.set('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;LS.set('operador',T.operador);sv()};$('#lote').oninput=e=>{T.lote=e.target.value.trim();const o=ordensDia(T.data).find(x=>x.lote===T.lote);if(o&&o.ordem&&!T.op){T.op=o.ordem;const n=$('#opn');if(n)n.value=o.ordem}sv()};$('#opn').oninput=e=>{T.op=e.target.value.trim();sv()};
+ if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LS.set('operadorId','')}rr();if(OPLISTA==='txt')setTimeout(()=>{const i=$('#op');if(i)i.focus()},0);return}
+  const x=acharP(v);T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LS.set('operador',T.operador);LS.set('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LS.set('operador',T.operador);LS.set('operadorId','');sv()};
+ const opv=$('#opvolta');if(opv)opv.onclick=()=>{OPLISTA='';T.operador='';T.operadorId='';rr()};$('#lote').oninput=e=>{T.lote=e.target.value.trim();const o=ordensDia(T.data).find(x=>x.lote===T.lote);if(o&&o.ordem&&!T.op){T.op=o.ordem;const n=$('#opn');if(n)n.value=o.ordem}sv()};$('#opn').oninput=e=>{T.op=e.target.value.trim();sv()};
  $('#cat').onchange=e=>{T.cat=e.target.value;T.catSnap=fotoCat(cat(T.cat));rr()};
  const fixa=(k,o)=>{const a={...(T.ant[k]||{}),...o},c0=a.cat||T.cat;a.cat=c0;a.snap=a.snap&&a.snap.c===c0?a.snap:fotoCat(cat(c0));a.t=a.t||turnoSnap(turnoDe(k));T.ant[k]=a};
  $$('[data-ant]').forEach(i=>i.onchange=()=>{const k=i.dataset.ant,v=i.value.trim().replace(',','.');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Math.max(0,+v)});rr()});

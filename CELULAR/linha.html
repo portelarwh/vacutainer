@@ -65,6 +65,9 @@ h1{margin:0;font-size:24px;font-weight:800}
 .bt{min-height:52px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .bt:disabled{opacity:.45}
 .qrbox{display:grid;gap:10px;justify-items:center}
+.envh{margin:8px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.envi{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;padding:12px 14px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px}
+.envi input{width:22px;height:22px;accent-color:var(--ac)}.envi small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.envi:has(input:disabled){opacity:.55}
 .qr{width:100%;max-width:420px;background:#fff;border-radius:12px;padding:8px}
 .qr svg{display:block;width:100%;height:auto}
 /* 0.11 · visor da câmera quadrado, como num app de QR: o vídeo preenche o quadro (cover) e a mira marca os cantos */
@@ -83,7 +86,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.12',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.13',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -259,7 +262,7 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
   el.innerHTML=`<header><h1>Transmissão</h1><p class="sub">De um celular para outro pelo QR, sem internet</p></header>
    <button class="mod op" id="txEnv"><i>⇪</i><div><b>Transmitir dados</b><span>Mostrar no QR os turnos e atendimentos (último dia ou última semana) ou o cadastro da linha</span></div></button>
    <button class="mod man" id="txRec"><i>⇩</i><div><b>Receber dados</b><span>Ler o QR do colega ou abrir o arquivo .json. Não duplica: o que já existe fica</span></div></button>
-   <div class="aviso" style="border-color:var(--ac)">Um celular em <b>Transmitir</b>, o outro em <b>Receber</b>. Depois inverta para mandar no outro sentido. Para a plataforma, use "Enviar para a plataforma" em cada turno ou atendimento.</div>
+   <div class="aviso" style="border-color:var(--ac)">Um celular em <b>Transmitir</b>, o outro em <b>Receber</b>. Depois inverta para mandar no outro sentido. Para a plataforma, use "Enviar para a plataforma" no menu.</div>
    <button class="bt" id="volta">Voltar</button>`;
   document.getElementById('txEnv').onclick=transmitir;document.getElementById('txRec').onclick=()=>receber('tx');document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  async function transmitir(){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),cad=TXS.o==='cad';
@@ -282,16 +285,74 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
   if(vazio)return;
   const nome=cad?'cadastro-linha.json':`dados-linha-${pac.de}-a-${pac.ate}.json`;
   document.getElementById('txArq').onclick=async()=>{const m=await compartilhar(pac,nome);const s=document.getElementById('txst');if(s&&m)s.textContent=m};
-  let P;try{P=await partesQR(pac);if(gen!==TXS.gen)return;qrLib()}catch(x){const k=document.getElementById('qrk');if(k)k.textContent='Não consegui montar o QR ('+(x.message||x)+'). Use o arquivo.';return}
+  girarQR(pac,gen)}
+ /* o QR em partes, uma de cada vez (#qr, #qrk, #qra/#qrp/#qrn); tam menor = QR menos denso (a webcam do computador lê melhor) */
+ async function girarQR(pac,gen,tam=600,ms=1400){let P;try{P=await partesQR(pac,tam);if(gen!==TXS.gen)return;qrLib()}catch(x){const k=document.getElementById('qrk');if(k)k.textContent='Não consegui montar o QR ('+(x.message||x)+'). Use o arquivo.';return}
   let k=0;const mostra=()=>{const q=document.getElementById('qr');if(!q){pararTx();return}q.innerHTML=qrSvg(P[k]);document.getElementById('qrk').textContent=P.length>1?`Parte ${k+1} de ${P.length}`:'Parte única'};
-  const passo=d=>{k=(k+d+P.length)%P.length;mostra()},liga=()=>{TXS.auto=setInterval(()=>passo(1),1400)};mostra();
+  const passo=d=>{k=(k+d+P.length)%P.length;mostra()},liga=()=>{TXS.auto=setInterval(()=>passo(1),ms)};mostra();
   const bp=document.getElementById('qrp');if(P.length>1)liga();else{bp.disabled=true;document.getElementById('qra').disabled=true;document.getElementById('qrn').disabled=true}
   document.getElementById('qra').onclick=()=>passo(-1);document.getElementById('qrn').onclick=()=>passo(1);
   bp.onclick=()=>{if(TXS.auto){clearInterval(TXS.auto);TXS.auto=null;bp.textContent='Continuar'}else{liga();bp.textContent='Pausar'}}}
+ /* 0.13 · Enviar para a plataforma (07/12/2026, pedido do responsável): um QR só com o que este celular ainda não mandou, da Operação e da
+    Manutenção (as duas, se a mesma pessoa lançou o turno e o atendimento, por exemplo nas férias). Na plataforma: Importações › 07 Importação
+    via celular. Cada turno e atendimento vai no mesmo formato do envio do próprio módulo (pacote 'meu-turno' e 'manutencao', com os códigos
+    do cadastro). Só marca como enviado quando a pessoa confirma que a plataforma leu tudo. Turno aberto não vai. */
+ const ENVP={todos:false,fora:new Set()};
+ window.VAC_LINHA_ENV={partesQR};   /* o teste confere que o QR leva o mesmo pacote do arquivo */
+ const pacMT=(T,C)=>{const cM=n=>(C.motivosCod||{})[n]||'',cQ=n=>(C.maqsCod||{})[n]||'',S=Array.isArray(T.slots)?T.slots:[],g=T.gel||{};
+  return{a:'meu-turno',v:1,id:T.id,d:T.data,t:T.turno,c:T.cat,l:T.lote||'',o:T.op||'',op:T.operador||'',opId:T.operadorId||'',u:C.unidade||'mil',
+   s:S.map(s=>[s.de,s.ate,s.real==null?null:+s.real]),p:S.flatMap(s=>(s.par||[]).map(x=>[s.de,+x.min||0,x.motc||cM(x.mot),x.mot||'',x.maqc||cQ(x.maq),x.maq||'',x.obs||''])),
+   sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).map(([m,v])=>[cQ(m),m,+v]),
+   g:{a:g.aplicadoKg??null,i:g.itens||{}},n:T.obs||'',f:!!T.fechado,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev||null}};
+ const pacMM=(a,C)=>{const m=(C.maqs||[]).find(x=>x.c===a.eq)||{},f=(C.modos||[]).find(x=>x.c===a.mf)||{};
+  return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,ini:a.ini,fim:a.fim||'',dur:a.ini&&a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null,
+   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(s=>s.trim()).filter(Boolean),sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev??null}};
+ const envIncompleto=a=>!a.eq||!a.ini;
+ function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
+  return{mt:T.filter(t=>t&&t.id&&t.fechado&&(todos?t.data>=lim:!t.enviadoEm)),mm:A.filter(a=>a&&a.id&&(todos?diaAt(a)>=lim:!a.enviado)),abertos:T.filter(t=>t&&t.id&&!t.fechado).length}}
+ const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&&!ENVP.fora.has('mm:'+a.id))});
+ function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
+  const nomeT=t=>((Cm.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno||'',nomeQ=a=>((Cq.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||'sem equipamento';
+  const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
+  el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
+   <div class="seg" role="group" aria-label="O que enviar"><button data-ev="novos" class="${ENVP.todos?'':'on'}">Ainda não enviados</button><button data-ev="todos" class="${ENVP.todos?'on':''}">Reenviar (7 dias)</button></div>
+   ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
+   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'incompleto: termine na Manutenção':esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
+   ${I.mt.length+I.mm.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
+   ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
+   ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s) e ${S.mm.length} atendimento(s)</span></div></button>`:''}
+   <button class="bt" id="volta">Voltar</button>`;
+  el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ENVP.todos=b.dataset.ev==='todos';ENVP.fora.clear();enviar()});
+  el.querySelectorAll('[data-env]').forEach(c=>c.onchange=()=>{const k=c.dataset.env;if(c.checked)ENVP.fora.delete(k);else ENVP.fora.add(k);const y=scrollY;enviar();scrollTo(0,y)});
+  const g=document.getElementById('envQR');if(g)g.onclick=()=>enviarQR(S);
+  document.getElementById('volta').onclick=menu;scrollTo(0,0)}
+ function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
+  const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
+   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>pacMM(a,Cq))};
+  el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
+   <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s) e <b>${pac.mm.length}</b> atendimento(s)</div>
+   <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
+    <div class="g3"><button class="bt" id="qra" aria-label="Parte anterior">‹</button><button class="bt" id="qrp">Pausar</button><button class="bt" id="qrn" aria-label="Próxima parte">›</button></div></div>
+   <button class="bt" id="txArq">Compartilhar arquivo (.json)</button>
+   <p class="sub" id="txst" role="status">O arquivo leva o mesmo conteúdo do QR: abra na mesma tela da plataforma (Abrir arquivo).</p>
+   <button class="mod op" id="envOk"><i>✓</i><div><b>A plataforma leu tudo</b><span>Marca estes itens como enviados neste celular</span></div></button>
+   <button class="bt" id="volta">Voltar</button>`;
+  document.getElementById('txArq').onclick=async()=>{const m=await compartilhar(pac,`linha-para-plataforma-${hojeISO()}.json`);const s=document.getElementById('txst');if(s&&m)s.textContent=m};
+  document.getElementById('envOk').onclick=()=>{if(!confirm(`A plataforma leu tudo? ${pac.mt.length+pac.mm.length} item(ns) ficam marcados como enviados.`))return;
+   try{envMarcar(S)}catch(x){const s=document.getElementById('txst');if(s)s.textContent='Não consegui marcar (memória cheia?). Nada mudou.';return}ENVP.fora.clear();ENVP.todos=false;enviado(pac)};
+  document.getElementById('volta').onclick=enviar;scrollTo(0,0);girarQR(pac,gen,450,1600)}
+ function envMarcar(S){const agora=new Date().toISOString(),T=lerLS('mt.turnos',[]),A=lerLS('mm.atend',[]),it=new Set(S.mt.map(t=>t.id)),ia=new Set(S.mm.map(a=>a.id));
+  if(it.size&&Array.isArray(T)){T.forEach(t=>{if(t&&it.has(t.id))t.enviadoEm=agora});localStorage.setItem('mt.turnos',JSON.stringify(T))}
+  if(ia.size&&Array.isArray(A)){A.forEach(a=>{if(a&&ia.has(a.id))a.enviado=true});localStorage.setItem('mm.atend',JSON.stringify(A))}}
+ function enviado(pac){pararTx();const el=document.getElementById('vl');
+  el.innerHTML=`<header><h1>Enviado</h1><p class="sub">${pac.mt.length} turno(s) e ${pac.mm.length} atendimento(s) marcados como enviados</p></header>
+   <div class="aviso" style="border-color:var(--ac)" id="envfim">Pronto. Na plataforma, grave cada parte na página dona: Produção (turnos) e Equipamentos (atendimentos).</div>
+   <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
+  document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function feitoDados(r,o){const el=document.getElementById('vl'),org=o.origem||{};
   el.innerHTML=`<header><h1>Dados recebidos</h1><p class="sub">${org.n?'De '+esc(org.n)+' · ':''}${esc(br(o.de))} a ${esc(br(o.ate))}</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="txok">Turnos: <b>${r.tn}</b> novo(s), ${r.ta} atualizado(s), ${r.tj} já estava(m) aqui.<br>Atendimentos: <b>${r.an}</b> novo(s), ${r.aa} atualizado(s), ${r.aj} já estava(m) aqui.</div>
-   <p class="sub">Veja em Operação › Histórico e na lista da Manutenção. Para a plataforma: "Enviar para a plataforma" em cada turno ou atendimento.</p>
+   <p class="sub">Veja em Operação › Histórico e na lista da Manutenção. Para a plataforma: "Enviar para a plataforma" no menu.</p>
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  /* 0.3 · pacote do dia (APP-CEL fase 3, parte 2): só consulta; ausente aparece como "—", nunca como zero */
@@ -319,12 +380,13 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
    ${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span>Lançar meu turno, histórico e gel na ordem</span></div></button>':''}
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span>Atendimento corretivo e envio para a plataforma</span></div></button>':''}
    ${lerDia()?`<button class="mod" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano e meta, ordens e lotes, ações abertas e o resumo de ontem</span></div></button>`:''}
-   ${ok?`<button class="mod" id="tx"><i style="background:#2f9e6e">⇄</i><div><b>Transmissão</b><span>Transmitir ou receber dados de um colega pelo QR (último dia ou última semana)</span></div></button>
+   ${ok?`<button class="mod" id="envp"><i style="background:var(--ac)">⇪</i><div><b>Enviar para a plataforma</b><span>${(()=>{const I=envItens(false),n=I.mt.length+I.mm.filter(a=>!envIncompleto(a)).length;return n?`${n} novo(s) · `:''})()}turnos e atendimentos ainda não enviados, num QR só</span></div></button>
+   <button class="mod" id="tx"><i style="background:#2f9e6e">⇄</i><div><b>Transmissão</b><span>Transmitir ou receber dados de um colega pelo QR (último dia ou última semana)</span></div></button>
    <button class="mod" id="atu"><i style="background:var(--mut)">⟳</i><div><b>Atualizar cadastro ou dia</b><span>Pelo QR da plataforma ou pelo arquivo, sem reenviar o app</span></div></button>
    <label class="lembra"><input type="checkbox" id="lem"${lem?' checked':''}> Abrir direto no último módulo usado</label>`:''}
    <p class="rod">Linha no celular ${VERSAO}${meta.geradoEm?` · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}`:''} · os dados ficam neste celular</p>`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ls.set(K,b.dataset.m);abrir(b.dataset.m)});
-  const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
+  const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const ep=document.getElementById('envp');if(ep)ep.onclick=()=>{ENVP.todos=false;ENVP.fora.clear();enviar()};const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
  const ult=ls.get(K);
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
