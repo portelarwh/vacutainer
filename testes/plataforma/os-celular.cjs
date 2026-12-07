@@ -50,6 +50,25 @@ const ok = t => console.log('ok ' + t);
     assert.match(await f.locator('.sec2', { hasText: 'Apontamentos' }).innerText(), /Troca da mola[\s\S]*2 fotos/, 'detalhe da OS lembra que há fotos no PDF');
     ok('B1: o detalhe da OS mostra o apontamento do celular e "2 fotos (no PDF)"');
 
+    // ---------- B2 · Equipamentos envia as OS abertas ----------
+    await f.evaluate(() => { App.osSel = null; render(); }); await f.waitForSelector('#osEnvCel');
+    const pk = await f.evaluate(() => JSON.parse(JSON.stringify(EqEnv.pacote())));
+    assert.equal(pk.a, 'linha-os'); assert.equal(pk.v, 1); assert.ok(pk.id && pk.geradoEm);
+    const abertas = await f.evaluate(() => Store.data.os.filter(o => OS_ABERTA.includes(o.status)).map(o => o.id).sort());
+    assert.deepEqual(pk.os.map(o => o.id).sort(), abertas, 'só as OS abertas (aberta, programada, em execução)');
+    assert.ok(!pk.os.some(o => o.id === 'OS-T-0070'), 'OS concluída não vai');
+    const o91 = pk.os.find(o => o.id === 'OS-T-0091'); assert.equal(o91.eq, 'EQ03'); assert.equal(o91.sint, 'Trocar mola do batente'); assert.equal(o91.status, 'aberta'); assert.equal(o91.resp, await f.evaluate(() => nomeOS(Store.data.os.find(o => o.id === 'OS-T-0091'))), 'responsável pelo nome atual do cadastro');
+    ok('B2: pacote linha-os v1 traz só as OS abertas, com id, equipamento, descrição, status e responsável');
+    await f.click('#osEnvCel'); await f.waitForSelector('#cqQr svg'); assert.match(await f.locator('#cqSt, .mod-bg').first().innerText(), /./);
+    const partes = await f.evaluate(() => EqEnv.partes(EqEnv.pacote()).then(p => p));
+    assert.match(partes[0], /^MT1:[a-z0-9]+:1\/\d+:Z/, 'partes no mesmo formato do cadastro (MT1, deflate-raw)');
+    const zlib = require('zlib'), junta = partes.map(x => x.split(':').slice(3).join(':')).join(''); const dec = JSON.parse(zlib.inflateRawSync(Buffer.from(junta.slice(1), 'base64')).toString());
+    assert.equal(dec.a, 'linha-os'); assert.equal(dec.os.length, abertas.length, 'o QR leva o mesmo conteúdo do arquivo');
+    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#cqArq')]); assert.equal(dl.suggestedFilename(), 'os-linha.json');
+    const arq = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); assert.equal(arq.a, 'linha-os'); assert.equal(arq.os.length, abertas.length);
+    ok('B2: botão "Enviar OS ao celular" abre o QR em partes e o arquivo os-linha.json com o mesmo conteúdo');
+    await f.click('.mod-bg [data-ok]');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     console.log('os-celular: ok');
   } catch (e) { console.error('FALHA os-celular:', e.message); process.exitCode = 1; }

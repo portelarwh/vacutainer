@@ -36976,7 +36976,7 @@ function viewOS(){const D=Store.data,q=norm(App.f.q2||'');let L=D.os.slice();
  const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
  const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
  return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
-  <select id="fEq"><option value="">Equipamento: todos</option>${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
+  <select id="fEq"><option value="">Equipamento: todos</option>${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osEnvCel" title="Manda ao celular a lista das OS abertas (QR ou arquivo): o app avisa quando já existe OS aberta no equipamento">Enviar OS ao celular</button><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
  <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
@@ -37024,6 +37024,31 @@ function formOS(o0,p={}){const ed=!!o0,o=o0||{equipamento:p.equipamento||App.eq|
    arquivo .mm.json). Vira uma OS corretiva com origem 'celular' (ref = id do atendimento: importar de novo não duplica). Detalhe e
    apontamento com sintoma, causa, ação, peças, início/fim e se parou a linha; os dados do celular ficam também em origem.dados. Técnico
    com o ID do cadastro. Situação: concluído → OS concluída; pendente → OS aberta. */
+/* 3.2.42 · MAN-FOTOS-B: Equipamentos manda ao celular a lista das OS abertas (pacote 'linha-os'), em QR por partes (mesmo formato do cadastro,
+   MT1 deflate-raw) ou arquivo. No celular ela alimenta o aviso "Já existe OS aberta" e o vínculo do atendimento com o osId. Só leitura da base:
+   nada é gravado aqui. */
+const EqEnv={
+ pacote(){const L=Store.data.os.filter(o=>OS_ABERTA.includes(o.status)).sort((a,b)=>String(a.programadaPara||'9').localeCompare(String(b.programadaPara||'9'))).slice(0,150)
+   .map(o=>({id:o.id,eq:String(o.equipamento),sint:String(o.titulo||'').slice(0,80),status:o.status,ab:String(o.criadaEm||'').slice(0,10),resp:nomeOS(o)||''}));
+  return{a:'linha-os',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),os:L}},
+ async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
+  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
+  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
+  const N=Math.max(1,Math.ceil(b64.length/tam));return Array.from({length:N},(_,k)=>`MT1:${obj.id}:${k+1}/${N}:`+b64.slice(k*tam,(k+1)*tam))},
+ /* o mesmo qrcode-generator (MIT) que vai no app, lido do modelo do Meu Turno (uma cópia só) */
+ qrSvg(txt){if(!window.qrcode){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('meu-turno'):null,i=t?t.indexOf('/* qrcode-generator'):-1,j=i>=0?t.indexOf('</'+'script>',i):-1;
+   if(j<0)throw new Error('Gerador de QR não encontrado nesta plataforma.');(0,eval)(t.slice(i,j));if(!window.qrcode)throw new Error('Gerador de QR não carregou.')}
+  const q=window.qrcode(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})},
+ async abrir(){const P=this.pacote();if(!P.os.length){toast('Não há OS aberta para enviar',1);return}let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+  let k=0,tm=0;janela({titulo:'Enviar OS abertas ao celular',ok:'Fechar',acao:()=>{},corpo:`<p class="small muted">No celular: abra o <b>Linha.html</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. Depois, no atendimento da Manutenção, o app avisa quando já existe OS aberta no equipamento.</p>
+   <div id="cqQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="cqSt" style="text-align:center"></p>
+   <div class="row" style="justify-content:center"><button class="b" id="cqPausa">Pausar</button><button class="b" id="cqArq">Baixar arquivo (.json)</button></div>
+   <p class="small muted">${P.os.length} OS aberta(s) · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha.html › Atualizar cadastro ou dia › Abrir arquivo.</p>`,
+   aoAbrir:bg=>{const box=$('#cqQr',bg),st=$('#cqSt',bg),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()};mostra();if(svgs.length>1)tm=setInterval(passo,900);
+    $('#cqPausa',bg).onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
+    $('#cqArq',bg).onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='os-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+    const obs=new MutationObserver(()=>{if(!document.body.contains(bg)){if(tm)clearInterval(tm);obs.disconnect()}});obs.observe(document.body,{childList:true})}})}
+};
 const EqImp={
  plano(P){if(!P||P.a!=='manutencao')throw new Error('Este QR/arquivo não é um atendimento do app Manutenção.');const av=[],e=eqs().find(x=>String(x.codigo)===String(P.eq));
   if(!e)av.push(`O equipamento ${P.eq||'—'} não está no cadastro desta página.`);const ref='celular:'+P.id,apId=String(P.apId||P.id),
@@ -37101,7 +37126,7 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
     a lista (que rola sozinha no celular) volta para a mesma posição em vez de ir para o topo */
  $$('[data-eq]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eq;$$('.eqi.on').forEach(o=>o.classList.remove('on'));x.classList.add('on');const fi=$('.ficha');if(fi)fi.classList.add('trocando');
   const l=$('.card.lista'),st=l?l.scrollTop:0;clearTimeout(App.eqT);requestAnimationFrame(()=>{App.eqT=setTimeout(()=>{render();const l2=$('.card.lista');if(l2)l2.scrollTop=st;eqMostraFicha()},0)})});const q=$('#eqQ');if(q)q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#eqQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};
- const b1=$('#eqOS');if(b1)b1.onclick=()=>formOS(null);const b2=$('#eqAn');if(b2)b2.onclick=()=>formAnom();const b3=$('#eqTag');if(b3)b3.onclick=()=>formTag();const b4=$('#tagNova');if(b4)b4.onclick=()=>formTag();const b5=$('#padNovo');if(b5)b5.onclick=()=>formPad();const b6=$('#osNova');if(b6)b6.onclick=()=>formOS(null);const b7=$('#osImpCel');if(b7)b7.onclick=()=>EqImp.abrir();   /* 1.0.22 · MAN-01 */
+ const b1=$('#eqOS');if(b1)b1.onclick=()=>formOS(null);const b2=$('#eqAn');if(b2)b2.onclick=()=>formAnom();const b3=$('#eqTag');if(b3)b3.onclick=()=>formTag();const b4=$('#tagNova');if(b4)b4.onclick=()=>formTag();const b5=$('#padNovo');if(b5)b5.onclick=()=>formPad();const b6=$('#osNova');if(b6)b6.onclick=()=>formOS(null);const b7=$('#osImpCel');if(b7)b7.onclick=()=>EqImp.abrir();const b8=$('#osEnvCel');if(b8)b8.onclick=()=>EqEnv.abrir();   /* 1.0.22 · MAN-01 */
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
  $$('[data-mais="os"]').forEach(x=>x.onclick=()=>{App.limOS=(App.limOS||100)+100;render()});
  {const sp=$('#sqPer');if(sp)sp.onchange=()=>{App.sp=sp.value;render()}}
@@ -59854,8 +59879,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "33c819160619c57ba448f558326972aa5a06f9e10215e49b63b1484adbdd345e",
-      "bytes": 826512
+      "sha256": "9318b2aab602ca9e2f13ebd6c4b02d267d14dd43b8b8b66be972e039d3dc7f8b",
+      "bytes": 830606
     },
     {
       "id": "inic",
@@ -59889,7 +59914,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b8389255beb5af3ccd073e1356ee3d1cec3003efdb9a3d34c55d3ff25896ad02",
+  "enginesSha256": "c50b806bfb5612886400d65f41124e0856c058d92fd1812d318f2b07acb285db",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
