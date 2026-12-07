@@ -95,6 +95,45 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     assert.equal(r, 1); ok('pede armazenamento persistente na primeira foto, uma vez');
     await c2.ctx.close();
 
+    // ---------- T2 · tela do atendimento ----------
+    const t2 = await novoCel(), m2 = t2.p, vp = m2.viewportSize();
+    const jpgs = async (n, w = 3000, h = 2000) => (await m2.evaluate(async ([n, w, h]) => { const out = []; for (let i = 0; i < n; i++) { const f = await __mk(w, h, ['#a33', '#3a3', '#33a'][i % 3]); out.push(Array.from(new Uint8Array(await f.arrayBuffer()))); } return out; }, [n, w, h])).map((a, i) => ({ name: 'f' + i + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(a) }));
+    const escolher = async (seletor, arquivos) => { const [fc] = await Promise.all([m2.waitForEvent('filechooser'), m2.click(seletor)]); const mult = fc.isMultiple(); await fc.setFiles(arquivos); return mult; };
+    assert.equal(await m2.locator('#fotoCam').getAttribute('capture'), 'environment', 'câmera traseira'); assert.equal(await m2.locator('#fotoGal').getAttribute('capture'), null); assert.notEqual(await m2.locator('#fotoGal').getAttribute('multiple'), null);
+    assert.equal(await escolher('#bFoto', await jpgs(1)), false, 'câmera: uma foto por vez');
+    await m2.waitForFunction(() => document.querySelectorAll('#fotos .fth').length === 1); await m2.waitForSelector('#outra');
+    const [fcO] = await Promise.all([m2.waitForEvent('filechooser'), m2.click('#outra')]); await fcO.setFiles([]);
+    ok('📷 Foto abre a câmera traseira; depois da foto aparece "+ Outra foto", que abre a câmera de novo');
+    assert.equal(await escolher('#bGal', await jpgs(2)), true, 'galeria: várias fotos de uma vez');
+    await m2.waitForFunction(() => document.querySelectorAll('#fotos .fth').length === 3); assert.equal(await m2.locator('#outra').count(), 0, 'vindo da galeria, sem "+ Outra foto"');
+    assert.deepEqual(await m2.locator('#fotos .fth i').allTextContents(), ['Antes', 'Outro', 'Outro']);
+    await m2.waitForFunction(() => /Salvo neste celular · 3 fotos · (\d+,\d MB|\d+ KB)/.test(document.querySelector('#selo').textContent));
+    await m2.evaluate(() => scrollTo(0, document.body.scrollHeight)); let bb = await m2.locator('#bFoto').boundingBox();
+    assert.ok(bb.height >= 56 && bb.y >= 0 && bb.y + bb.height <= vp.height + 1, 'barra fixa visível no fim da rolagem: ' + JSON.stringify(bb));
+    ok('galeria aceita várias fotos; faixa com 3 miniaturas e etiquetas; selo "Salvo neste celular · 3 fotos · tamanho"; barra fixa de 56 px');
+    await m2.click('[data-sit="pendente"]'); await m2.click('[data-sit="concluida"]');
+    assert.deepEqual(await m2.evaluate(() => AT[0].fotos.map(f => f.etq)), ['Antes', 'Outro', 'Depois']); ok('tocar em Concluído marca a última foto como Depois');
+
+    await m2.click('#fotos .fth[data-i="1"]'); await m2.waitForSelector('#vw #vImg');
+    assert.match(await m2.locator('#vw .vwt b').textContent(), /Foto 2 de 3/);
+    await m2.click('#vw .chip[data-etq="Peça"]'); await m2.fill('#vLeg', 'selo novo');
+    assert.deepEqual(await m2.evaluate(() => { const f = AT[0].fotos[1]; return [f.etq, f.auto, f.leg]; }), ['Peça', false, 'selo novo']);
+    await m2.click('#vRem'); await m2.waitForFunction(() => !document.querySelector('#vw') && AT[0].fotos.length === 2);
+    assert.equal(await m2.locator('.toast button').textContent(), 'Desfazer'); await m2.click('.toast button');
+    assert.deepEqual(await m2.evaluate(() => AT[0].fotos.map(f => f.leg)), ['', 'selo novo', ''], 'Desfazer devolve a foto na mesma posição');
+    await m2.click('#fotos .fth[data-i="0"]'); await m2.waitForSelector('#vw #vImg');
+    const [fcT] = await Promise.all([m2.waitForEvent('filechooser'), m2.click('label[for="vArq"]')]); await fcT.setFiles(await jpgs(1, 600, 400));
+    await m2.waitForFunction(() => AT[0].fotos[0].w === 600); assert.equal(await m2.evaluate(() => AT[0].fotos[0].etq), 'Antes', 'trocar mantém a etiqueta');
+    assert.equal(await m2.evaluate(async () => (await createImageBitmap(await FotoDB.ler(AT[0].fotos[0].id))).width), 600, 'o arquivo guardado é o novo');
+    await m2.click('#vFecha'); assert.equal(await m2.locator('#vw').count(), 0);
+    ok('foto ampliada: etiqueta em 1 toque, legenda, remover com Desfazer na mesma posição, trocar mantém etiqueta, fechar');
+
+    await m2.evaluate(() => { AT.push(novo()); salvar(); location.hash = '#inicio'; }); await m2.waitForSelector('[data-cam]');
+    const alvo = await m2.evaluate(() => AT[1].id); await escolher(`[data-cam="${alvo}"]`, await jpgs(1));
+    await m2.waitForFunction(() => AT[1].fotos.length === 1); assert.deepEqual(await m2.evaluate(() => [AT[0].fotos.length, location.hash]), [3, '#inicio'], 'o outro atendimento não mudou e a tela continua na lista');
+    ok('📷 na lista anexa a foto ao atendimento certo, sem abrir o formulário');
+    await t2.ctx.close();
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); }

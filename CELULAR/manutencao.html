@@ -67,6 +67,19 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .sheet h3{margin:0;font-size:18px}.grab{width:42px;height:5px;border-radius:9px;background:var(--ln);margin:0 auto}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#0b1014;color:#fff;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%}
 .photo{width:100%;border-radius:12px;border:1px solid var(--ln);display:block}
+/* 0.5 · fotos da atividade */
+.toast{bottom:104px}.toast .tact{margin-left:14px;border:0;background:none;color:#8db5ff;font-weight:800;font-size:14px;min-height:32px;padding:0 4px}
+.selo{font-size:12.5px;font-weight:700;color:var(--ok);text-align:right}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.fth{position:relative;flex:none;width:76px;height:76px;border-radius:12px;border:1px solid var(--ln);background:var(--sf2);overflow:hidden;padding:0}.fth img{width:100%;height:100%;object-fit:cover;display:block}
+.fth i{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:11px;font-weight:750;padding:2px 0;text-align:center;background:rgba(0,0,0,.66);color:#fff}
+.fadd{flex:none;width:76px;height:76px;border-radius:12px;border:2px dashed var(--ln);background:none;color:var(--ac);font-size:32px}
+.bar .btn{min-height:56px;font-size:17px}.bar .btn.pri{background:var(--ac2);border-color:var(--ac2);color:#fff}
+.itw{display:grid;grid-template-columns:1fr 56px;gap:8px}.cam{border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-size:22px;min-height:56px}
+.vw{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;color:#fff}
+.vwt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.vwt b{flex:1}.vwt .ib:disabled{opacity:.35}
+.vwi{flex:1;min-height:0;display:grid;place-items:center}.vwi img{max-width:100%;max-height:100%;object-fit:contain}
+.vwp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
 .warnbox{border:1px solid color-mix(in srgb,var(--warn) 50%,var(--ln));background:color-mix(in srgb,var(--warn) 10%,var(--sf));border-radius:12px;padding:10px 12px;font-size:14px}
 pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;padding:12px;font:14px/1.45 var(--f);margin:0;border:1px solid #1f2c33}
@@ -2398,7 +2411,7 @@ const pad=n=>String(n).padStart(2,'0');
 const agoraLocal=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const brh=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16):'—';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?5000:2600)}   /* 0.5 · toast com ação (Desfazer, 5 s) */
 const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mm.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): envie e apague atendimentos antigos');return false}}};   /* 0.3 · A21: quem chama sabe se gravou */
 /* configuração: a embutida vale quando é mais nova que a do aparelho; sem ela, dados fictícios (TESTE) */
 const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ02',n:'Máquina B (TESTE)'}],modos:[{c:'MF01',n:'Desgaste'},{c:'MF02',n:'Ruptura'},{c:'MF03',n:'Folga'}],pessoas:[],rev:0};
@@ -2438,25 +2451,52 @@ function removerFoto(a,fid){efetivarRemocao();const i=(a.fotos||[]).findIndex(f=
 function desfazerRemover(){if(!REM)return false;clearTimeout(REM.t);const{a,f,i}=REM;REM=null;a.fotos.splice(Math.min(i,a.fotos.length),0,f);salvar();return true}
 async function limparFotosOrfas(){try{const usados=new Set(AT.flatMap(a=>(a.fotos||[]).map(f=>f.id)));if(REM)usados.add(REM.f.id);for(const id of await FotoDB.ids())if(!usados.has(id))await FotoDB.apagar(id)}catch(e){}}
 async function memFotos(a){let n=0;for(const f of a.fotos||[]){const b=await FotoDB.ler(f.id);if(b)n+=b.size}return n}
+/* ---------- fotos na tela (0.5) ---------- */
+const ETQ=['Antes','Peça','Depois','Outro'],THURLS=[];let OUTRA=false;
+const nFotos=a=>(a.fotos||[]).length,mbTxt=b=>b<104858?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';
+const seloTxt=(a,b)=>'● Salvo neste celular'+(nFotos(a)?' · '+nFotos(a)+(nFotos(a)>1?' fotos':' foto')+(b!=null?' · '+mbTxt(b):''):'');
+const fotosHtml=a=>{const F=a.fotos||[];return`<div class="selo" id="selo">${seloTxt(a)}</div>
+ <div class="card" id="fotos"><h2>Fotos da atividade<span class="sp"></span><span class="muted small">${F.length?F.length+(F.length>1?' fotos':' foto'):''}</span></h2>
+  <div class="strip">${F.map((f,i)=>`<button class="fth" data-i="${i}" aria-label="Foto ${i+1}: ${esc(f.etq)}"><img alt=""><i>${esc(f.etq)}</i></button>`).join('')}<button class="fadd" id="add" aria-label="Adicionar foto">+</button></div>
+  ${OUTRA?'<button class="btn blk" id="outra" style="margin-top:10px">📷 + Outra foto</button>':''}</div>
+ <input type="file" id="fotoCam" accept="image/*" capture="environment" hidden><input type="file" id="fotoGal" accept="image/*" multiple hidden>`};
+const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:3">📷 Foto</button><button class="btn" id="bGal" style="flex:1.2" aria-label="Escolher da galeria">🖼</button></div>`;
+function fecharViewer(){const d=$('#vw');if(!d)return;const im=$('img',d);if(im&&im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);d.remove()}
+function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return;const d=document.createElement('div');d.id='vw';d.className='vw';
+ d.innerHTML=`<div class="vwt"><button class="ib" id="vFecha" aria-label="Fechar">✕</button><b>Foto ${i+1} de ${F.length}</b><button class="ib" id="vAnt" aria-label="Anterior"${i?'':' disabled'}>‹</button><button class="ib" id="vProx" aria-label="Próxima"${i<F.length-1?'':' disabled'}>›</button></div>
+ <div class="vwi"><img id="vImg" alt="Foto ${i+1}"></div>
+ <div class="vwp"><div class="chips">${ETQ.map(e=>`<button class="chip${f.etq===e?' on':''}" data-etq="${e}">${e}</button>`).join('')}</div>
+  <input class="in" id="vLeg" maxlength="80" placeholder="Legenda (opcional)" value="${esc(f.leg)}">
+  <div class="g2"><label class="btn" for="vArq">🔄 Trocar</label><button class="btn" id="vRem" style="color:var(--crit)">🗑 Remover</button></div>
+  <input type="file" id="vArq" accept="image/*" hidden></div>`;document.body.appendChild(d);
+ FotoDB.ler(f.id).then(b=>{const im=$('#vImg');if(b&&im&&$('#vw')===d)im.src=URL.createObjectURL(b)});
+ const rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
+ $('#vFecha').onclick=fecharViewer;$('#vAnt').onclick=()=>abrirViewer(a,i-1);$('#vProx').onclick=()=>abrirViewer(a,i+1);
+ $$('[data-etq]',d).forEach(b=>b.onclick=()=>{fotoEtq(a,f.id,b.dataset.etq);rr();abrirViewer(a,i)});
+ $('#vLeg').oninput=e=>fotoLeg(a,f.id,e.target.value);
+ $('#vRem').onclick=()=>{fecharViewer();removerFoto(a,f.id);rr();toast('Foto removida',{txt:'Desfazer',fn:()=>{desfazerRemover();rr()}})};
+ $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length)return;try{const r=await reduzirFoto(L[0]);await FotoDB.por(f.id,r.blob);f.w=r.w;f.h=r.h;rr();abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
-function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');
+function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
  a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):vInicio();({at:ligAt,env:ligEnv}[rota]||ligInicio)(arg);scrollTo(0,0)}
 function vInicio(){const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
- return topo('Manutenção',CFG.linha)+`<main><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
-  <div class="card"><h2>Atendimentos</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}</span></div><i>›</i></button>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
+ return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
+  <div class="card"><h2>Atendimentos</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<div class="itw"><button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>`}
-function ligInicio(){comum();const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at))}
+function ligInicio(){comum();const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+ const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
+ fl.onchange=async()=>{const L=[...fl.files];fl.value='';const a=AT.find(x=>x.id===alvo);if(!L.length||!a)return;const r=await anexarFotos(a,L);if(r.ok){toast('Foto anexada');render()}}}
 /* 0.4 · "Não estou na lista" (07/12/2026): quem não é da manutenção escolhe na lista de todos do cadastro (CFG.todos, com o ID); sem essa
    lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
 const todosP=()=>Array.isArray(CFG.todos)&&CFG.todos.length?CFG.todos:[],acharP=id=>(CFG.pessoas||[]).find(y=>String(y.id)===String(id))||todosP().find(y=>String(y.id)===String(id));
 let TECLISTA='';
 function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+'<main><div class="card">Não encontrado.</div></main>';const P0=CFG.pessoas||[],fora=a.tecId&&!P0.some(y=>String(y.id)===String(a.tecId)),
   modo=TECLISTA||(fora&&todosP().length?'todos':!a.tecId&&a.tec&&P0.length?'txt':''),P=modo==='todos'?todosP():modo==='txt'?[]:P0;
- return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
+ return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>${fotosHtml(a)}
  <div class="card"><h2>Quem e onde</h2><div style="display:grid;gap:10px">
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
   <label class="f">Equipamento<select class="in" id="eq"><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}</select></label>
@@ -2473,7 +2513,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <div class="seg"><button data-sit="concluida" class="${a.sit==='concluida'?'on':''}">Concluído</button><button data-sit="pendente" class="${a.sit==='pendente'?'on':''}">Pendente</button></div>
   <label class="f">Observação<textarea class="in" id="obs" rows="2">${esc(a.obs)}</textarea></label></div></div>
  <button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button>
- <button class="btn blk" id="del" style="color:var(--crit)">Apagar este atendimento</button></main>`}
+ <button class="btn blk" id="del" style="color:var(--crit)">Apagar este atendimento</button></main>${barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>salvar(),rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LS.set('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LS.set('tec',a.tec);LS.set('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LS.set('tec',a.tec);LS.set('tecId','');sv()};
@@ -2481,7 +2521,12 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#eq').onchange=e=>{a.eq=e.target.value;sv()};$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
  $('#parou').onchange=e=>{a.parou=e.target.checked;sv()};$('#ini').onchange=e=>{a.ini=e.target.value;rr()};$('#fim').onchange=e=>{a.fim=e.target.value;rr()};
  for(const k of['sint','causa','acao','pecas','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
- $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;rr()});
+ $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;if(a.sit==='concluida')concluirEtq(a);rr()});
+ /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
+ const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};
+ cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
+ $$('.fth').forEach(t=>{const f=a.fotos[+t.dataset.i];t.onclick=()=>abrirViewer(a,+t.dataset.i);FotoDB.ler(f.id).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);$('img',t).src=u}})});
+ if(nFotos(a))memFotos(a).then(n=>{const e=$('#selo');if(e)e.textContent=seloTxt(a,n)});
  $('#env').onclick=()=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!(a.mf&&(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&&a.sit==='concluida')f.push('ação feita');if(a.fim&&a.fim<a.ini)f.push('fim depois do início');
   if(f.length)return toast('Falta: '+f.join(', '));ir('env/'+a.id)};
  $('#del').onclick=()=>{if(!confirm('Apagar este atendimento do celular?'))return;AT=AT.filter(x=>x.id!==a.id);salvar();limparFotosOrfas();ir('inicio')}}
