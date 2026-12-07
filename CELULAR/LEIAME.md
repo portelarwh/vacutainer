@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Logo e ícone do app (Linha no celular 0.9 · plataforma 3.2.34, 07/12/2026)
+
+- A imagem **BD** (engrenagem azul com o tubo de tampa roxa), enviada pelo responsável, é o logo no cabeçalho do menu do Linha e o ícone do app.
+- **Adicionar à tela inicial / Instalar:** Android usa os ícones PNG do manifesto (192 e 512, mais a versão `maskable` de tela cheia); iPhone usa o `apple-touch-icon` de 180 px. O favicon (128 px) vai embutido no `linha.html`, então o arquivo aberto direto também mostra a logo.
+- Arquivos em [icones](icones): `logo-original.jpg` (a imagem enviada) e os PNG gerados. Para trocar a logo: substitua `logo-original.jpg`, rode `python3 scripts/celular-icones.py` (Pillow), cole o novo `logo-128.png` como data URI no `<link rel="icon">` do `linha.html` e atualize o bloco (`node scripts/bloco.mjs celular/linha CELULAR/linha.html`).
+- Quem já instalou o app antes mantém o ícone antigo até remover e adicionar de novo à tela inicial (o Android costuma atualizar sozinho em alguns dias).
+- Teste: [testes/plataforma/app-cel-icone.cjs](../testes/plataforma/app-cel-icone.cjs).
+
 ## Transmissão entre colegas (Linha no celular 0.8 · plataforma 3.2.33, 07/12/2026)
 
 - **Linha › Transmissão** tem duas opções: **Transmitir dados** e **Receber dados**. Um celular transmite, o outro recebe; depois invertem.
@@ -16,7 +24,7 @@ Estado: vigente · atualizado 2026-12-07
 
 ## Página publicada por branch (07/12/2026)
 
-- A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e ícone. Sem cadastro.
+- A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
 - **Ligar (uma vez):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
 - **Atualizar:** Actions › App da linha (página) › Run workflow, ou a variável `PUBLICAR_APP_RAMO` = `sim` (atualiza a branch a cada mudança na main).
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
