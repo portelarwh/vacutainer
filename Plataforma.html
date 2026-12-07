@@ -4742,7 +4742,7 @@ Per.load();
 const PER_OPC=[['hoje','Hoje'],['ontem','Ontem'],['semana','Semana'],['mes','Mês'],['custom','Personalizado']];
 function perBar(comTurno){const[a,b]=Per.range(),L=comTurno?PER_OPC.concat([['turno','1 turno']]):PER_OPC;
  const tus=comTurno&amp;&amp;Per.sel==='turno'?perTurnos(Per.dia||addDays(todayISO(),-1)):[];
- return`<div class="reu-bar per-bar"><span class="small muted">Período ${ib('Período','Os números de cada página somados no período escolhido. A Produção soma os dias (OEE = produção boa ÷ capacidade do período), o Paradas soma os eventos, o Gel soma os dias registrados e o Waste usa as competências do período (a KKBC é mensal). O que não tem período (estoque de gel, ações em aberto) aparece como "agora". Vale para a Visão Geral, o Relatório e a TV.')}</span>
+ return`<div class="reu-bar per-bar"><span class="small muted">Período ${ib('Período','Os números de cada página somados no período escolhido. O OEE usa produção boa e capacidade dos mesmos dias, com indicação de cobertura parcial. O Paradas soma os eventos, o Gel soma os dias registrados e o Waste usa as competências do período (a KKBC é mensal). O que não tem período (estoque de gel, ações em aberto) aparece como "agora". Vale para a Visão Geral, o Relatório e a TV.')}</span>
  <span class="seg">${L.map(([k,l])=>`<button data-per="${k}" class="${Per.sel===k?'on':''}">${l}</button>`).join('')}</span>
  ${Per.sel==='custom'?`<input type="date" id="perDe" value="${esc(a)}"> <span class="small">a</span> <input type="date" id="perAte" value="${esc(b)}">`:''}
  ${Per.sel==='turno'?`<input type="date" id="perDia" value="${esc(a)}"> <select id="perTurno">${tus.map(t=>`<option ${t===Per.turno?'selected':''}>${esc(t)}</option>`).join('')||'<option value="">sem turno publicado</option>'}</select>`:''}
@@ -4799,7 +4799,7 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
   if(!resumo)return{kpis:[['OEE','–','sem dia lançado no período',''],['Produção boa','–','','']],serie:[],nota};
   const{L,boa,metaOp,scrap,oee,meta,medidos,dias}=resumo;
   const legenda=[meta!=null?'meta '+perPct(meta):'',oeeCobertura(medidos,dias)].filter(Boolean).join(' · ');
-  return{kpis:[['OEE',perPct(oee),legenda,oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(boa),metaOp&amp;&amp;boa!=null?'meta '+fmtN(metaOp)+' · '+perPct(boa/metaOp):'',metaOp&amp;&amp;boa!=null?(boa>=metaOp?'good':'bad'):''],['Scrap',fmtN(scrap),boa!=null&amp;&amp;scrap!=null&amp;&amp;boa+scrap>0?perPct(scrap/(boa+scrap)):'',''],['Dias lançados',String(dias),'','']],
+  return{kpis:[['OEE',perPct(oee),legenda,medidos===dias&amp;&amp;oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(boa),metaOp&amp;&amp;boa!=null?'meta '+fmtN(metaOp)+' · '+perPct(boa/metaOp):'',metaOp&amp;&amp;boa!=null?(boa>=metaOp?'good':'bad'):''],['Scrap',fmtN(scrap),boa!=null&amp;&amp;scrap!=null&amp;&amp;boa+scrap>0?perPct(scrap/(boa+scrap)):'',''],['Dias lançados',String(dias),'','']],
    serie:serieDias(L.filter(r=>Number.isFinite(r.boa)),r=>r.boa),serieTit:'Produção boa por dia (tubos)',nota};
  }
  if(id==='paradas'){
@@ -4808,7 +4808,7 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
   if(r.fora)return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:r.nota};
   const{eventos,quebras,mttr,nota}=r;
   const min=somaPublicada(eventos,'minutos')??0,oc=eventos.reduce((t,e)=>t+ocorrenciasPublicadas(e),0);
-  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota};
+  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota};
  }
  if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){
   const L=ex.porDiaGel.filter(r=>dentro(r.dia)),bx=somaPublicada(L,'baixadoKg'),tub=somaPublicada(L,'tubos');
@@ -4816,7 +4816,7 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
   const teo=somaPublicada(pares,'teoKg'),desvio=teo>0?somaPublicada(pares,'baixadoKg')/teo-1:null;
   const legenda=[teo>0?'teórico '+fmtN(teo,0)+' kg':'',pares.length<L.length?pares.length+' de '+L.length+' dias comparáveis':''].filter(Boolean).join(' · ');
   const ag=(x.kpis||[]).slice(0,1).map(k=>[k[0]+' (agora)',k[1],k[2],k[3]]);
-  return{kpis:[['Gel baixado',bx==null?'–':fmtN(bx,0)+' kg',L.length?L.length+' dia(s) registrado(s)':'sem dia registrado no período',''],['Baixado × teórico',desvio==null?'–':(desvio>=0?'+':'')+perPct(desvio),legenda,desvio==null?'':desvio<=0?'good':'bad'],['Tubos bons',fmtN(tub),'','']].concat(ag),serie:serieDias(L.filter(r=>Number.isFinite(r.baixadoKg)),r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'};
+  return{kpis:[['Gel baixado',bx==null?'–':fmtN(bx,0)+' kg',L.length?L.length+' dia(s) registrado(s)':'sem dia registrado no período',''],['Baixado × teórico',desvio==null?'–':(desvio>=0?'+':'')+perPct(desvio),legenda,desvio==null||pares.length<L.length?'':desvio<=0?'good':'bad'],['Tubos bons',fmtN(tub),'','']].concat(ag),serie:serieDias(L.filter(r=>Number.isFinite(r.baixadoKg)),r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'};
  }
  if(id==='perdas'&amp;&amp;Array.isArray(ex.porMes)){const ms=new Set();for(let d=a.slice(0,7);d<=b.slice(0,7);d=addDays(d+'-01',32).slice(0,7))ms.add(d);const L=ex.porMes.filter(m=>ms.has(m.per)),sc=L.filter(m=>m.semCambio).map(m=>m.per.split('-').reverse().join('/')),s0=k=>L.reduce((t,m)=>t+(+m[k]||0),0),s=k=>sc.length?null:s0(k),mu=L.some(m=>m.muv!=null||m.semCambio),kv=mu?'muv':'liquido';   /* 1.9.109 · A05: competência sem cotação do dólar não é somada (sem soma de moedas) */   /* 1.9.26 · MUV oficial (Waste 1.10.0) */
   return{kpis:[[mu?'MUV':'Desvio líquido',L.length?fmtR(s(kv)):'–','competência '+[...ms].map(m=>m.split('-').reverse().join('/')).join(', '),L.length&amp;&amp;!sc.length?(s(kv)<=0?'good':'bad'):''],[mu?'Desfavorável':'Perdas',L.length?fmtR(s(mu?'muvDesfavoravel':'perda')):'–','',''],[mu?'Favorável':'Ganhos',L.length?fmtR(s(mu?'muvFavoravel':'ganho')):'–','','']],serie:[],nota:'por competência: a KKBC é mensal'+(L.some(m=>!m.fechado)?' · competência em aberto':'')+(sc.length?' · sem cotação do dólar em '+sc.join(', ')+': cadastre em Câmbio (USD)':'')}}
@@ -4971,10 +4971,10 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
   const delta=ant&amp;&amp;cur.medidos===cur.dias&amp;&amp;ant.medidos===ant.dias?ppF(cur.oee,ant.oee):'';
   const legenda=[cur.meta!=null?'meta '+perPct(cur.meta):'',cobertura,delta?delta+' vs anterior':''].filter(Boolean).join(' · ');
   const situacao=cur.oee!=null&amp;&amp;cur.meta!=null?(cur.oee>=cur.meta?'good':'bad'):'';
-  if(cur.oee!=null)fr('proc',`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}, ${situacao==='good'?'dentro':'abaixo'} da meta)`:''}${cobertura?', '+cobertura:''}${delta?`, ${delta} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
+  if(cur.oee!=null)fr('proc',`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}${situacao&amp;&amp;!cobertura?', '+(situacao==='good'?'dentro':'abaixo')+' da meta':''})`:''}${cobertura?', '+cobertura:''}${delta?`, ${delta} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
   else fr('proc','OEE indisponível por falta de capacidade publicada.');
   if(cur.boa!=null)fr('proc',`Produção boa de ${fmtN(cur.boa)} tubos${at!=null?`, ${perPct(at)} da meta operacional de ${fmtN(cur.metaOp)}`:''}${ant?.boa?` (${varF(cur.boa,ant.boa)} contra ${fmtN(ant.boa)})`:''}.`);
-  bl('proc',{tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),legenda,situacao],
+  bl('proc',{tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),legenda,cobertura?'':situacao],
    ['Produção boa (soma)',fmtN(cur.boa),[at!=null?'meta '+fmtN(cur.metaOp)+' · '+perPct(at):'',ant?.boa&amp;&amp;cur.boa!=null?varF(cur.boa,ant.boa)+' vs anterior':''].filter(Boolean).join(' · '),at!=null?(at>=1?'good':'bad'):''],
    ['Scrap',fmtN(cur.scrap),sc!=null?perPct(sc)+' do total produzido':'',''],['Dias lançados',String(cur.dias),'de '+diasEntre(a,b)+' no período',cur.dias<diasEntre(a,b)?'bad':'']]});
   const ser=cur.L.slice().sort((x,y)=>x.dia.localeCompare(y.dia));
