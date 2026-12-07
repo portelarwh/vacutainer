@@ -5692,6 +5692,11 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.41',d:'2026-12-07',itens:[
+  ['novo','Celular: PDF do turno e do período sem abrir a impressão. O botão PDF monta o arquivo, salva no celular e abre o compartilhar. Novo botão "WhatsApp · PDF + texto" manda o PDF com a mensagem.'],
+  ['novo','Jornada 5x2: o cadastro leva ao celular as vigências de turno futuras (ex.: horários novos de 14/12). No dia, o celular troca os horários sozinho, sem reenviar o cadastro. Turnos já lançados mantêm o horário que tinham.'],
+  ['melhoria','Celular: a parada mostra primeiro as categorias (a família do tipo, quando o cadastro não traz categoria). Aviso na tela quando o cadastro do celular está desatualizado.'],
+  ['melhoria','WhatsApp: bolinhas 🟢/🔴 nas tabelas no lugar de OK/!!; o desempenho do turno mostra OEE do turno e depois "Plano x meta".']]},
  {v:'3.2.40',d:'2026-12-07',itens:[
   ['novo','Importações › 07 Importação via celular: o celular (app Linha, menu › Enviar para a plataforma) manda num QR só os turnos e os atendimentos ainda não enviados. A plataforma lê, guarda na caixa de entrada e cada página grava a sua parte num clique: Produção (turnos) e Equipamentos (OS).'],
   ['novo','Celular: "A plataforma leu tudo" marca os itens como enviados; o próximo QR leva só o que é novo. Reenviar (7 dias) manda de novo.'],
@@ -6652,7 +6657,10 @@ const MT_APP={
  cfg(D){const d=this.hoje(),at=x=>x&amp;&amp;x.ativo!==false,av=[];
   const linha=(D.linhas||[]).find(at)||{};
   const EQ=(D.equipamentos||[]).filter(e=>e&amp;&amp;e.papel==='oee'&amp;&amp;(!linha.codigo||String(e.linha||'')===String(linha.codigo))),pto=(EQ.find(at)||EQ[0]||{}).codigo||null;   /* ponto de OEE da linha, como pontoOee da Produção */
-  const turnos=(D.turnos||[]).filter(at).map(t=>{const v=this.vig(t.vigencias,d);return v&amp;&amp;v.inicio&amp;&amp;v.fim?{c:String(t.codigo),n:t.nome||String(t.codigo),i:v.inicio,f:v.fim,p:(v.pausas||[]).filter(x=>x&amp;&amp;x.desconta!==false).map(x=>({i:x.inicio||'',f:x.fim||'',min:x.inicio&amp;&amp;x.fim?null:(+x.duracaoMin||null),dias:(x.dias||[]).slice()}))}:null}).filter(Boolean).sort((a,b)=>a.c.localeCompare(b.c));
+  const turnosEm=dt=>(D.turnos||[]).filter(at).map(t=>{const v=this.vig(t.vigencias,dt);return v&amp;&amp;v.inicio&amp;&amp;v.fim?{c:String(t.codigo),n:t.nome||String(t.codigo),i:v.inicio,f:v.fim,p:(v.pausas||[]).filter(x=>x&amp;&amp;x.desconta!==false).map(x=>({i:x.inicio||'',f:x.fim||'',min:x.inicio&amp;&amp;x.fim?null:(+x.duracaoMin||null),dias:(x.dias||[]).slice()}))}:null}).filter(Boolean).sort((a,b)=>a.c.localeCompare(b.c));
+  const turnos=turnosEm(d);
+  /* 3.2.41 · jornada 5x2: vigências de turno que começam depois de hoje vão junto (turnosVig); o celular troca os horários sozinho no dia */
+  const turnosVig=[...new Set((D.turnos||[]).filter(at).flatMap(t=>(t.vigencias||[]).map(v=>v&amp;&amp;v.de||'')).filter(x=>x>d))].sort().map(de=>({de,turnos:turnosEm(de)})).filter(x=>x.turnos.length);
   const cats=(D.catalogos||[]).filter(c=>at(c)&amp;&amp;c.tipoItem!=='preparacao').map(c=>{const m=this.metaCat(D,c,d,linha.codigo,pto);if(m.oee==null)av.push(c.codigo);return{c:String(c.codigo),n:c.nome||String(c.codigo),meta:m.meta,gel:this.gelCat(D,c,d),pph:m.pph||null,oeeMeta:m.oee}}).filter(c=>c.meta>0);   /* 1.9.111 · OEE no celular: PPH nominal (tubos/h) e meta de OEE */
   const uniq=(L,k,n)=>{const vist={};return L.map(x=>{let nm=String(x[n]||x[k]);if(vist[nm])nm+=' ('+x[k]+')';vist[nm]=1;return{c:String(x[k]),n:nm}})};
   const maqs=uniq((D.equipamentos||[]).filter(at).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo))),'codigo','nome');
@@ -6660,15 +6668,17 @@ const MT_APP={
   const U=(D.usuarios||[]).filter(at),prod=U.filter(u=>/produ/i.test(u.area||'')||/OPER|LIDER/i.test(u.perfil||''));
   const pessoas=(prod.length?prod:U).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
   const todos=this.todos(U,pessoas);   /* 3.2.40 · "Não estou na lista": quem não é da produção (ex.: o técnico que lança o turno nas férias) */
-  return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:45,turnos,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,String(parAt[i].categoria||'').trim()])),
+  return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:45,turnos,turnosVig,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,this.catPar(parAt[i])])),
    pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
  /* 1.9.111 · OEE do turno e do dia na mensagem (28/11/2026); o mesmo modelo padrão do app (WA_PADRAO de celular/meu-turno) */
- WA_PADRAO:"📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo} *Plano: {aderencia}* ({producao} de {plano} {unidade})\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}",
- WA_EXEMPLO:{"titulo": "LINHA VACUTAINER | 2º TURNO", "linha": "Linha Vacutainer", "turno": "2º Turno", "data": "28/11/2026", "operador": "Pessoa Fictícia", "catalogo": "360060 (13x100 · 5 ml SST)", "catalogo_codigo": "360060", "produto": "13x100 · 5 ml SST", "lote": "6264985", "op": "19457510", "producao": "432", "plano": "476", "unidade": "mil", "aderencia": "91%", "semaforo": "🔴", "oee_turno": "70,6%", "oee_meta": "77,5%", "semaforo_oee": "🔴", "capacidade": "612", "tempo": "8h30", "paradas_min": "25", "paradas_motivos": "Setup 25'", "scrap": "274 tubos (0,06%)", "gel": "real — · teórico 360,3 kg", "bloco_dia": "📅 *DIA 28/11 ATÉ O 2º TURNO* (2 de 3 turnos)\n\n```\nTUR | BOA |   CAP |   OEE\nT1* | 493 |   686 | 71,9%\nT2  | 432 |   612 | 70,6%\n-------------------------\nDIA | 925 | 1.298 | 71,3%\n```\n\n🔴 *OEE do dia: 71,3%* (meta 77,5%)\n(*) informado pelo quadro", "hora_a_hora": "\n\n```\nHORA  | REAL | META | ST\n14h30 |   50 |   56 | !!\n15h   |   56 |   56 | OK\n------------------------\nTOTAL |  432 |  476 | !!\n```\n\n", "nota_unidade": "Valores em milhares de tubos.", "bloco_paradas": "⏱️ *PARADAS (min)*\n\n```\nMOTIVO | MIN\nSetup  |  25\n------------\nTOTAL  |  25\n```\n\n", "bloco_scrap": "", "bloco_gel": "", "bloco_obs": "📝 *OBSERVAÇÕES*\nTurno de demonstração", "obs": "Turno de demonstração"},
+ WA_PADRAO:"📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\n{semaforo} *Plano x meta: {aderencia}* ({producao} de {plano} {unidade})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}",
+ WA_EXEMPLO:{"titulo": "LINHA VACUTAINER | 2º TURNO", "linha": "Linha Vacutainer", "turno": "2º Turno", "data": "28/11/2026", "operador": "Pessoa Fictícia", "catalogo": "360060 (13x100 · 5 ml SST)", "catalogo_codigo": "360060", "produto": "13x100 · 5 ml SST", "lote": "6264985", "op": "19457510", "producao": "432", "plano": "476", "unidade": "mil", "aderencia": "91%", "semaforo": "🔴", "oee_turno": "70,6%", "oee_meta": "77,5%", "semaforo_oee": "🔴", "capacidade": "612", "tempo": "8h30", "paradas_min": "25", "paradas_motivos": "Setup 25'", "scrap": "274 tubos (0,06%)", "gel": "real — · teórico 360,3 kg", "bloco_dia": "📅 *DIA 28/11 ATÉ O 2º TURNO* (2 de 3 turnos)\n\n```\nTUR | BOA |   CAP |   OEE\nT1* | 493 |   686 | 71,9%\nT2  | 432 |   612 | 70,6%\n-------------------------\nDIA | 925 | 1.298 | 71,3%\n```\n\n🔴 *OEE do dia: 71,3%* (meta 77,5%)\n(*) informado pelo quadro", "hora_a_hora": "\n\n```\nHORA  | REAL | META | ST\n14h30 |   50 |   56 | 🔴\n15h   |   56 |   56 | 🟢\n------------------------\nTOTAL |  432 |  476 | 🔴\n```\n\n", "nota_unidade": "Valores em milhares de tubos.", "bloco_paradas": "⏱️ *PARADAS (min)*\n\n```\nMOTIVO | MIN\nSetup  |  25\n------------\nTOTAL  |  25\n```\n\n", "bloco_scrap": "", "bloco_gel": "", "bloco_obs": "📝 *OBSERVAÇÕES*\nTurno de demonstração", "obs": "Turno de demonstração"},
  waPreencher(m,V){return String(m).replace(/\{([a-z_]+)\}/g,(x,k)=>Object.prototype.hasOwnProperty.call(V,k)?V[k]:x)},
+ /* 3.2.41 · categoria do tipo de parada no celular: a do cadastro; vazia, a família da centena do nº (ParMatriz.FAM), a mesma regra da Administração */
+ catPar(p){const c=String(p&amp;&amp;p.categoria||'').trim();if(c)return c;const f=typeof ParMatriz!=='undefined'?ParMatriz.fam(p):null;return f!=null&amp;&amp;ParMatriz.FAM[f]?ParMatriz.FAM[f]:''},
  /* 3.2.40 · todos os usuários ativos (só ID, nome e turno), para "Não estou na lista" no app; vazio quando a lista do app já é a de todos */
  todos(U,pessoas){return pessoas.length>=U.length?[]:U.map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'))},
  /* 1.9.72 · MAN-01: app Manutenção (técnico): equipamentos, modos de falha e pessoas da manutenção (só ID, nome e turno) */
@@ -53540,7 +53550,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
-const VERSAO='1.2';
+const VERSAO='1.3';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -53557,6 +53567,12 @@ let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&amp;&amp;(!l||(l.rev||0)<(CF
 function gerarApp(){const M='/'+'*CFG*'+'/',i=FONTE.indexOf(M),j=FONTE.indexOf(M,i+M.length);if(i<0||j<0)throw new Error('arquivo sem marcador de configuração');
  const c={...CFG,rev:Date.now()};return FONTE.slice(0,i+M.length)+JSON.stringify(c).replace(/</g,'\\u003c')+FONTE.slice(j)}
 const cat=c=>CFG.cats.find(x=>x.c===c);
+/* 3.2.41 · jornada 5x2: o cadastro traz as vigências de turno futuras (CFG.turnosVig = [{de, turnos}]). Quando a data chega, os horários
+   novos passam a valer sozinhos (turnos já lançados guardam o próprio horário em tSnap, então não mudam). */
+function aplicaVig(){const v=CFG.turnosVig;if(!Array.isArray(v)||!v.length)return false;const h=hojeISO();let n=null,rest=[];
+ for(const x of v.slice().sort((a,b)=>String(a.de).localeCompare(String(b.de)))){if(x&amp;&amp;x.de<=h&amp;&amp;Array.isArray(x.turnos)&amp;&amp;x.turnos.length)n=x;else if(x&amp;&amp;x.de>h)rest.push(x)}
+ if(!n)return false;CFG.turnos=n.turnos;CFG.turnosVig=rest;LS.set('cfg',CFG);return true}
+aplicaVig();
 /* 0.4 · app gerado pela Administração da plataforma: CFG.motivosCod / CFG.maqsCod dão o código de cada nome (tipo de parada e
    equipamento do cadastro) e CFG.pessoas a lista de pessoas (só ID e nome). Cada apontamento guarda o código ao lado do nome. */
 const codMot=n=>(CFG.motivosCod||{})[n]||'',codMaq=n=>(CFG.maqsCod||{})[n]||'',pessoas=()=>Array.isArray(CFG.pessoas)?CFG.pessoas:[];
@@ -53626,7 +53642,7 @@ const ROTAS=[['inicio','Início','⌂'],['turno','Meu turno','✎'],['historico'
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
 function tabs(rota){$('#tabs').innerHTML=ROTAS.map(([k,t,i])=>`<a href="#${k}" class="${rota.startsWith(k)?'on':''}"><i>${i}</i>${t}</a>`).join('');$('#tabs').hidden=rota==='turno'}
-function render(){const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');tabs(rota);const a=$('#app');
+function render(){aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
  ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);scrollTo(0,0)}
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none">⚙</a></header>`;
@@ -53745,7 +53761,7 @@ function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.
    if(dois&amp;&amp;!grp){w.innerHTML=`<div class="pcats">${[...G].map(([c,L])=>`<button class="pcat${L.includes(mot)?' on':''}" data-pcat="${esc(c)}"><b>${esc(c)}</b><span>${L.length} tipo${L.length>1?'s':''}</span></button>`).join('')}</div>`;
     $$('[data-pcat]',w).forEach(b=>b.onclick=()=>{grp=b.dataset.pcat;pinta()});return}
    const L=dois?G.get(grp):CFG.motivos;
-   w.innerHTML=(dois?`<button class="pvolta" data-pvolta>‹ ${esc(grp)} <span class="muted">· trocar categoria</span></button>`:'')+`<div class="chips">${L.map(x=>`<button class="chip${x===mot?' on':''}" data-mot="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+   w.innerHTML=(dois?`<button class="pvolta" data-pvolta>‹ ${esc(grp)} <span class="muted">· trocar categoria</span></button>`:!CFG.motivosCat&amp;&amp;CFG.motivos.length>6?`<div class="small muted" id="semcat" style="margin-bottom:8px">Este cadastro ainda não traz as categorias de parada. Receba o cadastro de novo (Atualizar cadastro) para escolher por categoria.</div>`:'')+`<div class="chips">${L.map(x=>`<button class="chip${x===mot?' on':''}" data-mot="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
    const v=$('[data-pvolta]',w);if(v)v.onclick=()=>{grp=null;pinta()};
    $$('[data-mot]',w).forEach(b=>b.onclick=()=>{mot=b.dataset.mot;$$('[data-mot]',w).forEach(x=>x.classList.toggle('on',x===b))})};
   pinta();
@@ -53771,9 +53787,9 @@ const WA_MARCAS=['linha','turno','data','operador','catalogo','lote','op','produ
    com uma linha vazia antes e depois (waTab); no máximo 25 colunas por linha (legenda de imagem quebra acima disso); colunas separadas por
    " | " (números lado a lado só com espaço viram link de telefone no Android); dentro das crases só caracteres de largura fixa: OK na meta,
    !! abaixo, - sem dado e hífen ASCII na divisória (emoji e "─" mudam a largura); texto à esquerda e números à direita (waGrade). Fora das
-   tabelas, as bolinhas e o "—" continuam. Os números e as regras de cálculo não mudam. */
+   tabelas, as bolinhas e o "—" continuam. 3.2.41 (pedido do responsável, 07/12/2026): o !! sai; a coluna de situação (a última da linha) volta a ter 🟢 na meta e 🔴 abaixo (o emoji conta 2 na largura). Os números e as regras de cálculo não mudam. */
 const WA_LARG=25;
-const WA_PADRAO='📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo} *Plano: {aderencia}* ({producao} de {plano} {unidade})\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}';
+const WA_PADRAO='📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\n{semaforo} *Plano x meta: {aderencia}* ({producao} de {plano} {unidade})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}';
 const waHora=de=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(de||''));return m?m[1].padStart(2,'0')+'h'+(m[2]==='00'?'':m[2]):String(de||'')};
 const waTab=L=>'\n\n```\n'+L.join('\n')+'\n```\n\n';
 /* C = [[título, 'e' (texto, à esquerda) | 'd' (número, à direita)], ...]; R = linhas (null ou '' = sem dado, "-"); '-' sozinho = divisória */
@@ -53783,7 +53799,7 @@ function waGrade(C,R){const tx=v=>v==null||v===''?'-':String(v),L=R.map(r=>r==='
  const cel=(v,i)=>{if(v.length>w[i])v=v.slice(0,w[i]-1)+'.';return C[i][1]==='d'?v.padStart(w[i]):v.padEnd(w[i])},lin=r=>r.map(cel).join(sep).replace(/ +$/,'');
  return waTab([lin(C.map(([t])=>t)),...L.map(r=>r==='-'?'-'.repeat(larg(sep)):lin(r))])}
 const waSt=(re,pl)=>re==null||pl==null?'—':re>=pl?'🟢':'🔴';     /* fora das tabelas */
-const waStT=(re,pl)=>re==null||pl==null?'-':re>=pl?'OK':'!!';    /* dentro das tabelas */
+const waStT=(re,pl)=>re==null||pl==null?'-':re>=pl?'🟢':'🔴';    /* dentro das tabelas: 3.2.41, as bolinhas (pedido do responsável, 07/12/2026: o !! sai) */
 const pcW=v=>v==null?'—':nf(v*100,1)+'%',pcT=v=>v==null?null:nf(v*100,1)+'%';
 /* 1.0 · bloco do dia: turnos anteriores (* informados do quadro) e o atual; DIA = Σ boa ÷ Σ capacidade; falta um turno, o dia fica "—" */
 function blocoDia(T){const D=diaDe(T),n=CFG.turnos.length,pos=CFG.turnos.findIndex(x=>x.c===T.turno)+1,nb=v=>v==null?null:nf(v);
@@ -53820,7 +53836,7 @@ function txtWA(T){const m=CFG.modeloWa&amp;&amp;String(CFG.modeloWa).trim()?CFG.
 function vRel(id){const T=TURNOS.find(x=>x.id===id);if(!T)return topo('Relatório')+'<main><div class="card">Turno não encontrado.</div></main>';const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};
  return topo('Relatório do turno',`${t.n} · ${br(T.data)}`,'<a class="ib" href="#historico" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  <div class="card"><canvas id="cv" width="1080" height="1350" style="width:100%;border-radius:12px;display:block"></canvas></div>
- <div style="display:grid;gap:10px"><button class="btn wa blk" id="waImg">WhatsApp · imagem + texto</button><button class="btn wa blk" id="waTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button><button class="btn blk" id="pdf">PDF do turno</button>
+ <div style="display:grid;gap:10px"><button class="btn wa blk" id="waImg">WhatsApp · imagem + texto</button><button class="btn wa blk" id="waPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="waTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button><button class="btn blk" id="pdf">PDF do turno (salvar e compartilhar)</button>
   ${T.fechado&amp;&amp;T.data===turnoAgora().data?'<button class="btn blk" id="reab" style="color:var(--mut)">Reabrir para corrigir</button>':''}</div>
  <div class="card"><h2>Texto que vai no WhatsApp</h2><pre class="wa">${waHtml(txtWA(T))}</pre></div></main>`}
 const waHtml=t=>esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');
@@ -53841,7 +53857,82 @@ function ligRel(id){comum();const T=TURNOS.find(x=>x.id===id);if(!T)return;const
  $('#waTxt').onclick=()=>{location.href='https://wa.me/?text='+encodeURIComponent(txt)};
  $('#waImg').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([b],`turno-${T.data}-${T.turno}.png`,{type:'image/png'});
   if(navigator.canShare&amp;&amp;navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();toast('Imagem salva; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};
- $('#pdf').onclick=()=>imprimir(T);$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>{T.fechado=false;if(!salvarT()){T.fechado=true;return}turnoSel=T.id;ir('turno')}}
+ $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),`turno-${T.data}-${T.turno}.pdf`,()=>imprimir(T));
+ $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')');return}const n=`turno-${T.data}-${T.turno}.pdf`,r=await pdfEntregar(b,n,txt,true);
+  if(r==='salvou'){await pdfEntregar(b,n,'',false);toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>{T.fechado=false;if(!salvarT()){T.fechado=true;return}turnoSel=T.id;ir('turno')}}
+
+/* ============================ PDF próprio (1.3 · plataforma 3.2.41) ============================
+   Pedido do responsável (07/12/2026): o botão PDF não abre mais a impressão. O app monta o arquivo PDF (A4, Helvetica padrão do PDF e a
+   foto do quadro em JPEG, sem biblioteca), salva no celular (Downloads) e abre o compartilhar (WhatsApp, e-mail, Drive…). No computador, sem
+   compartilhar, só salva. "WhatsApp · PDF + texto" abre o compartilhar com o PDF e a mensagem. Mesmo conteúdo do relatório impresso, mais a
+   linha do OEE do turno; os números vêm de resumo(), sem cálculo novo. Se a montagem falhar, volta à impressão de antes. */
+const PDFW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const PDFX={'—':0x97,'–':0x96,'•':0x95,'…':0x85,'“':0x93,'”':0x94,'‘':0x91,'’':0x92};
+const pdfLarg=(s,sz,b)=>{let w=0;for(const ch of String(s)){let c=ch.charCodeAt(0);if(c<32)continue;if(c>126){const n=ch.normalize('NFD').charCodeAt(0);c=n>=32&amp;&amp;n<=126?n:0}w+=(c?PDFW[c-32]:556)||556}return w*sz/1000*(b?1.06:1)};
+const pdfStr=s=>{let o='';for(const ch of String(s)){const c=ch.charCodeAt(0);const b=c<256?c:PDFX[ch]!=null?PDFX[ch]:63;
+ if(b===40||b===41||b===92)o+='\\'+String.fromCharCode(b);else if(b<32||b>126)o+='\\'+b.toString(8).padStart(3,'0');else o+=String.fromCharCode(b)}return o};
+function pdfDoc(){const W=595.28,H=841.89,M=40,pgs=[],imgs=[],f=n=>(+n).toFixed(2),cr=c=>c.map(f).join(' ');let P=null,y=0;
+ const nova=()=>{P=[];pgs.push(P);y=H-M};nova();
+ const D={W,H,M,nova,get y(){return y},set y(v){y=v},
+  garante(h){if(y-h<M){nova();return true}return false},
+  txt(x,yy,s,sz=9,o={}){const b=!!o.b,w=pdfLarg(s,sz,b),xx=o.al==='r'?x-w:o.al==='c'?x-w/2:x;P.push(`BT /${b?'F2':'F1'} ${f(sz)} Tf ${cr(o.cor||[.1,.12,.15])} rg ${f(xx)} ${f(yy)} Td (${pdfStr(s)}) Tj ET`)},
+  ret(x,yy,w,h,fill,line){P.push(`${fill?cr(fill)+' rg ':''}${line?cr(line)+' RG 0.8 w ':''}${f(x)} ${f(yy)} ${f(w)} ${f(h)} re ${fill&amp;&amp;line?'B':fill?'f':'S'}`)},
+  lin(x1,y1,x2,y2,c,e){P.push(`${cr(c||[.8,.82,.85])} RG ${f(e||.5)} w ${f(x1)} ${f(y1)} m ${f(x2)} ${f(y2)} l S`)},
+  img(i,x,yy,w,h){P.push(`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(yy)} cm /Im${i} Do Q`)},
+  imgAdd(bytes,w,h){imgs.push({bytes,w,h});return imgs.length},
+  quebra(s,w,sz,b){const L=[];for(const par of String(s).split('\n')){let a='';for(const pal of par.split(' ')){let t=a?a+' '+pal:pal;
+    if(pdfLarg(t,sz,b)<=w){a=t;continue}if(a)L.push(a);a=pal;while(pdfLarg(a,sz,b)>w&amp;&amp;a.length>1){let k=a.length-1;while(k>1&amp;&amp;pdfLarg(a.slice(0,k),sz,b)>w)k--;L.push(a.slice(0,k));a=a.slice(k)}}L.push(a)}return L},
+  sec(t){D.garante(34);y-=8;D.txt(M,y-11,t,11,{b:1,cor:[.12,.2,.35]});y-=20},
+  kpis(L){const n=L.length,g=8,w=(W-2*M-g*(n-1))/n;D.garante(58);L.forEach(([lab,val,cor],i)=>{const x=M+i*(w+g);D.ret(x,y-48,w,48,[.96,.97,.98],[.85,.87,.9]);D.txt(x+8,y-14,lab.toUpperCase(),7,{b:1,cor:[.45,.5,.55]});D.txt(x+8,y-38,val,15,{b:1,cor:cor||[.1,.12,.15]})});y-=58},
+  tab(C,R,sz=8.5){const lh=sz*1.3,pad=3,tw=C.reduce((a,c)=>a+c.w,0),cab=()=>{const h=lh+2*pad;D.garante(h+lh*2+2*pad);D.ret(M,y-h,tw,h,[.93,.95,.97]);let x=M;for(const c of C){D.txt(c.al==='r'?x+c.w-pad:x+pad,y-pad-sz+1,c.t,sz,{b:1,al:c.al});x+=c.w}y-=h};cab();
+   for(const row of R){const cel=row.map((v,i)=>{const o=v!==null&amp;&amp;typeof v==='object'?v:{t:v};return{...o,L:D.quebra(String(o.t==null?'':o.t),C[i].w-2*pad,sz,o.b)}}),h=Math.max(1,...cel.map(c=>c.L.length))*lh+2*pad;
+    if(y-h<M){nova();cab()}let x=M;cel.forEach((c,i)=>{c.L.forEach((ln,j)=>D.txt(C[i].al==='r'?x+C[i].w-pad:x+pad,y-pad-sz-j*lh+1,ln,sz,{al:C[i].al,cor:c.cor,b:c.b}));x+=C[i].w});D.lin(M,y-h,M+tw,y-h);y-=h}},
+  par(s,sz=9){for(const ln of D.quebra(s,W-2*M,sz)){D.garante(sz*1.4);D.txt(M,y-sz,ln,sz);y-=sz*1.4}},
+  fim(){const parts=[],off=[];let len=0;const add=x=>{const u=typeof x==='string'?Uint8Array.from(x,c=>c.charCodeAt(0)&amp;255):x;parts.push(u);len+=u.length},obj=(n,b)=>{off[n]=len;add(`${n} 0 obj\n${b}\nendobj\n`)};
+   const ni=imgs.length,pid=k=>5+ni+k*2,cid=k=>6+ni+k*2;add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+   obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${pgs.map((_,k)=>pid(k)+' 0 R').join(' ')}] /Count ${pgs.length} >>`);
+   obj(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');obj(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+   imgs.forEach((im,i)=>{off[5+i]=len;add(`${5+i} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`);add(im.bytes);add('\nendstream\nendobj\n')});
+   const xo=imgs.map((_,i)=>`/Im${i+1} ${5+i} 0 R`).join(' ');
+   pgs.forEach((ops,k)=>{const s=ops.join('\n');obj(pid(k),`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ${xo} >> >> /Contents ${cid(k)} 0 R >>`);obj(cid(k),`<< /Length ${s.length} >>\nstream\n${s}\nendstream`)});
+   const n=5+ni+pgs.length*2,xr=len;add(`xref\n0 ${n}\n0000000000 65535 f \n`);for(let i=1;i<n;i++)add(String(off[i]).padStart(10,'0')+' 00000 n \n');
+   add(`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);return new Blob(parts,{type:'application/pdf'})}};
+ return D}
+async function jpegDe(b){const u=URL.createObjectURL(b),im=new Image();try{im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);
+ const j=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));return{bytes:new Uint8Array(await j.arrayBuffer()),w:c.width,h:c.height}}finally{URL.revokeObjectURL(u)}}
+const PDF_AZ=[.12,.31,.69],PDF_VD=[.1,.55,.35],PDF_VM=[.78,.18,.18],PDF_CZ=[.4,.45,.5];
+function pdfCab(d,titulo,sub,dir){const{W,H,M}=d;d.txt(M,H-M-8,`${CFG.linha.toUpperCase()} · ${titulo}`,8.5,{b:1,cor:PDF_AZ});d.txt(M,H-M-30,sub,18,{b:1});dir.forEach((t,i)=>d.txt(W-M,H-M-8-i*13,t,9,{al:'r'}));d.y=H-M-48;d.lin(M,d.y,W-M,d.y,PDF_AZ,1.2);d.y-=12}
+async function pdfTurno(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno},d=pdfDoc(),{W,M}=d,ad=r.ader==null?null:r.ader>=1?PDF_VD:PDF_VM;
+ let foto=null;if(T.foto){const b=await FotoDB.ler(T.foto);if(b)foto=await jpegDe(b)}
+ pdfCab(d,'RELATÓRIO DO TURNO',`${t.n} · ${br(T.data)}`,[`Operador: ${T.operador||'—'}`,`Catálogo ${T.cat} · Lote ${T.lote||'—'}${T.op?' · OP '+T.op:''}`]);
+ d.kpis([['Produzido',`${nf(r.re)} ${CFG.unidade}`,ad],['Plano',`${nf(r.pl)} ${CFG.unidade}`],['Aderência',r.ader==null?'—':nf(r.ader*100)+'%',ad],['Paradas',`${r.pm} min`]]);
+ d.par(`OEE do turno: ${r.oee==null?'—':pcW(r.oee)}${r.oeeMeta!=null?' (meta '+pcW(r.oeeMeta)+')':''}`,9.5);
+ d.sec('Hora a hora');let aP=0,aR=0;
+ d.tab([{t:'Hora',w:66},{t:'Plano',w:52,al:'r'},{t:'Real',w:52,al:'r'},{t:'Plano acum.',w:64,al:'r'},{t:'Real acum.',w:64,al:'r'},{t:'Perda (min)',w:58,al:'r'},{t:'Problema',w:W-2*M-356}],
+  T.slots.map(s=>{const p=planoSlot(T,s);aP+=p;aR+=+s.real||0;const pm=s.par.reduce((a,x)=>a+x.min,0);
+   return[`${s.de}–${s.ate}`,nf(p),{t:s.real==null?'—':nf(s.real),cor:s.real==null?null:+s.real>=p?PDF_VD:PDF_VM,b:s.real!=null},nf(aP),nf(aR),pm||'',s.par.map(x=>`${x.min}' ${x.mot}${x.maq?' ('+x.maq+')':''}${x.obs?' – '+x.obs:''}`).join('\n')]}));
+ d.sec('Scrap e gel');const lin=[['Scrap de tubos',(r.scrap==null?'não informado':nf(r.scrap)+' tubos'+(r.scrapPct!=null?` (${nf(r.scrapPct*100,2)}%)`:''))+(T.scrapModo==='maq'?'\n'+Object.entries(T.scrapMaq).filter(([,v])=>+v>0).map(([m,v])=>m+' '+nf(v)).join(' · '):'')]];
+ if(r.c&amp;&amp;r.c.gel)lin.push(['Gel',`Aplicado ${r.gR==null?'—':nf(r.gR,1)+' kg'} · teórico ${nf(r.gT,1)} kg (${nf(r.c.gel,3)} g/tubo)${r.gIdx!=null?' · real ÷ teórico '+nf(r.gIdx*100,1)+'%':''} · scrap ${Object.entries(T.gel.itens).filter(([,v])=>+v>0).map(([k,v])=>k+' '+nf(v)+' g').join(', ')||'0 g'}`]);
+ d.tab([{t:'Item',w:110},{t:'Valor',w:W-2*M-110}],lin);
+ if(T.obs){d.sec('Observações');d.par(T.obs)}
+ if(foto){const k=Math.min((W-2*M)/foto.w,330/foto.h),w=foto.w*k,h=foto.h*k;d.garante(h+40);d.sec('Foto do quadro');d.img(d.imgAdd(foto.bytes,foto.w,foto.h),M,d.y-h,w,h);d.y-=h+6}
+ d.y-=6;d.par(`Gerado no celular (app Meu Turno) em ${new Date().toLocaleString('pt-BR')} · turno fechado em ${T.fechadoEm?new Date(T.fechadoEm).toLocaleString('pt-BR'):'—'}. Quantidades em ${CFG.unidade} de tubos; scrap em tubos.`,7.5);
+ return d.fim()}
+function pdfPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&amp;x.data<=H.ate&amp;&amp;(!H.tc||x.turno===H.tc)).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
+ const d=pdfDoc(),{W,M}=d,ad=!pl?null:re>=pl?PDF_VD:PDF_VM,tw=W-2*M;
+ pdfCab(d,'RELATÓRIO DO PERÍODO',`${br(H.de)} a ${br(H.ate)}${H.tc&amp;&amp;turnoDe(H.tc)?' · '+turnoDe(H.tc).n:''}`,[`${L.length} turno(s)`]);
+ d.kpis([['Produzido',`${nf(re)} ${CFG.unidade}`,ad],['Plano',`${nf(pl)} ${CFG.unidade}`],['Aderência',pl?nf(re/pl*100)+'%':'—',ad],['Paradas',`${nf(pm)} min`]]);
+ d.sec('Por turno');const w9=[50,36,88,100,48,48,56,42];d.tab([{t:'Data',w:w9[0]},{t:'Turno',w:w9[1]},{t:'Operador',w:w9[2]},{t:'Catálogo · lote',w:w9[3]},{t:'Plano',w:w9[4],al:'r'},{t:'Real',w:w9[5],al:'r'},{t:'Aderência',w:w9[6],al:'r'},{t:'Paradas',w:w9[7],al:'r'},{t:'Scrap',w:tw-w9.reduce((a,x)=>a+x,0),al:'r'}],
+  L.map((T,i)=>{const r=R[i];return[br(T.data),T.turno,T.operador||'—',`${T.cat} · ${T.lote||'—'}`,nf(r.pl),nf(r.re),{t:r.ader==null?'—':nf(r.ader*100)+'%',cor:r.ader==null?null:r.ader>=1?PDF_VD:PDF_VM,b:r.ader!=null},r.pm,r.scrap==null?'—':nf(r.scrap)]}));
+ d.sec('Paradas por motivo');d.tab([{t:'Motivo',w:tw-190},{t:'Minutos',w:90,al:'r'},{t:'% do tempo parado',w:100,al:'r'}],Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([m,v])=>[m,nf(v),nf(v/pm*100,1)+'%']));
+ return d.fim()}
+/* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
+async function pdfEntregar(blob,nome,txt,soCompartilhar){const f=new File([blob],nome,{type:'application/pdf'});
+ if(!soCompartilhar){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
+ if(navigator.canShare&amp;&amp;navigator.canShare({files:[f]})){try{await navigator.share(txt?{files:[f],text:txt,title:nome}:{files:[f],title:nome});return'compartilhou'}catch(e){return e&amp;&amp;e.name==='AbortError'?'cancelou':'salvou'}}
+ return'salvou'}
+async function pdfBotao(fazer,nome,fallback){let b;try{b=await fazer()}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+'). Abrindo a impressão.');return fallback()}
+ const r=await pdfEntregar(b,nome,'',false);toast(r==='salvou'?'PDF salvo em Downloads. Compartilhe pelo WhatsApp, e-mail ou Drive':'PDF salvo no celular')}
 async function imprimir(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};let foto='';if(T.foto){const b=await FotoDB.ler(T.foto);if(b)foto=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})}
  let aP=0,aR=0;$('#print').innerHTML=`<div class="rp"><div class="cab"><div><div style="color:#1f4fb0;font-weight:700;font-size:8.5pt">${esc(CFG.linha.toUpperCase())} · RELATÓRIO DO TURNO</div><h1>${esc(t.n)} · ${br(T.data)}</h1></div><div style="text-align:right;font-size:9pt">Operador: <b>${esc(T.operador||'—')}</b><br>Catálogo <b>${esc(T.cat)}</b> · Lote <b>${esc(T.lote||'—')}</b>${T.op?' · OP '+esc(T.op):''}</div></div>
  <div class="kpi"><div><small>Produzido</small><b>${nf(r.re)} ${CFG.unidade}</b></div><div><small>Plano</small><b>${nf(r.pl)} ${CFG.unidade}</b></div><div><small>Aderência</small><b class="${r.ader>=1?'pos':'neg'}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b></div><div><small>Paradas</small><b>${r.pm} min</b></div></div>
@@ -53908,7 +53999,7 @@ function txtPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&a
 function ligHist(){comum();$$('[data-hm]').forEach(b=>b.onclick=()=>{H.modo=b.dataset.hm;render()});$$('[data-htc]').forEach(b=>b.onclick=()=>{H.tc=b.dataset.htc;render()});
  $$('[data-per]').forEach(b=>b.onclick=()=>{const h=hojeISO();H.ate=h;H.de=b.dataset.per==='m'?h.slice(0,8)+'01':addDias(h,-(+b.dataset.per)+1);render()});
  $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
- const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>imprimirPeriodo();
+ const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),`periodo-${H.de}-a-${H.ate}.pdf`,()=>imprimirPeriodo());
  $('#exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`meu-turno-${hojeISO()}.json`;a.click()};
  $('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());const ids=new Set(TURNOS.map(t=>t.id));const n=(j.turnos||[]).filter(t=>!ids.has(t.id));TURNOS.push(...n);if(!salvarT()){TURNOS.splice(TURNOS.length-n.length,n.length);return}toast(n.length+' turno(s) importado(s)');render()}catch(er){toast('Arquivo inválido')}}}
 function imprimirPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&amp;x.data<=H.ate&amp;&amp;(!H.tc||x.turno===H.tc)).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
@@ -59705,14 +59796,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "a7a8d8fa496d6f7d564b0ae8cf074fead5228c863890819d20fc4bcdcc71d0d4",
-      "bytes": 1492171
+      "sha256": "3b3765810ba14291592947b1eacf03a93aeeb3373413bae65f8865e2edb0a264",
+      "bytes": 1493720
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "de754f47cc24908053dc3c7056ee8629ea235ea9ec4e9009d2a59925f62bb54d",
+  "enginesSha256": "2e37411b0c8337dd6e3204cc0925bafaeaea43f1bac71376cd5e0df8dacb45f5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -60385,7 +60476,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.40";
+const VERSION = "3.2.41";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

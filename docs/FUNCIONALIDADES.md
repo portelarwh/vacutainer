@@ -237,12 +237,20 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
 - Teste: `imp-celular`.
 
+## APP-CEL-12 · PDF, jornada 5x2, categorias e WhatsApp · plataforma 3.2.41, Operação 1.3 (07/12/2026)
+
+- **PDF:** gerado no app (A4, foto do quadro), salvo no celular e entregue ao compartilhar (Web Share com arquivo); "WhatsApp · PDF + texto" manda o PDF com a mensagem. Sem compartilhar de arquivos, só salva. Sem impressão no caminho normal.
+- **Jornada 5x2:** `MT_APP.cfg` manda `turnosVig` (vigências de turno com início depois de hoje); o celular aplica a mais recente cuja data chegou (`aplicaVig`). A vigência gravada no cadastro não muda. Turno lançado guarda `tSnap`.
+- **Categoria da parada:** `MT_APP.catPar` (categoria do cadastro, senão a família do número).
+- **WhatsApp:** 🟢/🔴 dentro das tabelas (sem OK/!!); linha "Plano x meta" depois do OEE do turno.
+- Testes: `app-cel-pdf`, `app-cel-vigencia`, `testes/celular/meu-turno.cjs`.
+
 ## APP-CEL-11 · app do celular: hora a hora, paradas, meta de OEE e WhatsApp · plataforma 3.2.39, Operação 1.1 (07/12/2026)
 
 - **Hora a hora (Opção A):** lista compacta; Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado; tocar em outra hora também grava. A parada fica no ⏱ da linha.
 - **Parada:** primeiro a categoria do cadastro (`motivosCat` no cadastro do celular), depois os tipos dela. Sem categoria, a lista de sempre.
 - **Meta de OEE por catálogo:** `MT_APP.metaCat` segue o `resolveTarget` da Produção (catálogo + ponto de OEE › catálogo › família + ponto › família › ponto › linha; só metas da linha ou sem linha). Sem fórmula nova.
-- **WhatsApp:** `waGrade` monta as tabelas: até 25 colunas, " | " entre colunas, só ASCII dentro das crases (OK, !!, -), linha vazia antes e depois.
+- **WhatsApp:** `waGrade` monta as tabelas: até 25 colunas, " | " entre colunas, dentro das crases só ASCII e as bolinhas 🟢/🔴 na última coluna (3.2.41; o OK e o !! saíram), linha vazia antes e depois.
 - Testes: `app-cel-enter`, `app-cel-meta-oee`, `mt-celular`, `app-cel-oee`, `app-cel-whats`, `testes/celular/meu-turno.cjs`.
 
 ## CIL-02 · Plano do dia por pessoa e organizado por grupo · Linha 360° 3.5.0, plataforma 3.2.38 (07/12/2026)

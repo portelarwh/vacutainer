@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## PDF, jornada 5x2, categorias e WhatsApp (Operação 1.3 · plataforma 3.2.41, 07/12/2026)
+
+- **PDF sem imprimir:** o botão **PDF** do turno e do período monta o arquivo no próprio app (A4, com a foto do quadro), salva no celular (Downloads) e abre o compartilhar. **WhatsApp · PDF + texto** compartilha o PDF com a mensagem; sem compartilhar de arquivos (computador), só salva e abre o WhatsApp com o texto. A impressão fica só como último recurso, se o PDF falhar.
+- **Jornada 5x2 (14/12/2026):** cadastre os turnos novos na Administração com vigência a partir de 14/12 e envie o cadastro ao celular **uma vez, antes**. O cadastro leva os horários de hoje (`turnos`) e as vigências futuras (`turnosVig`); no dia, o celular troca sozinho (`aplicaVig`). Turno já lançado guarda o próprio horário (`tSnap`). O app não bloqueia sábado: sem turno no sábado, simplesmente não se lança. Turno que deixa de existir (ex.: 3º) some das escolhas; turnos antigos dele seguem no histórico.
+- **Categorias da parada:** `motivosCat` usa a categoria do cadastro e, vazia, a família do tipo (centenas do número, `ParMatriz`). Cadastro antigo no celular (sem `motivosCat`) mostra o aviso para atualizar.
+- **WhatsApp:** dentro das tabelas a situação é 🟢/🔴 (o OK e o !! saíram); no desempenho do turno: OEE do turno e depois Plano x meta.
+- Testes: `app-cel-pdf`, `app-cel-vigencia`, `meu-turno`.
+
 ## Enviar para a plataforma e "Não estou na lista" (Linha 0.13, Operação 1.2, Manutenção 0.4 · plataforma 3.2.40, 07/12/2026)
 
 - **Celular:** menu › **Enviar para a plataforma**. Lista o que ainda não foi enviado: turnos fechados (Operação) e atendimentos completos (Manutenção). Turno aberto e atendimento incompleto não vão. Dá para tirar item. **Gerar QR** mostra um QR só (partes de 450 caracteres, as mesmas `MT1:id:k/n:`) e **Compartilhar arquivo** leva o mesmo conteúdo (`linha-para-plataforma-<dia>.json`). Pacote `linha-plataforma`: `mt` com cada turno no formato `meu-turno` e `mm` com cada atendimento no formato `manutencao`.
