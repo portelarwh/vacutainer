@@ -5692,6 +5692,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.42',d:'2026-12-07',itens:[
+  ['novo','Equipamentos › Ordens de serviço: Enviar OS ao celular. Manda ao celular a lista das OS abertas (QR em partes ou arquivo). No celular, Linha 0.15 › Atualizar cadastro ou dia recebe a lista; a Manutenção 0.6 avisa quando já existe OS aberta no equipamento e liga o atendimento à OS.'],
+  ['novo','Equipamentos › Importar do celular: atendimento com o número da OS entra como apontamento na OS que já existe, sem criar OS nova, sem mudar o status e sem duplicar se for lido de novo. As fotos ficam no PDF do técnico; o apontamento mostra quantas são.'],
+  ['melhoria','Atendimento de outro equipamento não entra na OS: a prévia avisa e bloqueia. Número de OS que não existe nesta base cria a OS como antes.']]},
  {v:'3.2.41',d:'2026-12-07',itens:[
   ['novo','Celular (Manutenção 0.5): fotos da atividade no atendimento. Tire a foto (câmera traseira) ou escolha da galeria, com etiqueta (Antes, Peça, Depois) e legenda. Tudo fica salvo no celular, mesmo sem sinal.'],
   ['novo','Celular (Manutenção 0.5): relatório em PDF com as fotos, marcado PARCIAL enquanto o serviço está em andamento. Compartilhar PDF abre o menu do celular (WhatsApp); Baixar PDF salva o arquivo.'],
@@ -56493,7 +56497,7 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
  $('#vRem').onclick=()=>{fecharViewer();removerFoto(a,f.id);rr();toast('Foto removida',{txt:'Desfazer',fn:()=>{desfazerRemover();rr()}})};
  $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length)return;try{const r=await reduzirFoto(L[0]);await FotoDB.por(f.id,r.blob);f.w=r.w;f.h=r.h;rr();abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
 /* 0.5 · vínculo com OS existente: `osId` é o número da OS (texto) e `apId` o id do apontamento (o do atendimento); os dois vão no pacote e no
-   relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: a plataforma ainda não a envia (PR B); sem ela o técnico digita o número. */
+   relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: vem do pacote linha-os que Equipamentos envia (Linha 0.15, guardado em linha.os); sem ela o técnico digita o número. */
 const osAbertas=eq=>(CFG.os||[]).filter(o=>o&amp;&amp;String(o.eq)===String(eq)&amp;&amp;!/conclu|cancel/i.test(o.status||''));
 const vinculoHtml=a=>a.osId?`<div class="card" id="vinculo" style="border-color:var(--ok)"><div class="okc" style="font-weight:700">Vinculado à OS ${esc(a.osId)}${maq(a.eq)?' · '+esc(maq(a.eq).n):''}</div><div class="small muted">O número vai no relatório e no envio.</div></div>`:'';
 /* trocou de equipamento: o vínculo que veio da lista e era de outro equipamento sai (o digitado à mão, que não está na lista, fica) */
@@ -59912,14 +59916,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "9ec250d568ae336a9e4ad4fb85c5b8d16d88bb3c5fda4648daccf7a17148303a",
-      "bytes": 1493266
+      "sha256": "9178b1bd1109ee5bd4daa5e87e15330a94c1b5a4f3601751074df773fb1581eb",
+      "bytes": 1494042
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c50b806bfb5612886400d65f41124e0856c058d92fd1812d318f2b07acb285db",
+  "enginesSha256": "e1164bbc46aac72712212e14fe6cc132cba2bd00ec987e6eda707d1d3f837783",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -60592,7 +60596,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.41";
+const VERSION = "3.2.42";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

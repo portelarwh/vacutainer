@@ -7,7 +7,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 ## MAN-FOTOS · Fotos da atividade e relatório PDF na Manutenção (celular) · Manutenção 0.5, Linha 0.14, plataforma 3.2.41 (07/12/2026)
 
 - **Atendimento:** fotos (câmera ou galeria) com etiqueta e legenda, salvas no celular (IndexedDB), sem sinal; relatório em PDF (PARCIAL enquanto em andamento), compartilhado pelo menu do celular.
-- **Pacote `manutencao` v1:** acrescenta `osId`, `apId` e `fotos` (só etiqueta e legenda). A plataforma atual ignora os campos novos; a importação do apontamento na OS existente é a PR B (exige autorização, regra 7).
+- **Pacote `manutencao` v1:** acrescenta `osId`, `apId` e `fotos` (só etiqueta e legenda). Plataforma 3.2.42 (MAN-FOTOS-B): Equipamentos envia a lista de OS abertas (`linha-os`) e importa o apontamento na OS existente pelo `osId`/`apId`, com bloco aditivo `cel` dentro do apontamento (regra 7 autorizada pelo responsável em 07/12/2026). Teste: `os-celular`.
 - **jsPDF no Linha:** `MT_APP.gerarLinha` e `scripts/celular-site.mjs` preenchem `/*JSPDF*/`; o módulo carrega no primeiro relatório. Sem fórmula nem base alterada.
 - Teste: `man-fotos`. Detalhe: [CELULAR/LEIAME](../CELULAR/LEIAME.md).
 
