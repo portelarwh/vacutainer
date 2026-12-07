@@ -4,6 +4,26 @@ Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## VISAO-V1 · Visão V1 por perfil · plataforma 3.2.30 (07/12/2026)
+
+Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva. É só filtro de menu e de abas (`VISAO_V1`, modulo/App): nenhuma base, fórmula, permissão ou gravação muda, e as permissões do perfil continuam valendo por cima.
+- **Quem vê o quê.** Todos os perfis e quem está sem sessão veem a V1. Só o perfil ADMIN vê a visão completa. O ADMIN alterna com o botão "Ver como V1", no rodapé do menu; a escolha fica só no navegador dele (`vac.visao`).
+- **Abas da V1:**
+  - Visão da linha: Resultado, Pendências e ações, Reunião diária.
+  - Produção: Visão geral, Lançamento, Pendências, Paradas, Resultados, Plano do mês, SQDCP.
+  - Paradas: Visão geral, Eventos, Fila técnica, Validação, Pareto, Ações.
+  - Equipamentos: Quadro de saúde, Equipamentos, Ordens de serviço.
+  - Iniciativas / Ações: Ações, Minha área.
+  - Waste: Visão Geral, Comparativos.
+  - Linha 360°: Limpeza e organização.
+  - Relatórios e formulários: Todos os relatórios, Formulários.
+  - Importações: Central de importações.
+- **Fora da V1:** Gestão de Gel, Projetos e Saúde dos dados. A Administração aparece na V1 só para quem edita algum assunto do cadastro, e também no primeiro uso, quando a pasta ainda não tem cadastro (contrato 4).
+- **Endereço fora da visão.** Uma aba fora da V1 abre a primeira aba visível do módulo; uma página fora da V1 volta para a Visão da linha. Um link interno de um módulo ainda pode abrir uma aba fora da lista: é filtro de menu, não bloqueio.
+- **Perfis-semente novos:** Supervisor (`SUP`, abre na Visão da linha) e Especialista de automação (`AUTO`, abre em Equipamentos). Eles entram pelo botão "Criar os perfis padrão" em Administração › Perfis; nada muda em cadastro existente.
+- **Para a V2:** acrescentar abas em `VISAO_V1`.
+- Teste: `testes/plataforma/visao-v1.cjs`.
+
 ## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
 
 Pedido do responsável (07/12/2026), a partir da revisão de código. Sem base nova.

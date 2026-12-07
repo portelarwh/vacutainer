@@ -5364,6 +5364,9 @@ const DEFAULT_PERFIS=[
  {codigo:'LIDER',nome:'Liderança',paginaInicial:'Produção',descricao:'Lança, confere e fecha turnos; acompanha todas as páginas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','fechar','importar','excluir'],['oee','paradas','inic']))},
  {codigo:'OPER',nome:'Operador',paginaInicial:'Produção › Tela do operador',descricao:'Lança o próprio turno, paradas e iniciativas',permissoes:permJunta(permDe(['ver'],['portal','oee','paradas','inic']),permDe(['lancar'],['oee','paradas','inic']))},
  {codigo:'TEC',nome:'Técnico de manutenção',paginaInicial:'Paradas',descricao:'Classifica paradas e cuida dos equipamentos',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar'],['paradas','equip','inic']))},
+ /* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): Supervisor e Especialista de automação (abre em Equipamentos). Só sementes de "Criar os perfis padrão"; nada muda em cadastro existente */
+ {codigo:'SUP',nome:'Supervisor',paginaInicial:'Portal',descricao:'Acompanha a linha, confere e fecha turnos e paradas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','fechar','importar','excluir'],['oee','paradas','inic']))},
+ {codigo:'AUTO',nome:'Especialista de automação',paginaInicial:'Equipamentos',descricao:'Equipamentos, ordens de serviço e paradas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar'],['paradas','equip','inic']))},
  {codigo:'PROC',nome:'Processos',paginaInicial:'Portal',descricao:'Analisa e mantém os dados de todas as páginas',permissoes:permJunta(permDe(['ver','lancar','fechar','importar','exportar','excluir']),permDe(['configurar'],['oee','perdas','gel','paradas','equip','inic','projetos']))},
  {codigo:'QUAL',nome:'Qualidade',paginaInicial:'Waste',descricao:'Waste, refugo e iniciativas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','importar','excluir'],['perdas','inic']))},
  {codigo:'PCP',nome:'PCP',paginaInicial:'Produção',descricao:'Plano do mês e ordens',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','importar'],['oee']))},
@@ -5552,6 +5555,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.30',d:'2026-12-07',itens:[
+  ['novo','Visão V1: a plataforma abre enxuta para todos os perfis, com as abas do dia a dia (Visão da linha, Produção, Paradas, Equipamentos, Ações, Waste, Limpeza e organização, Relatórios e Importações). Gestão de Gel, Projetos e Saúde dos dados ficam fora da V1.'],
+  ['novo','Só o perfil ADMIN vê a visão completa; o botão Ver como V1, no rodapé do menu, mostra a plataforma como os outros perfis a veem.'],
+  ['novo','Perfis padrão Supervisor e Especialista de automação (abre em Equipamentos), em Administração › Perfis › Criar os perfis padrão.']]},
  {v:'3.2.29',d:'2026-12-07',itens:[
   ['correcao','Waste: a linha Total da tabela MUV × target compara só as linhas que têm target (o MUV de todas as linhas aparece na nota).'],
   ['correcao','Waste: o Sustaining só entra no target da linha que tem target MUV; Sustaining sozinho não troca mais a meta e aparece um aviso.'],
@@ -58871,14 +58878,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "3279a8e70c9ca7d62648260e3816121f9c3534154e1dec991a20fa9b301ad724",
-      "bytes": 1467883
+      "sha256": "07250fb6e4f9b9438dc756881ad5ef0ff8edd4c00c500cc13addad5f164d5887",
+      "bytes": 1469186
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ebc3e9f82d926bf58869d644330ee85b6baee377488f67db40644e4b9f533b8d",
+  "enginesSha256": "7529e874dba0f9bf7a7efb00536474e95a159fd7d4d57caf0d0a9dd3d0181752",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59551,7 +59558,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.29";
+const VERSION = "3.2.30";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -59563,6 +59570,31 @@ const SHELL_TABS = {
 const PORTAL_ONDE = {};
 for (const [pg, abas] of Object.entries(SHELL_TABS)) for (const [id, , aba, mod] of abas) if (aba &amp;&amp; (!mod || mod === "portal")) PORTAL_ONDE[aba] = [pg, id];
 PORTAL_ONDE.pend = PORTAL_ONDE.fila; PORTAL_ONDE.importacao = PORTAL_ONDE.imp;
+/* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): a plataforma abre na visão V1, enxuta. Só o perfil ADMIN vê a visão completa
+   (e pode conferir a V1 pelo botão no rodapé do menu). Quem está sem sessão também vê a V1.
+   É só filtro de menu e de abas: nenhuma base, fórmula, permissão ou gravação muda; as permissões do perfil continuam valendo por cima.
+   Página fora da lista não aparece (Gestão de Gel, Projetos, Saúde dos dados). null = a página inteira, sem filtrar abas.
+   Administração: aparece na V1 só para quem edita algum assunto do cadastro ou no primeiro uso (pasta sem cadastro).
+   Para a V2: acrescente as abas aqui. */
+const VISAO_V1 = {
+  inicio: ["resultado", "pendencias", "reuniao"],
+  oee: ["overview", "launch", "pend", "stops", "history", "plan", "sqdcp"],
+  paradas: ["geral", "eventos", "fila", "valid", "pareto", "acoes"],
+  equip: ["saude", "equip", "os"],
+  inic: ["acoes", "eu"],
+  perdas: ["painel", "comp"],
+  linha: ["cil"],
+  relatorios: ["todos", "formularios"],
+  importacoes: ["central"],
+  portal: null
+};
+const editaCadastro = (perfil) => Object.values(perfil?.assuntos || {}).includes("editar");
+function visaoPagina(pg, completa, cad, perfil) {
+  if (completa || pg === "inicio") return true;
+  if (!(pg in VISAO_V1)) return false;
+  return pg !== "portal" || !cad || editaCadastro(perfil);
+}
+const visaoAba = (pg, aba, completa) => completa || !(pg in VISAO_V1) || VISAO_V1[pg] === null || VISAO_V1[pg].includes(aba);
 /* rota antiga do Portal (aba ou #hash) → página e aba da casca; null = fica em Administração */
 function portalDestino(tab, hash) {
   const h = String(hash || "").replace(/^#/, ""), k = tab || (h.match(/^(geral|fila|pend|reuniao|rel|importacao)(?=$|[=/])/) || [])[1];
@@ -59671,18 +59703,26 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem(demo ? "vac.platform.demo.theme" : "vac.platform.theme") || "light"), [userId, setUserId] = useState(() => demo ? localStorage.getItem("vac.platform.demo.user") || "9001" : "");
   definirFuso(cad?.parametros?.fusoHorario);   /* 1.8.109 · A17: hoje e ontem no fuso da planta */
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;
-  const shellTabs = SHELL_TABS[route.page] || null, shellTab = shellTabs ? shellTabs.find((t) => t[0] === route.tab) || shellTabs[0] : null;
+  const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
+  const [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
+  const ehAdmin = profile?.codigo === "ADMIN", completa = ehAdmin &amp;&amp; !verV1;
+  const pageVisivel = (pg) => visaoPagina(pg, completa, cad, profile), abaVisivel = (pg, aba) => visaoAba(pg, aba, completa);
+  const shellTabs0 = SHELL_TABS[route.page] || null, shellTabs = shellTabs0 ? shellTabs0.filter((t) => abaVisivel(route.page, t[0])) : null, shellTab = shellTabs &amp;&amp; shellTabs.length ? shellTabs.find((t) => t[0] === route.tab) || shellTabs[0] : null;
   const embedded = shellTab &amp;&amp; shellTab[2] ? moduleOf(shellTab[3] || "portal") : null, pageId = embedded ? embedded.id : route.page;
   const current = embedded || moduleOf(route.page);
-  const currentTabs = current ? (statuses[current.id]?.tabs || []).filter((t) => current.id !== "portal" || !PORTAL_ONDE[t.id]) : [];
+  const currentTabs = current ? (statuses[current.id]?.tabs || []).filter((t) => (current.id !== "portal" || !PORTAL_ONDE[t.id]) &amp;&amp; (embedded || abaVisivel(current.id, t.id))) : [];
   /* LANC-04 · sem aba na rota, abre a aba inicial salva em Config. › Abas (Produção: inicial=true); sem ela, a primeira, como antes */
   const currentTab = embedded ? shellTab[2] : route.tab || (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "";
   /* 1.8.14 · a página trocou de aba por conta própria (ex.: Produção: um link abre Semanal dentro de Resultados): o destaque da aba acompanha.
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
   useEffect(() => { setAbaSeguida(null); }, [route.page, route.tab]);
+  useEffect(() => {   /* VISAO-V1: endereço antigo, atalho ou link para o que a visão não mostra */
+    if (!["inicio", "importacoes", "relatorios", "saude"].includes(route.page) &amp;&amp; !moduleOf(route.page)) return;
+    if (!pageVisivel(route.page)) { navigate("inicio"); return; }
+    if (current &amp;&amp; !embedded &amp;&amp; route.tab &amp;&amp; (statuses[current.id]?.tabs || []).some((t) => t.id === route.tab) &amp;&amp; !abaVisivel(current.id, route.tab) &amp;&amp; currentTabs[0]) navigate(current.id, currentTabs[0].id);
+  }, [route.page, route.tab, completa, cad, statuses[current?.id]?.tabs?.length]);
   useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod]);   /* chegou na aba pedida: o destaque volta a ser o da casca */
-  const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
   const navigate = useCallback((page, tab = "", hash = "") => {
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
     const q = new URLSearchParams();
@@ -59937,7 +59977,7 @@ function App() {
   function open(id, tab = "", hash = "") {
     navigate(id, tab, hash);
   }
-  const moduleAllowed = (id) => !profile || profile.permissoes?.[id]?.ver !== false;
+  const moduleAllowed = (id) => (!profile || profile.permissoes?.[id]?.ver !== false) &amp;&amp; pageVisivel(id);
   const importOpen = (i) => {
     if (i.module === "portal") open("portal", "cadastros", "#cadastros/importar");
     else if (i.module === "oee") open("oee", i.title === "Ordens de produ\xE7\xE3o" ? "importar-ordens" : "importar-producao");
@@ -60079,15 +60119,15 @@ function App() {
             m.id === "projetos" &amp;&amp; /* @__PURE__ */ jsx("span", { className: "nav-dot", title: "Escopo em defini\xE7\xE3o" })
           ] }, m.id)),
           group === "Sistema" &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), onClick: () => navigate("importacoes"), children: [
+            pageVisivel("importacoes") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), onClick: () => navigate("importacoes"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "upload" }),
               "Importa\xE7\xF5es"
             ] }),
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), onClick: () => navigate("relatorios"), children: [
+            pageVisivel("relatorios") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), onClick: () => navigate("relatorios"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "file" }),
               "Relat\xF3rios e formul\xE1rios"
             ] }),
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), onClick: () => navigate("saude"), children: [
+            pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), onClick: () => navigate("saude"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "shield" }),
               "Sa\xFAde dos dados"
             ] })
@@ -60105,8 +60145,10 @@ function App() {
         /* @__PURE__ */ jsxs("div", { className: "sidebar-foot", children: [
           /* @__PURE__ */ jsxs("span", { children: [
             "Plataforma ",
-            VERSION
+            VERSION,
+            !completa &amp;&amp; " \xB7 V1"
           ] }),
+          ehAdmin &amp;&amp; jsx("button", { className: "visao-toggle", title: "S\xF3 o perfil ADMIN v\xEA a vis\xE3o completa. Este bot\xE3o mostra a plataforma como os outros perfis a veem (V1).", "aria-pressed": verV1, onClick: () => { const v = !verV1; setVerV1(v); try { v ? localStorage.setItem("vac.visao", "V1") : localStorage.removeItem("vac.visao"); } catch (e) {} }, children: verV1 ? "Ver completa" : "Ver como V1" }),
           /* @__PURE__ */ jsxs("button", { onClick: () => setHelp(true), children: [
             "Guia ",
             /* @__PURE__ */ jsx(Icon, { name: "help", size: 14 })
@@ -60372,7 +60414,7 @@ function App() {
         /* @__PURE__ */ jsx(Button, { onClick: () => connect(true), children: "Trocar mesmo assim" })
       ] })
     ] }) }),
-    statusOpen &amp;&amp; jsx(Modal,{title:'Status da página',wide:true,onClose:()=>setStatusOpen(false),children:jsx(PageStatus,{current,title,source,sources,statuses,folder,demo,cad,onNavigate:page=>{setStatusOpen(false);navigate(page)}})}),
+    statusOpen &amp;&amp; jsx(Modal,{title:'Status da página',wide:true,onClose:()=>setStatusOpen(false),children:jsx(PageStatus,{current,title,source,sources,statuses,folder,demo,cad,onNavigate:pageVisivel('saude')?page=>{setStatusOpen(false);navigate(page)}:null})}),
     search &amp;&amp; /* @__PURE__ */ jsxs(Modal, { initialFocus:'.search-field input', title: "Buscar na plataforma", onClose: () => setSearch(false), children: [
       /* @__PURE__ */ jsxs("div", { className: "search-field", children: [
         /* @__PURE__ */ jsx(Icon, { name: "search" }),
@@ -60444,7 +60486,7 @@ function App() {
       ] }),
       /* @__PURE__ */ jsx("p", { className: "subtle", children: "Os \xEDcones \u24D8 nas telas operacionais explicam os campos. Projetos, formatos espec\xEDficos de OSM/MES e padr\xF5es de AM/TPM conservam as pend\xEAncias documentadas; nenhum padr\xE3o t\xE9cnico foi inventado." }),
       /* @__PURE__ */ jsxs("div", { className: "help-actions", children: [
-        /* @__PURE__ */ jsx(Button, { onClick: () => {
+        pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsx(Button, { onClick: () => {
           setHelp(false);
           navigate("saude");
         }, children: "Conferir sa\xFAde dos dados" }),
@@ -60535,7 +60577,7 @@ function PageStatus({current,title,source,sources,statuses,folder,demo,cad,onNav
     jsx('h3',{children:'Fontes e bases consultadas'}),
     jsx('ul',{className:'status-sources',children:sources.map(s=>jsxs('li',{children:[jsx('strong',{children:moduleOf(s.id)?.name || s.id}),jsx('span',{children:s.state==='ok'?'Resumo disponível · revisão '+(s.revision ?? 'não informada')+' · '+when(s.updated):s.message || s.state})]},s.id))}),
     jsx('p',{className:'subtle',children:'Publicação do resumo não comprova que todas as importações do período foram concluídas. Backup registrado não substitui a conferência da cópia na pasta.'}),
-    jsx(Button,{onClick:()=>onNavigate('saude'),children:'Abrir Saúde dos dados'})
+    onNavigate &amp;&amp; jsx(Button,{onClick:()=>onNavigate('saude'),children:'Abrir Saúde dos dados'})
   ]});
 }
 
