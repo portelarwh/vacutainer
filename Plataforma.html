@@ -5555,6 +5555,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.31',d:'2026-12-07',itens:[
+  ['novo','App da linha no celular: "Enviar fotos dos QR" lê todas as fotos do cadastro (ou do dia) de uma vez, em qualquer ordem, sem depender da câmera ao vivo.'],
+  ['melhoria','Se a câmera ao vivo falhar, o app diz o motivo (página sem https, câmera bloqueada, sem câmera ou em uso).']]},
  {v:'3.2.30',d:'2026-12-07',itens:[
   ['novo','Visão V1: a plataforma abre enxuta para todos os perfis, com as abas do dia a dia (Visão da linha, Produção, Paradas, Equipamentos, Ações, Waste, Limpeza e organização, Relatórios e Importações). Gestão de Gel, Projetos e Saúde dos dados ficam fora da V1.'],
   ['novo','Só o perfil ADMIN vê a visão completa; o botão Ver como V1, no rodapé do menu, mostra a plataforma como os outros perfis a veem.'],
@@ -55896,6 +55899,8 @@ render();
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.7: "Enviar fotos dos QR" lê várias fotos de uma vez (todas as partes do cadastro, em qualquer ordem; também sem https, onde a câmera ao vivo é
+  bloqueada) e a falha da câmera diz o motivo.
   0.4 (APP-CEL fase 4): na página publicada (só o código) os módulos esperam o cadastro chegar (aviso e botões desligados).
   0.3 (APP-CEL fase 3, parte 2): também o pacote do dia (plano e meta, ordens e lotes, ações abertas, resumo de ontem), só consulta.
   0.2 (APP-CEL fase 3): "Atualizar cadastro" recebe o cadastro da plataforma por QR (câmera, jsQR embutido na geração) ou arquivo .json
@@ -55926,7 +55931,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.5',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.7',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -55968,21 +55973,43 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
   el.innerHTML=`<header><h1>Atualizar cadastro ou dia</h1><p class="sub">Na plataforma: Administração › Apps de celular › Enviar cadastro ao celular ou Enviar o dia ao celular. Aponte a câmera para a tela.</p></header>
    <video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:50vh"></video>
    <p class="sub" id="st" role="status">Ligando a câmera…</p>
+   <button class="mod op" id="foto" style="grid-template-columns:56px 1fr"><i>📷</i><div><b>Enviar fotos dos QR</b><span>Tire as fotos de todas as partes antes, depois escolha todas de uma vez (galeria). Lê tudo junto, em qualquer ordem, mesmo se a câmera ao vivo não abrir</span></div></button>
+   <input type="file" id="fotoArq" accept="image/*" multiple hidden>
    <label class="mod" style="grid-template-columns:1fr"><div><b>Abrir arquivo (.json)</b><span>Sem câmera: o arquivo "cadastro-linha.json" ou "dia-linha.json" que a plataforma baixa</span></div><input type="file" id="arq" accept=".json,application/json" style="margin-top:8px"></label>
    <button class="mod" id="canc" style="grid-template-columns:1fr;min-height:56px"><div><b>Cancelar</b></div></button>`;
   const st=t=>{const s=document.getElementById('st');if(s)s.textContent=t};
   const fim=async o=>{parar();try{const ok=QR.aplicar(o);feito(ok,o.meta||{})}catch(x){st(x.message||String(x))}};
+  /* 0.7 · fotos dos QR enviadas de uma vez (galeria; funciona também em página sem https, onde a câmera ao vivo é bloqueada): as partes lidas por foto
+     e pela câmera ao vivo somam no mesmo estado `e`; o jsQR lê a foto reduzida (1600, 900 e 2600 px) para aguentar foto grande */
+  const e={},lerJsQR=()=>{if(!window.jsQR&amp;&amp;VAC_JSQR)(0,eval)(VAC_JSQR);if(!window.jsQR)throw new Error('leitor de QR ausente')};
+  async function lerFoto(f){lerJsQR();const url=URL.createObjectURL(f);try{const im=new Image();im.src=url;await im.decode();const W=im.naturalWidth,H=im.naturalHeight,cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
+    for(const mx of[1600,900,2600]){const z=Math.min(1,mx/Math.max(W,H));cv.width=Math.max(1,Math.round(W*z));cv.height=Math.max(1,Math.round(H*z));g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+     const q=window.jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});if(q)return q}return null}finally{URL.revokeObjectURL(url)}}
   document.getElementById('canc').onclick=()=>{parar();menu()};
+  document.getElementById('foto').onclick=()=>document.getElementById('fotoArq').click();
+  document.getElementById('fotoArq').onchange=async ev=>{const fs=[...ev.target.files];ev.target.value='';if(!fs.length)return;const sem=[];
+   for(let i=0;i<fs.length;i++){st(`Lendo foto ${i+1} de ${fs.length}…`);
+    try{const q=await lerFoto(fs[i]);if(!q||!QR.juntar(e,q.data)){sem.push(i+1);continue}
+     if(QR.completo(e)){try{return fim(await QR.pacote(e))}catch(x){return st('Não consegui montar o cadastro ('+(x.message||x)+'). Envie as fotos de novo.')}}}
+    catch(x){sem.push(i+1)}}
+   const k=Object.keys(e.p||{}).length,aviso=sem.length?` Sem QR do cadastro legível na(s) foto(s): ${sem.join(', ')}. Tire de novo (QR inteiro, reto e sem reflexo).`:'';
+   st(k?`Partes lidas: ${k} de ${e.n}.${aviso} Envie as fotos que faltam.`:`Não achei o QR do cadastro nas fotos.${aviso||''} Fotografe o QR da plataforma, inteiro, reto e sem reflexo.`)};
   /* 0.5 · com o arquivo escolhido a câmera para: o aviso atrasado de câmera indisponível não apaga mais o resultado do arquivo */
   document.getElementById('arq').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;parar();try{fim(JSON.parse(await f.text()))}catch(x){st('Não consegui ler o arquivo ('+(x.message||x)+').')}};
   (async()=>{let stream=null,raf=0,vivo=true;parar=()=>{vivo=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
-   try{if(!window.jsQR&amp;&amp;VAC_JSQR)(0,eval)(VAC_JSQR);if(!window.jsQR)throw new Error('leitor de QR ausente');
+   try{lerJsQR();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('semcamera'),{name:'SemMediaDevices'});
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});if(!vivo){parar();return}
-    const v=document.getElementById('cam');v.srcObject=stream;await v.play();if(!vivo){parar();return}st('Procurando o QR…');const e={},cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
+    const v=document.getElementById('cam');v.srcObject=stream;await v.play();if(!vivo){parar();return}st('Procurando o QR…');const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
     const loop=async()=>{if(!stream||!vivo)return;if(v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight;g.drawImage(v,0,0);const q=window.jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
       if(q&amp;&amp;QR.juntar(e,q.data)){st(`Partes lidas: ${Object.keys(e.p).length} de ${e.n}`);if(QR.completo(e)){parar();try{fim(await QR.pacote(e))}catch(x){st('Não consegui montar o cadastro ('+(x.message||x)+'). Tente de novo.')}return}}}
      raf=requestAnimationFrame(loop)};loop()}
-   catch(x){if(vivo)st('Não consegui usar a câmera ('+(x.message||x.name||x)+'). Use "Abrir arquivo".')}})()}
+   catch(x){if(!vivo)return;const n=x&amp;&amp;x.name,v=document.getElementById('cam');if(v)v.style.display='none';
+    st(n==='SemMediaDevices'||!window.isSecureContext?'A câmera ao vivo não abre aqui: o navegador só libera em página https ou arquivo aberto direto no Chrome. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
+     :n==='NotAllowedError'||n==='SecurityError'?'Câmera bloqueada. Libere em Chrome › Configurações do site › Câmera, ou use "Enviar fotos dos QR".'
+     :n==='NotFoundError'||n==='OverconstrainedError'?'Este aparelho não tem câmera disponível. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
+     :n==='NotReadableError'?'A câmera está em uso por outro app. Feche-o ou use "Enviar fotos dos QR".'
+     :'Não consegui usar a câmera ('+(x.message||n||x)+'). Use "Enviar fotos dos QR" ou "Abrir arquivo".')}})()}
  /* 0.3 · pacote do dia (APP-CEL fase 3, parte 2): só consulta; ausente aparece como "—", nunca como zero */
  const lerDia=()=>{try{return JSON.parse(localStorage.getItem('linha.dia')||'null')}catch(e){return null}};
  const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -58880,14 +58907,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "b50af2373305533f4652431b322ad203a66693bc3a71f6bea03c2f34337b88ef",
-      "bytes": 1469205
+      "sha256": "12b615fef67f96228640421a308301414451cb26eccf3ac548bd60916d9a0119",
+      "bytes": 1469540
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1f8be3a9c0b47b16453ac595a443b02ea0a0b1e2a3a338b583cdeda6d8f3a3f8",
+  "enginesSha256": "6d2cded499b2ff8c806bcc66c91988b54ccc95f5c11b6f5629d2e95f1712c4db",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59560,7 +59587,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.30";
+const VERSION = "3.2.31";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
