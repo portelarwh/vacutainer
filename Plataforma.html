@@ -5558,12 +5558,14 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.32',d:'2026-12-07',itens:[
-  ['correcao','Waste: a importação só aceita BRL. Arquivo em dólar ou outra moeda é bloqueado com aviso; sem coluna de moeda pede a confirmação de que foi exportado em BRL.'],
+  ['correcao','Waste: a importação só aceita BRL. Arquivo em dólar ou outra moeda é bloqueado com aviso; arquivo sem a coluna Moeda (ou com moeda em branco) é inválido.'],
   ['correcao','Waste: reimportar parte de uma ordem pede confirmação antes de trocar as linhas; BRL e USD da mesma ordem não são mais tratados como duplicata.'],
   ['correcao','Waste: o líquido do relatório e da tabela por tipo de ordem passa a bater com o painel (relatório = painel).'],
   ['correcao','Produção: o total do dia lançado por dia entra no Plano do mês, no Gel e nas exportações; em branco é ausência, não zero. Com mais de uma ordem aberta fica em "a atribuir".'],
   ['correcao','Produção: estorno (102) do MB51 com quantidade positiva e sem débito/crédito vira pendência de conferência, em vez de adivinhar o sinal.'],
   ['correcao','Paradas: a disponibilidade usa a união dos intervalos; eventos sobrepostos no mesmo equipamento não contam o tempo em dobro.'],
+  ['correcao','Paradas: cada ocorrência é uma falha; MTTR e MTBF dividem pelo número de ocorrências, não pelo de linhas.'],
+  ['correcao','Produção: o mesmo minuto não conta em duas categorias de parada (descontada, disponibilidade, performance); vale a primeira, nessa ordem.'],
   ['correcao','Gel: ordem com vários lotes soma os tubos de todos os lotes.'],
   ['correcao','Portal e Excel: período fora da cobertura do Paradas ou sem dia de Gel mostra "–" (antes zero); scrap não informado fica vazio nas abas de Scrap.']]},
  {v:'3.2.31',d:'2026-12-07',itens:[
@@ -9660,15 +9662,21 @@ const Engine = (() => {
     let foraDoModo = 0;
     /* A03 (auditoria 26/11/2026, autorizado pelo responsável): paradas simultâneas contam UMA vez. Em cada categoria (descontada, D, P, informativa) o tempo
        parado da linha é a união dos intervalos; o trecho que já foi contado por uma parada anterior (na ordem do dia) não soma de novo. */
-    const uniParadas = { deduct: [], a: [], p: [], info: [] };
+    /* 3.2.32 · UNIAO-CATEGORIAS (auditoria dos motores O-03, autorizado pelo responsável em 07/12/2026): o mesmo minuto não conta em duas categorias.
+       Descontada, Disponibilidade (A) e Performance (P) dividem UMA união, com prioridade descontada > A > P (dentro da categoria, a ordem do dia): o trecho
+       já contado por uma categoria mais forte não soma de novo na seguinte. A informativa não entra no OEE e fica numa união própria, sem tirar tempo das outras. */
+    const uniParadas = { deduct: [], a: [], p: [], info: [] }, uniDe = b => b === 'info' ? uniParadas.info : uniParadas.deduct;
+    const PRIO_CAT = { deduct: 0, a: 1, p: 2, info: 3 };
     const subtraiUniao = (s0, e0, L) => { let out = [[s0, e0]]; for (const [x0, y0] of L) { const nx = []; for (const [x, y] of out) { if (y0 <= x || x0 >= y) nx.push([x, y]); else { if (x0 > x) nx.push([x, x0]); if (y0 < y) nx.push([y0, y]); } } out = nx; } return out; };
-    for (const ev of (day.events || []).filter(e => !e.deleted)) {
+    const evsDia = (day.events || []).filter(e => !e.deleted);
+    const evsOrd = evsDia.map((e, i) => ({ e, i, k: PRIO_CAT[bucketOf(impactOf(e, db))] })).sort((x, y) => x.k - y.k || x.i - y.i).map(x => x.e);
+    for (const ev of evsOrd) {
       if ((modoDia &amp;&amp; ev.abono &amp;&amp; !ev.dayLevel) || (!modoDia &amp;&amp; ev.nivel === 'dia')) { foraDoModo++; continue; }   /* guardado, não conta neste modo */
       const imp = impactOf(ev, db), b = bucketOf(imp);
       const er = { ev, imp, bucket: b, minutes: eventMinutes(ev), splits: [], shiftIds: new Set() };
       if (ev.start != null &amp;&amp; ev.end != null) {
         let segs = [[ev.start, ev.end]], trimmed = 0;
-        if (ev.end > ev.start &amp;&amp; uniParadas[b]) { segs = subtraiUniao(ev.start, ev.end, uniParadas[b]); trimmed = (ev.end - ev.start) - segs.reduce((a, g) => a + (g[1] - g[0]), 0); uniParadas[b].push([ev.start, ev.end]); }
+        if (ev.end > ev.start &amp;&amp; uniDe(b)) { segs = subtraiUniao(ev.start, ev.end, uniDe(b)); trimmed = (ev.end - ev.start) - segs.reduce((a, g) => a + (g[1] - g[0]), 0); uniDe(b).push([ev.start, ev.end]); }
         if (trimmed > 0.01) { er.simultanea = trimmed; M('alerta', `A parada ${U.range(ev.start, ev.end)} coincide com outra já contada: ${U.fmt(trimmed)} min não somam de novo.`, { ev: ev.id }); }
         for (const [sg0, sg1] of segs) for (const f of flat) { const o = overlap(sg0, sg1, f.iv.start, f.iv.end); if (o > 0) { f[b] += o; f.evIds.push(ev.id); er.splits.push({ ivId: f.iv.id, min: o }); er.shiftIds.add(f.ps.id);
           /* TUR-07: minutos com horário no intervalo e os que caem depois de 00:00 (a divisão segue o horário real, não a proporção) */
@@ -9688,6 +9696,7 @@ const Engine = (() => {
       else M('erro', 'Há uma parada sem horário e sem intervalo associado.', { ev: ev.id });
       evRes[ev.id] = er;
     }
+    for (const ev of evsDia) if (evRes[ev.id]) { const v = evRes[ev.id]; delete evRes[ev.id]; evRes[ev.id] = v; }   /* devolve a ordem original do dia (a prioridade só vale para a união) */
     // turno sem produção NÃO programado: o tempo livre de cada intervalo vira parada do código escolhido (entra no OEE e no Pareto)
     for (const ps of shifts) if (npOff(ps)) {
       const code = byId(db.downtimeCodes, ps.offCodeId) || db.downtimeCodes.find(c => c.code === 'OUT') || {};
@@ -25165,6 +25174,8 @@ const moedaVer=()=>{if(MOEDA_FORCAR)return MOEDA_FORCAR;let m='BRL';try{m=localS
 const moedaNorm=x=>{const m=String(x==null?'':x).trim().toUpperCase();if(!m)return'';if(m==='R$'||m==='REAL'||m==='BRL')return'BRL';if(m==='US$'||m==='USD')return'USD';return/^[A-Z]{3}$/.test(m)?m:'?'+m.slice(0,12)};
 const moedaRow=r=>moedaNorm(r.moeda)||'BRL';
 const MOEDA_MSG='Moeda incorreta para importação de Waste. Exporte a KKBC_ORD em BRL e tente novamente.';
+/* decisão do responsável (07/12/2026): a KKBC_ORD sempre traz a coluna Moeda; arquivo sem ela (ou com a moeda em branco) é inválido, sem confirmação manual. */
+const MOEDA_SEM_MSG='Importação inválida: o arquivo não tem a coluna Moeda (ou há linhas com a moeda em branco). Exporte a KKBC_ORD com a coluna Moeda, em BRL, e tente novamente.';
 const fimMes=per=>{const[y,m]=String(per).split('-').map(Number);return y&amp;&amp;m?new Date(Date.UTC(y,m,0)).toISOString().slice(0,10):todayISO()};
 function cotUSD(per){try{const c=typeof vacCambio==='function'?vacCambio(fimMes(per),'USD'):null;return c?c.cotacao:null}catch(e){return null}}
 const MOEDA_FALTA=new Set();
@@ -25554,16 +25565,16 @@ function prevMoeda(fn){const a=MOEDA_FORCAR;try{MOEDA_FORCAR='BRL';fn();const d=
 /* 1.8.4 · conferência de moeda na prévia: o que veio em cada moeda, linhas sem a coluna Moeda e ordens com mais de uma moeda.
    Tudo em BRL = segue normal. Qualquer outra coisa trava o botão Importar até marcar a confirmação. */
 function moedaResumo(recs){const cont={},porOrd=new Map();let sem=0;const inval=new Set();for(const r of recs){const m=moedaNorm(r.moeda);if(!m)sem++;if(m.startsWith('?'))inval.add(m.slice(1));const k=m||'(sem coluna)';cont[k]=(cont[k]||0)+1;if(m){(porOrd.get(r.ordem)||porOrd.set(r.ordem,new Set()).get(r.ordem)).add(m)}}
- const mistas=[...porOrd].filter(([,v])=>v.size>1).map(([o,v])=>o+' ('+[...v].join(' + ')+')');const naoBRL=Object.entries(cont).filter(([k])=>k!=='BRL'&amp;&amp;k!=='(sem coluna)').reduce((a,[,n])=>a+n,0);return{cont,sem,mistas,naoBRL,total:recs.length,inval:[...inval]}}
+ const mistas=[...porOrd].filter(([,v])=>v.size>1).map(([o,v])=>o+' ('+[...v].join(' + ')+')');const naoBRL=Object.entries(cont).filter(([k])=>k!=='BRL'&amp;&amp;k!=='(sem coluna)').reduce((a,[,n])=>a+n,0);return{cont,sem,mistas,naoBRL,bloqueia:naoBRL>0||sem>0,total:recs.length,inval:[...inval]}}
 function moedaDom(recs){const ms=new Set(recs.map(r=>moedaRow(r)));const d=ms.size===1?[...ms][0]:'BRL';return d==='USD'?'USD':'BRL'}
-/* Moeda: tudo em BRL = segue. Outra moeda (ou valor não reconhecido) bloqueia o Importar, sem opção de passar. Linha sem informação de moeda exige a confirmação "este arquivo é BRL". */
+/* Moeda: tudo em BRL = segue. Outra moeda, valor não reconhecido ou linha sem moeda (arquivo sem a coluna Moeda) bloqueia o Importar, sem opção de passar. */
 function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total)return'';
  const resumo=Object.entries(M.cont).map(([k,n])=>`<b>${esc(k)}</b> ${fmtN(n)}`).join(' · ');
  if(M.naoBRL){const it=[`<b>${fmtN(M.naoBRL)} linha(s) fora de BRL</b>: ${resumo}.`];
   if(M.mistas.length)it.push(`<b>${M.mistas.length} ordem(ns) com mais de uma moeda</b>: ${M.mistas.slice(0,15).map(esc).join(', ')}${M.mistas.length>15?' …':''}`);
   if(M.inval.length)it.push(`Valor de moeda não reconhecido: ${M.inval.slice(0,8).map(esc).join(', ')}.`);
   return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0">${it.map(x=>`<li>${x}</li>`).join('')}</ul><span class="small">A importação está bloqueada: a KKBC_ORD do Waste vale só em BRL (o valor do SAP). Nada foi gravado.</span></div>`}
- if(M.sem)return`<div class="note e" style="margin:8px 0"><b>Moeda não identificada</b> · ${resumo}<ul style="margin:6px 0 6px 18px;padding:0"><li><b>${fmtN(M.sem)} linha(s) sem a informação de moeda</b> (nem coluna Moeda, nem linha "Moeda: XXX" no cabeçalho da ordem). O sistema não assume a moeda.</li></ul><label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="moedaOk"> Confirmo que este arquivo foi exportado em BRL (fica registrado na importação)</label></div>`;
+ if(M.sem)return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_SEM_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0"><li><b>${fmtN(M.sem)} linha(s) sem moeda</b> · ${resumo}.</li></ul><span class="small">A importação está bloqueada: a moeda não é assumida. Nada foi gravado.</span></div>`;
  return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).</div>`}
 /* integridade da substituição: reimportar uma ordem troca todas as linhas dela; se o arquivo novo traz menos componentes que a versão vigente (ex.: linha rejeitada, arquivo parcial), pede confirmação */
 function substCheck(recs){const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;const nov=new Map();for(const r of recs){const k=vk(r);(nov.get(k)||nov.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
@@ -25571,8 +25582,8 @@ function substCheck(recs){const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.
  const out=[];for(const[k,os]of old){const ns=nov.get(k);const perd=[...os].filter(c=>!ns.has(c));if(perd.length)out.push({ordem:k.split('|')[0],chave:k,antes:os.size,depois:ns.size,perdidos:perd.slice(0,10),n:perd.length})}return out}
 function substCheckHtml(recs){const L=substCheck(recs);IMP._subst=L;if(!L.length)return'';
  return`<div class="note w" style="margin:8px 0"><b>${L.length} ordem(ns) já na base ficariam com menos componentes</b> (a importação troca a versão inteira da ordem): ${L.slice(0,12).map(x=>esc(x.ordem)+' ('+x.antes+' → '+x.depois+'; some: '+x.perdidos.map(esc).join(', ')+(x.n>x.perdidos.length?' …':'')+')').join(' · ')}${L.length>12?' …':''}.<br><label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="substOk"> Confirmo substituir mesmo assim (fica registrado na importação)</label></div>`}
-function moedaWire(){const bt=$('#btnDoImp');if(!bt)return;const M=IMP&amp;&amp;IMP._moeda;if(M&amp;&amp;M.naoBRL){bt.disabled=true;bt.title=MOEDA_MSG;return}
- const cks=[$('#moedaOk'),$('#substOk')].filter(Boolean);if(!cks.length)return;const base=bt.disabled;const up=()=>{const ok=cks.every(c=>c.checked);bt.disabled=base||!ok;bt.title=ok?'':'Marque as confirmações acima'};up();cks.forEach(c=>{c.onchange=up})}
+function moedaWire(){const bt=$('#btnDoImp');if(!bt)return;const M=IMP&amp;&amp;IMP._moeda;if(M&amp;&amp;M.bloqueia){bt.disabled=true;bt.title=M.naoBRL?MOEDA_MSG:MOEDA_SEM_MSG;return}
+ const cks=[$('#substOk')].filter(Boolean);if(!cks.length)return;const base=bt.disabled;const up=()=>{const ok=cks.every(c=>c.checked);bt.disabled=base||!ok;bt.title=ok?'':'Marque as confirmações acima'};up();cks.forEach(c=>{c.onchange=up})}
 function buildPreview0(){
  const{headers,map,meta}=IMP;const R=buildRecords();IMP.R=R;
  const mapped=new Set(map.filter(Boolean));
@@ -25625,8 +25636,7 @@ function signCheck(recs){let n=0,inv=0,diff=0;for(const r of recs){if(r.dSap==nu
  if(Math.abs(r.dSap+c)<=Math.max(1,Math.abs(c)*.01))inv++;else if(Math.abs(r.dSap-c)>Math.max(1,Math.abs(c)*.01))diff++}return{n,inv:inv>n/2?inv:0,diff}}
 
 async function doImport(){
- {const M=IMP._moeda||moedaResumo(IMP.R.recs);if(M.naoBRL){toast(MOEDA_MSG);return}
-  const ck=$('#moedaOk');if(ck&amp;&amp;!ck.checked){toast('Confirme que o arquivo está em BRL (marque a confirmação na prévia).');ck.focus();return}
+ {const M=IMP._moeda||moedaResumo(IMP.R.recs);if(M.naoBRL){toast(MOEDA_MSG);return}if(M.sem){toast(MOEDA_SEM_MSG);return}
   const sk=$('#substOk');if(sk&amp;&amp;!sk.checked){toast('Confirme a substituição das ordens com menos componentes (marque na prévia).');sk.focus();return}}
  const{R,meta}=IMP;const mot=$('#impMotivo');
  if(mot&amp;&amp;!mot.value.trim()){toast('Informe o motivo para alterar um mês fechado.');mot.focus();return}
@@ -25645,7 +25655,7 @@ async function doImport(){
    b.imports.push({id:impId,tipo:'KKBC_ORD',arquivo:meta.arquivo,hash:meta.hash,tamanho:meta.size||null,data:nowISO(),usuario:user(),periodos:pers,
      lidas:R.recs.length+R.rej.length,importadas:rows.length,rejeitadas:R.rej.length,duplicadas:R.dupI,subtotais:R.subt,ordens:[...keys].length,substituidas:sup,
      granularidade:R.gran,colunas:IMP.headers.filter(Boolean),mapa:IMP.list?null:Object.fromEntries(IMP.headers.map((h,i)=>[h,IMP.map[i]]).filter(x=>x[0])),
-     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:IMP.R&amp;&amp;IMP.R.grade?'grade KKBC_ORD (controladoria)':IMP.list?'lista KKBC_ORD':'grade',moedas:(IMP._moeda||moedaResumo(R.recs)).cont,moedaConfirmadaBRL:(IMP._moeda||moedaResumo(R.recs)).sem||0,substituicaoReduzida:(IMP._subst||[]).slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo:mot?mot.value.trim():'',original:saved,rejeicoes:R.rej.slice(0,200)});
+     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:IMP.R&amp;&amp;IMP.R.grade?'grade KKBC_ORD (controladoria)':IMP.list?'lista KKBC_ORD':'grade',moedas:(IMP._moeda||moedaResumo(R.recs)).cont,substituicaoReduzida:(IMP._subst||[]).slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo:mot?mot.value.trim():'',original:saved,rejeicoes:R.rej.slice(0,200)});
    for(const i of supImps){const imp=imps.get(i);if(imp&amp;&amp;!b.rows.some(r=>r.imp===i&amp;&amp;!r.sup))imp.status='substituído por versão posterior'}
  },`${meta.arquivo} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`);
  if(meta.entrada&amp;&amp;ST.mode==='pasta'){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
@@ -35127,11 +35137,13 @@ function minUniao(evs){const g=new Map(),hm=x=>{const r=/^(\d{1,2}):(\d{2})/.exe
   const k=e.dia+'|'+e.equipamento;(g.get(k)||g.set(k,[]).get(k)).push([a,f])}
  for(const L of g.values()){L.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);let cs=null,ce=null;for(const[x,y]of L){if(ce==null||x>ce){if(ce!=null)t+=ce-cs;cs=x;ce=y}else if(y>ce)ce=y}if(ce!=null)t+=ce-cs}
  return t}
+/* 3.2.32 · MTTR-OCORR (auditoria dos motores P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha (de disponibilidade ou de performance, conforme o que o técnico aponta).
+   Quebras = soma das ocorrências dos eventos da classe quebra (não o número de linhas). MTTR = minutos de quebra ÷ quebras; MTBF = tempo operando ÷ quebras. */
 function statsEquip(L,de,ate,turno='',perdas=L){
  const P=programado(perdas,de,ate,turno),linhaMin=minUniao(perdas.filter(e=>e.equipamento==='LINHA'&amp;&amp;!NAO_PERDA.has(classe(e))));
  const tempoEquip=new Map(agg(perdas.filter(e=>!NAO_PERDA.has(classe(e))),e=>e.equipamento).map(o=>[o.k,minUniao(o.ev)]));
  return agg(L.filter(e=>e.equipamento!=='LINHA'),e=>e.equipamento).map(o=>{const E=o.ev.filter(e=>!NAO_PERDA.has(classe(e)));const Q=E.filter(e=>classe(e)==='quebra');
-  const mQ=Q.reduce((s,e)=>s+e.minutos,0),mTot=E.reduce((s,e)=>s+e.minutos,0),nQ=Q.length,nT=E.reduce((s,e)=>s+(e.ocorrencias||1),0);
+  const mQ=Q.reduce((s,e)=>s+e.minutos,0),mTot=E.reduce((s,e)=>s+e.minutos,0),nQ=Q.reduce((s,e)=>s+(e.ocorrencias||1),0),nT=E.reduce((s,e)=>s+(e.ocorrencias||1),0);
   const minEquip=tempoEquip.get(o.k)||0,op=Math.max(0,P.min-linhaMin-minEquip);
   const top=agg(E,e=>codigoEf(e)).sort((a,b)=>b.min-a.min)[0];
   return{eq:o.k,nome:Cad.eqNome(o.k),min:mTot,n:nT,nQ,mQ,...temposTecnicos(Q),mOp:E.filter(e=>classe(e)==='operacional').reduce((s,e)=>s+e.minutos,0),nMicro:E.filter(e=>classe(e)==='micro').reduce((s,e)=>s+(e.ocorrencias||1),0),
@@ -35561,7 +35573,7 @@ VIEWS.valid={html(){const all=eventosTodos(),visiveis=new Set(F.apply(all).map(e
  const val=dias.filter(d=>d.estado==='validado').length,rev=dias.filter(d=>d.estado==='revisao').length;
  return`${secH('check','Validação diária','Confira os eventos do dia inteiro antes de aprovar a classificação.')}${filtrosHTML({info:`${n0(val)} de ${n0(dias.length)} dias validados`})}
  ${ativosHTML()}${dias.length?`<div class="pux-rres" role="status"><div><span>Dias com parada</span><b>${n0(dias.length)}</b></div><div><span>Abertos</span><b>${n0(dias.length-val-rev)}</b></div><div><span>Revisão necessária</span><b>${n0(rev)}</b></div><div><span>Validados</span><b>${n0(val)}</b></div></div>`:'<div class="card pux-vazio"><b>Nenhum dia com parada no período.</b></div>'}
- <div class="pux-tfix">${tabela([{h:'Dia',f:d=>br(d.k)},{h:'Paradas',n:1,f:d=>n0(d.ev.length)},{h:'Minutos',n:1,f:d=>n0(d.min)},{h:'Quebras',n:1,f:d=>n0(d.ev.filter(e=>classe(e)==='quebra').length)},{h:'Pendências técnicas',n:1,f:d=>n0(filaTecnica(d.ev).length)},
+ <div class="pux-tfix">${tabela([{h:'Dia',f:d=>br(d.k)},{h:'Paradas',n:1,f:d=>n0(d.ev.length)},{h:'Minutos',n:1,f:d=>n0(d.min)},{h:'Quebras',n:1,f:d=>n0(d.ev.filter(e=>classe(e)==='quebra').reduce((s,e)=>s+(e.ocorrencias||1),0))},{h:'Pendências técnicas',n:1,f:d=>n0(filaTecnica(d.ev).length)},
   {h:'Temporários',n:1,f:d=>n0(d.ev.filter(e=>/^(OUT|NDI)$/.test(codigoEf(e))).length)},{h:'Validação',f:d=>d.estado==='validado'?`<span class="pill ok">${esc(Store.data.validacao[d.k].por)}</span>`:`<span class="pill warn">${d.estado==='revisao'?'revisão necessária':'aberto'}</span>`}],dias,{id:'vaTab',clk:1,max:200,cls:d=>d.estado==='validado'?'':'pux-laberto'})}</div>`},
  wire(){wireAtivos();bindRows('#vaTab',this.dias,d=>{
   const v=Store.data.validacao[d.k],atual=()=>eventosTodos().filter(e=>e.dia===d.k),ev=atual(),assinatura=assinaturaDia(ev),fl=filaTecnica(ev);
@@ -58906,15 +58918,15 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "f40a852738732c707440c67af260c87c47b0a75f9c46f9e0e79e478c204093ff",
-      "bytes": 2577939
+      "sha256": "c9942b286dc61e47bf80045597767620efba7d69990b135c690d8c5979634d64",
+      "bytes": 2578895
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "81cfd7c201ebc5356aeb4c0da9f7bd0f24846c14b8f42c4727549b90467d6a14",
-      "bytes": 1049912
+      "sha256": "b88d905c9ef1f5bcd74d5f9ba4ffb9f952a0c8943b251a325bd8d5a994da8240",
+      "bytes": 1049884
     },
     {
       "id": "gel",
@@ -58927,8 +58939,8 @@ body.vac-porta{overflow:hidden}
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "6713122d76d9f37984ec4c804bcfbe6df8cf91fecccf80d9098019b7ff623a47",
-      "bytes": 972379
+      "sha256": "90d0b7bc02a7b5035e968bc5ea940bdc68253f296fea6f3a33e848be7c918e2a",
+      "bytes": 972808
     },
     {
       "id": "equip",
@@ -58962,14 +58974,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "7eda3cf450e78d5d769e89ce521899c6a1e1e501cd823509681f86bc1e0f2c09",
-      "bytes": 1471290
+      "sha256": "6d3b93291364e5283990f1681e2e90d68e2c099c9158024bd979dc05dec35cd5",
+      "bytes": 1471574
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "44e121389b6582d14357c1da393baf559ad1d7c67bc2ae67c92f88f2612aefaf",
+  "enginesSha256": "7619e79afc79d069652f8744b327cd67f4117397bfb08b084227d5b593ac97da",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -1,6 +1,6 @@
 // Plataforma 3.2.32 · MOEDA-BRL (auditoria dos motores, 07/12/2026): a KKBC_ORD do Waste só entra em BRL.
 //  - outra moeda (ou valor de moeda não reconhecido) bloqueia o Importar, sem opção de confirmar, com a mensagem fixa;
-//  - sem informação de moeda: o sistema não assume BRL, pede a confirmação e grava BRL na linha;
+//  - sem a coluna Moeda (ou moeda em branco): importação inválida, sem confirmação manual (decisão do responsável, 07/12/2026);
 //  - a moeda faz parte da assinatura anti-duplicata (linha USD não some antes do aviso), assim como Origem e Desv. empregado;
 //  - cabeçalho "Moeda da área de contabilidade de custo" não vira a moeda "DA";
 //  - reimportar uma ordem com menos componentes exige confirmação e fica registrado;
@@ -40,7 +40,7 @@ const variante = (moeda, ordem = ORD) => amostra.split('\n').map(l => {
       await f.evaluate(([t, p]) => { document.querySelector('#impPer').value = p; document.querySelector('#impTxt').value = t; interpretPaste(); }, [txt, per]);
       await page.waitForTimeout(450);
       return f.evaluate(() => { const b = document.querySelector('#btnDoImp'); const pv = document.querySelector('#impPrev').innerText;
-        return { dis: !b || b.disabled, msg: pv.includes('Moeda incorreta para importação de Waste'), ok: /Moeda conferida: tudo em BRL/.test(pv), naoId: /Moeda não identificada/.test(pv), ck: !!document.querySelector('#moedaOk'), sk: !!document.querySelector('#substOk'), n: IMP && IMP.R ? IMP.R.recs.length : null, dup: IMP && IMP.R ? IMP.R.dupI : null }; });
+        return { dis: !b || b.disabled, msg: pv.includes('Moeda incorreta para importação de Waste'), ok: /Moeda conferida: tudo em BRL/.test(pv), naoId: /Importação inválida: o arquivo não tem a coluna Moeda/.test(pv), ck: !!document.querySelector('#moedaOk'), sk: !!document.querySelector('#substOk'), n: IMP && IMP.R ? IMP.R.recs.length : null, dup: IMP && IMP.R ? IMP.R.dupI : null }; });
     };
     const importar = async () => { await f.evaluate(() => doImport()); await page.waitForTimeout(700); };
     const linhas = ord => f.evaluate(o => B.rows.filter(r => r.ordem === o && !r.sup).map(r => ({ comp: r.comp, moeda: r.moeda, cR: r.cR })), ord);
@@ -76,21 +76,16 @@ const variante = (moeda, ordem = ORD) => amostra.split('\n').map(l => {
     assert.ok(p4.dis && p4.msg && !p4.ck, '4) REAIS: ' + JSON.stringify(p4));
     console.log('ok 4) moeda não reconhecida (REAIS): bloqueada');
 
-    // 5) sem coluna Moeda: o cabeçalho "Moeda da área de contabilidade de custo" não vira a moeda "DA"; pede confirmação de BRL
+    // 5) sem coluna Moeda (decisão do responsável, 07/12/2026): importação inválida, sem confirmação manual; o cabeçalho "Moeda da área…" não vira a moeda "DA"
     const semCol = variante(null, '555000004');
     assert.ok(/Moeda da área/.test(semCol), 'a amostra tem o cabeçalho "Moeda da área…"');
     const p5 = await colar(semCol);
-    assert.ok(p5.naoId && p5.ck && p5.dis && !p5.msg && p5.n === 15, '5) sem coluna: ' + JSON.stringify(p5));
+    assert.ok(p5.naoId && !p5.ck && p5.dis && !p5.msg && p5.n === 15, '5) sem coluna: ' + JSON.stringify(p5));
     const dom = await f.evaluate(() => [...new Set(IMP.R.recs.map(r => r.moeda || ''))]);
     assert.deepEqual(dom, [''], 'nenhuma linha ficou com a moeda "DA"');
-    await f.evaluate(() => { const c = document.querySelector('#moedaOk'); c.checked = true; c.dispatchEvent(new Event('change')); });
-    assert.equal(await f.evaluate(() => document.querySelector('#btnDoImp').disabled), false, 'liberado após a confirmação');
-    await importar();
-    const L5 = await linhas('555000004');
-    assert.equal(L5.length, 15); assert.ok(L5.every(r => r.moeda === 'BRL'), 'a confirmação grava BRL na linha');
-    const imp5 = await f.evaluate(() => B.imports[B.imports.length - 1]);
-    assert.ok(imp5.moedaConfirmadaBRL === 15, 'a importação registra quantas linhas tiveram a moeda confirmada: ' + imp5.moedaConfirmadaBRL);
-    console.log('ok 5) sem informação de moeda: não vira "DA", exige "este arquivo é BRL" e grava BRL na linha e no registro');
+    await importar();   // o botão está desabilitado e o guarda do doImport também recusa
+    assert.equal((await linhas('555000004')).length, 0, 'arquivo sem a coluna Moeda não grava nada');
+    console.log('ok 5) sem a coluna Moeda: importação inválida (sem opção de confirmar), não vira "DA" e nada é gravado');
 
     // 6) cabeçalho "Moeda: USD" da ordem (sem coluna): bloqueia; "Moeda da área…" não é lido como moeda
     const cab = variante(null, '555000005').replace(/^( *Moeda da área de contabilidade de custo.*)$/m, 'Moeda USD\n$1');

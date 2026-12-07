@@ -1,6 +1,6 @@
 // Plataforma 3.2.32 · PAR-UNIAO (auditoria dos motores, 07/12/2026): paradas do mesmo equipamento que se sobrepõem contam uma vez na disponibilidade
 // e no tempo operando (união dos intervalos por dia e equipamento). Sem sobreposição, nada muda; evento sem início/fim que fechem com os minutos soma como veio.
-// MTTR e MTBF NÃO mudam aqui: seguem pelas linhas de quebra até o responsável definir o que "ocorrências" representa. Dados fictícios, em memória.
+// MTTR/MTBF (P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha; quebras = soma das ocorrências dos eventos de quebra. Dados fictícios, em memória.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -39,8 +39,12 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(+r.separadas.disp.toFixed(6), disp(120), 'sem sobreposição: igual a antes (120 min)');
     assert.equal(+r.meiaNoite.disp.toFixed(6), disp(60), 'atravessa a meia-noite: união de 60 min');
     assert.equal(+r.semHorario.disp.toFixed(6), disp(105), 'sem horário que feche com os minutos: soma como veio (60 + 45)');
-    assert.equal(r.sobre.nQ, 2, 'MTTR/MTBF: o denominador segue sendo as linhas de quebra (definição pendente)');
-    console.log('ok disponibilidade: sobreposição conta uma vez (90 em vez de 120), contida, meia-noite e sem horário; sem sobreposição não muda; denominador de MTTR/MTBF intacto');
+    assert.equal(r.sobre.nQ, 2, 'duas linhas de 1 ocorrência = 2 quebras');
+    assert.equal(r.semHorario.nQ, 4, 'P-02: 1 + 3 ocorrências = 4 quebras (não 2 linhas)');
+    assert.equal(+r.semHorario.mttr.toFixed(4), +(105 / 4).toFixed(4), 'MTTR = minutos de quebra ÷ ocorrências: ' + r.semHorario.mttr);
+    const opH = (r.prog - 105) / 4 / 60;
+    assert.equal(+r.semHorario.mtbf.toFixed(4), +opH.toFixed(4), 'MTBF = tempo operando ÷ ocorrências: ' + r.semHorario.mtbf);
+    console.log('ok disponibilidade: sobreposição conta uma vez (90 em vez de 120), contida, meia-noite e sem horário; sem sobreposição não muda; MTTR/MTBF por ocorrência');
     assert.ok(!erros.length, erros.join(' | '));
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error('FALHA', e && e.message || e); process.exit(1); });
