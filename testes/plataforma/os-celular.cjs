@@ -1,0 +1,57 @@
+// Plataforma 3.2.42 · MAN-FOTOS-B (pedido do responsável, 07/12/2026): a OS e o celular se encontram pelo osId/apId.
+//  B1 · importação: apontamento do celular com osId vai para a OS que já existe (sem criar OS nova, sem duplicar, sem mexer no status);
+//       sem osId (ou osId que não existe) continua criando a OS como antes.
+//  B2 · envio: Equipamentos gera o pacote 'linha-os' (OS abertas) em QR/arquivo.
+//  B3 · celular: o Linha recebe o pacote e a Manutenção oferece "Já existe OS aberta".
+// Dados fictícios (demonstração).
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
+const ok = t => console.log('ok ' + t);
+(async () => {
+  const srv = http.createServer((q, r) => { if (/^\/(IMAGENS|Marca)\//.test(q.url)) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  let browser;
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
+    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [];
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+    await page.clock.setFixedTime(new Date('2026-11-10T10:00:00')); await page.goto(base + '?demo=1#/equip?rota=%23aba%3Dos');
+    const f = await (await page.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame();
+    await f.waitForSelector('.os-k', { timeout: 30000 });
+
+    // ---------- B1 · importação na OS existente ----------
+    const pac = (o = {}) => ({ a: 'manutencao', v: 1, id: 'apA1', apId: 'apA1', eq: 'EQ03', eqn: 'Tullip', mf: '', mfn: '', parou: false, ini: '2026-11-10T08:00', fim: '2026-11-10T08:40', dur: 40, sint: 'Mola quebrada', causa: 'Fadiga', acao: 'Troca da mola', pecas: ['Mola 12 mm'], sit: 'concluida', tec: 'Técnico Fictício', tecId: '', obs: '', osId: 'OS-T-0091', fotos: [{ etq: 'Antes', leg: 'mola solta' }, { etq: 'Depois', leg: '' }], ...o });
+    const est = () => f.evaluate(() => ({ n: Store.data.os.length, o: JSON.parse(JSON.stringify(Store.data.os.find(o => o.id === 'OS-T-0091'))) }));
+    const e0 = await est();
+    // plano: aponta para a OS existente
+    const pl = await f.evaluate(P => { const X = EqImp.plano(P); return { alvo: X.alvo && X.alvo.id, ja: !!X.ja, e: !!X.e, av: X.av }; }, pac());
+    assert.equal(pl.alvo, 'OS-T-0091'); assert.equal(pl.ja, false); assert.deepEqual(pl.av, []);
+    const prev = await f.evaluate(P => EqImp.prevHtml(EqImp.plano(P)), pac()); assert.match(prev, /OS-T-0091/); assert.match(prev, /2 fotos/);
+    const id = await f.evaluate(P => EqImp.aplicar(P), pac()); assert.equal(id, 'OS-T-0091', 'devolve a OS que recebeu o apontamento');
+    const e1 = await est(); assert.equal(e1.n, e0.n, 'não criou OS nova');
+    assert.equal(e1.o.status, e0.o.status, 'o status da OS não muda'); assert.equal(e1.o.titulo, e0.o.titulo, 'a OS existente não é reescrita');
+    const ap = e1.o.apontamentos.find(x => x.id === 'ap-apA1'); assert.ok(ap, 'apontamento ap-<apId> na OS');
+    assert.match(ap.txt, /Troca da mola/); assert.match(ap.txt, /Mola 12 mm/); assert.deepEqual(ap.cel.fotos, [{ etq: 'Antes', leg: 'mola solta' }, { etq: 'Depois', leg: '' }]);
+    assert.equal(ap.cel.apId, 'apA1'); assert.equal(ap.cel.sit, 'concluida'); assert.equal(ap.cel.duracaoMin, 40);
+    assert.equal(e1.o.apontamentos.length, e0.o.apontamentos.length + 1);
+    // reimportar o mesmo apId: não duplica, avisa "já importado"
+    const pl2 = await f.evaluate(P => { const X = EqImp.plano(P); return { ja: X.ja && X.ja.id }; }, pac()); assert.equal(pl2.ja, 'OS-T-0091');
+    assert.equal(await f.evaluate(P => EqImp.aplicar(P), pac()), 'OS-T-0091'); const e2 = await est(); assert.equal(e2.o.apontamentos.length, e1.o.apontamentos.length, 'reimportar não duplica'); assert.equal(e2.n, e0.n);
+    ok('B1: osId existente recebe o apontamento (ap-<apId>) com o bloco cel; sem OS nova, sem mudar status; reimportar não duplica');
+    // osId de outro equipamento: recusa; osId inexistente: avisa e cria a OS como antes
+    const errEq = await f.evaluate(P => { try { EqImp.aplicar(P); return ''; } catch (e) { return e.message; } }, pac({ id: 'apB2', apId: 'apB2', osId: 'OS-T-0070' }));
+    assert.match(errEq, /OS-T-0070.*EQ05|outro equipamento/i, 'OS de outro equipamento não recebe'); assert.equal((await est()).n, e0.n);
+    const plX = await f.evaluate(P => EqImp.plano(P).av.join(' | '), pac({ id: 'apC3', apId: 'apC3', osId: 'OS-NAO-EXISTE' })); assert.match(plX, /OS-NAO-EXISTE.*não existe|não encontrada/i);
+    const idN = await f.evaluate(P => EqImp.aplicar(P), pac({ id: 'apC3', apId: 'apC3', osId: 'OS-NAO-EXISTE' })); assert.notEqual(idN, 'OS-T-0091'); assert.equal((await est()).n, e0.n + 1, 'osId que não existe: cria a OS como antes');
+    const idS = await f.evaluate(P => EqImp.aplicar(P), pac({ id: 'apD4', apId: undefined, osId: '' })); assert.match(idS, /^OS-/); assert.equal((await est()).n, e0.n + 2, 'sem osId: cria a OS como antes');
+    ok('B1: OS de outro equipamento é recusada; osId inexistente e atendimento sem osId criam a OS como antes');
+    // detalhe da OS mostra o apontamento do celular com as fotos
+    await f.evaluate(() => { App.osSel = 'OS-T-0091'; render(); }); await f.waitForSelector('#apNovo');
+    assert.match(await f.locator('.sec2', { hasText: 'Apontamentos' }).innerText(), /Troca da mola[\s\S]*2 fotos/, 'detalhe da OS lembra que há fotos no PDF');
+    ok('B1: o detalhe da OS mostra o apontamento do celular e "2 fotos (no PDF)"');
+
+    assert.deepEqual(erros, [], 'sem erro de JavaScript');
+    console.log('os-celular: ok');
+  } catch (e) { console.error('FALHA os-celular:', e.message); process.exitCode = 1; }
+  finally { if (browser) await browser.close(); srv.close(); }
+})();
