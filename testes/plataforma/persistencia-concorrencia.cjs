@@ -19,6 +19,29 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     assert.deepEqual(r.depois, { rev: 9, ext: true, loc: true }, 'depois que a leitura volta, as duas alterações estão no arquivo: ' + JSON.stringify(r));
     console.log('ok Gel: leitura negada não grava por cima e a fila segue; depois grava com a alteração da outra estação');
   });
+  await abrir('gel', 'Módulo Gestão de Gel', async f => {
+    const r = await f.evaluate(async () => {
+      const arq = async () => (await (await parent.fixtureDir.getFileHandle('fifo-base.json')).getFile()).text();
+      const anterior = await arq();
+      const exportar = gelExports;
+      const ch = newCh();
+      ch.config = { notaGeral: 'ALTERAÇÃO COM EXPORT' };
+      gelExports = () => { throw new Error('falha de export fictícia'); };
+      let falhou;
+      try {
+        await fileBackend.commit(ch);
+        falhou = { intacto: await arq() === anterior, fila: FS.pending.length, erro: FS.err };
+      } finally { gelExports = exportar; }
+      await fsFlush();
+      const depois = JSON.parse(await arq());
+      return { falhou, depois: { rev: depois.rev, configs: depois.config.notaGeral, export: depois.exports?.exportsVersion, fila: FS.pending.length, erro: FS.err }, revInicial: JSON.parse(anterior).rev };
+    });
+    assert.equal(r.falhou.intacto, true, 'a falha de export não sobrescreve a base');
+    assert.equal(r.falhou.fila, 1, 'a alteração continua pendente');
+    assert.match(r.falhou.erro, /gerar o resumo do Gel/);
+    assert.deepEqual(r.depois, { rev: r.revInicial + 1, configs: 'ALTERAÇÃO COM EXPORT', export: 1, fila: 0, erro: '' }, 'nova tentativa grava a alteração junto com o export');
+    console.log('ok Gel: falha de export preserva base e fila, e a nova tentativa grava os dois juntos');
+  });
   // C11 · Administração: pendência não sobrescreve base de outro schema · C12 · releitura antes de gravar · C17 · ID na trilha
   await abrir('portal', 'Módulo Administração', async f => {
     await f.waitForFunction(() => Store.mode === 'pasta', null, { timeout: 30000 });

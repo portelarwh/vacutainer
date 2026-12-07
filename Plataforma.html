@@ -818,9 +818,15 @@ const vacGel = (() => {
     }
     return '';
   }
-  /* perdas teóricas do formato do tubo na data; sem vigência, o teórico não sai e a página mostra este aviso (o scrap pesado não depende delas) */
-  function avisoPerdas(date, fmt) {
-    return procAt(date, fmt) ? '' : `Sem perdas teóricas do gel vigentes em ${dataBr(date)}. Confira Administração › Gel.`;
+  const perdaFracao = p => p ? ((+p.pT || 0) + (+p.pB || 0) + (+p.pP || 0)) / 100 : null;
+  // Compensa a imprecisão da soma de percentuais decimais que totalizam 99%.
+  const perdasAbsurdas = p => perdaFracao(p) >= 0.99 - Number.EPSILON;
+  /* Sem vigência ou com perdas de 99% ou mais, o teórico não sai. O scrap pesado não depende delas. */
+  function avisoPerdas(date, fmt, perdas = procAt(date, fmt)) {
+    if (!perdas) return `Sem perdas teóricas do gel vigentes em ${dataBr(date)}. Confira Administração › Gel.`;
+    if (!perdasAbsurdas(perdas)) return '';
+    const pct = (perdaFracao(perdas) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    return `Perdas de ${pct}% (T+B+P)${fmt ? ' para o formato ' + fmt : ''}: 99% ou mais não gera gel teórico. Corrija as perdas do formato.`;
   }
   function equipamentosGel(ativos = true) {
     const grupos = new Map();
@@ -878,13 +884,13 @@ const vacGel = (() => {
     for (const [cat, t] of Object.entries(tubosPorCat || {})) {
       const c = cg(cat), g = gelPorTubo(c, date);
       if (g == null) return null;
-      const P = procAt(date, c?.fmt || '100'); if (!P) return null;
+      const P = procAt(date, c?.fmt || '100'); if (!P || perdasAbsurdas(P)) return null;
       const k = [P.pT, P.pB, P.pP].join('|'), G = grupos.get(k) || { P, gel: 0 };
       G.gel += (+t || 0) * g / 1000; grupos.set(k, G); gelBons += (+t || 0) * g / 1000;
     }
     let teo = 0; const sTeo = { T: 0, B: 0, P: 0 };
     for (const { P, gel } of grupos.values()) {
-      const perda = ((+P.pT || 0) + (+P.pB || 0) + (+P.pP || 0)) / 100, x = gel / Math.max(.01, 1 - perda);
+      const x = gel / (1 - perdaFracao(P));
       teo += x; sTeo.T += x * (+P.pT || 0) / 100; sTeo.B += x * (+P.pB || 0) / 100; sTeo.P += x * (+P.pP || 0) / 100;
     }
     return { gelBons, teo, sTeo, perdas: grupos.size ? [...grupos.values()][0].P : procAt(date) };
@@ -897,7 +903,7 @@ const vacGel = (() => {
     const usaGel = cod => { const k = cat(cod); if (k &amp;&amp; (k.vig || []).length) return true; if (!gelMats.size) return false; const b = (c &amp;&amp; c.bom || []).find(x => x &amp;&amp; String(x.catalogo) === String(cod)); return !!b &amp;&amp; (b.vigencias || []).some(v => (v.itens || []).concat(v.estrutura || []).some(i => gelMats.has(String(i.material)))); };
     return { motivos: vacCad.param('gel.motivos') || [], corte: vacCad.param('gel.registroPelaProducaoDesde'), cat, equips: equipamentosGel, usaGel };
   }
-  return { COMPS, SCAT, procAt, sobraAt, vigList, vigAt, gelPorTubo, bomVals, bom, pesagem, teorico, ctx, cadastroOk, avisoCadastro, avisoPerdas, equipamentosGel, localGel };
+  return { COMPS, SCAT, procAt, sobraAt, vigList, vigAt, gelPorTubo, bomVals, bom, pesagem, teorico, ctx, cadastroOk, avisoCadastro, avisoPerdas, perdaFracao, perdasAbsurdas, equipamentosGel, localGel };
 })();
 
 const vacPessoa = (() => {
@@ -28252,9 +28258,10 @@ function rowsFromMatrix(mx){
     if(!String(o.material??'').trim()||!String(o.batch??'').trim())Q.noKey.push(lp);
     if(out.has(lp))Q.dup.push(lp);
     const qtyKg=uom==='KG'||uom==='KGM'?q:uom==='TON'||uom==='TO'?q*1000:q/1000;
+    const valor=vacNumero(o.value,{ponto:pt?'milhar':'decimal',sap:true});
     const r={lp,material:String(o.material??'').trim(),desc:String(o.desc??'').trim(),batch:String(o.batch??'').trim().replace(/\.0+$/,''),restricted:String(o.restricted??'').trim().toUpperCase(),
       expiry:(()=>{const e=(parseDateCell(o.expiry,dayFirst)||'').slice(0,10);return isValidISO(e)?e:''})(),warehouse:String(o.warehouse??'').trim(),zone:String(o.zone??'').trim(),location:String(o.location??'').trim(),
-      mlp:String(o.mlp??'').trim(),lpCount:String(o.lpCount??'').trim(),qtyKg:Math.round(qtyKg*1000)/1000,uom,value:num(o.value),status:String(o.status??'').trim(),
+      mlp:String(o.mlp??'').trim(),lpCount:String(o.lpCount??'').trim(),qtyKg:Math.round(qtyKg*1000)/1000,uom,value:Number.isFinite(valor)?valor:null,status:String(o.status??'').trim(),
       refComment:String(o.refComment??'').trim(),keyword:String(o.keyword??'').trim(),discard:parseDateCell(o.discard,dayFirst),machine:String(o.machine??'').trim(),tool:String(o.tool??'').trim(),
       createdOn:parseDateCell(o.createdOn,dayFirst),ageRep:parseInt(o.ageRep)||null,lastUpdate:parseDateCell(o.lastUpdate,dayFirst),refId:String(o.refId??'').trim()};
     out.set(lp,r);
@@ -28465,11 +28472,16 @@ async function fsBackup(force){
     try{const r=await put(FS.base);FS.bk={day,where:name+' (pasta da base)',st:r,err};fsLog('Backup em '+PAGE.backupDir+' falhou ('+err+'); gravado na pasta da base');await vacBackupRegistro.registrar('gel',{erro:err+' (cópia gravada na pasta da base)',arquivo:name,dir:dirBk})}catch(e2){FS.bk={day,err:(e2&amp;&amp;e2.message)||String(e2)};fsLog('Backup falhou: '+FS.bk.err);/* 2.36 · falha registrada (Portal › Versões) */await vacBackupRegistro.registrar('gel',{erro:e2,dir:dirBk})}}
   FS.bkDay=day;return FS.bk}
 async function fsWriteBase(obj){
+  // Base e resumo são preparados juntos. Qualquer falha mantém a revisão anterior e a fila pendente.
+  const rev=(FS.rev||0)+1;
+  let ex;
+  try{
+    ex=gelExports();
+    if(!vacExportsOk(ex).ok)throw new Error('Formato de resumo inválido.');
+  }catch(e){throw new Error('Não consegui gerar o resumo do Gel para as outras páginas.',{cause:e})}
+  const json=JSON.stringify({rev,revBy:FS_WRITER,appVersion:APP_VERSION,...obj,exports:ex});
   await fsBackup();
-  // rev e revBy no início do arquivo (conferência rápida); exports = resumo para o Portal e o Perdas
-  const rev=(FS.rev||0)+1;let ex=null;try{ex=gelExports()}catch(e){console.warn('exports',e)}
-  const out={rev,revBy:FS_WRITER,appVersion:APP_VERSION,...obj};delete out.exports;if(ex)out.exports=ex;
-  const fh=await FS.base.getFileHandle(BASE_FILE,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(out));await w.close();FS.mod=(await fh.getFile()).lastModified;FS.rev=rev;FS.revBy=FS_WRITER;
+  const fh=await FS.base.getFileHandle(BASE_FILE,{create:true});const w=await fh.createWritable();await w.write(json);await w.close();FS.mod=(await fh.getFile()).lastModified;FS.rev=rev;FS.revBy=FS_WRITER;
 }
 // grava: relê o arquivo (alguém pode ter gravado), aplica por cima as alterações desta pessoa e salva
 // alterações ainda não gravadas na pasta ficam guardadas neste computador até a gravação dar certo
@@ -28529,12 +28541,12 @@ function gelOrdersCalc(){const P=pcpCfg();const A=P.lots.length?pcpAttr():{};con
   const daySc={};const dayT={};Object.keys(S.prodlog).forEach(d=>{const r=S.prodlog[d];daySc[d]=['sT','sB','sP'].map(k=>rgNum(r&amp;&amp;r[k])).filter(v=>v!=null).reduce((a,b)=>a+b,0);dayT[d]=recOrdersEff(r).reduce((a,o)=>a+(+o.t||0),0)});
   const lotScrap=L=>{const a=A[L.id];if(!a)return null;let s=0,any=false;Object.entries(a.days).forEach(([d,t])=>{if(dayT[d]>0&amp;&amp;daySc[d]>0){s+=daySc[d]*t/dayT[d];any=true}});return any?s:0};
   const fromLot=(wo,L)=>{const a=A[L.id]||{};const ct=catById(L.cat);return {ordem:String(wo),lote:L.lot?String(L.lot).trim():null,catalogo:ct&amp;&amp;ct.num?String(ct.num):null,inicio:a.first||null,fim:a.end||null,tubos:a.prod?Math.round(a.prod):0,tamanho:+L.size||null,scrapKg:lotScrap(L),consumoKg:null,lps:[],fonte:'PCP',L}};
-  P.lots.forEach(L=>{const wo=String(L.ord||'').trim()||(L.lot?loteWo(String(L.lot).trim()):null);if(!wo)return;const o=fromLot(wo,L);if((o.fim||o.inicio||'9999')<since&amp;&amp;o.fim)return;
-    const p=out.get(o.ordem);if(p){p.lotes=[...new Set([...(p.lotes||[p.lote]),o.lote].filter(Boolean))];p.tubos+=o.tubos;p.tamanho=(p.tamanho||0)+(o.tamanho||0)||null;p.scrapKg=p.scrapKg==null&amp;&amp;o.scrapKg==null?null:(p.scrapKg||0)+(o.scrapKg||0);p.inicio=[p.inicio,o.inicio].filter(Boolean).sort()[0]||null;p.fim=p.fim&amp;&amp;o.fim?[p.fim,o.fim].sort().pop():null;return}
-    out.set(o.ordem,o)});
-  Object.entries(S.config.woMap||{}).forEach(([wo,lote])=>{if(out.has(String(wo)))return;const L=P.lots.find(x=>String(x.lot||'').trim()===String(lote));out.set(String(wo),L?fromLot(wo,L):{ordem:String(wo),lote:String(lote),catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,consumoKg:null,lps:[],fonte:'Ordens × lotes'})});
+  P.lots.forEach(L=>{const wo=String(L.ord||'').trim()||(L.lot?loteWo(String(L.lot).trim()):null);if(!wo)return;const k=vacChaveOrdem(wo),o=fromLot(wo,L);if((o.fim||o.inicio||'9999')<since&amp;&amp;o.fim)return;
+    const p=out.get(k);if(p){p.lotes=[...new Set([...(p.lotes||[p.lote]),o.lote].filter(Boolean))];p.tubos+=o.tubos;p.tamanho=(p.tamanho||0)+(o.tamanho||0)||null;p.scrapKg=p.scrapKg==null&amp;&amp;o.scrapKg==null?null:(p.scrapKg||0)+(o.scrapKg||0);p.inicio=[p.inicio,o.inicio].filter(Boolean).sort()[0]||null;p.fim=p.fim&amp;&amp;o.fim?[p.fim,o.fim].sort().pop():null;return}
+    out.set(k,o)});
+  Object.entries(S.config.woMap||{}).forEach(([wo,lote])=>{const k=vacChaveOrdem(wo);if(!k||out.has(k))return;const L=P.lots.find(x=>String(x.lot||'').trim()===String(lote));out.set(k,L?fromLot(wo,L):{ordem:String(wo),lote:String(lote),catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,consumoKg:null,lps:[],fonte:'Ordens × lotes'})});
   let sw=[];try{sw=sapWoData(since,null)}catch(e){}
-  sw.forEach(q=>{const k=String(q.wo);const o=out.get(k)||(q.L?fromLot(k,q.L):{ordem:k,lote:q.lote||null,catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,lps:[]});
+  sw.forEach(q=>{const k=vacChaveOrdem(q.wo);const o=out.get(k)||(q.L?fromLot(q.wo,q.L):{ordem:q.wo,lote:q.lote||null,catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,lps:[]});
     o.consumoKg=q.kg;o.lps=[...q.lps].map(String);o.sapPrimeira=q.first;o.sapUltima=q.last;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;if(!o.catalogo&amp;&amp;q.cat){const ct=catById(q.cat);if(ct&amp;&amp;ct.num)o.catalogo=String(ct.num)}
     if(!o.inicio)o.inicio=q.first.slice(0,10);if(!o.fim&amp;&amp;q.done)o.fim=q.last.slice(0,10);o.gPorTubo=q.g;o.indice=q.idx;o.metaG=q.bi?q.bi.meta:null;o.bomG=q.bi?q.bi.allowed:null;o.concluida=!!q.done;o.fonte=o.fonte==='PCP'?'PCP + SAP':'SAP';out.set(k,o)});
   return [...out.values()].sort((a,b)=>(a.inicio||'9999')<(b.inicio||'9999')?-1:1)}
@@ -28689,7 +28701,7 @@ function gelBusca(q){q=String(q||'').trim();if(q.length<2)return [];const out=[]
     .forEach(l=>{const on=S.lps.has(l.lp);out.push({tipo:'LP',txt:`${l.lp} · lote ${l.batch||'—'}`,sub:on?(l.inUse?'na linha · Cab. '+HN(l.inUse.head):[l.location,l.expiry?'val. '+fmtD(l.expiry):''].filter(Boolean).join(' · ')):'finalizado',go:()=>openDetail(l.lp)})});
   const lots=new Map();all.forEach(l=>{const b=String(l.batch||'');if(b&amp;&amp;b.toLowerCase().includes(q)){const x=lots.get(b)||{n:0,on:0,exp:l.expiry};x.n++;if(S.lps.has(l.lp))x.on++;lots.set(b,x)}});
   [...lots.entries()].slice(0,8).forEach(([b,x])=>out.push({tipo:'Lote',txt:b,sub:`${x.on} no estoque · ${x.n} LPs${x.exp?' · val. '+fmtD(x.exp):''}`,go:()=>{ui.q=b;ui.group='lp';ui.tab='op';render()}}));
-  if(/^\d{5,}$/.test(q)){try{gelOrders().filter(o=>o.ordem.includes(q)).slice(0,6).forEach(o=>out.push({tipo:'Ordem',txt:o.ordem+(o.lote?' · lote '+o.lote:''),sub:[o.catalogo,o.consumoKg!=null?kg1(o.consumoKg)+' kg de gel':''].filter(Boolean).join(' · '),go:()=>openOrder(o.ordem)}))}catch(e){}}
+  if(/^\d{5,}$/.test(q)){try{gelOrders().filter(o=>o.ordem.includes(q)||vacChaveOrdem(o.ordem)===vacChaveOrdem(q)).slice(0,6).forEach(o=>out.push({tipo:'Ordem',txt:o.ordem+(o.lote?' · lote '+o.lote:''),sub:[o.catalogo,o.consumoKg!=null?kg1(o.consumoKg)+' kg de gel':''].filter(Boolean).join(' · '),go:()=>openOrder(o.ordem)}))}catch(e){}}
   const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   (S.catalogs||[]).filter(c=>nrm((c.num||'')+' '+(c.name||c.desc||'')).includes(q)).slice(0,6).forEach(c=>out.push({tipo:'Catálogo',txt:[c.num,c.name||c.desc].filter(Boolean).join(' · '),sub:'filtrar a Operação pelo catálogo',go:()=>{ui.q=String(c.num||'');ui.group='lp';ui.tab='op';render()}}));
   return out.slice(0,30)}
@@ -29277,10 +29289,9 @@ const somaN=(L,f)=>{let s=0;for(const x of L){const v=f(x);if(v==null)return nul
 function realLossPct(n){n=n||90;const b=todayISO(),a=addDays(b,-(n-1));let inT=0,nd=0;const sc={T:0,B:0,P:0};
   for(let k=a;k<=b;k=addDays(k,1)){if(!S.prodlog[k])continue;const d=dbDay(k,{});if(!d.hasScr||!d.tubes)continue;nd++;inT+=d.inT;d.parts.forEach(x=>{if(sc[x.area]!=null)sc[x.area]+=x.gel})}
   const tot=inT+sc.T+sc.B+sc.P;return nd&amp;&amp;tot>0?{n:nd,pT:sc.T/tot*100,pB:sc.B/tot*100,pP:sc.P/tot*100}:null}
-const lossFrac=p=>p?((+p.pT||0)+(+p.pB||0)+(+p.pP||0))/100:null;
-/* 3.2.32 · PERDAS-99 (auditoria dos motores G-04, decisão do responsável em 07/12/2026): perdas de 99% ou mais não geram número (antes o piso de 0,01 inflava o gel até 100x); avisa e fica ausente. */
-const perdasAbsurdas=p=>p&amp;&amp;lossFrac(p)>=0.99
-function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p||perdasAbsurdas(p))return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/(1-lossFrac(p))}
+const lossFrac=vacGel.perdaFracao;
+/* G-04: a programação segue o mesmo limite de perdas do cálculo compartilhado. */
+function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p||vacGel.perdasAbsurdas(p))return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/(1-lossFrac(p))}
 // preço do gel com vigência (R$/kg); sem preço vale o valor do SAP
 /* decisão 12 (26/11/2026): o Gel não guarda preço próprio; o preço e o câmbio vêm da Administração (Produto › Preços e Câmbio) por precoGelPortal/fxCad. Sem preço cadastrado, o custo fica sem valor (nunca zero). */
 function priceFrom(date){return null}
@@ -29297,7 +29308,9 @@ function moneyT(brl,usd,dec){const f=dec===0?nf0:nf2;if(usd!=null&amp;&amp;!isNa
 function valueUsdOf(l){const u=priceUsdAt(todayISO());return u?(+l.qtyKg||+l.lastQtyKg||0)*u:null}
 /* 3.2.32 · LP-SEM-VALOR (auditoria dos motores G-02, decisão do responsável em 07/12/2026): sem preço vigente e sem valor do SAP no LP, o valor é AUSENTE (null), não zero.
    Quem soma ignora o ausente; se nenhum LP tem valor, o total fica ausente e a tela mostra "–". */
-function lpValue(l){const p=priceAt(todayISO());if(p)return (+l.qtyKg||+l.lastQtyKg||0)*p;const v=l.value;return v==null||v===''||!Number.isFinite(+v)?null:+v}
+const lpSapValue=l=>l.value==null||String(l.value).trim()===''||!Number.isFinite(+l.value)?null:+l.value;
+function lpValue(l){const p=priceAt(todayISO());return p?(+l.qtyKg||+l.lastQtyKg||0)*p:lpSapValue(l)}
+const fmtLpValue=(value,f=nf0)=>value==null?'—':f.format(value);
 const somaValor=(lst,f)=>{let t=0,n=0;for(const x of lst){const v=f(x);if(v!=null){t+=v;n++}}return n?t:null}
 const valLabel=()=>priceUsdAt(todayISO())?'Valor (US$ / R$)':priceAt(todayISO())?'Valor (R$)':'Valor SAP';
 // fluxo de zonas: etapa por zona; voltar etapa = retorno desnecessário
@@ -30446,7 +30459,7 @@ function renderVal(){
    <div class="card"><h3>Idade do estoque</h3><p class="sub">Quilos por faixa de idade, contada a partir do LP Created On. Média ponderada por kg: <b>${nf0.format(st.avgAge)} dias</b>.</p><div class="chart">${vbars({labels:ageL.map(x=>x+' d'),values:st.ageB,colors:['var(--next)','var(--next)','var(--accent)','var(--warn)','var(--crit)']})}</div></div>
    <div class="card"><h3>Horizonte de validade</h3><p class="sub">Quilos por dias até o vencimento (Batch Expiry Date), contando a partir de hoje.</p><div class="chart">${vbars({labels:expL.map((x,i)=>i?x+' d':x),values:st.expB,colors:expC})}</div></div>
    <div class="card span"><h3>Risco de vencimento projetado</h3><p class="sub">Percorre a fila FIFO acumulando kg e divide pelo consumo médio diário dos últimos ${c.rateWindow} dias. Se a data prevista de consumo passa da validade, o barril entra em risco. É aqui que se decide antecipar lote, pedir realocação ou acionar a Qualidade.</p>
-   ${hasRate?`<div class="stat-row"><div class="stat"><div class="l">Barris em risco</div><div class="v" style="color:${risk.length?'var(--crit)':'var(--ok)'}">${risk.length}</div></div><div class="stat"><div class="l">Quilos em risco</div><div class="v">${kg(riskKg)} kg</div></div><div class="stat"><div class="l">${valLabel()} em risco</div><div class="v">${riskU!=null?moneyH(riskVal,riskU,0):nf0.format(riskVal)}</div></div><div class="stat"><div class="l">Bloqueados vencendo (≤ ${c.warnDays} d)</div><div class="v" style="color:${blkSoon.length?'var(--hold)':'inherit'}">${blkSoon.length}</div></div></div>
+   ${hasRate?`<div class="stat-row"><div class="stat"><div class="l">Barris em risco</div><div class="v" style="color:${risk.length?'var(--crit)':'var(--ok)'}">${risk.length}</div></div><div class="stat"><div class="l">Quilos em risco</div><div class="v">${kg(riskKg)} kg</div></div><div class="stat"><div class="l">${valLabel()} em risco</div><div class="v">${riskU!=null?moneyH(riskVal,riskU,0):fmtLpValue(riskVal)}</div></div><div class="stat"><div class="l">Bloqueados vencendo (≤ ${c.warnDays} d)</div><div class="v" style="color:${blkSoon.length?'var(--hold)':'inherit'}">${blkSoon.length}</div></div></div>
    ${risk.length?`${risk.length>40?`<p class="sub" style="margin:4px 0">Mostrando os 40 primeiros de ${risk.length} barris em risco (na ordem FIFO).</p>`:''}<div class="tw"><table><thead><tr><th>Pos.</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Validade</th><th>Consumo previsto</th><th class="n">Folga (dias)</th></tr></thead><tbody>${risk.slice(0,40).map(l=>`<tr><td class="n">${l._pos}</td><td>${esc(l.batch)}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l._remain)}</td><td>${fmtD(l.expiry)}</td><td>${fmtD(isoDate(new Date(Date.now()+l._projDays*DAY)))}</td><td class="n" style="color:var(--crit);font-weight:600">${nf0.format(l._slack)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="info">No ritmo atual, todos os barris liberados são consumidos antes da validade.</div>'}`:'<div class="info">A projeção precisa de pelo menos dois relatórios importados para calcular o consumo médio diário.</div>'}
    </div>
    <div class="card span"><h3>Evolução da idade média e do estoque</h3><p class="sub">Idade média ponderada (dias, linha) e estoque total no relatório (kg, barras), a cada importação.</p>
@@ -30595,7 +30608,7 @@ function renderLotes(){
   if(ui.lotView==='lote'){
     const CB=capByBatch();h+=drumCapSummary(sinceDays(30),todayISO(),'últimos 30 dias');
     h+=`<div class="tw"><table><thead><tr>${th('pos','Pos.',1)}<th>Material</th>${th('batch','Lote')}${th('lps','LPs',1)}${th('kg','kg',1)}${th('exp','Validade')}${th('age','Idade máx.',1)}<th>Situação</th><th>Locais</th>${th('val',valLabel(),1)}<th class="n" title="Média dos barris deste lote já consumidos">Enchimento ${ib('enchimento')}</th><th class="n" title="Média dos barris deste lote já consumidos">Aproveitamento ${ib('aproveitamento')}</th></tr></thead><tbody>
-    ${rows.slice(0,janela('lotes:lote',rows.length)).map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):nf0.format(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}${maisLinha('lotes:lote',rows.length,janela('lotes:lote',rows.length),12)}
+    ${rows.slice(0,janela('lotes:lote',rows.length)).map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):fmtLpValue(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}${maisLinha('lotes:lote',rows.length,janela('lotes:lote',rows.length),12)}
     </tbody></table></div>`;
   }else{
     const list=act.slice().sort((a,b)=>(a._pos??9e9)-(b._pos??9e9)||sortPrio(a,b));
@@ -30958,11 +30971,11 @@ function openResolve(lpId){
 function openDetail(lpId){
   const l=S.lps.get(lpId)||S.closed.get(lpId);if(!l)return;
   const ev=S.events.filter(e=>e.lp===lpId&amp;&amp;e.type!=='sapx').sort((a,b)=>a.at<b.at?1:-1);
-  const F=[['Material',l.material+' · '+l.desc],['Lote',l.batch],['Lote restrito',l.restricted],['Validade',fmtD(l.expiry)],['Warehouse',l.warehouse],['Zona',l.zone],['Local',l.location],['MLP',l.mlp],['LP Count',l.lpCount],['Quantidade',`${kg(l.qtyKg)} kg (${esc(l.uom)})`],['Valor SAP',nf2.format(+l.value||0)],['Valor (preço vigente)',priceAt(todayISO())?moneyT(lpValue(l),valueUsdOf(l)):''],['LP Status',l.status],['Ref Comment',l.refComment],['Keyword',l.keyword],['Discard Date',fmtDT(l.discard)],['Machine',l.machine],['Tool',l.tool],['LP Created On',fmtDT(l.createdOn)],['Age (relatório)',l.ageRep?l.ageRep+' dias':''],['Last LP Update',fmtDT(l.lastUpdate)],['referenceid',l.refId],['Visto pela 1ª vez',fmtDT(l.firstSeen)],['Último relatório',fmtDT(l.lastSeen)],['Em Hold desde',l.holdSince?fmtDT(l.holdSince):''],['REMIX',isRemix(l)?'Sim':''],['Programado para',l._planDate?dayLabel(l._planDate):''],['Situação',l.state==='finalizado'?l.closeReason:(l._col?STAGE[l._col]:'')]];
+  const F=[['Material',l.material+' · '+l.desc],['Lote',l.batch],['Lote restrito',l.restricted],['Validade',fmtD(l.expiry)],['Warehouse',l.warehouse],['Zona',l.zone],['Local',l.location],['MLP',l.mlp],['LP Count',l.lpCount],['Quantidade',`${kg(l.qtyKg)} kg (${esc(l.uom)})`],['Valor SAP',fmtLpValue(lpSapValue(l),nf2)],['Valor (preço vigente)',priceAt(todayISO())?moneyT(lpValue(l),valueUsdOf(l)):''],['LP Status',l.status],['Ref Comment',l.refComment],['Keyword',l.keyword],['Discard Date',fmtDT(l.discard)],['Machine',l.machine],['Tool',l.tool],['LP Created On',fmtDT(l.createdOn)],['Age (relatório)',l.ageRep?l.ageRep+' dias':''],['Last LP Update',fmtDT(l.lastUpdate)],['referenceid',l.refId],['Visto pela 1ª vez',fmtDT(l.firstSeen)],['Último relatório',fmtDT(l.lastSeen)],['Em Hold desde',l.holdSince?fmtDT(l.holdSince):''],['REMIX',isRemix(l)?'Sim':''],['Programado para',l._planDate?dayLabel(l._planDate):''],['Situação',l.state==='finalizado'?l.closeReason:(l._col?STAGE[l._col]:'')]];
   if(l.audit)F.push(['Última auditoria',`${fmtDT(l.audit.at)} · ${l.audit.by} · ${l.audit.ok?'confere com o SAP':l.audit.diffs.map(d=>d.label+' SAP '+(d.sap||'—')+' × real '+d.real).join('; ')}${l.audit.open?' (aberta)':l.audit.closedReason?' (encerrada: '+l.audit.closedReason+')':''}`]);
   if(l._badLoc&amp;&amp;l.state!=='finalizado')F.push(['Local de alerta',l.location+' · '+(l._badLoc.msg||'')]);
   const can=l.state!=='finalizado';
-  modal('LP '+l.lp,`<dl class="kv">${F.filter(f=>f[1]&amp;&amp;f[1]!=='—').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  modal('LP '+l.lp,`<dl class="kv">${F.filter(([k,v])=>v&amp;&amp;(v!=='—'||k==='Valor SAP')).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    ${(()=>{try{return lpDrumHtml(l)}catch(e){console.warn(e);return ''}})()}
    ${txDetailHtml(l.lp)}
    <h3 style="margin:6px 0 0;font-family:var(--f-display);text-transform:uppercase;letter-spacing:.05em;font-size:15px">Histórico do barril <span style="font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0">(${ev.length} registros)</span></h3>
@@ -31010,11 +31023,13 @@ function txCycle(lp){const L=sapTx(lp).slice().sort((a,b)=>a.at<b.at?-1:1);if(!L
   return {L,iss,first,stages,byWo,issKg:iss.reduce((a,t)=>a+t.kg,0),rem:pr?pr.kg:null,purAt:pr?pr.at:null,origin:L.find(t=>/split/i.test(t.kind))}}
 // ordem (Work Order) ↔ lote do PCP: tabela colada (config.woMap) ou o campo Ordem do lote
 const sapFrom=()=>S.config.sapFrom===undefined?'2026-10-19':(S.config.sapFrom||'0000');
-const woLote=wo=>{const m=(S.config.woMap||{})[wo];if(m)return m;const l=pcpCfg().lots.find(x=>String(x.ord||'').trim()===String(wo));return l&amp;&amp;l.lot?String(l.lot).trim():null};
+const woLote=wo=>{const k=vacChaveOrdem(wo);if(!k)return null;const map=S.config.woMap||{};
+  const m=map[wo]||Object.entries(map).find(([w])=>vacChaveOrdem(w)===k)?.[1];if(m)return m;
+  const l=pcpCfg().lots.find(x=>vacChaveOrdem(x.ord)===k);return l?.lot?String(l.lot).trim():null};
 const loteWo=lote=>{const M=S.config.woMap||{};const k=Object.keys(M).find(w=>String(M[w])===String(lote));if(k)return k;const l=pcpCfg().lots.find(x=>String(x.lot||'').trim()===String(lote)&amp;&amp;x.ord);return l?String(l.ord):null};
 /* 3.2.32 · GEL-LOTES (auditoria dos motores): uma ordem pode ter mais de um lote no PCP; o resumo da ordem soma os lotes (antes o último lote sobrescrevia os outros e o g/tubo usava só os tubos de um lote) */
-const pcpLotsOfWo=wo=>{const n=woLote(wo),r=[];for(const l of pcpCfg().lots)if((n&amp;&amp;String(l.lot||'').trim()===n)||String(l.ord||'').trim()===String(wo)){if(!r.includes(l))r.push(l)}return r};
-const pcpLotOfWo=wo=>{const n=woLote(wo);return pcpCfg().lots.find(l=>n&amp;&amp;String(l.lot||'').trim()===n)||pcpCfg().lots.find(l=>String(l.ord||'').trim()===String(wo))||null};
+const pcpLotsOfWo=wo=>{const k=vacChaveOrdem(wo),n=woLote(wo);return pcpCfg().lots.filter(l=>(n&amp;&amp;String(l.lot||'').trim()===n)||(k&amp;&amp;vacChaveOrdem(l.ord)===k))};
+const pcpLotOfWo=wo=>{const L=pcpLotsOfWo(wo),n=woLote(wo);return L.find(l=>n&amp;&amp;String(l.lot||'').trim()===n)||L[0]||null};
 function openWoPaste(){const M=S.config.woMap||{};
   modal('Ordens × lotes',`<p class="sub" style="margin:0">Cole a tabela do PCP com a <b>ordem</b> (Work Order do SAP) e o <b>lote</b> de produção, uma por linha (pode vir direto do Excel). Com isso o histórico do SAP liga o gel de cada ordem ao lote do PCP.</p>
    <label class="f"><span>ORDEM e LOTE</span><textarea id="woT" rows="10" placeholder="110834720	6279776">${esc(Object.entries(M).map(([w,l])=>w+'\t'+l).join('\n'))}&lt;/textarea></label><div id="woErr"></div>`,
@@ -31023,9 +31038,14 @@ function openWoPaste(){const M=S.config.woMap||{};
       if(!n&amp;&amp;$('#woT').value.trim()){$('#woErr').innerHTML='<div class="alert">Não achei pares ORDEM e LOTE. Cole duas colunas: ordem e lote.</div>';return}
       const ch=newCh();ch.config={woMap:out};try{await backend.commit(ch)}catch(e){return}closeModal();toast(`${n} ordem(ns) ligadas aos lotes.`);render()})})}
 // gel por ordem pelo histórico SAP: kg baixado ÷ tubos do lote no PCP = g/tubo, comparado com a meta e a BOM do catálogo
-function sapWoData(a,b){const from=sapFrom();const M={};sapTx().filter(isIssue).forEach(t=>{if(!t.wo)return;const q=M[t.wo]=M[t.wo]||{wo:t.wo,kg:0,lps:new Set(),first:t.at,last:t.at,old:false};q.kg+=t.kg;q.lps.add(t.lp);if(t.at<q.first)q.first=t.at;if(t.at>q.last)q.last=t.at;if(t.at.slice(0,10)<from)q.old=true});
+function sapWoData(a,b){const from=sapFrom(),M=new Map();
+  for(const t of sapTx().filter(isIssue)){const k=vacChaveOrdem(t.wo);if(!k)continue;
+    const q=M.get(k)||{wo:t.wo,kg:0,lps:new Set(),first:t.at,last:t.at,old:false};
+    q.kg+=t.kg;q.lps.add(t.lp);if(t.at<q.first)q.first=t.at;if(t.at>q.last)q.last=t.at;if(t.at.slice(0,10)<from)q.old=true;
+    M.set(k,q);
+  }
   const A=pcpCfg().lots.length?pcpAttr():{};
-  return Object.values(M).filter(q=>(!a||q.last.slice(0,10)>=a)&amp;&amp;(!b||q.first.slice(0,10)<=b)).map(q=>{const lote=woLote(q.wo);const LS=pcpLotsOfWo(q.wo);const L=pcpLotOfWo(q.wo)||LS[0]||null;const cat=L&amp;&amp;L.cat;const tubes=LS.reduce((s,l)=>{const a=A&amp;&amp;A[l.id];return s+(a?a.prod:0)},0);const done=!!LS.length&amp;&amp;LS.every(l=>{const a=A&amp;&amp;A[l.id];return l.done||a&amp;&amp;a.prod>=l.size-0.5});
+  return [...M.values()].filter(q=>(!a||q.last.slice(0,10)>=a)&amp;&amp;(!b||q.first.slice(0,10)<=b)).map(q=>{const lote=woLote(q.wo);const LS=pcpLotsOfWo(q.wo);const L=pcpLotOfWo(q.wo)||LS[0]||null;const cat=L&amp;&amp;L.cat;const tubes=LS.reduce((s,l)=>{const a=A&amp;&amp;A[l.id];return s+(a?a.prod:0)},0);const done=!!LS.length&amp;&amp;LS.every(l=>{const a=A&amp;&amp;A[l.id];return l.done||a&amp;&amp;a.prod>=l.size-0.5});
     const bi=cat?bomInfo(cat,q.last.slice(0,10)):null;const g=tubes?q.kg*1000/tubes:null;const idx=g!=null&amp;&amp;bi&amp;&amp;bi.meta?g/bi.meta*100:null;
     return {...q,n:q.lps.size,lote,L,cat,tubes,done,g,bi,idx,lim:bi?bi.lim:null,gApl:cat?gelReal(cat,q.last.slice(0,10)):null}}).sort((x,y)=>x.first<y.first?-1:1)}
 // tempo em cada etapa pelo histórico (barris que entraram na linha no período)
@@ -31693,12 +31713,12 @@ function renderSim0(){
     <button class="btn" data-act="planClear">Limpar programação</button>
     <button class="btn" data-act="exportPlan">Exportar separação (CSV)</button>
     <button class="btn primary" data-act="fichas">Fichas e relatórios PDF</button>
-    <span class="rulebox">${view==='tubos'?`<span style="font-weight:600;color:var(--ink)">gel do catálogo</span> · ${pa?`perdas <span style="font-weight:600;color:var(--ink)">${nf2.format(lossFrac(pa)*100)}%</span> do gel`:esc(semPa)}`:`Máximo <b>${c.maxPerDay}</b> barris/dia`} · vazio = sem produção com gel</span></div>`;
+    <span class="rulebox">${view==='tubos'?`<span style="font-weight:600;color:var(--ink)">gel do catálogo</span> · ${semPa?esc(semPa):`perdas <span style="font-weight:600;color:var(--ink)">${nf2.format(lossFrac(pa)*100)}%</span> do gel`}`:`Máximo <b>${c.maxPerDay}</b> barris/dia`} · vazio = sem produção com gel</span></div>`;
   if(c.fifoMode==='apontamento')return h1+`<div class="card"><h3>Modo somente apontamento</h3><p class="sub">A fila FIFO está sendo conduzida só pelo registro de retirada dos barris, sem programação diária. A tela HOJE e a TV mostram os próximos ${c.typicalPerDay} barris da fila.</p><button class="btn primary" data-act="config" data-sec="prog">Mudar em Configuração</button></div>`;
   if(!m)return h1+'<div class="card"><div class="info">Sem barris liberados para simular. Importe o relatório.</div></div>';
   const prodDays=days.filter(d=>d.prod);
   const planned=prodDays.reduce((s,d)=>s+(d.unit==='tubos'?d.eq:d.n),0);
-  const tubesT=prodDays.reduce((s,d)=>s+(d.tubes||0),0),kgT=prodDays.reduce((s,d)=>s+(d.kg||0),0);
+  const tubesT=prodDays.reduce((s,d)=>s+(d.tubes||0),0),kgT=somaN(prodDays,d=>d.kg);
   const firstShort=days.find(d=>d.short>0);
   const lastProd=prodDays[prodDays.length-1];
   const riskH=sim.risk.filter(r=>r.date<=days[days.length-1].date);
@@ -31724,11 +31744,11 @@ function renderSim0(){
     ${S.supplyOn?`<label>kg por barril <input type="number" id="supKg" value="${sc.kg}" min="1" style="width:80px"></label><label>Validade do gel novo (dias) <input type="number" id="supShelf" value="${sc.shelf}" min="1" style="width:80px"></label><label>Liberado para uso após (dias) <input type="number" id="supLag" value="${sc.lag}" min="0" style="width:64px"></label><span class="sub" style="flex-basis:100%;margin:0">Em cada dia, <b>+P</b> = barris de gel produzidos e <b>+R</b> = barris de REMIX. Entram na fila com validade calculada e são ordenados pela mesma regra FIFO.</span>`:''}</div>`;
   const catSum={};prodDays.forEach(d=>d.cats.forEach(k=>{if(k)catSum[k]=(catSum[k]||0)+1}));
   if(sFrom)h1+=`<div class="info" style="margin-bottom:10px"><b>Simulando a partir de ${dayLabel(sFrom)}.</b> O estoque daquela data foi reconstruído pelos registros: barris que já existiam e ainda não tinham saído; os criados depois entram na data de criação. Dias passados usam a programação do dia ou, sem ela, a produção registrada. "Real" mostra os lotes efetivamente baixados, para comparar com o FIFO simulado. ${sim.startLine&amp;&amp;sim.startLine.length?`Na linha em ${fmtD(sFrom).slice(0,5)}: ${sim.startLine.map(l=>'LP '+esc(l.lp)).join(', ')}.`:''}</div>`;
-  h1+=`<div class="card"><h3>Programação de produção com gel</h3>${sim.semPerdas?`<div class="alert" data-gel-perdas>Sem perdas teóricas do gel vigentes em parte do período: o consumo em kg desses dias não é estimado. Confira Administração › Gel.</div>`:''}${supBox}${sim.lines&amp;&amp;sim.lines.length?`<div class="info" style="margin-bottom:8px"><b>Na linha agora (${sim.lines.length} de ${lineSlots()}):</b> ${sim.lines.map(l=>`LP ${esc(l.lp)}${l.inUse.head?' · cabeçote '+HN(l.inUse.head):''} · ${(r=>r==null?'sem estimativa':'~'+kg(r)+' kg')(lineRemaining(l,true))}`).join(' | ')}. Consomem em paralelo e só saem com a baixa.</div>`:''}<p class="sub">${view==='tubos'?`Informe quantos tubos bons cada dia vai produzir. ${pa?`O gel necessário é calculado com ${nf2.format(pa.g)} g por tubo e as perdas vigentes (tubos ${nf2.format(pa.pT)}%, barril ${nf2.format(pa.pB)}%, purga ${nf2.format(pa.pP)}%), e o barril da linha continua até acabar`:esc(semPa)+' O gel necessário em kg não é calculado'}`:'Informe quantos barris cada dia vai consumir'}${useCat?'; se quiser, o catálogo produzido':''}. A fila FIFO com proteção de validade é distribuída automaticamente pelos dias programados, pulando barris bloqueados, em Hold ou que venceriam antes do dia de uso.${D.today.done?` Hoje já foram retirados <b>${D.today.done}</b> barris; eles saem da conta do dia.`:''}</p>${cal}</div>
+  h1+=`<div class="card"><h3>Programação de produção com gel</h3>${sim.semPerdas?`<div class="alert" data-gel-perdas>O consumo em kg fica ausente nos dias com perdas teóricas sem vigência ou de 99% ou mais. Confira Administração › Gel.</div>`:''}${supBox}${sim.lines&amp;&amp;sim.lines.length?`<div class="info" style="margin-bottom:8px"><b>Na linha agora (${sim.lines.length} de ${lineSlots()}):</b> ${sim.lines.map(l=>`LP ${esc(l.lp)}${l.inUse.head?' · cabeçote '+HN(l.inUse.head):''} · ${(r=>r==null?'sem estimativa':'~'+kg(r)+' kg')(lineRemaining(l,true))}`).join(' | ')}. Consomem em paralelo e só saem com a baixa.</div>`:''}<p class="sub">${view==='tubos'?`Informe quantos tubos bons cada dia vai produzir. ${pa?`O gel necessário é calculado com ${nf2.format(pa.g)} g por tubo e as perdas vigentes (tubos ${nf2.format(pa.pT)}%, barril ${nf2.format(pa.pB)}%, purga ${nf2.format(pa.pP)}%), e o barril da linha continua até acabar`:esc(semPa)+' O gel necessário em kg não é calculado'}`:'Informe quantos barris cada dia vai consumir'}${useCat?'; se quiser, o catálogo produzido':''}. A fila FIFO com proteção de validade é distribuída automaticamente pelos dias programados, pulando barris bloqueados, em Hold ou que venceriam antes do dia de uso.${D.today.done?` Hoje já foram retirados <b>${D.today.done}</b> barris; eles saem da conta do dia.`:''}</p>${cal}</div>
   <div class="card" style="margin-top:14px"><div class="stat-row">
     <div class="stat"><div class="l">Dias com produção</div><div class="v">${prodDays.length}</div></div>
     <div class="stat"><div class="l">Barris programados</div><div class="v">${tubesT?'≈'+nf1.format(planned):planned}</div></div>
-    ${tubesT?`<div class="stat"><div class="l">Tubos programados</div><div class="v">${nf0.format(tubesT)}</div></div><div class="stat"><div class="l">Gel necessário</div><div class="v">${kg(kgT)} kg</div></div>`:''}
+    ${tubesT?`<div class="stat"><div class="l">Tubos programados</div><div class="v">${nf0.format(tubesT)}</div></div><div class="stat"><div class="l">Gel necessário</div><div class="v">${kgTeorico(kgT)}</div></div>`:''}
     <div class="stat"><div class="l">Barris liberados na fila</div><div class="v">${sim.total}</div></div>
     ${S.supplyOn?`<div class="stat"><div class="l">Entradas simuladas</div><div class="v" style="color:var(--remix)">+${days.reduce((s,d)=>s+(d.arrived||0),0)}</div></div>`:''}
     <div class="stat"><div class="l">Atendimento</div><div class="v" style="color:${firstShort?'var(--crit)':'var(--ok)'}">${firstShort?'Falta em '+fmtD(firstShort.date).slice(0,5):lastProd?'Atende':'—'}</div></div>
@@ -31831,6 +31851,7 @@ const rgRecord=date=>S.prodlog[date]||null;
 const rgNum=v=>v===''||v==null?null:parseNum(v);
 const nf1f=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 const kg1=v=>nf2.format(v||0);
+const kgTeorico=v=>v==null?'—':kg1(v)+' kg';
 const nf2s=v=>v==null||v===''?'':nf2.format(+v);
 function rgBaixas(date,all){const L=RGX?(RGX.get(date)||[]):S.events.filter(e=>liveBx(e)&amp;&amp;(e.at||'').slice(0,10)===date);return L.filter(e=>(all||e.mov==='Consumido')&amp;&amp;(!D.planMat||e.material===D.planMat))}
 /* 2.04 · índice das baixas por dia, só enquanto o Painel monta os números (dbCtx não altera movimentações). Antes, cada dia do período
@@ -32376,7 +32397,12 @@ function prodCalc(date,rec){
   /* perdas do formato do tubo de cada ordem (ordens com as mesmas perdas somam no mesmo grupo); sem vigência de perdas de algum
      formato, o teórico do dia não sai (semPerdas tem o aviso) e o real (scrap pesado, baixas) continua */
   const grp=new Map();let gelBons=0,semPerdas='';
-  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,q=paramsAt(date,catFmt(o.cat));gelBons+=g;if(!q){semPerdas=semPerdas||vacGel.avisoPerdas(date,catFmt(o.cat));continue}if(perdasAbsurdas(q)){semPerdas=semPerdas||`Perdas de ${nf1.format(lossFrac(q)*100)}% (T+B+P) para o formato ${catFmt(o.cat)}: 99% ou mais não gera gel teórico. Corrija as perdas do formato.`;continue}const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G)}
+  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,fmt=catFmt(o.cat),q=paramsAt(date,fmt);
+    gelBons+=g;
+    const aviso=vacGel.avisoPerdas(date,fmt,q);
+    if(aviso){semPerdas=semPerdas||aviso;continue}
+    const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G);
+  }
   let teo=semPerdas?null:0;const sTeo=semPerdas?null:{T:0,B:0,P:0};
   if(!semPerdas)for(const {p:q,gel} of grp.values()){const x=gel/(1-lossFrac(q));teo+=x;sTeo.T+=x*q.pT/100;sTeo.B+=x*q.pB/100;sTeo.P+=x*q.pP/100}
   const sReal={T:rgNum(rec&amp;&amp;rec.sT),B:rgNum(rec&amp;&amp;rec.sB),P:rgNum(rec&amp;&amp;rec.sP)};
@@ -32517,7 +32543,7 @@ function renderProd(){
       ${(()=>{const L=d.exists?pcpLotsOfDay(d.date):[];return pcpCfg().lots.length?`<p class="sub" style="margin:6px 0 0;font-size:12.5px">${L.length?'<b>Lotes do dia (PCP):</b> '+L.map(x=>esc(lotDayTxt(x))).join(' · '):'O catálogo vem do PCP. O lote é atribuído pelo PCP ao salvar, na sequência dos lotes e turno a turno.'}</p>`:''})()}</div>
      ${rgTurnsHtml(d)}
      ${vacGel.avisoCadastro(d.date)?'':`<div class="f"><span>Scrap real de gel do dia (kg) · opcional, substitui o teórico${Object.values(d.turns||{}).some(x=>['sT','sB','sP'].some(k=>x[k]!==''&amp;&amp;x[k]!=null))?' · <b>somado dos turnos</b>':''}${d.eqScrap?' · <b>somado dos equipamentos (gel líquido)</b>':''}</span>
-      <div class="fg3"><label class="f"><span>Tubos</span><input type="text" inputmode="decimal" data-rg="sT" value="${esc(d.sT)}" ${d.eqScrap?'readonly':''} placeholder="${nf2.format(c.sTeo.T)}"></label><label class="f"><span>Barril</span><input type="text" inputmode="decimal" data-rg="sB" value="${esc(d.sB)}" ${d.eqScrap?'readonly':''} placeholder="${nf2.format(c.sTeo.B)}"></label><label class="f"><span>Purga</span><input type="text" inputmode="decimal" data-rg="sP" value="${esc(d.sP)}" ${d.eqScrap?'readonly':''} placeholder="${nf2.format(c.sTeo.P)}"></label></div></div>`}
+      <div class="fg3"><label class="f"><span>Tubos</span><input type="text" inputmode="decimal" data-rg="sT" value="${esc(d.sT)}" ${d.eqScrap?'readonly':''} placeholder="${c.sTeo?nf2.format(c.sTeo.T):''}"></label><label class="f"><span>Barril</span><input type="text" inputmode="decimal" data-rg="sB" value="${esc(d.sB)}" ${d.eqScrap?'readonly':''} placeholder="${c.sTeo?nf2.format(c.sTeo.B):''}"></label><label class="f"><span>Purga</span><input type="text" inputmode="decimal" data-rg="sP" value="${esc(d.sP)}" ${d.eqScrap?'readonly':''} placeholder="${c.sTeo?nf2.format(c.sTeo.P):''}"></label></div></div>`}
      <div class="fg"><label class="f"><span>Responsável *</span><input type="text" data-rg="resp" value="${esc(d.resp)}"></label><label class="f"><span>Observação</span><input type="text" data-rg="obs" value="${esc(d.obs)}"></label></div>
      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="rgSave">${d.exists?'Salvar alterações':'Registrar produção'}</button>${d.exists?'<button class="btn danger" data-act="rgDel">Excluir registro</button>':''}</div>
     </div>
@@ -32531,7 +32557,7 @@ function renderProd(){
   ${days.length?`<div class="card"><div class="stat-row">
     <div class="stat"><div class="l">Tubos bons</div><div class="v">${nf0.format(P.tt.tubes)}</div></div>
     <div class="stat"><div class="l">OEE do período</div><div class="v" style="color:${oeeColor(P.tt.oee,P.days.map(x=>x.k))}">${P.tt.oee!=null?pct(P.tt.oee):'—'}</div>${P.tt.hrs?`<div class="sub" style="margin:0;font-size:12px">${nf0.format(P.tt.tubes/P.tt.hrs)}/h em ${nf1.format(P.tt.hrs)} h</div>`:''}</div>
-    <div class="stat"><div class="l">Gel teórico</div><div class="v">${kg1(P.tt.teo)} kg</div></div>
+    <div class="stat"><div class="l">Gel teórico</div><div class="v">${kgTeorico(P.tt.teo)}</div></div>
     <div class="stat"><div class="l">Barris baixados</div><div class="v">${P.tt.nbx} · ${kg1(P.tt.baix)} kg</div></div>
     <div class="stat"><div class="l">Consumo real ajustado</div><div class="v">${P.real!=null?kg1(P.real)+' kg':'—'}</div></div>
     <div class="stat"><div class="l">Real × teórico</div><div class="v" style="color:${devColor(P.dev)}">${pctS(P.dev)}</div></div>
@@ -32661,7 +32687,7 @@ function reportText(R){
   if(mv.length)L.push('','MOVIMENTAÇÃO NO PERÍODO',...mv);
   const P=R.prod;
   if(repOn('prod')&amp;&amp;P.days.length&amp;&amp;P.tt.tubes){L.push('','PRODUÇÃO (REGISTRO)');
-    L.push(`• Tubos bons: ${nf0.format(P.tt.tubes)}. Gel teórico: ${kg(P.tt.teo)} kg (≈${nf1.format(P.tt.teo/useKgDrum())} barris).`);
+    L.push(`• Tubos bons: ${nf0.format(P.tt.tubes)}. Gel teórico: ${kgTeorico(P.tt.teo)}${P.tt.teo==null?'':` (≈${nf1.format(P.tt.teo/useKgDrum())} barris)`}.`);
     if(P.tt.oee!=null)L.push(`• OEE do período: ${pct(P.tt.oee)} (${nf0.format(P.tt.tubes/P.tt.hrs)} tubos/h em ${nf1.format(P.tt.hrs)} h disponíveis; máx. ${nf0.format(maxRate())}/h${oeeMeta()?'; meta '+pct(oeeMeta()):''}).`);
     L.push(`• Barris baixados: ${P.tt.nbx} (${kg(P.realBx)} kg).`);
     if(P.real!=null)L.push(`• Consumo real ajustado: ${kg(P.real)} kg (${pctS(P.dev)} sobre o teórico), ${nf2.format(P.g)} g por tubo bom.`);
@@ -32707,7 +32733,7 @@ function pdfMov(R,summary){
   let y=pdfHead(doc,'Relatório de movimentação',`Período: ${per}   |   Material ${R.mat||'-'}   |   Relatório SAP: ${R.last?fmtDT(R.last.at):'-'}   |   Emitido: ${fmtDT(nowDT())}`,W);
   const P=R.prod;
   const K=[['baixas','Consumido (baixas)',`${kg(R.consKg)} kg`,`${R.consN} barris`],['sap','Entradas SAP',`${kg(R.inKg)} kg`,`${R.inLps} LPs`],['desvios','Aderência FIFO',pct(R.adh),`${R.devs.length} desvios`],['estoque','Disponível',`${kg(R.availKg)} kg`,R.cover!=null?`cobertura ~${nf0.format(R.cover)} dias`:`${R.avail.length} barris`],
-    ['prod','Tubos bons',P.tt.tubes?nf0.format(P.tt.tubes):'-',P.tt.tubes?`gel teórico ${kg(P.tt.teo)} kg`:'sem registro'],['prod','Real x teórico',P.dev!=null?pctS(P.dev):'-',P.g!=null?`${nf2.format(P.g)} g/tubo`:'-'],['venc','Vencimento',`${R.crit.length} críticos`,`${R.warn.length} em atenção`],['bloq','Hold / bloqueados',`${R.blk.length} barris`,`${kg(R.blk.reduce((s,l)=>s+l.qtyKg,0))} kg`],['pend','Pendências Almox',String(R.pend.total),`${R.pend.sumiu.length} sem baixa`],['zonas','Zona fora do fluxo',String(R.zonas.length),`${R.zoneMoves} movimentações`]].filter(k=>repOn(k[0])).slice(0,8).map(k=>k.slice(1));
+    ['prod','Tubos bons',P.tt.tubes?nf0.format(P.tt.tubes):'-',P.tt.tubes?`gel teórico ${kgTeorico(P.tt.teo)}`:'sem registro'],['prod','Real x teórico',P.dev!=null?pctS(P.dev):'-',P.g!=null?`${nf2.format(P.g)} g/tubo`:'-'],['venc','Vencimento',`${R.crit.length} críticos`,`${R.warn.length} em atenção`],['bloq','Hold / bloqueados',`${R.blk.length} barris`,`${kg(R.blk.reduce((s,l)=>s+l.qtyKg,0))} kg`],['pend','Pendências Almox',String(R.pend.total),`${R.pend.sumiu.length} sem baixa`],['zonas','Zona fora do fluxo',String(R.zonas.length),`${R.zoneMoves} movimentações`]].filter(k=>repOn(k[0])).slice(0,8).map(k=>k.slice(1));
   const bw=(W-20-9)/4;
   K.forEach((k,i)=>{const x=10+(i%4)*(bw+3),yy=y+Math.floor(i/4)*19;doc.setDrawColor(205,212,220);doc.setLineWidth(.3);doc.roundedRect(x,yy,bw,16,1.5,1.5,'S');
     doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(90,100,110);doc.text(pdfTxt(k[0].toUpperCase()),x+3,yy+4.5);
@@ -32720,7 +32746,7 @@ function pdfMov(R,summary){
   summary.split('\n').slice(2).forEach(line=>{const isH=line&amp;&amp;line===line.toUpperCase()&amp;&amp;!/^[•\-]/.test(line)&amp;&amp;/[A-Z]/.test(line);
     const parts=doc.splitTextToSize(pdfTxt(line),W-22);parts.forEach(pt=>{if(y>282){doc.addPage();y=16}doc.setFont('helvetica',isH?'bold':'normal');doc.setTextColor(...(isH?[29,75,115]:[20,30,45]));doc.text(pt,11,y+3);y+=4.4});if(!line)y+=1});
   // produção diária
-  if(repOn('prod')&amp;&amp;P.days.length){y=pdfSec(doc,y+3,'PRODUÇÃO: TEÓRICO x BAIXADO POR DIA',[P.tt.oee!=null?`OEE do período ${pct(P.tt.oee)} (${nf0.format(P.tt.tubes/P.tt.hrs)} tubos/h, máx. ${nf0.format(maxRate())}/h).`:'',P.real!=null?`Consumo real ajustado ${kg(P.real)} kg contra ${kg(P.teo)} kg teóricos (${pctS(P.dev)}).`:''].filter(Boolean).join(' '));
+  if(repOn('prod')&amp;&amp;P.days.length){y=pdfSec(doc,y+3,'PRODUÇÃO: TEÓRICO x BAIXADO POR DIA',[P.tt.oee!=null?`OEE do período ${pct(P.tt.oee)} (${nf0.format(P.tt.tubes/P.tt.hrs)} tubos/h, máx. ${nf0.format(maxRate())}/h).`:'',P.real!=null?`Consumo real ajustado ${kg(P.real)} kg${P.teo==null?'':` contra ${kg(P.teo)} kg teóricos (${pctS(P.dev)})`}.`:''].filter(Boolean).join(' '));
     y=pdfTable(doc,y,[{t:'Dia',w:20},{t:'Catálogo / OP / lote',w:42},{t:'Tubos bons',w:20,al:'r'},{t:'OEE',w:10,al:'r'},{t:'Gel teórico',w:20,al:'r'},{t:'Barris teór.',w:16,al:'r'},{t:'Baixados',w:16,al:'r'},{t:'kg baixados',w:22,al:'r'},{t:'Dif.',w:24,al:'r'}],
       P.days.map(x=>{const c=x.c;const r=[dayLabel(x.k),x.r?[(x.r.orders||[]).map(o=>(catById(o.cat)||{}).num||'').filter(Boolean).join(' / ')].concat(pcpLotsOfDay(x.k).map(lotDayTxt)).filter(Boolean).join(' · '):'sem registro',c.tubes?nf0.format(c.tubes):'-',c.tubes&amp;&amp;c.oee!=null?pct(c.oee):'-',c.teo?kg1(c.teo):'-',c.teo?nf1f.format(c.teoBarrels):'-',c.nBx,kg1(c.baixKg),pctS(c.dev)];return r}))}
   // baixas
@@ -34151,7 +34177,7 @@ function ldBody(id){
     ${k('Scrap de gel',kg1(T.scr)+' kg',P.scr?`semana anterior ${kg1(P.scr)} kg`:'','var(--warn)')}
     ${k('Scrap relativo',T.rel!=null?nf2v(T.rel):'—',relLbl(),'var(--warn)')}
     ${k('OEE',T.oee!=null?pct(T.oee):'—',T.rate?`${nf0.format(T.rate)} tubos/h${oeeMeta()?' · meta '+pct(oeeMeta()):''}`:'',T.oee==null||!oeeMeta()?'var(--next)':oeeColor(T.oee))}
-    ${k('Barris baixados',kg1(T.bx)+' kg',`teórico ${kg1(T.teo)} kg`,'var(--crit)')}</div>`;
+    ${k('Barris baixados',kg1(T.bx)+' kg',`teórico ${kgTeorico(T.teo)}`,'var(--crit)')}</div>`;
   if(id==='lprod'){const tn=G.turnNames;return per+`<div class="tvchart">${dbTime('ld_prod',G.B,{bars:tn.map((t,i)=>({name:t,color:DB_TURNC[i%DB_TURNC.length],vals:G.B.map(x=>x.days.reduce((s,d)=>s+(d.byTurn[t]||0),0))})),lines:[{name:'Programado',color:'var(--ink)',dash:true,vals:G.B.map(x=>x.s.planT||null)}],fmt:M,lblFmt:v=>nf0.format(Math.round(v/1e3)),note:'Números nas colunas em mil tubos.',lblFs:12,h:300})}</div>`}
   if(id==='loee'){const tn=G.turnNames.filter(t=>t!=='Sem turno');const perT=tn.map((t,i)=>({name:t,color:DB_TURNC[i%DB_TURNC.length],dash:true,vals:G.B.map(x=>{let tb=0,hh=0;x.days.forEach(d=>{const v=d.byTurn[t]||0;tb+=v;if(d.r&amp;&amp;v)hh+=dbTurnH(d.k,d.r,t)});return hh?tb/(hh*maxRate())*100:null})}));const lines=[{name:'Dia',color:'var(--ink)',vals:G.B.map(x=>x.s.oee!=null?x.s.oee*100:null)}].concat(perT);
     return per+`<div class="tvsub">OEE da semana: <b>${T.oee!=null?pct(T.oee):'—'}</b> · máx. ${nf0.format(maxRate())} tubos/h${oeeMeta()?' · meta '+pct(oeeMeta()):''}</div><div class="tvchart">${dbTime('ld_oee',G.B,oeeChartOpts(G.B,lines,chartMode('oee','col'),{h:280,lblFs:12}))}</div>`}
