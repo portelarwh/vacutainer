@@ -4,6 +4,13 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Hora a hora, paradas, meta e WhatsApp (Operação 1.1 · plataforma 3.2.39, 07/12/2026)
+
+- **Hora a hora (Opção A, escolha do responsável):** lista compacta, uma linha por hora (hora, plano, produzido, acumulado, ⏱). Digite e aperte **Próx.** (Enter): grava e vai para a próxima hora vazia, sem fechar o teclado. Tocar em outra hora também grava. A parada fica para depois, no ⏱ da linha, que passa a mostrar os minutos.
+- **Parada em duas etapas:** primeiro a categoria do cadastro (`motivosCat`, a `categoria` do tipo de parada), depois só os tipos dela. Tipo sem categoria vai em "Outras". Sem categoria (ou uma só), a lista de sempre.
+- **Meta de OEE por catálogo:** a Administração manda a mesma meta que a Produção usa (`resolveTarget`): só metas da linha (ou sem linha), na ordem catálogo + ponto de OEE, catálogo, família + ponto de OEE, família, ponto de OEE, linha.
+- **WhatsApp:** cada tabela com uma linha vazia antes e depois, no máximo 25 colunas, colunas separadas por ` | `, só ASCII dentro das crases (`OK` na meta, `!!` abaixo, `-` sem dado, hífen na divisória), texto à esquerda e números à direita. Fora das tabelas, as bolinhas continuam.
+
 ## Partes que faltam (Linha no celular 0.12 · plataforma 3.2.38, 07/12/2026)
 
 - Na leitura do QR em partes (câmera ao vivo ou fotos), o app diz quais faltam: "Partes lidas: 3 de 5 · faltam as partes 2 e 5".
@@ -82,8 +89,8 @@ Arquivo único: [index.html](index.html), HTML, CSS e JavaScript nativos, sem in
 ## Mensagem do WhatsApp em blocos (Meu Turno 0.9 · plataforma 1.8.111, 28/11/2026, pedido do responsável)
 
 - Blocos curtos com o título em negrito: identificação, desempenho, paradas (por motivo; a observação de cada parada vai abaixo da tabela), scrap por estação, consumo de gel, hora a hora e observações. Blocos sem dado não aparecem.
-- Tabelas entre três crases (fonte monoespaçada no WhatsApp), alinhadas com espaços (`padStart`/`padEnd`, nunca tabulação) e com até 26 caracteres por linha. Hora como `06h` (06:00 vira link em alguns aparelhos).
-- 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, `—` (ausência não é zero).
+- Tabelas entre três crases (fonte monoespaçada no WhatsApp), alinhadas com espaços (`padStart`/`padEnd`, nunca tabulação). Desde a 1.1: até 25 colunas e colunas com ` | ` (acima). Hora como `06h` (06:00 vira link em alguns aparelhos).
+- 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, `—` (ausência não é zero). Dentro das tabelas, desde a 1.1: `OK`, `!!` e `-`.
 - A mensagem padrão é o modelo `WA_PADRAO`, o mesmo que a Administração › Apps de celular mostra. Os marcadores novos (`{titulo}`, `{catalogo_codigo}`, `{produto}`, `{nota_unidade}`, `{bloco_paradas}`, `{bloco_scrap}`, `{bloco_gel}`, `{bloco_obs}`) também servem para um modelo próprio, e `{hora_a_hora}` agora é a tabela.
 
 ## Correções da auditoria de 28/11/2026 (Linha no celular 0.5, Meu Turno 0.8, Manutenção 0.3 · plataforma 1.8.110)

@@ -58,7 +58,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m0.evaluate(() => localStorage.clear()); await m0.reload(); await m0.click('#lancar'); await m0.waitForSelector('[data-real]');
     await m0.selectOption('#op', cfg.pessoas[0].id); await m0.selectOption('#cat', cfg.cats[0].c);
     const t0 = await m0.evaluate(() => txtWA(atual()));
-    assert.match(t0, /^📊 \*.+ \| .+\*\n📅 \d\d\/\d\d\/\d{4}\n\n\*IDENTIFICAÇÃO\*\nOperador: /); assert.match(t0, /🕒 \*PRODUÇÃO HORA A HORA\*\n```\nHORA/);   /* 0.9 · mensagem padrão em blocos */
+    assert.match(t0, /^📊 \*.+ \| .+\*\n📅 \d\d\/\d\d\/\d{4}\n\n\*IDENTIFICAÇÃO\*\nOperador: /); assert.match(t0, /🕒 \*PRODUÇÃO HORA A HORA\*\n\n```\nHORA  \| REAL \| META \| ST\n/);   /* 0.9 · mensagem padrão em blocos; 3.2.39 · tabela isolada por linha vazia e colunas com " | " */
     console.log('ok sem modelo: o app mantém a mensagem padrão de antes');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }

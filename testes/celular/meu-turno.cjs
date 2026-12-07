@@ -36,15 +36,22 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')
     // 3) fechar: horas vazias ficam "não informado" (não zero); texto do WhatsApp
     await p.click('#fechar'); assert.match(await p.textContent('.sheet'), /4 hora\(s\) sem produção informada[\s\S]*não como zero/); await p.click('#fok'); await p.waitForSelector('#waTxt');
     const wa = await p.evaluate(() => txtWA(TURNOS[0]));
-    /* 0.9 · WhatsApp em blocos: tabelas entre três crases, hora como 17h, 🟢 na meta e 🔴 abaixo, "—" sem dado */
-    for (const re of [/^📊 \*LINHA VACUTAINER \| 2º TURNO\*\n📅 20\/11\/2026/, /🔴 \*Plano: 35%\* \(164 de 462 mil\)/, /\*OEE do turno: —\* \(meta —\)\nCapacidade: — mil em 8h\d*\nParadas: 25 min\nScrap: 1\.150 tubos \(0,70%\)/, /⏱️ \*PARADAS \(min\)\*\n```\nFalta de material +25\n─+\nTOTAL +25\n```\n• 17h Falta de material: rack vazio/, /Tullip B +1\.150/, /```\nReal +137,0 kg\nTeórico +136,8 kg/, /\n18h +— +56 +—\n/, /\n17h +28 +56 +🔴\n/, /\nTOTAL +164 +462 +🔴\n```\nValores em milhares de tubos\./]) assert.match(wa, re);
-    const tabelas = [...wa.matchAll(/```\n([\s\S]*?)\n```/g)].flatMap(m => m[1].split('\n'));   /* linhas dentro das três crases; emoji ocupa duas colunas */
-    assert.ok(tabelas.length > 10 && tabelas.every(l => [...l.replace(/[🟢🔴]/gu, 'xx')].length <= 26), 'linhas das tabelas com até 26 caracteres: ' + tabelas.filter(l => [...l].length > 26).join(' | '));
+    /* 1.1 · WhatsApp no padrão do responsável (07/12/2026): tabela isolada por linha vazia, até 25 colunas, colunas com " | ", só ASCII de
+       largura fixa dentro das crases (OK na meta, !! abaixo, - sem dado, hífen na divisória), texto à esquerda e números à direita */
+    for (const re of [/^📊 \*LINHA VACUTAINER \| 2º TURNO\*\n📅 20\/11\/2026/, /🔴 \*Plano: 35%\* \(164 de 462 mil\)/, /\*OEE do turno: —\* \(meta —\)\nCapacidade: — mil em 8h\d*\nParadas: 25 min\nScrap: 1\.150 tubos \(0,70%\)/,
+      /⏱️ \*PARADAS \(min\)\*\n\n```\nMOTIVO +\| MIN\nFalta de material \|  25\n-+\nTOTAL +\|  25\n```\n\n• 17h Falta de material: rack vazio/, /\nTullip B \| 1\.150\n/, /\nReal +\| 137,0 kg\nTeórico +\| 136,8 kg\n/,
+      /\n18h +\| +- \| +56 \| -\n/, /\n17h +\| +28 \| +56 \| !!\n/, /\n15h +\| +61 \| +56 \| OK\n/, /\nTOTAL \| +164 \| +462 \| !!\n```\n\nValores em milhares de tubos\./]) assert.match(wa, re);
+    const tabelas = [...wa.matchAll(/```\n([\s\S]*?)\n```/g)].flatMap(m => m[1].split('\n'));   /* linhas dentro das três crases */
+    assert.ok(tabelas.length > 10 && tabelas.every(l => [...l].length <= 25), 'linhas das tabelas com até 25 caracteres: ' + tabelas.filter(l => [...l].length > 25).join(' | '));
+    assert.ok(tabelas.every(l => /^[\x20-\x7EÀ-ÿ]*$/.test(l)), 'dentro das tabelas só caracteres de largura fixa (sem emoji, sem "─", sem "—"): ' + tabelas.filter(l => !/^[\x20-\x7EÀ-ÿ]*$/.test(l)).join(' | '));
+    assert.ok(tabelas.every(l => !/\d +\d/.test(l)), 'números lado a lado separados por " | ", nunca só por espaço (vira link de telefone)');
+    assert.ok([...wa.matchAll(/```/g)].every(m => { const a = wa.slice(Math.max(0, m.index - 2), m.index), b = wa.slice(m.index + 3, m.index + 5); return a === '\n\n' || b === '\n\n'; }), 'linha vazia antes da abertura e depois do fechamento de cada tabela');
+    assert.ok([...wa.matchAll(/\n\n```\n[\s\S]*?\n```(\n\n|$)/g)].length === [...wa.matchAll(/```/g)].length / 2, 'cada tabela isolada por linha vazia');
     assert.doesNotMatch(wa, /\t/, 'sem tabulação');
     const vazio = await p.evaluate(() => { const T = novoTurno(TURNOS[0].turno, TURNOS[0].data); return txtWA(T); });   /* nenhuma hora lançada: — no total, nunca 0 */
-    assert.match(vazio, /\*Plano: —\* \(— de [\d.,]+ mil\)/); assert.match(vazio, /\nTOTAL +— +[\d.,]+ +—\n/, 'total sem hora lançada é —: ' + vazio.split('TOTAL')[1]);
+    assert.match(vazio, /\*Plano: —\* \(— de [\d.,]+ mil\)/); assert.match(vazio, /\nTOTAL \| +- \| +[\d.,]+ \| -\n/, 'total sem hora lançada é -: ' + vazio.split('TOTAL')[1]);
     assert.ok(await p.evaluate(() => document.querySelector('#cv').getContext('2d').getImageData(80, 120, 1, 1).data[3] > 0), 'imagem do WhatsApp desenhada');
-    console.log('ok fechamento e texto do WhatsApp (hora vazia como "—", não zero); imagem desenhada');
+    console.log('ok fechamento e texto do WhatsApp (hora vazia como "-", não zero; tabelas no padrão de 25 colunas); imagem desenhada');
 
     // 3b) mudar a meta e o gel do catálogo na configuração não altera o turno já lançado (catSnap)
     const snap = await p.evaluate(() => { const c = CFG.cats.find(x => x.c === '360060'); c.meta = 100; c.gel = 1; LS.set('cfg', CFG); const r = resumo(TURNOS[0]); const t = txtWA(TURNOS[0]); c.meta = 56; c.gel = 0.834; LS.set('cfg', CFG); return { pl: r.pl, gT: +r.gT.toFixed(3), t: /\*Plano: 35%\* \(164 de 462 mil\)/.test(t) }; });
@@ -59,6 +66,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')
     // 5) histórico por período e sem internet nem erro
     await p.goto(p.url().split('#')[0] + '#historico'); await p.click('[data-hm="periodo"]');
     assert.match(await p.textContent('main'), /Resumo do período · 1 turno\(s\)[\s\S]*164 mil[\s\S]*Falta de material/);
+    const per = await p.evaluate(() => txtPeriodo());   /* 1.1 · as tabelas do período no mesmo padrão */
+    assert.match(per, /\*Por turno\*\n\n```\nTURNO +\| REAL \| PLANO\n20\/11 T2 \|  164 \|   35%\n```$/, per); assert.match(per, /\nFalta de material \|  25\n/);
+    assert.ok([...per.matchAll(/```\n([\s\S]*?)\n```/g)].flatMap(m => m[1].split('\n')).every(l => [...l].length <= 25), 'período: até 25 colunas');
     // 6) "Gerar app com esta configuração": o HTML gerado abre já configurado (aparelho novo e aparelho com configuração antiga)
     await p.goto(p.url().split('#')[0] + '#config'); await p.fill('#cl', 'Linha Exemplo (TESTE)'); await p.fill('[data-cm="0"]', '61'); await p.click('#csv');
     const gerado = await p.evaluate(() => gerarApp());
