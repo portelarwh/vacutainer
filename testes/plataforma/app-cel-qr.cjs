@@ -46,6 +46,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.goto(base + '/Linha.html'); await m.click('#atu');
     await m.waitForFunction(() => /Procurando o QR/.test((document.getElementById('st') || {}).textContent || ''), null, { timeout: 15000 });
     console.log('ok celular: Atualizar cadastro liga a câmera (câmera simulada) e procura o QR');
+    // 0.11 · visor quadrado com mira, como um app de QR (antes, um retângulo vertical no celular em pé)
+    const vis = await m.evaluate(() => { const b = document.getElementById('camBox').getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), fit: getComputedStyle(document.getElementById('cam')).objectFit, mira: !!document.querySelector('#camBox .qrmira') }; });
+    assert.ok(vis.w > 200 && Math.abs(vis.w - vis.h) <= 1 && vis.fit === 'cover' && vis.mira, 'visor da câmera quadrado, vídeo em cover e mira: ' + JSON.stringify(vis));
+    console.log(`ok celular: visor da câmera quadrado (${vis.w}×${vis.h}) com mira`);
     const lido = await m.evaluate(async svgs => { const e = {}; for (const s of svgs.slice().reverse()) { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await img.decode();
         const cv = document.createElement('canvas'); cv.width = 600; cv.height = 600; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600); g.drawImage(img, 0, 0, 600, 600);
         const q = window.jsQR(g.getImageData(0, 0, 600, 600).data, 600, 600); if (!q) return { erro: 'QR não lido' }; VAC_LINHA_QR.juntar(e, q.data); }
@@ -56,6 +60,18 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const op = await m.evaluate(() => ({ mot: CFG.motivos.includes('Parada enviada por QR'), cod: CFG.motivosCod['Parada enviada por QR'], cont: /Continuar/.test(document.getElementById('lancar').textContent) }));
     assert.deepEqual(op, { mot: true, cod: 'QR9', cont: true }, 'Operação com o tipo de parada novo e o turno do celular continua: ' + JSON.stringify(op));
     console.log(`ok QR lidos (fora de ordem) pelo jsQR do celular: Operação e Manutenção atualizadas; tipo de parada novo no app; o turno continua`);
+
+    // 2b. 0.11 · leitura ao vivo do quadrado do visor: câmera simulada em paisagem 1280×720 mostrando as partes do QR no centro, uma de cada vez
+    const m2 = await cel.newPage(); m2.on('pageerror', e => erros.push('celular (ao vivo): ' + e.message));
+    await m2.addInitScript(svgs => { navigator.mediaDevices.getUserMedia = async () => {
+      const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const g = cv.getContext('2d');
+      const imgs = await Promise.all(svgs.map(async s => { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await i.decode(); return i; }));
+      let k = 0; const pinta = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 720); g.drawImage(imgs[k++ % imgs.length], 340, 60, 600, 600); }; pinta(); setInterval(pinta, 300);
+      return cv.captureStream(15); }; }, env.svgs);
+    await m2.goto(base + '/Linha.html'); await m2.click('#atu');
+    await m2.waitForFunction(() => /Cadastro atualizado/.test(document.body.textContent), null, { timeout: 20000 });
+    await m2.close();
+    console.log(`ok celular: câmera ao vivo em paisagem lê as ${env.svgs.length} parte(s) do QR no quadrado do visor e atualiza o cadastro`);
 
     // 3. pelo arquivo: Abrir arquivo (.json) mostra "Cadastro atualizado"; o menu mostra a data e a revisão novas
     await m.click('#trocaMod'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });

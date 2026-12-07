@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Câmera do QR (Linha no celular 0.11 · plataforma 3.2.37, 07/12/2026)
+
+- Visor **quadrado** com mira nos cantos, como um app de leitura de QR (antes era um retângulo vertical).
+- Câmera **principal em 1x**: onde o navegador deixa ajustar, zoom 1 (sem grande-angular 0,5x) e foco contínuo.
+- Lê só o quadrado que aparece no visor (o centro do vídeo).
+
 ## PWA com popup de instalação (Linha no celular 0.10 · plataforma 3.2.36, 07/12/2026)
 
 - **Só na página publicada (https).** Ao abrir o app, se ele ainda não estiver instalado, aparece o popup de instalação. O arquivo `Linha.html` gerado pela plataforma não mostra.
