@@ -12,6 +12,6 @@ module.exports=async function generate(){const server=require('../../scripts/ser
   return JSON.parse(JSON.stringify(b));
  },file.id);if(file.id==='portal')bases.cad=await p.evaluate(()=>JSON.parse(JSON.stringify(Cad.base)));assert.ok(bases[file.id]?.exports,file.id+' sem exports atual');console.log('fixture preenchida atual '+file.id+' '+file.version);await p.close()}
  const modules=manifest.files.map(f=>f.id),actions=['ver','lancar','fechar','importar','exportar','excluir','configurar'];
- bases.cad.usuarios.push({codigo:'9099',nome:'Pessoa Fictícia de Verificação',perfil:'ADMIN_TESTE',ativo:true});bases.cad.perfis.push({codigo:'ADMIN_TESTE',nome:'Administrador fictício',ativo:true,permissoes:Object.fromEntries(modules.map(m=>[m,Object.fromEntries(actions.map(a=>[a,true]))]))});return{bases,manifest};
+ bases.cad.usuarios.push({codigo:'9099',nome:'Pessoa Fictícia de Verificação',perfil:'ADMIN_TESTE',ativo:true});bases.cad.perfis.push({codigo:'ADMIN_TESTE',nome:'Administrador fictício',ativo:true,visao:'completa',permissoes:Object.fromEntries(modules.map(m=>[m,Object.fromEntries(actions.map(a=>[a,true]))]))});return{bases,manifest};
  }finally{await browser?.close();server.close()}};
 if(require.main===module)module.exports().then(result=>{fs.writeFileSync(path.join(__dirname,'../../.test-cache/fixtures.json'),JSON.stringify(result));}).catch(e=>{console.error(e);process.exitCode=1});

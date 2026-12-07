@@ -38,7 +38,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Limpeza e organização (3 níveis) | [LEIAME](checklist-3-niveis/LEIAME.md), [ESPECIFICACAO-PLATAFORMA](checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md) |
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
-| Qualidade do código | [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
+| Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
 | Licenças de terceiros | [LEIA-ME](licencas/LEIA-ME.md) |
 
 Instrução explícita do responsável prevalece. Marca corporativa vigente no Maxwell tem precedência sobre a adaptação do PPTX; diretriz visual não altera classificação ou fórmula. Requisitos desejados não autorizam inventar regras técnicas.

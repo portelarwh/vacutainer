@@ -34,7 +34,7 @@ A casca valida formato antes de conectar, passa o handle nativo ao motor pelo co
 | Projetos: nome reservado `projetos-base.json` | O motor atual anuncia que não grava dados. Projetos operacionais em uso estão no módulo Iniciativas. |
 | Móvel | `localStorage` por app e IndexedDB para fotos. Recebe cadastro e pacote do dia por QR/arquivo. Sem acesso direto às bases da rede. |
 
-Referências de conferência no HTML: `comum/bases` L535+, `vacPagina` L3010+, `modulo/core/data` L60918+, registro de arquivos L61202, proteção por pasta L60840+ e runtime L61213+. A janela de equipamentos é documentada em [CONTRATO-MOTORES](../CONTRATO-MOTORES.md#eq-linha-tempo--linha-do-tempo-das-máquinas--equipamentos-370-produção-3114-paradas-310-plataforma-3222-03122026).
+Referências de conferência no HTML: `comum/bases` L535+, `vacPagina` L3010+, `modulo/core/data` L60918+, registro de arquivos L61202, proteção por pasta L60840+ e runtime L61213+. A janela de equipamentos é documentada em [CONTRATO-MOTORES](../FUNCIONALIDADES.md#eq-linha-tempo--linha-do-tempo-das-máquinas--equipamentos-370-produção-3114-paradas-310-plataforma-3222-03122026).
 
 ## Garantias observadas e condicionais
 

@@ -604,7 +604,7 @@ const vacDemo = (() => {
     const padrao = {'vac.user':'Pessoa de demonstração','vac.userId':'9001','vac.sistemas':JSON.stringify(Object.entries(paginas).map(([id,html])=>({id,html,nome:({oee:'Produção',perdas:'Waste',gel:'Gestão de Gel',equip:'Equipamentos',inic:'Iniciativas / Ações',linha:'Linha 360°'})[id]||id[0].toUpperCase()+id.slice(1),futuro:false,estado:id==='projetos'?'construcao':undefined})))};
     const prefsPrefixo=prefixo+'pref.';
     const chaves=()=>{const s=new Set(Object.keys(padrao));try{for(let i=0;real&amp;&amp;i<real.length;i++){const k=real.key(i);if(k.startsWith(prefsPrefixo))s.add(k.slice(prefsPrefixo.length));}}catch(e){}for(const k of memoria.keys())if(k.startsWith(prefsPrefixo))s.add(k.slice(prefsPrefixo.length));return[...s]};
-    const metodos={getItem(k){k=String(k);if(k==='vac.cadastros')return JSON.stringify(ler('cad'));return lerTexto(prefsPrefixo+k)??padrao[k]??null},setItem(k,v){k=String(k);v=String(v);gravarTexto(prefsPrefixo+k,v)},removeItem(k){apagar(prefsPrefixo+String(k))},clear(){for(const k of chaves())apagar(prefsPrefixo+k)},key(i){return chaves()[i]??null}};
+    const cadMemo={s:undefined,t:null},metodos={getItem(k){k=String(k);if(k==='vac.cadastros'){/* desempenho: o texto só é refeito quando a base do cadastro muda (antes, a cada leitura) */const s=lerTexto(prefixo+'base.cad');if(cadMemo.s!==s||cadMemo.t===null){cadMemo.s=s;cadMemo.t=JSON.stringify(ler('cad'))}return cadMemo.t}return lerTexto(prefsPrefixo+k)??padrao[k]??null},setItem(k,v){k=String(k);v=String(v);gravarTexto(prefsPrefixo+k,v)},removeItem(k){apagar(prefsPrefixo+String(k))},clear(){for(const k of chaves())apagar(prefsPrefixo+k)},key(i){return chaves()[i]??null}};
     const storage=new Proxy({}, {get:(_,k)=>k==='length'?chaves().length:metodos[k]||metodos.getItem(k),set:(_,k,v)=>{metodos.setItem(k,v);return true},ownKeys:chaves,getOwnPropertyDescriptor:()=>({enumerable:true,configurable:true})});
     Object.defineProperty(window,'localStorage',{configurable:true,get:()=>storage});
     const abrir=indexedDB.open.bind(indexedDB),deletar=indexedDB.deleteDatabase.bind(indexedDB);
@@ -2910,7 +2910,7 @@ window.vacPagina = (() => {
         if (aba in secoes) { Cad.ui.sec = secoes[aba]; App.show('cad'); } else App.show(aba); break;
       }
       case 'perdas': showTab(aba); break;
-      case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render(); } break;
+      case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render({ aba: true }); } break;
       case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { App.tab = aba; App.render(); } break;
       case 'projetos': show(aba); break;
       default: ir(aba);
@@ -5364,6 +5364,9 @@ const DEFAULT_PERFIS=[
  {codigo:'LIDER',nome:'Liderança',paginaInicial:'Produção',descricao:'Lança, confere e fecha turnos; acompanha todas as páginas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','fechar','importar','excluir'],['oee','paradas','inic']))},
  {codigo:'OPER',nome:'Operador',paginaInicial:'Produção › Tela do operador',descricao:'Lança o próprio turno, paradas e iniciativas',permissoes:permJunta(permDe(['ver'],['portal','oee','paradas','inic']),permDe(['lancar'],['oee','paradas','inic']))},
  {codigo:'TEC',nome:'Técnico de manutenção',paginaInicial:'Paradas',descricao:'Classifica paradas e cuida dos equipamentos',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar'],['paradas','equip','inic']))},
+ /* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): Supervisor e Especialista de automação (abre em Equipamentos). Só sementes de "Criar os perfis padrão"; nada muda em cadastro existente */
+ {codigo:'SUP',nome:'Supervisor',paginaInicial:'Portal',descricao:'Acompanha a linha, confere e fecha turnos e paradas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','fechar','importar','excluir'],['oee','paradas','inic']))},
+ {codigo:'AUTO',nome:'Especialista de automação',paginaInicial:'Equipamentos',descricao:'Equipamentos, ordens de serviço e paradas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar'],['paradas','equip','inic']))},
  {codigo:'PROC',nome:'Processos',paginaInicial:'Portal',descricao:'Analisa e mantém os dados de todas as páginas',permissoes:permJunta(permDe(['ver','lancar','fechar','importar','exportar','excluir']),permDe(['configurar'],['oee','perdas','gel','paradas','equip','inic','projetos']))},
  {codigo:'QUAL',nome:'Qualidade',paginaInicial:'Waste',descricao:'Waste, refugo e iniciativas',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','importar','excluir'],['perdas','inic']))},
  {codigo:'PCP',nome:'PCP',paginaInicial:'Produção',descricao:'Plano do mês e ordens',permissoes:permJunta(permDe(['ver','exportar']),permDe(['lancar','importar'],['oee']))},
@@ -5552,6 +5555,20 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.30',d:'2026-12-07',itens:[
+  ['novo','Visão V1: a plataforma abre enxuta para todos os perfis, com as abas do dia a dia (Visão da linha, Produção, Paradas, Equipamentos, Ações, Waste, Limpeza e organização, Relatórios e Importações). Gestão de Gel, Projetos e Saúde dos dados ficam fora da V1.'],
+  ['novo','Só o perfil ADMIN vê a visão completa; o botão Ver como V1, no rodapé do menu, mostra a plataforma como os outros perfis a veem.'],
+  ['novo','Perfis padrão Supervisor e Especialista de automação (abre em Equipamentos), em Administração › Perfis › Criar os perfis padrão.']]},
+ {v:'3.2.29',d:'2026-12-07',itens:[
+  ['correcao','Waste: a linha Total da tabela MUV × target compara só as linhas que têm target (o MUV de todas as linhas aparece na nota).'],
+  ['correcao','Waste: o Sustaining só entra no target da linha que tem target MUV no mês; Sustaining sozinho não troca mais a meta e aparece um aviso.'],
+  ['correcao','Waste: linha sem custo real, sem custo teórico e sem desvio do SAP fica fora do Real vs Teórico (antes contava zero) e o card avisa quantas são.'],
+  ['correcao','Waste: só o MUV tem cor de semáforo, sempre contra a meta; sem meta, sem cor. Efeitos e desvios mostram o sentido por escrito.'],
+  ['correcao','Waste: o selo verde de validação vale só para as conferências que cruzam com o SAP (Real vs Teórico e Desvio quantidade); a divergência do SAP não conta mais duas vezes em Qualidade dos dados.'],
+  ['correcao','Waste: o relatório mensal avisa quando falta cotação do dólar.']]},
+ {v:'3.2.28',d:'2026-12-07',itens:[
+  ['melhoria','Gel, Waste e Equipamentos: trocar de aba ficou mais rápido, mesmo com bases grandes.'],
+  ['melhoria','Listas longas (Operação e Lotes e LPs do Gel, Ordens de serviço, Ações do Waste e ordens dos Comparativos) mostram as primeiras linhas e têm o botão Mostrar mais; os totais continuam sobre tudo.']]},
  {v:'3.2.27',d:'2026-12-04',itens:[
   ['correcao','Produção · Scrap: lançar só o scrap de gel não deixa mais o turno "Não informado". Os tubos completos pesados no gel agora contam como peças de scrap (e no Q do OEE).'],
   ['melhoria','Produção · Scrap: o card mostra os tubos completos jogados fora, ao lado dos kg de gel, por catálogo e no total do turno.']]},
@@ -25093,7 +25110,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.1.4',   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.5',   /* 3.1.5 · WASTE-FIX (07/12/2026): total MUV × target só das linhas com target; Sustaining só com WASTE-MUV na linha; Real vs Teórico sem dado não vira zero; semáforo só no MUV contra a meta; V1/V3 não dão selo de conferência com o SAP; aviso de câmbio no relatório mensal */   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/DESIGN_SYSTEM.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -25107,7 +25124,9 @@ const nowISO=()=>new Date().toISOString();
 const todayISO=()=>{if(typeof vacHoje==='function')return vacHoje();const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 /* R$ nas tabelas: com ou sem centavos (preferência de cada pessoa); quem passa as casas (ex.: fmtR(v,2)) não muda */
 const tabCentsOn=()=>localStorage.getItem('perdas.centsTab')==='1';
-const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;return v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{style:'currency',currency:moedaVer(),minimumFractionDigits:d,maximumFractionDigits:d})};
+/* 3.2.28 · desempenho: um Intl.NumberFormat por combinação (toLocaleString criava um novo a cada número; mesma saída) */
+const NFC=new Map();const nfmt=(k,o)=>{let f=NFC.get(k);if(!f)NFC.set(k,f=new Intl.NumberFormat('pt-BR',o));return f};
+const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;if(v==null||!isFinite(v))return'–';const cur=moedaVer();return nfmt('R'+cur+d,{style:'currency',currency:cur,minimumFractionDigits:d,maximumFractionDigits:d}).format(v)};
 /* 1.8.3 · moeda: cada linha guarda a moeda da KKBC_ORD (coluna Moeda; sem a coluna = moeda padrão da Configuração, BRL).
    A tela mostra tudo em BRL ou USD (botões no Painel; preferência de cada pessoa) convertendo pela cotação do dólar do cadastro geral
    (Portal › Câmbio, vigente no último dia da competência). Os exports (Portal, OEE, Gel) saem sempre em BRL. */
@@ -25120,9 +25139,9 @@ const MOEDA_FALTA=new Set();
 /* valores dos cards: centavos por padrão (preferência de cada pessoa, em Configuração) */
 const centsOn=()=>localStorage.getItem('perdas.cents')!=='0';
 const fmtC=v=>fmtR(v,centsOn()?2:0);
-const fmtN=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fmtQ=v=>v==null||!isFinite(v)?'–':v.toLocaleString('pt-BR',{maximumFractionDigits:3});
-const fmtP=v=>v==null||!isFinite(v)?'–':(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const fmtN=(v,d=0)=>v==null||!isFinite(v)?'–':nfmt('N'+d,{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const fmtQ=v=>v==null||!isFinite(v)?'–':nfmt('Q',{maximumFractionDigits:3}).format(v);
+const fmtP=v=>v==null||!isFinite(v)?'–':nfmt('P',{minimumFractionDigits:1,maximumFractionDigits:1}).format(v*100)+'%';
 const fmtD=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtDT=iso=>{if(!iso)return'';const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -25258,13 +25277,20 @@ const _metaMes=new Map();
    vigência (vacMetaAreaMes: duas vigências no mês = ponderada pelos dias), Período (mês; ano ÷ 12; trimestre ÷ 3; semana e dia pelos dias do mês)
    e Unidade R$ ou US$ (convertida pela cotação do Portal no fim do mês, a mesma dos valores). Meta do mês = soma dos targets das linhas
    (ou só da linha escolhida no filtro). Sem nenhum WASTE-MUV no Portal: a meta WASTE-MES de antes (área inteira; com filtro de linha, sem meta). */
-function metasMuv(){let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}return((c&amp;&amp;c.metasArea)||[]).filter(m=>m&amp;&amp;m.ativo!==false&amp;&amp;/^WASTE-(MUV|SUS)/i.test(String(m.codigo||'')))}
+function metasMuvTodas(){let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}return((c&amp;&amp;c.metasArea)||[]).filter(m=>m&amp;&amp;m.ativo!==false&amp;&amp;/^WASTE-(MUV|SUS)/i.test(String(m.codigo||'')))}
+/* 3.2.29 · WASTE-FIX: o Sustaining (WASTE-SUS-<linha>) soma ao target MUV da MESMA linha; sem WASTE-MUV na linha ele não é usado (antes, só com SUS
+   cadastrado a meta do período virava só o Sustaining e o WASTE-MES era ignorado, sem aviso). Os não usados aparecem em susSemMuv() para avisar. */
+const ehMuv=m=>/^WASTE-MUV/i.test(String(m&amp;&amp;m.codigo||'')),ehSus=m=>/^WASTE-SUS/i.test(String(m&amp;&amp;m.codigo||''));
+const muvValidas=T=>{const com=new Set(T.filter(ehMuv).map(m=>String(m.linha||'-')));return T.filter(m=>ehMuv(m)||com.has(String(m.linha||'-')))};
+function metasMuv(){return muvValidas(metasMuvTodas())}
+function susSemMuv(){const T=metasMuvTodas(),V=new Set(muvValidas(T));return T.filter(m=>!V.has(m))}
 function metaConv(v,un,per){if(v==null)return null;const de=/US|USD|U\$/i.test(String(un||''))?'USD':'BRL',para=moedaVer();if(de===para)return v;const q=cotUSD(per);if(!q)return null;return de==='USD'?v*q:v/q}
 function metaNoMes(valor,periodo,per){const[y,m]=per.split('-').map(Number),dias=new Date(y,m,0).getDate();const p=String(periodo||'mês');return p==='ano'?valor/12:p==='trimestre'?valor/3:p==='semana'?valor*dias/7:p==='dia'?valor*dias:valor}
 function metaMesInfo(per){if(!per)return null;const P=portalCad(),ln=F.linha||'',k=per+'|'+P.t+'|'+ln+'|'+moedaVer();if(_metaMes.has(k))return _metaMes.get(k);
  let r=null;const MS=metasMuv();
  if(MS.length&amp;&amp;typeof vacMetaAreaMes==='function'){const sel=ln?MS.filter(m=>String(m.linha||'-')===ln):MS;let tot=0,ok=false,pond=false,falta=false;const linhas=[];
-  for(const it of sel){const m=vacMetaAreaMes(it.codigo,per);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,per),it.unidade,per);if(v==null){falta=true;continue}
+  const comMuvMes=new Set(sel.filter(it=>{if(!ehMuv(it))return false;const m=vacMetaAreaMes(it.codigo,per);return m&amp;&amp;m.valor!=null}).map(it=>String(it.linha||'-')));   /* Sustaining só no mês em que a linha tem target MUV */
+  for(const it of sel){if(ehSus(it)&amp;&amp;!comMuvMes.has(String(it.linha||'-')))continue;const m=vacMetaAreaMes(it.codigo,per);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,per),it.unidade,per);if(v==null){falta=true;continue}
    tot+=v;ok=true;pond=pond||!!m.ponderada;linhas.push({linha:String(it.linha||''),codigo:it.codigo,valor:v,periodo:it.periodo||'mês',unidade:it.unidade||'R$'})}
   if(ok)r={valor:tot,ponderada:pond,partes:null,linhas,fonte:'portal-muv',semCambio:falta}}
  else if(!ln){const m=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',per):null;
@@ -25282,20 +25308,23 @@ function semanasOpc(){const s=new Set();for(const o of new Set(vigRows().map(r=>
 /* 3.2.24 · MUV × target por linha (do Teste "Dashboard Scrap FY27", Real vs Meta por área): usa o target MUV já cadastrado por linha (WASTE-MUV-<linha>), sem cadastro novo. Mesmo critério do target do painel: meses do período, vigência por dia, moeda de exibição. */
 function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAreaMes!=='function')return'<p class="muted small">Sem target por linha. Cadastre em Administração › Metas da área um item WASTE-MUV-&amp;lt;linha&amp;gt; com o campo Linha.</p>';
  const pers=[...new Set(ords.map(o=>o.per))],real=new Map();for(const o of ords){const k=linhaDe({cat:o.cat||o.prod}).cod||'-';real.set(k,(real.get(k)||0)+o.muv)}
- const meta=new Map(),semCamb=new Set();for(const it of MS){const k=String(it.linha||'-');for(const p of pers){const m=vacMetaAreaMes(it.codigo,p);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,p),it.unidade,p);if(v==null){semCamb.add(k);continue}meta.set(k,(meta.get(k)||0)+v)}}
+ const meta=new Map(),semCamb=new Set(),temMuv=(k,p)=>MS.some(x=>ehMuv(x)&amp;&amp;String(x.linha||'-')===k&amp;&amp;(y=>y&amp;&amp;y.valor!=null)(vacMetaAreaMes(x.codigo,p)));for(const it of MS){const k=String(it.linha||'-');for(const p of pers){if(ehSus(it)&amp;&amp;!temMuv(k,p))continue;const m=vacMetaAreaMes(it.codigo,p);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,p),it.unidade,p);if(v==null){semCamb.add(k);continue}meta.set(k,(meta.get(k)||0)+v)}}
  const ks=[...new Set([...real.keys(),...meta.keys()])].sort((a,b)=>a==='-'?1:b==='-'?-1:linhaNome(a).localeCompare(linhaNome(b)));
  const lin=(nome,r,m,tot)=>{const g=m!=null?r-m:null,cl=g==null?'':g>0?'bad':'good';return`<tr${tot?' class="tot"':''}><td>${tot?'<b>'+nome+'</b>':esc(nome)}</td><td class="n">${fmtC(r)}</td><td class="n">${m!=null?fmtC(m):'–'}</td><td class="n ${cl}">${g!=null?(g>0?'▲ ':'▼ ')+fmtC(Math.abs(g)):'–'}</td><td class="n ${cl}">${m&amp;&amp;r>=0?fmtN(Math.round(r/m*100))+'%':'–'}</td></tr>`};
- let tr=0,tm=0,algum=false;const rows=ks.map(k=>{const r=real.get(k)||0,m=meta.has(k)?meta.get(k):null;tr+=r;if(m!=null){tm+=m;algum=true}return lin(linhaNome(k)+(semCamb.has(k)?' (sem cotação)':''),r,m,false)}).join('');
+ let tr=0,trT=0,tm=0,algum=false;const rows=ks.map(k=>{const r=real.get(k)||0,m=meta.has(k)?meta.get(k):null;tr+=r;if(m!=null){tm+=m;trT+=r;algum=true}return lin(linhaNome(k)+(semCamb.has(k)?' (sem cotação)':''),r,m,false)}).join('');   /* 3.2.29 · WASTE-FIX: com target, o Total soma o MUV só das linhas com target (antes somava todas e comparava com a meta de parte delas) */
+ const orf=susSemMuv();
  if(!ks.length)return'<p class="muted small">Sem dados no período.</p>';
- return`<div class="tw"><table class="t"><thead><tr><th>Linha</th><th class="n">MUV</th><th class="n">Target</th><th class="n">Diferença</th><th class="n">% do target</th></tr></thead><tbody>${rows}${ks.length>1?lin('Total',tr,algum?tm:null,true):''}</tbody></table></div><p class="small muted" style="margin:4px 0 0">${pers.length} ${pers.length===1?'mês':'meses'} do período · ${algum?'o total compara só as linhas com target':'nenhuma linha com target no período'}${MS.some(m=>/^WASTE-SUS/i.test(String(m.codigo||'')))?' · target = MUV + Sustaining (WASTE-SUS-&amp;lt;linha&amp;gt;)':''}</p>`}
+ return`<div class="tw"><table class="t"><thead><tr><th>Linha</th><th class="n">MUV</th><th class="n">Target</th><th class="n">Diferença</th><th class="n">% do target</th></tr></thead><tbody>${rows}${ks.length>1?lin(algum?'Total das linhas com target':'Total',algum?trT:tr,algum?tm:null,true):''}</tbody></table></div><p class="small muted" style="margin:4px 0 0">${pers.length} ${pers.length===1?'mês':'meses'} do período · ${algum?'o total compara só as linhas com target':'nenhuma linha com target no período'}${MS.some(ehSus)?' · target = MUV + Sustaining (WASTE-SUS-&amp;lt;linha&amp;gt;)':''}${algum&amp;&amp;trT!==tr?' · MUV de todas as linhas: '+fmtC(tr):''}</p>${orf.length?`<p class="small warn" style="margin:4px 0 0">Sustaining sem target MUV na mesma linha, não usado: ${orf.map(m=>esc(m.codigo)).join(', ')}. Cadastre o WASTE-MUV da linha.</p>`:''}`}
 /* 3.2.23 · resumo do acumulado no FY (do Teste "Dashboard Scrap FY27"): MUV acumulado, target acumulado, folga ou excesso e % do target consumido. Só leitura dos mesmos números do gráfico; target é teto de perda (menor é melhor), então acima do target é desfavorável. */
 function acumResumo(ac){const u=ac[ac.length-1];if(!u||u.meta==null)return'';const gap=u.value-u.meta,cl=gap>0?'bad':'good',pc=u.meta?u.value/u.meta*100:null;
  return`<p class="small" style="margin:0 0 6px"><b>${esc(u.fy)} até ${esc(u.label)}:</b> MUV ${fmtC(u.value)} · target ${fmtC(u.meta)} · <b class="${cl}">${gap>0?'▲ '+fmtC(gap)+' acima do target':'▼ '+fmtC(-gap)+' dentro do target'}</b>${pc!=null&amp;&amp;isFinite(pc)&amp;&amp;u.value>=0?` · <b class="${cl}">${fmtN(Math.round(pc))}% do target consumido</b>`:''}</p>`}
 /* MUV × target acumulado no ano fiscal (a partir da série mensal da tendência, com os filtros) */
 function acumFY(trend){if(!trend.length)return[];const fy=fyOf(trend[trend.length-1].key);let a=0,t=0,tem=false;
- return trend.filter(x=>fyOf(x.key)===fy).map(x=>{a+=x.value||0;const m=metaPer(x.key);if(m!=null){t+=m;tem=true}return{label:x.label,key:x.key,fy,value:a,meta:tem?t:null,color:tem?(a>t?'var(--bad)':'var(--good)'):(a>0?'var(--bad)':'var(--good)')}})}
+ return trend.filter(x=>fyOf(x.key)===fy).map(x=>{a+=x.value||0;const m=metaPer(x.key);if(m!=null){t+=m;tem=true}return{label:x.label,key:x.key,fy,value:a,meta:tem?t:null,color:tem?(a>t?'var(--bad)':'var(--good)'):'var(--info-fill,#1972AE)'}})}
 const metaPer=per=>{const m=metaMesInfo(per);return m?m.valor:null};
-const metaNota=per=>{const m=metaMesInfo(per);if(!m)return'';if(m.linhas)return' (target MUV'+(m.linhas.length>1?' das linhas: '+m.linhas.map(x=>linhaNome(x.linha)+' '+fmtR(x.valor)).join(' + '):' · '+linhaNome(m.linhas[0].linha))+(m.ponderada?'; vigência ponderada pelos dias':'')+(m.semCambio?'; sem cotação para converter uma das metas':'')+')';return m.ponderada&amp;&amp;m.partes?' (ponderada pelos dias: '+m.partes.map(x=>fmtR(x.valor)+' × '+x.dias+' d').join(' + ')+')':''};
+const metaNota=per=>{const m=metaMesInfo(per),orf=susSemMuv(),av=orf.length?' · Sustaining sem target MUV, não usado: '+orf.map(x=>x.codigo).join(', '):'';if(!m)return av;
+ if(m.linhas)return' (target MUV'+(m.linhas.length>1?' das linhas: '+m.linhas.map(x=>linhaNome(x.linha)+(ehSus(x)?' Sustaining ':' MUV ')+fmtR(x.valor)).join(' + '):' · '+linhaNome(m.linhas[0].linha))+(m.ponderada?'; vigência ponderada pelos dias':'')+(m.semCambio?'; sem cotação para converter uma das metas':'')+')'+av;
+ return(m.ponderada&amp;&amp;m.partes?' (ponderada pelos dias: '+m.partes.map(x=>fmtR(x.valor)+' × '+x.dias+' d').join(' + ')+')':'')+av};
 const user=()=>localStorage.getItem('vac.user')||localStorage.getItem('perdas.user')||'';
 const userId=()=>{try{return localStorage.getItem('vac.userId')||''}catch(e){return ''}};   /* P10 (análise comum): a trilha guarda o ID ao lado do nome (contrato 8) */
 
@@ -25770,7 +25799,7 @@ let _lvK={m:'',k:1,at:0};function lvK(){const m=moedaVer();if(m==='BRL')return 1
 function level(d,base){const t0=CFG().thr,K=lvK(),t={...t0,finAt:t0.finAt*K,finHigh:t0.finHigh*K,finCrit:t0.finCrit*K,piso:t0.piso*K};if(!(d>0))return 0;let l=d>=t.finCrit?3:d>=t.finHigh?2:d>=t.finAt?1:0;
  if(base&amp;&amp;Math.abs(base)>=t.piso){const p=d/Math.abs(base)*100;l=Math.max(l,p>=t.pctCrit?3:p>=t.pctHigh?2:p>=t.pctAt?1:0)}return l}
 /* desvio separado: quantidade (a preço padrão da meta) × preço/custo */
-function split(r){if(r.dEmp!=null)return{eq:dEmpOf(r),ep:rvtOf(r)-muvOf(r)};const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}   /* 1.13.0 · documento: eq = Desv. empregado; ep = Real vs Teórico − MUV */
+function split(r){if(r.dEmp!=null)return{eq:dEmpOf(r),ep:precoDoc(r)};const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}   /* 1.13.0 · documento: eq = Desv. empregado; ep = Real vs Teórico − MUV */
 /* Resumo: VAR. MATERIAL = desvio de estrutura do SAP (Desv.estr.); SCRAP = desvio total − desvio de estrutura */
 const dEst=r=>r.dEstr==null?0:r.dEstr*(CFG().sapInv?-1:1);
 const scrapOf=r=>dev(r)-dEst(r);
@@ -25784,8 +25813,11 @@ const muvAprox=r=>r.dEmp==null;
    Real vs Teórico = Custo Real − Custo Teórico (independe de cfgSign); MUV = Estrutura + Empregado; Efeito Quantidade = Desv. empregado;
    Efeito Preço = Real vs Teórico − MUV; Desvio Quantidade = Qtd Real − Qtd Teórica. Linha sem Desv. empregado (formato antigo): sem efeito preço (fica 0, ordem "aprox."). */
 const TOL_DOC=0.01;
-const rvtOf=r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):0);
-const precoDoc=r=>r.dEmp==null?0:rvtOf(r)-muvOf(r);
+/* 3.2.29 · WASTE-FIX (contrato 1): Real vs Teórico = Custo real − Custo teórico; com só um dos custos, o outro vale zero, como sempre (ex.: material fora da
+   estrutura não tem custo teórico); sem nenhum custo usa o desvio do SAP; sem nada é ausência (null), não zero.
+   Efeito preço: formato antigo (sem Desv. empregado) continua 0 e "aprox." (regra de 03/12/2026); sem Real vs Teórico é ausência. */
+const rvtOf=r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):null);
+const precoDoc=r=>{if(r.dEmp==null)return 0;const v=rvtOf(r);return v==null?null:v-muvOf(r)};
 const qEmpOf=r=>dEmpOf(r)||0;
 /* linha de produção da ordem: catálogo → Portal (catalogos[].linha → linhas[].nome) */
 let _lnC={t:0,m:null};function linhaDe(o){const n=Date.now();if(!_lnC.m||n-_lnC.t>10000){const m=new Map();let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}
@@ -25796,10 +25828,10 @@ const compName=r=>r.comp?(r.compDesc||''):(r.elDesc||r.compDesc||'');
 function isDelivery(r){return r.comp&amp;&amp;r.prod&amp;&amp;r.comp===r.prod}
 function aggOrders(rows){const m=new Map();
  for(const r of rows){const k=CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;let o=m.get(k);
-   if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,rvt:0,efP:0,qT:0,qR:0,uns:new Set(),qTem:0,mDesf:0,mFav:0,aprox:0,rows:[]});
+   if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,rvt:0,efP:0,rvtSem:0,efPSem:0,qT:0,qR:0,uns:new Set(),qTem:0,mDesf:0,mFav:0,aprox:0,rows:[]});
    const d=dev(r);o.rows.push(r);o.cT+=r.cT||0;o.cR+=r.cR||0;if(!isDelivery(r)){o.cTc+=r.cT||0;o.cRc+=r.cR||0}o.d+=d;if(d>0)o.perda+=d;else o.ganho+=d;
    if(!isDelivery(r)&amp;&amp;(r.cT||0)>0)o.base+=r.cT;
-   if(!isDelivery(r)){const mv=muvOf(r);o.muv+=mv;if(mv>0)o.mDesf+=mv;else o.mFav+=mv;o.estr+=dEst(r);o.emp+=dEmpOf(r)||0;o.preco+=dPrecoOf(r)||0;o.rvt+=rvtOf(r);o.efP+=precoDoc(r);if(r.qT!=null||r.qR!=null){o.qT+=r.qT||0;o.qR+=r.qR||0;o.uns.add(r.un||'');o.qTem++}if(muvAprox(r))o.aprox++}
+   if(!isDelivery(r)){const mv=muvOf(r);o.muv+=mv;if(mv>0)o.mDesf+=mv;else o.mFav+=mv;o.estr+=dEst(r);o.emp+=dEmpOf(r)||0;o.preco+=dPrecoOf(r)||0;{const v=rvtOf(r);if(v==null)o.rvtSem++;else o.rvt+=v}{const v=precoDoc(r);if(v==null)o.efPSem++;else o.efP+=v}if(r.qT!=null||r.qR!=null){o.qT+=r.qT||0;o.qR+=r.qR||0;o.uns.add(r.un||'');o.qTem++}if(muvAprox(r))o.aprox++}
    if(r.qEnt!=null)o.qEnt=Math.max(o.qEnt||0,Math.abs(r.qEnt));if(r.qOrd!=null)o.qOrd=Math.max(o.qOrd||0,Math.abs(r.qOrd));
    if(isDelivery(r)&amp;&amp;r.qR!=null&amp;&amp;o.qEnt==null)o.qEnt=Math.abs(r.qR);}
  for(const o of m.values()){if(OEE.src&amp;&amp;(!o.cat||!o.lote)){const q=oeeQuick(o.ordem);if(q){if(!o.cat&amp;&amp;q.cat)o.cat=q.cat;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;o.oee=true}}o.lvl=level(o.muv,o.base);o.pct=o.base?o.muv/o.base:null;o.pm=o.qEnt?o.muv/o.qEnt*1e6:null;o.arvt=Math.abs(o.rvt);o.qUn=o.uns.size===1?[...o.uns][0]:'';o.qOk=o.qTem>0&amp;&amp;o.uns.size===1;o.dq=o.qOk?o.qR-o.qT:null;o.tipoO=tipoOrdDe(o.ordem);if(o.tipoO==='sem dado do COOIS'){const rt=o.rows.find(x=>x.tipo);if(rt)o.tipoO=rt.tipo}delete o.uns;o.pctD=o.base?o.d/o.base:null;   /* 1.10.0 · situação pelo MUV */o.aberta=isOpen(o.status)}
@@ -25996,6 +26028,9 @@ function renderPainel(){
  const semC=ords.filter(o=>o.lvl>=2&amp;&amp;!causeOf(o.ordem)).length;const venc=WAc.todas().filter(acVencida).length;
  const pers=[...new Set(ords.map(o=>o.per))];const _mp=pers.map(metaPer).filter(v=>v!=null);const metaP=_mp.length?_mp.reduce((a,b)=>a+b,0):null; const semMeta=metaP==null;   /* QW1 (crítica visual): sem meta cadastrada não há semáforo; o valor fica em tinta neutra e o sinal vai por escrito */   /* 1.8.17 · soma das metas de cada mês */
  const fyAc=(()=>{const last=F.ate||allPers().slice(-1)[0];if(!last)return null;const fy=fyOf(last);return sum(aggOrders(vigRows().filter(r=>fyOf(r.per)===fy&amp;&amp;r.per<=last)),o=>o.muv)})();
+ const fyMeta=(()=>{const last=F.ate||allPers().slice(-1)[0];if(!last||F.linha)return null;const fy=fyOf(last),ps=allPers().filter(p=>fyOf(p)===fy&amp;&amp;p<=last).map(metaPer).filter(v=>v!=null);return ps.length?ps.reduce((a,b)=>a+b,0):null})();   /* 3.2.29 · WASTE-FIX: target acumulado do FY, para a cor do card */
+ const rvtSem=sum(ords,o=>o.rvtSem),efPSem=sum(ords,o=>o.efPSem),nRvt=rows.filter(r=>!isDelivery(r)).length-rvtSem;
+ const sentido=(v,mais,menos,zero)=>Math.abs(v)<=TOL_DOC?zero:v>0?mais:menos;   /* sentido por escrito, sem cor (só o MUV tem semáforo); dentro de ± 0,01 (tolerância do documento) = sem efeito */
  const mat=rows.filter(r=>!isDelivery(r));const vMat=sum(mat,dEst),vScr=sum(mat,scrapOf);const semEstr=mat.length&amp;&amp;!mat.some(r=>r.dEstr!=null);
  $('#selo').innerHTML=has?`${esc(seloTexto())} · ${fmtN(ords.length)} ordens · ${fmtN(rows.length)} linhas${exclMap().size?` · <a href="#" onclick="F.view='excl';renderPainel();return false">${exclMap().size} ordem(ns) excluída(s) fora dos totais</a>`:''}`:'';
  const rs=$('#resumo');rs.style.display='none';rs.innerHTML='';   /* 1.8.35: o Resumo (material, scrap, total) está nos indicadores; o total é o Desvio líquido */
@@ -26009,26 +26044,26 @@ function renderPainel(){
  /* 1.10.0 · indicadores da controladoria: MUV (oficial, × meta), Desv. estrutura, Desv. empregado; preço de input e desvio total à parte */
  const apx=nAprox?` · <span class="warn" title="Ordens no formato antigo (sem Desv. empregado): o MUV delas usa o desvio total até serem reimportadas">${nAprox} ordem(ns) aprox.</span>`:'';
  $('#kpis').innerHTML=has?kpiHtml([
-  ['Desvio Real vs Teórico',fmtC(rvt),'','impacto financeiro total (MUV + efeito preço) · não entra na meta'+apx],
-  ['MUV',fmtC(muv),semMeta?'':muv>0?'bad':'good',(metaP!=null?`meta ${fmtC(metaP)} · ${muv>metaP?'acima':'dentro'} (${fmtC(muv-metaP)})`:`estrutura + empregado · ${pers.length} ${pers.length===1?'mês':'meses'}`)+apx],
-  ['Efeito quantidade',fmtC(emp),emp>0?'bad':'good','Desv. empregado · consumimos mais ou menos do que o previsto?'],
-  ['Efeito preço',fmtC(efP),efP>0?'bad':'good','Real vs Teórico − MUV · consumo ou preço de compra?'],
-  ['Desv. estrutura',fmtC(estr),estr>0?'bad':'good',`BOM, substituição de material ou cadastro${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
+  ['Desvio Real vs Teórico',nRvt>0?fmtC(rvt):'–','','impacto financeiro total (MUV + efeito preço) · não entra na meta'+(rvtSem?` · <span class="warn">${fmtN(rvtSem)} linha(s) sem custo nem desvio do SAP, fora da soma</span>`:'')+apx],
+  ['MUV',fmtC(muv),semMeta?'':muv>metaP?'bad':'good',(metaP!=null?`meta ${fmtC(metaP)} · ${muv>metaP?'acima':'dentro'} (${fmtC(muv-metaP)})`:`estrutura + empregado · ${pers.length} ${pers.length===1?'mês':'meses'}`)+apx],
+  ['Efeito quantidade',fmtC(emp),'','Desv. empregado · '+sentido(emp,'consumo acima do previsto','consumo abaixo do previsto','no previsto')],
+  ['Efeito preço',efP===0&amp;&amp;efPSem?'–':fmtC(efP),'','Real vs Teórico − MUV · '+sentido(efP,'preço/valorização desfavorável','preço/valorização favorável','sem efeito de preço')+(efPSem?` · <span class="warn">${fmtN(efPSem)} linha(s) sem dado</span>`:'')],
+  ['Desv. estrutura',fmtC(estr),'',`BOM, substituição de material ou cadastro · ${sentido(estr,'desfavorável','favorável','em dia')}${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
   ['Desv. preço de input (SAP)',fmtC(preco),'','coluna do SAP · fora do MUV'],
   ['Custo teórico',fmtC(cTc),'','componentes das ordens (sem a linha de entrega)'],
   ['Custo real',fmtC(cRc),'','componentes · Real − Teórico = Desvio Real vs Teórico'],
-  ['MUV %',fmtP(base?muv/base:null),semMeta?'':muv>0?'bad':'good','sobre o custo teórico dos componentes'],
+  ['MUV %',fmtP(base?muv/base:null),semMeta?'':muv>metaP?'bad':'good','sobre o custo teórico dos componentes'],
   ['MUV por milhão',qE?fmtC(muv/qE*1e6):'–','',qE?'por milhão de tubos entregues':'sem quantidade entregue'],
   ['Desfavorável',fmtC(mDesf),'bad','soma do MUV positivo (perdas)'],
   ['Favorável',fmtC(mFav),'good','soma do MUV negativo (ganhos)'],
   ['Ordens',fmtN(ords.length),'',`${crit} críticas · ${alta} altas`],
   ['Críticas/altas sem causa',fmtN(semC),semC?'warn':'good','comentar causa no detalhe'],
-  ['Acumulado no FY (MUV)',fyAc!=null?fmtC(fyAc):'–',semMeta?'':fyAc>0?'bad':'good',(F.ate||allPers().slice(-1)[0])?fyOf(F.ate||allPers().slice(-1)[0])+' até '+fmtM(F.ate||allPers().slice(-1)[0]):''],
+  ['Acumulado no FY (MUV)',fyAc!=null?fmtC(fyAc):'–',fyAc==null||fyMeta==null?'':fyAc>fyMeta?'bad':'good',(F.ate||allPers().slice(-1)[0])?fyOf(F.ate||allPers().slice(-1)[0])+' até '+fmtM(F.ate||allPers().slice(-1)[0]):''],
   ['Ações vencidas',fmtN(venc),venc?'bad':'good','em todo o plano']
  ]):'';
  // gráficos
  const pm={};for(const o of ords){pm[o.per]=(pm[o.per]||0)+o.muv}
- const trend=Object.keys(pm).sort().map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):(pm[p]>0?'var(--bad)':'var(--good)')}));
+ const trend=Object.keys(pm).sort().map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):'var(--info-fill,#1972AE)'}));
  $('#chTrend').innerHTML=has?barChart(trend,{h:220,click:'per',unit:msim(),minW:300}):'';
  $('#vkValid')&amp;&amp;($('#vkValid').innerHTML=has?validacaoHtml(false):'');
  {const el=$('#chAcum');if(el){const ac=acumFY(trend);el.innerHTML=has?(ac.length?acumResumo(ac)+barChart(ac,{h:220,click:'per',unit:msim()})+`<p class="small muted" style="margin:4px 0 0">${esc(ac[0].fy)} · ${ac.some(x=>x.meta!=null)?"target pela Administração (Metas da área)":"sem meta cadastrada (Administração › Metas da área; na falta dela, Configuração › Meta de perda líquida)"}</p>`:'<p class="muted small">Sem competência no período.</p>'):''}}   /* 1.11.0 */
@@ -26040,7 +26075,7 @@ function renderPainel(){
  $('#chProd').innerHTML=has?paretoChart([...pmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10),'prod'):'';
  const cau=new Map();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;const c=causeOf(o.ordem,r.comp)||'Sem causa registrada';cau.set(c,(cau.get(c)||0)+d)}}
  $('#chCausa').innerHTML=has?paretoChart([...cau].map(([k,v])=>({label:k,value:v,key:k})).sort((a,b)=>b.value-a.value).slice(0,10),null):'';
- const cmR=new Map();for(const r of cr){const k=compKey(r),x=cmR.get(k)||{v:0,d:compName(r)};x.v+=rvtOf(r);cmR.set(k,x)}
+ const cmR=new Map();for(const r of cr){const v=rvtOf(r);if(v==null)continue;const k=compKey(r),x=cmR.get(k)||{v:0,d:compName(r)};x.v+=v;cmR.set(k,x)}
  const parR=[...cmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
  const pmR=new Map();for(const o of ords){const k=o.cat||o.prod||'?',x=pmR.get(k)||{v:0,d:o.prodDesc};x.v+=o.rvt;pmR.set(k,x)}
  const prodParR=[...pmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
@@ -26048,7 +26083,7 @@ function renderPainel(){
  $('#chTrendR')&amp;&amp;($('#chTrendR').innerHTML=has?barChart(trendR,{h:220,click:'per',unit:msim(),minW:300}):'');
  renderParetoMuv(ords,cr);   /* 1.10.0 */
  renderParetoV(ords,cr);   /* 1.12.0 */
- wasteVK({has,liq:muv,rvt,efP,emp,estr,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par:parR,prodPar:prodParR});   /* 1.8.35 */
+ wasteVK({has,liq:muv,rvt,nRvt,efP,emp,estr,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par:parR,prodPar:prodParR});   /* 1.8.35 */
  $$('[data-fk]').forEach(e=>e.onclick=()=>{const k=e.dataset.fk,v=e.dataset.fv;if(k==='per'){F.de=F.ate=v}else F[k]=v;renderPainel()});
  F._ords=ords;F._rows=rows;renderTable(ords,rows);
 }
@@ -26062,13 +26097,13 @@ function wasteVK(x){if(typeof vacLayout==='undefined'){if(!wasteVK._esp){wasteVK
  const top=[];if(x.par[0])top.push(`<li><span>Componente: <b>${esc(x.par[0].label)}</b> ${x.par[0].sub?'<span class="muted small">'+esc(x.par[0].sub)+'</span>':''}</span><span class="sp"></span><span class="v">${fmtC(x.par[0].value)}</span><button type="button" class="b sm" data-fk="comp" data-fv="${esc(x.par[0].key)}">Filtrar</button></li>`);
  if(x.prodPar[0])top.push(`<li><span>Catálogo: <b>${esc(x.prodPar[0].label)}</b> ${x.prodPar[0].sub?'<span class="muted small">'+esc(x.prodPar[0].sub)+'</span>':''}</span><span class="sp"></span><span class="v">${fmtC(x.prodPar[0].value)}</span><button type="button" class="b sm" data-fk="prod" data-fv="${esc(x.prodPar[0].key)}">Filtrar</button></li>`);
  $('#vkSit').innerHTML=L.sec('01','Situação do período','Como estamos e onde atuar agora')+`<div class="vk-sit"><section class="vk-card vk-main" aria-label="Desvio Real vs Teórico do período"><span class="l">Desvio Real vs Teórico do período <i class="i" title="Indicador principal (documento de validação): Custo real − Custo teórico dos componentes das ordens filtradas. É o impacto financeiro efetivo e consolidado. Positivo = desfavorável. É só o impacto financeiro total (MUV + efeito preço): não entra na meta nem no semáforo. A meta (Administração › Metas da área) e o semáforo comparam com o MUV (Desv. estrutura + Desv. empregado), o desperdício que a operação controla.">i</i></span>
-  <div class="row1"><span class="vk-big">${fmtC(x.rvt)}</span><span class="vk-mt"><span>MUV · desperdício (vs meta)</span><b class="${x.metaP==null?'':x.liq>x.metaP?'bad':'good'}">${fmtC(x.liq)}</b></span><span class="vk-mt"><span>Meta do MUV</span><b>${x.metaP==null?'—':fmtC(x.metaP)}</b></span><span class="vk-mt"><span>MUV − meta</span><b>${x.metaP==null?'—':fmtC(x.liq-x.metaP)}</b></span></div>
+  <div class="row1"><span class="vk-big">${x.nRvt>0?fmtC(x.rvt):'—'}</span><span class="vk-mt"><span>MUV · desperdício (vs meta)</span><b class="${x.metaP==null?'':x.liq>x.metaP?'bad':'good'}">${fmtC(x.liq)}</b></span><span class="vk-mt"><span>Meta do MUV</span><b>${x.metaP==null?'—':fmtC(x.metaP)}</b></span><span class="vk-mt"><span>MUV − meta</span><b>${x.metaP==null?'—':fmtC(x.liq-x.metaP)}</b></span></div>
   ${pc==null?'':`<div class="vk-bar" role="progressbar" aria-label="Desvio em relação à meta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i class="${st[0]}" style="width:${pc.toFixed(1)}%"></i></div>`}
   ${L.estado(st[0],'MUV: '+st[1])}${x.metaP==null?`<span class="small muted">Sem meta de MUV cadastrada, sem semáforo.</span>`:''}<span class="small muted">${fmtN(x.ords.length)} ordens · ${x.pers.length} competência(s)${x.fyAc!=null&amp;&amp;cmp?` · acumulado ${fyOf(cmp)} até ${fmtM(cmp)}: ${fmtC(x.fyAc)}`:''}</span></section>
   <div class="vk-side"><section class="vk-card"><h4>Ação prioritária</h4>${prior.length?`<ul class="vk-list">${prior.join('')}</ul>`:'<p class="small muted" style="margin:0">Nada urgente: ordens críticas e altas com causa e nenhuma ação vencida.</p>'}</section>
    <section class="vk-card"><h4>Maior impacto do período</h4>${top.length?`<ul class="vk-list">${top.join('')}</ul><span class="small muted">Maior |Desvio Real vs Teórico|: os mesmos números dos Paretos abaixo.</span>`:'<p class="small muted" style="margin:0">Sem desvio no período.</p>'}</section></div></div>`;
- {const pcR=v=>x.rvt?Math.round(v/Math.abs(x.rvt)*100)+'% do Real vs Teórico':'',cd=(k,rot,v,perg,lei)=>`<button type="button" class="vk-dc" data-vk-med="${k}"><span class="l">${rot}</span><span class="v ${v>0?'bad':'good'}">${fmtC(v)}</span><span class="s">${perg} · ${lei}</span></button>`;
-  $('#vkDec').innerHTML=L.sec('02','De onde vem o desvio','Consumo, preço ou estrutura: clique para ver o Pareto do indicador')+`<div class="vk-dg">${cd('emp','Efeito quantidade (Desv. empregado)',x.emp,'Consumimos mais ou menos material do que o previsto?',x.emp>0?'consumo acima do previsto':x.emp<0?'consumo abaixo do previsto':'no previsto')}${cd('preco','Efeito preço (Real vs Teórico − MUV)',x.efP,'Veio do consumo ou do preço de compra?',x.efP>0?'preço/valorização desfavorável':x.efP<0?'preço/valorização favorável':'sem efeito de preço')}${cd('estr','Desvio de estrutura',x.estr,'Há problema de BOM, substituição de material ou cadastro?',x.estr>0?'estrutura desfavorável':x.estr<0?'estrutura favorável':'estrutura em dia')}${cd('muv','MUV (estrutura + empregado)',x.liq,'Desperdício operacional técnico',x.rvt?pcR(x.liq):'')}</div>`;
+ {const pcR=v=>x.rvt?Math.round(v/Math.abs(x.rvt)*100)+'% do Real vs Teórico':'',cd=(k,rot,v,perg,lei)=>`<button type="button" class="vk-dc" data-vk-med="${k}"><span class="l">${rot}</span><span class="v ${k==='muv'&amp;&amp;x.metaP!=null?(v>x.metaP?'bad':'good'):''}">${fmtC(v)}</span><span class="s">${perg} · ${lei}</span></button>`;
+  $('#vkDec').innerHTML=L.sec('02','De onde vem o desvio','Consumo, preço ou estrutura: clique para ver o Pareto do indicador')+`<div class="vk-dg">${cd('emp','Efeito quantidade (Desv. empregado)',x.emp,'Consumimos mais ou menos material do que o previsto?',Math.abs(x.emp)<=TOL_DOC?'no previsto':x.emp>0?'consumo acima do previsto':'consumo abaixo do previsto')}${cd('preco','Efeito preço (Real vs Teórico − MUV)',x.efP,'Veio do consumo ou do preço de compra?',Math.abs(x.efP)<=TOL_DOC?'sem efeito de preço':x.efP>0?'preço/valorização desfavorável':'preço/valorização favorável')}${cd('estr','Desvio de estrutura',x.estr,'Há problema de BOM, substituição de material ou cadastro?',Math.abs(x.estr)<=TOL_DOC?'estrutura em dia':x.estr>0?'estrutura desfavorável':'estrutura favorável')}${cd('muv','MUV (estrutura + empregado)',x.liq,'Desperdício operacional técnico',x.rvt?pcR(x.liq):'')}</div>`;
   $('#vkDec').querySelectorAll('[data-vk-med]').forEach(b=>b.onclick=()=>{const n=ondeSt();n.med=b.dataset.vkMed;if(n.dim==='causa'&amp;&amp;n.med!=='muv')n.dim='comp';try{localStorage.setItem('vac.waste.onde',JSON.stringify(n))}catch(e){}ondeAplicar();const g=$('#vkg-perdas-B');if(g)g.scrollIntoView({behavior:'smooth',block:'start'})})}
  const tr=x.trend.filter(t=>t.value!=null),pior=tr.length?tr.reduce((a,b)=>b.value>a.value?b:a):null,melhor=tr.length?tr.reduce((a,b)=>b.value<a.value?b:a):null,um=tr.length===1;
  const dc=(t,rot,sub)=>t?`<button type="button" class="vk-dc" data-fk="per" data-fv="${esc(t.key)}"><span class="l">${rot}</span><span class="v">${fmtC(t.value)}</span><span class="s">${esc(t.label)}${t.meta!=null?' · meta '+fmtC(t.meta):''} · ${sub}</span></button>`:`<button type="button" class="vk-dc" disabled><span class="l">${rot}</span><span class="v">—</span><span class="s">Sem competência no período</span></button>`;
@@ -26428,7 +26463,7 @@ function openOrder(ordem){
  const EXo=exclMap().get(ordem);const vig=vigRowsAll().filter(r=>r.ordem===ordem);const os=aggOrders(vig);const o=os[os.length-1]||{ordem,rows:[],d:0,cT:0,cR:0,lvl:0};
  const imps=new Map(B.imports.map(i=>[i.id,i]));
  const versions=[...new Set(all.map(r=>r.imp))].map(id=>{const rs=all.filter(r=>r.imp===id);return{imp:imps.get(id),d:sum(rs,dev),vig:rs.some(r=>!r.sup)&amp;&amp;imps.get(id)?.status!=='cancelado',per:[...new Set(rs.map(r=>r.per))]}}).sort((a,b)=>(a.imp?.data||'')<(b.imp?.data||'')?1:-1);
- const comps=[...o.rows||[]].sort((a,b)=>dev(b)-dev(a));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep);
+ const comps=[...o.rows||[]].sort((a,b)=>dev(b)-dev(a));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep??0);
  const coms=B.comments.filter(c=>c.ordem===ordem&amp;&amp;c.ativo!==false).sort((a,b)=>a.data<b.data?1:-1);
  const acs=WAc.todas().filter(a=>a.ordem===ordem);WAc.talvez();
  let h=`<h2 style="margin:0 0 4px">Ordem ${esc(ordem)} ${typeof vacFichaBotao==='function'?vacFichaBotao(ordem):''} ${lvTag(o.lvl||0)} ${o.aberta?'<span class="tag o">aberta · valores provisórios</span>':''}${EXo?' <span class="tag r">excluída</span>':''}</h2>
@@ -26460,7 +26495,7 @@ function openOrder(ordem){
  <h3 id="dComps">Componentes</h3><div class="tw"><table><tr><th>Componente</th><th>Descrição</th><th>Un</th><th class="n">Qtd meta</th><th class="n">Qtd real</th><th class="n">Desvio qtd</th><th class="n">%</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio ${msim()}</th><th class="n" title="(Qtd real − Qtd meta) × custo unitário da meta">Efeito qtd</th><th class="n" title="Desvio − efeito quantidade: preço, custo ou valorização diferente da meta">Efeito preço</th><th>Sinais</th><th>Causa</th><th></th></tr>
  ${comps.map(r=>{const d=dev(r),dq=(r.qR??0)-(r.qT??0),l=level(d,r.cT),st=statLevel(r);const cc=coms.filter(c=>c.comp===r.comp).length;
   const sapDiff=r.dSap!=null&amp;&amp;r.cT!=null&amp;&amp;r.cR!=null&amp;&amp;Math.abs(Math.abs(r.dSap)-Math.abs(r.cR-r.cT))>Math.max(1,Math.abs(r.cR-r.cT)*.01);
-  return`<tr class="${hl(l)}"><td>${esc(compKey(r))}${isDelivery(r)?' <span class="tag b">entrega</span>':''}</td><td>${esc(compName(r))}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${r.qT!=null||r.qR!=null?fmtQ(dq):'–'}</td><td class="n">${r.qT?fmtP(dq/Math.abs(r.qT)):'–'}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${d>0?'bad':'good'}">${fmtR(d,2)}</td><td class="n">${fmtR(split(r).eq,2)}</td><td class="n">${fmtR(split(r).ep,2)}</td>
+  return`<tr class="${hl(l)}"><td>${esc(compKey(r))}${isDelivery(r)?' <span class="tag b">entrega</span>':''}</td><td>${esc(compName(r))}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${r.qT!=null||r.qR!=null?fmtQ(dq):'–'}</td><td class="n">${r.qT?fmtP(dq/Math.abs(r.qT)):'–'}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${d>0?'bad':'good'}">${fmtR(d,2)}</td><td class="n">${fmtR(split(r).eq,2)}</td><td class="n">${(split(r).ep==null?'–':fmtR(split(r).ep,2))}</td>
   <td>${l?lvTag(l):''}${st>=2?'<span class="tag r">outlier</span>':st?'<span class="tag o">atenção</span>':''}${STAT.recSet.has(compKey(r))&amp;&amp;d>0?'<span class="tag r">recorrente</span>':''}${sapDiff?'<span class="tag o" title="Desvio SAP: '+fmtR(r.dSap,2)+'">SAP ≠ calc</span>':''}${r.cT===0&amp;&amp;r.cR?'<span class="tag o">sem base teórica</span>':''}</td>
   <td class="small">${esc(causeOf(ordem,r.comp))}${cc?` <span class="tag b">${cc}</span>`:''}</td>
   <td><button class="b sm" onclick="commentForm(${jsArg(ordem)},${jsArg(r.comp||'')})">Comentar</button></td></tr>`}).join('')}</table></div>
@@ -26579,12 +26614,21 @@ const msim=()=>moedaVer()==='USD'?'US$':'R$';   /* 1.8.36 · símbolo da moeda v
 const MET={pm:{get l(){return msim()+'/milhão'},f:v=>fmtR(v,2)},pq:{l:'desvio qtd',f:v=>fmtP(v)},d:{get l(){return msim()},f:v=>fmtR(v)},pp:{get l(){return 'efeito preço '+msim()+'/milhão'},f:v=>fmtR(v,2)}};
 function metricOf(a){/* a: {d,ep,qT,qR,tubes} */
  if(C.met==='pm')return a.tubes?a.d/a.tubes*1e6:null;if(C.met==='pp')return a.tubes?a.ep/a.tubes*1e6:null;if(C.met==='pq')return a.qT?(a.qR-a.qT)/a.qT:null;return a.d}
-function compObs(){
+/* 3.2.28 · listas longas: 100 linhas por vez, com "Mostrar mais"; a janela volta a 100 quando muda o filtro/escolha (assinatura) */
+const WLm={};const wlim=(k,sig,d=100)=>{let w=WLm[k];if(!w||w.s!==sig)w=WLm[k]={s:sig,n:d};return w.n};const wmais=(k,n=100)=>{if(WLm[k])WLm[k].n+=n};
+/* 3.2.28 · cache dos agregados dos Comparativos: um resultado por combinação de filtros, enquanto a base (revisão, linhas, importações, exclusões),
+   a moeda, a configuração, o cadastro e os exports da Produção forem os mesmos; zerado em wcLimpa (renderAll e cada gravação) */
+const wcSig=()=>[B,B.rev,B.rows.length,B.imports.length,B.exclusoes,(B.exclusoes||[]).length,moedaVer(),OEE.src,CFG(),typeof vacCad==='function'?vacCad():null];
+const wcIgual=(a,b)=>!!a&amp;&amp;a.length===b.length&amp;&amp;a.every((x,i)=>x===b[i]);
+function compObs(){const k=[C.de,C.ate,C.tipo,C.cat,C.by].join('|'),s=wcSig();
+ if(!_wc.co||!wcIgual(_wc.coS,s)){_wc.co=new Map();_wc.coS=s}
+ if(_wc.co.has(k))return _wc.co.get(k);const v=compObs0();_wc.co.set(k,v);return v}
+function compObs0(){
  let rows=vigRows().filter(r=>!isDelivery(r));if(C.de)rows=rows.filter(r=>r.per>=C.de);if(C.ate)rows=rows.filter(r=>r.per<=C.ate);
  if(C.tipo)rows=rows.filter(r=>itemType(r)===C.tipo);if(C.cat)rows=rows.filter(r=>(r.cat||'')===C.cat);
  const ords=aggOrders(rows);const obs=[];
  for(const o of ords){const byT=C.by==='tipo';const parts=new Map();
-  for(const r of o.rows){const k=byT?itemType(r):'_';let x=parts.get(k);if(!x)parts.set(k,x={d:0,ep:0,qT:0,qR:0,cT:0,n:0});const sp=split(r);x.d+=dev(r);x.ep+=sp.ep;x.cT+=r.cT||0;x.n++;if(r.qT!=null&amp;&amp;r.qR!=null&amp;&amp;r.qT){x.qT+=r.qT;x.qR+=r.qR}}
+  for(const r of o.rows){const k=byT?itemType(r):'_';let x=parts.get(k);if(!x)parts.set(k,x={d:0,ep:0,qT:0,qR:0,cT:0,n:0});const sp=split(r);x.d+=dev(r);if(sp.ep!=null)x.ep+=sp.ep;x.cT+=r.cT||0;x.n++;if(r.qT!=null&amp;&amp;r.qR!=null&amp;&amp;r.qT){x.qT+=r.qT;x.qR+=r.qR}}
   const dt=orderDate(o.ordem);const wk=dt?isoWeek(dt):null;
   for(const[t,x]of parts){const key=byT?t:C.by==='cat'?(o.cat||'?'):C.by==='fam'?famOf(o):C.by==='mes'?o.per:(wk?wk.key:'sem data');
    const label=C.by==='mes'?fmtM(o.per):C.by==='sem'?(wk?wk.label:'sem data no OEE'):key;
@@ -26661,8 +26705,10 @@ function renderCompOrders(obs){
  list=[...list].sort((a,b)=>(metricOf(b)??-1e18)-(metricOf(a)??-1e18));
  const one=!!(C.tipo||(C.cell&amp;&amp;C.cell.t)||(C.by==='tipo'&amp;&amp;C.cell&amp;&amp;C.cell.k!=null));const qh=one?'<th class="n">Qtd teórica</th><th class="n">Qtd real</th>':'';
  $('#cOrdTit').innerHTML=`${tit} <span class="muted small">· ${list.length} · ordenado por ${M.l}</span> ${C.cell?'<button class="b sm" id="cClr">limpar escolha</button>':''}`;
+ const nOrd=wlim('cOrd',JSON.stringify([C.cell,C.tipo,C.cat,C.by,C.met,C.de,C.ate]));
  $('#cOrd').innerHTML=`<table><tr><th>Ordem</th><th>Mês</th><th>Data (OEE)</th><th>Catálogo</th><th>Descrição</th>${list.some(x=>x.tipo)?'<th>Tipo de item</th>':''}<th class="n">Tubos</th>${qh}<th class="n">Desvio qtd</th><th class="n">Desvio ${msim()}</th><th class="n">Efeito preço</th><th class="n">${M.l}</th></tr>
- ${list.slice(0,400).map(x=>`<tr class="click ${hl(x.lvl)}" data-o="${esc(x.ordem)}"><td>${esc(x.ordem)}</td><td>${fmtM(x.per)}</td><td>${fmtD(x.dt)}</td><td>${esc(x.cat||'')}</td><td class="small">${esc(x.prodDesc||'')}</td>${list.some(y=>y.tipo)?`<td>${esc(x.tipo)}</td>`:''}<td class="n">${fmtQ(x.tubes)}</td>${one?`<td class="n">${fmtQ(x.qT)}</td><td class="n">${fmtQ(x.qR)}</td>`:''}<td class="n">${x.qT?fmtP((x.qR-x.qT)/x.qT):'–'}</td><td class="n">${fmtR(x.d,2)}</td><td class="n">${fmtR(x.ep,2)}</td><td class="n"><b>${(v=>v==null?'–':M.f(v))(metricOf(x))}</b></td></tr>`).join('')}</table>`;
+ ${list.slice(0,nOrd).map(x=>`<tr class="click ${hl(x.lvl)}" data-o="${esc(x.ordem)}"><td>${esc(x.ordem)}</td><td>${fmtM(x.per)}</td><td>${fmtD(x.dt)}</td><td>${esc(x.cat||'')}</td><td class="small">${esc(x.prodDesc||'')}</td>${list.some(y=>y.tipo)?`<td>${esc(x.tipo)}</td>`:''}<td class="n">${fmtQ(x.tubes)}</td>${one?`<td class="n">${fmtQ(x.qT)}</td><td class="n">${fmtQ(x.qR)}</td>`:''}<td class="n">${x.qT?fmtP((x.qR-x.qT)/x.qT):'–'}</td><td class="n">${fmtR(x.d,2)}</td><td class="n">${fmtR(x.ep,2)}</td><td class="n"><b>${(v=>v==null?'–':M.f(v))(metricOf(x))}</b></td></tr>`).join('')}</table>${list.length>nOrd?`<p class="small" style="text-align:center"><button type="button" class="b" id="cOrdMais">Mostrar mais ${Math.min(100,list.length-nOrd)} (${list.length-nOrd} restantes de ${list.length})</button></p>`:''}`;
+ {const m=$('#cOrdMais');if(m)m.onclick=()=>{wmais('cOrd');renderCompOrders(obs)}}
  $$('#cOrd tr.click').forEach(tr=>tr.onclick=()=>openOrder(tr.dataset.o));const b=$('#cClr');if(b)b.onclick=()=>{C.cell=null;renderCompOrders(null)};
 }
 
@@ -26779,7 +26825,7 @@ function resumoPeriodo(de,ate){
  let rows=vigRows();if(de)rows=rows.filter(r=>r.per>=de);if(ate)rows=rows.filter(r=>r.per<=ate);
  const ords=aggOrders(rows),mat=rows.filter(r=>!isDelivery(r));
  const liq=sum(ords,o=>o.d),base=sum(ords,o=>o.base),qE=sum(ords,o=>o.qEnt||0);
- const cm=new Map();for(const r of mat){const k=compKey(r);const x=cm.get(k)||{comp:k,desc:compName(r),d:0,eq:0,ep:0,muv:0,es:0,em:0,ords:new Set()};const sp=split(r);x.d+=dev(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;x.eq+=sp.eq;x.ep+=sp.ep;x.ords.add(r.ordem);cm.set(k,x)}
+ const cm=new Map();for(const r of mat){const k=compKey(r);const x=cm.get(k)||{comp:k,desc:compName(r),d:0,eq:0,ep:0,muv:0,es:0,em:0,ords:new Set()};const sp=split(r);x.d+=dev(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;x.eq+=sp.eq;if(sp.ep!=null)x.ep+=sp.ep;x.ords.add(r.ordem);cm.set(k,x)}
  const comps=[...cm.values()].sort((a,b)=>b.muv-a.muv);
  const cat=new Map();for(const o of ords){const k=o.cat||'?';const x=cat.get(k)||{cat:k,desc:o.prodDesc||'',n:0,tubos:0,d:0,muv:0};x.n++;x.tubos+=o.qEnt||0;x.d+=o.d;x.muv+=o.muv;cat.set(k,x)}
  const cats=[...cat.values()].map(x=>({...x,pm:x.tubos?x.muv/x.tubos*1e6:null})).sort((a,b)=>(b.pm??-1e18)-(a.pm??-1e18));
@@ -26826,8 +26872,9 @@ function docPorTipo(de,ate){const T=porTipoOrdem(de,ate),per=de===ate?fmtML(de):
 function docMensal(per){const R=resumoPeriodo(per,per);const meta=metaPer(per);const done=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
  const acs=WAc.todas().filter(a=>!done.includes(a.status));
  return{titulo:'Waste por ordem · '+fmtML(per),subtitulo:'KKBC_ORD · Materials · '+seloTexto({de:per,ate:per}),periodo:fmtML(per)+' ('+fyOf(per)+' P'+fpOf(per)+')',arquivo:'Waste_'+per,blocos:[
-  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),R.muv>(meta!=null?meta:0)?'bad':'good'],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',R.estr>0?'bad':'good'],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',R.emp>0?'bad':'good'],
-   ['Desv. preço de input',fmtC(R.preco),'fora do MUV',R.preco>0?'bad':'good'],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',R.liq>0?'bad':'good'],['Desfavorável',fmtC(R.mDesf),'MUV positivo','bad'],['Favorável',fmtC(R.mFav),'MUV negativo','good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
+  ...((F_=>F_.length?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto:`Sem cotação do dólar para ${F_.map(x=>/^\d{4}-\d{2}$/.test(x)?fmtM(x):x).join(', ')}: esses valores ficaram na moeda original e entram nas somas sem conversão. Cadastre a cotação na Administração › Câmbio (USD) e gere o relatório de novo.`}]:[])([...MOEDA_FALTA].filter(x=>!/^\d{4}-\d{2}$/.test(x)||x===per))),   /* 3.2.29 · WASTE-FIX (VAC-01/CTRP-02): o aviso do painel também no relatório */
+  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),meta==null?'':R.muv>meta?'bad':'good'],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
+   ['Desv. preço de input',fmtC(R.preco),'fora do MUV',''],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',''],['Desfavorável',fmtC(R.mDesf),'MUV positivo','bad'],['Favorável',fmtC(R.mFav),'MUV negativo','good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
   (()=>{const T=porTipoOrdem(per,per);return{tipo:'tabela',titulo:'Produção × preparação',cab:['Tipo','Ordens','Custo teórico','Custo real','Desv. estrutura','Desv. empregado','MUV','MUV %'],num:[1,2,3,4,5,6,7],
    linhas:T.L.concat([T.tot]).map(x=>[x.nome,x.n,fmtR(x.cT),fmtR(x.cR),fmtR(x.estr),fmtR(x.emp),fmtR(x.muv),fmtP(x.pctM)]),destaque:T.L.map(()=>'').concat(['hl1'])}})(),
   {tipo:'svg',titulo:'Tendência mensal do MUV ('+msim()+')',svg:barChart(trendSerie(per))},
@@ -26840,7 +26887,7 @@ function docOrdem(ordem){const os=aggOrders(vigRows().filter(r=>r.ordem===ordem)
  return{titulo:'Ordem '+ordem,subtitulo:`${o.cat||''} ${o.prodDesc||''}${o.lote?' · lote '+o.lote:''}`,periodo:fmtML(o.per),arquivo:'Waste_ordem_'+ordem,blocos:[
   {tipo:'kpis',itens:[['Custo meta',fmtC(o.cTc),'',''],['Custo real',fmtC(o.cRc),'',''],['Desvio',fmtC(o.d),LV[o.lvl],o.d>0?'bad':'good'],['Var. material',fmtC(sum(comps,dEst)),'',''],['Scrap',fmtC(sum(comps,scrapOf)),'',''],['Qtd entregue',fmtQ(o.qEnt),'',''],['R$ por milhão',o.pm!=null?fmtR(o.pm,2):'–','','']]},
   {tipo:'tabela',titulo:'Componentes',cab:['Componente','Descrição','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Causa'],num:[2,3,4,5,6,7,8],
-   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(dev(r),2),fmtR(split(r).eq,2),fmtR(split(r).ep,2),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
+   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(dev(r),2),fmtR(split(r).eq,2),(split(r).ep==null?'–':fmtR(split(r).ep,2)),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
   ...(coms.length?[{tipo:'tabela',titulo:'Comentários e causas',cab:['Data','Quem','Tipo','Causa','Comentário'],linhas:coms.map(c=>[fmtDT(c.data),autorC(c),c.tipo,[c.causa,c.sub].filter(Boolean).join(' › '),c.texto])}]:[]),
   ...(acs.length?[{tipo:'tabela',titulo:'Ações',cab:['Ação','Responsável','Prazo','Status'],linhas:acs.map(a=>[a.desc,a.resp||'',fmtD(a.prazo),a.status])}]:[])]}}
 function docComparativo(){const{obs}=compObs();const M=MET[C.met];const G=new Map();for(const x of obs){const g=G.get(x.key)||{label:x.label,d:0,ep:0,qT:0,qR:0,ords:new Map()};g.d+=x.d;g.ep+=x.ep;g.qT+=x.qT;g.qR+=x.qR;g.ords.set(x.ordem,x.tubes);G.set(x.key,g)}
@@ -26896,15 +26943,16 @@ async function undoImport(id){const i=B.imports.find(x=>x.id===id);const pers=(i
   for(const iid of restored){const y=b.imports.find(z=>z.id===iid);if(y&amp;&amp;y.status==='substituído por versão posterior')y.status='importado'}},`${i.arquivo}${mot?' · '+mot:''}`)}
 function renderAcoes(){
  WAc.talvez();const all=$('#acTodas').checked;const acs=WAc.todas().filter(a=>all||!DONE_AC.includes(a.status)).sort((a,b)=>(a.prazo||'9')<(b.prazo||'9')?-1:1);
+ const nAc=wlim('ac',String(all));
  $('#tblAcoes').innerHTML=`<table><tr><th>Ação</th><th>Ordem</th><th>Componente</th><th>Causa</th><th>Responsável</th><th>Abertura</th><th>Prazo</th><th class="n">Atraso</th><th>Status</th><th class="n">Econ. estimada</th></tr>
- ${acs.map(a=>{const late=acVencida(a)?Math.round((new Date(todayISO())-new Date(a.prazo))/864e5):0;return`<tr class="click" data-id="${a.id}"><td>${esc(a.desc)}</td><td>${a.ordem?`<a href="#" onclick="event.stopPropagation();openOrder(${jsArg(a.ordem)});return false">${esc(a.ordem)}</a>`:''}</td><td>${esc(a.comp||'')}</td><td>${esc(a.causa||'')}</td><td>${esc(a.resp||'')}</td><td>${fmtD(a.abertura)}</td><td>${fmtD(a.prazo)}</td><td class="n ${late?'bad':''}">${late?late+' d':''}</td><td>${esc(WAc.statusTxt(a))}</td><td class="n">${a.econ!=null?fmtR(a.econ):''}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Nenhuma ação.</td></tr>'}</table>`;
+ ${acs.slice(0,nAc).map(a=>{const late=acVencida(a)?Math.round((new Date(todayISO())-new Date(a.prazo))/864e5):0;return`<tr class="click" data-id="${a.id}"><td>${esc(a.desc)}</td><td>${a.ordem?`<a href="#" onclick="event.stopPropagation();openOrder(${jsArg(a.ordem)});return false">${esc(a.ordem)}</a>`:''}</td><td>${esc(a.comp||'')}</td><td>${esc(a.causa||'')}</td><td>${esc(a.resp||'')}</td><td>${fmtD(a.abertura)}</td><td>${fmtD(a.prazo)}</td><td class="n ${late?'bad':''}">${late?late+' d':''}</td><td>${esc(WAc.statusTxt(a))}</td><td class="n">${a.econ!=null?fmtR(a.econ):''}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Nenhuma ação.</td></tr>'}</table>${acs.length>nAc?`<p class="small" style="text-align:center"><button type="button" class="b" id="acMais">Mostrar mais ${Math.min(100,acs.length-nAc)} (${acs.length-nAc} restantes de ${acs.length})</button></p>`:''}`;
+ {const m=$('#acMais');if(m)m.onclick=()=>{wmais('ac');renderAcoes()}}
  $$('#tblAcoes tr.click').forEach(tr=>tr.onclick=()=>actionForm(tr.dataset.id));
 }
 function qualityIssues(){
  const rows=vigRows();const ords=aggOrders(rows);const out=[];const add=(sev,tit,txt,list)=>out.push({sev,tit,txt,list});
  {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
- const sd=rows.filter(r=>r.dSap!=null&amp;&amp;r.cT!=null&amp;&amp;r.cR!=null&amp;&amp;Math.abs(Math.abs(r.dSap)-Math.abs(r.cR-r.cT))>Math.max(1,Math.abs(r.cR-r.cT)*.01));
- if(sd.length)add(2,'Desvio do SAP diferente do calculado',`${sd.length} linhas em que o desvio informado pelo SAP não bate com custo real − custo meta.`,[...new Set(sd.map(r=>r.ordem))]);
+ /* 3.2.29 · WASTE-FIX: "Desvio do SAP diferente do calculado" saiu: é a V2 (Real vs Teórico × desvio do SAP) com tolerância maior e contava a mesma divergência duas vezes */
  const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
  const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(2,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
  const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(1,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
@@ -26933,14 +26981,18 @@ function validacaoDoc(){const ex=exclMap(),rows=vigRowsAll0().filter(r=>!ex.has(
   {const v=V[2];if(r.dEmp==null||r.dEstr==null||r.cR==null||r.cT==null)v.sem++;else{const esp=(r.cR-r.cT)-(r.dEstr*inv+r.dEmp*inv),got=precoDoc(r);Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got):v.ok++}}
   {const v=V[3];if(r.qT==null||r.qR==null||r.dQtd==null)v.sem++;else{const esp=r.qR-r.qT,got=r.dQtd;Math.abs(got-esp)>TOL_DOC+1e-9?dv(v,r,esp,got,Math.abs(got+esp)<=TOL_DOC+1e-9?'sinal invertido':''):v.ok++}}}
  return{n:rows.length,V,div:V.reduce((a,v)=>a+v.div.length,0),sem:V.reduce((a,v)=>a+v.sem,0)}}
+/* 3.2.29 · WASTE-FIX: V1 (MUV) e V3 (Efeito preço) são a própria fórmula do painel aplicada às colunas importadas: confirmam o cálculo, mas não
+   cruzam com uma coluna independente do SAP e por isso não podem dar o selo "sem divergência com a base oficial". Só V2 e V4 cruzam com o SAP. */
+const VAL_SAP=new Set([2,4]);
 function validacaoHtml(det){const R=validacaoDoc();if(!R.n)return'';
- const lin=v=>`<li><b>V${v.id}</b> ${esc(v.nome)}: ${v.div.length?`<span class="bad"><b>${fmtN(v.div.length)} divergência(s)</b></span>`:'<span class="good">sem divergência</span>'}${v.sem?` <span class="muted small">· ${fmtN(v.sem)} linha(s) sem a coluna para validar</span>`:''}</li>`;
+ const lin=v=>`<li><b>V${v.id}</b> ${esc(v.nome)}${VAL_SAP.has(v.id)?' <span class="muted small">(cruza com a coluna do SAP)</span>':' <span class="muted small">(fórmula do painel, sem coluna do SAP para cruzar)</span>'}: ${v.div.length?`<span class="bad"><b>${fmtN(v.div.length)} divergência(s)</b></span>`:VAL_SAP.has(v.id)?(v.ok?'<span class="good">sem divergência</span>':'<span class="muted">não conferida</span>'):`<span>aplicada em ${fmtN(v.ok)} linha(s)</span>`}${v.sem?` <span class="muted small">· ${fmtN(v.sem)} linha(s) sem a coluna para validar</span>`:''}</li>`;
+ const sap=R.V.filter(v=>VAL_SAP.has(v.id)),sapOk=sap.reduce((a,v)=>a+v.ok,0);
  if(!det)return R.div?`<div class="note e" role="alert"><b>Alerta de validação: ${fmtN(R.div)} divergência(s) acima de R$ 0,01 entre o dashboard e a base oficial (KKBC).</b> Investigue a base de origem. <a href="#" onclick="showTab('qualidade');return false">Ver as linhas em Qualidade dos dados</a><ul class="small" style="margin:6px 0 0;padding-left:18px">${R.V.filter(v=>v.div.length).map(lin).join('')}</ul></div>`
-  :`<div class="note small"><span class="good"><b>✓ Validações oficiais sem divergência</b></span> em ${fmtN(R.n)} linhas (tolerância ± R$ 0,01): MUV, Real vs Teórico, Efeito preço e Desvio quantidade.${R.sem?` <span class="muted">${fmtN(R.sem)} verificação(ões) não feita(s) por falta de coluna na importação (ver Qualidade dos dados).</span>`:''}</div>`;
+  :sapOk?`<div class="note small"><span class="good"><b>✓ Conferência com o SAP sem divergência</b></span> em ${fmtN(R.n)} linhas (tolerância ± 0,01): ${sap.filter(v=>v.ok).map(v=>v.id===2?'Real vs Teórico × desvio do SAP':'Desvio quantidade × coluna do SAP').join(' e ')}. MUV e Efeito preço seguem a fórmula do painel (não há coluna do SAP para cruzar).${R.sem?` <span class="muted">${fmtN(R.sem)} verificação(ões) não feita(s) por falta de coluna na importação (ver Qualidade dos dados).</span>`:''}</div>`:`<div class="note small w"><b>Sem conferência com o SAP</b>: a importação não trouxe o desvio do SAP nem a coluna de desvio de quantidade. MUV e Efeito preço seguem a fórmula do painel.</div>`;
  const tab=v=>v.div.length?`<details ${v.div.length<=40?'open':''} style="margin-top:6px"><summary class="small"><b>V${v.id}</b> ${esc(v.nome)} · ${fmtN(v.div.length)} divergência(s)</summary><div class="tw" style="max-height:260px"><table><tr><th>Ordem</th><th>Componente</th><th class="n">Esperado</th><th class="n">Encontrado</th><th class="n">Diferença</th><th>Nota</th></tr>${v.div.slice(0,200).map(d=>`<tr><td><a href="#" onclick="openOrder(${jsArg(d.ordem)});return false">${esc(d.ordem)}</a></td><td>${esc(d.comp)}</td><td class="n">${fmtR(d.esp,2)}</td><td class="n">${fmtR(d.got,2)}</td><td class="n bad">${fmtR(d.dif,2)}</td><td class="small">${esc(d.nota)}</td></tr>`).join('')}</table></div>${v.div.length>200?'<p class="small muted">Mostrando as 200 primeiras.</p>':''}</details>`:'';
  return`<div class="card" id="qValid" style="border-left:4px solid ${R.div?'var(--bad,#b3261e)':'var(--good,#15803d)'}"><h3>Validações oficiais do Waste Report <i class="i" title="Documento 'Validação Dashboard Waste': as 4 conferências obrigatórias em todas as linhas importadas, com tolerância de ± R$ 0,01 (ou ± 0,01 na quantidade). Divergência = investigar a base de origem.">i</i></h3><ul class="small" style="margin:0;padding-left:18px">${R.V.map(lin).join('')}</ul>${R.V.map(tab).join('')}</div>`}
 /* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
-const QUAL_CHECAGENS=[['Validação oficial do Waste Report','Validações oficiais (MUV, Real vs Teórico, Efeito preço, Desvio quantidade)'],['Desvio do SAP diferente do calculado','Desvio do SAP × custo real − meta'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
+const QUAL_CHECAGENS=[['Validação oficial do Waste Report','Validações oficiais (MUV, Real vs Teórico, Efeito preço, Desvio quantidade)'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
 function renderQualidade(){const q=qualityIssues();
  {const ok=QUAL_CHECAGENS.filter(([t])=>!q.some(x=>x.tit===t)),lastP=allPers().slice(-1)[0],rows=vigRows(),ords=aggOrders(rows);
   $('#qResumo')&amp;&amp;($('#qResumo').innerHTML=`<p class="small muted" style="margin:0 0 8px">Verificado agora, sobre ${fmtN(ords.length)} ordens e ${fmtN(rows.length)} linhas${lastP?' · último mês importado: '+fmtM(lastP):''}. <b>${QUAL_CHECAGENS.length-ok.length}</b> de ${QUAL_CHECAGENS.length} checagens com pendência.</p>`);
@@ -27001,7 +27053,7 @@ function tableAOA(){const{cols,data}=F._lastData||{cols:[],data:[]};return[cols.
 async function exportXlsx(aoa,name){try{const X=await loadXLSX();const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa),'Dados');X.writeFile(wb,name)}catch(e){toast(e.message+' Exportando CSV.');exportCsv(aoa,name.replace(/\.xlsx$/,'.csv'))}}
 function exportCsv(aoa,name){const csv='﻿'+aoa.map(r=>r.map(v=>{let s=typeof v==='number'?String(v).replace('.',','):vacCsvTexto(v);   /* 1.8.16 · texto que viraria fórmula no Excel ganha o prefixo ' */return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
  downloadBlob(new Blob([csv],{type:'text/csv'}),name)}
-function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,+dev(r).toFixed(2),+split(r).eq.toFixed(2),+split(r).ep.toFixed(2),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
+function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,+dev(r).toFixed(2),+split(r).eq.toFixed(2),(split(r).ep==null?null:+split(r).ep.toFixed(2)),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
 
 /* ===================== MODO TESTE ===================== */
 function enterTest(){
@@ -27026,7 +27078,7 @@ function enterTest(){
 
 function exitTest(){if(ST.mode!=='teste')return;document.body.classList.remove('teste');history.replaceState(null,'',location.pathname+location.search);location.reload()}
 /* ===================== NAVEGAÇÃO / RENDER ===================== */
-function showTab(t){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));localStorage.setItem('perdas.tab',t);renderTab(t)}
+function showTab(t,sem){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));localStorage.setItem('perdas.tab',t);if(!sem)renderTab(t)}
 function curTab(){return($('#nav button.on')||{}).dataset?.t||'painel'}
 function renderTab(t){({painel:renderPainel,comp:renderComp,relatorios:renderRelatorios,historico:renderHistorico,acoes:renderAcoes,qualidade:renderQualidade,fechamento:renderFechamento,config:renderConfig,importar:()=>{if(!$('#impPer').value)$('#impPer').value=addM(curM(),todayISO().slice(8)<'10'?-1:0)}}[t]||(()=>{}))()}
 function renderMeta(){
@@ -27164,7 +27216,12 @@ function kkbcPedRender(){const sec=$('#t-importar');if(!sec)return;let el=$('#kk
  try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p){ST.pending=!!p.p;ST.pendFrom=p.from||0}}catch(e){console.warn(e)}
  try{const h=await IDB.get('dir');if(h){if(!(await connectDir(h)))ST.handleWaiting=true}}catch(e){console.warn(e);ST.handleWaiting=true}
  }
- const t=localStorage.getItem('perdas.tab');showTab(t&amp;&amp;$('#t-'+t)?t:'painel');renderAll();renderEntrada();
+ /* 3.2.28 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
+    antes a aba era desenhada duas vezes (showTab e renderAll). Sem pintura (aba em segundo plano), um limite de 120 ms libera o desenho. */
+ const t=localStorage.getItem('perdas.tab');showTab(t&amp;&amp;$('#t-'+t)?t:'painel',true);
+ const carr=document.createElement('div');carr.id='wCarr';carr.className='muted';carr.style.cssText='padding:12px';carr.textContent='Carregando…';{const al=$('.tab.on');if(al)al.prepend(carr)}
+ await new Promise(r=>{let d=0;const go=()=>{if(!d){d=1;setTimeout(r,0)}};requestAnimationFrame(go);setTimeout(go,120)});
+ try{renderAll();renderEntrada()}finally{carr.remove()}
  const m=location.hash.match(/ordem=([^&amp;]+)/);if(m)openOrder(decodeURIComponent(m[1]));
  const a=location.hash.match(/aba=(\w+)/);if(a&amp;&amp;$('#t-'+a[1]))showTab(a[1]);kkbcPedLer();
  if(location.hash==='#tv')startTV();
@@ -28161,7 +28218,7 @@ function computeImport(st,rows,at,fileName){
 }
 
 /* ================= persistence ================= */
-function applyLocal(ch){memoClear();
+function applyLocal(ch){memoClear();DV++;
   for(const d of ch.lps.del)S.lps.delete(d);
   for(const d of ch.closed.del)S.closed.delete(d);
   for(const d of ch.lps.set)S.lps.set(d.lp,d);
@@ -28221,7 +28278,7 @@ function configGelBase(){
   return config;
 }
 const snapshotData=()=>({schemaVersion:1,version:1,savedAt:nowDT(),lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg});
-function loadData(d){memoClear();resetState();(d.lps||[]).forEach(l=>S.lps.set(l.lp,l));(d.closed||[]).forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})}}
+function loadData(d){memoClear();DV++;resetState();(d.lps||[]).forEach(l=>S.lps.set(l.lp,l));(d.closed||[]).forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})}}
 async function fsPerm(h,ask,mode){if(!h)return false;try{const o={mode:mode||'readwrite'};if(await h.queryPermission(o)==='granted')return true;if(!ask)return false;return (await h.requestPermission(o))==='granted'}catch(e){return false}}
 // known = {mod, rev, by} da última leitura/gravação: igual (data e rev) = não precisa reler o arquivo inteiro
 async function fsReadBase(known){let fh;try{fh=await FS.base.getFileHandle(BASE_FILE)}catch(e){if(vacNaoAchou(e))return null;throw e}   /* C10: erro de leitura (permissão, rede) não é arquivo ausente; quem chamou preserva a fila e tenta de novo */const h=await fsReadHead(fh);const f=h?h.f:await fh.getFile();
@@ -28869,7 +28926,7 @@ function openGuide(sec){
   });
 }
 
-function resetState(){memoClear();S.lps=new Map();S.closed=new Map();S.events=[];S.imports=[];S.config={...DEFAULT_CFG};S.plan={};S.catalogs=[];S.prodlog={};S.supply={};S.supplyOn=false;S.supplyCfg={kg:200,shelf:180,lag:1}}
+function resetState(){memoClear();DV++;S.lps=new Map();S.closed=new Map();S.events=[];S.imports=[];S.config={...DEFAULT_CFG};S.plan={};S.catalogs=[];S.prodlog={};S.supply={};S.supplyOn=false;S.supplyCfg={kg:200,shelf:180,lag:1}}
 
 let liveCache=null,applyLive=null;
 async function connectDb(){
@@ -28959,6 +29016,14 @@ function sapLiveMap(){return memo('sapLive',()=>{const M=new Map();const last=S.
     M.set(lp,{end,loc,iss})});return M})}
 /* ================= derive ================= */
 let D=null;
+/* 3.2.28 · desempenho: a troca de aba não recalcula os barris. derive() só roda de novo quando uma entrada dele muda:
+   a base (DV sobe em applyLocal/loadData/resetState e quando GelCad/GelProd.aplicar mudam algo), o dia de hoje, o cadastro
+   (identidade do objeto lido por vacCad, que só muda com o texto) ou os exports da Produção (GelProd.oee). Qualquer render()
+   sem {aba:true} continua recalculando tudo, como antes. */
+let DV=0,DSIG=null,ASIG=null;
+const derivaSig=()=>[todayISO(),DV,vacCad(),S.config,S.plan,S.events,S.imports,S.prodlog,S.catalogs,S.supply,S.supplyCfg,S.supplyOn,S.lps,S.lps.size,S.closed.size,S.events.length,S.imports.length,GelProd.oee];
+const aplicSig=()=>[DV,vacCad(),GelProd.oee,S.catalogs,S.prodlog];
+const mesmaSig=(a,b)=>!!a&amp;&amp;!!b&amp;&amp;a.length===b.length&amp;&amp;a.every((x,i)=>x===b[i]);
 function derive(){
   const asOf=todayISO();const cfg=S.config;
   const act=[...S.lps.values()];calcLotMin(act);const SL=sapLiveMap();
@@ -29398,11 +29463,15 @@ function renderOp(){
   const build=(list,stage)=>{
     let html='';const byMat=new Map();
     list.forEach(l=>{if(!byMat.has(l.material))byMat.set(l.material,[]);byMat.get(l.material).push(l)});
+    const porLote=ui.group==='lote'&amp;&amp;stage!=='fin',key='op:'+stage,max=porLote?Infinity:limOf(key,50);let shown=0;
     for(const [m,ls] of byMat){
+      if(shown>=max)break;
       if(multi)html+=`<div class="matgrp">${esc(m)} · ${esc(ls[0].desc)}</div>`;
       const qs=l=>l._col==='line'?'line':(stage==='next'&amp;&amp;l._col==='queue')?'queue':stage;
-      html+=ui.group==='lote'&amp;&amp;stage!=='fin'?ls.filter(l=>l._col==='line').map(l=>drumCard(l,'line')).join('')+lotCards(ls.filter(l=>l._col!=='line'&amp;&amp;qs(l)===stage),stage)+lotCards(ls.filter(l=>qs(l)==='queue'),'queue'):ls.map(l=>drumCard(l,qs(l))).join('');
+      if(porLote)html+=ls.filter(l=>l._col==='line').map(l=>drumCard(l,'line')).join('')+lotCards(ls.filter(l=>l._col!=='line'&amp;&amp;qs(l)===stage),stage)+lotCards(ls.filter(l=>qs(l)==='queue'),'queue');
+      else{const parte=ls.slice(0,max-shown);html+=parte.map(l=>drumCard(l,qs(l))).join('');shown+=parte.length}
     }
+    if(!porLote&amp;&amp;list.length>shown)html+=`<div class="more"><button type="button" class="btn" data-mais="${key}" data-mais-n="50">Mostrar mais ${Math.min(50,list.length-shown)} (${list.length-shown} barris restantes de ${list.length})</button></div>`;
     return {html,n:list.length,kg:list.reduce((s,l)=>s+(l.qtyKg||0),0)};
   };
   const now=vis.filter(l=>l._col==='now').sort(sortPrio); // os barris da linha ficam na faixa do topo
@@ -30355,12 +30424,12 @@ function renderLotes(){
   if(ui.lotView==='lote'){
     const CB=capByBatch();h+=drumCapSummary(sinceDays(30),todayISO(),'últimos 30 dias');
     h+=`<div class="tw"><table><thead><tr>${th('pos','Pos.',1)}<th>Material</th>${th('batch','Lote')}${th('lps','LPs',1)}${th('kg','kg',1)}${th('exp','Validade')}${th('age','Idade máx.',1)}<th>Situação</th><th>Locais</th>${th('val',valLabel(),1)}<th class="n" title="Média dos barris deste lote já consumidos">Enchimento ${ib('enchimento')}</th><th class="n" title="Média dos barris deste lote já consumidos">Aproveitamento ${ib('aproveitamento')}</th></tr></thead><tbody>
-    ${rows.map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):nf0.format(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}
+    ${rows.slice(0,janela('lotes:lote',rows.length)).map(b=>`<tr><td class="n">${b.pos??'—'}</td><td>${esc(b.material)}</td><td><button class="linkish" data-lotfilter="${esc(b.batch)}">${esc(b.batch)}</button></td><td class="n">${b.lps.length}</td><td class="n">${kg(b.kg)}</td><td>${fmtD(b.expiry)} ${sevPill(b.lps[0])}</td><td class="n">${b.age} d</td><td>${b.elig?`<span class="pill p-ok">${b.elig} liberados</span> `:''}${b.blk?`<span class="pill p-hold">${b.blk} bloqueados</span> `:''}${b.pend?`<span class="pill p-done">${b.pend} baixados</span>`:''}</td><td>${esc([...b.locs].join(', '))}</td><td class="n">${b.valU!=null?moneyH(b.val,b.valU,0):nf0.format(b.val)}</td>${(()=>{const q=CB.get(b.batch);return q?`<td class="n">${pct(q.fill/q.n)}<div class="sub" style="margin:0;font-size:11px">${q.n} barril(is)</div></td><td class="n"><b>${pct(q.use/q.n)}</b></td>`:'<td class="n" style="color:var(--muted)">—</td><td class="n" style="color:var(--muted)">—</td>'})()}</tr>`).join('')||'<tr><td colspan="12" class="empty-r">Nenhum lote.</td></tr>'}${maisLinha('lotes:lote',rows.length,janela('lotes:lote',rows.length),12)}
     </tbody></table></div>`;
   }else{
     const list=act.slice().sort((a,b)=>(a._pos??9e9)-(b._pos??9e9)||sortPrio(a,b));
     h+=`<div class="tw"><table><thead><tr><th class="n">Pos.</th><th>Etapa</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Validade</th><th class="n">Idade</th><th>Created On</th><th>Zona</th><th>Local</th><th>Status</th><th>Restrito</th><th>Programado</th></tr></thead><tbody>
-    ${list.map(l=>`<tr><td class="n">${l._pos??'—'}</td><td><span class="pill ${l._col==='now'?'p-ok':l._col==='next'?'p-next':l._col==='blk'?'p-hold':l._col==='fin'?'p-done':'p-acc'}">${STAGE[l._col]}</span></td><td>${esc(l.batch)} ${isRemix(l)?'<span class="pill p-remix">REMIX</span>':''}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l._remain)}</td><td>${fmtD(l.expiry)} ${sevPill(l)}</td><td class="n">${l._age??'—'}</td><td>${fmtDT(l.createdOn)}</td><td>${esc(l.zone)}</td><td>${esc(l.location)}</td><td>${esc(l.status)}</td><td>${esc(l.restricted)}</td><td>${l._planDate?dayLabel(l._planDate):'—'}</td></tr>`).join('')}
+    ${list.slice(0,janela('lotes:lp',list.length)).map(l=>`<tr><td class="n">${l._pos??'—'}</td><td><span class="pill ${l._col==='now'?'p-ok':l._col==='next'?'p-next':l._col==='blk'?'p-hold':l._col==='fin'?'p-done':'p-acc'}">${STAGE[l._col]}</span></td><td>${esc(l.batch)} ${isRemix(l)?'<span class="pill p-remix">REMIX</span>':''}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l._remain)}</td><td>${fmtD(l.expiry)} ${sevPill(l)}</td><td class="n">${l._age??'—'}</td><td>${fmtDT(l.createdOn)}</td><td>${esc(l.zone)}</td><td>${esc(l.location)}</td><td>${esc(l.status)}</td><td>${esc(l.restricted)}</td><td>${l._planDate?dayLabel(l._planDate):'—'}</td></tr>`).join('')}${maisLinha('lotes:lp',list.length,janela('lotes:lp',list.length),13)}
     </tbody></table></div>`;
   }
   return h;
@@ -30388,10 +30457,16 @@ function evText0(e){
 }
 
 /* ================= render ================= */
-function render(){memoClear();try{GelCad.aplicar()}catch(e){console.warn('GelCad',e)}try{GelProd.aplicar();GelProd.talvez();const tp=TABS.find(t=>t[0]==='prod');if(tp)tp[1]=GelProd.corte()?'Resumo do dia':'Registro de produção'}catch(e){console.warn('GelProd',e)}
+function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
+  if(ui._limTab!==ui.tab){ui.lim={};ui._limTab=ui.tab}
+  let refaz=!soAba||!mesmaSig(ASIG,aplicSig());
+  if(refaz){try{if(GelCad.aplicar())DV++}catch(e){console.warn('GelCad',e)}}
+  try{if(refaz&amp;&amp;GelProd.aplicar())DV++;GelProd.talvez();const tp=TABS.find(t=>t[0]==='prod');if(tp)tp[1]=GelProd.corte()?'Resumo do dia':'Registro de produção'}catch(e){console.warn('GelProd',e)}
+  ASIG=aplicSig();
   applyLogo();applyName();applyTheme();if(!ui.sysDone){ui.sysDone=true;try{renderSysNav();renderUser();wireCabecalho()}catch(e){console.warn(e)}}if(ui.hashGo)setTimeout(hashTry,0);
   if(!visibleTabs().some(t=>t[0]===ui.tab))ui.tab=visibleTabs()[0][0];
-  derive();renderMeta();renderKpis();renderTabs();
+  if(!(soAba&amp;&amp;D&amp;&amp;!refaz&amp;&amp;mesmaSig(DSIG,derivaSig()))){derive();DSIG=derivaSig()}
+  renderMeta();renderKpis();renderTabs();
   const f={op:renderOp,sim:renderSim,prod:renderProd,painel:renderDash,val:renderVal,cons:renderCons,adh:renderAdh,pend:renderPend,aud:renderAud,lotes:renderLotes,hist:renderHist}[ui.tab]||renderOp;
   const aviso=vacGel.avisoCadastro(todayISO());
   $('#panel').innerHTML=(aviso?`<div class="alert">${esc(aviso)}</div>`:'')+f();
@@ -31106,7 +31181,9 @@ const catOptions=sel=>`<option value="">Sem catálogo</option>${activeCats().map
 const DEF_SHIFT={from:'2000-01-01',days:[1,2,3,4,5,6],turns:[{n:'T1',a:'06:00',b:'14:20',p:0},{n:'T2',a:'14:20',b:'22:40',p:0},{n:'T3',a:'22:40',b:'06:00',p:0}]};
 const shiftList=()=>(S.config.shifts&amp;&amp;S.config.shifts.length?S.config.shifts:[DEF_SHIFT]).slice().sort((a,b)=>a.from<b.from?-1:1);
 /* 1.95 · turnos, abono e preço do gel vêm do cadastro geral do Portal quando ele tiver; sem cadastro, vale o que está aqui */
-function cadTurnosGel(date){if(typeof vacTurnosEm!=='function')return null;const T=vacTurnosEm(date);if(!T.length)return null;
+let CTG={c:null,m:new Map()};
+function cadTurnosGel(date){if(typeof vacTurnosEm!=='function')return null;const c=vacCad();if(CTG.c!==c)CTG={c,m:new Map()};if(CTG.m.has(date))return CTG.m.get(date);const r=cadTurnosGel0(date);CTG.m.set(date,r);return r}
+function cadTurnosGel0(date){const T=vacTurnosEm(date);if(!T.length)return null;
  const hm=s=>{const[a,b]=String(s||'').split(':').map(Number);return isFinite(a)?a*60+(b||0):null},fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
  const days=new Set(),turns=[];for(const v of T.slice().sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)))){const ds=v.dias||[];if(v.ativo!==false)ds.forEach(d=>days.add(d));
   const p=(v.pausas||[]).filter(x=>x.desconta!==false&amp;&amp;(!(x.dias||[]).length||ds.every(d=>x.dias.includes(d)))).reduce((t,x)=>{const i=hm(x.inicio),j=hm(x.fim);return t+(i!=null&amp;&amp;j!=null&amp;&amp;j>i?j-i:(+x.duracaoMin||0))},0);
@@ -31153,7 +31230,7 @@ const GelProd={oee:null,lendo:false,lidoEm:0,
  ler(){if(typeof vacFicha==='undefined')return Promise.resolve();if(this.lendo&amp;&amp;this._p)return this._p;this.lendo=true;
   return this._p=vacFicha.carregar().then(()=>{const x=vacFicha.dados('oee');const tinha=!!this.oee;this.oee=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();if(this.oee&amp;&amp;!tinha&amp;&amp;ui._grDraw&amp;&amp;$('#grOut'))ui._grDraw()}).catch(e=>console.warn('GelProd',e)).finally(()=>{this.lendo=false;this._p=null})},
  /* chamado no render: lê de novo depois de 1 min e redesenha quando chega */
- talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000)this.ler().then(()=>{if(this.oee)render()})},
+ talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000){const antes=this.oee&amp;&amp;this.oee.geradoEm;this.ler().then(()=>{if(this.oee&amp;&amp;(!antes||this.oee.geradoEm!==antes))render()})}},
  rec(dia,x){const catId=code=>{const k=(S.catalogs||[]).find(c=>String(c.num)===String(code));return k?k.id:null};
   const turns={};let anyGel=false;
   for(const t of x.turnos){const g=t.gel||null,tt={t:+t.boa||0,x:t.extraMin?+(t.extraMin/60).toFixed(4):0,off:t.semProducao==='programado'};
@@ -32515,6 +32592,13 @@ const tabQ=()=>ui.tab==='op'?ui.q:(ui.qs[ui.tab]||'');
 const SEARCH_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 function tabSearch(){return `<div class="search inl">${SEARCH_ICON}<input type="text" id="q2" value="${esc(tabQ())}" placeholder="${ui.tab==='op'?'Buscar LP, lote, catálogo ou local':ui.tab==='aud'&amp;&amp;ui.round?'Buscar ou bipar LP · Enter = achei aqui':'Buscar nesta aba'}" aria-label="Buscar"></div><span class="tcount" id="qcount"></span>`}
 const dataRows=tb=>tb.tBodies[0]?[...tb.tBodies[0].rows].filter(r=>!(r.cells.length===1&amp;&amp;r.cells[0].colSpan>1)):[];
+/* 3.2.28 · desempenho: listas longas desenham só uma janela (100 linhas, ou 50 cards por coluna) com "Mostrar mais".
+   Busca e ordenação das tabelas agem sobre as linhas do DOM, por isso, com busca ou ordem ativa, a tabela é desenhada inteira (como antes).
+   Totais, filtros por dados e exportações não passam pelo DOM: seguem sobre o conjunto completo. */
+const limOf=(k,d)=>(ui.lim&amp;&amp;ui.lim[k])||d;
+const janelaOn=()=>!tabQ()&amp;&amp;!Object.keys(ui.tsort||{}).some(k=>k.startsWith(ui.tab+':'));
+const janela=(k,n,d=100)=>janelaOn()?Math.min(n,limOf(k,d)):n;
+const maisLinha=(k,total,shown,cols)=>total>shown?`<tr class="mais-row"><td colspan="${cols}" style="text-align:center"><button type="button" class="btn" data-mais="${k}" data-mais-n="100">Mostrar mais ${Math.min(100,total-shown)} (${total-shown} restantes de ${total})</button></td></tr>`:'';
 function enhanceTables(){
   [...document.querySelectorAll('#panel .tw > table')].forEach((tb,i)=>{
     const key=ui.tab+':'+i;const body=tb.tBodies[0];if(!body||!tb.tHead)return;
@@ -33427,7 +33511,7 @@ function gelVkDiag(x){const B=(x.G.B||[]).filter(b=>b.s&amp;&amp;b.s.idx!=null),
   return vacLayout.sec('03','Diagnóstico rápido','Pior e melhor período do índice, e pendências do almoxarifado')+`<div class="vk-dg">${dc(pior,um?'Único período com índice':'Pior período (maior índice)')}${um?'<div class="vk-dc"><span class="l">Melhor período</span><span class="v">—</span><span class="s">Só 1 período com índice</span></div>':dc(melhor,'Melhor período (menor índice)')}
    <button type="button" class="vk-dc" data-vk-go="pend"><span class="l">Pendências do almoxarifado</span><span class="v">${P?nf0.format(P.total):'—'}</span><span class="s">abrir a aba Pendências</span></button></div>`}
 function gelVkExp(){const V=visibleTabs().filter(t=>t[0]!=='painel');return vacLayout.sec('05','Explorar dados','As outras abas da página')+`<section class="vk-card"><div style="display:flex;gap:8px;flex-wrap:wrap">${V.map(([id,n])=>`<button type="button" class="btn" data-vk-go="${esc(id)}">${esc(n)}</button>`).join('')}</div></section>`}
-document.addEventListener('click',ev=>{const g=ev.target.closest('#panel [data-vk-go]');if(g){ui.tab=g.dataset.vkGo;render();scrollTo(0,0);return}
+document.addEventListener('click',ev=>{const g=ev.target.closest('#panel [data-vk-go]');if(g){ui.tab=g.dataset.vkGo;render({aba:true});scrollTo(0,0);return}
   const f=ev.target.closest('#panel [data-vk-f]');if(f){const[k,v]=f.dataset.vkF.split('|');const s2=document.querySelector(`#panel [data-dbfs="${k}"]`);if(s2){s2.value=v;s2.dispatchEvent(new Event('change',{bubbles:true}))}}});
 /* ---- edição do painel ---- */
 const dbClone=v=>JSON.parse(JSON.stringify(v));
@@ -33923,9 +34007,10 @@ function makeSortable(box,onChange){if(!box)return;let drag=null;
 document.addEventListener('click',e=>{
   const v=e.target.closest('[data-tvgo],[data-tvexit],[data-tvpause]');
   if(v){if(v.dataset.tvexit!==undefined)exitTV();else if(v.dataset.tvpause!==undefined)tvTogglePause();else tvGo(+v.dataset.tvgo);return}
-  const t=e.target.closest('[data-tab],[data-baixa],[data-obs],[data-detail],[data-release],[data-cancel],[data-resolve],[data-lotfilter],[data-group],[data-sort],[data-lv],[data-act],[data-dayorders],[data-online],[data-unline],[data-planview],[data-rgday],[data-rgbx],[data-zres],[data-sapres],[data-regbx],[data-bxedit],[data-linedit],[data-lnres],[data-pcp],[data-pcpplan],[data-pcpplandel],[data-hmdel],[data-tvkind2],[data-drum],[data-hmeas],[data-pcpfreeze],[data-pcpbdel],[data-pcpoldb],[data-pcpfin],[data-pcpreopen],[data-alhide],[data-alshow],[data-audit],[data-audclose],[data-rok],[data-rnf],[data-roth],[data-rdiv],[data-rxrm],[data-roundpdf],[data-rdiscard]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-mais],[data-baixa],[data-obs],[data-detail],[data-release],[data-cancel],[data-resolve],[data-lotfilter],[data-group],[data-sort],[data-lv],[data-act],[data-dayorders],[data-online],[data-unline],[data-planview],[data-rgday],[data-rgbx],[data-zres],[data-sapres],[data-regbx],[data-bxedit],[data-linedit],[data-lnres],[data-pcp],[data-pcpplan],[data-pcpplandel],[data-hmdel],[data-tvkind2],[data-drum],[data-hmeas],[data-pcpfreeze],[data-pcpbdel],[data-pcpoldb],[data-pcpfin],[data-pcpreopen],[data-alhide],[data-alshow],[data-audit],[data-audclose],[data-rok],[data-rnf],[data-roth],[data-rdiv],[data-rxrm],[data-roundpdf],[data-rdiscard]');if(!t)return;
   const d=t.dataset;
-  if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render();window.scrollTo({top:0})}
+  if(d.mais){ui.lim=ui.lim||{};ui.lim[d.mais]=limOf(d.mais,d.mais.startsWith('op:')?50:100)+(+d.maisN||100);render({aba:true})}
+  else if(d.tab){ui.tab=d.tab;LS.set('fifo.tab',d.tab);closeModal();render({aba:true});window.scrollTo({top:0})}
   else if(d.baixa)openBaixa(d.baixa);else if(d.obs)openObs(d.obs);else if(d.detail)openDetail(d.detail);
   else if(d.release)quickRelease(d.release);else if(d.cancel)openCancel(d.cancel);else if(d.resolve)openResolve(d.resolve);
   else if(d.lotfilter){ui.q=d.lotfilter;ui.group='lp';ui.tab='op';render()}
@@ -36080,8 +36165,14 @@ const PAD_TIPO=[['limpeza','Limpeza'],['inspecao','Inspeção'],['lubrificacao',
 const osAberta=o=>OS_ABERTA.includes(o.status);
 const osAtrasada=o=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<hoje();
 const osAtrasadaEm=(o,h)=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<h;   /* 3.1.3 · EQ-TROCA: mesma regra, com "hoje" lido uma vez por quem conta muitas OS (não usar direto em filter/map: o 2º argumento seria o índice) */
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
-const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
+/* 3.2.28 · desempenho: a lista ordenada de equipamentos e o índice por código são refeitos só quando o cadastro muda (vacCad devolve o mesmo objeto enquanto o texto é o mesmo);
+   antes eqNome() ordenava o cadastro inteiro a cada linha de OS. */
+let EQC={c:undefined,l:null,m:null};
+function eqs(){const c=typeof vacCad==='function'?vacCad():null;if(EQC.l&amp;&amp;EQC.c===c)return EQC.l;
+ const l=((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),papel:e.papel||''})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}));
+ EQC={c,l,m:new Map(l.map(e=>[e.codigo,e]))};return l}
+const eqPorCodigo=c=>{eqs();return EQC.m.get(String(c))};
+const eqNome=c=>{const e=eqPorCodigo(c);return e?e.nome:''};
 const vigDe=(t,d=hoje())=>vacCad.vigente(t.vigencias||[],d);
 
 /* ---------- IndexedDB (pasta escolhida, compartilhada com as outras páginas) ---------- */
@@ -36225,12 +36316,13 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
-function ir(tab){App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 function nomeOS(o){return o&amp;&amp;(o.responsavel||o.responsavelId)?vacPessoa.nome(o.responsavelId,o.responsavel):''}
-const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.map(o=>osLinha(o,h)).join('')}</table></div>`:'<p class="small muted">Nenhuma OS.</p>';
+/* 3.2.28 · a lista desenha 100 OS por vez; filtros, ordem e contadores da faixa agem sobre o conjunto completo (a janela só corta o desenho) */
+const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.slice(0,App.limOS||100).map(o=>osLinha(o,h)).join('')}</table></div>${L.length>(App.limOS||100)?`<p class="small" style="text-align:center"><button type="button" class="b" data-mais="os">Mostrar mais ${Math.min(100,L.length-(App.limOS||100))} (${L.length-(App.limOS||100)} restantes de ${L.length})</button></p>`:''}`:'<p class="small muted">Nenhuma OS.</p>';
 
 /* 1.0.21 · EQP-01: ações abertas de Iniciativas ligadas ao equipamento (vínculo por código), do prazo mais curto ao mais longo; o título abre a ação */
 function acoesDoEq(e){const I=Ext.ini,hd=`<div class="row"><h3 class="ttl2">Ações</h3><span class="pill">Iniciativas / Ações</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div>`;
@@ -36375,9 +36467,9 @@ function vizPlanta(est,L){const cam=App.cam,cn=(CAM_EQ.find(c=>c[0]===cam)||CAM_
   ${com.map(([x,pt])=>`<tr><th scope="row"><button type="button" class="sq-rn" data-eqgav="${esc(x.e.codigo)}">${esc(x.e.nome||x.e.codigo)} <span class="code">${esc(x.e.codigo)}</span></button></th><td>${pt.map(p=>`${esc(p.nome||p.id)}${p.fluxo?` <small class="muted">${esc(FLX_NOME[p.fluxo]||p.fluxo)}</small>`:''}`).join(', ')}</td><td>${val(x)}</td><td><a href="${esc(hrefPlanta(cam,pt[0].id))}" aria-label="Ver ${esc(x.e.nome||x.e.codigo)} na planta, camada ${esc(cn)}">Ver na planta ›</a></td></tr>`).join('')}
   </tbody></table></div>
   ${sem.length?`<div class="sq-av" role="note"><b>Sem ponto na planta (${sem.length}):</b> ${sem.map(([x])=>`<button type="button" class="pill" data-eqgav="${esc(x.e.codigo)}">${esc(x.e.codigo)}</button>`).join(' ')}<p class="small">Esses equipamentos continuam no Quadro e nos totais. Para aparecerem no mapa, vincule-os a um ponto em Linha 360° › Configuração.</p></div>`:''}</div>`}
-function viewSaude(){const est=estEq(),E=eqs(),L=E.map(e=>saudeEq(e,est)),[de,ate]=spJanela(),ord={crit:0,warn:1,ok:2};
+function viewSaude(){const est=estEq(),E=eqs(),j0=spJanela(),h0=hoje(),L=E.map(e=>saudeEq(e,est,h0,j0)),[de,ate]=j0,ord={crit:0,warn:1,ok:2};
  L.sort((a,b)=>(ord[a.nv]-ord[b.nv])||((a.c?a.c.itp:2)-(b.c?b.c.itp:2))||a.e.codigo.localeCompare(b.e.codigo,'pt-BR',{numeric:true}));
- const nome=c=>{const e=E.find(x=>x.codigo===c);return e?`<button type="button" class="sq-rn" data-eqgav="${esc(c)}">${esc(e.nome||c)} <span class="code">${esc(c)}</span></button>`:'—'};
+ const nome=c=>{const e=eqPorCodigo(c);return e?`<button type="button" class="sq-rn" data-eqgav="${esc(c)}">${esc(e.nome||c)} <span class="code">${esc(c)}</span></button>`:'—'};
  const ruins=L.filter(x=>x.nv!=='ok'),nc=ruins.filter(x=>x.nv==='crit').length,esp=L.filter(x=>x.c&amp;&amp;x.c.espera),top=L.filter(x=>x.c&amp;&amp;x.c.util!=null).sort((a,b)=>b.c.util-a.c.util)[0];
  const aviso=!Ext.oee?`<p class="sq-av">${esc(Ext.oeeErr||'Sem o resumo da Produção: conecte a pasta para ver ITP e utilização.')}</p>`:!est?'<p class="sq-av">A Produção ainda não publicou o tempo por estado dos equipamentos. Abra a Produção e grave para gerar o resumo.</p>':!Object.keys(est.R).length?`<p class="sq-av">Sem tempo por estado de ${br(de)}${de!==ate?' a '+br(ate):''}. A Produção publica os últimos ${est.dias} dias dos dias lançados.</p>`:'';
  return`<div class="row barra"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de)}${de!==ate?' a '+br(ate):''} · tempo por estado do dia inteiro, só dentro dos turnos produtivos</span><span class="sp"></span><a class="b sm" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta (Linha 360°)</a><a class="b sm pri" href="${esc(sysHrefDe('paradas',''))}">Abrir o Paradas</a></div>
@@ -36545,6 +36637,7 @@ function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
   const l=$('.card.lista'),st=l?l.scrollTop:0;clearTimeout(App.eqT);requestAnimationFrame(()=>{App.eqT=setTimeout(()=>{render();const l2=$('.card.lista');if(l2)l2.scrollTop=st;eqMostraFicha()},0)})});const q=$('#eqQ');if(q)q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{render();const q2=$('#eqQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};
  const b1=$('#eqOS');if(b1)b1.onclick=()=>formOS(null);const b2=$('#eqAn');if(b2)b2.onclick=()=>formAnom();const b3=$('#eqTag');if(b3)b3.onclick=()=>formTag();const b4=$('#tagNova');if(b4)b4.onclick=()=>formTag();const b5=$('#padNovo');if(b5)b5.onclick=()=>formPad();const b6=$('#osNova');if(b6)b6.onclick=()=>formOS(null);const b7=$('#osImpCel');if(b7)b7.onclick=()=>EqImp.abrir();   /* 1.0.22 · MAN-01 */
  $$('[data-ir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=App.eq||'';ir(x.dataset.ir)});
+ $$('[data-mais="os"]').forEach(x=>x.onclick=()=>{App.limOS=(App.limOS||100)+100;render()});
  {const sp=$('#sqPer');if(sp)sp.onchange=()=>{App.sp=sp.value;render()}}
  $$('[data-eqficha]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eqficha;ir('equip')});
  $$('[data-cam]').forEach(x=>x.onclick=()=>{App.cam=x.dataset.cam;try{localStorage.setItem('equip.cam',App.cam)}catch(e){}render()});
@@ -58731,70 +58824,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "d40d1537d24f5ec4e0d6c3645f8a372c0e2765cfa0673e4b073edbd6feea251d",
-      "bytes": 2573703
+      "sha256": "d9ece6deb49350aca02923d0743f89cfc7daa9485c3f80f1d9a549f573cf695c",
+      "bytes": 2573946
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.1.4",
-      "sha256": "dcc5f47793752ed5f55506b3c9bab47c4bcb13f41f93a23ea962531e20aee87b",
-      "bytes": 1037555
+      "version": "3.1.5",
+      "sha256": "a78bede911dc7694ddc584eb7d78a24f5e6fcfc8f98ac8d887d85a79ed82a8c6",
+      "bytes": 1045575
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "97c72fae59d4250ff3aac8c72a65c70b744af8b0005c0e86826053ccf65d0d4b",
-      "bytes": 1649116
+      "sha256": "c2fbcf2eb19ce221ff7a6e76177855e490fb8dda96765a76a428cb735eb64ce7",
+      "bytes": 1652448
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "b41f225af7a5403438195ac1bb2ed36b2527199db2c05601e35de07525f7d828",
-      "bytes": 971201
+      "sha256": "3e546491c015f8be7ffb1e6302d18a6358c40949057424ceb0ed3947e49f05aa",
+      "bytes": 971444
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "4ee9961076ce91e94835a0415500cfd782f074b9d78e7fa3c457b3ff802616a2",
-      "bytes": 814436
+      "sha256": "0c4deb88f44e66dd5b252f0d25f0d55966c578d0e8aa732499843358724a0191",
+      "bytes": 815652
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "4aa845056e6e9a811495017a65f8669f44a1207d741c9d82b6dad8e7f430aa4e",
-      "bytes": 846680
+      "sha256": "933820e46f72ea2c02c155dc435b5db8a1dee19a5d22d2fd2ff9110cba1a5022",
+      "bytes": 846923
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.1",
-      "sha256": "6092b13a12ebd7c49ea51a22f0c17a0718522fa3f13d7c52a7f2683670e31b48",
-      "bytes": 1225271
+      "sha256": "33b27ed030e3736ddc752751947824e981e3041bb55e85a87e38b735ab69f72d",
+      "bytes": 1225514
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "93301fc1262a53f92d8cdc3f0185cbca12ebcb24043b8d7f8e2e3b9a686f436d",
-      "bytes": 693879
+      "sha256": "c0232fd4e51a612fa715de436f8e6577cabac181efe518eeaec678d523f6ecea",
+      "bytes": 694122
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "65d3b64cb319a9aef76f2a78be94a529680fa48176679bec4f6c85f9e385ca56",
-      "bytes": 1466341
+      "sha256": "b50af2373305533f4652431b322ad203a66693bc3a71f6bea03c2f34337b88ef",
+      "bytes": 1469205
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cc9ac899d44c67b4498374e3966de3a61ceb6cda9621be9c2bb3a3aa5838f0f0",
+  "enginesSha256": "1f8be3a9c0b47b16453ac595a443b02ea0a0b1e2a3a338b583cdeda6d8f3a3f8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -58865,7 +58958,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.14","perdas":"3.1.4","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.4.1","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.4.1","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -59467,7 +59560,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.27";
+const VERSION = "3.2.30";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -59479,6 +59572,35 @@ const SHELL_TABS = {
 const PORTAL_ONDE = {};
 for (const [pg, abas] of Object.entries(SHELL_TABS)) for (const [id, , aba, mod] of abas) if (aba &amp;&amp; (!mod || mod === "portal")) PORTAL_ONDE[aba] = [pg, id];
 PORTAL_ONDE.pend = PORTAL_ONDE.fila; PORTAL_ONDE.importacao = PORTAL_ONDE.imp;
+/* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): a plataforma abre na visão V1, enxuta. Só o perfil ADMIN vê a visão completa
+   (e pode conferir a V1 pelo botão no rodapé do menu). Quem está sem sessão também vê a V1. Um perfil com visao: "completa" no cadastro também vê tudo.
+   É só filtro de menu e de abas: nenhuma base, fórmula, permissão ou gravação muda; as permissões do perfil continuam valendo por cima.
+   Não redireciona: um endereço digitado ou um link interno continua abrindo a página (a sessão é lida depois da primeira pintura, e
+   redirecionar tirava o ADMIN da página pedida).
+   Página fora da lista não aparece (Gestão de Gel, Projetos, Saúde dos dados). null = a página inteira, sem filtrar abas.
+   Administração: na V1 aparece sem sessão (é onde fica o login), no primeiro uso (pasta sem cadastro) e para quem edita algum assunto do cadastro;
+   para os demais só sai do menu: o endereço continua abrindo (conta própria, troca de senha).
+   Para a V2: acrescente as abas aqui. */
+const visaoCompleta = (perfil) => perfil?.codigo === "ADMIN" || perfil?.visao === "completa";   /* campo opcional do perfil (só no arquivo do cadastro; o perfil fictício dos testes usa) */
+const VISAO_V1 = {
+  inicio: ["resultado", "pendencias", "reuniao"],
+  oee: ["overview", "launch", "pend", "stops", "history", "plan", "sqdcp"],
+  paradas: ["geral", "eventos", "fila", "valid", "pareto", "acoes"],
+  equip: ["saude", "equip", "os"],
+  inic: ["acoes", "eu"],
+  perdas: ["painel", "comp"],
+  linha: ["cil"],
+  relatorios: ["todos", "formularios"],
+  importacoes: ["central"],
+  portal: null
+};
+const editaCadastro = (perfil) => Object.values(perfil?.assuntos || {}).includes("editar");
+function visaoPagina(pg, completa, cad, perfil) {
+  if (completa || pg === "inicio") return true;
+  if (!(pg in VISAO_V1)) return false;
+  return pg !== "portal" || !cad || !perfil || editaCadastro(perfil);   /* a Administração abriga o login, o primeiro uso e a conta própria */
+}
+const visaoAba = (pg, aba, completa) => completa || !(pg in VISAO_V1) || VISAO_V1[pg] === null || VISAO_V1[pg].includes(aba);
 /* rota antiga do Portal (aba ou #hash) → página e aba da casca; null = fica em Administração */
 function portalDestino(tab, hash) {
   const h = String(hash || "").replace(/^#/, ""), k = tab || (h.match(/^(geral|fila|pend|reuniao|rel|importacao)(?=$|[=/])/) || [])[1];
@@ -59587,10 +59709,14 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem(demo ? "vac.platform.demo.theme" : "vac.platform.theme") || "light"), [userId, setUserId] = useState(() => demo ? localStorage.getItem("vac.platform.demo.user") || "9001" : "");
   definirFuso(cad?.parametros?.fusoHorario);   /* 1.8.109 · A17: hoje e ontem no fuso da planta */
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;
-  const shellTabs = SHELL_TABS[route.page] || null, shellTab = shellTabs ? shellTabs.find((t) => t[0] === route.tab) || shellTabs[0] : null;
+  const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
+  const [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
+  const ehAdmin = visaoCompleta(profile), completa = ehAdmin &amp;&amp; !verV1;
+  const pageVisivel = (pg) => visaoPagina(pg, completa, cad, profile), abaVisivel = (pg, aba) => visaoAba(pg, aba, completa);
+  const shellTabs0 = SHELL_TABS[route.page] || null, shellTabs = shellTabs0 ? shellTabs0.filter((t) => abaVisivel(route.page, t[0])) : null, shellTab = shellTabs0 ? shellTabs0.find((t) => t[0] === route.tab) || shellTabs[0] || shellTabs0[0] : null;   /* a aba pedida no endereço abre mesmo fora da V1 (o login sem sessão vem pela Situação da linha); a V1 só a tira da faixa */
   const embedded = shellTab &amp;&amp; shellTab[2] ? moduleOf(shellTab[3] || "portal") : null, pageId = embedded ? embedded.id : route.page;
   const current = embedded || moduleOf(route.page);
-  const currentTabs = current ? (statuses[current.id]?.tabs || []).filter((t) => current.id !== "portal" || !PORTAL_ONDE[t.id]) : [];
+  const currentTabs = current ? (statuses[current.id]?.tabs || []).filter((t) => (current.id !== "portal" || !PORTAL_ONDE[t.id]) &amp;&amp; (embedded || abaVisivel(current.id, t.id))) : [];
   /* LANC-04 · sem aba na rota, abre a aba inicial salva em Config. › Abas (Produção: inicial=true); sem ela, a primeira, como antes */
   const currentTab = embedded ? shellTab[2] : route.tab || (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "";
   /* 1.8.14 · a página trocou de aba por conta própria (ex.: Produção: um link abre Semanal dentro de Resultados): o destaque da aba acompanha.
@@ -59598,7 +59724,6 @@ function App() {
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
   useEffect(() => { setAbaSeguida(null); }, [route.page, route.tab]);
   useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod]);   /* chegou na aba pedida: o destaque volta a ser o da casca */
-  const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
   const navigate = useCallback((page, tab = "", hash = "") => {
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
     const q = new URLSearchParams();
@@ -59853,7 +59978,7 @@ function App() {
   function open(id, tab = "", hash = "") {
     navigate(id, tab, hash);
   }
-  const moduleAllowed = (id) => !profile || profile.permissoes?.[id]?.ver !== false;
+  const moduleAllowed = (id) => (!profile || profile.permissoes?.[id]?.ver !== false) &amp;&amp; pageVisivel(id);
   const importOpen = (i) => {
     if (i.module === "portal") open("portal", "cadastros", "#cadastros/importar");
     else if (i.module === "oee") open("oee", i.title === "Ordens de produ\xE7\xE3o" ? "importar-ordens" : "importar-producao");
@@ -59995,15 +60120,15 @@ function App() {
             m.id === "projetos" &amp;&amp; /* @__PURE__ */ jsx("span", { className: "nav-dot", title: "Escopo em defini\xE7\xE3o" })
           ] }, m.id)),
           group === "Sistema" &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), onClick: () => navigate("importacoes"), children: [
+            pageVisivel("importacoes") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), onClick: () => navigate("importacoes"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "upload" }),
               "Importa\xE7\xF5es"
             ] }),
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), onClick: () => navigate("relatorios"), children: [
+            pageVisivel("relatorios") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), onClick: () => navigate("relatorios"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "file" }),
               "Relat\xF3rios e formul\xE1rios"
             ] }),
-            /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), onClick: () => navigate("saude"), children: [
+            pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), onClick: () => navigate("saude"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "shield" }),
               "Sa\xFAde dos dados"
             ] })
@@ -60021,8 +60146,10 @@ function App() {
         /* @__PURE__ */ jsxs("div", { className: "sidebar-foot", children: [
           /* @__PURE__ */ jsxs("span", { children: [
             "Plataforma ",
-            VERSION
+            VERSION,
+            !completa &amp;&amp; " \xB7 V1"
           ] }),
+          ehAdmin &amp;&amp; jsx("button", { className: "visao-toggle", title: "S\xF3 o perfil ADMIN v\xEA a vis\xE3o completa. Este bot\xE3o mostra a plataforma como os outros perfis a veem (V1).", "aria-pressed": verV1, onClick: () => { const v = !verV1; setVerV1(v); try { v ? localStorage.setItem("vac.visao", "V1") : localStorage.removeItem("vac.visao"); } catch (e) {} }, children: verV1 ? "Ver completa" : "Ver como V1" }),
           /* @__PURE__ */ jsxs("button", { onClick: () => setHelp(true), children: [
             "Guia ",
             /* @__PURE__ */ jsx(Icon, { name: "help", size: 14 })
@@ -60108,7 +60235,7 @@ function App() {
               ] })
             ] })
           ] }),
-          jsx(ExecutiveOverview,{sources,cad,from:rangeFrom,to:rangeTo,turno,detail,rangeLabel,navigate,validRange,print:()=>print(true),reportAvailable:reportRows().length>0,canOpen:moduleAllowed})
+          jsx(ExecutiveOverview,{sources,cad,from:rangeFrom,to:rangeTo,turno,detail,rangeLabel,navigate,validRange,print:()=>print(true),reportAvailable:reportRows().length>0,canOpen:(id)=>id==='portal'?(!profile||profile.permissoes?.portal?.ver!==false):moduleAllowed(id)})
         ] }),
         route.page === "importacoes" &amp;&amp; !embedded &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsxs("section", { className: "panel intro-panel", children: [
@@ -60118,7 +60245,7 @@ function App() {
               /* @__PURE__ */ jsx("p", { children: "Os importadores completos est\xE3o incorporados ao aplicativo. Cada m\xF3dulo preserva sua pr\xE9via, valida\xE7\xE3o, backup e confirma\xE7\xE3o da grava\xE7\xE3o. A simples abertura de um arquivo n\xE3o significa que o dia foi atualizado." })
             ] })
           ] }),
-          /* @__PURE__ */ jsx("div", { className: "import-list", children: IMPORTS.map((i, n) => /* @__PURE__ */ jsxs("section", { className: "panel import-row", children: [
+          /* @__PURE__ */ jsx("div", { className: "import-list", children: IMPORTS.filter((i) => moduleAllowed(i.module)).map((i, n) =>   /* VISAO-V1: sem o importador de página fora da visão */ /* @__PURE__ */ jsxs("section", { className: "panel import-row", children: [
             /* @__PURE__ */ jsx("span", { className: "step-number", children: String(n + 1).padStart(2, "0") }),
             /* @__PURE__ */ jsxs("div", { children: [
               /* @__PURE__ */ jsx("small", { children: i.files }),
@@ -60288,7 +60415,7 @@ function App() {
         /* @__PURE__ */ jsx(Button, { onClick: () => connect(true), children: "Trocar mesmo assim" })
       ] })
     ] }) }),
-    statusOpen &amp;&amp; jsx(Modal,{title:'Status da página',wide:true,onClose:()=>setStatusOpen(false),children:jsx(PageStatus,{current,title,source,sources,statuses,folder,demo,cad,onNavigate:page=>{setStatusOpen(false);navigate(page)}})}),
+    statusOpen &amp;&amp; jsx(Modal,{title:'Status da página',wide:true,onClose:()=>setStatusOpen(false),children:jsx(PageStatus,{current,title,source,sources,statuses,folder,demo,cad,onNavigate:pageVisivel('saude')?page=>{setStatusOpen(false);navigate(page)}:null})}),
     search &amp;&amp; /* @__PURE__ */ jsxs(Modal, { initialFocus:'.search-field input', title: "Buscar na plataforma", onClose: () => setSearch(false), children: [
       /* @__PURE__ */ jsxs("div", { className: "search-field", children: [
         /* @__PURE__ */ jsx(Icon, { name: "search" }),
@@ -60360,7 +60487,7 @@ function App() {
       ] }),
       /* @__PURE__ */ jsx("p", { className: "subtle", children: "Os \xEDcones \u24D8 nas telas operacionais explicam os campos. Projetos, formatos espec\xEDficos de OSM/MES e padr\xF5es de AM/TPM conservam as pend\xEAncias documentadas; nenhum padr\xE3o t\xE9cnico foi inventado." }),
       /* @__PURE__ */ jsxs("div", { className: "help-actions", children: [
-        /* @__PURE__ */ jsx(Button, { onClick: () => {
+        pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsx(Button, { onClick: () => {
           setHelp(false);
           navigate("saude");
         }, children: "Conferir sa\xFAde dos dados" }),
@@ -60451,7 +60578,7 @@ function PageStatus({current,title,source,sources,statuses,folder,demo,cad,onNav
     jsx('h3',{children:'Fontes e bases consultadas'}),
     jsx('ul',{className:'status-sources',children:sources.map(s=>jsxs('li',{children:[jsx('strong',{children:moduleOf(s.id)?.name || s.id}),jsx('span',{children:s.state==='ok'?'Resumo disponível · revisão '+(s.revision ?? 'não informada')+' · '+when(s.updated):s.message || s.state})]},s.id))}),
     jsx('p',{className:'subtle',children:'Publicação do resumo não comprova que todas as importações do período foram concluídas. Backup registrado não substitui a conferência da cópia na pasta.'}),
-    jsx(Button,{onClick:()=>onNavigate('saude'),children:'Abrir Saúde dos dados'})
+    onNavigate &amp;&amp; jsx(Button,{onClick:()=>onNavigate('saude'),children:'Abrir Saúde dos dados'})
   ]});
 }
 
@@ -61347,11 +61474,13 @@ function demoSources() {
   }
   return { sources: ["portal", "oee", "perdas", "gel", "paradas", "equip", "inic"].map((id) => sourceFrom(id, bases[id])), cad: bases.cad };
 }
-function moveScenario(value) {
-  if (Array.isArray(value)) return value.map(moveScenario);
-  if (value &amp;&amp; typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [moveScenario(k), moveScenario(v)]));
+function moveScenario(value, ctx) {
+  /* 3.2.27 · desempenho: o dia de hoje e o deslocamento em dias são calculados uma vez por chamada (antes, a cada texto do cenário inteiro) */
+  if (!ctx) { const ref0 = scenario.referencia, h0 = today(); ctx = { ref: ref0, h: h0, days: Math.round((Date.parse(h0 + "T12:00:00Z") - Date.parse(ref0 + "T12:00:00Z")) / 864e5) }; }
+  if (Array.isArray(value)) return value.map((v) => moveScenario(v, ctx));
+  if (value &amp;&amp; typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [moveScenario(k, ctx), moveScenario(v, ctx)]));
   if (typeof value !== "string") return value;
-  const ref = scenario.referencia, h = today(), days = Math.round((Date.parse(h + "T12:00:00Z") - Date.parse(ref + "T12:00:00Z")) / 864e5);
+  const ref = ctx.ref, h = ctx.h, days = ctx.days;
   if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) return new Date(Date.parse(value.slice(0, 10) + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10) + value.slice(10);
   if (/^\d{4}-\d{2}$/.test(value)) {
     const n = (+h.slice(0, 4) - +ref.slice(0, 4)) * 12 + (+h.slice(5, 7) - +ref.slice(5, 7));
@@ -61525,8 +61654,15 @@ function runtimePrelude(config) {
   };
   if (config.route) location.hash = config.route.startsWith("#") ? config.route : "#" + config.route;
   if (!config.demo) {
-    const raw = window.localStorage, prefix = "vac.app." + config.scope + ".", methods = { getItem(k) {
-      if (k === "vac.cadastros") return host.cadastro ? JSON.stringify(host.cadastro) : raw.getItem(prefix + k);
+    const cadTexto = { o: null, t: "" }, raw = window.localStorage, prefix = "vac.app." + config.scope + ".", methods = { getItem(k) {
+      if (k === "vac.cadastros") {
+        /* Desempenho: o cadastro é substituído (nunca alterado no lugar), então o texto só é refeito quando o objeto muda.
+           Antes cada leitura (milhares por tela) refazia o JSON inteiro. */
+        const c = host.cadastro;
+        if (!c) return raw.getItem(prefix + k);
+        if (cadTexto.o !== c) { cadTexto.o = c; cadTexto.t = JSON.stringify(c); }
+        return cadTexto.t;
+      }
       return raw.getItem(prefix + k);
     }, setItem(k, v) {
       const old = raw.getItem(prefix + k);
