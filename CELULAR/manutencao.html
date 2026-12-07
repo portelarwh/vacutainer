@@ -2507,6 +2507,8 @@ function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f
   modo:V(mfn),parou:!!a.parou,sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
   fotos:(a.fotos||[]).map(x=>({id:x.id,etq:x.etq,leg:x.leg||'',w:x.w||4,h:x.h||3})),arq:nomeRelatorio(a)}}
 const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF();if(c)return c}}catch(e){}return(window.jspdf&&window.jspdf.jsPDF)||null};
+/* botão que gera o PDF: mostra "Gerando…" e não deixa tocar duas vezes */
+const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar o PDF ('+((e&&e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
 const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
 async function gerarPdf(a){const J=jsPdf();if(!J)return null;const R=relModelo(a),doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528;let y=M;
  const nova=()=>{doc.addPage();y=M};
@@ -2546,7 +2548,6 @@ function vRel(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Relatório')+
  <div class="bar" style="flex-direction:column;align-items:stretch"><button class="btn wa blk" id="bShare">📤 Compartilhar PDF</button><button class="btn blk" id="bBaixar" style="min-height:46px">⬇ Baixar PDF</button></div>`}
 function ligRel(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;
  $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}));
- const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar o PDF ('+((e&&e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
  $('#bShare').onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));$('#bBaixar').onclick=e=>ocupado(e.currentTarget,()=>baixarPdf(a))}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
@@ -2619,10 +2620,12 @@ function vEnv(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Enviar')+'<ma
  <div class="card" style="display:grid;gap:10px;justify-items:center"><div id="qr" style="width:100%;max-width:420px;background:#fff;border-radius:12px;padding:6px"></div><b id="qrk" class="tn">preparando…</b>
   <div class="g3" style="width:100%"><button class="btn" id="qra">‹</button><button class="btn" id="qrp">Pausar</button><button class="btn" id="qrn">›</button></div>
   <div class="small muted" style="text-align:center">Na plataforma: <b>Equipamentos › Ordens de serviço › Importar do celular</b>. Aponte a tela para a webcam do computador.</div></div>
+ ${a.sint||a.acao||nFotos(a)?`<button class="btn blk" id="pdfEnv">📄 Enviar o PDF também?</button>${nFotos(a)?'<div class="small muted" style="text-align:center">O QR leva só os dados. As fotos vão no PDF.</div>':''}`:''}
  <button class="btn blk" id="arq">Baixar arquivo do atendimento (.mm.json)</button><button class="btn blk" id="ok">Marcar como enviado</button></main>`}
 async function ligEnv(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;clearInterval(ENV.auto);const P=pacote(a);ENV={partes:await qrPartes(P),k:0,auto:null};
  const mostra=()=>{$('#qr').innerHTML=qrSvg(ENV.partes[ENV.k]);$('#qrk').textContent=ENV.partes.length>1?`Parte ${ENV.k+1} de ${ENV.partes.length}`:'Parte única'};const passo=d=>{ENV.k=(ENV.k+d+ENV.partes.length)%ENV.partes.length;mostra()};mostra();
  if(ENV.partes.length>1)ENV.auto=setInterval(()=>{if(!$('#qr')){clearInterval(ENV.auto);return}passo(1)},1600);else $('#qrp').disabled=true;
+ const pe=$('#pdfEnv');if(pe)pe.onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));
  $('#qra').onclick=()=>passo(-1);$('#qrn').onclick=()=>passo(1);$('#qrp').onclick=()=>{if(ENV.auto){clearInterval(ENV.auto);ENV.auto=null;$('#qrp').textContent='Continuar'}else if(ENV.partes.length>1){ENV.auto=setInterval(()=>passo(1),1600);$('#qrp').textContent='Pausar'}};
  $('#arq').onclick=()=>{const b=new Blob([JSON.stringify(P,null,1)],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`atendimento-${a.ini.slice(0,10)}-${a.eq}.mm.json`;l.click();toast('Arquivo salvo')};
  $('#ok').onclick=()=>{a.enviado=true;if(!salvar()){a.enviado=false;return}toast('Marcado como enviado');ir('inicio')}}

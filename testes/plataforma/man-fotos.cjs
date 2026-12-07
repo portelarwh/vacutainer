@@ -250,6 +250,16 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     assert.equal(rs.status, 0, rs.stderr); const htmlSite = fs.readFileSync(path.join(pastaSite, 'index.html'), 'utf8'); assert.ok(!htmlSite.includes('/*JSPDF*/null/*JSPDF*/') && htmlSite.includes('/*JSPDF*/"'), 'a página publicada leva o jsPDF');
     await fluxoLinha(htmlSite, 'página publicada', false); fs.rmSync(pastaSite, { recursive: true, force: true }); ok('página publicada: o mesmo fluxo gera o PDF real');
 
+    // ---------- T6 · "Enviar o PDF também?" na tela de envio ----------
+    const t6 = await novoCel({ jspdf: true }), m6 = t6.p;
+    await m6.evaluate(async () => { const a = AT[0]; a.eq = 'EQ02'; a.mf = 'MF01'; a.tec = 'Carlos'; a.acao = 'Troca do selo'; await anexarFotos(a, [await __mk(1600, 1000, '#a33')]); salvar(); navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type }; }; location.hash = '#env/' + a.id; });
+    await m6.waitForSelector('#qr svg'); await m6.waitForSelector('#pdfEnv');
+    await m6.click('#pdfEnv'); await m6.waitForFunction(() => window.__sh); assert.equal(await m6.evaluate(() => window.__sh.t), 'application/pdf'); assert.match(await m6.evaluate(() => window.__sh.n), /^Chamado-[a-z0-9]{6}_.+_\d{4}-\d{2}-\d{2}\.pdf$/);
+    await m6.click('#ok'); await m6.waitForFunction(() => AT[0].enviado === true); ok('tela de envio: "Enviar o PDF também?" compartilha o mesmo PDF; Marcar como enviado continua igual');
+    await m6.evaluate(() => { const b = novo(); AT.push(b); salvar(); location.hash = '#env/' + b.id; }); await m6.waitForSelector('#qr svg');
+    assert.equal(await m6.locator('#pdfEnv').count(), 0, 'atendimento vazio não oferece o PDF'); ok('atendimento sem texto e sem foto não oferece o PDF');
+    await t6.ctx.close();
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); }
