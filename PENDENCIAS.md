@@ -20,7 +20,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 07/12/2026.
 
 | PR | Estado | CI | Próxima ação | Quem |
 |---|---|---|---|---|
-| #272 · Celular 1.1 e 07 Importação via celular (plataforma 3.2.39 e 3.2.40) | Rascunho | Rodando | Conferir e mesclar; depois Run workflow do App da linha | Responsável |
+| PR novo · 07 Importação via celular (plataforma 3.2.40) | Rascunho | Rodando | Conferir e mesclar; depois Run workflow do App da linha | Responsável |
 
 **Branches sem PR**
 
