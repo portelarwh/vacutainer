@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## PWA com popup de instalação (Linha no celular 0.10 · plataforma 3.2.35, 07/12/2026)
+
+- **Só na página publicada (https).** Ao abrir o app, se ele ainda não estiver instalado, aparece o popup de instalação. O arquivo `Linha.html` gerado pela plataforma não mostra.
+- **Android (Chrome, Samsung Internet):** botão **Instalar**, que usa o aviso do próprio navegador (`beforeinstallprompt`). Se o aviso ainda não chegou, o popup mostra o caminho pelo menu (⋮ › Instalar app ou Adicionar à tela inicial) e vira o botão quando o aviso chega.
+- **iPhone (Safari):** não há aviso do navegador, então o popup ensina os passos: Compartilhar › Adicionar à Tela de Início › Adicionar.
+- **Quando some:** instalado (aberto em tela cheia) não aparece; **Já instalei** some de vez; **Agora não** (ou Esc) some por **1 dia** (`PWA.DIAS` no `linha.html`).
+- Com "Abrir direto no último módulo", o menu e o popup vêm primeiro; adiado ou instalado, o módulo abre direto.
+- O app já era instalável (manifesto, ícones, service worker); o popup só avisa. Instalar exige https: no `file://` não existe instalação.
+- Teste: [testes/plataforma/app-cel-pwa.cjs](../testes/plataforma/app-cel-pwa.cjs). O aviso do navegador é simulado; o popup nativo no celular real não foi testado.
+
 ## Logo e ícone do app (Linha no celular 0.9 · plataforma 3.2.34, 07/12/2026)
 
 - A imagem **BD** (engrenagem azul com o tubo de tampa roxa), enviada pelo responsável, é o logo no cabeçalho do menu do Linha e o ícone do app.

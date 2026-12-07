@@ -13,6 +13,9 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.10 (07/12/2026, pedido do responsável): PWA com popup de instalação. Na página publicada (https), ao abrir o app e se ele ainda não estiver instalado,
+  aparece o popup: no Android/Chrome o botão Instalar usa o aviso do navegador (beforeinstallprompt); no iPhone, os passos do Safari (Compartilhar ›
+  Adicionar à Tela de Início); nos demais, onde fica Instalar app no menu. "Agora não" some por 1 dia; "Já instalei" some de vez. Instalado (tela cheia) não aparece.
   0.9 (07/12/2026, pedido do responsável): logo do app (imagem BD, CELULAR/icones) no cabeçalho do Linha e como ícone: favicon embutido aqui (data URI de
   128 px, serve também ao arquivo aberto direto) e, na página publicada, os ícones PNG do manifesto e do iPhone (scripts/celular-site.mjs).
   0.8 (07/12/2026, pedido do responsável): Transmissão entre colegas, sem internet. "Transmitir dados" mostra em QR (partes que passam sozinhas)
@@ -44,6 +47,13 @@ h1{margin:0;font-size:24px;font-weight:800}
 .aviso{padding:12px 14px;border-radius:12px;border:1px solid var(--man);color:var(--ink);background:color-mix(in srgb,var(--man) 14%,transparent);font-size:14px}
 .cab{display:flex;align-items:center;gap:14px}.cab h1,.cab .sub{overflow-wrap:anywhere}
 .logo{width:60px;height:60px;border-radius:15px;flex:none;box-shadow:0 2px 10px #0006}
+.pwa{position:fixed;inset:0;z-index:50;display:grid;align-items:end;background:#000a}
+.pwa-c{width:100%;max-width:560px;margin:0 auto;background:var(--sf);border:1px solid var(--ln);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;box-shadow:0 -10px 40px #0008}
+.pwa-c h2{margin:0;font-size:20px}.pwa-c p{margin:0;color:var(--mut);font-size:15px}
+.pwa-c ol{margin:0;padding-left:22px;font-size:15px;display:grid;gap:6px}
+.pwa-t{display:flex;align-items:center;gap:12px}.pwa-t img{width:52px;height:52px;border-radius:13px;flex:none}
+.pwa-b{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.bt.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
 .seg button{min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-weight:700;cursor:pointer}
@@ -62,7 +72,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.9',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.10',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -73,6 +83,38 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  function abrir(id){const h=M[id];if(!h)return;window.VAC_LINHA={modulo:id,trocar(){ls.set(K,'');location.replace(location.pathname+location.search)}};
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   document.open();document.write(h);document.close()}
+ /* 0.10 · PWA: popup de instalação, só na página publicada (M.meta.site, https). O navegador do Android/Chrome avisa que dá para instalar (beforeinstallprompt) e o
+    botão Instalar usa esse aviso; o iPhone não tem o aviso, então o popup ensina os passos do Safari. Instalado (tela cheia) ou "Já instalei": não aparece mais;
+    "Agora não": some por 1 dia. O popup espera o menu ficar na tela e o aviso do navegador chegar. */
+ const PWA={ev:null,t:0,DIAS:1,
+  inst(){try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true||ls.get('linha.instalado')==='1'}catch(e){return false}},
+  ios(){return/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)},
+  android(){return/android/i.test(navigator.userAgent)},
+  adiado(){return Date.now()<(+ls.get('linha.instalar.adiar')||0)},
+  pode(){return!!(M.meta&&M.meta.site)&&window.isSecureContext&&!this.inst()&&!this.adiado()&&!!(this.ev||this.ios()||this.android())},
+  agendar(){clearTimeout(this.t);this.t=setTimeout(()=>{if(document.querySelector('#vl .cab')&&this.pode())this.mostrar()},1200)},
+  adiar(){ls.set('linha.instalar.adiar',String(Date.now()+this.DIAS*864e5));this.fechar()},
+  fechar(){const o=document.getElementById('pwa');if(o)o.remove()},
+  html(){const lg=LOGO?`<img src="${LOGO}" alt="" width="52" height="52">`:'';
+   const t=`<div class="pwa-t">${lg}<h2 id="pwaT">Instalar o app Linha</h2></div>`;
+   if(this.ev)return t+`<p>Fica na tela inicial, abre em tela cheia e funciona sem internet.</p><button class="bt pri" id="pwaI">Instalar</button><div class="pwa-b"><button class="bt" id="pwaN">Agora não</button></div>`;
+   const b=`<div class="pwa-b"><button class="bt" id="pwaJ">Já instalei</button><button class="bt" id="pwaN">Agora não</button></div>`;
+   if(this.ios())return t+`<p>Para instalar no iPhone, no Safari:</p><ol><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li></ol>`+b;
+   return t+`<p>Para instalar, abra o menu do navegador (⋮) e toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>`+b},
+  ligar(){const o=document.getElementById('pwa');if(!o)return;const g=i=>document.getElementById(i);
+   if(g('pwaI'))g('pwaI').onclick=()=>this.instalar();if(g('pwaN'))g('pwaN').onclick=()=>this.adiar();if(g('pwaJ'))g('pwaJ').onclick=()=>{ls.set('linha.instalado','1');this.fechar()};
+   const f=g('pwaI')||g('pwaN');if(f)f.focus()},
+  mostrar(){if(document.getElementById('pwa'))return;const o=document.createElement('div');o.id='pwa';o.className='pwa';
+   o.innerHTML=`<div class="pwa-c" role="dialog" aria-modal="true" aria-labelledby="pwaT"></div>`;o.addEventListener('keydown',e=>{if(e.key==='Escape')this.adiar()});
+   document.body.appendChild(o);this.render()},
+  render(){const c=document.querySelector('#pwa .pwa-c');if(!c)return;c.innerHTML=this.html();this.ligar()},
+  async instalar(){const e=this.ev;if(!e)return;this.ev=null;try{await e.prompt();const r=await e.userChoice;if(r&&r.outcome==='accepted'){ls.set('linha.instalado','1');this.fechar();return}}catch(x){}this.adiar()}
+ };
+ window.VAC_LINHA_PWA=PWA;
+ if(M.meta&&M.meta.site){
+  try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)ls.set('linha.instalado','1')}catch(e){}
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA.ev=e;if(document.getElementById('pwa'))PWA.render();else PWA.agendar()});
+  addEventListener('appinstalled',()=>{ls.set('linha.instalado','1');PWA.ev=null;PWA.fechar()})}
  /* 0.2 · APP-CEL fase 3: receber o cadastro da plataforma (Administração › Apps de celular › Enviar cadastro ao celular). Mesmo formato
     do envio do celular para a plataforma: partes "MT1:id:k/n:" com 'Z' (deflate-raw em base64) ou 'J' (JSON em base64). */
  const QR={
@@ -247,7 +289,7 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
  const semCadDe=m=>!!(M.meta&&M.meta.site)&&!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&&semCadDe('op'))||(!!M.man&&semCadDe('man'));
- function menu(){pararTx();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
+ function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></div></header>
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
@@ -262,7 +304,8 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
   const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
  const ult=ls.get(K);
- if(ult&&M[ult]&&ls.get(K+'.lembrar')&&!semCadDe(ult))abrir(ult);else menu();
+ /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
+ if(ult&&M[ult]&&ls.get(K+'.lembrar')&&!semCadDe(ult)&&!PWA.pode())abrir(ult);else menu();
 })();
 </script>
 </body>

@@ -24,6 +24,7 @@ const png = f => { const b = fs.readFileSync(f); assert.equal(b.slice(1, 4).toSt
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [];
     const cel = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 360, height: 780 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+    await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message));
     await m.goto(base); const logo = m.locator('img.logo'); await logo.waitFor();

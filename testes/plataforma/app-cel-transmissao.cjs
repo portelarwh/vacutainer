@@ -17,6 +17,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     const iso = n => { const d = new Date(hoje); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     const celular = async (nome, semente) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', acceptDownloads: true });
+      await ctx.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (s && !localStorage.getItem('tx.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('tx.semente', '1'); } }, semente || null);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push(nome + ': ' + e.message)); p.on('dialog', d => d.accept());
