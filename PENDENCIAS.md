@@ -20,7 +20,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 07/12/2026.
 
 | PR | Estado | CI | Próxima ação | Quem |
 |---|---|---|---|---|
-| Nenhum | | | | |
+| #272 · Celular 1.1 (plataforma 3.2.39): hora com Enter, parada por categoria, meta de OEE e WhatsApp | Rascunho | Rodando | Conferir e mesclar; depois Run workflow do App da linha | Responsável |
 
 **Branches sem PR**
 
