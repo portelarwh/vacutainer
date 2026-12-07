@@ -28,6 +28,7 @@ if (!/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(op) || !/const CFG_EMB=\/\*
 let h = texto('celular/linha');
 h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, meta: { linha: 'Linha no celular', site: true, versao } }) + '/*MODS*/', 'linha');
 h = troca(h, '/*JSQR*/null/*JSQR*/', '/*JSQR*/' + seg(texto('biblioteca/jsqr')) + '/*JSQR*/', 'linha');
+h = troca(h, '/*JSPDF*/null/*JSPDF*/', '/*JSPDF*/' + seg(texto('biblioteca/jspdf')) + '/*JSPDF*/', 'linha');   // relatório em PDF da Manutenção
 h = troca(h, '<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="apple-mobile-web-app-capable" content="yes">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icone-apple-180.png">', 'linha');
 h = troca(h, '</body>', `<script>/* página publicada: instala e funciona sem internet (sw.js); versão ${versao} */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)))navigator.serviceWorker.register('sw.js').catch(()=>{});

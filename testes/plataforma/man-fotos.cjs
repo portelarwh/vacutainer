@@ -7,7 +7,7 @@
 //  T4. relatório PDF: modelo, nome do arquivo, PARCIAL, PDF real, compartilhar/baixar, sem jsPDF;
 //  T5. o Linha (gerado e publicado) entrega o jsPDF ao módulo;
 //  T6. "Enviar o PDF também?" na tela de envio.
-const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { spawnSync } = require('child_process');
 const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
 const ok = m => console.log('ok ' + m);
 const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');   // o mesmo jsPDF que o Linha entrega ao módulo
@@ -211,6 +211,44 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await m5.click('#bBaixar'); await m5.waitForFunction(() => window.__pr === 1); assert.match(await m5.locator('#print').textContent(), /Relatório de atendimento[\s\S]*Troca do selo/);
     await m5.click('#bShare'); await m5.waitForFunction(() => window.__pr === 2); ok('sem jsPDF (app avulso): Baixar e Compartilhar abrem o diálogo de impressão, sem erro');
     await t5.ctx.close();
+
+    // ---------- T5 · o Linha entrega o jsPDF ao módulo ----------
+    assert.ok(fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html'), 'utf8').includes('/*JSPDF*/null/*JSPDF*/'), 'o modelo do Linha no repositório tem o marcador do jsPDF');
+    // abre um Linha.html no celular, entra na Manutenção, anexa uma foto e baixa o relatório em PDF
+    const fluxoLinha = async (htmlLinha, nome, comCadastro = true) => {
+      const s2 = http.createServer((q, r) => { if (q.url.split('?')[0] === '/' || /^\/Linha/.test(q.url)) { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(htmlLinha); } else { r.statusCode = 404; r.end(); } });
+      await new Promise(r => s2.listen(0, '127.0.0.1', r));
+      const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', acceptDownloads: true, serviceWorkers: 'block' });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); }); await ctx.addInitScript(MK);
+      if (!comCadastro) await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'M1', n: 'Máquina 1' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });   // a página publicada não traz cadastro: ele chega por QR ou arquivo
+      const pg = await ctx.newPage(); pg.on('pageerror', e => erros.push(nome + ': ' + e.message)); pg.on('dialog', d => d.accept());
+      await pg.goto('http://127.0.0.1:' + s2.address().port + '/'); await pg.click('[data-m="man"]'); await pg.locator('#novo').waitFor(); await pg.click('#novo'); await pg.waitForSelector('#eq');
+      await pg.evaluate(async () => { await anexarFotos(AT[0], [await __mk(1600, 1000, '#a33')]); AT[0].acao = 'Troca do selo'; salvar(); location.hash = '#rel/' + AT[0].id; }); await pg.waitForSelector('#bBaixar');
+      assert.equal(await pg.evaluate(() => typeof window.jspdf), 'undefined', 'o jsPDF só carrega no primeiro relatório');
+      const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bBaixar')]); const buf = fs.readFileSync(await dl.path());
+      assert.ok(dl.suggestedFilename().endsWith('.pdf')); assert.equal(buf.subarray(0, 5).toString('latin1'), '%PDF-'); assert.ok(buf.length > 1000);
+      assert.equal(await pg.evaluate(() => typeof window.jspdf), 'object', 'jsPDF carregado depois do primeiro relatório');
+      await ctx.close(); s2.close(); return buf.length;
+    };
+    // Linha.html gerado pela Administração (Apps de celular)
+    let linhaGerado = '';
+    {
+      const srvP = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'))); });
+      await new Promise(r => srvP.listen(0, '127.0.0.1', r));
+      const ctxP = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }), pgP = await ctxP.newPage(); pgP.on('pageerror', e => erros.push('plataforma: ' + e.message));
+      await pgP.clock.setFixedTime(new Date('2026-12-07T10:00:00')); await pgP.goto('http://127.0.0.1:' + srvP.address().port + '/?demo=1#/portal');
+      const fa = await (await pgP.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+      await fa.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 60000 });
+      await fa.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await fa.waitForSelector('#linhaGerar');
+      const [dlL] = await Promise.all([pgP.waitForEvent('download'), fa.click('#linhaGerar')]); linhaGerado = fs.readFileSync(await dlL.path(), 'utf8'); await ctxP.close(); srvP.close();
+    }
+    assert.ok(!linhaGerado.includes('/*JSPDF*/null/*JSPDF*/') && linhaGerado.includes('/*JSPDF*/"'), 'o Linha gerado leva o jsPDF');
+    ok('Linha.html gerado pela Administração leva o jsPDF (' + Math.round(linhaGerado.length / 1024) + ' KB no arquivo)');
+    let tam = await fluxoLinha(linhaGerado, 'linha gerado'); ok(`no Linha gerado: Manutenção › Relatório › Baixar PDF entrega um PDF real (${(tam / 1024).toFixed(0)} KB); o jsPDF só carrega no primeiro relatório`);
+    // página publicada (GitHub Pages): só o código, mas o jsPDF vai junto
+    const pastaSite = fs.mkdtempSync(path.join(os.tmpdir(), 'linha-site-')); const rs = spawnSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), pastaSite], { encoding: 'utf8' });
+    assert.equal(rs.status, 0, rs.stderr); const htmlSite = fs.readFileSync(path.join(pastaSite, 'index.html'), 'utf8'); assert.ok(!htmlSite.includes('/*JSPDF*/null/*JSPDF*/') && htmlSite.includes('/*JSPDF*/"'), 'a página publicada leva o jsPDF');
+    await fluxoLinha(htmlSite, 'página publicada', false); fs.rmSync(pastaSite, { recursive: true, force: true }); ok('página publicada: o mesmo fluxo gera o PDF real');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
