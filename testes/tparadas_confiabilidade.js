@@ -118,7 +118,7 @@ const { chromium } = require('playwright');
     assert.deepEqual(resultados.cobertura, [1010,1,2,false]);
     assert.equal(resultados.tempoTodos, 980);
     assert.deepEqual(resultados.historico, [510,'estimado',false]);
-    assert.deepEqual(resultados.indicadores, [3,1,90,70,20]);
+    assert.deepEqual(resultados.indicadores, [3,3,30,70,20]);   // 3.2.32 (P-02, definição do responsável): cada ocorrência é uma falha; 3 ocorrências em 90 min = 3 quebras, MTTR 30 min. Espera e reparo seguem por apontamento técnico
     assert.deepEqual(resultados.rec, [3,90,'2026-10-05','3 · 90 min']);
     assert.equal(resultados.exata, 'exata');
     assert.equal(resultados.agrupada, true);

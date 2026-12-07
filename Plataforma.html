@@ -4756,7 +4756,8 @@ const perPct=v=>v==null||!isFinite(v)?'–':fmtN(100*v,1)+'%';
 /* NEWS-01 · a conta do OEE do período (já existia no kpisPer; agora uma só, usada também pela Newsletter): soma o que a Produção publicou, sem média simples de taxas */
 function oeePer(ex,a,b){const L=((ex&amp;&amp;ex.porDia)||[]).filter(r=>r.dia>=a&amp;&amp;r.dia<=b&amp;&amp;!r.semLancamento);if(!L.length)return null;
  const s=k=>L.reduce((t,r)=>t+(+r[k]||0),0),cap=s('cap'),boa=s('boa'),metaOp=s('metaOp'),scrap=s('scrap');
- const oee=cap>0?boa/cap:(boa>0?L.reduce((t,r)=>t+(+r.oee||0)*(+r.boa||0),0)/boa:null),meta=cap>0&amp;&amp;s('metaDec')>0?s('metaDec')/cap:(boa>0?L.reduce((t,r)=>t+(+r.oeeMeta||0)*(+r.boa||0),0)/boa:null);
+ /* 3.2.32 · O-05 (decisão do responsável, 07/12/2026): sem capacidade publicada não há OEE do período (antes: média ponderada pela produção boa, que não é OEE); fica ausente ("–") */
+ const oee=cap>0?boa/cap:null,meta=cap>0&amp;&amp;s('metaDec')>0?s('metaDec')/cap:null;
  return{L,cap,boa,metaOp,scrap,oee,meta,dias:L.length}}
 function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
  const serieDias=(L,val)=>{const m=new Map();L.forEach(r=>m.set(r.dia,(m.get(r.dia)||0)+(+val(r)||0)));const ds=[...m.keys()].sort();return ds.length>1&amp;&amp;ds.length<=62?ds.map(d=>({label:d.slice(8,10)+'/'+d.slice(5,7),value:m.get(d),key:d})):[]};
@@ -4769,10 +4770,12 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
    serie:serieDias(L,r=>r.boa),serieTit:'Produção boa por dia (tubos)',nota:cob&amp;&amp;a<cob?'a Produção publica os últimos 120 dias':''}}
  if(id==='paradas'&amp;&amp;Array.isArray(ex.eventos)){const L=ex.eventos.filter(e=>dentro(e.dia)&amp;&amp;(Per.sel!=='turno'||String(e.turno||'')===String(Per.turno||''))),c=ex.eventosCobertura||{};
   const min=L.reduce((t,e)=>t+(+e.minutos||0),0),oc=L.reduce((t,e)=>t+(+e.ocorrencias||1),0),q=L.filter(e=>e.classe==='quebra'),mq=q.reduce((t,e)=>t+(+e.minutos||0),0);
+  /* 3.2.32 · AUSENCIA (auditoria dos motores): período inteiro fora da cobertura publicada pelo Paradas não tem número (antes mostrava "0 min" e "sem quebras" em verde) */
+  if(c.de&amp;&amp;(b<c.de||(c.ate&amp;&amp;a>c.ate)))return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','',''] ],serie:[],nota:'o Paradas publica os eventos de '+fmtD(c.de)+(c.ate?' a '+fmtD(c.ate):'')};
   return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)',''],['Quebras',fmtN(q.length),q.length?'MTTR '+fmtN(mq/q.length)+' min':'sem quebras',q.length?'bad':'good']],serie:serieDias(L,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:c.de&amp;&amp;a<c.de?'o Paradas publica os eventos desde '+fmtD(c.de):''}}
  if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){const L=ex.porDiaGel.filter(r=>dentro(r.dia)),s=k=>L.reduce((t,r)=>t+(+r[k]||0),0),teo=s('teoKg'),bx=s('baixadoKg'),tub=s('tubos');
   const ag=(x.kpis||[]).slice(0,1).map(k=>[k[0]+' (agora)',k[1],k[2],k[3]]);
-  return{kpis:[['Gel baixado',fmtN(bx,0)+' kg',L.length+' dia(s) registrado(s)',''],['Baixado × teórico',teo>0&amp;&amp;bx>0?(bx/teo-1>=0?'+':'')+fmtN(100*(bx/teo-1),1)+'%':'–',teo>0?'teórico '+fmtN(teo,0)+' kg':'',teo>0&amp;&amp;bx>0?(bx<=teo?'good':'bad'):''],['Tubos bons',fmtN(tub),'','']].concat(ag),serie:serieDias(L,r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'}}
+  return{kpis:[['Gel baixado',L.length?fmtN(bx,0)+' kg':'–',L.length?L.length+' dia(s) registrado(s)':'sem dia registrado no período',''],['Baixado × teórico',teo>0&amp;&amp;bx>0?(bx/teo-1>=0?'+':'')+fmtN(100*(bx/teo-1),1)+'%':'–',teo>0?'teórico '+fmtN(teo,0)+' kg':'',teo>0&amp;&amp;bx>0?(bx<=teo?'good':'bad'):''],['Tubos bons',L.length?fmtN(tub):'–','','']].concat(ag),serie:serieDias(L,r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'}}
  if(id==='perdas'&amp;&amp;Array.isArray(ex.porMes)){const ms=new Set();for(let d=a.slice(0,7);d<=b.slice(0,7);d=addDays(d+'-01',32).slice(0,7))ms.add(d);const L=ex.porMes.filter(m=>ms.has(m.per)),sc=L.filter(m=>m.semCambio).map(m=>m.per.split('-').reverse().join('/')),s0=k=>L.reduce((t,m)=>t+(+m[k]||0),0),s=k=>sc.length?null:s0(k),mu=L.some(m=>m.muv!=null||m.semCambio),kv=mu?'muv':'liquido';   /* 1.9.109 · A05: competência sem cotação do dólar não é somada (sem soma de moedas) */   /* 1.9.26 · MUV oficial (Waste 1.10.0) */
   return{kpis:[[mu?'MUV':'Desvio líquido',L.length?fmtR(s(kv)):'–','competência '+[...ms].map(m=>m.split('-').reverse().join('/')).join(', '),L.length&amp;&amp;!sc.length?(s(kv)<=0?'good':'bad'):''],[mu?'Desfavorável':'Perdas',L.length?fmtR(s(mu?'muvDesfavoravel':'perda')):'–','',''],[mu?'Favorável':'Ganhos',L.length?fmtR(s(mu?'muvFavoravel':'ganho')):'–','','']],serie:[],nota:'por competência: a KKBC é mensal'+(L.some(m=>!m.fechado)?' · competência em aberto':'')+(sc.length?' · sem cotação do dólar em '+sc.join(', ')+': cadastre em Câmbio (USD)':'')}}
  return null}
@@ -5555,6 +5558,20 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.32',d:'2026-12-07',itens:[
+  ['correcao','Waste: a importação só aceita BRL. Arquivo em dólar ou outra moeda é bloqueado com aviso; arquivo sem a coluna Moeda (ou com moeda em branco) é inválido.'],
+  ['novo','Waste: ordens já gravadas em dólar aparecem como "a reimportar em BRL" (aviso no topo e lista na aba Importar). Importar a KKBC_ORD em BRL substitui a ordem, sem duplicar, e ela sai da lista.'],
+  ['correcao','Waste: reimportar parte de uma ordem pede confirmação antes de trocar as linhas; BRL e USD da mesma ordem não são mais tratados como duplicata.'],
+  ['correcao','Waste: o líquido do relatório e da tabela por tipo de ordem passa a bater com o painel (relatório = painel).'],
+  ['correcao','Produção: o total do dia lançado por dia entra no Plano do mês, no Gel e nas exportações; em branco é ausência, não zero. Com mais de uma ordem aberta fica em "a atribuir".'],
+  ['correcao','Produção: estorno (102) do MB51 com quantidade positiva e sem débito/crédito vira pendência de conferência, em vez de adivinhar o sinal.'],
+  ['correcao','Paradas: a disponibilidade usa a união dos intervalos; eventos sobrepostos no mesmo equipamento não contam o tempo em dobro.'],
+  ['correcao','Paradas: cada ocorrência é uma falha; MTTR e MTBF dividem pelo número de ocorrências, não pelo de linhas.'],
+  ['correcao','Produção: o mesmo minuto não conta em duas categorias de parada (descontada, disponibilidade, performance); vale a primeira, nessa ordem.'],
+  ['correcao','Gel: ordem com vários lotes soma os tubos de todos os lotes.'],
+  ['correcao','Gel: LP sem preço e sem valor do SAP fica sem valor ("–"), não zero; perdas de 99% ou mais não geram gel teórico e avisam.'],
+  ['correcao','Administração: OEE do período sem capacidade publicada pela Produção aparece "–" (antes uma média ponderada).'],
+  ['correcao','Portal e Excel: período fora da cobertura do Paradas ou sem dia de Gel mostra "–" (antes zero); scrap não informado fica vazio nas abas de Scrap.']]},
  {v:'3.2.31',d:'2026-12-07',itens:[
   ['novo','App da linha no celular: "Enviar fotos dos QR" lê todas as fotos do cadastro (ou do dia) de uma vez, em qualquer ordem, sem depender da câmera ao vivo.'],
   ['melhoria','Se a câmera ao vivo falhar, o app diz o motivo (página sem https, câmera bloqueada, sem câmera ou em uso).']]},
@@ -9649,15 +9666,21 @@ const Engine = (() => {
     let foraDoModo = 0;
     /* A03 (auditoria 26/11/2026, autorizado pelo responsável): paradas simultâneas contam UMA vez. Em cada categoria (descontada, D, P, informativa) o tempo
        parado da linha é a união dos intervalos; o trecho que já foi contado por uma parada anterior (na ordem do dia) não soma de novo. */
-    const uniParadas = { deduct: [], a: [], p: [], info: [] };
+    /* 3.2.32 · UNIAO-CATEGORIAS (auditoria dos motores O-03, autorizado pelo responsável em 07/12/2026): o mesmo minuto não conta em duas categorias.
+       Descontada, Disponibilidade (A) e Performance (P) dividem UMA união, com prioridade descontada > A > P (dentro da categoria, a ordem do dia): o trecho
+       já contado por uma categoria mais forte não soma de novo na seguinte. A informativa não entra no OEE e fica numa união própria, sem tirar tempo das outras. */
+    const uniParadas = { deduct: [], a: [], p: [], info: [] }, uniDe = b => b === 'info' ? uniParadas.info : uniParadas.deduct;
+    const PRIO_CAT = { deduct: 0, a: 1, p: 2, info: 3 };
     const subtraiUniao = (s0, e0, L) => { let out = [[s0, e0]]; for (const [x0, y0] of L) { const nx = []; for (const [x, y] of out) { if (y0 <= x || x0 >= y) nx.push([x, y]); else { if (x0 > x) nx.push([x, x0]); if (y0 < y) nx.push([y0, y]); } } out = nx; } return out; };
-    for (const ev of (day.events || []).filter(e => !e.deleted)) {
+    const evsDia = (day.events || []).filter(e => !e.deleted);
+    const evsOrd = evsDia.map((e, i) => ({ e, i, k: PRIO_CAT[bucketOf(impactOf(e, db))] })).sort((x, y) => x.k - y.k || x.i - y.i).map(x => x.e);
+    for (const ev of evsOrd) {
       if ((modoDia &amp;&amp; ev.abono &amp;&amp; !ev.dayLevel) || (!modoDia &amp;&amp; ev.nivel === 'dia')) { foraDoModo++; continue; }   /* guardado, não conta neste modo */
       const imp = impactOf(ev, db), b = bucketOf(imp);
       const er = { ev, imp, bucket: b, minutes: eventMinutes(ev), splits: [], shiftIds: new Set() };
       if (ev.start != null &amp;&amp; ev.end != null) {
         let segs = [[ev.start, ev.end]], trimmed = 0;
-        if (ev.end > ev.start &amp;&amp; uniParadas[b]) { segs = subtraiUniao(ev.start, ev.end, uniParadas[b]); trimmed = (ev.end - ev.start) - segs.reduce((a, g) => a + (g[1] - g[0]), 0); uniParadas[b].push([ev.start, ev.end]); }
+        if (ev.end > ev.start &amp;&amp; uniDe(b)) { segs = subtraiUniao(ev.start, ev.end, uniDe(b)); trimmed = (ev.end - ev.start) - segs.reduce((a, g) => a + (g[1] - g[0]), 0); uniDe(b).push([ev.start, ev.end]); }
         if (trimmed > 0.01) { er.simultanea = trimmed; M('alerta', `A parada ${U.range(ev.start, ev.end)} coincide com outra já contada: ${U.fmt(trimmed)} min não somam de novo.`, { ev: ev.id }); }
         for (const [sg0, sg1] of segs) for (const f of flat) { const o = overlap(sg0, sg1, f.iv.start, f.iv.end); if (o > 0) { f[b] += o; f.evIds.push(ev.id); er.splits.push({ ivId: f.iv.id, min: o }); er.shiftIds.add(f.ps.id);
           /* TUR-07: minutos com horário no intervalo e os que caem depois de 00:00 (a divisão segue o horário real, não a proporção) */
@@ -9677,6 +9700,7 @@ const Engine = (() => {
       else M('erro', 'Há uma parada sem horário e sem intervalo associado.', { ev: ev.id });
       evRes[ev.id] = er;
     }
+    for (const ev of evsDia) if (evRes[ev.id]) { const v = evRes[ev.id]; delete evRes[ev.id]; evRes[ev.id] = v; }   /* devolve a ordem original do dia (a prioridade só vale para a união) */
     // turno sem produção NÃO programado: o tempo livre de cada intervalo vira parada do código escolhido (entra no OEE e no Pareto)
     for (const ps of shifts) if (npOff(ps)) {
       const code = byId(db.downtimeCodes, ps.offCodeId) || db.downtimeCodes.find(c => c.code === 'OUT') || {};
@@ -10044,6 +10068,8 @@ const Engine = (() => {
     }
     return o;
   }
+  /* 3.2.32 · quantidade boa do dia lançado por dia (lancDia.good); nulo/em branco = ausência, não zero */
+  function diaQtd(d) { const g = d &amp;&amp; d.lancDia ? d.lancDia.good : null; return g != null &amp;&amp; g !== '' &amp;&amp; isFinite(+g) ? +g : 0; }
   function monthPlanResult(db, plan, asOf) {
     const cal = planCalendar(plan, db), vs = plan.versions || [];
     const P0 = planTotals(db, vs.length ? vs[0].items : []), PL = planTotals(db, vs.length ? vs[vs.length - 1].items : []);
@@ -10054,8 +10080,11 @@ const Engine = (() => {
     for (const d of db.productionDays) {
       if (d.deleted || d.demo || d.lineId !== plan.lineId || d.date < cal.first || d.date > cal.last || isOffDay(db, d)) continue;
       const res = computeDay(db, d); let g = 0;
-      for (const f of res.flat) { const q = f.good || 0; if (!q) continue; g += q; add(realCat, f.cat || '_none', q); add(realFam, (byId(db.catalogs, f.cat) || {}).familyId || '_none', q); }
-      for (const sr of res.shifts) if (!sr.off &amp;&amp; sr.ps.summary &amp;&amp; !res.flat.some(f => f.ps === sr.ps)) for (const sg of sr.ps.summary.segments || []) { const q = sg.good || 0; if (!q) continue; g += q; if (sg.catalogId) add(realCat, sg.catalogId, q); add(realFam, sg.familyId || (byId(db.catalogs, sg.catalogId) || {}).familyId || '_none', q); }
+      /* 3.2.32 · MODO-DIA (auditoria dos motores): dia lançado por dia não tem produção por hora nem por turno; o total do dia (lancDia.good) entra no realizado
+         do mês pelo catálogo do dia (vínculo único), como o total do dia nos consolidados. Sem catálogo do dia, entra como "sem catálogo" (família "_none"). */
+      if (res.modoDia) { const q = diaQtd(d); if (q > 0) { g += q; const cid = (d.lancDia || {}).catalogId || null; add(realCat, cid || '_none', q); add(realFam, (byId(db.catalogs, cid) || {}).familyId || '_none', q); } }
+      else for (const f of res.flat) { const q = f.good || 0; if (!q) continue; g += q; add(realCat, f.cat || '_none', q); add(realFam, (byId(db.catalogs, f.cat) || {}).familyId || '_none', q); }
+      if (!res.modoDia) for (const sr of res.shifts) if (!sr.off &amp;&amp; sr.ps.summary &amp;&amp; !res.flat.some(f => f.ps === sr.ps)) for (const sg of sr.ps.summary.segments || []) { const q = sg.good || 0; if (!q) continue; g += q; if (sg.catalogId) add(realCat, sg.catalogId, q); add(realFam, sg.familyId || (byId(db.catalogs, sg.catalogId) || {}).familyId || '_none', q); }
       { const ft = res.foraTurno; if (ft) for (const it of (ft.recebe || [])) { if ((ft.semAlvo || []).includes(it)) continue; for (const [code, q] of Object.entries(it.porCat || {})) { if (!q) continue; const c = (db.catalogs || []).find(x => !x.deleted &amp;&amp; String(x.code) === String(code)); g += q; add(realCat, c ? c.id : '_none', q); add(realFam, (c || {}).familyId || '_none', q); } } }   /* 2.4.42: produção fora de turno no realizado do plano */
       perDay[d.date] = (perDay[d.date] || 0) + g; real += g;
       if (d.shifts.length &amp;&amp; d.shifts.every(p => p.off &amp;&amp; p.offType !== 'np')) offDay[d.date] = d.shifts.map(p => p.offReason).filter(Boolean).join(' · ') || 'sem produção';
@@ -10129,6 +10158,8 @@ const Engine = (() => {
     for (const d of db.productionDays) {
       if (d.deleted || d.demo || d.lineId !== plan.lineId || d.date < first || d.date > last || isOffDay(db, d)) continue;
       const res = computeDay(db, d);
+      /* 3.2.32 · MODO-DIA: o total do dia vai para as ordens do catálogo do dia só quando há uma única ordem possível (vínculo inequívoco); com mais de uma, fica "a atribuir" */
+      if (res.modoDia) { const q = diaQtd(d), cid = (d.lancDia || {}).catalogId || null; if (q > 0) chunks.push({ cat: cid, fam: famOf(cid), good: q, s: at(d.date, 0), e: at(d.date, 1439), date: d.date, diaLevel: true }); continue; }
       for (const f of res.flat) if (f.good > 0 &amp;&amp; f.cat) chunks.push({ cat: f.cat, fam: famOf(f.cat), good: f.good, s: at(d.date, f.iv.start), e: at(d.date, f.iv.end), date: d.date });
       for (const sr of res.shifts) if (!sr.off &amp;&amp; sr.ps.summary &amp;&amp; !res.flat.some(f => f.ps === sr.ps)) for (const sg of sr.ps.summary.segments || []) if (sg.good > 0) chunks.push({ cat: sg.catalogId || null, fam: sg.familyId || famOf(sg.catalogId), good: sg.good, s: at(d.date, toMin(sr.ps.snap.start)), e: at(d.date, toMin(sr.ps.snap.end)), date: d.date, shiftLevel: true });
       { const ft = res.foraTurno; if (ft) for (const it of (ft.recebe || [])) { if ((ft.semAlvo || []).includes(it)) continue; for (const [code, q] of Object.entries(it.porCat || {})) { const c = (db.catalogs || []).find(x => !x.deleted &amp;&amp; String(x.code) === String(code)); if (q > 0 &amp;&amp; c) chunks.push({ cat: c.id, fam: famOf(c.id), good: q, s: at(it.data, it.t0), e: at(it.data, it.t1 + 1), date: d.date }); } } }   /* 2.4.42: fora de turno nas ordens */
@@ -10137,10 +10168,12 @@ const Engine = (() => {
     const orders = (plan.orders || []).filter(o => o.catalogId).slice().sort((a, b) => String(a.start || '9').localeCompare(String(b.start || '9')) || String(a.order).localeCompare(String(b.order)));
     const P = new Map(orders.map(o => [o.id, { target: o.qtyReal != null ? o.qtyReal : (o.qty || 0), produced: 0, firstAt: null, lastAt: null, doneAt: null, shiftLevel: false }]));
     const viaLote = typeof OrdLote !== 'undefined' ? OrdLote.aplicar(db, plan, orders, P, chunks) : new Set(), ordersH = orders.filter(o => !viaLote.has(o.id));   /* 2.4.43 */
-    const unplanned = {};
+    const unplanned = {}, aAtribuir = {};
+    const abertas = c => ordersH.filter(x => (c.cat ? x.catalogId === c.cat : famOf(x.catalogId) === c.fam) &amp;&amp; P.get(x.id).produced < P.get(x.id).target);
     for (const c of chunks) {
       let q = c.good;
       while (q > 0) {
+        if (c.diaLevel &amp;&amp; abertas(c).length > 1) { const k = c.cat || 'fam:' + c.fam; aAtribuir[k] = (aAtribuir[k] || 0) + q; break; }   /* mais de uma ordem possível para o catálogo do dia: não se escolhe uma */
         const o = pickOrder(ordersH, P, c, famOf);
         if (!o) { const k = c.cat || 'fam:' + c.fam; unplanned[k] = (unplanned[k] || 0) + q; break; }
         const p = P.get(o.id), take = Math.min(q, p.target - p.produced);
@@ -10149,9 +10182,9 @@ const Engine = (() => {
         q -= take;
       }
     }
-    return { byOrder: P, unplanned, chunks: chunks.length };
+    return { byOrder: P, unplanned, aAtribuir, chunks: chunks.length };
   }
-  return { intervalsFor, checkTemplate, shiftVersionAt, activeShiftsAt, splitShift, shiftMinutes, shiftBreakMinutes, resolveTarget, boardValue, targetOverlaps, versionOverlaps, catalogValid, sem, impactOf, bucketOf, eventMinutes, emptyAgg, addAgg, finalize, cascade, computeDay, computeDayRaw, buildDay, standardDayMeta, daysIn, aggregate, periodResult, eventsIn, bumpConfig, byId, planFor, planCalendar, planTotals, monthPlanResult, orderProgress, dayMark, isOffDay, dayEntries };
+  return { intervalsFor, checkTemplate, shiftVersionAt, activeShiftsAt, splitShift, shiftMinutes, shiftBreakMinutes, resolveTarget, boardValue, targetOverlaps, versionOverlaps, catalogValid, sem, impactOf, bucketOf, eventMinutes, emptyAgg, addAgg, finalize, cascade, computeDay, computeDayRaw, buildDay, standardDayMeta, daysIn, aggregate, periodResult, eventsIn, bumpConfig, byId, planFor, planCalendar, planTotals, monthPlanResult, orderProgress, diaQtd, dayMark, isOffDay, dayEntries };
 })();
 
 
@@ -12886,7 +12919,7 @@ const Exports = (() => {
     const per = (from, to) => Engine.periodResult(db, days.filter(d => d.date >= from &amp;&amp; d.date <= to));
     /* 2.6.51 · A03 (auditoria 28/11/2026): o mesmo critério do porDia (C01/P2) vale para o mês, o turno e o catálogo: sem nenhum intervalo
        lançado, o recorte é ausência e fica fora (contrato 1; docs/FUNCIONALIDADES.md: quem consolida ignora o dia) */
-    const semLancDe = res => !res.modoDia &amp;&amp; res.flat.length > 0 &amp;&amp; res.flat.every(f => f.good == null) &amp;&amp; !(res.r.good > 0);
+    const semLancDe = res => res.modoDia ? !!(res.agg &amp;&amp; res.agg.goodMissing > 0) : res.flat.length > 0 &amp;&amp; res.flat.every(f => f.good == null) &amp;&amp; !(res.r.good > 0);   /* 3.2.32 · MODO-DIA: quantidade do dia em branco é ausência (fora do mês e do dia), não OEE 0% */
     // 13 meses (o atual e os 12 anteriores)
     const porMes = [];
     for (let k = 12; k >= 0; k--) {
@@ -12919,6 +12952,7 @@ const Exports = (() => {
         // por catálogo (intervalos do hora a hora)
         const byCat = {};
         for (const f of res.flat) { if (!f.cat) continue; const c = (db.catalogs || []).find(x => x.id === f.cat); const k = (c ? c.code : f.cat) + '|' + (f.ps.snap.code || f.ps.snap.name); const o = byCat[k] || (byCat[k] = { dia: d.date, turno: f.ps.snap.code || f.ps.snap.name, catalogo: c ? c.code : null, boa: 0, cap: 0, meta: 0, min: 0 }); if (f.good != null) o.lanc = true; o.boa += f.good || 0; o.cap += f.capDec || 0; o.meta += f.metaOp || 0; o.min += f.min; }
+        if (res.modoDia) { const q = Engine.diaQtd(d), c = (db.catalogs || []).find(x => x.id === (d.lancDia || {}).catalogId); if (q > 0 &amp;&amp; c) porDiaCatalogo.push({ dia: d.date, turno: null, catalogo: c.code, boa: n0(q), metaOp: n0(r.metaOp), oee: r4(r.oee), minutos: n0(r.netMin), lancadoPorDia: true }); }   /* 3.2.32 · MODO-DIA: o Gel lê o total do dia pelo catálogo do dia (sem turno) */
         for (const o of Object.values(byCat)) if (o.lanc || o.boa > 0) porDiaCatalogo.push({ dia: o.dia, turno: o.turno, catalogo: o.catalogo, boa: n0(o.boa), metaOp: n0(o.meta), oee: r4(o.cap ? o.boa / o.cap : null), minutos: n0(o.min) });
         for (const sr of res.shifts.filter(x => !x.porDia)) {   /* LANC-03 · dia lançado por dia: fora do porDiaTurno (ausência, não zero) */
           /* 2.6.51 · A03 (revisão do PR 206): turno sem nenhum intervalo lançado continua publicado (gel, hora extra e "sem produção" do
@@ -15304,9 +15338,9 @@ const Exporter = {
       for (const sr of res.shifts) {
         const s = sr.r, cats = sr.ps.summary ? sr.ps.summary.segments.map(x => x.catalogId ? catName(x.catalogId) : famCode(x.familyId)).join('+') : [...new Set(res.flat.filter(f => f.ps === sr.ps).map(f => catName(f.cat)))].join('+');
         T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, sr.ps.status, cats, s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, r4(s.scrap), r4(s.processed), r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), r4(s.Q), s.aMin + s.pMin, sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
-        if (day.scrapMode !== 'day') T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sr.ps.summary ? r4(s.scrap) : sr.ps.scrap, s.good, r4(s.processed), r4(s.scrapPct), r4(s.Q)]);
+        if (day.scrapMode !== 'day') { const sc = sr.ps.summary || sr.agg.scrapKnown ? r4(s.scrap) : null; T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, s.good, r4(s.processed), sc == null ? null : r4(s.scrapPct), r4(s.Q)]); }   /* 3.2.32 · EXCEL-SCRAP: o mesmo scrap da aba Turnos (máquina + peças do Gel); não informado = vazio, não 0 */
       }
-      if (day.scrapMode === 'day') T['Scrap'].push([day.date, 'total diário', 'dia', day.scrapDay, r.good, r4(r.processed), r4(r.scrapPct), r4(r.Q)]);
+      if (day.scrapMode === 'day') T['Scrap'].push([day.date, 'total diário', 'dia', day.scrapDay == null ? null : r4(r.scrap), r.good, r4(r.processed), day.scrapDay == null ? null : r4(r.scrapPct), r4(r.Q)]);   /* 3.2.32 · inclui o scrap que veio da virada do turno do dia anterior, como a aba Resumo */
       for (const f of res.flat) T['Hora a hora'].push([day.date, f.ps.snap.name, U.hhmm(f.iv.start), U.hhmm(f.iv.end), f.min, catName(f.cat), f.pph || null, r4(f.oeeT), r4(f.metaAdjDec), f.metaOrigOp, f.deduct, f.metaOp, f.metaSrc, f.compensated ? 'sim' : '', f.good, f.cumGood, f.cumMetaAdj, f.devHour, f.devCum, r4(f.attain), f.a + f.p + f.deduct, f.iv.kind, f.iv.note || '', f.iv.id]);
       for (const e of Engine.eventsIn(d, [day])) T['Paradas'].push([day.date, e.shifts.join('+'), e.ev.start != null ? U.hhmm(e.ev.start) : '', e.ev.end != null ? U.hhmm(e.ev.end) : '', e.minutes, e.code.code || '', e.code.name, e.code.category, e.code.subcategory || '', e.code.planned ? 'sim' : 'não', ({ deduct: 'desconta planejado', a: 'Disponibilidade', p: 'Performance', info: 'informativo' })[e.bucket], e.equipment ? e.equipment.name : '', catName(e.catalogId), catName(e.ev.prevCatalogId), catName(e.ev.nextCatalogId), e.crossInterval ? 'sim' : '', e.crossShift ? 'sim' : '', e.ev.note || '', e.ev.createdBy || '', e.ev.createdAt || '', e.ev.id]);
       T['Qualidade do apontamento'].push([day.date, r4(r.lossTotalMin), r.apontMin, r4(r.unexplMeasMin), r4(r.coverage), r4(r.cascade.divMin), r4(r.cascade.divPct), r.cascade.ok ? 'sim' : 'não', r.qa.status, r.qa.msgs.join(' ')]);
@@ -16892,6 +16926,7 @@ App.views.plan = {
     return `<section class="card section"><header><h3>Ordens do mês</h3><span class="small muted">${done}/${L.length} concluída(s)${plan.lastMerge ? ` · última colagem ${U.brDT(plan.lastMerge.at)} por ${esc(plan.lastMerge.by || '')}: ${plan.lastMerge.added} incluída(s), ${plan.lastMerge.changed} alterada(s), ${plan.lastMerge.removed} removida(s)` : ''}</span>${pend ? `<button class="btn sm primary" id="ordFill">✓ Aceitar todos os apurados (${pend})</button>` : ''}${ib('planOrders')}</header>
       <p class="q">O produzido de cada ordem é apurado da produção lançada (hora a hora e dias importados): para cada catálogo, a produção do mês preenche as ordens na sequência do plano. Embaixo de cada campo, "✓ usar" aceita o horário apurado; "Aceitar apurado" faz a ordem inteira e "Aceitar todos" o mês. O que você pontuar à mão sempre prevalece. Qtde real: só se a ordem foi interrompida ou o lote não foi feito. Inclusões e alterações do PCP: cole o plano atualizado; ordens novas aparecem como "incluída", e as que mudaram mostram o valor anterior.</p>
       <div class="tw"><table data-sortok="1" class="ord-t"><thead><tr><th>Ordem</th><th>Lote</th><th>Catálogo</th><th class="n">Qtde</th><th class="n">Produzido</th><th>Início prev.</th><th>Fim prev.</th><th>Início real</th><th>Fim real</th><th class="n">Qtde real (${esc(unitLbl())})</th><th class="n">Diferença</th><th>Situação</th><th title="O que o MB51/COOIS (oficial) diz desta ordem: data principal, saldo, lote, tipo, KKBC no Waste">SAP</th></tr></thead><tbody>${L.map(o => { const g = G.byOrder.get(o.id), [c, t] = st(o, g); return `<tr id="ord-${o.id}"${o.outOfPlan ? ' class="muted"' : ''}><td class="mono">${o.order ? `<a href="${esc(sysUrl('perdas', 'Perdas-Ordem.html'))}#ordem=${encodeURIComponent(o.order)}" target="_blank" rel="noopener" title="Abrir a análise da ordem na página de Perdas">${esc(o.order)}</a>` : '—'}${o.addedAt ? `<br><span class="flag on" title="Incluída no plano em ${U.brDT(o.addedAt)}">incluída ${U.brDate(o.addedAt.slice(0, 10)).slice(0, 5)}</span>` : ''}${o.changes &amp;&amp; o.changes.length ? (() => { const c = o.changes[o.changes.length - 1], b = c.before; const t = [b.qty != null ? 'qtde ' + fq(b.qty) : '', b.start !== undefined ? 'início ' + dt(b.start) : '', b.end !== undefined ? 'fim ' + dt(b.end) : '', b.catalogId !== undefined ? 'catálogo ' + catName(b.catalogId) : ''].filter(Boolean).join(', '); return `<br><span class="flag" title="Alterada em ${U.brDT(c.at)} por ${esc(c.by || '')}">alterada · era ${esc(t)}</span>`; })() : ''}</td><td class="mono">${esc(o.lot || '—')}</td><td>${o.catalogId ? catPill(o.catalogId) : esc(o.code)} <span class="small muted">${esc((o.desc || '').slice(0, 30))}</span></td><td class="n">${fq(o.qty)}</td><td class="n">${g ? fq(g.produced) : '—'}${g &amp;&amp; g.shiftLevel ? '<br><span class="small muted">por turno</span>' : ''}${g &amp;&amp; g.mes ? `<br><span class="small muted" title="Caixas do lote no MES">MES · ${U.fmt(g.mes.caixas)} cx${g.mes.terminou ? ' · lote encerrado' : ''}</span>` : ''}</td><td>${dt(o.start)}</td><td>${dt(o.end)}</td><td><input type="datetime-local" data-ord="${o.id}" data-f="startReal" value="${esc(o.startReal &amp;&amp; o.startReal.length > 10 ? o.startReal : o.startReal ? o.startReal + 'T00:00' : '')}" aria-label="Início real da ordem ${esc(o.order)}">${sug(o, 'startReal', g &amp;&amp; g.firstAt)}</td><td><input type="datetime-local" data-ord="${o.id}" data-f="endReal" value="${esc(o.endReal &amp;&amp; o.endReal.length > 10 ? o.endReal : o.endReal ? o.endReal + 'T00:00' : '')}" aria-label="Fim real da ordem ${esc(o.order)}">${sug(o, 'endReal', g &amp;&amp; g.doneAt)}</td><td class="n"><input type="text" inputmode="decimal" class="num" data-ord="${o.id}" data-f="qtyReal" value="${o.qtyReal == null ? '' : fq(o.qtyReal)}" aria-label="Quantidade real">${typeof OrdLote !== 'undefined' ? OrdLote.sugQ(o, g) : ''}</td><td class="n">${o.qtyReal == null ? '<span class="muted">—</span>' : `<span class="${o.qtyReal < o.qty ? 'delta-down' : o.qtyReal > o.qty ? 'delta-up' : ''}">${fqs(o.qtyReal - o.qty)}</span>`}</td><td>${semB(c === 'none' ? 'sem' : c, t)}${o.outOfPlan ? ' <span class="small muted">fora do último plano</span>' : ''}${g &amp;&amp; ((!o.startReal &amp;&amp; g.firstAt) || (!o.endReal &amp;&amp; g.doneAt)) ? `<br><button type="button" class="btn xs" data-accrow="${o.id}">✓ Aceitar apurado</button>` : ''}</td><td>${typeof ordSapCel === 'function' ? ordSapCel(o) : ''}</td></tr>`; }).join('')}</tbody>${(() => { const prev = U.sum(L, o => o.qty || 0), adj = U.sum(L, o => o.qtyReal != null ? o.qtyReal : (o.qty || 0)), prod = U.sum(L, o => (G.byOrder.get(o.id) || {}).produced || 0), cut = prev - adj; return `<tfoot><tr class="total"><td colspan="3">Total das ordens</td><td class="n">${fq(prev)}</td><td class="n">${fq(prod)}</td><td colspan="4"></td><td class="n">${fq(adj)}</td><td class="n">${cut ? fqs(-cut) : '—'}</td><td class="small">${cut > 0 ? 'não feito (interrompida / lote cancelado)' : ''}</td></tr></tfoot>`; })()}</table></div>
+      ${(() => { const aa = Object.entries(G.aAtribuir || {}).filter(([, q]) => q >= UNIT()); return aa.length ? `<p class="small" style="margin-top:6px"><b>Produção do dia a atribuir:</b> ${aa.map(([k, q]) => `${k.startsWith('fam:') ? esc(((db().families.find(f => f.id === k.slice(4)) || {}).code || '?') + ' (sem catálogo)') : catPill(k)} ${fq(q)} ${esc(unitLbl())}`).join(' · ')}. Dia lançado por dia, com mais de uma ordem aberta no catálogo: o total conta no mês, mas não é dado a uma ordem sozinha. Informe as ordens pela pontuação manual ou lance por hora.</p>` : ''; })()}
       ${unp.length ? `<p class="small" style="margin-top:6px"><b>Produção fora das ordens:</b> ${unp.map(([k, q]) => `${k.startsWith('fam:') ? esc(((db().families.find(f => f.id === k.slice(4)) || {}).code || '?') + ' (sem catálogo)') : catPill(k)} ${fq(q)} ${esc(unitLbl())}`).join(' · ')}. É produção de catálogo sem ordem no plano, ou acima da quantidade das ordens.</p>` : ''}
       ${(() => { const adj = U.sum(L, o => o.qtyReal != null ? o.qtyReal : (o.qty || 0)), cur = U.sum(plan.versions[plan.versions.length - 1].items, i => i.qty); return Math.abs(adj - cur) >= UNIT() ? `<p class="small muted" style="margin-top:6px">Pelas ordens (com a quantidade real onde foi informada), o mês fica em <b>${fq(adj)} ${esc(unitLbl())}</b>; o plano atual é ${fq(cur)}. Se o plano mudou de fato, registre em "Revisar plano" com o motivo.</p>` : ''; })()}</section>`;
   },
@@ -23633,6 +23668,9 @@ const OrdensSAP = (() => {
       if (m.qtd == null) { avisos.push(`Linha ${m.i + 1}: movimento ${m.tipo} sem quantidade (ignorada).`); continue; }
       const x = { ...m };
       if (x.tipo === '102' &amp;&amp; x.dc === 'H' &amp;&amp; x.qtd > 0) { x.qtd = -x.qtd; if (!regras.includes('102h')) regras.push('102h'); }
+      /* 3.2.32 · MB51-102 (auditoria dos motores): estorno (102) com quantidade positiva e sem Cód. D/C (nem "S") não tem sinal determinável: não entra no saldo,
+         e a combinação/ordem fica pendente de conferência (antes somava como entrada: 101 de 1.000 + 102 de 1.000 virava saldo 2.000, ordem "válida") */
+      else if (x.tipo === '102' &amp;&amp; x.qtd > 0 &amp;&amp; x.dc !== 'S') { x.ambiguo = true; K.estornosAmbiguos = (K.estornosAmbiguos || 0) + 1; avisos.push(`Linha ${x.i + 1}: estorno (102) com quantidade positiva e sem Cód. débito/crédito: sinal indeterminável, a ordem ${x.ordem} fica pendente de conferência.`); }
       if (x.tipo === '101') K.m101++; else K.m102++;
       usados.push(x);
     }
@@ -23642,7 +23680,7 @@ const OrdensSAP = (() => {
     const ordens = new Map();
     for (const c of combos.values()) {
       c.movs.sort((a, b) => chave(a) < chave(b) ? -1 : chave(a) > chave(b) ? 1 : 0);
-      const s101 = c.movs.filter(m => m.tipo === '101'), s102 = c.movs.filter(m => m.tipo === '102');
+      const s101 = c.movs.filter(m => m.tipo === '101'), s102 = c.movs.filter(m => m.tipo === '102' &amp;&amp; !m.ambiguo); c.nAmb = c.movs.filter(m => m.ambiguo).length;
       c.q101 = s101.reduce((a, m) => a + m.qtd, 0); c.q102 = s102.reduce((a, m) => a + m.qtd, 0); c.saldo = +(c.q101 + c.q102).toFixed(6);
       c.n101 = s101.length; c.n102 = s102.length; c.lotes = [...new Set(c.movs.map(m => m.lote).filter(Boolean))];
       const livres = new Set(s101.map(m => m.i)); const semVinc = [];
@@ -23651,7 +23689,7 @@ const OrdensSAP = (() => {
         if (cands.length === 1) { livres.delete(cands[0].i); r.vinculo = cands[0].i; r.como = 'correspondência exata'; cands[0].estornadoPor = r.i; }
         else { r.como = cands.length > 1 ? `${cands.length} candidatos iguais` : 'sem 101 correspondente'; semVinc.push(r); }
       }
-      c.estado = c.saldo > 0 ? 'valida' : c.saldo === 0 ? 'estornada' : 'negativo';
+      c.estado = c.nAmb ? 'ambiguo' : c.saldo > 0 ? 'valida' : c.saldo === 0 ? 'estornada' : 'negativo';
       if (c.estado === 'estornada') { for (const a of s101) if (livres.has(a.i)) { livres.delete(a.i); a.estornadoPor = 'saldo zero'; } for (const r of semVinc) r.como = 'saldo zero (estorno total)'; semVinc.length = 0; }
       const validos = s101.filter(a => livres.has(a.i));
       c.datas101 = [...new Set(s101.map(m => m.dl))].sort(); c.primeira101 = c.datas101[0] || null; c.ultima101 = c.datas101[c.datas101.length - 1] || null;
@@ -23667,11 +23705,11 @@ const OrdensSAP = (() => {
     }
     const L = [];
     for (const o of ordens.values()) {
-      const cs = o.combos; const neg = cs.some(c => c.estado === 'negativo'), val = cs.filter(c => c.estado === 'valida');
-      o.status = neg ? 'pendencia' : val.length ? 'valida' : 'estornada';
+      const cs = o.combos; const neg = cs.some(c => c.estado === 'negativo'), amb = cs.some(c => c.estado === 'ambiguo'), val = cs.filter(c => c.estado === 'valida');
+      o.status = neg || amb ? 'pendencia' : val.length ? 'valida' : 'estornada';
       o.parcial = o.status === 'valida' &amp;&amp; cs.some(c => c.n102 > 0);
       const dps = val.map(c => c.dataPrincipal).filter(Boolean).sort(); o.dataPrincipal = dps[dps.length - 1] || null; o.dataPend = val.some(c => c.dataPend);
-      o.pend = []; if (neg) o.pend.push('Saldo negativo (estorno sem entrada na competência)'); if (cs.some(c => c.semRef &amp;&amp; c.estado !== 'estornada')) o.pend.push('Estorno sem referência documental suficiente'); if (o.dataPend) o.pend.push('Data principal pendente');
+      o.pend = []; if (neg) o.pend.push('Saldo negativo (estorno sem entrada na competência)'); if (amb) o.pend.push('Estorno (102) com quantidade positiva e sem Cód. débito/crédito: sinal indeterminável'); if (cs.some(c => c.semRef &amp;&amp; c.estado !== 'estornada')) o.pend.push('Estorno sem referência documental suficiente'); if (o.dataPend) o.pend.push('Data principal pendente');
       o.materiais = [...new Set(cs.map(c => c.material))]; o.texto = (cs.find(c => c.texto) || {}).texto || ''; o.lotes = [...new Set(cs.flatMap(c => c.lotes))];
       o.saldos = cs.filter(c => c.estado === 'valida').map(c => ({ material: c.material, um: c.um, qtd: c.saldo }));
       o.datas = [...new Set(cs.flatMap(c => c.datas101))].sort(); o.primeira101 = o.datas[0] || null; o.ultima101 = o.datas[o.datas.length - 1] || null;
@@ -24995,7 +25033,7 @@ button.b,label.b,a.b{border-radius:8px}
       <span class="muted small" id="impSrc"></span>
     </div>
   </div>
-  <div id="reimpBox"></div><div id="faltaBox"></div>
+  <div id="reimpMoedaBox"></div><div id="reimpBox"></div><div id="faltaBox"></div>
   <div id="impPrev"></div>
 </section>
 
@@ -25067,7 +25105,7 @@ button.b,label.b,a.b{border-radius:8px}
       <label>Versão vigente da ordem <i class="i" title="KKBC_ORD normalmente traz o acumulado da ordem. 'Por ordem': a importação mais recente da ordem substitui as anteriores e a ordem passa a contar no mês dessa importação (evita somar duas vezes). 'Por ordem e mês': cada mês tem sua versão (use se exportar só os custos do período).">i</i>
         <select id="cfgVer"><option value="ordem">Por ordem (KKBC acumulada)</option><option value="ordem+per">Por ordem e mês</option></select></label>
       <label>Grupos de custo usados (lista da KKBC_ORD) <i class="i" title="Na 'Saída dinâmica de lista' da KKBC_ORD os itens vêm agrupados (Materials, Labor Activity, Mfg Overhead, Allocated Fixed Ovhd…). Só os grupos listados aqui entram na análise; os outros aparecem apenas como resumo no detalhe da ordem. Separe por ponto e vírgula.">i</i><input id="cfgGrupos"></label>
-      <label>Moeda das importações sem a coluna Moeda <i class="i" title="As KKBC_ORD importadas antes da coluna Moeda (e as que vierem sem ela) são lidas nesta moeda. Não precisa reimportar: mude aqui só se elas estavam em dólar.">i</i><select id="cfgMoedaPad"><option value="BRL">BRL (reais)</option><option value="USD">USD (dólar)</option></select></label>
+      <p class="muted small" style="margin:6px 0">Moeda: a KKBC_ORD do Waste deve ser exportada em <b>BRL</b>. Arquivo em outra moeda é recusado na importação; arquivo sem a coluna Moeda é inválido.</p>
       <h3 style="margin-top:16px">Limites de criticidade</h3>
       <div class="grid2">
         <label>Atenção (R$)<input type="number" id="thFinAt"></label><label>Atenção (%)<input type="number" id="thPctAt"></label>
@@ -25135,7 +25173,13 @@ const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;if(v==null||!isFinite(v))return
    (Portal › Câmbio, vigente no último dia da competência). Os exports (Portal, OEE, Gel) saem sempre em BRL. */
 let MOEDA_FORCAR=null;
 const moedaVer=()=>{if(MOEDA_FORCAR)return MOEDA_FORCAR;let m='BRL';try{m=localStorage.getItem('perdas.moeda')||'BRL'}catch(e){}return m==='USD'?'USD':'BRL'};
-const moedaRow=r=>{const m=String(r.moeda||(B&amp;&amp;B.config&amp;&amp;B.config.moedaPadrao)||'BRL').trim().toUpperCase();return m==='R$'||m==='REAL'?'BRL':m==='US$'?'USD':m};
+/* 3.2.32 · MOEDA-BRL (auditoria dos motores): a KKBC_ORD só entra em BRL. moedaNorm devolve BRL, USD, outro código ISO de 3 letras, '?texto' (não reconhecido) ou '' (sem informação).
+   Sem informação a linha é BRL só depois da confirmação do usuário na importação (gravada na linha); a antiga "moeda padrão" da Configuração não é mais usada. */
+const moedaNorm=x=>{const m=String(x==null?'':x).trim().toUpperCase();if(!m)return'';if(m==='R$'||m==='REAL'||m==='BRL')return'BRL';if(m==='US$'||m==='USD')return'USD';return/^[A-Z]{3}$/.test(m)?m:'?'+m.slice(0,12)};
+const moedaRow=r=>moedaNorm(r.moeda)||'BRL';
+const MOEDA_MSG='Moeda incorreta para importação de Waste. Exporte a KKBC_ORD em BRL e tente novamente.';
+/* decisão do responsável (07/12/2026): a KKBC_ORD sempre traz a coluna Moeda; arquivo sem ela (ou com a moeda em branco) é inválido, sem confirmação manual. */
+const MOEDA_SEM_MSG='Importação inválida: o arquivo não tem a coluna Moeda (ou há linhas com a moeda em branco). Exporte a KKBC_ORD com a coluna Moeda, em BRL, e tente novamente.';
 const fimMes=per=>{const[y,m]=String(per).split('-').map(Number);return y&amp;&amp;m?new Date(Date.UTC(y,m,0)).toISOString().slice(0,10):todayISO()};
 function cotUSD(per){try{const c=typeof vacCambio==='function'?vacCambio(fimMes(per),'USD'):null;return c?c.cotacao:null}catch(e){return null}}
 const MOEDA_FALTA=new Set();
@@ -25507,7 +25551,7 @@ function buildRecords(){
    if(rec.dPct!=null&amp;&amp;Math.abs(rec.dPct)>1.5)rec.dPct=rec.dPct/100;
    if(extraCols.length){rec.x={};for(const i of extraCols)if(row[i]!==''&amp;&amp;row[i]!=null)rec.x[headers[i]]=row[i]}
    const key=[rec.ordem,rec.comp||'',rec.el||'',rec.un||'',rec.per].join('|');
-   const sig=key+'|'+[rec.cT,rec.cR,rec.qT,rec.qR,rec.dSap].join('|');
+   const sig=key+'|'+[rec.cT,rec.cR,rec.qT,rec.qR,rec.dSap,rec.dEmp,moedaNorm(rec.moeda)].join('|');   /* a moeda e o desvio empregado distinguem a linha (3.2.32) */
    if(keys.has(sig)){dupI++;continue}keys.set(sig,1);
    recs.push(rec);
  }
@@ -25524,17 +25568,27 @@ function buildPreviewList(){prevMoeda(buildPreviewList0)}
 function prevMoeda(fn){const a=MOEDA_FORCAR;try{MOEDA_FORCAR='BRL';fn();const d=moedaDom((IMP&amp;&amp;IMP.R&amp;&amp;IMP.R.recs)||[]);if(d!=='BRL'){MOEDA_FORCAR=d;fn()}}finally{MOEDA_FORCAR=a}moedaWire()}
 /* 1.8.4 · conferência de moeda na prévia: o que veio em cada moeda, linhas sem a coluna Moeda e ordens com mais de uma moeda.
    Tudo em BRL = segue normal. Qualquer outra coisa trava o botão Importar até marcar a confirmação. */
-function moedaResumo(recs){const cont={},porOrd=new Map();let sem=0;for(const r of recs){const m=r.moeda?moedaRow(r):'';if(!m)sem++;const k=m||'(sem coluna)';cont[k]=(cont[k]||0)+1;if(m){(porOrd.get(r.ordem)||porOrd.set(r.ordem,new Set()).get(r.ordem)).add(m)}}
- const mistas=[...porOrd].filter(([,v])=>v.size>1).map(([o,v])=>o+' ('+[...v].join(' + ')+')');const naoBRL=Object.entries(cont).filter(([k])=>k!=='BRL'&amp;&amp;k!=='(sem coluna)').reduce((a,[,n])=>a+n,0);return{cont,sem,mistas,naoBRL,total:recs.length}}
-function moedaDom(recs){const ms=new Set(recs.map(r=>r.moeda?moedaRow(r):'BRL'));return ms.size===1?[...ms][0]:'BRL'}
-function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total)return'';const pad=CFG().moedaPadrao||'BRL';
- const ok=!M.sem&amp;&amp;!M.naoBRL&amp;&amp;!M.mistas.length;const resumo=Object.entries(M.cont).map(([k,n])=>`<b>${esc(k)}</b> ${fmtN(n)}`).join(' · ');
- if(ok)return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).</div>`;
- const it=[];if(M.naoBRL)it.push(`<b>${fmtN(M.naoBRL)} linha(s) em outra moeda</b> — os valores ficam na moeda informada e só viram R$ pela cotação da Administração › Câmbio.`);
- if(M.mistas.length)it.push(`<b>${M.mistas.length} ordem(ns) com mais de uma moeda</b> (pode ser conversão dupla no SAP): ${M.mistas.slice(0,15).map(esc).join(', ')}${M.mistas.length>15?' …':''}`);
- if(M.sem)it.push(`<b>${fmtN(M.sem)} linha(s) sem a coluna Moeda</b> — serão lidas como ${esc(pad)} (padrão da Configuração). Confira se o layout da KKBC_ORD tem a coluna Moeda.`);
- return`<div class="note e" style="margin:8px 0"><b>Conferência de moeda</b> · ${resumo}<ul style="margin:6px 0 6px 18px;padding:0">${it.map(x=>`<li>${x}</li>`).join('')}</ul>${M.naoBRL||M.mistas.length?'<span class="small">A prévia mostra os valores como vieram, sem conversão.</span><br>':''}<label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="moedaOk"> Conferi e quero importar assim mesmo</label></div>`}
-function moedaWire(){const bt=$('#btnDoImp'),ck=$('#moedaOk');if(!bt||!ck)return;const base=bt.disabled;bt.disabled=true;bt.title='Marque a conferência de moeda acima';ck.onchange=()=>{bt.disabled=base||!ck.checked;bt.title=ck.checked?'':'Marque a conferência de moeda acima'}}
+function moedaResumo(recs){const cont={},porOrd=new Map();let sem=0;const inval=new Set();for(const r of recs){const m=moedaNorm(r.moeda);if(!m)sem++;if(m.startsWith('?'))inval.add(m.slice(1));const k=m||'(sem coluna)';cont[k]=(cont[k]||0)+1;if(m){(porOrd.get(r.ordem)||porOrd.set(r.ordem,new Set()).get(r.ordem)).add(m)}}
+ const mistas=[...porOrd].filter(([,v])=>v.size>1).map(([o,v])=>o+' ('+[...v].join(' + ')+')');const naoBRL=Object.entries(cont).filter(([k])=>k!=='BRL'&amp;&amp;k!=='(sem coluna)').reduce((a,[,n])=>a+n,0);return{cont,sem,mistas,naoBRL,bloqueia:naoBRL>0||sem>0,total:recs.length,inval:[...inval]}}
+function moedaDom(recs){const ms=new Set(recs.map(r=>moedaRow(r)));const d=ms.size===1?[...ms][0]:'BRL';return d==='USD'?'USD':'BRL'}
+/* Moeda: tudo em BRL = segue. Outra moeda, valor não reconhecido ou linha sem moeda (arquivo sem a coluna Moeda) bloqueia o Importar, sem opção de passar. */
+function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total)return'';
+ const resumo=Object.entries(M.cont).map(([k,n])=>`<b>${esc(k)}</b> ${fmtN(n)}`).join(' · ');
+ if(M.naoBRL){const it=[`<b>${fmtN(M.naoBRL)} linha(s) fora de BRL</b>: ${resumo}.`];
+  if(M.mistas.length)it.push(`<b>${M.mistas.length} ordem(ns) com mais de uma moeda</b>: ${M.mistas.slice(0,15).map(esc).join(', ')}${M.mistas.length>15?' …':''}`);
+  if(M.inval.length)it.push(`Valor de moeda não reconhecido: ${M.inval.slice(0,8).map(esc).join(', ')}.`);
+  return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0">${it.map(x=>`<li>${x}</li>`).join('')}</ul><span class="small">A importação está bloqueada: a KKBC_ORD do Waste vale só em BRL (o valor do SAP). Nada foi gravado.</span></div>`}
+ if(M.sem)return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_SEM_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0"><li><b>${fmtN(M.sem)} linha(s) sem moeda</b> · ${resumo}.</li></ul><span class="small">A importação está bloqueada: a moeda não é assumida. Nada foi gravado.</span></div>`;
+ let rs='';try{const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per,nov=new Set(recs.map(vk)),a=new Set(),ex=exclMap();for(const r of vigRowsAll0()){if(ex.has(r.ordem)||!nov.has(vk(r)))continue;if(r.moeda?moedaNorm(r.moeda)!=='BRL':(B.config&amp;&amp;B.config.moedaPadrao&amp;&amp;B.config.moedaPadrao!=='BRL'))a.add(r.ordem)}if(a.size)rs=` Esta importação <b>substitui ${fmtN(a.size)} ordem(ns) que estavam gravadas fora de BRL</b>.`}catch(e){}
+ return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).${rs}</div>`}
+/* integridade da substituição: reimportar uma ordem troca todas as linhas dela; se o arquivo novo traz menos componentes que a versão vigente (ex.: linha rejeitada, arquivo parcial), pede confirmação */
+function substCheck(recs){const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;const nov=new Map();for(const r of recs){const k=vk(r);(nov.get(k)||nov.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
+ const old=new Map();for(const r of vigRows()){const k=vk(r);if(!nov.has(k))continue;(old.get(k)||old.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
+ const out=[];for(const[k,os]of old){const ns=nov.get(k);const perd=[...os].filter(c=>!ns.has(c));if(perd.length)out.push({ordem:k.split('|')[0],chave:k,antes:os.size,depois:ns.size,perdidos:perd.slice(0,10),n:perd.length})}return out}
+function substCheckHtml(recs){const L=substCheck(recs);IMP._subst=L;if(!L.length)return'';
+ return`<div class="note w" style="margin:8px 0"><b>${L.length} ordem(ns) já na base ficariam com menos componentes</b> (a importação troca a versão inteira da ordem): ${L.slice(0,12).map(x=>esc(x.ordem)+' ('+x.antes+' → '+x.depois+'; some: '+x.perdidos.map(esc).join(', ')+(x.n>x.perdidos.length?' …':'')+')').join(' · ')}${L.length>12?' …':''}.<br><label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="substOk"> Confirmo substituir mesmo assim (fica registrado na importação)</label></div>`}
+function moedaWire(){const bt=$('#btnDoImp');if(!bt)return;const M=IMP&amp;&amp;IMP._moeda;if(M&amp;&amp;M.bloqueia){bt.disabled=true;bt.title=M.naoBRL?MOEDA_MSG:MOEDA_SEM_MSG;return}
+ const cks=[$('#substOk')].filter(Boolean);if(!cks.length)return;const base=bt.disabled;const up=()=>{const ok=cks.every(c=>c.checked);bt.disabled=base||!ok;bt.title=ok?'':'Marque as confirmações acima'};up();cks.forEach(c=>{c.onchange=up})}
 function buildPreview0(){
  const{headers,map,meta}=IMP;const R=buildRecords();IMP.R=R;
  const mapped=new Set(map.filter(Boolean));
@@ -25577,7 +25631,7 @@ function buildPreview0(){
  if(R.rej.length)h+=`<details style="margin:8px 0"><summary class="small">${R.rej.length} linhas rejeitadas</summary><div class="tw" style="max-height:200px"><table><tr><th>Linha</th><th>Motivo</th></tr>${R.rej.slice(0,300).map(x=>`<tr><td>${x.ln}</td><td>${esc(x.why)}</td></tr>`).join('')}</table></div></details>`;
  h+=`<details style="margin:8px 0"><summary class="small">Prévia das primeiras linhas</summary><div class="tw" style="max-height:260px"><table><tr><th>Ordem</th><th>Mês</th><th>Produto</th><th>Componente</th><th>Descrição</th><th>Un</th><th class="n">Qtd meta</th><th class="n">Qtd real</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio</th></tr>
  ${R.recs.slice(0,40).map(r=>`<tr><td>${esc(r.ordem)}</td><td>${fmtM(r.per)}</td><td>${esc(r.cat||'')}</td><td>${esc(r.comp||r.el||'')}</td><td>${esc(r.compDesc||r.elDesc||'')}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${dev(r)>0?'bad':''}">${fmtR(dev(r),2)}</td></tr>`).join('')}</table></div></details>`;
- h+=moedaCheckHtml(R.recs);
+ h+=moedaCheckHtml(R.recs)+substCheckHtml(R.recs);
  h+=`<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${missReq.length||!R.recs.length?'disabled':''}>Importar ${fmtN(R.recs.length)} linhas</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
  $('#impPrev').innerHTML=h;
  $$('.mapSel').forEach(s=>s.onchange=()=>{const i=+s.dataset.col;const k=s.value;IMP.map.forEach((m,j)=>{if(m===k&amp;&amp;j!==i&amp;&amp;k)IMP.map[j]=''});IMP.map[i]=k;IMP.userMap=IMP.userMap||{};IMP.userMap[normHp(IMP.headers[i])]=k;buildPreview()});
@@ -25587,12 +25641,13 @@ function signCheck(recs){let n=0,inv=0,diff=0;for(const r of recs){if(r.dSap==nu
  if(Math.abs(r.dSap+c)<=Math.max(1,Math.abs(c)*.01))inv++;else if(Math.abs(r.dSap-c)>Math.max(1,Math.abs(c)*.01))diff++}return{n,inv:inv>n/2?inv:0,diff}}
 
 async function doImport(){
- {const ck=$('#moedaOk');if(ck&amp;&amp;!ck.checked){toast('Confira a moeda antes de importar (marque a confirmação na prévia).');ck.focus();return}}
+ {const M=IMP._moeda||moedaResumo(IMP.R.recs);if(M.naoBRL){toast(MOEDA_MSG);return}if(M.sem){toast(MOEDA_SEM_MSG);return}
+  const sk=$('#substOk');if(sk&amp;&amp;!sk.checked){toast('Confirme a substituição das ordens com menos componentes (marque na prévia).');sk.focus();return}}
  const{R,meta}=IMP;const mot=$('#impMotivo');
  if(mot&amp;&amp;!mot.value.trim()){toast('Informe o motivo para alterar um mês fechado.');mot.focus();return}
  if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;localStorage.setItem('vac.user',n.trim());renderMeta()}
  const impId=uid();const verKey=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;
- const rows=R.recs.map(r=>({...r,id:uid(),imp:impId}));const pers=[...new Set(rows.map(r=>r.per))].sort();
+ const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
  let saved=false;
  if(ST.mode==='pasta'&amp;&amp;meta.raw!=null){try{const d=await subDir(DIR_ORIG);const nm=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;await writeFile(d,meta.raw instanceof Blob?nm:nm.replace(/(\.\w+)?$/,'.txt'),meta.raw);saved=true}catch(e){console.warn(e)}}
  const userMap=IMP.userMap||{};
@@ -25605,7 +25660,7 @@ async function doImport(){
    b.imports.push({id:impId,tipo:'KKBC_ORD',arquivo:meta.arquivo,hash:meta.hash,tamanho:meta.size||null,data:nowISO(),usuario:user(),periodos:pers,
      lidas:R.recs.length+R.rej.length,importadas:rows.length,rejeitadas:R.rej.length,duplicadas:R.dupI,subtotais:R.subt,ordens:[...keys].length,substituidas:sup,
      granularidade:R.gran,colunas:IMP.headers.filter(Boolean),mapa:IMP.list?null:Object.fromEntries(IMP.headers.map((h,i)=>[h,IMP.map[i]]).filter(x=>x[0])),
-     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:IMP.R&amp;&amp;IMP.R.grade?'grade KKBC_ORD (controladoria)':IMP.list?'lista KKBC_ORD':'grade',moedas:(IMP._moeda||moedaResumo(R.recs)).cont,status:R.rej.length?'importado com alertas':'importado',motivo:mot?mot.value.trim():'',original:saved,rejeicoes:R.rej.slice(0,200)});
+     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:IMP.R&amp;&amp;IMP.R.grade?'grade KKBC_ORD (controladoria)':IMP.list?'lista KKBC_ORD':'grade',moedas:(IMP._moeda||moedaResumo(R.recs)).cont,substituicaoReduzida:(IMP._subst||[]).slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo:mot?mot.value.trim():'',original:saved,rejeicoes:R.rej.slice(0,200)});
    for(const i of supImps){const imp=imps.get(i);if(imp&amp;&amp;!b.rows.some(r=>r.imp===i&amp;&amp;!r.sup))imp.status='substituído por versão posterior'}
  },`${meta.arquivo} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`);
  if(meta.entrada&amp;&amp;ST.mode==='pasta'){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
@@ -25639,7 +25694,7 @@ function parseKKBCList(txt,meta){
  /* layout sem subtotais de grupo (ex.: colunas Material | Material (Texto) | Qtd.teór. …): os itens da ordem entram todos,
     menos a linha do produto e as atividades (40175100/PRODUN…) */
  const flushSemGrupo=()=>{const itens=o?(o.semNome||[]).concat(pend):[];if(!o||o.temGrupo||!itens.length){pend=[];return}const g='(sem grupo)';const gv=o.grupos[g]||(o.grupos[g]={cT:0,cR:0,itens:0});
-  for(const r of itens){if(r.comp===o.prod||r.comp===catOf(o.prod)||/\//.test(r.comp))continue;gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++;const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}
+  for(const r of itens){if(r.comp===o.prod||r.comp===catOf(o.prod)||/\//.test(r.comp))continue;gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++;const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR,r.dEmp,moedaNorm(r.moeda),r._o||''].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);delete r._o;r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}
   o.semGrupo=true;pend=[]};
  const newOrder=(ord,prod)=>{flushSemGrupo();o={ordem:cleanOrd(ord),prod:prod?cleanMat(prod):'',prodDesc:'',qOrd:null,qEnt:null,un:'',centro:'',tipo:'',n:0,cT:0,cR:0,grupos:{}};orders.push(o);pend=[]};
  lines.forEach((ln,i)=>{
@@ -25654,7 +25709,7 @@ function parseKKBCList(txt,meta){
    if((m=t.match(/^(?:Quantidade real|Actual quantity)\s+([\d.,]+-?)/i))){o.qEnt=P(m[1]);return}
    if((m=t.match(/^(?:Centro|Plant)\s+(\S+)/)))o.centro=m[1];
    if((m=t.match(/^(?:Tipo de ordem|Order type)\s+(\S+)/)))o.tipo=m[1];
-   if((m=t.match(/^(?:Moeda|Currency)\s*:?\s+([A-Za-z$]{2,4})\b/i)))o.moeda=m[1].toUpperCase();
+   if((m=t.match(/^(?:Moeda|Currency)\s*:\s*(\S+)\s*$/i)||t.match(/^(?:Moeda|Currency)\s+(R\$|US\$|[A-Z]{3})\s*$/)))o.moeda=moedaNorm(m[1]);   /* campo de moeda inteiro, não qualquer palavra depois de "Moeda" (antes: "Moeda da área…" virava DA) */
    return}
   const c=ln.split('|');c.shift();if(c.length&amp;&amp;!c[c.length-1].trim())c.pop();const cells=c.map(x=>x.trim());
   const first=cells[0]||'';
@@ -25667,17 +25722,17 @@ function parseKKBCList(txt,meta){
   if(first.startsWith('*')&amp;&amp;!groupName(first)){subt++;if(o)o.semNome=(o.semNome||[]).concat(pend);pend=[];return} // subtotal sem nome de grupo
   if(first.startsWith('*')){subt++;const g=groupName(first);if(o){o.temGrupo=true;
     const gv=o.grupos[g]||(o.grupos[g]={cT:0,cR:0,itens:0});for(const r of pend){gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++}
-    if(want.has(normH(g)))for(const r of pend){const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}}
+    if(want.has(normH(g)))for(const r of pend){const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR,r.dEmp,moedaNorm(r.moeda),r._o||''].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);delete r._o;r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}}
    pend=[];return}
   const orig=cols&amp;&amp;cols._novo?(cells[cols._origem]||''):null;
   if(cols&amp;&amp;cols._novo?!orig:!first)return; // linhas de continuação dos totais (outras unidades)
   if(!o){rej.push({ln:i+1,why:'item antes do cabeçalho da ordem'});return}
   if(!cols){rej.push({ln:i+1,why:'item antes da linha de títulos (Origem ou Material…)'});return}
   const g=k=>cols[k]!==undefined?cells[cols[k]]:undefined;
-  const r={ln:i+1,raw:ln.length>600?ln.slice(0,600):ln,ordem:o.ordem,centro:o.centro,prod:o.prod,prodDesc:o.prodDesc,qOrd:o.qOrd,qEnt:o.qEnt,comp:cleanMat(orig!=null?(cells[cols._mat]||orig.split('/').pop()):first),compDesc:g('compDesc')||'',un:orig!=null?(g('un')||''):''};
+  const r={ln:i+1,raw:ln.length>600?ln.slice(0,600):ln,_o:orig||'',ordem:o.ordem,centro:o.centro,prod:o.prod,prodDesc:o.prodDesc,qOrd:o.qOrd,qEnt:o.qEnt,comp:cleanMat(orig!=null?(cells[cols._mat]||orig.split('/').pop()):first),compDesc:g('compDesc')||'',un:orig!=null?(g('un')||''):''};
   for(const k of['cT','cR','dSap','dPct','dEstr','dEmp','dPreco','dQtd','qT','qR']){const v=g(k);if(v===undefined||v==='')continue;const n=parseNum(v,'br');if(Number.isNaN(n)){rej.push({ln:i+1,why:`${FK[k].l}: "${v}" não é número`});return}r[k]=n}
   if(r.dPct!=null)r.dPct=r.dPct/100;
-  {const mo=g('moeda');if(mo)r.moeda=mo.trim().toUpperCase();else if(o.moeda)r.moeda=o.moeda}
+  {const mo=g('moeda');if(mo){const c=moedaNorm(mo);if(c)r.moeda=c}else if(o.moeda)r.moeda=o.moeda}
   r.per=meta.per;r.cat=catOf(r.prod);r.tipo=o.tipo;
   pend.push(r);
  });
@@ -25718,8 +25773,8 @@ function parseKKBCGrade(rows,meta){
   const gk=grupo||'(sem grupo)',gv=o.grupos[gk]||(o.grupos[gk]={cT:0,cR:0,itens:0});gv.cT+=v.cT||0;gv.cR+=v.cR||0;gv.itens++;
   if(!want.has(normH(grupo)))continue;
   const rec={ln:r+1,raw:cells.join('\t').slice(0,600),ordem:ord,centro:o.centro,comp:cleanMat(mat||origem.split('/').pop()),compDesc:t(row,'compDesc'),un:t(row,'un'),grupo,...v};
-  {const mo=t(row,'moeda');if(mo)rec.moeda=mo.toUpperCase()}
-  const sig=[ord,rec.comp,rec.cT,rec.cR,rec.qT,rec.qR].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);
+  {const mo=t(row,'moeda');if(mo){const c=moedaNorm(mo);if(c)rec.moeda=c}}
+  const sig=[ord,rec.comp,rec.cT,rec.cR,rec.qT,rec.qR,rec.dEmp,moedaNorm(rec.moeda),origem].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);
   recs.push(rec);o.n++;o.cT+=v.cT||0;o.cR+=v.cR||0}
  for(const r of recs){const o=ords.get(r.ordem);r.prod=o.prod;r.prodDesc=o.prodDesc;r.qEnt=o.qEnt;r.per=meta.per;r.cat=catOf(r.prod);r.tipo=''}
  const orders=[...ords.values()],outros={};for(const x of orders)outros[x.ordem]=Object.fromEntries(Object.entries(x.grupos).filter(([gg])=>gg&amp;&amp;!want.has(normH(gg))).map(([gg,vv])=>[gg,{cT:+vv.cT.toFixed(2),cR:+vv.cR.toFixed(2)}]));
@@ -25772,7 +25827,7 @@ function buildPreviewList0(){
  if(R.rej.length)h+=`<details style="margin:8px 0"><summary class="small">${R.rej.length} linhas rejeitadas</summary><table class="small">${R.rej.slice(0,200).map(x=>`<tr><td>linha ${x.ln}</td><td>${esc(x.why)}</td></tr>`).join('')}</table></details>`;
  h+=`<details style="margin:8px 0" open><summary class="small">Itens que entram na análise</summary><div class="tw" style="max-height:320px"><table><tr><th>Ordem</th><th>Material</th><th>Descrição</th><th class="n">Qtd teórica</th><th class="n">Qtd real</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio</th><th class="n">Desv. estrutura</th></tr>
  ${R.recs.slice(0,200).map(r=>`<tr class="${hl(level(dev(r),r.cT))}"><td>${esc(r.ordem)}</td><td>${esc(r.comp)}</td><td>${esc(r.compDesc)}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${dev(r)>0?'bad':''}">${fmtR(dev(r),2)}</td><td class="n">${r.dEstr?fmtR(r.dEstr,2):''}</td></tr>`).join('')}</table></div></details>
- ${moedaCheckHtml(R.recs)}<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${!R.recs.length||faltaPer||need.length?'disabled':''}>Importar ${fmtN(R.recs.length)} itens de ${R.orders.length} ordem(ns)</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
+ ${moedaCheckHtml(R.recs)+substCheckHtml(R.recs)}<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${!R.recs.length||faltaPer||need.length?'disabled':''}>Importar ${fmtN(R.recs.length)} itens de ${R.orders.length} ordem(ns)</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
  $('#impPrev').innerHTML=h;const bt=$('#btnDoImp');if(bt)bt.onclick=doImport;
  const ct=$('#compTela');if(ct)ct.onchange=()=>{IMP.compTela=ct.checked;buildPreviewList()};
 }
@@ -25789,7 +25844,7 @@ function vigRowsAll0(){const canc=new Set(B.imports.filter(i=>i.status==='cancel
 let _cv={k:null,v:null};
 function vigRowsAll(){const base=vigRowsAll0(),para=moedaVer();if(!base.some(r=>moedaRow(r)!==para)){MOEDA_FALTA.clear();return base}
  let cad='';try{const c=typeof vacCad==='function'?vacCad():null;cad=JSON.stringify(c&amp;&amp;c.cambio||null)}catch(e){}
- const k=[para,B.rows.length,B.imports.length,B.imports.filter(i=>i.status==='cancelado').length,B.rev,CFG().moedaPadrao||'',cad].join('|');if(_cv.k===k)return _cv.v;
+ const k=[para,B.rows.length,B.imports.length,B.imports.filter(i=>i.status==='cancelado').length,B.rev,cad].join('|');if(_cv.k===k)return _cv.v;
  MOEDA_FALTA.clear();const cache=new Map();
  const out=base.map(r=>{const de=moedaRow(r);if(de===para)return r;if(!['BRL','USD'].includes(de)){MOEDA_FALTA.add(de+' (moeda não convertida)');return r}
   let f=cache.get(r.per);if(f===undefined){const q=cotUSD(r.per);f=q?(para==='USD'?1/q:q):null;cache.set(r.per,f)}
@@ -26827,7 +26882,7 @@ document.addEventListener('click',e=>{const i=e.target.closest('i.i[title]');if(
 function resumoPeriodo(de,ate){
  let rows=vigRows();if(de)rows=rows.filter(r=>r.per>=de);if(ate)rows=rows.filter(r=>r.per<=ate);
  const ords=aggOrders(rows),mat=rows.filter(r=>!isDelivery(r));
- const liq=sum(ords,o=>o.d),base=sum(ords,o=>o.base),qE=sum(ords,o=>o.qEnt||0);
+ const liq=sum(ords,o=>o.rvt),base=sum(ords,o=>o.base),qE=sum(ords,o=>o.qEnt||0);   /* 3.2.32 · RVT-RELATORIO: Desv. real × teórico = Σ (custo real − custo teórico) sem a linha de entrega, o mesmo número do painel (antes somava o.d, que incluía a entrega e o desvio do SAP) */
  const cm=new Map();for(const r of mat){const k=compKey(r);const x=cm.get(k)||{comp:k,desc:compName(r),d:0,eq:0,ep:0,muv:0,es:0,em:0,ords:new Set()};const sp=split(r);x.d+=dev(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;x.eq+=sp.eq;if(sp.ep!=null)x.ep+=sp.ep;x.ords.add(r.ordem);cm.set(k,x)}
  const comps=[...cm.values()].sort((a,b)=>b.muv-a.muv);
  const cat=new Map();for(const o of ords){const k=o.cat||'?';const x=cat.get(k)||{cat:k,desc:o.prodDesc||'',n:0,tubos:0,d:0,muv:0};x.n++;x.tubos+=o.qEnt||0;x.d+=o.d;x.muv+=o.muv;cat.set(k,x)}
@@ -26854,7 +26909,7 @@ const TIPOS_ORD=[['tubo','Ordens de produção (tubos)'],['preparacao','Ordens d
 function porTipoOrdem(de,ate){const R=resumoPeriodo(de,ate);const G={};for(const[k]of TIPOS_ORD)G[k]={ords:[],mat:[]};
  const tipoO=new Map();for(const o of R.ords){const t=tipoItemDe(o.rows&amp;&amp;o.rows[0]||{ordem:o.ordem,cat:o.cat});tipoO.set(o.ordem,t);(G[t]||G.sem).ords.push(o)}
  for(const r of R.mat){const t=tipoO.get(r.ordem)||'sem';(G[t]||G.sem).mat.push(r)}
- const lin=(nome,ords,mat)=>{const base=sum(ords,o=>o.base),liq=sum(ords,o=>o.d),qE=sum(ords,o=>o.qEnt||0);return{nome,n:ords.length,cT:sum(ords,o=>o.cTc),cR:sum(ords,o=>o.cRc),perda:sum(ords,o=>o.perda),ganho:sum(ords,o=>o.ganho),liq,pct:base?liq/base:null,vMat:sum(mat,dEst),vScr:sum(mat,scrapOf),muv:sum(ords,o=>o.muv),estr:sum(ords,o=>o.estr),emp:sum(ords,o=>o.emp),pctM:base?sum(ords,o=>o.muv)/base:null,crit:ords.filter(o=>o.lvl===3).length,qE}};
+ const lin=(nome,ords,mat)=>{const base=sum(ords,o=>o.base),liq=sum(ords,o=>o.rvt),qE=sum(ords,o=>o.qEnt||0);return{nome,n:ords.length,cT:sum(ords,o=>o.cTc),cR:sum(ords,o=>o.cRc),perda:sum(ords,o=>o.perda),ganho:sum(ords,o=>o.ganho),liq,pct:base?liq/base:null,vMat:sum(mat,dEst),vScr:sum(mat,scrapOf),muv:sum(ords,o=>o.muv),estr:sum(ords,o=>o.estr),emp:sum(ords,o=>o.emp),pctM:base?sum(ords,o=>o.muv)/base:null,crit:ords.filter(o=>o.lvl===3).length,qE}};
  const L=TIPOS_ORD.map(([k,nome])=>({k,...lin(nome,G[k].ords,G[k].mat)})).filter(x=>x.n||x.k!=='sem');
  return{R,G,L,tot:lin('Total',R.ords,R.mat)}}
 function docPorTipo(de,ate){const T=porTipoOrdem(de,ate),per=de===ate?fmtML(de):(fmtML(de)+' a '+fmtML(ate));
@@ -26957,6 +27012,8 @@ function qualityIssues(){
  {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
  /* 3.2.29 · WASTE-FIX: "Desvio do SAP diferente do calculado" saiu: é a V2 (Real vs Teórico × desvio do SAP) com tolerância maior e contava a mesma divergência duas vezes */
  const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
+ {const nbm=rows.filter(r=>moedaRow(r)!=='BRL');if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): o valor foi convertido pela cotação do cadastro e não é o BRL do SAP. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
+  const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;rows.some(r=>!r.moeda))add(2,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL. Se elas estavam em outra moeda, reimporte em BRL.`,[...new Set(rows.filter(r=>!r.moeda).map(r=>r.ordem))])}
  const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(2,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
  const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(1,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
  const np=ords.filter(o=>!o.prod);if(np.length)add(1,'Ordens sem material produzido',`${np.length} ordens sem catálogo: ficam fora do Pareto por catálogo.`,np.map(o=>o.ordem));
@@ -27007,7 +27064,7 @@ function renderFechamento(){
  const ps=allPers().slice().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
  $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
  ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null;const chg=c&amp;&amp;c.status==='fechado'&amp;&amp;(ofM!=null?Math.abs((cur.muv||0)-ofM)>0.5:Math.abs((cur.liquido||0)-c.liquido)>0.5);
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: '+(ofM!=null?fmtC((cur.muv||0)-ofM):fmtC((cur.liquido||0)-c.liquido))+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
   <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sem meses.</td></tr>'}</table></div>`}
 async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
@@ -27021,7 +27078,7 @@ async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x
 async function reopenMonth(p){const m=prompt(`Motivo para reabrir ${fmtM(p)}:`);if(!m)return;
  await commit('Mês reaberto',b=>{const c=b.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();if(c){c.status='reaberto';c.reabertoEm=nowISO();c.reabertoPor=user();c.motivo=m}},`${fmtM(p)} · ${m}`)}
 function renderConfig(){const c=CFG();
- $('#cfgUser').value=user();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent='· usada só enquanto a Administração (Metas da área › WASTE-MES ou WASTE-MUV) não tiver meta'}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMoedaPad').value=c.moedaPadrao||'BRL';$('#cfgMeta').value=c.meta??'';
+ $('#cfgUser').value=user();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent='· usada só enquanto a Administração (Metas da área › WASTE-MES ou WASTE-MUV) não tiver meta'}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMeta').value=c.meta??'';
  for(const[k,id]of[['finAt','thFinAt'],['finHigh','thFinHigh'],['finCrit','thFinCrit'],['pctAt','thPctAt'],['pctHigh','thPctHigh'],['pctCrit','thPctCrit'],['piso','thPiso']])$('#'+id).value=c.thr[k];
  $('#cfgAlias').value=FIELDS.map(f=>`${f.k}: ${c.alias[f.k]||''}`).join('\n')+(Object.keys(c.layouts).length?'\n# escolhas feitas na prévia (cabeçalho = campo):\n'+Object.entries(c.layouts).map(([h,k])=>`= ${h} = ${k||'(ignorar)'}`).join('\n'):'');
  renderBackups();$('#cfgCausas').value=c.causas||'';$('#cfgTipos').value=c.tipos||'';{const sug=(id,txt)=>{const b=$(id);if(b)b.onclick=()=>{const t=$(b.dataset.alvo);if(t.value.trim()&amp;&amp;!confirm('Substituir o texto atual pela sugestão de partida? Nada é salvo até você clicar em Salvar.'))return;t.value=txt;toast('Sugestão colocada no campo: confira e salve.')}};sug('#btnSugTipos',DEFAULT_TIPOS);sug('#btnSugCausas',DEFAULT_CAUSAS)}
@@ -27102,6 +27159,25 @@ function moedaSegRender(){const m=moedaVer();$$('[data-moeda]').forEach(b=>b.cla
    reimportadas no layout da controladoria. A reimportação substitui a ordem (versão vigente por ordem), sem somar duas vezes. */
 function semEmpregado(){const by=new Map();for(const r of vigRows()){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
  const L=[...by.values()],sem=L.filter(o=>!o.tem),porPer={};for(const o of sem)porPer[o.per]=(porPer[o.per]||0)+1;return{total:L.length,sem:sem.length,porPer,ordens:sem.map(o=>o.ordem)}}
+/* 3.2.32 · REIMPORTAR-BRL: ordens já gravadas fora de BRL (importadas antes do bloqueio de moeda) ou sem moeda quando a Configuração antiga guardava outra moeda padrão.
+   Aparecem como "a reimportar". Reimportar a KKBC_ORD em BRL substitui a ordem (mesma chave da importação: ordem, ou ordem e mês), sem duplicar; quando a última linha não BRL some, a ordem sai da lista. */
+function ordensReimportarBRL(){const ex=exclMap(),mp=B.config&amp;&amp;B.config.moedaPadrao,by=new Map();
+ for(const r of vigRowsAll0()){if(ex.has(r.ordem))continue;const m=r.moeda?moedaNorm(r.moeda):(mp&amp;&amp;mp!=='BRL'?'sem moeda':'BRL');if(m==='BRL'||m==='')continue;
+  const o=by.get(r.ordem)||{ordem:r.ordem,pers:new Set(),moedas:new Set()};o.pers.add(r.per);o.moedas.add(m);by.set(r.ordem,o)}
+ const L=[...by.values()].map(o=>({ordem:o.ordem,pers:[...o.pers].sort(),moedas:[...o.moedas]}));const porPer={};for(const o of L)for(const p of o.pers)porPer[p]=(porPer[p]||0)+1;
+ const total=new Set(vigRowsAll0().filter(r=>!ex.has(r.ordem)).map(r=>r.ordem)).size;return{total,n:L.length,lista:L,porPer,ordens:L.map(o=>o.ordem)}}
+function reimpMoedaRender(){const el=$('#reimpMoedaBox');const S=vigRowsAll0().length?ordensReimportarBRL():null;
+ let av=$('#reimpMoedaAviso');
+ if(!S||!S.n){if(av)av.remove();if(el)el.innerHTML=S&amp;&amp;S.total?`<div class="note small" style="border-left:4px solid var(--good,#15803d)">✓ Todas as ${fmtN(S.total)} ordens da base estão em BRL.</div>`:'';return}
+ if(!av){const c=$('#chips');if(c){av=document.createElement('div');av.id='reimpMoedaAviso';av.className='note w small';c.parentNode.insertBefore(av,c)}}
+ const ml=[...new Set(S.lista.flatMap(o=>o.moedas))].join(', ');
+ if(av){av.innerHTML=`<b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (estão gravadas em ${esc(ml)}). <button class="b sm" id="reimpMoedaIr" type="button">Ver as ordens</button>`;const b=$('#reimpMoedaIr');if(b)b.onclick=()=>{showTab('importar');const x=$('#reimpMoedaBox');if(x&amp;&amp;x.scrollIntoView)x.scrollIntoView({block:'start'})}}
+ if(!el)return;const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1),mes=CFG().ver!=='ordem';
+ el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). Os valores delas hoje são convertidos pela cotação do cadastro e não são o BRL do SAP.
+  <br>Como resolver: exporte a KKBC_ORD <b>em BRL, com a coluna Moeda</b>, e importe todas as ordens de uma vez. A importação <b>substitui</b> a ordem que já existe${mes?' (mesma ordem e mesma competência: importe na competência em que ela está gravada)':''}, sem duplicar. A lista abaixo some sozinha quando a ordem for reimportada.
+  <div style="margin-top:4px">${pers.map(([p,n])=>`<span class="tag">${esc(fmtML(p))}: ${fmtN(n)}</span>`).join(' ')}</div>
+  <details style="margin-top:4px"><summary>Ver as ordens</summary><div class="mono" style="max-height:160px;overflow:auto">${S.lista.slice(0,800).map(o=>esc(o.ordem)+' ('+o.moedas.map(esc).join('+')+')').join(' · ')}${S.lista.length>800?' …':''}</div><button class="b sm" id="reimpMoedaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
+ const b=$('#reimpMoedaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(S.ordens.join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
 function reimpRender(){const el=$('#reimpBox');if(!el)return;const S=vigRows().length?semEmpregado():null;
  if(!S||!S.sem){el.innerHTML=S&amp;&amp;S.total?`<div class="note small" style="border-left:4px solid var(--good,#15803d)">✓ Todas as ${fmtN(S.total)} ordens vigentes têm o <b>Desv. de qtd. empregada</b> (layout da controladoria).</div>`:'';return}
  const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1);
@@ -27124,7 +27200,7 @@ function faltaRender(){const el=$('#faltaBox');if(!el)return;const L=faltaKKBC()
   <div style="margin-top:4px">${Object.entries(per).sort((a,b)=>a[0]<b[0]?1:-1).map(([p,n])=>`<span class="tag">${esc(fmtML(p))}${p===curM()?' (atual)':''}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div style="max-height:180px;overflow:auto">${L.slice(0,800).map(o=>`<span class="pill crit mono" title="${esc(fmtML(o.per)+' · '+[...o.fontes].join(' e '))}">${esc(o.ordem)}</span>`).join(' ')}${L.length>800?' …':''}</div><button class="b sm" id="faltaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
  const b=$('#faltaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(L.map(o=>o.ordem).join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
-function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
+function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{reimpMoedaRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
 
 /* ===================== EVENTOS ===================== */
 /* 1.8.27 · IMP-06/WST-02: a aba Importar leva ao Portal › Importação › Waste; a tela abre direto por #aba=importar (o botão do Portal) */
@@ -27165,7 +27241,7 @@ function applyTheme(){const t=localStorage.getItem('vac.theme')||'auto';if(t==='
 applyTheme();
 $('#cfgUser').onchange=e=>{localStorage.setItem('vac.user',e.target.value.trim());renderMeta()};
 $('#btnSaveCfg').onclick=()=>{const g=id=>+$('#'+id).value;const m=$('#cfgMeta').value;
- commit('Configuração',b=>{Object.assign(b.config,{sign:$('#cfgSign').value,sapInv:$('#cfgSapInv').checked,num:$('#cfgNum').value,ver:$('#cfgVer').value,grupos:$('#cfgGrupos').value.trim()||'Materials',moedaPadrao:$('#cfgMoedaPad').value||'BRL',meta:m===''?null:+m});
+ commit('Configuração',b=>{Object.assign(b.config,{sign:$('#cfgSign').value,sapInv:$('#cfgSapInv').checked,num:$('#cfgNum').value,ver:$('#cfgVer').value,grupos:$('#cfgGrupos').value.trim()||'Materials',meta:m===''?null:+m});
   Object.assign(b.config.thr,{finAt:g('thFinAt'),finHigh:g('thFinHigh'),finCrit:g('thFinCrit'),pctAt:g('thPctAt'),pctHigh:g('thPctHigh'),pctCrit:g('thPctCrit'),piso:g('thPiso')})}).then(()=>toast('Configuração salva.'))};
 $('#btnSaveAlias').onclick=()=>{const al={},lay={};for(const l of $('#cfgAlias').value.split('\n')){const t=l.trim();if(!t||t.startsWith('#'))continue;
   if(t.startsWith('=')){const m=t.match(/^=\s*(.+?)\s*=\s*(.*)$/);if(m)lay[normHp(m[1])]=FK[m[2].trim()]?m[2].trim():'';continue}
@@ -28134,9 +28210,9 @@ function parseWorkbook(buf){
 /* ================= import engine ================= */
 function newCh(){return {lps:{set:[],del:[]},closed:{set:[],del:[]},events:[],imports:[],config:null,plan:null,supply:null,catalogs:null,prodlog:null,prodlogDel:null}}
 function stockStats(list,asOf){
-  const ageB=[0,0,0,0,0],expB=[0,0,0,0,0,0];let tot=0,avail=0,hold=0,ageW=0,val=0,valU=0;
+  const ageB=[0,0,0,0,0],expB=[0,0,0,0,0,0];let tot=0,avail=0,hold=0,ageW=0,val=null,valU=0;
   for(const l of list){
-    const k=l.qtyKg||0;tot+=k;val+=lpValue(l);valU+=valueUsdOf(l)||0;
+    const k=l.qtyKg||0;tot+=k;{const v=lpValue(l);if(v!=null)val=(val||0)+v}valU+=valueUsdOf(l)||0;
     if(isAvail(l))avail+=k;else hold+=k;
     const age=l.createdOn?daysBetween(l.createdOn,asOf):(l.ageRep||0);ageW+=age*k;
     ageB[age<=30?0:age<=60?1:age<=90?2:age<=120?3:4]+=k;
@@ -28368,7 +28444,9 @@ function gelOrdersCalc(){const P=pcpCfg();const A=P.lots.length?pcpAttr():{};con
   const daySc={};const dayT={};Object.keys(S.prodlog).forEach(d=>{const r=S.prodlog[d];daySc[d]=['sT','sB','sP'].map(k=>rgNum(r&amp;&amp;r[k])).filter(v=>v!=null).reduce((a,b)=>a+b,0);dayT[d]=recOrdersEff(r).reduce((a,o)=>a+(+o.t||0),0)});
   const lotScrap=L=>{const a=A[L.id];if(!a)return null;let s=0,any=false;Object.entries(a.days).forEach(([d,t])=>{if(dayT[d]>0&amp;&amp;daySc[d]>0){s+=daySc[d]*t/dayT[d];any=true}});return any?s:0};
   const fromLot=(wo,L)=>{const a=A[L.id]||{};const ct=catById(L.cat);return {ordem:String(wo),lote:L.lot?String(L.lot).trim():null,catalogo:ct&amp;&amp;ct.num?String(ct.num):null,inicio:a.first||null,fim:a.end||null,tubos:a.prod?Math.round(a.prod):0,tamanho:+L.size||null,scrapKg:lotScrap(L),consumoKg:null,lps:[],fonte:'PCP',L}};
-  P.lots.forEach(L=>{const wo=String(L.ord||'').trim()||(L.lot?loteWo(String(L.lot).trim()):null);if(!wo)return;const o=fromLot(wo,L);if((o.fim||o.inicio||'9999')<since&amp;&amp;o.fim)return;out.set(o.ordem,o)});
+  P.lots.forEach(L=>{const wo=String(L.ord||'').trim()||(L.lot?loteWo(String(L.lot).trim()):null);if(!wo)return;const o=fromLot(wo,L);if((o.fim||o.inicio||'9999')<since&amp;&amp;o.fim)return;
+    const p=out.get(o.ordem);if(p){p.lotes=[...new Set([...(p.lotes||[p.lote]),o.lote].filter(Boolean))];p.tubos+=o.tubos;p.tamanho=(p.tamanho||0)+(o.tamanho||0)||null;p.scrapKg=p.scrapKg==null&amp;&amp;o.scrapKg==null?null:(p.scrapKg||0)+(o.scrapKg||0);p.inicio=[p.inicio,o.inicio].filter(Boolean).sort()[0]||null;p.fim=p.fim&amp;&amp;o.fim?[p.fim,o.fim].sort().pop():null;return}
+    out.set(o.ordem,o)});
   Object.entries(S.config.woMap||{}).forEach(([wo,lote])=>{if(out.has(String(wo)))return;const L=P.lots.find(x=>String(x.lot||'').trim()===String(lote));out.set(String(wo),L?fromLot(wo,L):{ordem:String(wo),lote:String(lote),catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,consumoKg:null,lps:[],fonte:'Ordens × lotes'})});
   let sw=[];try{sw=sapWoData(since,null)}catch(e){}
   sw.forEach(q=>{const k=String(q.wo);const o=out.get(k)||(q.L?fromLot(k,q.L):{ordem:k,lote:q.lote||null,catalogo:null,inicio:null,fim:null,tubos:0,scrapKg:null,lps:[]});
@@ -28379,7 +28457,7 @@ const gelOrder=wo=>{const s=String(wo).trim(),k=vacChaveOrdem(s),L=gelOrders(),e
  const eq=L.filter(o=>vacChaveOrdem(o.ordem)===k);return eq.find(o=>o.lote||+o.tubos>0||+o.qtd>0)||eq[0]||null};   /* revisão do PR 209: entre as grafias equivalentes, a que tem lote ou tubos */
 function openOrder(wo){const o=gelOrder(wo);if(!o){toast(`Ordem ${wo} sem registro no Gel.`);return}const u=perdasUrl(o.ordem);
   const r=(l,v)=>`<dt>${l}</dt><dd>${v}</dd>`;
-  modal('Ordem '+o.ordem,`${typeof vacFichaBotao==='function'?'<p style="margin:0 0 8px">'+vacFichaBotao(o.ordem)+' <span class="sub">tudo sobre a ordem nas outras páginas</span></p>':''}<dl class="kv">${r('Lote',esc(o.lote||'—'))}${r('Catálogo',esc(o.catalogo||'—'))}${r('Período',o.inicio?(o.fim?fmtD(o.inicio)+' a '+fmtD(o.fim):'desde '+fmtD(o.inicio)+' (em andamento)'):'—')}${r('Tubos (Registro de produção)',o.tubos?nf0.format(o.tubos)+(o.tamanho?' de '+nf0.format(o.tamanho):''):'—')}${r('Gel baixado no SAP',o.consumoKg!=null?kg1(o.consumoKg)+' kg':'—')}${o.gPorTubo!=null?r('g/tubo SAP',nf3(o.gPorTubo)+(o.metaG?' · meta '+nf3(o.metaG):'')+(o.bomG?' · BOM '+nf3(o.bomG):'')):''}${r('Scrap de gel (estimado)',o.scrapKg!=null?kg3(o.scrapKg)+' kg':'—')}${r('Origem',esc(o.fonte))}</dl>
+  modal('Ordem '+o.ordem,`${typeof vacFichaBotao==='function'?'<p style="margin:0 0 8px">'+vacFichaBotao(o.ordem)+' <span class="sub">tudo sobre a ordem nas outras páginas</span></p>':''}<dl class="kv">${r(o.lotes&amp;&amp;o.lotes.length>1?'Lotes':'Lote',esc(o.lotes&amp;&amp;o.lotes.length>1?o.lotes.join(' / '):o.lote||'—'))}${r('Catálogo',esc(o.catalogo||'—'))}${r('Período',o.inicio?(o.fim?fmtD(o.inicio)+' a '+fmtD(o.fim):'desde '+fmtD(o.inicio)+' (em andamento)'):'—')}${r('Tubos (Registro de produção)',o.tubos?nf0.format(o.tubos)+(o.tamanho?' de '+nf0.format(o.tamanho):''):'—')}${r('Gel baixado no SAP',o.consumoKg!=null?kg1(o.consumoKg)+' kg':'—')}${o.gPorTubo!=null?r('g/tubo SAP',nf3(o.gPorTubo)+(o.metaG?' · meta '+nf3(o.metaG):'')+(o.bomG?' · BOM '+nf3(o.bomG):'')):''}${r('Scrap de gel (estimado)',o.scrapKg!=null?kg3(o.scrapKg)+' kg':'—')}${r('Origem',esc(o.fonte))}</dl>
    ${o.lps.length?`<p class="sub" style="margin:8px 0 4px">Barris (LP) baixados para a ordem</p><div style="display:flex;flex-wrap:wrap;gap:6px">${o.lps.map(lp=>`<button class="btn sm mono" data-ordlp="${esc(lp)}">${esc(lp)}</button>`).join('')}</div>`:''}
    <p class="sub" style="margin:10px 0 0">Scrap estimado = scrap de gel de cada dia do Registro de produção × parte dos tubos do dia que foi para este lote.</p>`,
    `<button class="btn" data-close>Fechar</button>${u?`<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener">Abrir no Perdas</a>`:''}`,()=>{document.querySelectorAll('[data-ordlp]').forEach(b=>b.addEventListener('click',()=>{closeModal();openDetail(b.dataset.ordlp)}))})}
@@ -28410,7 +28488,7 @@ function gelExports0(){try{GelCad.aplicar()}catch(e){}derive();const c=S.config;
   const ords=gelOrders().map(({L,...o})=>({...o,consumoKg:o.consumoKg!=null?+o.consumoKg.toFixed(3):null,scrapKg:o.scrapKg!=null?+o.scrapKg.toFixed(3):null,gPorTubo:o.gPorTubo!=null?+o.gPorTubo.toFixed(4):null,indice:o.indice!=null?+o.indice.toFixed(2):null}));
   /* 2.20 · Fase 4 · 4e (GEL-04): teórico × real por dia (60 dias), para a Produção mostrar no dia; o real (barris baixados, G4) é do Gel */
   const r3=v=>v==null||!isFinite(v)?null:Math.round(v*1000)/1000,d60=addDays(todayISO(),-59);
-  const porDiaGel=Object.keys(S.prodlog||{}).filter(k=>k>=d60).sort().map(k=>{try{const c=prodCalc(k,S.prodlog[k]),b=c.bom||{},ok=!vacGel.avisoCadastro(k);return{dia:k,tubos:Math.round(c.tubes||0),gelBonsKg:ok?r3(c.gelBons):null,teoKg:ok&amp;&amp;c.teo!=null?r3(c.teo):null,baixadoKg:r3(c.baixKg),barris:c.nBx||0,scrapKg:ok?{T:r3(c.sReal.T??0),B:r3(c.sReal.B??0),P:r3(c.sReal.P??0)}:null,desvio:ok?r3(c.dev):null,indice:ok?r3(b.idx):null,savingKg:ok?r3(b.saving):null,fonte:S.prodlog[k].fromProd?'Produção':'Gel'}}catch(e){return null}}).filter(Boolean);
+  const porDiaGel=Object.keys(S.prodlog||{}).filter(k=>k>=d60).sort().map(k=>{try{const c=prodCalc(k,S.prodlog[k]),b=c.bom||{},ok=!vacGel.avisoCadastro(k);return{dia:k,tubos:Math.round(c.tubes||0),gelBonsKg:ok?r3(c.gelBons):null,teoKg:ok&amp;&amp;c.teo!=null?r3(c.teo):null,baixadoKg:r3(c.baixKg),barris:c.nBx||0,scrapKg:ok?{T:r3(c.sReal.T),B:r3(c.sReal.B),P:r3(c.sReal.P)}:null,desvio:ok?r3(c.dev):null,indice:ok?r3(b.idx):null,savingKg:ok?r3(b.saving):null,fonte:S.prodlog[k].fromProd?'Produção':'Gel'}}catch(e){return null}}).filter(Boolean);
   return {exportsVersion:1,geradoEm:nowDT(),modulo:'gel',appVersion:APP_VERSION,porDiaGel,
     /* 2.16 · IMP-04: relatórios de estoque de LPs do SAP (foto no instante "em"), para o Portal › Importação */
     importacoes:(S.imports||[]).filter(i=>i&amp;&amp;i.at).map(i=>({tipo:'ESTOQUE_LP',em:i.at,arquivo:i.fileName||null,auto:!!i.auto,linhas:i.rows||null,lidas:i.rows==null?null:+i.rows,gravadas:null,duplicadas:null,rejeitadas:null}))   /* IMP-01 · contagens opcionais */.sort((a,b)=>a.em<b.em?1:-1).slice(0,200),
@@ -29115,7 +29193,9 @@ function realLossPct(n){n=n||90;const b=todayISO(),a=addDays(b,-(n-1));let inT=0
   for(let k=a;k<=b;k=addDays(k,1)){if(!S.prodlog[k])continue;const d=dbDay(k,{});if(!d.hasScr||!d.tubes)continue;nd++;inT+=d.inT;d.parts.forEach(x=>{if(sc[x.area]!=null)sc[x.area]+=x.gel})}
   const tot=inT+sc.T+sc.B+sc.P;return nd&amp;&amp;tot>0?{n:nd,pT:sc.T/tot*100,pB:sc.B/tot*100,pP:sc.P/tot*100}:null}
 const lossFrac=p=>p?((+p.pT||0)+(+p.pB||0)+(+p.pP||0))/100:null;
-function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p)return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/Math.max(.01,1-lossFrac(p))}
+/* 3.2.32 · PERDAS-99 (auditoria dos motores G-04, decisão do responsável em 07/12/2026): perdas de 99% ou mais não geram número (antes o piso de 0,01 inflava o gel até 100x); avisa e fica ausente. */
+const perdasAbsurdas=p=>p&amp;&amp;lossFrac(p)>=0.99
+function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p||perdasAbsurdas(p))return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/(1-lossFrac(p))}
 // preço do gel com vigência (R$/kg); sem preço vale o valor do SAP
 /* decisão 12 (26/11/2026): o Gel não guarda preço próprio; o preço e o câmbio vêm da Administração (Produto › Preços e Câmbio) por precoGelPortal/fxCad. Sem preço cadastrado, o custo fica sem valor (nunca zero). */
 function priceFrom(date){return null}
@@ -29130,7 +29210,10 @@ function priceUsdAt(date){const r=priceRec(date);return r&amp;&amp;+r.usd?+r.usd
 function moneyH(brl,usd,dec){const f=dec===0?nf0:nf2;if(usd!=null&amp;&amp;!isNaN(usd))return `US$ ${f.format(usd)} <span class="brl">/ R$ ${f.format(brl||0)}</span>`;return brl!=null&amp;&amp;!isNaN(brl)?`R$ ${f.format(brl)}`:'—'}
 function moneyT(brl,usd,dec){const f=dec===0?nf0:nf2;if(usd!=null&amp;&amp;!isNaN(usd))return `US$ ${f.format(usd)} / R$ ${f.format(brl||0)}`;return brl!=null&amp;&amp;!isNaN(brl)?`R$ ${f.format(brl)}`:'-'}
 function valueUsdOf(l){const u=priceUsdAt(todayISO());return u?(+l.qtyKg||+l.lastQtyKg||0)*u:null}
-function lpValue(l){const p=priceAt(todayISO());return p?(+l.qtyKg||+l.lastQtyKg||0)*p:(+l.value||0)}
+/* 3.2.32 · LP-SEM-VALOR (auditoria dos motores G-02, decisão do responsável em 07/12/2026): sem preço vigente e sem valor do SAP no LP, o valor é AUSENTE (null), não zero.
+   Quem soma ignora o ausente; se nenhum LP tem valor, o total fica ausente e a tela mostra "–". */
+function lpValue(l){const p=priceAt(todayISO());if(p)return (+l.qtyKg||+l.lastQtyKg||0)*p;const v=l.value;return v==null||v===''||!Number.isFinite(+v)?null:+v}
+const somaValor=(lst,f)=>{let t=0,n=0;for(const x of lst){const v=f(x);if(v!=null){t+=v;n++}}return n?t:null}
 const valLabel=()=>priceUsdAt(todayISO())?'Valor (US$ / R$)':priceAt(todayISO())?'Valor (R$)':'Valor SAP';
 // fluxo de zonas: etapa por zona; voltar etapa = retorno desnecessário
 function classifyMove(from,to){const st=flowCfg().steps;if(!Object.values(st).some(v=>v!=='out'))return null;
@@ -30271,7 +30354,7 @@ function renderVal(){
   const risk=[];
   for(const m of D.matList){if(ui.material!=='all'&amp;&amp;m.material!==ui.material)continue;for(const l of m.elig)if(l._slack!=null&amp;&amp;l._slack<0)risk.push(l)}
   const blkSoon=act.filter(l=>l._blk.length&amp;&amp;l._exp!=null&amp;&amp;l._exp<=c.warnDays);
-  const riskKg=risk.reduce((s,l)=>s+l._remain,0),riskVal=risk.reduce((s,l)=>s+lpValue(l)*(l._remain/(l.qtyKg||1)),0),riskU=priceUsdAt(todayISO())?risk.reduce((s,l)=>s+valueUsdOf(l)*(l._remain/(l.qtyKg||1)),0):null;
+  const riskKg=risk.reduce((s,l)=>s+l._remain,0),riskVal=somaValor(risk,l=>{const v=lpValue(l);return v==null?null:v*(l._remain/(l.qtyKg||1))}),riskU=priceUsdAt(todayISO())?risk.reduce((s,l)=>s+valueUsdOf(l)*(l._remain/(l.qtyKg||1)),0):null;
   const hasRate=D.matList.some(m=>m.rate);
   const trend=S.imports.slice(-26);
   let h=`<div class="filters">${tabSearch()}${matSelect()}</div><div class="grid2">
@@ -30416,10 +30499,10 @@ function renderPend(){
 function renderLotes(){
   const act=D.act.filter(l=>matOk(l));
   const by=new Map();
-  for(const l of act){const k=l.material+'|'+l.batch;if(!by.has(k))by.set(k,{material:l.material,desc:l.desc,batch:l.batch,lps:[],kg:0,val:0,expiry:l.expiry,exp:l._exp,age:0,pos:null,elig:0,blk:0,pend:0,locs:new Set(),created:l.createdOn});
-    const b=by.get(k);b.lps.push(l);b.kg+=l._remain;b.val+=lpValue(l);b.valU=priceUsdAt(todayISO())?(b.valU||0)+valueUsdOf(l):null;b.age=Math.max(b.age,l._age||0);if(l._pos&amp;&amp;(b.pos==null||l._pos<b.pos))b.pos=l._pos;if(l._elig)b.elig++;else if(l._pend)b.pend++;else b.blk++;b.locs.add(l.location);if(l.createdOn<b.created)b.created=l.createdOn}
+  for(const l of act){const k=l.material+'|'+l.batch;if(!by.has(k))by.set(k,{material:l.material,desc:l.desc,batch:l.batch,lps:[],kg:0,val:null,expiry:l.expiry,exp:l._exp,age:0,pos:null,elig:0,blk:0,pend:0,locs:new Set(),created:l.createdOn});
+    const b=by.get(k);b.lps.push(l);b.kg+=l._remain;{const v=lpValue(l);if(v!=null)b.val=(b.val||0)+v}b.valU=priceUsdAt(todayISO())?(b.valU||0)+valueUsdOf(l):null;b.age=Math.max(b.age,l._age||0);if(l._pos&amp;&amp;(b.pos==null||l._pos<b.pos))b.pos=l._pos;if(l._elig)b.elig++;else if(l._pend)b.pend++;else b.blk++;b.locs.add(l.location);if(l.createdOn<b.created)b.created=l.createdOn}
   let rows=[...by.values()];
-  const keys={pos:b=>b.pos??9e9,batch:b=>b.batch,kg:b=>b.kg,exp:b=>b.exp??9e9,age:b=>b.age,lps:b=>b.lps.length,val:b=>b.val};
+  const keys={pos:b=>b.pos??9e9,batch:b=>b.batch,kg:b=>b.kg,exp:b=>b.exp??9e9,age:b=>b.age,lps:b=>b.lps.length,val:b=>b.val??-1};
   const kf=keys[ui.lotSort]||keys.pos;rows.sort((a,b)=>{const x=kf(a),y=kf(b);return (x<y?-1:x>y?1:0)*ui.lotDir});
   const th=(k,l,n)=>`<th class="${n?'n':''}">${l}</th>`;
   let h=`<div class="filters">${tabSearch()}${matSelect()}<span class="seg" role="group"><button data-lv="lote" aria-pressed="${ui.lotView==='lote'}">Por lote</button><button data-lv="lp" aria-pressed="${ui.lotView==='lp'}">Por LP (fila completa)</button><button data-lv="fin" aria-pressed="${ui.lotView==='fin'}">Finalizados</button></span>${ui.lotView==='fin'?'':'<button class="btn" data-act="exportFifo">Exportar fila FIFO (CSV)</button>'}</div>`;
@@ -30844,6 +30927,8 @@ function txCycle(lp){const L=sapTx(lp).slice().sort((a,b)=>a.at<b.at?-1:1);if(!L
 const sapFrom=()=>S.config.sapFrom===undefined?'2026-10-19':(S.config.sapFrom||'0000');
 const woLote=wo=>{const m=(S.config.woMap||{})[wo];if(m)return m;const l=pcpCfg().lots.find(x=>String(x.ord||'').trim()===String(wo));return l&amp;&amp;l.lot?String(l.lot).trim():null};
 const loteWo=lote=>{const M=S.config.woMap||{};const k=Object.keys(M).find(w=>String(M[w])===String(lote));if(k)return k;const l=pcpCfg().lots.find(x=>String(x.lot||'').trim()===String(lote)&amp;&amp;x.ord);return l?String(l.ord):null};
+/* 3.2.32 · GEL-LOTES (auditoria dos motores): uma ordem pode ter mais de um lote no PCP; o resumo da ordem soma os lotes (antes o último lote sobrescrevia os outros e o g/tubo usava só os tubos de um lote) */
+const pcpLotsOfWo=wo=>{const n=woLote(wo),r=[];for(const l of pcpCfg().lots)if((n&amp;&amp;String(l.lot||'').trim()===n)||String(l.ord||'').trim()===String(wo)){if(!r.includes(l))r.push(l)}return r};
 const pcpLotOfWo=wo=>{const n=woLote(wo);return pcpCfg().lots.find(l=>n&amp;&amp;String(l.lot||'').trim()===n)||pcpCfg().lots.find(l=>String(l.ord||'').trim()===String(wo))||null};
 function openWoPaste(){const M=S.config.woMap||{};
   modal('Ordens × lotes',`<p class="sub" style="margin:0">Cole a tabela do PCP com a <b>ordem</b> (Work Order do SAP) e o <b>lote</b> de produção, uma por linha (pode vir direto do Excel). Com isso o histórico do SAP liga o gel de cada ordem ao lote do PCP.</p>
@@ -30855,7 +30940,7 @@ function openWoPaste(){const M=S.config.woMap||{};
 // gel por ordem pelo histórico SAP: kg baixado ÷ tubos do lote no PCP = g/tubo, comparado com a meta e a BOM do catálogo
 function sapWoData(a,b){const from=sapFrom();const M={};sapTx().filter(isIssue).forEach(t=>{if(!t.wo)return;const q=M[t.wo]=M[t.wo]||{wo:t.wo,kg:0,lps:new Set(),first:t.at,last:t.at,old:false};q.kg+=t.kg;q.lps.add(t.lp);if(t.at<q.first)q.first=t.at;if(t.at>q.last)q.last=t.at;if(t.at.slice(0,10)<from)q.old=true});
   const A=pcpCfg().lots.length?pcpAttr():{};
-  return Object.values(M).filter(q=>(!a||q.last.slice(0,10)>=a)&amp;&amp;(!b||q.first.slice(0,10)<=b)).map(q=>{const lote=woLote(q.wo);const L=pcpLotOfWo(q.wo);const cat=L&amp;&amp;L.cat;const at=A&amp;&amp;L&amp;&amp;A[L.id];const tubes=at?at.prod:0;const done=!!(L&amp;&amp;(L.done||at&amp;&amp;at.prod>=L.size-0.5));
+  return Object.values(M).filter(q=>(!a||q.last.slice(0,10)>=a)&amp;&amp;(!b||q.first.slice(0,10)<=b)).map(q=>{const lote=woLote(q.wo);const LS=pcpLotsOfWo(q.wo);const L=pcpLotOfWo(q.wo)||LS[0]||null;const cat=L&amp;&amp;L.cat;const tubes=LS.reduce((s,l)=>{const a=A&amp;&amp;A[l.id];return s+(a?a.prod:0)},0);const done=!!LS.length&amp;&amp;LS.every(l=>{const a=A&amp;&amp;A[l.id];return l.done||a&amp;&amp;a.prod>=l.size-0.5});
     const bi=cat?bomInfo(cat,q.last.slice(0,10)):null;const g=tubes?q.kg*1000/tubes:null;const idx=g!=null&amp;&amp;bi&amp;&amp;bi.meta?g/bi.meta*100:null;
     return {...q,n:q.lps.size,lote,L,cat,tubes,done,g,bi,idx,lim:bi?bi.lim:null,gApl:cat?gelReal(cat,q.last.slice(0,10)):null}}).sort((x,y)=>x.first<y.first?-1:1)}
 // tempo em cada etapa pelo histórico (barris que entraram na linha no período)
@@ -32206,9 +32291,9 @@ function prodCalc(date,rec){
   /* perdas do formato do tubo de cada ordem (ordens com as mesmas perdas somam no mesmo grupo); sem vigência de perdas de algum
      formato, o teórico do dia não sai (semPerdas tem o aviso) e o real (scrap pesado, baixas) continua */
   const grp=new Map();let gelBons=0,semPerdas='';
-  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,q=paramsAt(date,catFmt(o.cat));gelBons+=g;if(!q){semPerdas=semPerdas||vacGel.avisoPerdas(date,catFmt(o.cat));continue}const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G)}
+  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,q=paramsAt(date,catFmt(o.cat));gelBons+=g;if(!q){semPerdas=semPerdas||vacGel.avisoPerdas(date,catFmt(o.cat));continue}if(perdasAbsurdas(q)){semPerdas=semPerdas||`Perdas de ${nf1.format(lossFrac(q)*100)}% (T+B+P) para o formato ${catFmt(o.cat)}: 99% ou mais não gera gel teórico. Corrija as perdas do formato.`;continue}const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G)}
   let teo=semPerdas?null:0;const sTeo=semPerdas?null:{T:0,B:0,P:0};
-  if(!semPerdas)for(const {p:q,gel} of grp.values()){const x=gel/Math.max(.01,1-lossFrac(q));teo+=x;sTeo.T+=x*q.pT/100;sTeo.B+=x*q.pB/100;sTeo.P+=x*q.pP/100}
+  if(!semPerdas)for(const {p:q,gel} of grp.values()){const x=gel/(1-lossFrac(q));teo+=x;sTeo.T+=x*q.pT/100;sTeo.B+=x*q.pB/100;sTeo.P+=x*q.pP/100}
   const sReal={T:rgNum(rec&amp;&amp;rec.sT),B:rgNum(rec&amp;&amp;rec.sB),P:rgNum(rec&amp;&amp;rec.sP)};
   const anyScrap=sReal.T!=null||sReal.B!=null||sReal.P!=null;
   const scrapAdj=sTeo?(sReal.T??sTeo.T)+(sReal.B??sTeo.B)+(sReal.P??sTeo.P):sReal.T!=null&amp;&amp;sReal.B!=null&amp;&amp;sReal.P!=null?sReal.T+sReal.B+sReal.P:null;
@@ -35072,11 +35157,22 @@ function temposTecnicos(quebras){
  return{espera:medir('esperaMin'),reparo:medir('reparoMin')};
 }
 function fmtTempoTecnico(t,total){return t.n?`${n1(t.media)} (${t.n}/${total})`:'—'}
+/* 3.2.32 · PAR-UNIAO (auditoria dos motores): paradas do mesmo equipamento que se sobrepõem no tempo contam UMA vez na disponibilidade e no tempo operando (união dos intervalos
+   por dia e equipamento, como a Produção faz em cada categoria). Evento sem início e fim que fechem com os minutos informados (ex.: "quantas vezes") soma como veio. */
+function minUniao(evs){const g=new Map(),hm=x=>{const r=/^(\d{1,2}):(\d{2})/.exec(x||'');return r?+r[1]*60+ +r[2]:null};let t=0;
+ for(const e of evs){const a=hm(e.inicio),b=hm(e.fim),m=+e.minutos||0;
+  if(a==null||b==null||!e.dia){t+=m;continue}
+  const f=b<=a?b+1440:b;if(Math.abs((f-a)-m)>1){t+=m;continue}
+  const k=e.dia+'|'+e.equipamento;(g.get(k)||g.set(k,[]).get(k)).push([a,f])}
+ for(const L of g.values()){L.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);let cs=null,ce=null;for(const[x,y]of L){if(ce==null||x>ce){if(ce!=null)t+=ce-cs;cs=x;ce=y}else if(y>ce)ce=y}if(ce!=null)t+=ce-cs}
+ return t}
+/* 3.2.32 · MTTR-OCORR (auditoria dos motores P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha (de disponibilidade ou de performance, conforme o que o técnico aponta).
+   Quebras = soma das ocorrências dos eventos da classe quebra (não o número de linhas). MTTR = minutos de quebra ÷ quebras; MTBF = tempo operando ÷ quebras. */
 function statsEquip(L,de,ate,turno='',perdas=L){
- const P=programado(perdas,de,ate,turno),linhaMin=perdas.filter(e=>e.equipamento==='LINHA'&amp;&amp;!NAO_PERDA.has(classe(e))).reduce((s,e)=>s+e.minutos,0);
- const tempoEquip=new Map(agg(perdas.filter(e=>!NAO_PERDA.has(classe(e))),e=>e.equipamento).map(o=>[o.k,o.min]));
+ const P=programado(perdas,de,ate,turno),linhaMin=minUniao(perdas.filter(e=>e.equipamento==='LINHA'&amp;&amp;!NAO_PERDA.has(classe(e))));
+ const tempoEquip=new Map(agg(perdas.filter(e=>!NAO_PERDA.has(classe(e))),e=>e.equipamento).map(o=>[o.k,minUniao(o.ev)]));
  return agg(L.filter(e=>e.equipamento!=='LINHA'),e=>e.equipamento).map(o=>{const E=o.ev.filter(e=>!NAO_PERDA.has(classe(e)));const Q=E.filter(e=>classe(e)==='quebra');
-  const mQ=Q.reduce((s,e)=>s+e.minutos,0),mTot=E.reduce((s,e)=>s+e.minutos,0),nQ=Q.length,nT=E.reduce((s,e)=>s+(e.ocorrencias||1),0);
+  const mQ=Q.reduce((s,e)=>s+e.minutos,0),mTot=E.reduce((s,e)=>s+e.minutos,0),nQ=Q.reduce((s,e)=>s+(e.ocorrencias||1),0),nT=E.reduce((s,e)=>s+(e.ocorrencias||1),0);
   const minEquip=tempoEquip.get(o.k)||0,op=Math.max(0,P.min-linhaMin-minEquip);
   const top=agg(E,e=>codigoEf(e)).sort((a,b)=>b.min-a.min)[0];
   return{eq:o.k,nome:Cad.eqNome(o.k),min:mTot,n:nT,nQ,mQ,...temposTecnicos(Q),mOp:E.filter(e=>classe(e)==='operacional').reduce((s,e)=>s+e.minutos,0),nMicro:E.filter(e=>classe(e)==='micro').reduce((s,e)=>s+(e.ocorrencias||1),0),
@@ -35506,7 +35602,7 @@ VIEWS.valid={html(){const all=eventosTodos(),visiveis=new Set(F.apply(all).map(e
  const val=dias.filter(d=>d.estado==='validado').length,rev=dias.filter(d=>d.estado==='revisao').length;
  return`${secH('check','Validação diária','Confira os eventos do dia inteiro antes de aprovar a classificação.')}${filtrosHTML({info:`${n0(val)} de ${n0(dias.length)} dias validados`})}
  ${ativosHTML()}${dias.length?`<div class="pux-rres" role="status"><div><span>Dias com parada</span><b>${n0(dias.length)}</b></div><div><span>Abertos</span><b>${n0(dias.length-val-rev)}</b></div><div><span>Revisão necessária</span><b>${n0(rev)}</b></div><div><span>Validados</span><b>${n0(val)}</b></div></div>`:'<div class="card pux-vazio"><b>Nenhum dia com parada no período.</b></div>'}
- <div class="pux-tfix">${tabela([{h:'Dia',f:d=>br(d.k)},{h:'Paradas',n:1,f:d=>n0(d.ev.length)},{h:'Minutos',n:1,f:d=>n0(d.min)},{h:'Quebras',n:1,f:d=>n0(d.ev.filter(e=>classe(e)==='quebra').length)},{h:'Pendências técnicas',n:1,f:d=>n0(filaTecnica(d.ev).length)},
+ <div class="pux-tfix">${tabela([{h:'Dia',f:d=>br(d.k)},{h:'Paradas',n:1,f:d=>n0(d.ev.length)},{h:'Minutos',n:1,f:d=>n0(d.min)},{h:'Quebras',n:1,f:d=>n0(d.ev.filter(e=>classe(e)==='quebra').reduce((s,e)=>s+(e.ocorrencias||1),0))},{h:'Pendências técnicas',n:1,f:d=>n0(filaTecnica(d.ev).length)},
   {h:'Temporários',n:1,f:d=>n0(d.ev.filter(e=>/^(OUT|NDI)$/.test(codigoEf(e))).length)},{h:'Validação',f:d=>d.estado==='validado'?`<span class="pill ok">${esc(Store.data.validacao[d.k].por)}</span>`:`<span class="pill warn">${d.estado==='revisao'?'revisão necessária':'aberto'}</span>`}],dias,{id:'vaTab',clk:1,max:200,cls:d=>d.estado==='validado'?'':'pux-laberto'})}</div>`},
  wire(){wireAtivos();bindRows('#vaTab',this.dias,d=>{
   const v=Store.data.validacao[d.k],atual=()=>eventosTodos().filter(e=>e.dia===d.k),ev=atual(),assinatura=assinaturaDia(ev),fl=filaTecnica(ev);
@@ -58851,29 +58947,29 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "d9ece6deb49350aca02923d0743f89cfc7daa9485c3f80f1d9a549f573cf695c",
-      "bytes": 2573946
+      "sha256": "c9942b286dc61e47bf80045597767620efba7d69990b135c690d8c5979634d64",
+      "bytes": 2578895
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "a78bede911dc7694ddc584eb7d78a24f5e6fcfc8f98ac8d887d85a79ed82a8c6",
-      "bytes": 1045575
+      "sha256": "95d6a51e89fe0337c9515fbef28cbf88cf34855e4e61e32854933258483239f0",
+      "bytes": 1053792
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "c2fbcf2eb19ce221ff7a6e76177855e490fb8dda96765a76a428cb735eb64ce7",
-      "bytes": 1652448
+      "sha256": "627062cf82ff4ddc98716cb75c49f3d7cf4e18dfb01e3c7ed19b7a1c798936f3",
+      "bytes": 1654403
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "3e546491c015f8be7ffb1e6302d18a6358c40949057424ceb0ed3947e49f05aa",
-      "bytes": 971444
+      "sha256": "90d0b7bc02a7b5035e968bc5ea940bdc68253f296fea6f3a33e848be7c918e2a",
+      "bytes": 972808
     },
     {
       "id": "equip",
@@ -58907,14 +59003,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "12b615fef67f96228640421a308301414451cb26eccf3ac548bd60916d9a0119",
-      "bytes": 1469540
+      "sha256": "ea02bc7fc924e92b5bf9c57af802d980f1b009da598ddd3ad53d954812d91646",
+      "bytes": 1472144
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6d2cded499b2ff8c806bcc66c91988b54ccc95f5c11b6f5629d2e95f1712c4db",
+  "enginesSha256": "19cb54c5e3004b653fb1a91fa4d9c9197efdcec1747d451940fb0f418d4f3d18",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59587,7 +59683,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.31";
+const VERSION = "3.2.32";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
