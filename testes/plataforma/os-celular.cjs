@@ -4,7 +4,7 @@
 //  B2 · envio: Equipamentos gera o pacote 'linha-os' (OS abertas) em QR/arquivo.
 //  B3 · celular: o Linha recebe o pacote e a Manutenção oferece "Já existe OS aberta".
 // Dados fictícios (demonstração).
-const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 const ok = t => console.log('ok ' + t);
 (async () => {
@@ -68,6 +68,25 @@ const ok = t => console.log('ok ' + t);
     const arq = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); assert.equal(arq.a, 'linha-os'); assert.equal(arq.os.length, abertas.length);
     ok('B2: botão "Enviar OS ao celular" abre o QR em partes e o arquivo os-linha.json com o mesmo conteúdo');
     await f.click('.mod-bg [data-ok]');
+
+    // ---------- B3 · celular: o Linha recebe a lista e a Manutenção usa ----------
+    const site = fs.mkdtempSync(path.join(os.tmpdir(), 'os-cel-')); execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), site], { stdio: 'pipe' });
+    const srv2 = http.createServer((q, r) => { const f2 = path.join(site, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0].slice(1)); if (!f2.startsWith(site) || !fs.existsSync(f2)) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(f2)); });
+    await new Promise(r => srv2.listen(0, '127.0.0.1', r));
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'EQ03', n: 'Tullip' }, { c: 'EQ01', n: 'Outra' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });
+    const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
+    await cel.goto('http://127.0.0.1:' + srv2.address().port + '/'); await cel.waitForSelector('[data-m="man"]');
+    const ret = await cel.evaluate(P => window.VAC_LINHA_QR.aplicar(P), pk); assert.deepEqual(ret, ['OS abertas (' + pk.os.length + ')']);
+    assert.equal(await cel.evaluate(() => JSON.parse(localStorage.getItem('linha.os')).os.length), pk.os.length, 'a lista fica guardada no celular (funciona sem sinal)');
+    assert.ok(await cel.evaluate(() => { try { window.VAC_LINHA_QR.aplicar({ a: 'linha-os', v: 1, os: 'x' }); return false; } catch (e) { return /OS/.test(e.message); } }), 'pacote malformado é recusado');
+    await cel.click('[data-m="man"]'); await cel.locator('#novo').waitFor(); await cel.click('#novo'); await cel.waitForSelector('#eq');
+    await cel.selectOption('#eq', 'EQ03'); await cel.waitForSelector('#folhaOS');
+    assert.match(await cel.locator('#folhaOS').innerText(), /OS-T-0091[\s\S]*Trocar mola do batente/); assert.match(await cel.locator('#folhaOS').innerText(), /Lista de OS de/);
+    await cel.click('#osSim'); await cel.waitForSelector('#vinculo'); assert.match(await cel.locator('#vinculo').innerText(), /Vinculado à OS OS-T-0091/);
+    assert.equal(await cel.evaluate(() => AT[0].osId), 'OS-T-0091'); assert.equal(await cel.evaluate(() => pacote(AT[0]).osId), 'OS-T-0091', 'o pacote enviado leva o osId');
+    await cel.selectOption('#eq', 'EQ01'); await cel.waitForFunction(() => AT[0].osId === ''); ok('B3: o Linha guarda a lista; a Manutenção avisa "Já existe OS aberta", vincula o osId e solta ao trocar de equipamento');
+    await ctx.close(); srv2.close(); fs.rmSync(site, { recursive: true, force: true });
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     console.log('os-celular: ok');
