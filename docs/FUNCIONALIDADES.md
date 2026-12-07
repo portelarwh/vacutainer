@@ -230,6 +230,13 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`, `testes/plataforma/limpeza-itens-novos.cjs` (itens criados), `testes/plataforma/limpeza-plano-dia.cjs`
   (semente v1.3, tempo pela equipe, Plano do dia, histórico, vínculo com o cadastro) e `testes/plataforma/limpeza-qualidade.cjs` (desafios, validades, autoclave, exports).
 
+## IMP-CEL · 07 Importação via celular · plataforma 3.2.40, Linha 0.13 (07/12/2026)
+
+- **Celular (Linha › Enviar para a plataforma):** um QR (ou arquivo) com os turnos fechados e atendimentos ainda não enviados; marca como enviado só no "A plataforma leu tudo".
+- **Plataforma (Importações › 07):** leitura para a caixa de entrada (`vacCelCaixa`, sem gravar base); a Produção grava os turnos (`CelImp.caixa`, endereço `caixa=celular`) e Equipamentos cria as OS (`EqImp.caixa`). Contrato 1: cada página grava só a sua base.
+- **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
+- Teste: `imp-celular`.
+
 ## APP-CEL-11 · app do celular: hora a hora, paradas, meta de OEE e WhatsApp · plataforma 3.2.39, Operação 1.1 (07/12/2026)
 
 - **Hora a hora (Opção A):** lista compacta; Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado; tocar em outra hora também grava. A parada fica no ⏱ da linha.
