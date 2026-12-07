@@ -134,6 +134,40 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     ok('📷 na lista anexa a foto ao atendimento certo, sem abrir o formulário');
     await t2.ctx.close();
 
+    // ---------- T3 · vínculo com OS e pacote ----------
+    const t3 = await novoCel(), m3 = t3.p;
+    const novoAt = async () => { const id = await m3.evaluate(() => { const a = novo(); AT.push(a); salvar(); location.hash = '#at/' + a.id; return a.id; }); await m3.waitForFunction(i => location.hash === '#at/' + i && document.querySelector('#eq'), id); return id; };
+    const pk = await m3.evaluate(() => { const a = AT[0]; a.eq = 'EQ02'; a.mf = 'MF01'; a.sint = 'Vazamento'; const p0 = JSON.parse(JSON.stringify(pacote(a)));
+      a.osId = '1234'; a.fotos = [{ id: 'a', etq: 'Antes', leg: '' }, { id: 'b', etq: 'Peça', leg: 'selo novo' }]; return { p0, p1: JSON.parse(JSON.stringify(pacote(a))), id: a.id }; });
+    for (const k of ['a', 'v', 'id', 'eq', 'eqn', 'mf', 'mfn', 'parou', 'ini', 'fim', 'dur', 'sint', 'causa', 'acao', 'pecas', 'sit', 'tec', 'tecId', 'obs', 'cr', 'cadRev']) assert.ok(k in pk.p1, 'chave antiga mantida: ' + k);
+    assert.equal(pk.p1.v, 1, 'pacote continua v1'); assert.equal(pk.p0.osId, ''); assert.deepEqual(pk.p0.fotos, []); assert.equal(pk.p0.apId, pk.id);
+    assert.equal(pk.p1.osId, '1234'); assert.equal(pk.p1.apId, pk.id); assert.deepEqual(pk.p1.fotos, [{ etq: 'Antes', leg: '' }, { etq: 'Peça', leg: 'selo novo' }]);
+    const { osId: o0, apId: a0, fotos: f0, ...resto0 } = pk.p0, { osId: o1, apId: a1, fotos: f1, ...resto1 } = pk.p1; assert.deepEqual(resto0, resto1, 'só as 3 chaves novas diferem');
+    ok('pacote: osId, apId e fotos (só etiqueta e legenda) acrescentados; todas as chaves antigas continuam, v1');
+    assert.ok((await m3.evaluate(async () => (await qrPartes(pacote(Object.assign(novo(), { fotos: Array.from({ length: 10 }, (_, i) => ({ id: 'f' + i, etq: 'Outro', leg: ('Legenda de teste ' + i).padEnd(40, 'x') })) })))).length)) <= 2, 'dez fotos com legenda cabem em até 2 partes do QR');
+    ok('10 fotos com legenda de 40 caracteres cabem em até 2 partes do QR');
+
+    await m3.evaluate(() => { location.hash = '#at/' + AT[0].id; }); await m3.waitForSelector('#eq');
+    await m3.evaluate(() => { AT[0].osId = ''; AT[0].fotos = []; AT[0].eq = ''; salvar(); render(); });
+    await m3.selectOption('#eq', 'EQ02'); assert.equal(await m3.locator('#folhaOS').count(), 0, 'sem lista de OS, sem folha');
+    await m3.fill('#osId', '1234'); await m3.locator('#osId').blur(); await m3.waitForSelector('#vinculo');
+    assert.match(await m3.locator('#vinculo').textContent(), /Vinculado à OS 1234/); assert.equal(await m3.evaluate(() => AT[0].osId), '1234');
+    await m3.fill('#osId', ''); await m3.locator('#osId').blur(); await m3.waitForFunction(() => !document.querySelector('#vinculo'));
+    ok('sem lista de OS: o técnico digita o número e o cartão "Vinculado à OS" aparece; apagar o número tira o vínculo');
+
+    await m3.evaluate(() => { CFG.os = [{ id: '1234', eq: 'EQ02', sint: 'Vazamento no selo', status: 'aberta', ab: '2026-12-05' }]; CFG.osEm = '2026-12-07T08:30:00-03:00'; });
+    let id3 = await novoAt(); await m3.selectOption('#eq', 'EQ02'); await m3.waitForSelector('#folhaOS');
+    const folha = await m3.locator('#folhaOS').textContent(); assert.match(folha, /OS 1234/); assert.match(folha, /Vazamento no selo/); assert.match(folha, /Lista de OS de 07\/12 08:30/);
+    await m3.click('#osSim'); await m3.waitForFunction(() => !document.querySelector('#folhaOS') && document.querySelector('#vinculo'));
+    assert.equal(await m3.evaluate(() => AT[AT.length - 1].osId), '1234'); ok('com a lista: escolher o equipamento abre "Já existe OS aberta"; Continuar na OS 1234 vincula');
+    await m3.selectOption('#eq', 'EQ01'); await m3.waitForFunction(() => document.querySelector('#eq').value === 'EQ01' && !document.querySelector('#vinculo'));
+    assert.equal(await m3.evaluate(() => AT[AT.length - 1].osId), '', 'trocar de equipamento solta o vínculo que era de outro equipamento'); ok('trocar para outro equipamento tira o vínculo com a OS do equipamento anterior');
+    id3 = await novoAt(); await m3.selectOption('#eq', 'EQ02'); await m3.waitForSelector('#folhaOS'); await m3.click('#osNao'); await m3.waitForFunction(() => !document.querySelector('#folhaOS'));
+    assert.deepEqual(await m3.evaluate(() => [AT[AT.length - 1].osId, AT[AT.length - 1].osRecusada]), ['', 'EQ02']);
+    await m3.selectOption('#eq', 'EQ01'); await m3.selectOption('#eq', 'EQ02'); await m3.waitForTimeout(300); assert.equal(await m3.locator('#folhaOS').count(), 0, 'depois de "É um chamado novo", não pergunta de novo para o mesmo equipamento');
+    ok('"É um chamado novo" guarda a resposta e não pergunta de novo para o mesmo equipamento');
+    await t3.ctx.close();
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); }
