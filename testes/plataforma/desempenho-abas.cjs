@@ -1,4 +1,4 @@
-// Desempenho (plataforma 3.2.27): trocar de aba em Gel, Waste e Equipamentos com bases do tamanho real (Gel ~1,1 MB, Waste ~1,2 MB, Equipamentos ~0,8 MB)
+// Desempenho (plataforma 3.2.28): trocar de aba em Gel, Waste e Equipamentos com bases do tamanho real (Gel ~1,1 MB, Waste ~1,2 MB, Equipamentos ~0,8 MB)
 // não pode travar a página. Cenário sintético gerado em memória (scripts/desempenho/gerar-base-grande.cjs), modo demonstração, dados fictícios.
 // Limites: da troca de aba até a tela liberar (2 quadros) ≤ 300 ms; nenhuma pausa do thread principal acima de 300 ms (batimento de 5 ms; os módulos
 // são iframes da mesma origem e dividem o thread da casca) e nenhuma tarefa longa (longtask) acima de 200 ms nas trocas. A primeira visita a cada módulo

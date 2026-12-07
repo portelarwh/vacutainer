@@ -25110,7 +25110,7 @@ const nowISO=()=>new Date().toISOString();
 const todayISO=()=>{if(typeof vacHoje==='function')return vacHoje();const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 /* R$ nas tabelas: com ou sem centavos (preferência de cada pessoa); quem passa as casas (ex.: fmtR(v,2)) não muda */
 const tabCentsOn=()=>localStorage.getItem('perdas.centsTab')==='1';
-/* 3.2.27 · desempenho: um Intl.NumberFormat por combinação (toLocaleString criava um novo a cada número; mesma saída) */
+/* 3.2.28 · desempenho: um Intl.NumberFormat por combinação (toLocaleString criava um novo a cada número; mesma saída) */
 const NFC=new Map();const nfmt=(k,o)=>{let f=NFC.get(k);if(!f)NFC.set(k,f=new Intl.NumberFormat('pt-BR',o));return f};
 const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;if(v==null||!isFinite(v))return'–';const cur=moedaVer();return nfmt('R'+cur+d,{style:'currency',currency:cur,minimumFractionDigits:d,maximumFractionDigits:d}).format(v)};
 /* 1.8.3 · moeda: cada linha guarda a moeda da KKBC_ORD (coluna Moeda; sem a coluna = moeda padrão da Configuração, BRL).
@@ -26584,9 +26584,9 @@ const msim=()=>moedaVer()==='USD'?'US$':'R$';   /* 1.8.36 · símbolo da moeda v
 const MET={pm:{get l(){return msim()+'/milhão'},f:v=>fmtR(v,2)},pq:{l:'desvio qtd',f:v=>fmtP(v)},d:{get l(){return msim()},f:v=>fmtR(v)},pp:{get l(){return 'efeito preço '+msim()+'/milhão'},f:v=>fmtR(v,2)}};
 function metricOf(a){/* a: {d,ep,qT,qR,tubes} */
  if(C.met==='pm')return a.tubes?a.d/a.tubes*1e6:null;if(C.met==='pp')return a.tubes?a.ep/a.tubes*1e6:null;if(C.met==='pq')return a.qT?(a.qR-a.qT)/a.qT:null;return a.d}
-/* 3.2.27 · listas longas: 100 linhas por vez, com "Mostrar mais"; a janela volta a 100 quando muda o filtro/escolha (assinatura) */
+/* 3.2.28 · listas longas: 100 linhas por vez, com "Mostrar mais"; a janela volta a 100 quando muda o filtro/escolha (assinatura) */
 const WLm={};const wlim=(k,sig,d=100)=>{let w=WLm[k];if(!w||w.s!==sig)w=WLm[k]={s:sig,n:d};return w.n};const wmais=(k,n=100)=>{if(WLm[k])WLm[k].n+=n};
-/* 3.2.27 · cache dos agregados dos Comparativos: um resultado por combinação de filtros, enquanto a base (revisão, linhas, importações, exclusões),
+/* 3.2.28 · cache dos agregados dos Comparativos: um resultado por combinação de filtros, enquanto a base (revisão, linhas, importações, exclusões),
    a moeda, a configuração, o cadastro e os exports da Produção forem os mesmos; zerado em wcLimpa (renderAll e cada gravação) */
 const wcSig=()=>[B,B.rev,B.rows.length,B.imports.length,B.exclusoes,(B.exclusoes||[]).length,moedaVer(),OEE.src,CFG(),typeof vacCad==='function'?vacCad():null];
 const wcIgual=(a,b)=>!!a&amp;&amp;a.length===b.length&amp;&amp;a.every((x,i)=>x===b[i]);
@@ -27182,7 +27182,7 @@ function kkbcPedRender(){const sec=$('#t-importar');if(!sec)return;let el=$('#kk
  try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p){ST.pending=!!p.p;ST.pendFrom=p.from||0}}catch(e){console.warn(e)}
  try{const h=await IDB.get('dir');if(h){if(!(await connectDir(h)))ST.handleWaiting=true}}catch(e){console.warn(e);ST.handleWaiting=true}
  }
- /* 3.2.27 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
+ /* 3.2.28 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
     antes a aba era desenhada duas vezes (showTab e renderAll). Sem pintura (aba em segundo plano), um limite de 120 ms libera o desenho. */
  const t=localStorage.getItem('perdas.tab');showTab(t&amp;&amp;$('#t-'+t)?t:'painel',true);
  const carr=document.createElement('div');carr.id='wCarr';carr.className='muted';carr.style.cssText='padding:12px';carr.textContent='Carregando…';{const al=$('.tab.on');if(al)al.prepend(carr)}
@@ -28982,7 +28982,7 @@ function sapLiveMap(){return memo('sapLive',()=>{const M=new Map();const last=S.
     M.set(lp,{end,loc,iss})});return M})}
 /* ================= derive ================= */
 let D=null;
-/* 3.2.27 · desempenho: a troca de aba não recalcula os barris. derive() só roda de novo quando uma entrada dele muda:
+/* 3.2.28 · desempenho: a troca de aba não recalcula os barris. derive() só roda de novo quando uma entrada dele muda:
    a base (DV sobe em applyLocal/loadData/resetState e quando GelCad/GelProd.aplicar mudam algo), o dia de hoje, o cadastro
    (identidade do objeto lido por vacCad, que só muda com o texto) ou os exports da Produção (GelProd.oee). Qualquer render()
    sem {aba:true} continua recalculando tudo, como antes. */
@@ -32558,7 +32558,7 @@ const tabQ=()=>ui.tab==='op'?ui.q:(ui.qs[ui.tab]||'');
 const SEARCH_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 function tabSearch(){return `<div class="search inl">${SEARCH_ICON}<input type="text" id="q2" value="${esc(tabQ())}" placeholder="${ui.tab==='op'?'Buscar LP, lote, catálogo ou local':ui.tab==='aud'&amp;&amp;ui.round?'Buscar ou bipar LP · Enter = achei aqui':'Buscar nesta aba'}" aria-label="Buscar"></div><span class="tcount" id="qcount"></span>`}
 const dataRows=tb=>tb.tBodies[0]?[...tb.tBodies[0].rows].filter(r=>!(r.cells.length===1&amp;&amp;r.cells[0].colSpan>1)):[];
-/* 3.2.27 · desempenho: listas longas desenham só uma janela (100 linhas, ou 50 cards por coluna) com "Mostrar mais".
+/* 3.2.28 · desempenho: listas longas desenham só uma janela (100 linhas, ou 50 cards por coluna) com "Mostrar mais".
    Busca e ordenação das tabelas agem sobre as linhas do DOM, por isso, com busca ou ordem ativa, a tabela é desenhada inteira (como antes).
    Totais, filtros por dados e exportações não passam pelo DOM: seguem sobre o conjunto completo. */
 const limOf=(k,d)=>(ui.lim&amp;&amp;ui.lim[k])||d;
@@ -36131,7 +36131,7 @@ const PAD_TIPO=[['limpeza','Limpeza'],['inspecao','Inspeção'],['lubrificacao',
 const osAberta=o=>OS_ABERTA.includes(o.status);
 const osAtrasada=o=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<hoje();
 const osAtrasadaEm=(o,h)=>osAberta(o)&amp;&amp;o.programadaPara&amp;&amp;o.programadaPara<h;   /* 3.1.3 · EQ-TROCA: mesma regra, com "hoje" lido uma vez por quem conta muitas OS (não usar direto em filter/map: o 2º argumento seria o índice) */
-/* 3.2.27 · desempenho: a lista ordenada de equipamentos e o índice por código são refeitos só quando o cadastro muda (vacCad devolve o mesmo objeto enquanto o texto é o mesmo);
+/* 3.2.28 · desempenho: a lista ordenada de equipamentos e o índice por código são refeitos só quando o cadastro muda (vacCad devolve o mesmo objeto enquanto o texto é o mesmo);
    antes eqNome() ordenava o cadastro inteiro a cada linha de OS. */
 let EQC={c:undefined,l:null,m:null};
 function eqs(){const c=typeof vacCad==='function'?vacCad():null;if(EQC.l&amp;&amp;EQC.c===c)return EQC.l;
@@ -36287,7 +36287,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');
 const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 function nomeOS(o){return o&amp;&amp;(o.responsavel||o.responsavelId)?vacPessoa.nome(o.responsavelId,o.responsavel):''}
-/* 3.2.27 · a lista desenha 100 OS por vez; filtros, ordem e contadores da faixa agem sobre o conjunto completo (a janela só corta o desenho) */
+/* 3.2.28 · a lista desenha 100 OS por vez; filtros, ordem e contadores da faixa agem sobre o conjunto completo (a janela só corta o desenho) */
 const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.slice(0,App.limOS||100).map(o=>osLinha(o,h)).join('')}</table></div>${L.length>(App.limOS||100)?`<p class="small" style="text-align:center"><button type="button" class="b" data-mais="os">Mostrar mais ${Math.min(100,L.length-(App.limOS||100))} (${L.length-(App.limOS||100)} restantes de ${L.length})</button></p>`:''}`:'<p class="small muted">Nenhuma OS.</p>';
 
 /* 1.0.21 · EQP-01: ações abertas de Iniciativas ligadas ao equipamento (vínculo por código), do prazo mais curto ao mais longo; o título abre a ação */
@@ -58790,70 +58790,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "d40d1537d24f5ec4e0d6c3645f8a372c0e2765cfa0673e4b073edbd6feea251d",
-      "bytes": 2573703
+      "sha256": "d9ece6deb49350aca02923d0743f89cfc7daa9485c3f80f1d9a549f573cf695c",
+      "bytes": 2573946
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.4",
-      "sha256": "dcc5f47793752ed5f55506b3c9bab47c4bcb13f41f93a23ea962531e20aee87b",
-      "bytes": 1037555
+      "sha256": "a582a7881549e1c9494cf2bdaee0229dc6e29be144701f494bb6a2b9e008f2af",
+      "bytes": 1040465
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "97c72fae59d4250ff3aac8c72a65c70b744af8b0005c0e86826053ccf65d0d4b",
-      "bytes": 1649116
+      "sha256": "c2fbcf2eb19ce221ff7a6e76177855e490fb8dda96765a76a428cb735eb64ce7",
+      "bytes": 1652448
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "b41f225af7a5403438195ac1bb2ed36b2527199db2c05601e35de07525f7d828",
-      "bytes": 971201
+      "sha256": "3e546491c015f8be7ffb1e6302d18a6358c40949057424ceb0ed3947e49f05aa",
+      "bytes": 971444
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "4ee9961076ce91e94835a0415500cfd782f074b9d78e7fa3c457b3ff802616a2",
-      "bytes": 814436
+      "sha256": "0c4deb88f44e66dd5b252f0d25f0d55966c578d0e8aa732499843358724a0191",
+      "bytes": 815652
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "4aa845056e6e9a811495017a65f8669f44a1207d741c9d82b6dad8e7f430aa4e",
-      "bytes": 846680
+      "sha256": "933820e46f72ea2c02c155dc435b5db8a1dee19a5d22d2fd2ff9110cba1a5022",
+      "bytes": 846923
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.4.1",
-      "sha256": "6092b13a12ebd7c49ea51a22f0c17a0718522fa3f13d7c52a7f2683670e31b48",
-      "bytes": 1225271
+      "sha256": "33b27ed030e3736ddc752751947824e981e3041bb55e85a87e38b735ab69f72d",
+      "bytes": 1225514
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "93301fc1262a53f92d8cdc3f0185cbca12ebcb24043b8d7f8e2e3b9a686f436d",
-      "bytes": 693879
+      "sha256": "c0232fd4e51a612fa715de436f8e6577cabac181efe518eeaec678d523f6ecea",
+      "bytes": 694122
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "65d3b64cb319a9aef76f2a78be94a529680fa48176679bec4f6c85f9e385ca56",
-      "bytes": 1466341
+      "sha256": "3a3ee71b8fc1058f435f37faa1648ee0e6b6990c0049d50c1997ed6be17bbba6",
+      "bytes": 1466946
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cc9ac899d44c67b4498374e3966de3a61ceb6cda9621be9c2bb3a3aa5838f0f0",
+  "enginesSha256": "d3d5fa0aa495ed741e3d7ee57a77b26a6018c37b16f6cf76db88d8f7376f7426",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59526,7 +59526,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.27";
+const VERSION = "3.2.28";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
