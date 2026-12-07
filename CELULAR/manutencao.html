@@ -2391,7 +2391,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='0.4';
+const VERSAO='0.5';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2405,8 +2405,39 @@ const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ
 let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&&(!l||(l.rev||0)<(CFG_EMB.rev||0))){LS.set('cfg',CFG_EMB);return JSON.parse(JSON.stringify(CFG_EMB))}return l||JSON.parse(JSON.stringify(CFG0))})();
 let AT=LS.get('atend',[]);const salvar=()=>LS.set('atend',AT);
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
-function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',obs:'',criadoEm:new Date().toISOString(),enviado:false}}
+function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',obs:'',fotos:[],criadoEm:new Date().toISOString(),enviado:false}}
 const durMin=a=>a.ini&&a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
+/* 0.5 · fotos da atividade (07/12/2026): o técnico anexa fotos ao atendimento (câmera ou galeria), sem sinal. O texto fica no localStorage;
+   as imagens, já reduzidas (1280 px, JPEG 70%, sem EXIF/GPS), ficam no IndexedDB deste celular, para não encher o localStorage. A foto
+   guarda só o id, a etiqueta (Antes, Peça, Depois, Outro), a legenda e o tamanho; `auto` marca a etiqueta que o app escolheu sozinho. */
+const FotoDB={db:null,abrir(){if(this.db)return this.db;return this.db=new Promise((ok,ko)=>{const r=indexedDB.open('manutencao',1);r.onupgradeneeded=()=>r.result.createObjectStore('fotos');r.onsuccess=()=>ok(r.result);r.onerror=()=>{this.db=null;ko(r.error)}})},
+ async por(id,blob){const d=await this.abrir();return new Promise((ok,no)=>{const t=d.transaction('fotos','readwrite');t.objectStore('fotos').put(blob,id);t.oncomplete=()=>ok();t.onerror=()=>no(t.error||new Error('foto não gravada'));t.onabort=()=>no(t.error||new Error('gravação da foto cancelada'))})},
+ async ler(id){const d=await this.abrir();return new Promise(ok=>{const q=d.transaction('fotos').objectStore('fotos').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})},
+ async apagar(id){const d=await this.abrir();return new Promise(ok=>{const t=d.transaction('fotos','readwrite');t.objectStore('fotos').delete(id);t.oncomplete=()=>ok();t.onerror=()=>ok();t.onabort=()=>ok()})},
+ async ids(){const d=await this.abrir();return new Promise(ok=>{const q=d.transaction('fotos').objectStore('fotos').getAllKeys();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}};
+/* reduz a foto (lado maior 1280, JPEG 70%); desenhar no canvas já tira o EXIF. Devolve o arquivo e o tamanho final. */
+function reduzirFoto(file,max=1280,q=.7){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  c.toBlob(b=>b?ok({blob:b,w:c.width,h:c.height}):ko(new Error('sem imagem')),'image/jpeg',q)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('não é imagem'))};im.src=u})}
+const pedirPersistir=()=>{if(LS.get('persist',0))return;LS.set('persist',1);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}};
+async function anexarFotos(a,files){const L=[...(files||[])],novas=[];let falhas=0;if(!L.length)return{ok:0,falhas:0};pedirPersistir();a.fotos=a.fotos||[];
+ for(const f of L){let r;try{r=await reduzirFoto(f)}catch(e){falhas++;toast('Não consegui ler esta foto');continue}
+  const id='f'+uid();try{await FotoDB.por(id,r.blob)}catch(e){falhas++;toast('Não guardei a foto ('+((e&&e.message)||e)+')');continue}
+  const x={id,etq:a.fotos.length?'Outro':'Antes',leg:'',w:r.w,h:r.h,auto:true};a.fotos.push(x);novas.push(x)}
+ if(novas.length&&!salvar()){for(const x of novas){a.fotos.splice(a.fotos.indexOf(x),1);FotoDB.apagar(x.id)}falhas+=novas.length;novas.length=0}   /* localStorage cheio: desfaz, o atendimento fica como estava */
+ return{ok:novas.length,falhas}}
+const fotoDe=(a,fid)=>(a.fotos||[]).find(x=>x.id===fid);
+function fotoEtq(a,fid,etq){const f=fotoDe(a,fid);if(!f)return;f.etq=etq;f.auto=false;salvar()}
+function fotoLeg(a,fid,txt){const f=fotoDe(a,fid);if(!f)return;f.leg=txt;salvar()}
+/* ao marcar Concluído, a última foto com etiqueta automática vira Depois (a primeira continua Antes; o que o técnico etiquetou não muda) */
+function concluirEtq(a){const F=a.fotos||[];F.forEach(f=>{if(f.auto&&f.etq==='Depois')f.etq='Outro'});if(F.length<2)return;const u=[...F].reverse().find(f=>f.auto);if(u&&u!==F[0])u.etq='Depois'}
+/* remover: some na hora e o arquivo só sai do IndexedDB em 5 s (dá para Desfazer); se o app fechar antes, a limpeza de órfãs na abertura apaga */
+let REM=null;
+function efetivarRemocao(){if(!REM)return;clearTimeout(REM.t);const f=REM.f;REM=null;FotoDB.apagar(f.id)}
+function removerFoto(a,fid){efetivarRemocao();const i=(a.fotos||[]).findIndex(f=>f.id===fid);if(i<0)return;const f=a.fotos.splice(i,1)[0];salvar();REM={a,f,i,t:setTimeout(efetivarRemocao,5000)}}
+function desfazerRemover(){if(!REM)return false;clearTimeout(REM.t);const{a,f,i}=REM;REM=null;a.fotos.splice(Math.min(i,a.fotos.length),0,f);salvar();return true}
+async function limparFotosOrfas(){try{const usados=new Set(AT.flatMap(a=>(a.fotos||[]).map(f=>f.id)));if(REM)usados.add(REM.f.id);for(const id of await FotoDB.ids())if(!usados.has(id))await FotoDB.apagar(id)}catch(e){}}
+async function memFotos(a){let n=0;for(const f of a.fotos||[]){const b=await FotoDB.ler(f.id);if(b)n+=b.size}return n}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
@@ -2453,7 +2484,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;rr()});
  $('#env').onclick=()=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!(a.mf&&(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&&a.sit==='concluida')f.push('ação feita');if(a.fim&&a.fim<a.ini)f.push('fim depois do início');
   if(f.length)return toast('Falta: '+f.join(', '));ir('env/'+a.id)};
- $('#del').onclick=()=>{if(!confirm('Apagar este atendimento do celular?'))return;AT=AT.filter(x=>x.id!==a.id);salvar();ir('inicio')}}
+ $('#del').onclick=()=>{if(!confirm('Apagar este atendimento do celular?'))return;AT=AT.filter(x=>x.id!==a.id);salvar();limparFotosOrfas();ir('inicio')}}
 /* ---------- envio: mesmo formato do Meu Turno (MT1:id:k/n:dados, compactado) ---------- */
 function pacote(a){const m=maq(a.eq)||{},f=modo(a.mf)||{};return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,ini:a.ini,fim:a.fim||'',dur:durMin(a),
  sint:a.sint,causa:a.causa,acao:a.acao,pecas:a.pecas.split('\n').map(s=>s.trim()).filter(Boolean),sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev??null}}
@@ -2477,6 +2508,7 @@ async function ligEnv(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;cle
  $('#arq').onclick=()=>{const b=new Blob([JSON.stringify(P,null,1)],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`atendimento-${a.ini.slice(0,10)}-${a.eq}.mm.json`;l.click();toast('Arquivo salvo')};
  $('#ok').onclick=()=>{a.enviado=true;if(!salvar()){a.enviado=false;return}toast('Marcado como enviado');ir('inicio')}}
 if(LS.get('tema',''))document.documentElement.dataset.tema=LS.get('tema','');
+limparFotosOrfas();
 render();
 </script>
 </body>
