@@ -8,11 +8,11 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-linha-site-'));
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
   const idx = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  for (const f of ['manifest.webmanifest', 'sw.js', 'icone.svg', 'versao.json', '.nojekyll']) assert.ok(fs.existsSync(path.join(dir, f)), f + ' na página');
+  for (const f of ['manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png', 'versao.json', '.nojekyll']) assert.ok(fs.existsSync(path.join(dir, f)), f + ' na página');
   for (const w of ['Tullip', 'Kallfass', 'Cap Placer', 'Evacuator', 'Vacutainer', '100234567']) assert.ok(!idx.includes(w), 'a página não leva "' + w + '"');
   const man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8')); assert.equal(man.display, 'standalone'); assert.equal(man.start_url, './');
   console.log(`ok página montada (${Math.round(idx.length / 1024)} KB): index, manifesto, service worker e ícone; sem nomes da linha`);
-  const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+  const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
   const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(dir, u === '/' ? 'index.html' : u.slice(1));
     if (!f.startsWith(dir) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', tipos[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); });
   let browser;
@@ -20,6 +20,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [];
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+    await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
     await m.goto(base); await m.locator('#semcad').waitFor();

@@ -13,10 +13,10 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
   const meuTurno = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
   let falhar503 = false;
-  const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+  const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
   const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]);
     if (u === '/meu-turno.html') { r.setHeader('Content-Type', 'text/html; charset=utf-8'); return r.end(meuTurno); }
-    if (falhar503 && u === '/icone.svg') { r.statusCode = 503; return r.end('indisponível'); }
+    if (falhar503 && u === '/icone-192.png') { r.statusCode = 503; return r.end('indisponível'); }
     const f = path.join(dir, u === '/' ? 'index.html' : u.slice(1)); if (!f.startsWith(dir) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); }
     r.setHeader('Content-Type', tipos[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); });
   let browser;
@@ -24,6 +24,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [];
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+    await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
 
@@ -56,11 +57,11 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 
     // A22 (2 e 3)
     const r22 = await m.evaluate(async () => {
-      const k = await caches.keys(); const ic0 = await (await fetch('icone.svg')).text(); return { outro: k.includes('outro-app-v1'), linha: k.filter(x => /^linha-/.test(x)).length, ic0: /<svg/.test(ic0) };
+      const k = await caches.keys(); const ic0 = await (await fetch('icone-192.png')).arrayBuffer(); return { outro: k.includes('outro-app-v1'), linha: k.filter(x => /^linha-/.test(x)).length, ic0: ic0.byteLength > 1000 };
     });
     assert.ok(r22.outro, 'o cache do outro app continua (A22)'); assert.equal(r22.linha, 1); assert.ok(r22.ic0);
     falhar503 = true;
-    const r503 = await m.evaluate(async () => { const r = await fetch('icone.svg'); const t = await r.text(); const c = await (await caches.match('icone.svg')).text(); return { status: r.status, svg: /<svg/.test(t), guardado: /<svg/.test(c) }; });
+    const r503 = await m.evaluate(async () => { const r = await fetch('icone-192.png'); const t = await r.arrayBuffer(); const c = await (await caches.match('icone-192.png')).arrayBuffer(); return { status: r.status, svg: t.byteLength > 1000, guardado: c.byteLength > 1000 }; });
     falhar503 = false;
     assert.ok(r503.guardado, 'o 503 não substituiu a cópia guardada'); assert.ok(r503.svg && r503.status === 200, 'com 503, responde a cópia guardada: ' + JSON.stringify(r503));
     await cel.setOffline(true);
