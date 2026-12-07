@@ -5559,6 +5559,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.32',d:'2026-12-07',itens:[
   ['correcao','Waste: a importação só aceita BRL. Arquivo em dólar ou outra moeda é bloqueado com aviso; arquivo sem a coluna Moeda (ou com moeda em branco) é inválido.'],
+  ['novo','Waste: ordens já gravadas em dólar aparecem como "a reimportar em BRL" (aviso no topo e lista na aba Importar). Importar a KKBC_ORD em BRL substitui a ordem, sem duplicar, e ela sai da lista.'],
   ['correcao','Waste: reimportar parte de uma ordem pede confirmação antes de trocar as linhas; BRL e USD da mesma ordem não são mais tratados como duplicata.'],
   ['correcao','Waste: o líquido do relatório e da tabela por tipo de ordem passa a bater com o painel (relatório = painel).'],
   ['correcao','Produção: o total do dia lançado por dia entra no Plano do mês, no Gel e nas exportações; em branco é ausência, não zero. Com mais de uma ordem aberta fica em "a atribuir".'],
@@ -25029,7 +25030,7 @@ button.b,label.b,a.b{border-radius:8px}
       <span class="muted small" id="impSrc"></span>
     </div>
   </div>
-  <div id="reimpBox"></div><div id="faltaBox"></div>
+  <div id="reimpMoedaBox"></div><div id="reimpBox"></div><div id="faltaBox"></div>
   <div id="impPrev"></div>
 </section>
 
@@ -25101,7 +25102,7 @@ button.b,label.b,a.b{border-radius:8px}
       <label>Versão vigente da ordem <i class="i" title="KKBC_ORD normalmente traz o acumulado da ordem. 'Por ordem': a importação mais recente da ordem substitui as anteriores e a ordem passa a contar no mês dessa importação (evita somar duas vezes). 'Por ordem e mês': cada mês tem sua versão (use se exportar só os custos do período).">i</i>
         <select id="cfgVer"><option value="ordem">Por ordem (KKBC acumulada)</option><option value="ordem+per">Por ordem e mês</option></select></label>
       <label>Grupos de custo usados (lista da KKBC_ORD) <i class="i" title="Na 'Saída dinâmica de lista' da KKBC_ORD os itens vêm agrupados (Materials, Labor Activity, Mfg Overhead, Allocated Fixed Ovhd…). Só os grupos listados aqui entram na análise; os outros aparecem apenas como resumo no detalhe da ordem. Separe por ponto e vírgula.">i</i><input id="cfgGrupos"></label>
-      <p class="muted small" style="margin:6px 0">Moeda: a KKBC_ORD do Waste deve ser exportada em <b>BRL</b>. Arquivo em outra moeda é recusado na importação; sem informação de moeda, o sistema pede a confirmação de que é BRL.</p>
+      <p class="muted small" style="margin:6px 0">Moeda: a KKBC_ORD do Waste deve ser exportada em <b>BRL</b>. Arquivo em outra moeda é recusado na importação; arquivo sem a coluna Moeda é inválido.</p>
       <h3 style="margin-top:16px">Limites de criticidade</h3>
       <div class="grid2">
         <label>Atenção (R$)<input type="number" id="thFinAt"></label><label>Atenção (%)<input type="number" id="thPctAt"></label>
@@ -25575,7 +25576,8 @@ function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total
   if(M.inval.length)it.push(`Valor de moeda não reconhecido: ${M.inval.slice(0,8).map(esc).join(', ')}.`);
   return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0">${it.map(x=>`<li>${x}</li>`).join('')}</ul><span class="small">A importação está bloqueada: a KKBC_ORD do Waste vale só em BRL (o valor do SAP). Nada foi gravado.</span></div>`}
  if(M.sem)return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_SEM_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0"><li><b>${fmtN(M.sem)} linha(s) sem moeda</b> · ${resumo}.</li></ul><span class="small">A importação está bloqueada: a moeda não é assumida. Nada foi gravado.</span></div>`;
- return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).</div>`}
+ let rs='';try{const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per,nov=new Set(recs.map(vk)),a=new Set(),ex=exclMap();for(const r of vigRowsAll0()){if(ex.has(r.ordem)||!nov.has(vk(r)))continue;if(r.moeda?moedaNorm(r.moeda)!=='BRL':(B.config&amp;&amp;B.config.moedaPadrao&amp;&amp;B.config.moedaPadrao!=='BRL'))a.add(r.ordem)}if(a.size)rs=` Esta importação <b>substitui ${fmtN(a.size)} ordem(ns) que estavam gravadas fora de BRL</b>.`}catch(e){}
+ return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).${rs}</div>`}
 /* integridade da substituição: reimportar uma ordem troca todas as linhas dela; se o arquivo novo traz menos componentes que a versão vigente (ex.: linha rejeitada, arquivo parcial), pede confirmação */
 function substCheck(recs){const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;const nov=new Map();for(const r of recs){const k=vk(r);(nov.get(k)||nov.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
  const old=new Map();for(const r of vigRows()){const k=vk(r);if(!nov.has(k))continue;(old.get(k)||old.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
@@ -27154,6 +27156,25 @@ function moedaSegRender(){const m=moedaVer();$$('[data-moeda]').forEach(b=>b.cla
    reimportadas no layout da controladoria. A reimportação substitui a ordem (versão vigente por ordem), sem somar duas vezes. */
 function semEmpregado(){const by=new Map();for(const r of vigRows()){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
  const L=[...by.values()],sem=L.filter(o=>!o.tem),porPer={};for(const o of sem)porPer[o.per]=(porPer[o.per]||0)+1;return{total:L.length,sem:sem.length,porPer,ordens:sem.map(o=>o.ordem)}}
+/* 3.2.32 · REIMPORTAR-BRL: ordens já gravadas fora de BRL (importadas antes do bloqueio de moeda) ou sem moeda quando a Configuração antiga guardava outra moeda padrão.
+   Aparecem como "a reimportar". Reimportar a KKBC_ORD em BRL substitui a ordem (mesma chave da importação: ordem, ou ordem e mês), sem duplicar; quando a última linha não BRL some, a ordem sai da lista. */
+function ordensReimportarBRL(){const ex=exclMap(),mp=B.config&amp;&amp;B.config.moedaPadrao,by=new Map();
+ for(const r of vigRowsAll0()){if(ex.has(r.ordem))continue;const m=r.moeda?moedaNorm(r.moeda):(mp&amp;&amp;mp!=='BRL'?'sem moeda':'BRL');if(m==='BRL'||m==='')continue;
+  const o=by.get(r.ordem)||{ordem:r.ordem,pers:new Set(),moedas:new Set()};o.pers.add(r.per);o.moedas.add(m);by.set(r.ordem,o)}
+ const L=[...by.values()].map(o=>({ordem:o.ordem,pers:[...o.pers].sort(),moedas:[...o.moedas]}));const porPer={};for(const o of L)for(const p of o.pers)porPer[p]=(porPer[p]||0)+1;
+ const total=new Set(vigRowsAll0().filter(r=>!ex.has(r.ordem)).map(r=>r.ordem)).size;return{total,n:L.length,lista:L,porPer,ordens:L.map(o=>o.ordem)}}
+function reimpMoedaRender(){const el=$('#reimpMoedaBox');const S=vigRowsAll0().length?ordensReimportarBRL():null;
+ let av=$('#reimpMoedaAviso');
+ if(!S||!S.n){if(av)av.remove();if(el)el.innerHTML=S&amp;&amp;S.total?`<div class="note small" style="border-left:4px solid var(--good,#15803d)">✓ Todas as ${fmtN(S.total)} ordens da base estão em BRL.</div>`:'';return}
+ if(!av){const c=$('#chips');if(c){av=document.createElement('div');av.id='reimpMoedaAviso';av.className='note w small';c.parentNode.insertBefore(av,c)}}
+ const ml=[...new Set(S.lista.flatMap(o=>o.moedas))].join(', ');
+ if(av){av.innerHTML=`<b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (estão gravadas em ${esc(ml)}). <button class="b sm" id="reimpMoedaIr" type="button">Ver as ordens</button>`;const b=$('#reimpMoedaIr');if(b)b.onclick=()=>{showTab('importar');const x=$('#reimpMoedaBox');if(x&amp;&amp;x.scrollIntoView)x.scrollIntoView({block:'start'})}}
+ if(!el)return;const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1),mes=CFG().ver!=='ordem';
+ el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). Os valores delas hoje são convertidos pela cotação do cadastro e não são o BRL do SAP.
+  <br>Como resolver: exporte a KKBC_ORD <b>em BRL, com a coluna Moeda</b>, e importe todas as ordens de uma vez. A importação <b>substitui</b> a ordem que já existe${mes?' (mesma ordem e mesma competência: importe na competência em que ela está gravada)':''}, sem duplicar. A lista abaixo some sozinha quando a ordem for reimportada.
+  <div style="margin-top:4px">${pers.map(([p,n])=>`<span class="tag">${esc(fmtML(p))}: ${fmtN(n)}</span>`).join(' ')}</div>
+  <details style="margin-top:4px"><summary>Ver as ordens</summary><div class="mono" style="max-height:160px;overflow:auto">${S.lista.slice(0,800).map(o=>esc(o.ordem)+' ('+o.moedas.map(esc).join('+')+')').join(' · ')}${S.lista.length>800?' …':''}</div><button class="b sm" id="reimpMoedaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
+ const b=$('#reimpMoedaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(S.ordens.join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
 function reimpRender(){const el=$('#reimpBox');if(!el)return;const S=vigRows().length?semEmpregado():null;
  if(!S||!S.sem){el.innerHTML=S&amp;&amp;S.total?`<div class="note small" style="border-left:4px solid var(--good,#15803d)">✓ Todas as ${fmtN(S.total)} ordens vigentes têm o <b>Desv. de qtd. empregada</b> (layout da controladoria).</div>`:'';return}
  const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1);
@@ -27176,7 +27197,7 @@ function faltaRender(){const el=$('#faltaBox');if(!el)return;const L=faltaKKBC()
   <div style="margin-top:4px">${Object.entries(per).sort((a,b)=>a[0]<b[0]?1:-1).map(([p,n])=>`<span class="tag">${esc(fmtML(p))}${p===curM()?' (atual)':''}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div style="max-height:180px;overflow:auto">${L.slice(0,800).map(o=>`<span class="pill crit mono" title="${esc(fmtML(o.per)+' · '+[...o.fontes].join(' e '))}">${esc(o.ordem)}</span>`).join(' ')}${L.length>800?' …':''}</div><button class="b sm" id="faltaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
  const b=$('#faltaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(L.map(o=>o.ordem).join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
-function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
+function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{reimpMoedaRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
 
 /* ===================== EVENTOS ===================== */
 /* 1.8.27 · IMP-06/WST-02: a aba Importar leva ao Portal › Importação › Waste; a tela abre direto por #aba=importar (o botão do Portal) */
@@ -58925,8 +58946,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "b88d905c9ef1f5bcd74d5f9ba4ffb9f952a0c8943b251a325bd8d5a994da8240",
-      "bytes": 1049884
+      "sha256": "95d6a51e89fe0337c9515fbef28cbf88cf34855e4e61e32854933258483239f0",
+      "bytes": 1053792
     },
     {
       "id": "gel",
@@ -58974,14 +58995,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "6d3b93291364e5283990f1681e2e90d68e2c099c9158024bd979dc05dec35cd5",
-      "bytes": 1471574
+      "sha256": "529b0df688cc857c82a3c54cfde2fea5065a3fded413c7817f2d19af098a9cf3",
+      "bytes": 1471782
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7619e79afc79d069652f8744b327cd67f4117397bfb08b084227d5b593ac97da",
+  "enginesSha256": "2eb01c1e495efafcabb99e9409525715e7064a992308919f55b187f4863e4f31",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
