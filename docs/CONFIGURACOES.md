@@ -188,7 +188,7 @@ Cadeia que o responsável quer numa tela só: **formato com vigência → compos
 | Waste: regra de sinal (calculado × SAP, inverter) | perdas · `config.sign`, `sapInv` | cálculo | Paradas e perdas › Waste |
 | Waste: formato de número, versão da KKBC (por ordem, por ordem e mês) | perdas · `config.num`, `ver` | importação | Paradas e perdas › Waste |
 | Waste: grupos de custo usados | perdas · `config.grupos` | análise | idem |
-| Waste: moeda das importações sem coluna | perdas · `config.moedaPadrao` | importação | idem |
+| Waste: moeda das importações | sem opção: só BRL entra (3.2.32); sem coluna de moeda pede a confirmação "este arquivo é BRL"; `config.moedaPadrao` antigo é ignorado, com aviso em Qualidade dos dados | importação | idem |
 | Waste: casas decimais (cards e tabelas) | perdas · localStorage `perdas.cents`, `perdas.centsTab` (por computador) | exibição | Preferência |
 | Waste: nomes de cabeçalho (alias) e escolhas da prévia | perdas · `config.alias`, `layouts` | importação | Paradas e perdas › Waste |
 | Waste: causas (por tipo, lista) | perdas · `config.causas` | ações de causa | Paradas e perdas › Listas |

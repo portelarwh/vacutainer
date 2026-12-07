@@ -4,6 +4,21 @@ Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## AUDIT-MOTORES · Correções da auditoria dos motores · plataforma 3.2.32 (07/12/2026)
+
+Origem: auditoria da 3.2.30 (Claude + Codex), catálogo em `.claude/skills/auditoria-motores/catalogo-achados.md`. Sem mudar fórmula de OEE, MUV, MTBF/MTTR nem estrutura de base. Testes em `testes/plataforma/` (um por correção).
+
+- **Waste · moeda (`waste-moeda-brl`):** só BRL entra. Moeda não BRL (USD, REAIS, "Moeda USD" no cabeçalho) bloqueia com "Moeda incorreta para importação de Waste. Exporte a KKBC_ORD em BRL e tente novamente." e sem opção de passar. Arquivo sem coluna de moeda só entra com a confirmação "Confirmo que este arquivo foi exportado em BRL". `config.moedaPadrao` saiu da tela e é ignorado. A moeda e a Origem fazem parte da assinatura de duplicata.
+- **Waste · substituição:** reimportar só parte de uma ordem pede confirmação (`#substOk`) e o registro da importação guarda `moedaConfirmadaBRL` e `substituicaoReduzida`. O fechamento mensal continua congelado por desenho; a tag "fechado com alterações" explica a diferença.
+- **Waste · relatório (`waste-relatorio-rvt`):** o líquido do relatório e da tabela por tipo de ordem usa `o.rvt` (RvT = cR − cT), igual ao painel.
+- **Produção · modo Dia (`modo-dia-consumidores`):** o total do dia (`lancDia.good`) entra no Plano do mês, nas exportações (`porDia`, `porDiaCatalogo`) e no Gel pelo catálogo do dia. Vai para uma ordem só com uma única ordem aberta; senão fica em "Produção do dia a atribuir". Em branco é ausência.
+- **Produção · MB51 (`mb51-estorno-ambiguo`):** estorno (102) com quantidade positiva e sem Cód. D/C vira pendência de conferência e não entra no saldo.
+- **Produção · Excel (`excel-scrap-turnos`):** na aba Scrap, scrap não informado fica vazio.
+- **Paradas (`paradas-disponibilidade-uniao`):** a disponibilidade usa a união dos intervalos do mesmo equipamento e dia. Contagem, MTTR e MTBF não mudam.
+- **Gel (`gel-ordem-varios-lotes`):** ordem com vários lotes soma tubos, tamanho e scrap; `porDiaGel.scrapKg` sem `?? 0`.
+- **Portal (`ausencia-nao-e-zero-portal-gel`):** período fora da cobertura do Paradas, ou sem dia de Gel, mostra "–".
+- **Não alterado, aguardam decisão:** MTTR/MTBF por ocorrência (P-02), dupla contagem entre categorias do OEE (O-03, contrato 7).
+
 ## VISAO-V1 · Visão V1 por perfil · plataforma 3.2.30 (07/12/2026)
 
 Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva. É só filtro de menu e de abas (`VISAO_V1`, modulo/App): nenhuma base, fórmula, permissão ou gravação muda, e as permissões do perfil continuam valendo por cima.
