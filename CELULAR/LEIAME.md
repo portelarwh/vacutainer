@@ -1,6 +1,27 @@
-# CELULAR · app "Meu Turno"
+# CELULAR · Linha no celular (Operação e Manutenção)
 
-Estado: vigente · atualizado 2026-11-28
+Estado: vigente · atualizado 2026-12-07
+
+**Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
+
+## Transmissão entre colegas (Linha no celular 0.8 · plataforma 3.2.33, 07/12/2026)
+
+- **Linha › Transmissão** tem duas opções: **Transmitir dados** e **Receber dados**. Um celular transmite, o outro recebe; depois invertem.
+- **Transmitir:** escolha **Dados deste celular** (período **Último dia** = hoje e ontem, ou **Última semana** = 7 dias) ou **Cadastro da linha**. O QR passa sozinho em partes (pausar, ‹ ›). **Compartilhar arquivo (.json)** leva o mesmo conteúdo (WhatsApp, Teams, e-mail).
+- Vão só os **turnos fechados** e os **atendimentos** do período. Turno aberto não vai. Fotos ficam no celular de origem.
+- **Receber:** câmera ao vivo, fotos dos QR (em qualquer ordem) ou o arquivo. Junta pelo ID, **sem duplicar**: receber de novo não muda nada; turno fechado de novo depois (fechadoEm mais novo) e atendimento mais completo (concluído ou com fim) substituem o antigo. A tela mostra novos, atualizados e já existentes.
+- **Cadastro para os colegas:** o responsável recebe o cadastro da plataforma (Atualizar cadastro ou dia), depois Transmissão › Transmitir › Cadastro da linha › **Exportar cadastro (.json)**. O colega abre em Atualizar cadastro ou dia › Abrir arquivo (ou lê o QR na tela).
+- Para a plataforma, nada muda: **Enviar para a plataforma** em cada turno ou atendimento (QR na webcam ou arquivo). Turnos recebidos aparecem no Histórico da Operação.
+- Teste: [testes/plataforma/app-cel-transmissao.cjs](../testes/plataforma/app-cel-transmissao.cjs).
+
+## Página publicada por branch (07/12/2026)
+
+- A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e ícone. Sem cadastro.
+- **Ligar (uma vez):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
+- **Atualizar:** Actions › App da linha (página) › Run workflow, ou a variável `PUBLICAR_APP_RAMO` = `sim` (atualiza a branch a cada mudança na main).
+- Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
+
+## Histórico (antes do contrato de 07/12/2026)
 
 App de celular para o operador lançar a produção do turno. É **independente da [Plataforma](../Plataforma.html)**: os celulares não acessam o servidor da linha, então o app não lê nem grava as bases. Ele usa a mesma lógica da plataforma e entrega o resultado por **WhatsApp**, **PDF** ou, desde a versão 0.4, **de volta para a plataforma** (QR pela webcam ou arquivo).
 
@@ -18,7 +39,7 @@ Arquivo único: [index.html](index.html), HTML, CSS e JavaScript nativos, sem in
 
 - [linha.html](linha.html) é o lançador (bloco `celular/linha`; ao mudar, `node scripts/bloco.mjs celular/linha CELULAR/linha.html`). No repositório ele é só o modelo e avisa que o arquivo é gerado pela plataforma.
 - **Administração › Apps de celular › Gerar Linha.html** junta os dois apps já configurados com o cadastro: **Operação** (Meu Turno, este `index.html`) e **Manutenção** (`manutencao.html`). No celular, a pessoa abre o arquivo e escolhe o módulo; na tela inicial de cada módulo, **Trocar de módulo** volta à escolha. Opcional: "Abrir direto no último módulo usado".
-- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os arquivos separados `MeuTurno.html` e `Manutencao.html` continuam disponíveis.
+- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os botões dos arquivos separados `MeuTurno.html` e `Manutencao.html` ainda existem na Administração; pelo contrato de 07/12/2026 saem (pendência APP-LINHA).
 - Para quem já usa os arquivos separados: abra o `Linha.html` no Chrome, do mesmo jeito; antes, por segurança, use **Exportar histórico**. Se o celular abrir o arquivo por outro caminho (outro app de arquivos), os dados podem ficar em outro lugar: o histórico exportado volta por Importar histórico.
 - Teste: [testes/plataforma/app-cel-linha.cjs](../testes/plataforma/app-cel-linha.cjs).
 
