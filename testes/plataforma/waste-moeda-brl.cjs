@@ -147,6 +147,10 @@ const variante = (moeda, ordem = ORD) => amostra.split('\n').map(l => {
     assert.ok(testeGrupo.dis && testeGrupo.msg && testeGrupo.n===1, 'USD rejeita o arquivo antes de gravar outros grupos');
     const testeRejeitada = await colar(gradeCom(linha, ['555000008','4017/FICT2','FICT2',10,'inválido',12,'UN','USD','Materials']));
     assert.ok(testeRejeitada.dis && testeRejeitada.msg && testeRejeitada.n===1, 'linha inválida em USD participa da validação de moeda');
+    const semOrigem = await colar(gradeCom(linha, ['555000008','','FICT2',10,20,10,'UN','USD','Materials']));
+    assert.ok(semOrigem.dis && semOrigem.msg && semOrigem.n===1, 'item em USD sem Origem também bloqueia');
+    const subtotal = await colar(gradeCom(linha, grade, ['', '', '', '', '', '', '', '', '']));
+    assert.ok(subtotal.ok && !subtotal.dis && subtotal.n===1, 'cabeçalho de outra página e linhas vazias não bloqueiam BRL');
     const workbook = await f.evaluate(async ([grade,linha]) => {
       const X = await loadXLSX(), livro = X.utils.book_new();
       const outros = [['4018/FICT','UN',90],['4017/FICT','L',90],['4017/FICT','UN',91]].map(([o,u,d])=>linha.map((v,i)=>({1:o,5:d,6:u}[i]??v)));

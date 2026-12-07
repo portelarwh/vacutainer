@@ -25889,8 +25889,11 @@ function parseKKBCGrade(rows,meta){
  for(let r=hi+1;r<rows.length;r++){const row=rows[r]||[];const cells=row.map(c=>String(c??'').trim());
   const first=cells.find(Boolean)||'';if(!first)continue;
   if(/^elemento de custo/.test(normH(first))||/^\*/.test(first)){subt++;continue}
-  const origem=t(row,'origem');if(!origem)continue;
+  const origem=t(row,'origem');if(normH(origem)==='origem')continue; // quebra de página com cabeçalho repetido
+  const item=origem||t(row,'comp')||t(row,'grupo')||moedaCols.some(c=>{const m=moedaNorm(row[c]);return m&amp;&amp;m!=='BRL'});
+  if(!item)continue; // continuação de subtotal sem identificador de item
   const moeda=moedasDaLinha(row,moedaCols,cleanOrd(t(row,'ordem'))||lastOrd||ordInf,moedaFonte);
+  if(!origem)continue;
   let ord=cleanOrd(t(row,'ordem'))||lastOrd||ordInf;if(!ord){rej.push({ln:r+1,why:'sem ordem: informe a ordem no campo "Ordem" (arquivo de uma ordem)'});continue}lastOrd=cleanOrd(t(row,'ordem'))?ord:lastOrd;
   const o=ordem(ord);if(!o.centro)o.centro=t(row,'centro');
   const v={};for(const k of['cT','cR','dEstr','dEmp','dPreco','dSap','qT','qR','dQtd']){const x=g(row,k);if(x===undefined||x==='')continue;const n=P(x);if(n==null){if(k==='cT'||k==='cR'){rej.push({ln:r+1,why:`${FK[k].l}: "${x}" não é número`});v._err=1}continue}v[k]=n}
