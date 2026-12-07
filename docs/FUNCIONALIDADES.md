@@ -18,8 +18,8 @@ Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva
   - Linha 360°: Limpeza e organização.
   - Relatórios e formulários: Todos os relatórios, Formulários.
   - Importações: Central de importações.
-- **Fora da V1:** Gestão de Gel, Projetos e Saúde dos dados. A Administração aparece na V1 só para quem edita algum assunto do cadastro, e também no primeiro uso, quando a pasta ainda não tem cadastro (contrato 4).
-- **Endereço fora da visão.** Uma aba fora da V1 abre a primeira aba visível do módulo; uma página fora da V1 volta para a Visão da linha. Um link interno de um módulo ainda pode abrir uma aba fora da lista: é filtro de menu, não bloqueio.
+- **Fora da V1:** Gestão de Gel, Projetos e Saúde dos dados. A Administração aparece na V1 sem sessão (é onde fica o login), no primeiro uso, quando a pasta ainda não tem cadastro (contrato 4), e para quem edita algum assunto do cadastro. Para os demais ela só sai do menu: o endereço continua abrindo (conta própria, troca de senha). Um perfil com `visao: "completa"` no arquivo do cadastro também vê tudo; o perfil fictício dos testes usa.
+- **Endereço fora da visão.** Não há redirecionamento: um endereço digitado ou um link interno de um módulo ainda abre a página ou a aba fora da lista. É filtro de menu, não bloqueio. A sessão é lida depois da primeira pintura, e redirecionar tirava o ADMIN da página pedida.
 - **Perfis-semente novos:** Supervisor (`SUP`, abre na Visão da linha) e Especialista de automação (`AUTO`, abre em Equipamentos). Eles entram pelo botão "Criar os perfis padrão" em Administração › Perfis; nada muda em cadastro existente.
 - **Para a V2:** acrescentar abas em `VISAO_V1`.
 - Teste: `testes/plataforma/visao-v1.cjs`.

@@ -46,13 +46,9 @@ const V1 = {
     const fl = await (await lid.locator('iframe[title^="Módulo Linha"]').elementHandle()).contentFrame();
     await fl.waitForFunction(() => /Limpeza e organização/.test(document.body.innerText), null, { timeout: 60000 });
     console.log('ok V1: abas de Produção, Paradas, Equipamentos, Ações, Waste e Linha 360°');
-    await lid.evaluate(() => { location.hash = '#/oee?tab=setup'; });
-    await lid.waitForFunction(() => /tab=overview/.test(location.hash), null, { timeout: 30000 });
-    await lid.evaluate(() => { location.hash = '#/gel'; });
-    await lid.waitForFunction(() => /^#\/inicio/.test(location.hash) || location.hash === '' || location.hash === '#/', null, { timeout: 30000 });
     await lid.evaluate(() => { location.hash = '#/relatorios'; }); await lid.waitForTimeout(500);
     assert.deepEqual(await abasCasca(lid), ['todos', 'formularios'], 'Relatórios na V1');
-    console.log('ok V1: endereço de aba ou página fora da visão volta para o que está visível');
+    console.log('ok V1: Relatórios com 2 abas');
     await lid.context().close();
 
     // 2) ADMIN: visão completa; "Ver como V1" mostra a V1 e fica guardado no navegador

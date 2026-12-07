@@ -59571,11 +59571,15 @@ const PORTAL_ONDE = {};
 for (const [pg, abas] of Object.entries(SHELL_TABS)) for (const [id, , aba, mod] of abas) if (aba &amp;&amp; (!mod || mod === "portal")) PORTAL_ONDE[aba] = [pg, id];
 PORTAL_ONDE.pend = PORTAL_ONDE.fila; PORTAL_ONDE.importacao = PORTAL_ONDE.imp;
 /* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): a plataforma abre na visão V1, enxuta. Só o perfil ADMIN vê a visão completa
-   (e pode conferir a V1 pelo botão no rodapé do menu). Quem está sem sessão também vê a V1.
+   (e pode conferir a V1 pelo botão no rodapé do menu). Quem está sem sessão também vê a V1. Um perfil com visao: "completa" no cadastro também vê tudo.
    É só filtro de menu e de abas: nenhuma base, fórmula, permissão ou gravação muda; as permissões do perfil continuam valendo por cima.
+   Não redireciona: um endereço digitado ou um link interno continua abrindo a página (a sessão é lida depois da primeira pintura, e
+   redirecionar tirava o ADMIN da página pedida).
    Página fora da lista não aparece (Gestão de Gel, Projetos, Saúde dos dados). null = a página inteira, sem filtrar abas.
-   Administração: aparece na V1 só para quem edita algum assunto do cadastro ou no primeiro uso (pasta sem cadastro).
+   Administração: na V1 aparece sem sessão (é onde fica o login), no primeiro uso (pasta sem cadastro) e para quem edita algum assunto do cadastro;
+   para os demais só sai do menu: o endereço continua abrindo (conta própria, troca de senha).
    Para a V2: acrescente as abas aqui. */
+const visaoCompleta = (perfil) => perfil?.codigo === "ADMIN" || perfil?.visao === "completa";   /* campo opcional do perfil (só no arquivo do cadastro; o perfil fictício dos testes usa) */
 const VISAO_V1 = {
   inicio: ["resultado", "pendencias", "reuniao"],
   oee: ["overview", "launch", "pend", "stops", "history", "plan", "sqdcp"],
@@ -59592,7 +59596,7 @@ const editaCadastro = (perfil) => Object.values(perfil?.assuntos || {}).includes
 function visaoPagina(pg, completa, cad, perfil) {
   if (completa || pg === "inicio") return true;
   if (!(pg in VISAO_V1)) return false;
-  return pg !== "portal" || !cad || editaCadastro(perfil);
+  return pg !== "portal" || !cad || !perfil || editaCadastro(perfil);   /* a Administração abriga o login, o primeiro uso e a conta própria */
 }
 const visaoAba = (pg, aba, completa) => completa || !(pg in VISAO_V1) || VISAO_V1[pg] === null || VISAO_V1[pg].includes(aba);
 /* rota antiga do Portal (aba ou #hash) → página e aba da casca; null = fica em Administração */
@@ -59705,7 +59709,7 @@ function App() {
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;
   const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
   const [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
-  const ehAdmin = profile?.codigo === "ADMIN", completa = ehAdmin &amp;&amp; !verV1;
+  const ehAdmin = visaoCompleta(profile), completa = ehAdmin &amp;&amp; !verV1;
   const pageVisivel = (pg) => visaoPagina(pg, completa, cad, profile), abaVisivel = (pg, aba) => visaoAba(pg, aba, completa);
   const shellTabs0 = SHELL_TABS[route.page] || null, shellTabs = shellTabs0 ? shellTabs0.filter((t) => abaVisivel(route.page, t[0])) : null, shellTab = shellTabs &amp;&amp; shellTabs.length ? shellTabs.find((t) => t[0] === route.tab) || shellTabs[0] : null;
   const embedded = shellTab &amp;&amp; shellTab[2] ? moduleOf(shellTab[3] || "portal") : null, pageId = embedded ? embedded.id : route.page;
@@ -59717,11 +59721,6 @@ function App() {
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
   useEffect(() => { setAbaSeguida(null); }, [route.page, route.tab]);
-  useEffect(() => {   /* VISAO-V1: endereço antigo, atalho ou link para o que a visão não mostra */
-    if (!["inicio", "importacoes", "relatorios", "saude"].includes(route.page) &amp;&amp; !moduleOf(route.page)) return;
-    if (!pageVisivel(route.page)) { navigate("inicio"); return; }
-    if (current &amp;&amp; !embedded &amp;&amp; route.tab &amp;&amp; (statuses[current.id]?.tabs || []).some((t) => t.id === route.tab) &amp;&amp; !abaVisivel(current.id, route.tab) &amp;&amp; currentTabs[0]) navigate(current.id, currentTabs[0].id);
-  }, [route.page, route.tab, completa, cad, statuses[current?.id]?.tabs?.length]);
   useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod]);   /* chegou na aba pedida: o destaque volta a ser o da casca */
   const navigate = useCallback((page, tab = "", hash = "") => {
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
