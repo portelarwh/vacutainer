@@ -133,6 +133,57 @@ const variante = (moeda, ordem = ORD) => amostra.split('\n').map(l => {
     assert.ok(q2.includes('Moeda padrão antiga ignorada'), 'qualidade (moeda padrão antiga): ' + q2);
     console.log('ok 10) Qualidade dos dados aponta linha antiga em outra moeda e a moeda padrão antiga');
 
+    // Moeda BRL em cabeçalho não autoriza lista sem coluna nem preenche célula vazia.
+    const semMoedaComCab = semCol.replace(/^( *Moeda da área de contabilidade de custo.*)$/m, 'Moeda BRL\n$1');
+    assert.ok((await colar(semMoedaComCab)).naoId, 'cabeçalho BRL sem coluna de moeda fica bloqueado');
+    const comBranco = variante('BRL', '555000007').split('\n').map(l => l.includes('17132AAB') ? l.replace('|BRL  |', '|     |') : l).join('\n')
+      .replace(/^( *Moeda da área de contabilidade de custo.*)$/m, 'Moeda BRL\n$1');
+    assert.ok((await colar(comBranco)).naoId, 'cabeçalho BRL não completa moeda de uma linha');
+
+    const grade = ['Ordem','Origem','Material','Custos teór.totais','Total custos reais','Desvio de qtd.empregada','Unidade','Moeda','Grupo de elementos (Texto)'];
+    const linha = ['555000008','4017/FICT','FICT',10,100,90,'UN','BRL','Materials'];
+    const gradeCom = (...linhas) => [grade, ...linhas].map(l => l.join('\t')).join('\n');
+    const testeGrupo = await colar(gradeCom(linha, ['555000008','4017/LABOR','',10,20,10,'HRS','USD','Labor Activity']));
+    assert.ok(testeGrupo.dis && testeGrupo.msg && testeGrupo.n===1, 'USD rejeita o arquivo antes de gravar outros grupos');
+    const testeRejeitada = await colar(gradeCom(linha, ['555000008','4017/FICT2','FICT2',10,'inválido',12,'UN','USD','Materials']));
+    assert.ok(testeRejeitada.dis && testeRejeitada.msg && testeRejeitada.n===1, 'linha inválida em USD participa da validação de moeda');
+    const workbook = await f.evaluate(async ([grade,linha]) => {
+      const X = await loadXLSX(), livro = X.utils.book_new();
+      const outros = [['4018/FICT','UN',90],['4017/FICT','L',90],['4017/FICT','UN',91]].map(([o,u,d])=>linha.map((v,i)=>({1:o,5:d,6:u}[i]??v)));
+      X.utils.book_append_sheet(livro, X.utils.aoa_to_sheet([grade, linha, linha, ...outros]), 'Controladoria');
+      return Array.from(new Uint8Array(X.write(livro, {bookType:'xlsx',type:'array'})));
+    },[grade,linha]);
+    await f.locator('#impFile').setInputFiles({name:'identidade-ficticia.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(workbook)});
+    await f.waitForFunction(()=>IMP?.meta.arquivo==='identidade-ficticia.xlsx');
+    assert.deepEqual(await f.evaluate(()=>[IMP.R.grade,IMP.R.recs.length,IMP.R.dupI]),[true,4,1], 'Controladoria conserva Origem, unidade e desvio empregado no XLSX');
+    const gen = ['Ordem','Componente','Origem','Elemento de custo','Custos meta','Custos reais','Moeda','Mês'];
+    const rec = ['555000009','FICT','4017/FICT','E1',0,100,'BRL','2030-02'];
+    const genCom = (...linhas) => [gen, ...linhas].map(l => l.join('\t')).join('\n');
+    const comMudanca = (linha,mudanca) => linha.map((v,i)=>mudanca[i]??v);
+    let qg = await colar(genCom(rec, rec, comMudanca(rec,{2:'4018/FICT'})));
+    assert.equal(qg.n,2,'grade genérica distingue duas origens para o mesmo componente');
+    assert.equal(qg.dup,1,'grade genérica descarta uma repetição exata');
+
+    await f.evaluate(()=>{B.config.ver='ordem+per'});
+    await colar(genCom(rec, comMudanca(rec,{3:'E2',5:80})), '2030-02');
+    await importar();
+    qg = await colar(genCom(rec),'2030-02');
+    assert.ok(qg.sk && qg.dis,'omitir elemento dentro do mesmo componente exige confirmação');
+    await f.evaluate(()=>closeMonth('2030-02'));
+    const mar = comMudanca(rec,{7:'2030-03'});
+    qg = await colar(genCom(mar),'2030-03');
+    assert.ok(!qg.dis && !qg.sk,'prévia inicial não afeta outra competência no modo ordem e mês');
+    await f.evaluate(()=>showTab('config'));
+    await f.locator('#cfgVer').selectOption('ordem');
+    await f.locator('#btnSaveCfg').click();
+    await f.waitForFunction(()=>B.config.ver==='ordem');
+    await f.evaluate(()=>showTab('importar'));
+    await importar();
+    assert.equal((await linhas('555000009')).length,2,'prévia antiga não substitui competência fechada');
+    assert.equal(await f.locator('#substOk').count(),1,'prévia atualizada aponta perda de elemento');
+    assert.equal(await f.locator('#impMotivo').count(),1,'prévia atualizada exige motivo para afetar competência fechada');
+    console.log('ok validação de todos os itens e grupos, deduplicação em XLSX e prévia desatualizada');
+
     // 11) a opção "moeda padrão" saiu da Configuração
     const cfg = await f.evaluate(() => !!document.getElementById('cfgMoedaPad'));
     assert.equal(cfg, false);

@@ -24,9 +24,38 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         { id: 'q2', imp: 'qq', ordem: '700000001', per: '2026-11', prod: 'PROD1', cat: 'PROD1', comp: 'PROD1', dSap: 10, moeda: 'BRL' });   /* linha de entrega com desvio do SAP */
       _cv.k = null; localStorage.setItem('perdas.moeda', 'BRL');
       const R = resumoPeriodo('2026-11', '2026-11'), o = R.ords[0], T = porTipoOrdem('2026-11', '2026-11');
-      return { painel: +o.rvt.toFixed(2), relatorio: +R.liq.toFixed(2), porTipo: +T.tot.liq.toFixed(2), custo: +(T.tot.cR - T.tot.cT).toFixed(2) };
+      openOrder(o.ordem);
+      const detalhe = [...document.querySelectorAll('#mOrd .kpi')].find(e=>e.querySelector('.l')?.textContent==='Desv. real × teórico');
+      const doc = docMensal('2026-11');
+      const pareto = doc.blocos.find(b=>b.titulo==='Componentes (Pareto)').bruto[0][6];
+      const legado = buildExports().porOrdem.find(x=>x.ordem===o.ordem).desvio;
+      return { painel: o.rvt, relatorio: R.liq, porTipo: T.tot.liq, custo: T.tot.cR - T.tot.cT, detalhe: detalhe?.querySelector('.v')?.textContent, formatado: fmtC(30), pareto, legado };
     });
-    assert.deepEqual(r, { painel: 30, relatorio: 30, porTipo: 30, custo: 30 }, JSON.stringify(r));
+    assert.deepEqual(r, { painel: 30, relatorio: 30, porTipo: 30, custo: 30, detalhe:r.formatado, formatado:r.formatado, pareto:30, legado:35 }, JSON.stringify(r));
+    const cambio = await f.evaluate(() => {
+      const per = '2019-02', proximo = '2019-03', ordem = '700000002';
+      const lin = (id,ordem,per,comp,cR,moeda) => ({id,imp:'qq',ordem,per,comp,cT:0,cR,dEmp:cR,dEstr:0,moeda});
+      B.rows.push(lin('brl',ordem,per,'BRL1',100,'BRL'),lin('usd',ordem,per,'USD1',20,'USD'),
+        lin('brl2',ordem,proximo,'BRL2',100,'BRL'),lin('brl3','700000003',per,'BRL3',55,'BRL'));
+      B.config.ver='ordem+per';_cv.k=null;
+      B.closings.push({per,status:'fechado',muv:265,v:1,snapshot:[]});
+      renderFechamento();
+      const linha = [...document.querySelectorAll('#fechBox tr')].find(row=>row.textContent.includes('fev/19'));
+      const ex=buildExports(), mes=ex.porMes.find(m=>m.per===per), mensal=docMensal(per), tipo=docPorTipo(per,per);
+      const resumo = mensal.blocos.find(b=>b.tipo==='kpis').itens.find(k=>k[0]==='MUV')[1];
+      const porTipo=tipo.blocos.find(b=>b.tipo==='tabela').bruto.at(-1)[6];
+      return {mensal:resumo,porTipo,alertaNoTipo:tipo.blocos.some(b=>b.titulo==='Atenção: moeda sem cotação'),
+        mes:mes.muv,marco:ex.porOrdem.find(o=>o.ordem===ordem&&o.per===proximo).muv,
+        componente:ex.porComponenteMes.find(x=>x.componente==='BRL3').muv,fechamento:linha?.textContent};
+    });
+    assert.equal(cambio.mensal,'–');
+    assert.equal(cambio.porTipo,null);
+    assert.equal(cambio.alertaNoTipo,true);
+    assert.equal(cambio.mes,null);
+    assert.equal(cambio.marco,100);
+    assert.equal(cambio.componente,55);
+    assert.match(cambio.fechamento,/265/);
+    assert.doesNotMatch(cambio.fechamento,/fechado com alterações/);
     assert.ok(!erros.length, erros.join(' | '));
     console.log('ok relatório mensal = painel = custo real − custo teórico (30), sem a linha de entrega nem o desvio do SAP da entrega');
   } finally { if (browser) await browser.close(); srv.close(); }

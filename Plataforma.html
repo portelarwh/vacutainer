@@ -25265,7 +25265,7 @@ const fmtR=(v,d)=>{if(d==null)d=tabCentsOn()?2:0;if(v==null||!isFinite(v))return
 let MOEDA_FORCAR=null;
 const moedaVer=()=>{if(MOEDA_FORCAR)return MOEDA_FORCAR;let m='BRL';try{m=localStorage.getItem('perdas.moeda')||'BRL'}catch(e){}return m==='USD'?'USD':'BRL'};
 /* 3.2.32 · MOEDA-BRL (auditoria dos motores): a KKBC_ORD só entra em BRL. moedaNorm devolve BRL, USD, outro código ISO de 3 letras, '?texto' (não reconhecido) ou '' (sem informação).
-   Sem informação a linha é BRL só depois da confirmação do usuário na importação (gravada na linha); a antiga "moeda padrão" da Configuração não é mais usada. */
+   Bases atuais com linhas históricas sem moeda continuam sendo lidas em BRL, com aviso quando havia outra moeda padrão. */
 const moedaNorm=x=>{const m=String(x==null?'':x).trim().toUpperCase();if(!m)return'';if(m==='R$'||m==='REAL'||m==='BRL')return'BRL';if(m==='US$'||m==='USD')return'USD';return/^[A-Z]{3}$/.test(m)?m:'?'+m.slice(0,12)};
 const moedaRow=r=>moedaNorm(r.moeda)||'BRL';
 const MOEDA_MSG='Moeda incorreta para importação de Waste. Exporte a KKBC_ORD em BRL e tente novamente.';
@@ -25273,7 +25273,6 @@ const MOEDA_MSG='Moeda incorreta para importação de Waste. Exporte a KKBC_ORD 
 const MOEDA_SEM_MSG='Importação inválida: o arquivo não tem a coluna Moeda (ou há linhas com a moeda em branco). Exporte a KKBC_ORD com a coluna Moeda, em BRL, e tente novamente.';
 const fimMes=per=>{const[y,m]=String(per).split('-').map(Number);return y&amp;&amp;m?new Date(Date.UTC(y,m,0)).toISOString().slice(0,10):todayISO()};
 function cotUSD(per){try{const c=typeof vacCambio==='function'?vacCambio(fimMes(per),'USD'):null;return c?c.cotacao:null}catch(e){return null}}
-const MOEDA_FALTA=new Set();
 /* valores dos cards: centavos por padrão (preferência de cada pessoa, em Configuração) */
 const centsOn=()=>localStorage.getItem('perdas.cents')!=='0';
 const fmtC=v=>fmtR(v,centsOn()?2:0);
@@ -25607,6 +25606,14 @@ function findHeader(rows){const idx=aliasIndex();let best=-1,bs=0;
 
 /* ---------- interpretar ---------- */
 let IMP=null; // prévia atual
+const rotulosMoeda=new Set(DEFAULT_ALIAS.moeda.split(';').map(normHp));
+const colunasMoeda=hs=>hs.flatMap((h,i)=>rotulosMoeda.has(normHp(h))?[i]:[]);
+function moedasDaLinha(row,colunas,ordem,fonte){
+ const valores=(colunas.length?colunas.map(c=>row[c]):['']).map(v=>String(v??'').trim());
+ for(const moeda of valores)fonte.push({ordem,moeda});
+ return valores[0];
+}
+const importLineSig=r=>JSON.stringify([r.ordem,r.per,r.comp,r.origem,r.el,r.un,r.grupo,r.cT,r.cR,r.qT,r.qR,r.dSap,r.dEstr,r.dEmp,r.dPreco,r.dQtd,r.dPct,moedaNorm(r.moeda)]);
 function interpret(rows,meta){
  const hi=findHeader(rows);
  if(hi<0)return{err:'Não encontrei a linha de cabeçalho. Confira se a primeira linha copiada tem os nomes das colunas (ex.: Ordem, Componente, Custos meta, Custos reais).'};
@@ -25617,7 +25624,8 @@ function interpret(rows,meta){
 }
 function buildRecords(){
  const{rows,hi,headers,map,meta}=IMP;const col={};map.forEach((k,i)=>{if(k)col[k]=i});
- const recs=[],rej=[];let subt=0,dupI=0,lastOrd='',carried=0,warnN=0;const keys=new Map();
+ const recs=[],rej=[],moedaFonte=[];let subt=0,dupI=0,lastOrd='',carried=0,warnN=0;const keys=new Set();
+ const moedaCols=colunasMoeda(headers),origemCol=headers.findIndex(h=>/^(?:origem|origin)(?: material| recurso|\/recurso)?$/.test(normH(h)));
  const extraCols=headers.map((h,i)=>(!map[i]&amp;&amp;h)?i:-1).filter(i=>i>=0);
  for(let r=hi+1;r<rows.length;r++){
    const row=rows[r];const g=k=>col[k]!==undefined?row[col[k]]:undefined;
@@ -25628,7 +25636,8 @@ function buildRecords(){
    for(const f of FIELDS){const v=g(f.k);if(v===undefined)continue;
      if(f.t==='num'){const n=parseNum(v);if(Number.isNaN(n)){if(['cT','cR','qT','qR'].includes(f.k))errs.push(`${f.l}: "${v}" não é número`);else{warnN++;}rec[f.k]=null}else rec[f.k]=n}
      else rec[f.k]=v==null?'':String(v).trim()}
-   rec.ordem=cleanOrd(rec.ordem);
+   rec.ordem=cleanOrd(rec.ordem);if(origemCol>=0)rec.origem=String(row[origemCol]??'').trim();
+   if(rec.ordem||['cT','cR','dSap','qT','qR','comp','el'].some(k=>String(g(k)??'').trim()))rec.moeda=moedasDaLinha(row,moedaCols,rec.ordem||lastOrd,moedaFonte);
    const hasNum=['cT','cR','dSap','qT','qR'].some(k=>rec[k]!=null);
    if(!rec.ordem&amp;&amp;hasNum&amp;&amp;lastOrd){rec.ordem=lastOrd;carried++}
    if(!rec.ordem&amp;&amp;!hasNum)continue;
@@ -25641,9 +25650,8 @@ function buildRecords(){
    if(!rec.per){rej.push({ln:r+1,why:'sem mês de referência'});continue}
    if(rec.dPct!=null&amp;&amp;Math.abs(rec.dPct)>1.5)rec.dPct=rec.dPct/100;
    if(extraCols.length){rec.x={};for(const i of extraCols)if(row[i]!==''&amp;&amp;row[i]!=null)rec.x[headers[i]]=row[i]}
-   const key=[rec.ordem,rec.comp||'',rec.el||'',rec.un||'',rec.per].join('|');
-   const sig=key+'|'+[rec.cT,rec.cR,rec.qT,rec.qR,rec.dSap,rec.dEmp,moedaNorm(rec.moeda)].join('|');   /* a moeda e o desvio empregado distinguem a linha (3.2.32) */
-   if(keys.has(sig)){dupI++;continue}keys.set(sig,1);
+   const sig=importLineSig(rec);
+   if(keys.has(sig)){dupI++;continue}keys.add(sig);
    recs.push(rec);
  }
  // granularidade
@@ -25652,18 +25660,17 @@ function buildRecords(){
  // completar produto/qtd por ordem quando vierem só na 1ª linha
  const byO={};for(const r of recs){const o=byO[r.ordem]||(byO[r.ordem]={});for(const k of ['prod','prodDesc','qOrd','qEnt','status','lote','centro'])if(r[k]!=null&amp;&amp;r[k]!==''&amp;&amp;o[k]==null)o[k]=r[k]}
  for(const r of recs){const o=byO[r.ordem];for(const k in o)if(r[k]==null||r[k]==='')r[k]=o[k];r.cat=catOf(r.prod)}
- return{recs,rej,subt,dupI,carried,warnN,gran,extra:extraCols.map(i=>headers[i])};
+ return{recs,rej,moedaFonte,subt,dupI,carried,warnN,gran,extra:extraCols.map(i=>headers[i])};
 }
 function buildPreview(){prevMoeda(buildPreview0)}
 function buildPreviewList(){prevMoeda(buildPreviewList0)}
 function prevMoeda(fn){const a=MOEDA_FORCAR;try{MOEDA_FORCAR='BRL';fn();const d=moedaDom((IMP&amp;&amp;IMP.R&amp;&amp;IMP.R.recs)||[]);if(d!=='BRL'){MOEDA_FORCAR=d;fn()}}finally{MOEDA_FORCAR=a}moedaWire()}
-/* 1.8.4 · conferência de moeda na prévia: o que veio em cada moeda, linhas sem a coluna Moeda e ordens com mais de uma moeda.
-   Tudo em BRL = segue normal. Qualquer outra coisa trava o botão Importar até marcar a confirmação. */
+/* Conferência de moeda de todos os itens, inclusive rejeitados ou fora dos grupos analisados. */
 function moedaResumo(recs){const cont={},porOrd=new Map();let sem=0;const inval=new Set();for(const r of recs){const m=moedaNorm(r.moeda);if(!m)sem++;if(m.startsWith('?'))inval.add(m.slice(1));const k=m||'(sem coluna)';cont[k]=(cont[k]||0)+1;if(m){(porOrd.get(r.ordem)||porOrd.set(r.ordem,new Set()).get(r.ordem)).add(m)}}
  const mistas=[...porOrd].filter(([,v])=>v.size>1).map(([o,v])=>o+' ('+[...v].join(' + ')+')');const naoBRL=Object.entries(cont).filter(([k])=>k!=='BRL'&amp;&amp;k!=='(sem coluna)').reduce((a,[,n])=>a+n,0);return{cont,sem,mistas,naoBRL,bloqueia:naoBRL>0||sem>0,total:recs.length,inval:[...inval]}}
 function moedaDom(recs){const ms=new Set(recs.map(r=>moedaRow(r)));const d=ms.size===1?[...ms][0]:'BRL';return d==='USD'?'USD':'BRL'}
 /* Moeda: tudo em BRL = segue. Outra moeda, valor não reconhecido ou linha sem moeda (arquivo sem a coluna Moeda) bloqueia o Importar, sem opção de passar. */
-function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total)return'';
+function moedaCheckHtml(recs){const M=moedaResumo(IMP.R.moedaFonte);IMP._moeda=M;if(!M.total)return'';
  const resumo=Object.entries(M.cont).map(([k,n])=>`<b>${esc(k)}</b> ${fmtN(n)}`).join(' · ');
  if(M.naoBRL){const it=[`<b>${fmtN(M.naoBRL)} linha(s) fora de BRL</b>: ${resumo}.`];
   if(M.mistas.length)it.push(`<b>${M.mistas.length} ordem(ns) com mais de uma moeda</b>: ${M.mistas.slice(0,15).map(esc).join(', ')}${M.mistas.length>15?' …':''}`);
@@ -25672,12 +25679,31 @@ function moedaCheckHtml(recs){const M=moedaResumo(recs);IMP._moeda=M;if(!M.total
  if(M.sem)return`<div class="note e" id="moedaBloq" style="margin:8px 0"><b>${esc(MOEDA_SEM_MSG)}</b><ul style="margin:6px 0 6px 18px;padding:0"><li><b>${fmtN(M.sem)} linha(s) sem moeda</b> · ${resumo}.</li></ul><span class="small">A importação está bloqueada: a moeda não é assumida. Nada foi gravado.</span></div>`;
  let rs='';try{const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per,nov=new Set(recs.map(vk)),a=new Set(),ex=exclMap();for(const r of vigRowsAll0()){if(ex.has(r.ordem)||!nov.has(vk(r)))continue;if(r.moeda?moedaNorm(r.moeda)!=='BRL':(B.config&amp;&amp;B.config.moedaPadrao&amp;&amp;B.config.moedaPadrao!=='BRL'))a.add(r.ordem)}if(a.size)rs=` Esta importação <b>substitui ${fmtN(a.size)} ordem(ns) que estavam gravadas fora de BRL</b>.`}catch(e){}
  return`<div class="note" style="border-left:4px solid var(--good,#15803d);margin:8px 0">✓ <b>Moeda conferida: tudo em BRL</b> (${fmtN(M.total)} linhas).${rs}</div>`}
-/* integridade da substituição: reimportar uma ordem troca todas as linhas dela; se o arquivo novo traz menos componentes que a versão vigente (ex.: linha rejeitada, arquivo parcial), pede confirmação */
-function substCheck(recs){const vk=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;const nov=new Map();for(const r of recs){const k=vk(r);(nov.get(k)||nov.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
- const old=new Map();for(const r of vigRows()){const k=vk(r);if(!nov.has(k))continue;(old.get(k)||old.set(k,new Set()).get(k)).add(r.comp||r.el||'')}
- const out=[];for(const[k,os]of old){const ns=nov.get(k);const perd=[...os].filter(c=>!ns.has(c));if(perd.length)out.push({ordem:k.split('|')[0],chave:k,antes:os.size,depois:ns.size,perdidos:perd.slice(0,10),n:perd.length})}return out}
-function substCheckHtml(recs){const L=substCheck(recs);IMP._subst=L;if(!L.length)return'';
- return`<div class="note w" style="margin:8px 0"><b>${L.length} ordem(ns) já na base ficariam com menos componentes</b> (a importação troca a versão inteira da ordem): ${L.slice(0,12).map(x=>esc(x.ordem)+' ('+x.antes+' → '+x.depois+'; some: '+x.perdidos.map(esc).join(', ')+(x.n>x.perdidos.length?' …':'')+')').join(' · ')}${L.length>12?' …':''}.<br><label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="substOk"> Confirmo substituir mesmo assim (fica registrado na importação)</label></div>`}
+/* A confirmação cobre as mesmas linhas e competências que a gravação vai substituir. */
+const impVerKey=(r,modo)=>modo==='ordem'?r.ordem:r.ordem+'|'+r.per;
+const impDim=['el','un','origem','grupo'];
+function importImpact(recs,b=B){
+ const ver=b.config.ver, vk=r=>impVerKey(r,ver), nov=new Map(), old=new Map(), meses=new Set(recs.map(r=>r.per));
+ for(const r of recs){const k=vk(r);if(!nov.has(k))nov.set(k,[]);nov.get(k).push(r)}
+ const cancelados=new Set(b.imports.filter(i=>i.status==='cancelado').map(i=>i.id));
+ for(const r of b.rows){const k=vk(r);if(r.sup||cancelados.has(r.imp)||!nov.has(k))continue;
+  if(!old.has(k))old.set(k,[]);old.get(k).push(r);meses.add(r.per)}
+ const fechados=[...meses].filter(p=>b.closings.some(c=>c.per===p&amp;&amp;c.status==='fechado')).sort();
+ const reducoes=[], anteriores=[];
+ for(const [k,rs] of old){
+  const ns=nov.get(k), rest=ns.slice(), perdidos=[];
+  anteriores.push([k,rs.map(r=>r.id).sort()]);
+  const maxDim=r=>impDim.filter(d=>r[d]).length;
+  for(const r of rs.slice().sort((x,y)=>maxDim(y)-maxDim(x))){
+   const at=rest.findIndex(n=>(n.comp||n.el||'')===(r.comp||r.el||'')&amp;&amp;impDim.every(d=>!r[d]||r[d]===n[d]));
+   if(at>=0)rest.splice(at,1);else perdidos.push([r.comp||r.el||'(sem componente)',...(ns.some(n=>n.comp&amp;&amp;n.comp===r.comp)?impDim.map(d=>r[d]).filter(Boolean):[])].join(' / '));
+  }
+  if(perdidos.length)reducoes.push({ordem:rs[0].ordem,chave:k,antes:rs.length,depois:ns.length,perdidos:perdidos.slice(0,10),n:perdidos.length});
+ }
+ return{fechados,reducoes,assinatura:JSON.stringify([ver,[...nov.keys()].sort(),[...meses].sort(),fechados,anteriores])};
+}
+function substCheckHtml(impacto){IMP._impacto=impacto.assinatura;const L=impacto.reducoes;IMP._subst=L;if(!L.length)return'';
+ return`<div class="note w" style="margin:8px 0"><b>${L.length} ordem(ns) já na base perderiam linhas ou componentes</b> (a importação troca a versão inteira da ordem). ${L.slice(0,12).map(x=>esc(x.ordem)+' ('+x.antes+' → '+x.depois+'; falta: '+x.perdidos.map(esc).join(', ')+(x.n>x.perdidos.length?' …':'')+')').join(' · ')}${L.length>12?' …':''}.<br><label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="substOk"> Confirmo a substituição das versões com as perdas de linhas indicadas.</label></div>`;}
 function moedaWire(){const bt=$('#btnDoImp');if(!bt)return;const M=IMP&amp;&amp;IMP._moeda;if(M&amp;&amp;M.bloqueia){bt.disabled=true;bt.title=M.naoBRL?MOEDA_MSG:MOEDA_SEM_MSG;return}
  const cks=[$('#substOk')].filter(Boolean);if(!cks.length)return;const base=bt.disabled;const up=()=>{const ok=cks.every(c=>c.checked);bt.disabled=base||!ok;bt.title=ok?'':'Marque as confirmações acima'};up();cks.forEach(c=>{c.onchange=up})}
 function buildPreview0(){
@@ -25691,7 +25717,7 @@ function buildPreview0(){
  const vig=vigRows();const verKey=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;
  const exist=new Set(vig.map(verKey));const newKeys=new Set(R.recs.map(verKey));
  const repl=[...newKeys].filter(k=>exist.has(k)).length;
- const closed=closedPers();const touchClosed=[...new Set([...pers,...vig.filter(r=>newKeys.has(verKey(r))).map(r=>r.per)])].filter(p=>closed.has(p));
+ const impacto=importImpact(R.recs),touchClosed=impacto.fechados;
  const dupFile=B.imports.find(i=>i.hash===meta.hash&amp;&amp;i.status!=='cancelado');
  const tot=R.recs.reduce((a,r)=>{a.cT+=r.cT||0;a.cR+=r.cR||0;a.d+=dev(r);return a},{cT:0,cR:0,d:0});
  const sapCheck=signCheck(R.recs);
@@ -25722,7 +25748,7 @@ function buildPreview0(){
  if(R.rej.length)h+=`<details style="margin:8px 0"><summary class="small">${R.rej.length} linhas rejeitadas</summary><div class="tw" style="max-height:200px"><table><tr><th>Linha</th><th>Motivo</th></tr>${R.rej.slice(0,300).map(x=>`<tr><td>${x.ln}</td><td>${esc(x.why)}</td></tr>`).join('')}</table></div></details>`;
  h+=`<details style="margin:8px 0"><summary class="small">Prévia das primeiras linhas</summary><div class="tw" style="max-height:260px"><table><tr><th>Ordem</th><th>Mês</th><th>Produto</th><th>Componente</th><th>Descrição</th><th>Un</th><th class="n">Qtd meta</th><th class="n">Qtd real</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio</th></tr>
  ${R.recs.slice(0,40).map(r=>`<tr><td>${esc(r.ordem)}</td><td>${fmtM(r.per)}</td><td>${esc(r.cat||'')}</td><td>${esc(r.comp||r.el||'')}</td><td>${esc(r.compDesc||r.elDesc||'')}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${dev(r)>0?'bad':''}">${fmtR(dev(r),2)}</td></tr>`).join('')}</table></div></details>`;
- h+=moedaCheckHtml(R.recs)+substCheckHtml(R.recs);
+ h+=moedaCheckHtml(R.recs)+substCheckHtml(impacto);
  h+=`<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${missReq.length||!R.recs.length?'disabled':''}>Importar ${fmtN(R.recs.length)} linhas</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
  $('#impPrev').innerHTML=h;
  $$('.mapSel').forEach(s=>s.onchange=()=>{const i=+s.dataset.col;const k=s.value;IMP.map.forEach((m,j)=>{if(m===k&amp;&amp;j!==i&amp;&amp;k)IMP.map[j]=''});IMP.map[i]=k;IMP.userMap=IMP.userMap||{};IMP.userMap[normHp(IMP.headers[i])]=k;buildPreview()});
@@ -25732,17 +25758,24 @@ function signCheck(recs){let n=0,inv=0,diff=0;for(const r of recs){if(r.dSap==nu
  if(Math.abs(r.dSap+c)<=Math.max(1,Math.abs(c)*.01))inv++;else if(Math.abs(r.dSap-c)>Math.max(1,Math.abs(c)*.01))diff++}return{n,inv:inv>n/2?inv:0,diff}}
 
 async function doImport(){
- {const M=IMP._moeda||moedaResumo(IMP.R.recs);if(M.naoBRL){toast(MOEDA_MSG);return}if(M.sem){toast(MOEDA_SEM_MSG);return}
-  const sk=$('#substOk');if(sk&amp;&amp;!sk.checked){toast('Confirme a substituição das ordens com menos componentes (marque na prévia).');sk.focus();return}}
- const{R,meta}=IMP;const mot=$('#impMotivo');
- if(mot&amp;&amp;!mot.value.trim()){toast('Informe o motivo para alterar um mês fechado.');mot.focus();return}
+ const previa=IMP;if(!previa?.R?.recs.length)return;
+ const{R,meta}=previa,M=moedaResumo(R.moedaFonte);
+ if(M.naoBRL){toast(MOEDA_MSG);return}if(M.sem){toast(MOEDA_SEM_MSG);return}
+ const impacto=importImpact(R.recs), refazer=()=>{if(IMP===previa){previa.list?buildPreviewList():buildPreview();toast('A versão vigente mudou. Confira a prévia atualizada antes de importar.')}};
+ if(impacto.assinatura!==previa._impacto){refazer();return}
+ const sk=$('#substOk');
+ if(impacto.reducoes.length&amp;&amp;!sk?.checked){toast('Confirme a substituição com perda de linhas na prévia.');sk?.focus();return}
+ const mot=$('#impMotivo'), motivo=mot?.value.trim()||'';
+ if(impacto.fechados.length&amp;&amp;!motivo){toast('Informe o motivo para alterar um mês fechado.');mot?.focus();return}
+ if($('#btnDoImp')?.disabled)return;
  if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;localStorage.setItem('vac.user',n.trim());renderMeta()}
- const impId=uid();const verKey=r=>CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;
+ const impId=uid(), ver=CFG().ver, verKey=r=>impVerKey(r,ver), userMap={...previa.userMap};
  const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
- let saved=false;
- if(ST.mode==='pasta'&amp;&amp;meta.raw!=null){try{const d=await subDir(DIR_ORIG);const nm=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;await writeFile(d,meta.raw instanceof Blob?nm:nm.replace(/(\.\w+)?$/,'.txt'),meta.raw);saved=true}catch(e){console.warn(e)}}
- const userMap=IMP.userMap||{};
- await commit('Importação KKBC_ORD',b=>{
+ let original=null;
+ if(ST.mode==='pasta'&amp;&amp;meta.raw!=null){try{const d=await subDir(DIR_ORIG);const nome=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;const nm=meta.raw instanceof Blob?nome:nome.replace(/(\.\w+)?$/,'.txt');await writeFile(d,nm,meta.raw);original={d,nm}}catch(e){console.warn(e)}}
+ const desatualizada=new Error('Prévia desatualizada');
+ try{await commit('Importação KKBC_ORD',b=>{
+   if(IMP!==previa||previa.R!==R||previa._impacto!==impacto.assinatura||impacto.assinatura!==importImpact(rows,b).assinatura)throw desatualizada;
    Object.assign(b.config.layouts,userMap);
    const keys=new Set(rows.map(verKey));let sup=0;const supImps=new Set();
    const imps=new Map(b.imports.map(i=>[i.id,i]));
@@ -25750,10 +25783,10 @@ async function doImport(){
    b.rows.push(...rows);
    b.imports.push({id:impId,tipo:'KKBC_ORD',arquivo:meta.arquivo,hash:meta.hash,tamanho:meta.size||null,data:nowISO(),usuario:user(),periodos:pers,
      lidas:R.recs.length+R.rej.length,importadas:rows.length,rejeitadas:R.rej.length,duplicadas:R.dupI,subtotais:R.subt,ordens:[...keys].length,substituidas:sup,
-     granularidade:R.gran,colunas:IMP.headers.filter(Boolean),mapa:IMP.list?null:Object.fromEntries(IMP.headers.map((h,i)=>[h,IMP.map[i]]).filter(x=>x[0])),
-     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:IMP.R&amp;&amp;IMP.R.grade?'grade KKBC_ORD (controladoria)':IMP.list?'lista KKBC_ORD':'grade',moedas:(IMP._moeda||moedaResumo(R.recs)).cont,substituicaoReduzida:(IMP._subst||[]).slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo:mot?mot.value.trim():'',original:saved,rejeicoes:R.rej.slice(0,200)});
+     granularidade:R.gran,colunas:previa.headers.filter(Boolean),mapa:previa.list?null:Object.fromEntries(previa.headers.map((h,i)=>[h,previa.map[i]]).filter(x=>x[0])),
+     extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:R.grade?'grade KKBC_ORD (controladoria)':previa.list?'lista KKBC_ORD':'grade',moedas:M.cont,substituicaoReduzida:impacto.reducoes.slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo,original:!!original,rejeicoes:R.rej.slice(0,200)});
    for(const i of supImps){const imp=imps.get(i);if(imp&amp;&amp;!b.rows.some(r=>r.imp===i&amp;&amp;!r.sup))imp.status='substituído por versão posterior'}
- },`${meta.arquivo} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`);
+ },`${meta.arquivo} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`)}catch(e){if(e!==desatualizada)throw e;if(original)try{await original.d.removeEntry(original.nm)}catch(err){console.warn(err)}refazer();return}
  if(meta.entrada&amp;&amp;ST.mode==='pasta'){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
  toast(`Importadas ${rows.length} linhas de ${new Set(rows.map(r=>r.ordem)).size} ordens.`);
  IMP=null;$('#impTxt').value='';$('#impFile').value='';$('#impSrc').textContent='';
@@ -25780,12 +25813,12 @@ function parseKKBCList(txt,meta){
  const P=v=>{const n=parseNum(v,'br');return Number.isNaN(n)?null:n};
  const want=new Set(String(CFG().grupos||'Materials').split(';').map(x=>normH(x)).filter(Boolean));
  const lines=String(txt).replace(/\r/g,'').split('\n');
- const recs=[],rej=[],orders=[],outros={};let o=null,cols=null,pend=[],dataExtr='',dupI=0,subt=0;const sigs=new Set();
+ const recs=[],rej=[],orders=[],outros={},moedaFonte=[];let o=null,cols=null,moedaCols=[],pend=[],dataExtr='',dupI=0,subt=0;const sigs=new Set();
  const idx=aliasIndex();
  /* layout sem subtotais de grupo (ex.: colunas Material | Material (Texto) | Qtd.teór. …): os itens da ordem entram todos,
     menos a linha do produto e as atividades (40175100/PRODUN…) */
  const flushSemGrupo=()=>{const itens=o?(o.semNome||[]).concat(pend):[];if(!o||o.temGrupo||!itens.length){pend=[];return}const g='(sem grupo)';const gv=o.grupos[g]||(o.grupos[g]={cT:0,cR:0,itens:0});
-  for(const r of itens){if(r.comp===o.prod||r.comp===catOf(o.prod)||/\//.test(r.comp))continue;gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++;const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR,r.dEmp,moedaNorm(r.moeda),r._o||''].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);delete r._o;r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}
+  for(const r of itens){if(r.comp===o.prod||r.comp===catOf(o.prod)||/\//.test(r.comp))continue;r.grupo=g;const sig=importLineSig(r);if(sigs.has(sig)){dupI++;continue}sigs.add(sig);gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}
   o.semGrupo=true;pend=[]};
  const newOrder=(ord,prod)=>{flushSemGrupo();o={ordem:cleanOrd(ord),prod:prod?cleanMat(prod):'',prodDesc:'',qOrd:null,qEnt:null,un:'',centro:'',tipo:'',n:0,cT:0,cR:0,grupos:{}};orders.push(o);pend=[]};
  lines.forEach((ln,i)=>{
@@ -25800,36 +25833,39 @@ function parseKKBCList(txt,meta){
    if((m=t.match(/^(?:Quantidade real|Actual quantity)\s+([\d.,]+-?)/i))){o.qEnt=P(m[1]);return}
    if((m=t.match(/^(?:Centro|Plant)\s+(\S+)/)))o.centro=m[1];
    if((m=t.match(/^(?:Tipo de ordem|Order type)\s+(\S+)/)))o.tipo=m[1];
-   if((m=t.match(/^(?:Moeda|Currency)\s*:\s*(\S+)\s*$/i)||t.match(/^(?:Moeda|Currency)\s+(R\$|US\$|[A-Z]{3})\s*$/)))o.moeda=moedaNorm(m[1]);   /* campo de moeda inteiro, não qualquer palavra depois de "Moeda" (antes: "Moeda da área…" virava DA) */
+   if((m=t.match(/^(?:Moeda|Currency)\s*:\s*(\S+)\s*$/i)||t.match(/^(?:Moeda|Currency)\s+(R\$|US\$|[A-Z]{3})\s*$/i))&amp;&amp;moedaNorm(m[1])!=='BRL')moedaFonte.push({ordem:o.ordem,moeda:m[1]});
    return}
   const c=ln.split('|');c.shift();if(c.length&amp;&amp;!c[c.length-1].trim())c.pop();const cells=c.map(x=>x.trim());
   const first=cells[0]||'';
   /* 1.12.3 · lista que começa por Cen. | Planta | Ordem | Origem | Material | Material (Texto) (títulos abreviados: CstsTeórTo, Desv.qtd., GrpElems.…) */
   if(!/^(origem|origin|material|componente|component|material componente)$/i.test(normH(first))&amp;&amp;cells.some(h=>normH(h)==='origem')&amp;&amp;cells.some(h=>{const k=guessField(h,idx);return k==='cT'||k==='cR'})){
-   cols={_novo:1};cells.forEach((h,j)=>{const n=normH(h);let k=n==='origem'?'_origem':n==='material'?'_mat':n==='material texto'?'compDesc':/^(cen|planta|ordem|qtd plan|grpelems)$/.test(n)?'':guessField(h,idx);if(k==='prod'||k==='prodDesc'||k==='centro'||k==='ordem')k='';if(k&amp;&amp;cols[k]==null)cols[k]=j});return}
+   moedaCols=colunasMoeda(cells);cols={_novo:1};cells.forEach((h,j)=>{const n=normH(h);let k=n==='origem'?'_origem':n==='material'?'_mat':n==='material texto'?'compDesc':/^(cen|planta|ordem|qtd plan|grpelems)$/.test(n)?'':guessField(h,idx);if(k==='prod'||k==='prodDesc'||k==='centro'||k==='ordem')k='';if(k&amp;&amp;cols[k]==null)cols[k]=j});return}
   if(/^(origem|origin|material|componente|component|material componente)$/i.test(normH(first))&amp;&amp;cells.slice(1).some(h=>{const k=guessField(h,idx);return k==='cT'||k==='cR'})){
-   cols={};const used=new Set(['comp']);cells.forEach((h,j)=>{if(j===0)return;let k=guessField(h,idx);if(k==='prod'&amp;&amp;!used.has('compDesc'))k='compDesc';if(k&amp;&amp;!used.has(k)){cols[k]=j;used.add(k)}});return}
+   moedaCols=colunasMoeda(cells);cols={_origemPrimeira:/^(origem|origin)$/i.test(first)};const used=new Set(['comp']);cells.forEach((h,j)=>{if(j===0)return;let k=guessField(h,idx);if(k==='prod'&amp;&amp;!used.has('compDesc'))k='compDesc';if(k&amp;&amp;!used.has(k)){cols[k]=j;used.add(k)}});return}
   if(first.startsWith('**')){pend=[];return}
   if(first.startsWith('*')&amp;&amp;!groupName(first)){subt++;if(o)o.semNome=(o.semNome||[]).concat(pend);pend=[];return} // subtotal sem nome de grupo
   if(first.startsWith('*')){subt++;const g=groupName(first);if(o){o.temGrupo=true;
-    const gv=o.grupos[g]||(o.grupos[g]={cT:0,cR:0,itens:0});for(const r of pend){gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++}
-    if(want.has(normH(g)))for(const r of pend){const sig=[r.ordem,r.comp,r.cT,r.cR,r.qT,r.qR,r.dEmp,moedaNorm(r.moeda),r._o||''].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);delete r._o;r.grupo=g;recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}}
+    const gv=o.grupos[g]||(o.grupos[g]={cT:0,cR:0,itens:0}),usado=want.has(normH(g));
+    for(const r of pend){r.grupo=g;const sig=importLineSig(r);if(sigs.has(sig)){dupI++;continue}sigs.add(sig);
+     gv.cT+=r.cT||0;gv.cR+=r.cR||0;gv.itens++;
+     if(usado){recs.push(r);o.n++;o.cT+=r.cT||0;o.cR+=r.cR||0}}}
    pend=[];return}
   const orig=cols&amp;&amp;cols._novo?(cells[cols._origem]||''):null;
   if(cols&amp;&amp;cols._novo?!orig:!first)return; // linhas de continuação dos totais (outras unidades)
   if(!o){rej.push({ln:i+1,why:'item antes do cabeçalho da ordem'});return}
   if(!cols){rej.push({ln:i+1,why:'item antes da linha de títulos (Origem ou Material…)'});return}
   const g=k=>cols[k]!==undefined?cells[cols[k]]:undefined;
-  const r={ln:i+1,raw:ln.length>600?ln.slice(0,600):ln,_o:orig||'',ordem:o.ordem,centro:o.centro,prod:o.prod,prodDesc:o.prodDesc,qOrd:o.qOrd,qEnt:o.qEnt,comp:cleanMat(orig!=null?(cells[cols._mat]||orig.split('/').pop()):first),compDesc:g('compDesc')||'',un:orig!=null?(g('un')||''):''};
+  const r={ln:i+1,raw:ln.length>600?ln.slice(0,600):ln,origem:orig||(cols._origemPrimeira?first:''),moeda:moedasDaLinha(cells,moedaCols,o.ordem,moedaFonte),el:g('el')||'',ordem:o.ordem,centro:o.centro,prod:o.prod,prodDesc:o.prodDesc,qOrd:o.qOrd,qEnt:o.qEnt,comp:cleanMat(orig!=null?(cells[cols._mat]||orig.split('/').pop()):first),compDesc:g('compDesc')||'',un:g('un')||''};
   for(const k of['cT','cR','dSap','dPct','dEstr','dEmp','dPreco','dQtd','qT','qR']){const v=g(k);if(v===undefined||v==='')continue;const n=parseNum(v,'br');if(Number.isNaN(n)){rej.push({ln:i+1,why:`${FK[k].l}: "${v}" não é número`});return}r[k]=n}
   if(r.dPct!=null)r.dPct=r.dPct/100;
-  {const mo=g('moeda');if(mo){const c=moedaNorm(mo);if(c)r.moeda=c}else if(o.moeda)r.moeda=o.moeda}
   r.per=meta.per;r.cat=catOf(r.prod);r.tipo=o.tipo;
   pend.push(r);
  });
  flushSemGrupo();
- for(const x of orders)outros[x.ordem]=Object.fromEntries(Object.entries(x.grupos).filter(([g])=>g&amp;&amp;!want.has(normH(g))).map(([g,v])=>[g,{cT:+v.cT.toFixed(2),cR:+v.cR.toFixed(2)}]));
- return{recs,rej,subt,dupI,carried:0,warnN:0,gran:'ordem × material (grupo '+[...want].join(', ')+')',extra:[],orders,outros,dataExtr,
+ for(const x of orders){const o=outros[x.ordem]||(outros[x.ordem]={});
+  for(const [g,v] of Object.entries(x.grupos))if(g&amp;&amp;v.itens&amp;&amp;!want.has(normH(g))){const t=o[g]||(o[g]={cT:0,cR:0});t.cT+=v.cT;t.cR+=v.cR}}
+ for(const o of Object.values(outros))for(const v of Object.values(o)){v.cT=+v.cT.toFixed(2);v.cR=+v.cR.toFixed(2)}
+ return{recs,rej,moedaFonte,subt,dupI,carried:0,warnN:0,gran:'ordem × material (grupo '+[...want].join(', ')+')',extra:[],orders,outros,dataExtr,
    headers:cols?Object.keys(cols):[],noCols:!cols,semGrupo:orders.filter(x=>x.semGrupo).length};
 }
 /* ===================== 1.9.0 · KKBC_ORD em grade (layout da controladoria) =====================
@@ -25848,28 +25884,28 @@ function parseKKBCGrade(rows,meta){
  N.forEach((n,j)=>{let k=n==='material'?'comp':n==='material texto'?'compDesc':n==='origem'?'origem':n==='planta texto'?'_plantaTxt':n==='grupo de elementos'?'_grupoCod':guessField(H[j],idx);
   if(k==='prod'||k==='prodDesc')k='';if(k&amp;&amp;col[k]==null)col[k]=j;else if(H[j])extra.push(H[j])});
  const want=new Set(String(CFG().grupos||'Materials').split(';').map(x=>normH(x)).filter(Boolean));
- const ordInf=ordemDaGrade(meta),recs=[],rej=[],ords=new Map(),sigs=new Set();let subt=0,dupI=0,lastOrd='';
+ const moedaCols=colunasMoeda(H),ordInf=ordemDaGrade(meta),recs=[],rej=[],moedaFonte=[],ords=new Map(),sigs=new Set();let subt=0,dupI=0,lastOrd='';
  const g=(row,k)=>col[k]!=null?row[col[k]]:undefined,t=(row,k)=>String(g(row,k)??'').trim();
  const ordem=o=>{if(!ords.has(o))ords.set(o,{ordem:o,prod:'',prodDesc:'',qOrd:null,qEnt:null,un:'',centro:'',tipo:'',n:0,cT:0,cR:0,grupos:{}});return ords.get(o)};
  for(let r=hi+1;r<rows.length;r++){const row=rows[r]||[];const cells=row.map(c=>String(c??'').trim());
   const first=cells.find(Boolean)||'';if(!first)continue;
   if(/^elemento de custo/.test(normH(first))||/^\*/.test(first)){subt++;continue}
   const origem=t(row,'origem');if(!origem)continue;
+  const moeda=moedasDaLinha(row,moedaCols,cleanOrd(t(row,'ordem'))||lastOrd||ordInf,moedaFonte);
   let ord=cleanOrd(t(row,'ordem'))||lastOrd||ordInf;if(!ord){rej.push({ln:r+1,why:'sem ordem: informe a ordem no campo "Ordem" (arquivo de uma ordem)'});continue}lastOrd=cleanOrd(t(row,'ordem'))?ord:lastOrd;
   const o=ordem(ord);if(!o.centro)o.centro=t(row,'centro');
   const v={};for(const k of['cT','cR','dEstr','dEmp','dPreco','dSap','qT','qR','dQtd']){const x=g(row,k);if(x===undefined||x==='')continue;const n=P(x);if(n==null){if(k==='cT'||k==='cR'){rej.push({ln:r+1,why:`${FK[k].l}: "${x}" não é número`});v._err=1}continue}v[k]=n}
   if(v._err)continue;
   const grupo=t(row,'grupo'),mat=t(row,'comp');
   if(!grupo&amp;&amp;((v.qR!=null&amp;&amp;v.qR<0)||(v.cT!=null&amp;&amp;v.cT<0))){o.prod=cleanMat(mat||origem.split('/').pop());o.prodDesc=t(row,'compDesc');o.qEnt=v.qR!=null?Math.abs(v.qR):null;o.un=t(row,'un');continue}   /* linha do produto (entrega) */
+  const rec={ln:r+1,raw:cells.join('\t').slice(0,600),ordem:ord,centro:o.centro,comp:cleanMat(mat||origem.split('/').pop()),compDesc:t(row,'compDesc'),un:t(row,'un'),el:t(row,'el'),origem,grupo,moeda,...v};
+  const sig=importLineSig(rec);if(sigs.has(sig)){dupI++;continue}sigs.add(sig);
   const gk=grupo||'(sem grupo)',gv=o.grupos[gk]||(o.grupos[gk]={cT:0,cR:0,itens:0});gv.cT+=v.cT||0;gv.cR+=v.cR||0;gv.itens++;
   if(!want.has(normH(grupo)))continue;
-  const rec={ln:r+1,raw:cells.join('\t').slice(0,600),ordem:ord,centro:o.centro,comp:cleanMat(mat||origem.split('/').pop()),compDesc:t(row,'compDesc'),un:t(row,'un'),grupo,...v};
-  {const mo=t(row,'moeda');if(mo){const c=moedaNorm(mo);if(c)rec.moeda=c}}
-  const sig=[ord,rec.comp,rec.cT,rec.cR,rec.qT,rec.qR,rec.dEmp,moedaNorm(rec.moeda),origem].join('|');if(sigs.has(sig)){dupI++;continue}sigs.add(sig);
   recs.push(rec);o.n++;o.cT+=v.cT||0;o.cR+=v.cR||0}
  for(const r of recs){const o=ords.get(r.ordem);r.prod=o.prod;r.prodDesc=o.prodDesc;r.qEnt=o.qEnt;r.per=meta.per;r.cat=catOf(r.prod);r.tipo=''}
  const orders=[...ords.values()],outros={};for(const x of orders)outros[x.ordem]=Object.fromEntries(Object.entries(x.grupos).filter(([gg])=>gg&amp;&amp;!want.has(normH(gg))).map(([gg,vv])=>[gg,{cT:+vv.cT.toFixed(2),cR:+vv.cR.toFixed(2)}]));
- return{recs,rej,subt,dupI,carried:0,warnN:0,gran:'ordem × material (grupo '+[...want].join(', ')+') · grade da controladoria',extra,orders,outros,dataExtr:'',headers:Object.keys(col).filter(k=>FK[k]),noCols:false,semGrupo:0,grade:true,ordInf}}
+ return{recs,rej,moedaFonte,subt,dupI,carried:0,warnN:0,gran:'ordem × material (grupo '+[...want].join(', ')+') · grade da controladoria',extra,orders,outros,dataExtr:'',headers:Object.keys(col).filter(k=>FK[k]),noCols:false,semGrupo:0,grade:true,ordInf}}
 function interpretGrade(rows,meta){
  const R=parseKKBCGrade(rows,meta);
  if(!R.orders.length)return{err:R.rej.length?R.rej[0].why:'Não encontrei linhas de itens na grade da KKBC_ORD.'};
@@ -25886,7 +25922,7 @@ function buildPreviewList0(){
  const perDe=o=>(CP.get(o.ordem)||{}).per||meta.per,ajust=R.orders.filter(o=>{const c=CP.get(o.ordem);return c&amp;&amp;!c.ok&amp;&amp;!c.sem}),semFonte=R.orders.filter(o=>(CP.get(o.ordem)||{}).sem),pers=[...new Set(R.recs.map(r=>r.per).filter(Boolean))].sort(),faltaPer=R.recs.some(r=>!r.per);
  const compCel=o=>{const c=CP.get(o.ordem)||{};return`${fmtM(c.per)||'–'} <span class="small muted">${esc(c.forcado?'tela':c.fonte||'')}</span>${!c.ok&amp;&amp;!c.sem&amp;&amp;!c.forcado?` <span class="tag o" title="${esc((c.varias?'Competências no '+c.fonte+': '+c.L.map(fmtM).join(', ')+'. ':'')+(meta.per?'A tela dizia '+fmtM(meta.per)+'.':''))}">${c.varias?'conferir':'ajustada'}</span>`:''}${c.sem&amp;&amp;!c.forcado?' <span class="tag b" title="Ordem sem MB51 e sem Plano do mês na Produção">sem MB51/plano</span>':''}`};
  const exist=new Set(vig.map(verKey));const keys=[...new Set(R.recs.map(verKey))];const repl=keys.filter(k=>exist.has(k)).length;
- const closed=closedPers();const touchClosed=[...pers,...vig.filter(r=>keys.includes(verKey(r))).map(r=>r.per)].filter((p,i,a)=>p&amp;&amp;closed.has(p)&amp;&amp;a.indexOf(p)===i);
+ const impacto=importImpact(R.recs),touchClosed=impacto.fechados;
  const dupFile=B.imports.find(i=>i.hash===meta.hash&amp;&amp;i.status!=='cancelado');
  const tot=R.recs.reduce((a,r)=>{a.cT+=r.cT||0;a.cR+=r.cR||0;a.d+=dev(r);return a},{cT:0,cR:0,d:0});
  const semGrupo=R.orders.filter(o=>!o.n);const grupos=[...new Set(R.orders.flatMap(o=>Object.keys(o.grupos)))].filter(Boolean);
@@ -25918,28 +25954,34 @@ function buildPreviewList0(){
  if(R.rej.length)h+=`<details style="margin:8px 0"><summary class="small">${R.rej.length} linhas rejeitadas</summary><table class="small">${R.rej.slice(0,200).map(x=>`<tr><td>linha ${x.ln}</td><td>${esc(x.why)}</td></tr>`).join('')}</table></details>`;
  h+=`<details style="margin:8px 0" open><summary class="small">Itens que entram na análise</summary><div class="tw" style="max-height:320px"><table><tr><th>Ordem</th><th>Material</th><th>Descrição</th><th class="n">Qtd teórica</th><th class="n">Qtd real</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio</th><th class="n">Desv. estrutura</th></tr>
  ${R.recs.slice(0,200).map(r=>`<tr class="${hl(level(dev(r),r.cT))}"><td>${esc(r.ordem)}</td><td>${esc(r.comp)}</td><td>${esc(r.compDesc)}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${dev(r)>0?'bad':''}">${fmtR(dev(r),2)}</td><td class="n">${r.dEstr?fmtR(r.dEstr,2):''}</td></tr>`).join('')}</table></div></details>
- ${moedaCheckHtml(R.recs)+substCheckHtml(R.recs)}<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${!R.recs.length||faltaPer||need.length?'disabled':''}>Importar ${fmtN(R.recs.length)} itens de ${R.orders.length} ordem(ns)</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
+ ${moedaCheckHtml(R.recs)+substCheckHtml(impacto)}<div style="display:flex;gap:8px;align-items:center"><button class="b p" id="btnDoImp" ${!R.recs.length||faltaPer||need.length?'disabled':''}>Importar ${fmtN(R.recs.length)} itens de ${R.orders.length} ordem(ns)</button><span class="muted small">Fonte: ${esc(meta.arquivo)}</span></div></div>`;
  $('#impPrev').innerHTML=h;const bt=$('#btnDoImp');if(bt)bt.onclick=doImport;
  const ct=$('#compTela');if(ct)ct.onchange=()=>{IMP.compTela=ct.checked;buildPreviewList()};
 }
 
 /* ===================== CÁLCULOS ===================== */
-function dev(r){const c=CFG();
+function dev(r){if(r._semCambio)return NaN;const c=CFG();
  if(c.sign==='sap'&amp;&amp;r.dSap!=null)return r.dSap*(c.sapInv?-1:1);
  if(r.cR!=null||r.cT!=null)return (r.cR||0)-(r.cT||0);
  if(r.dSap!=null)return r.dSap*(c.sapInv?-1:1);return 0}
 /* V1.8 · exclusão lógica: ordem excluída sai de todos os totais, painéis, relatórios e do exports; os dados continuam na base */
 function exclMap(){const m=new Map();for(const e of B.exclusoes||[])if(e.ativo!==false)m.set(e.ordem,e);return m}
 function vigRowsAll0(){const canc=new Set(B.imports.filter(i=>i.status==='cancelado').map(i=>i.id));return B.rows.filter(r=>!r.sup&amp;&amp;!canc.has(r.imp))}
-/* linhas convertidas para a moeda de exibição (cópias; a base não muda). Sem cotação no mês: fica o valor original e o mês vai para MOEDA_FALTA */
+/* A conversão preserva a linha gravada. A cópia sem cotação conserva apenas dados não financeiros. */
+const CAMPOS_CAMBIO=['cT','cR','dSap','dEstr','dEmp','dPreco'];
+const temFaltaCambio=rs=>rs.some(r=>r._semCambio);
+const valorFinanceiro=(v,d=2)=>Number.isFinite(v)?+v.toFixed(d):null;
+const avisoCambio=rs=>{const L=[...new Set(rs.filter(r=>r._semCambio).map(r=>r.per))].sort();return L.length?'Valores financeiros indisponíveis em '+L.map(fmtM).join(', ')+'. Confira a moeda de origem e a cotação na Administração › Câmbio.':''};
+const blocoCambio=rs=>{const texto=avisoCambio(rs);return texto?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto}]:[]};
+const moedaIndisponivel=r=>{const x={...r,_semCambio:true};for(const c of CAMPOS_CAMBIO)x[c]=null;return x};
 let _cv={k:null,v:null};
-function vigRowsAll(){const base=vigRowsAll0(),para=moedaVer();if(!base.some(r=>moedaRow(r)!==para)){MOEDA_FALTA.clear();return base}
+function vigRowsAll(){const base=vigRowsAll0(),para=moedaVer();if(!base.some(r=>moedaRow(r)!==para))return base;
  let cad='';try{const c=typeof vacCad==='function'?vacCad():null;cad=JSON.stringify(c&amp;&amp;c.cambio||null)}catch(e){}
  const k=[para,B.rows.length,B.imports.length,B.imports.filter(i=>i.status==='cancelado').length,B.rev,cad].join('|');if(_cv.k===k)return _cv.v;
- MOEDA_FALTA.clear();const cache=new Map();
- const out=base.map(r=>{const de=moedaRow(r);if(de===para)return r;if(!['BRL','USD'].includes(de)){MOEDA_FALTA.add(de+' (moeda não convertida)');return r}
+ const cache=new Map();
+ const out=base.map(r=>{const de=moedaRow(r);if(de===para)return r;if(!['BRL','USD'].includes(de))return moedaIndisponivel(r);
   let f=cache.get(r.per);if(f===undefined){const q=cotUSD(r.per);f=q?(para==='USD'?1/q:q):null;cache.set(r.per,f)}
-  if(f==null){MOEDA_FALTA.add(r.per);return r}const x={...r,_moedaOrig:de,_fator:f};for(const c of['cT','cR','dSap','dEstr','dEmp','dPreco'])if(x[c]!=null)x[c]=x[c]*f;return x});
+  if(f==null)return moedaIndisponivel(r);const x={...r,_moedaOrig:de,_fator:f};for(const c of CAMPOS_CAMBIO)if(x[c]!=null)x[c]=x[c]*f;return x});
  _cv={k,v:out};return out}
 function vigRows(){const ex=exclMap();const rs=vigRowsAll();return ex.size?rs.filter(r=>!ex.has(r.ordem)):rs}
 function closedPers(){return new Set(B.closings.filter(c=>c.status==='fechado').map(c=>c.per))}
@@ -25948,13 +25990,13 @@ let _lvK={m:'',k:1,at:0};function lvK(){const m=moedaVer();if(m==='BRL')return 1
 function level(d,base){const t0=CFG().thr,K=lvK(),t={...t0,finAt:t0.finAt*K,finHigh:t0.finHigh*K,finCrit:t0.finCrit*K,piso:t0.piso*K};if(!(d>0))return 0;let l=d>=t.finCrit?3:d>=t.finHigh?2:d>=t.finAt?1:0;
  if(base&amp;&amp;Math.abs(base)>=t.piso){const p=d/Math.abs(base)*100;l=Math.max(l,p>=t.pctCrit?3:p>=t.pctHigh?2:p>=t.pctAt?1:0)}return l}
 /* desvio separado: quantidade (a preço padrão da meta) × preço/custo */
-function split(r){if(r.dEmp!=null)return{eq:dEmpOf(r),ep:precoDoc(r)};const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}   /* 1.13.0 · documento: eq = Desv. empregado; ep = Real vs Teórico − MUV */
+function split(r){if(r._semCambio)return{eq:NaN,ep:NaN};if(r.dEmp!=null)return{eq:dEmpOf(r),ep:precoDoc(r)};const d=dev(r);if(r.qT&amp;&amp;r.cT!=null&amp;&amp;r.qR!=null){const eq=(r.qR-r.qT)*r.cT/r.qT;return{eq,ep:d-eq}}return{eq:d,ep:0}}   /* 1.13.0 · documento: eq = Desv. empregado; ep = Real vs Teórico − MUV */
 /* Resumo: VAR. MATERIAL = desvio de estrutura do SAP (Desv.estr.); SCRAP = desvio total − desvio de estrutura */
-const dEst=r=>r.dEstr==null?0:r.dEstr*(CFG().sapInv?-1:1);
+const dEst=r=>r._semCambio?NaN:r.dEstr==null?0:r.dEstr*(CFG().sapInv?-1:1);
 const scrapOf=r=>dev(r)-dEst(r);
 /* 1.10.0 · MUV oficial (análise da controladoria): MUV = Desv. estrutura + Desv. empregado; o desvio de preço de input fica fora.
    Linha no formato antigo (sem Desv. empregado): o MUV usa o desvio total da linha (com o preço) e a ordem fica "aprox." até ser reimportada. */
-const dEmpOf=r=>r.dEmp==null?null:r.dEmp*(CFG().sapInv?-1:1);
+const dEmpOf=r=>r._semCambio?NaN:r.dEmp==null?null:r.dEmp*(CFG().sapInv?-1:1);
 const dPrecoOf=r=>r.dPreco==null?null:r.dPreco*(CFG().sapInv?-1:1);
 const muvOf=r=>{const e=dEmpOf(r);return e==null?dev(r):dEst(r)+e};
 const muvAprox=r=>r.dEmp==null;
@@ -25965,8 +26007,8 @@ const TOL_DOC=0.01;
 /* 3.2.29 · WASTE-FIX (contrato 1): Real vs Teórico = Custo real − Custo teórico; com só um dos custos, o outro vale zero, como sempre (ex.: material fora da
    estrutura não tem custo teórico); sem nenhum custo usa o desvio do SAP; sem nada é ausência (null), não zero.
    Efeito preço: formato antigo (sem Desv. empregado) continua 0 e "aprox." (regra de 03/12/2026); sem Real vs Teórico é ausência. */
-const rvtOf=r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):null);
-const precoDoc=r=>{if(r.dEmp==null)return 0;const v=rvtOf(r);return v==null?null:v-muvOf(r)};
+const rvtOf=r=>r._semCambio?NaN:(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):null);
+const precoDoc=r=>{if(r._semCambio)return NaN;if(r.dEmp==null)return 0;const v=rvtOf(r);return v==null?null:v-muvOf(r)};
 const qEmpOf=r=>dEmpOf(r)||0;
 /* linha de produção da ordem: catálogo → Portal (catalogos[].linha → linhas[].nome) */
 let _lnC={t:0,m:null};function linhaDe(o){const n=Date.now();if(!_lnC.m||n-_lnC.t>10000){const m=new Map();let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}
@@ -25975,15 +26017,16 @@ let _lnC={t:0,m:null};function linhaDe(o){const n=Date.now();if(!_lnC.m||n-_lnC.
 const compKey=r=>r.comp||r.el||'(sem componente)';
 const compName=r=>r.comp?(r.compDesc||''):(r.elDesc||r.compDesc||'');
 function isDelivery(r){return r.comp&amp;&amp;r.prod&amp;&amp;r.comp===r.prod}
-function aggOrders(rows){const m=new Map();
- for(const r of rows){const k=CFG().ver==='ordem'?r.ordem:r.ordem+'|'+r.per;let o=m.get(k);
+function aggOrders(rows,ver=CFG().ver){const m=new Map();
+ for(const r of rows){const k=impVerKey(r,ver);let o=m.get(k);
    if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,rvt:0,efP:0,rvtSem:0,efPSem:0,qT:0,qR:0,uns:new Set(),qTem:0,mDesf:0,mFav:0,aprox:0,rows:[]});
    const d=dev(r);o.rows.push(r);o.cT+=r.cT||0;o.cR+=r.cR||0;if(!isDelivery(r)){o.cTc+=r.cT||0;o.cRc+=r.cR||0}o.d+=d;if(d>0)o.perda+=d;else o.ganho+=d;
    if(!isDelivery(r)&amp;&amp;(r.cT||0)>0)o.base+=r.cT;
    if(!isDelivery(r)){const mv=muvOf(r);o.muv+=mv;if(mv>0)o.mDesf+=mv;else o.mFav+=mv;o.estr+=dEst(r);o.emp+=dEmpOf(r)||0;o.preco+=dPrecoOf(r)||0;{const v=rvtOf(r);if(v==null)o.rvtSem++;else o.rvt+=v}{const v=precoDoc(r);if(v==null)o.efPSem++;else o.efP+=v}if(r.qT!=null||r.qR!=null){o.qT+=r.qT||0;o.qR+=r.qR||0;o.uns.add(r.un||'');o.qTem++}if(muvAprox(r))o.aprox++}
    if(r.qEnt!=null)o.qEnt=Math.max(o.qEnt||0,Math.abs(r.qEnt));if(r.qOrd!=null)o.qOrd=Math.max(o.qOrd||0,Math.abs(r.qOrd));
    if(isDelivery(r)&amp;&amp;r.qR!=null&amp;&amp;o.qEnt==null)o.qEnt=Math.abs(r.qR);}
- for(const o of m.values()){if(OEE.src&amp;&amp;(!o.cat||!o.lote)){const q=oeeQuick(o.ordem);if(q){if(!o.cat&amp;&amp;q.cat)o.cat=q.cat;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;o.oee=true}}o.lvl=level(o.muv,o.base);o.pct=o.base?o.muv/o.base:null;o.pm=o.qEnt?o.muv/o.qEnt*1e6:null;o.arvt=Math.abs(o.rvt);o.qUn=o.uns.size===1?[...o.uns][0]:'';o.qOk=o.qTem>0&amp;&amp;o.uns.size===1;o.dq=o.qOk?o.qR-o.qT:null;o.tipoO=tipoOrdDe(o.ordem);if(o.tipoO==='sem dado do COOIS'){const rt=o.rows.find(x=>x.tipo);if(rt)o.tipoO=rt.tipo}delete o.uns;o.pctD=o.base?o.d/o.base:null;   /* 1.10.0 · situação pelo MUV */o.aberta=isOpen(o.status)}
+ for(const o of m.values()){if(temFaltaCambio(o.rows)){o.semCambio=true;for(const k of ['cT','cR','cTc','cRc','d','base','perda','ganho','muv','estr','emp','preco','rvt','efP','mDesf','mFav'])o[k]=NaN}
+  if(OEE.src&amp;&amp;(!o.cat||!o.lote)){const q=oeeQuick(o.ordem);if(q){if(!o.cat&amp;&amp;q.cat)o.cat=q.cat;if(!o.lote&amp;&amp;q.lote)o.lote=q.lote;o.oee=true}}o.lvl=level(o.muv,o.base);o.pct=o.base?o.muv/o.base:null;o.pm=!o.semCambio&amp;&amp;o.qEnt?o.muv/o.qEnt*1e6:null;o.arvt=Math.abs(o.rvt);o.qUn=o.uns.size===1?[...o.uns][0]:'';o.qOk=o.qTem>0&amp;&amp;o.uns.size===1;o.dq=o.qOk?o.qR-o.qT:null;o.tipoO=tipoOrdDe(o.ordem);if(o.tipoO==='sem dado do COOIS'){const rt=o.rows.find(x=>x.tipo);if(rt)o.tipoO=rt.tipo}delete o.uns;o.pctD=o.base?o.d/o.base:null;   /* 1.10.0 · situação pelo MUV */o.aberta=isOpen(o.status)}
  return[...m.values()]}
 function isOpen(st){const s=String(st||'').toUpperCase();if(!s)return null;if(/TECO|CLSD|ENTE|ENCE|DLFL/.test(s))return false;return /REL|LIB|CRTD|ABER|PCNF|CNF|PDLV|DLV/.test(s)?true:null}
 /* estatística por componente (todas as ordens vigentes, histórico inteiro) */
@@ -26051,13 +26094,15 @@ function priority(o){const t=CFG().thr;let s=0;
 /* ===================== EXPORTS (contrato com OEE / Gel / Portal) ===================== */
 function buildExports(){const a=MOEDA_FORCAR,l=F.linha,sm=F.sem;MOEDA_FORCAR='BRL';F.linha='';F.sem='';_metaMes.clear();try{return buildExports0()}finally{MOEDA_FORCAR=a;F.linha=l;F.sem=sm;_metaMes.clear()}}
 function buildExports0(){
- const rows=vigRows();const ords=aggOrders(rows);const pm={};
+ const rows=vigRows();const ords=aggOrders(rows,'ordem+per');const pm={};
  /* 1.12.22 · A05 (auditoria 28/11/2026): linha em outra moeda sem cotação do mês não entra somada como BRL. O mês, a ordem e o componente
     afetados saem com semCambio e os valores em dinheiro nulos (ausência, nunca soma de moedas; contrato 1) até a cotação ser cadastrada */
- const semCot=new Set(),ordSem=new Set();for(const r of rows)if(moedaRow(r)!=='BRL'&amp;&amp;r._fator==null){semCot.add(r.per);ordSem.add(r.ordem)}
+ const compMesKey=r=>JSON.stringify([r.per,compKey(r),r.un||'']);
+ const semCot=new Set(),semOrdem=new Set(),semComp=new Set();
+ for(const r of rows)if(r._semCambio){semCot.add(r.per);semOrdem.add(impVerKey(r,'ordem+per'));semComp.add(compMesKey(r))}
  for(const o of ords){const p=pm[o.per]||(pm[o.per]={per:o.per,fy:fyOf(o.per),perda:0,ganho:0,liquido:0,custoMeta:0,custoReal:0,ordens:0,criticas:0,muv:0,estrutura:0,empregado:0,precoInput:0,muvDesfavoravel:0,muvFavoravel:0,ordensAprox:0});p.perda+=o.perda;p.ganho+=o.ganho;p.liquido+=o.d;p.custoMeta+=o.cTc;p.custoReal+=o.cRc;p.ordens++;if(o.lvl===3)p.criticas++;
    p.muv+=o.muv;p.estrutura+=o.estr;p.empregado+=o.emp;p.precoInput+=o.preco;p.muvDesfavoravel+=o.mDesf;p.muvFavoravel+=o.mFav;if(o.aprox)p.ordensAprox++}   /* 1.10.0 · MUV oficial (aditivo) */
- const cm={};for(const r of rows){const k=r.per+'|'+compKey(r)+'|'+(r.un||'');const c=cm[k]||(cm[k]={per:r.per,componente:compKey(r),descricao:compName(r),un:r.un||'',qtdMeta:0,qtdReal:0,desvio:0,ordens:new Set()});c.qtdMeta+=r.qT||0;c.qtdReal+=r.qR||0;c.desvio+=dev(r);if(!isDelivery(r)){c.muv=(c.muv||0)+muvOf(r);c.estrutura=(c.estrutura||0)+dEst(r);c.empregado=(c.empregado||0)+(dEmpOf(r)||0)}c.ordens.add(r.ordem)}
+ const cm={};for(const r of rows){const k=compMesKey(r);const c=cm[k]||(cm[k]={per:r.per,componente:compKey(r),descricao:compName(r),un:r.un||'',qtdMeta:0,qtdReal:0,desvio:0,ordens:new Set()});c.qtdMeta+=r.qT||0;c.qtdReal+=r.qR||0;c.desvio+=dev(r);if(!isDelivery(r)){c.muv=(c.muv||0)+muvOf(r);c.estrutura=(c.estrutura||0)+dEst(r);c.empregado=(c.empregado||0)+(dEmpOf(r)||0)}c.ordens.add(r.ordem)}
  /* 1.8.8 · pendências para o Portal (sev 1 = urgente, 2 = atenção). Ação com prazo entra com aPartirDe = dia seguinte ao prazo:
     o Portal só mostra a partir dessa data, então a ação vence no Portal mesmo sem nova gravação aqui */
  const diaSeg=iso=>{const d=new Date(iso.slice(0,10)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)};
@@ -26077,13 +26122,12 @@ function buildExports0(){
   porComponenteMes:Object.values(cm).map(c=>({...c,ordens:c.ordens.size,desvio:+c.desvio.toFixed(2),muv:c.muv==null?null:+c.muv.toFixed(2),estrutura:c.estrutura==null?null:+c.estrutura.toFixed(2),empregado:c.empregado==null?null:+c.empregado.toFixed(2)})),
   /* 1.8.28 · WST-03: ações antigas do Waste, para Iniciativas › Trazer ações do Waste (uma vez) */
   acoesLegado:B.actions.map(a=>({id:a.id,ordem:a.ordem||'',comp:a.comp||'',desc:a.desc||'',causa:a.causa||'',status:a.status||'',resp:a.resp||'',area:a.area||'',prazo:a.prazo||'',conclusao:a.conclusao||'',econ:a.econ??null,pri:a.pri||'',obs:a.obs||'',abertura:a.abertura||'',user:a.user||'',hist:(a.hist||[]).map(h=>({data:h.data||null,user:h.user||null,status:h.status||null,prazo:h.prazo||null}))}))};
- return semCot.size?semCambioExports(out,semCot,ordSem):out}
-function semCambioExports(out,semCot,ordSem){const zera=(o,ks)=>{for(const k of ks)if(k in o)o[k]=null;o.semCambio=true;return o};
+ return semCot.size?semCambioExports(out,semCot,semOrdem,semComp):out}
+function semCambioExports(out,semCot,semOrdem,semComp){const zera=(o,ks)=>{for(const k of ks)if(k in o)o[k]=null;o.semCambio=true;return o};
  const DIN=['perda','ganho','liquido','custoMeta','custoReal','muv','estrutura','empregado','precoInput','muvDesfavoravel','muvFavoravel','criticas','meta'];
  out.porMes.forEach(m=>{if(semCot.has(m.per))zera(m,DIN)});
- out.porOrdem.forEach(o=>{if(ordSem.has(o.ordem))zera(o,['custoMeta','custoReal','desvio','perda','varMaterial','scrap','muv','estrutura','empregado','precoInput','nivel'])});
- out.porComponenteMes.forEach(c=>{if(semCot.has(c.per))zera(c,['desvio','muv','estrutura','empregado'])});
- out.pendencias=out.pendencias.filter(p=>!(p.tipo==='semCausa'&amp;&amp;ordSem.has(String(p.link||'').replace(/^ordem=/,''))));
+ out.porOrdem.forEach(o=>{if(semOrdem.has(impVerKey(o,'ordem+per')))zera(o,['custoMeta','custoReal','desvio','perda','varMaterial','scrap','muv','estrutura','empregado','precoInput','nivel'])});
+ out.porComponenteMes.forEach(c=>{if(semComp.has(JSON.stringify([c.per,c.componente,c.un])))zera(c,['desvio','muv','estrutura','empregado'])});
  out.semCambio=[...semCot].sort();return out}
 
 /* ===================== FILTROS / PAINEL ===================== */
@@ -26168,7 +26212,7 @@ function renderPainel(){
  fillFilters();renderChips();
  const has=vigRows().length;
  $('#emptyMsg').innerHTML=has?'':`<div class="card"><h3>Nenhum dado ainda</h3><p>Vá em <b>Importar</b>, cole a grade da KKBC_ORD copiada do SAP (com os cabeçalhos) e clique em <b>Interpretar</b>. A página reconhece as colunas pelo nome, mostra uma prévia e, ao confirmar, a análise aparece aqui.</p><button class="b p" onclick="showTab('importar')">Ir para Importar</button> <button class="b" data-vdemo-entrar onclick="vacDemo.entrar()">Ver a demonstração</button></div>`;
- const{rows,ords}=filtered();
+ const{rows,ords}=filtered(),semCambio=temFaltaCambio(rows);
  const t=CFG().thr;
  const perda=sum(ords,o=>o.perda),ganho=sum(ords,o=>o.ganho),liq=sum(ords,o=>o.d),cT=sum(ords,o=>o.cT),cR=sum(ords,o=>o.cR),base=sum(ords,o=>o.base);
  /* 1.10.0 · MUV oficial */
@@ -26209,10 +26253,10 @@ function renderPainel(){
   ['Críticas/altas sem causa',fmtN(semC),semC?'warn':'good','comentar causa no detalhe'],
   ['Acumulado no FY (MUV)',fyAc!=null?fmtC(fyAc):'–',fyAc==null||fyMeta==null?'':fyAc>fyMeta?'bad':'good',(F.ate||allPers().slice(-1)[0])?fyOf(F.ate||allPers().slice(-1)[0])+' até '+fmtM(F.ate||allPers().slice(-1)[0]):''],
   ['Ações vencidas',fmtN(venc),venc?'bad':'good','em todo o plano']
- ]):'';
+ ].map(k=>semCambio&amp;&amp;!['Ordens','Ações vencidas'].includes(k[0])?[k[0],'–','','valores financeiros indisponíveis no recorte']:k)):'';
  // gráficos
- const pm={};for(const o of ords){pm[o.per]=(pm[o.per]||0)+o.muv}
- const trend=Object.keys(pm).sort().map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):'var(--info-fill,#1972AE)'}));
+ const pm={};for(const o of ords){pm[o.per]=(pm[o.per]??0)+o.muv}
+ const trend=Object.keys(pm).sort().filter(p=>Number.isFinite(pm[p])).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?(pm[p]>metaPer(p)?'var(--bad)':'var(--good)'):'var(--info-fill,#1972AE)'}));
  $('#chTrend').innerHTML=has?barChart(trend,{h:220,click:'per',unit:msim(),minW:300}):'';
  $('#vkValid')&amp;&amp;($('#vkValid').innerHTML=has?validacaoHtml(false):'');
  {const el=$('#chAcum');if(el){const ac=acumFY(trend);el.innerHTML=has?(ac.length?acumResumo(ac)+barChart(ac,{h:220,click:'per',unit:msim()})+`<p class="small muted" style="margin:4px 0 0">${esc(ac[0].fy)} · ${ac.some(x=>x.meta!=null)?"target pela Administração (Metas da área)":"sem meta cadastrada (Administração › Metas da área; na falta dela, Configuração › Meta de perda líquida)"}</p>`:'<p class="muted small">Sem competência no período.</p>'):''}}   /* 1.11.0 */
@@ -26222,23 +26266,28 @@ function renderPainel(){
  $('#chComp').innerHTML=has?paretoChart(par,'comp'):'';
  const pmap=new Map();for(const o of ords){const k=o.cat||o.prod||'?';const x=pmap.get(k)||{v:0,d:o.prodDesc};x.v+=o.muv;pmap.set(k,x)}
  $('#chProd').innerHTML=has?paretoChart([...pmap].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10),'prod'):'';
- const cau=new Map();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;const c=causeOf(o.ordem,r.comp)||'Sem causa registrada';cau.set(c,(cau.get(c)||0)+d)}}
+ const cau=new Map();for(const o of ords){if(!(o.mDesf>0))continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;const c=causeOf(o.ordem,r.comp)||'Sem causa registrada';cau.set(c,(cau.get(c)||0)+d)}}
  $('#chCausa').innerHTML=has?paretoChart([...cau].map(([k,v])=>({label:k,value:v,key:k})).sort((a,b)=>b.value-a.value).slice(0,10),null):'';
  const cmR=new Map();for(const r of cr){const v=rvtOf(r);if(v==null)continue;const k=compKey(r),x=cmR.get(k)||{v:0,d:compName(r)};x.v+=v;cmR.set(k,x)}
  const parR=[...cmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
  const pmR=new Map();for(const o of ords){const k=o.cat||o.prod||'?',x=pmR.get(k)||{v:0,d:o.prodDesc};x.v+=o.rvt;pmR.set(k,x)}
  const prodParR=[...pmR].map(([k,x])=>({label:k,sub:x.d,value:x.v,key:k})).filter(x=>Math.abs(x.value)>=0.005).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
- const trendR=Object.keys(pm).sort().map(p=>{const v=sum(ords.filter(o=>o.per===p),o=>o.rvt);return{label:fmtM(p),value:v,key:p,color:'var(--info-fill,#1972AE)'}});
+ const trendR=Object.keys(pm).sort().filter(p=>Number.isFinite(pm[p])).map(p=>{const v=sum(ords.filter(o=>o.per===p),o=>o.rvt);return{label:fmtM(p),value:v,key:p,color:'var(--info-fill,#1972AE)'}});
  $('#chTrendR')&amp;&amp;($('#chTrendR').innerHTML=has?barChart(trendR,{h:220,click:'per',unit:msim(),minW:300}):'');
  renderParetoMuv(ords,cr);   /* 1.10.0 */
  renderParetoV(ords,cr);   /* 1.12.0 */
- wasteVK({has,liq:muv,rvt,nRvt,efP,emp,estr,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par:parR,prodPar:prodParR});   /* 1.8.35 */
+ wasteVK({has,semCambio,mensagemCambio:avisoCambio(rows),liq:muv,rvt,nRvt,efP,emp,estr,metaP,fyAc,ords,pers,semC,venc,crit,alta,trend,par:parR,prodPar:prodParR});   /* 1.8.35 */
  $$('[data-fk]').forEach(e=>e.onclick=()=>{const k=e.dataset.fk,v=e.dataset.fv;if(k==='per'){F.de=F.ate=v}else F[k]=v;renderPainel()});
  F._ords=ords;F._rows=rows;renderTable(ords,rows);
 }
 /* 1.8.35 · Visão Geral no padrão comum (vacLayout do kit): 01 Situação, 03 Diagnóstico e grupos; só apresentação dos números já calculados */
 function wasteVK(x){if(typeof vacLayout==='undefined'){if(!wasteVK._esp){wasteVK._esp=1;setTimeout(()=>{wasteVK._esp=0;renderPainel()},0)}return}   /* o kit (vacLayout) carrega depois do 1º desenho na demonstração */
  const T=$('#t-painel');T.querySelectorAll('.vk-dados').forEach(e=>e.style.display=x.has?'':'none');if(!x.has)return;
+ if(x.semCambio){
+  $('#vkSit').innerHTML=`<div class="note w">${esc(x.mensagemCambio)}</div>`;
+  for(const id of ['vkDec','vkDiag']){const el=$('#'+id);if(el)el.innerHTML=''}
+  return;
+ }
  const L=vacLayout,st=x.metaP==null?['none','Sem meta cadastrada']:(s=>s==='ok'?['ok','Dentro da meta']:s==='warn'?['warn','Atenção: pouco acima da meta']:['crit','Acima da meta'])(x.metaP>0?vacSemaforo(x.liq,x.metaP,{inverso:true}):x.liq<=x.metaP?'ok':'crit');   /* 1.12.14 · semáforo de três cores (Administração); MUV: menor é melhor */
  const pc=x.metaP>0?Math.min(100,Math.max(0,x.liq/x.metaP*100)):null,cmp=F.ate||allPers().slice(-1)[0];
  const prior=[];if(x.semC)prior.push(`<li><span><b>${fmtN(x.semC)}</b> ordem(ns) crítica(s)/alta(s) sem causa</span><span class="sp"></span><button type="button" class="b sm" data-vk-prior="1">Ver prioridades</button></li>`);
@@ -26286,9 +26335,9 @@ function renderParetoMuv(ords,rows){const ctl=$('#pzCtl'),ch=$('#chPz');if(!ctl|
 function renderPorComp(ords){const el=$('#porComp');if(!el)return;if(!ords.length){el.style.display='none';return}el.style.display='';
  /* 1.10.0 · colunas da controladoria: Desv. estrutura + Desv. empregado = MUV (oficial, comparado com a meta); preço de input e desvio total à parte */
  const Z=()=>({n:0,es:0,em:0,mu:0,pr:0,d:0,base:0,qE:0,crit:0,alta:0,ap:0});
- const m=new Map();for(const o of ords){let x=m.get(o.per);if(!x)m.set(o.per,x={per:o.per,...Z()});x.n++;x.es+=o.estr;x.em+=o.emp;x.mu+=o.muv;x.pr+=o.preco;x.d+=o.d;x.base+=o.base;x.qE+=o.qEnt||0;if(o.aprox)x.ap++;if(o.lvl===3)x.crit++;if(o.lvl===2)x.alta++}
+ const m=new Map();for(const o of ords){let x=m.get(o.per);if(!x)m.set(o.per,x={per:o.per,...Z()});x.n++;x.es+=o.estr;x.em+=o.emp;x.mu+=o.muv;x.pr+=o.preco;x.d+=o.rvt;x.base+=o.base;x.qE+=o.qEnt||0;if(o.aprox)x.ap++;if(o.lvl===3)x.crit++;if(o.lvl===2)x.alta++}
  const L=[...m.values()].sort((a,b)=>a.per<b.per?1:-1);const T=L.reduce((t,x)=>{for(const k of Object.keys(Z()))t[k]+=x[k];return t},Z());
- const cl=v=>v>0?'bad':'good';const fechado=closedPers();
+ const cl=v=>Number.isFinite(v)?v>0?'bad':'good':'';const fechado=closedPers();
  const tr=(x,tot)=>`<tr class="${tot?'tot':'click'}" ${tot?'':`data-per="${x.per}"`}><td>${tot?'<b>Total</b>':fmtM(x.per)+' <span class="muted small">'+fyOf(x.per)+' P'+fpOf(x.per)+'</span>'+(fechado.has(x.per)?' <span class="tag b">fechado</span>':'')+(x.ap?` <span class="tag o" title="${x.ap} ordem(ns) no formato antigo: MUV aproximado (com o preço de input) até reimportar">aprox.</span>`:'')}</td><td class="n">${fmtN(x.n)}</td><td class="n ${cl(x.es)}">${fmtR(x.es)}</td><td class="n ${cl(x.em)}">${fmtR(x.em)}</td><td class="n ${cl(x.mu)}"><b>${fmtR(x.mu)}</b></td><td class="n ${cl(x.pr)}">${fmtR(x.pr)}</td><td class="n ${cl(x.d)}">${fmtR(x.d)}</td><td class="n">${fmtP(x.base?x.mu/x.base:null)}</td><td class="n">${x.qE?fmtR(x.mu/x.qE*1e6):'–'}</td><td class="n">${!tot&amp;&amp;metaPer(x.per)!=null?`<span class="${x.mu>metaPer(x.per)?'bad':'good'}" title="meta ${esc(fmtR(metaPer(x.per))+metaNota(x.per))}">${x.mu>metaPer(x.per)?'acima':'dentro'}</span>`:''}</td><td class="n">${x.crit?`<span class="tag r">${x.crit}</span>`:''} ${x.alta?`<span class="tag o">${x.alta}</span>`:''}</td></tr>`;
  el.innerHTML=`<h3>Por competência <i class="i" title="Uma linha por competência (mês de referência da KKBC_ORD), com os filtros atuais. MUV = Desv. estrutura + Desv. empregado (número oficial, comparado com a meta). O desvio de preço de input fica fora do MUV. Desv. real × teórico = custo real − custo teórico (todos os desvios). Clique numa linha para filtrar a competência.">i</i> <span class="muted small">${L.length} competência(s)</span></h3>
  <div class="tw"><table><tr><th>Competência</th><th class="n">Ordens</th><th class="n">Desv. estrutura</th><th class="n">Desv. empregado</th><th class="n">MUV</th><th class="n">Desv. preço input</th><th class="n">Desv. real × teórico</th><th class="n">MUV %</th><th class="n">MUV R$/milhão</th><th class="n">Meta</th><th class="n">Críticas · altas</th></tr>${L.map(x=>tr(x)).join('')}${L.length>1?tr(T,true):''}</table></div>`;
@@ -26306,8 +26355,8 @@ function renderTable(ords,rows){
    cols=[['ordem','Ordem'],['per','Competência'],['cat','Catálogo'],['prodDesc','Descrição'],['tipoO','Tipo de ordem'],['lote','Lote'],['status','Status'],['qEnt','Qtd entregue','n'],['cTc','Custo teórico total','n'],['cRc','Custo real total','n'],['estr','Desv. estrutura','n'],['emp','Desv. empregado','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['efP','Efeito preço','n'],['qT','Qtd teórica total (UMB)','n'],['qR','Qtd real total (UMB)','n'],['dq','Desv. qtd (UMB)','n'],['qUn','UMB'],['pct','MUV %','n'],['pm','MUV R$/milhão','n'],['lvl','Nível'],['causa','Causa'],['ac','Ações']];
    data=ords.map(o=>({...o,causa:causeOf(o.ordem),ac:WAc.daOrdem(o.ordem).filter(a=>!DONE_AC.includes(a.status)).length}));
  }else if(F.view==='comps'){
-   const m=new Map();for(const r of (F._compRows||rows)){if(isDelivery(r))continue;const k=compKey(r)+'|'+(r.un||'');let x=m.get(k);if(!x)m.set(k,x={comp:compKey(r),desc:compName(r),un:r.un||'',qT:0,qR:0,cT:0,d:0,muv:0,es:0,em:0,ords:new Set(),pers:new Set(),out:0});x.qT+=r.qT||0;x.qR+=r.qR||0;x.cT+=r.cT||0;x.d+=rvtOf(r);x.rvt=(x.rvt||0)+rvtOf(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;const sp_=split(r);x.eq=(x.eq||0)+sp_.eq;x.ep=(x.ep||0)+sp_.ep;x.ords.add(r.ordem);x.pers.add(r.per);if(statLevel(r)>=2)x.out++}
-   data=[...m.values()].map(x=>({...x,lvl:level(x.muv,x.cT),n:x.ords.size,dq:x.qR-x.qT,pq:x.qT?(x.qR-x.qT)/x.qT:null,rec:STAT.recSet.has(x.comp),ords:undefined}));
+   const m=new Map();for(const r of (F._compRows||rows)){if(isDelivery(r))continue;const k=compKey(r)+'|'+(r.un||'');let x=m.get(k);if(!x)m.set(k,x={comp:compKey(r),desc:compName(r),un:r.un||'',qT:0,qR:0,cT:0,d:0,muv:0,es:0,em:0,ords:new Set(),pers:new Set(),out:0});x.qT+=r.qT||0;x.qR+=r.qR||0;x.cT+=r.cT||0;x.d+=rvtOf(r);x.rvt=(x.rvt||0)+rvtOf(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;const sp_=split(r);x.eq=(x.eq||0)+sp_.eq;x.ep=(x.ep||0)+sp_.ep;x.semCambio||=!!r._semCambio;x.ords.add(r.ordem);x.pers.add(r.per);if(statLevel(r)>=2)x.out++}
+   data=[...m.values()].map(x=>({...x,...(x.semCambio?{es:null,em:null,muv:null,rvt:null,ep:null}:{}),lvl:x.semCambio?null:level(x.muv,x.cT),n:x.ords.size,dq:x.qR-x.qT,pq:x.qT?(x.qR-x.qT)/x.qT:null,rec:STAT.recSet.has(x.comp),ords:undefined}));
    cols=[['comp','Componente'],['desc','Descrição'],['un','Un'],['n','Ordens','n'],['qT','Qtd meta','n'],['qR','Qtd real','n'],['dq','Desv. qtde','n'],['pq','Desv. qtde %','n'],['es','Desv. estrutura','n'],['em','Desv. empregado (efeito qtd)','n'],['muv','MUV','n'],['rvt','Desv. real × teórico','n'],['ep','Efeito preço','n'],['lvl','Nível'],['out','Outliers','n'],['rec','Recorrente']];
  }else{
    data=ords.filter(o=>o.muv>0).map(o=>({...o,score:priority(o),causa:causeOf(o.ordem),stat:Math.max(0,...o.rows.map(statLevel)),rec:o.rows.some(r=>STAT.recSet.has(compKey(r))&amp;&amp;dev(r)>0),ac:WAc.daOrdem(o.ordem).filter(a=>!DONE_AC.includes(a.status)).length}));
@@ -26318,8 +26367,8 @@ function renderTable(ords,rows){
  const{k,dir}=F.sort;if(cols.some(c=>c[0]===k))data.sort((a,b)=>{const ab=k==='rvt'?Math.abs:(v=>v);const x=a[k]==null?a[k]:ab(a[k]),y=b[k]==null?b[k]:ab(b[k]);   /* Real vs Teórico ordena por |valor| */if(x==null&amp;&amp;y==null)return 0;if(x==null)return 1;if(y==null)return-1;return(x>y?1:x<y?-1:0)*dir});
  const fmt=(c,r)=>{const v=r[c];switch(c){
    case 'per':return fmtM(v);case 'qEnt':case 'qT':case 'qR':case 'dq':return v==null?'<span class="muted" title="Unidades diferentes entre os componentes: a soma por ordem não faz sentido; veja por componente">—</span>':fmtQ(v);
-   case 'cT':case 'cR':case 'cTc':case 'cRc':case 'eq':return fmtR(v);case 'qUn':return esc(v||'—');case 'd':case 'rvt':case 'efP':case 'muv':case 'estr':case 'emp':case 'es':case 'em':case 'ep':return `<span class="${v>0?'bad':'good'}">${fmtR(v)}</span>`;
-   case 'pct':case 'pq':return fmtP(v);case 'pm':return v==null?'–':fmtR(v);case 'lvl':return lvTag(v);
+   case 'cT':case 'cR':case 'cTc':case 'cRc':case 'eq':return fmtR(v);case 'qUn':return esc(v||'—');case 'd':case 'rvt':case 'efP':case 'muv':case 'estr':case 'emp':case 'es':case 'em':case 'ep':return Number.isFinite(v)?`<span class="${v>0?'bad':'good'}">${fmtR(v)}</span>`:'–';
+   case 'pct':case 'pq':return fmtP(v);case 'pm':return v==null?'–':fmtR(v);case 'lvl':return r.semCambio?'–':lvTag(v);
    case 'stat':return v>=2?'<span class="tag r">outlier</span>':v===1?'<span class="tag o">atenção</span>':'';
    case 'rec':return v?'<span class="tag r">recorrente</span>':'';case 'ac':return v?`<span class="tag b">${v} aberta${v>1?'s':''}</span>`:'';
    case 'score':return `<b>${v}</b>`;case 'exEm':return fmtDT(v);case 'exMot':return `<span class="small">${esc(v||'')}</span>`;
@@ -26374,10 +26423,10 @@ function paretoChart(d,fk,o={}){
 const PV_MODO={all:'Todos',unf:'Só desfavoráveis',fav:'Só favoráveis'},PV_TOP=[10,15,20,30];
 function pvSt(){if(!F.pv){let v=null;try{v=JSON.parse(localStorage.getItem('vac.waste.paretov')||'null')}catch(e){}F.pv=Object.assign({modo:'all',top:15},v&amp;&amp;typeof v==='object'?v:{})}return F.pv}
 function pvItens(ords,rows,dim,met,modo){const m=new Map(),vr=r=>met==='rvt'?rvtOf(r):met==='preco'?precoDoc(r):met==='estr'?dEst(r):met==='emp'?(dEmpOf(r)||0):muvOf(r),vo=o=>met==='rvt'?o.rvt:met==='preco'?o.efP:met==='estr'?o.estr:met==='emp'?o.emp:o.muv;
- const add=(k,l,sub,v)=>{const x=m.get(k)||{k,l,sub,v:0};x.v+=(+v||0);m.set(k,x)};
- if(dim==='comp')for(const r of rows){if(isDelivery(r))continue;const k=compKey(r);add(k,k,compName(r),vr(r))}
- else for(const o of ords){if(dim==='sku'){const k=o.cat||o.prod||'?';add(k,k,o.prodDesc||'',vo(o))}else{const l=linhaDe(o);add(l.cod||'?',l.nome||l.cod||'?',l.cod?'linha '+l.cod:'',vo(o))}}
- return[...m.values()].map(x=>(x.v=Math.round(x.v*100)/100,x)).filter(x=>x.v!==0&amp;&amp;(modo==='all'||(modo==='unf'?x.v>0:x.v<0))).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
+ const add=(k,l,sub,v,semCambio)=>{const x=m.get(k)||{k,l,sub,v:0};x.v+=v??0;x.semCambio||=!!semCambio;m.set(k,x)};
+ if(dim==='comp')for(const r of rows){if(isDelivery(r))continue;const k=compKey(r);add(k,k,compName(r),vr(r),r._semCambio)}
+ else for(const o of ords){if(dim==='sku'){const k=o.cat||o.prod||'?';add(k,k,o.prodDesc||'',vo(o),o.semCambio)}else{const l=linhaDe(o);add(l.cod||'?',l.nome||l.cod||'?',l.cod?'linha '+l.cod:'',vo(o),o.semCambio)}}
+ return[...m.values()].filter(x=>!x.semCambio).map(x=>(x.v=Math.round(x.v*100)/100,x)).filter(x=>x.v!==0&amp;&amp;(modo==='all'||(modo==='unf'?x.v>0:x.v<0))).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
 function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios para os filtros escolhidos.</p>';
  const absT=sum(arr,x=>Math.abs(x.v)),net=sum(arr,x=>x.v),unf=sum(arr.filter(x=>x.v>0),x=>x.v),fav=sum(arr.filter(x=>x.v<0),x=>x.v);
  vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n);   /* 1.13.0 · documento: Pareto ordenado por |valor| (a linha acumulada fica coerente) */
@@ -26612,10 +26661,11 @@ function openOrder(ordem){
  const EXo=exclMap().get(ordem);const vig=vigRowsAll().filter(r=>r.ordem===ordem);const os=aggOrders(vig);const o=os[os.length-1]||{ordem,rows:[],d:0,cT:0,cR:0,lvl:0};
  const imps=new Map(B.imports.map(i=>[i.id,i]));
  const versions=[...new Set(all.map(r=>r.imp))].map(id=>{const rs=all.filter(r=>r.imp===id);return{imp:imps.get(id),d:sum(rs,dev),vig:rs.some(r=>!r.sup)&amp;&amp;imps.get(id)?.status!=='cancelado',per:[...new Set(rs.map(r=>r.per))]}}).sort((a,b)=>(a.imp?.data||'')<(b.imp?.data||'')?1:-1);
- const comps=[...o.rows||[]].sort((a,b)=>dev(b)-dev(a));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep??0);
+ const comps=[...o.rows||[]].sort((a,b)=>(Math.abs(rvtOf(b))||0)-(Math.abs(rvtOf(a))||0));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep??0);
  const coms=B.comments.filter(c=>c.ordem===ordem&amp;&amp;c.ativo!==false).sort((a,b)=>a.data<b.data?1:-1);
  const acs=WAc.todas().filter(a=>a.ordem===ordem);WAc.talvez();
  let h=`<h2 style="margin:0 0 4px">Ordem ${esc(ordem)} ${typeof vacFichaBotao==='function'?vacFichaBotao(ordem):''} ${lvTag(o.lvl||0)} ${o.aberta?'<span class="tag o">aberta · valores provisórios</span>':''}${EXo?' <span class="tag r">excluída</span>':''}</h2>
+ ${o.semCambio?`<div class="note w">${esc(avisoCambio(o.rows))}</div>`:''}
  ${EXo?`<div class="note e"><b>Ordem excluída</b> em ${fmtDT(EXo.em)} por ${esc(EXo.por||'—')} · justificativa: ${esc(EXo.motivo)}. Está fora de todos os totais, painéis e relatórios; os dados continuam guardados. <button class="b sm" onclick="restaurarOrdem(${jsArg(ordem)})">Restaurar ordem</button></div>`:''}
  <div class="dnav small"><a href="#" data-go="dResumo">Resumo</a><a href="#" data-go="dProd">Produção (OEE)</a><a href="#" data-go="dGel">Gel</a><a href="#" data-go="dComps">Componentes</a><a href="#" data-go="dComent">Comentários e ações</a><a href="#" data-go="dVers">Versões</a><a href="#" data-go="dSap">Dados de origem (SAP)</a><a href="#" data-go="dHist">Histórico</a></div>
  <div id="dResumo"></div>
@@ -26625,7 +26675,7 @@ function openOrder(ordem){
   <div class="kpi"><div class="l">Desv. preço de input</div><div class="v">${fmtC(o.preco)}</div><div class="s">fora do MUV</div></div>
   <div class="kpi"><div class="l">Custo teórico</div><div class="v">${fmtC(o.cTc)}</div><div class="s">consumo de componentes</div></div>
   <div class="kpi"><div class="l">Custo real</div><div class="v">${fmtC(o.cRc)}</div><div class="s">consumo de componentes</div></div>
-  <div class="kpi"><div class="l">Desv. real × teórico</div><div class="v ${o.d>0?'bad':'good'}">${fmtC(o.d)}</div><div class="s">perdas ${fmtC(o.perda)} · ganhos ${fmtC(o.ganho)}<br>var. material ${fmtC(sum(comps.filter(r=>!isDelivery(r)),dEst))} · scrap ${fmtC(sum(comps.filter(r=>!isDelivery(r)),scrapOf))}<br>por quantidade ${fmtC(sq)} · por preço ${fmtC(sp)}</div></div>
+  <div class="kpi"><div class="l">Desv. real × teórico</div><div class="v">${o.rvtSem===comps.filter(r=>!isDelivery(r)).length?'–':fmtC(o.rvt)}</div><div class="s">perdas ${fmtC(o.perda)} · ganhos ${fmtC(o.ganho)}<br>var. material ${fmtC(sum(comps.filter(r=>!isDelivery(r)),dEst))} · scrap ${fmtC(sum(comps.filter(r=>!isDelivery(r)),scrapOf))}<br>por quantidade ${fmtC(sq)} · por preço ${fmtC(sp)}</div></div>
   <div class="kpi"><div class="l">MUV %</div><div class="v">${fmtP(o.pct)}</div><div class="s">desvio total ${fmtP(o.pctD)}</div></div>
   <div class="kpi"><div class="l">Qtd entregue</div><div class="v">${fmtQ(o.qEnt)}</div><div class="s">${o.qOrd?'ordem: '+fmtQ(o.qOrd):''}</div></div>
   <div class="kpi"><div class="l">MUV por milhão</div><div class="v">${o.pm!=null?fmtC(o.pm):'–'}</div></div>
@@ -26973,20 +27023,22 @@ document.addEventListener('click',e=>{const i=e.target.closest('i.i[title]');if(
 function resumoPeriodo(de,ate){
  let rows=vigRows();if(de)rows=rows.filter(r=>r.per>=de);if(ate)rows=rows.filter(r=>r.per<=ate);
  const ords=aggOrders(rows),mat=rows.filter(r=>!isDelivery(r));
- const liq=sum(ords,o=>o.rvt),base=sum(ords,o=>o.base),qE=sum(ords,o=>o.qEnt||0);   /* 3.2.32 · RVT-RELATORIO: Desv. real × teórico = Σ (custo real − custo teórico) sem a linha de entrega, o mesmo número do painel (antes somava o.d, que incluía a entrega e o desvio do SAP) */
- const cm=new Map();for(const r of mat){const k=compKey(r);const x=cm.get(k)||{comp:k,desc:compName(r),d:0,eq:0,ep:0,muv:0,es:0,em:0,ords:new Set()};const sp=split(r);x.d+=dev(r);x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;x.eq+=sp.eq;if(sp.ep!=null)x.ep+=sp.ep;x.ords.add(r.ordem);cm.set(k,x)}
- const comps=[...cm.values()].sort((a,b)=>b.muv-a.muv);
- const cat=new Map();for(const o of ords){const k=o.cat||'?';const x=cat.get(k)||{cat:k,desc:o.prodDesc||'',n:0,tubos:0,d:0,muv:0};x.n++;x.tubos+=o.qEnt||0;x.d+=o.d;x.muv+=o.muv;cat.set(k,x)}
+ const semCambio=temFaltaCambio(rows),liq=semCambio?null:sum(ords,o=>o.rvt),base=sum(ords,o=>o.base),qE=sum(ords,o=>o.qEnt||0);   /* 3.2.32 · RVT-RELATORIO: Desv. real × teórico = Σ (custo real − custo teórico) sem a linha de entrega, o mesmo número do painel (antes somava o.d, que incluía a entrega e o desvio do SAP) */
+ const cm=new Map();for(const r of mat){const k=compKey(r);const x=cm.get(k)||{comp:k,desc:compName(r),d:0,eq:0,ep:0,muv:0,es:0,em:0,ords:new Set()};const sp=split(r);x.d+=rvtOf(r)??0;x.muv+=muvOf(r);x.es+=dEst(r);x.em+=dEmpOf(r)||0;x.eq+=sp.eq;if(sp.ep!=null)x.ep+=sp.ep;if(r._semCambio)x.semCambio=true;x.ords.add(r.ordem);cm.set(k,x)}
+ for(const c of cm.values())if(c.semCambio)for(const k of ['d','eq','ep','muv','es','em'])c[k]=null;
+ const comps=[...cm.values()].sort((a,b)=>(Math.abs(b.d)||0)-(Math.abs(a.d)||0));
+ const cat=new Map();for(const o of ords){const k=o.cat||'?';const x=cat.get(k)||{cat:k,desc:o.prodDesc||'',n:0,tubos:0,d:0,muv:0};x.n++;x.tubos+=o.qEnt||0;x.d+=o.rvt;x.muv+=o.muv;cat.set(k,x)}
  const cats=[...cat.values()].map(x=>({...x,pm:x.tubos?x.muv/x.tubos*1e6:null})).sort((a,b)=>(b.pm??-1e18)-(a.pm??-1e18));
- return{rows,ords,mat,liq,base,qE,vMat:sum(mat,dEst),vScr:sum(mat,scrapOf),muv:sum(ords,o=>o.muv),estr:sum(ords,o=>o.estr),emp:sum(ords,o=>o.emp),preco:sum(ords,o=>o.preco),mDesf:sum(ords,o=>o.mDesf),mFav:sum(ords,o=>o.mFav),aprox:ords.filter(o=>o.aprox).length,perda:sum(ords,o=>o.perda),ganho:sum(ords,o=>o.ganho),comps,cats,
+ const soma=k=>semCambio?null:sum(ords,o=>o[k]);
+ return{rows,ords,mat,liq,base,qE,semCambio,vMat:semCambio?null:sum(mat,dEst),vScr:semCambio?null:sum(mat,scrapOf),muv:soma('muv'),estr:soma('estr'),emp:soma('emp'),preco:soma('preco'),mDesf:soma('mDesf'),mFav:soma('mFav'),aprox:ords.filter(o=>o.aprox).length,perda:soma('perda'),ganho:soma('ganho'),comps,cats,
   crit:ords.filter(o=>o.lvl>=2).sort((a,b)=>b.muv-a.muv)}}
-function trendSerie(ate,n=12){const pm={};for(const o of aggOrders(vigRows()))pm[o.per]=(pm[o.per]||0)+o.muv;   /* 1.10.0 · MUV */
- return Object.keys(pm).sort().filter(p=>!ate||p<=ate).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(metaPer(p)>0?vacSemaforo(pm[p],metaPer(p),{inverso:true}):pm[p]<=metaPer(p)?'ok':'crit')):(pm[p]>0?'var(--crit)':'var(--ok)')}))}
+function trendSerie(ate,n=12){const pm={};for(const o of aggOrders(vigRows(),'ordem+per'))pm[o.per]=(pm[o.per]??0)+o.muv;   /* 1.10.0 · MUV */
+ return Object.keys(pm).sort().filter(p=>(!ate||p<=ate)&amp;&amp;Number.isFinite(pm[p])).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(metaPer(p)>0?vacSemaforo(pm[p],metaPer(p),{inverso:true}):pm[p]<=metaPer(p)?'ok':'crit')):(pm[p]>0?'var(--crit)':'var(--ok)')}))}
 /* ---------- TV ---------- */
 function tvSlides(){const ult=allPers().slice(-1)[0];if(!ult)return[{titulo:'Sem dados',html:'<div class="card"><p>Nenhuma KKBC importada ainda.</p></div>'}];
  const R=resumoPeriodo(ult,ult);const bk=(l,v,sub,c)=>`<div class="bk"><div class="l">${esc(l)}</div><div class="v sm ${c||''}">${esc(v)}</div><div class="s">${esc(sub||'')}</div></div>`;
- const meta=metaPer(ult);const S=[];
- S.push({titulo:'Resumo · '+fmtML(ult),html:`<div class="big">${bk('Desv. estrutura',fmtC(R.estr),'material fora da estrutura',R.estr>0?'bad':'good')}${bk('Desv. empregado',fmtC(R.emp),'quantidade empregada',R.emp>0?'bad':'good')}${bk('MUV',fmtC(R.muv),meta!=null?'meta '+fmtR(meta)+metaNota(ult):'estrutura + empregado',R.muv>(meta!=null?meta:0)?'bad':'good')}${bk('MUV por milhão de tubos',R.qE?fmtR(R.muv/R.qE*1e6,2):'–',R.ords.length+' ordens','')}</div>
+ const meta=metaPer(ult);const S=[];if(R.semCambio)S.push({titulo:'Valores financeiros indisponíveis',html:`<div class="note w">${esc(avisoCambio(R.rows))}</div>`});
+ S.push({titulo:'Resumo · '+fmtML(ult),html:`<div class="big">${bk('Desv. estrutura',fmtC(R.estr),'material fora da estrutura',R.estr>0?'bad':'good')}${bk('Desv. empregado',fmtC(R.emp),'quantidade empregada',R.emp>0?'bad':'good')}${bk('MUV',fmtC(R.muv),meta!=null?'meta '+fmtR(meta)+metaNota(ult):'estrutura + empregado',R.muv>(meta!=null?meta:0)?'bad':'good')}${bk('MUV por milhão de tubos',!R.semCambio&amp;&amp;R.qE?fmtR(R.muv/R.qE*1e6,2):'–',R.ords.length+' ordens','')}</div>
   <div class="card"><h3>Tendência mensal do MUV</h3>${barChart(trendSerie(ult),{h:440,minW:1300,unit:msim()})}</div>`});
  S.push({titulo:'Componentes com mais perda · '+fmtML(ult),html:`<div class="card">${paretoChart(R.comps.filter(c=>c.d>0).slice(0,10).map(c=>({label:c.comp,sub:c.desc,value:c.d,key:c.comp})),null)}</div>`});
  S.push({titulo:'Catálogos · R$ por milhão de tubos · '+fmtML(ult),html:`<div class="card"><table><tr><th>Catálogo</th><th>Descrição</th><th class="n">Ordens</th><th class="n">Tubos</th><th class="n">Desvio</th><th class="n">R$/milhão</th></tr>${R.cats.map(c=>`<tr><td><b>${esc(c.cat)}</b></td><td>${esc(c.desc)}</td><td class="n">${c.n}</td><td class="n">${fmtK(c.tubos)}</td><td class="n">${fmtR(c.d)}</td><td class="n"><b>${c.pm==null?'–':fmtR(c.pm,2)}</b></td></tr>`).join('')}</table></div>`});
@@ -27000,50 +27052,51 @@ const TIPOS_ORD=[['tubo','Ordens de produção (tubos)'],['preparacao','Ordens d
 function porTipoOrdem(de,ate){const R=resumoPeriodo(de,ate);const G={};for(const[k]of TIPOS_ORD)G[k]={ords:[],mat:[]};
  const tipoO=new Map();for(const o of R.ords){const t=tipoItemDe(o.rows&amp;&amp;o.rows[0]||{ordem:o.ordem,cat:o.cat});tipoO.set(o.ordem,t);(G[t]||G.sem).ords.push(o)}
  for(const r of R.mat){const t=tipoO.get(r.ordem)||'sem';(G[t]||G.sem).mat.push(r)}
- const lin=(nome,ords,mat)=>{const base=sum(ords,o=>o.base),liq=sum(ords,o=>o.rvt),qE=sum(ords,o=>o.qEnt||0);return{nome,n:ords.length,cT:sum(ords,o=>o.cTc),cR:sum(ords,o=>o.cRc),perda:sum(ords,o=>o.perda),ganho:sum(ords,o=>o.ganho),liq,pct:base?liq/base:null,vMat:sum(mat,dEst),vScr:sum(mat,scrapOf),muv:sum(ords,o=>o.muv),estr:sum(ords,o=>o.estr),emp:sum(ords,o=>o.emp),pctM:base?sum(ords,o=>o.muv)/base:null,crit:ords.filter(o=>o.lvl===3).length,qE}};
+ const lin=(nome,ords,mat)=>{const semCambio=ords.some(o=>o.semCambio),soma=k=>semCambio?null:sum(ords,o=>o[k]),base=soma('base'),liq=soma('rvt'),qE=sum(ords,o=>o.qEnt||0);
+  return{nome,n:ords.length,semCambio,cT:soma('cTc'),cR:soma('cRc'),perda:soma('perda'),ganho:soma('ganho'),liq,pct:base?liq/base:null,vMat:semCambio?null:sum(mat,dEst),vScr:semCambio?null:sum(mat,scrapOf),muv:soma('muv'),estr:soma('estr'),emp:soma('emp'),pctM:base?soma('muv')/base:null,crit:semCambio?null:ords.filter(o=>o.lvl===3).length,qE}};
  const L=TIPOS_ORD.map(([k,nome])=>({k,...lin(nome,G[k].ords,G[k].mat)})).filter(x=>x.n||x.k!=='sem');
  return{R,G,L,tot:lin('Total',R.ords,R.mat)}}
 function docPorTipo(de,ate){const T=porTipoOrdem(de,ate),per=de===ate?fmtML(de):(fmtML(de)+' a '+fmtML(ate));
  const cab=['Tipo','Ordens','Custo teórico','Custo real','Desv. estrutura','Desv. empregado','MUV','MUV %','Desv. real × teórico','Críticas'];
  const row=x=>[x.nome,x.n,fmtR(x.cT),fmtR(x.cR),fmtR(x.estr),fmtR(x.emp),fmtR(x.muv),fmtP(x.pctM),fmtR(x.liq),x.crit];
- const raw=x=>[x.nome,x.n,+x.cT.toFixed(2),+x.cR.toFixed(2),+x.estr.toFixed(2),+x.emp.toFixed(2),+x.muv.toFixed(2),x.pctM==null?null:+x.pctM.toFixed(4),+x.liq.toFixed(2),x.crit];
+ const raw=x=>[x.nome,x.n,valorFinanceiro(x.cT,2),valorFinanceiro(x.cR,2),valorFinanceiro(x.estr,2),valorFinanceiro(x.emp,2),valorFinanceiro(x.muv,2),x.pctM==null?null:valorFinanceiro(x.pctM,4),valorFinanceiro(x.liq,2),x.crit];
  const tabOrd=(k,nome)=>{const os=T.G[k].ords.slice().sort((a,b)=>b.muv-a.muv);if(!os.length)return null;const t=lin2(os);
   return{tipo:'tabela',titulo:nome+' · '+os.length,cab:['Ordem','Mês','Catálogo','Descrição','Custo teórico','Custo real','MUV','MUV %','Nível','Causa'],num:[4,5,6,7],
    linhas:os.map(o=>[o.ordem,fmtM(o.per),o.cat||'',o.prodDesc||'',fmtR(o.cTc),fmtR(o.cRc),fmtR(o.muv),fmtP(o.pct),LV[o.lvl],causeOf(o.ordem)||'']).concat([['Total','','','',fmtR(t.cT),fmtR(t.cR),fmtR(t.d),fmtP(t.pct),'','']]),
-   bruto:os.map(o=>[o.ordem,o.per,o.cat||'',o.prodDesc||'',+o.cTc.toFixed(2),+o.cRc.toFixed(2),+o.muv.toFixed(2),o.pct==null?null:+o.pct.toFixed(4),LV[o.lvl],causeOf(o.ordem)||'']).concat([['Total','','','',+t.cT.toFixed(2),+t.cR.toFixed(2),+t.d.toFixed(2),t.pct==null?null:+t.pct.toFixed(4),'','']])}};   /* C33 · a linha Total do PDF também no Excel */
+   bruto:os.map(o=>[o.ordem,o.per,o.cat||'',o.prodDesc||'',valorFinanceiro(o.cTc,2),valorFinanceiro(o.cRc,2),valorFinanceiro(o.muv,2),o.pct==null?null:valorFinanceiro(o.pct,4),LV[o.lvl],causeOf(o.ordem)||'']).concat([['Total','','','',valorFinanceiro(t.cT,2),valorFinanceiro(t.cR,2),valorFinanceiro(t.d,2),t.pct==null?null:valorFinanceiro(t.pct,4),'','']])}};   /* C33 · a linha Total do PDF também no Excel */
  function lin2(os){const cT=sum(os,o=>o.cTc),cR=sum(os,o=>o.cRc),d=sum(os,o=>o.muv),b=sum(os,o=>o.base);return{cT,cR,d,pct:b?d/b:null}}
- const kp=[...T.L.map(x=>[x.nome.replace(/^Ordens de /,'').replace(/^./,c=>c.toUpperCase())+' · MUV',fmtC(x.muv),`${x.n} ordens · ${fmtP(x.pctM)}`,x.muv>0?'bad':'good']),['Total · MUV',fmtC(T.tot.muv),`${T.tot.n} ordens · ${fmtP(T.tot.pctM)}`,T.tot.muv>0?'bad':'good']];
+ const kp=[...T.L.map(x=>[x.nome.replace(/^Ordens de /,'').replace(/^./,c=>c.toUpperCase())+' · MUV',fmtC(x.muv),`${x.n} ordens · ${fmtP(x.pctM)}`,x.semCambio?'':x.muv>0?'bad':'good']),['Total · MUV',fmtC(T.tot.muv),`${T.tot.n} ordens · ${fmtP(T.tot.pctM)}`,T.tot.semCambio?'':T.tot.muv>0?'bad':'good']];
  return{titulo:'Waste por tipo de ordem · '+per,subtitulo:'Produção × preparação de aditivo · KKBC_ORD · '+seloTexto({de,ate}),periodo:per,arquivo:'Waste_tipo_ordem_'+de+(de!==ate?'_'+ate:''),blocos:[
-  {tipo:'kpis',titulo:'Resumo',itens:kp},
+  ...blocoCambio(T.R.rows),{tipo:'kpis',titulo:'Resumo',itens:kp},
   {tipo:'tabela',titulo:'Produção × preparação',cab,num:[1,2,3,4,5,6,7,8,9],linhas:T.L.map(row).concat([row(T.tot)]),destaque:T.L.map(()=>'').concat(['hl1']),bruto:T.L.map(raw).concat([raw(T.tot)])},
   ...TIPOS_ORD.map(([k,nome])=>tabOrd(k,nome)).filter(Boolean),
   ...(T.G.sem.ords.length?[{tipo:'texto',titulo:'Sem classificação',texto:"Ordens cujo catálogo não está no cadastro da Administração e que não são só em L/G/KG no MB51. Cadastre o catálogo (Administração › Catálogos › Tipo de item) para que entrem em produção ou preparação."}]:[])]}}
 function docMensal(per){const R=resumoPeriodo(per,per);const meta=metaPer(per);const done=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
  const acs=WAc.todas().filter(a=>!done.includes(a.status));
  return{titulo:'Waste por ordem · '+fmtML(per),subtitulo:'KKBC_ORD · Materials · '+seloTexto({de:per,ate:per}),periodo:fmtML(per)+' ('+fyOf(per)+' P'+fpOf(per)+')',arquivo:'Waste_'+per,blocos:[
-  ...((F_=>F_.length?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto:`Sem cotação do dólar para ${F_.map(x=>/^\d{4}-\d{2}$/.test(x)?fmtM(x):x).join(', ')}: esses valores ficaram na moeda original e entram nas somas sem conversão. Cadastre a cotação na Administração › Câmbio (USD) e gere o relatório de novo.`}]:[])([...MOEDA_FALTA].filter(x=>!/^\d{4}-\d{2}$/.test(x)||x===per))),   /* 3.2.29 · WASTE-FIX (VAC-01/CTRP-02): o aviso do painel também no relatório */
-  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),meta==null?'':R.muv>meta?'bad':'good'],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
-   ['Desv. preço de input',fmtC(R.preco),'fora do MUV',''],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',''],['Desfavorável',fmtC(R.mDesf),'MUV positivo','bad'],['Favorável',fmtC(R.mFav),'MUV negativo','good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
+  ...blocoCambio(R.rows),
+  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),meta==null||R.semCambio?'':R.muv>meta?'bad':'good'],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
+   ['Desv. preço de input',fmtC(R.preco),'fora do MUV',''],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',''],['Desfavorável',fmtC(R.mDesf),'MUV positivo',R.semCambio?'':'bad'],['Favorável',fmtC(R.mFav),'MUV negativo',R.semCambio?'':'good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',!R.semCambio&amp;&amp;R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
   (()=>{const T=porTipoOrdem(per,per);return{tipo:'tabela',titulo:'Produção × preparação',cab:['Tipo','Ordens','Custo teórico','Custo real','Desv. estrutura','Desv. empregado','MUV','MUV %'],num:[1,2,3,4,5,6,7],
    linhas:T.L.concat([T.tot]).map(x=>[x.nome,x.n,fmtR(x.cT),fmtR(x.cR),fmtR(x.estr),fmtR(x.emp),fmtR(x.muv),fmtP(x.pctM)]),destaque:T.L.map(()=>'').concat(['hl1'])}})(),
   {tipo:'svg',titulo:'Tendência mensal do MUV ('+msim()+')',svg:barChart(trendSerie(per))},
-  {tipo:'tabela',titulo:'Componentes (Pareto)'+(R.comps.length>20?` · 20 maiores de ${R.comps.length} (todos no Excel)`:''),cab:['Componente','Descrição','Ordens','Desv. estrutura','Desv. empregado','MUV','Desv. real × teórico'],num:[2,3,4,5,6],linhas:R.comps.slice(0,20).map(c=>[c.comp,c.desc,c.ords.size,fmtR(c.es,2),fmtR(c.em,2),fmtR(c.muv,2),fmtR(c.d,2)]),bruto:R.comps.map(c=>[c.comp,c.desc,c.ords.size,+c.es.toFixed(2),+c.em.toFixed(2),+c.muv.toFixed(2),+c.d.toFixed(2)])},
-  {tipo:'tabela',titulo:'Por catálogo',cab:['Catálogo','Descrição','Ordens','Tubos','MUV','MUV R$/milhão'],num:[2,3,4,5],linhas:R.cats.map(c=>[c.cat,c.desc,c.n,fmtN(c.tubos),fmtR(c.muv),c.pm==null?'–':fmtR(c.pm,2)]),bruto:R.cats.map(c=>[c.cat,c.desc,c.n,c.tubos,+c.muv.toFixed(2),c.pm==null?null:+c.pm.toFixed(2)])},
-  {tipo:'tabela',titulo:'Ordens altas e críticas',cab:['Ordem','Catálogo','Descrição','MUV','MUV %','Nível','Causa'],num:[3,4],linhas:R.crit.map(o=>[o.ordem,o.cat||'',o.prodDesc||'',fmtR(o.muv),fmtP(o.pct),LV[o.lvl],causeOf(o.ordem)||'sem causa']),destaque:R.crit.map(o=>hl(o.lvl)),bruto:R.crit.map(o=>[o.ordem,o.cat||'',o.prodDesc||'',+o.muv.toFixed(2),o.pct,LV[o.lvl],causeOf(o.ordem)||''])},
+  {tipo:'tabela',titulo:'Componentes (Pareto)'+(R.comps.length>20?` · 20 maiores de ${R.comps.length} (todos no Excel)`:''),cab:['Componente','Descrição','Ordens','Desv. estrutura','Desv. empregado','MUV','Desv. real × teórico'],num:[2,3,4,5,6],linhas:R.comps.slice(0,20).map(c=>[c.comp,c.desc,c.ords.size,fmtR(c.es,2),fmtR(c.em,2),fmtR(c.muv,2),fmtR(c.d,2)]),bruto:R.comps.map(c=>[c.comp,c.desc,c.ords.size,valorFinanceiro(c.es,2),valorFinanceiro(c.em,2),valorFinanceiro(c.muv,2),valorFinanceiro(c.d,2)])},
+  {tipo:'tabela',titulo:'Por catálogo',cab:['Catálogo','Descrição','Ordens','Tubos','MUV','MUV R$/milhão'],num:[2,3,4,5],linhas:R.cats.map(c=>[c.cat,c.desc,c.n,fmtN(c.tubos),fmtR(c.muv),c.pm==null?'–':fmtR(c.pm,2)]),bruto:R.cats.map(c=>[c.cat,c.desc,c.n,c.tubos,valorFinanceiro(c.muv,2),c.pm==null?null:valorFinanceiro(c.pm,2)])},
+  {tipo:'tabela',titulo:'Ordens altas e críticas',cab:['Ordem','Catálogo','Descrição','MUV','MUV %','Nível','Causa'],num:[3,4],linhas:R.crit.map(o=>[o.ordem,o.cat||'',o.prodDesc||'',fmtR(o.muv),fmtP(o.pct),LV[o.lvl],causeOf(o.ordem)||'sem causa']),destaque:R.crit.map(o=>hl(o.lvl)),bruto:R.crit.map(o=>[o.ordem,o.cat||'',o.prodDesc||'',valorFinanceiro(o.muv,2),o.pct,LV[o.lvl],causeOf(o.ordem)||''])},
   ...(acs.length?[{tipo:'tabela',titulo:'Ações abertas',cab:['Ação','Ordem','Responsável','Prazo','Status'],linhas:acs.map(a=>[a.desc,a.ordem||'',a.resp||'',fmtD(a.prazo),a.status+(acVencida(a)?' (vencida)':'')]),destaque:acs.map(a=>acVencida(a)?'hl2':'')}]:[])]}}
-function docOrdem(ordem){const os=aggOrders(vigRows().filter(r=>r.ordem===ordem));const o=os[os.length-1];if(!o)return null;const comps=o.rows.filter(r=>!isDelivery(r)).sort((a,b)=>dev(b)-dev(a));
+function docOrdem(ordem){const os=aggOrders(vigRows().filter(r=>r.ordem===ordem));const o=os[os.length-1];if(!o)return null;const comps=o.rows.filter(r=>!isDelivery(r)).sort((a,b)=>(Math.abs(rvtOf(b))||0)-(Math.abs(rvtOf(a))||0));
  const coms=B.comments.filter(c=>c.ordem===ordem&amp;&amp;c.ativo!==false);const acs=WAc.todas().filter(a=>a.ordem===ordem);
  return{titulo:'Ordem '+ordem,subtitulo:`${o.cat||''} ${o.prodDesc||''}${o.lote?' · lote '+o.lote:''}`,periodo:fmtML(o.per),arquivo:'Waste_ordem_'+ordem,blocos:[
-  {tipo:'kpis',itens:[['Custo meta',fmtC(o.cTc),'',''],['Custo real',fmtC(o.cRc),'',''],['Desvio',fmtC(o.d),LV[o.lvl],o.d>0?'bad':'good'],['Var. material',fmtC(sum(comps,dEst)),'',''],['Scrap',fmtC(sum(comps,scrapOf)),'',''],['Qtd entregue',fmtQ(o.qEnt),'',''],['R$ por milhão',o.pm!=null?fmtR(o.pm,2):'–','','']]},
-  {tipo:'tabela',titulo:'Componentes',cab:['Componente','Descrição','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Causa'],num:[2,3,4,5,6,7,8],
-   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(dev(r),2),fmtR(split(r).eq,2),(split(r).ep==null?'–':fmtR(split(r).ep,2)),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
+  ...blocoCambio(o.rows),{tipo:'kpis',itens:[['Custo meta',fmtC(o.cTc),'',''],['Custo real',fmtC(o.cRc),'',''],['Desv. real × teórico',fmtC(o.rvt),LV[o.lvl],''],['Var. material',fmtC(sum(comps,dEst)),'',''],['Scrap',fmtC(sum(comps,scrapOf)),'',''],['Qtd entregue',fmtQ(o.qEnt),'',''],['R$ por milhão',o.pm!=null?fmtR(o.pm,2):'–','','']]},
+  {tipo:'tabela',titulo:'Componentes',cab:['Componente','Descrição','Qtd meta','Qtd real','Custo meta','Custo real','Desv. real × teórico','Efeito qtd','Efeito preço','Causa'],num:[2,3,4,5,6,7,8],
+   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(rvtOf(r),2),fmtR(split(r).eq,2),(split(r).ep==null?'–':fmtR(split(r).ep,2)),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
   ...(coms.length?[{tipo:'tabela',titulo:'Comentários e causas',cab:['Data','Quem','Tipo','Causa','Comentário'],linhas:coms.map(c=>[fmtDT(c.data),autorC(c),c.tipo,[c.causa,c.sub].filter(Boolean).join(' › '),c.texto])}]:[]),
   ...(acs.length?[{tipo:'tabela',titulo:'Ações',cab:['Ação','Responsável','Prazo','Status'],linhas:acs.map(a=>[a.desc,a.resp||'',fmtD(a.prazo),a.status])}]:[])]}}
-function docComparativo(){const{obs}=compObs();const M=MET[C.met];const G=new Map();for(const x of obs){const g=G.get(x.key)||{label:x.label,d:0,ep:0,qT:0,qR:0,ords:new Map()};g.d+=x.d;g.ep+=x.ep;g.qT+=x.qT;g.qR+=x.qR;g.ords.set(x.ordem,x.tubes);G.set(x.key,g)}
+function docComparativo(){const{obs,rows}=compObs();const M=MET[C.met];const G=new Map();for(const x of obs){const g=G.get(x.key)||{label:x.label,d:0,ep:0,qT:0,qR:0,ords:new Map()};g.d+=x.d;g.ep+=x.ep;g.qT+=x.qT;g.qR+=x.qR;g.ords.set(x.ordem,x.tubes);G.set(x.key,g)}
  const gs=[...G.values()].map(g=>({...g,tubes:sum([...g.ords.values()]),n:g.ords.size})).map(g=>({...g,v:metricOf(g)})).sort((a,b)=>(b.v??-1e18)-(a.v??-1e18));
  const byL={cat:'Catálogo',fam:'Família',tipo:'Tipo de item',mes:'Mês',sem:'Semana'}[C.by];
  return{titulo:'Comparativo por '+byL.toLowerCase(),subtitulo:M.l+(C.tipo?' · '+C.tipo:'')+(C.cat?' · catálogo '+C.cat:''),periodo:(C.de?fmtM(C.de):'início')+' a '+(C.ate?fmtM(C.ate):'hoje'),arquivo:'Comparativo_'+C.by,blocos:[
-  {tipo:'svg',titulo:'Por '+byL.toLowerCase()+' ('+M.l+')',svg:barChart(gs.slice(0,15).map(g=>({label:String(g.label).slice(0,10),value:g.v||0,color:(g.v||0)>0?'var(--crit)':'var(--ok)'})),{fmt:C.met==='pq'?(v=>fmtP(v)):fmtK})},
+  ...blocoCambio(rows),{tipo:'svg',titulo:'Por '+byL.toLowerCase()+' ('+M.l+')',svg:barChart(gs.filter(g=>Number.isFinite(g.v)).slice(0,15).map(g=>({label:String(g.label).slice(0,10),value:g.v,color:g.v>0?'var(--crit)':'var(--ok)'})),{fmt:C.met==='pq'?(v=>fmtP(v)):fmtK})},
   {tipo:'tabela',titulo:'Ranking',cab:[byL,'Ordens','Tubos','Desvio',M.l],num:[1,2,3,4],linhas:gs.map(g=>[g.label,g.n,fmtK(g.tubes),fmtR(g.d),g.v==null?'–':M.f(g.v)])}]}}
 function renderRelatorios(){const ps=allPers().slice().reverse();const sel=renderRelatorios.per||ps[0]||'';
  $('#relBox').innerHTML=`<div class="card"><h3>Escolha o relatório ${ib('Relatórios',"Mesmo molde dos relatórios do OEE e da Administração: prévia na tela e saída em PDF (A4 deitado, com logo e número de página), Excel (uma aba por tabela, números como valores), texto para WhatsApp/Teams, corpo de e-mail do Outlook ou impressão. O comentário fica salvo com o relatório.")}</h3>
@@ -27103,7 +27156,7 @@ function qualityIssues(){
  {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
  /* 3.2.29 · WASTE-FIX: "Desvio do SAP diferente do calculado" saiu: é a V2 (Real vs Teórico × desvio do SAP) com tolerância maior e contava a mesma divergência duas vezes */
  const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
- {const nbm=rows.filter(r=>moedaRow(r)!=='BRL');if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): o valor foi convertido pela cotação do cadastro e não é o BRL do SAP. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
+ {const nbm=rows.filter(r=>moedaRow(r)!=='BRL');if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): a conversão depende da cotação do cadastro. O BRL do SAP exige reimportação. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
   const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;rows.some(r=>!r.moeda))add(2,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL. Se elas estavam em outra moeda, reimporte em BRL.`,[...new Set(rows.filter(r=>!r.moeda).map(r=>r.ordem))])}
  const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(2,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
  const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(1,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
@@ -27116,7 +27169,7 @@ function qualityIssues(){
  const rj=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;i.rejeitadas);if(rj.length)add(1,'Linhas rejeitadas na importação',`${sum(rj,i=>i.rejeitadas)} linhas rejeitadas em ${rj.length} importações (ver Histórico).`,[]);
  const lastPer=allPers().slice(-1)[0];if(lastPer&amp;&amp;lastPer<addM(curM(),-1))add(1,'Importação atrasada',`Último mês importado: ${fmtM(lastPer)}.`,[]);
  /* QW7 (crítica visual): perda sem causa registrada (em R$ e % da perda) e meta de perda cadastrada */
- {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(o.mDesf<=0)continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
+ {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(!(o.mDesf>0))continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
   if(vSem>0&amp;&amp;perdaTot>0)add(1,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
   const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
  return out.sort((a,b)=>b.sev-a.sev)}
@@ -27152,17 +27205,17 @@ function renderQualidade(){const q=qualityIssues();
 /* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
 function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
 function renderFechamento(){
- const ps=allPers().slice().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
+ const ps=[...new Set([...allPers(),...B.closings.map(c=>c.per)])].sort().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
  $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
- ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null;const chg=c&amp;&amp;c.status==='fechado'&amp;&amp;(ofM!=null?Math.abs((cur.muv||0)-ofM)>0.5:Math.abs((cur.liquido||0)-c.liquido)>0.5);
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: '+(ofM!=null?fmtC((cur.muv||0)-ofM):fmtC((cur.liquido||0)-c.liquido))+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
+ ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null, atual=ofM!=null?cur.muv:cur.liquido, oficial=ofM??c?.liquido, dif=Number.isFinite(atual)&amp;&amp;Number.isFinite(oficial)?atual-oficial:null;const chg=c?.status==='fechado'&amp;&amp;dif!=null&amp;&amp;Math.abs(dif)>0.5;
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: ' +fmtC(dif)+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
   <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sem meses.</td></tr>'}</table></div>`}
-async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);const ords=cur.porOrdem.filter(o=>o.per===p);
+async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);if(!pm){toast('A competência não tem ordens vigentes para fechar.');return}const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
  /* QW3 (crítica visual): o que será congelado e o que está pendente, antes de confirmar; não bloqueia o fechamento */
  const abertas=ords.filter(o=>o.aberta).length,qual=qualityIssues().filter(x=>x.sev>=1).length,venc=(B.acoes||[]).filter(acVencida).length;
  const pend=[sem?`${sem} ordens altas/críticas sem causa`:'',abertas?`${abertas} ordens ainda abertas (valores provisórios)`:'',qual?`${qual} alertas na aba Qualidade dos dados`:'',venc?`${venc} ações vencidas`:''].filter(Boolean);
- if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel||0)}, favorável ${fmtC(pm.muvFavoravel||0)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
+ if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel)}, favorável ${fmtC(pm.muvFavoravel)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
  await commit('Mês fechado',b=>{const v=b.closings.filter(x=>x.per===p).length+1;b.closings.forEach(x=>{if(x.per===p&amp;&amp;x.status==='reaberto')x.status='substituído'});
   b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:nowISO(),user:user(),perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens,obs,snapshot:ords})},fmtM(p))}
@@ -27200,11 +27253,11 @@ function interpretPaste(){const t=$('#impTxt').value;if(!t.trim()){toast('Cole o
  const pt=isKKBCList(t)?null:parseText(t);const r=isKKBCList(t)?interpretList(t,meta):isKKBCGrade(pt)?interpretGrade(pt,meta):interpret(pt,meta);if(r&amp;&amp;r.err)$('#impPrev').innerHTML=`<div class="note e">${esc(r.err)}</div>`;$('#impSrc').textContent='Fonte: texto colado'}
 
 /* ===================== EXPORTAÇÃO ===================== */
-function tableAOA(){const{cols,data}=F._lastData||{cols:[],data:[]};return[cols.map(c=>c[1]),...data.map(r=>cols.map(([c])=>{const v=r[c];if(c==='lvl')return LV[v];if(c==='rec')return v?'sim':'';if(c==='per')return fmtM(v);if(typeof v==='number')return+v.toFixed(c==='pct'||c==='pq'?4:2);return v??''}))]}
+function tableAOA(){const{cols,data}=F._lastData||{cols:[],data:[]};return[cols.map(c=>c[1]),...data.map(r=>cols.map(([c])=>{const v=r[c];if(c==='lvl')return LV[v];if(c==='rec')return v?'sim':'';if(c==='per')return fmtM(v);if(typeof v==='number')return valorFinanceiro(v,c==='pct'||c==='pq'?4:2);return v??''}))]}
 async function exportXlsx(aoa,name){try{const X=await loadXLSX();const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa),'Dados');X.writeFile(wb,name)}catch(e){toast(e.message+' Exportando CSV.');exportCsv(aoa,name.replace(/\.xlsx$/,'.csv'))}}
 function exportCsv(aoa,name){const csv='﻿'+aoa.map(r=>r.map(v=>{let s=typeof v==='number'?String(v).replace('.',','):vacCsvTexto(v);   /* 1.8.16 · texto que viraria fórmula no Excel ganha o prefixo ' */return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
  downloadBlob(new Blob([csv],{type:'text/csv'}),name)}
-function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,+dev(r).toFixed(2),+split(r).eq.toFixed(2),(split(r).ep==null?null:+split(r).ep.toFixed(2)),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
+function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,valorFinanceiro(dev(r)),valorFinanceiro(split(r).eq),valorFinanceiro(split(r).ep),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
 
 /* ===================== MODO TESTE ===================== */
 function enterTest(){
@@ -27243,12 +27296,12 @@ function renderMeta(){
  $('#appVer').textContent='v'+APP_VER;Logo.apply();renderSysNav();syncCentsBtns();
  const v=WAc.todas().filter(acVencida).length;$('#bdAc').hidden=!v;$('#bdAc').textContent=v;
 }
-function moedaSegRender(){const m=moedaVer();$$('[data-moeda]').forEach(b=>b.classList.toggle('p',b.dataset.moeda===m));let n=$('#moedaAviso');const lst=[...MOEDA_FALTA];
- if(!lst.length){if(n)n.remove();return}if(!n){n=document.createElement('div');n.id='moedaAviso';n.className='note w small';const c=$('#chips');c.parentNode.insertBefore(n,c)}
- n.innerHTML=`Sem cotação do dólar para ${lst.map(x=>/^\d{4}-\d{2}$/.test(x)?fmtM(x):esc(x)).join(', ')}: esses valores ficaram na moeda original. Cadastre a cotação na Administração › Administração › Câmbio (USD).`}
+function moedaSegRender(){const m=moedaVer();$$('[data-moeda]').forEach(b=>b.classList.toggle('p',b.dataset.moeda===m));let n=$('#moedaAviso');const aviso=avisoCambio(vigRows());
+ if(!aviso){if(n)n.remove();return}if(!n){n=document.createElement('div');n.id='moedaAviso';n.className='note w small';const c=$('#chips');c.parentNode.insertBefore(n,c)}
+ n.textContent=aviso}
 /* 1.9.0 · ordens vigentes importadas sem o Desv. de qtd. empregada (formato antigo): o MUV (estrutura + empregado) precisa delas
    reimportadas no layout da controladoria. A reimportação substitui a ordem (versão vigente por ordem), sem somar duas vezes. */
-function semEmpregado(){const by=new Map();for(const r of vigRows()){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
+function semEmpregado(){const by=new Map(),ex=exclMap();for(const r of vigRowsAll0().filter(r=>!ex.has(r.ordem))){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
  const L=[...by.values()],sem=L.filter(o=>!o.tem),porPer={};for(const o of sem)porPer[o.per]=(porPer[o.per]||0)+1;return{total:L.length,sem:sem.length,porPer,ordens:sem.map(o=>o.ordem)}}
 /* 3.2.32 · REIMPORTAR-BRL: ordens já gravadas fora de BRL (importadas antes do bloqueio de moeda) ou sem moeda quando a Configuração antiga guardava outra moeda padrão.
    Aparecem como "a reimportar". Reimportar a KKBC_ORD em BRL substitui a ordem (mesma chave da importação: ordem, ou ordem e mês), sem duplicar; quando a última linha não BRL some, a ordem sai da lista. */
@@ -27264,7 +27317,7 @@ function reimpMoedaRender(){const el=$('#reimpMoedaBox');const S=vigRowsAll0().l
  const ml=[...new Set(S.lista.flatMap(o=>o.moedas))].join(', ');
  if(av){av.innerHTML=`<b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (estão gravadas em ${esc(ml)}). <button class="b sm" id="reimpMoedaIr" type="button">Ver as ordens</button>`;const b=$('#reimpMoedaIr');if(b)b.onclick=()=>{showTab('importar');const x=$('#reimpMoedaBox');if(x&amp;&amp;x.scrollIntoView)x.scrollIntoView({block:'start'})}}
  if(!el)return;const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1),mes=CFG().ver!=='ordem';
- el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). Os valores delas hoje são convertidos pela cotação do cadastro e não são o BRL do SAP.
+ el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). Quando há cotação, os valores são convertidos pelo cadastro. Reimporte para usar o BRL do SAP.
   <br>Como resolver: exporte a KKBC_ORD <b>em BRL, com a coluna Moeda</b>, e importe todas as ordens de uma vez. A importação <b>substitui</b> a ordem que já existe${mes?' (mesma ordem e mesma competência: importe na competência em que ela está gravada)':''}, sem duplicar. A lista abaixo some sozinha quando a ordem for reimportada.
   <div style="margin-top:4px">${pers.map(([p,n])=>`<span class="tag">${esc(fmtML(p))}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div class="mono" style="max-height:160px;overflow:auto">${S.lista.slice(0,800).map(o=>esc(o.ordem)+' ('+o.moedas.map(esc).join('+')+')').join(' · ')}${S.lista.length>800?' …':''}</div><button class="b sm" id="reimpMoedaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
