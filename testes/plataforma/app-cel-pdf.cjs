@@ -8,7 +8,14 @@
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
 const saida = path.resolve(__dirname, '../saida'); fs.mkdirSync(saida, { recursive: true });
-const pdftext = f => execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' });
+/* texto do PDF: poppler quando existe; sem ele (CI), lê direto os "(texto) Tj" do próprio PDF, agrupando por linha (y) e ordenando por x */
+const pdftext = f => { try { return execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) {}
+  const raw = fs.readFileSync(f).toString('latin1'), out = [];
+  for (const st of raw.split('stream\n').slice(1)) { const L = new Map();
+    for (const m of st.matchAll(/ rg ([\d.-]+) ([\d.-]+) Td \(((?:\\.|[^\\)])*)\) Tj ET/g)) { const t = m[3].replace(/\\(\d{3}|.)/g, (_, c) => c.length === 3 ? String.fromCharCode(parseInt(c, 8)) : c), y = Math.round(+m[2]); if (!L.has(y)) L.set(y, []); L.get(y).push([+m[1], t]); }
+    for (const y of [...L.keys()].sort((a, b) => b - a)) out.push(L.get(y).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('  ')); }
+  return out.join('\n'); };
+const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages', ['-list', f], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (e) { const r = fs.readFileSync(f).toString('latin1'); return /\/Subtype \/Image/.test(r) && /DCTDecode/.test(r); } };
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(mt); });
   let browser;
@@ -38,7 +45,7 @@ const pdftext = f => execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 
     const tx = pdftext(f1);
     for (const re of [/RELATÓRIO DO TURNO/, /Operador: Ana Líder/, /Lote 6264985 · OP 19457510/, /PRODUZIDO/, /OEE do turno:/, /Hora a hora/, /Perda \(min\)/, /12' Setup[^\n]*correia\s+solta/, /Scrap de tubos\s+230 tubos/, /Observações/, /sensor do cap 02 trocado \(ação concluída\)/, /Foto do quadro/, /Gerado no celular/])
       assert.match(tx, re, 'PDF do turno: ' + re);
-    assert.match(execFileSync('pdfimages', ['-list', f1], { encoding: 'utf8' }), /jpeg|image/, 'a foto do quadro está no PDF');
+    assert.ok(temImagem(f1), 'a foto do quadro está no PDF');
     console.log('ok PDF do turno: baixa, abre o compartilhar com o arquivo .pdf, não imprime; conteúdo e foto conferem (' + b.length + ' bytes)');
     try { execFileSync('pdftoppm', ['-png', '-r', '70', '-f', '1', '-l', '1', f1, path.join(saida, 'app-cel-pdf-turno')]); } catch (e) {}
 
