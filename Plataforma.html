@@ -4711,14 +4711,13 @@ function adaptPerdas(d){
   pend=[];venc.forEach(a=>pend.push({sev:1,mod:'perdas',txt:`Ação vencida em ${fmtD(a.prazo)}: ${a.desc}${a.resp?' · '+a.resp:''}`,link:a.ordem?'ordem='+a.ordem:'aba=acoes',quando:a.prazo}));
   semCausa.slice(0,15).forEach(o=>pend.push({sev:o.nivel==='crítica'?1:2,mod:'perdas',txt:`Ordem ${o.ordem} (${o.catalogo||''}) ${o.nivel} sem causa · ${o.muv!=null?'MUV '+fmtR(o.muv):'desvio '+fmtR(o.desvio)}`,link:'ordem='+o.ordem}));
   nVenc=venc.length;nSem=semCausa.length}
- const vm=m?m.varMaterial??null:null;
  /* 1.9.26 · Waste 1.10.0: o número oficial é o MUV (Desv. estrutura + Desv. empregado) */
- const wv=x=>x&amp;&amp;x.muv!=null?x.muv:null,wr='MUV';
- const kpis=[[m?wr+' · '+fmtM(m.per):wr,m?fmtR(wv(m)):'–',m?`${m.meta!=null?'target '+fmtR(m.meta)+' · ':''}${m.ordens} ordens · ${m.criticas} críticas · ${m.fechado?'mês fechado':'provisório'}${m.ordensAprox?' · '+m.ordensAprox+' aprox.':''}`:'sem dados',m?(m.meta!=null?(wv(m)>m.meta?'bad':'good'):(wv(m)>0?'bad':'good')):''],
+ const valor=m?.muv??null,wr='MUV';
+ const kpis=[[m?wr+' · '+fmtM(m.per):wr,fmtR(valor),m?`${m.semCambio?'sem cotação do dólar · ':''}${m.meta!=null?'target '+fmtR(m.meta)+' · ':''}${m.ordens} ordens · ${m.criticas} críticas · ${m.fechado?'mês fechado':'provisório'}${m.ordensAprox?' · '+m.ordensAprox+' aprox.':''}`:'sem dados',valor==null?'':valor>(m.meta??0)?'bad':'good'],
   ['Desfavorável (MUV +)',m?fmtR(m.muvDesfavoravel):'–',m?'favorável '+fmtR(m.muvFavoravel)+' · estrutura '+fmtR(m.estrutura)+' · empregado '+fmtR(m.empregado):'',''],
   ['Críticas/altas sem causa',String(nSem),'comentar no detalhe da ordem',nSem?'bad':'good'],
   ['Ações vencidas',String(nVenc),imp?'última KKBC '+fmtD(imp.slice(0,10)):'nenhuma importação',nVenc?'bad':'good']];
- const serie=pm.slice(-6).map(p=>({label:fmtM(p.per)+(p.fechado===false?' (aberto)':''),value:wv(p),key:p.per,color:wv(p)>0?'var(--crit)':'var(--ok)'}));
+ const serie=pm.slice(-6).filter(p=>Number.isFinite(p.muv)).map(p=>({label:fmtM(p.per)+(p.fechado===false?' (aberto)':''),value:p.muv,key:p.per,color:p.muv>0?'var(--crit)':'var(--ok)'}));
  return{kpis,pend,serie,serieTit:wr+' por mês (R$) · vermelho = desfavorável, verde = favorável',serieFmt:v=>fmtR(v),bruto:!doExports};
 }
 /* série no exports: lista [{label,value,key}] ou {rotulo, pontos:[{x,y}]} (Paradas); x = 'AAAA-MM' vira mês */
