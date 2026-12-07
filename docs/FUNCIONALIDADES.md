@@ -16,10 +16,12 @@ Origem: auditoria da 3.2.30 (Claude + Codex), catálogo em `.claude/skills/audit
 - **Produção · MB51 (`mb51-estorno-ambiguo`):** estorno (102) com quantidade positiva e sem Cód. D/C vira pendência de conferência e não entra no saldo.
 - **Produção · Excel (`excel-scrap-turnos`):** na aba Scrap, scrap não informado fica vazio.
 - **Paradas (`paradas-disponibilidade-uniao`):** a disponibilidade usa a união dos intervalos do mesmo equipamento e dia. **MTTR/MTBF (P-02, definição do responsável, 07/12/2026):** cada ocorrência é uma falha (de disponibilidade ou performance, conforme o técnico aponta); `nQ` = soma das ocorrências dos eventos de quebra, MTTR = minutos de quebra ÷ `nQ`, MTBF = tempo operando ÷ `nQ`. Espera e reparo técnicos seguem por apontamento.
+- **Gel · valor e perdas (`decisoes-gel-portal`, G-02 e G-04, decisão do responsável, 07/12/2026):** LP sem preço vigente e sem valor do SAP tem valor ausente (não zero); a soma ignora o ausente e, sem nenhum valor, o total mostra "–". Perdas T+B+P de 99% ou mais não geram gel (antes o piso de 0,01 inflava até 100x): fica ausente e avisa.
+- **Administração · OEE sem capacidade (`decisoes-gel-portal`, O-05):** sem capacidade publicada o OEE e a meta do período ficam ausentes ("–"), em vez da média ponderada pela produção boa.
 - **Gel (`gel-ordem-varios-lotes`):** ordem com vários lotes soma tubos, tamanho e scrap; `porDiaGel.scrapKg` sem `?? 0`.
 - **Portal (`ausencia-nao-e-zero-portal-gel`):** período fora da cobertura do Paradas, ou sem dia de Gel, mostra "–".
 - **Produção · categorias (`oee-categorias-uniao`, O-03, autorizado pelo responsável em 07/12/2026):** o mesmo minuto não conta em duas categorias. Descontada, Disponibilidade (A) e Performance (P) dividem uma união com prioridade descontada > A > P (dentro da categoria, ordem do dia); a informativa fica à parte. Sem coincidência nada muda; com coincidência avisa "coincide com outra já contada".
-- **Não alterado:** W-09 (cotação/fechamento, por desenho), W-11, O-05, G-02, G-03, G-04 e I-01.
+- **Não alterado:** W-09 (decisão: legado em USD segue convertido pela cotação, com o aviso "a reimportar"), W-11, G-03 (ramo US$ morto) e I-01 (por desenho).
 
 ## VISAO-V1 · Visão V1 por perfil · plataforma 3.2.30 (07/12/2026)
 

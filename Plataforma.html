@@ -4756,7 +4756,8 @@ const perPct=v=>v==null||!isFinite(v)?'–':fmtN(100*v,1)+'%';
 /* NEWS-01 · a conta do OEE do período (já existia no kpisPer; agora uma só, usada também pela Newsletter): soma o que a Produção publicou, sem média simples de taxas */
 function oeePer(ex,a,b){const L=((ex&amp;&amp;ex.porDia)||[]).filter(r=>r.dia>=a&amp;&amp;r.dia<=b&amp;&amp;!r.semLancamento);if(!L.length)return null;
  const s=k=>L.reduce((t,r)=>t+(+r[k]||0),0),cap=s('cap'),boa=s('boa'),metaOp=s('metaOp'),scrap=s('scrap');
- const oee=cap>0?boa/cap:(boa>0?L.reduce((t,r)=>t+(+r.oee||0)*(+r.boa||0),0)/boa:null),meta=cap>0&amp;&amp;s('metaDec')>0?s('metaDec')/cap:(boa>0?L.reduce((t,r)=>t+(+r.oeeMeta||0)*(+r.boa||0),0)/boa:null);
+ /* 3.2.32 · O-05 (decisão do responsável, 07/12/2026): sem capacidade publicada não há OEE do período (antes: média ponderada pela produção boa, que não é OEE); fica ausente ("–") */
+ const oee=cap>0?boa/cap:null,meta=cap>0&amp;&amp;s('metaDec')>0?s('metaDec')/cap:null;
  return{L,cap,boa,metaOp,scrap,oee,meta,dias:L.length}}
 function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
  const serieDias=(L,val)=>{const m=new Map();L.forEach(r=>m.set(r.dia,(m.get(r.dia)||0)+(+val(r)||0)));const ds=[...m.keys()].sort();return ds.length>1&amp;&amp;ds.length<=62?ds.map(d=>({label:d.slice(8,10)+'/'+d.slice(5,7),value:m.get(d),key:d})):[]};
@@ -5568,6 +5569,8 @@ const NOVIDADES=[
   ['correcao','Paradas: cada ocorrência é uma falha; MTTR e MTBF dividem pelo número de ocorrências, não pelo de linhas.'],
   ['correcao','Produção: o mesmo minuto não conta em duas categorias de parada (descontada, disponibilidade, performance); vale a primeira, nessa ordem.'],
   ['correcao','Gel: ordem com vários lotes soma os tubos de todos os lotes.'],
+  ['correcao','Gel: LP sem preço e sem valor do SAP fica sem valor ("–"), não zero; perdas de 99% ou mais não geram gel teórico e avisam.'],
+  ['correcao','Administração: OEE do período sem capacidade publicada pela Produção aparece "–" (antes uma média ponderada).'],
   ['correcao','Portal e Excel: período fora da cobertura do Paradas ou sem dia de Gel mostra "–" (antes zero); scrap não informado fica vazio nas abas de Scrap.']]},
  {v:'3.2.31',d:'2026-12-07',itens:[
   ['novo','App da linha no celular: "Enviar fotos dos QR" lê todas as fotos do cadastro (ou do dia) de uma vez, em qualquer ordem, sem depender da câmera ao vivo.'],
@@ -28207,9 +28210,9 @@ function parseWorkbook(buf){
 /* ================= import engine ================= */
 function newCh(){return {lps:{set:[],del:[]},closed:{set:[],del:[]},events:[],imports:[],config:null,plan:null,supply:null,catalogs:null,prodlog:null,prodlogDel:null}}
 function stockStats(list,asOf){
-  const ageB=[0,0,0,0,0],expB=[0,0,0,0,0,0];let tot=0,avail=0,hold=0,ageW=0,val=0,valU=0;
+  const ageB=[0,0,0,0,0],expB=[0,0,0,0,0,0];let tot=0,avail=0,hold=0,ageW=0,val=null,valU=0;
   for(const l of list){
-    const k=l.qtyKg||0;tot+=k;val+=lpValue(l);valU+=valueUsdOf(l)||0;
+    const k=l.qtyKg||0;tot+=k;{const v=lpValue(l);if(v!=null)val=(val||0)+v}valU+=valueUsdOf(l)||0;
     if(isAvail(l))avail+=k;else hold+=k;
     const age=l.createdOn?daysBetween(l.createdOn,asOf):(l.ageRep||0);ageW+=age*k;
     ageB[age<=30?0:age<=60?1:age<=90?2:age<=120?3:4]+=k;
@@ -29190,7 +29193,9 @@ function realLossPct(n){n=n||90;const b=todayISO(),a=addDays(b,-(n-1));let inT=0
   for(let k=a;k<=b;k=addDays(k,1)){if(!S.prodlog[k])continue;const d=dbDay(k,{});if(!d.hasScr||!d.tubes)continue;nd++;inT+=d.inT;d.parts.forEach(x=>{if(sc[x.area]!=null)sc[x.area]+=x.gel})}
   const tot=inT+sc.T+sc.B+sc.P;return nd&amp;&amp;tot>0?{n:nd,pT:sc.T/tot*100,pB:sc.B/tot*100,pP:sc.P/tot*100}:null}
 const lossFrac=p=>p?((+p.pT||0)+(+p.pB||0)+(+p.pP||0))/100:null;
-function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p)return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/Math.max(.01,1-lossFrac(p))}
+/* 3.2.32 · PERDAS-99 (auditoria dos motores G-04, decisão do responsável em 07/12/2026): perdas de 99% ou mais não geram número (antes o piso de 0,01 inflava o gel até 100x); avisa e fica ausente. */
+const perdasAbsurdas=p=>p&amp;&amp;lossFrac(p)>=0.99
+function gelKg(tubes,date,cat){const p=paramsAt(date,catFmt(cat));if(!p||perdasAbsurdas(p))return null;const g=gelReal(cat,date);return (+tubes||0)*g/1000/(1-lossFrac(p))}
 // preço do gel com vigência (R$/kg); sem preço vale o valor do SAP
 /* decisão 12 (26/11/2026): o Gel não guarda preço próprio; o preço e o câmbio vêm da Administração (Produto › Preços e Câmbio) por precoGelPortal/fxCad. Sem preço cadastrado, o custo fica sem valor (nunca zero). */
 function priceFrom(date){return null}
@@ -29205,7 +29210,10 @@ function priceUsdAt(date){const r=priceRec(date);return r&amp;&amp;+r.usd?+r.usd
 function moneyH(brl,usd,dec){const f=dec===0?nf0:nf2;if(usd!=null&amp;&amp;!isNaN(usd))return `US$ ${f.format(usd)} <span class="brl">/ R$ ${f.format(brl||0)}</span>`;return brl!=null&amp;&amp;!isNaN(brl)?`R$ ${f.format(brl)}`:'—'}
 function moneyT(brl,usd,dec){const f=dec===0?nf0:nf2;if(usd!=null&amp;&amp;!isNaN(usd))return `US$ ${f.format(usd)} / R$ ${f.format(brl||0)}`;return brl!=null&amp;&amp;!isNaN(brl)?`R$ ${f.format(brl)}`:'-'}
 function valueUsdOf(l){const u=priceUsdAt(todayISO());return u?(+l.qtyKg||+l.lastQtyKg||0)*u:null}
-function lpValue(l){const p=priceAt(todayISO());return p?(+l.qtyKg||+l.lastQtyKg||0)*p:(+l.value||0)}
+/* 3.2.32 · LP-SEM-VALOR (auditoria dos motores G-02, decisão do responsável em 07/12/2026): sem preço vigente e sem valor do SAP no LP, o valor é AUSENTE (null), não zero.
+   Quem soma ignora o ausente; se nenhum LP tem valor, o total fica ausente e a tela mostra "–". */
+function lpValue(l){const p=priceAt(todayISO());if(p)return (+l.qtyKg||+l.lastQtyKg||0)*p;const v=l.value;return v==null||v===''||!Number.isFinite(+v)?null:+v}
+const somaValor=(lst,f)=>{let t=0,n=0;for(const x of lst){const v=f(x);if(v!=null){t+=v;n++}}return n?t:null}
 const valLabel=()=>priceUsdAt(todayISO())?'Valor (US$ / R$)':priceAt(todayISO())?'Valor (R$)':'Valor SAP';
 // fluxo de zonas: etapa por zona; voltar etapa = retorno desnecessário
 function classifyMove(from,to){const st=flowCfg().steps;if(!Object.values(st).some(v=>v!=='out'))return null;
@@ -30346,7 +30354,7 @@ function renderVal(){
   const risk=[];
   for(const m of D.matList){if(ui.material!=='all'&amp;&amp;m.material!==ui.material)continue;for(const l of m.elig)if(l._slack!=null&amp;&amp;l._slack<0)risk.push(l)}
   const blkSoon=act.filter(l=>l._blk.length&amp;&amp;l._exp!=null&amp;&amp;l._exp<=c.warnDays);
-  const riskKg=risk.reduce((s,l)=>s+l._remain,0),riskVal=risk.reduce((s,l)=>s+lpValue(l)*(l._remain/(l.qtyKg||1)),0),riskU=priceUsdAt(todayISO())?risk.reduce((s,l)=>s+valueUsdOf(l)*(l._remain/(l.qtyKg||1)),0):null;
+  const riskKg=risk.reduce((s,l)=>s+l._remain,0),riskVal=somaValor(risk,l=>{const v=lpValue(l);return v==null?null:v*(l._remain/(l.qtyKg||1))}),riskU=priceUsdAt(todayISO())?risk.reduce((s,l)=>s+valueUsdOf(l)*(l._remain/(l.qtyKg||1)),0):null;
   const hasRate=D.matList.some(m=>m.rate);
   const trend=S.imports.slice(-26);
   let h=`<div class="filters">${tabSearch()}${matSelect()}</div><div class="grid2">
@@ -30491,10 +30499,10 @@ function renderPend(){
 function renderLotes(){
   const act=D.act.filter(l=>matOk(l));
   const by=new Map();
-  for(const l of act){const k=l.material+'|'+l.batch;if(!by.has(k))by.set(k,{material:l.material,desc:l.desc,batch:l.batch,lps:[],kg:0,val:0,expiry:l.expiry,exp:l._exp,age:0,pos:null,elig:0,blk:0,pend:0,locs:new Set(),created:l.createdOn});
-    const b=by.get(k);b.lps.push(l);b.kg+=l._remain;b.val+=lpValue(l);b.valU=priceUsdAt(todayISO())?(b.valU||0)+valueUsdOf(l):null;b.age=Math.max(b.age,l._age||0);if(l._pos&amp;&amp;(b.pos==null||l._pos<b.pos))b.pos=l._pos;if(l._elig)b.elig++;else if(l._pend)b.pend++;else b.blk++;b.locs.add(l.location);if(l.createdOn<b.created)b.created=l.createdOn}
+  for(const l of act){const k=l.material+'|'+l.batch;if(!by.has(k))by.set(k,{material:l.material,desc:l.desc,batch:l.batch,lps:[],kg:0,val:null,expiry:l.expiry,exp:l._exp,age:0,pos:null,elig:0,blk:0,pend:0,locs:new Set(),created:l.createdOn});
+    const b=by.get(k);b.lps.push(l);b.kg+=l._remain;{const v=lpValue(l);if(v!=null)b.val=(b.val||0)+v}b.valU=priceUsdAt(todayISO())?(b.valU||0)+valueUsdOf(l):null;b.age=Math.max(b.age,l._age||0);if(l._pos&amp;&amp;(b.pos==null||l._pos<b.pos))b.pos=l._pos;if(l._elig)b.elig++;else if(l._pend)b.pend++;else b.blk++;b.locs.add(l.location);if(l.createdOn<b.created)b.created=l.createdOn}
   let rows=[...by.values()];
-  const keys={pos:b=>b.pos??9e9,batch:b=>b.batch,kg:b=>b.kg,exp:b=>b.exp??9e9,age:b=>b.age,lps:b=>b.lps.length,val:b=>b.val};
+  const keys={pos:b=>b.pos??9e9,batch:b=>b.batch,kg:b=>b.kg,exp:b=>b.exp??9e9,age:b=>b.age,lps:b=>b.lps.length,val:b=>b.val??-1};
   const kf=keys[ui.lotSort]||keys.pos;rows.sort((a,b)=>{const x=kf(a),y=kf(b);return (x<y?-1:x>y?1:0)*ui.lotDir});
   const th=(k,l,n)=>`<th class="${n?'n':''}">${l}</th>`;
   let h=`<div class="filters">${tabSearch()}${matSelect()}<span class="seg" role="group"><button data-lv="lote" aria-pressed="${ui.lotView==='lote'}">Por lote</button><button data-lv="lp" aria-pressed="${ui.lotView==='lp'}">Por LP (fila completa)</button><button data-lv="fin" aria-pressed="${ui.lotView==='fin'}">Finalizados</button></span>${ui.lotView==='fin'?'':'<button class="btn" data-act="exportFifo">Exportar fila FIFO (CSV)</button>'}</div>`;
@@ -32283,9 +32291,9 @@ function prodCalc(date,rec){
   /* perdas do formato do tubo de cada ordem (ordens com as mesmas perdas somam no mesmo grupo); sem vigência de perdas de algum
      formato, o teórico do dia não sai (semPerdas tem o aviso) e o real (scrap pesado, baixas) continua */
   const grp=new Map();let gelBons=0,semPerdas='';
-  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,q=paramsAt(date,catFmt(o.cat));gelBons+=g;if(!q){semPerdas=semPerdas||vacGel.avisoPerdas(date,catFmt(o.cat));continue}const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G)}
+  for(const o of orders){const g=(+o.t)*gelReal(o.cat,date)/1000,q=paramsAt(date,catFmt(o.cat));gelBons+=g;if(!q){semPerdas=semPerdas||vacGel.avisoPerdas(date,catFmt(o.cat));continue}if(perdasAbsurdas(q)){semPerdas=semPerdas||`Perdas de ${nf1.format(lossFrac(q)*100)}% (T+B+P) para o formato ${catFmt(o.cat)}: 99% ou mais não gera gel teórico. Corrija as perdas do formato.`;continue}const k=[q.pT,q.pB,q.pP].join('|'),G=grp.get(k)||{p:q,gel:0};G.gel+=g;grp.set(k,G)}
   let teo=semPerdas?null:0;const sTeo=semPerdas?null:{T:0,B:0,P:0};
-  if(!semPerdas)for(const {p:q,gel} of grp.values()){const x=gel/Math.max(.01,1-lossFrac(q));teo+=x;sTeo.T+=x*q.pT/100;sTeo.B+=x*q.pB/100;sTeo.P+=x*q.pP/100}
+  if(!semPerdas)for(const {p:q,gel} of grp.values()){const x=gel/(1-lossFrac(q));teo+=x;sTeo.T+=x*q.pT/100;sTeo.B+=x*q.pB/100;sTeo.P+=x*q.pP/100}
   const sReal={T:rgNum(rec&amp;&amp;rec.sT),B:rgNum(rec&amp;&amp;rec.sB),P:rgNum(rec&amp;&amp;rec.sP)};
   const anyScrap=sReal.T!=null||sReal.B!=null||sReal.P!=null;
   const scrapAdj=sTeo?(sReal.T??sTeo.T)+(sReal.B??sTeo.B)+(sReal.P??sTeo.P):sReal.T!=null&amp;&amp;sReal.B!=null&amp;&amp;sReal.P!=null?sReal.T+sReal.B+sReal.P:null;
@@ -58953,8 +58961,8 @@ body.vac-porta{overflow:hidden}
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "4d9c675714deccab81a3aa631fe040191619cc3f1ead2c7025365910f8a09baa",
-      "bytes": 1653405
+      "sha256": "627062cf82ff4ddc98716cb75c49f3d7cf4e18dfb01e3c7ed19b7a1c798936f3",
+      "bytes": 1654403
     },
     {
       "id": "paradas",
@@ -58995,14 +59003,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "529b0df688cc857c82a3c54cfde2fea5065a3fded413c7817f2d19af098a9cf3",
-      "bytes": 1471782
+      "sha256": "ea02bc7fc924e92b5bf9c57af802d980f1b009da598ddd3ad53d954812d91646",
+      "bytes": 1472144
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2eb01c1e495efafcabb99e9409525715e7064a992308919f55b187f4863e4f31",
+  "enginesSha256": "19cb54c5e3004b653fb1a91fa4d9c9197efdcec1747d451940fb0f418d4f3d18",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
