@@ -36,13 +36,23 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       const G1 = Engine.orderProgress(D, mkPlan(1)), G2 = Engine.orderProgress(D, mkPlan(2));
       out.ordem1 = { ox0: G1.byOrder.get('ox0').produced, aAtribuir: G1.aAtribuir[cat.id] || 0 };
       out.ordem2 = { ox0: G2.byOrder.get('ox0').produced, ox1: G2.byOrder.get('ox1').produced, aAtribuir: G2.aAtribuir[cat.id] || 0 };
+      out.janelas = [{ endReal: U.addDays(d0.date, -1), endSrc: 'manual' }, { startReal: U.addDays(d0.date, 1), startSrc: 'manual' }].map(janela => {
+        const p = mkPlan(2);
+        Object.assign(p.orders[1], janela);
+        const r = Engine.orderProgress(D, p);
+        return [r.byOrder.get('ox0').produced, r.byOrder.get('ox1').produced, r.aAtribuir[cat.id] || 0];
+      });
       // exports
       const ex = Exports.build(D, d0.date);
       out.exp = { cat: (ex.porDiaCatalogo || []).filter(x => x.dia === d0.date), porDia: (ex.porDia || []).find(x => x.dia === d0.date), planoReal: ex.planoMes && ex.planoMes.realizado, codigo: cat.code };
       // em branco = ausência, não OEE 0%
-      d0.lancDia = { good: null, catalogId: cat.id }; touch();
-      const exb = Exports.build(D, d0.date), pdb = (exb.porDia || []).find(x => x.dia === d0.date);
-      out.branco = { sem: pdb && pdb.semLancamento, boa: pdb && pdb.boa, oee: pdb && pdb.oee, entrouNoMes: (exb.porMes || []).some(m => m.mes === d0.date.slice(0, 7) && m.dias === (ex.porMes.find(x => x.mes === d0.date.slice(0, 7)) || {}).dias) };
+      out.ausencia = [null, '', '  ', 0].map(good => {
+        d0.lancDia = { good, catalogId: cat.id }; touch();
+        const exp = Exports.build(D, d0.date);
+        const pdb = exp.porDia.find(x => x.dia === d0.date);
+        const nd = (exp.porMes.find(x => x.mes === d0.date.slice(0, 7)) || {}).dias || 0;
+        return [!!pdb.semLancamento, pdb.boa, pdb.oee, nd];
+      });
       Object.assign(d0, orig); touch();
       d0.modoLanc = 'dia'; d0.lancDia = { good: 800000, catalogId: cat.id }; touch();
       out.exportJson = JSON.stringify(Exports.build(D, d0.date).porDiaCatalogo.filter(x => x.dia === d0.date));
@@ -56,12 +66,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log(`ok Plano do mês: dia lançado por dia entra no realizado (+${r.dia.delta}) e no catálogo do dia`);
     assert.deepEqual(r.ordem1, { ox0: 800000, aAtribuir: 0 }, 'uma ordem: recebe o total ' + JSON.stringify(r.ordem1));
     assert.deepEqual(r.ordem2, { ox0: 0, ox1: 0, aAtribuir: 800000 }, 'duas ordens: nenhuma é escolhida ' + JSON.stringify(r.ordem2));
+    assert.deepEqual(r.janelas, [[800000, 0, 0], [800000, 0, 0]], 'ordens fora da janela real não tornam o dia ambíguo');
     console.log('ok ordens do plano: uma ordem aberta recebe o total; duas ordens abertas = "a atribuir" (nenhuma recebe)');
     assert.ok(r.exp.cat.length === 1 && r.exp.cat[0].boa === 800000 && r.exp.cat[0].turno === null && String(r.exp.cat[0].catalogo) === String(r.cod) && r.exp.cat[0].lancadoPorDia === true, 'porDiaCatalogo: ' + r.exportJson);
     assert.ok(r.exp.porDia && r.exp.porDia.lancadoPorDia && r.exp.porDia.boa === 800000, 'porDia continua com o total do dia');
     assert.ok(r.exp.planoReal >= 800000, 'planoMes.realizado do export inclui o dia: ' + r.exp.planoReal);
     console.log('ok exports: porDiaCatalogo com o total do dia (sem turno) e planoMes.realizado com o dia');
-    assert.ok(r.branco.sem === true && r.branco.boa === null && r.branco.oee === null, 'quantidade em branco: ausência ' + JSON.stringify(r.branco));
+    const [nulo, vazio, espacos, zero] = r.ausencia;
+    assert.deepEqual(nulo.slice(0, 3), [true, null, null], 'quantidade em branco é ausente');
+    assert.deepEqual([vazio, espacos], [nulo, nulo], 'texto vazio em base vigente tem o mesmo efeito de null');
+    assert.deepEqual(zero, [false, 0, 0, nulo[3] + 1], 'zero informado permanece no mês e no dia');
     console.log('ok quantidade do dia em branco: semLancamento, sem boa e sem OEE (não entra como 0%)');
     // Gestão de Gel: lê o total do dia pelo catálogo do dia
     await page.evaluate(() => { location.hash = '#/gel'; });

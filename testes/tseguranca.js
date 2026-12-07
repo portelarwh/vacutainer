@@ -24,7 +24,12 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
     await p.goto(PG + 'Perdas-Ordem.html'); await p.waitForTimeout(800); await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); localStorage.setItem('vac.user', 'Teste'); enterTest(); }); await p.waitForTimeout(600);
     const v = await p.evaluate(async ([o, c]) => {
       const ordem = cleanOrd(o), comp = cleanMat(c); const r0 = B.rows[0];
-      IMP = { R: { recs: [{ ...r0, ordem, comp, id: undefined, moeda: 'BRL' }], rej: [], dupI: 0, subt: 0, gran: 'ordem × componente', extra: null }, meta: { arquivo: 'kkbc.txt', raw: null }, headers: [], map: {}, list: true }; await doImport();
+      showTab('importar');
+      interpret([
+        ['Ordem', 'Componente', 'Produto', 'Custos meta', 'Custos reais', 'Moeda'],
+        [ordem, comp, r0.prod, 100, 130, 'BRL'],
+      ], { arquivo: 'kkbc.txt', raw: null, per: r0.per });
+      await doImport();
       openOrder(ordem); await new Promise(r => setTimeout(r, 300));
       const rec = []; const orig = { commentForm, copyLink, actionForm, exportOrder };
       window.commentForm = (...a) => rec.push(['commentForm', ...a]); window.copyLink = (...a) => rec.push(['copyLink', ...a]); window.actionForm = (...a) => rec.push(['actionForm', ...a]); window.exportOrder = (...a) => rec.push(['exportOrder', ...a]);

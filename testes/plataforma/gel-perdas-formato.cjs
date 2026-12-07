@@ -71,6 +71,23 @@ const w = ms => new Promise(r => setTimeout(r, ms));
     assert.deepEqual(inc, { p: null, t: null }, 'vigência sem pB/pP: sem valor, não zero ' + JSON.stringify(inc));
     console.log('ok vigência incompleta: sem teórico (não vira perda zero)');
 
+    const invalidas = await f.evaluate(() => {
+      const param = vacCad.param;
+      const date = '2026-06-01', cg = () => ({ fmt: '100', vig: [{ from: '2000-01-01', gTubo: 1 }] });
+      return [[98.99, 0, 0], [99, 0, 0], [60, 30, 10], [0.1, 64.1, 34.8]].map(([pT, pB, pP]) => {
+        vacCad.param = (campo, dia) => campo === 'gel.processo' ? [{ from: '2025-01-01', g: 1, pT, pB, pP }] : param(campo, dia);
+        try {
+          return [vacGel.teorico({ tubosPorCat: { A: 1000 }, date, cg })?.teo ?? null, vacGel.avisoPerdas(date, '100')];
+        } finally { vacCad.param = param; }
+      });
+    });
+    assert.ok(invalidas[0][0] > 0 && invalidas[0][1] === '', '98,99% segue calculando');
+    for (const [teorico, aviso] of invalidas.slice(1)) {
+      assert.equal(teorico, null, 'o cálculo compartilhado devolve ausência a partir de 99%');
+      assert.match(aviso, /99% ou mais/, 'a Produção recebe o aviso');
+    }
+    console.log('ok cálculo compartilhado por formato: a partir de 99% há aviso e ausência de teórico');
+
     // 5) a tela recusa gravar vigência nova com campo vazio
     const antes = await f.evaluate(() => JSON.stringify(Cad.D.parametros.gel.processo));
     await f.click('#gelPar [data-pgadd="processo"]:has-text("Tubo 100")'); await w(300);

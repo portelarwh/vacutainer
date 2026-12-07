@@ -44,7 +44,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         msg0: r0.msgs.some(m => /depois de 00:00 contam no total de/.test(m.text || m.msg || '')), msg1: r1.msgs.some(m => /Inclui .* depois de 00:00/.test(m.text || m.msg || '')),
         paradaDepois: +(r0.virada.agg.aMin + r0.virada.agg.pMin + r0.virada.agg.deductMin + r0.virada.agg.infoMin).toFixed(3), paradaEsperada: +(70 * r0.virada.agg.grossMin / s0.agg.grossMin).toFixed(3),
         semSeguinte: (() => { d1.deleted = true; d0._rev++; try { const a = Engine.computeDay(d, d0); return { v: !!a.virada, msg: a.msgs.some(m => /ficam no total deste dia/.test(m.text || m.msg || '')), good: Math.round(a.agg.good - a.shifts.reduce((x, y) => x + y.agg.good, 0)) }; } finally { d1.deleted = false; d0._rev++; } })(),
-        scrapDia: (() => { d1.scrapMode = 'day'; d1.scrapDay = 500; d1._rev++; try { const b = Engine.computeDay(d, d1); return +(b.agg.scrap - 500 - b.vem.agg.scrap).toFixed(6); } finally { d1.scrapMode = 'shift'; delete d1.scrapDay; d1._rev++; } })(),
+        scrapDia: (() => {
+          d1.scrapMode = 'day';
+          try { return [500, null].map(proprio => {
+            d1.scrapDay = proprio; d1._rev++;
+            const b = Engine.computeDay(d, d1), tabelas = Exporter.tables([d1]);
+            return { conciliacao: +(b.agg.scrap - (proprio || 0) - b.vem.agg.scrap).toFixed(6), scrap: tabelas.Scrap[1][3], resumo: tabelas.Resumo[1][16], herdado: b.vem.agg.scrap };
+          }); } finally { d1.scrapMode = 'shift'; delete d1.scrapDay; d1._rev++; }
+        })(),
         antigo: (() => { d.settings.foraTurnoRelogioDesde = '2027-01-01'; d0._rev++; d1._rev++; try { const a = Engine.computeDay(d, d0), b = Engine.computeDay(d, d1); return { v: !!a.virada, m: !!b.vem }; } finally { delete d.settings.foraTurnoRelogioDesde; d0._rev++; d1._rev++; } })() };
     });
     assert.ok(!r.semPar, 'a demonstração tem dois dias seguidos com um turno que passa da meia-noite');
@@ -53,7 +60,12 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(r.cons0, 0); assert.equal(r.cons1, 0); assert.equal(r.scrapK, r.goodK, 'scrap proporcional à produção'); assert.ok(r.turnoInteiro, 'o turno continua inteiro');
     assert.equal(r.paradaDepois, r.paradaEsperada, 'parada 23:35–23:55 fica toda antes de 00:00; só a sem horário se divide pelo tempo');
     assert.deepEqual(r.semSeguinte, { v: false, msg: true, good: 0 }, 'sem lançamento no dia seguinte: a parte fica no dia do turno');
-    assert.equal(r.scrapDia, 0, 'dia seguinte com scrap diário: soma o scrap que veio do turno');
+    for (const { conciliacao, scrap, resumo } of r.scrapDia) {
+      assert.equal(conciliacao, 0, 'dia seguinte com scrap diário inclui o que veio do turno');
+      assert.equal(scrap, resumo, 'abas Scrap e Resumo incluem o herdado inclusive com lançamento diário próprio ausente');
+    }
+    assert.equal(r.scrapDia[0].scrap - r.scrapDia[1].scrap, 500);
+    assert.ok(r.scrapDia[1].herdado > 0 && r.scrapDia[1].scrap > 0);
     assert.ok(r.msg0 && r.msg1, 'avisos nos dois dias'); assert.deepEqual(r.antigo, { v: false, m: false }, 'antes da data da regra: nada muda');
     console.log(`ok ${r.turno} de ${r.d0}: ${r.vira} produzidos depois de 00:00 saem do total de ${r.d0} e entram em ${r.d1}; scrap na mesma proporção (${r.scrapK}); nada se perde nem duplica`);
 

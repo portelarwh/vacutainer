@@ -18,6 +18,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     // 1. Recolher tudo / seção a seção
     for (const [hash, todos] of [['#/gel', '[data-colall="0"]'], ['#/paradas', '[data-vk-todos="0"]'], ['#/inicio?tab=situacao', '[data-vk-todos="0"]'], ['#/linha', '[data-vk-todos="0"]'], ['#/perdas', '[data-vk-todos="0"]'], ['#/oee?tab=overview', '[data-vk-todos="0"]']]) {
       const { p, f } = await abre(hash);
+      await f.locator(todos).waitFor({ state: 'visible', timeout: 30000 });
+      await f.waitForFunction(() => document.querySelectorAll('.vk-sec-tg').length >= 3);
       const r = await f.evaluate(async sel => { const S = '.vk-sec,.vgl-sec', vis = () => [...document.querySelectorAll(S)].filter(x => x.offsetParent).map(s => { let n = 0; for (let x = s.nextElementSibling; x && !x.matches(S); x = x.nextElementSibling) if (x.offsetParent && !x.classList.contains('vk-todos')) n++; return n; });
         const antes = vis(), tg = document.querySelectorAll('.vk-sec-tg').length; document.querySelector(sel).click(); await new Promise(r => setTimeout(r, 300)); const depois = vis();
         document.querySelector(sel.replace('"0"', '"1"')).click(); await new Promise(r => setTimeout(r, 300)); const volta = vis();
