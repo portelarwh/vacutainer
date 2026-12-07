@@ -37,6 +37,7 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
     assert.ok(cfg.turnos.length >= 3 && cfg.cats.length >= 1 && cfg.maqs.length >= 5 && cfg.motivos.length >= 3 && cfg.pessoas.length >= 1, 'cadastro embutido');
     assert.ok(Object.values(cfg.maqsCod).every(Boolean) && Object.values(cfg.motivosCod).every(Boolean) && cfg.pessoas.every(p => p.id && p.n && !p.email), 'códigos ao lado dos nomes; pessoas só com ID, nome e turno');
     assert.ok(cfg.fonte && cfg.fonte.cadRev != null, 'revisão do cadastro no app');
+    assert.ok(cfg.motivos.every(x => typeof cfg.motivosCat[x] === 'string') && new Set(Object.values(cfg.motivosCat)).size > 1, 'categoria de cada tipo de parada');
     console.log(`ok Administração gera MeuTurno.html: ${cfg.turnos.length} turnos, ${cfg.cats.length} catálogos (meta ${cfg.cats.map(c => c.c + ' ' + c.meta).join(', ')} mil/h), ${cfg.maqs.length} equipamentos, ${cfg.motivos.length} tipos de parada, ${cfg.pessoas.length} pessoas · cadastro rev ${cfg.fonte.cadRev}`);
 
     // 2. o app no celular
@@ -48,7 +49,15 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
     const pes = cfg.pessoas[0], mot = cfg.motivos[0], maq = cfg.maqs[1];
     await m.selectOption('#op', pes.id); await m.selectOption('#cat', cfg.cats[0].c); await m.fill('#lote', '6275199');
     for (const [i, v] of [[0, '50'], [1, '52'], [3, '49']]) { await m.fill(`[data-real="${i}"]`, v); await m.locator(`[data-real="${i}"]`).dispatchEvent('change'); }
-    await m.click('[data-addp="1"]'); await m.fill('#pmin', '12'); await m.click(`[data-mot="${mot}"]`); await m.selectOption('#pmaq', maq); await m.fill('#pobs', 'sensor (TESTE)'); await m.click('#pok');
+    await m.click('[data-addp="1"]'); await m.fill('#pmin', '12');
+    /* 3.2.39 · parada em duas etapas: primeiro a categoria do cadastro, depois só os tipos dela */
+    const grupos = [...new Set(cfg.motivos.map(x => cfg.motivosCat[x] || 'Outras'))];
+    assert.deepEqual(await m.locator('[data-pcat]').evaluateAll(L => L.map(b => b.dataset.pcat)), grupos, 'botões de categoria');
+    assert.equal(await m.locator('[data-mot]').count(), 0, 'os tipos só aparecem depois da categoria');
+    await m.click(`[data-pcat="${cfg.motivosCat[mot] || 'Outras'}"]`);
+    assert.deepEqual(await m.locator('[data-mot]').evaluateAll(L => L.map(b => b.dataset.mot)), cfg.motivos.filter(x => (cfg.motivosCat[x] || 'Outras') === (cfg.motivosCat[mot] || 'Outras')), 'só os tipos da categoria');
+    await m.click('[data-pvolta]'); await m.waitForSelector('[data-pcat]'); await m.click(`[data-pcat="${cfg.motivosCat[mot] || 'Outras'}"]`);
+    await m.click(`[data-mot="${mot}"]`); await m.selectOption('#pmaq', maq); await m.fill('#pobs', 'sensor (TESTE)'); await m.click('#pok');
     await m.fill('#scT', '420'); await m.locator('#scT').dispatchEvent('change'); await m.fill('#obs', 'Turno de teste do QR'); await m.locator('#obs').dispatchEvent('input');
     const T = await m.evaluate(() => { const T = atual(); T.fechado = true; T.fechadoEm = new Date().toISOString(); salvarT(); return { id: T.id, opId: T.operadorId, par: T.slots[1].par[0] }; });
     assert.equal(T.opId, pes.id, 'operador da lista guarda o ID'); assert.ok(T.par.motc === cfg.motivosCod[mot] && T.par.maqc === cfg.maqsCod[maq], 'parada com código do tipo e da máquina');

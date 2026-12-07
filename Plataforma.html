@@ -5620,6 +5620,11 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.39',d:'2026-12-07',itens:[
+  ['melhoria','Celular (Operação 1.1): hora a hora em lista compacta. Digite e aperte Próx. (Enter): grava e vai para a próxima hora vazia, sem fechar o teclado. A parada fica para depois, no ⏱ da hora.'],
+  ['melhoria','Celular: a parada é escolhida em duas etapas, primeiro a categoria do cadastro (Setup, Quebra, Parada operacional…) e depois os tipos dela.'],
+  ['correção','Celular: a meta de OEE de cada catálogo segue a mesma ordem da Produção (catálogo, família, ponto de OEE, linha). Meta de outra máquina ou de outra linha não vale mais.'],
+  ['melhoria','Mensagem do WhatsApp do celular: tabelas com até 25 colunas, colunas separadas por " | ", OK/!! no lugar das bolinhas dentro das tabelas e linha vazia antes e depois de cada tabela. Para de desalinhar e de quebrar linha.']]},
  {v:'3.2.38',d:'2026-12-07',itens:[
   ['novo','Limpeza e organização › Plano do dia: um checklist por pessoa. Com 3 pessoas no turno saem 3 listas equilibradas; com 4, divide entre as 4. Cada lista tem quem faz (do cadastro), o tempo e a folha A4 própria.'],
   ['novo','Plano do dia organizado por categoria, equipamento ou grupo de equipamentos (área), na tela, na folha A4 e no CSV.'],
@@ -6555,31 +6560,37 @@ function viewCad(m){const D=Cad.D,sec=Cad.ui.sec||'inicio';
 const MT_APP={
  hoje(){return todayISO()},
  vig(L,d){const V=(L||[]).filter(v=>v&amp;&amp;(v.de||'')<=d&amp;&amp;(!v.ate||v.ate>=d)).sort((a,b)=>(b.de||'').localeCompare(a.de||''));return V[0]||null},
- /* meta por hora do catálogo, em mil tubos: PPH × OEE meta (a meta mais específica: catálogo, família, linha); sem meta de OEE, o PPH */
- metaCat(D,c,d){const v=this.vig(c.vigencias,d)||{},pph=+v.pphNominal||0;if(!pph)return{meta:0,oee:null};
-  const M=(D.metasOee||[]).filter(m=>m&amp;&amp;m.ativo!==false),pega=f=>M.filter(f).map(m=>({m,v:this.vig(m.vigencias,d)})).find(x=>x.v&amp;&amp;+x.v.oeeMetaPct>0);
-  const hit=pega(m=>String(m.catalogo||'')===String(c.codigo))||pega(m=>!m.catalogo&amp;&amp;m.familia&amp;&amp;String(m.familia)===String(c.familia))||pega(m=>!m.catalogo&amp;&amp;!m.familia);
+ /* meta por hora do catálogo, em mil tubos: PPH × OEE meta; sem meta de OEE, o PPH. 3.2.39 · a mesma escolha da Produção (resolveTarget,
+    pedido do responsável 07/12/2026): só metas da linha do app (ou sem linha) e a mais específica nesta ordem: catálogo + ponto de OEE,
+    catálogo, família + ponto de OEE, família, ponto de OEE, linha. Meta de outra máquina não vale para o catálogo nem para a linha. */
+ metaCat(D,c,d,L,pt){const v=this.vig(c.vigencias,d)||{},pph=+v.pphNominal||0;if(!pph)return{meta:0,oee:null};
+  const S=x=>x==null?'':String(x),cc=S(c.codigo),fa=S(c.familia),P=S(pt);
+  const M=(D.metasOee||[]).filter(m=>m&amp;&amp;m.ativo!==false&amp;&amp;(!m.linha||!L||S(m.linha)===S(L))),pega=f=>M.filter(f).map(m=>({m,v:this.vig(m.vigencias,d)})).find(x=>x.v&amp;&amp;+x.v.oeeMetaPct>0);
+  const hit=(P&amp;&amp;pega(m=>S(m.catalogo)===cc&amp;&amp;S(m.equipamento)===P))||pega(m=>S(m.catalogo)===cc&amp;&amp;!m.equipamento)
+   ||(fa&amp;&amp;P&amp;&amp;pega(m=>!m.catalogo&amp;&amp;S(m.familia)===fa&amp;&amp;S(m.equipamento)===P))||(fa&amp;&amp;pega(m=>!m.catalogo&amp;&amp;S(m.familia)===fa&amp;&amp;!m.equipamento))
+   ||(P&amp;&amp;pega(m=>!m.catalogo&amp;&amp;!m.familia&amp;&amp;S(m.equipamento)===P))||pega(m=>!m.catalogo&amp;&amp;!m.familia&amp;&amp;!m.equipamento);
   const base=hit&amp;&amp;+hit.v.pph>0?+hit.v.pph:pph,oee=hit?+hit.v.oeeMetaPct/100:null;return{meta:Math.round(base*(oee==null?1:oee)/100)/10,oee,pph:base}},
  gelCat(D,c,d){const g=c.gel&amp;&amp;this.vig(c.gel.vig,d);if(g&amp;&amp;+g.gTubo>0)return+g.gTubo;
   const gel=new Set((D.materiais||[]).filter(m=>m&amp;&amp;m.tipo==='gel').map(m=>String(m.codigo))),b=(D.bom||[]).find(x=>x&amp;&amp;String(x.catalogo)===String(c.codigo)),v=b&amp;&amp;this.vig(b.vigencias,d);
   if(!v)return 0;const it=(v.itens||[]).concat(v.estrutura||[]).find(i=>gel.has(String(i.material)));return it?+it.qtdPorMilheiro||0:0},   /* kg por mil tubos = g por tubo */
  cfg(D){const d=this.hoje(),at=x=>x&amp;&amp;x.ativo!==false,av=[];
   const linha=(D.linhas||[]).find(at)||{};
+  const EQ=(D.equipamentos||[]).filter(e=>e&amp;&amp;e.papel==='oee'&amp;&amp;(!linha.codigo||String(e.linha||'')===String(linha.codigo))),pto=(EQ.find(at)||EQ[0]||{}).codigo||null;   /* ponto de OEE da linha, como pontoOee da Produção */
   const turnos=(D.turnos||[]).filter(at).map(t=>{const v=this.vig(t.vigencias,d);return v&amp;&amp;v.inicio&amp;&amp;v.fim?{c:String(t.codigo),n:t.nome||String(t.codigo),i:v.inicio,f:v.fim,p:(v.pausas||[]).filter(x=>x&amp;&amp;x.desconta!==false).map(x=>({i:x.inicio||'',f:x.fim||'',min:x.inicio&amp;&amp;x.fim?null:(+x.duracaoMin||null),dias:(x.dias||[]).slice()}))}:null}).filter(Boolean).sort((a,b)=>a.c.localeCompare(b.c));
-  const cats=(D.catalogos||[]).filter(c=>at(c)&amp;&amp;c.tipoItem!=='preparacao').map(c=>{const m=this.metaCat(D,c,d);if(m.oee==null)av.push(c.codigo);return{c:String(c.codigo),n:c.nome||String(c.codigo),meta:m.meta,gel:this.gelCat(D,c,d),pph:m.pph||null,oeeMeta:m.oee}}).filter(c=>c.meta>0);   /* 1.9.111 · OEE no celular: PPH nominal (tubos/h) e meta de OEE */
+  const cats=(D.catalogos||[]).filter(c=>at(c)&amp;&amp;c.tipoItem!=='preparacao').map(c=>{const m=this.metaCat(D,c,d,linha.codigo,pto);if(m.oee==null)av.push(c.codigo);return{c:String(c.codigo),n:c.nome||String(c.codigo),meta:m.meta,gel:this.gelCat(D,c,d),pph:m.pph||null,oeeMeta:m.oee}}).filter(c=>c.meta>0);   /* 1.9.111 · OEE no celular: PPH nominal (tubos/h) e meta de OEE */
   const uniq=(L,k,n)=>{const vist={};return L.map(x=>{let nm=String(x[n]||x[k]);if(vist[nm])nm+=' ('+x[k]+')';vist[nm]=1;return{c:String(x[k]),n:nm}})};
   const maqs=uniq((D.equipamentos||[]).filter(at).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo))),'codigo','nome');
-  const mots=uniq((D.paradas||[]).filter(at),'codigo','nome');
+  const parAt=(D.paradas||[]).filter(at),mots=uniq(parAt,'codigo','nome');
   const U=(D.usuarios||[]).filter(at),prod=U.filter(u=>/produ/i.test(u.area||'')||/OPER|LIDER/i.test(u.perfil||''));
   const pessoas=(prod.length?prod:U).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
-  return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:45,turnos,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),
+  return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:45,turnos,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,String(parAt[i].categoria||'').trim()])),
    pessoas,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
  /* 1.9.111 · OEE do turno e do dia na mensagem (28/11/2026); o mesmo modelo padrão do app (WA_PADRAO de celular/meu-turno) */
  WA_PADRAO:"📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo} *Plano: {aderencia}* ({producao} de {plano} {unidade})\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}",
- WA_EXEMPLO:{"titulo": "LINHA VACUTAINER | 2º TURNO", "linha": "Linha Vacutainer", "turno": "2º Turno", "data": "28/11/2026", "operador": "Pessoa Fictícia", "catalogo": "360060 (13x100 · 5 ml SST)", "catalogo_codigo": "360060", "produto": "13x100 · 5 ml SST", "lote": "6264985", "op": "19457510", "producao": "432", "plano": "476", "unidade": "mil", "aderencia": "91%", "semaforo": "🔴", "oee_turno": "70,6%", "oee_meta": "77,5%", "semaforo_oee": "🔴", "capacidade": "612", "tempo": "8h30", "paradas_min": "25", "paradas_motivos": "Setup 25'", "scrap": "274 tubos (0,06%)", "gel": "real — · teórico 360,3 kg", "bloco_dia": "📅 *DIA 28/11 ATÉ O 2º TURNO* (2 de 3 turnos)\n```\nTURNO    BOA   CAP    OEE\nT1 ✎     493   686  71,9%\nT2       432   612  70,6%\n────────────────────────\nDIA      925 1.298  71,3%\n```\n🔴 *OEE do dia: 71,3%* (meta 77,5%)\n✎ informado pelo quadro", "hora_a_hora": "```\nHORA   REAL  META  ST\n14h30    50    56  🔴\n15h      56    56  🟢\n────────────────────────\nTOTAL   432   476  🔴\n```", "nota_unidade": "Valores em milhares de tubos.", "bloco_paradas": "⏱️ *PARADAS (min)*\n```\nSetup                 25\n────────────────────────\nTOTAL                 25\n```", "bloco_scrap": "", "bloco_gel": "", "bloco_obs": "📝 *OBSERVAÇÕES*\nTurno de demonstração", "obs": "Turno de demonstração"},
+ WA_EXEMPLO:{"titulo": "LINHA VACUTAINER | 2º TURNO", "linha": "Linha Vacutainer", "turno": "2º Turno", "data": "28/11/2026", "operador": "Pessoa Fictícia", "catalogo": "360060 (13x100 · 5 ml SST)", "catalogo_codigo": "360060", "produto": "13x100 · 5 ml SST", "lote": "6264985", "op": "19457510", "producao": "432", "plano": "476", "unidade": "mil", "aderencia": "91%", "semaforo": "🔴", "oee_turno": "70,6%", "oee_meta": "77,5%", "semaforo_oee": "🔴", "capacidade": "612", "tempo": "8h30", "paradas_min": "25", "paradas_motivos": "Setup 25'", "scrap": "274 tubos (0,06%)", "gel": "real — · teórico 360,3 kg", "bloco_dia": "📅 *DIA 28/11 ATÉ O 2º TURNO* (2 de 3 turnos)\n\n```\nTUR | BOA |   CAP |   OEE\nT1* | 493 |   686 | 71,9%\nT2  | 432 |   612 | 70,6%\n-------------------------\nDIA | 925 | 1.298 | 71,3%\n```\n\n🔴 *OEE do dia: 71,3%* (meta 77,5%)\n(*) informado pelo quadro", "hora_a_hora": "\n\n```\nHORA  | REAL | META | ST\n14h30 |   50 |   56 | !!\n15h   |   56 |   56 | OK\n------------------------\nTOTAL |  432 |  476 | !!\n```\n\n", "nota_unidade": "Valores em milhares de tubos.", "bloco_paradas": "⏱️ *PARADAS (min)*\n\n```\nMOTIVO | MIN\nSetup  |  25\n------------\nTOTAL  |  25\n```\n\n", "bloco_scrap": "", "bloco_gel": "", "bloco_obs": "📝 *OBSERVAÇÕES*\nTurno de demonstração", "obs": "Turno de demonstração"},
  waPreencher(m,V){return String(m).replace(/\{([a-z_]+)\}/g,(x,k)=>Object.prototype.hasOwnProperty.call(V,k)?V[k]:x)},
  /* 1.9.72 · MAN-01: app Manutenção (técnico): equipamentos, modos de falha e pessoas da manutenção (só ID, nome e turno) */
  cfgMan(D){const at=x=>x&amp;&amp;x.ativo!==false,linha=(D.linhas||[]).find(at)||{};
@@ -51040,10 +51051,21 @@ label.f{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
 .slot{border:1px solid var(--ln);border-radius:13px;padding:10px 12px;display:grid;gap:8px;background:var(--sf2)}
 .slot.agora{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 35%,transparent)}
 .slot .h{display:flex;align-items:center;gap:8px}.slot .h b{font-size:16px}.slot .h .pl{margin-left:auto;font-size:13px;color:var(--mut)}
+.hdica{font-size:12.5px;background:color-mix(in srgb,var(--ac) 13%,transparent);border:1px solid color-mix(in srgb,var(--ac) 38%,transparent);border-radius:10px;padding:7px 10px;margin-bottom:4px}
+.hh,.slot.hl{display:grid;grid-template-columns:54px 38px minmax(0,1fr) 72px 42px;gap:7px;align-items:center}
+.hh{font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.04em;padding:0 7px}.hh span:nth-child(2),.hh span:nth-child(4){text-align:right}.hh span:nth-child(3){text-align:center}
+.slot.hl{padding:6px 7px;border-radius:11px}.slot.hl .lh{display:grid;line-height:1.1}.slot.hl .lh b{font-size:15px}.slot.hl .ag{font-size:10.5px;color:var(--ac);font-weight:750}
+.slot.hl .pl{font-size:14px;color:var(--mut);text-align:right}.slot.hl .in{min-height:42px;padding:4px 6px;font-size:20px;font-weight:750;text-align:center}
+.slot.hl .in::placeholder{color:var(--mut);font-weight:500;font-size:15px}.slot.hl .acc{font-size:13px;text-align:right;line-height:1.2}.slot.hl .acc b{font-size:14px}
+.pb{height:38px;border-radius:9px;border:1px dashed var(--ln);background:none;color:var(--mut);font-size:15px}.pb.t{border-style:solid;border-color:var(--warn);color:var(--warn);font-weight:800;font-size:12.5px}
+.slot.hl .pars{grid-column:1/-1}
 .slot .r{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
 .slot .in{font-size:22px;font-weight:750;text-align:center;min-height:52px}
 .acc{font-size:12.5px;color:var(--mut);text-align:right;line-height:1.3}.acc b{font-size:15px}
 .pars{display:grid;gap:6px}.par{display:flex;gap:8px;align-items:center;font-size:14px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:6px 8px}.par .m{font-weight:800;color:var(--warn);min-width:44px}.par .x{margin-left:auto;border:0;background:none;color:var(--mut);font-size:18px}
+.pcats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pcat{min-height:64px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);text-align:left;padding:10px 12px;display:grid;gap:2px}
+.pcat b{font-size:16px}.pcat span{font-size:12.5px;color:var(--mut)}.pcat.on{border-color:var(--ac2);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 35%,transparent)}
+.pvolta{border:0;background:none;padding:2px 0 8px;font-weight:750;font-size:15px;color:var(--ac);text-align:left}
 .addp{border:1px dashed var(--ln);background:none;border-radius:10px;min-height:40px;color:var(--mut);font-weight:650}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sf);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
 .bar .k{flex:1;display:grid;font-size:12.5px;color:var(--mut)}.bar .k b{font-size:18px;color:var(--ink)}
@@ -53394,7 +53416,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
-const VERSAO='1.0';
+const VERSAO='1.1';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -53512,13 +53534,15 @@ function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div cla
   <label class="f">Catálogo<select class="in" id="cat">${CFG.cats.map(x=>`<option value="${esc(x.c)}"${x.c===T.cat?' selected':''}>${esc(x.c+' · '+x.n)}</option>`).join('')}</select></label>
   <div class="g2"><label class="f">Lote<input class="in" id="lote" inputmode="numeric" value="${esc(T.lote)}" placeholder="Ex.: 6275187"${ordensDia(T.data).length?' list="lotesDia"':''}></label>${ordensDia(T.data).length?`<datalist id="lotesDia">${ordensDia(T.data).map(o=>`<option value="${esc(o.lote)}">OP ${esc(o.ordem)} · catálogo ${esc(o.catalogo)}</option>`).join('')}</datalist>`:''}<label class="f">Ordem (OP)<input class="in" id="opn" inputmode="numeric" value="${esc(T.op)}" placeholder="opcional"></label></div>
   <div class="small muted">Meta ${nf(c.meta)} ${CFG.unidade}/h${c.gel?` · gel ${nf(c.gel,3)} g/tubo`:''}</div></div></div>
- <div class="card"><h2>Hora a hora <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${CFG.unidade} tubos</span></h2><div style="display:grid;gap:10px">
+ <div class="card"><h2>Hora a hora <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${CFG.unidade} tubos</span></h2><div style="display:grid;gap:6px">
+  <div class="hdica">Digite e aperte <b>Próx.</b> (Enter): vai para a próxima hora. Paradas depois, no ⏱.</div>
+  <div class="hh"><span>HORA</span><span>PLANO</span><span>PRODUZIDO</span><span>ACUM.</span><span></span></div>
   ${T.slots.map((s,i)=>{const p=planoSlot(T,s);acP+=p;if(s.real!=null)acR+=+s.real;const pm=s.par.reduce((a,x)=>a+(+x.min||0),0);
-   return`<div class="slot${i===ag?' agora':''}" data-i="${i}"><div class="h"><b class="tn">${s.de}–${s.ate}</b>${i===ag?'<span class="pill" style="color:var(--ac)">agora</span>':''}<span class="pl tn">plano ${nf(p)}</span></div>
-   <div class="r"><input class="in tn" data-real="${i}" inputmode="numeric" pattern="[0-9]*" placeholder="produzido" value="${s.real??''}" aria-label="Produzido ${s.de} a ${s.ate}">
-    <div class="acc tn">acumulado<br><b class="${s.real==null?'muted':corAder(acR/acP)}">${s.real==null?'—':nf(acR)}</b> / ${nf(acP)}</div></div>
-   ${s.par.length?`<div class="pars">${s.par.map((x,k)=>`<div class="par"><span class="m tn">${x.min}'</span><span>${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:''}
-   <button class="addp" data-addp="${i}">+ parada${pm?` (${pm} min)`:''}</button></div>`}).join('')}
+   return`<div class="slot hl${i===ag?' agora':''}" data-i="${i}"><div class="lh"><b class="tn">${s.de}</b>${i===ag?'<span class="ag">agora</span>':''}</div><span class="pl tn">${nf(p)}</span>
+   <input class="in tn" data-real="${i}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${i===T.slots.length-1?'done':'next'}" placeholder="—" value="${s.real??''}" aria-label="Produzido ${s.de} a ${s.ate}">
+   <span class="acc tn"><b class="${s.real==null?'muted':corAder(acR/acP)}">${s.real==null?'—':nf(acR)}</b>/${nf(acP)}</span>
+   <button class="pb${pm?' t':''}" data-addp="${i}" aria-label="Parada ${s.de} a ${s.ate}${pm?` (${pm} min)`:''}">${pm?pm+"'":'⏱'}</button>
+   ${s.par.length?`<div class="pars">${s.par.map((x,k)=>`<div class="par"><span class="m tn">${x.min}'</span><span>${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:''}</div>`}).join('')}
  </div></div>
  ${turnosAntes(T).length?cartaoDia(T):''}
  <div class="card"><h2>Scrap de tubos</h2><div style="display:grid;gap:10px"><div class="seg"><button data-sm="total" class="${T.scrapModo==='total'?'on':''}">Total</button><button data-sm="maq" class="${T.scrapModo==='maq'?'on':''}">Por máquina</button></div>
@@ -53550,7 +53574,15 @@ function ligTurno(){const T=atual();comum();if(!T)return;const sv=()=>{salvarT()
  const fixa=(k,o)=>{const a={...(T.ant[k]||{}),...o},c0=a.cat||T.cat;a.cat=c0;a.snap=a.snap&amp;&amp;a.snap.c===c0?a.snap:fotoCat(cat(c0));a.t=a.t||turnoSnap(turnoDe(k));T.ant[k]=a};
  $$('[data-ant]').forEach(i=>i.onchange=()=>{const k=i.dataset.ant,v=i.value.trim().replace(',','.');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Math.max(0,+v)});rr()});
  $$('[data-antcat]').forEach(s=>s.onchange=()=>{const k=s.dataset.antcat;T.ant=T.ant||{};fixa(k,{cat:s.value,snap:null});rr()});
- $$('[data-real]').forEach(i=>{i.onchange=()=>{const v=i.value.trim();T.slots[+i.dataset.real].real=v===''?null:Math.max(0,+v.replace(',','.'));rr()}});
+ /* 1.1 · Opção A (escolha do responsável, 07/12/2026): Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado;
+    tocar em outra hora também grava e mantém o foco nela. A parada fica para depois, no ⏱ da linha. */
+ const grava=i=>{const v=i.value.trim(),n=v===''?null:Math.max(0,+v.replace(',','.')),s=T.slots[+i.dataset.real];if(!s||Number.isNaN(n)||s.real===n)return false;s.real=n;return true};
+ const foca=k=>{const n=$(`[data-real="${k}"]`);if(!n)return;n.focus({preventScroll:true});try{n.select()}catch(e){}n.scrollIntoView({block:'center'})};
+ const prox=k=>{const a=T.slots.findIndex((s,j)=>j>k&amp;&amp;s.real==null);return a};
+ $$('[data-real]').forEach(i=>{
+  i.onchange=()=>{if(!i.isConnected||!grava(i))return;setTimeout(()=>{const a=document.activeElement,k=a&amp;&amp;a.dataset?a.dataset.real:null;rr();if(k!=null)foca(k)},0)};
+  i.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const k=+i.dataset.real,mud=grava(i),nx=prox(k);if(mud)rr();
+   if(nx>=0)foca(nx);else{const a=document.activeElement;if(a&amp;&amp;a.blur)a.blur();toast(T.slots.some(s=>s.real==null)?'Fim da lista. Ainda há hora sem produção acima.':'Horas lançadas. Paradas no ⏱ de cada hora.')}}});
  $$('[data-addp]').forEach(b=>b.onclick=()=>parada(T,+b.dataset.addp,rr));
  $$('[data-delp]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.delp.split(':').map(Number);T.slots[i].par.splice(k,1);rr()});
  $$('[data-sm]').forEach(b=>b.onclick=()=>{T.scrapModo=b.dataset.sm;rr()});
@@ -53562,15 +53594,29 @@ function ligTurno(){const T=atual();comum();if(!T)return;const sv=()=>{salvarT()
  $('#fechar').onclick=()=>fecharTurno(T);
  const ag=$('.slot.agora');if(ag&amp;&amp;!sessionStorage.mtRolou){sessionStorage.mtRolou=1;setTimeout(()=>ag.scrollIntoView({block:'center'}),60)}}
 function folha(html,lig){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()};lig(m,()=>m.remove());return m}
+/* 1.1 · parada em duas etapas (pedido do responsável, 07/12/2026): primeiro a categoria do tipo de parada (CFG.motivosCat, a categoria do
+   cadastro: Setup, Quebra, Parada operacional…), depois só os tipos dela. Tipo sem categoria vai em "Outras". Sem categoria no cadastro
+   (ou uma só), a lista de sempre. A parada guarda o mesmo tipo e código de antes. */
+const catMot=n=>String((CFG.motivosCat||{})[n]||'').trim()||'Outras';
+function gruposMot(){const G=new Map();for(const x of CFG.motivos){const c=catMot(x);if(!G.has(c))G.set(c,[]);G.get(c).push(x)}
+ if(G.has('Outras')){const o=G.get('Outras');G.delete('Outras');G.set('Outras',o)}return G}
 function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.de}–${s.ate}</h3>
  <div class="f small muted" style="font-weight:600">Minutos parados</div><div class="chips">${[5,10,15,20,30,40,60].map(v=>`<button class="chip" data-mn="${v}">${v}'</button>`).join('')}</div>
  <input class="in tn" id="pmin" inputmode="numeric" placeholder="ou digite os minutos">
- <label class="f">Motivo<div class="chips" id="pmot">${CFG.motivos.map(m=>`<button class="chip" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div></label>
+ <div class="f"><span class="small muted" style="font-weight:600">Motivo</span><div id="pmot"></div></div>
  <label class="f">Máquina<select class="in" id="pmaq"><option value="">— linha toda / não sei —</option>${CFG.maqs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>
  <label class="f">O que aconteceu (curto)<input class="in" id="pobs" maxlength="80" placeholder="Ex.: sensor do cap 02"></label>
  <button class="btn pri blk" id="pok">Adicionar parada</button>`,(m,fim)=>{let mot='';
   $$('[data-mn]',m).forEach(b=>b.onclick=()=>{$$('[data-mn]',m).forEach(x=>x.classList.toggle('on',x===b));$('#pmin',m).value=b.dataset.mn});
-  $$('[data-mot]',m).forEach(b=>b.onclick=()=>{mot=b.dataset.mot;$$('[data-mot]',m).forEach(x=>x.classList.toggle('on',x===b))});
+  const G=gruposMot(),dois=G.size>1;let grp=null;
+  const pinta=()=>{const w=$('#pmot',m);
+   if(dois&amp;&amp;!grp){w.innerHTML=`<div class="pcats">${[...G].map(([c,L])=>`<button class="pcat${L.includes(mot)?' on':''}" data-pcat="${esc(c)}"><b>${esc(c)}</b><span>${L.length} tipo${L.length>1?'s':''}</span></button>`).join('')}</div>`;
+    $$('[data-pcat]',w).forEach(b=>b.onclick=()=>{grp=b.dataset.pcat;pinta()});return}
+   const L=dois?G.get(grp):CFG.motivos;
+   w.innerHTML=(dois?`<button class="pvolta" data-pvolta>‹ ${esc(grp)} <span class="muted">· trocar categoria</span></button>`:'')+`<div class="chips">${L.map(x=>`<button class="chip${x===mot?' on':''}" data-mot="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+   const v=$('[data-pvolta]',w);if(v)v.onclick=()=>{grp=null;pinta()};
+   $$('[data-mot]',w).forEach(b=>b.onclick=()=>{mot=b.dataset.mot;$$('[data-mot]',w).forEach(x=>x.classList.toggle('on',x===b))})};
+  pinta();
   $('#pok',m).onclick=()=>{const v=+$('#pmin',m).value;if(!(v>0))return toast('Informe os minutos');if(v>s.min)return toast(`O intervalo tem ${s.min} min`);if(!mot)return toast('Escolha o motivo');
    const mq=$('#pmaq',m).value;s.par.push({min:v,mot,motc:codMot(mot),maq:mq,maqc:codMaq(mq),obs:$('#pobs',m).value.trim()});fim();rr()}})}
 function fecharTurno(T){const r=resumo(T),vaz=T.slots.filter(s=>s.real==null);const av=[];
@@ -53589,38 +53635,46 @@ const WA_MARCAS=['linha','turno','data','operador','catalogo','lote','op','produ
    (fonte monoespaçada no WhatsApp) e são alinhadas com espaços (padStart/padEnd, nunca tabulação), com até 26 caracteres por linha para caber
    em qualquer aparelho; hora como 06h (06:00 vira link em alguns aparelhos); 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, "—"
    (ausência não é zero). Os blocos opcionais (paradas, scrap por estação, gel, observações) só aparecem quando há o que mostrar. */
-const WA_LARG=24;
+/* 1.1 · WhatsApp no padrão do responsável (07/12/2026), para não desalinhar nem quebrar linha no celular: cada tabela entre três crases
+   com uma linha vazia antes e depois (waTab); no máximo 25 colunas por linha (legenda de imagem quebra acima disso); colunas separadas por
+   " | " (números lado a lado só com espaço viram link de telefone no Android); dentro das crases só caracteres de largura fixa: OK na meta,
+   !! abaixo, - sem dado e hífen ASCII na divisória (emoji e "─" mudam a largura); texto à esquerda e números à direita (waGrade). Fora das
+   tabelas, as bolinhas e o "—" continuam. Os números e as regras de cálculo não mudam. */
+const WA_LARG=25;
 const WA_PADRAO='📊 *{titulo}*\n📅 {data}\n\n*IDENTIFICAÇÃO*\nOperador: {operador}\nCatálogo: {catalogo_codigo}\nProduto: {produto}\nLote: {lote}\nOP: {op}\n\n📈 *DESEMPENHO DO TURNO*\n{semaforo} *Plano: {aderencia}* ({producao} de {plano} {unidade})\n{semaforo_oee} *OEE do turno: {oee_turno}* (meta {oee_meta})\nCapacidade: {capacidade} {unidade} em {tempo}\nParadas: {paradas_min} min\nScrap: {scrap}\n\n{bloco_dia}\n\n{bloco_paradas}\n\n{bloco_scrap}\n\n{bloco_gel}\n\n🕒 *PRODUÇÃO HORA A HORA*\n{hora_a_hora}\n{nota_unidade}\n\n{bloco_obs}';
 const waHora=de=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(de||''));return m?m[1].padStart(2,'0')+'h'+(m[2]==='00'?'':m[2]):String(de||'')};
-const waTab=L=>'```\n'+L.join('\n')+'\n```';
-const waSep=()=>'─'.repeat(WA_LARG);
-function waCol(a,b){a=String(a);b=String(b);const lim=WA_LARG-b.length-1;if(a.length>lim)a=a.slice(0,Math.max(1,lim-1))+'.';return a.padEnd(WA_LARG-b.length)+b}
-const waSt=(re,pl)=>re==null||pl==null?'—':re>=pl?'🟢':'🔴';
-const pcW=v=>v==null?'—':nf(v*100,1)+'%';
-/* 1.0 · bloco do dia: turnos anteriores (✎ informados do quadro) e o atual; DIA = Σ boa ÷ Σ capacidade; falta um turno, o dia fica "—" */
-function blocoDia(T){const D=diaDe(T),n=CFG.turnos.length,pos=CFG.turnos.findIndex(x=>x.c===T.turno)+1;
- const lin=(a,b,c,d)=>String(a).padEnd(7)+String(b).padStart(5)+String(c).padStart(6)+String(d).padStart(7);
- const L=[lin('TURNO','BOA','CAP','OEE'),...D.L.map(x=>lin(x.c+(x.ant?' ✎':''),x.boa==null?'—':nf(x.boa),x.cap==null?'—':nf(x.cap),pcW(x.oee))),waSep(),lin('DIA',D.boa==null?'—':nf(D.boa),D.cap==null?'—':nf(D.cap),pcW(D.oee))];
+const waTab=L=>'\n\n```\n'+L.join('\n')+'\n```\n\n';
+/* C = [[título, 'e' (texto, à esquerda) | 'd' (número, à direita)], ...]; R = linhas (null ou '' = sem dado, "-"); '-' sozinho = divisória */
+function waGrade(C,R){const tx=v=>v==null||v===''?'-':String(v),L=R.map(r=>r==='-'?r:r.map(tx)),w=C.map(([t],i)=>Math.max(t.length,...L.filter(r=>r!=='-').map(r=>r[i].length)));
+ const larg=sep=>w.reduce((a,x)=>a+x,0)+sep.length*(w.length-1),sep=[' | ',' |','|'].find(x=>larg(x)<=WA_LARG)||'|';
+ for(let i=0,ex=larg(sep)-WA_LARG;ex>0&amp;&amp;i<C.length;i++)if(C[i][1]==='e'){const n=Math.max(4,w[i]-ex);ex-=w[i]-n;w[i]=n}   /* ainda larga: encurta o texto */
+ const cel=(v,i)=>{if(v.length>w[i])v=v.slice(0,w[i]-1)+'.';return C[i][1]==='d'?v.padStart(w[i]):v.padEnd(w[i])},lin=r=>r.map(cel).join(sep).replace(/ +$/,'');
+ return waTab([lin(C.map(([t])=>t)),...L.map(r=>r==='-'?'-'.repeat(larg(sep)):lin(r))])}
+const waSt=(re,pl)=>re==null||pl==null?'—':re>=pl?'🟢':'🔴';     /* fora das tabelas */
+const waStT=(re,pl)=>re==null||pl==null?'-':re>=pl?'OK':'!!';    /* dentro das tabelas */
+const pcW=v=>v==null?'—':nf(v*100,1)+'%',pcT=v=>v==null?null:nf(v*100,1)+'%';
+/* 1.0 · bloco do dia: turnos anteriores (* informados do quadro) e o atual; DIA = Σ boa ÷ Σ capacidade; falta um turno, o dia fica "—" */
+function blocoDia(T){const D=diaDe(T),n=CFG.turnos.length,pos=CFG.turnos.findIndex(x=>x.c===T.turno)+1,nb=v=>v==null?null:nf(v);
+ const tab=waGrade([['TUR','e'],['BOA','d'],['CAP','d'],['OEE','d']],[...D.L.map(x=>[x.c+(x.ant?'*':''),nb(x.boa),nb(x.cap),pcT(x.oee)]),'-',['DIA',nb(D.boa),nb(D.cap),pcT(D.oee)]]);
  const tit=`📅 *DIA ${br(T.data).slice(0,5)} ATÉ O ${String((turnoDe(T.turno)||{}).n||T.turno).toUpperCase()}* (${pos} de ${n} turnos)`;
  const fim=D.oee==null?`⚪ *OEE do dia: —* (falta ${D.faltam.join(', ')})`:`${waSt(D.oee,D.meta)} *OEE do dia: ${pcW(D.oee)}* (meta ${pcW(D.meta)})`;
- return tit+'\n'+waTab(L)+'\n'+fim+(D.L.some(x=>x.ant)?'\n✎ informado pelo quadro':'')}
+ return tit+tab+fim+(D.L.some(x=>x.ant)?'\n(*) informado pelo quadro':'')}
 function waCampos(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno},c=r.c;
- /* hora a hora: HORA REAL META STATUS; hora sem produção informada mostra "—" */
- const H=['HORA'.padEnd(6)+'REAL'.padStart(5)+'META'.padStart(6)+'  ST'];
- for(const s of T.slots){const p=planoSlot(T,s);H.push(waHora(s.de).padEnd(6)+(s.real==null?'—':nf(s.real)).padStart(5)+nf(p).padStart(6)+'  '+(s.real==null?'—':waSt(+s.real,p)))}
- const algum=r.falta<T.slots.length;   /* nenhuma hora lançada: o total é ausente (—), não zero */
- H.push(waSep(),'TOTAL'.padEnd(6)+(algum?nf(r.re):'—').padStart(5)+nf(r.pl).padStart(6)+'  '+waSt(algum?r.re:null,r.pl));
+ const algum=r.falta<T.slots.length;   /* nenhuma hora lançada: o total é ausente (-), não zero */
+ /* hora a hora: HORA | REAL | META | ST; hora sem produção informada mostra "-" */
+ const H=waGrade([['HORA','e'],['REAL','d'],['META','d'],['ST','e']],[...T.slots.map(s=>{const p=planoSlot(T,s);return[waHora(s.de),s.real==null?null:nf(s.real),nf(p),s.real==null?null:waStT(+s.real,p)]}),'-',
+  ['TOTAL',algum?nf(r.re):null,nf(r.pl),waStT(algum?r.re:null,r.pl)]]);
  const obsP=T.slots.flatMap(s=>s.par.filter(x=>x.obs).map(x=>`• ${waHora(s.de)} ${x.mot}: ${x.obs}`));   /* a observação de cada parada vai abaixo da tabela, fora dela (texto livre não cabe nas colunas) */
- const par=r.mot.length?'⏱️ *PARADAS (min)*\n'+waTab([...r.mot.map(([m,v])=>waCol(m,nf(v))),waSep(),waCol('TOTAL',nf(r.pm))])+(obsP.length?'\n'+obsP.join('\n'):''):'';
+ const par=r.mot.length?'⏱️ *PARADAS (min)*'+waGrade([['MOTIVO','e'],['MIN','d']],[...r.mot.map(([m,v])=>[m,nf(v)]),'-',['TOTAL',nf(r.pm)]])+obsP.join('\n'):'';
  const M=T.scrapModo==='maq'?Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).sort((a,b)=>b[1]-a[1]):[];
- const scr=M.length?'🗑️ *SCRAP POR ESTAÇÃO (tubos)*\n'+waTab([...M.map(([m,v])=>waCol(m,nf(v))),waSep(),waCol('TOTAL',nf(M.reduce((a,[,v])=>a+(+v||0),0)))]):'';
- const gel=c&amp;&amp;c.gel?'🧪 *CONSUMO DE GEL*\n'+waTab([waCol('Real',r.gR==null?'—':nf(r.gR,1)+' kg'),waCol('Teórico',r.gT==null?'—':nf(r.gT,1)+' kg'),...(r.gIdx!=null?[waCol('Real/teórico',nf(r.gIdx*100,1)+'%')]:[]),waCol('Scrap',nf(r.gS)+' g')]):'';
+ const scr=M.length?'🗑️ *SCRAP POR ESTAÇÃO (tubos)*'+waGrade([['ESTAÇÃO','e'],['TUBOS','d']],[...M.map(([m,v])=>[m,nf(v)]),'-',['TOTAL',nf(M.reduce((a,[,v])=>a+(+v||0),0))]]):'';
+ const gel=c&amp;&amp;c.gel?'🧪 *CONSUMO DE GEL*'+waGrade([['GEL','e'],['VALOR','d']],[['Real',r.gR==null?null:nf(r.gR,1)+' kg'],['Teórico',r.gT==null?null:nf(r.gT,1)+' kg'],...(r.gIdx!=null?[['Real/teór.',nf(r.gIdx*100,1)+'%']]:[]),['Scrap',nf(r.gS)+' g']]):'';
  const u=CFG.unidade||'';
  return{linha:CFG.linha||'',turno:t.n||'',titulo:`${CFG.linha||''} | ${t.n||''}`.toUpperCase(),data:br(T.data),operador:T.operador||'—',catalogo:`${T.cat||''}${c&amp;&amp;c.n?' ('+c.n+')':''}`,catalogo_codigo:T.cat||'—',produto:c&amp;&amp;c.n?c.n:'—',lote:T.lote||'—',op:T.op||'—',
   producao:r.falta<T.slots.length?nf(r.re):'—',plano:nf(r.pl),unidade:u,aderencia:r.ader==null||r.falta===T.slots.length?'—':nf(r.ader*100)+'%',semaforo:r.ader==null||r.falta===T.slots.length?'⚪':waSt(r.re,r.pl),
   paradas_min:String(r.pm),paradas_motivos:r.mot.slice(0,3).map(([m,v])=>`${m} ${v}'`).join(', ')||'—',
   scrap:r.scrap==null?'—':nf(r.scrap)+' tubos'+(r.scrapPct!=null?` (${nf(r.scrapPct*100,2)}%)`:''),
-  gel:c&amp;&amp;c.gel?`real ${r.gR==null?'—':nf(r.gR,1)+' kg'} · teórico ${nf(r.gT,1)} kg${r.gIdx!=null?` (${nf(r.gIdx*100,1)}%)`:''}`:'',hora_a_hora:waTab(H),
+  gel:c&amp;&amp;c.gel?`real ${r.gR==null?'—':nf(r.gR,1)+' kg'} · teórico ${nf(r.gT,1)} kg${r.gIdx!=null?` (${nf(r.gIdx*100,1)}%)`:''}`:'',hora_a_hora:H,
   nota_unidade:u==='mil'?'Valores em milhares de tubos.':u?`Valores em ${u}.`:'',
   oee_turno:pcW(r.oee),oee_meta:pcW(r.oeeMeta),semaforo_oee:r.oee==null||r.oeeMeta==null?'⚪':waSt(r.oee,r.oeeMeta),capacidade:r.cap==null?'—':nf(r.cap),tempo:r.tempoMin==null?'—':Math.floor(r.tempoMin/60)+'h'+(r.tempoMin%60?String(r.tempoMin%60).padStart(2,'0'):''),
   bloco_dia:blocoDia(T),bloco_paradas:par,bloco_scrap:scr,bloco_gel:gel,bloco_obs:T.obs?'📝 *OBSERVAÇÕES*\n'+T.obs:'',obs:T.obs||''}}
@@ -53714,8 +53768,11 @@ function vHist(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&a
  <div class="list">${L.length?L.map(itemTurno).join(''):'<div class="card muted">Nenhum turno fechado neste filtro.</div>'}</div>
  <div class="g2"><button class="btn sm" id="exp">Exportar histórico (.json)</button><label class="btn sm">Importar<input type="file" accept="application/json" id="imp" hidden></label></div></main>`}
 function txtPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&amp;x.data<=H.ate&amp;&amp;(!H.tc||x.turno===H.tc)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
- return[`*${CFG.linha} · ${br(H.de)} a ${br(H.ate)}*${H.tc?' · '+turnoDe(H.tc).n:''}`,`${L.length} turno(s)`,`*Produção: ${nf(re)} de ${nf(pl)} ${CFG.unidade}* (${pl?nf(re/pl*100)+'%':'—'})`,`⏱ Paradas: *${nf(pm)} min*`,...Object.entries(mot).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,v])=>`   ${m}: ${v} min`),'','*Por turno*',
-  ...L.sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)).map(T=>{const r=resumo(T);return`${brc(T.data)} ${T.turno}  ${nf(r.re)}/${nf(r.pl)} (${r.ader==null?'—':nf(r.ader*100)+'%'}) ⏱${r.pm}'`})].join('\n')}
+ const M=Object.entries(mot).sort((a,b)=>b[1]-a[1]).slice(0,5);   /* 1.1 · tabelas no padrão do WhatsApp (waGrade); por turno: produção e % do plano, para caber em 25 colunas */
+ return[`*${CFG.linha} · ${br(H.de)} a ${br(H.ate)}*${H.tc?' · '+turnoDe(H.tc).n:''}`,`${L.length} turno(s)`,`*Produção: ${nf(re)} de ${nf(pl)} ${CFG.unidade}* (${pl?nf(re/pl*100)+'%':'—'})`,`⏱ Paradas: *${nf(pm)} min*`,
+  M.length?waGrade([['MOTIVO','e'],['MIN','d']],M.map(([m,v])=>[m,nf(v)])):'','*Por turno*',
+  waGrade([['TURNO','e'],['REAL','d'],['PLANO','d']],L.sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)).map(T=>{const r=resumo(T);return[brc(T.data)+' '+T.turno,nf(r.re),r.ader==null?null:nf(r.ader*100)+'%']}))]
+  .join('\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
 function ligHist(){comum();$$('[data-hm]').forEach(b=>b.onclick=()=>{H.modo=b.dataset.hm;render()});$$('[data-htc]').forEach(b=>b.onclick=()=>{H.tc=b.dataset.htc;render()});
  $$('[data-per]').forEach(b=>b.onclick=()=>{const h=hojeISO();H.ate=h;H.de=b.dataset.per==='m'?h.slice(0,8)+'01':addDias(h,-(+b.dataset.per)+1);render()});
  $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
@@ -59446,14 +59503,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "2cc4770c21d7a096d7b7a4a94b6cb609e1ddcbccd67251024feb159593864b3b",
-      "bytes": 1478147
+      "sha256": "b4925233b005a9ed47faf40c2457e3c4d15c1cea479ba53565c5744b48889853",
+      "bytes": 1479791
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "de4f4f5cb67aa1e02f328ea8ea55203483b6b99e5c756e331d13243ad5a8084c",
+  "enginesSha256": "93b358c57a07705bcf609dc984236ce0830c04e703d6d3b717b336f6ec409d0d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -60126,7 +60183,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.38";
+const VERSION = "3.2.39";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

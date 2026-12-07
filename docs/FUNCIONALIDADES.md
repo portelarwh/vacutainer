@@ -230,6 +230,14 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`, `testes/plataforma/limpeza-itens-novos.cjs` (itens criados), `testes/plataforma/limpeza-plano-dia.cjs`
   (semente v1.3, tempo pela equipe, Plano do dia, histórico, vínculo com o cadastro) e `testes/plataforma/limpeza-qualidade.cjs` (desafios, validades, autoclave, exports).
 
+## APP-CEL-11 · app do celular: hora a hora, paradas, meta de OEE e WhatsApp · plataforma 3.2.39, Operação 1.1 (07/12/2026)
+
+- **Hora a hora (Opção A):** lista compacta; Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado; tocar em outra hora também grava. A parada fica no ⏱ da linha.
+- **Parada:** primeiro a categoria do cadastro (`motivosCat` no cadastro do celular), depois os tipos dela. Sem categoria, a lista de sempre.
+- **Meta de OEE por catálogo:** `MT_APP.metaCat` segue o `resolveTarget` da Produção (catálogo + ponto de OEE › catálogo › família + ponto › família › ponto › linha; só metas da linha ou sem linha). Sem fórmula nova.
+- **WhatsApp:** `waGrade` monta as tabelas: até 25 colunas, " | " entre colunas, só ASCII dentro das crases (OK, !!, -), linha vazia antes e depois.
+- Testes: `app-cel-enter`, `app-cel-meta-oee`, `mt-celular`, `app-cel-oee`, `app-cel-whats`, `testes/celular/meu-turno.cjs`.
+
 ## CIL-02 · Plano do dia por pessoa e organizado por grupo · Linha 360° 3.5.0, plataforma 3.2.38 (07/12/2026)
 
 Pedido do responsável: gerar um checklist para cada pessoa do turno (3 pessoas = 3 listas; com uma 4ª, divide entre as 4) e organizar por categoria, equipamento ou grupo de equipamentos.
