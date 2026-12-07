@@ -9914,7 +9914,7 @@ const Engine = (() => {
       M('info', `${dayManual.n} parada(s) sem turno (${U.fmt(dayManual.a + dayManual.p + dayManual.deduct)} min) contam no total do dia, mas não em um turno específico.`);
     }
     if (modoDia) {
-      const g = LD.good != null &amp;&amp; isFinite(+LD.good) ? +LD.good : null;
+      const g = diaQtd(day);
       dayAgg.good = (g || 0) + (vem ? vem.agg.good || 0 : 0); dayAgg.goodMissing = g == null ? 1 : 0;
       dayAgg.goodMin = dayAgg.cap > 0 ? dayAgg.good * dayAgg.netMin / dayAgg.cap : 0;   /* = produção ÷ PPH, como nas horas */
       if (day.scrapMode === 'day') dayAgg.scrapMin = dayAgg.cap > 0 ? dayAgg.scrap * dayAgg.netMin / dayAgg.cap : 0;
@@ -10128,8 +10128,11 @@ const Engine = (() => {
     }
     return o;
   }
-  /* 3.2.32 · quantidade boa do dia lançado por dia (lancDia.good); nulo/em branco = ausência, não zero */
-  function diaQtd(d) { const g = d &amp;&amp; d.lancDia ? d.lancDia.good : null; return g != null &amp;&amp; g !== '' &amp;&amp; isFinite(+g) ? +g : 0; }
+  /* Quantidade boa do dia lançado por dia. A base pode guardar a quantidade em branco ou zero explícito. */
+  function diaQtd(d) {
+    const g = d?.lancDia?.good;
+    return g != null &amp;&amp; String(g).trim() !== '' &amp;&amp; Number.isFinite(+g) ? +g : null;
+  }
   function monthPlanResult(db, plan, asOf) {
     const cal = planCalendar(plan, db), vs = plan.versions || [];
     const P0 = planTotals(db, vs.length ? vs[0].items : []), PL = planTotals(db, vs.length ? vs[vs.length - 1].items : []);
@@ -10197,17 +10200,16 @@ const Engine = (() => {
   // escolhe a ordem que recebe um pedaço de produção:
   // 1) pontuação manual manda (produção dentro do período pontuado vai para aquela ordem; antes do início pontuado, não vai);
   // 2) ordem já em andamento continua até completar; 3) senão, a ordem com janela prevista mais próxima (trocas de sequência acontecem).
-  function pickOrder(orders, P, c, famOf) {
-    const S0 = v => v &amp;&amp; v.length === 10 ? v + 'T00:00' : v, E1 = v => v &amp;&amp; v.length === 10 ? v + 'T23:59' : v;
-    const man = (o, k) => o[k + 'Real'] &amp;&amp; o[k + 'Src'] !== 'apurado' ? o[k + 'Real'] : null; // pontuação feita à mão (não a apurada)
-    const open = orders.filter(x => (c.cat ? x.catalogId === c.cat : famOf(x.catalogId) === c.fam) &amp;&amp; P.get(x.id).produced < P.get(x.id).target)
-      .filter(x => { const ms = man(x, 'start'), me = man(x, 'end'); return !(ms &amp;&amp; c.e <= S0(ms)) &amp;&amp; !(me &amp;&amp; c.s >= E1(me)); });
+  const inicioOrdem = v => v &amp;&amp; v.length === 10 ? v + 'T00:00' : v;
+  const fimOrdem = v => v &amp;&amp; v.length === 10 ? v + 'T23:59' : v;
+  const dataPontuada = (o, k) => o[k + 'Real'] &amp;&amp; o[k + 'Src'] !== 'apurado' ? o[k + 'Real'] : null;
+  function pickOrder(open, P, c) {
     if (!open.length) return null;
-    const inManual = open.find(x => { const ms = man(x, 'start'); return ms &amp;&amp; S0(ms) <= c.s; });
+    const inManual = open.find(x => { const ms = dataPontuada(x, 'start'); return ms &amp;&amp; inicioOrdem(ms) <= c.s; });
     if (inManual) return inManual;
     const going = open.find(x => P.get(x.id).produced > 0);
     if (going) return going;
-    const dist = x => { if (!x.start) return 9e15; const a = Date.parse(S0(x.start)), b = Date.parse(E1(x.end || x.start)), t = Date.parse(c.s); return t < a ? a - t : t > b ? t - b : 0; };
+    const dist = x => { if (!x.start) return 9e15; const a = Date.parse(inicioOrdem(x.start)), b = Date.parse(fimOrdem(x.end || x.start)), t = Date.parse(c.s); return t < a ? a - t : t > b ? t - b : 0; };
     return open.slice().sort((x, y) => dist(x) - dist(y))[0];
   }
   function orderProgress(db, plan) {
@@ -10229,12 +10231,20 @@ const Engine = (() => {
     const P = new Map(orders.map(o => [o.id, { target: o.qtyReal != null ? o.qtyReal : (o.qty || 0), produced: 0, firstAt: null, lastAt: null, doneAt: null, shiftLevel: false }]));
     const viaLote = typeof OrdLote !== 'undefined' ? OrdLote.aplicar(db, plan, orders, P, chunks) : new Set(), ordersH = orders.filter(o => !viaLote.has(o.id));   /* 2.4.43 */
     const unplanned = {}, aAtribuir = {};
-    const abertas = c => ordersH.filter(x => (c.cat ? x.catalogId === c.cat : famOf(x.catalogId) === c.fam) &amp;&amp; P.get(x.id).produced < P.get(x.id).target);
+    const abertas = c => {
+      if (c.diaLevel &amp;&amp; !c.cat) return [];
+      return ordersH.filter(x => (c.cat ? x.catalogId === c.cat : famOf(x.catalogId) === c.fam) &amp;&amp; P.get(x.id).produced < P.get(x.id).target)
+        .filter(x => {
+          const ini = inicioOrdem(dataPontuada(x, 'start')), fim = fimOrdem(dataPontuada(x, 'end'));
+          return (!ini || c.e > ini) &amp;&amp; (!fim || c.s < fim);
+        });
+    };
     for (const c of chunks) {
       let q = c.good;
       while (q > 0) {
-        if (c.diaLevel &amp;&amp; abertas(c).length > 1) { const k = c.cat || 'fam:' + c.fam; aAtribuir[k] = (aAtribuir[k] || 0) + q; break; }   /* mais de uma ordem possível para o catálogo do dia: não se escolhe uma */
-        const o = pickOrder(ordersH, P, c, famOf);
+        const open = abertas(c);
+        if (c.diaLevel &amp;&amp; open.length > 1) { const k = c.cat; aAtribuir[k] = (aAtribuir[k] || 0) + q; break; }
+        const o = c.diaLevel ? open[0] : pickOrder(open, P, c);
         if (!o) { const k = c.cat || 'fam:' + c.fam; unplanned[k] = (unplanned[k] || 0) + q; break; }
         const p = P.get(o.id), take = Math.min(q, p.target - p.produced);
         p.produced += take; if (!p.firstAt) p.firstAt = c.s; p.lastAt = c.e; if (c.shiftLevel) p.shiftLevel = true;
@@ -15394,13 +15404,20 @@ const Exporter = {
     T['Qualidade do apontamento'] = [['data', 'perda_total_min', 'apontado_min', 'sem_explicacao_min', 'cobertura', 'divergencia_min', 'divergencia_pct', 'cascata_fecha', 'situacao', 'diagnostico']];
     for (const day of days) {
       const res = Engine.computeDay(d, day), r = res.r;
-      T['Resumo'].push([day.date, U.WD[U.weekday(day.date)], U.weekNum(day.date), lineName(day.lineId), day.status, day.origin || 'manual', r.good, r4(r.metaOp), res.officialDaily || null, r4(r.cap), r4(r.attain), r4(r.oee), r4(r.oeeTarget), r4(r.D), r4(r.P), r4(r.Q), r4(r.scrap), r4(r.scrapPct), r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r4(r.lossTotalMin), r4(r.pphReal), r4(r.pphNom), r4(r.coverage), day.id]);
+      const diario = day.scrapMode === 'day';
+      /* A virada pode trazer scrap mesmo com o apontamento próprio do dia em branco. */
+      const scrapDiaConhecido = r.scrap > 0 || (diario ? r.scrapKnown : res.shifts.some(sr => !sr.off &amp;&amp; sr.agg.scrapKnown));
+      const scDia = scrapDiaConhecido ? r4(r.scrap) : null;
+      const qDia = scrapDiaConhecido ? r4(r.Q) : null, pctDia = scrapDiaConhecido ? r4(r.scrapPct) : null;
+      T['Resumo'].push([day.date, U.WD[U.weekday(day.date)], U.weekNum(day.date), lineName(day.lineId), day.status, day.origin || 'manual', r.good, r4(r.metaOp), res.officialDaily || null, r4(r.cap), r4(r.attain), r4(r.oee), r4(r.oeeTarget), r4(r.D), r4(r.P), qDia, scDia, pctDia, r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r4(r.lossTotalMin), r4(r.pphReal), r4(r.pphNom), r4(r.coverage), day.id]);
       for (const sr of res.shifts) {
         const s = sr.r, cats = sr.ps.summary ? sr.ps.summary.segments.map(x => x.catalogId ? catName(x.catalogId) : famCode(x.familyId)).join('+') : [...new Set(res.flat.filter(f => f.ps === sr.ps).map(f => catName(f.cat)))].join('+');
-        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, sr.ps.status, cats, s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, r4(s.scrap), r4(s.processed), r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), r4(s.Q), s.aMin + s.pMin, sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
-        if (day.scrapMode !== 'day') { const sc = sr.ps.summary || sr.agg.scrapKnown ? r4(s.scrap) : null; T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, s.good, r4(s.processed), sc == null ? null : r4(s.scrapPct), r4(s.Q)]); }   /* 3.2.32 · EXCEL-SCRAP: o mesmo scrap da aba Turnos (máquina + peças do Gel); não informado = vazio, não 0 */
+        const conhecido = !sr.porDia &amp;&amp; (diario ? scrapDiaConhecido &amp;&amp; sr.scrapAllocated : sr.agg.scrapKnown);
+        const sc = conhecido ? r4(s.scrap) : null, proc = conhecido ? r4(s.processed) : null, q = conhecido ? r4(s.Q) : null;
+        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, sr.ps.status, cats, s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, sc, proc, r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), q, s.aMin + s.pMin, sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
+        if (!diario &amp;&amp; !sr.porDia) T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, s.good, proc, conhecido ? r4(s.scrapPct) : null, q]);
       }
-      if (day.scrapMode === 'day') T['Scrap'].push([day.date, 'total diário', 'dia', day.scrapDay == null ? null : r4(r.scrap), r.good, r4(r.processed), day.scrapDay == null ? null : r4(r.scrapPct), r4(r.Q)]);   /* 3.2.32 · inclui o scrap que veio da virada do turno do dia anterior, como a aba Resumo */
+      if (diario) T['Scrap'].push([day.date, 'total diário', 'dia', scDia, r.good, scrapDiaConhecido ? r4(r.processed) : null, pctDia, qDia]);
       for (const f of res.flat) T['Hora a hora'].push([day.date, f.ps.snap.name, U.hhmm(f.iv.start), U.hhmm(f.iv.end), f.min, catName(f.cat), f.pph || null, r4(f.oeeT), r4(f.metaAdjDec), f.metaOrigOp, f.deduct, f.metaOp, f.metaSrc, f.compensated ? 'sim' : '', f.good, f.cumGood, f.cumMetaAdj, f.devHour, f.devCum, r4(f.attain), f.a + f.p + f.deduct, f.iv.kind, f.iv.note || '', f.iv.id]);
       for (const e of Engine.eventsIn(d, [day])) T['Paradas'].push([day.date, e.shifts.join('+'), e.ev.start != null ? U.hhmm(e.ev.start) : '', e.ev.end != null ? U.hhmm(e.ev.end) : '', e.minutes, e.code.code || '', e.code.name, e.code.category, e.code.subcategory || '', e.code.planned ? 'sim' : 'não', ({ deduct: 'desconta planejado', a: 'Disponibilidade', p: 'Performance', info: 'informativo' })[e.bucket], e.equipment ? e.equipment.name : '', catName(e.catalogId), catName(e.ev.prevCatalogId), catName(e.ev.nextCatalogId), e.crossInterval ? 'sim' : '', e.crossShift ? 'sim' : '', e.ev.note || '', e.ev.createdBy || '', e.ev.createdAt || '', e.ev.id]);
       T['Qualidade do apontamento'].push([day.date, r4(r.lossTotalMin), r.apontMin, r4(r.unexplMeasMin), r4(r.coverage), r4(r.cascade.divMin), r4(r.cascade.divPct), r.cascade.ok ? 'sim' : 'não', r.qa.status, r.qa.msgs.join(' ')]);
@@ -20974,7 +20991,8 @@ const RpTab = {
         L.push([esc(g.lot || '—'), esc(g.cat || '—'), br(g.t0), br(g.t1), U.fmt(g.n), fq(g.n * qty), esc(m &amp;&amp; m.o ? m.o.order || '—' : '—')]); }
       const nt = [...G.values()].reduce((s, g) => s + g.n, 0); total = ['Total', '', '', '', U.fmt(nt), fq(nt * qty), ''];
     }
-    const html = this.tabela(cab, L, L.length ? total : null) + `<p class="small muted">${L.length} linha(s)${fNome ? ' · ' + esc(fNome) : ''}. OEE do total = Σ produção boa ÷ Σ capacidade (sem média de médias). No Excel saem todas as linhas.</p>`;
+    const notaTotal = T.mod === 'paradas' ? 'O total soma os minutos apontados de cada evento, inclusive trechos simultâneos.' : 'OEE do total = Σ produção boa ÷ Σ capacidade (sem média de médias).';
+    const html = this.tabela(cab, L, L.length ? total : null) + `<p class="small muted">${L.length} linha(s)${fNome ? ' · ' + esc(fNome) : ''}. ${notaTotal} No Excel saem todas as linhas.</p>`;
     const kpis = tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? [{ l: 'Produção boa', v: fq(tot.good), u }, { l: 'Atendimento', v: U.pct(tot.attain, 1) }, { l: 'OEE', v: U.pct(tot.oee, 2) }, { l: 'Dias', v: String(days.length) }] : [];
     const auto = `${M[1]} de ${U.brDate(T.from)} a ${U.brDate(T.to)}${fNome ? ' (' + fNome + ')' : ''}: ${L.length} linha(s).` + (tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? ` Produção boa ${fq(tot.good)} ${u}, atendimento ${U.pct(tot.attain, 1)}, OEE ${U.pct(tot.oee, 2)}.` : '');
     return { type: 'tables', title: 'Tabela · ' + M[1], sub: `${U.brDate(T.from)} a ${U.brDate(T.to)}${fNome ? ' · ' + fNome : ''}`, a: T.from, b: T.to, x: null, kpis, blocks: [{ id: 'tab', l: M[1], w: 'f', html }], key: `tables:${T.mod}:${T.from}:${T.to}:${T.wd.join('')}:${T.turno}:${T.fam}:${T.cat}`, auto };
@@ -23779,12 +23797,19 @@ const OrdensSAP = (() => {
     }
     K.ordensDistintas = L.length;
     L.sort((a, b) => a.ordem.localeCompare(b.ordem, 'pt', { numeric: true }));
-    const unidades = {};
-    for (const o of L) for (const s of o.saldos) { const u = unidades[s.um] || (unidades[s.um] = { qtd: 0, ordens: new Set(), combos: 0 }); u.qtd += s.qtd; u.ordens.add(o.ordem); u.combos++; }
-    for (const u of Object.values(unidades)) u.ordens = u.ordens.size;
+    const unidades = totaisPorUnidade(L);
     if (planta &amp;&amp; !plantas[planta]) avisos.push(`Nenhuma linha da planta ${planta}. Plantas no arquivo: ${Object.keys(plantas).join(', ') || '—'}.`);
     if (!K.linhasComp &amp;&amp; Object.keys(meses).length &amp;&amp; !meses[comp]) avisos.push(`Nenhuma linha na competência ${comp}. Meses no arquivo: ${Object.entries(meses).map(([m, n]) => m + ' (' + n + ')').join(', ')}.`);
     return { comp, planta, kpi: K, unidades, ordens: L, plantas, meses, outrosTipos, ignoradas: ign, regras, avisos };
+  }
+  function totaisPorUnidade(ordens) {
+    const unidades = {};
+    for (const o of ordens.filter(o => o.produzida)) for (const s of o.saldos) {
+      const u = unidades[s.um] || (unidades[s.um] = { qtd: 0, ordens: new Set(), combos: 0 });
+      u.qtd += s.qtd; u.ordens.add(o.ordem); u.combos++;
+    }
+    for (const u of Object.values(unidades)) u.ordens = u.ordens.size;
+    return unidades;
   }
   const listaCOOIS = R => R.ordens.filter(o => o.produzida).map(o => o.ordem).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
   /* ---------------- COOIS ---------------- */
@@ -23840,7 +23865,7 @@ const OrdensSAP = (() => {
   }
   /* escolhe a aba de um arquivo com várias (MB51 ou COOIS) pelo cabeçalho */
   function escolherAba(abas, qual) { const ALI = qual === 'coois' ? COOIS : MB51, ob = OBRIG[qual]; let best = null; for (const [nome, rows] of abas) { const h = acharCabecalho(rows, ALI, ob); if (h &amp;&amp; (!best || h.hits > best.hits)) best = { nome, rows, hits: h.hits }; } return best; }
-  return { norm, num, data, linhasDoTexto, lerMB51, processarMB51, listaCOOIS, lerCOOIS, cruzarCOOIS, comparar, escolherAba, MB51, COOIS };
+  return { norm, num, data, linhasDoTexto, lerMB51, processarMB51, totaisPorUnidade, listaCOOIS, lerCOOIS, cruzarCOOIS, comparar, escolherAba, MB51, COOIS };
 })();
 
 /* =====================================================================
@@ -24095,7 +24120,7 @@ App.views.ordens = {
     return `<div class="ord-k">${it.map(([l, v, c]) => `<div class="ord-kc ${c || ''}"><span>${esc(l)}</span><b>${fmtQt(v)}</b></div>`).join('')}</div>`;
   },
   resultadoMB(R, info) {
-    const un = Object.entries(R.unidades).sort((a, b) => a[0] === 'UN' ? -1 : b[0] === 'UN' ? 1 : a[0].localeCompare(b[0]));
+    const un = Object.entries(OrdensSAP.totaisPorUnidade(R.ordens)).sort((a, b) => a[0] === 'UN' ? -1 : b[0] === 'UN' ? 1 : a[0].localeCompare(b[0]));
     const est = R.ordens.filter(o => o.status === 'estornada'), pend = R.ordens.filter(o => o.pend.length);
     const linhaOrd = o => `<tr class="click" data-oord="${esc(o.ordem)}"><td class="mono">${esc(o.ordem)}</td><td>${esc(o.materiais.join(', '))}</td><td class="small">${esc(o.texto)}</td><td>${o.saldos.map(s => fmtQt(s.qtd) + ' ' + esc(s.um)).join(' · ') || '–'}</td><td>${o.dataPrincipal ? brD(o.dataPrincipal) : o.dataPend ? '<span class="pill warn">pendente</span>' : '–'}</td><td class="small">${esc(o.pend.join('; '))}</td></tr>`;
     return `<section class="card section"><header><h3>Resultado ${info ? '· ' + esc(info) : ''}</h3></header>
