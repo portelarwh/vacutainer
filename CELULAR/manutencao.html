@@ -76,6 +76,11 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .fadd{flex:none;width:76px;height:76px;border-radius:12px;border:2px dashed var(--ln);background:none;color:var(--ac);font-size:32px}
 .bar .btn{min-height:56px;font-size:17px}.bar .btn.pri{background:var(--ac2);border-color:var(--ac2);color:#fff}
 .itw{display:grid;grid-template-columns:1fr 56px;gap:8px}.cam{border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-size:22px;min-height:56px}
+.rl{background:#fff;color:#14202b;border-radius:10px;padding:16px;font-size:13px;line-height:1.4;position:relative;overflow:hidden;display:grid;gap:8px}
+.rl h3{margin:0;font-size:18px}.rl .rs{color:#5b6b78;font-size:12px}.rl hr{border:0;border-top:1px solid #d5dce2;margin:2px 0;width:100%}
+.rl .kv{display:grid;grid-template-columns:92px 1fr;gap:3px 8px}.rl .kv span{color:#5b6b78}.rl .tt{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
+.rl .ed{font-size:12px;color:#2f6fe0;font-weight:700;text-decoration:none}.rl .ph3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rl .ph3 img{width:100%;height:96px;object-fit:cover;border-radius:6px;background:#e8edf1}.rl .ph3 small{display:block;font-size:11px;margin-top:2px}
+.rl .band{position:absolute;top:14px;right:-34px;background:#e0a43a;color:#2a1d00;font-weight:800;font-size:12px;padding:3px 40px;transform:rotate(35deg)}
 .vw{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;color:#fff}
 .vwt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.vwt b{flex:1}.vwt .ib:disabled{opacity:.35}
 .vwi{flex:1;min-height:0;display:grid;place-items:center}.vwi img{max-width:100%;max-height:100%;object-fit:contain}
@@ -2460,7 +2465,7 @@ const fotosHtml=a=>{const F=a.fotos||[];return`<div class="selo" id="selo">${sel
   <div class="strip">${F.map((f,i)=>`<button class="fth" data-i="${i}" aria-label="Foto ${i+1}: ${esc(f.etq)}"><img alt=""><i>${esc(f.etq)}</i></button>`).join('')}<button class="fadd" id="add" aria-label="Adicionar foto">+</button></div>
   ${OUTRA?'<button class="btn blk" id="outra" style="margin-top:10px">📷 + Outra foto</button>':''}</div>
  <input type="file" id="fotoCam" accept="image/*" capture="environment" hidden><input type="file" id="fotoGal" accept="image/*" multiple hidden>`};
-const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:3">📷 Foto</button><button class="btn" id="bGal" style="flex:1.2" aria-label="Escolher da galeria">🖼</button></div>`;
+const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:3">📷 Foto</button><button class="btn" id="bGal" style="flex:1.2" aria-label="Escolher da galeria">🖼</button><button class="btn" id="bRel" style="flex:2.2">📄 Relatório</button></div>`;
 function fecharViewer(){const d=$('#vw');if(!d)return;const im=$('img',d);if(im&&im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);d.remove()}
 function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return;const d=document.createElement('div');d.id='vw';d.className='vw';
  d.innerHTML=`<div class="vwt"><button class="ib" id="vFecha" aria-label="Fechar">✕</button><b>Foto ${i+1} de ${F.length}</b><button class="ib" id="vAnt" aria-label="Anterior"${i?'':' disabled'}>‹</button><button class="ib" id="vProx" aria-label="Próxima"${i<F.length-1?'':' disabled'}>›</button></div>
@@ -2490,13 +2495,66 @@ function folhaOS(a,aoFim){const L=osAbertas(a.eq);if(!L.length)return;const m=ma
  document.body.appendChild(d);
  $$('[data-os]',d).forEach(b=>b.onclick=()=>{a.osId=b.dataset.os;a.osRecusada='';d.remove();aoFim()});
  $('#osNao').onclick=()=>{a.osRecusada=a.eq;salvar();d.remove()};d.onclick=e=>{if(e.target===d)d.remove()}}
+/* ---------- relatório PDF (0.5) ----------
+   O PDF é feito no celular com o jsPDF que o Linha entrega (window.VAC_LINHA_JSPDF, carga só no primeiro relatório). No app avulso, sem jsPDF,
+   o relatório cai no diálogo de impressão ("Salvar como PDF"). Nada bloqueia o relatório: campo vazio sai como "—". */
+const asc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const idCurto=a=>String(a.id||'').replace(/[^a-z0-9]/gi,'').slice(-6),V=x=>String(x==null?'':x).trim()||'—';
+function nomeRelatorio(a){const m=maq(a.eq),eq=asc(m?m.n:a.eq)||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return(a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia+'.pdf'}
+function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
+ return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(m?m.n:a.eq),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
+  situacao:a.sit==='concluida'?'Concluído':'Pendente',quando:(a.ini?brh(a.ini):'—')+(a.fim?' até '+brh(a.fim):' · em andamento')+(durMin(a)!=null?' · '+durMin(a)+' min':''),   /* sem seta: o PDF usa a fonte padrão (WinAnsi) */
+  modo:V(mfn),parou:!!a.parou,sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
+  fotos:(a.fotos||[]).map(x=>({id:x.id,etq:x.etq,leg:x.leg||'',w:x.w||4,h:x.h||3})),arq:nomeRelatorio(a)}}
+const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF();if(c)return c}}catch(e){}return(window.jspdf&&window.jspdf.jsPDF)||null};
+const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
+async function gerarPdf(a){const J=jsPdf();if(!J)return null;const R=relModelo(a),doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528;let y=M;
+ const nova=()=>{doc.addPage();y=M};
+ const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
+  for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
+ const H2=t=>{y+=2.5;T(t,11,true,[47,111,224])},KV=(k,v)=>{doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(91,107,120);doc.text(k,M,y+9*PT);T(v,10,true,[20,32,43],M+32,CW-32)};
+ T(R.titulo,17,true);T(R.osId?'OS '+R.osId:R.chamado,12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
+ if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
+ y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
+ KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
+ H2('Sintoma');T(R.sint);H2('Causa');T(R.causa);H2('Atividade executada');T(R.acao);H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—');if(R.obs){H2('Observação');T(R.obs)}
+ if(R.fotos.length){H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;
+  for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3);doc.setFont('helvetica','normal');doc.setFontSize(8);
+   const caps=row.map(f=>doc.splitTextToSize(f.etq+(f.leg?' · '+f.leg:''),cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*3.4+2;if(y+ch+capH>H-M-6)nova();
+   for(let j=0;j<row.length;j++){const f=row[j],b=await FotoDB.ler(f.id),x0=M+j*(cw+gap);if(b){const k=Math.min(cw/f.w,ch/f.h),w=f.w*k,h=f.h*k;doc.addImage(await dataUrl(b),'JPEG',x0+(cw-w)/2,y+(ch-h)/2,w,h)}
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60,72,84);doc.text(caps[j],x0,y+ch+3.2)}
+   y+=ch+capH+3}}
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(R.arq+' · página '+i+' de '+n,M,H-8)}
+ return doc.output('blob')}
+async function arquivoPdf(a){const b=await gerarPdf(a);return b?new File([b],nomeRelatorio(a),{type:'application/pdf'}):null}
+const baixarArq=f=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);toast('PDF salvo')};
+async function compartilharPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel(a);
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name})}catch(e){if(!e||e.name!=='AbortError')baixarArq(f)}}else baixarArq(f)}
+async function baixarPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel(a);baixarArq(f)}
+/* o mesmo desenho da prévia (.rl); na prévia as fotos entram depois, pelo id; na impressão vão como data URL */
+const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)}">✎ Editar</a>`:'',img=(f,i)=>`<div><img ${urls[i]?`src="${urls[i]}"`:`data-f="${esc(f.id)}"`} alt="${esc(f.etq)}"><small><b>${esc(f.etq)}</b>${f.leg?' · '+esc(f.leg):''}</small></div>`;
+ return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><h3>${esc(R.titulo)}</h3><div class="rs">${esc(R.osId?'OS '+R.osId:R.chamado)} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
+ <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
+ <div class="tt">Atividade executada${E()}</div><div><b>Sintoma:</b> ${esc(R.sint)}<br><b>Causa:</b> ${esc(R.causa)}<br><b>Ação:</b> ${esc(R.acao)}</div>
+ <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
+ ${R.fotos.length?`<hr><div class="tt">Fotos (${R.fotos.length})${E()}</div><div class="ph3">${R.fotos.map(img).join('')}</div>`:''}
+ <div class="rs" style="text-align:right">${esc(R.arq)}</div></div>`};
+async function imprimirRel(a){const R=relModelo(a),urls=[];for(const f of R.fotos){const b=await FotoDB.ler(f.id);urls.push(b?await dataUrl(b):'')}
+ let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}p.innerHTML=relHtml(R,urls,false,a.id);window.print()}
+function vRel(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Relatório')+'<main><div class="card">Não encontrado.</div></main>';
+ return topo('Relatório','Prévia'+(a.osId?' · OS '+a.osId:''),`<a class="ib" href="#at/${esc(a.id)}" aria-label="Voltar" style="text-decoration:none">‹</a>`)+`<main style="padding-bottom:110px">${relHtml(relModelo(a),[],true,a.id)}</main>
+ <div class="bar" style="flex-direction:column;align-items:stretch"><button class="btn wa blk" id="bShare">📤 Compartilhar PDF</button><button class="btn blk" id="bBaixar" style="min-height:46px">⬇ Baixar PDF</button></div>`}
+function ligRel(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;
+ $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}));
+ const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar o PDF ('+((e&&e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
+ $('#bShare').onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));$('#bBaixar').onclick=e=>ocupado(e.currentTarget,()=>baixarPdf(a))}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
 function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):vInicio();({at:ligAt,env:ligEnv}[rota]||ligInicio)(arg);scrollTo(0,0)}
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='rel'?vRel(arg):vInicio();({at:ligAt,env:ligEnv,rel:ligRel}[rota]||ligInicio)(arg);scrollTo(0,0)}
 function vInicio(){const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
   <div class="card"><h2>Atendimentos</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<div class="itw"><button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
@@ -2540,7 +2598,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;if(a.sit==='concluida')concluirEtq(a);rr()});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
  const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};
- cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
+ cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();$('#bRel').onclick=()=>{salvar();ir('rel/'+a.id)};const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
  $$('.fth').forEach(t=>{const f=a.fotos[+t.dataset.i];t.onclick=()=>abrirViewer(a,+t.dataset.i);FotoDB.ler(f.id).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);$('img',t).src=u}})});
  if(nFotos(a))memFotos(a).then(n=>{const e=$('#selo');if(e)e.textContent=seloTxt(a,n)});
  $('#env').onclick=()=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!(a.mf&&(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&&a.sit==='concluida')f.push('ação feita');if(a.fim&&a.fim<a.ini)f.push('fim depois do início');

@@ -10,6 +10,7 @@
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
 const ok = m => console.log('ok ' + m);
+const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');   // o mesmo jsPDF que o Linha entrega ao módulo
 // imagem de teste gerada no próprio celular (canvas → JPEG), como uma foto grande da câmera
 const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=cor;g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(w/4,h/4,w/2,h/2);c.toBlob(b=>r(new File([b],nome||'f.jpg',{type:'image/jpeg'})),'image/jpeg',0.92)})`;
 (async () => {
@@ -19,11 +20,12 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await new Promise(r => srv.listen(0, '127.0.0.1', r));
     browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [];
-    const novoCel = async () => {
+    const novoCel = async (op = {}) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.clock.install({ time: new Date('2026-12-07T14:10:00-03:00') });
       await ctx.addInitScript(MK);
+      if (op.jspdf) await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}');
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
       await p.goto(base + '/'); await p.click('#novo'); await p.waitForSelector('#eq');
       return { ctx, p };
@@ -167,6 +169,48 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await m3.selectOption('#eq', 'EQ01'); await m3.selectOption('#eq', 'EQ02'); await m3.waitForTimeout(300); assert.equal(await m3.locator('#folhaOS').count(), 0, 'depois de "É um chamado novo", não pergunta de novo para o mesmo equipamento');
     ok('"É um chamado novo" guarda a resposta e não pergunta de novo para o mesmo equipamento');
     await t3.ctx.close();
+
+    // ---------- T4 · relatório PDF ----------
+    const t4 = await novoCel({ jspdf: true }), m4 = t4.p;
+    r = await m4.evaluate(() => { CFG.maqs = [{ c: 'EQ02', n: 'Bomba 02' }]; const a = AT[0]; Object.assign(a, { eq: 'EQ02', ini: '2026-12-07T14:10', fim: '', sit: 'pendente', osId: '1234' }); const n1 = nomeRelatorio(a); a.osId = ''; return { n1, n2: nomeRelatorio(a), id: a.id }; });
+    assert.equal(r.n1, 'OS-1234_Bomba-02_2026-12-07.pdf'); assert.match(r.n2, /^Chamado-[a-z0-9]{6}_Bomba-02_2026-12-07\.pdf$/); assert.ok(r.n2.includes(r.id.replace(/[^a-z0-9]/gi, '').slice(-6)));
+    ok('nome do PDF: OS-1234_Bomba-02_2026-12-07.pdf; sem OS, Chamado-<id curto>_…');
+    r = await m4.evaluate(() => { const a = AT[0]; a.sit = 'pendente'; a.fim = ''; const p1 = relModelo(a).parcial; a.sit = 'concluida'; const p2 = relModelo(a).parcial; a.fim = '2026-12-07T15:00'; const p3 = relModelo(a).parcial; a.sit = 'pendente'; const p4 = relModelo(a).parcial; return [p1, p2, p3, p4]; });
+    assert.deepEqual(r, [true, true, false, true], 'PARCIAL quando pendente ou sem fim'); ok('PARCIAL: pendente ou sem fim; concluído com fim não é parcial');
+    r = await m4.evaluate(async () => { const a = novo(), R = relModelo(a), b = await gerarPdf(a); return { tec: R.tec, acao: R.acao, eqn: R.eqn, pecas: R.pecas, tipo: b && b.type, tam: b && b.size }; });
+    assert.equal(r.tec, '—'); assert.equal(r.acao, '—'); assert.equal(r.eqn, '—'); assert.equal(r.tipo, 'application/pdf'); assert.ok(r.tam > 500, 'atendimento vazio também gera PDF'); ok('atendimento vazio gera o PDF, com "—" nos campos');
+    let pdf = await m4.evaluate(async () => { const a = AT[0]; a.fim = ''; a.sit = 'pendente'; a.acao = 'Ação de manutenção, troca do selo'; a.pecas = 'Selo mecânico 25 mm'; a.sint = 'Vazamento'; await anexarFotos(a, [await __mk(3000, 2000, '#a33'), await __mk(2000, 3000, '#3a3'), await __mk(3000, 2000, '#33a')]); a.fotos[1].leg = 'selo novo'; const b = await gerarPdf(a), u = new Uint8Array(await b.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return { tipo: b.type, tam: b.size, txt: t }; });
+    assert.equal(pdf.tipo, 'application/pdf'); assert.ok(pdf.txt.startsWith('%PDF-'), 'começa com %PDF-'); assert.ok(pdf.tam < 1048576, 'PDF de 3 fotos leve: ' + pdf.tam); assert.ok(pdf.txt.includes('A\xe7\xe3o de manuten\xe7\xe3o, troca do selo'), 'acentos saem certos (WinAnsi)');
+    assert.ok(pdf.txt.includes('07/12 14:10 \xb7 em andamento'), 'horários sem caractere fora da codificação do PDF (nada de seta)'); assert.ok(pdf.txt.includes('PARCIAL'), 'faixa PARCIAL no PDF'); assert.ok(pdf.txt.includes('Relat\xf3rio de atendimento'), 'título no PDF'); assert.equal((pdf.txt.match(/\/Subtype\s*\/Image/g) || []).length, 3, 'três imagens no PDF');
+    ok(`PDF real: 3 fotos, ${(pdf.tam / 1024).toFixed(0)} KB, começa com %PDF-, acentos corretos, faixa PARCIAL, 3 imagens`);
+    pdf = await m4.evaluate(async () => { const a = novo(); a.eq = 'EQ02'; a.ini = '2026-12-07T14:10'; await anexarFotos(a, await Promise.all(Array.from({ length: 12 }, (_, i) => __mk(3000, 2000, ['#a33', '#3a3', '#33a'][i % 3])))); const b = await gerarPdf(a), u = new Uint8Array(await b.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return { tam: b.size, txt: t }; });
+    const paginas = (pdf.txt.match(/\/Type\s*\/Page(?![s\w])/g) || []).length; assert.ok(paginas >= 2, 'doze fotos paginam: ' + paginas + ' páginas'); assert.ok(pdf.tam <= 5 * 1048576, 'doze fotos em até 5 MB: ' + pdf.tam);
+    ok(`12 fotos: ${paginas} páginas, ${(pdf.tam / 1048576).toFixed(1)} MB (meta: até 5 MB)`);
+
+    // compartilhar e baixar
+    await m4.evaluate(() => { const a = AT[0]; a.osId = '1234'; a.eq = 'EQ02'; salvar(); location.hash = '#rel/' + a.id; }); await m4.waitForSelector('#bShare');
+    await m4.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type, sz: d.files[0].size }; }; });
+    await m4.click('#bShare'); await m4.waitForFunction(() => window.__sh);
+    r = await m4.evaluate(() => window.__sh); assert.equal(r.n, 'OS-1234_Bomba-02_2026-12-07.pdf'); assert.equal(r.t, 'application/pdf'); assert.ok(r.sz > 1000);
+    ok('Compartilhar PDF chama o menu do celular com o arquivo .pdf certo');
+    await m4.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
+    const [dl] = await Promise.all([m4.waitForEvent('download'), m4.click('#bShare')]); assert.equal(dl.suggestedFilename(), 'OS-1234_Bomba-02_2026-12-07.pdf');
+    const [dl2] = await Promise.all([m4.waitForEvent('download'), m4.click('#bBaixar')]); assert.equal(dl2.suggestedFilename(), 'OS-1234_Bomba-02_2026-12-07.pdf');
+    ok('sem compartilhamento de arquivo no aparelho, Compartilhar e Baixar baixam o PDF');
+
+    // prévia
+    assert.match(await m4.locator('.rl').textContent(), /PARCIAL/); await m4.evaluate(() => { const a = AT[0]; a.sit = 'concluida'; a.fim = '2026-12-07T15:00'; salvar(); render(); }); await m4.waitForSelector('.rl');
+    assert.doesNotMatch(await m4.locator('#app').textContent(), /PARCIAL/, 'concluído com fim: sem faixa'); await m4.click('.rl a.ed >> nth=0'); await m4.waitForFunction(() => /^#at\//.test(location.hash));
+    ok('prévia: faixa PARCIAL só em andamento; Editar volta ao atendimento'); await m4.waitForSelector('#bRel'); await m4.click('#bRel'); await m4.waitForSelector('.rl'); ok('📄 Relatório na barra do atendimento abre a prévia');
+    await t4.ctx.close();
+
+    // RF5 · app avulso, sem jsPDF: cai no diálogo de impressão
+    const t5 = await novoCel(), m5 = t5.p;
+    await m5.evaluate(() => { window.__pr = 0; window.print = () => { window.__pr++; }; AT[0].eq = 'EQ02'; AT[0].acao = 'Troca do selo'; salvar(); location.hash = '#rel/' + AT[0].id; }); await m5.waitForSelector('#bBaixar');
+    assert.equal(await m5.evaluate(async () => await gerarPdf(AT[0])), null, 'sem jsPDF, gerarPdf devolve null');
+    await m5.click('#bBaixar'); await m5.waitForFunction(() => window.__pr === 1); assert.match(await m5.locator('#print').textContent(), /Relatório de atendimento[\s\S]*Troca do selo/);
+    await m5.click('#bShare'); await m5.waitForFunction(() => window.__pr === 2); ok('sem jsPDF (app avulso): Baixar e Compartilhar abrem o diálogo de impressão, sem erro');
+    await t5.ctx.close();
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
