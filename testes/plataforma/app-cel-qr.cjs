@@ -29,6 +29,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(await f.locator('#cqSt').innerText(), /^Parte 1 de \d+$/);
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cqArq')]); assert.equal(dj.suggestedFilename(), 'cadastro-linha.json');
     const arq = JSON.parse(fs.readFileSync(await dj.path(), 'utf8')); assert.equal(arq.a, 'linha-cadastro'); assert.ok(arq.op && arq.man, 'Operação e Manutenção no pacote');
+    // 3.2.38 · velocidade da troca dos QR: Rápido (padrão) / Normal / Lento, lembrada no computador
+    const vel = await f.evaluate(() => ({ bt: [...document.querySelectorAll('#cqVel button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '), ms: MT_APP.VEL.map(x => x[2]) }));
+    assert.deepEqual(vel, { bt: 'Rápido* Normal Lento', ms: [900, 1500, 2500] });
+    await f.click('#cqVel [data-v="lento"]');
+    assert.equal(await f.evaluate(() => [localStorage.getItem('vac.qrVel'), MT_APP.velAtual(), document.querySelector('#cqVel [data-v="lento"]').getAttribute('aria-pressed')].join()), 'lento,lento,true');
+    await f.evaluate(() => localStorage.removeItem('vac.qrVel'));
+    console.log('ok velocidade dos QR: Rápido 0,9 s (padrão), Normal 1,5 s, Lento 2,5 s; a escolha fica lembrada');
     await f.evaluate(() => Modal.close(true));
     // um cadastro "mudado" (tipo de parada novo) para provar que o celular recebe a mudança sem reenviar o app
     const env = await f.evaluate(async () => { const D2 = JSON.parse(JSON.stringify(Cad.D)); D2.paradas = (D2.paradas || []).concat([{ codigo: 'QR9', nome: 'Parada enviada por QR', ativo: true }]); D2.rev = (D2.rev || 0) + 1;
@@ -50,6 +57,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const vis = await m.evaluate(() => { const b = document.getElementById('camBox').getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), fit: getComputedStyle(document.getElementById('cam')).objectFit, mira: !!document.querySelector('#camBox .qrmira') }; });
     assert.ok(vis.w > 200 && Math.abs(vis.w - vis.h) <= 1 && vis.fit === 'cover' && vis.mira, 'visor da câmera quadrado, vídeo em cover e mira: ' + JSON.stringify(vis));
     console.log(`ok celular: visor da câmera quadrado (${vis.w}×${vis.h}) com mira`);
+    // 0.12 · quais partes faltam
+    const fal = await m.evaluate(() => { const e = {}; VAC_LINHA_QR.juntar(e, 'MT1:ab1:1/5:x'); VAC_LINHA_QR.juntar(e, 'MT1:ab1:3/5:x'); VAC_LINHA_QR.juntar(e, 'MT1:ab1:4/5:x'); const a = VAC_LINHA_QR.situacao(e);
+      VAC_LINHA_QR.juntar(e, 'MT1:ab1:2/5:x'); return [a, VAC_LINHA_QR.situacao(e)]; });
+    assert.deepEqual(fal, ['Partes lidas: 3 de 5 · faltam as partes 2 e 5', 'Partes lidas: 4 de 5 · falta a parte 5']);
+    console.log('ok celular: mostra as partes que faltam ("faltam as partes 2 e 5")');
     const lido = await m.evaluate(async svgs => { const e = {}; for (const s of svgs.slice().reverse()) { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await img.decode();
         const cv = document.createElement('canvas'); cv.width = 600; cv.height = 600; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600); g.drawImage(img, 0, 0, 600, 600);
         const q = window.jsQR(g.getImageData(0, 0, 600, 600).data, 600, 600); if (!q) return { erro: 'QR não lido' }; VAC_LINHA_QR.juntar(e, q.data); }

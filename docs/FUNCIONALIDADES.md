@@ -230,6 +230,23 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Teste:** `testes/plataforma/limpeza-3-niveis.cjs`, `testes/plataforma/limpeza-itens-novos.cjs` (itens criados), `testes/plataforma/limpeza-plano-dia.cjs`
   (semente v1.3, tempo pela equipe, Plano do dia, histórico, vínculo com o cadastro) e `testes/plataforma/limpeza-qualidade.cjs` (desafios, validades, autoclave, exports).
 
+## CIL-02 · Plano do dia por pessoa e organizado por grupo · Linha 360° 3.5.0, plataforma 3.2.38 (07/12/2026)
+
+Pedido do responsável: gerar um checklist para cada pessoa do turno (3 pessoas = 3 listas; com uma 4ª, divide entre as 4) e organizar por categoria, equipamento ou grupo de equipamentos.
+- **Onde:** Linha 360° › Limpeza e organização › Plano do dia. Campos novos: **Organizar por** (Pontuação, Categoria, Equipamento, Grupo de equipamentos) e **Um checklist por pessoa**. As pessoas são as "Pessoas disponíveis" do plano.
+- **Só apresentação:** quem entra no plano (`cilPlanejar`: essenciais, vencimento, pontuação, tempo e capacidade) não muda. Nada novo é gravado na base; o "Feito" continua por atividade, dia e turno.
+- **Divisão (`cilDividir`):** atividade de 2+ pessoas vai para as pessoas menos carregadas (cada uma conta a duração inteira). As de 1 pessoa vão em blocos do mesmo grupo (menos deslocamento), de até meia parte justa (esforço ÷ pessoas ÷ 2), para quem tem menos carga; depois um acerto passa atividades da lista mais pesada para a mais leve enquanto a diferença cai, preferindo manter o grupo junto. Com a semente v1.3, 240 min e 3 pessoas: 240 / 240 / 240 min; com 4: 180 cada.
+- **Grupo de equipamentos (`cilGrupoEq`):** `area` da atividade; senão a área da `hierarquia` da semente que lista o equipamento (KALLFASS › PACKOUT); senão o próprio equipamento. Categoria segue a ordem da semente; GERAL vem primeiro.
+- **Quem faz:** cada lista escolhe a pessoa pelo ID do cadastro (contrato 8); sem escolha, "Pessoa k". Fica só no plano aberto, na folha, no CSV e no JSON.
+- **Arquivos:** folha A4 por pessoa ("Checklist k de N", quem faz, tempo estimado, início/fim/assinatura, seções por grupo); CSV com Categoria, Grupo de equipamentos e, dividido, Checklist e Quem faz (ID e nome); JSON com `organizar` e `porPessoa` (`checklist`, `pessoaId`, `pessoa`, `tempoMin`, `atividades`).
+- **Teste:** `testes/plataforma/limpeza-por-pessoa.cjs`.
+
+## SRV-DATA · data ambígua no arquivo do servidor · Produção, plataforma 3.2.38 (07/12/2026)
+
+- Antes: sem dia > 12 na 1ª posição, a data era lida como M/D. Um arquivo D/M em 24 h de 1 a 12 do mês (ex.: 03/12/2026) entrava como 12 de março e a importação substituía o período errado.
+- Agora (`ServerData.parseCsv`): dia > 12 na 1ª posição → D/M; na 2ª posição ou AM/PM → M/D (historiador); sem nenhum sinal, vale a leitura com o menor intervalo entre a 1ª e a última data e, no empate, a mais perto de hoje. A prévia avisa ("Confira o período") e o botão **Ler como …** relê o arquivo na outra ordem.
+- Verificação de ponta a ponta da importação (07/12/2026): CSV de 24 h com parada, troca de lote/catálogo e virada da meia-noite, nos três formatos de data; cada hora do hora a hora recebe exatamente as caixas do arquivo × peças por caixa e o total do dia fecha. Testes `servidor-hora-a-hora.cjs` e `servidor-data-ambigua.cjs`. Sem mudança de cálculo.
+
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
 - A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 2) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.

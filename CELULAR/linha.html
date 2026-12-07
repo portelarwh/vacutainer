@@ -13,6 +13,7 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.12 (07/12/2026, pedido do responsável): na leitura do QR em partes (câmera ao vivo ou fotos), o app diz quais partes faltam ("faltam as partes 2 e 5").
   0.11 (07/12/2026, pedido do responsável): a câmera do QR abre num visor quadrado com mira, como um app de leitura de QR (antes, um retângulo
   vertical), na câmera principal em 1x (zoom 1 e foco contínuo onde o navegador deixa ajustar); lê só o quadrado que aparece no visor.
   0.10 (07/12/2026, pedido do responsável): PWA com popup de instalação. Na página publicada (https), ao abrir o app e se ele ainda não estiver instalado,
@@ -82,7 +83,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.11',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.12',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -130,6 +131,11 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&&Object.keys(e.p||{}).length===e.n},
+  /* 0.12 · quais partes faltam ("faltam as partes 2 e 5"), para saber o que esperar passar na tela */
+  faltam(e){const r=[];for(let k=1;k<=(e.n||0);k++)if(!(e.p||{})[k])r.push(k);return r},
+  situacao(e){const f=this.faltam(e),lidas=(e.n||0)-f.length;if(!f.length)return`Partes lidas: ${lidas} de ${e.n}`;
+   const L=f.length>10?f.slice(0,10).join(', ')+'…':f.length>1?f.slice(0,-1).join(', ')+' e '+f[f.length-1]:String(f[0]);
+   return`Partes lidas: ${lidas} de ${e.n} · ${f.length>1?'faltam as partes':'falta a parte'} ${L}`},
   async decodificar(t){const tipo=t[0],u=Uint8Array.from(atob(t.slice(1)),c=>c.charCodeAt(0));
    if(tipo==='Z'){const s=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(s).text())}
    return JSON.parse(new TextDecoder().decode(u))},
@@ -177,7 +183,7 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
      if(QR.completo(e)){try{return fim(await QR.pacote(e))}catch(x){return st('Não consegui montar o cadastro ('+(x.message||x)+'). Envie as fotos de novo.')}}}
     catch(x){sem.push(i+1)}}
    const k=Object.keys(e.p||{}).length,aviso=sem.length?` Sem QR do cadastro legível na(s) foto(s): ${sem.join(', ')}. Tire de novo (QR inteiro, reto e sem reflexo).`:'';
-   st(k?`Partes lidas: ${k} de ${e.n}.${aviso} Envie as fotos que faltam.`:`Não achei o QR do cadastro nas fotos.${aviso||''} Fotografe o QR da plataforma, inteiro, reto e sem reflexo.`)};
+   st(k?`${QR.situacao(e)}.${aviso} Envie as fotos que faltam.`:`Não achei o QR do cadastro nas fotos.${aviso||''} Fotografe o QR da plataforma, inteiro, reto e sem reflexo.`)};
   /* 0.5 · com o arquivo escolhido a câmera para: o aviso atrasado de câmera indisponível não apaga mais o resultado do arquivo */
   document.getElementById('arq').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;parar();try{fim(JSON.parse(await f.text()))}catch(x){st('Não consegui ler o arquivo ('+(x.message||x)+').')}};
   (async()=>{let stream=null,raf=0,vivo=true;parar=()=>{vivo=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
@@ -193,7 +199,7 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
     /* 0.11 · lê só o quadrado que aparece no visor (o centro do vídeo): o que se vê é o que se lê, e o jsQR trabalha menos */
     const loop=async()=>{if(!stream||!vivo)return;if(v.videoWidth){const W=v.videoWidth,H=v.videoHeight,q0=Math.min(W,H);if(cv.width!==q0){cv.width=q0;cv.height=q0}
       g.drawImage(v,(W-q0)/2,(H-q0)/2,q0,q0,0,0,q0,q0);const q=window.jsQR(g.getImageData(0,0,q0,q0).data,q0,q0,{inversionAttempts:'dontInvert'});
-      if(q&&QR.juntar(e,q.data)){st(`Partes lidas: ${Object.keys(e.p).length} de ${e.n}`);if(QR.completo(e)){parar();try{fim(await QR.pacote(e))}catch(x){st('Não consegui montar o cadastro ('+(x.message||x)+'). Tente de novo.')}return}}}
+      if(q&&QR.juntar(e,q.data)){st(QR.situacao(e));if(QR.completo(e)){parar();try{fim(await QR.pacote(e))}catch(x){st('Não consegui montar o cadastro ('+(x.message||x)+'). Tente de novo.')}return}}}
      raf=requestAnimationFrame(loop)};loop()}
    catch(x){if(!vivo)return;const n=x&&x.name,v=document.getElementById('camBox');if(v)v.style.display='none';
     st(n==='SemMediaDevices'||!window.isSecureContext?'A câmera ao vivo não abre aqui: o navegador só libera em página https ou arquivo aberto direto no Chrome. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
