@@ -1,5 +1,7 @@
 # Escopo combinado · Equipamentos, Linha 360° e Newsletter (matriz de rastreio)
 
+Estado: vigente · atualizado 2026-12-03
+
 Criado em 03/12/2026, depois que se constatou que parte do desenho combinado para Equipamentos (seletor de visualizações, ficha única) não tinha sido construída. Esta é a lista única do que foi pedido e combinado, linha por linha, com o estado real **conferido no código da main** e o teste que prova. Regra daqui em diante: nenhuma entrega é dada como concluída sem que cada linha desta matriz esteja **Entregue** (com teste) ou **Adiado por decisão** (com data e quem decidiu). Toda PR de Equipamentos atualiza este arquivo.
 
 Fontes: pedidos do responsável nesta conversa (P1 a P39) e o mockup aprovado (versão 5, "Quadro de saúde · Linha do tempo · Planta · Diagnóstico e regras").

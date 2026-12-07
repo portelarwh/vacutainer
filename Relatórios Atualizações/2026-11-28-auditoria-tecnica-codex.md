@@ -1,5 +1,7 @@
 # Auditoria técnica do Vacutainer em 28/11/2026
 
+Estado: histórico · atualizado 2026-11-28
+
 Base auditada: `portelarwh/vacutainer`, `main`, commit `13eaa6e1b96bab27e3e82aabb45bbe96df8caf8f`, Plataforma 1.8.105. A revisão abrangeu os nove motores, a casca, os componentes comuns, as ferramentas incorporadas, Operação, Manutenção e a publicação do app da linha. As referências de linha apontam para esse commit.
 
 Os riscos de maior impacto são perda silenciosa de alterações, distorção dos consolidados de Produção e Waste e exposição de nomes nas amostras para compartilhamento. As provas usaram dados fictícios e funções do produto, com armazenamento ou relógio simulados quando necessário.

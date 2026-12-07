@@ -1,5 +1,7 @@
 # Simulação do plano na Produção (SIM-PLANO)
 
+Estado: proposta · atualizado 2026-12-01
+
 Origem: o documento "SIMULADOR DE PRODUÇÃO" do responsável (Google Drive, 30/11/2026), um HTML avulso que sequencia os SKUs do mês, divide em lotes e monta o cronograma com trocas e startup. Decisões do responsável (30/11/2026):
 
 1. **Incorporar à Produção**: uma visão "Simulação" dentro de Plano do mês. Não há base nova: a simulação roda em memória a partir do cadastro, dos turnos, do calendário e do plano.

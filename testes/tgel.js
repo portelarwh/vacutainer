@@ -149,6 +149,32 @@ const { chromium } = require('playwright');
   ok(p4c.linha && p4c.linha.gel && Math.abs(p4c.linha.gel.kg.T - Math.round(p4c.esperado.gel * 1000) / 1000) < 1e-9 && p4c.linha.gel.pesagens.length === 1 && p4c.linha.extraMin != null, 'GEL-03: exports porDiaTurno[].gel com as pesagens e o gel por categoria pela conta comum (vacGel), e a hora extra do turno');
   ok(/gel/.test(p4c.prev) && p4c.prev.includes(String(p4c.esperado.gel.toFixed(3)).replace('.', ',')), 'GEL-03: o formulário mostra o gel calculado de cada pesagem antes de gravar');
   ok(p4c.naTelaTurno, 'PRD-10: o Registrar scrap também está na tela do turno (operador)');
+
+  /* 3.2.27 · SCRAP-GEL-PECAS: só o gel, em "Tubo completo", sem scrap de máquina → o turno NÃO fica "Não informado" e os tubos completos contam como peças */
+  const pc = await o.evaluate(async () => {
+    const day = Store.S.db.productionDays.filter(x => !x.deleted && x.status !== 'fechado' && x.shifts.some(p => !p.deleted && p.status !== 'fechado')).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    const res0 = Engine.computeDay(db(), day), ps = day.shifts.find(p => !p.deleted && p.status !== 'fechado' && res0.flat.some(f => f.ps === p && f.cat));
+    const catCode = ((db().catalogs || []).find(c => c.id === res0.flat.find(f => f.ps === ps && f.cat).cat) || {}).code;
+    const C = { schema: 'vac-cadastros', rev: 12, parametros: { gel: { formatos: [{ from: '2000-01-01', tara: 70, taraP: 4, sobra: 1.3, f: { '100': { tubo: 4.8, gel: 0.83, adit: 0.02, tr: 2.31 }, '75': { tubo: 3.55, gel: 0.82, adit: 0.015, tr: 2.29 } } }], registroPelaProducaoDesde: '2000-01-01', processo: [{ from: '2000-01-01', g: 0.97, pT: 2.1, pB: 0.71, pP: 0.5 }], motivos: [] } },
+      equipamentos: [{ codigo: 'EQ91', nome: 'Descarte tubo completo', ativo: true, categoria: 'gel', gel: { tara: 80, descs: [{ id: 'dc1', comp: 'completo', cat: 'T', mots: [] }] } }],
+      catalogos: [{ codigo: catCode, tipoItem: 'tubo', nome: 'Tubo', ativo: true, formato: '13x100', gel: { fmt: '100', vig: [{ from: '2000-01-01', gTubo: 0.85, bomKg: 8.84, bomBase: 10000, tol: 6 }] } }], materiais: [], bom: [] };
+    localStorage.setItem('vac.cadastros', JSON.stringify(cadastroGelTeste(C))); Engine.bumpConfig();
+    ps.scrap = null; delete ps.scrapCat; delete ps.scrapMaq; delete ps.gelScrap; Engine.bumpConfig();   /* turno sem scrap nenhum: o caso reportado */
+    const antes = Engine.computeDay(db(), day).shifts.find(s => s.ps.id === ps.id);
+    const scrapAntes = antes.ps.scrap, knownAntes = antes.agg.scrapKnown;
+    GelTurno.salvar(day.id, ps.id, { none: false, eq: [{ e: 'EQ91', d: 'dc1', cat: catCode, kg: 3.2, nb: 0, mots: [] }] });
+    const d2 = Store.S.db.productionDays.find(x => x.id === day.id), ps2 = d2.shifts.find(p => p.id === ps.id);
+    const depois = Engine.computeDay(db(), d2).shifts.find(s => s.ps.id === ps.id);
+    const scrapPs0 = ps2.scrap, n = scrapGelPecas(ps2, d2.date), esp = vacGel.pesagem({ local: vacGel.localGel('EQ91', 'dc1'), kg: 3.2, cg: { fmt: '100', vig: [{ from: '2000-01-01', gTubo: 0.85 }] }, date: d2.date });
+    App.sel.dayId = d2.id; App.sel.date = d2.date; go('launch'); await new Promise(r => setTimeout(r, 400));
+    const cel = document.querySelector(`[data-scrapturno="${ps2.id}"]`), blocoTxt = cel ? (cel.closest('.tl-sccat, .sc-cat, td, .kv, section, div') || document.body).parentElement.innerText : '';
+    /* editar o scrap de máquina depois não soma os tubos do gel duas vezes */
+    Actions.setShiftField(d2.id, ps2.id, 'scrap', 100);
+    const ed = Engine.computeDay(db(), Store.S.db.productionDays.find(x => x.id === d2.id)).shifts.find(s => s.ps.id === ps2.id);
+    return { scrapAntes, knownAntes, scrapPs: scrapPs0, knownDepois: depois.agg.scrapKnown, aggDepois: depois.agg.scrap, n, espN: Math.round(esp.n), comp: esp.comp, blocoTxt, aggEd: ed.agg.scrap, scrapPsEd: ps2.scrap };
+  });
+  ok(pc.knownAntes === false && pc.scrapPs == null && pc.knownDepois === true && pc.n > 0 && pc.n === pc.espN && pc.aggDepois === pc.n, `SCRAP-GEL-PECAS: só o gel (composição "Tubo completo") deixa o turno informado e conta os ${pc.espN} tubos completos como peças de scrap (ps.scrap continua vazio; antes de lançar o gel: informado ${pc.knownAntes})`);
+  ok(pc.aggEd === 100 + pc.n && pc.scrapPsEd === 100, 'SCRAP-GEL-PECAS: com 100 peças de máquina o total é 100 + tubos do gel, e ps.scrap guarda só as 100 (sem somar duas vezes ao editar)');
   await o.evaluate(() => localStorage.removeItem('vac.cadastros'));
 
   /* ---------- 4d (GEL-02 / GEL-05, G3 / G5): o Gel lê da Produção a partir da data de corte ---------- */

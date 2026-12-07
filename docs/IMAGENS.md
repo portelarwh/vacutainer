@@ -1,5 +1,7 @@
 # Pasta IMAGENS: banco de imagens, planta e marca
 
+Estado: vigente · atualizado 2026-12-02
+
 Pedido do responsável em 22/11/2026 (plataforma 1.8.51 e 1.8.52). A pasta `IMAGENS` fica na pasta da linha, ao lado do `Plataforma.html`.
 Nada é enviado nem copiado para dentro das bases: a plataforma lê a pasta quando abre, quando você clica em Sincronizar e no botão Atualizar
 do banco. Foto nova colocada na pasta aparece sozinha nessas leituras.

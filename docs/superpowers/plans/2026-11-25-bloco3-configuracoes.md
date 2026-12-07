@@ -1,5 +1,7 @@
 # Bloco 3 · Task 7 — Levantamento das configurações que ainda vivem na Produção
 
+Estado: histórico · atualizado 2026-12-05
+
 Data: 25/11/2026. **Só levantamento.** Nada é implementado nesta rodada; a execução vira plano próprio, depois da aprovação.
 
 Referências: [CONFIGURACOES](../../CONFIGURACOES.md) (decisões 1–14, aceitas em 23/11/2026), spec do bloco 3, `DEFAULT_SETTINGS` e `Cfg.parametros` (motor/oee), `ProdCad.montar` (motor/oee) e as chaves `parametros.*` de motor/portal.

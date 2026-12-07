@@ -1,5 +1,7 @@
 # REQUISITOS DE ARQUITETURA — VACUTAINER
 
+Estado: vigente · atualizado 2026-11-28
+
 > Requisitos desejados para a evolução. A implementação atual está em [ARQUITETURA](ARQUITETURA.md); este documento não declara nada como implementado.
 
 ## 1. Objetivo
