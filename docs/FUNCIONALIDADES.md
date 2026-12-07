@@ -1,8 +1,19 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-05
+Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
+
+Pedido do responsável (07/12/2026), a partir da revisão de código. Sem base nova.
+- **Tabela MUV × target por linha.** Com target cadastrado, a linha Total soma o MUV só das linhas com target. Antes somava todas e comparava com a meta de parte delas. O MUV de todas as linhas fica na nota.
+- **Sustaining.** `WASTE-SUS-<linha>` só soma ao target da linha que tem `WASTE-MUV-<linha>`. Sem target MUV na linha ele não é usado: a meta do período segue `WASTE-MES` ou a Configuração, e a tela, a nota da meta e a tabela avisam ("Sustaining sem target MUV, não usado").
+- **Real vs Teórico.** Precisa do custo real e do teórico; sem um deles usa o desvio do SAP; sem nada a linha fica fora da soma, como ausência. O card mostra quantas linhas ficaram fora. Efeito preço: o formato antigo (sem Desv. empregado) continua 0 e "aprox."; sem Real vs Teórico é ausência.
+- **Semáforo.** Só o MUV tem cor, sempre contra a meta: cards MUV, MUV % e Acumulado no FY (contra o target acumulado do FY), quadro "De onde vem o desvio" e relatório mensal. Sem meta, sem cor, nos cards e nos gráficos de tendência e de acumulado. Efeito quantidade, Efeito preço e Desv. estrutura mostram o sentido por escrito; dentro de ± 0,01 é "sem efeito".
+- **Validações VAL-DOC.** V1 (MUV) e V3 (Efeito preço) são a fórmula do painel aplicada às colunas importadas: aparecem como "fórmula do painel" e não entram no selo. O selo verde "Conferência com o SAP sem divergência" vale só para V2 e V4, que cruzam com colunas do SAP. A checagem "Desvio do SAP diferente do calculado" saiu de Qualidade dos dados, porque era a V2 com tolerância maior e contava a mesma divergência duas vezes.
+- **Relatório mensal.** Avisa quando falta cotação do dólar (VAC-01, CTRP-02).
+- Testes: `waste-kpi-config` e `waste-validacao-doc`. A referência do `twaste_vg` foi regravada com os mesmos valores; só mudaram 3 legendas.
 
 ## EQ-FICHA · Ficha do equipamento em seções · Equipamentos 3.2.0, plataforma 3.2.16 (03/12/2026)
 
@@ -42,7 +53,7 @@ Só disposição: números, fórmulas, relatórios e bases não mudam. Em Númer
 
 ## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.23 a 3.2.25 (03/12/2026)
 
-Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
+Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target; ver WASTE-FIX). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026; só na linha com target MUV, ver WASTE-FIX) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
 
 ## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
 
