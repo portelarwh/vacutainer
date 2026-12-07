@@ -27,6 +27,25 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         out.statNenhum = stockStats([{ qtyKg: 10 }, { qtyKg: 20 }], '2026-11-27').value;
         out.statMisto = stockStats([{ qtyKg: 10 }, { qtyKg: 20, value: 300 }], '2026-11-27').value;
         out.somaValor = somaValor([{ qtyKg: 5 }], lpValue);
+        const cab = 'LP;Batch;Material;LP Quantity;Unit of Measure;Batch Expiry Date';
+        const base = '10001;LOTE-A;GEL-A;50;KG;12/31/2027';
+        const valor = ';LP Inventory Value';
+        out.importado = [cab + '\n' + base, cab + valor + '\n' + base + ';', cab + valor + '\n' + base + ';0', cab + valor + '\n' + base + ';150'].map(texto => {
+          const rows = parseText(texto);
+          return [rows[0].value, stockStats(rows, '2026-11-27').value];
+        });
+        const lp = { ...D.act[0], lp: 'LP-SEM-VALOR', batch: 'LOTE-SEM-VALOR', material: 'GEL-A', value: null, _slack: -1, _remain: 30, qtyKg: 50 };
+        const ativos = D.act, materiais = D.matList;
+        try {
+          D.act = [lp]; D.matList = [{ material: lp.material, rate: 1, elig: [lp] }];
+          S.lps.set(lp.lp, lp); ui.lotView = 'lote';
+          const parse = h => new DOMParser().parseFromString(h, 'text/html');
+          const risco = [...parse(renderVal()).querySelectorAll('.stat')].find(c => c.querySelector('.l')?.textContent.includes('Valor SAP em risco'));
+          const lote = [...parse(renderLotes()).querySelectorAll('tr')].find(row => row.textContent.includes(lp.batch));
+          openDetail(lp.lp);
+          const detalhe = [...document.querySelectorAll('dt')].find(d => d.textContent.trim() === 'Valor SAP');
+          out.telasLP = [risco.querySelector('.v').textContent, lote.children[9].textContent, detalhe.nextElementSibling.textContent];
+        } finally { closeModal(); S.lps.delete(lp.lp); D.act = ativos; D.matList = materiais; }
         window.priceAt = () => 2;                                      // com preço: kg × preço
         out.comPreco = lpValue({ qtyKg: 100, value: 1 });
         window.priceAt = pa;
@@ -40,6 +59,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         const k = Object.keys(S.prodlog)[0];
         vacGel.procAt = () => ({ pT: 60, pB: 30, pP: 10 });
         const c = prodCalc(k, S.prodlog[k]); out.calc = { teo: c.teo, aviso: c.semPerdas };
+        ui.rgDate = k; ui.rgDraft = null; ui.rgDays = 'all'; memoClear();
+        const doc = new DOMParser().parseFromString(renderProd(), 'text/html');
+        out.telaProd = {
+          aviso: doc.querySelector('#rgResult [data-gel-perdas]')?.textContent,
+          previsto: doc.querySelector('input[data-rg="sT"]')?.placeholder,
+          periodo: [...doc.querySelectorAll('.stat')].find(c => c.querySelector('.l')?.textContent === 'Gel teórico')?.querySelector('.v').textContent
+        };
       } finally { window.priceAt = pa; vacGel.procAt = pp; }
       return out;
     });
@@ -50,11 +76,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(r.statMisto, 300, 'total ignora o LP sem valor e soma os demais');
     assert.equal(r.somaValor, null, 'somaValor sem nenhum valor = ausente');
     assert.equal(r.comPreco, 200, 'com preço vigente: kg × preço');
+    assert.deepEqual(r.importado, [[null, null], [null, null], [0, 0], [150, 150]], 'a importação distingue coluna ausente e célula vazia de zero explícito');
+    assert.deepEqual(r.telasLP, ['—', '—', '—'], 'risco, lote e detalhe preservam ausência');
     console.log('ok G-02: LP sem preço e sem valor SAP é ausente (não zero); total ignora o ausente; sem nenhum valor o total é ausente');
     assert.equal(r.gel100, null, 'G-04: perdas 100% não geram gel: ' + r.gel100);
     assert.equal(r.gel99, null, 'perdas 99% não geram gel');
     assert.ok(r.gel5 != null && r.gel5 > 0, 'perdas de 5% continuam calculando: ' + r.gel5);
     assert.ok(r.calc.teo == null && /99% ou mais/.test(r.calc.aviso || ''), 'prodCalc: sem teórico e com aviso: ' + JSON.stringify(r.calc));
+    assert.match(r.telaProd.aviso, /99% ou mais/, 'registro abre com o aviso');
+    assert.equal(r.telaProd.previsto, '', 'campo de scrap segue editável sem preencher teórico');
+    assert.equal(r.telaProd.periodo, '—', 'teórico do período ausente não vira zero');
     console.log('ok G-04: perdas de 99% ou mais não geram gel teórico e avisam; perdas normais seguem calculando');
     // O-05: Administração
     await page.evaluate(() => { location.hash = '#/portal'; });

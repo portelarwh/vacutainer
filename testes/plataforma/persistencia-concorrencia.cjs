@@ -5,12 +5,13 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
 (async () => {
   // C10 · Gel: leitura transitória negada não vira "arquivo ausente"
   await abrir('gel', 'Módulo Gestão de Gel', async f => {
+    await f.waitForFunction(() => S.mode === 'file' && FS.on && backend === fileBackend);
     const r = await f.evaluate(async () => {
       const arq = async () => JSON.parse(await (await (await parent.fixtureDir.getFileHandle('fifo-base.json')).getFile()).text()), a = await arq();
       const ext = { ...a, rev: 8, revBy: 'Outra Estação', config: { ...(a.config || {}), notaExterna: 'DA-OUTRA-ESTACAO' } }; const w = await (await parent.fixtureDir.getFileHandle('fifo-base.json')).createWritable(); await w.write(JSON.stringify(ext)); await w.close();
       const orig = FileSystemDirectoryHandle.prototype.getFileHandle; let negou = 0;   // a leitura fica negada durante toda a janela (inclusive a releitura periódica de fundo), sem depender de qual chamada chega primeiro
       FileSystemDirectoryHandle.prototype.getFileHandle = function (n, o) { if (n === 'fifo-base.json' && !(o && o.create)) { negou++; const e = new Error('transitório'); e.name = 'NotAllowedError'; return Promise.reject(e); } return orig.call(this, n, o); };
-      const ch = newCh(); ch.config = { notaGeral: 'LOCAL' }; await fileBackend.commit(ch); await new Promise(r => setTimeout(r, 1500));
+      const ch = newCh(); ch.config = { notaGeral: 'LOCAL' }; await backend.commit(ch); await new Promise(r => setTimeout(r, 1500));
       const durante = await arq(); const pend = FS.pending.length;
       FileSystemDirectoryHandle.prototype.getFileHandle = orig; await fsFlush(); await new Promise(r => setTimeout(r, 1500)); const depois = await arq();
       return { negou, durante: { rev: durante.rev, ext: !!(durante.config && durante.config.notaExterna) }, pend, depois: { rev: depois.rev, ext: !!(depois.config && depois.config.notaExterna), loc: !!(depois.config && depois.config.notaGeral === 'LOCAL') } };
@@ -18,6 +19,31 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     assert.ok(r.negou >= 1); assert.deepEqual(r.durante, { rev: 8, ext: true }, 'com a leitura negada o arquivo da outra estação (rev 8) não é tocado: ' + JSON.stringify(r)); assert.ok(r.pend >= 1, 'a alteração fica na fila');
     assert.deepEqual(r.depois, { rev: 9, ext: true, loc: true }, 'depois que a leitura volta, as duas alterações estão no arquivo: ' + JSON.stringify(r));
     console.log('ok Gel: leitura negada não grava por cima e a fila segue; depois grava com a alteração da outra estação');
+  });
+  await abrir('gel', 'Módulo Gestão de Gel', async f => {
+    // O quadro pode estar visível enquanto o Gel ainda carrega a base da pasta.
+    await f.waitForFunction(() => S.mode === 'file' && FS.on && backend === fileBackend);
+    const r = await f.evaluate(async () => {
+      const arq = async () => (await (await parent.fixtureDir.getFileHandle('fifo-base.json')).getFile()).text();
+      const anterior = await arq();
+      const exportar = gelExports;
+      const ch = newCh();
+      ch.config = { notaGeral: 'ALTERAÇÃO COM EXPORT' };
+      gelExports = () => { throw new Error('falha de export fictícia'); };
+      let falhou;
+      try {
+        await backend.commit(ch);
+        falhou = { intacto: await arq() === anterior, fila: FS.pending.length, erro: FS.err };
+      } finally { gelExports = exportar; }
+      await fsFlush();
+      const depois = JSON.parse(await arq());
+      return { falhou, depois: { rev: depois.rev, configs: depois.config.notaGeral, export: depois.exports?.exportsVersion, fila: FS.pending.length, erro: FS.err }, revInicial: JSON.parse(anterior).rev };
+    });
+    assert.equal(r.falhou.intacto, true, 'a falha de export não sobrescreve a base');
+    assert.equal(r.falhou.fila, 1, 'a alteração continua pendente');
+    assert.match(r.falhou.erro, /gerar o resumo do Gel/);
+    assert.deepEqual(r.depois, { rev: r.revInicial + 1, configs: 'ALTERAÇÃO COM EXPORT', export: 1, fila: 0, erro: '' }, 'nova tentativa grava a alteração junto com o export');
+    console.log('ok Gel: falha de export preserva base e fila, e a nova tentativa grava os dois juntos');
   });
   // C11 · Administração: pendência não sobrescreve base de outro schema · C12 · releitura antes de gravar · C17 · ID na trilha
   await abrir('portal', 'Módulo Administração', async f => {

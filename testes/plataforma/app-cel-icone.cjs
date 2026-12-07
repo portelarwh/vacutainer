@@ -1,4 +1,4 @@
-// Linha no celular 0.9 (plataforma 3.2.34, pedido do responsável em 07/12/2026): a logo BD é o logo do app e o ícone ao instalar. Prova, na página
+// Linha no celular 0.9 (plataforma 3.2.35, pedido do responsável em 07/12/2026): a logo BD é o logo do app e o ícone ao instalar. Prova, na página
 // publicada (scripts/celular-site.mjs): o manifesto lista os ícones PNG (192 e 512 "any", 512 "maskable") e todos existem com o tamanho declarado;
 // o iPhone usa o apple-touch-icon de 180 px; o favicon é a própria logo embutida; a logo aparece no cabeçalho do menu, inteira e sem estourar a tela
 // de 360 px; o service worker guarda os ícones e o app abre sem internet com a logo. Dados fictícios.

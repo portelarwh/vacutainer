@@ -1,4 +1,4 @@
-// Linha no celular 0.10 (plataforma 3.2.35, pedido do responsável em 07/12/2026): PWA com popup de instalação ao abrir o app, se ainda não estiver instalado.
+// Linha no celular 0.10 (plataforma 3.2.36, pedido do responsável em 07/12/2026): PWA com popup de instalação ao abrir o app, se ainda não estiver instalado.
 // Prova, na página publicada (scripts/celular-site.mjs): no Android sem o aviso do navegador, o popup ensina o menu; quando o aviso (beforeinstallprompt) chega,
 // aparece o botão Instalar e ele usa o aviso; instalado (tela cheia) ou "Já instalei" não mostra; "Agora não" adia por 1 dia; no iPhone, os passos do Safari;
 // com "abrir direto no último módulo" o menu e o popup vêm primeiro; o arquivo gerado pela plataforma (sem site) nunca mostra o popup. Dados fictícios.

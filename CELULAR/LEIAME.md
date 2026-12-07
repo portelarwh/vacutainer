@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
-## PWA com popup de instalação (Linha no celular 0.10 · plataforma 3.2.35, 07/12/2026)
+## PWA com popup de instalação (Linha no celular 0.10 · plataforma 3.2.36, 07/12/2026)
 
 - **Só na página publicada (https).** Ao abrir o app, se ele ainda não estiver instalado, aparece o popup de instalação. O arquivo `Linha.html` gerado pela plataforma não mostra.
 - **Android (Chrome, Samsung Internet):** botão **Instalar**, que usa o aviso do próprio navegador (`beforeinstallprompt`). Se o aviso ainda não chegou, o popup mostra o caminho pelo menu (⋮ › Instalar app ou Adicionar à tela inicial) e vira o botão quando o aviso chega.
@@ -14,7 +14,7 @@ Estado: vigente · atualizado 2026-12-07
 - O app já era instalável (manifesto, ícones, service worker); o popup só avisa. Instalar exige https: no `file://` não existe instalação.
 - Teste: [testes/plataforma/app-cel-pwa.cjs](../testes/plataforma/app-cel-pwa.cjs). O aviso do navegador é simulado; o popup nativo no celular real não foi testado.
 
-## Logo e ícone do app (Linha no celular 0.9 · plataforma 3.2.34, 07/12/2026)
+## Logo e ícone do app (Linha no celular 0.9 · plataforma 3.2.35, 07/12/2026)
 
 - A imagem **BD** (engrenagem azul com o tubo de tampa roxa), enviada pelo responsável, é o logo no cabeçalho do menu do Linha e o ícone do app.
 - **Adicionar à tela inicial / Instalar:** Android usa os ícones PNG do manifesto (192 e 512, mais a versão `maskable` de tela cheia); iPhone usa o `apple-touch-icon` de 180 px. O favicon (128 px) vai embutido no `linha.html`, então o arquivo aberto direto também mostra a logo.

@@ -19,9 +19,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.waitForFunction(() => typeof OrdensSAP !== 'undefined' && typeof Engine !== 'undefined' && typeof db === 'function', null, { timeout: 20000 });
     const r = await f.evaluate(() => {
       const cab = ['Ordem', 'Material', 'Tipo de movimento', 'Data de lançamento', 'Qtd. UM registro', 'UM registro', 'Doc. material', 'Cód. débito/crédito'];
-      const mk = (tipo, q, dc, i) => ['900000001', '1234', tipo, '2026-11-10', q, 'UN', '0000' + i, dc];
+      const mk = (tipo, q, dc, i, material = '1234', ordem = '900000001') => [ordem, material, tipo, '2026-11-10', q, 'UN', '0000' + i, dc];
       const run = (movs, comDC = true) => { const rows = [comDC ? cab : cab.slice(0, 7), ...movs.map(r => comDC ? r : r.slice(0, 7))]; const L = OrdensSAP.lerMB51(rows); if (L.erro) return { erro: L.erro };
-        const P = OrdensSAP.processarMB51(L, { comp: '2026-11', planta: '' }), o = P.ordens[0]; return { status: o.status, produzida: o.produzida, saldos: o.saldos.map(s => s.qtd), pend: o.pend, produzidas: P.kpi.ordensProduzidas, amb: P.kpi.estornosAmbiguos || 0, aviso: P.avisos.length }; };
+        const P = OrdensSAP.processarMB51(L, { comp: '2026-11', planta: '' }), o = P.ordens[0];
+        const gravado = { ...P, unidades: { UN: { qtd: 9999, ordens: 99, combos: 99 } } };
+        const tela = new DOMParser().parseFromString(App.views.ordens.resultadoMB(gravado, ''), 'text/html');
+        const totaisTela = [...tela.querySelectorAll('table tr:nth-child(2)')][0]?.querySelectorAll('td');
+        return { status: o.status, produzida: o.produzida, saldos: o.saldos.map(s => s.qtd), pend: o.pend, produzidas: P.kpi.ordensProduzidas, amb: P.kpi.estornosAmbiguos || 0, aviso: P.avisos.length, unidades: P.unidades, coois: OrdensSAP.listaCOOIS(P), totaisTela: Array.from(totaisTela || [], td => td.textContent) }; };
       return {
         semDC: run([mk('101', 1000, 'S', 1), mk('102', 1000, 'H', 2)], false),   // sem a coluna D/C: 102 positivo
         vazioDC: run([mk('101', 1000, 'S', 1), mk('102', 1000, '', 2)]),            // coluna D/C vazia
@@ -29,6 +33,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         negativo: run([mk('101', 1000, 'S', 1), mk('102', -1000, '', 2)]),
         comS: run([mk('101', 1000, 'S', 1), mk('102', 1000, 'S', 2)]),
         so101: run([mk('101', 1000, 'S', 1)]),
+        outrosMateriais: run([mk('101', 1000, 'S', 1), mk('102', 1000, '', 2), mk('101', 2000, 'S', 3, '4321'), mk('101', 3000, 'S', 4, '4321', '900000002')]),
       };
     });
     assert.equal(r.semDC.status, 'pendencia', 'sem coluna D/C: ' + JSON.stringify(r.semDC));
@@ -40,6 +45,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok 102 com D/C "H" ou quantidade negativa: saldo zero, ordem estornada');
     assert.deepEqual([r.comS.status, r.comS.saldos[0]], ['valida', 2000], 'com S: ' + JSON.stringify(r.comS));
     assert.deepEqual([r.so101.status, r.so101.saldos[0]], ['valida', 1000]);
+    assert.deepEqual(r.outrosMateriais.saldos, [2000], 'saldo da combinação válida permanece no detalhe da ordem pendente');
+    assert.deepEqual(r.outrosMateriais.unidades, { UN: { qtd: 3000, ordens: 1, combos: 1 } }, 'somente saldo de ordens produzidas nos totais por unidade');
+    assert.deepEqual(r.outrosMateriais.coois, ['900000002']);
+    assert.deepEqual(r.outrosMateriais.totaisTela, ['UN', '3.000', '1'], 'a tela reconcilia totais derivados anteriormente');
     console.log('ok 102 com D/C "S" soma por definição; só 101 continua válida');
     assert.ok(!erros.length, erros.join(' | '));
   } finally { if (browser) await browser.close(); srv.close(); }
