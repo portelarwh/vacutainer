@@ -12,6 +12,10 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.8 (07/12/2026, pedido do responsável): Transmissão entre colegas, sem internet. "Transmitir dados" mostra em QR (partes que passam sozinhas)
+  os turnos fechados e os atendimentos deste celular do último dia (hoje e ontem) ou da última semana, ou o cadastro da linha, e compartilha o
+  mesmo conteúdo em arquivo .json; "Receber dados" lê o QR do colega (ou o arquivo) e junta sem duplicar: o mesmo ID não entra duas vezes;
+  um turno fechado de novo depois (fechadoEm mais novo) e um atendimento mais completo (concluído ou com fim) substituem o antigo.
   0.7: "Enviar fotos dos QR" lê várias fotos de uma vez (todas as partes do cadastro, em qualquer ordem; também sem https, onde a câmera ao vivo é
   bloqueada) e a falha da câmera diz o motivo.
   0.4 (APP-CEL fase 4): na página publicada (só o código) os módulos esperam o cadastro chegar (aviso e botões desligados).
@@ -36,6 +40,15 @@ h1{margin:0;font-size:24px;font-weight:800}
 .lembra input{width:22px;height:22px}
 .aviso{padding:12px 14px;border-radius:12px;border:1px solid var(--man);color:var(--ink);background:color-mix(in srgb,var(--man) 14%,transparent);font-size:14px}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
+.seg button{min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%}
+.bt{min-height:52px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.bt:disabled{opacity:.45}
+.qrbox{display:grid;gap:10px;justify-items:center}
+.qr{width:100%;max-width:420px;background:#fff;border-radius:12px;padding:8px}
+.qr svg{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -44,7 +57,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.7',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.8',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -65,8 +78,8 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
    return JSON.parse(new TextDecoder().decode(u))},
   async pacote(e){let t='';for(let k=1;k<=e.n;k++)t+=e.p[k];return this.decodificar(t)},
   /* grava a configuração de cada módulo onde o próprio módulo lê (mt.cfg, mm.cfg); o módulo usa a mais nova (rev) */
-  aplicar(o){if(o&&o.a==='linha-dia'){localStorage.setItem('linha.dia',JSON.stringify(o));return['Dia '+br(o.dia)]}
-   if(!o||o.a!=='linha-cadastro'||!(o.op||o.man))throw new Error('Este QR ou arquivo não é o cadastro nem o dia da linha.');
+  aplicar(o){if(o&&o.a==='linha-dados')return TX.mesclar(o);if(o&&o.a==='linha-dia'){localStorage.setItem('linha.dia',JSON.stringify(o));return['Dia '+br(o.dia)]}
+   if(!o||o.a!=='linha-cadastro'||!(o.op||o.man))throw new Error('Este QR ou arquivo não é o cadastro nem o dia da linha, nem dados de um colega.');
    /* 0.5 · A19 (auditoria 28/11/2026): cadastro mais antigo que o deste celular não substitui o mais novo (nem os metadados dele) */
    const ant=metaAtual(),nr=x=>x!=null&&x!==''&&isFinite(x)?+x:null,m=o.meta||{};
    if((nr(m.cadRev)!=null&&nr(ant.cadRev)!=null&&nr(m.cadRev)<nr(ant.cadRev))||(nr(m.cadRev)==null&&m.geradoEm&&ant.geradoEm&&String(m.geradoEm)<String(ant.geradoEm)))
@@ -82,23 +95,24 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
    <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu}
- function receber(){const el=document.getElementById('vl');let parar=()=>{};
-  el.innerHTML=`<header><h1>Atualizar cadastro ou dia</h1><p class="sub">Na plataforma: Administração › Apps de celular › Enviar cadastro ao celular ou Enviar o dia ao celular. Aponte a câmera para a tela.</p></header>
+ function receber(modo){const el=document.getElementById('vl'),tx=modo==='tx';let parar=()=>{};pararTx();
+  el.innerHTML=(tx?`<header><h1>Receber dados</h1><p class="sub">No celular do colega: Transmissão › Transmitir dados. Aponte a câmera para a tela dele. Também lê o cadastro e o dia da plataforma.</p></header>`
+   :`<header><h1>Atualizar cadastro ou dia</h1><p class="sub">Na plataforma: Administração › Apps de celular › Enviar cadastro ao celular ou Enviar o dia ao celular. Aponte a câmera para a tela.</p></header>`)+`
    <video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:50vh"></video>
    <p class="sub" id="st" role="status">Ligando a câmera…</p>
    <button class="mod op" id="foto" style="grid-template-columns:56px 1fr"><i>📷</i><div><b>Enviar fotos dos QR</b><span>Tire as fotos de todas as partes antes, depois escolha todas de uma vez (galeria). Lê tudo junto, em qualquer ordem, mesmo se a câmera ao vivo não abrir</span></div></button>
    <input type="file" id="fotoArq" accept="image/*" multiple hidden>
-   <label class="mod" style="grid-template-columns:1fr"><div><b>Abrir arquivo (.json)</b><span>Sem câmera: o arquivo "cadastro-linha.json" ou "dia-linha.json" que a plataforma baixa</span></div><input type="file" id="arq" accept=".json,application/json" style="margin-top:8px"></label>
+   <label class="mod" style="grid-template-columns:1fr"><div><b>Abrir arquivo (.json)</b><span>${tx?'Sem câmera: o arquivo .json que o colega mandou (dados ou cadastro da linha)':'Sem câmera: o arquivo "cadastro-linha.json" ou "dia-linha.json" que a plataforma baixa'}</span></div><input type="file" id="arq" accept=".json,application/json" style="margin-top:8px"></label>
    <button class="mod" id="canc" style="grid-template-columns:1fr;min-height:56px"><div><b>Cancelar</b></div></button>`;
   const st=t=>{const s=document.getElementById('st');if(s)s.textContent=t};
-  const fim=async o=>{parar();try{const ok=QR.aplicar(o);feito(ok,o.meta||{})}catch(x){st(x.message||String(x))}};
+  const fim=async o=>{parar();try{const ok=QR.aplicar(o);if(ok&&ok.dados)return feitoDados(ok,o);feito(ok,o.meta||{})}catch(x){st(x.message||String(x))}};
   /* 0.7 · fotos dos QR enviadas de uma vez (galeria; funciona também em página sem https, onde a câmera ao vivo é bloqueada): as partes lidas por foto
      e pela câmera ao vivo somam no mesmo estado `e`; o jsQR lê a foto reduzida (1600, 900 e 2600 px) para aguentar foto grande */
   const e={},lerJsQR=()=>{if(!window.jsQR&&VAC_JSQR)(0,eval)(VAC_JSQR);if(!window.jsQR)throw new Error('leitor de QR ausente')};
   async function lerFoto(f){lerJsQR();const url=URL.createObjectURL(f);try{const im=new Image();im.src=url;await im.decode();const W=im.naturalWidth,H=im.naturalHeight,cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
     for(const mx of[1600,900,2600]){const z=Math.min(1,mx/Math.max(W,H));cv.width=Math.max(1,Math.round(W*z));cv.height=Math.max(1,Math.round(H*z));g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
      const q=window.jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});if(q)return q}return null}finally{URL.revokeObjectURL(url)}}
-  document.getElementById('canc').onclick=()=>{parar();menu()};
+  document.getElementById('canc').onclick=()=>{parar();tx?transmissao():menu()};
   document.getElementById('foto').onclick=()=>document.getElementById('fotoArq').click();
   document.getElementById('fotoArq').onchange=async ev=>{const fs=[...ev.target.files];ev.target.value='';if(!fs.length)return;const sem=[];
    for(let i=0;i<fs.length;i++){st(`Lendo foto ${i+1} de ${fs.length}…`);
@@ -123,6 +137,93 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
      :n==='NotFoundError'||n==='OverconstrainedError'?'Este aparelho não tem câmera disponível. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
      :n==='NotReadableError'?'A câmera está em uso por outro app. Feche-o ou use "Enviar fotos dos QR".'
      :'Não consegui usar a câmera ('+(x.message||n||x)+'). Use "Enviar fotos dos QR" ou "Abrir arquivo".')}})()}
+ /* 0.8 · Transmissão entre colegas (07/12/2026, pedido do responsável): de um celular para outro pelo QR (mesmo formato "MT1:id:k/n:"),
+    ou por arquivo .json. Vão só os turnos FECHADOS (um turno aberto do colega não vira "Continuar meu turno" aqui) e os atendimentos do
+    período; as fotos ficam no celular de origem. Quem recebe junta pelo ID, sem duplicar. Nada sai do celular sozinho. */
+ const lerLS=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+ const p2=n=>String(n).padStart(2,'0'),hojeISO=(d=new Date())=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+ const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
+ const diaAt=a=>String(a.ini||a.criadoEm||'').slice(0,10);
+ const TX={
+  /* último dia = hoje e ontem (o 3º turno começa num dia e termina no outro); última semana = os 7 dias até hoje */
+  periodo(p){const ate=hojeISO();return{de:addDias(ate,p==='semana'?-6:-1),ate}},
+  dados(p){const{de,ate}=this.periodo(p),T=lerLS('mt.turnos',[]),A=lerLS('mm.atend',[]);
+   const mt=(Array.isArray(T)?T:[]).filter(t=>t&&t.id&&t.fechado&&t.data>=de&&t.data<=ate);
+   const mm=(Array.isArray(A)?A:[]).filter(a=>a&&a.id&&diaAt(a)>=de&&diaAt(a)<=ate);
+   return{a:'linha-dados',v:1,id:'tx'+Date.now().toString(36),de,ate,geradoEm:new Date().toISOString(),
+    origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt,mm}},
+  /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
+  cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&&!man)return null;const o={a:'linha-cadastro',meta:metaAtual()};if(op)o.op=op;if(man)o.man=man;return o},
+  mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
+   const rec={de:(o.origem||{}).n||'',deId:(o.origem||{}).id||'',em:new Date().toISOString()};
+   const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],r={dados:true,tn:0,ta:0,tj:0,an:0,aa:0,aj:0};
+   for(const t of o.mt){if(!t||!t.id||!t.fechado)continue;const i=T.findIndex(x=>x&&x.id===t.id);
+    if(i<0){T.push({...t,recebido:rec});r.tn++}
+    else if(T[i].fechado&&String(t.fechadoEm||'')>String(T[i].fechadoEm||'')){T[i]={...t,recebido:T[i].recebido||rec};r.ta++}
+    else r.tj++}
+   const grau=a=>(a.sit==='concluida'?2:0)+(a.fim?1:0);
+   for(const a of o.mm){if(!a||!a.id)continue;const i=A.findIndex(x=>x&&x.id===a.id);
+    if(i<0){A.push({...a,recebido:rec});r.an++}
+    else if(grau(a)>grau(A[i])){A[i]={...a,enviado:!!(A[i].enviado||a.enviado),recebido:A[i].recebido||rec};r.aa++}
+    else r.aj++}
+   if(r.tn+r.ta){try{localStorage.setItem('mt.turnos',JSON.stringify(T))}catch(x){throw new Error('Não gravou neste celular (memória cheia?). Nada foi recebido.')}}
+   if(r.an+r.aa){try{localStorage.setItem('mm.atend',JSON.stringify(A))}catch(x){throw new Error((r.tn+r.ta?'Os turnos foram gravados, mas os atendimentos não':'Não gravou neste celular')+' (memória cheia?). Receba de novo depois de liberar espaço.')}}
+   return r}
+ };
+ /* gerador de QR: o mesmo qrcode-generator (MIT) que já vai dentro dos módulos; lido do HTML da Operação (ou da Manutenção), uma cópia só */
+ function qrLib(){if(window.qrcode)return window.qrcode;for(const t of[M.op,M.man]){if(!t)continue;const i=t.indexOf('/* qrcode-generator'),j=i>=0?t.indexOf('</'+'script>',i):-1;if(j>0){(0,eval)(t.slice(i,j));break}}
+  if(!window.qrcode)throw new Error('gerador de QR ausente');return window.qrcode}
+ const qrSvg=t=>{const q=qrLib()(0,'L');q.addData(t,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})};
+ /* partes de 600 caracteres: de celular para celular a câmera lê bem; o leitor junta em qualquer ordem */
+ async function partesQR(obj,tam=600){const js=JSON.stringify(obj);let b64;
+  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
+  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
+  const N=Math.max(1,Math.ceil(b64.length/tam)),id=(String(obj.id||'').replace(/[^a-z0-9]/gi,'').slice(-6))||Math.random().toString(36).slice(2,8);
+  return Array.from({length:N},(_,k)=>`MT1:${id}:${k+1}/${N}:`+b64.slice(k*tam,(k+1)*tam))}
+ async function compartilhar(obj,nome){const f=new File([JSON.stringify(obj,null,1)],nome,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return'Arquivo compartilhado'}}catch(x){if(x&&x.name==='AbortError')return''}
+  const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return'Arquivo salvo em Downloads: mande pelo WhatsApp, Teams ou e-mail'}
+ let TXS={o:'dados',p:'dia',auto:null,gen:0};
+ function pararTx(){clearInterval(TXS.auto);TXS.auto=null;TXS.gen++}
+ function transmissao(){pararTx();const el=document.getElementById('vl');
+  el.innerHTML=`<header><h1>Transmissão</h1><p class="sub">De um celular para outro pelo QR, sem internet</p></header>
+   <button class="mod op" id="txEnv"><i>⇪</i><div><b>Transmitir dados</b><span>Mostrar no QR os turnos e atendimentos (último dia ou última semana) ou o cadastro da linha</span></div></button>
+   <button class="mod man" id="txRec"><i>⇩</i><div><b>Receber dados</b><span>Ler o QR do colega ou abrir o arquivo .json. Não duplica: o que já existe fica</span></div></button>
+   <div class="aviso" style="border-color:var(--ac)">Um celular em <b>Transmitir</b>, o outro em <b>Receber</b>. Depois inverta para mandar no outro sentido. Para a plataforma, use "Enviar para a plataforma" em cada turno ou atendimento.</div>
+   <button class="bt" id="volta">Voltar</button>`;
+  document.getElementById('txEnv').onclick=transmitir;document.getElementById('txRec').onclick=()=>receber('tx');document.getElementById('volta').onclick=menu;scrollTo(0,0)}
+ async function transmitir(){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),cad=TXS.o==='cad';
+  const pac=cad?TX.cadastro():TX.dados(TXS.p),vazio=cad?!pac:!(pac.mt.length+pac.mm.length);
+  const res=cad?(pac?`Cadastro da linha${pac.meta&&pac.meta.cadRev!=null?' (rev '+esc(pac.meta.cadRev)+')':''} · ${[pac.op?'Operação':'',pac.man?'Manutenção':''].filter(Boolean).join(' e ')}${pac.meta&&pac.meta.geradoEm?' · de '+esc(br(pac.meta.geradoEm)):''}`:'')
+   :`<b>${pac.mt.length}</b> turno(s) fechado(s) e <b>${pac.mm.length}</b> atendimento(s) · ${esc(br(pac.de))} a ${esc(br(pac.ate))}`;
+  el.innerHTML=`<header><h1>Transmitir dados</h1><p class="sub">No outro celular: Transmissão › Receber dados. Aponte a câmera dele para esta tela.</p></header>
+   <div class="seg" role="group" aria-label="O que transmitir"><button data-o="dados" class="${cad?'':'on'}">Dados deste celular</button><button data-o="cad" class="${cad?'on':''}">Cadastro da linha</button></div>
+   ${cad?'':`<div class="seg" role="group" aria-label="Período"><button data-p="dia" class="${TXS.p==='dia'?'on':''}">Último dia</button><button data-p="semana" class="${TXS.p==='semana'?'on':''}">Última semana</button></div>`}
+   ${vazio?`<div class="aviso" id="txres">${cad?'Este celular ainda não tem o cadastro. Receba primeiro: Atualizar cadastro ou dia (QR da plataforma).':'Nada para transmitir neste período: nenhum turno fechado nem atendimento.'}</div>`
+   :`<div class="aviso" style="border-color:var(--ac)" id="txres">${res}</div>
+   <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
+    <div class="g3"><button class="bt" id="qra" aria-label="Parte anterior">‹</button><button class="bt" id="qrp">Pausar</button><button class="bt" id="qrn" aria-label="Próxima parte">›</button></div></div>
+   <button class="bt" id="txArq">${cad?'Exportar cadastro (.json)':'Compartilhar arquivo (.json)'}</button>
+   <p class="sub" id="txst" role="status">${cad?'Mande o arquivo aos colegas; eles abrem em Atualizar cadastro ou dia › Abrir arquivo.':'O arquivo leva o mesmo conteúdo do QR, para mandar pelo WhatsApp, Teams ou e-mail.'}</p>`}
+   <button class="bt" id="volta">Voltar</button>`;
+  el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{TXS.o=b.dataset.o;transmitir()});
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{TXS.p=b.dataset.p;transmitir()});
+  document.getElementById('volta').onclick=transmissao;
+  if(vazio)return;
+  const nome=cad?'cadastro-linha.json':`dados-linha-${pac.de}-a-${pac.ate}.json`;
+  document.getElementById('txArq').onclick=async()=>{const m=await compartilhar(pac,nome);const s=document.getElementById('txst');if(s&&m)s.textContent=m};
+  let P;try{P=await partesQR(pac);if(gen!==TXS.gen)return;qrLib()}catch(x){const k=document.getElementById('qrk');if(k)k.textContent='Não consegui montar o QR ('+(x.message||x)+'). Use o arquivo.';return}
+  let k=0;const mostra=()=>{const q=document.getElementById('qr');if(!q){pararTx();return}q.innerHTML=qrSvg(P[k]);document.getElementById('qrk').textContent=P.length>1?`Parte ${k+1} de ${P.length}`:'Parte única'};
+  const passo=d=>{k=(k+d+P.length)%P.length;mostra()},liga=()=>{TXS.auto=setInterval(()=>passo(1),1400)};mostra();
+  const bp=document.getElementById('qrp');if(P.length>1)liga();else{bp.disabled=true;document.getElementById('qra').disabled=true;document.getElementById('qrn').disabled=true}
+  document.getElementById('qra').onclick=()=>passo(-1);document.getElementById('qrn').onclick=()=>passo(1);
+  bp.onclick=()=>{if(TXS.auto){clearInterval(TXS.auto);TXS.auto=null;bp.textContent='Continuar'}else{liga();bp.textContent='Pausar'}}}
+ function feitoDados(r,o){const el=document.getElementById('vl'),org=o.origem||{};
+  el.innerHTML=`<header><h1>Dados recebidos</h1><p class="sub">${org.n?'De '+esc(org.n)+' · ':''}${esc(br(o.de))} a ${esc(br(o.ate))}</p></header>
+   <div class="aviso" style="border-color:var(--ac)" id="txok">Turnos: <b>${r.tn}</b> novo(s), ${r.ta} atualizado(s), ${r.tj} já estava(m) aqui.<br>Atendimentos: <b>${r.an}</b> novo(s), ${r.aa} atualizado(s), ${r.aj} já estava(m) aqui.</div>
+   <p class="sub">Veja em Operação › Histórico e na lista da Manutenção. Para a plataforma: "Enviar para a plataforma" em cada turno ou atendimento.</p>
+   <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
+  document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  /* 0.3 · pacote do dia (APP-CEL fase 3, parte 2): só consulta; ausente aparece como "—", nunca como zero */
  const lerDia=()=>{try{return JSON.parse(localStorage.getItem('linha.dia')||'null')}catch(e){return null}};
  const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -141,18 +242,19 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
  const semCadDe=m=>!!(M.meta&&M.meta.site)&&!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&&semCadDe('op'))||(!!M.man&&semCadDe('man'));
- function menu(){const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
+ function menu(){pararTx();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
   el.innerHTML=`<header><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></header>
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
    ${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span>Lançar meu turno, histórico e gel na ordem</span></div></button>':''}
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span>Atendimento corretivo e envio para a plataforma</span></div></button>':''}
    ${lerDia()?`<button class="mod" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano e meta, ordens e lotes, ações abertas e o resumo de ontem</span></div></button>`:''}
-   ${ok?`<button class="mod" id="atu"><i style="background:var(--mut)">⟳</i><div><b>Atualizar cadastro ou dia</b><span>Pelo QR da plataforma ou pelo arquivo, sem reenviar o app</span></div></button>
+   ${ok?`<button class="mod" id="tx"><i style="background:#2f9e6e">⇄</i><div><b>Transmissão</b><span>Transmitir ou receber dados de um colega pelo QR (último dia ou última semana)</span></div></button>
+   <button class="mod" id="atu"><i style="background:var(--mut)">⟳</i><div><b>Atualizar cadastro ou dia</b><span>Pelo QR da plataforma ou pelo arquivo, sem reenviar o app</span></div></button>
    <label class="lembra"><input type="checkbox" id="lem"${lem?' checked':''}> Abrir direto no último módulo usado</label>`:''}
    <p class="rod">Linha no celular ${VERSAO}${meta.geradoEm?` · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}`:''} · os dados ficam neste celular</p>`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ls.set(K,b.dataset.m);abrir(b.dataset.m)});
-  const a=document.getElementById('atu');if(a)a.onclick=receber;const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
+  const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
  const ult=ls.get(K);
  if(ult&&M[ult]&&ls.get(K+'.lembrar')&&!semCadDe(ult))abrir(ult);else menu();
