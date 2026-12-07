@@ -5620,6 +5620,14 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.38',d:'2026-12-07',itens:[
+  ['novo','Limpeza e organização › Plano do dia: um checklist por pessoa. Com 3 pessoas no turno saem 3 listas equilibradas; com 4, divide entre as 4. Cada lista tem quem faz (do cadastro), o tempo e a folha A4 própria.'],
+  ['novo','Plano do dia organizado por categoria, equipamento ou grupo de equipamentos (área), na tela, na folha A4 e no CSV.'],
+  ['novo','Enviar cadastro ou dia ao celular: velocidade da troca dos QR (Rápido 0,9 s, Normal 1,5 s, Lento 2,5 s), lembrada neste computador.'],
+  ['melhoria','App da linha no celular: ao ler o QR em partes, mostra quais faltam ("faltam as partes 2 e 5").'],
+  ['correção','Produção › Servidor (MES): arquivo com data dia/mês em 24 h e dias até 12 (ex.: 03/12/2026) era lido como mês/dia. Agora a prévia avisa o período e deixa trocar a leitura.']]},
+ {v:'3.2.37',d:'2026-12-07',itens:[
+  ['melhoria','App da linha no celular: a câmera do QR abre num quadro quadrado com mira, como um leitor de QR comum, na câmera principal em 1x.']]},
  {v:'3.2.36',d:'2026-12-07',itens:[
   ['novo','App da linha no celular: ao abrir a página, se o app ainda não estiver instalado, aparece o convite para instalar (Android: botão Instalar; iPhone: passos do Safari).']]},
  {v:'3.2.35',d:'2026-12-07',itens:[
@@ -6622,15 +6630,22 @@ const MT_APP={
  qrLib(){if(window.qrcode)return window.qrcode;const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('meu-turno'):null,i=t?t.indexOf('/* qrcode-generator'):-1,j=i>=0?t.indexOf('</'+'script>',i):-1;
   if(j<0)throw new Error('Gerador de QR não encontrado nesta plataforma.');(0,eval)(t.slice(i,j));if(!window.qrcode)throw new Error('Gerador de QR não carregou.');return window.qrcode},
  qrSvg(txt){const q=this.qrLib()(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})},
+ VEL:[['rapido','Rápido',900],['normal','Normal',1500],['lento','Lento',2500]],
+ velAtual(){let v='';try{v=localStorage.getItem('vac.qrVel')||''}catch(e){}return this.VEL.some(x=>x[0]===v)?v:'rapido'},
  async enviarQR(D,P0,tit){const P=P0||this.pacoteCad(D);if(!P0&amp;&amp;!P.op&amp;&amp;!P.man)return toast('Nada para enviar: cadastre turnos e catálogos (Operação) ou equipamentos (Manutenção).',6000,true);
   const partes=await this.partes(P),svgs=partes.map(x=>this.qrSvg(x));let k=0,tm=0;
   const mb=Modal.open(`<h2>${esc(tit||'Enviar cadastro ao celular')}</h2><p class="sub">No celular: abra o <b>Linha.html</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes.</p>
    <div id="cqQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="cqSt" style="text-align:center"></p>
+   <div class="row" style="justify-content:center;align-items:center;gap:8px"><span class="small muted">Velocidade</span><span class="seg" id="cqVel" role="group" aria-label="Velocidade da troca dos QR">${MT_APP.VEL.map(([v,l,ms])=>`<button type="button" data-v="${v}" title="Troca a cada ${String(ms/1000).replace('.',',')} s">${l}</button>`).join('')}</span></div>
    <div class="row" style="justify-content:center"><button class="b" id="cqPausa">Pausar</button><button class="b" id="cqArq">Baixar arquivo (.json)</button></div>
    <p class="small muted">${P.a==='linha-dia'?'Dia '+esc(fmtD?fmtD(P.dia):P.dia):'Cadastro rev '+esc(D.rev??'—')} · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha.html › Atualizar cadastro ou dia › Abrir arquivo.</p>`,{wide:false});
   const box=mb.querySelector('#cqQr'),st=mb.querySelector('#cqSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`};
-  const passo=()=>{k=(k+1)%svgs.length;mostra()};mostra();if(svgs.length>1)tm=setInterval(passo,900);
-  mb.querySelector('#cqPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
+  /* 3.2.38 · velocidade da troca (pedido do responsável, 07/12/2026): Rápido 0,9 s, Normal 1,5 s, Lento 2,5 s (celular mais fraco ou tela com reflexo); fica lembrada neste computador */
+  let vel=MT_APP.velAtual();const ms=()=>(MT_APP.VEL.find(x=>x[0]===vel)||MT_APP.VEL[0])[2];
+  const marcaVel=()=>mb.querySelectorAll('#cqVel button').forEach(b=>{const on=b.dataset.v===vel;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});marcaVel();
+  const passo=()=>{k=(k+1)%svgs.length;mostra()};mostra();if(svgs.length>1)tm=setInterval(passo,ms());
+  mb.querySelector('#cqVel').onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;vel=b.dataset.v;try{localStorage.setItem('vac.qrVel',vel)}catch(x){}marcaVel();if(tm){clearInterval(tm);tm=setInterval(passo,ms())}};
+  mb.querySelector('#cqPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,ms());e.target.textContent='Pausar'}};
   mb.querySelector('#cqArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=P.a==='linha-dia'?'dia-linha.json':'cadastro-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   Modal.onClose=()=>{if(tm)clearInterval(tm)};
   return{partes,svgs}},
@@ -12426,7 +12441,7 @@ const ServerData = (() => {
     for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"') q = !q; else if (c === sep &amp;&amp; !q) { out.push(cur); cur = ''; } else cur += c; }
     out.push(cur); return out;
   }
-  function parseCsv(text) {
+  function parseCsv(text, opt = {}) {
     if (typeof text !== 'string' || !text.trim()) throw new Error('O arquivo está vazio.');
     const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
     const sep = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
@@ -12436,9 +12451,20 @@ const ServerData = (() => {
     if (col.t < 0) col.t = 0;
     const miss = [['cat', 'catálogo'], ['lot', 'lote'], ['box', 'caixa']].filter(([k]) => col[k] < 0).map(([, l]) => l);
     if (miss.length) throw new Error(`Não reconheci o arquivo do servidor: faltam as colunas de ${miss.join(', ')}. Cabeçalho lido: ${head.join(' | ')}.`);
-    // ordem da data: dia > 12 na 1ª posição em alguma linha → D/M; senão M/D (padrão do historiador)
-    let dmy = false;
-    for (let i = 1; i < lines.length &amp;&amp; !dmy; i++) { const m = RX_US.exec(clean(splitLine(lines[i], sep)[col.t]) || ''); if (m &amp;&amp; +m[1] > 12) dmy = true; }
+    /* ordem da data: dia > 12 na 1ª posição em alguma linha → D/M; na 2ª posição ou com AM/PM → M/D (padrão do historiador).
+       3.2.38 · sem nenhum desses sinais (24 h e todos os números até 12, ex.: 03/12/2026), a ordem é ambígua: antes virava M/D calado e um arquivo
+       de 3 de dezembro entrava como 12 de março, substituindo o período errado. Agora vale a leitura com o menor intervalo entre a 1ª e a última data
+       (dias seguidos não viram meses seguidos); no empate, a mais perto de hoje. A prévia avisa e deixa trocar (opt.order 'dmy' | 'mdy'). */
+    let dmy = false, mdy = false, ampm = false; const pares = new Set();
+    for (let i = 1; i < lines.length; i++) { const m = RX_US.exec(clean(splitLine(lines[i], sep)[col.t]) || ''); if (!m) continue; if (+m[1] > 12) dmy = true; if (+m[2] > 12) mdy = true; if (m[7]) ampm = true; pares.add(m[3] + '|' + m[1] + '|' + m[2]); }
+    const ambiguous = !dmy &amp;&amp; !mdy &amp;&amp; !ampm &amp;&amp; pares.size > 0;
+    if (ambiguous &amp;&amp; (opt.order === 'dmy' || opt.order === 'mdy')) dmy = opt.order === 'dmy';
+    else if (ambiguous) {
+      const dias = d => [...pares].map(x => { const [y, a, b] = x.split('|').map(Number); return Date.UTC(y, (d ? b : a) - 1, d ? a : b) / 864e5; });
+      const faixa = v => Math.max(...v) - Math.min(...v), hoje = (() => { const h = opt.hoje || (typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10)); return Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10)) / 864e5; })();
+      const D = dias(true), M = dias(false), perto = v => Math.min(...v.map(x => Math.abs(x - hoje)));
+      dmy = faixa(D) !== faixa(M) ? faixa(D) < faixa(M) : perto(D) <= perto(M);
+    }
     const rows = []; let nulls = 0, bad = 0;
     for (let i = 1; i < lines.length; i++) {
       const c = splitLine(lines[i], sep), raw = clean(c[col.t]) || '';
@@ -12455,7 +12481,7 @@ const ServerData = (() => {
       rows.push({ t, cat: cat == null ? null : String(cat).replace(/\.0+$/, ''), lot: lot == null ? null : String(lot).replace(/\.0+$/, ''), box: box == null ? null : Math.round(+String(box).replace(',', '.')), line: col.line >= 0 ? clean(c[col.line]) : null, n: i + 1 });
     }
     rows.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.n - b.n);
-    return { rows, head, col, dateOrder: dmy ? 'D/M/AAAA' : 'M/D/AAAA', lines: lines.length - 1, nulls, bad };
+    return { rows, head, col, dateOrder: dmy ? 'D/M/AAAA' : 'M/D/AAAA', order: dmy ? 'dmy' : 'mdy', ambiguous, lines: lines.length - 1, nulls, bad };
   }
 
   /* ---------- análise ---------- */
@@ -17999,16 +18025,19 @@ const SrvUI = (() => {
   async function importFlow() {
     const f = await run(() => pickFile('.csv,text/csv', 60)); if (!f) return;
     await run(async () => {
-      const text = await f.text();
-      const p = ServerData.parseCsv(text);
-      const an = ServerData.analyze(p, { gapMin: db().settings.serverGapMin || 10 });
-      ServerData.fillUnknown(an, store(), Srv.LINE);
-      if (an.segments.some(x => x.lot == null)) an.unknownLot = true;
-      if (!an.segments.length) throw new Error('O arquivo foi lido, mas não tem nenhuma caixa.');
-      preview(f.name, p, an);
+      lerArquivo(f.name, await f.text());
     });
   }
-  function preview(file, p, an) {
+  /* 3.2.38 · order: 'dmy' | 'mdy' quando o usuário troca a leitura da data ambígua na prévia */
+  function lerArquivo(file, text, order) {
+    const p = ServerData.parseCsv(text, { order });
+    const an = ServerData.analyze(p, { gapMin: db().settings.serverGapMin || 10 });
+    ServerData.fillUnknown(an, store(), Srv.LINE);
+    if (an.segments.some(x => x.lot == null)) an.unknownLot = true;
+    if (!an.segments.length) throw new Error('O arquivo foi lido, mas não tem nenhuma caixa.');
+    preview(file, p, an, text);
+  }
+  function preview(file, p, an, text) {
     const d = db(), byLot = ServerData.orderByLot(d, L), q = qty();
     // lotes do arquivo
     const LM = new Map();
@@ -18037,7 +18066,9 @@ const SrvUI = (() => {
     const ignored = p.nulls + an.snaps + an.dups + an.noise.length + p.bad;
     const unk = lots.filter(x => !x.order &amp;&amp; !x.cls);
     const sel = x => x.order ? `<span class="small muted">ordem ${esc(x.order.order)}</span>` : `<select data-cls="${esc(x.lot)}" aria-label="Classificação do lote ${esc(x.lot)}">${['pendente', 'retrabalho', 'normal', 'ignorar'].map(k => `<option value="${k}" ${(x.cls || 'pendente') === k ? 'selected' : ''}>${k === 'pendente' ? `— confirmar (sugestão: ${Srv.KIND[x.sug].toLowerCase()})` : Srv.KIND[k]}</option>`).join('')}</select>`;
+    const outra = p.order === 'dmy' ? 'mdy' : 'dmy', outraTxt = outra === 'dmy' ? 'D/M/AAAA (dia primeiro)' : 'M/D/AAAA (mês primeiro)';
     modal('Prévia: dados do servidor', `<p>Arquivo <b>${esc(file)}</b> · ${U.fmt(p.lines)} linhas · data no formato ${esc(p.dateOrder)} convertida para DD/MM/AAAA · ${br(an.range.from)} a ${br(an.range.to)}.</p>
+      ${p.ambiguous ? `<div class="banner warn" id="svAmb"><p><b>Confira o período: ${br(an.range.from)} a ${br(an.range.to)}.</b> As datas do arquivo servem dos dois jeitos (ex.: 03/12 pode ser 3 de dezembro ou 12 de março). Li como ${esc(p.dateOrder)}. Se o período estiver errado, <button type="button" class="btn xs" id="svOrd">Ler como ${esc(outraTxt)}</button></p></div>` : ''}
       <div class="kpis">${kpi('Caixas', U.fmt(an.boxes), '', `${U.fmt(an.boxes * q / UNIT())} ${esc(unitLbl())} (1 caixa = ${U.fmt(q)} peças)`)}${kpi('Lotes', U.fmt(lots.length), '', `${an.segments.length} trecho(s) · ${lots.filter(x => x.segs > 1).length} retomado(s)`)}${kpi('Trocas', U.fmt(chg.length), '', `${chg.filter(c => c.kind === 'catalogo').length} de catálogo · ${chg.filter(c => c.kind === 'lote').length} de lote`)}${kpi('Linhas ignoradas', U.fmt(ignored), '', `${p.nulls} sem leitura · ${an.snaps + an.dups} releitura · ${an.noise.length} ruído`)}${kpi('Lotes a confirmar', U.fmt(unk.length), '', 'sem ordem em nenhum plano')}</div>
       ${apontados.length ? `<div class="banner warn"><p><b>Já existem dados apontados de produção</b> em ${apontados.length === 1 ? 'um dia' : apontados.length + ' dias'} deste arquivo:</p><ul class="small">${apontados.map(a => `<li><b>${U.brDate(a.date)}</b>${a.fechado ? ' · <b>dia fechado</b>' : ''}: ${a.T.join(' · ')}</li>`).join('')}</ul><p class="small">A importação não muda o lançamento. As sugestões aparecem no Lançamento de cada dia para conferir e aceitar${apontados.some(a => a.fechado) ? '; dia fechado precisa ser reaberto para aplicar' : ''}.</p></div>` : ''}
       ${prevImp.length ? `<div class="banner info"><p>O período já tem dados importados (${prevImp.map(i => `${esc(i.file)} em ${U.brDT(i.at)}`).join('; ')}). O trecho coberto por este arquivo será substituído; nada é duplicado.</p></div>` : ''}
@@ -18047,6 +18078,7 @@ const SrvUI = (() => {
       ${warns.length ? `<h4 class="section">Para conferir</h4><ul class="small">${warns.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="small muted">Nenhum aviso.</p>'}
       <p class="small muted">Ficam salvos o minuto de cada caixa (compactado) por trecho de lote, as trocas registradas no MES e as paradas sem caixa acima de ${db().settings.serverGapMin || 10} min. Nada muda no lançamento, nas paradas ou nas ordens: depois da importação, cada dia e o plano mostram as sugestões para você conferir e confirmar.</p>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="svGo">Importar</button>`, (el, close) => {
+        const so = el.querySelector('#svOrd'); if (so) so.onclick = () => { close(); run(() => lerArquivo(file, text, outra)); };
         const sa = el.querySelector('#sgAll'); if (sa) sa.onclick = () => el.querySelectorAll('[data-cls]').forEach(s => { const x = lots.find(y => y.lot === s.dataset.cls); if (s.value === 'pendente') s.value = x.sug; });
         el.querySelector('#svGo').onclick = () => run(() => {
           const classes = {}; el.querySelectorAll('[data-cls]').forEach(s => classes[s.dataset.cls] = s.value);
@@ -38340,7 +38372,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.4.1",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.5.0",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -39505,6 +39537,35 @@ function cilPlanejar(p,D){const ref=p.data,A=cilItens(D),H=cilHistAtiv(D),pes=Ma
  const usado=usEss+cilEsforco(esc.map(c=>c.i));
  return{ref,turno:p.turno||'',troca:!!p.troca,dow,pessoas:pes,tempoDisp:tempo,cap,usEss,ess,esc,fora,usado,essFalta:usEss>cap,emDia:C.filter(c=>!c.venc).length,vencidasFora:fora.filter(c=>c.venc).length,
   tempo:cilTempoEq([...ess,...esc.map(c=>c.i)],pes),cabe:[1,2,3].map(n=>[n,cilEsforco(cilDoNivel(A,n))<=cap])}}
+/* Linha 360° 3.5.0 · CIL-02 (pedido do responsável, 07/12/2026): o Plano do dia pode sair organizado por categoria, equipamento ou grupo de
+   equipamentos (área) e dividido num checklist por pessoa. Só a apresentação: quem entra no plano (cilPlanejar) não muda.
+   Divisão: atividade de 2+ pessoas vai para as pessoas menos carregadas (cada uma conta a duração inteira); as de 1 pessoa vão em blocos do
+   mesmo grupo (menos deslocamento), de até meia parte justa (esforço ÷ pessoas ÷ 2), sempre para quem tem menos carga; depois um acerto
+   passa atividades da lista mais carregada para a mais leve, preferindo manter o grupo junto. */
+const CIL_ORG=[['pont','Pontuação'],['cat','Categoria'],['equip','Equipamento'],['grupo','Grupo de equipamentos (área)']];
+function cilGrupoEq(i){if(i.area)return i.area;const H=CIL_SEMENTE.hierarquia||{},e=i.equip||'GERAL';for(const[k,v]of Object.entries(H))if(v&amp;&amp;v.tipo==='área'&amp;&amp;(v.equipamentos||[]).includes(e))return k;return e}
+function cilOrgChave(i,org){return org==='cat'?cilCatNome(i.cat):org==='equip'?(i.equip||'GERAL'):org==='grupo'?cilGrupoEq(i):''}
+const cilOrgRot=org=>({cat:'Categoria',equip:'Equipamento',grupo:'Grupo'})[org]||'';
+/* L: [{i, ess, c}] na ordem do plano (essenciais, depois pontuação); org pont mantém essa ordem; os outros agrupam (GERAL primeiro, categoria pela ordem da semente) */
+function cilOrdenar(L,org){if(!org||org==='pont')return L.slice();const ord=t=>org==='cat'?(CIL_ORD[t.i.cat]??99):0,ch=t=>cilOrgChave(t.i,org),g=x=>x==='GERAL'?'':x;
+ return L.map((t,k)=>({t,k})).sort((a,b)=>ord(a.t)-ord(b.t)||g(ch(a.t)).localeCompare(g(ch(b.t)))||a.k-b.k).map(x=>x.t)}
+function cilPlanoLista(R){return[...R.ess.map(i=>({i,ess:true})),...R.esc.map(c=>({i:c.i,c}))]}
+function cilDividir(R,n,org){n=Math.max(1,Math.min(10,Math.round(+n||1)));const T=cilPlanoLista(R),P=Array.from({length:n},(_,k)=>({k,carga:0,L:[]}));
+ const menos=()=>P.slice().sort((a,b)=>a.carga-b.carga||a.k-b.k),mn=t=>+t.i.min||0,soma=B=>B.reduce((x,t)=>x+mn(t),0),pes=t=>Math.min(n,Math.max(1,+t.i.pessoas||1));
+ for(const t of T.filter(t=>pes(t)>1).sort((a,b)=>mn(b)-mn(a)))for(const p of menos().slice(0,pes(t))){p.L.push(t);p.carga+=mn(t)}
+ const um=T.filter(t=>pes(t)===1),justo=T.reduce((x,t)=>x+mn(t)*pes(t),0)/n/2;let blocos=[];
+ if(org==='pont')blocos=um.map(t=>[t]);
+ else{const G=new Map();for(const t of um){const g=cilOrgChave(t.i,org);if(!G.has(g))G.set(g,[]);G.get(g).push(t)}
+  for(const L of G.values()){let B=[];for(const t of L){if(B.length&amp;&amp;soma(B)+mn(t)>justo){blocos.push(B);B=[]}B.push(t)}if(B.length)blocos.push(B)}}
+ blocos.sort((a,b)=>soma(b)-soma(a));for(const B of blocos){const p=menos()[0];p.L.push(...B);p.carga+=soma(B)}
+ /* acerto: passa atividade de 1 pessoa da lista mais carregada para a mais leve enquanto isso diminui a diferença; prefere a de um grupo que a
+    lista leve já tem, depois a do grupo menor na lista pesada (o grupo fica junto sempre que der) */
+ const ch=t=>cilOrgChave(t.i,org);
+ for(let it=0;it<400&amp;&amp;n>1;it++){const o=menos(),Lv=o[0],H=o[o.length-1],d=H.carga-Lv.carga,C=H.L.filter(t=>pes(t)===1&amp;&amp;mn(t)>0&amp;&amp;mn(t)<d);if(!C.length)break;
+  const gL=new Set(Lv.L.map(ch)),nH=g=>H.L.filter(t=>ch(t)===g).length;
+  C.sort((x,y)=>(gL.has(ch(y))-gL.has(ch(x)))||(nH(ch(x))-nH(ch(y)))||(mn(y)-mn(x)));const t=C[0];H.L.splice(H.L.indexOf(t),1);Lv.L.push(t);H.carga-=mn(t);Lv.carga+=mn(t)}
+ for(const p of P)p.L=cilOrdenar(p.L,org);return P}
+const cilPesNome=(p,k)=>{const id=((p.nomes||[])[k])||'';return id?vacPessoa.nome(id,''):'Pessoa '+(k+1)};
 const CIL_PORQUE={pessoas:'precisa de mais pessoas do que as disponíveis',tempo:'mais longa que o tempo disponível',capacidade:'não coube no tempo restante'};
 function cilMotivo(c){const m=[];if(c.tag)m.push(c.tag);else m.push(c.u==null?'nunca registrada':c.d>=c.i.freq||(c.i.diaSemana!=null&amp;&amp;c.d>7)?`vencida: feita há ${c.d} d (freq. ${c.i.freq} d)`:`em dia (feita há ${c.d} d)`);
  if(c.i.criticidade===3)m.push('crítica');if(c.i.efetividade===3)m.push('alta efetividade');if(c.i.pessoas>1)m.push(c.i.pessoas+' pessoas');return m}
@@ -39574,10 +39635,11 @@ function cilFolhasGen(o){const pags=cilPagGen(o.blocos),N=pags.length,d={id:o.co
 const cilCelA4=(rot,v)=>`<div class="fm-c"><small>${rot}</small><b>${v||'<span class="fm-vz">&amp;nbsp;</span>'}</b></div>`;
 const cilLiA4=(cod,tit,sub,dir,av)=>`<li><span class="cil-cod">${esc(cod)}</span><div class="cil-tx"><b>${tit}</b>${sub?`<span>${sub}</span>`:''}</div><span class="cil-min">${dir||''}</span><div class="cil-av">${av||''}</div></li>`;
 const cilCx=(on,t,cls)=>`<span class="fm-avs"><span class="fm-av${on?' on '+(cls||'ok'):''}"><i class="fm-cx" aria-hidden="true">${on?'✓':''}</i>${t}</span></span>`;
-function cilPlanoFolhas(R){const tn=fmTurnoNome(R.turno),eu=vacPessoa.eu(),B=[],linha=(c,ess)=>{const i=ess?c:c.i,ok=cilFeitoNoDia(i.id,R.ref)||!!cilOkExecNoDia(i.id,R.ref);
+function cilPlanoFolhas(R,p){p=p||{};const org=p.org||'pont';if(p.porPessoa)return cilPlanoFolhasPessoas(R,p);const tn=fmTurnoNome(R.turno),eu=vacPessoa.eu(),B=[],linha=(c,ess)=>{const i=ess?c:c.i,ok=cilFeitoNoDia(i.id,R.ref)||!!cilOkExecNoDia(i.id,R.ref);
   return{k:'li',h:cilLiA4(i.id,esc(i.o)+(i.gmp?' <em class="cil-gmp">GMP</em>':'')+(ess?' <em class="cil-novo">essencial</em>':''),esc(cilEquipTxt(i))+' · '+esc(ess?'sempre entra':cilMotivo(c).join(' · '))+(cilReqTxt(i)?' · '+esc(cilReqTxt(i)):''),`${+i.min||0} min × ${i.pessoas}<small>${ess?'':'pont. '+nf(c.score,2)}</small>`,cilCx(ok,'Feito'))}};
- B.push({k:'sec',h:fmSec(1,'Essenciais do turno','sempre entram · '+cilHm(cilEsforco(R.ess))+' de esforço')});for(const i of R.ess)B.push(linha(i,true));
- B.push({k:'sec',h:fmSec(2,'Atividades escolhidas',R.esc.length+' · por pontuação (atraso, criticidade, efetividade)')});if(R.esc.length)for(const c of R.esc)B.push(linha(c));else B.push({k:'raw',h:'<p class="cil-a4n">Nada vencido cabe no tempo e na equipe informados.</p>'});
+ const grupos=L=>{let g=null;for(const t of cilOrdenar(L,org)){const k=cilOrgChave(t.i,org);if(org!=='pont'&amp;&amp;k!==g){g=k;const G=L.filter(x=>cilOrgChave(x.i,org)===k);B.push({k:'raw',h:`<p class="cil-a4n"><b>${esc(cilOrgRot(org))}: ${esc(k)}</b> · ${G.length} · ${cilHm(G.reduce((x,y)=>x+(+y.i.min||0),0))}</p>`})}B.push(t.ess?linha(t.i,true):linha(t.c))}};
+ B.push({k:'sec',h:fmSec(1,'Essenciais do turno','sempre entram · '+cilHm(cilEsforco(R.ess))+' de esforço')});grupos(R.ess.map(i=>({i,ess:true})));
+ B.push({k:'sec',h:fmSec(2,'Atividades escolhidas',R.esc.length+(org==='pont'?' · por pontuação (atraso, criticidade, efetividade)':' · por '+cilOrgRot(org).toLowerCase()))});if(R.esc.length)grupos(R.esc.map(c=>({i:c.i,c})));else B.push({k:'raw',h:'<p class="cil-a4n">Nada vencido cabe no tempo e na equipe informados.</p>'});
  B.push({k:'sec',h:fmSec(3,'Ficam para depois',R.fora.length+' atividade(s)')});if(R.fora.length)for(const c of R.fora)B.push({k:'li',h:cilLiA4(c.i.id,esc(c.i.o),esc(cilEquipTxt(c.i))+' · '+esc(CIL_PORQUE[c.porque])+' · '+esc(cilMotivo(c).join(' · ')),`${+c.i.min||0} min × ${c.i.pessoas}`,'')});else B.push({k:'raw',h:'<p class="cil-a4n">Nenhuma.</p>'});
  B.push({k:'raw',h:`<section class="fm-leg"><b>Regra</b><small>Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3. Essenciais (segurança, desafios de qualidade, liberação de linha, registro) entram sempre. Tempos com ~ são estimativas a validar. Data = início do turno.</small></section>`});
  const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Plano do dia</small> <b>${cilData(R.ref)} · ${esc(tn)}</b></span><span><small>Dia</small> <b>${esc(CIL_DIAS[R.dow])}</b></span><span><small>Troca de catálogo</small> <b>${R.troca?'sim':'não'}</b></span><span><small>Parada</small> <b>203 CIL</b></span></div>
@@ -39585,6 +39647,17 @@ function cilPlanoFolhas(R){const tn=fmTurnoNome(R.turno),eu=vacPessoa.eu(),B=[],
    ${cilCelA4('Planejado (pessoa·min)',cilHm(R.usado))}${cilCelA4('Tempo estimado',cilHm(R.tempo))}${cilCelA4('Vencidas que ficaram de fora',String(R.vencidasFora))}
    ${cilCelA4('Emitido por',esc(eu.nome||user()||''))}${cilCelA4('Executor (assinatura)','')}${cilCelA4('Verificador GMP (assinatura)','')}</div></div></section>`;
  return cilFolhasGen({cod:'PLANO '+R.ref,titulo:'Limpeza e organização · Plano do dia',dados,blocos:B,contNota:cilData(R.ref)+' · '+tn})}
+/* CIL-02 · uma folha por pessoa: só as atividades dela, agrupadas como na tela; o "Feito" de cada uma vale para o plano inteiro */
+function cilPlanoFolhasPessoas(R,p){const org=p.org||'pont',tn=fmTurnoNome(R.turno),P=cilDividir(R,R.pessoas,org);
+ return P.map(X=>{const nome=cilPesNome(p,X.k),B=[];let g=null,n=0;
+  const li=t=>{const i=t.i,ok=cilFeitoNoDia(i.id,R.ref)||!!cilOkExecNoDia(i.id,R.ref);return{k:'li',h:cilLiA4(i.id,esc(i.o)+(i.gmp?' <em class="cil-gmp">GMP</em>':'')+(t.ess?' <em class="cil-novo">essencial</em>':''),esc(cilEquipTxt(i))+(i.pessoas>1?' · '+i.pessoas+' pessoas (junto com outra lista)':'')+(i.como?' · '+esc(i.como):'')+(cilReqTxt(i)?' · '+esc(cilReqTxt(i)):''),`${+i.min||0} min`,cilCx(ok,'Feito'))}};
+  if(org==='pont')B.push({k:'sec',h:fmSec(1,'Minhas atividades',X.L.length+' · '+cilHm(X.carga))});
+  for(const t of X.L){const k=cilOrgChave(t.i,org);if(org!=='pont'&amp;&amp;k!==g){g=k;const G=X.L.filter(x=>cilOrgChave(x.i,org)===k);B.push({k:'sec',h:fmSec(++n,cilOrgRot(org)+': '+k,G.length+' · '+cilHm(G.reduce((a,y)=>a+(+y.i.min||0),0)))})}B.push(li(t))}
+  if(!X.L.length)B.push({k:'raw',h:'<p class="cil-a4n">Nenhuma atividade para esta pessoa.</p>'});
+  const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Checklist</small> <b>${X.k+1} de ${R.pessoas}</b></span><span><small>Quem faz</small> <b>${esc(nome)}</b></span><span><small>Plano do dia</small> <b>${cilData(R.ref)} · ${esc(tn)}</b></span><span><small>Parada</small> <b>203 CIL</b></span></div>
+   <div class="cil-dg"><div class="fm-cg">${cilCelA4('Atividades',String(X.L.length))}${cilCelA4('Tempo estimado',cilHm(X.carga))}${cilCelA4('Tempo disponível',cilHm(R.tempoDisp))}
+    ${cilCelA4('Início','')}${cilCelA4('Fim','')}${cilCelA4('Assinatura',esc(''))}</div></div></section>`;
+  return cilFolhasGen({cod:'PLANO '+R.ref+' · '+(X.k+1)+'/'+R.pessoas,titulo:'Limpeza e organização · Checklist por pessoa',dados,blocos:B,contNota:cilData(R.ref)+' · '+tn+' · '+nome})}).join('')}
 function cilValFolhas(h){h=h||hoje();const V=cilVals().slice().sort((a,b)=>(a.ativo===false)-(b.ativo===false)||String(a.validade).localeCompare(String(b.validade))),A=cilAutos(),B=[],vr=cilValResumo(Store.data,h),ar=cilAutoResumo(Store.data,h);
  B.push({k:'sec',h:fmSec(1,'Controle de validades','componente, local, início e validade')});
  if(V.length)for(const v of V){const st=cilValSt(v,h);B.push({k:'li',h:cilLiA4(st[2],esc(v.componente)+(v.local?' · '+esc(v.local):''),'Início '+cilData(v.inicio)+' · validade <b>'+cilData(v.validade)+'</b>'+(v.obs?' · '+esc(v.obs):''),'',cilCx(st[0]==='vencida','Vencida','nc'))})}else B.push({k:'raw',h:'<p class="cil-a4n">Nenhuma validade registrada.</p>'});
@@ -39622,14 +39695,17 @@ function cilExpHistCsv(){const R=[['Execução','Nível','Data (início do turno
 /* 3.3.0 · Plano do dia, validades e autoclave: JSON (registro, só para guardar ou enviar) e CSV */
 const CIL_SCHEMA_PLANO='vac-linha360-cil-plano',CIL_SCHEMA_VAL='vac-linha360-cil-validades';
 const cilJsonBaixar=(o,nome)=>vacDownloadBlob(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}),nome);
-function cilPlanoObj(R,p){const it=(c,ess)=>{const i=ess?c:c.i;return{id:i.id,o:i.o,equip:i.equip||'GERAL',equipCod:(cilEquipCad(i)||{}).codigo||'',min:+i.min||0,pessoas:+i.pessoas||1,criticidade:i.criticidade,efetividade:i.efetividade,
+function cilPlanoObj(R,p){p=p||{};const div=p.porPessoa?cilDividir(R,R.pessoas,p.org||'pont').map(X=>{const id=((p.nomes||[])[X.k])||'';return{checklist:X.k+1,pessoaId:id,pessoa:id?vacPessoa.nome(id,''):'',tempoMin:X.carga,atividades:X.L.map(t=>t.i.id)}}):null;const it=(c,ess)=>{const i=ess?c:c.i;return{id:i.id,o:i.o,equip:i.equip||'GERAL',equipCod:(cilEquipCad(i)||{}).codigo||'',min:+i.min||0,pessoas:+i.pessoas||1,criticidade:i.criticidade,efetividade:i.efetividade,
   ...(ess?{essencial:true}:{pontuacao:Math.round(c.score*1000)/1000,atraso:Math.round(c.atraso*100)/100,ultima:c.u,motivo:cilMotivo(c)}),feito:cilFeitoNoDia(i.id,R.ref)||!!cilOkExecNoDia(i.id,R.ref)}};
  return{schema:CIL_SCHEMA_PLANO,versao:1,origem:'Linha 360° '+APP_VERSION,exportadoEm:new Date().toISOString(),pesos:{...CIL_PESOS},
   entradas:{data:R.ref,turno:R.turno,tempo:R.tempoDisp,pessoas:R.pessoas,troca:!!p.troca,naoVenc:!!p.naoVenc},resumo:{capacidade:R.cap,essenciais:R.usEss,planejado:R.usado,tempoEstimado:Math.round(R.tempo),vencidasFora:R.vencidasFora},
-  essenciais:R.ess.map(i=>it(i,true)),escolhidas:R.esc.map(c=>it(c)),ficam:R.fora.map(c=>({...it(c),porque:CIL_PORQUE[c.porque]}))}}
-function cilPlanoCsv(R){const tn=fmTurnoNome(R.turno),Rw=[['Data (início do turno)','Turno','Grupo','Código','Atividade','Equipamento','Duração (min)','Pessoas','Esforço (pessoa·min)','Criticidade','Efetividade','Pontuação','Última execução','Motivo','Feito']],
-  row=(g,c,ess)=>{const i=ess?c:c.i;Rw.push([R.ref,tn,g,i.id,i.o,cilEquipTxt(i),+i.min||0,i.pessoas,(+i.min||0)*i.pessoas,i.criticidade,i.efetividade,ess?'':nf(c.score,3),ess?'':c.u||'',ess?'sempre entra':(c.porque?CIL_PORQUE[c.porque]+' · ':'')+cilMotivo(c).join(' · '),cilFeitoNoDia(i.id,R.ref)||cilOkExecNoDia(i.id,R.ref)?'sim':''])};
- R.ess.forEach(i=>row('Essencial',i,true));R.esc.forEach(c=>row('Escolhida',c));R.fora.forEach(c=>row('Fica para depois',c));cilCsv(`limpeza-plano-${R.ref}.csv`,Rw)}
+  essenciais:R.ess.map(i=>it(i,true)),escolhidas:R.esc.map(c=>it(c)),ficam:R.fora.map(c=>({...it(c),porque:CIL_PORQUE[c.porque]})),organizar:p.org||'pont',...(div?{porPessoa:div}:{})}}
+function cilPlanoCsv(R,p){p=p||{};const tn=fmTurnoNome(R.turno),org=p.org||'pont',div=p.porPessoa?cilDividir(R,R.pessoas,org):null,
+  Rw=[['Data (início do turno)','Turno','Grupo','Código','Atividade','Equipamento','Duração (min)','Pessoas','Esforço (pessoa·min)','Criticidade','Efetividade','Pontuação','Última execução','Motivo','Feito','Categoria','Grupo de equipamentos',...(div?['Checklist','Quem faz (ID)','Quem faz']:[])]],
+  row=(g,c,ess,X)=>{const i=ess?c:c.i,id=X?((p.nomes||[])[X.k])||'':'';Rw.push([R.ref,tn,g,i.id,i.o,cilEquipTxt(i),+i.min||0,i.pessoas,(+i.min||0)*i.pessoas,i.criticidade,i.efetividade,ess?'':nf(c.score,3),ess?'':c.u||'',ess?'sempre entra':(c.porque?CIL_PORQUE[c.porque]+' · ':'')+cilMotivo(c).join(' · '),cilFeitoNoDia(i.id,R.ref)||cilOkExecNoDia(i.id,R.ref)?'sim':'',cilCatNome(i.cat),cilGrupoEq(i),...(X?[X.k+1+' de '+R.pessoas,id,id?vacPessoa.nome(id,''):'']:[])])};
+ if(div)for(const X of div)for(const t of X.L)row(t.ess?'Essencial':'Escolhida',t.ess?t.i:t.c,!!t.ess,X);
+ else{cilOrdenar(R.ess.map(i=>({i,ess:true})),org).forEach(t=>row('Essencial',t.i,true));cilOrdenar(R.esc.map(c=>({i:c.i,c})),org).forEach(t=>row('Escolhida',t.c))}
+ R.fora.forEach(c=>row('Fica para depois',c));cilCsv(`limpeza-plano-${R.ref}.csv`,Rw)}
 function cilValCsv(){const h=hoje(),R=[['Tipo','Código','Componente / ciclo','Local / carga','Início / data','Validade','Situação','Indicador','Executor (ID)','Executor','Observação','Registrado em']];
  for(const v of cilVals())R.push(['Validade',v.id,v.componente||'',v.local||'',v.inicio||'',v.validade||'',cilValSt(v,h)[2],'','','',v.obs||'',v.criadoEm||'']);
  for(const a of cilAutos())R.push(['Autoclave',a.id,a.ciclo||'',a.carga||'',a.data||'',a.validade||'',a.validade&amp;&amp;a.validade<h?'Vencida':'',a.indicador||'',a.executorId||'',cilPes(a.executorId,a.executor),a.obs||'',a.criadoEm||'']);
@@ -39670,6 +39746,11 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
    <td><b>${esc(i.o)}</b> <span class="pill none">${esc(cilEquipTxt(i))}</span>${i.gmp?' <span class="pill info">GMP</span>':''}${i.cat==='QUA'?' <span class="pill info">Desafio</span>':''}<div class="small muted">${esc(cilFreqTxt(i))}${cilEst(i,'freq')}${cilReqTxt(i)?' · '+esc(cilReqTxt(i)):''}</div></td>
    <td>${ess?'<span class="pill ok">sempre entra</span>':chips(cilMotivo(c))}${!ess&amp;&amp;c.porque?`<div class="small muted">${esc(CIL_PORQUE[c.porque])}</div>`:''}</td><td class="num">${+i.min||0}${cilEst(i,'min')} × ${i.pessoas}${cilEst(i,'pessoas')}</td><td class="num">${ess?'—':nf(c.score,2)}</td></tr>`};
  const cab=`<thead><tr><th scope="col">Feito</th><th scope="col">Código</th><th scope="col">Atividade</th><th scope="col">Por que</th><th scope="col">min × pessoas</th><th scope="col">Pontuação</th></tr></thead>`;
+ const org=p.org||'pont',corpo=L=>{let g=null,h='';for(const t of cilOrdenar(L,org)){const k=cilOrgChave(t.i,org);if(org!=='pont'&amp;&amp;k!==g){g=k;const G=L.filter(x=>cilOrgChave(x.i,org)===k);h+=`<tr class="cil-grp"><th colspan="6" scope="rowgroup">${esc(cilOrgRot(org))}: ${esc(k)} <span class="small muted">· ${G.length} · ${cilHm(G.reduce((x,y)=>x+(+y.i.min||0),0))}</span></th></tr>`}
+   h+=linha(t.ess?t.i:t.c,!!t.ess).replace('<td><b>',t.ess?'<td><span class="pill ok">essencial</span> <b>':'<td><b>')}return h};
+ const opP=k=>`<option value="">Pessoa ${k+1}</option>`+vacPessoa.lista().filter(u=>u.ativo!==false).map(u=>`<option value="${esc(String(u.codigo))}"${String(((p.nomes||[])[k])||'')===String(u.codigo)?' selected':''}>${esc(u.nome)} (${esc(String(u.codigo))})</option>`).join('');
+ const porPessoa=p.porPessoa?cilDividir(R,R.pessoas,org).map(P=>`<div class="card cil-pessoa" data-cilpessoa="${P.k}"><div class="row wf cil-bar"><h3>Checklist ${P.k+1} de ${R.pessoas}</h3><label class="small">Quem faz <select data-cilplpes="${P.k}" aria-label="Pessoa do checklist ${P.k+1}">${opP(P.k)}</select></label><span class="sp"></span><span class="small muted">${P.L.length} atividade${P.L.length===1?'':'s'} · ${cilHm(P.carga)}</span>${P.carga>R.tempoDisp?` <span class="pill warn">passa do tempo disponível (${cilHm(R.tempoDisp)})</span>`:''}</div>
+   ${P.L.length?`<div class="tw"><table class="t cil-plt">${cab}<tbody>${corpo(P.L)}</tbody></table></div>`:'<p class="small muted">Nenhuma atividade para esta pessoa.</p>'}</div>`).join(''):'';
  return`${vacLayout.sec('01','Plano do dia','Escolhe pelo vencimento, criticidade, efetividade, duração, tempo disponível e pessoas · data = início do turno')}
  <form class="card fm-campos cil-cab" id="cilPlForm" onsubmit="return false"><fieldset>
   <label>Data (início do turno)<input type="date" id="cilPlData" value="${esc(p.data)}"></label>
@@ -39677,7 +39758,9 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
   <label>Tempo disponível (min)<input type="number" id="cilPlTempo" min="0" max="600" step="5" value="${+p.tempo||0}"></label>
   <label>Pessoas disponíveis<input type="number" id="cilPlPes" min="1" max="10" step="1" value="${+p.pessoas||1}"></label>
   <label class="cil-ck w2"><input type="checkbox" id="cilPlTroca"${p.troca?' checked':''}> Hoje tem troca de catálogo ou setup (puxa as tarefas de troca)</label>
-  <label class="cil-ck w2"><input type="checkbox" id="cilPlEmDia"${p.naoVenc?' checked':''}> Incluir também atividades ainda em dia (se sobrar tempo)</label></fieldset>
+  <label class="cil-ck w2"><input type="checkbox" id="cilPlEmDia"${p.naoVenc?' checked':''}> Incluir também atividades ainda em dia (se sobrar tempo)</label>
+  <label>Organizar por<select id="cilPlOrd">${CIL_ORG.map(([v,t])=>`<option value="${v}"${(p.org||'pont')===v?' selected':''}>${t}</option>`).join('')}</select></label>
+  <label class="cil-ck w2"><input type="checkbox" id="cilPlDiv"${p.porPessoa?' checked':''}> Um checklist por pessoa (divide as atividades entre as ${R.pessoas} pessoas)</label></fieldset>
   <p class="small muted">${esc(CIL_DIAS[R.dow])} · a troca de catálogo é marcada aqui (a leitura da Produção ainda não está ligada). Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3.</p></form>
  <div class="l3-top"><div class="l3-k"><span class="l">Capacidade</span><span class="v">${cilHm(R.cap)}</span><span class="s">${cilHm(R.tempoDisp)} × ${R.pessoas} pessoa${R.pessoas>1?'s':''}</span></div>
   <div class="l3-k ${R.usado>R.cap?'crit':''}"><span class="l">Planejado (pessoa·min)</span><span class="v">${cilHm(R.usado)}</span><span class="s">${tot}% da capacidade</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,tot)}"><i style="width:${Math.min(100,tot)}%"></i></div></div>
@@ -39685,14 +39768,17 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
   <div class="l3-k ${R.fora.some(c=>c.venc&amp;&amp;c.i.criticidade===3)?'warn':R.vencidasFora?'':'ok'}"><span class="l">Vencidas de fora</span><span class="v">${R.vencidasFora}</span><span class="s">${R.emDia} em dia</span></div>
   <div class="l3-k"><span class="l">Nível padrão que cabe</span><span class="v">${R.cabe.filter(x=>x[1]).map(x=>'N'+x[0]).pop()||'—'}</span><span class="s">pelo esforço do nível</span></div></div>
  ${R.essFalta?'<div class="card"><span class="pill crit">O tempo disponível não cobre nem as atividades essenciais (segurança, desafios de qualidade, liberação de linha, registro)</span></div>':''}
- <div class="card"><h3>Essenciais do turno (${R.ess.length})</h3><div class="tw"><table class="t cil-plt" id="cilPlEss">${cab}<tbody>${R.ess.map(i=>linha(i,true)).join('')}</tbody></table></div></div>
- <div class="card"><h3>Atividades escolhidas (${R.esc.length})</h3>${R.esc.length?`<div class="tw"><table class="t cil-plt" id="cilPlEsc">${cab}<tbody>${R.esc.map(c=>linha(c)).join('')}</tbody></table></div>`:'<p class="small muted">Nada vencido cabe no tempo e na equipe informados. Aumente o tempo ou marque "incluir em dia".</p>'}</div>
+ ${p.porPessoa?`${vacLayout.sec('02','Checklists por pessoa',`${R.ess.length+R.esc.length} atividades divididas entre ${R.pessoas} pessoa${R.pessoas>1?'s':''}${org!=='pont'?' · agrupadas por '+cilOrgRot(org).toLowerCase():''} · atividade de 2+ pessoas aparece na lista de cada uma`)}${porPessoa}`
+ :`<div class="card"><h3>Essenciais do turno (${R.ess.length})</h3><div class="tw"><table class="t cil-plt" id="cilPlEss">${cab}<tbody>${org==='pont'?R.ess.map(i=>linha(i,true)).join(''):corpo(R.ess.map(i=>({i,ess:true}))).replace(/<span class="pill ok">essencial<\/span> /g,'')}</tbody></table></div></div>
+ <div class="card"><h3>Atividades escolhidas (${R.esc.length})</h3>${R.esc.length?`<div class="tw"><table class="t cil-plt" id="cilPlEsc">${cab}<tbody>${org==='pont'?R.esc.map(c=>linha(c)).join(''):corpo(R.esc.map(c=>({i:c.i,c})))}</tbody></table></div>`:'<p class="small muted">Nada vencido cabe no tempo e na equipe informados. Aumente o tempo ou marque "incluir em dia".</p>'}</div>`}
  <div class="card"><h3>Ficam para depois (${R.fora.length})</h3>${R.fora.length?`<div class="tw"><table class="t cil-plt" id="cilPlFora">${cab}<tbody>${R.fora.map(c=>linha(c)).join('')}</tbody></table></div>`:'<p class="small muted">Nenhuma.</p>'}</div>
  <p class="small muted">Marcar "Feito" grava o registro da data e do turno (início do turno) e atualiza o vencimento; OK numa execução também conta. ${esc(CIL_SEMENTE.avisoEstimativas||'')}</p>`}
 function cilPlanoLer(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),v=s=>{const x=$(s);return x?x:null};if(!$('#cilPlForm'))return p;
  const d=v('#cilPlData');if(d&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(d.value))p.data=d.value;const tu=v('#cilPlTurno');if(tu)p.turno=tu.value;
  const te=v('#cilPlTempo');if(te)p.tempo=Math.max(0,Math.min(600,Math.round(+te.value||0)));const pe=v('#cilPlPes');if(pe)p.pessoas=Math.max(1,Math.min(10,Math.round(+pe.value||1)));
- const tr=v('#cilPlTroca');if(tr)p.troca=tr.checked;const nv=v('#cilPlEmDia');if(nv)p.naoVenc=nv.checked;return p}
+ const tr=v('#cilPlTroca');if(tr)p.troca=tr.checked;const nv=v('#cilPlEmDia');if(nv)p.naoVenc=nv.checked;
+ const og=v('#cilPlOrd');if(og&amp;&amp;CIL_ORG.some(x=>x[0]===og.value))p.org=og.value;const dv=v('#cilPlDiv');if(dv)p.porPessoa=dv.checked;
+ const ns=$$('[data-cilplpes]');if(ns.length){p.nomes=(p.nomes||[]).slice();ns.forEach(x=>{p.nomes[+x.dataset.cilplpes]=x.value})}return p}
 /* ---------- Tempos e equipe ---------- */
 function cilTemposHtml(){const eq=cilEquipe(),A=cilItens(),Ls=[1,2,3].map(n=>cilDoNivel(A,n)),soma=L=>L.reduce((s,i)=>s+(+i.min||0),0);
  const grupos=new Map();for(const i of A){const k=i.equip||'GERAL';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(i)}const T={dia:0,sem:0,troca:0,n:0};
@@ -39871,10 +39957,11 @@ function ligarCil(){const S=App.cil;if(!S)return;const on=(s,ev,f)=>{const x=$(s
  $$('[data-cilsub]').forEach(b=>b.onclick=()=>{S.sub=b.dataset.cilsub;S.form=null;render()});
  on('#cilEquipe','onchange',()=>{S.equipe=Math.max(1,+$('#cilEquipe').value||3);render()});
  /* Plano do dia */
- ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
+ ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia','#cilPlOrd','#cilPlDiv'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
+ $$('[data-cilplpes]').forEach(x=>x.onchange=()=>{cilPlanoLer();render()});
  $$('[data-cilfeito]').forEach(c=>c.onchange=()=>{const p=cilPlanoLer();if(cilMarcarFeito(c.dataset.cilfeito,p.data,p.turno,c.checked)===false){c.checked=!c.checked;return}toast(c.checked?'Feito registrado em '+cilData(p.data):'Registro desmarcado');render()});
- on('#cilPlImp','onclick',()=>{const p=cilPlanoLer();imprimirFolhas(cilPlanoFolhas(cilPlanejar(p)),'Limpeza e organização - Plano do dia - '+p.data)});
- on('#cilPlJson','onclick',()=>{const p=cilPlanoLer();cilJsonBaixar(cilPlanoObj(cilPlanejar(p),p),`limpeza-plano-${p.data}.json`)});on('#cilPlCsv','onclick',()=>{cilPlanoCsv(cilPlanejar(cilPlanoLer()))});
+ on('#cilPlImp','onclick',()=>{const p=cilPlanoLer();imprimirFolhas(cilPlanoFolhas(cilPlanejar(p),p),'Limpeza e organização - Plano do dia - '+p.data)});
+ on('#cilPlJson','onclick',()=>{const p=cilPlanoLer();cilJsonBaixar(cilPlanoObj(cilPlanejar(p),p),`limpeza-plano-${p.data}.json`)});on('#cilPlCsv','onclick',()=>{const p=cilPlanoLer();cilPlanoCsv(cilPlanejar(p),p)});
  /* validades e autoclave */
  on('#cilValSalvar','onclick',()=>{const v=s=>($(s)||{}).value||'',x={componente:v('#cilVaComp').trim(),local:v('#cilVaLocal').trim(),inicio:v('#cilVaIni'),validade:v('#cilVaVal'),obs:v('#cilVaObs').trim()};
   const er=cilValValidar(x);if(er)return toast(er,1);const ant=S.valTroca,id=cilValGravar(x,ant?'Troca registrada':'Validade registrada');if(!id)return;
@@ -56179,6 +56266,9 @@ render();
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.12 (07/12/2026, pedido do responsável): na leitura do QR em partes (câmera ao vivo ou fotos), o app diz quais partes faltam ("faltam as partes 2 e 5").
+  0.11 (07/12/2026, pedido do responsável): a câmera do QR abre num visor quadrado com mira, como um app de leitura de QR (antes, um retângulo
+  vertical), na câmera principal em 1x (zoom 1 e foco contínuo onde o navegador deixa ajustar); lê só o quadrado que aparece no visor.
   0.10 (07/12/2026, pedido do responsável): PWA com popup de instalação. Na página publicada (https), ao abrir o app e se ele ainda não estiver instalado,
   aparece o popup: no Android/Chrome o botão Instalar usa o aviso do navegador (beforeinstallprompt); no iPhone, os passos do Safari (Compartilhar ›
   Adicionar à Tela de Início); nos demais, onde fica Instalar app no menu. "Agora não" some por 1 dia; "Já instalei" some de vez. Instalado (tela cheia) não aparece.
@@ -56230,6 +56320,14 @@ h1{margin:0;font-size:24px;font-weight:800}
 .qrbox{display:grid;gap:10px;justify-items:center}
 .qr{width:100%;max-width:420px;background:#fff;border-radius:12px;padding:8px}
 .qr svg{display:block;width:100%;height:auto}
+/* 0.11 · visor da câmera quadrado, como num app de QR: o vídeo preenche o quadro (cover) e a mira marca os cantos */
+.qrcam{position:relative;width:min(100%,58vh);aspect-ratio:1/1;margin:0 auto;border-radius:16px;overflow:hidden;background:#000}
+.qrcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.qrmira{position:absolute;inset:10%;pointer-events:none;border-radius:10px;box-shadow:0 0 0 100vmax #0007;--c:#fff;--l:34px;--e:5px;
+ background:linear-gradient(var(--c),var(--c)) 0 0/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 0 0/var(--e) var(--l),
+  linear-gradient(var(--c),var(--c)) 100% 0/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 100% 0/var(--e) var(--l),
+  linear-gradient(var(--c),var(--c)) 0 100%/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 0 100%/var(--e) var(--l),
+  linear-gradient(var(--c),var(--c)) 100% 100%/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 100% 100%/var(--e) var(--l);background-repeat:no-repeat}
 </style>
 </head>
 <body>
@@ -56238,7 +56336,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 (function(){
- const VERSAO='0.10',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.12',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -56286,6 +56384,11 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
+  /* 0.12 · quais partes faltam ("faltam as partes 2 e 5"), para saber o que esperar passar na tela */
+  faltam(e){const r=[];for(let k=1;k<=(e.n||0);k++)if(!(e.p||{})[k])r.push(k);return r},
+  situacao(e){const f=this.faltam(e),lidas=(e.n||0)-f.length;if(!f.length)return`Partes lidas: ${lidas} de ${e.n}`;
+   const L=f.length>10?f.slice(0,10).join(', ')+'…':f.length>1?f.slice(0,-1).join(', ')+' e '+f[f.length-1]:String(f[0]);
+   return`Partes lidas: ${lidas} de ${e.n} · ${f.length>1?'faltam as partes':'falta a parte'} ${L}`},
   async decodificar(t){const tipo=t[0],u=Uint8Array.from(atob(t.slice(1)),c=>c.charCodeAt(0));
    if(tipo==='Z'){const s=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(s).text())}
    return JSON.parse(new TextDecoder().decode(u))},
@@ -56311,7 +56414,7 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
  function receber(modo){const el=document.getElementById('vl'),tx=modo==='tx';let parar=()=>{};pararTx();
   el.innerHTML=(tx?`<header><h1>Receber dados</h1><p class="sub">No celular do colega: Transmissão › Transmitir dados. Aponte a câmera para a tela dele. Também lê o cadastro e o dia da plataforma.</p></header>`
    :`<header><h1>Atualizar cadastro ou dia</h1><p class="sub">Na plataforma: Administração › Apps de celular › Enviar cadastro ao celular ou Enviar o dia ao celular. Aponte a câmera para a tela.</p></header>`)+`
-   <video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:50vh"></video>
+   <div class="qrcam" id="camBox"><video id="cam" playsinline muted></video><i class="qrmira"></i></div>
    <p class="sub" id="st" role="status">Ligando a câmera…</p>
    <button class="mod op" id="foto" style="grid-template-columns:56px 1fr"><i>📷</i><div><b>Enviar fotos dos QR</b><span>Tire as fotos de todas as partes antes, depois escolha todas de uma vez (galeria). Lê tudo junto, em qualquer ordem, mesmo se a câmera ao vivo não abrir</span></div></button>
    <input type="file" id="fotoArq" accept="image/*" multiple hidden>
@@ -56333,18 +56436,25 @@ const VAC_JSQR=/*JSQR*/null/*JSQR*/;
      if(QR.completo(e)){try{return fim(await QR.pacote(e))}catch(x){return st('Não consegui montar o cadastro ('+(x.message||x)+'). Envie as fotos de novo.')}}}
     catch(x){sem.push(i+1)}}
    const k=Object.keys(e.p||{}).length,aviso=sem.length?` Sem QR do cadastro legível na(s) foto(s): ${sem.join(', ')}. Tire de novo (QR inteiro, reto e sem reflexo).`:'';
-   st(k?`Partes lidas: ${k} de ${e.n}.${aviso} Envie as fotos que faltam.`:`Não achei o QR do cadastro nas fotos.${aviso||''} Fotografe o QR da plataforma, inteiro, reto e sem reflexo.`)};
+   st(k?`${QR.situacao(e)}.${aviso} Envie as fotos que faltam.`:`Não achei o QR do cadastro nas fotos.${aviso||''} Fotografe o QR da plataforma, inteiro, reto e sem reflexo.`)};
   /* 0.5 · com o arquivo escolhido a câmera para: o aviso atrasado de câmera indisponível não apaga mais o resultado do arquivo */
   document.getElementById('arq').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;parar();try{fim(JSON.parse(await f.text()))}catch(x){st('Não consegui ler o arquivo ('+(x.message||x)+').')}};
   (async()=>{let stream=null,raf=0,vivo=true;parar=()=>{vivo=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
    try{lerJsQR();
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('semcamera'),{name:'SemMediaDevices'});
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});if(!vivo){parar();return}
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});if(!vivo){parar();return}
+    /* 0.11 · câmera principal em 1x (como um app de QR): onde o navegador deixa ajustar, zoom 1 (sem grande-angular 0,5x nem ampliação) e foco contínuo */
+    try{const tr=stream.getVideoTracks()[0],cp=tr&amp;&amp;tr.getCapabilities?tr.getCapabilities():{},ad={};
+     if(cp.zoom&amp;&amp;cp.zoom.min<=1&amp;&amp;cp.zoom.max>=1)ad.zoom=1;if(Array.isArray(cp.focusMode)&amp;&amp;cp.focusMode.includes('continuous'))ad.focusMode='continuous';
+     if(Object.keys(ad).length)await tr.applyConstraints({advanced:[ad]})}catch(x){}
+    if(!vivo){parar();return}
     const v=document.getElementById('cam');v.srcObject=stream;await v.play();if(!vivo){parar();return}st('Procurando o QR…');const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
-    const loop=async()=>{if(!stream||!vivo)return;if(v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight;g.drawImage(v,0,0);const q=window.jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
-      if(q&amp;&amp;QR.juntar(e,q.data)){st(`Partes lidas: ${Object.keys(e.p).length} de ${e.n}`);if(QR.completo(e)){parar();try{fim(await QR.pacote(e))}catch(x){st('Não consegui montar o cadastro ('+(x.message||x)+'). Tente de novo.')}return}}}
+    /* 0.11 · lê só o quadrado que aparece no visor (o centro do vídeo): o que se vê é o que se lê, e o jsQR trabalha menos */
+    const loop=async()=>{if(!stream||!vivo)return;if(v.videoWidth){const W=v.videoWidth,H=v.videoHeight,q0=Math.min(W,H);if(cv.width!==q0){cv.width=q0;cv.height=q0}
+      g.drawImage(v,(W-q0)/2,(H-q0)/2,q0,q0,0,0,q0,q0);const q=window.jsQR(g.getImageData(0,0,q0,q0).data,q0,q0,{inversionAttempts:'dontInvert'});
+      if(q&amp;&amp;QR.juntar(e,q.data)){st(QR.situacao(e));if(QR.completo(e)){parar();try{fim(await QR.pacote(e))}catch(x){st('Não consegui montar o cadastro ('+(x.message||x)+'). Tente de novo.')}return}}}
      raf=requestAnimationFrame(loop)};loop()}
-   catch(x){if(!vivo)return;const n=x&amp;&amp;x.name,v=document.getElementById('cam');if(v)v.style.display='none';
+   catch(x){if(!vivo)return;const n=x&amp;&amp;x.name,v=document.getElementById('camBox');if(v)v.style.display='none';
     st(n==='SemMediaDevices'||!window.isSecureContext?'A câmera ao vivo não abre aqui: o navegador só libera em página https ou arquivo aberto direto no Chrome. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
      :n==='NotAllowedError'||n==='SecurityError'?'Câmera bloqueada. Libere em Chrome › Configurações do site › Câmera, ou use "Enviar fotos dos QR".'
      :n==='NotFoundError'||n==='OverconstrainedError'?'Este aparelho não tem câmera disponível. Use "Enviar fotos dos QR" ou "Abrir arquivo".'
@@ -59280,8 +59390,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "565d4b303154a628fe159af292b5ffb46a00a0676a66b4ac63a145e7efc03c2e",
-      "bytes": 2579872
+      "sha256": "245a28e5449c02910949b850b6b8b14007a82c5cf306d1c73e7735d7b5e27393",
+      "bytes": 2582158
     },
     {
       "id": "perdas",
@@ -59321,9 +59431,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.4.1",
-      "sha256": "e5c356161cbb03d9900675ce0904bd80c05f40cce2cac0b57b7518af588e1238",
-      "bytes": 1225998
+      "version": "3.5.0",
+      "sha256": "fd9901af29f8509ddda34cda4ad317cd1ad2011a23941d2be21cab4b8a0d0855",
+      "bytes": 1235569
     },
     {
       "id": "projetos",
@@ -59336,14 +59446,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "ab99944923df2a30d887557a4fc2a7afd4e0c8064c540d0d1b87ce9aef06ca8a",
-      "bytes": 1475834
+      "sha256": "2cc4770c21d7a096d7b7a4a94b6cb609e1ddcbccd67251024feb159593864b3b",
+      "bytes": 1478147
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1fd7f71138fc3d00f4bb3183ece3c063fd50b7fcd4c99685c125d37d386cdf0a",
+  "enginesSha256": "de4f4f5cb67aa1e02f328ea8ea55203483b6b99e5c756e331d13243ad5a8084c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -59414,7 +59524,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.4.1","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.5.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -60016,7 +60126,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.36";
+const VERSION = "3.2.38";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

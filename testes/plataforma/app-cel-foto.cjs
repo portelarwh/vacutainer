@@ -43,7 +43,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.waitForFunction(() => /Não achei o QR do cadastro nas fotos/.test(document.getElementById('st').textContent), null, { timeout: 10000 });
     // só a primeira foto: avisa quantas partes faltam e não grava
     await m.setInputFiles('#fotoArq', [{ name: 'qr0.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(fotos[fotos.length - 1]) }]);
-    await m.waitForFunction(() => /Partes lidas: 1 de \d+\..*Envie as fotos que faltam/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
+    await m.waitForFunction(() => /Partes lidas: 1 de \d+ · falta.* \d+\..*Envie as fotos que faltam/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
     // todas de uma vez, em ordem trocada e com uma foto sem QR no meio
     const todas = fotos.map((b, i) => ({ name: 'qr' + i + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b) })).reverse();
     todas.splice(1, 0, { name: 'vazio2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(vazio) });
