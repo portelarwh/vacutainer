@@ -75,6 +75,18 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const pz = await f.evaluate(() => { const { rows, ords } = filtered(); const a = pvItens(ords, rows.filter(r => !isDelivery(r)), 'comp', 'rvt', 'all'); return a.map(x => Math.abs(x.v)) });
     assert.ok(pz.length > 0 && pz.every((x, i) => i === 0 || pz[i - 1] >= x), 'Pareto ordenado por |valor|');
     console.log('ok Pareto de componentes por |Real vs Teórico|');
+    // 6) WASTE-FIX (3.2.29): V1 e V3 são a fórmula do painel; o selo verde só vale para o que cruza com o SAP (V2 e V4)
+    const selo = await f.evaluate(() => {
+      const v0 = window.validacaoDoc, mk = (o2, o4) => ({ n: 5, div: 0, sem: 0, V: [[1, 5], [2, o2], [3, 5], [4, o4]].map(([id, ok]) => ({ id, nome: 'V' + id, div: [], sem: 0, ok })) });
+      try { window.validacaoDoc = () => mk(5, 5); const a = validacaoHtml(false).replace(/<[^>]+>/g, ''), d = validacaoHtml(true).replace(/<[^>]+>/g, '');
+        window.validacaoDoc = () => mk(0, 0); const b = validacaoHtml(false).replace(/<[^>]+>/g, ''); return { a, b, d }; } finally { window.validacaoDoc = v0; }
+    });
+    assert.match(selo.a, /✓ Conferência com o SAP sem divergência/); assert.ok(!/Validações oficiais sem divergência/.test(selo.a));
+    assert.match(selo.b, /Sem conferência com o SAP/, 'sem V2 e V4 conferidas não há selo verde');
+    assert.match(selo.d, /V1 V1 \(fórmula do painel, sem coluna do SAP para cruzar\): aplicada em 5 linha/); assert.match(selo.d, /V2 V2 \(cruza com a coluna do SAP\): sem divergência/);
+    const qual = await f.evaluate(() => qualityIssues().map(x => x.tit));
+    assert.ok(!qual.includes('Desvio do SAP diferente do calculado'), 'a divergência do SAP só conta uma vez (V2)');
+    console.log('ok selo: V1/V3 são fórmula do painel; só V2/V4 dão o selo de conferência com o SAP');
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     console.log('ok waste-validacao-doc: sem erro de JavaScript');
   } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }

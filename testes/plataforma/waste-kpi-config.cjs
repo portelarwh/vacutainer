@@ -93,6 +93,39 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       try { _metaMes.clear(); return { m: metaPer(B.rows[0].per), t: (renderPainel(), document.querySelector('#chLinhaMeta').textContent.replace(/\s+/g, ' ')) }; } finally { window.metasMuv = m0; window.vacMetaAreaMes = v0; _metaMes.clear(); renderPainel(); } });
     assert.equal(su.m, 140, 'target do mês = MUV 100 + Sustaining 40'); assert.match(su.t, /R\$ 140,00/); assert.match(su.t, /MUV \+ Sustaining/);
     console.log('ok Sustaining: target = MUV + Sustaining');
+    // 9) WASTE-FIX (3.2.29): o Total compara só as linhas com target; Sustaining sem MUV na linha não troca a meta; ausência não vira zero; semáforo só no MUV
+    const fx = await f.evaluate(() => {
+      const g = { mt: window.metasMuvTodas, ld: window.linhaDe, v: window.vacMetaAreaMes, meta: B.config.meta }, ret = {};
+      try {
+        window.linhaDe = o => ({ cod: o.cat, nome: o.cat });
+        window.metasMuvTodas = () => [{ codigo: 'WASTE-MUV-A', ativo: true, linha: 'A', periodo: 'mês', unidade: 'R$' }];
+        window.vacMetaAreaMes = () => ({ valor: 80 });
+        ret.orf = susSemMuv().map(m => m.codigo); ret.tab = linhaMetaHtml([{ per: '2026-11', cat: 'A', muv: 100 }, { per: '2026-11', cat: 'B', muv: 50 }]).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+        window.metasMuvTodas = () => [{ codigo: 'WASTE-SUS-A', ativo: true, linha: 'A', periodo: 'mês', unidade: 'R$' }];
+        window.vacMetaAreaMes = c => c === 'WASTE-MES' ? null : ({ valor: 40 });
+        B.config.meta = 50; _metaMes.clear();
+        ret.susMeta = metaPer('2026-11'); ret.susNota = metaNota('2026-11'); ret.susValidas = metasMuv().length;
+        ret.rv = [rvtOf({ cT: 10 }), rvtOf({ dSap: 5 }), rvtOf({}), rvtOf({ cR: 12, cT: 10 }), precoDoc({ dEmp: 1 }), precoDoc({ cR: 1, cT: 1 })];
+        B.config.meta = 1e12; _metaMes.clear(); renderPainel();
+        const cls = n => { const k = [...document.querySelectorAll('#kpis .kpi')].find(x => x.querySelector('.l').textContent.trim() === n); return k ? k.querySelector('.v').className.replace('v', '').trim() : 'ausente' };
+        ret.cor = { muv: cls('MUV'), muvPct: cls('MUV %'), efQ: cls('Efeito quantidade'), efP: cls('Efeito preço'), estr: cls('Desv. estrutura') };
+        ret.dec = [...document.querySelectorAll('#vkDec .vk-dc .v')].map(x => x.className.replace(/^v\s*/, '').trim());
+        B.config.meta = null; _metaMes.clear(); renderPainel();
+        ret.semMeta = { muv: cls('MUV'), fy: cls('Acumulado no FY (MUV)') };
+      } finally { window.metasMuvTodas = g.mt; window.linhaDe = g.ld; window.vacMetaAreaMes = g.v; B.config.meta = g.meta; _metaMes.clear(); renderPainel(); }
+      return ret;
+    });
+    assert.match(fx.tab, /Total das linhas com target\|R\$\s100,00\|R\$\s80,00\|▲ R\$\s20,00\|125%/, 'total só da linha com target: ' + fx.tab);
+    assert.match(fx.tab, /MUV de todas as linhas: R\$\s150,00/, 'o MUV de todas as linhas fica na nota');
+    assert.deepEqual(fx.orf, [], 'sem Sustaining órfão quando só há MUV: ' + fx.orf);
+    assert.equal(fx.susValidas, 0, 'Sustaining sem MUV na linha não é usado');
+    assert.equal(fx.susMeta, 50, 'meta volta à de antes (Configuração), não vira só o Sustaining');
+    assert.match(fx.susNota, /Sustaining sem target MUV, não usado: WASTE-SUS-A/);
+    assert.deepEqual(fx.rv, [-10, 5, null, 2, null, 0], 'Real vs Teórico: com um custo o outro vale zero (como sempre); sem custo usa o SAP; sem nada é ausência; formato antigo mantém efeito preço 0');
+    assert.deepEqual(fx.cor, { muv: 'good', muvPct: 'good', efQ: '', efP: '', estr: '' }, 'semáforo só no MUV, contra a meta: ' + JSON.stringify(fx.cor));
+    assert.ok(fx.dec.filter(Boolean).length <= 1 && (fx.dec.filter(Boolean)[0] || 'good') === 'good', 'quadro De onde vem: cor só no MUV ' + JSON.stringify(fx.dec));
+    assert.deepEqual(fx.semMeta, { muv: '', fy: '' }, 'sem meta, sem cor');
+    console.log('ok WASTE-FIX: total por linha, Sustaining, ausência e semáforo');
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     console.log('ok waste-kpi-config');
   } catch (e) { console.log('FALHA ' + (e.stack || e)); process.exitCode = 1; }

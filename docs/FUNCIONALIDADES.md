@@ -1,8 +1,39 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-05
+Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## VISAO-V1 · Visão V1 por perfil · plataforma 3.2.30 (07/12/2026)
+
+Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva. É só filtro de menu e de abas (`VISAO_V1`, modulo/App): nenhuma base, fórmula, permissão ou gravação muda, e as permissões do perfil continuam valendo por cima.
+- **Quem vê o quê.** Todos os perfis e quem está sem sessão veem a V1. Só o perfil ADMIN vê a visão completa. O ADMIN alterna com o botão "Ver como V1", no rodapé do menu; a escolha fica só no navegador dele (`vac.visao`).
+- **Abas da V1:**
+  - Visão da linha: Resultado, Pendências e ações, Reunião diária.
+  - Produção: Visão geral, Lançamento, Pendências, Paradas, Resultados, Plano do mês, SQDCP.
+  - Paradas: Visão geral, Eventos, Fila técnica, Validação, Pareto, Ações.
+  - Equipamentos: Quadro de saúde, Equipamentos, Ordens de serviço.
+  - Iniciativas / Ações: Ações, Minha área.
+  - Waste: Visão Geral, Comparativos.
+  - Linha 360°: Limpeza e organização.
+  - Relatórios e formulários: Todos os relatórios, Formulários.
+  - Importações: Central de importações.
+- **Fora da V1:** Gestão de Gel, Projetos e Saúde dos dados. A Administração aparece na V1 sem sessão (é onde fica o login), no primeiro uso, quando a pasta ainda não tem cadastro (contrato 4), e para quem edita algum assunto do cadastro. Para os demais ela só sai do menu: o endereço continua abrindo (conta própria, troca de senha). Um perfil com `visao: "completa"` no arquivo do cadastro também vê tudo; o perfil fictício dos testes usa.
+- **Endereço fora da visão.** Não há redirecionamento: um endereço digitado ou um link interno de um módulo ainda abre a página ou a aba fora da lista. É filtro de menu, não bloqueio. A sessão é lida depois da primeira pintura, e redirecionar tirava o ADMIN da página pedida.
+- **Perfis-semente novos:** Supervisor (`SUP`, abre na Visão da linha) e Especialista de automação (`AUTO`, abre em Equipamentos). Eles entram pelo botão "Criar os perfis padrão" em Administração › Perfis; nada muda em cadastro existente.
+- **Para a V2:** acrescentar abas em `VISAO_V1`.
+- Teste: `testes/plataforma/visao-v1.cjs`.
+
+## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
+
+Pedido do responsável (07/12/2026), a partir da revisão de código. Sem base nova.
+- **Tabela MUV × target por linha.** Com target cadastrado, a linha Total soma o MUV só das linhas com target. Antes somava todas e comparava com a meta de parte delas. O MUV de todas as linhas fica na nota.
+- **Sustaining.** `WASTE-SUS-<linha>` só soma ao target da linha que tem `WASTE-MUV-<linha>` com valor naquele mês. Sem target MUV na linha ele não é usado: a meta do período segue `WASTE-MES` ou a Configuração, e a tela, a nota da meta e a tabela avisam ("Sustaining sem target MUV, não usado").
+- **Real vs Teórico.** Custo real − Custo teórico. Com só um dos custos, o outro vale zero, como sempre (ex.: material fora da estrutura). Sem nenhum custo usa o desvio do SAP; sem nada a linha fica fora da soma, como ausência. O card mostra quantas linhas ficaram fora. Efeito preço: o formato antigo (sem Desv. empregado) continua 0 e "aprox."; sem Real vs Teórico é ausência.
+- **Semáforo.** Só o MUV tem cor, sempre contra a meta: cards MUV, MUV % e Acumulado no FY (contra o target acumulado do FY; com filtro de linha fica sem cor, porque o acumulado é da área), quadro "De onde vem o desvio" e relatório mensal. Sem meta, sem cor, nos cards e nos gráficos de tendência e de acumulado. Efeito quantidade, Efeito preço e Desv. estrutura mostram o sentido por escrito; dentro de ± 0,01 é "sem efeito".
+- **Validações VAL-DOC.** V1 (MUV) e V3 (Efeito preço) são a fórmula do painel aplicada às colunas importadas: aparecem como "fórmula do painel" e não entram no selo. O selo verde "Conferência com o SAP sem divergência" vale só para V2 e V4, que cruzam com colunas do SAP. A checagem "Desvio do SAP diferente do calculado" saiu de Qualidade dos dados, porque era a V2 com tolerância maior e contava a mesma divergência duas vezes.
+- **Relatório mensal.** Avisa quando falta cotação do dólar no mês do relatório (VAC-01, CTRP-02). O Excel da ordem aceita efeito preço ausente (fica vazio).
+- Testes: `waste-kpi-config` e `waste-validacao-doc`. A referência do `twaste_vg` foi regravada com os mesmos valores; só mudaram 3 legendas.
 
 ## EQ-FICHA · Ficha do equipamento em seções · Equipamentos 3.2.0, plataforma 3.2.16 (03/12/2026)
 
@@ -42,7 +73,7 @@ Só disposição: números, fórmulas, relatórios e bases não mudam. Em Númer
 
 ## KPI-CFG-2 · Resumo do FY, MUV × target por linha e Sustaining · Waste 3.1.2 a 3.1.4, plataformas 3.2.23 a 3.2.25 (03/12/2026)
 
-Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
+Do documento de teste "Dashboard Scrap FY27". Sem cadastro novo e sem mudar fórmula. (1) Resumo do acumulado no FY: MUV, target, diferença e % consumido. (2) Tabela MUV × target por linha com o target `WASTE-MUV-<linha>` já cadastrado (total só das linhas com target; ver WASTE-FIX). (3) Sustaining MUV: itens `WASTE-SUS-<linha>` em Metas da área, mesmo formato do MUV; o target do mês passa a ser MUV + Sustaining (decisão do responsável, 03/12/2026; só na linha com target MUV, ver WASTE-FIX) e o real continua comparado como teto de perda. Moeda: só a de exibição global. Comparativo por linha, sem cadastro de áreas. Teste: `waste-kpi-config`.
 
 ## EQ-OS · Ordens de serviço com faixa de prazos · Equipamentos 3.4.1, plataforma 3.2.20 (03/12/2026)
 
