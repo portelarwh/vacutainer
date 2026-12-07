@@ -31028,7 +31028,14 @@ const woLote=wo=>{const k=vacChaveOrdem(wo);if(!k)return null;const map=S.config
   const l=pcpCfg().lots.find(x=>vacChaveOrdem(x.ord)===k);return l?.lot?String(l.lot).trim():null};
 const loteWo=lote=>{const M=S.config.woMap||{};const k=Object.keys(M).find(w=>String(M[w])===String(lote));if(k)return k;const l=pcpCfg().lots.find(x=>String(x.lot||'').trim()===String(lote)&amp;&amp;x.ord);return l?String(l.ord):null};
 /* 3.2.32 · GEL-LOTES (auditoria dos motores): uma ordem pode ter mais de um lote no PCP; o resumo da ordem soma os lotes (antes o último lote sobrescrevia os outros e o g/tubo usava só os tubos de um lote) */
-const pcpLotsOfWo=wo=>{const k=vacChaveOrdem(wo),n=woLote(wo);return pcpCfg().lots.filter(l=>(n&amp;&amp;String(l.lot||'').trim()===n)||(k&amp;&amp;vacChaveOrdem(l.ord)===k))};
+const pcpLotsOfWo=wo=>{
+  const k=vacChaveOrdem(wo);if(!k)return [];
+  const numeros=new Set([woLote(wo)]);
+  for(const [ordem,lote] of Object.entries(S.config.woMap||{})){
+    if(lote&amp;&amp;vacChaveOrdem(ordem)===k)numeros.add(lote);
+  }
+  return pcpCfg().lots.filter(l=>vacChaveOrdem(l.ord)===k||numeros.has(String(l.lot||'').trim()));
+};
 const pcpLotOfWo=wo=>{const L=pcpLotsOfWo(wo),n=woLote(wo);return L.find(l=>n&amp;&amp;String(l.lot||'').trim()===n)||L[0]||null};
 function openWoPaste(){const M=S.config.woMap||{};
   modal('Ordens × lotes',`<p class="sub" style="margin:0">Cole a tabela do PCP com a <b>ordem</b> (Work Order do SAP) e o <b>lote</b> de produção, uma por linha (pode vir direto do Excel). Com isso o histórico do SAP liga o gel de cada ordem ao lote do PCP.</p>
