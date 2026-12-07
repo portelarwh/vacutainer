@@ -4753,29 +4753,71 @@ function wirePerBar(){$$('[data-per]').forEach(b=>b.onclick=()=>{Per.sel=b.datas
 function perTurnos(dia){const ex=(MOD.data.oee||{}).ex;return[...new Set(((ex&amp;&amp;ex.porDiaTurno)||[]).filter(t=>t.dia===dia).map(t=>t.turno))]}
 const perPct=v=>v==null||!isFinite(v)?'–':fmtN(100*v,1)+'%';
 /* números do período, por página: {kpis, serie, nota} ou null (a página não tem série: usa os números dela, marcados "agora") */
-/* NEWS-01 · a conta do OEE do período (já existia no kpisPer; agora uma só, usada também pela Newsletter): soma o que a Produção publicou, sem média simples de taxas */
-function oeePer(ex,a,b){const L=((ex&amp;&amp;ex.porDia)||[]).filter(r=>r.dia>=a&amp;&amp;r.dia<=b&amp;&amp;!r.semLancamento);if(!L.length)return null;
- const s=k=>L.reduce((t,r)=>t+(+r[k]||0),0),cap=s('cap'),boa=s('boa'),metaOp=s('metaOp'),scrap=s('scrap');
- /* 3.2.32 · O-05 (decisão do responsável, 07/12/2026): sem capacidade publicada não há OEE do período (antes: média ponderada pela produção boa, que não é OEE); fica ausente ("–") */
- const oee=cap>0?boa/cap:null,meta=cap>0&amp;&amp;s('metaDec')>0?s('metaDec')/cap:null;
- return{L,cap,boa,metaOp,scrap,oee,meta,dias:L.length}}
+function somaPublicada(linhas,campo){
+ const valores=linhas.map(r=>r[campo]).filter(Number.isFinite);
+ return valores.length?valores.reduce((s,v)=>s+v,0):null;
+}
+function oeePublicado(linhas){
+ const medidas=linhas.filter(r=>Number.isFinite(r.cap)&amp;&amp;r.cap>0&amp;&amp;Number.isFinite(r.boa));
+ const cap=somaPublicada(medidas,'cap')??0,medidos=medidas.length;
+ const metas=medidas.map(r=>r.metaDec>0?r.metaDec:r.oeeMeta>0?r.oeeMeta*r.cap:null);
+ const meta=medidos&amp;&amp;metas.every(Number.isFinite)?metas.reduce((s,v)=>s+v,0)/cap:null;
+ return{cap,oee:medidos?somaPublicada(medidas,'boa')/cap:null,meta,medidos};
+}
+function oeePer(ex,a,b){
+ const L=(ex?.porDia||[]).filter(r=>r.dia>=a&amp;&amp;r.dia<=b&amp;&amp;!r.semLancamento);
+ if(!L.length)return null;
+ return{L,...oeePublicado(L),boa:somaPublicada(L,'boa'),metaOp:somaPublicada(L,'metaOp'),scrap:somaPublicada(L,'scrap'),dias:L.length};
+}
+function oeeCobertura(medidos,dias){
+ if(!medidos)return 'sem capacidade publicada';
+ return medidos<dias?medidos+' de '+dias+' dias lançados com capacidade':'';
+}
+const ocorrenciasPublicadas=e=>+e.ocorrencias||1;
+function paradasPeriodo(ex,a,b,turno=null){
+ if(!Array.isArray(ex?.eventos))return null;
+ const c=ex.eventosCobertura||{};
+ const fora=!!((c.de&amp;&amp;b<c.de)||(c.ate&amp;&amp;a>c.ate));
+ const parcial=!!((c.de&amp;&amp;a<c.de)||(c.ate&amp;&amp;b>c.ate));
+ const nota=parcial&amp;&amp;c.de?'o Paradas publica os eventos de '+fmtD(c.de)+(c.ate?' a '+fmtD(c.ate):''):'';
+ const eventos=ex.eventos.filter(e=>e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!c.de||e.dia>=c.de)&amp;&amp;(!c.ate||e.dia<=c.ate)&amp;&amp;(turno===null||String(e.turno||'')===turno));
+ const q=eventos.filter(e=>e.classe==='quebra');
+ const quebras=q.reduce((n,e)=>n+ocorrenciasPublicadas(e),0);
+ return{eventos,fora,nota,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
+}
 function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
  const serieDias=(L,val)=>{const m=new Map();L.forEach(r=>m.set(r.dia,(m.get(r.dia)||0)+(+val(r)||0)));const ds=[...m.keys()].sort();return ds.length>1&amp;&amp;ds.length<=62?ds.map(d=>({label:d.slice(8,10)+'/'+d.slice(5,7),value:m.get(d),key:d})):[]};
- if(id==='oee'){if(Per.sel==='turno'){const L=(ex.porDiaTurno||[]).filter(t=>t.dia===a&amp;&amp;t.turno===Per.turno);if(!L.length)return{kpis:[['Turno '+(Per.turno||''),'–',fmtD(a),'']],serie:[],nota:'sem dado do turno (a Produção publica 60 dias por turno)'};const t=L[0],oee=t.cap?t.boa/t.cap:t.oee,meta=t.cap&amp;&amp;t.metaDec?t.metaDec/t.cap:t.oeeMeta;
-   return{kpis:[['OEE',perPct(oee),meta!=null?'meta '+perPct(meta):'',oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(t.boa),t.metaOp?'meta '+fmtN(t.metaOp):'',t.metaOp?(t.boa>=t.metaOp?'good':'bad'):''],['Scrap',fmtN(t.scrap),'peças','']],serie:[]}}
-  const L=(ex.porDia||[]).filter(r=>dentro(r.dia)&amp;&amp;!r.semLancamento),cob=(ex.porDia||[]).reduce((m,r)=>!m||r.dia<m?r.dia:m,null);
-  if(!L.length)return{kpis:[['OEE','–','sem dia lançado no período',''],['Produção boa','–','','']],serie:[],nota:cob&amp;&amp;a<cob?'a Produção publica os últimos 120 dias':''};
-  const{cap,boa,metaOp,scrap,oee,meta}=oeePer(ex,a,b);
-  return{kpis:[['OEE',perPct(oee),meta!=null?'meta '+perPct(meta)+(cap>0?'':' (aprox.)'):'',oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(boa),metaOp?'meta '+fmtN(metaOp)+' · '+perPct(boa/metaOp):'',metaOp?(boa>=metaOp?'good':'bad'):''],['Scrap',fmtN(scrap),boa+scrap>0?perPct(scrap/(boa+scrap)):'',''],['Dias lançados',String(L.length),'','']],
-   serie:serieDias(L,r=>r.boa),serieTit:'Produção boa por dia (tubos)',nota:cob&amp;&amp;a<cob?'a Produção publica os últimos 120 dias':''}}
- if(id==='paradas'&amp;&amp;Array.isArray(ex.eventos)){const L=ex.eventos.filter(e=>dentro(e.dia)&amp;&amp;(Per.sel!=='turno'||String(e.turno||'')===String(Per.turno||''))),c=ex.eventosCobertura||{};
-  const min=L.reduce((t,e)=>t+(+e.minutos||0),0),oc=L.reduce((t,e)=>t+(+e.ocorrencias||1),0),q=L.filter(e=>e.classe==='quebra'),mq=q.reduce((t,e)=>t+(+e.minutos||0),0);
-  /* 3.2.32 · AUSENCIA (auditoria dos motores): período inteiro fora da cobertura publicada pelo Paradas não tem número (antes mostrava "0 min" e "sem quebras" em verde) */
-  if(c.de&amp;&amp;(b<c.de||(c.ate&amp;&amp;a>c.ate)))return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','',''] ],serie:[],nota:'o Paradas publica os eventos de '+fmtD(c.de)+(c.ate?' a '+fmtD(c.ate):'')};
-  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)',''],['Quebras',fmtN(q.length),q.length?'MTTR '+fmtN(mq/q.length)+' min':'sem quebras',q.length?'bad':'good']],serie:serieDias(L,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:c.de&amp;&amp;a<c.de?'o Paradas publica os eventos desde '+fmtD(c.de):''}}
- if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){const L=ex.porDiaGel.filter(r=>dentro(r.dia)),s=k=>L.reduce((t,r)=>t+(+r[k]||0),0),teo=s('teoKg'),bx=s('baixadoKg'),tub=s('tubos');
+ if(id==='oee'){
+  if(Per.sel==='turno'){
+   const t=(ex.porDiaTurno||[]).find(r=>r.dia===a&amp;&amp;r.turno===Per.turno&amp;&amp;!r.semLancamento);
+   if(!t)return{kpis:[['Turno '+(Per.turno||''),'–',fmtD(a),'']],serie:[],nota:'sem dado do turno (a Produção publica 60 dias por turno)'};
+   const{oee,meta,medidos}=oeePublicado([t]);
+   return{kpis:[['OEE',perPct(oee),meta!=null?'meta '+perPct(meta):oeeCobertura(medidos,1),oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(t.boa),t.metaOp?'meta '+fmtN(t.metaOp):'',t.metaOp&amp;&amp;t.boa!=null?(t.boa>=t.metaOp?'good':'bad'):''],['Scrap',fmtN(t.scrap),'peças','']],serie:[]};
+  }
+  const resumo=oeePer(ex,a,b),cob=(ex.porDia||[]).reduce((m,r)=>!m||r.dia<m?r.dia:m,null);
+  const nota=cob&amp;&amp;a<cob?'a Produção publica os últimos 120 dias':'';
+  if(!resumo)return{kpis:[['OEE','–','sem dia lançado no período',''],['Produção boa','–','','']],serie:[],nota};
+  const{L,boa,metaOp,scrap,oee,meta,medidos,dias}=resumo;
+  const legenda=[meta!=null?'meta '+perPct(meta):'',oeeCobertura(medidos,dias)].filter(Boolean).join(' · ');
+  return{kpis:[['OEE',perPct(oee),legenda,oee!=null&amp;&amp;meta!=null?(oee>=meta?'good':'bad'):''],['Produção boa',fmtN(boa),metaOp&amp;&amp;boa!=null?'meta '+fmtN(metaOp)+' · '+perPct(boa/metaOp):'',metaOp&amp;&amp;boa!=null?(boa>=metaOp?'good':'bad'):''],['Scrap',fmtN(scrap),boa!=null&amp;&amp;scrap!=null&amp;&amp;boa+scrap>0?perPct(scrap/(boa+scrap)):'',''],['Dias lançados',String(dias),'','']],
+   serie:serieDias(L.filter(r=>Number.isFinite(r.boa)),r=>r.boa),serieTit:'Produção boa por dia (tubos)',nota};
+ }
+ if(id==='paradas'){
+  const r=paradasPeriodo(ex,a,b,Per.sel==='turno'?String(Per.turno||''):null);
+  if(!r)return null;
+  if(r.fora)return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:r.nota};
+  const{eventos,quebras,mttr,nota}=r;
+  const min=somaPublicada(eventos,'minutos')??0,oc=eventos.reduce((t,e)=>t+ocorrenciasPublicadas(e),0);
+  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota};
+ }
+ if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){
+  const L=ex.porDiaGel.filter(r=>dentro(r.dia)),bx=somaPublicada(L,'baixadoKg'),tub=somaPublicada(L,'tubos');
+  const pares=L.filter(r=>Number.isFinite(r.teoKg)&amp;&amp;Number.isFinite(r.baixadoKg));
+  const teo=somaPublicada(pares,'teoKg'),desvio=teo>0?somaPublicada(pares,'baixadoKg')/teo-1:null;
+  const legenda=[teo>0?'teórico '+fmtN(teo,0)+' kg':'',pares.length<L.length?pares.length+' de '+L.length+' dias comparáveis':''].filter(Boolean).join(' · ');
   const ag=(x.kpis||[]).slice(0,1).map(k=>[k[0]+' (agora)',k[1],k[2],k[3]]);
-  return{kpis:[['Gel baixado',L.length?fmtN(bx,0)+' kg':'–',L.length?L.length+' dia(s) registrado(s)':'sem dia registrado no período',''],['Baixado × teórico',teo>0&amp;&amp;bx>0?(bx/teo-1>=0?'+':'')+fmtN(100*(bx/teo-1),1)+'%':'–',teo>0?'teórico '+fmtN(teo,0)+' kg':'',teo>0&amp;&amp;bx>0?(bx<=teo?'good':'bad'):''],['Tubos bons',L.length?fmtN(tub):'–','','']].concat(ag),serie:serieDias(L,r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'}}
+  return{kpis:[['Gel baixado',bx==null?'–':fmtN(bx,0)+' kg',L.length?L.length+' dia(s) registrado(s)':'sem dia registrado no período',''],['Baixado × teórico',desvio==null?'–':(desvio>=0?'+':'')+perPct(desvio),legenda,desvio==null?'':desvio<=0?'good':'bad'],['Tubos bons',fmtN(tub),'','']].concat(ag),serie:serieDias(L.filter(r=>Number.isFinite(r.baixadoKg)),r=>r.baixadoKg),serieTit:'Gel baixado por dia (kg)',serieFmt:v=>fmtN(v)+' kg',nota:'o Gel publica os últimos 60 dias'};
+ }
  if(id==='perdas'&amp;&amp;Array.isArray(ex.porMes)){const ms=new Set();for(let d=a.slice(0,7);d<=b.slice(0,7);d=addDays(d+'-01',32).slice(0,7))ms.add(d);const L=ex.porMes.filter(m=>ms.has(m.per)),sc=L.filter(m=>m.semCambio).map(m=>m.per.split('-').reverse().join('/')),s0=k=>L.reduce((t,m)=>t+(+m[k]||0),0),s=k=>sc.length?null:s0(k),mu=L.some(m=>m.muv!=null||m.semCambio),kv=mu?'muv':'liquido';   /* 1.9.109 · A05: competência sem cotação do dólar não é somada (sem soma de moedas) */   /* 1.9.26 · MUV oficial (Waste 1.10.0) */
   return{kpis:[[mu?'MUV':'Desvio líquido',L.length?fmtR(s(kv)):'–','competência '+[...ms].map(m=>m.split('-').reverse().join('/')).join(', '),L.length&amp;&amp;!sc.length?(s(kv)<=0?'good':'bad'):''],[mu?'Desfavorável':'Perdas',L.length?fmtR(s(mu?'muvDesfavoravel':'perda')):'–','',''],[mu?'Favorável':'Ganhos',L.length?fmtR(s(mu?'muvFavoravel':'ganho')):'–','','']],serie:[],nota:'por competência: a KKBC é mensal'+(L.some(m=>!m.fechado)?' · competência em aberto':'')+(sc.length?' · sem cotação do dólar em '+sc.join(', ')+': cadastre em Câmbio (USD)':'')}}
  return null}
@@ -4923,15 +4965,27 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
  const fr=(k,t)=>{if(News.secs[k])frases.push(t)},bl=(k,o)=>{if(News.secs[k])blocos.push(o)},tipo={dia:'diária',semana:'semanal',mes:'mensal',mesAtual:'do mês até hoje',livre:'do período'}[News.modo],cur=oeePer(oex,a,b),ant=oeePer(oex,pa,pb),blocos=[],frases=[];
  const rot=a===b?fmtD(a):fmtD(a)+' a '+fmtD(b),rotAnt=pa===pb?fmtD(pa):fmtD(pa)+' a '+fmtD(pb),lim=!oex?'A Produção não foi lida.':'';
  /* 1 · a soma do processo e o OEE em % */
- if(cur){const at=cur.metaOp?cur.boa/cur.metaOp:null,sc=cur.boa+cur.scrap>0?cur.scrap/(cur.boa+cur.scrap):null;
-  fr('proc',`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}, ${cur.oee>=cur.meta?'dentro':'abaixo'} da meta)`:''}${ant&amp;&amp;ant.oee!=null?`, ${ppF(cur.oee,ant.oee)} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
-  fr('proc',`Produção boa de ${fmtN(cur.boa)} tubos${cur.metaOp?`, ${perPct(at)} da meta operacional de ${fmtN(cur.metaOp)}`:''}${ant&amp;&amp;ant.boa?` (${varF(cur.boa,ant.boa)} contra ${fmtN(ant.boa)})`:''}.`);
-  bl('proc',{tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),(cur.meta!=null?'meta '+perPct(cur.meta):'')+(ant&amp;&amp;ant.oee!=null?' · '+ppF(cur.oee,ant.oee)+' vs anterior':''),cur.oee!=null&amp;&amp;cur.meta!=null?(cur.oee>=cur.meta?'good':'bad'):''],
-   ['Produção boa (soma)',fmtN(cur.boa),(cur.metaOp?'meta '+fmtN(cur.metaOp)+' · '+perPct(at):'')+(ant&amp;&amp;ant.boa?' · '+varF(cur.boa,ant.boa)+' vs anterior':''),cur.metaOp?(cur.boa>=cur.metaOp?'good':'bad'):''],
+ if(cur){
+  const at=cur.metaOp&amp;&amp;cur.boa!=null?cur.boa/cur.metaOp:null,sc=cur.boa!=null&amp;&amp;cur.scrap!=null&amp;&amp;cur.boa+cur.scrap>0?cur.scrap/(cur.boa+cur.scrap):null;
+  const cobertura=oeeCobertura(cur.medidos,cur.dias);
+  const delta=ant&amp;&amp;cur.medidos===cur.dias&amp;&amp;ant.medidos===ant.dias?ppF(cur.oee,ant.oee):'';
+  const legenda=[cur.meta!=null?'meta '+perPct(cur.meta):'',cobertura,delta?delta+' vs anterior':''].filter(Boolean).join(' · ');
+  const situacao=cur.oee!=null&amp;&amp;cur.meta!=null?(cur.oee>=cur.meta?'good':'bad'):'';
+  if(cur.oee!=null)fr('proc',`OEE de ${perPct(cur.oee)}${cur.meta!=null?` (meta ${perPct(cur.meta)}, ${situacao==='good'?'dentro':'abaixo'} da meta)`:''}${cobertura?', '+cobertura:''}${delta?`, ${delta} em relação ao período anterior (${perPct(ant.oee)})`:''}.`);
+  else fr('proc','OEE indisponível por falta de capacidade publicada.');
+  if(cur.boa!=null)fr('proc',`Produção boa de ${fmtN(cur.boa)} tubos${at!=null?`, ${perPct(at)} da meta operacional de ${fmtN(cur.metaOp)}`:''}${ant?.boa?` (${varF(cur.boa,ant.boa)} contra ${fmtN(ant.boa)})`:''}.`);
+  bl('proc',{tipo:'kpis',titulo:'O processo em números',itens:[['OEE',perPct(cur.oee),legenda,situacao],
+   ['Produção boa (soma)',fmtN(cur.boa),[at!=null?'meta '+fmtN(cur.metaOp)+' · '+perPct(at):'',ant?.boa&amp;&amp;cur.boa!=null?varF(cur.boa,ant.boa)+' vs anterior':''].filter(Boolean).join(' · '),at!=null?(at>=1?'good':'bad'):''],
    ['Scrap',fmtN(cur.scrap),sc!=null?perPct(sc)+' do total produzido':'',''],['Dias lançados',String(cur.dias),'de '+diasEntre(a,b)+' no período',cur.dias<diasEntre(a,b)?'bad':'']]});
-  const ser=cur.L.slice().sort((x,y)=>x.dia<y.dia?-1:1);
-  if(ser.length>1&amp;&amp;ser.length<=62){bl('proc',{tipo:'svg',titulo:'Produção boa por dia (tubos)',svg:barChart(ser.map(r=>({label:r.dia.slice(8,10)+'/'+r.dia.slice(5,7),value:+r.boa||0,key:r.dia})),{h:200,fmt:fmtK})});
-   bl('proc',{tipo:'tabela',titulo:'Dia a dia',cab:['Dia','Produção boa','Meta operacional','Atendimento','OEE','Meta OEE'],linhas:ser.map(r=>[fmtD(r.dia),fmtN(r.boa),r.metaOp?fmtN(r.metaOp):'–',r.metaOp?perPct(r.boa/r.metaOp):'–',perPct(r.cap>0?r.boa/r.cap:r.oee),perPct(r.cap>0&amp;&amp;r.metaDec>0?r.metaDec/r.cap:r.oeeMeta)])})}}
+  const ser=cur.L.slice().sort((x,y)=>x.dia.localeCompare(y.dia));
+  if(ser.length>1&amp;&amp;ser.length<=62){
+   bl('proc',{tipo:'svg',titulo:'Produção boa por dia (tubos)',svg:barChart(ser.filter(r=>Number.isFinite(r.boa)).map(r=>({label:r.dia.slice(8,10)+'/'+r.dia.slice(5,7),value:r.boa,key:r.dia})),{h:200,fmt:fmtK})});
+   bl('proc',{tipo:'tabela',titulo:'Dia a dia',cab:['Dia','Produção boa','Meta operacional','Atendimento','OEE','Meta OEE'],linhas:ser.map(r=>{
+    const{oee,meta}=oeePublicado([r]);
+    return[fmtD(r.dia),fmtN(r.boa),r.metaOp?fmtN(r.metaOp):'–',r.metaOp&amp;&amp;r.boa!=null?perPct(r.boa/r.metaOp):'–',perPct(oee),perPct(meta)];
+   })});
+  }
+ }
  else bl('proc',{tipo:'texto',titulo:'O processo em números',texto:(lim||'Nenhum dia lançado na Produção em '+rot+'.')+' Sem dado, o OEE não é calculado.'});
  /* 2 · equipamentos: gargalo, mais limitante, ITP */
  const E=newsEstados(oex,a,b);
@@ -4942,13 +4996,16 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
   bl('eq',{tipo:'texto',titulo:'Como ler',texto:'ITP = produzindo ÷ (produzindo + parada). Utilização = produzindo ÷ tempo total do turno produtivo. Bloqueada e ociosa ficam fora do ITP: perda que vem de outra máquina ou do planejamento. Gargalo = menor ITP; mais limitante = quem mais segurou as outras máquinas.'})}
  else bl('eq',{tipo:'texto',titulo:'Equipamentos',texto:oex?'Sem tempo por estado dos equipamentos em '+rot+'. A Produção publica os últimos 14 dias dos dias lançados.':lim});
  /* 3 · paradas */
- const pk=kpisPer('paradas'),pex=(MOD.data.paradas||{}).ex,ev=pex&amp;&amp;Array.isArray(pex.eventos)?pex.eventos.filter(e=>e.dia>=a&amp;&amp;e.dia<=b):null;
- if(ev&amp;&amp;ev.length){const g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=+e.ocorrencias||1});const tm=ev.reduce((t,e)=>t+(+e.minutos||0),0),q=ev.filter(e=>e.classe==='quebra');
-  const eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
-  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}.`);
+ const pex=(MOD.data.paradas||{}).ex,par=paradasPeriodo(pex,a,b);
+ if(par?.eventos.length){
+  const ev=par.eventos,g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=ocorrenciasPublicadas(e)});
+  const tm=somaPublicada(ev,'minutos')??0,eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});
+  const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
+  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}.`);
   bl('par',{tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
-  if(q.length)bl('par',{tipo:'texto',titulo:'Quebras',texto:q.length+' quebra(s), MTTR médio de '+fmtN(q.reduce((t,e)=>t+(+e.minutos||0),0)/q.length)+' min.'})}
- else bl('par',{tipo:'texto',titulo:'Paradas',texto:pex?'Sem paradas publicadas pelo Paradas em '+rot+'.':'O Paradas não foi lido.'});
+  if(par.quebras)bl('par',{tipo:'texto',titulo:'Quebras',texto:fmtN(par.quebras)+' quebra(s), MTTR médio de '+fmtN(par.mttr)+' min.'});
+ }
+ else bl('par',{tipo:'texto',titulo:'Paradas',texto:par?.fora?'Período fora da cobertura publicada pelo Paradas.':par?'Sem paradas publicadas pelo Paradas em '+rot+'.':pex?'O Paradas não publicou a série de eventos.':'O Paradas não foi lido.'});
  /* 4 · perdas (Waste) */
  const wk=kpisPer('perdas');if(wk&amp;&amp;wk.kpis)bl('waste',{tipo:'kpis',titulo:'Perdas do Waste · '+(wk.nota||'por competência'),itens:wk.kpis});
  /* 5 · ações e OS atrasadas */
@@ -35160,13 +35217,13 @@ function temposTecnicos(quebras){
  return{espera:medir('esperaMin'),reparo:medir('reparoMin')};
 }
 function fmtTempoTecnico(t,total){return t.n?`${n1(t.media)} (${t.n}/${total})`:'—'}
-/* 3.2.32 · PAR-UNIAO (auditoria dos motores): paradas do mesmo equipamento que se sobrepõem no tempo contam UMA vez na disponibilidade e no tempo operando (união dos intervalos
-   por dia e equipamento, como a Produção faz em cada categoria). Evento sem início e fim que fechem com os minutos informados (ex.: "quantas vezes") soma como veio. */
+/* Une os intervalos datados de cada equipamento, inclusive quando cruzam a meia-noite.
+   Evento sem horário compatível com os minutos apontados permanece com a duração registrada. */
 function minUniao(evs){const g=new Map(),hm=x=>{const r=/^(\d{1,2}):(\d{2})/.exec(x||'');return r?+r[1]*60+ +r[2]:null};let t=0;
- for(const e of evs){const a=hm(e.inicio),b=hm(e.fim),m=+e.minutos||0;
-  if(a==null||b==null||!e.dia){t+=m;continue}
+ for(const e of evs){const a=hm(e.inicio),b=hm(e.fim),m=+e.minutos||0,dia=Date.parse(e.dia+'T00:00:00Z')/60000;
+  if(a==null||b==null||!Number.isFinite(dia)){t+=m;continue}
   const f=b<=a?b+1440:b;if(Math.abs((f-a)-m)>1){t+=m;continue}
-  const k=e.dia+'|'+e.equipamento;(g.get(k)||g.set(k,[]).get(k)).push([a,f])}
+  const k=e.equipamento;(g.get(k)||g.set(k,[]).get(k)).push([dia+a,dia+f])}
  for(const L of g.values()){L.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);let cs=null,ce=null;for(const[x,y]of L){if(ce==null||x>ce){if(ce!=null)t+=ce-cs;cs=x;ce=y}else if(y>ce)ce=y}if(ce!=null)t+=ce-cs}
  return t}
 /* 3.2.32 · MTTR-OCORR (auditoria dos motores P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha (de disponibilidade ou de performance, conforme o que o técnico aponta).

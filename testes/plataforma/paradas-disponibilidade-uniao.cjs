@@ -1,5 +1,5 @@
 // Plataforma 3.2.32 · PAR-UNIAO (auditoria dos motores, 07/12/2026): paradas do mesmo equipamento que se sobrepõem contam uma vez na disponibilidade
-// e no tempo operando (união dos intervalos por dia e equipamento). Sem sobreposição, nada muda; evento sem início/fim que fechem com os minutos soma como veio.
+// e no tempo operando (união dos intervalos por equipamento). Sem sobreposição, nada muda; evento sem início/fim que fechem com os minutos soma como veio.
 // MTTR/MTBF (P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha; quebras = soma das ocorrências dos eventos de quebra. Dados fictícios, em memória.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
@@ -28,6 +28,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         dentro: stat([mk('a', '08:00', '10:00', 120), mk('b', '08:30', '09:00', 30)]),               // contida: 120
         separadas: stat([mk('a', '08:00', '09:00', 60), mk('b', '10:00', '11:00', 60)]),             // 120 (sem sobreposição)
         meiaNoite: stat([mk('a', '23:30', '00:30', 60), mk('b', '23:45', '00:15', 30)]),             // 60
+        diasSeguidos: minUniao([mk('a', '23:30', '00:30', 60), mk('b', '00:00', '01:00', 60, { dia: '2026-11-21' })]),
+        eqDistintos: minUniao([mk('a', '23:30', '00:30', 60), mk('b', '00:00', '01:00', 60, { dia: '2026-11-21', equipamento: 'OUTRO' })]),
         semHorario: stat([mk('a', '08:00', '09:00', 60), mk('b', null, null, 45, { ocorrencias: 3 })]), // 60 + 45
       };
     });
@@ -38,6 +40,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(+r.dentro.disp.toFixed(6), disp(120), 'contida: 120 min');
     assert.equal(+r.separadas.disp.toFixed(6), disp(120), 'sem sobreposição: igual a antes (120 min)');
     assert.equal(+r.meiaNoite.disp.toFixed(6), disp(60), 'atravessa a meia-noite: união de 60 min');
+    assert.equal(r.diasSeguidos, 90, 'eventos de datas consecutivas compartilham 30 min');
+    assert.equal(r.eqDistintos, 120, 'a união é independente por equipamento');
     assert.equal(+r.semHorario.disp.toFixed(6), disp(105), 'sem horário que feche com os minutos: soma como veio (60 + 45)');
     assert.equal(r.sobre.nQ, 2, 'duas linhas de 1 ocorrência = 2 quebras');
     assert.equal(r.semHorario.nQ, 4, 'P-02: 1 + 3 ocorrências = 4 quebras (não 2 linhas)');
