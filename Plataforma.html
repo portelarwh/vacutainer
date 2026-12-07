@@ -5561,8 +5561,8 @@ const NOVIDADES=[
   ['novo','Perfis padrão Supervisor e Especialista de automação (abre em Equipamentos), em Administração › Perfis › Criar os perfis padrão.']]},
  {v:'3.2.29',d:'2026-12-07',itens:[
   ['correcao','Waste: a linha Total da tabela MUV × target compara só as linhas que têm target (o MUV de todas as linhas aparece na nota).'],
-  ['correcao','Waste: o Sustaining só entra no target da linha que tem target MUV; Sustaining sozinho não troca mais a meta e aparece um aviso.'],
-  ['correcao','Waste: linha sem custo real/teórico e sem desvio do SAP fica fora do Real vs Teórico (antes contava zero) e o card avisa quantas são.'],
+  ['correcao','Waste: o Sustaining só entra no target da linha que tem target MUV no mês; Sustaining sozinho não troca mais a meta e aparece um aviso.'],
+  ['correcao','Waste: linha sem custo real, sem custo teórico e sem desvio do SAP fica fora do Real vs Teórico (antes contava zero) e o card avisa quantas são.'],
   ['correcao','Waste: só o MUV tem cor de semáforo, sempre contra a meta; sem meta, sem cor. Efeitos e desvios mostram o sentido por escrito.'],
   ['correcao','Waste: o selo verde de validação vale só para as conferências que cruzam com o SAP (Real vs Teórico e Desvio quantidade); a divergência do SAP não conta mais duas vezes em Qualidade dos dados.'],
   ['correcao','Waste: o relatório mensal avisa quando falta cotação do dólar.']]},
@@ -25289,7 +25289,8 @@ function metaNoMes(valor,periodo,per){const[y,m]=per.split('-').map(Number),dias
 function metaMesInfo(per){if(!per)return null;const P=portalCad(),ln=F.linha||'',k=per+'|'+P.t+'|'+ln+'|'+moedaVer();if(_metaMes.has(k))return _metaMes.get(k);
  let r=null;const MS=metasMuv();
  if(MS.length&amp;&amp;typeof vacMetaAreaMes==='function'){const sel=ln?MS.filter(m=>String(m.linha||'-')===ln):MS;let tot=0,ok=false,pond=false,falta=false;const linhas=[];
-  for(const it of sel){const m=vacMetaAreaMes(it.codigo,per);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,per),it.unidade,per);if(v==null){falta=true;continue}
+  const comMuvMes=new Set(sel.filter(it=>{if(!ehMuv(it))return false;const m=vacMetaAreaMes(it.codigo,per);return m&amp;&amp;m.valor!=null}).map(it=>String(it.linha||'-')));   /* Sustaining só no mês em que a linha tem target MUV */
+  for(const it of sel){if(ehSus(it)&amp;&amp;!comMuvMes.has(String(it.linha||'-')))continue;const m=vacMetaAreaMes(it.codigo,per);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,per),it.unidade,per);if(v==null){falta=true;continue}
    tot+=v;ok=true;pond=pond||!!m.ponderada;linhas.push({linha:String(it.linha||''),codigo:it.codigo,valor:v,periodo:it.periodo||'mês',unidade:it.unidade||'R$'})}
   if(ok)r={valor:tot,ponderada:pond,partes:null,linhas,fonte:'portal-muv',semCambio:falta}}
  else if(!ln){const m=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',per):null;
@@ -25307,7 +25308,7 @@ function semanasOpc(){const s=new Set();for(const o of new Set(vigRows().map(r=>
 /* 3.2.24 · MUV × target por linha (do Teste "Dashboard Scrap FY27", Real vs Meta por área): usa o target MUV já cadastrado por linha (WASTE-MUV-<linha>), sem cadastro novo. Mesmo critério do target do painel: meses do período, vigência por dia, moeda de exibição. */
 function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAreaMes!=='function')return'<p class="muted small">Sem target por linha. Cadastre em Administração › Metas da área um item WASTE-MUV-&amp;lt;linha&amp;gt; com o campo Linha.</p>';
  const pers=[...new Set(ords.map(o=>o.per))],real=new Map();for(const o of ords){const k=linhaDe({cat:o.cat||o.prod}).cod||'-';real.set(k,(real.get(k)||0)+o.muv)}
- const meta=new Map(),semCamb=new Set();for(const it of MS){const k=String(it.linha||'-');for(const p of pers){const m=vacMetaAreaMes(it.codigo,p);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,p),it.unidade,p);if(v==null){semCamb.add(k);continue}meta.set(k,(meta.get(k)||0)+v)}}
+ const meta=new Map(),semCamb=new Set(),temMuv=(k,p)=>MS.some(x=>ehMuv(x)&amp;&amp;String(x.linha||'-')===k&amp;&amp;(y=>y&amp;&amp;y.valor!=null)(vacMetaAreaMes(x.codigo,p)));for(const it of MS){const k=String(it.linha||'-');for(const p of pers){if(ehSus(it)&amp;&amp;!temMuv(k,p))continue;const m=vacMetaAreaMes(it.codigo,p);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,p),it.unidade,p);if(v==null){semCamb.add(k);continue}meta.set(k,(meta.get(k)||0)+v)}}
  const ks=[...new Set([...real.keys(),...meta.keys()])].sort((a,b)=>a==='-'?1:b==='-'?-1:linhaNome(a).localeCompare(linhaNome(b)));
  const lin=(nome,r,m,tot)=>{const g=m!=null?r-m:null,cl=g==null?'':g>0?'bad':'good';return`<tr${tot?' class="tot"':''}><td>${tot?'<b>'+nome+'</b>':esc(nome)}</td><td class="n">${fmtC(r)}</td><td class="n">${m!=null?fmtC(m):'–'}</td><td class="n ${cl}">${g!=null?(g>0?'▲ ':'▼ ')+fmtC(Math.abs(g)):'–'}</td><td class="n ${cl}">${m&amp;&amp;r>=0?fmtN(Math.round(r/m*100))+'%':'–'}</td></tr>`};
  let tr=0,trT=0,tm=0,algum=false;const rows=ks.map(k=>{const r=real.get(k)||0,m=meta.has(k)?meta.get(k):null;tr+=r;if(m!=null){tm+=m;trT+=r;algum=true}return lin(linhaNome(k)+(semCamb.has(k)?' (sem cotação)':''),r,m,false)}).join('');   /* 3.2.29 · WASTE-FIX: com target, o Total soma o MUV só das linhas com target (antes somava todas e comparava com a meta de parte delas) */
@@ -25812,9 +25813,10 @@ const muvAprox=r=>r.dEmp==null;
    Real vs Teórico = Custo Real − Custo Teórico (independe de cfgSign); MUV = Estrutura + Empregado; Efeito Quantidade = Desv. empregado;
    Efeito Preço = Real vs Teórico − MUV; Desvio Quantidade = Qtd Real − Qtd Teórica. Linha sem Desv. empregado (formato antigo): sem efeito preço (fica 0, ordem "aprox."). */
 const TOL_DOC=0.01;
-/* 3.2.29 · WASTE-FIX (contrato 1): Real vs Teórico precisa dos dois custos; sem um deles usa o desvio do SAP; sem nada é ausência (null), não zero.
+/* 3.2.29 · WASTE-FIX (contrato 1): Real vs Teórico = Custo real − Custo teórico; com só um dos custos, o outro vale zero, como sempre (ex.: material fora da
+   estrutura não tem custo teórico); sem nenhum custo usa o desvio do SAP; sem nada é ausência (null), não zero.
    Efeito preço: formato antigo (sem Desv. empregado) continua 0 e "aprox." (regra de 03/12/2026); sem Real vs Teórico é ausência. */
-const rvtOf=r=>(r.cR!=null&amp;&amp;r.cT!=null)?r.cR-r.cT:(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):null);
+const rvtOf=r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*(CFG().sapInv?-1:1):null);
 const precoDoc=r=>{if(r.dEmp==null)return 0;const v=rvtOf(r);return v==null?null:v-muvOf(r)};
 const qEmpOf=r=>dEmpOf(r)||0;
 /* linha de produção da ordem: catálogo → Portal (catalogos[].linha → linhas[].nome) */
@@ -26026,7 +26028,7 @@ function renderPainel(){
  const semC=ords.filter(o=>o.lvl>=2&amp;&amp;!causeOf(o.ordem)).length;const venc=WAc.todas().filter(acVencida).length;
  const pers=[...new Set(ords.map(o=>o.per))];const _mp=pers.map(metaPer).filter(v=>v!=null);const metaP=_mp.length?_mp.reduce((a,b)=>a+b,0):null; const semMeta=metaP==null;   /* QW1 (crítica visual): sem meta cadastrada não há semáforo; o valor fica em tinta neutra e o sinal vai por escrito */   /* 1.8.17 · soma das metas de cada mês */
  const fyAc=(()=>{const last=F.ate||allPers().slice(-1)[0];if(!last)return null;const fy=fyOf(last);return sum(aggOrders(vigRows().filter(r=>fyOf(r.per)===fy&amp;&amp;r.per<=last)),o=>o.muv)})();
- const fyMeta=(()=>{const last=F.ate||allPers().slice(-1)[0];if(!last)return null;const fy=fyOf(last),ps=allPers().filter(p=>fyOf(p)===fy&amp;&amp;p<=last).map(metaPer).filter(v=>v!=null);return ps.length?ps.reduce((a,b)=>a+b,0):null})();   /* 3.2.29 · WASTE-FIX: target acumulado do FY, para a cor do card */
+ const fyMeta=(()=>{const last=F.ate||allPers().slice(-1)[0];if(!last||F.linha)return null;const fy=fyOf(last),ps=allPers().filter(p=>fyOf(p)===fy&amp;&amp;p<=last).map(metaPer).filter(v=>v!=null);return ps.length?ps.reduce((a,b)=>a+b,0):null})();   /* 3.2.29 · WASTE-FIX: target acumulado do FY, para a cor do card */
  const rvtSem=sum(ords,o=>o.rvtSem),efPSem=sum(ords,o=>o.efPSem),nRvt=rows.filter(r=>!isDelivery(r)).length-rvtSem;
  const sentido=(v,mais,menos,zero)=>Math.abs(v)<=TOL_DOC?zero:v>0?mais:menos;   /* sentido por escrito, sem cor (só o MUV tem semáforo); dentro de ± 0,01 (tolerância do documento) = sem efeito */
  const mat=rows.filter(r=>!isDelivery(r));const vMat=sum(mat,dEst),vScr=sum(mat,scrapOf);const semEstr=mat.length&amp;&amp;!mat.some(r=>r.dEstr!=null);
@@ -26461,7 +26463,7 @@ function openOrder(ordem){
  const EXo=exclMap().get(ordem);const vig=vigRowsAll().filter(r=>r.ordem===ordem);const os=aggOrders(vig);const o=os[os.length-1]||{ordem,rows:[],d:0,cT:0,cR:0,lvl:0};
  const imps=new Map(B.imports.map(i=>[i.id,i]));
  const versions=[...new Set(all.map(r=>r.imp))].map(id=>{const rs=all.filter(r=>r.imp===id);return{imp:imps.get(id),d:sum(rs,dev),vig:rs.some(r=>!r.sup)&amp;&amp;imps.get(id)?.status!=='cancelado',per:[...new Set(rs.map(r=>r.per))]}}).sort((a,b)=>(a.imp?.data||'')<(b.imp?.data||'')?1:-1);
- const comps=[...o.rows||[]].sort((a,b)=>dev(b)-dev(a));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep);
+ const comps=[...o.rows||[]].sort((a,b)=>dev(b)-dev(a));const sq=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).eq),sp=sum(comps.filter(r=>!isDelivery(r)),r=>split(r).ep??0);
  const coms=B.comments.filter(c=>c.ordem===ordem&amp;&amp;c.ativo!==false).sort((a,b)=>a.data<b.data?1:-1);
  const acs=WAc.todas().filter(a=>a.ordem===ordem);WAc.talvez();
  let h=`<h2 style="margin:0 0 4px">Ordem ${esc(ordem)} ${typeof vacFichaBotao==='function'?vacFichaBotao(ordem):''} ${lvTag(o.lvl||0)} ${o.aberta?'<span class="tag o">aberta · valores provisórios</span>':''}${EXo?' <span class="tag r">excluída</span>':''}</h2>
@@ -26493,7 +26495,7 @@ function openOrder(ordem){
  <h3 id="dComps">Componentes</h3><div class="tw"><table><tr><th>Componente</th><th>Descrição</th><th>Un</th><th class="n">Qtd meta</th><th class="n">Qtd real</th><th class="n">Desvio qtd</th><th class="n">%</th><th class="n">Custo meta</th><th class="n">Custo real</th><th class="n">Desvio ${msim()}</th><th class="n" title="(Qtd real − Qtd meta) × custo unitário da meta">Efeito qtd</th><th class="n" title="Desvio − efeito quantidade: preço, custo ou valorização diferente da meta">Efeito preço</th><th>Sinais</th><th>Causa</th><th></th></tr>
  ${comps.map(r=>{const d=dev(r),dq=(r.qR??0)-(r.qT??0),l=level(d,r.cT),st=statLevel(r);const cc=coms.filter(c=>c.comp===r.comp).length;
   const sapDiff=r.dSap!=null&amp;&amp;r.cT!=null&amp;&amp;r.cR!=null&amp;&amp;Math.abs(Math.abs(r.dSap)-Math.abs(r.cR-r.cT))>Math.max(1,Math.abs(r.cR-r.cT)*.01);
-  return`<tr class="${hl(l)}"><td>${esc(compKey(r))}${isDelivery(r)?' <span class="tag b">entrega</span>':''}</td><td>${esc(compName(r))}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${r.qT!=null||r.qR!=null?fmtQ(dq):'–'}</td><td class="n">${r.qT?fmtP(dq/Math.abs(r.qT)):'–'}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${d>0?'bad':'good'}">${fmtR(d,2)}</td><td class="n">${fmtR(split(r).eq,2)}</td><td class="n">${fmtR(split(r).ep,2)}</td>
+  return`<tr class="${hl(l)}"><td>${esc(compKey(r))}${isDelivery(r)?' <span class="tag b">entrega</span>':''}</td><td>${esc(compName(r))}</td><td>${esc(r.un||'')}</td><td class="n">${fmtQ(r.qT)}</td><td class="n">${fmtQ(r.qR)}</td><td class="n">${r.qT!=null||r.qR!=null?fmtQ(dq):'–'}</td><td class="n">${r.qT?fmtP(dq/Math.abs(r.qT)):'–'}</td><td class="n">${fmtR(r.cT,2)}</td><td class="n">${fmtR(r.cR,2)}</td><td class="n ${d>0?'bad':'good'}">${fmtR(d,2)}</td><td class="n">${fmtR(split(r).eq,2)}</td><td class="n">${(split(r).ep==null?'–':fmtR(split(r).ep,2))}</td>
   <td>${l?lvTag(l):''}${st>=2?'<span class="tag r">outlier</span>':st?'<span class="tag o">atenção</span>':''}${STAT.recSet.has(compKey(r))&amp;&amp;d>0?'<span class="tag r">recorrente</span>':''}${sapDiff?'<span class="tag o" title="Desvio SAP: '+fmtR(r.dSap,2)+'">SAP ≠ calc</span>':''}${r.cT===0&amp;&amp;r.cR?'<span class="tag o">sem base teórica</span>':''}</td>
   <td class="small">${esc(causeOf(ordem,r.comp))}${cc?` <span class="tag b">${cc}</span>`:''}</td>
   <td><button class="b sm" onclick="commentForm(${jsArg(ordem)},${jsArg(r.comp||'')})">Comentar</button></td></tr>`}).join('')}</table></div>
@@ -26626,7 +26628,7 @@ function compObs0(){
  if(C.tipo)rows=rows.filter(r=>itemType(r)===C.tipo);if(C.cat)rows=rows.filter(r=>(r.cat||'')===C.cat);
  const ords=aggOrders(rows);const obs=[];
  for(const o of ords){const byT=C.by==='tipo';const parts=new Map();
-  for(const r of o.rows){const k=byT?itemType(r):'_';let x=parts.get(k);if(!x)parts.set(k,x={d:0,ep:0,qT:0,qR:0,cT:0,n:0});const sp=split(r);x.d+=dev(r);x.ep+=sp.ep;x.cT+=r.cT||0;x.n++;if(r.qT!=null&amp;&amp;r.qR!=null&amp;&amp;r.qT){x.qT+=r.qT;x.qR+=r.qR}}
+  for(const r of o.rows){const k=byT?itemType(r):'_';let x=parts.get(k);if(!x)parts.set(k,x={d:0,ep:0,qT:0,qR:0,cT:0,n:0});const sp=split(r);x.d+=dev(r);if(sp.ep!=null)x.ep+=sp.ep;x.cT+=r.cT||0;x.n++;if(r.qT!=null&amp;&amp;r.qR!=null&amp;&amp;r.qT){x.qT+=r.qT;x.qR+=r.qR}}
   const dt=orderDate(o.ordem);const wk=dt?isoWeek(dt):null;
   for(const[t,x]of parts){const key=byT?t:C.by==='cat'?(o.cat||'?'):C.by==='fam'?famOf(o):C.by==='mes'?o.per:(wk?wk.key:'sem data');
    const label=C.by==='mes'?fmtM(o.per):C.by==='sem'?(wk?wk.label:'sem data no OEE'):key;
@@ -26870,7 +26872,7 @@ function docPorTipo(de,ate){const T=porTipoOrdem(de,ate),per=de===ate?fmtML(de):
 function docMensal(per){const R=resumoPeriodo(per,per);const meta=metaPer(per);const done=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
  const acs=WAc.todas().filter(a=>!done.includes(a.status));
  return{titulo:'Waste por ordem · '+fmtML(per),subtitulo:'KKBC_ORD · Materials · '+seloTexto({de:per,ate:per}),periodo:fmtML(per)+' ('+fyOf(per)+' P'+fpOf(per)+')',arquivo:'Waste_'+per,blocos:[
-  ...(MOEDA_FALTA.size?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto:`Sem cotação do dólar para ${[...MOEDA_FALTA].map(x=>/^\d{4}-\d{2}$/.test(x)?fmtM(x):x).join(', ')}: esses valores ficaram na moeda original e entram nas somas sem conversão. Cadastre a cotação na Administração › Câmbio (USD) e gere o relatório de novo.`}]:[]),   /* 3.2.29 · WASTE-FIX (VAC-01/CTRP-02): o aviso do painel também no relatório */
+  ...((F_=>F_.length?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto:`Sem cotação do dólar para ${F_.map(x=>/^\d{4}-\d{2}$/.test(x)?fmtM(x):x).join(', ')}: esses valores ficaram na moeda original e entram nas somas sem conversão. Cadastre a cotação na Administração › Câmbio (USD) e gere o relatório de novo.`}]:[])([...MOEDA_FALTA].filter(x=>!/^\d{4}-\d{2}$/.test(x)||x===per))),   /* 3.2.29 · WASTE-FIX (VAC-01/CTRP-02): o aviso do painel também no relatório */
   {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),meta==null?'':R.muv>meta?'bad':'good'],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
    ['Desv. preço de input',fmtC(R.preco),'fora do MUV',''],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',''],['Desfavorável',fmtC(R.mDesf),'MUV positivo','bad'],['Favorável',fmtC(R.mFav),'MUV negativo','good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
   (()=>{const T=porTipoOrdem(per,per);return{tipo:'tabela',titulo:'Produção × preparação',cab:['Tipo','Ordens','Custo teórico','Custo real','Desv. estrutura','Desv. empregado','MUV','MUV %'],num:[1,2,3,4,5,6,7],
@@ -26885,7 +26887,7 @@ function docOrdem(ordem){const os=aggOrders(vigRows().filter(r=>r.ordem===ordem)
  return{titulo:'Ordem '+ordem,subtitulo:`${o.cat||''} ${o.prodDesc||''}${o.lote?' · lote '+o.lote:''}`,periodo:fmtML(o.per),arquivo:'Waste_ordem_'+ordem,blocos:[
   {tipo:'kpis',itens:[['Custo meta',fmtC(o.cTc),'',''],['Custo real',fmtC(o.cRc),'',''],['Desvio',fmtC(o.d),LV[o.lvl],o.d>0?'bad':'good'],['Var. material',fmtC(sum(comps,dEst)),'',''],['Scrap',fmtC(sum(comps,scrapOf)),'',''],['Qtd entregue',fmtQ(o.qEnt),'',''],['R$ por milhão',o.pm!=null?fmtR(o.pm,2):'–','','']]},
   {tipo:'tabela',titulo:'Componentes',cab:['Componente','Descrição','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Causa'],num:[2,3,4,5,6,7,8],
-   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(dev(r),2),fmtR(split(r).eq,2),fmtR(split(r).ep,2),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
+   linhas:comps.map(r=>[compKey(r),compName(r),fmtQ(r.qT),fmtQ(r.qR),fmtR(r.cT,2),fmtR(r.cR,2),fmtR(dev(r),2),fmtR(split(r).eq,2),(split(r).ep==null?'–':fmtR(split(r).ep,2)),causeOf(ordem,r.comp)]),destaque:comps.map(r=>hl(level(dev(r),r.cT)))},
   ...(coms.length?[{tipo:'tabela',titulo:'Comentários e causas',cab:['Data','Quem','Tipo','Causa','Comentário'],linhas:coms.map(c=>[fmtDT(c.data),autorC(c),c.tipo,[c.causa,c.sub].filter(Boolean).join(' › '),c.texto])}]:[]),
   ...(acs.length?[{tipo:'tabela',titulo:'Ações',cab:['Ação','Responsável','Prazo','Status'],linhas:acs.map(a=>[a.desc,a.resp||'',fmtD(a.prazo),a.status])}]:[])]}}
 function docComparativo(){const{obs}=compObs();const M=MET[C.met];const G=new Map();for(const x of obs){const g=G.get(x.key)||{label:x.label,d:0,ep:0,qT:0,qR:0,ords:new Map()};g.d+=x.d;g.ep+=x.ep;g.qT+=x.qT;g.qR+=x.qR;g.ords.set(x.ordem,x.tubes);G.set(x.key,g)}
@@ -26986,7 +26988,7 @@ function validacaoHtml(det){const R=validacaoDoc();if(!R.n)return'';
  const lin=v=>`<li><b>V${v.id}</b> ${esc(v.nome)}${VAL_SAP.has(v.id)?' <span class="muted small">(cruza com a coluna do SAP)</span>':' <span class="muted small">(fórmula do painel, sem coluna do SAP para cruzar)</span>'}: ${v.div.length?`<span class="bad"><b>${fmtN(v.div.length)} divergência(s)</b></span>`:VAL_SAP.has(v.id)?(v.ok?'<span class="good">sem divergência</span>':'<span class="muted">não conferida</span>'):`<span>aplicada em ${fmtN(v.ok)} linha(s)</span>`}${v.sem?` <span class="muted small">· ${fmtN(v.sem)} linha(s) sem a coluna para validar</span>`:''}</li>`;
  const sap=R.V.filter(v=>VAL_SAP.has(v.id)),sapOk=sap.reduce((a,v)=>a+v.ok,0);
  if(!det)return R.div?`<div class="note e" role="alert"><b>Alerta de validação: ${fmtN(R.div)} divergência(s) acima de R$ 0,01 entre o dashboard e a base oficial (KKBC).</b> Investigue a base de origem. <a href="#" onclick="showTab('qualidade');return false">Ver as linhas em Qualidade dos dados</a><ul class="small" style="margin:6px 0 0;padding-left:18px">${R.V.filter(v=>v.div.length).map(lin).join('')}</ul></div>`
-  :sapOk?`<div class="note small"><span class="good"><b>✓ Conferência com o SAP sem divergência</b></span> em ${fmtN(R.n)} linhas (tolerância ± 0,01): Real vs Teórico × desvio do SAP e Desvio quantidade × coluna do SAP. MUV e Efeito preço seguem a fórmula do painel (não há coluna do SAP para cruzar).${R.sem?` <span class="muted">${fmtN(R.sem)} verificação(ões) não feita(s) por falta de coluna na importação (ver Qualidade dos dados).</span>`:''}</div>`:`<div class="note small w"><b>Sem conferência com o SAP</b>: a importação não trouxe o desvio do SAP nem a coluna de desvio de quantidade. MUV e Efeito preço seguem a fórmula do painel.</div>`;
+  :sapOk?`<div class="note small"><span class="good"><b>✓ Conferência com o SAP sem divergência</b></span> em ${fmtN(R.n)} linhas (tolerância ± 0,01): ${sap.filter(v=>v.ok).map(v=>v.id===2?'Real vs Teórico × desvio do SAP':'Desvio quantidade × coluna do SAP').join(' e ')}. MUV e Efeito preço seguem a fórmula do painel (não há coluna do SAP para cruzar).${R.sem?` <span class="muted">${fmtN(R.sem)} verificação(ões) não feita(s) por falta de coluna na importação (ver Qualidade dos dados).</span>`:''}</div>`:`<div class="note small w"><b>Sem conferência com o SAP</b>: a importação não trouxe o desvio do SAP nem a coluna de desvio de quantidade. MUV e Efeito preço seguem a fórmula do painel.</div>`;
  const tab=v=>v.div.length?`<details ${v.div.length<=40?'open':''} style="margin-top:6px"><summary class="small"><b>V${v.id}</b> ${esc(v.nome)} · ${fmtN(v.div.length)} divergência(s)</summary><div class="tw" style="max-height:260px"><table><tr><th>Ordem</th><th>Componente</th><th class="n">Esperado</th><th class="n">Encontrado</th><th class="n">Diferença</th><th>Nota</th></tr>${v.div.slice(0,200).map(d=>`<tr><td><a href="#" onclick="openOrder(${jsArg(d.ordem)});return false">${esc(d.ordem)}</a></td><td>${esc(d.comp)}</td><td class="n">${fmtR(d.esp,2)}</td><td class="n">${fmtR(d.got,2)}</td><td class="n bad">${fmtR(d.dif,2)}</td><td class="small">${esc(d.nota)}</td></tr>`).join('')}</table></div>${v.div.length>200?'<p class="small muted">Mostrando as 200 primeiras.</p>':''}</details>`:'';
  return`<div class="card" id="qValid" style="border-left:4px solid ${R.div?'var(--bad,#b3261e)':'var(--good,#15803d)'}"><h3>Validações oficiais do Waste Report <i class="i" title="Documento 'Validação Dashboard Waste': as 4 conferências obrigatórias em todas as linhas importadas, com tolerância de ± R$ 0,01 (ou ± 0,01 na quantidade). Divergência = investigar a base de origem.">i</i></h3><ul class="small" style="margin:0;padding-left:18px">${R.V.map(lin).join('')}</ul>${R.V.map(tab).join('')}</div>`}
 /* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
@@ -27051,7 +27053,7 @@ function tableAOA(){const{cols,data}=F._lastData||{cols:[],data:[]};return[cols.
 async function exportXlsx(aoa,name){try{const X=await loadXLSX();const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa),'Dados');X.writeFile(wb,name)}catch(e){toast(e.message+' Exportando CSV.');exportCsv(aoa,name.replace(/\.xlsx$/,'.csv'))}}
 function exportCsv(aoa,name){const csv='﻿'+aoa.map(r=>r.map(v=>{let s=typeof v==='number'?String(v).replace('.',','):vacCsvTexto(v);   /* 1.8.16 · texto que viraria fórmula no Excel ganha o prefixo ' */return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
  downloadBlob(new Blob([csv],{type:'text/csv'}),name)}
-function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,+dev(r).toFixed(2),+split(r).eq.toFixed(2),+split(r).ep.toFixed(2),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
+function exportOrder(o){const rows=vigRows().filter(r=>r.ordem===o);exportXlsx([['Ordem','Mês','Catálogo','Componente','Descrição','Un','Qtd meta','Qtd real','Custo meta','Custo real','Desvio','Efeito qtd','Efeito preço','Desvio SAP','Causa'],...rows.map(r=>[r.ordem,r.per,r.cat,compKey(r),compName(r),r.un,r.qT,r.qR,r.cT,r.cR,+dev(r).toFixed(2),+split(r).eq.toFixed(2),(split(r).ep==null?null:+split(r).ep.toFixed(2)),r.dSap,causeOf(o,r.comp)])],`Waste_ordem_${o}.xlsx`)}
 
 /* ===================== MODO TESTE ===================== */
 function enterTest(){
@@ -58829,8 +58831,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "a132b301bfaf69248d76e0fed7b11c1e0ac1cc681cbc2a22aa796d97ee08d368",
-      "bytes": 1044795
+      "sha256": "a78bede911dc7694ddc584eb7d78a24f5e6fcfc8f98ac8d887d85a79ed82a8c6",
+      "bytes": 1045575
     },
     {
       "id": "gel",
@@ -58878,14 +58880,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "07250fb6e4f9b9438dc756881ad5ef0ff8edd4c00c500cc13addad5f164d5887",
-      "bytes": 1469186
+      "sha256": "b50af2373305533f4652431b322ad203a66693bc3a71f6bea03c2f34337b88ef",
+      "bytes": 1469205
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7529e874dba0f9bf7a7efb00536474e95a159fd7d4d57caf0d0a9dd3d0181752",
+  "enginesSha256": "1f8be3a9c0b47b16453ac595a443b02ea0a0b1e2a3a338b583cdeda6d8f3a3f8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -60233,7 +60235,7 @@ function App() {
               ] })
             ] })
           ] }),
-          jsx(ExecutiveOverview,{sources,cad,from:rangeFrom,to:rangeTo,turno,detail,rangeLabel,navigate,validRange,print:()=>print(true),reportAvailable:reportRows().length>0,canOpen:moduleAllowed})
+          jsx(ExecutiveOverview,{sources,cad,from:rangeFrom,to:rangeTo,turno,detail,rangeLabel,navigate,validRange,print:()=>print(true),reportAvailable:reportRows().length>0,canOpen:(id)=>id==='portal'?(!profile||profile.permissoes?.portal?.ver!==false):moduleAllowed(id)})
         ] }),
         route.page === "importacoes" &amp;&amp; !embedded &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsxs("section", { className: "panel intro-panel", children: [
@@ -60243,7 +60245,7 @@ function App() {
               /* @__PURE__ */ jsx("p", { children: "Os importadores completos est\xE3o incorporados ao aplicativo. Cada m\xF3dulo preserva sua pr\xE9via, valida\xE7\xE3o, backup e confirma\xE7\xE3o da grava\xE7\xE3o. A simples abertura de um arquivo n\xE3o significa que o dia foi atualizado." })
             ] })
           ] }),
-          /* @__PURE__ */ jsx("div", { className: "import-list", children: IMPORTS.map((i, n) => /* @__PURE__ */ jsxs("section", { className: "panel import-row", children: [
+          /* @__PURE__ */ jsx("div", { className: "import-list", children: IMPORTS.filter((i) => moduleAllowed(i.module)).map((i, n) =>   /* VISAO-V1: sem o importador de página fora da visão */ /* @__PURE__ */ jsxs("section", { className: "panel import-row", children: [
             /* @__PURE__ */ jsx("span", { className: "step-number", children: String(n + 1).padStart(2, "0") }),
             /* @__PURE__ */ jsxs("div", { children: [
               /* @__PURE__ */ jsx("small", { children: i.files }),
