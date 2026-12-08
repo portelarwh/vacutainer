@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Resumo para o WhatsApp, PDF de vários atendimentos e voz (Manutenção 0.7 · plataforma 3.2.44, 08/12/2026)
+
+- **Lista de atendimentos:** caixa de seleção em cada um e **Selecionar todos**. Com seleção, a barra de baixo mostra **📤 Resumo WhatsApp (n)**.
+- **Texto (editável):** `🔧 MANUTENÇÃO · linha`, data, `Tec:` (técnicos distintos), tabela em monoespaçado (até 25 colunas: equipamento e minutos, total), falhas com horário (`06h10 às 06h55`, 🛑 se parou a linha) e o sintoma, totais (tempo, tempo com a linha parada, concluídos e pendentes). Atendimento sem fim aparece como "em andamento", com `-` na tabela e **fora do total** (ausência não é zero). **Resumo / Completo:** o Completo traz OS, falha, sintoma, causa, ação, peças e observação. Trocar o formato ou **↺ Refazer** apaga as edições (pede confirmação). Texto acima de 3.500 caracteres é cortado com "(continua no PDF)".
+- **Envio:** **WhatsApp · PDF + texto** (compartilhar com o arquivo; sem compartilhar de arquivos, salva o PDF e abre o `wa.me`), **WhatsApp · só texto** (tira a linha "PDF em anexo") e **PDF dos selecionados**.
+- **PDF consolidado:** `gerarPdfLista`. Com mais de um atendimento, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova, com fotos; arquivo `Manutencao_<linha>_<dia>_<n>-atendimentos.pdf`. Um atendimento sai igual ao relatório de antes. Sem jsPDF (app avulso), cai na impressão.
+- **Voz:** botão 🎤 em Sintoma, Causa, Ação, Peças e Observação (reconhecimento de voz do navegador, pt-BR, precisa de internet); sem suporte do navegador o botão não aparece e vale o microfone do teclado. Peças: cada fala vira uma linha.
+- Teste: [testes/plataforma/man-resumo.cjs](../testes/plataforma/man-resumo.cjs).
+
 ## PDF, jornada 5x2, categorias e WhatsApp (Operação 1.3 · plataforma 3.2.43, 07/12/2026)
 
 - **PDF sem imprimir:** o botão **PDF** do turno e do período monta o arquivo no próprio app (A4, com a foto do quadro), salva no celular (Downloads) e abre o compartilhar. **WhatsApp · PDF + texto** compartilha o PDF com a mensagem; sem compartilhar de arquivos (computador), só salva e abre o WhatsApp com o texto. A impressão fica só como último recurso, se o PDF falhar.

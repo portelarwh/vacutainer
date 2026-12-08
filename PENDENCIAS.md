@@ -18,7 +18,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 08/12/2026.
 
 **PRs abertos**
 
-Nenhum. Mesclados em 08/12/2026: #274 (Celular 1.3, plataforma 3.2.43), #275 (3.2.41) e #276 (3.2.42).
+Resumo para o WhatsApp e voz na Manutenção 0.7 (plataforma 3.2.44): em PR de rascunho, aguardando conferência. Mesclados em 08/12/2026: #274 (Celular 1.3, plataforma 3.2.43), #275 (3.2.41) e #276 (3.2.42).
 
 **Branches sem PR**
 
