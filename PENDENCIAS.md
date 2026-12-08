@@ -22,6 +22,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 07/12/2026.
 |---|---|---|---|---|
 | #273 · 07 Importação via celular (plataforma 3.2.40) | Rascunho | Rodando | Conferir e mesclar; depois Run workflow do App da linha | Responsável |
 | #275 · Fotos da atividade e relatório PDF na Manutenção (plataforma 3.2.41) | Rascunho | Rodando | Conferir no celular e mesclar | Responsável |
+| #276 · OS e celular se encontram pelo osId (plataforma 3.2.42, empilhada na #275) | Rascunho | Rodando | Conferir no celular e mesclar depois da #275 | Responsável |
 
 **Branches sem PR**
 
