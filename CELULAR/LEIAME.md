@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Apagar turno e aviso de alteração depois do envio (Operação 1.4, Linha 0.17 · plataforma 3.2.46, 08/12/2026)
+
+- **Apagar:** ⋮ em cada turno do Histórico e do "Último turno fechado", ou segurar o dedo. A folha tem Abrir/Ver relatório, Reabrir para corrigir e **🗑 Apagar turno** (confirma e tem **Desfazer** por 8 s). Turno aberto: **Descartar este turno**. Reabrir vale para qualquer dia.
+- **Já enviado:** o aviso da confirmação diz que a plataforma **não** é alterada. Apagado → registro em `mt.alteracoes`; reaberto → `alteradoEm` e selo "⚠ alterado após envio". No menu **Enviar para a plataforma** aparecem o turno corrigido (volta à lista) e o aviso do apagado; o QR/arquivo leva `alt` e `alteracoes`; só marca como avisado no "A plataforma leu tudo".
+- **Plataforma:** Importações › 07 › **Verificar manualmente** (Já conferi). Só aviso: nenhuma base é alterada.
+- **iPhone:** data do Histórico com fonte menor (só iOS). Não verificado em aparelho real.
+- Teste: `mt-apagar`.
+
 ## Tipo e condição, tela Enviar única e apagar (Manutenção 0.8 · plataforma 3.2.45, 08/12/2026)
 
 - **Tipo:** 🔴 Emergência (não planejada), 🟠 Corretiva, 🔵 Preventiva, 🟢 Melhoria (planejadas). **Durante o serviço:** 🛑 linha parada, ⏸ só equipamento parado, ▶ tudo rodando. Tocar de novo desmarca. Enviar à plataforma exige os dois.

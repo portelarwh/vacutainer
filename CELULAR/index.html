@@ -79,6 +79,10 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .pbar{height:10px;border-radius:99px;background:var(--sf2);overflow:hidden;border:1px solid var(--ln)}.pbar i{display:block;height:100%;background:var(--ac)}
 .modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}.sheet{background:var(--sf);border-radius:20px 20px 0 0;width:100%;max-height:92vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px;border-top:1px solid var(--ln)}
 .sheet h3{margin:0;font-size:18px}.grab{width:42px;height:5px;border-radius:9px;background:var(--ln);margin:0 auto}
+.itw{display:grid;grid-template-columns:1fr 44px;gap:6px}.itw .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mais{border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-size:20px;font-weight:800;min-height:56px;color:var(--ink)}
+.sheet .acao{width:100%;min-height:54px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-weight:700;font-size:16px;text-align:left;padding:0 16px;margin-top:8px;color:var(--ink)}.sheet .acao.crit{color:var(--crit)}
+.toast .tact{margin-left:14px;border:0;background:none;color:#8db5ff;font-weight:800;font-size:14px;min-height:32px;padding:0 4px}.pill-alt{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(224,164,58,.18);color:var(--warn);white-space:nowrap}
+@supports (-webkit-touch-callout:none){input[type=date].in{font-size:15px;padding-left:8px;padding-right:8px}}   /* 1.4 · iPhone: data cortada; só iOS, o Android fica como estava */
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#0b1014;color:#fff;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%}
 .photo{width:100%;border-radius:12px;border:1px solid var(--ln);display:block}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
@@ -2416,8 +2420,8 @@ const min2hm=m=>pad(Math.floor(((m%1440)+1440)%1440/60))+':'+pad(((m%60)+60)%60)
 const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
-const VERSAO='1.3';
+function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
+const VERSAO='1.4';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2460,6 +2464,35 @@ function turnoAgora(d=new Date()){const m=d.getHours()*60+d.getMinutes();for(con
 
 /* ============================ dados do aparelho ============================ */
 let TURNOS=LS.get('turnos',[]);const salvarT=()=>LS.set('turnos',TURNOS);
+/* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
+   Turno já enviado que é apagado entra em `alteracoes` (tipo 'apagado'); o app Linha leva essa lista no próximo envio por QR e a
+   plataforma avisa para conferir os apontamentos manualmente. Turno enviado que é reaberto ganha `alteradoEm` e volta a ser enviado
+   (o pacote leva `alt`). O app nunca mexe na base da plataforma: o aviso é só para a pessoa conferir. */
+let ALT=LS.get('alteracoes',[]);if(!Array.isArray(ALT))ALT=[];const salvarALT=()=>LS.set('alteracoes',ALT);
+const enviadoDe=T=>{const L=LS.get('turnos',[]),f=Array.isArray(L)?L.find(x=>x&&x.id===T.id):null;return(f&&f.enviadoEm)||T.enviadoEm||''};   /* o Linha marca o envio direto no armazenamento: relê antes de decidir */
+const alteradoDepois=T=>!!(T.enviadoEm&&T.alteradoEm&&T.alteradoEm>T.enviadoEm);
+let UNDOT=null;
+function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>clearTimeout(t);
+ el.addEventListener('pointerdown',e=>{disparou=false;x0=e.clientX;y0=e.clientY;t=setTimeout(()=>{disparou=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}fn()},ms)});
+ for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,c);el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-x0)>10||Math.abs(e.clientY-y0)>10)c()});
+ el.addEventListener('contextmenu',e=>e.preventDefault());el.addEventListener('click',e=>{if(disparou){e.preventDefault();e.stopImmediatePropagation();disparou=false}},true)}
+function apagarTurno(T,depois){const t=turnoDe(T.turno)||{n:T.turno},env=enviadoDe(T),r=T.fechado?resumo(T):null;
+ const msg='Apagar este turno do celular?\n'+br(T.data)+' · '+t.n+' · '+T.cat+(r?' · '+nf(r.re)+' / '+nf(r.pl)+' '+CFG.unidade:' · aberto')+(env?'\n\n⚠ Já foi enviado à plataforma em '+br(String(env).slice(0,10))+'. Apagar aqui NÃO apaga os apontamentos de lá: o aviso vai no próximo envio por QR, para conferir o turno manualmente na plataforma.':'');
+ if(!confirm(msg))return;if(UNDOT){clearTimeout(UNDOT.t);UNDOT=null}
+ const i=TURNOS.findIndex(x=>x.id===T.id);if(i<0)return;const it=TURNOS.splice(i,1)[0];if(!salvarT()){TURNOS.splice(i,0,it);return}
+ if(env){ALT=ALT.filter(x=>!(x.id===it.id&&x.tipo==='apagado'));ALT.push({id:it.id,tipo:'apagado',d:it.data,t:it.turno,c:it.cat,op:it.operador||'',opId:it.operadorId||'',enviadoEm:env,em:new Date().toISOString()});salvarALT()}
+ if(turnoSel===it.id)turnoSel=null;
+ const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
+ toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;TURNOS.splice(Math.min(u.i,TURNOS.length),0,u.it);salvarT();if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&&x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
+ if(depois)depois()}
+function reabrirTurno(T){const env=enviadoDe(T);if(env&&!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
+ const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT()){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
+function folhaTurno(T){const t=turnoDe(T.turno)||{n:T.turno};
+ folha(`<h3>${br(T.data)} · ${esc(t.n)}</h3><div class="small muted">${esc(T.cat)} · ${esc(T.operador||'—')}${T.fechado?'':' · aberto'}${T.enviadoEm?' · enviado':''}${alteradoDepois(T)?' · ⚠ alterado após o envio':''}</div>
+  <button class="acao" id="fAbrir">${T.fechado?'Ver relatório':'Continuar lançando'}</button>${T.fechado?'<button class="acao" id="fReab">Reabrir para corrigir</button>':''}<button class="acao crit" id="fApagar">🗑 Apagar turno</button><button class="acao" id="fFecha" style="text-align:center;color:var(--mut)">Cancelar</button>`,(m,fim)=>{
+  $('#fFecha',m).onclick=fim;$('#fAbrir',m).onclick=()=>{fim();if(T.fechado)ir('rel/'+T.id);else{turnoSel=T.id;ir('turno')}};
+  const rb=$('#fReab',m);if(rb)rb.onclick=()=>{fim();reabrirTurno(T)};
+  $('#fApagar',m).onclick=()=>{fim();apagarTurno(T,()=>{const h=location.hash.replace('#','');if(h!=='inicio'&&h!=='historico')ir('inicio');else render()})}})}
 /* 0.3 · o turno guarda a meta, o gel e o nome do catálogo do momento do lançamento (catSnap): mudar a configuração depois não
    altera turnos já lançados nem os relatórios refeitos deles. Turno antigo sem catSnap usa a configuração atual. */
 const fotoCat=c=>c?{c:c.c,n:c.n,meta:c.meta,gel:c.gel,pph:c.pph,oeeMeta:c.oeeMeta}:null;
@@ -2525,11 +2558,11 @@ function vInicio(){const a=turnoAgora(),t=turnoDe(a.t),ab=abertoHoje(),ult=TURNO
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}</div>`:''}
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e saem por WhatsApp ou PDF. Sem ligação com o servidor. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.geradoEm?` · cadastro de ${esc(br(String(CFG.fonte.geradoEm).slice(0,10)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
-function itemTurno(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};return`<button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':r.ader>=.9?'warn':'crit'})"></span>
- <div><b>${br(T.data)} · ${esc(t.n)}</b><div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}</div></div>
- <div style="text-align:right"><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b><div class="small muted tn">${nf(r.re)} / ${nf(r.pl)}</div></div></button>`}
+function itemTurno(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':r.ader>=.9?'warn':'crit'})"></span>
+ <div><b>${br(T.data)} · ${esc(t.n)}</b>${alteradoDepois(T)?'<span class="pill-alt">⚠ alterado após envio</span>':''}<div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}${T.enviadoEm?' · enviado':''}</div></div>
+ <div style="text-align:right"><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b><div class="small muted tn">${nf(r.re)} / ${nf(r.pl)}</div></div></button><button class="mais" data-mais="${T.id}" aria-label="Mais ações do turno">⋮</button></div>`}
 function ligInicio(){$('#lancar').onclick=()=>{const a=turnoAgora();if(!abertoHoje()){TURNOS.push(novoTurno(a.t,a.data));salvarT()}ir('turno')};$('#hist').onclick=()=>ir('historico');$('#gel').onclick=()=>ir('gel');const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();comum()}
-function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)};$$('[data-rel]').forEach(b=>b.onclick=()=>ir('rel/'+b.dataset.rel))}
+function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)};$$('[data-rel]').forEach(b=>{b.onclick=()=>ir('rel/'+b.dataset.rel);pressLongo(b,()=>{const T=TURNOS.find(x=>x.id===b.dataset.rel);if(T)folhaTurno(T)})});$$('[data-mais]').forEach(b=>b.onclick=()=>{const T=TURNOS.find(x=>x.id===b.dataset.mais);if(T)folhaTurno(T)})}
 
 /* ============================ meu turno ============================ */
 /* 0.8 · A20: o turno reaberto é o que abre em Meu turno (antes, outro turno aberto hoje podia ser escolhido) */
@@ -2571,6 +2604,7 @@ function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div cla
   <label class="btn blk">📷 ${T.foto?'Trocar a foto':'Tirar foto do quadro'}<input type="file" accept="image/*" capture="environment" id="foto" hidden></label>
   <div class="small muted">A foto vai junto no PDF e pode ir no WhatsApp. Ela não preenche os números sozinha.</div></div></div>
  <div class="card"><h2>Observações</h2><textarea class="in" id="obs" rows="3" placeholder="O que o próximo turno precisa saber">${esc(T.obs)}</textarea></div>
+ <button class="lk" id="descartar" style="color:var(--crit);justify-self:center">🗑 Descartar este turno</button>
  <div style="height:70px"></div></main>
  <div class="bar"><div class="k"><span>Produzido / plano</span><b class="tn"><span class="${corAder(r.ader)}">${nf(r.re)}</span> / ${nf(r.pl)} ${CFG.unidade}</b><span class="tn">${r.ader==null?'':nf(r.ader*100)+'% · '}${r.pm} min parado</span></div><button class="btn ok" id="fechar">Fechar turno</button></div>`}
 /* 1.0 · cartão "Dia até agora": a produção boa dos turnos anteriores de hoje, copiada do quadro (só a boa; a capacidade sai do cadastro) */
@@ -2606,7 +2640,7 @@ function ligTurno(){const T=atual();comum();if(!T)return;const sv=()=>{salvarT()
  $('#obs').oninput=e=>{T.obs=e.target.value;sv()};
  const f=$('#foto');f.onchange=async()=>{if(!f.files[0])return;try{const b=await reduzir(f.files[0]);const id='f'+T.id;await FotoDB.por(id,b);T.foto=id;rr();toast('Foto do quadro anexada')}catch(e){toast('Não consegui guardar a foto ('+(e&&e.message||e)+')')}};
  if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&&v)v.src=URL.createObjectURL(b)});
- $('#fechar').onclick=()=>fecharTurno(T);
+ $('#fechar').onclick=()=>fecharTurno(T);$('#descartar').onclick=()=>apagarTurno(T,()=>ir('inicio'));
  const ag=$('.slot.agora');if(ag&&!sessionStorage.mtRolou){sessionStorage.mtRolou=1;setTimeout(()=>ag.scrollIntoView({block:'center'}),60)}}
 function folha(html,lig){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()};lig(m,()=>m.remove());return m}
 /* 1.1 · parada em duas etapas (pedido do responsável, 07/12/2026): primeiro a categoria do tipo de parada (CFG.motivosCat, a categoria do
@@ -2704,7 +2738,7 @@ function vRel(id){const T=TURNOS.find(x=>x.id===id);if(!T)return topo('Relatóri
  return topo('Relatório do turno',`${t.n} · ${br(T.data)}`,'<a class="ib" href="#historico" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  <div class="card"><canvas id="cv" width="1080" height="1350" style="width:100%;border-radius:12px;display:block"></canvas></div>
  <div style="display:grid;gap:10px"><button class="btn wa blk" id="waImg">WhatsApp · imagem + texto</button><button class="btn wa blk" id="waPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="waTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button><button class="btn blk" id="pdf">PDF do turno (salvar e compartilhar)</button>
-  ${T.fechado&&T.data===turnoAgora().data?'<button class="btn blk" id="reab" style="color:var(--mut)">Reabrir para corrigir</button>':''}</div>
+  ${T.fechado?'<button class="btn blk" id="reab" style="color:var(--mut)">Reabrir para corrigir</button>':''}<button class="btn blk" id="apg" style="color:var(--crit)">🗑 Apagar turno</button></div>
  <div class="card"><h2>Texto que vai no WhatsApp</h2><pre class="wa">${waHtml(txtWA(T))}</pre></div></main>`}
 const waHtml=t=>esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');
 async function cartao(T,cv){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno},x=cv.getContext('2d'),W=1080,F='system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
@@ -2726,7 +2760,7 @@ function ligRel(id){comum();const T=TURNOS.find(x=>x.id===id);if(!T)return;const
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();toast('Imagem salva; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};
  $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),`turno-${T.data}-${T.turno}.pdf`,()=>imprimir(T));
  $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&&e.message||e)+')');return}const n=`turno-${T.data}-${T.turno}.pdf`,r=await pdfEntregar(b,n,txt,true);
-  if(r==='salvou'){await pdfEntregar(b,n,'',false);toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>{T.fechado=false;if(!salvarT()){T.fechado=true;return}turnoSel=T.id;ir('turno')}}
+  if(r==='salvou'){await pdfEntregar(b,n,'',false);toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>reabrirTurno(T);$('#apg').onclick=()=>apagarTurno(T,()=>ir('historico'))}
 
 /* ============================ PDF próprio (1.3 · plataforma 3.2.41) ============================
    Pedido do responsável (07/12/2026): o botão PDF não abre mais a impressão. O app monta o arquivo PDF (A4, Helvetica padrão do PDF e a
@@ -2819,7 +2853,7 @@ function pacote(T){return{a:'meu-turno',v:1,id:T.id,d:T.data,t:T.turno,c:T.cat,l
  s:T.slots.map(s=>[s.de,s.ate,s.real==null?null:+s.real]),
  p:T.slots.flatMap(s=>s.par.map(x=>[s.de,+x.min||0,x.motc||codMot(x.mot),x.mot||'',x.maqc||codMaq(x.maq),x.maq||'',x.obs||''])),
  sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).map(([m,v])=>[codMaq(m),m,+v]),
- g:{a:T.gel.aplicadoKg??null,i:T.gel.itens||{}},n:T.obs||'',f:!!T.fechado,cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev||null}}
+ g:{a:T.gel.aplicadoKg??null,i:T.gel.itens||{}},n:T.obs||'',f:!!T.fechado,cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev||null,...(alteradoDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}}
 async function qrPartes(obj,tam=450){   /* partes pequenas: QR menos denso, mais fácil para a webcam */const js=JSON.stringify(obj);let b64;
  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
