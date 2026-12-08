@@ -257,7 +257,7 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Hora a hora (Opção A):** lista compacta; Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado; tocar em outra hora também grava. A parada fica no ⏱ da linha.
 - **Parada:** primeiro a categoria do cadastro (`motivosCat` no cadastro do celular), depois os tipos dela. Sem categoria, a lista de sempre.
 - **Meta de OEE por catálogo:** `MT_APP.metaCat` segue o `resolveTarget` da Produção (catálogo + ponto de OEE › catálogo › família + ponto › família › ponto › linha; só metas da linha ou sem linha). Sem fórmula nova.
-- **WhatsApp:** `waGrade` monta as tabelas: até 25 colunas, " | " entre colunas, dentro das crases só ASCII e as bolinhas 🟢/🔴 na última coluna (3.2.41; o OK e o !! saíram), linha vazia antes e depois.
+- **WhatsApp:** `waGrade` monta as tabelas: até 25 colunas, " | " entre colunas, dentro das crases só ASCII e as bolinhas 🟢/🔴 na última coluna (3.2.43; o OK e o !! saíram), linha vazia antes e depois.
 - Testes: `app-cel-enter`, `app-cel-meta-oee`, `mt-celular`, `app-cel-oee`, `app-cel-whats`, `testes/celular/meu-turno.cjs`.
 
 ## CIL-02 · Plano do dia por pessoa e organizado por grupo · Linha 360° 3.5.0, plataforma 3.2.38 (07/12/2026)
