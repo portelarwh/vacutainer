@@ -4,13 +4,25 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
-## PDF, jornada 5x2, categorias e WhatsApp (Operação 1.3 · plataforma 3.2.41, 07/12/2026)
+## PDF, jornada 5x2, categorias e WhatsApp (Operação 1.3 · plataforma 3.2.43, 07/12/2026)
 
 - **PDF sem imprimir:** o botão **PDF** do turno e do período monta o arquivo no próprio app (A4, com a foto do quadro), salva no celular (Downloads) e abre o compartilhar. **WhatsApp · PDF + texto** compartilha o PDF com a mensagem; sem compartilhar de arquivos (computador), só salva e abre o WhatsApp com o texto. A impressão fica só como último recurso, se o PDF falhar.
 - **Jornada 5x2 (14/12/2026):** cadastre os turnos novos na Administração com vigência a partir de 14/12 e envie o cadastro ao celular **uma vez, antes**. O cadastro leva os horários de hoje (`turnos`) e as vigências futuras (`turnosVig`); no dia, o celular troca sozinho (`aplicaVig`). Turno já lançado guarda o próprio horário (`tSnap`). O app não bloqueia sábado: sem turno no sábado, simplesmente não se lança. Turno que deixa de existir (ex.: 3º) some das escolhas; turnos antigos dele seguem no histórico.
 - **Categorias da parada:** `motivosCat` usa a categoria do cadastro e, vazia, a família do tipo (centenas do número, `ParMatriz`). Cadastro antigo no celular (sem `motivosCat`) mostra o aviso para atualizar.
 - **WhatsApp:** dentro das tabelas a situação é 🟢/🔴 (o OK e o !! saíram); no desempenho do turno: OEE do turno e depois Plano x meta.
 - Testes: `app-cel-pdf`, `app-cel-vigencia`, `meu-turno`.
+
+## Fotos da atividade e relatório PDF (Manutenção 0.5, Linha 0.14 · plataforma 3.2.41, 07/12/2026)
+
+- **Fotos no atendimento:** faixa "Fotos da atividade" no topo. **📷 Foto** abre a câmera traseira (uma por vez, com "+ Outra foto"); **🖼** abre a galeria (várias de uma vez); 📷 também na lista de atendimentos. Cada foto tem etiqueta (Antes, Peça, Depois, Outro: a 1ª é Antes, as outras Outro, e Concluído marca a última como Depois) e legenda opcional. Tocar na miniatura amplia; dá para trocar ou remover (Desfazer por 5 s).
+- **Rascunho sem sinal:** o texto fica no `localStorage`; as fotos, no IndexedDB `manutencao`, reduzidas a 1280 px, JPEG 70%, sem EXIF/GPS. O selo mostra "Salvo neste celular · n fotos · tamanho". O app pede armazenamento persistente na primeira foto. Apagar o atendimento ou a foto apaga o arquivo; imagem sem dono é limpa ao abrir o app.
+- **Relatório:** botão **📄 Relatório** na barra fixa. A prévia leva faixa **PARCIAL** quando o atendimento está Pendente ou sem fim; **Compartilhar PDF** abre o menu do celular (WhatsApp) e **Baixar PDF** salva o arquivo. Nome: `OS-1234_Equipamento_AAAA-MM-DD.pdf` ou `Chamado-<id>_…`. Campo vazio sai como "—"; nada bloqueia o PDF. Tela de envio: **Enviar o PDF também?**.
+- **jsPDF:** o PDF é feito no celular com o jsPDF (`biblioteca/jspdf`, MIT) que o Linha entrega ao módulo (`window.VAC_LINHA_JSPDF`; marcador `/*JSPDF*/` no `linha.html`, preenchido por `MT_APP.gerarLinha` e por `scripts/celular-site.mjs`). Só é avaliado no primeiro relatório; o Linha gerado e a página publicada ficam cerca de 370 KB maiores. No app avulso, sem Linha, o relatório cai no diálogo de impressão ("Salvar como PDF").
+- **OS:** campo "Número da OS (opcional)" e cartão "Vinculado à OS". Com a lista de OS abertas (`CFG.os`, `CFG.osEm` é a data dela) que Equipamentos envia, escolher o equipamento abre "Já existe OS aberta": Continuar na OS ou É um chamado novo. Trocar de equipamento solta o vínculo que veio da lista.
+- **Pacote `manutencao` (v1):** ganha `osId`, `apId` (o id do atendimento) e `fotos: [{etq, leg}]`. As fotos **não** vão no QR; vão no PDF.
+- **Lista de OS (Linha 0.15, Manutenção 0.6 · plataforma 3.2.42):** Equipamentos › Ordens de serviço › **Enviar OS ao celular** gera o pacote `linha-os` v1 (`{a,v,id,geradoEm,os:[{id,eq,sint,status,ab,resp}]}`, só as OS abertas, até 150) em QR por partes (`MT1`) ou arquivo `os-linha.json`. No celular: Linha › Atualizar cadastro ou dia. A lista fica em `linha.os` e vale sem sinal.
+- **Importação na OS:** em Equipamentos › Importar do celular, atendimento com `osId` de OS existente entra como apontamento `ap-<apId>` (bloco aditivo `cel`: situação, horários, duração, modo de falha, etiqueta e legenda das fotos). Não cria OS, não muda o status, reimportar não duplica. OS de outro equipamento é recusada; `osId` que não existe cria a OS como antes. As fotos não entram na base: ficam no PDF.
+- Teste: [testes/plataforma/man-fotos.cjs](../testes/plataforma/man-fotos.cjs). Design: [docs/superpowers/specs/2026-12-07-manutencao-fotos-relatorio-design.md](../docs/superpowers/specs/2026-12-07-manutencao-fotos-relatorio-design.md).
 
 ## Enviar para a plataforma e "Não estou na lista" (Linha 0.13, Operação 1.2, Manutenção 0.4 · plataforma 3.2.40, 07/12/2026)
 

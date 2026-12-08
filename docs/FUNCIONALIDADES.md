@@ -4,6 +4,13 @@ Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MAN-FOTOS · Fotos da atividade e relatório PDF na Manutenção (celular) · Manutenção 0.5, Linha 0.14, plataforma 3.2.41 (07/12/2026)
+
+- **Atendimento:** fotos (câmera ou galeria) com etiqueta e legenda, salvas no celular (IndexedDB), sem sinal; relatório em PDF (PARCIAL enquanto em andamento), compartilhado pelo menu do celular.
+- **Pacote `manutencao` v1:** acrescenta `osId`, `apId` e `fotos` (só etiqueta e legenda). Plataforma 3.2.42 (MAN-FOTOS-B): Equipamentos envia a lista de OS abertas (`linha-os`) e importa o apontamento na OS existente pelo `osId`/`apId`, com bloco aditivo `cel` dentro do apontamento (regra 7 autorizada pelo responsável em 07/12/2026). Teste: `os-celular`.
+- **jsPDF no Linha:** `MT_APP.gerarLinha` e `scripts/celular-site.mjs` preenchem `/*JSPDF*/`; o módulo carrega no primeiro relatório. Sem fórmula nem base alterada.
+- Teste: `man-fotos`. Detalhe: [CELULAR/LEIAME](../CELULAR/LEIAME.md).
+
 ## AUDIT-MOTORES · Correções da auditoria dos motores · plataforma 3.2.32 (07/12/2026)
 
 Origem: auditoria da 3.2.30 (Claude + Codex), catálogo em `.claude/skills/auditoria-motores/catalogo-achados.md`. Sem mudar fórmula de OEE, MUV, MTBF/MTTR nem estrutura de base. Testes em `testes/plataforma/` (um por correção).
@@ -237,7 +244,7 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
 - Teste: `imp-celular`.
 
-## APP-CEL-12 · PDF, jornada 5x2, categorias e WhatsApp · plataforma 3.2.41, Operação 1.3 (07/12/2026)
+## APP-CEL-12 · PDF, jornada 5x2, categorias e WhatsApp · plataforma 3.2.43, Operação 1.3 (07/12/2026)
 
 - **PDF:** gerado no app (A4, foto do quadro), salvo no celular e entregue ao compartilhar (Web Share com arquivo); "WhatsApp · PDF + texto" manda o PDF com a mensagem. Sem compartilhar de arquivos, só salva. Sem impressão no caminho normal.
 - **Jornada 5x2:** `MT_APP.cfg` manda `turnosVig` (vigências de turno com início depois de hoje); o celular aplica a mais recente cuja data chegou (`aplicaVig`). A vigência gravada no cadastro não muda. Turno lançado guarda `tSnap`.
