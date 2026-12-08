@@ -244,6 +244,14 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
 - Teste: `imp-celular`.
 
+## MAN-TIPOS · tipo e condição do atendimento, tela Enviar única, apagar · plataforma 3.2.45, Manutenção 0.8 (08/12/2026)
+
+- **Classificação:** `tipo` (emergencia, corretiva, preventiva, melhoria; planejado = tudo menos emergência) e `cond` (linha, equip, roda; `parou` = linha parada). Atendimento antigo com `parou=true` vale linha parada. Campos aditivos no pacote `manutencao` v1 (`tipo`, `cond`).
+- **Enviar:** uma tela só (`abrirEnviar`): WhatsApp · PDF + texto, só texto, Enviar para a plataforma, PDF. Texto por tipo (padrão com mais de um tipo, tabela TIPO | QTD | MIN), por horário, ou um tipo por vez. Saíram os botões Relatório e Baixar PDF.
+- **Plataforma (autorizado pelo responsável, 08/12/2026):** Equipamentos › Importar do celular mapeia o tipo da OS (`celTipoOS`: preventiva, melhoria, corretiva; emergência = corretiva) e a prioridade (`celPrio`: linha parada > equipamento parado > rodando). Não muda fórmula nem base.
+- **Apagar:** ⋮ ou segurar o dedo (`pressLongo`) abre a folha; confirmação; Desfazer 8 s (devolve as fotos); aviso de já enviado. iPhone: data e hora com fonte menor só em `@supports (-webkit-touch-callout:none)`.
+- Testes: `man-resumo`, `man-tipos`, `man-celular`, `man-fotos`, `os-celular`.
+
 ## MAN-RESUMO · resumo para o WhatsApp, PDF de vários atendimentos e voz · plataforma 3.2.44, Manutenção 0.7 (08/12/2026)
 
 - **Resumo:** seleção na lista de atendimentos (um, vários ou todos) e texto-macro editável (tabela de tempo, falhas, `Tec:`, totais), em formato Resumo ou Completo. Atendimento sem fim fica fora do total.

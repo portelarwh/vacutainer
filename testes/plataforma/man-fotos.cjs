@@ -188,28 +188,27 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     ok(`12 fotos: ${paginas} páginas, ${(pdf.tam / 1048576).toFixed(1)} MB (meta: até 5 MB)`);
 
     // compartilhar e baixar
-    await m4.evaluate(() => { const a = AT[0]; a.osId = '1234'; a.eq = 'EQ02'; salvar(); location.hash = '#rel/' + a.id; }); await m4.waitForSelector('#bShare');
+    await m4.evaluate(() => { const a = AT[0]; a.osId = '1234'; a.eq = 'EQ02'; salvar(); abrirEnviar([a.id], 'inicio'); }); await m4.waitForSelector('#rPdf');
     await m4.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type, sz: d.files[0].size }; }; });
-    await m4.click('#bShare'); await m4.waitForFunction(() => window.__sh);
+    await m4.click('#rPdf'); await m4.waitForFunction(() => window.__sh);
     r = await m4.evaluate(() => window.__sh); assert.equal(r.n, 'OS-1234_Bomba-02_2026-12-07.pdf'); assert.equal(r.t, 'application/pdf'); assert.ok(r.sz > 1000);
-    ok('Compartilhar PDF chama o menu do celular com o arquivo .pdf certo');
+    ok('Enviar › PDF (salvar e compartilhar) chama o menu do celular com o arquivo .pdf certo');
     await m4.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
-    const [dl] = await Promise.all([m4.waitForEvent('download'), m4.click('#bShare')]); assert.equal(dl.suggestedFilename(), 'OS-1234_Bomba-02_2026-12-07.pdf');
-    const [dl2] = await Promise.all([m4.waitForEvent('download'), m4.click('#bBaixar')]); assert.equal(dl2.suggestedFilename(), 'OS-1234_Bomba-02_2026-12-07.pdf');
-    ok('sem compartilhamento de arquivo no aparelho, Compartilhar e Baixar baixam o PDF');
+    const [dl] = await Promise.all([m4.waitForEvent('download'), m4.click('#rPdf')]); assert.equal(dl.suggestedFilename(), 'OS-1234_Bomba-02_2026-12-07.pdf');
+    ok('sem compartilhamento de arquivo no aparelho, PDF (salvar e compartilhar) baixa o PDF');
 
     // prévia
-    assert.match(await m4.locator('.rl').textContent(), /PARCIAL/); await m4.evaluate(() => { const a = AT[0]; a.sit = 'concluida'; a.fim = '2026-12-07T15:00'; salvar(); render(); }); await m4.waitForSelector('.rl');
-    assert.doesNotMatch(await m4.locator('#app').textContent(), /PARCIAL/, 'concluído com fim: sem faixa'); await m4.click('.rl a.ed >> nth=0'); await m4.waitForFunction(() => /^#at\//.test(location.hash));
-    ok('prévia: faixa PARCIAL só em andamento; Editar volta ao atendimento'); await m4.waitForSelector('#bRel'); await m4.click('#bRel'); await m4.waitForSelector('.rl'); ok('📄 Relatório na barra do atendimento abre a prévia');
+    assert.match(await m4.locator('.rl').textContent(), /PARCIAL/); await m4.evaluate(() => { const a = AT[0]; a.sit = 'concluida'; a.fim = '2026-12-07T15:00'; salvar(); render(); }); await m4.waitForSelector('.rl', { state: 'attached' });
+    assert.doesNotMatch(await m4.locator('.rl').textContent(), /PARCIAL/, 'concluído com fim: sem faixa'); await m4.click('#rprev summary'); await m4.click('.rl a.ed >> nth=0'); await m4.waitForFunction(() => /^#at\//.test(location.hash));
+    ok('prévia: faixa PARCIAL só em andamento; Editar volta ao atendimento'); await m4.waitForSelector('#bEnviar'); await m4.click('#bEnviar'); await m4.waitForSelector('#rprev'); ok('📤 Enviar na barra do atendimento abre a tela Enviar, com o relatório em "Ver relatório"');
     await t4.ctx.close();
 
     // RF5 · app avulso, sem jsPDF: cai no diálogo de impressão
     const t5 = await novoCel(), m5 = t5.p;
-    await m5.evaluate(() => { window.__pr = 0; window.print = () => { window.__pr++; }; AT[0].eq = 'EQ02'; AT[0].acao = 'Troca do selo'; salvar(); location.hash = '#rel/' + AT[0].id; }); await m5.waitForSelector('#bBaixar');
+    await m5.evaluate(() => { window.__pr = 0; window.print = () => { window.__pr++; }; AT[0].eq = 'EQ02'; AT[0].acao = 'Troca do selo'; salvar(); abrirEnviar([AT[0].id], 'inicio'); }); await m5.waitForSelector('#rPdf');
     assert.equal(await m5.evaluate(async () => await gerarPdf(AT[0])), null, 'sem jsPDF, gerarPdf devolve null');
-    await m5.click('#bBaixar'); await m5.waitForFunction(() => window.__pr === 1); assert.match(await m5.locator('#print').textContent(), /Relatório de atendimento[\s\S]*Troca do selo/);
-    await m5.click('#bShare'); await m5.waitForFunction(() => window.__pr === 2); ok('sem jsPDF (app avulso): Baixar e Compartilhar abrem o diálogo de impressão, sem erro');
+    await m5.click('#rPdf'); await m5.waitForFunction(() => window.__pr === 1); assert.match(await m5.locator('#print').textContent(), /Relatório de atendimento[\s\S]*Troca do selo/);
+    await m5.click('#rWaPdf'); await m5.waitForFunction(() => window.__pr === 2); ok('sem jsPDF (app avulso): PDF e WhatsApp · PDF + texto abrem o diálogo de impressão, sem erro');
     await t5.ctx.close();
 
     // ---------- T5 · o Linha entrega o jsPDF ao módulo ----------
@@ -223,9 +222,9 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       if (!comCadastro) await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'M1', n: 'Máquina 1' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });   // a página publicada não traz cadastro: ele chega por QR ou arquivo
       const pg = await ctx.newPage(); pg.on('pageerror', e => erros.push(nome + ': ' + e.message)); pg.on('dialog', d => d.accept());
       await pg.goto('http://127.0.0.1:' + s2.address().port + '/'); await pg.click('[data-m="man"]'); await pg.locator('#novo').waitFor(); await pg.click('#novo'); await pg.waitForSelector('#eq');
-      await pg.evaluate(async () => { await anexarFotos(AT[0], [await __mk(1600, 1000, '#a33')]); AT[0].acao = 'Troca do selo'; salvar(); location.hash = '#rel/' + AT[0].id; }); await pg.waitForSelector('#bBaixar');
+      await pg.evaluate(async () => { await anexarFotos(AT[0], [await __mk(1600, 1000, '#a33')]); AT[0].acao = 'Troca do selo'; salvar(); abrirEnviar([AT[0].id], 'inicio'); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); }); await pg.waitForSelector('#rPdf');
       assert.equal(await pg.evaluate(() => typeof window.jspdf), 'undefined', 'o jsPDF só carrega no primeiro relatório');
-      const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bBaixar')]); const buf = fs.readFileSync(await dl.path());
+      const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#rPdf')]); const buf = fs.readFileSync(await dl.path());
       assert.ok(dl.suggestedFilename().endsWith('.pdf')); assert.equal(buf.subarray(0, 5).toString('latin1'), '%PDF-'); assert.ok(buf.length > 1000);
       assert.equal(await pg.evaluate(() => typeof window.jspdf), 'object', 'jsPDF carregado depois do primeiro relatório');
       await ctx.close(); s2.close(); return buf.length;

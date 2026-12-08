@@ -100,7 +100,17 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 /* 0.7 · resumo WhatsApp: seleção na lista, texto editável e ditado por voz */
 .itw.sl{grid-template-columns:48px 1fr 56px}.chk{display:grid;place-items:center;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);min-height:56px}.chk input{width:24px;height:24px;margin:0}
 .lh{display:flex;align-items:center;justify-content:space-between;gap:8px}.mic{min-width:46px;min-height:36px;border-radius:10px;border:1px solid var(--ln);background:var(--sf2);font-size:18px;padding:0 8px}.mic.on{background:var(--crit);border-color:var(--crit);animation:mp 1s infinite}@keyframes mp{50%{opacity:.55}}
-textarea.wat{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:300px}</style>
+textarea.wat{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:300px}
+/* 0.8 · tipo e condição do atendimento, ⋮ da lista, segurar o dedo */
+.fl{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tg button,.tg3 button{min-height:56px;border-radius:12px;border:1.5px solid var(--ln);background:var(--sf2);color:var(--ink);font-weight:700;font-size:15px;padding:6px 8px;display:grid;align-content:center;justify-items:center;text-align:center;line-height:1.25}
+.tg3 button{font-size:13px;min-height:64px}.tg button small{font-size:11px;color:var(--mut);font-weight:500}.tg button i,.tg3 button i{font-style:normal;font-size:18px}
+.tg button.on,.tg3 button.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 20%,var(--sf2))}
+.itw.sl{grid-template-columns:44px 1fr 40px 48px;gap:6px}.itw.sl .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.mais{border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-size:20px;font-weight:800;min-height:56px}
+.sheet .acao{width:100%;min-height:54px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-weight:700;font-size:16px;text-align:left;padding:0 16px;margin-top:8px}.sheet .acao.crit{color:var(--crit)}
+/* iPhone (Safari): os campos de data e hora saem da largura da tela; só aqui o campo fica mais compacto (Android não muda) */
+@supports (-webkit-touch-callout:none){input[type=datetime-local].in,input[type=date].in{font-size:15px;padding:10px 6px;min-width:0;max-width:100%;width:100%;text-align:left;-webkit-appearance:none;appearance:none}input[type=datetime-local]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -2413,14 +2423,14 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='0.7';
+const VERSAO='0.8';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const agoraLocal=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const brh=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16):'—';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?5000:2600)}   /* 0.5 · toast com ação (Desfazer, 5 s) */
+function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 0.5 · toast com ação (Desfazer, 5 s) */
 const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mm.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): envie e apague atendimentos antigos');return false}}};   /* 0.3 · A21: quem chama sabe se gravou */
 /* configuração: a embutida vale quando é mais nova que a do aparelho; sem ela, dados fictícios (TESTE) */
 const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ02',n:'Máquina B (TESTE)'}],modos:[{c:'MF01',n:'Desgaste'},{c:'MF02',n:'Ruptura'},{c:'MF03',n:'Folga'}],pessoas:[],rev:0};
@@ -2429,7 +2439,12 @@ let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&&(!l||(l.rev||0)<(CFG_EMB.re
 try{const lo=JSON.parse(localStorage.getItem('linha.os')||'null');if(lo&&Array.isArray(lo.os)){CFG.os=lo.os;CFG.osEm=lo.geradoEm||''}}catch(e){}
 let AT=LS.get('atend',[]);const salvar=()=>LS.set('atend',AT);
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
-function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',obs:'',fotos:[],osId:'',criadoEm:new Date().toISOString(),enviado:false}}
+function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',obs:'',fotos:[],osId:'',tipo:'',cond:'',criadoEm:new Date().toISOString(),enviado:false}}
+/* 0.8 · tipo e condição (pedido do responsável, 08/12/2026): Emergência (não planejada), Corretiva, Preventiva e Melhoria (planejadas); durante o serviço a
+   linha parada, só o equipamento parado ou tudo rodando. `parou` continua existindo e vale cond==='linha' (atendimento antigo: parou=true vira linha parada).
+   Atendimento antigo sem tipo fica "Sem tipo": ausência não vira corretiva. */
+const TIPOS=[['emergencia','Emergência','🔴','não planejada'],['corretiva','Corretiva','🟠','planejada'],['preventiva','Preventiva','🔵','planejada'],['melhoria','Melhoria','🟢','planejada']],TIPOS_ALL=[...TIPOS,['sem','Sem tipo','⚪','']];
+const CONDS=[['linha','Linha parada','🛑'],['equip','Equip. parado','⏸'],['roda','Tudo rodando','▶']],condDe=a=>a.cond||(a.parou?'linha':'');
 const durMin=a=>a.ini&&a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
 /* 0.5 · fotos da atividade (07/12/2026): o técnico anexa fotos ao atendimento (câmera ou galeria), sem sinal. O texto fica no localStorage;
    as imagens, já reduzidas (1280 px, JPEG 70%, sem EXIF/GPS), ficam no IndexedDB deste celular, para não encher o localStorage. A foto
@@ -2460,7 +2475,7 @@ let REM=null;
 function efetivarRemocao(){if(!REM)return;clearTimeout(REM.t);const f=REM.f;REM=null;FotoDB.apagar(f.id)}
 function removerFoto(a,fid){efetivarRemocao();const i=(a.fotos||[]).findIndex(f=>f.id===fid);if(i<0)return;const f=a.fotos.splice(i,1)[0];salvar();REM={a,f,i,t:setTimeout(efetivarRemocao,5000)}}
 function desfazerRemover(){if(!REM)return false;clearTimeout(REM.t);const{a,f,i}=REM;REM=null;a.fotos.splice(Math.min(i,a.fotos.length),0,f);salvar();return true}
-async function limparFotosOrfas(){try{const usados=new Set(AT.flatMap(a=>(a.fotos||[]).map(f=>f.id)));if(REM)usados.add(REM.f.id);for(const id of await FotoDB.ids())if(!usados.has(id))await FotoDB.apagar(id)}catch(e){}}
+async function limparFotosOrfas(){try{const usados=new Set(AT.flatMap(a=>(a.fotos||[]).map(f=>f.id)));if(REM)usados.add(REM.f.id);if(typeof UNDO!=='undefined'&&UNDO)(UNDO.it.fotos||[]).forEach(f=>usados.add(f.id));for(const id of await FotoDB.ids())if(!usados.has(id))await FotoDB.apagar(id)}catch(e){}}
 async function memFotos(a){let n=0;for(const f of a.fotos||[]){const b=await FotoDB.ler(f.id);if(b)n+=b.size}return n}
 /* ---------- fotos na tela (0.5) ---------- */
 const ETQ=['Antes','Peça','Depois','Outro'],THURLS=[];let OUTRA=false;
@@ -2471,7 +2486,7 @@ const fotosHtml=a=>{const F=a.fotos||[];return`<div class="selo" id="selo">${sel
   <div class="strip">${F.map((f,i)=>`<button class="fth" data-i="${i}" aria-label="Foto ${i+1}: ${esc(f.etq)}"><img alt=""><i>${esc(f.etq)}</i></button>`).join('')}<button class="fadd" id="add" aria-label="Adicionar foto">+</button></div>
   ${OUTRA?'<button class="btn blk" id="outra" style="margin-top:10px">📷 + Outra foto</button>':''}</div>
  <input type="file" id="fotoCam" accept="image/*" capture="environment" hidden><input type="file" id="fotoGal" accept="image/*" multiple hidden>`};
-const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:3">📷 Foto</button><button class="btn" id="bGal" style="flex:1.2" aria-label="Escolher da galeria">🖼</button><button class="btn" id="bRel" style="flex:2.2">📄 Relatório</button></div>`;
+const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:3">📷 Foto</button><button class="btn" id="bGal" style="flex:1.2" aria-label="Escolher da galeria">🖼</button><button class="btn wa" id="bEnviar" style="flex:2.2">📤 Enviar</button></div>`;
 function fecharViewer(){const d=$('#vw');if(!d)return;const im=$('img',d);if(im&&im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);d.remove()}
 function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return;const d=document.createElement('div');d.id='vw';d.className='vw';
  d.innerHTML=`<div class="vwt"><button class="ib" id="vFecha" aria-label="Fechar">✕</button><b>Foto ${i+1} de ${F.length}</b><button class="ib" id="vAnt" aria-label="Anterior"${i?'':' disabled'}>‹</button><button class="ib" id="vProx" aria-label="Próxima"${i<F.length-1?'':' disabled'}>›</button></div>
@@ -2507,15 +2522,17 @@ function folhaOS(a,aoFim){const L=osAbertas(a.eq);if(!L.length)return;const m=ma
 const asc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const idCurto=a=>String(a.id||'').replace(/[^a-z0-9]/gi,'').slice(-6),V=x=>String(x==null?'':x).trim()||'—';
 function nomeRelatorio(a){const m=maq(a.eq),eq=asc(m?m.n:a.eq)||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return(a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia+'.pdf'}
+const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},condNome=a=>({linha:'Linha parada',equip:'Só o equipamento parado',roda:'Tudo rodando'}[condDe(a)]||'—');
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
  return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(m?m.n:a.eq),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
   situacao:a.sit==='concluida'?'Concluído':'Pendente',quando:(a.ini?brh(a.ini):'—')+(a.fim?' até '+brh(a.fim):' · em andamento')+(durMin(a)!=null?' · '+durMin(a)+' min':''),   /* sem seta: o PDF usa a fonte padrão (WinAnsi) */
-  modo:V(mfn),parou:!!a.parou,sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
+  modo:V(mfn),parou:condDe(a)==='linha',tipo:tipoNome(a),cond:condNome(a),sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
   fotos:(a.fotos||[]).map(x=>({id:x.id,etq:x.etq,leg:x.leg||'',w:x.w||4,h:x.h||3})),arq:nomeRelatorio(a)}}
 const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF();if(c)return c}}catch(e){}return(window.jspdf&&window.jspdf.jsPDF)||null};
 /* botão que gera o PDF: mostra "Gerando…" e não deixa tocar duas vezes */
 const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar o PDF ('+((e&&e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
 const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
+const cNomePdf=c=>({linha:'Linha parada',equip:'Equipamento parado',roda:'Rodando'}[c]||'');
 async function gerarPdf(a){return gerarPdfLista([a])}
 /* 0.7 · PDF de um ou mais atendimentos. Com mais de um, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova;
    com um só, sai igual ao relatório de sempre. */
@@ -2526,18 +2543,18 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  const H2=t=>{y+=2.5;T(t,11,true,[47,111,224])},KV=(k,v)=>{doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(91,107,120);doc.text(k,M,y+9*PT);T(v,10,true,[20,32,43],M+32,CW-32)};
  const capa=()=>{const D=resumoDados(L);T('Resumo de manutenção',17,true);T(D.dataTxt+' · '+L.length+' atendimentos',12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);T('Tec: '+D.tecTxt,10,true);
   y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
-  const X=[M,M+54,M+82,M+124,M+130,M+146],lin=(c,neg,cor)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(9);doc.setTextColor(cor[0],cor[1],cor[2]);const eq=doc.splitTextToSize(String(c[0]),50),lh=9*PT*1.4*Math.max(1,eq.length);if(y+lh>H-M-6)nova();
-   doc.text(eq,X[0],y+9*PT);doc.text(String(c[1]),X[1],y+9*PT);doc.text(String(c[2]),X[2],y+9*PT);doc.text(String(c[3]),X[3],y+9*PT,{align:'right'});doc.text(String(c[4]),X[4],y+9*PT);doc.text(String(c[5]),X[5],y+9*PT);y+=lh};
-  lin(['Equipamento','Início','Fim','Min','Parou','Situação'],true,[91,107,120]);
-  for(const r of D.rows)lin([r.eqn,r.a.ini?brh(r.a.ini):'—',r.a.fim?brh(r.a.fim):'em andamento',r.min==null?'—':r.min,r.parou?'Sim':'—',r.a.sit==='concluida'?'Concluído':'Pendente'],false,[20,32,43]);
+  const X=[M,M+36,M+60,M+93,M+96,M+118,M+142],lin=(c,neg,cor)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(8.5);doc.setTextColor(cor[0],cor[1],cor[2]);const eq=doc.splitTextToSize(String(c[0]),33),lh=8.5*PT*1.4*Math.max(1,eq.length);if(y+lh>H-M-6)nova();
+   doc.text(eq,X[0],y+8.5*PT);doc.text(String(c[1]),X[1],y+8.5*PT);doc.text(String(c[2]),X[2],y+8.5*PT);doc.text(String(c[3]),X[3],y+8.5*PT,{align:'right'});doc.text(String(c[4]),X[4],y+8.5*PT);doc.text(String(c[5]),X[5],y+8.5*PT);doc.text(String(c[6]),X[6],y+8.5*PT);y+=lh};
+  lin(['Equipamento','Início','Fim','Min','Tipo','Condição','Situação'],true,[91,107,120]);
+  for(const r of D.rows)lin([r.eqn,r.a.ini?brh(r.a.ini):'—',r.a.fim?brh(r.a.fim):'em andamento',r.min==null?'—':r.min,tipoNome(r.a),({linha:'Linha parada',equip:'Equip. parado',roda:'Rodando'}[r.cond]||'—'),r.a.sit==='concluida'?'Concluído':'Pendente'],false,[20,32,43]);
   y+=1;doc.line(M,y,W-M,y);y+=3;
-  T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);if(D.par)T('Parou a linha: '+fmtDur(D.par),10);
+  T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);{const cs=D.cond.filter(c=>c[1]>0).map(c=>cNomePdf(c[0])+': '+fmtDur(c[1]));if(D.condSem>0)cs.push('Sem condição: '+fmtDur(D.condSem));if(cs.length)T(cs.join(' · '),10);const tg=D.grupos.filter(g=>g.min!=null).map(g=>g.n+': '+fmtDur(g.min));if(tg.length)T(tg.join(' · '),10);if(D.plan!=null)T('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%',10)}
   T('Concluídos: '+D.nConc+' · Pendentes: '+D.nPend,10)};
  const corpo=async R=>{
  T(R.titulo,17,true);T(R.osId?'OS '+R.osId:R.chamado,12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
  if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
- KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
+ KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Tipo',R.tipo);KV('Durante o serviço',R.cond);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
  H2('Sintoma');T(R.sint);H2('Causa');T(R.causa);H2('Atividade executada');T(R.acao);H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—');if(R.obs){H2('Observação');T(R.obs)}
  if(R.fotos.length){H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;
   for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3);doc.setFont('helvetica','normal');doc.setFontSize(8);
@@ -2558,7 +2575,7 @@ async function baixarPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel
 /* o mesmo desenho da prévia (.rl); na prévia as fotos entram depois, pelo id; na impressão vão como data URL */
 const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)}">✎ Editar</a>`:'',img=(f,i)=>`<div><img ${urls[i]?`src="${urls[i]}"`:`data-f="${esc(f.id)}"`} alt="${esc(f.etq)}"><small><b>${esc(f.etq)}</b>${f.leg?' · '+esc(f.leg):''}</small></div>`;
  return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><h3>${esc(R.titulo)}</h3><div class="rs">${esc(R.osId?'OS '+R.osId:R.chamado)} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
- <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
+ <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Tipo</span><b>${esc(R.tipo)}</b><span>Durante o serviço</span><b>${esc(R.cond)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
  <div class="tt">Atividade executada${E()}</div><div><b>Sintoma:</b> ${esc(R.sint)}<br><b>Causa:</b> ${esc(R.causa)}<br><b>Ação:</b> ${esc(R.acao)}</div>
  <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
  ${R.fotos.length?`<hr><div class="tt">Fotos (${R.fotos.length})${E()}</div><div class="ph3">${R.fotos.map(img).join('')}</div>`:''}
@@ -2567,67 +2584,90 @@ async function imprimirLista(L){const P=[];for(let i=0;i<L.length;i++){const R=r
  const h=relHtml(R,urls,false,L[i].id);P.push(i<L.length-1?'<div style="break-after:page">'+h+'</div>':h)}
  let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}p.innerHTML=P.join('');window.print()}
 const imprimirRel=a=>imprimirLista([a]);
-function vRel(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Relatório')+'<main><div class="card">Não encontrado.</div></main>';
- return topo('Relatório','Prévia'+(a.osId?' · OS '+a.osId:''),`<a class="ib" href="#at/${esc(a.id)}" aria-label="Voltar" style="text-decoration:none">‹</a>`)+`<main style="padding-bottom:110px">${relHtml(relModelo(a),[],true,a.id)}</main>
- <div class="bar" style="flex-direction:column;align-items:stretch"><button class="btn wa blk" id="bShare">📤 Compartilhar PDF</button><button class="btn blk" id="bBaixar" style="min-height:46px">⬇ Baixar PDF</button></div>`}
-function ligRel(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;
- $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}));
- $('#bShare').onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));$('#bBaixar').onclick=e=>ocupado(e.currentTarget,()=>baixarPdf(a))}
-/* ---------- 0.7 · resumo do WhatsApp (pedido do responsável, 08/12/2026) ----------
-   Seleciona atendimentos na lista (ou todos) e monta um texto-macro com tempo e descrição das falhas, editável antes de enviar, mais um PDF
-   consolidado. Formato: cabeçalho (linha, data, "Tec:"), tabela em monoespaçado de até 25 colunas, falhas, totais. Ausência não é zero:
-   atendimento sem fim aparece como "em andamento", sem minutos e fora do total. */
-const SEL=new Set();let RES={tipo:'resumo',txt:'',edit:false,cortado:false};
+/* ---------- 0.8 · Enviar: resumo do WhatsApp, PDF e plataforma na mesma tela (pedidos do responsável, 08/12/2026) ----------
+   Marca atendimentos na lista (ou usa os de hoje) e monta um texto-macro editável: cabeçalho (linha, data, "Tec:"), tabela monoespaçada de até
+   25 colunas, falhas e totais. Com mais de um tipo no envio o padrão é agrupar por tipo (tabela TIPO | QTD | MIN); com um tipo só, por horário.
+   "Enviar": Tudo ou um tipo por vez (🔴🟠🔵🟢), com ✓ nos já enviados e avanço para o próximo. Ausência não é zero: sem fim = "em andamento",
+   fora do total; sem tipo = "Sem tipo"; sem condição = "Sem condição". Botões iguais aos da Operação. */
+const SEL=new Set();
+let RES={ids:[],fmt:'resumo',org:'auto',so:'',sent:new Set(),txt:'',edit:false,cortado:false,volta:'inicio'};
 const PDFLINHA='📎 PDF em anexo',WA_MAX=3500,WA_COL=25;
 const dm=a=>{const d=durMin(a);return d!=null&&d>=0?d:null};
 const fmtDur=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');
 const brd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
-function selLista(){for(const id of [...SEL])if(!AT.some(a=>a.id===id))SEL.delete(id);return AT.filter(a=>SEL.has(a.id)).sort((x,y)=>String(x.ini).localeCompare(String(y.ini)))}
-function resumoDados(L0){const L=L0.slice().sort((x,y)=>String(x.ini).localeCompare(String(y.ini))),rows=L.map(a=>{const m=maq(a.eq);return{a,eqn:V(m?m.n:a.eq),min:dm(a),parou:!!a.parou}}),
- dias=[...new Set(L.map(a=>String(a.ini||'').slice(0,10)).filter(Boolean))].sort(),tecs=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))],
- conhecidos=rows.filter(r=>r.min!=null),nConc=L.filter(a=>a.sit==='concluida').length;
- return{L,rows,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
-  totK:conhecidos.length?conhecidos.reduce((t,r)=>t+r.min,0):null,nAb:rows.length-conhecidos.length,par:rows.reduce((t,r)=>t+(r.parou&&r.min?r.min:0),0),nConc,nPend:L.length-nConc}}
-function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return'Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos.pdf'}
+const kT=a=>TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'sem',tInfo=k=>TIPOS_ALL.find(t=>t[0]===k)||TIPOS_ALL[4];
+const cTxt=c=>({linha:'linha parada',equip:'equipamento parado',roda:'tudo rodando'}[c]||''),cEmo=c=>({linha:'🛑',equip:'⏸',roda:'▶'}[c]||''),cNome=c=>({linha:'Linha parada',equip:'Equipamento',roda:'Rodando'}[c]||'');
+const ordenaIni=L=>L.slice().sort((x,y)=>String(x.ini).localeCompare(String(y.ini)));
+const hoje=()=>agoraLocal().slice(0,10),doDia=()=>AT.filter(a=>String(a.ini||'').slice(0,10)===hoje());
+function selLista(){for(const id of [...SEL])if(!AT.some(a=>a.id===id))SEL.delete(id);return ordenaIni(AT.filter(a=>SEL.has(a.id)))}
+const resLista=()=>ordenaIni(AT.filter(a=>RES.ids.includes(a.id))),resSel=()=>RES.so?resLista().filter(a=>kT(a)===RES.so):resLista();
+function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{const m=maq(a.eq);return{a,eqn:V(m?m.n:a.eq),min:dm(a),cond:condDe(a),t:kT(a)}}),
+ soma=R=>{const c=R.filter(r=>r.min!=null);return c.length?c.reduce((s,r)=>s+r.min,0):null},mins=R=>R.reduce((s,r)=>s+(r.min||0),0),
+ dias=[...new Set(L.map(a=>String(a.ini||'').slice(0,10)).filter(Boolean))].sort(),tecs=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))],totK=soma(rows),
+ grupos=TIPOS_ALL.map(t=>{const R=rows.filter(r=>r.t===t[0]);return{k:t[0],n:t[1],e:t[2],rows:R,min:soma(R)}}).filter(g=>g.rows.length),
+ cond=['linha','equip','roda'].map(c=>[c,mins(rows.filter(r=>r.cond===c))]),condSem=mins(rows.filter(r=>!r.cond)),
+ plan=!rows.some(r=>r.t==='sem'&&r.min!=null)&&totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
+ return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
+  totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return'Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&&D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:'')+'.pdf'}
 /* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
-const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim();
+const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim(),cut=s=>s.length>140?s.slice(0,139)+'…':s;
 const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';
 function waFaixa(a,multi){const i=a.ini?(multi?dd(a.ini):'')+waH(a.ini):'—';if(!a.fim)return i+' · em andamento';return i+' às '+(a.fim.slice(0,10)!==String(a.ini||'').slice(0,10)?dd(a.fim):'')+waH(a.fim)}
-/* tabela entre três crases, até 25 colunas, só caracteres de largura fixa ("-" sem dado), colunas separadas por " | " */
-function waTabela(rows,tot){const mins=rows.map(r=>r.min==null?'-':String(r.min)),tt=tot==null?'-':String(tot),wm=Math.max(3,tt.length,...mins.map(x=>x.length)),we=Math.min(Math.max(11,...rows.map(r=>r.eqn.length)),WA_COL-3-wm);
- const lin=(a,b)=>(a.length>we?a.slice(0,we-1)+'.':a.padEnd(we))+' | '+String(b).padStart(wm);
- return'```\n'+[lin('EQUIPAMENTO','MIN'),...rows.map((r,i)=>lin(r.eqn,mins[i])),'-'.repeat(we+3+wm),lin('TOTAL',tt)].join('\n')+'\n```'}
-function waFalha(r,n,tipo,multi){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
- if(tipo!=='completo'){const sint=wa1(a.sint);return n+') *'+eq+'* · '+f+(r.parou?' 🛑':'')+(sint?'\n'+(sint.length>140?sint.slice(0,139)+'…':sint):'')}
- const L=['*'+n+') '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')+(r.parou?' 🛑 parou a linha':'')];
+/* tabela entre três crases, até 25 colunas, só caracteres de largura fixa ("-" sem dado), colunas separadas por " | "; texto à esquerda ('e'), número à direita ('d') */
+function waGrade(C,R,foot){const tx=v=>v==null||v===''?'-':String(v),H=C.map(c=>c[0]),B=R.map(r=>r.map(tx)),F=foot.map(tx),w=C.map((c,i)=>Math.max(H[i].length,F[i].length,...B.map(r=>r[i].length))),sep=' | ',tot=()=>w.reduce((s,x)=>s+x,0)+sep.length*(w.length-1);
+ for(let i=0;tot()>WA_COL&&i<C.length;i++)if(C[i][1]==='e')w[i]=Math.max(4,w[i]-(tot()-WA_COL));
+ const cel=(v,i)=>{if(v.length>w[i])v=v.slice(0,w[i]-1)+'.';return C[i][1]==='d'?v.padStart(w[i]):v.padEnd(w[i])},lin=r=>r.map(cel).join(sep);
+ return'```\n'+[lin(H),...B.map(lin),'-'.repeat(tot()),lin(F)].join('\n')+'\n```'}
+function waFalha(r,n,fmt,multi,pt){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),emo=cEmo(r.cond),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
+ if(fmt!=='completo'){const sint=wa1(a.sint);if(pt)return'• *'+eq+'* · '+f+(emo?' '+emo:'')+(sint?'\n'+cut(sint):'');
+  const info=[r.t!=='sem'?tInfo(r.t)[1]:'',cTxt(r.cond)].filter(Boolean).join(' · ');return n+') '+tInfo(r.t)[2]+' *'+eq+'* · '+f+(emo?' '+emo:'')+(info?'\n'+info:'')+(sint?'\n'+cut(sint):'')}
+ const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
+ if(tp)L.push('*Tipo:* '+tp);
  for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
  L.push(a.sit==='concluida'?'✅ Concluído':'⏳ Pendente');return L.join('\n')}
-function txtResumo(L0,tipo){const D=resumoDados(L0),multi=D.dias.length>1,n=D.L.length;
- const P=['🔧 *MANUTENÇÃO · '+wa1(CFG.linha||'Linha')+'*\n📅 '+D.dataTxt+' · '+n+(n===1?' atendimento':' atendimentos')+'\nTec: '+wa1(D.tecTxt),waTabela(D.rows,D.totK),
-  '*FALHAS*\n'+D.rows.map((r,i)=>waFalha(r,i+1,tipo,multi)).join(tipo==='completo'?'\n\n':'\n')];
- const t=['⏱ *Total: '+(D.totK==null?'—':fmtDur(D.totK))+'*'+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':'')];if(D.par)t.push('🛑 Parou a linha: '+fmtDur(D.par));
- const st=[D.nConc?'✅ '+D.nConc+(D.nConc===1?' concluído':' concluídos'):'',D.nPend?'⏳ '+D.nPend+(D.nPend===1?' pendente':' pendentes'):''].filter(Boolean).join(' · ');if(st)t.push(st);t.push(PDFLINHA);P.push(t.join('\n'));
- let txt=P.join('\n\n'),cortado=false;if(txt.length>WA_MAX){const c=txt.slice(0,WA_MAX);txt=c.slice(0,c.lastIndexOf('\n'))+'\n… (continua no PDF)\n\n'+PDFLINHA;cortado=true}
+/* o = {fmt:'resumo'|'completo', org:'auto'|'tipo'|'hora', so:'' (tudo) | chave do tipo (uma mensagem só desse tipo)} */
+function txtResumo(L0,o){o=o||{};const fmt=o.fmt||'resumo',L=L0.filter(a=>!o.so||kT(a)===o.so);if(!L.length)return{txt:'',cortado:false};
+ const D=resumoDados(L),multi=D.dias.length>1,n=D.L.length,pt=!o.so&&(o.org==='tipo'||((o.org||'auto')==='auto'&&D.grupos.length>1)),ti=o.so?tInfo(o.so):null;
+ const cab=(ti?ti[2]+' *'+ti[1].toUpperCase():'🔧 *MANUTENÇÃO')+' · '+wa1(CFG.linha||'Linha')+'*\n📅 '+D.dataTxt+' · '+n+(n===1?' atendimento':' atendimentos')+'\nTec: '+wa1(D.tecTxt);
+ const tab=pt?waGrade([['TIPO','e'],['QTD','d'],['MIN','d']],D.grupos.map(g=>[g.n,g.rows.length,g.min]),['TOTAL',n,D.totK]):waGrade([['EQUIPAMENTO','e'],['MIN','d']],D.rows.map(r=>[r.eqn,r.min]),['TOTAL',D.totK]);
+ const sep=fmt==='completo'?'\n\n':'\n',corpo=pt?D.grupos.map(g=>g.e+' *'+g.n.toUpperCase()+'* · '+g.rows.length+' · '+(g.min==null?'—':fmtDur(g.min))+'\n'+g.rows.map((r,i)=>waFalha(r,i+1,fmt,multi,true)).join(sep)).join('\n\n'):'*FALHAS*\n'+D.rows.map((r,i)=>waFalha(r,i+1,fmt,multi,false)).join(sep);
+ const t=['⏱ *Total: '+(D.totK==null?'—':fmtDur(D.totK))+'*'+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':'')],cs=D.cond.filter(c=>c[1]>0).map(c=>cEmo(c[0])+' '+cNome(c[0])+': '+fmtDur(c[1]));
+ if(D.condSem>0)cs.push('❔ Sem condição: '+fmtDur(D.condSem));if(cs.length)t.push(cs.join(' · '));if(D.plan!=null&&!o.so)t.push('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%');
+ const st=[D.nConc?'✅ '+D.nConc+(D.nConc===1?' concluído':' concluídos'):'',D.nPend?'⏳ '+D.nPend+(D.nPend===1?' pendente':' pendentes'):''].filter(Boolean).join(' · ');if(st)t.push(st);t.push(PDFLINHA);
+ let txt=[cab,tab,corpo,t.join('\n')].join('\n\n'),cortado=false;if(txt.length>WA_MAX){const c=txt.slice(0,WA_MAX);txt=c.slice(0,c.lastIndexOf('\n'))+'\n… (continua no PDF)\n\n'+PDFLINHA;cortado=true}
  return{txt,cortado}}
 const soTexto=t=>t.replace(/\n*📎 PDF em anexo\s*$/,'').trim(),abrirWa=t=>{location.href='https://wa.me/?text='+encodeURIComponent(t)};
 /* compartilha o arquivo (com o texto, se houver); sem compartilhar arquivo no aparelho, baixa. Devolve compartilhou | cancelou | salvou */
 async function entregarPdf(f,txt){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share(txt?{files:[f],text:txt,title:f.name}:{files:[f],title:f.name});return'compartilhou'}catch(e){if(e&&e.name==='AbortError')return'cancelou'}}baixarArq(f);return'salvou'}
-function novoRes(L){const r=txtResumo(L,'resumo');RES={tipo:'resumo',txt:r.txt,edit:false,cortado:r.cortado}}
-function vRes(){const L=selLista(),volta='<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>';
- if(!L.length)return topo('Resumo para WhatsApp','',volta)+'<main><div class="card">Nenhum atendimento selecionado.</div></main>';
- return topo('Resumo para WhatsApp',L.length+(L.length===1?' atendimento':' atendimentos'),volta)+`<main style="padding-bottom:24px">
- <div class="seg" id="rmodo"><button data-m="resumo" class="${RES.tipo==='resumo'?'on':''}">Resumo</button><button data-m="completo" class="${RES.tipo==='completo'?'on':''}">Completo</button></div>
+const faltaEnvio=a=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!a.tipo)f.push('tipo do atendimento');if(!condDe(a))f.push('durante o serviço');if(!(a.mf&&(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&&a.sit==='concluida')f.push('ação feita');if(a.fim&&a.fim<a.ini)f.push('fim depois do início');return f};
+function abrirEnviar(ids,volta){RES={ids,fmt:'resumo',org:'auto',so:'',sent:new Set(),txt:'',edit:false,cortado:false,volta:volta||'inicio'};refazRes();ir('res')}
+function refazRes(){const r=txtResumo(resLista(),RES);RES.txt=r.txt;RES.cortado=r.cortado;RES.edit=false}
+function vRes(){const L=resLista(),volta=`<a class="ib" href="#${esc(RES.volta)}" aria-label="Voltar" style="text-decoration:none">‹</a>`;
+ if(!L.length)return topo('Enviar','',volta)+'<main><div class="card">Nenhum atendimento selecionado.</div></main>';
+ const G=resumoDados(L).grupos,multi=G.length>1,orgT=RES.org!=='hora';
+ return topo('Enviar',L.length+(L.length===1?' atendimento':' atendimentos'),volta)+`<main style="padding-bottom:24px">
+ <div class="seg" id="rfmt"><button data-f="resumo" class="${RES.fmt==='resumo'?'on':''}">Resumo</button><button data-f="completo" class="${RES.fmt==='completo'?'on':''}">Completo</button></div>
+ ${multi?`<div class="card" style="display:grid;gap:10px"><h2>Enviar</h2><div class="chips" id="rso"><button class="chip${!RES.so?' on':''}" data-so="">Tudo</button>${G.map(g=>`<button class="chip${RES.so===g.k?' on':''}" data-so="${g.k}">${RES.sent.has(g.k)?'✓ ':''}${g.e} ${esc(g.n)} (${g.rows.length})</button>`).join('')}</div>
+  ${RES.so?'<div class="small muted">Uma mensagem só deste tipo. Depois de enviar, o app passa para o próximo.</div>':`<div class="seg" id="rorg"><button data-o="tipo" class="${orgT?'on':''}">Por tipo</button><button data-o="hora" class="${orgT?'':'on'}">Por horário</button></div>`}</div>`:''}
  <div class="card"><h2>Texto do WhatsApp<span class="sp"></span><button class="lk" id="rrefaz">↺ Refazer</button></h2><textarea class="in wat" id="rtxt" spellcheck="false">${esc(RES.txt)}</textarea><div class="small muted" id="rinfo" style="margin-top:6px"></div></div>
- <div style="display:grid;gap:10px"><button class="btn wa blk" id="rWaPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="rWaTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn blk" id="rPdf">PDF dos selecionados (salvar e compartilhar)</button></div>
- <div class="small muted" style="text-align:center">O PDF leva um resumo na primeira página e, em seguida, cada atendimento com as fotos. Pode editar o texto antes de enviar.</div></main>`}
-function ligRes(){comum();const L=selLista();if(!L.length)return;const ta=$('#rtxt'),info=()=>{$('#rinfo').textContent=RES.cortado?'Texto longo: o final foi cortado. O PDF leva tudo.':''};
- const refaz=()=>{const r=txtResumo(L,RES.tipo);RES.txt=r.txt;RES.cortado=r.cortado;RES.edit=false;ta.value=r.txt;info()},ok=()=>!RES.edit||confirm('Refazer o texto apaga as suas edições. Continuar?');info();
- ta.oninput=()=>{RES.txt=ta.value;RES.edit=true};
- $$('#rmodo [data-m]').forEach(b=>b.onclick=()=>{if(b.dataset.m===RES.tipo||!ok())return;RES.tipo=b.dataset.m;$$('#rmodo [data-m]').forEach(x=>x.classList.toggle('on',x===b));refaz()});
- $('#rrefaz').onclick=()=>{if(ok())refaz()};
- $('#rWaTxt').onclick=()=>abrirWa(soTexto(ta.value));
- $('#rWaPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const f=await arquivoPdfLista(L);if(!f)return imprimirLista(L);const r=await entregarPdf(f,ta.value.trim());if(r==='salvou'){toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>abrirWa(ta.value.trim()),900)}});
- $('#rPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const f=await arquivoPdfLista(L);if(!f)return imprimirLista(L);await entregarPdf(f,'')})}
+ <div style="display:grid;gap:10px"><button class="btn wa blk" id="rWaPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="rWaTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button>
+  ${L.length===1?'<button class="btn pri blk" id="rEnv">Enviar para a plataforma (QR ou arquivo)</button>':''}<button class="btn blk" id="rPdf">PDF (salvar e compartilhar)</button></div>
+ <div class="small muted" style="text-align:center">O PDF leva um resumo na primeira página (com mais de um atendimento) e cada atendimento com as fotos. Pode editar o texto antes de enviar.</div>
+ ${L.length===1?`<details class="card" id="rprev"><summary style="font-weight:700">Ver relatório</summary><div style="margin-top:10px">${relHtml(relModelo(L[0]),[],true,L[0].id)}</div></details>`:''}</main>`}
+function ligRes(){comum();const L=resLista();if(!L.length)return;const ta=$('#rtxt'),info=()=>{$('#rinfo').textContent=RES.cortado?'Texto longo: o final foi cortado. O PDF leva tudo.':''},rr=()=>{refazRes();render()};
+ const ok=()=>!RES.edit||confirm('Refazer o texto apaga as suas edições. Continuar?');info();
+ $$('#rfmt [data-f]').forEach(b=>b.onclick=()=>{if(b.dataset.f===RES.fmt||!ok())return;RES.fmt=b.dataset.f;rr()});
+ $$('#rorg [data-o]').forEach(b=>b.onclick=()=>{if(b.dataset.o===(RES.org==='hora'?'hora':'tipo')||!ok())return;RES.org=b.dataset.o;rr()});
+ $$('#rso [data-so]').forEach(b=>b.onclick=()=>{if(b.dataset.so===RES.so||!ok())return;RES.so=b.dataset.so;rr()});
+ ta.oninput=()=>{RES.txt=ta.value;RES.edit=true};$('#rrefaz').onclick=()=>{if(ok())rr()};
+ const avancar=()=>{if(!RES.so)return;RES.sent.add(RES.so);const p=resumoDados(resLista()).grupos.map(g=>g.k).find(k=>!RES.sent.has(k));if(p){toast('Próximo: '+tInfo(p)[2]+' '+tInfo(p)[1]);RES.so=p;rr()}else{toast('Todos os tipos enviados');RES.so='';rr()}};
+ $('#rWaTxt').onclick=()=>{const t=soTexto(ta.value);avancar();abrirWa(t)};
+ $('#rWaPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const S=resSel(),f=await arquivoPdfLista(S);if(!f)return imprimirLista(S);const t=ta.value.trim(),r=await entregarPdf(f,t);
+  if(r==='salvou'){toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>{avancar();abrirWa(t)},900)}else if(r==='compartilhou')avancar()});
+ $('#rPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const S=resSel(),f=await arquivoPdfLista(S);if(!f)return imprimirLista(S);if((await entregarPdf(f,''))!=='cancelou')avancar()});
+ const pe=$('#rEnv');if(pe)pe.onclick=()=>{const f=faltaEnvio(L[0]);if(f.length)return toast('Falta: '+f.join(', '));ir('env/'+L[0].id)};
+ $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}))}
 /* 0.7 · ditado por voz (Chrome/Safari: reconhecimento de voz do navegador, pt-BR; precisa de internet). Sem suporte, o botão não aparece e o microfone do
    teclado continua valendo. O texto ditado entra no fim do campo; Peças (uma por linha) entra como nova linha. */
 const SRV=window.SpeechRecognition||window.webkitSpeechRecognition;let MIC=null;
@@ -2639,22 +2679,43 @@ function ditar(k,a,btn){if(MIC){pararMic();return}const r=new SRV();r.lang='pt-B
  r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Libere o microfone para o navegador':e.error==='network'?'O ditado precisa de internet':e.error==='no-speech'?'Não ouvi nada. Tente de novo':'Não consegui ditar. Use o microfone do teclado');
  r.onend=()=>{if(MIC===r)MIC=null;btn.classList.remove('on')};
  MIC=r;btn.classList.add('on');try{r.start()}catch(e){MIC=null;btn.classList.remove('on')}}
+/* ---------- 0.8 · apagar com Desfazer, ⋮ e segurar o dedo (pedido do responsável, 08/12/2026) ----------
+   Segurar o dedo (0,55 s) numa linha, ou tocar no ⋮, abre a folha de ações; arrastar para o lado não faz nada (briga com a rolagem e com o
+   gesto de voltar). Apagar pede confirmação e dá 8 s para Desfazer; as fotos só saem do aparelho depois desse prazo. Já enviado: avisa que a OS
+   na plataforma continua. */
+let UNDO=null;
+function apagarAt(a,depois){const m=maq(a.eq),msg='Apagar este atendimento do celular?\n'+(m?m.n:a.eq||'sem equipamento')+' · '+brh(a.ini)+(a.enviado?'\n\n⚠ Já foi enviado à plataforma. Apagar aqui NÃO apaga a OS lá.':'');
+ if(!confirm(msg))return;if(UNDO){clearTimeout(UNDO.t);UNDO=null;limparFotosOrfas()}
+ const i=AT.findIndex(x=>x.id===a.id);if(i<0)return;const it=AT.splice(i,1)[0];SEL.delete(a.id);salvar();const u={it,i,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;
+ toast('Atendimento apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;AT.splice(Math.min(u.i,AT.length),0,u.it);salvar();toast('Atendimento de volta');if(!location.hash.startsWith('#at/'))render()}});
+ if(depois)depois()}
+function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>clearTimeout(t);
+ el.addEventListener('pointerdown',e=>{disparou=false;x0=e.clientX;y0=e.clientY;t=setTimeout(()=>{disparou=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}fn()},ms)});
+ for(const ev of['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,c);el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-x0)>10||Math.abs(e.clientY-y0)>10)c()});
+ el.addEventListener('contextmenu',e=>e.preventDefault());el.addEventListener('click',e=>{if(disparou){e.preventDefault();e.stopImmediatePropagation();disparou=false}},true)}
+function folhaAt(a){const m=maq(a.eq),d=document.createElement('div');d.className='modal';d.id='folhaAt';
+ d.innerHTML=`<div class="sheet"><div class="grab"></div><h3>${esc(m?m.n:a.eq||'sem equipamento')}</h3><div class="small muted">${brh(a.ini)} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · já enviado':''}</div>
+  <button class="acao" id="fAbrir">Abrir</button><button class="acao" id="fEnviar">📤 Enviar (WhatsApp, PDF, plataforma)</button><button class="acao crit" id="fApagar">🗑 Apagar atendimento</button><button class="acao" id="fFecha" style="text-align:center;color:var(--mut)">Cancelar</button></div>`;
+ document.body.appendChild(d);const fecha=()=>d.remove();d.onclick=e=>{if(e.target===d)fecha()};$('#fFecha',d).onclick=fecha;
+ $('#fAbrir',d).onclick=()=>{fecha();ir('at/'+a.id)};$('#fEnviar',d).onclick=()=>{fecha();abrirEnviar([a.id],'inicio')};$('#fApagar',d).onclick=()=>{fecha();apagarAt(a,()=>{if(location.hash!=='#inicio')ir('inicio');else render()})}}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
 function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');pararMic();if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='rel'?vRel(arg):rota==='res'?vRes():vInicio();({at:ligAt,env:ligEnv,rel:ligRel,res:ligRes}[rota]||ligInicio)(arg);scrollTo(0,0)}
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():vInicio();({at:ligAt,env:ligEnv,res:ligRes}[rota]||ligInicio)(arg);scrollTo(0,0)}
 function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
-  <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
-  <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${selLista().length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp (${selLista().length})</button></div>`:''}`}
+  <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const m=maq(a.eq),ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
+  <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · ${SEL.size?'selecionados ('+SEL.size+')':'hoje ('+doDia().length+')'}</button></div>`:''}`}
 function ligInicio(){comum();const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
- const br=$('#bRes');if(br)br.onclick=()=>{novoRes(selLista());ir('res')};
+ const br=$('#bRes');if(br)br.onclick=()=>{const ids=(SEL.size?selLista():doDia()).map(a=>a.id);if(!ids.length)return toast('Nenhum atendimento hoje. Marque os que quer enviar.');abrirEnviar(ids,'inicio')};
+ $$('[data-mais]').forEach(b=>b.onclick=()=>folhaAt(AT.find(x=>x.id===b.dataset.mais)));
+ $$('.it[data-at]').forEach(b=>pressLongo(b,()=>folhaAt(AT.find(x=>x.id===b.dataset.at))));
  fl.onchange=async()=>{const L=[...fl.files];fl.value='';const a=AT.find(x=>x.id===alvo);if(!L.length||!a)return;const r=await anexarFotos(a,L);if(r.ok){toast('Foto anexada');render()}}}
 /* 0.4 · "Não estou na lista" (07/12/2026): quem não é da manutenção escolhe na lista de todos do cadastro (CFG.todos, com o ID); sem essa
    lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
@@ -2669,7 +2730,8 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <label class="f">Número da OS (opcional)<input class="in" id="osId" inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
   <label class="f">Modo de falha<select class="in" id="mf"><option value="">— escolha —</option>${(CFG.modos||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.mf?' selected':''}>${esc(m.n)}</option>`).join('')}<option value="_"${a.mf==='_'?' selected':''}>Outro (escrever)</option></select></label>
   ${a.mf==='_'?`<label class="f">Qual<input class="in" id="mfTxt" value="${esc(a.mfTxt)}"></label>`:''}
-  <label class="f" style="grid-template-columns:auto 1fr;align-items:center;gap:10px"><input type="checkbox" id="parou" ${a.parou?'checked':''} style="width:24px;height:24px"> Parou a linha</label>
+  <div class="fl">Tipo do atendimento<div class="tg" id="tipo">${TIPOS.map(t=>`<button type="button" data-tipo="${t[0]}" class="${a.tipo===t[0]?'on':''}"><i>${t[2]}</i>${t[1]}<small>${t[3]}</small></button>`).join('')}</div></div>
+  <div class="fl">Durante o serviço<div class="tg3" id="cond">${CONDS.map(c=>`<button type="button" data-cond="${c[0]}" class="${condDe(a)===c[0]?'on':''}"><i>${c[2]}</i>${c[1]}</button>`).join('')}</div></div>
   <div class="g2"><label class="f">Início<input class="in" type="datetime-local" id="ini" value="${esc(a.ini)}"></label><label class="f">Fim<input class="in" type="datetime-local" id="fim" value="${esc(a.fim)}"></label></div>
   <div class="small muted">Duração: <b>${durMin(a)==null?'—':durMin(a)+' min'}</b></div></div></div>
  <div class="card"><h2>O que aconteceu</h2><div style="display:grid;gap:10px">
@@ -2679,7 +2741,6 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <label class="f"><span class="lh">Peças trocadas (uma por linha)${micBtn('pecas')}</span><textarea class="in" id="pecas" rows="2">${esc(a.pecas)}</textarea></label>
   <div class="seg"><button data-sit="concluida" class="${a.sit==='concluida'?'on':''}">Concluído</button><button data-sit="pendente" class="${a.sit==='pendente'?'on':''}">Pendente</button></div>
   <label class="f"><span class="lh">Observação${micBtn('obs')}</span><textarea class="in" id="obs" rows="2">${esc(a.obs)}</textarea></label></div></div>
- <button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button>
  <button class="btn blk" id="del" style="color:var(--crit)">Apagar este atendimento</button></main>${barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>salvar(),rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LS.set('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
@@ -2687,20 +2748,19 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  const tv=$('#tecvolta');if(tv)tv.onclick=()=>{TECLISTA='';a.tec='';a.tecId='';rr()};
  $('#eq').onchange=e=>{const tinha=a.osId;a.eq=e.target.value;soltaOS(a);sv();if(a.eq&&!a.osId&&a.osRecusada!==a.eq&&osAbertas(a.eq).length)folhaOS(a,rr);else if(tinha!==a.osId)rr()};
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
- $('#parou').onchange=e=>{a.parou=e.target.checked;sv()};$('#ini').onchange=e=>{a.ini=e.target.value;rr()};$('#fim').onchange=e=>{a.fim=e.target.value;rr()};
+ $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
+ $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});$('#ini').onchange=e=>{a.ini=e.target.value;rr()};$('#fim').onchange=e=>{a.fim=e.target.value;rr()};
  for(const k of['sint','causa','acao','pecas','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
  $$('[data-mic]').forEach(b=>b.onclick=()=>ditar(b.dataset.mic,a,b));
  $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;if(a.sit==='concluida')concluirEtq(a);rr()});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
  const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};
- cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();$('#bRel').onclick=()=>{salvar();ir('rel/'+a.id)};const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
+ cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();$('#bEnviar').onclick=()=>{salvar();abrirEnviar([a.id],'at/'+a.id)};const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
  $$('.fth').forEach(t=>{const f=a.fotos[+t.dataset.i];t.onclick=()=>abrirViewer(a,+t.dataset.i);FotoDB.ler(f.id).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);$('img',t).src=u}})});
  if(nFotos(a))memFotos(a).then(n=>{const e=$('#selo');if(e)e.textContent=seloTxt(a,n)});
- $('#env').onclick=()=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!(a.mf&&(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&&a.sit==='concluida')f.push('ação feita');if(a.fim&&a.fim<a.ini)f.push('fim depois do início');
-  if(f.length)return toast('Falta: '+f.join(', '));ir('env/'+a.id)};
- $('#del').onclick=()=>{if(!confirm('Apagar este atendimento do celular?'))return;AT=AT.filter(x=>x.id!==a.id);salvar();limparFotosOrfas();ir('inicio')}}
+ $('#del').onclick=()=>apagarAt(a,()=>ir('inicio'))}
 /* ---------- envio: mesmo formato do Meu Turno (MT1:id:k/n:dados, compactado) ---------- */
-function pacote(a){const m=maq(a.eq)||{},f=modo(a.mf)||{};return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,ini:a.ini,fim:a.fim||'',dur:durMin(a),
+function pacote(a){const m=maq(a.eq)||{},f=modo(a.mf)||{};return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:condDe(a)==='linha',tipo:a.tipo||'',cond:condDe(a),ini:a.ini,fim:a.fim||'',dur:durMin(a),
  sint:a.sint,causa:a.causa,acao:a.acao,pecas:a.pecas.split('\n').map(s=>s.trim()).filter(Boolean),sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,osId:a.osId||'',apId:a.id,fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||''})),cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev??null}}
 async function qrPartes(obj,tam=450){const js=JSON.stringify(obj);let b64;
  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}

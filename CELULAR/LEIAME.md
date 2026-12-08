@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Tipo e condição, tela Enviar única e apagar (Manutenção 0.8 · plataforma 3.2.45, 08/12/2026)
+
+- **Tipo:** 🔴 Emergência (não planejada), 🟠 Corretiva, 🔵 Preventiva, 🟢 Melhoria (planejadas). **Durante o serviço:** 🛑 linha parada, ⏸ só equipamento parado, ▶ tudo rodando. Tocar de novo desmarca. Enviar à plataforma exige os dois.
+- **Enviar:** botão fixo **📤 Resumo WhatsApp** na lista (hoje ou selecionados). Tela única com **WhatsApp · PDF + texto**, **WhatsApp · só texto**, **Enviar para a plataforma** e **PDF**. Texto **por tipo** (padrão com mais de um tipo; tabela TIPO | QTD | MIN e Planejado x Emergência) ou **por horário**; escolha um tipo para mandar um por vez (✓ nos enviados, avança sozinho).
+- **Apagar:** ⋮ na linha ou segurar o dedo; confirma; **Desfazer** por 8 s. Já enviado: aviso de que a OS na plataforma continua.
+- **iPhone:** campos de data e hora com fonte menor (só iOS; Android igual). Não verificado em aparelho real.
+- **Plataforma:** Equipamentos › Importar do celular grava preventiva/melhoria como tipo da OS e a prioridade pela condição.
+- Testes: `man-resumo`, `man-tipos`, `man-celular`, `man-fotos`.
+
 ## Resumo para o WhatsApp, PDF de vários atendimentos e voz (Manutenção 0.7 · plataforma 3.2.44, 08/12/2026)
 
 - **Lista de atendimentos:** caixa de seleção em cada um e **Selecionar todos**. Com seleção, a barra de baixo mostra **📤 Resumo WhatsApp (n)**.
