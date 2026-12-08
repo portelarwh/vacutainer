@@ -2409,7 +2409,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='0.5';
+const VERSAO='0.6';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2421,6 +2421,8 @@ const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse
 /* configuração: a embutida vale quando é mais nova que a do aparelho; sem ela, dados fictícios (TESTE) */
 const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ02',n:'Máquina B (TESTE)'}],modos:[{c:'MF01',n:'Desgaste'},{c:'MF02',n:'Ruptura'},{c:'MF03',n:'Folga'}],pessoas:[],rev:0};
 let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&&(!l||(l.rev||0)<(CFG_EMB.rev||0))){LS.set('cfg',CFG_EMB);return JSON.parse(JSON.stringify(CFG_EMB))}return l||JSON.parse(JSON.stringify(CFG0))})();
+/* 0.6 · lista das OS abertas que Equipamentos mandou pelo Linha (pacote linha-os, guardado em linha.os): CFG.os e CFG.osEm; sem ela o técnico digita o número */
+try{const lo=JSON.parse(localStorage.getItem('linha.os')||'null');if(lo&&Array.isArray(lo.os)){CFG.os=lo.os;CFG.osEm=lo.geradoEm||''}}catch(e){}
 let AT=LS.get('atend',[]);const salvar=()=>LS.set('atend',AT);
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
 function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',obs:'',fotos:[],osId:'',criadoEm:new Date().toISOString(),enviado:false}}
@@ -2482,7 +2484,7 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
  $('#vRem').onclick=()=>{fecharViewer();removerFoto(a,f.id);rr();toast('Foto removida',{txt:'Desfazer',fn:()=>{desfazerRemover();rr()}})};
  $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length)return;try{const r=await reduzirFoto(L[0]);await FotoDB.por(f.id,r.blob);f.w=r.w;f.h=r.h;rr();abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
 /* 0.5 · vínculo com OS existente: `osId` é o número da OS (texto) e `apId` o id do apontamento (o do atendimento); os dois vão no pacote e no
-   relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: a plataforma ainda não a envia (PR B); sem ela o técnico digita o número. */
+   relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: vem do pacote linha-os que Equipamentos envia (Linha 0.15, guardado em linha.os); sem ela o técnico digita o número. */
 const osAbertas=eq=>(CFG.os||[]).filter(o=>o&&String(o.eq)===String(eq)&&!/conclu|cancel/i.test(o.status||''));
 const vinculoHtml=a=>a.osId?`<div class="card" id="vinculo" style="border-color:var(--ok)"><div class="okc" style="font-weight:700">Vinculado à OS ${esc(a.osId)}${maq(a.eq)?' · '+esc(maq(a.eq).n):''}</div><div class="small muted">O número vai no relatório e no envio.</div></div>`:'';
 /* trocou de equipamento: o vínculo que veio da lista e era de outro equipamento sai (o digitado à mão, que não está na lista, fica) */
