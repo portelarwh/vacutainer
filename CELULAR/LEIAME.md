@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## PDF, jornada 5x2, categorias e WhatsApp (Operação 1.3 · plataforma 3.2.43, 07/12/2026)
+
+- **PDF sem imprimir:** o botão **PDF** do turno e do período monta o arquivo no próprio app (A4, com a foto do quadro), salva no celular (Downloads) e abre o compartilhar. **WhatsApp · PDF + texto** compartilha o PDF com a mensagem; sem compartilhar de arquivos (computador), só salva e abre o WhatsApp com o texto. A impressão fica só como último recurso, se o PDF falhar.
+- **Jornada 5x2 (14/12/2026):** cadastre os turnos novos na Administração com vigência a partir de 14/12 e envie o cadastro ao celular **uma vez, antes**. O cadastro leva os horários de hoje (`turnos`) e as vigências futuras (`turnosVig`); no dia, o celular troca sozinho (`aplicaVig`). Turno já lançado guarda o próprio horário (`tSnap`). O app não bloqueia sábado: sem turno no sábado, simplesmente não se lança. Turno que deixa de existir (ex.: 3º) some das escolhas; turnos antigos dele seguem no histórico.
+- **Categorias da parada:** `motivosCat` usa a categoria do cadastro e, vazia, a família do tipo (centenas do número, `ParMatriz`). Cadastro antigo no celular (sem `motivosCat`) mostra o aviso para atualizar.
+- **WhatsApp:** dentro das tabelas a situação é 🟢/🔴 (o OK e o !! saíram); no desempenho do turno: OEE do turno e depois Plano x meta.
+- Testes: `app-cel-pdf`, `app-cel-vigencia`, `meu-turno`.
+
 ## Fotos da atividade e relatório PDF (Manutenção 0.5, Linha 0.14 · plataforma 3.2.41, 07/12/2026)
 
 - **Fotos no atendimento:** faixa "Fotos da atividade" no topo. **📷 Foto** abre a câmera traseira (uma por vez, com "+ Outra foto"); **🖼** abre a galeria (várias de uma vez); 📷 também na lista de atendimentos. Cada foto tem etiqueta (Antes, Peça, Depois, Outro: a 1ª é Antes, as outras Outro, e Concluído marca a última como Depois) e legenda opcional. Tocar na miniatura amplia; dá para trocar ou remover (Desfazer por 5 s).

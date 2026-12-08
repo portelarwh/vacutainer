@@ -38,23 +38,25 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')
     const wa = await p.evaluate(() => txtWA(TURNOS[0]));
     /* 1.1 · WhatsApp no padrão do responsável (07/12/2026): tabela isolada por linha vazia, até 25 colunas, colunas com " | ", só ASCII de
        largura fixa dentro das crases (OK na meta, !! abaixo, - sem dado, hífen na divisória), texto à esquerda e números à direita */
-    for (const re of [/^📊 \*LINHA VACUTAINER \| 2º TURNO\*\n📅 20\/11\/2026/, /🔴 \*Plano: 35%\* \(164 de 462 mil\)/, /\*OEE do turno: —\* \(meta —\)\nCapacidade: — mil em 8h\d*\nParadas: 25 min\nScrap: 1\.150 tubos \(0,70%\)/,
+    for (const re of [/^📊 \*LINHA VACUTAINER \| 2º TURNO\*\n📅 20\/11\/2026/, /🔴 \*Plano x meta: 35%\* \(164 de 462 mil\)/, /\*OEE do turno: —\* \(meta —\)\n[^\n]*\*Plano x meta: [^\n]*\nCapacidade: — mil em 8h\d*\nParadas: 25 min\nScrap: 1\.150 tubos \(0,70%\)/,
       /⏱️ \*PARADAS \(min\)\*\n\n```\nMOTIVO +\| MIN\nFalta de material \|  25\n-+\nTOTAL +\|  25\n```\n\n• 17h Falta de material: rack vazio/, /\nTullip B \| 1\.150\n/, /\nReal +\| 137,0 kg\nTeórico +\| 136,8 kg\n/,
-      /\n18h +\| +- \| +56 \| -\n/, /\n17h +\| +28 \| +56 \| !!\n/, /\n15h +\| +61 \| +56 \| OK\n/, /\nTOTAL \| +164 \| +462 \| !!\n```\n\nValores em milhares de tubos\./]) assert.match(wa, re);
+      /\n18h +\| +- \| +56 \| -\n/, /\n17h +\| +28 \| +56 \| 🔴\n/, /\n15h +\| +61 \| +56 \| 🟢\n/, /\nTOTAL \| +164 \| +462 \| 🔴\n```\n\nValores em milhares de tubos\./]) assert.match(wa, re);
     const tabelas = [...wa.matchAll(/```\n([\s\S]*?)\n```/g)].flatMap(m => m[1].split('\n'));   /* linhas dentro das três crases */
     assert.ok(tabelas.length > 10 && tabelas.every(l => [...l].length <= 25), 'linhas das tabelas com até 25 caracteres: ' + tabelas.filter(l => [...l].length > 25).join(' | '));
-    assert.ok(tabelas.every(l => /^[\x20-\x7EÀ-ÿ]*$/.test(l)), 'dentro das tabelas só caracteres de largura fixa (sem emoji, sem "─", sem "—"): ' + tabelas.filter(l => !/^[\x20-\x7EÀ-ÿ]*$/.test(l)).join(' | '));
+    const fixo = l => /^[\x20-\x7EÀ-ÿ🟢🔴]*$/u.test(l);   /* 3.2.41: só as bolinhas 🟢/🔴 entram na última coluna (pedido do responsável); !! e OK saíram */
+    assert.ok(tabelas.every(fixo), 'dentro das tabelas só caracteres de largura fixa (sem "─", sem "—", só as bolinhas): ' + tabelas.filter(l => !fixo(l)).join(' | '));
+    assert.ok(tabelas.every(l => !/\| (!!|OK)$/.test(l)), 'o !! e o OK saíram das tabelas');
     assert.ok(tabelas.every(l => !/\d +\d/.test(l)), 'números lado a lado separados por " | ", nunca só por espaço (vira link de telefone)');
     assert.ok([...wa.matchAll(/```/g)].every(m => { const a = wa.slice(Math.max(0, m.index - 2), m.index), b = wa.slice(m.index + 3, m.index + 5); return a === '\n\n' || b === '\n\n'; }), 'linha vazia antes da abertura e depois do fechamento de cada tabela');
     assert.ok([...wa.matchAll(/\n\n```\n[\s\S]*?\n```(\n\n|$)/g)].length === [...wa.matchAll(/```/g)].length / 2, 'cada tabela isolada por linha vazia');
     assert.doesNotMatch(wa, /\t/, 'sem tabulação');
     const vazio = await p.evaluate(() => { const T = novoTurno(TURNOS[0].turno, TURNOS[0].data); return txtWA(T); });   /* nenhuma hora lançada: — no total, nunca 0 */
-    assert.match(vazio, /\*Plano: —\* \(— de [\d.,]+ mil\)/); assert.match(vazio, /\nTOTAL \| +- \| +[\d.,]+ \| -\n/, 'total sem hora lançada é -: ' + vazio.split('TOTAL')[1]);
+    assert.match(vazio, /\*Plano x meta: —\* \(— de [\d.,]+ mil\)/); assert.match(vazio, /\nTOTAL \| +- \| +[\d.,]+ \| -\n/, 'total sem hora lançada é -: ' + vazio.split('TOTAL')[1]);
     assert.ok(await p.evaluate(() => document.querySelector('#cv').getContext('2d').getImageData(80, 120, 1, 1).data[3] > 0), 'imagem do WhatsApp desenhada');
     console.log('ok fechamento e texto do WhatsApp (hora vazia como "-", não zero; tabelas no padrão de 25 colunas); imagem desenhada');
 
     // 3b) mudar a meta e o gel do catálogo na configuração não altera o turno já lançado (catSnap)
-    const snap = await p.evaluate(() => { const c = CFG.cats.find(x => x.c === '360060'); c.meta = 100; c.gel = 1; LS.set('cfg', CFG); const r = resumo(TURNOS[0]); const t = txtWA(TURNOS[0]); c.meta = 56; c.gel = 0.834; LS.set('cfg', CFG); return { pl: r.pl, gT: +r.gT.toFixed(3), t: /\*Plano: 35%\* \(164 de 462 mil\)/.test(t) }; });
+    const snap = await p.evaluate(() => { const c = CFG.cats.find(x => x.c === '360060'); c.meta = 100; c.gel = 1; LS.set('cfg', CFG); const r = resumo(TURNOS[0]); const t = txtWA(TURNOS[0]); c.meta = 56; c.gel = 0.834; LS.set('cfg', CFG); return { pl: r.pl, gT: +r.gT.toFixed(3), t: /\*Plano x meta: 35%\* \(164 de 462 mil\)/.test(t) }; });
     assert.deepEqual(snap, { pl: 462, gT: 136.776, t: true }, 'turno lançado mantém a meta e o gel do momento');
     console.log('ok mudar a meta (56 → 100) e o gel depois do fechamento não altera o turno lançado nem o texto do WhatsApp');
 

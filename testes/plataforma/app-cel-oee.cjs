@@ -57,7 +57,7 @@ const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
     assert.match(r.com, /\*OEE do turno: [\d,]+%\* \(meta [\d,]+%\)/); assert.match(r.com, /Capacidade: [\d.,]+ mil em 8h30/);
     assert.match(r.com, /📅 \*DIA \d\d\/\d\d ATÉ O 2º TURNO\* \(2 de 3 turnos\)\n\n```\nTUR \| BOA \| +CAP \| +OEE\nT1\* \| 480 \| /); assert.match(r.com, /\nDIA \| 720 \| /); assert.match(r.com, /```\n\n🔴|🟢/u); assert.match(r.com, /\*OEE do dia: [\d,]+%\* \(meta [\d,]+%\)\n\(\*\) informado pelo quadro/);
     const linhas = [...r.com.matchAll(/```\n([\s\S]*?)\n```/g)].flatMap(x => x[1].split('\n'));
-    assert.ok(linhas.every(l => [...l].length <= 25 && /^[\x20-\x7EÀ-ÿ]*$/.test(l)), 'tabelas com até 25 colunas e só caracteres de largura fixa: ' + linhas.filter(l => [...l].length > 25 || !/^[\x20-\x7EÀ-ÿ]*$/.test(l)).join(' | '));
+    assert.ok(linhas.every(l => [...l].length <= 25 && /^[\x20-\x7EÀ-ÿ🟢🔴]*$/u.test(l)), 'tabelas com até 25 colunas e só caracteres de largura fixa (3.2.41: mais as bolinhas 🟢/🔴): ' + linhas.filter(l => [...l].length > 25 || !/^[\x20-\x7EÀ-ÿ🟢🔴]*$/u.test(l)).join(' | '));
     console.log('ok 2º turno: OEE do turno ' + (r.oee * 100).toFixed(1) + '% e do dia ' + (r.D.oee * 100).toFixed(1) + '% (Σ boa ÷ Σ capacidade); sem o 1º turno, o dia fica —');
 
     // na tela: o cartão "Dia até agora" recebe a boa do 1º turno
