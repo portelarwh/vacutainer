@@ -1,8 +1,8 @@
 # Pendências atuais · Vacutainer
 
-Estado: vigente · atualizado 2026-12-07
+Estado: vigente · atualizado 2026-12-08
 
-Atualizado em 07/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
+Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
 ## Como ler
 
@@ -14,22 +14,19 @@ Atualizado em 07/12/2026. Só itens em aberto: o que está pronto e conferido sa
 
 ## Painel de gestão (PRs, sessões e decisões)
 
-Local único para acompanhar o que está em andamento. Atualizado em 07/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
+Local único para acompanhar o que está em andamento. Atualizado em 08/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
 **PRs abertos**
 
-| PR | Estado | CI | Próxima ação | Quem |
-|---|---|---|---|---|
-| #273 · 07 Importação via celular (plataforma 3.2.40) | Rascunho | Rodando | Conferir e mesclar; depois Run workflow do App da linha | Responsável |
-| #275 · Fotos da atividade e relatório PDF na Manutenção (plataforma 3.2.41) | Rascunho | Rodando | Conferir no celular e mesclar | Responsável |
-| #276 · OS e celular se encontram pelo osId (plataforma 3.2.42, empilhada na #275) | Rascunho | Rodando | Conferir no celular e mesclar depois da #275 | Responsável |
+Nenhum. Mesclados em 08/12/2026: #274 (Celular 1.3, plataforma 3.2.43), #275 (3.2.41) e #276 (3.2.42).
 
 **Branches sem PR**
 
 | Branch | O que é | Próxima ação | Quem |
 |---|---|---|---|
 | `ReuniãoOEE` | Roteiro, slides, apresentação interativa e folha de apoio da reunião de OEE (só docs) | Atualizar o HTML; depois decidir se abre PR (o .pptx de 3,2 MB fica no histórico do Git) | Responsável |
-| `app-celular` | Página publicada do app da linha (plataforma 3.2.38, Linha 0.12, publicada em 07/12/2026); não se mescla | Depois de cada mesclagem: Actions › App da linha (página) › Run workflow, ou criar a variável `PUBLICAR_APP_RAMO = sim` para publicar sozinho | Responsável |
+| `app-celular` | Página publicada do app da linha (plataforma 3.2.38, Linha 0.12, publicada em 07/12/2026; a main já está na 3.2.43, Linha 0.15 e Operação 1.3, **desatualizada**); não se mescla | **Agora:** Actions › App da linha (página) › Run workflow (e depois de cada mesclagem), ou criar a variável `PUBLICAR_APP_RAMO = sim` para publicar sozinho | Responsável |
+| `ccr-1e58e615-tzdwxy`, `claude/zealous-babbage-ic647b` | Já mescladas (#275 e #274) | Apagar no GitHub (o agente não consegue: o proxy bloqueia) | Responsável |
 
 **Sessões com ação pendente**
 
