@@ -32,10 +32,10 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const slots = [{ de: '06:00', ate: '07:00', real: 41, par: [{ min: 12, mot: 'Falha mecânica', maq: 'Tullip A', obs: 'correia' }] }, { de: '07:00', ate: '08:00', real: null, par: [] }];
     const turno = (id, fechado, extra) => ({ id, data: dia, turno: 'T1', operador: 'Técnico Fictício', operadorId: '', cat: '360060', lote: '6264985', op: '19457510', fechado, fechadoEm: fechado ? dia + 'T17:05:00.000Z' : null,
       slots, scrapModo: 'total', scrapTotal: 230, scrapMaq: {}, gel: { aplicadoKg: null, itens: {} }, obs: 'turno lançado pela manutenção (férias)', ...extra });
-    const at = (id, extra) => ({ id, tec: 'Técnico Fictício', tecId: '', eq: 'EQ01', mf: 'MF01', mfTxt: '', parou: true, ini: dia + 'T08:00', fim: dia + 'T08:40', sint: 'ruído', causa: 'rolamento', acao: 'troca do rolamento', pecas: 'rolamento 6204\n', sit: 'concluida', obs: '', criadoEm: dia + 'T11:00:00.000Z', enviado: false, ...extra });
+    const at = (id, extra) => ({ id, tec: 'Técnico Fictício', tecId: '', eq: 'EQ01', mf: 'MF01', mfTxt: '', parou: true, tipo: 'corretiva', ini: dia + 'T08:00', fim: dia + 'T08:40', sint: 'ruído', causa: 'rolamento', acao: 'troca do rolamento', pecas: 'rolamento 6204\n', sit: 'concluida', obs: '', criadoEm: dia + 'T11:00:00.000Z', enviado: false, ...extra });
     const semente = { 'linha.instalado': '1', 'mt.cfg': cfgOp, 'mm.cfg': cfgMan, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: '2026-12-06T10:00:00.000Z', cadRev: 5 }, 'mt.operador': 'Técnico Fictício', 'mm.tec': 'Técnico Fictício',
       'mt.turnos': [turno('tnovo', true), turno('taberto', false), turno('tjafoi', true, { enviadoEm: dia + 'T18:00:00.000Z' })],
-      'mm.atend': [at('anovo'), at('ajafoi', { enviado: true }), at('aincompleto', { eq: '' })] };
+      'mm.atend': [at('anovo', { osId: 'OS-DE-TESTE', fotos: [{ etq: 'Antes', leg: 'Folga' }] }), at('ajafoi', { enviado: true }), at('aincompleto', { tec: '' })] };
     await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (!localStorage.getItem('ic.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('ic.semente', '1'); } }, semente);
     const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
     await cel.clock.setFixedTime(hoje); await cel.goto(base);
@@ -61,6 +61,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(t.p, [['06:00', 12, 'FME', 'Falha mecânica', 'EQ01', 'Tullip A', 'correia']], 'parada com os códigos do cadastro');
     assert.deepEqual([m.a, m.eq, m.eqn, m.mf, m.mfn, m.dur, m.sit, m.cr, m.cadRev], ['manutencao', 'EQ01', 'Tullip A', 'MF01', 'Desgaste', 40, 'concluida', 8, 5]);
     assert.deepEqual(m.pecas, ['rolamento 6204']);
+    assert.equal(m.osId, 'OS-DE-TESTE'); assert.equal(m.apId, 'anovo'); assert.deepEqual(m.fotos, [{ etq: 'Antes', leg: 'Folga' }]);
     // o QR leva o mesmo conteúdo do arquivo (partes "MT1:id:k/n:" de 450 caracteres, deflate-raw)
     const partes = await cel.evaluate(async p => VAC_LINHA_ENV.partesQR(p, 450), P);
     assert.match(await cel.locator('#qrk').innerText(), new RegExp(partes.length > 1 ? `de ${partes.length}$` : '^Parte única$'), 'o QR da tela tem as mesmas partes');

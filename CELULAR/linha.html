@@ -98,7 +98,11 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf&&VAC_JSPDF)(0,eval)(VAC_JSPDF);return window.jspdf?window.jspdf.jsPDF:null};
  /* 0.18 · o módulo Manutenção pede o leitor de QR (jsQR) aqui para ler o código da peça pela câmera, também no iPhone (sem BarcodeDetector) */
  window.VAC_LINHA_JSQR=()=>{if(!window.jsQR&&VAC_JSQR)(0,eval)(VAC_JSQR);return window.jsQR||null};
- const M=VAC_MODS||{},LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
+ const M=VAC_MODS||{};
+ /* O contrato vem do HTML de Manutenção embutido no Linha, junto com o módulo. */
+ const fonteMM=M.man?.split('/* MANUTENCAO_CONTRATO */')[1];
+ const MM=fonteMM?new Function(fonteMM+'\nreturn contratoManutencao()')():null;
+ const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
  /* abrir um módulo: substitui esta página pelo app escolhido (o mesmo HTML do app separado); só um módulo por carregamento */
@@ -247,7 +251,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    const grau=a=>(a.sit==='concluida'?2:0)+(a.fim?1:0);
    for(const a of o.mm){if(!a||!a.id)continue;const i=A.findIndex(x=>x&&x.id===a.id);
     if(i<0){A.push({...a,recebido:rec});r.an++}
-    else if(grau(a)>grau(A[i])){A[i]={...a,enviado:!!(A[i].enviado||a.enviado),recebido:A[i].recebido||rec};r.aa++}
+    else if(a.atualizadoEm?String(a.atualizadoEm)>String(A[i].atualizadoEm||''):!A[i].atualizadoEm&&grau(a)>grau(A[i])){
+     const anterior=A[i],fotos=(anterior.fotos||[]).map(f=>(a.fotos||[]).find(x=>x.id===f.id)||f);
+     A[i]={...a,fotos,enviado:a.atualizadoEm?!!a.enviado:!!(anterior.enviado||a.enviado),recebido:anterior.recebido||rec};r.aa++
+    }
     else r.aj++}
    if(r.tn+r.ta){try{localStorage.setItem('mt.turnos',JSON.stringify(T))}catch(x){throw new Error('Não gravou neste celular (memória cheia?). Nada foi recebido.')}}
    if(r.an+r.aa){try{localStorage.setItem('mm.atend',JSON.stringify(A))}catch(x){throw new Error((r.tn+r.ta?'Os turnos foram gravados, mas os atendimentos não':'Não gravou neste celular')+' (memória cheia?). Receba de novo depois de liberar espaço.')}}
@@ -316,21 +323,19 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    s:S.map(s=>[s.de,s.ate,s.real==null?null:+s.real]),p:S.flatMap(s=>(s.par||[]).map(x=>[s.de,+x.min||0,x.motc||cM(x.mot),x.mot||'',x.maqc||cQ(x.maq),x.maq||'',x.obs||''])),
    sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).map(([m,v])=>[cQ(m),m,+v]),
    g:{a:g.aplicadoKg??null,i:g.itens||{}},n:T.obs||'',f:!!T.fechado,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev||null,...(altDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}};
- const pacMM=(a,C)=>{const m=(C.maqs||[]).find(x=>x.c===a.eq)||{},f=(C.modos||[]).find(x=>x.c===a.mf)||{};
-  return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,tipo:a.tipo||'',cond:a.cond||(a.parou?'linha':''),ini:a.ini,fim:a.fim||'',dur:a.ini&&a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null,
-   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(s=>s.trim()).filter(Boolean),pecasT:a.troca?(a.pecasT||[]).filter(p=>String(p.cod||'').trim()||String(p.desc||'').trim()).map(p=>({cod:String(p.cod||'').trim(),desc:String(p.desc||'').trim(),qtd:+p.qtd||1})):[],pontos:a.sit==='concluida'&&a.comPend?(a.pontos||[]).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:x.desc||''})):[],comPend:a.sit==='concluida'&&!!a.comPend,motivoPend:a.sit==='pendente'?(a.motivoPend||''):'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev??null}};
- const envIncompleto=a=>!a.eq||!a.ini;
+ const envFaltas=a=>MM?MM.faltas(a):['módulo de Manutenção'];
+ const envIncompleto=a=>envFaltas(a).length>0;
  function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
-  const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&&x.id&&x.tipo==='apagado'&&!x.avisadoEm);
-  return{mt:T.filter(t=>t&&t.id&&t.fechado&&(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&&a.id&&(todos?diaAt(a)>=lim:!a.enviado)),alt:X,abertos:T.filter(t=>t&&t.id&&!t.fechado).length}}
- const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&&!ENVP.fora.has('mm:'+a.id)),alt:I.alt});
+  const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&&x.id&&x.tipo==='apagado'&&!x.avisadoEm&&!T.some(t=>t?.id===x.id));
+  return{mt:T.filter(t=>t&&t.id&&t.fechado&&(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&&a.id&&(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,abertos:T.filter(t=>t&&t.id&&!t.fechado).length}}
+ const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&&!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend});
  function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const nomeT=t=>((Cm.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno||'',nomeQ=a=>((Cq.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||'sem equipamento';
   const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
    <div class="seg" role="group" aria-label="O que enviar"><button data-ev="novos" class="${ENVP.todos?'':'on'}">Ainda não enviados</button><button data-ev="todos" class="${ENVP.todos?'on':''}">Reenviar (7 dias)</button></div>
    ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)?' · ⚠ alterado após o envio':t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
-   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'incompleto: termine na Manutenção':esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
+   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
    ${I.mt.length+I.mm.length+I.alt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
    ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
@@ -342,7 +347,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
-   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>pacMM(a,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
+   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s) e <b>${pac.mm.length}</b> atendimento(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>

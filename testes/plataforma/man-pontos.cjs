@@ -57,6 +57,43 @@ const ok = t => console.log('ok ' + t);
     assert.equal(idC, 'OS-T-0091'); assert.equal(await n(), n3 + 1, 'só o ponto vira OS nova');
     assert.equal(await f.evaluate(() => Store.data.os.find(o => o.origem && o.origem.ref === 'celular:apP3:pr1').origem.dados.osOrigem), 'OS-T-0091');
     ok('A3: apontamento em OS existente também cria os pontos, ligados a ela');
+    // A correção e o atendimento de origem podem chegar em qualquer ordem.
+    for (const ordem of ['pai', 'filho']) {
+      const pai = pac({ id: ordem, apId: ordem, pontos: [{ id: 'folga', eq: 'EQ03', tipo: 'corretiva', desc: 'Apertar guia' }] });
+      const filho = pac({ id: ordem + '2', apId: ordem + '2', pontoOrigem: { atendimento: ordem, ponto: 'folga' }, comPend: false, pontos: [] });
+      const antes = await n();
+      const r = await f.evaluate(({ pai, filho, ordem }) => {
+        const importar = P => EqImp.gravar(P).id;
+        const aberto = { ...filho, fim: '', sit: 'pendente', motivoPend: 'peca' };
+        if (ordem === 'filho') importar(aberto);
+        const id = importar(pai);
+        const p = importar(filho);
+        if (importar(filho) !== p) throw new Error('O reenvio mudou a OS');
+        const o = Store.data.os.find(x => x.id === p);
+        return { pai: id, origem: o.origem.dados.osOrigem, status: o.status, apontamentos: o.apontamentos.length };
+      }, { pai, filho, ordem });
+      assert.equal(await n(), antes + 2);
+      assert.deepEqual(r, { pai: r.pai, origem: r.pai, status: 'concluída', apontamentos: 1 });
+    }
+    const parcial = await f.evaluate(P => {
+      vacCelCaixa.receber(P);
+      EqImp.caixa();
+      const i = vacCelCaixa.lista('mm').find(x => x.p.id === P.id);
+      document.querySelector('[data-cxg="' + i.k + '"]').click();
+      const salvo = vacCelCaixa.lista('mm').find(x => x.k === i.k);
+      return { st: salvo.st, erros: salvo.erros, ref: salvo.ref, podeTentar: !document.querySelector('[data-cxg="' + i.k + '"]').disabled };
+    }, pX);
+    assert.equal(parcial.st, 'erro'); assert.match(parcial.erros.join(' '), /EQ99/); assert.ok(parcial.ref); assert.equal(parcial.podeTentar, true);
+    const recuperado = await f.evaluate(id => {
+      eqs().push({ codigo: 'EQ99', nome: 'Equipamento cadastrado depois' });
+      const i = vacCelCaixa.lista('mm').find(x => x.p.id === id);
+      const antes = Store.data.os.length;
+      document.querySelector('[data-cxg="' + i.k + '"]').click();
+      const salvo = vacCelCaixa.lista('mm').find(x => x.k === i.k);
+      return { st: salvo.st, erros: salvo.erros, ref: salvo.ref, novos: Store.data.os.length - antes };
+    }, pX.id);
+    assert.deepEqual(recuperado, { st: 'gravado', erros: null, ref: parcial.ref, novos: 1 });
+    ok('Conciliação com chegada em qualquer ordem e retomada da importação parcial sem duplicar OS');
     assert.deepEqual(erros, [], 'sem erro de JavaScript na Equipamentos');
 
     // ---------- B1 · vários arquivos de uma vez ----------

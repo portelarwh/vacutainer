@@ -2479,11 +2479,19 @@ function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>c
 function apagarTurno(T,depois){const t=turnoDe(T.turno)||{n:T.turno},env=enviadoDe(T),r=T.fechado?resumo(T):null;
  const msg='Apagar este turno do celular?\n'+br(T.data)+' · '+t.n+' · '+T.cat+(r?' · '+nf(r.re)+' / '+nf(r.pl)+' '+CFG.unidade:' · aberto')+(env?'\n\n⚠ Já foi enviado à plataforma em '+br(String(env).slice(0,10))+'. Apagar aqui NÃO apaga os apontamentos de lá: o aviso vai no próximo envio por QR, para conferir o turno manualmente na plataforma.':'');
  if(!confirm(msg))return;if(UNDOT){clearTimeout(UNDOT.t);UNDOT=null}
- const i=TURNOS.findIndex(x=>x.id===T.id);if(i<0)return;const it=TURNOS.splice(i,1)[0];if(!salvarT()){TURNOS.splice(i,0,it);return}
- if(env){ALT=ALT.filter(x=>!(x.id===it.id&&x.tipo==='apagado'));ALT.push({id:it.id,tipo:'apagado',d:it.data,t:it.turno,c:it.cat,op:it.operador||'',opId:it.operadorId||'',enviadoEm:env,em:new Date().toISOString()});salvarALT()}
+ const i=TURNOS.findIndex(x=>x.id===T.id);if(i<0)return;
+ const anterior=ALT;
+ /* O Linha só transmite o aviso quando o turno já não existe no armazenamento. */
+ if(env){
+  ALT=ALT.filter(x=>!(x.id===T.id&&x.tipo==='apagado'));
+  ALT.push({id:T.id,tipo:'apagado',d:T.data,t:T.turno,c:T.cat,op:T.operador||'',opId:T.operadorId||'',enviadoEm:env,em:new Date().toISOString()});
+  if(!salvarALT()){ALT=anterior;return}
+ }
+ const it=TURNOS.splice(i,1)[0];
+ if(!salvarT()){TURNOS.splice(i,0,it);if(env){ALT=anterior;salvarALT()}return}
  if(turnoSel===it.id)turnoSel=null;
  const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
- toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;TURNOS.splice(Math.min(u.i,TURNOS.length),0,u.it);salvarT();if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&&x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
+ toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;const i=Math.min(u.i,TURNOS.length);TURNOS.splice(i,0,u.it);if(!salvarT()){TURNOS.splice(i,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&&x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
  if(depois)depois()}
 function reabrirTurno(T){const env=enviadoDe(T);if(env&&!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
  const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT()){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}

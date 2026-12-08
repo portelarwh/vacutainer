@@ -58,10 +58,13 @@ const ATS = [
     let r = await p.evaluate(() => { const a = AT[0], P = pacote(a); return { sit: P.sit, mot: P.motivoPend, comPend: P.comPend, rel: relModelo ? 1 : 0, st: sitTxt(a) }; });
     assert.deepEqual([r.sit, r.mot, r.comPend], ['pendente', 'terceiro', false]); assert.match(r.st, /Pendente · aguardando terceiro/);
     await p.click('[data-mot=terceiro]'); assert.equal(await p.evaluate(() => AT[0].motivoPend), '', 'tocar de novo desmarca o motivo');
+    assert.ok(await p.evaluate(() => faltaEnvio(AT[0]).includes('motivo da pendência')));
     ok('pendente: motivo em chips (4), vai no pacote e no texto da situação; toque repetido desmarca');
 
     // ---------- P3 · concluída com pendência ----------
     await p.click('[data-s3=cpend]'); await p.waitForSelector('#folhaPonto');
+    assert.equal(await p.getByRole('dialog').count(), 1);
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'pDesc');
     assert.equal(await p.locator('#folhaPonto [data-pt]').count(), 3, 'tipos do ponto: emergência, corretiva, melhoria (sem preventiva)');
     await p.click('#pOk'); assert.equal(await p.locator('#folhaPonto').count(), 1, 'sem descrição não fecha');
     await p.click('#folhaPonto [data-pe=outro]'); await p.selectOption('#pEq', 'EQ2'); await p.click('#folhaPonto [data-pt=melhoria]');
@@ -86,12 +89,19 @@ const ATS = [
     const total = await i.evaluate(() => AT.length);
     await i.click('[data-abp="p2:pt1"]'); await i.waitForSelector('#sint');
     r = await i.evaluate(() => ({ n: AT.length, novo: AT[AT.length - 1], pt: AT.find(x => x.id === 'p2').pontos[0] }));
-    assert.equal(r.n, total + 1); assert.equal(r.novo.sint, 'Apertar grampo do cabeçote'); assert.equal(r.novo.eq, 'EQ1'); assert.equal(r.novo.tipo, 'corretiva'); assert.equal(r.pt.feito, true); assert.equal(r.pt.atId, r.novo.id);
+    assert.equal(r.n, total + 1); assert.equal(r.novo.sint, 'Apertar grampo do cabeçote'); assert.equal(r.novo.eq, 'EQ1'); assert.equal(r.novo.tipo, 'corretiva'); assert.equal(r.pt.feito, false); assert.equal(r.novo.sit, 'pendente'); assert.deepEqual(r.novo.pontoOrigem, { atendimento: 'p2', ponto: 'pt1' });
     assert.equal(await i.inputValue('#sint'), 'Apertar grampo do cabeçote');
     await i.evaluate(() => { location.hash = 'inicio'; }); await i.waitForSelector('#pends');
-    assert.match(await i.textContent('#pends h2'), /Pendências \(1\)/, 'ponto aberto sai da lista');
+    assert.equal(await i.locator('[data-abp="p2:pt1"]').innerText(), 'Retomar');
+    await i.click('[data-abp="p2:pt1"]'); await i.waitForSelector('#sint');
+    assert.equal(await i.evaluate(() => AT.length), total + 1, 'retomar reutiliza o atendimento');
+    await i.click('#del'); await i.waitForSelector('[data-abp="p2:pt1"]');
+    assert.equal(await i.locator('[data-abp="p2:pt1"]').innerText(), 'Abrir');
+    await i.click('[data-at="p2"]'); await i.click('[data-s3="conc"]');
+    await i.evaluate(() => { location.hash = 'inicio'; }); await i.waitForSelector('#pends');
+    assert.equal(await i.locator('[data-abp="p2:pt1"]').count(), 0, 'ponto de conclusão sem pendência fica inativo');
     await i.click('[data-ret="p1"]'); await i.waitForSelector('#sit3'); assert.match(await i.textContent('#sit3 button.on'), /Pendente/);
-    ok('Início: cartão Pendências (pendente = Retomar; ponto = Abrir cria atendimento já preenchido e baixa o ponto)');
+    ok('Início: pendências ativas podem ser retomadas até a conclusão e reaparecem após apagar o atendimento derivado');
 
     // ---------- P5 · troca de peça ----------
     const { p: t } = await novoCel({ vazio: true });
@@ -117,6 +127,15 @@ const ATS = [
     for (let k = 0; k < 10 && await c.locator('#leitor').count(); k++) await cc.clock.runFor(300);
     await c.waitForSelector('#leitor', { state: 'detached' });
     assert.equal(await c.inputValue('[data-pf=cod]'), 'SKF-6204-2RS', 'código lido preenche o campo, sem espaços das pontas'); assert.equal(await c.evaluate(() => AT[0].pecasT[0].cod), 'SKF-6204-2RS');
+    await c.evaluate(() => {
+      BarcodeDetector.prototype.detect = () => new Promise(resolve => { window.resolverLeitura = resolve });
+    });
+    await c.click('[data-pler="0"]'); await c.waitForSelector('#leitor');
+    for (let k = 0; k < 10 && !(await c.evaluate(() => !!window.resolverLeitura)); k++) await cc.clock.runFor(300);
+    assert.ok(await c.evaluate(() => !!window.resolverLeitura));
+    await c.click('#lX');
+    await c.evaluate(async () => { window.resolverLeitura([{ rawValue: 'DESCARTAR' }]); await Promise.resolve(); });
+    assert.equal(await c.inputValue('[data-pf=cod]'), 'SKF-6204-2RS');
     const { p: n } = await novoCel({ vazio: true, semCamera: true });
     await n.click('#novo'); await n.waitForSelector('#troca'); await n.click('[data-troca="1"]'); await n.click('[data-pler="0"]');
     await n.waitForFunction(() => /Digite o código/.test(document.body.innerText)); assert.equal(await n.locator('#leitor').count(), 0, 'sem leitor/câmera: avisa e fecha');

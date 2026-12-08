@@ -5721,7 +5721,8 @@ const NOVIDADES=[
   ['novo','Celular › Manutenção: "Concluída com pendência" registra o ponto que o técnico viu. Ao importar, cada ponto vira uma OS nova, ligada à OS de origem, sem duplicar se o arquivo for aberto de novo.'],
   ['novo','Celular › Manutenção: troca de peça com código, descrição e quantidade. O código pode ser lido pela câmera (QR em qualquer celular; código de barras só no Android/Chrome) ou digitado.'],
   ['novo','Importações › 07 Importação via celular: abrir vários arquivos .json de uma vez (os que chegam pelo WhatsApp). Os que não entrarem aparecem com o nome do arquivo.'],
-  ['melhoria','Equipamentos › Importar do celular: a prévia mostra os pontos a corrigir e o motivo da pendência.']]},
+  ['melhoria','Equipamentos › Importar do celular: a prévia mostra os pontos a corrigir e o motivo da pendência.'],
+  ['correcao','O envio em lote preserva o vínculo com a OS. A correção de um ponto atualiza a mesma ordem, e as importações parciais podem ser retomadas.']]},
  {v:'3.2.46',d:'2026-12-08',itens:[
   ['novo','Celular › Operação 1.4: apagar turno pelo ⋮ de cada turno ou segurando o dedo no turno, com Desfazer. Turno aberto tem "Descartar este turno". Reabrir para corrigir vale para qualquer dia.'],
   ['novo','Celular › Operação: se o turno já tinha sido enviado e foi apagado ou corrigido depois, o celular guarda o registro, mostra "alterado após envio" no Histórico e leva o aviso no próximo envio por QR.'],
@@ -36690,8 +36691,27 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'tagdes',cod,de,motivo}  desativa uma vigência (vai para vigenciasDesativadas)
    {k:'pad',it}                padrão AM/TPM (estrutura; o conteúdo vem da manutenção)
    {k:'anom',it}               anomalia registrada (vira OS pelo botão) */
+function osDoAtendimento(D,id){return D.os.find(o=>o.origem?.ref==='celular:'+id)||(D.os.find(o=>(o.apontamentos||[]).some(a=>a.id==='ap-'+id)))}
+const refPonto=(atendimento,ponto)=>'celular:'+atendimento+':p'+ponto;
 function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.eventos.push({id:op.id,em:op.em,por:op.por,...x})};const up=(L,it,k='id')=>{const i=L.findIndex(x=>x[k]===it[k]);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  if(op.k==='os'){if(!D.os.some(o=>o.id===op.it.id)){D.os.push(clone(op.it));ev({os:op.it.id,tipo:'criação',para:op.it.status})}}
+ else if(op.k==='pontoCel'){
+  let o=D.os.find(x=>x.origem?.ref===op.it.origem.ref);
+  const nova=!o;
+  if(nova){o=clone(op.it);D.os.push(o)}
+  if(String(o.equipamento)!==String(op.it.equipamento))return D;
+  const pai=osDoAtendimento(D,op.pai);
+  if(pai&amp;&amp;pai.id!==o.id)o.origem.dados={...o.origem.dados,osOrigem:pai.id};
+  if(op.ap){
+   const L=o.apontamentos||(o.apontamentos=[]),i=L.findIndex(x=>x.id===op.ap.id);
+   const concluiu=op.ap.cel.sit==='concluida'&amp;&amp;(i<0||L[i].cel?.sit!=='concluida');
+   if(i<0)L.push(clone(op.ap));else if(concluiu)L[i]=clone(op.ap);
+   if(concluiu&amp;&amp;OS_ABERTA.includes(o.status)){
+    const de=o.status;o.status='concluída';o.concluidaEm=op.ap.em;o.atualizadaEm=op.em;if(!nova)ev({os:o.id,tipo:'status',de,para:o.status});
+   }
+  }
+  if(nova)ev({os:o.id,tipo:'criação',para:o.status});
+ }
  else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ev)ev({os:op.ac,...op.ev})}
  else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
@@ -37114,41 +37134,79 @@ const CEL_TIPO={emergencia:'Emergência (não planejada)',corretiva:'Corretiva (
 const celTipoOS=P=>P.tipo==='preventiva'?'preventiva':P.tipo==='melhoria'?'melhoria':'corretiva',celPrio=P=>(P.parou||P.cond==='linha'||P.tipo==='emergencia')?'alta':'media';
 const EqImp={
  plano(P){if(!P||P.a!=='manutencao')throw new Error('Este QR/arquivo não é um atendimento do app Manutenção.');const av=[],e=eqs().find(x=>String(x.codigo)===String(P.eq));
-  if(!e)av.push(`O equipamento ${P.eq||'—'} não está no cadastro desta página.`);const ref='celular:'+P.id,apId=String(P.apId||P.id),
+  if(!e)av.push(`O equipamento ${P.eq||'—'} não está no cadastro desta página.`);
+  const origem=P.pontoOrigem;
+  if(origem&amp;&amp;(!origem.atendimento||!origem.ponto||String(origem.atendimento)===String(P.id)))throw new Error('Origem do ponto a corrigir inválida.');
+  const ref=origem?refPonto(origem.atendimento,origem.ponto):'celular:'+P.id,apId=String(P.apId||P.id),
   /* 3.2.42 · MAN-FOTOS-B: osId do celular aponta para a OS que já existe (o apontamento entra nela, sem OS nova) */
-  alvo=P.osId?Store.data.os.find(o=>String(o.id)===String(P.osId))||null:null,
-  ja=Store.data.os.find(o=>o.origem&amp;&amp;o.origem.ref===ref)||(alvo&amp;&amp;(alvo.apontamentos||[]).some(x=>x.id==='ap-'+apId)?alvo:null);
-  let bloq=false;if(P.osId&amp;&amp;!alvo)av.push(`A OS ${P.osId} não existe nesta base: será criada uma OS nova.`);
+  alvo=origem?Store.data.os.find(o=>o.origem?.ref===ref)||null:P.osId?Store.data.os.find(o=>String(o.id)===String(P.osId))||null:null,
+  ap=(alvo?.apontamentos||[]).find(x=>x.id==='ap-'+apId),
+  ja=origem?(ap&amp;&amp;(P.sit!=='concluida'||ap.cel?.sit==='concluida')?alvo:null):Store.data.os.find(o=>o.origem?.ref===ref)||(ap?alvo:null);
+  let bloq=false;if(!origem&amp;&amp;P.osId&amp;&amp;!alvo)av.push(`A OS ${P.osId} não existe nesta base: será criada uma OS nova.`);
   if(alvo&amp;&amp;String(alvo.equipamento)!==String(P.eq)){bloq=true;av.push(`A OS ${alvo.id} é de outro equipamento (${alvo.equipamento}), não de ${P.eq||'—'}: o apontamento não entra nela.`)}
-  else if(alvo&amp;&amp;!OS_ABERTA.includes(alvo.status))av.push(`A OS ${alvo.id} está ${osNome(alvo.status).toLowerCase()}: o apontamento entra mesmo assim, sem reabrir.`);
+  else if(alvo&amp;&amp;!origem&amp;&amp;!OS_ABERTA.includes(alvo.status))av.push(`A OS ${alvo.id} está ${osNome(alvo.status).toLowerCase()}: o apontamento entra mesmo assim, sem reabrir.`);
   const tec=P.tecId&amp;&amp;typeof vacPessoa!=='undefined'?vacPessoa.achar(P.tecId):null;
   /* 3.2.47 · pontos a corrigir (Manutenção 0.9, "concluída com pendência"): cada ponto vira uma OS nova, ligada à de origem; a chave celular:<atendimento>:p<ponto> impede duplicar */
-  const pts=(Array.isArray(P.pontos)?P.pontos:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;String(x.desc||'').trim()).map(pt=>{const r='celular:'+P.id+':p'+pt.id,eq=eqs().find(x=>String(x.codigo)===String(pt.eq||P.eq))||null;
-   if(!eq)av.push(`O equipamento ${pt.eq||'—'} do ponto a corrigir não está no cadastro: esse ponto não vira OS.`);return{pt,ref:r,e:eq,ja:Store.data.os.find(o=>o.origem&amp;&amp;o.origem.ref===r)||null}});
-  return{P,e,ja,tec,av,alvo,bloq,apId,pts}},
- faltaPts(X){return(X.pts||[]).filter(q=>!q.ja&amp;&amp;q.e)},
+  const pts=(P.sit==='concluida'&amp;&amp;P.comPend&amp;&amp;Array.isArray(P.pontos)?P.pontos:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;String(x.desc||'').trim()).map(pt=>{const r=refPonto(P.id,pt.id),eq=eqs().find(x=>String(x.codigo)===String(pt.eq||P.eq))||null,ja=Store.data.os.find(o=>o.origem?.ref===r);
+   const erro=!ja&amp;&amp;!eq?`O equipamento ${pt.eq||P.eq||'—'} do ponto a corrigir não está no cadastro.`:
+    ja&amp;&amp;String(ja.equipamento)!==String(pt.eq||P.eq)?`O ponto já está na OS ${ja.id}, de outro equipamento.`:'';
+   if(erro)av.push(erro);return{pt,ref:r,e:eq,ja,erro}});
+  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem}},
+ faltaPts(X){return X.pts.filter(q=>!q.ja||q.erro||!q.ja.origem?.dados?.osOrigem)},
+ podeGravar(X){return !X.bloq&amp;&amp;!!(X.e||X.alvo||X.ja)&amp;&amp;(!X.ja||this.faltaPts(X).length>0)},
  detalhe(P){const L=[];if(P.sint)L.push('Sintoma: '+P.sint);if(P.causa)L.push('Causa: '+P.causa);if(P.acao)L.push('Ação: '+P.acao);if((P.pecas||[]).length)L.push('Peças: '+P.pecas.join('; '));
-  if(P.sit==='pendente'&amp;&amp;P.motivoPend)L.push('Pendente: '+({peca:'aguardando peça',parada:'aguardando parada',terceiro:'aguardando terceiro',outro:'outro motivo'}[P.motivoPend]||P.motivoPend));if((P.pontos||[]).length)L.push('Pontos a corrigir (viram OS novas): '+P.pontos.map(x=>x.desc).filter(Boolean).join('; '));
+  if(P.sit==='pendente'&amp;&amp;P.motivoPend)L.push('Pendente: '+({peca:'aguardando peça',parada:'aguardando parada',terceiro:'aguardando terceiro',outro:'outro motivo'}[P.motivoPend]||P.motivoPend));if(Array.isArray(P.pontos)&amp;&amp;P.pontos.length)L.push('Pontos a corrigir: '+P.pontos.map(x=>x?.desc).filter(Boolean).join('; '));
   if(P.tipo)L.push('Tipo: '+(CEL_TIPO[P.tipo]||P.tipo));if(P.cond)L.push('Durante o serviço: '+(CEL_COND[P.cond]||P.cond));
   L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${P.dur!=null?' · '+P.dur+' min':''}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
- prevHtml(X){const P=X.P;return`<div class="aviso-dup" ${X.ja||X.av.length?'':'style="display:none"'}>${X.ja?`<b>Já importado:</b> ${esc(X.ja.id)} · ${esc(X.ja.titulo)}`:''}${X.av.map(a=>`<div>${esc(a)}</div>`).join('')}</div>
-  ${X.alvo&amp;&amp;!X.ja&amp;&amp;!X.bloq?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Apontamento na ${esc(X.alvo.id)}</b> · ${esc(X.alvo.titulo||'')} (${esc(osNome(X.alvo.status))}). Não cria OS nova nem muda o status.${(P.fotos||[]).length?` ${P.fotos.length} ${P.fotos.length>1?'fotos':'foto'} ficam no PDF do técnico.`:''}</div>`:''}
+ prevHtml(X){const P=X.P,n=X.pts.filter(q=>!q.ja&amp;&amp;!q.erro).length;return`<div class="aviso-dup" ${X.ja||X.av.length?'':'style="display:none"'}>${X.ja?`<b>Já importado:</b> ${esc(X.ja.id)} · ${esc(X.ja.titulo)}`:''}${X.av.map(a=>`<div>${esc(a)}</div>`).join('')}</div>
+  ${X.alvo&amp;&amp;!X.ja&amp;&amp;!X.bloq?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Apontamento na ${esc(X.alvo.id)}</b> · ${esc(X.alvo.titulo||'')} (${esc(osNome(X.alvo.status))}). ${X.origem&amp;&amp;P.sit==='concluida'?'Conclui a OS do ponto se estiver aberta.':'Mantém a situação da OS.'}${(P.fotos||[]).length?` ${P.fotos.length} ${P.fotos.length>1?'fotos':'foto'} ficam no PDF do técnico.`:''}</div>`:''}
   <div class="fgrid"><div><span class="small muted">Equipamento</span><div><b>${esc(P.eq)}</b> · ${esc(X.e?X.e.nome:P.eqn||'')}</div></div><div><span class="small muted">Técnico</span><div><b>${esc((X.tec&amp;&amp;X.tec.nome)||P.tec||'—')}</b>${P.tecId?' (ID '+esc(P.tecId)+')':''}</div></div>
   <div><span class="small muted">Modo de falha</span><div>${esc(P.mfn||'—')}${P.mf?' ['+esc(P.mf)+']':''}</div></div><div><span class="small muted">Situação</span><div>${P.sit==='concluida'?'Concluído → OS concluída':'Pendente → OS aberta'}${P.parou?' · <b>parou a linha</b>':''}</div></div>${P.tipo?`<div><span class="small muted">Tipo</span><div>${esc(CEL_TIPO[P.tipo]||P.tipo)} → OS ${esc(celTipoOS(P))}</div></div>`:''}${P.cond?`<div><span class="small muted">Durante o serviço</span><div>${esc(CEL_COND[P.cond]||P.cond)}</div></div>`:''}</div>
-  ${(X.pts||[]).length?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Pontos a corrigir → ${X.pts.length} OS nova${X.pts.length>1?'s':''}</b>, ligada${X.pts.length>1?'s':''} à OS de origem${X.pts.map(q=>`<div>${q.ja?'✓ já criada: '+esc(q.ja.id)+' · ':''}${esc((q.e?q.e.nome:q.pt.eq)||'')} · ${esc(CEL_TIPO[q.pt.tipo]||q.pt.tipo||'')} · ${esc(q.pt.desc)}</div>`).join('')}</div>`:''}
+  ${(X.pts||[]).length?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Pontos a corrigir${n?' → '+n+' OS nova'+(n>1?'s':''):''}</b>${X.pts.map(q=>`<div>${q.ja?'✓ já criada: '+esc(q.ja.id)+' · ':''}${esc((q.e?q.e.nome:q.pt.eq)||'')} · ${esc(CEL_TIPO[q.pt.tipo]||q.pt.tipo||'')} · ${esc(q.pt.desc)}</div>`).join('')}</div>`:''}
   <pre class="small" style="white-space:pre-wrap;background:var(--surface-2,#f4f6f8);padding:8px;border-radius:8px;margin-top:8px">${esc(this.detalhe(P))}</pre>`},
- aplicar(P){const id=this.aplicar1(P);this.criarPontos(P,id);return id},
- criarPontos(P,osId){const X=this.plano(P),iso=s=>s?new Date(s).toISOString():null,out=[];
-  for(const q of this.faltaPts(X)){const pt=q.pt,it={id:novoId('OS'),equipamento:String(pt.eq||P.eq),tipo:celTipoOS({tipo:pt.tipo}),titulo:('Ponto a corrigir: '+pt.desc).slice(0,120),
-    descricao:'Ponto a corrigir visto no atendimento'+(osId?' da OS '+osId:'')+' ('+brh(P.ini)+(P.tec?', '+P.tec:'')+').\n'+pt.desc,responsavel:'',responsavelId:null,prioridade:celPrio({tipo:pt.tipo}),programadaPara:null,sapNota:null,status:'aberta',concluidaEm:null,
-    origem:{tipo:'celular',ref:q.ref,resumo:'Ponto a corrigir · App Manutenção · '+brh(P.ini),dados:{osOrigem:osId||null,tipoCelular:pt.tipo||null,pontoDe:String(P.id)}},
-    criadaEm:iso(P.fim)||iso(P.ini)||new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:[]};Store.commit({k:'os',it});out.push(it.id)}
-  return out},
- aplicar1(P){const X=this.plano(P);if(X.ja)return X.ja.id;
-  if(X.alvo){if(X.bloq)throw new Error(X.av.join(' '));const iso=s=>s?new Date(s).toISOString():null,nomeT=(X.tec&amp;&amp;X.tec.nome)||P.tec||'',F=(P.fotos||[]).map(f=>({etq:String(f.etq||''),leg:String(f.leg||'')}));
-   const txt=[(P.sit==='concluida'?'Concluído':'Pendente')+' no celular',P.sint?'Sintoma: '+P.sint:'',P.causa?'Causa: '+P.causa:'',P.acao?'Ação: '+P.acao:'',(P.pecas||[]).length?'Peças: '+P.pecas.join('; '):''].filter(Boolean).join(' · ');
-   Store.commit({k:'apont',ac:X.alvo.id,it:{id:'ap-'+X.apId,em:iso(P.fim)||iso(P.ini)||new Date().toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt,
-    cel:{apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.dur??null,parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos:F}}});return X.alvo.id}
+ aplicar(P){return this.gravar(P).id},
+ gravar(P){
+  const X=this.plano(P);
+  if(X.bloq)throw new Error(X.av.join(' '));
+  const id=X.origem?this.gravarPontoAtendido(X):this.aplicar1(X);
+  const erros=this.criarPontos(P);
+  return{id,erros};
+ },
+ ordemPonto(P,pt,ref,pai){
+  const criadaEm=new Date(P.fim||P.ini||Date.now()).toISOString();
+  return{id:novoId('OS'),equipamento:String(pt.eq),tipo:celTipoOS(pt),titulo:('Ponto a corrigir: '+pt.desc).slice(0,120),
+   descricao:'Ponto a corrigir visto no atendimento ('+brh(P.ini)+(P.tec?', '+P.tec:'')+').\n'+pt.desc,responsavel:'',responsavelId:null,
+   prioridade:celPrio(pt),programadaPara:null,sapNota:null,status:'aberta',concluidaEm:null,
+   origem:{tipo:'celular',ref,resumo:'Ponto a corrigir · App Manutenção · '+brh(P.ini),dados:{osOrigem:null,tipoCelular:pt.tipo||null,pontoDe:String(pai)}},
+   criadaEm,criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:[]};
+ },
+ criarPontos(P){
+  const erros=[];
+  for(const q of this.faltaPts(this.plano(P))){
+   if(q.erro){erros.push(q.erro);continue}
+   try{
+    const it=q.ja||this.ordemPonto(P,{...q.pt,eq:q.pt.eq||P.eq},q.ref,P.id);
+    Store.commit({k:'pontoCel',it,pai:P.id});
+   }catch(e){erros.push(String(e.message||e))}
+  }
+  return erros;
+ },
+ apontamento(X){
+  const P=X.P,nomeT=(X.tec?.nome)||P.tec||'',fotos=(P.fotos||[]).map(f=>({etq:String(f.etq||''),leg:String(f.leg||'')}));
+  const txt=[(P.sit==='concluida'?'Concluído':'Pendente')+' no celular',P.sint?'Sintoma: '+P.sint:'',P.causa?'Causa: '+P.causa:'',P.acao?'Ação: '+P.acao:'',(P.pecas||[]).length?'Peças: '+P.pecas.join('; '):''].filter(Boolean).join(' · ');
+  return{id:'ap-'+X.apId,em:new Date(P.fim||P.ini||Date.now()).toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt,
+   cel:{apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.dur??null,parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos}};
+ },
+ gravarPontoAtendido(X){
+  if(X.ja)return X.ja.id;
+  if(!X.alvo&amp;&amp;!X.e)throw new Error(X.av.join(' '));
+  const P=X.P,pai=X.origem.atendimento;
+  const it=X.alvo||this.ordemPonto(P,{eq:P.eq,tipo:P.tipo,desc:P.sint||P.acao||'atendimento do celular'},X.ref,pai);
+  Store.commit({k:'pontoCel',it,pai,ap:this.apontamento(X)});
+  return it.id;
+ },
+ aplicar1(X){const P=X.P;if(X.ja)return X.ja.id;
+  if(X.alvo){Store.commit({k:'apont',ac:X.alvo.id,it:this.apontamento(X)});return X.alvo.id}
   if(!X.e)throw new Error(X.av.join(' '));const iso=s=>s?new Date(s).toISOString():null,nomeT=(X.tec&amp;&amp;X.tec.nome)||P.tec||'';
   const conc=P.sit==='concluida',it={id:novoId('OS'),equipamento:String(P.eq),tipo:celTipoOS(P),titulo:((P.mfn?P.mfn+': ':'')+(P.sint||P.acao||'atendimento do celular')).slice(0,120),descricao:this.detalhe(P),
    responsavel:nomeT,responsavelId:X.tec?String(X.tec.codigo):(P.tecId||null),prioridade:celPrio(P),programadaPara:null,sapNota:null,status:conc?'concluída':'aberta',concluidaEm:conc?(iso(P.fim)||new Date().toISOString()):null,
@@ -37160,23 +37218,34 @@ const EqImp={
  caixa(){if(document.getElementById('cxCorpo'))return;const C=vacCelCaixa,linha=i=>{const r=C.resumo(i);let X=null,e='';try{X=EqImp.plano(i.p)}catch(x){e=x.message||String(x)}
    const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.ja?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span> ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
-    <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||!X.e||i.st==='gravado'?' disabled':''}>Criar OS</button></td></tr>`};
+    <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
   const corpo=()=>{const L=C.lista('mm');return`<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
    ${L.length?`<div class="tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${L.map(linha).join('')}</table></div>`:'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}<div id="cxPrev"></div>`};
-  const grava=i=>{const X=EqImp.plano(i.p);if(X.ja){if(EqImp.faltaPts(X).length)EqImp.criarPontos(i.p,X.ja.id);C.gravado(i.k,1,null,X.ja.id);return X.ja.id}const id=EqImp.aplicar(i.p);C.gravado(i.k,1,null,id);return id};
-  const pend=()=>C.lista('mm').filter(i=>{if(i.st==='gravado')return false;try{return!!EqImp.plano(i.p).e}catch(e){return false}});
+  const grava=i=>{const r=EqImp.gravar(i.p);C.gravado(i.k,1,r.erros,r.id);return r};
+  const pend=()=>C.lista('mm').filter(i=>{
+   try{const X=EqImp.plano(i.p);return !!(X.e||X.alvo||X.ja)&amp;&amp;!X.bloq&amp;&amp;(i.st!=='gravado'||EqImp.faltaPts(X).length>0)}catch(e){return false}
+  });
   janela({titulo:'Atendimentos do celular (caixa de entrada)',ok:'Criar OS de todos os pendentes',corpo:`<div id="cxCorpo">${corpo()}</div>`,
-   acao:bg=>{const L=pend();if(!L.length){toast('Nada pendente para gravar',1);return false}let ok=0,pr=0,ult=null;for(const i of L){try{ult=grava(i);ok++}catch(e){C.gravado(i.k,0,[e.message||String(e)]);pr++}}
+   acao:bg=>{const L=pend();if(!L.length){toast('Nada pendente para gravar',1);return false}let ok=0,pr=0,ult=null;for(const i of L){try{const r=grava(i);ult=r.id;if(r.erros.length)pr++;else ok++}catch(e){C.gravado(i.k,0,[e.message||String(e)]);pr++}}
     if(ult)App.osSel=ult;render();toast(`${ok} OS criada(s) ou já existente(s)${pr?`, ${pr} com problema`:''}`)},
    aoAbrir:bg=>{const liga=()=>{const L=C.lista('mm'),n=pend().length,okb=bg.querySelector('[data-ok]');okb.textContent=`Criar OS de todos os pendentes (${n})`;okb.disabled=!n;
      bg.querySelectorAll('[data-cxv]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxv);try{$('#cxPrev',bg).innerHTML='<h4>Prévia</h4>'+EqImp.prevHtml(EqImp.plano(i.p))}catch(e){$('#cxPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}});
-     bg.querySelectorAll('[data-cxg]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxg);try{const id=grava(i);App.osSel=id;toast('OS: '+id)}catch(e){C.gravado(i.k,0,[e.message||String(e)]);toast(e.message||String(e),1)}$('#cxCorpo',bg).innerHTML=corpo();liga();render()})};liga()}})},
+     bg.querySelectorAll('[data-cxg]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxg);try{const r=grava(i);App.osSel=r.id;toast(r.erros.length?r.erros.join(' '):'OS: '+r.id,r.erros.length?1:0)}catch(e){C.gravado(i.k,0,[e.message||String(e)]);toast(e.message||String(e),1)}$('#cxCorpo',bg).innerHTML=corpo();liga();render()})};liga()}})},
  abrir(){let parar=()=>{},X=null;janela({titulo:'Importar atendimento do celular',ok:'Criar OS',corpo:`<div class="row" style="gap:6px;margin-bottom:8px"><button class="b sm pri" data-mi="cam" aria-pressed="true">Webcam (QR)</button><button class="b sm" data-mi="arq" aria-pressed="false">Arquivo do celular</button></div>
    <div id="miCam"><p class="small muted">No celular: atendimento › <b>Enviar para a plataforma</b>. Aponte a tela para a webcam.</p><video id="miV" playsinline muted style="width:100%;max-height:300px;background:#000;border-radius:8px"></video><p id="miSt" class="small muted">Ligando a câmera…</p></div>
    <div id="miArq" hidden><label>Arquivo do atendimento (.mm.json)<input type="file" id="miF" accept=".json,application/json"></label></div><div id="miPrev"></div>`,
-  acao:bg=>{if(!X){toast('Leia o QR ou abra o arquivo primeiro',1);return false}if(X.ja){if(EqImp.faltaPts(X).length){EqImp.criarPontos(X.P,X.ja.id);parar();App.osSel=X.ja.id;toast('Pontos a corrigir criados, ligados à '+X.ja.id);return}toast('Este atendimento já virou a '+X.ja.id,1);return false}if(X.bloq){toast(X.av.join(' '),1);return false}try{const alvo=!!X.alvo,id=EqImp.aplicar(X.P);parar();App.osSel=id;toast(alvo?'Apontamento gravado na '+id:'OS criada: '+id)}catch(e){toast(e.message||String(e),1);return false}},
+  acao:bg=>{
+   if(!X){toast('Leia o QR ou abra o arquivo primeiro',1);return false}
+   try{
+    const r=EqImp.gravar(X.P);App.osSel=r.id;
+    if(r.erros.length){
+     X=EqImp.plano(X.P);$('#miPrev',bg).innerHTML=EqImp.prevHtml(X);toast(r.erros.join(' '),1);return false;
+    }
+    parar();toast(X.alvo?'Apontamento gravado na '+r.id:'OS: '+r.id);
+   }catch(e){toast(e.message||String(e),1);return false}
+  },
   aoAbrir:bg=>{const st=t=>{const s=$('#miSt',bg);if(s)s.textContent=t};const ok=bg.querySelector('[data-ok]');ok.disabled=true;
-   const mostrar=P=>{try{X=EqImp.plano(P);$('#miPrev',bg).innerHTML=EqImp.prevHtml(X);ok.disabled=(!!X.ja&amp;&amp;!EqImp.faltaPts(X).length)||!X.e||!!X.bloq}catch(e){X=null;$('#miPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}};
+   const mostrar=P=>{try{X=EqImp.plano(P);$('#miPrev',bg).innerHTML=EqImp.prevHtml(X);ok.disabled=!EqImp.podeGravar(X)}catch(e){X=null;$('#miPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}};
    let ligada=false;const cam=()=>{ligada=true;parar=vacQR.camera($('#miV',bg),{status:st,pacote:P=>{ligada=false;mostrar(P)}})};
    bg.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{bg.querySelectorAll('[data-mi]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',String(on));x.classList.toggle('pri',on)});const c=b.dataset.mi==='cam';$('#miCam',bg).hidden=!c;$('#miArq',bg).hidden=c;if(c){if(!ligada)cam()}else{parar();ligada=false}});
    $('#miF',bg).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{mostrar(JSON.parse(await f.text()))}catch(x){$('#miPrev',bg).innerHTML=`<div class="aviso-dup">Arquivo inválido: ${esc(x.message||x)}</div>`}};
@@ -53724,11 +53793,19 @@ function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>c
 function apagarTurno(T,depois){const t=turnoDe(T.turno)||{n:T.turno},env=enviadoDe(T),r=T.fechado?resumo(T):null;
  const msg='Apagar este turno do celular?\n'+br(T.data)+' · '+t.n+' · '+T.cat+(r?' · '+nf(r.re)+' / '+nf(r.pl)+' '+CFG.unidade:' · aberto')+(env?'\n\n⚠ Já foi enviado à plataforma em '+br(String(env).slice(0,10))+'. Apagar aqui NÃO apaga os apontamentos de lá: o aviso vai no próximo envio por QR, para conferir o turno manualmente na plataforma.':'');
  if(!confirm(msg))return;if(UNDOT){clearTimeout(UNDOT.t);UNDOT=null}
- const i=TURNOS.findIndex(x=>x.id===T.id);if(i<0)return;const it=TURNOS.splice(i,1)[0];if(!salvarT()){TURNOS.splice(i,0,it);return}
- if(env){ALT=ALT.filter(x=>!(x.id===it.id&amp;&amp;x.tipo==='apagado'));ALT.push({id:it.id,tipo:'apagado',d:it.data,t:it.turno,c:it.cat,op:it.operador||'',opId:it.operadorId||'',enviadoEm:env,em:new Date().toISOString()});salvarALT()}
+ const i=TURNOS.findIndex(x=>x.id===T.id);if(i<0)return;
+ const anterior=ALT;
+ /* O Linha só transmite o aviso quando o turno já não existe no armazenamento. */
+ if(env){
+  ALT=ALT.filter(x=>!(x.id===T.id&amp;&amp;x.tipo==='apagado'));
+  ALT.push({id:T.id,tipo:'apagado',d:T.data,t:T.turno,c:T.cat,op:T.operador||'',opId:T.operadorId||'',enviadoEm:env,em:new Date().toISOString()});
+  if(!salvarALT()){ALT=anterior;return}
+ }
+ const it=TURNOS.splice(i,1)[0];
+ if(!salvarT()){TURNOS.splice(i,0,it);if(env){ALT=anterior;salvarALT()}return}
  if(turnoSel===it.id)turnoSel=null;
  const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
- toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;TURNOS.splice(Math.min(u.i,TURNOS.length),0,u.it);salvarT();if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
+ toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;const i=Math.min(u.i,TURNOS.length);TURNOS.splice(i,0,u.it);if(!salvarT()){TURNOS.splice(i,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
  if(depois)depois()}
 function reabrirTurno(T){const env=enviadoDe(T);if(env&amp;&amp;!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
  const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT()){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
@@ -56649,15 +56726,70 @@ const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ
 let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&amp;&amp;(!l||(l.rev||0)<(CFG_EMB.rev||0))){LS.set('cfg',CFG_EMB);return JSON.parse(JSON.stringify(CFG_EMB))}return l||JSON.parse(JSON.stringify(CFG0))})();
 /* 0.6 · lista das OS abertas que Equipamentos mandou pelo Linha (pacote linha-os, guardado em linha.os): CFG.os e CFG.osEm; sem ela o técnico digita o número */
 try{const lo=JSON.parse(localStorage.getItem('linha.os')||'null');if(lo&amp;&amp;Array.isArray(lo.os)){CFG.os=lo.os;CFG.osEm=lo.geradoEm||''}}catch(e){}
-let AT=LS.get('atend',[]);const salvar=()=>LS.set('atend',AT);
+/* MANUTENCAO_CONTRATO */
+function contratoManutencao(){
+ const limpo=v=>String(v??'').trim();
+ const condicao=a=>a.cond||(a.parou?'linha':'');
+ const duracao=a=>a.ini&amp;&amp;a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
+ const origensAtivas=a=>a.sit==='concluida'&amp;&amp;!!a.comPend;
+ const pontos=a=>origensAtivas(a)?(a.pontos||[]).filter(x=>x.id&amp;&amp;limpo(x.desc)):[];
+ const pecas=a=>a.troca?(a.pecasT||[]).filter(p=>limpo(p.cod)||limpo(p.desc)).map(p=>({cod:limpo(p.cod),desc:limpo(p.desc),qtd:Math.max(1,parseInt(p.qtd,10)||1)})):[];
+ function origem(a,lista){
+  if(a.pontoOrigem)return a.pontoOrigem;
+  for(const pai of lista){const pt=(pai.pontos||[]).find(x=>x.atId===a.id);if(pt)return{atendimento:pai.id,ponto:pt.id}}
+  return null;
+ }
+ function faltas(a){
+  const f=[];
+  if(!a.eq)f.push('equipamento');
+  if(!limpo(a.tec))f.push('técnico');
+  if(!a.tipo)f.push('tipo do atendimento');
+  if(!condicao(a))f.push('durante o serviço');
+  if(!a.mf||(a.mf==='_'&amp;&amp;!limpo(a.mfTxt)))f.push('modo de falha');
+  if(!a.ini||!Number.isFinite(Date.parse(a.ini)))f.push('início válido');
+  if(a.fim&amp;&amp;(!Number.isFinite(Date.parse(a.fim))||a.fim<a.ini))f.push('fim depois do início');
+  if(a.sit==='pendente'&amp;&amp;!['peca','parada','terceiro','outro'].includes(a.motivoPend))f.push('motivo da pendência');
+  if(a.sit==='concluida'&amp;&amp;!limpo(a.acao))f.push('ação feita');
+  if(origensAtivas(a)&amp;&amp;!pontos(a).length)f.push('ponto a corrigir');
+  if(a.troca&amp;&amp;!pecas(a).length)f.push('peça trocada');
+  return f;
+ }
+ function pacote(a,c,lista){
+  const m=(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista);
+  return{a:'manutencao',v:1,id:a.id,apId:a.id,eq:a.eq,eqn:m?.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
+   parou:condicao(a)==='linha',tipo:a.tipo||'',cond:condicao(a),ini:a.ini,fim:a.fim||'',dur:duracao(a),
+   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
+   pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
+   comPend:origensAtivas(a),motivoPend:a.sit==='pendente'?a.motivoPend||'':'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',
+   obs:a.obs,osId:a.osId||'',fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||''})),
+   ...(o?{pontoOrigem:o}:{}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
+ }
+ return{condicao,duracao,origem,pontos,faltas,pacote};
+}
+/* MANUTENCAO_CONTRATO */
+const MM=contratoManutencao();
+let AT=LS.get('atend',[]);
+const conteudoAt=({atualizadoEm,enviado,recebido,...dados})=>JSON.stringify(dados);
+let gravados=new Map(AT.map(a=>[a.id,conteudoAt(a)]));
+function salvar(){
+ const atuais=new Map(AT.map(a=>[a.id,conteudoAt(a)]));
+ for(const a of AT){
+  if(atuais.get(a.id)===gravados.get(a.id))continue;
+  if(gravados.has(a.id))a.enviado=false;
+  a.atualizadoEm=new Date(Math.max(Date.now(),(Date.parse(a.atualizadoEm)||0)+1)).toISOString();
+ }
+ if(!LS.set('atend',AT))return false;
+ gravados=atuais;
+ return true;
+}
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
 function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',comPend:false,motivoPend:'',pontos:[],troca:false,pecasT:[],obs:'',fotos:[],osId:'',tipo:'',cond:'',criadoEm:new Date().toISOString(),enviado:false}}
 /* 0.8 · tipo e condição (pedido do responsável, 08/12/2026): Emergência (não planejada), Corretiva, Preventiva e Melhoria (planejadas); durante o serviço a
    linha parada, só o equipamento parado ou tudo rodando. `parou` continua existindo e vale cond==='linha' (atendimento antigo: parou=true vira linha parada).
    Atendimento antigo sem tipo fica "Sem tipo": ausência não vira corretiva. */
 const TIPOS=[['emergencia','Emergência','🔴','não planejada'],['corretiva','Corretiva','🟠','planejada'],['preventiva','Preventiva','🔵','planejada'],['melhoria','Melhoria','🟢','planejada']],TIPOS_ALL=[...TIPOS,['sem','Sem tipo','⚪','']];
-const CONDS=[['linha','Linha parada','🛑'],['equip','Equip. parado','⏸'],['roda','Tudo rodando','▶']],condDe=a=>a.cond||(a.parou?'linha':'');
-const durMin=a=>a.ini&amp;&amp;a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
+const CONDS=[['linha','Linha parada','🛑'],['equip','Equip. parado','⏸'],['roda','Tudo rodando','▶']],condDe=MM.condicao;
+const durMin=MM.duracao;
 /* 0.5 · fotos da atividade (07/12/2026): o técnico anexa fotos ao atendimento (câmera ou galeria), sem sinal. O texto fica no localStorage;
    as imagens, já reduzidas (1280 px, JPEG 70%, sem EXIF/GPS), ficam no IndexedDB deste celular, para não encher o localStorage. A foto
    guarda só o id, a etiqueta (Antes, Peça, Depois, Outro), a legenda e o tamanho; `auto` marca a etiqueta que o app escolheu sozinho. */
@@ -56837,7 +56969,7 @@ function waFalha(r,n,fmt,multi,pt){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),
  const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
  if(tp)L.push('*Tipo:* '+tp);
  for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
- const pts=(a.pontos||[]).map(x=>wa1(x.desc)).filter(Boolean);if(pts.length)L.push('*A corrigir:* '+pts.join('; '));L.push(a.sit==='concluida'?'✅ Concluído'+(a.comPend?' · 🆕 com pendência':''):'⏳ Pendente'+(a.motivoPend?' · '+motivoNome(a.motivoPend).toLowerCase():''));return L.join('\n')}
+ const pts=MM.pontos(a).map(x=>wa1(x.desc)).filter(Boolean);if(pts.length)L.push('*A corrigir:* '+pts.join('; '));L.push(a.sit==='concluida'?'✅ Concluído'+(a.comPend?' · 🆕 com pendência':''):'⏳ Pendente'+(a.motivoPend?' · '+motivoNome(a.motivoPend).toLowerCase():''));return L.join('\n')}
 /* o = {fmt:'resumo'|'completo', org:'auto'|'tipo'|'hora', so:'' (tudo) | chave do tipo (uma mensagem só desse tipo)} */
 function txtResumo(L0,o){o=o||{};const fmt=o.fmt||'resumo',L=L0.filter(a=>!o.so||kT(a)===o.so);if(!L.length)return{txt:'',cortado:false};
  const D=resumoDados(L),multi=D.dias.length>1,n=D.L.length,pt=!o.so&amp;&amp;(o.org==='tipo'||((o.org||'auto')==='auto'&amp;&amp;D.grupos.length>1)),ti=o.so?tInfo(o.so):null;
@@ -56864,9 +56996,28 @@ const linhaPeca=p=>[String(p.cod||'').trim(),String(p.desc||'').trim(),(+p.qtd||
 function sincPecas(a){a.pecas=a.troca?(a.pecasT||[]).map(linhaPeca).filter(Boolean).join('\n'):''}
 function migraPecas(a){if(!Array.isArray(a.pecasT)){a.pecasT=[];if(String(a.pecas||'').trim()){a.troca=true;a.pecasT=String(a.pecas).split('\n').map(x=>x.trim()).filter(Boolean).map(x=>({cod:'',desc:x,qtd:1}))}}if(!Array.isArray(a.pontos))a.pontos=[]}
 const diasDesde=iso=>{const d=String(iso||'').slice(0,10),h=agoraLocal().slice(0,10);if(!d)return 0;return Math.max(0,Math.round((Date.UTC(+h.slice(0,4),+h.slice(5,7)-1,+h.slice(8,10))-Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)))/86400000))};
-function pendencias(){const L=[];for(const a of AT){if(a.sit==='pendente')L.push({k:'at',a,dias:diasDesde(a.ini||a.criadoEm)});for(const pt of a.pontos||[])if(!pt.feito)L.push({k:'pt',a,pt,dias:diasDesde(a.criadoEm)})}return L.sort((x,y)=>y.dias-x.dias)}
-function abrirPonto(a,pt){const b=novo();b.eq=pt.eq||a.eq;b.tipo=pt.tipo||'corretiva';b.sint=pt.desc||'';b.cond='';pt.feito=true;pt.atId=b.id;AT.push(b);salvar();ir('at/'+b.id)}
-const faltaEnvio=a=>{const f=[];if(!a.eq)f.push('equipamento');if(!a.tec)f.push('técnico');if(!a.tipo)f.push('tipo do atendimento');if(!condDe(a))f.push('durante o serviço');if(!(a.mf&amp;&amp;(a.mf!=='_'||a.mfTxt.trim())))f.push('modo de falha');if(!a.acao.trim()&amp;&amp;a.sit==='concluida')f.push('ação feita');if(a.sit==='concluida'&amp;&amp;a.comPend&amp;&amp;!(a.pontos||[]).length)f.push('ponto a corrigir');if(a.troca&amp;&amp;!(a.pecasT||[]).some(p=>String(p.cod||'').trim()||String(p.desc||'').trim()))f.push('peça trocada');if(a.fim&amp;&amp;a.fim<a.ini)f.push('fim depois do início');return f};
+const atendimentoPonto=(a,pt)=>AT.find(b=>b.pontoOrigem?b.pontoOrigem.atendimento===a.id&amp;&amp;b.pontoOrigem.ponto===pt.id:b.id===pt.atId);
+const faltaEnvio=MM.faltas;
+const pontoAtendido=b=>b?.sit==='concluida'&amp;&amp;!faltaEnvio(b).length;
+function pendencias(){
+ const L=[],retomados=new Set();
+ for(const a of AT)for(const pt of MM.pontos(a)){
+  const b=atendimentoPonto(a,pt);
+  if(b)retomados.add(b.id);
+  if(!pontoAtendido(b))L.push({k:'pt',a,pt,b,dias:diasDesde(a.criadoEm)});
+ }
+ for(const a of AT)if(a.sit==='pendente'&amp;&amp;!retomados.has(a.id))L.push({k:'at',a,dias:diasDesde(a.ini||a.criadoEm)});
+ return L.sort((x,y)=>y.dias-x.dias);
+}
+function abrirPonto(a,pt){
+ const anterior=atendimentoPonto(a,pt);
+ if(anterior){ir('at/'+anterior.id);return}
+ const b=novo();
+ Object.assign(b,{eq:pt.eq||a.eq,tipo:pt.tipo||'corretiva',sint:pt.desc||'',sit:'pendente',pontoOrigem:{atendimento:a.id,ponto:pt.id}});
+ AT.push(b);
+ if(!salvar()){AT.pop();return}
+ ir('at/'+b.id);
+}
 function abrirEnviar(ids,volta){RES={ids,fmt:'resumo',org:'auto',so:'',sent:new Set(),txt:'',edit:false,cortado:false,volta:volta||'inicio'};refazRes();ir('res')}
 function refazRes(){const r=txtResumo(resLista(),RES);RES.txt=r.txt;RES.cortado=r.cortado;RES.edit=false}
 function vRes(){const L=resLista(),volta=`<a class="ib" href="#${esc(RES.volta)}" aria-label="Voltar" style="text-decoration:none">‹</a>`;
@@ -56916,9 +57067,10 @@ const BC_FORMATOS=['qr_code','code_128','code_39','code_93','ean_13','ean_8','up
 async function lerCodigo(fim){const m=document.createElement('div');m.className='modal leitor';m.id='leitor';
  m.innerHTML=`<div class="lcv"><video id="lV" playsinline muted></video><div class="vf"><i></i></div><button class="lx" id="lX" aria-label="Fechar">✕</button><p id="lSt">Ligando a câmera…</p></div><div class="bar" style="background:#0b1014"><button class="btn blk" id="lDig">Digitar o código</button></div>`;
  document.body.appendChild(m);let stream=null,raf=0,vivo=true;
- const parar=()=>{vivo=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;m.remove()},st=t=>{const e=$('#lSt',m);if(e)e.textContent=t};
- $('#lX',m).onclick=parar;$('#lDig',m).onclick=parar;
+ const parar=()=>{vivo=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;removeEventListener('hashchange',parar);m.remove()},st=t=>{const e=$('#lSt',m);if(e)e.textContent=t};
+ $('#lX',m).onclick=parar;$('#lDig',m).onclick=parar;addEventListener('hashchange',parar);
  try{let det=null;if(window.BarcodeDetector){try{const sup=await window.BarcodeDetector.getSupportedFormats(),f=BC_FORMATOS.filter(x=>sup.includes(x));det=new window.BarcodeDetector(f.length?{formats:f}:undefined)}catch(e){det=null}}
+  if(!vivo)return;
   const jq=!det&amp;&amp;window.VAC_LINHA_JSQR?window.VAC_LINHA_JSQR():null;
   if(!det&amp;&amp;!jq)throw Object.assign(new Error('semleitor'),{name:'SemLeitor'});
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('semcamera'),{name:'SemMediaDevices'});
@@ -56929,29 +57081,42 @@ async function lerCodigo(fim){const m=document.createElement('div');m.className=
   const loop=async t=>{if(!vivo)return;if(v.videoWidth&amp;&amp;t-ult>150){ult=t;let cod='';
     try{if(det){const r=await det.detect(v);if(r&amp;&amp;r[0])cod=String(r[0].rawValue||'')}
      else{const W=v.videoWidth,H=v.videoHeight,q0=Math.min(W,H);if(cv.width!==q0){cv.width=q0;cv.height=q0}g.drawImage(v,(W-q0)/2,(H-q0)/2,q0,q0,0,0,q0,q0);const q=jq(g.getImageData(0,0,q0,q0).data,q0,q0,{inversionAttempts:'dontInvert'});if(q)cod=String(q.data||'')}}catch(e){}
+    if(!vivo)return;
     cod=cod.trim();if(cod){try{navigator.vibrate&amp;&amp;navigator.vibrate(60)}catch(e){}parar();fim(cod);return}}
    raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
  catch(x){if(!vivo)return;const n=x&amp;&amp;x.name;parar();toast(n==='SemLeitor'||n==='SemMediaDevices'?'Este aparelho não lê código pela câmera. Digite o código.':n==='NotAllowedError'||n==='SecurityError'?'Câmera bloqueada. Libere nas configurações do site ou digite o código.':n==='NotFoundError'||n==='OverconstrainedError'?'Sem câmera disponível. Digite o código.':n==='NotReadableError'?'A câmera está em uso por outro app. Digite o código.':'Não consegui usar a câmera. Digite o código.')}}
 /* 0.9 · novo ponto a corrigir (concluída com pendência) */
-function folhaPonto(a,i,fim){const ex=i!=null?(a.pontos||[])[i]:null,P={eq:ex?ex.eq:a.eq,tipo:ex?ex.tipo:'corretiva',desc:ex?ex.desc:'',outro:!!(ex&amp;&amp;ex.eq&amp;&amp;ex.eq!==a.eq)},m0=maq(a.eq),d=document.createElement('div');d.className='modal';d.id='folhaPonto';
- const pinta=()=>{d.innerHTML=`<div class="sheet"><div class="grab"></div><h3>🆕 Novo ponto a corrigir</h3><div class="small muted">Vira uma nova ordem na plataforma${a.osId?', ligada à OS '+esc(a.osId):', ligada a este atendimento'}.</div>
-  <div class="fl" style="margin-top:10px">Equipamento<div class="chips" style="margin-top:6px"><button type="button" class="chip${!P.outro?' on':''}" data-pe="mesmo">${esc(m0?m0.n:a.eq||'Este equipamento')}</button><button type="button" class="chip${P.outro?' on':''}" data-pe="outro">Outro…</button></div>${P.outro?`<select class="in" id="pEq" style="margin-top:8px"><option value="">— escolha —</option>${(CFG.maqs||[]).map(x=>`<option value="${esc(x.c)}"${x.c===P.eq?' selected':''}>${esc(x.c+' · '+x.n)}</option>`).join('')}</select>`:''}</div>
+function folhaPonto(a,i,fim){const ex=i!=null?(a.pontos||[])[i]:null,P={eq:ex?ex.eq:a.eq,tipo:ex?ex.tipo:'corretiva',desc:ex?ex.desc:'',outro:!!(ex&amp;&amp;ex.eq&amp;&amp;ex.eq!==a.eq)},m0=maq(a.eq),iniciado=!!(ex&amp;&amp;atendimentoPonto(a,ex)),d=document.createElement('div');d.className='modal';d.id='folhaPonto';
+ const foco=document.activeElement,acionador=foco?.id?'#'+foco.id:i!=null?'[data-ptedit="'+i+'"]':'[data-s3="cpend"]';
+ d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','pTitulo');
+ const pinta=()=>{d.innerHTML=`<div class="sheet"><div class="grab"></div><h3 id="pTitulo">${ex?'Editar ponto a corrigir':'Novo ponto a corrigir'}</h3><div class="small muted">Vira uma nova ordem na plataforma${a.osId?', ligada à OS '+esc(a.osId):', ligada a este atendimento'}.</div>
+  <div class="fl" style="margin-top:10px">Equipamento<div class="chips" style="margin-top:6px"><button type="button" class="chip${!P.outro?' on':''}" data-pe="mesmo"${iniciado?' disabled':''}>${esc(m0?m0.n:a.eq||'Este equipamento')}</button><button type="button" class="chip${P.outro?' on':''}" data-pe="outro"${iniciado?' disabled':''}>Outro…</button></div>${P.outro?`<select class="in" id="pEq" aria-label="Equipamento do ponto"${iniciado?' disabled':''} style="margin-top:8px"><option value="">— escolha —</option>${(CFG.maqs||[]).map(x=>`<option value="${esc(x.c)}"${x.c===P.eq?' selected':''}>${esc(x.c+' · '+x.n)}</option>`).join('')}</select>`:''}</div>
   <div class="fl" style="margin-top:10px">Tipo<div class="chips" style="margin-top:6px">${PONTO_TIPOS.map(t=>`<button type="button" class="chip${P.tipo===t[0]?' on':''}" data-pt="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div></div>
   <label class="f" style="margin-top:10px"><span class="lh">O que precisa ser feito${SRV?'<button type="button" class="mic" id="pMic" aria-label="Ditar por voz">🎤</button>':''}</span><textarea class="in" id="pDesc" rows="3" placeholder="Ex.: folga na guia lateral, ajustar na próxima parada">${esc(P.desc)}&lt;/textarea></label>
   <input type="file" id="pFoto" accept="image/*" capture="environment" hidden>
   <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn" id="pFt" style="flex:1">📷 Foto</button><button type="button" class="btn pri" id="pOk" style="flex:2">${ex?'Salvar ponto':'Concluir e criar ponto'}</button></div>
   <button type="button" class="btn blk" id="pVolta" style="margin-top:8px;color:var(--mut)">Voltar</button></div>`;lig()};
- const fecha=()=>{pararMic();d.remove()},lig=()=>{
-  d.onclick=e=>{if(e.target===d){fecha();fim(false)}};$('#pVolta',d).onclick=()=>{fecha();fim(false)};
-  $$('[data-pe]',d).forEach(b=>b.onclick=()=>{P.desc=$('#pDesc',d).value;P.outro=b.dataset.pe==='outro';if(!P.outro)P.eq=a.eq;else if(P.eq===a.eq)P.eq='';pinta()});
+ const fecha=ok=>{pararMic();d.remove();fim(ok);(foco?.isConnected?foco:$(acionador))?.focus()},lig=()=>{
+  d.onclick=e=>{if(e.target===d)fecha(false)};$('#pVolta',d).onclick=()=>fecha(false);
+  d.onkeydown=e=>{
+   if(e.key==='Escape'){e.preventDefault();fecha(false);return}
+   if(e.key!=='Tab')return;
+   const campos=$$('button:not(:disabled),select:not(:disabled),textarea',d),primeiro=campos[0],ultimo=campos.at(-1);
+   if(e.shiftKey&amp;&amp;document.activeElement===primeiro){e.preventDefault();ultimo.focus()}
+   if(!e.shiftKey&amp;&amp;document.activeElement===ultimo){e.preventDefault();primeiro.focus()}
+  };
+  $$('[data-pe]',d).forEach(b=>b.onclick=()=>{P.desc=$('#pDesc',d).value;P.outro=b.dataset.pe==='outro';if(!P.outro)P.eq=a.eq;else if(P.eq===a.eq)P.eq='';const k=b.dataset.pe;pinta();$('[data-pe="'+k+'"]',d).focus()});
   const se=$('#pEq',d);if(se)se.onchange=()=>{P.eq=se.value};
-  $$('[data-pt]',d).forEach(b=>b.onclick=()=>{P.desc=$('#pDesc',d).value;P.tipo=b.dataset.pt;pinta()});
+  $$('[data-pt]',d).forEach(b=>b.onclick=()=>{P.desc=$('#pDesc',d).value;P.tipo=b.dataset.pt;pinta();$('[data-pt="'+P.tipo+'"]',d).focus()});
   const mb=$('#pMic',d);if(mb)mb.onclick=()=>ditarEl($('#pDesc',d),mb);
   const ft=$('#pFoto',d);$('#pFt',d).onclick=()=>ft.click();ft.onchange=async()=>{const L=[...ft.files];ft.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){const f=a.fotos[a.fotos.length-1];if(f){f.etq='Outro';f.leg=('Ponto a corrigir: '+$('#pDesc',d).value.trim()).slice(0,80)}salvar();toast('Foto anexada ao atendimento')}};
   $('#pOk',d).onclick=()=>{const desc=$('#pDesc',d).value.trim();if(!desc){toast('Escreva o que precisa ser feito');$('#pDesc',d).focus();return}
    if(!P.eq){toast('Escolha o equipamento do ponto');return}
-   const o={id:ex?ex.id:uid(),eq:P.eq,tipo:P.tipo,desc,feito:ex?!!ex.feito:false};if(ex)Object.assign(ex,o);else a.pontos.push(o);if(a.enviado)a.enviado=false;salvar();fecha();fim(true)}};
- document.body.appendChild(d);pinta()}
+   const o={...ex,id:ex?ex.id:uid(),eq:P.eq,tipo:P.tipo,desc};
+   if(ex)a.pontos[i]=o;else a.pontos.push(o);
+   if(!salvar()){if(ex)a.pontos[i]=ex;else a.pontos.pop();return}
+   fecha(true)}};
+ document.body.appendChild(d);pinta();$('#pDesc',d).focus()}
 /* ---------- 0.8 · apagar com Desfazer, ⋮ e segurar o dedo (pedido do responsável, 08/12/2026) ----------
    Segurar o dedo (0,55 s) numa linha, ou tocar no ⋮, abre a folha de ações; arrastar para o lado não faz nada (briga com a rolagem e com o
    gesto de voltar). Apagar pede confirmação e dá 8 s para Desfazer; as fotos só saem do aparelho depois desse prazo. Já enviado: avisa que a OS
@@ -56959,8 +57124,8 @@ function folhaPonto(a,i,fim){const ex=i!=null?(a.pontos||[])[i]:null,P={eq:ex?ex
 let UNDO=null;
 function apagarAt(a,depois){const m=maq(a.eq),msg='Apagar este atendimento do celular?\n'+(m?m.n:a.eq||'sem equipamento')+' · '+brh(a.ini)+(a.enviado?'\n\n⚠ Já foi enviado à plataforma. Apagar aqui NÃO apaga a OS lá.':'');
  if(!confirm(msg))return;if(UNDO){clearTimeout(UNDO.t);UNDO=null;limparFotosOrfas()}
- const i=AT.findIndex(x=>x.id===a.id);if(i<0)return;const it=AT.splice(i,1)[0];SEL.delete(a.id);salvar();const u={it,i,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;
- toast('Atendimento apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;AT.splice(Math.min(u.i,AT.length),0,u.it);salvar();toast('Atendimento de volta');if(!location.hash.startsWith('#at/'))render()}});
+ const i=AT.findIndex(x=>x.id===a.id);if(i<0)return;const it=AT.splice(i,1)[0];if(!salvar()){AT.splice(i,0,it);return}SEL.delete(a.id);const u={it,i,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;
+ toast('Atendimento apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;const i=Math.min(u.i,AT.length);AT.splice(i,0,u.it);if(!salvar()){AT.splice(i,1);return}toast('Atendimento de volta');if(!location.hash.startsWith('#at/'))render()}});
  if(depois)depois()}
 function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>clearTimeout(t);
  el.addEventListener('pointerdown',e=>{disparou=false;x0=e.clientX;y0=e.clientY;t=setTimeout(()=>{disparou=true;try{navigator.vibrate&amp;&amp;navigator.vibrate(30)}catch(x){}fn()},ms)});
@@ -56982,7 +57147,7 @@ function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCo
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
   ${(()=>{const P=pendencias();return P.length?`<div class="card pdcard" id="pends"><h2>⏳ Pendências (${P.length})</h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=x.dias>=1?`<span class="pdage">há ${x.dias} ${x.dias===1?'dia':'dias'}</span>`:'';
    return x.k==='at'?`<div class="pdl"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${a.osId?' · OS '+esc(a.osId):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">Retomar</button></div>`
-   :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">Abrir</button></div>`}).join('')}</div>`:''})()}
+   :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?'Retomar':'Abrir'}</button></div>`}).join('')}</div>`:''})()}
   <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const m=maq(a.eq),ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · ${SEL.size?'selecionados ('+SEL.size+')':'hoje ('+doDia().length+')'}</button></div>`:''}`}
 function ligInicio(){comum();$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
@@ -56997,13 +57162,13 @@ function ligInicio(){comum();$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+
    lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
 const todosP=()=>Array.isArray(CFG.todos)&amp;&amp;CFG.todos.length?CFG.todos:[],acharP=id=>(CFG.pessoas||[]).find(y=>String(y.id)===String(id))||todosP().find(y=>String(y.id)===String(id));
 let TECLISTA='';
-function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+'<main><div class="card">Não encontrado.</div></main>';migraPecas(a);const P0=CFG.pessoas||[],fora=a.tecId&amp;&amp;!P0.some(y=>String(y.id)===String(a.tecId)),
+function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+'<main><div class="card">Não encontrado.</div></main>';migraPecas(a);const dePonto=!!MM.origem(a,AT),P0=CFG.pessoas||[],fora=a.tecId&amp;&amp;!P0.some(y=>String(y.id)===String(a.tecId)),
   modo=TECLISTA||(fora&amp;&amp;todosP().length?'todos':!a.tecId&amp;&amp;a.tec&amp;&amp;P0.length?'txt':''),P=modo==='todos'?todosP():modo==='txt'?[]:P0;
  return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>${vinculoHtml(a)}${fotosHtml(a)}
  <div class="card"><h2>Quem e onde</h2><div style="display:grid;gap:10px">
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
-  <label class="f">Equipamento<select class="in" id="eq"><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}</select></label>
-  <label class="f">Número da OS (opcional)<input class="in" id="osId" inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
+  <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}</select></label>
+  <label class="f">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
   <label class="f">Modo de falha<select class="in" id="mf"><option value="">— escolha —</option>${(CFG.modos||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.mf?' selected':''}>${esc(m.n)}</option>`).join('')}<option value="_"${a.mf==='_'?' selected':''}>Outro (escrever)</option></select></label>
   ${a.mf==='_'?`<label class="f">Qual<input class="in" id="mfTxt" value="${esc(a.mfTxt)}"></label>`:''}
   <div class="fl">Tipo do atendimento<div class="tg" id="tipo">${TIPOS.map(t=>`<button type="button" data-tipo="${t[0]}" class="${a.tipo===t[0]?'on':''}"><i>${t[2]}</i>${t[1]}<small>${t[3]}</small></button>`).join('')}</div></div>
@@ -57016,13 +57181,13 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <label class="f"><span class="lh">Ação feita${micBtn('acao')}</span><textarea class="in" id="acao" rows="3">${esc(a.acao)}&lt;/textarea></label>
   <label class="f"><span class="lh">Observação${micBtn('obs')}</span><textarea class="in" id="obs" rows="2">${esc(a.obs)}&lt;/textarea></label></div></div>
  <div class="card"><h2>Troca de peça</h2><div class="seg" id="troca"><button type="button" data-troca="0" class="${a.troca?'':'on'}">Não houve</button><button type="button" data-troca="1" class="${a.troca?'on':''}">Houve troca</button></div>
-  ${a.troca?`${(a.pecasT||[]).map((p,i)=>`<div class="peca" data-pi="${i}"><div class="pc"><input class="in" data-pf="cod" placeholder="Código da peça" autocomplete="off" autocapitalize="characters" value="${esc(p.cod)}"><input class="in" data-pf="desc" placeholder="Descrição" autocomplete="off" value="${esc(p.desc)}"></div><div class="pq"><input class="in" data-pf="qtd" type="number" min="1" inputmode="numeric" aria-label="Quantidade" value="${esc(p.qtd||1)}" style="text-align:center"><button type="button" class="ic" data-pdel="${i}" aria-label="Remover peça">🗑</button></div><div class="pr"><span class="small muted">Código da peça</span><button type="button" class="ic" data-pler="${i}">📷 Ler</button>${SRV?`<button type="button" class="ic" data-pmic="${i}" aria-label="Ditar a descrição">🎤</button>`:''}</div></div>`).join('')}<button type="button" class="btn blk" id="pAdd" style="margin-top:10px">+ ${(a.pecasT||[]).length?'Outra peça':'Adicionar peça'}</button>`:''}</div>
+  ${a.troca?`${(a.pecasT||[]).map((p,i)=>`<div class="peca" data-pi="${i}"><div class="pc"><input class="in" data-pf="cod" aria-label="Código da peça" placeholder="Código da peça" autocomplete="off" autocapitalize="characters" value="${esc(p.cod)}"><input class="in" data-pf="desc" aria-label="Descrição da peça" placeholder="Descrição" autocomplete="off" value="${esc(p.desc)}"></div><div class="pq"><input class="in" data-pf="qtd" type="number" min="1" inputmode="numeric" aria-label="Quantidade" value="${esc(p.qtd||1)}" style="text-align:center"><button type="button" class="ic" data-pdel="${i}" aria-label="Remover peça">🗑</button></div><div class="pr"><span class="small muted">Código da peça</span><button type="button" class="ic" data-pler="${i}">📷 Ler</button>${SRV?`<button type="button" class="ic" data-pmic="${i}" aria-label="Ditar a descrição">🎤</button>`:''}</div></div>`).join('')}<button type="button" class="btn blk" id="pAdd" style="margin-top:10px">+ ${(a.pecasT||[]).length?'Outra peça':'Adicionar peça'}</button>`:''}</div>
  <div class="card"><h2>Situação ao salvar</h2><div class="s3" id="sit3">
   <button type="button" data-s3="pend" class="${a.sit==='pendente'?'on o':''}">⏳ Pendente<small>Não terminei esta ordem. Ela continua aberta.</small></button>
   <button type="button" data-s3="conc" class="${a.sit==='concluida'&amp;&amp;!a.comPend?'on':''}">✅ Concluída · sem pendência<small>100% finalizada, nada mais a fazer.</small></button>
   <button type="button" data-s3="cpend" class="${a.sit==='concluida'&amp;&amp;a.comPend?'on g':''}">✅ Concluída · com pendência<small>Fiz a ordem, mas vi outro ponto. Gera uma nova ordem.</small></button></div>
   ${a.sit==='pendente'?`<div class="fl" style="margin-top:12px">Por que ficou pendente?<div class="chips" id="motivo" style="margin-top:6px">${MOTIVOS.map(m=>`<button type="button" class="chip${a.motivoPend===m[0]?' on':''}" data-mot="${m[0]}">${m[1]}</button>`).join('')}</div></div>`:''}
-  ${a.sit==='concluida'&amp;&amp;a.comPend?`<div class="fl" style="margin-top:12px">Pontos a corrigir${(a.pontos||[]).map((x,i)=>{const mq=maq(x.eq),ti=TIPOS.find(t=>t[0]===x.tipo);return`<div class="ptl"><div><b>${ti?ti[2]+' ':''}${esc(mq?mq.n:x.eq)}</b><span>${esc(x.desc)}${x.feito?' · já atendido':''}</span></div><button type="button" class="ic" data-ptedit="${i}" aria-label="Editar ponto">✎</button><button type="button" class="ic" data-ptdel="${i}" aria-label="Apagar ponto">🗑</button></div>`}).join('')}<button type="button" class="btn blk" id="ptAdd" style="margin-top:8px">+ Novo ponto a corrigir</button></div>`:''}</div>
+  ${a.sit==='concluida'&amp;&amp;a.comPend?`<div class="fl" style="margin-top:12px">Pontos a corrigir${(a.pontos||[]).map((x,i)=>{const mq=maq(x.eq),ti=TIPOS.find(t=>t[0]===x.tipo);return`<div class="ptl"><div><b>${ti?ti[2]+' ':''}${esc(mq?mq.n:x.eq)}</b><span>${esc(x.desc)}${pontoAtendido(atendimentoPonto(a,x))?' · já atendido':''}</span></div><button type="button" class="ic" data-ptedit="${i}" aria-label="Editar ponto">✎</button><button type="button" class="ic" data-ptdel="${i}" aria-label="Apagar ponto">🗑</button></div>`}).join('')}<button type="button" class="btn blk" id="ptAdd" style="margin-top:8px">+ Novo ponto a corrigir</button></div>`:''}</div>
  <button class="btn blk" id="del" style="color:var(--crit)">Apagar este atendimento</button></main>${barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>salvar(),rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LS.set('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
@@ -57035,10 +57200,10 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  for(const k of['sint','causa','acao','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
  $$('[data-mic]').forEach(b=>b.onclick=()=>ditar(b.dataset.mic,a,b));
  /* 0.9 · situação em 3 opções; atendimento já enviado que muda de situação volta à lista do Enviar (a plataforma não duplica pelo apId) */
- $$('[data-s3]').forEach(b=>b.onclick=()=>{const k=b.dataset.s3,antes=a.sit+'|'+!!a.comPend;
+ $$('[data-s3]').forEach(b=>b.onclick=()=>{const k=b.dataset.s3,antes=a.sit,comPend=!!a.comPend;
   if(k==='pend'){a.sit='pendente';a.comPend=false}else{a.sit='concluida';a.comPend=k==='cpend';concluirEtq(a)}
-  if(a.enviado&amp;&amp;antes!==a.sit+'|'+!!a.comPend)a.enviado=false;rr();
-  if(k==='cpend'&amp;&amp;!(a.pontos||[]).length)folhaPonto(a,null,ok=>{if(!ok){a.comPend=false;a.sit='concluida'}rr()})});
+  rr();
+  if(k==='cpend'&amp;&amp;!(a.pontos||[]).length)folhaPonto(a,null,ok=>{if(!ok){a.comPend=comPend;a.sit=antes}rr()})});
  $$('[data-mot]').forEach(b=>b.onclick=()=>{a.motivoPend=a.motivoPend===b.dataset.mot?'':b.dataset.mot;if(a.enviado)a.enviado=false;rr()});
  const pa=$('#ptAdd');if(pa)pa.onclick=()=>folhaPonto(a,null,rr);
  $$('[data-ptedit]').forEach(b=>b.onclick=()=>folhaPonto(a,+b.dataset.ptedit,rr));
@@ -57057,8 +57222,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  if(nFotos(a))memFotos(a).then(n=>{const e=$('#selo');if(e)e.textContent=seloTxt(a,n)});
  $('#del').onclick=()=>apagarAt(a,()=>ir('inicio'))}
 /* ---------- envio: mesmo formato do Meu Turno (MT1:id:k/n:dados, compactado) ---------- */
-function pacote(a){const m=maq(a.eq)||{},f=modo(a.mf)||{};return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:condDe(a)==='linha',tipo:a.tipo||'',cond:condDe(a),ini:a.ini,fim:a.fim||'',dur:durMin(a),
- sint:a.sint,causa:a.causa,acao:a.acao,pecas:a.pecas.split('\n').map(s=>s.trim()).filter(Boolean),pecasT:a.troca?(a.pecasT||[]).filter(p=>String(p.cod||'').trim()||String(p.desc||'').trim()).map(p=>({cod:String(p.cod||'').trim(),desc:String(p.desc||'').trim(),qtd:+p.qtd||1})):[],pontos:a.sit==='concluida'&amp;&amp;a.comPend?(a.pontos||[]).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:x.desc||''})):[],comPend:a.sit==='concluida'&amp;&amp;!!a.comPend,motivoPend:a.sit==='pendente'?(a.motivoPend||''):'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,osId:a.osId||'',apId:a.id,fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||''})),cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev??null}}
+const pacote=a=>MM.pacote(a,CFG,AT);
 async function qrPartes(obj,tam=450){const js=JSON.stringify(obj);let b64;
  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
@@ -57188,7 +57352,11 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf&amp;&amp;VAC_JSPDF)(0,eval)(VAC_JSPDF);return window.jspdf?window.jspdf.jsPDF:null};
  /* 0.18 · o módulo Manutenção pede o leitor de QR (jsQR) aqui para ler o código da peça pela câmera, também no iPhone (sem BarcodeDetector) */
  window.VAC_LINHA_JSQR=()=>{if(!window.jsQR&amp;&amp;VAC_JSQR)(0,eval)(VAC_JSQR);return window.jsQR||null};
- const M=VAC_MODS||{},LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
+ const M=VAC_MODS||{};
+ /* O contrato vem do HTML de Manutenção embutido no Linha, junto com o módulo. */
+ const fonteMM=M.man?.split('/* MANUTENCAO_CONTRATO */')[1];
+ const MM=fonteMM?new Function(fonteMM+'\nreturn contratoManutencao()')():null;
+ const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
  /* abrir um módulo: substitui esta página pelo app escolhido (o mesmo HTML do app separado); só um módulo por carregamento */
@@ -57337,7 +57505,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    const grau=a=>(a.sit==='concluida'?2:0)+(a.fim?1:0);
    for(const a of o.mm){if(!a||!a.id)continue;const i=A.findIndex(x=>x&amp;&amp;x.id===a.id);
     if(i<0){A.push({...a,recebido:rec});r.an++}
-    else if(grau(a)>grau(A[i])){A[i]={...a,enviado:!!(A[i].enviado||a.enviado),recebido:A[i].recebido||rec};r.aa++}
+    else if(a.atualizadoEm?String(a.atualizadoEm)>String(A[i].atualizadoEm||''):!A[i].atualizadoEm&amp;&amp;grau(a)>grau(A[i])){
+     const anterior=A[i],fotos=(anterior.fotos||[]).map(f=>(a.fotos||[]).find(x=>x.id===f.id)||f);
+     A[i]={...a,fotos,enviado:a.atualizadoEm?!!a.enviado:!!(anterior.enviado||a.enviado),recebido:anterior.recebido||rec};r.aa++
+    }
     else r.aj++}
    if(r.tn+r.ta){try{localStorage.setItem('mt.turnos',JSON.stringify(T))}catch(x){throw new Error('Não gravou neste celular (memória cheia?). Nada foi recebido.')}}
    if(r.an+r.aa){try{localStorage.setItem('mm.atend',JSON.stringify(A))}catch(x){throw new Error((r.tn+r.ta?'Os turnos foram gravados, mas os atendimentos não':'Não gravou neste celular')+' (memória cheia?). Receba de novo depois de liberar espaço.')}}
@@ -57406,21 +57577,19 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    s:S.map(s=>[s.de,s.ate,s.real==null?null:+s.real]),p:S.flatMap(s=>(s.par||[]).map(x=>[s.de,+x.min||0,x.motc||cM(x.mot),x.mot||'',x.maqc||cQ(x.maq),x.maq||'',x.obs||''])),
    sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).map(([m,v])=>[cQ(m),m,+v]),
    g:{a:g.aplicadoKg??null,i:g.itens||{}},n:T.obs||'',f:!!T.fechado,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev||null,...(altDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}};
- const pacMM=(a,C)=>{const m=(C.maqs||[]).find(x=>x.c===a.eq)||{},f=(C.modos||[]).find(x=>x.c===a.mf)||{};
-  return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,tipo:a.tipo||'',cond:a.cond||(a.parou?'linha':''),ini:a.ini,fim:a.fim||'',dur:a.ini&amp;&amp;a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null,
-   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(s=>s.trim()).filter(Boolean),pecasT:a.troca?(a.pecasT||[]).filter(p=>String(p.cod||'').trim()||String(p.desc||'').trim()).map(p=>({cod:String(p.cod||'').trim(),desc:String(p.desc||'').trim(),qtd:+p.qtd||1})):[],pontos:a.sit==='concluida'&amp;&amp;a.comPend?(a.pontos||[]).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:x.desc||''})):[],comPend:a.sit==='concluida'&amp;&amp;!!a.comPend,motivoPend:a.sit==='pendente'?(a.motivoPend||''):'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev??null}};
- const envIncompleto=a=>!a.eq||!a.ini;
+ const envFaltas=a=>MM?MM.faltas(a):['módulo de Manutenção'];
+ const envIncompleto=a=>envFaltas(a).length>0;
  function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
-  const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;x.tipo==='apagado'&amp;&amp;!x.avisadoEm);
-  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
- const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt});
+  const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;x.tipo==='apagado'&amp;&amp;!x.avisadoEm&amp;&amp;!T.some(t=>t?.id===x.id));
+  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
+ const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend});
  function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const nomeT=t=>((Cm.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno||'',nomeQ=a=>((Cq.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||'sem equipamento';
   const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
    <div class="seg" role="group" aria-label="O que enviar"><button data-ev="novos" class="${ENVP.todos?'':'on'}">Ainda não enviados</button><button data-ev="todos" class="${ENVP.todos?'on':''}">Reenviar (7 dias)</button></div>
    ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)?' · ⚠ alterado após o envio':t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
-   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'incompleto: termine na Manutenção':esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
+   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
    ${I.mt.length+I.mm.length+I.alt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
    ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
@@ -57432,7 +57601,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
-   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>pacMM(a,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
+   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s) e <b>${pac.mm.length}</b> atendimento(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
@@ -60332,8 +60501,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "a417d8dfe32461201cf5145442a333fb0652273888b1c3930bb638dce9776120",
-      "bytes": 836200
+      "sha256": "4253f17f2aed4566d19aad10711b7aeb16082572b30100584963d184e078b3ca",
+      "bytes": 838453
     },
     {
       "id": "inic",
@@ -60360,14 +60529,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "a38ef331843314cb0305b96657af61ed4a7fbf352833b195f1aa7c1a78e92e73",
-      "bytes": 1503632
+      "sha256": "7e2d93d2373369a617a86038a7a3027f957387cf9a3db2eaacf83755577f7809",
+      "bytes": 1503794
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8d96f5ab787d372084e5808a4cd1ce9618fe4d8ecd61acf8e94b4e2bd4413400",
+  "enginesSha256": "c81612762a17458fa6988e1d5aa82c8468648e7bd475023a5c5b0093ba23858b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
