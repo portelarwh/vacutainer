@@ -13,6 +13,7 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  0.18 (08/12/2026, Manutenção 0.9): o pacote de manutenção leva `pecasT` (peças com código, descrição e quantidade), `pontos` (pontos a corrigir), `comPend` e `motivoPend`; o Linha entrega o leitor de QR (window.VAC_LINHA_JSQR) ao módulo Manutenção para ler o código da peça pela câmera.
   0.15 (07/12/2026, Manutenção 0.6): o Linha recebe a lista das OS abertas (pacote linha-os, enviada por Equipamentos) e a guarda em linha.os para a Manutenção.
   0.14 (07/12/2026, Manutenção 0.5): o Linha leva o jsPDF (biblioteca/jspdf, MIT) e o entrega ao módulo Manutenção (window.VAC_LINHA_JSPDF) para o relatório em PDF com fotos; o texto só é avaliado no primeiro relatório.
   0.12 (07/12/2026, pedido do responsável): na leitura do QR em partes (câmera ao vivo ou fotos), o app diz quais partes faltam ("faltam as partes 2 e 5").
@@ -89,12 +90,14 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='0.17',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='0.18',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
  /* 0.14 · o módulo Manutenção pede o jsPDF aqui (a página é trocada por document.write, mas window continua); avalia o texto uma vez, no primeiro relatório */
  window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf&&VAC_JSPDF)(0,eval)(VAC_JSPDF);return window.jspdf?window.jspdf.jsPDF:null};
+ /* 0.18 · o módulo Manutenção pede o leitor de QR (jsQR) aqui para ler o código da peça pela câmera, também no iPhone (sem BarcodeDetector) */
+ window.VAC_LINHA_JSQR=()=>{if(!window.jsQR&&VAC_JSQR)(0,eval)(VAC_JSQR);return window.jsQR||null};
  const M=VAC_MODS||{},LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
@@ -315,7 +318,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    g:{a:g.aplicadoKg??null,i:g.itens||{}},n:T.obs||'',f:!!T.fechado,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev||null,...(altDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}};
  const pacMM=(a,C)=>{const m=(C.maqs||[]).find(x=>x.c===a.eq)||{},f=(C.modos||[]).find(x=>x.c===a.mf)||{};
   return{a:'manutencao',v:1,id:a.id,eq:a.eq,eqn:m.n||'',mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f.n||''),parou:!!a.parou,tipo:a.tipo||'',cond:a.cond||(a.parou?'linha':''),ini:a.ini,fim:a.fim||'',dur:a.ini&&a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null,
-   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(s=>s.trim()).filter(Boolean),sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev??null}};
+   sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(s=>s.trim()).filter(Boolean),pecasT:a.troca?(a.pecasT||[]).filter(p=>String(p.cod||'').trim()||String(p.desc||'').trim()).map(p=>({cod:String(p.cod||'').trim(),desc:String(p.desc||'').trim(),qtd:+p.qtd||1})):[],pontos:a.sit==='concluida'&&a.comPend?(a.pontos||[]).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:x.desc||''})):[],comPend:a.sit==='concluida'&&!!a.comPend,motivoPend:a.sit==='pendente'?(a.motivoPend||''):'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',obs:a.obs,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev??null}};
  const envIncompleto=a=>!a.eq||!a.ini;
  function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
   const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&&x.id&&x.tipo==='apagado'&&!x.avisadoEm);

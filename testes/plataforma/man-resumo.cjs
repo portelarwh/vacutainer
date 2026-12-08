@@ -115,13 +115,13 @@ const ATS = [
 
     // ---------- R8 · voz e iPhone ----------
     const { p: v } = await novoCel({ voz: true, vazio: true });
-    await v.click('#novo'); await v.waitForSelector('#sint'); assert.equal(await v.locator('[data-mic]').count(), 5, 'um 🎤 em cada campo de texto');
+    await v.click('#novo'); await v.waitForSelector('#sint'); assert.equal(await v.locator('[data-mic]').count(), 4, 'um 🎤 em cada campo de texto (sem as peças, que têm o próprio 🎤 por linha)');
     await v.click('[data-mic=sint]'); await v.waitForFunction(() => document.querySelector('#sint').value); assert.equal(await v.inputValue('#sint'), 'Ruído no cabeçote');
-    await v.click('[data-mic=pecas]'); await v.waitForFunction(() => document.querySelector('#pecas').value); await v.click('[data-mic=pecas]'); await v.waitForFunction(() => document.querySelector('#pecas').value.includes('\n'));
-    assert.equal(await v.inputValue('#pecas'), 'Ruído no cabeçote\nruído no cabeçote', 'Peças: cada fala em uma linha'); assert.equal(await v.evaluate(() => AT[0].sint), 'Ruído no cabeçote');
+    await v.click('[data-mic=obs]'); await v.waitForFunction(() => document.querySelector('#obs').value); await v.click('[data-mic=obs]'); await v.waitForFunction(() => document.querySelector('#obs').value.includes('ruído'));
+    assert.equal(await v.inputValue('#obs'), 'Ruído no cabeçote ruído no cabeçote', 'Observação: falas em sequência'); assert.equal(await v.evaluate(() => AT[0].sint), 'Ruído no cabeçote');
     const { p: sem } = await novoCel({ vazio: true }); await sem.click('#novo'); await sem.waitForSelector('#sint'); assert.equal(await sem.locator('[data-mic]').count(), 0, 'sem suporte do navegador, sem botão');
     assert.ok(app.toString().includes('@supports (-webkit-touch-callout:none){input[type=datetime-local].in'), 'ajuste de data e hora só para iPhone'); assert.equal(await sem.evaluate(() => getComputedStyle(document.querySelector('#ini')).fontSize), '17px', 'Android/Chrome: campo de data e hora como estava');
-    ok('ditado por voz nos 5 campos (sem suporte, sem botão); ajuste de data e hora só dentro de @supports do iPhone, Android igual');
+    ok('ditado por voz nos 4 campos de texto (sem suporte, sem botão); ajuste de data e hora só dentro de @supports do iPhone, Android igual');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');
     ok('sem erro de JavaScript e sem pedido à internet');
