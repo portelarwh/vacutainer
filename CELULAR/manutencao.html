@@ -96,7 +96,11 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .rp table{width:100%;border-collapse:collapse;margin:6px 0}.rp th,.rp td{border:1px solid #ccd;padding:3px 5px;text-align:left;font-size:9pt}.rp th{background:#eef2f8;font-size:8pt;text-transform:uppercase}.rp td.n{text-align:right;font-variant-numeric:tabular-nums}
 .rp h2{font-size:10.5pt;margin:10px 0 2px;color:#1f4fb0;text-transform:uppercase}.rp .neg{color:#c62828;font-weight:700}.rp .pos{color:#197a4a;font-weight:700}.rp img{max-width:100%;max-height:120mm;border:1px solid #ccd;border-radius:4px}
 </style>
-<style>.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px}.it div{flex:1;display:grid}.it span{font-size:13px;color:var(--mut)}.it i{font-style:normal;color:var(--mut);font-size:20px}</style>
+<style>.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px}.it div{flex:1;display:grid}.it span{font-size:13px;color:var(--mut)}.it i{font-style:normal;color:var(--mut);font-size:20px}
+/* 0.7 · resumo WhatsApp: seleção na lista, texto editável e ditado por voz */
+.itw.sl{grid-template-columns:48px 1fr 56px}.chk{display:grid;place-items:center;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);min-height:56px}.chk input{width:24px;height:24px;margin:0}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:8px}.mic{min-width:46px;min-height:36px;border-radius:10px;border:1px solid var(--ln);background:var(--sf2);font-size:18px;padding:0 8px}.mic.on{background:var(--crit);border-color:var(--crit);animation:mp 1s infinite}@keyframes mp{50%{opacity:.55}}
+textarea.wat{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:300px}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -2409,7 +2413,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='0.6';
+const VERSAO='0.7';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2512,11 +2516,24 @@ const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF()
 /* botão que gera o PDF: mostra "Gerando…" e não deixa tocar duas vezes */
 const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar o PDF ('+((e&&e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
 const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
-async function gerarPdf(a){const J=jsPdf();if(!J)return null;const R=relModelo(a),doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528;let y=M;
+async function gerarPdf(a){return gerarPdfLista([a])}
+/* 0.7 · PDF de um ou mais atendimentos. Com mais de um, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova;
+   com um só, sai igual ao relatório de sempre. */
+async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;const Rs=L.map(relModelo),doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=L.length===1?Rs[0].arq:nomeResumoPdf(L);let y=M;
  const nova=()=>{doc.addPage();y=M};
  const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
   for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
  const H2=t=>{y+=2.5;T(t,11,true,[47,111,224])},KV=(k,v)=>{doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(91,107,120);doc.text(k,M,y+9*PT);T(v,10,true,[20,32,43],M+32,CW-32)};
+ const capa=()=>{const D=resumoDados(L);T('Resumo de manutenção',17,true);T(D.dataTxt+' · '+L.length+' atendimentos',12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);T('Tec: '+D.tecTxt,10,true);
+  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
+  const X=[M,M+54,M+82,M+124,M+130,M+146],lin=(c,neg,cor)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(9);doc.setTextColor(cor[0],cor[1],cor[2]);const eq=doc.splitTextToSize(String(c[0]),50),lh=9*PT*1.4*Math.max(1,eq.length);if(y+lh>H-M-6)nova();
+   doc.text(eq,X[0],y+9*PT);doc.text(String(c[1]),X[1],y+9*PT);doc.text(String(c[2]),X[2],y+9*PT);doc.text(String(c[3]),X[3],y+9*PT,{align:'right'});doc.text(String(c[4]),X[4],y+9*PT);doc.text(String(c[5]),X[5],y+9*PT);y+=lh};
+  lin(['Equipamento','Início','Fim','Min','Parou','Situação'],true,[91,107,120]);
+  for(const r of D.rows)lin([r.eqn,r.a.ini?brh(r.a.ini):'—',r.a.fim?brh(r.a.fim):'em andamento',r.min==null?'—':r.min,r.parou?'Sim':'—',r.a.sit==='concluida'?'Concluído':'Pendente'],false,[20,32,43]);
+  y+=1;doc.line(M,y,W-M,y);y+=3;
+  T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);if(D.par)T('Parou a linha: '+fmtDur(D.par),10);
+  T('Concluídos: '+D.nConc+' · Pendentes: '+D.nPend,10)};
+ const corpo=async R=>{
  T(R.titulo,17,true);T(R.osId?'OS '+R.osId:R.chamado,12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
  if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
@@ -2527,10 +2544,13 @@ async function gerarPdf(a){const J=jsPdf();if(!J)return null;const R=relModelo(a
    const caps=row.map(f=>doc.splitTextToSize(f.etq+(f.leg?' · '+f.leg:''),cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*3.4+2;if(y+ch+capH>H-M-6)nova();
    for(let j=0;j<row.length;j++){const f=row[j],b=await FotoDB.ler(f.id),x0=M+j*(cw+gap);if(b){const k=Math.min(cw/f.w,ch/f.h),w=f.w*k,h=f.h*k;doc.addImage(await dataUrl(b),'JPEG',x0+(cw-w)/2,y+(ch-h)/2,w,h)}
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60,72,84);doc.text(caps[j],x0,y+ch+3.2)}
-   y+=ch+capH+3}}
- const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(R.arq+' · página '+i+' de '+n,M,H-8)}
+   y+=ch+capH+3}}};
+ if(L.length>1)capa();
+ for(let i=0;i<Rs.length;i++){if(L.length>1)nova();await corpo(Rs[i])}
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(arq+' · página '+i+' de '+n,M,H-8)}
  return doc.output('blob')}
-async function arquivoPdf(a){const b=await gerarPdf(a);return b?new File([b],nomeRelatorio(a),{type:'application/pdf'}):null}
+async function arquivoPdfLista(L){const b=await gerarPdfLista(L);return b?new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'}):null}
+const arquivoPdf=a=>arquivoPdfLista([a]);
 const baixarArq=f=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);toast('PDF salvo')};
 async function compartilharPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel(a);
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name})}catch(e){if(!e||e.name!=='AbortError')baixarArq(f)}}else baixarArq(f)}
@@ -2543,27 +2563,98 @@ const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)
  <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
  ${R.fotos.length?`<hr><div class="tt">Fotos (${R.fotos.length})${E()}</div><div class="ph3">${R.fotos.map(img).join('')}</div>`:''}
  <div class="rs" style="text-align:right">${esc(R.arq)}</div></div>`};
-async function imprimirRel(a){const R=relModelo(a),urls=[];for(const f of R.fotos){const b=await FotoDB.ler(f.id);urls.push(b?await dataUrl(b):'')}
- let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}p.innerHTML=relHtml(R,urls,false,a.id);window.print()}
+async function imprimirLista(L){const P=[];for(let i=0;i<L.length;i++){const R=relModelo(L[i]),urls=[];for(const f of R.fotos){const b=await FotoDB.ler(f.id);urls.push(b?await dataUrl(b):'')}
+ const h=relHtml(R,urls,false,L[i].id);P.push(i<L.length-1?'<div style="break-after:page">'+h+'</div>':h)}
+ let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}p.innerHTML=P.join('');window.print()}
+const imprimirRel=a=>imprimirLista([a]);
 function vRel(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Relatório')+'<main><div class="card">Não encontrado.</div></main>';
  return topo('Relatório','Prévia'+(a.osId?' · OS '+a.osId:''),`<a class="ib" href="#at/${esc(a.id)}" aria-label="Voltar" style="text-decoration:none">‹</a>`)+`<main style="padding-bottom:110px">${relHtml(relModelo(a),[],true,a.id)}</main>
  <div class="bar" style="flex-direction:column;align-items:stretch"><button class="btn wa blk" id="bShare">📤 Compartilhar PDF</button><button class="btn blk" id="bBaixar" style="min-height:46px">⬇ Baixar PDF</button></div>`}
 function ligRel(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;
  $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}));
  $('#bShare').onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));$('#bBaixar').onclick=e=>ocupado(e.currentTarget,()=>baixarPdf(a))}
+/* ---------- 0.7 · resumo do WhatsApp (pedido do responsável, 08/12/2026) ----------
+   Seleciona atendimentos na lista (ou todos) e monta um texto-macro com tempo e descrição das falhas, editável antes de enviar, mais um PDF
+   consolidado. Formato: cabeçalho (linha, data, "Tec:"), tabela em monoespaçado de até 25 colunas, falhas, totais. Ausência não é zero:
+   atendimento sem fim aparece como "em andamento", sem minutos e fora do total. */
+const SEL=new Set();let RES={tipo:'resumo',txt:'',edit:false,cortado:false};
+const PDFLINHA='📎 PDF em anexo',WA_MAX=3500,WA_COL=25;
+const dm=a=>{const d=durMin(a);return d!=null&&d>=0?d:null};
+const fmtDur=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');
+const brd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+function selLista(){for(const id of [...SEL])if(!AT.some(a=>a.id===id))SEL.delete(id);return AT.filter(a=>SEL.has(a.id)).sort((x,y)=>String(x.ini).localeCompare(String(y.ini)))}
+function resumoDados(L0){const L=L0.slice().sort((x,y)=>String(x.ini).localeCompare(String(y.ini))),rows=L.map(a=>{const m=maq(a.eq);return{a,eqn:V(m?m.n:a.eq),min:dm(a),parou:!!a.parou}}),
+ dias=[...new Set(L.map(a=>String(a.ini||'').slice(0,10)).filter(Boolean))].sort(),tecs=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))],
+ conhecidos=rows.filter(r=>r.min!=null),nConc=L.filter(a=>a.sit==='concluida').length;
+ return{L,rows,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
+  totK:conhecidos.length?conhecidos.reduce((t,r)=>t+r.min,0):null,nAb:rows.length-conhecidos.length,par:rows.reduce((t,r)=>t+(r.parou&&r.min?r.min:0),0),nConc,nPend:L.length-nConc}}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return'Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos.pdf'}
+/* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
+const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim();
+const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';
+function waFaixa(a,multi){const i=a.ini?(multi?dd(a.ini):'')+waH(a.ini):'—';if(!a.fim)return i+' · em andamento';return i+' às '+(a.fim.slice(0,10)!==String(a.ini||'').slice(0,10)?dd(a.fim):'')+waH(a.fim)}
+/* tabela entre três crases, até 25 colunas, só caracteres de largura fixa ("-" sem dado), colunas separadas por " | " */
+function waTabela(rows,tot){const mins=rows.map(r=>r.min==null?'-':String(r.min)),tt=tot==null?'-':String(tot),wm=Math.max(3,tt.length,...mins.map(x=>x.length)),we=Math.min(Math.max(11,...rows.map(r=>r.eqn.length)),WA_COL-3-wm);
+ const lin=(a,b)=>(a.length>we?a.slice(0,we-1)+'.':a.padEnd(we))+' | '+String(b).padStart(wm);
+ return'```\n'+[lin('EQUIPAMENTO','MIN'),...rows.map((r,i)=>lin(r.eqn,mins[i])),'-'.repeat(we+3+wm),lin('TOTAL',tt)].join('\n')+'\n```'}
+function waFalha(r,n,tipo,multi){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
+ if(tipo!=='completo'){const sint=wa1(a.sint);return n+') *'+eq+'* · '+f+(r.parou?' 🛑':'')+(sint?'\n'+(sint.length>140?sint.slice(0,139)+'…':sint):'')}
+ const L=['*'+n+') '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')+(r.parou?' 🛑 parou a linha':'')];
+ for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
+ L.push(a.sit==='concluida'?'✅ Concluído':'⏳ Pendente');return L.join('\n')}
+function txtResumo(L0,tipo){const D=resumoDados(L0),multi=D.dias.length>1,n=D.L.length;
+ const P=['🔧 *MANUTENÇÃO · '+wa1(CFG.linha||'Linha')+'*\n📅 '+D.dataTxt+' · '+n+(n===1?' atendimento':' atendimentos')+'\nTec: '+wa1(D.tecTxt),waTabela(D.rows,D.totK),
+  '*FALHAS*\n'+D.rows.map((r,i)=>waFalha(r,i+1,tipo,multi)).join(tipo==='completo'?'\n\n':'\n')];
+ const t=['⏱ *Total: '+(D.totK==null?'—':fmtDur(D.totK))+'*'+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':'')];if(D.par)t.push('🛑 Parou a linha: '+fmtDur(D.par));
+ const st=[D.nConc?'✅ '+D.nConc+(D.nConc===1?' concluído':' concluídos'):'',D.nPend?'⏳ '+D.nPend+(D.nPend===1?' pendente':' pendentes'):''].filter(Boolean).join(' · ');if(st)t.push(st);t.push(PDFLINHA);P.push(t.join('\n'));
+ let txt=P.join('\n\n'),cortado=false;if(txt.length>WA_MAX){const c=txt.slice(0,WA_MAX);txt=c.slice(0,c.lastIndexOf('\n'))+'\n… (continua no PDF)\n\n'+PDFLINHA;cortado=true}
+ return{txt,cortado}}
+const soTexto=t=>t.replace(/\n*📎 PDF em anexo\s*$/,'').trim(),abrirWa=t=>{location.href='https://wa.me/?text='+encodeURIComponent(t)};
+/* compartilha o arquivo (com o texto, se houver); sem compartilhar arquivo no aparelho, baixa. Devolve compartilhou | cancelou | salvou */
+async function entregarPdf(f,txt){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share(txt?{files:[f],text:txt,title:f.name}:{files:[f],title:f.name});return'compartilhou'}catch(e){if(e&&e.name==='AbortError')return'cancelou'}}baixarArq(f);return'salvou'}
+function novoRes(L){const r=txtResumo(L,'resumo');RES={tipo:'resumo',txt:r.txt,edit:false,cortado:r.cortado}}
+function vRes(){const L=selLista(),volta='<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>';
+ if(!L.length)return topo('Resumo para WhatsApp','',volta)+'<main><div class="card">Nenhum atendimento selecionado.</div></main>';
+ return topo('Resumo para WhatsApp',L.length+(L.length===1?' atendimento':' atendimentos'),volta)+`<main style="padding-bottom:24px">
+ <div class="seg" id="rmodo"><button data-m="resumo" class="${RES.tipo==='resumo'?'on':''}">Resumo</button><button data-m="completo" class="${RES.tipo==='completo'?'on':''}">Completo</button></div>
+ <div class="card"><h2>Texto do WhatsApp<span class="sp"></span><button class="lk" id="rrefaz">↺ Refazer</button></h2><textarea class="in wat" id="rtxt" spellcheck="false">${esc(RES.txt)}</textarea><div class="small muted" id="rinfo" style="margin-top:6px"></div></div>
+ <div style="display:grid;gap:10px"><button class="btn wa blk" id="rWaPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="rWaTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn blk" id="rPdf">PDF dos selecionados (salvar e compartilhar)</button></div>
+ <div class="small muted" style="text-align:center">O PDF leva um resumo na primeira página e, em seguida, cada atendimento com as fotos. Pode editar o texto antes de enviar.</div></main>`}
+function ligRes(){comum();const L=selLista();if(!L.length)return;const ta=$('#rtxt'),info=()=>{$('#rinfo').textContent=RES.cortado?'Texto longo: o final foi cortado. O PDF leva tudo.':''};
+ const refaz=()=>{const r=txtResumo(L,RES.tipo);RES.txt=r.txt;RES.cortado=r.cortado;RES.edit=false;ta.value=r.txt;info()},ok=()=>!RES.edit||confirm('Refazer o texto apaga as suas edições. Continuar?');info();
+ ta.oninput=()=>{RES.txt=ta.value;RES.edit=true};
+ $$('#rmodo [data-m]').forEach(b=>b.onclick=()=>{if(b.dataset.m===RES.tipo||!ok())return;RES.tipo=b.dataset.m;$$('#rmodo [data-m]').forEach(x=>x.classList.toggle('on',x===b));refaz()});
+ $('#rrefaz').onclick=()=>{if(ok())refaz()};
+ $('#rWaTxt').onclick=()=>abrirWa(soTexto(ta.value));
+ $('#rWaPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const f=await arquivoPdfLista(L);if(!f)return imprimirLista(L);const r=await entregarPdf(f,ta.value.trim());if(r==='salvou'){toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>abrirWa(ta.value.trim()),900)}});
+ $('#rPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const f=await arquivoPdfLista(L);if(!f)return imprimirLista(L);await entregarPdf(f,'')})}
+/* 0.7 · ditado por voz (Chrome/Safari: reconhecimento de voz do navegador, pt-BR; precisa de internet). Sem suporte, o botão não aparece e o microfone do
+   teclado continua valendo. O texto ditado entra no fim do campo; Peças (uma por linha) entra como nova linha. */
+const SRV=window.SpeechRecognition||window.webkitSpeechRecognition;let MIC=null;
+const micBtn=k=>SRV?`<button type="button" class="mic" data-mic="${k}" aria-label="Ditar por voz">🎤</button>`:'';
+function pararMic(){if(MIC){try{MIC.stop()}catch(e){}MIC=null}}
+function ditar(k,a,btn){if(MIC){pararMic();return}const r=new SRV();r.lang='pt-BR';r.interimResults=false;r.continuous=false;
+ r.onresult=e=>{let t=[...e.results].map(x=>x[0].transcript).join(' ').trim();const el=$('#'+k);if(!t||!el)return;const cur=el.value;if(!cur.trim())t=t.charAt(0).toUpperCase()+t.slice(1);
+  el.value=cur+(cur&&!/\s$/.test(cur)?(k==='pecas'?'\n':' '):'')+t;a[k]=el.value;salvar()};
+ r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Libere o microfone para o navegador':e.error==='network'?'O ditado precisa de internet':e.error==='no-speech'?'Não ouvi nada. Tente de novo':'Não consegui ditar. Use o microfone do teclado');
+ r.onend=()=>{if(MIC===r)MIC=null;btn.classList.remove('on')};
+ MIC=r;btn.classList.add('on');try{r.start()}catch(e){MIC=null;btn.classList.remove('on')}}
 /* ---------- telas ---------- */
 const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
-function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='rel'?vRel(arg):vInicio();({at:ligAt,env:ligEnv,rel:ligRel}[rota]||ligInicio)(arg);scrollTo(0,0)}
-function vInicio(){const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');pararMic();if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='rel'?vRel(arg):rota==='res'?vRes():vInicio();({at:ligAt,env:ligEnv,rel:ligRel,res:ligRes}[rota]||ligInicio)(arg);scrollTo(0,0)}
+function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
-  <div class="card"><h2>Atendimentos</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<div class="itw"><button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
-  <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>`}
+  <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const m=maq(a.eq);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${esc(m?m.n:a.eq||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
+  <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${selLista().length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp (${selLista().length})</button></div>`:''}`}
 function ligInicio(){comum();const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
+ $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
+ const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
+ const br=$('#bRes');if(br)br.onclick=()=>{novoRes(selLista());ir('res')};
  fl.onchange=async()=>{const L=[...fl.files];fl.value='';const a=AT.find(x=>x.id===alvo);if(!L.length||!a)return;const r=await anexarFotos(a,L);if(r.ok){toast('Foto anexada');render()}}}
 /* 0.4 · "Não estou na lista" (07/12/2026): quem não é da manutenção escolhe na lista de todos do cadastro (CFG.todos, com o ID); sem essa
    lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
@@ -2582,12 +2673,12 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <div class="g2"><label class="f">Início<input class="in" type="datetime-local" id="ini" value="${esc(a.ini)}"></label><label class="f">Fim<input class="in" type="datetime-local" id="fim" value="${esc(a.fim)}"></label></div>
   <div class="small muted">Duração: <b>${durMin(a)==null?'—':durMin(a)+' min'}</b></div></div></div>
  <div class="card"><h2>O que aconteceu</h2><div style="display:grid;gap:10px">
-  <label class="f">Sintoma (o que foi visto)<textarea class="in" id="sint" rows="2">${esc(a.sint)}</textarea></label>
-  <label class="f">Causa<textarea class="in" id="causa" rows="2">${esc(a.causa)}</textarea></label>
-  <label class="f">Ação feita<textarea class="in" id="acao" rows="3">${esc(a.acao)}</textarea></label>
-  <label class="f">Peças trocadas (uma por linha)<textarea class="in" id="pecas" rows="2">${esc(a.pecas)}</textarea></label>
+  <label class="f"><span class="lh">Sintoma (o que foi visto)${micBtn('sint')}</span><textarea class="in" id="sint" rows="2">${esc(a.sint)}</textarea></label>
+  <label class="f"><span class="lh">Causa${micBtn('causa')}</span><textarea class="in" id="causa" rows="2">${esc(a.causa)}</textarea></label>
+  <label class="f"><span class="lh">Ação feita${micBtn('acao')}</span><textarea class="in" id="acao" rows="3">${esc(a.acao)}</textarea></label>
+  <label class="f"><span class="lh">Peças trocadas (uma por linha)${micBtn('pecas')}</span><textarea class="in" id="pecas" rows="2">${esc(a.pecas)}</textarea></label>
   <div class="seg"><button data-sit="concluida" class="${a.sit==='concluida'?'on':''}">Concluído</button><button data-sit="pendente" class="${a.sit==='pendente'?'on':''}">Pendente</button></div>
-  <label class="f">Observação<textarea class="in" id="obs" rows="2">${esc(a.obs)}</textarea></label></div></div>
+  <label class="f"><span class="lh">Observação${micBtn('obs')}</span><textarea class="in" id="obs" rows="2">${esc(a.obs)}</textarea></label></div></div>
  <button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button>
  <button class="btn blk" id="del" style="color:var(--crit)">Apagar este atendimento</button></main>${barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>salvar(),rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
@@ -2598,6 +2689,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
  $('#parou').onchange=e=>{a.parou=e.target.checked;sv()};$('#ini').onchange=e=>{a.ini=e.target.value;rr()};$('#fim').onchange=e=>{a.fim=e.target.value;rr()};
  for(const k of['sint','causa','acao','pecas','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
+ $$('[data-mic]').forEach(b=>b.onclick=()=>ditar(b.dataset.mic,a,b));
  $$('[data-sit]').forEach(b=>b.onclick=()=>{a.sit=b.dataset.sit;if(a.sit==='concluida')concluirEtq(a);rr()});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
  const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};

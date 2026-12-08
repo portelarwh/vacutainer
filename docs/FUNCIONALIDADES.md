@@ -244,6 +244,13 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
 - Teste: `imp-celular`.
 
+## MAN-RESUMO · resumo para o WhatsApp, PDF de vários atendimentos e voz · plataforma 3.2.44, Manutenção 0.7 (08/12/2026)
+
+- **Resumo:** seleção na lista de atendimentos (um, vários ou todos) e texto-macro editável (tabela de tempo, falhas, `Tec:`, totais), em formato Resumo ou Completo. Atendimento sem fim fica fora do total.
+- **Envio:** PDF consolidado (resumo + um atendimento por página, com fotos) compartilhado com o texto, só texto, ou só PDF. `gerarPdfLista`, `txtResumo`.
+- **Voz:** 🎤 nos campos de texto longo, quando o navegador tem reconhecimento de voz.
+- Não muda o pacote `manutencao`, o QR, a OS nem qualquer cálculo. Teste: `man-resumo`.
+
 ## APP-CEL-12 · PDF, jornada 5x2, categorias e WhatsApp · plataforma 3.2.43, Operação 1.3 (07/12/2026)
 
 - **PDF:** gerado no app (A4, foto do quadro), salvo no celular e entregue ao compartilhar (Web Share com arquivo); "WhatsApp · PDF + texto" manda o PDF com a mensagem. Sem compartilhar de arquivos, só salva. Sem impressão no caminho normal.
