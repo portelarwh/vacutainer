@@ -9,6 +9,7 @@ Estado: vigente · atualizado 2026-12-07
 - **Início da Operação:** cartão do turno com produzido/plano, barra (a marca é o plano das horas já lançadas), situação (No plano, Atenção, Abaixo do plano, com a diferença) e minutos parados. Sem lançamento, tudo neutro, sem vermelho. A situação usa as mesmas faixas do acumulado do Hora a hora (100% e 90%); nenhuma fórmula mudou.
 - **Botão "Lançar HH:MM":** abre o Meu turno já na hora atual, com o campo em foco.
 - **Último turno fechado:** se ainda não foi enviado, aparece o botão **Enviar** (abre Enviar para a plataforma).
+- **Meu turno mais curto:** **Lote e ordem** recolhe depois de preenchido e fica aberto enquanto falta o lote (obrigatório para fechar). **Foto do quadro** e **Observações** recolhem quando vazias e abrem quando têm conteúdo. O resumo aparece na linha do bloco; tocar abre ou fecha.
 - **Visual:** Manutenção em âmbar (botões principais e faixa do topo; Operação em azul); botões do topo com 48 px; títulos de seção em frase normal; **Galeria** com nome no rodapé do atendimento; barra do Meu turno neutra enquanto não há lançamento.
 - Testes ajustados: `meu-turno`, `app-cel-linha`, `app-cel-qr`, `mt-apagar`. `CELULAR/gerado/Linha.html` não foi refeito: gere de novo pela Administração › Apps de celular.
 

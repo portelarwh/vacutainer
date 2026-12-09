@@ -58,7 +58,7 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
     assert.deepEqual(await m.locator('[data-mot]').evaluateAll(L => L.map(b => b.dataset.mot)), cfg.motivos.filter(x => (cfg.motivosCat[x] || 'Outras') === (cfg.motivosCat[mot] || 'Outras')), 'só os tipos da categoria');
     await m.click('[data-pvolta]'); await m.waitForSelector('[data-pcat]'); await m.click(`[data-pcat="${cfg.motivosCat[mot] || 'Outras'}"]`);
     await m.click(`[data-mot="${mot}"]`); await m.selectOption('#pmaq', maq); await m.fill('#pobs', 'sensor (TESTE)'); await m.click('#pok');
-    await m.fill('#scT', '420'); await m.locator('#scT').dispatchEvent('change'); await m.fill('#obs', 'Turno de teste do QR'); await m.locator('#obs').dispatchEvent('input');
+    await m.fill('#scT', '420'); await m.locator('#scT').dispatchEvent('change'); await m.click('[data-rec="obs"] > summary'); await m.fill('#obs', 'Turno de teste do QR'); await m.locator('#obs').dispatchEvent('input');
     const T = await m.evaluate(() => { const T = atual(); T.fechado = true; T.fechadoEm = new Date().toISOString(); salvarT(); return { id: T.id, opId: T.operadorId, par: T.slots[1].par[0] }; });
     assert.equal(T.opId, pes.id, 'operador da lista guarda o ID'); assert.ok(T.par.motc === cfg.motivosCod[mot] && T.par.maqc === cfg.maqsCod[maq], 'parada com código do tipo e da máquina');
     console.log(`ok app gerado no celular: operador ${pes.n} (ID ${pes.id}); parada ${mot} [${T.par.motc}] na ${maq} [${T.par.maqc}]`);
