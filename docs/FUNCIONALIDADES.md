@@ -255,7 +255,7 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 
 ## MT-APAGAR · apagar turno no celular e aviso de verificação na plataforma · plataforma 3.2.46, Operação 1.4, Linha 0.17 (08/12/2026)
 
-- **Operação:** ⋮ em cada turno (Histórico e Último turno) e, segurando o dedo, a mesma folha (Abrir/Ver relatório, Reabrir, Apagar). Confirmação com o resumo do turno e **Desfazer** por 8 s. Turno aberto: **Descartar este turno**. **Reabrir** vale para qualquer dia.
+- **Operação:** ⋮ em cada turno (Histórico e Último turno) e, segurando o dedo, a mesma folha (Abrir/Prévia do relatório, Reabrir, Apagar). Confirmação com o resumo do turno e **Desfazer** por 8 s. Turno aberto: **Descartar este turno**. **Reabrir** vale para qualquer dia.
 - **Depois do envio:** o Linha marca `enviadoEm`. Turno enviado e **apagado** entra em `mt.alteracoes` (`tipo:'apagado'`); turno enviado e **reaberto** ganha `alteradoEm`, mostra "alterado após envio" e volta à lista do Enviar; o pacote `meu-turno` leva `alt` e o `linha-plataforma` leva `alteracoes` (campos aditivos).
 - **Plataforma:** Importações › 07 mostra **Verificar manualmente** (turno apagado ou corrigido no celular) com **Já conferi**. É só aviso: não apaga nem altera base nenhuma (a gravação continua sendo da Produção, com a prévia de sempre). Dados em `vacCelCaixa` (`avisos`, `visto`).
 - **iPhone:** data do Histórico com fonte menor só dentro de `@supports (-webkit-touch-callout:none)`.

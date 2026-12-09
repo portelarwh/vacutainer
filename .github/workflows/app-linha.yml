@@ -1,7 +1,7 @@
 name: App da linha (página)
 # APP-CEL fase 4: publica o app do celular (Linha no celular, só o código, sem cadastro) no GitHub Pages.
 # Para ligar: Settings › Pages › Source = "GitHub Actions"; depois Settings › Secrets and variables › Actions › Variables:
-# PUBLICAR_APP_LINHA = sim (publica sozinho a cada mudança na main) ou rode à mão em Actions › App da linha (página) › Run workflow.
+# Publica sozinho a cada mudança na main (desde 09/12/2026). Para pausar: variável PUBLICAR_APP_LINHA (e PUBLICAR_APP_RAMO) = nao; à mão: Actions › App da linha (página) › Run workflow.
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   montar:
-    if: vars.PUBLICAR_APP_LINHA == 'sim' || github.event_name == 'workflow_dispatch'
+    if: vars.PUBLICAR_APP_LINHA != 'nao' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,8 +39,8 @@ jobs:
         uses: actions/deploy-pages@v4
   ramo:
     # Pages por branch (07/12/2026): mantém a branch app-celular só com a página montada. Ligar: Settings › Pages › Deploy from a branch ›
-    # app-celular / (root); depois a variável PUBLICAR_APP_RAMO = sim (a cada mudança na main) ou Run workflow.
-    if: vars.PUBLICAR_APP_RAMO == 'sim' || github.event_name == 'workflow_dispatch'
+    # app-celular / (root). Publica a cada mudança na main; para pausar, PUBLICAR_APP_RAMO = nao.
+    if: vars.PUBLICAR_APP_RAMO != 'nao' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

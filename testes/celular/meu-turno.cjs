@@ -20,6 +20,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')
     assert.match(await p.textContent('#lancar'), /Lançar (\d\d:\d\d|meu turno)/);
     assert.match(await p.textContent('.tcard'), /2º Turno · 14:30–22:45[\s\S]*20\/11\/2026[\s\S]*Turno ainda sem lançamento/);
     await p.click('#lancar'); await p.waitForSelector('[data-real]');
+    await p.focus('#lote'); await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'lote', 'o foco automático da hora não rouba o campo que a pessoa já tocou');
     const sl = await p.evaluate(() => atual().slots.map(s => `${s.de}-${s.ate}:${planoSlot(atual(), s)}`));
     assert.deepEqual(sl, ['14:30-15:00:28', '15:00-16:00:56', '16:00-17:00:56', '17:00-18:00:56', '18:00-19:00:56', '19:00-20:00:56', '20:00-21:00:56', '21:00-22:45:98'], 'hora cheia; os 45 min finais juntam-se à hora anterior, como no quadro (21:00–22:45 = 98)');
     console.log('ok turno da hora (2º) e intervalos com plano = meta/h × minutos');

@@ -37,12 +37,12 @@ const ok = m => console.log('ok ' + m);
     const lista = () => cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).map(t => t.id));
     const abreHist = async () => { await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('#hde'); await cel.fill('#hde', '2026-12-01'); await cel.locator('#hde').dispatchEvent('change'); await cel.waitForSelector('[data-rel="tenv2"]'); };
     await cel.click('[data-m="op"]'); await cel.waitForSelector('#lancar');
-    assert.match(await cel.textContent('body'), /versão 2\.0\.0/); await abreHist();
+    assert.match(await cel.textContent('body'), /versão 2\.2\.0/); await abreHist();
 
     // ---------- 1) ⋮ e segurar ----------
     assert.equal(await cel.locator('[data-mais]').count(), 3, 'um ⋮ em cada turno fechado');
     await cel.click('[data-mais="tlivre"]'); await cel.waitForSelector('.sheet .acao');
-    assert.deepEqual(await cel.locator('.sheet .acao').allTextContents(), ['Ver relatório', 'Reabrir para corrigir', '🗑 Apagar turno', 'Cancelar']); await cel.click('#fFecha'); assert.equal(await cel.locator('.sheet').count(), 0);
+    assert.deepEqual(await cel.locator('.sheet .acao').allTextContents(), ['Prévia do relatório', 'Reabrir para corrigir', '🗑 Apagar turno', 'Cancelar']); await cel.click('#fFecha'); assert.equal(await cel.locator('.sheet').count(), 0);
     const bb = await cel.locator('[data-rel="tlivre"]').boundingBox(); await cel.mouse.move(bb.x + 40, bb.y + 20); await cel.mouse.down(); await cel.waitForTimeout(800); await cel.mouse.up();
     await cel.waitForSelector('.sheet .acao'); assert.match(await cel.locator('.sheet h3').textContent(), /05\/12\/2026/); assert.match(await cel.evaluate(() => location.hash), /historico/, 'segurar não abriu o relatório'); await cel.click('#fFecha');
     await cel.click('[data-rel="tlivre"]'); await cel.waitForSelector('#waPdf'); await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('[data-rel="tenv"]');

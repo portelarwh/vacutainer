@@ -52,7 +52,9 @@ console.log('ok modelo do app na plataforma = CELULAR/manutencao.html');
     f = await frame('#/equip?aba=os', 'Equipamentos');
     const P2 = await f.evaluate(async svgs => { const e = {}; for (const s of svgs.slice().reverse()) { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await img.decode(); const cv = document.createElement('canvas'); cv.width = 800; cv.height = 800; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 800); g.drawImage(img, 0, 0, 800, 800); vacQR.juntar(e, vacQR.lerImagem(g.getImageData(0, 0, 800, 800))); } return vacQR.completo(e) ? vacQR.pacoteDe(e) : null; }, Q.svgs);
     assert.deepEqual(P2, Q.P, 'Equipamentos lê o QR do celular');
-    const r = await f.evaluate(P => { const n0 = Store.data.os.length, id = EqImp.aplicar(P), o = Store.data.os.find(x => x.id === id), id2 = EqImp.aplicar(P);
+    // 3.2.50: modo de falha escrito pelo técnico (fora do cadastro) espera a validação do ADM; aqui, validado
+    assert.match(await f.evaluate(P => { try { EqImp.aplicar(P); return ''; } catch (e) { return e.message; } }, P2), /Aguardando validação do ADM/, 'sem validar, não cria a OS');
+    const r = await f.evaluate(P => { P = { ...P, validado: true }; const n0 = Store.data.os.length, id = EqImp.aplicar(P), o = Store.data.os.find(x => x.id === id), id2 = EqImp.aplicar(P);
       return { novas: Store.data.os.length - n0, id, id2, o: { eq: o.equipamento, tipo: o.tipo, st: o.status, resp: o.responsavel, respId: o.responsavelId, prio: o.prioridade, ref: o.origem.ref, dados: o.origem.dados, ap: o.apontamentos.map(a => a.txt), desc: o.descricao } }; }, P2);
     assert.equal(r.novas, 1, 'uma OS'); assert.equal(r.id2, r.id, 'importar de novo devolve a mesma OS'); assert.equal(r.o.eq, eq.c); assert.equal(r.o.tipo, 'corretiva'); assert.equal(r.o.st, 'concluída'); assert.equal(r.o.respId, tec.id); assert.equal(r.o.prio, 'alta');
     assert.match(r.o.desc, /Causa: Rolamento gasto/); assert.match(r.o.ap[0], /Troca do rolamento/); assert.equal(r.o.dados.duracaoMin, 32); assert.equal(r.o.dados.parouLinha, true);

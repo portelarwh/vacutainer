@@ -4,6 +4,30 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## OSM no atendimento e WhatsApp (Linha, Operação e Manutenção 2.2.0 · plataforma 3.2.51, 09/12/2026)
+
+- **OSM:** no começo do atendimento, **É uma OSM? Não / Sim**. Com **Sim**, o **Número da OSM** é obrigatório. É uma marcação: o tipo (Emergência, Corretiva, Preventiva, Melhoria) continua valendo.
+- **Pacote:** `osm` (texto) só quando marcada. Aparece no relatório (prévia e PDF), no texto do WhatsApp e na lista de atendimentos. Na plataforma, entra no detalhe da OS (`origem.dados.osm`) e na caixa de entrada. Nenhuma base muda de estrutura e nenhuma regra de OSM da plataforma foi alterada.
+- **WhatsApp · PDF + texto:** o WhatsApp descarta o texto que vai junto com o PDF; agora o texto é copiado antes do compartilhamento e o app avisa para colar (com atalho "Enviar o texto").
+- **Prévia do relatório:** o antigo "Ver relatório" da tela Enviar (Manutenção) e da folha do turno fechado (Operação).
+- Testes: `man-resumo` (cópia do texto), `man-osm`.
+
+## Validação do ADM (plataforma 3.2.50, 09/12/2026)
+
+- **Regra:** o que o técnico envia com equipamento ou modo de falha/tipo de melhoria **fora do cadastro** não vira OS direto. Na caixa de entrada (Administração › Importações › 07) o item fica **A validar** até o ADM decidir.
+- **Validar:** escolhe o equipamento do cadastro (a tela sugere pelo nome ou por "Outros nomes"), marca se quer **lembrar o nome como outro nome do equipamento** (grava `apelidos` pela fila do cadastro, só com permissão de editar Equipamentos) e, para modo/tipo novo, escolhe o do cadastro ou mantém como texto.
+- **No item:** a escolha fica em `val` (quem, quando, equipamento, modo); o pacote original não muda. `vacCelCaixa.efetivo(i)` devolve o pacote já validado.
+- **Equipamentos:** item a validar mostra "Aguardando validação do ADM" e não cria OS (caixa e importação avulsa). Depois de validado, Criar OS funciona como antes.
+- **Só Manutenção por enquanto.** Operação (turnos) fica para uma segunda etapa.
+- Teste: `man-novo-cadastro` (N3, N4, N6).
+
+## Equipamento e falha fora do cadastro (Linha, Operação e Manutenção 2.1.0 · plataforma 3.2.49, 09/12/2026)
+
+- **Manutenção:** em Equipamento, a opção **＋ Não está na lista (escrever)** pede o nome e, se quiser, onde fica. Vale o mesmo para **Modo de falha**; quando o tipo é Melhoria, o campo vira **Tipo de melhoria**. O envio exige o nome escrito.
+- **Pacote:** com equipamento novo, `eq` vai vazio e o pacote leva `eqNovo` = `{nome, onde}`; `eqn` leva o nome escrito. O modo de falha novo continua em `mfn` (com `mf` vazio).
+- **Plataforma (Equipamentos › Importar do celular e caixa de entrada):** a prévia mostra o equipamento novo e uma lista para **ligar a um equipamento cadastrado**; sem ligar, a OS não é criada. Na caixa, a ligação fica no item (`eqVinc`) e o pacote original não muda. O nome escrito pelo técnico entra no detalhe da OS. **Nada é cadastrado automaticamente**: o cadastro continua sendo da Administração.
+- Teste: `man-novo-cadastro`.
+
 ## Início da Operação ao vivo e visual dos módulos (Linha, Operação e Manutenção 2.0.0 · plataforma 3.2.48, 09/12/2026)
 
 - **Início da Operação:** cartão do turno com produzido/plano, barra (a marca é o plano das horas já lançadas), situação (No plano, Atenção, Abaixo do plano, com a diferença) e minutos parados. Sem lançamento, tudo neutro, sem vermelho. A situação usa as mesmas faixas do acumulado do Hora a hora (100% e 90%); nenhuma fórmula mudou.
@@ -126,7 +150,9 @@ Estado: vigente · atualizado 2026-12-07
 
 - A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
 - **Ligar (uma vez):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
-- **Atualizar:** Actions › App da linha (página) › Run workflow, ou a variável `PUBLICAR_APP_RAMO` = `sim` (atualiza a branch a cada mudança na main).
+- **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_LINHA` (e `PUBLICAR_APP_RAMO`) = `nao`. À mão: Actions › App da linha (página) › Run workflow.
+- **Quem já instalou o app:** com internet, a página busca a versão nova sozinha ao abrir (service worker busca primeiro na rede); sem internet, usa a última guardada. Ninguém precisa receber o HTML de novo.
+- **O que a página não leva:** o cadastro (decisão da TI, 27/11/2026: página pública só com o código). Dados novos chegam por Administração › Apps de celular › Enviar cadastro/dia (QR ou arquivo), ou pelo `Linha.html` gerado, que é o mesmo código com o cadastro dentro.
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
 
 ## Histórico (antes do contrato de 07/12/2026)

@@ -86,7 +86,9 @@ const ATS = [
     await q.click('[data-so=emergencia]'); t = await q.inputValue('#rtxt'); L = t.split('\n');
     assert.equal(L[0], '🔴 *EMERGÊNCIA · Linha 3*'); assert.equal(L[1], '📅 08/12/2026 · 2 atendimentos'); assert.ok(!/Planejado/.test(t) && !/Corretiva|Melhoria/.test(t), 'só o tipo escolhido'); assert.match(tabela(t)[0], /^EQUIPAMENTO/);
     await q.fill('#rtxt', t + '\nObs minha'); await q.locator('#rtxt').dispatchEvent('input');
+    await q.evaluate(() => { window.__cp = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__cp.push(t); } }, configurable: true }); });
     await q.click('#rWaPdf'); await q.waitForFunction(() => window.__sh && window.__sh.length === 1); const s1 = await q.evaluate(() => window.__sh[0]);
+    const cp = await q.evaluate(() => window.__cp); assert.equal(cp.length, 1, 'o texto é copiado antes de compartilhar'); assert.match(cp[0], /Obs minha$/); assert.match(await q.locator('.toast').first().innerText(), /texto está copiado/); assert.equal(await q.locator('.toast .tact').first().innerText(), 'Enviar o texto');
     assert.equal(s1.n, 'Manutencao_Linha-3_2026-12-08_2-atendimentos_emergencia.pdf'); assert.match(s1.text, /Obs minha$/, 'o texto editado vai junto');
     await q.waitForFunction(() => /Próximo/.test(document.body.textContent) || document.querySelector('#rso .chip.on[data-so=corretiva]'));
     assert.equal(await q.locator('#rso .chip.on').getAttribute('data-so'), 'corretiva', 'avança para o próximo tipo'); assert.match(await q.locator('#rso [data-so=emergencia]').textContent(), /^✓/, '✓ no já enviado');
