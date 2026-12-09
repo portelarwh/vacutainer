@@ -43,7 +43,7 @@ const ATS = [at('a1', { mf: 'M1', parou: true, cond: 'linha', tipo: 'emergencia'
     assert.ok(comFoto.com > comFoto.sem + 500, 'com 4 fotos a imagem fica mais alta (duas linhas de fotos): ' + JSON.stringify(comFoto));
     ok('imagens + texto: 2 PNGs (1080 px, desenhados) num compartilhar só, texto de legenda e copiado; com fotos a imagem cresce');
     // P3
-    const baixados = []; p.on('download', d => baixados.push(d.suggestedFilename())); await p.click('#rPng'); await p.waitForFunction(() => true); await new Promise(r => { const t = setInterval(() => { if (baixados.length >= 2) { clearInterval(t); r(); } }, 50); }); const nomes = baixados.slice().sort();
+    const baixados = []; p.on('download', d => baixados.push(d.suggestedFilename())); await p.click('#rPng'); await p.waitForEvent('download', { predicate: () => baixados.length >= 2, timeout: 10000 }); const nomes = baixados.slice().sort();
     assert.deepEqual(nomes.map(n => n.replace(/\.png$/, '')), ['Chamado-' + ATS[1].id.replace(/[^a-z0-9]/gi, '').slice(-6) + '_Encaixadora_2026-12-08', 'OS-4501234_Seladora-2_2026-12-08'].sort(), 'Salvar PNG baixa uma imagem por atendimento: ' + nomes.join(' | '));
     await p.evaluate(() => { navigator.share = async () => { const e = new Error('precisa de gesto'); e.name = 'NotAllowedError'; throw e; }; }); await p.click('#rWaImg');
     await p.waitForSelector('.toast .tact:text-is("Compartilhar")', { timeout: 8000 });
