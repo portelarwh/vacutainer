@@ -1502,7 +1502,7 @@ const vacCelCaixa = {
       const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), quem = x.a === 'meu-turno' ? x.op : x.tec; if (x.a === 'meu-turno') r.mt++; else r.mm++;
       if (i < 0) { c.itens.push({ k, tipo: x.a === 'meu-turno' ? 'mt' : 'mm', p: x, recebidoEm: agora, de: quem || de, st: 'pendente' }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
-      else { c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false }; r.atualizados++; }
+      else { c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false, val: null }; r.atualizados++; }
     }
     /* Operação 1.4: turno que o celular apagou (ou corrigiu) depois de enviado. Só um aviso para a pessoa conferir os apontamentos manualmente:
        nada é apagado nem alterado em base nenhuma. */
@@ -1525,15 +1525,22 @@ const vacCelCaixa = {
   visto(k) { const c = this.ler(); const a = (c.avisos || []).find(y => y.k === k); if (a) a.visto = true; const i = c.itens.find(y => y.k === k); if (i) i.altVisto = true; this.gravar(c); },
   lista(tipo) { return this.ler().itens.filter(i => !tipo || i.tipo === tipo).sort((a, b) => String(b.recebidoEm || '').localeCompare(String(a.recebidoEm || ''))); },
   pendentes(tipo) { return this.lista(tipo).filter(i => i.st !== 'gravado'); },
-  /* 3.2.48 · equipamento novo do celular: guarda a que equipamento cadastrado o atendimento foi ligado (o pacote original não muda) */
-  vincular(k, cod) { const c = this.ler(), it = c.itens.find(i => i.k === k); if (!it) return; it.eqVinc = String(cod || ''); this.gravar(c); },
+  /* 3.2.50 · validação do ADM: tudo o que o técnico manda com equipamento ou modo de falha/tipo de melhoria fora do cadastro fica A VALIDAR na
+     caixa (Importações › 07) e só chega a Equipamentos depois que o ADM disser a que equipamento e a que modo ele se refere. O pacote original
+     não muda: a escolha do ADM fica em `val` e `efetivo(i)` devolve o pacote já corrigido. */
+  exigeValidacao(P) { return !!(P &amp;&amp; P.a === 'manutencao' &amp;&amp; !P.validado &amp;&amp; ((P.eqNovo &amp;&amp; !P.eq) || (P.mfn &amp;&amp; !P.mf))); },
+  efetivo(i) { const P = i.p || {}, v = i.val; return v ? { ...P, eq: v.eq || P.eq, eqn: v.eqn || P.eqn, mf: v.mf || '', mfn: v.mfn != null ? v.mfn : P.mfn, validado: true } : P; },
+  precisaValidar(i) { return i.tipo === 'mm' &amp;&amp; i.st !== 'gravado' &amp;&amp; this.exigeValidacao(this.efetivo(i)); },
+  aValidar() { return this.lista('mm').filter(i => this.precisaValidar(i)); },
+  validar(k, v) { const c = this.ler(), it = c.itens.find(i => i.k === k); if (!it) return; const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
+    it.val = { eq: String(v.eq || ''), eqn: String(v.eqn || ''), mf: String(v.mf || ''), mfn: String(v.mfn || ''), em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '' }; this.gravar(c); },
   marcar(k, st, extra = {}) { const c = this.ler(), it = c.itens.find(i => i.k === k); if (!it) return; Object.assign(it, { st, ...extra }); this.gravar(c); },
   /* depois de gravar: quem (ID do cadastro e nome atual) e quando */
   gravado(k, ok, erros, ref) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
     this.marcar(k, erros &amp;&amp; erros.length ? 'erro' : 'gravado', { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: ok || 0, erros: erros &amp;&amp; erros.length ? erros : null, ref: ref || null }); },
   remover(k) { const c = this.ler(); c.itens = c.itens.filter(i => i.k !== k); this.gravar(c); },
   /* resumo curto de um item, para as listas */
-  resumo(i) { const P = i.p || {}, br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+  resumo(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
     if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + ' · ' + (P.mfn || 'sem modo de falha') + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
   ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
@@ -5259,8 +5266,33 @@ function ligarImpPeriodo(){
    caixa de entrada (vacCelCaixa, neste navegador); a gravação é de cada página dona, num clique: Produção (turnos, pelas ações do
    Lançamento) e Equipamentos (atendimentos viram OS). A Administração não grava base de outra página (contrato 1). */
 const ImpCel={parar:()=>{},msg:''};
-function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,br=fmtD,AV=C.avisos();
- const st=i=>`<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
+/* 3.2.50 · validação do ADM (pedido do responsável, 09/12/2026): atendimento da Manutenção com equipamento ou modo de falha/tipo de melhoria fora do
+   cadastro fica A VALIDAR; o ADM diz a que equipamento (e a que modo) ele se refere e, se quiser, guarda o nome do técnico em "Outros nomes" do
+   equipamento (pela fila do cadastro, a única via de gravação do Portal). Só depois a página Equipamentos cria a OS. Nada é criado no cadastro aqui. */
+function impCelValidar(k){const C=vacCelCaixa,it=C.lista('mm').find(i=>i.k===k);if(!it)return;if(!Cad.D){toast('O cadastro ainda não foi lido. Abra uma pasta com o cadastro.',5000,true);return}if(!Cad.podeEditar())return;
+ const P=it.p||{},D=Cad.D,at=x=>x&amp;&amp;x.ativo!==false,E=(D.equipamentos||[]).filter(q=>at(q)&amp;&amp;q.tipo!=='linha').sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo))),M=(D.modosFalha||[]).filter(at),
+  ap=q=>String(q.apelidos||'').split(';').map(x=>x.trim()).filter(Boolean),
+  precisaEq=!!(P.eqNovo&amp;&amp;!P.eq),precisaMf=!!(P.mfn&amp;&amp;!P.mf),nomeEq=String((P.eqNovo&amp;&amp;P.eqNovo.nome)||P.eqn||'').trim(),rotMf=P.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha',
+  sugEq=precisaEq?(E.find(q=>norm(q.nome)===norm(nomeEq)||ap(q).some(a=>norm(a)===norm(nomeEq)))||{}).codigo||'':P.eq,sugMf=precisaMf?(M.find(q=>norm(q.nome)===norm(P.mfn))||{}).codigo||'':'';
+ const mb=Modal.open(`<h2>Validar atendimento do celular</h2><p class="small muted">${esc(C.resumo(it).quando)} · ${esc(P.tec||'—')}</p>
+  ${precisaEq?`<div class="card" style="margin:8px 0"><b>Equipamento informado pelo técnico</b><p style="margin:4px 0"><b>${esc(nomeEq)}</b>${P.eqNovo&amp;&amp;P.eqNovo.onde?' · '+esc(P.eqNovo.onde):''}</p>
+   <label class="small">É qual equipamento do cadastro?<select id="vlEq"><option value="">— escolha —</option>${E.map(q=>`<option value="${esc(q.codigo)}"${q.codigo===sugEq?' selected':''}>${esc(q.codigo)} · ${esc(q.nome)}</option>`).join('')}</select></label>
+   <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="vlAp" checked> Lembrar «${esc(nomeEq)}» como outro nome desse equipamento (Administração › Equipamentos › Outros nomes)</label>
+   <p class="small muted" style="margin:4px 0 0">Equipamento que não existe ainda: cadastre em Administração › Equipamentos e volte aqui.</p></div>`:''}
+  ${precisaMf?`<div class="card" style="margin:8px 0"><b>${rotMf} informado pelo técnico</b><p style="margin:4px 0"><b>${esc(P.mfn)}</b></p>
+   <label class="small">É qual do cadastro?<select id="vlMf"><option value="">Manter como texto, sem cadastro</option>${M.map(q=>`<option value="${esc(q.codigo)}"${q.codigo===sugMf?' selected':''}>${esc(q.codigo)} · ${esc(q.nome)}</option>`).join('')}</select></label></div>`:''}
+  ${!precisaEq&amp;&amp;!precisaMf?`<p class="small">Validado por ${esc((it.val&amp;&amp;it.val.por)||'—')}${it.val&amp;&amp;it.val.em?' · '+esc(fmtDT(it.val.em)):''}: equipamento ${esc(it.val&amp;&amp;it.val.eq||'—')}${it.val&amp;&amp;it.val.mfn?' · '+esc(it.val.mfn):''}.</p>`:''}
+  <div style="display:flex;gap:8px;margin-top:10px">${precisaEq||precisaMf?'<button class="b p" id="vlOk">Validar</button>':''}<button class="b" id="vlNao">${precisaEq||precisaMf?'Cancelar':'Fechar'}</button></div>`,{wide:false});
+ $('#vlNao',mb).onclick=()=>Modal.close();
+ const ok=$('#vlOk',mb);if(ok)ok.onclick=()=>{const v={eq:P.eq||'',eqn:P.eqn||'',mf:P.mf||'',mfn:P.mfn||''};
+  if(precisaEq){const cod=$('#vlEq',mb).value;if(!cod){toast('Escolha o equipamento do cadastro.',4000,true);return}const q=cadItem('equipamentos',cod);if(!q)return;v.eq=String(q.codigo);v.eqn=q.nome||'';
+   if($('#vlAp',mb).checked&amp;&amp;nomeEq&amp;&amp;norm(nomeEq)!==norm(q.nome)&amp;&amp;!ap(q).some(a=>norm(a)===norm(nomeEq))){
+    if(!Cad.podeEditarAssunto('equipamentos'))return;
+    if(Cad.ops([{acao:'edição',tipo:'equipamentos',codigo:q.codigo,origem:'validação de importação do celular',motivo:'Nome informado pelo técnico no app Manutenção',mudancas:{apelidos:{antes:q.apelidos??null,depois:ap(q).concat([nomeEq]).join('; ')}}}])===false)return}}
+  if(precisaMf){const cod=$('#vlMf',mb).value;if(cod){const q=cadItem('modosFalha',cod);if(q){v.mf=String(q.codigo);v.mfn=q.nome||P.mfn}}else{v.mf='';v.mfn=P.mfn}}
+  C.validar(k,v);Modal.close();toast('Atendimento validado. Agora grave em Equipamentos.');App.render()}}
+function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
+ const st=i=>`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
  const vai=(sis,n,rot)=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa=celular'}))}" data-impir="cel-${sis}">${rot} (${n}) ↗</a>`;
  m.innerHTML=`<div class="card" id="impCel"><p class="small" style="margin:0 0 6px"><a href="#importacao" id="icVolta">‹ Todas as importações</a></p>
   <h3>07 · Importação via celular ${ib('Importação via celular','No celular (app Linha): menu › Enviar para a plataforma › Gerar QR. Vão juntos os turnos fechados da Operação e os atendimentos da Manutenção ainda não enviados (os dois, se a mesma pessoa fez os dois, por exemplo nas férias). Aqui, leia o QR pela webcam ou abra o arquivo que o celular compartilhou. O que chega fica na caixa de entrada deste navegador; cada página grava a sua parte, com a prévia, a trava, o backup e a auditoria dela. Depois, no celular, toque em "A plataforma leu tudo".')}</h3>
@@ -5272,9 +5304,9 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  <div class="card" id="icCaixa"><h3>Caixa de entrada ${ib('Caixa de entrada','O que o celular mandou e ainda não foi gravado. Fica neste navegador, não numa base. Gravado: a página dona já gravou (com quem e quando). Com problema: a página gravou parte ou nada; veja o motivo e corrija na página. O mesmo turno ou atendimento recebido de novo com mudança volta a Pendente.')}</h3>
   <div class="row" style="gap:12px;flex-wrap:wrap">
    <div class="note" style="flex:1;min-width:260px"><b>Operação › Produção</b><br><span class="small">${pm} turno(s) pendente(s). Grava hora a hora, paradas, scrap e operador no Lançamento.</span><p style="margin:8px 0 0">${vai('oee',pm,'Gravar na Produção')}</p></div>
-   <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s). Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div></div>
+   <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s)${pv?`, <b>${pv} a validar</b>`:''}. Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela. Equipamento ou modo de falha fora do cadastro só vira OS depois da sua validação.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td><button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
  const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s) · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
@@ -5289,7 +5321,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   for(const f of F){try{const r=C.receber(JSON.parse(await f.text()));n++;for(const k in T)T[k]+=(+r[k]||0)}catch(x){bad.push(f.name+': '+(x.message||x))}}
   if(n)ImpCel.parar();
   ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s) · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
- $$('[data-icrem]').forEach(b=>b.onclick=()=>{C.remover(b.dataset.icrem);App.render()});$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
+ $$('[data-icrem]').forEach(b=>b.onclick=()=>{C.remover(b.dataset.icrem);App.render()});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
  const st=seq.map(c=>({c,s:impStatus(c,X),k:IMP_MENSAL.has(c.id)?null:impCelula(c,X)})),diarias=st.filter(x=>x.k&amp;&amp;x.k.obr),falta=diarias.filter(x=>!['ok','ag'].includes(x.k.st)),noPrazo=diarias.filter(x=>x.k.st==='ag'),semLeitura=diarias.filter(x=>x.k.st==='sl');   /* 1.9.47 · IMP-01: obrigatória e prazo conforme a frequência configurada */
@@ -5718,6 +5750,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.50',d:'2026-12-09',itens:[
+  ['novo','Administração › Importações › 07: o que o técnico manda com equipamento ou modo de falha/tipo de melhoria fora do cadastro fica "A validar". O ADM diz a que equipamento ele se refere (e, se quiser, a que modo) e a OS só é criada depois disso.'],
+  ['novo','Ao validar, o nome escrito pelo técnico pode ser guardado em "Outros nomes" do equipamento, pela fila do cadastro. Nada é cadastrado automaticamente.'],
+  ['melhoria','Equipamentos › caixa do celular: item a validar aparece com "Aguardando validação do ADM" e o botão Criar OS fica desabilitado. A ligação ao equipamento saiu daqui e é feita só na Administração.']]},
  {v:'3.2.49',d:'2026-12-09',itens:[
   ['novo','Celular › Manutenção 2.1.0: se o equipamento não está na lista, o técnico escolhe "Não está na lista" e escreve o nome (e onde fica). O mesmo vale para o modo de falha e, nas melhorias, para o tipo de melhoria.'],
   ['novo','Equipamentos › Importar do celular e caixa de entrada: atendimento com equipamento novo mostra o nome informado e pede para ligar a um equipamento cadastrado antes de criar a OS. O nome do técnico fica no detalhe da OS. Nada é cadastrado automaticamente.'],
@@ -37145,7 +37181,10 @@ const celTipoOS=P=>P.tipo==='preventiva'?'preventiva':P.tipo==='melhoria'?'melho
 const EqImp={
  plano(P){if(!P||P.a!=='manutencao')throw new Error('Este QR/arquivo não é um atendimento do app Manutenção.');const av=[],e=eqs().find(x=>String(x.codigo)===String(P.eq));
   /* 3.2.48 · equipamento que o técnico viu e não está no cadastro (app Manutenção 2.1.0, `eqNovo`): só entra depois de ligar a um equipamento cadastrado (o cadastro é da Administração; aqui nada é criado) */
-  if(!e)av.push(P.eqNovo?`O equipamento «${(P.eqNovo&amp;&amp;P.eqNovo.nome)||P.eqn||''}» foi informado pelo técnico e não está no cadastro. Ligue a um equipamento cadastrado ou cadastre-o em Administração › Equipamentos.`:`O equipamento ${P.eq||'—'} não está no cadastro desta página.`);
+  /* 3.2.50 · validação do ADM: equipamento ou modo de falha/tipo de melhoria fora do cadastro só entra depois de validado em Administração › Importações › 07 */
+  const pend=vacCelCaixa.exigeValidacao(P);
+  if(pend)av.push('Aguardando validação do ADM: '+[P.eqNovo&amp;&amp;!P.eq?`equipamento «${(P.eqNovo&amp;&amp;P.eqNovo.nome)||P.eqn||''}» fora do cadastro`:'',P.mfn&amp;&amp;!P.mf?`${P.tipo==='melhoria'?'tipo de melhoria':'modo de falha'} «${P.mfn}» fora do cadastro`:''].filter(Boolean).join(' e ')+'. Receba o atendimento em Administração › Importações › 07 e valide lá.');
+  else if(!e)av.push(`O equipamento ${P.eq||'—'} não está no cadastro desta página.`);
   const origem=P.pontoOrigem;
   if(origem&amp;&amp;(!origem.atendimento||!origem.ponto||String(origem.atendimento)===String(P.id)))throw new Error('Origem do ponto a corrigir inválida.');
   const ref=origem?refPonto(origem.atendimento,origem.ponto):'celular:'+P.id,apId=String(P.apId||P.id),
@@ -37153,7 +37192,7 @@ const EqImp={
   alvo=origem?Store.data.os.find(o=>o.origem?.ref===ref)||null:P.osId?Store.data.os.find(o=>String(o.id)===String(P.osId))||null:null,
   ap=(alvo?.apontamentos||[]).find(x=>x.id==='ap-'+apId),
   ja=origem?(ap&amp;&amp;(P.sit!=='concluida'||ap.cel?.sit==='concluida')?alvo:null):Store.data.os.find(o=>o.origem?.ref===ref)||(ap?alvo:null);
-  let bloq=false;if(!origem&amp;&amp;P.osId&amp;&amp;!alvo)av.push(`A OS ${P.osId} não existe nesta base: será criada uma OS nova.`);
+  let bloq=pend;if(!origem&amp;&amp;P.osId&amp;&amp;!alvo)av.push(`A OS ${P.osId} não existe nesta base: será criada uma OS nova.`);
   if(alvo&amp;&amp;String(alvo.equipamento)!==String(P.eq)){bloq=true;av.push(`A OS ${alvo.id} é de outro equipamento (${alvo.equipamento}), não de ${P.eq||'—'}: o apontamento não entra nela.`)}
   else if(alvo&amp;&amp;!origem&amp;&amp;!OS_ABERTA.includes(alvo.status))av.push(`A OS ${alvo.id} está ${osNome(alvo.status).toLowerCase()}: o apontamento entra mesmo assim, sem reabrir.`);
   const tec=P.tecId&amp;&amp;typeof vacPessoa!=='undefined'?vacPessoa.achar(P.tecId):null;
@@ -37171,7 +37210,7 @@ const EqImp={
   L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${P.dur!=null?' · '+P.dur+' min':''}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
  prevHtml(X){const P=X.P,n=X.pts.filter(q=>!q.ja&amp;&amp;!q.erro).length;return`<div class="aviso-dup" ${X.ja||X.av.length?'':'style="display:none"'}>${X.ja?`<b>Já importado:</b> ${esc(X.ja.id)} · ${esc(X.ja.titulo)}`:''}${X.av.map(a=>`<div>${esc(a)}</div>`).join('')}</div>
   ${X.alvo&amp;&amp;!X.ja&amp;&amp;!X.bloq?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Apontamento na ${esc(X.alvo.id)}</b> · ${esc(X.alvo.titulo||'')} (${esc(osNome(X.alvo.status))}). ${X.origem&amp;&amp;P.sit==='concluida'?'Conclui a OS do ponto se estiver aberta.':'Mantém a situação da OS.'}${(P.fotos||[]).length?` ${P.fotos.length} ${P.fotos.length>1?'fotos':'foto'} ficam no PDF do técnico.`:''}</div>`:''}
-  ${P.eqNovo?`<div class="aviso-dup" style="background:var(--warn-bg,#fff4e0);color:inherit"><b>Equipamento novo informado pelo técnico:</b> ${esc(P.eqNovo.nome||'')}${P.eqNovo.onde?' · '+esc(P.eqNovo.onde):''}<label class="small" style="display:block;margin-top:6px">Ligar a um equipamento cadastrado<select data-vinc><option value="">— escolha —</option>${eqs().map(q=>`<option value="${esc(q.codigo)}"${String(P.eq||'')===q.codigo?' selected':''}>${esc(q.codigo)} · ${esc(q.nome)}</option>`).join('')}</select></label><div class="small muted">Se ele ainda não existe, cadastre em Administração › Equipamentos e volte aqui.</div></div>`:''}
+  ${P.eqNovo?`<div class="aviso-dup" style="background:var(--warn-bg,#fff4e0);color:inherit"><b>Equipamento informado pelo técnico:</b> ${esc(P.eqNovo.nome||'')}${P.eqNovo.onde?' · '+esc(P.eqNovo.onde):''}${P.validado?' · <b>validado pelo ADM</b>':''}</div>`:''}
   <div class="fgrid"><div><span class="small muted">Equipamento</span><div><b>${esc(P.eq||'—')}</b> · ${esc(X.e?X.e.nome:P.eqn||'')}</div></div><div><span class="small muted">Técnico</span><div><b>${esc((X.tec&amp;&amp;X.tec.nome)||P.tec||'—')}</b>${P.tecId?' (ID '+esc(P.tecId)+')':''}</div></div>
   <div><span class="small muted">${P.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha'}</span><div>${esc(P.mfn||'—')}${P.mf?' ['+esc(P.mf)+']':''}</div></div><div><span class="small muted">Situação</span><div>${P.sit==='concluida'?'Concluído → OS concluída':'Pendente → OS aberta'}${P.parou?' · <b>parou a linha</b>':''}</div></div>${P.tipo?`<div><span class="small muted">Tipo</span><div>${esc(CEL_TIPO[P.tipo]||P.tipo)} → OS ${esc(celTipoOS(P))}</div></div>`:''}${P.cond?`<div><span class="small muted">Durante o serviço</span><div>${esc(CEL_COND[P.cond]||P.cond)}</div></div>`:''}</div>
   ${(X.pts||[]).length?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Pontos a corrigir${n?' → '+n+' OS nova'+(n>1?'s':''):''}</b>${X.pts.map(q=>`<div>${q.ja?'✓ já criada: '+esc(q.ja.id)+' · ':''}${esc((q.e?q.e.nome:q.pt.eq)||'')} · ${esc(CEL_TIPO[q.pt.tipo]||q.pt.tipo||'')} · ${esc(q.pt.desc)}</div>`).join('')}</div>`:''}
@@ -37227,11 +37266,11 @@ const EqImp={
   Store.commit({k:'os',it});return it.id},
  /* 3.2.40 · IMP-CEL: os atendimentos que a Administração (Importações › 07 Importação via celular) recebeu do app Linha. Um clique cria a
     OS de todos os pendentes (aplicar); atendimento já importado não duplica (fica marcado com a OS que já existe). */
- caixa(){if(document.getElementById('cxCorpo'))return;const C=vacCelCaixa,pc=i=>i.eqVinc?{...i.p,eq:i.eqVinc}:i.p,linha=i=>{const r=C.resumo(i);let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}
+ caixa(){if(document.getElementById('cxCorpo'))return;const C=vacCelCaixa,pc=i=>C.efetivo(i),linha=i=>{const r=C.resumo(i);let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}
    const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.ja?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span> ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
     <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
-  const corpo=()=>{const L=C.lista('mm');return`<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
+  const corpo=()=>{const L=C.lista('mm');return`<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). Equipamento ou modo de falha fora do cadastro espera a <b>validação do ADM</b> (lá, em Importações 07) antes de virar OS. <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
    ${L.length?`<div class="tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${L.map(linha).join('')}</table></div>`:'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}<div id="cxPrev"></div>`};
   const grava=i=>{const r=EqImp.gravar(pc(i));C.gravado(i.k,1,r.erros,r.id);return r};
   const pend=()=>C.lista('mm').filter(i=>{
@@ -37241,7 +37280,7 @@ const EqImp={
    acao:bg=>{const L=pend();if(!L.length){toast('Nada pendente para gravar',1);return false}let ok=0,pr=0,ult=null;for(const i of L){try{const r=grava(i);ult=r.id;if(r.erros.length)pr++;else ok++}catch(e){C.gravado(i.k,0,[e.message||String(e)]);pr++}}
     if(ult)App.osSel=ult;render();toast(`${ok} OS criada(s) ou já existente(s)${pr?`, ${pr} com problema`:''}`)},
    aoAbrir:bg=>{const liga=()=>{const L=C.lista('mm'),n=pend().length,okb=bg.querySelector('[data-ok]');okb.textContent=`Criar OS de todos os pendentes (${n})`;okb.disabled=!n;
-     bg.querySelectorAll('[data-cxv]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxv);try{const pv=$('#cxPrev',bg);pv.innerHTML='<h4>Prévia</h4>'+EqImp.prevHtml(EqImp.plano(pc(i)));const sv=$('[data-vinc]',pv);if(sv)sv.onchange=()=>{C.vincular(i.k,sv.value);$('#cxCorpo',bg).innerHTML=corpo();liga();const nv=bg.querySelector('[data-cxv="'+i.k+'"]');if(nv)nv.click()}}catch(e){$('#cxPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}});
+     bg.querySelectorAll('[data-cxv]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxv);try{const pv=$('#cxPrev',bg);pv.innerHTML='<h4>Prévia</h4>'+EqImp.prevHtml(EqImp.plano(pc(i)))}catch(e){$('#cxPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}});
      bg.querySelectorAll('[data-cxg]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxg);try{const r=grava(i);App.osSel=r.id;toast(r.erros.length?r.erros.join(' '):'OS: '+r.id,r.erros.length?1:0)}catch(e){C.gravado(i.k,0,[e.message||String(e)]);toast(e.message||String(e),1)}$('#cxCorpo',bg).innerHTML=corpo();liga();render()})};liga()}})},
  abrir(){let parar=()=>{},X=null;janela({titulo:'Importar atendimento do celular',ok:'Criar OS',corpo:`<div class="row" style="gap:6px;margin-bottom:8px"><button class="b sm pri" data-mi="cam" aria-pressed="true">Webcam (QR)</button><button class="b sm" data-mi="arq" aria-pressed="false">Arquivo do celular</button></div>
    <div id="miCam"><p class="small muted">No celular: atendimento › <b>Enviar para a plataforma</b>. Aponte a tela para a webcam.</p><video id="miV" playsinline muted style="width:100%;max-height:300px;background:#000;border-radius:8px"></video><p id="miSt" class="small muted">Ligando a câmera…</p></div>
@@ -37257,7 +37296,7 @@ const EqImp={
    }catch(e){toast(e.message||String(e),1);return false}
   },
   aoAbrir:bg=>{const st=t=>{const s=$('#miSt',bg);if(s)s.textContent=t};const ok=bg.querySelector('[data-ok]');ok.disabled=true;
-   const mostrar=P=>{try{X=EqImp.plano(P);$('#miPrev',bg).innerHTML=EqImp.prevHtml(X);ok.disabled=!EqImp.podeGravar(X);const sv=$('[data-vinc]',bg);if(sv)sv.onchange=()=>{P.eq=sv.value;mostrar(P)}}catch(e){X=null;$('#miPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}};
+   const mostrar=P=>{try{X=EqImp.plano(P);$('#miPrev',bg).innerHTML=EqImp.prevHtml(X);ok.disabled=!EqImp.podeGravar(X)}catch(e){X=null;$('#miPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}};
    let ligada=false;const cam=()=>{ligada=true;parar=vacQR.camera($('#miV',bg),{status:st,pacote:P=>{ligada=false;mostrar(P)}})};
    bg.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{bg.querySelectorAll('[data-mi]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',String(on));x.classList.toggle('pri',on)});const c=b.dataset.mi==='cam';$('#miCam',bg).hidden=!c;$('#miArq',bg).hidden=c;if(c){if(!ligada)cam()}else{parar();ligada=false}});
    $('#miF',bg).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{mostrar(JSON.parse(await f.text()))}catch(x){$('#miPrev',bg).innerHTML=`<div class="aviso-dup">Arquivo inválido: ${esc(x.message||x)}</div>`}};
@@ -60516,70 +60555,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "ee7f4dac89da5e629305e24e2ed0df2ce1b13e1eb6bba190c18348180d8b9396",
-      "bytes": 2593376
+      "sha256": "1a8fd14830287f25e22775584318ff3f9c82ea56b98bae3be27fadfdc290f231",
+      "bytes": 2594382
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "d6971441c1d729cde3304172168d6f3a0ded30fd118736693e9e152bf92224dc",
-      "bytes": 1065342
+      "sha256": "1b9e81e2a9e61510ada3d620b107ffe28ac79ef1c2050b94ef39f2a427525723",
+      "bytes": 1066348
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "8fe7665119d9a45783f70bff20b2447072a15d9a2f2fd7bdbd578683c69b52c4",
-      "bytes": 1661962
+      "sha256": "2217a8c942866c77ad4bb784f605cc713775becd73eb09c6ae949937f0795a29",
+      "bytes": 1662968
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "0dcb7370b3f325090d3478f6f96731a5d4bb6a04d2ccee34994ca6f2147dde3e",
-      "bytes": 979798
+      "sha256": "4b031352e2d8052d2f9803997d8a69c6f0baa821b8b5c7803ad558a212dd6b52",
+      "bytes": 980804
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.7.0",
-      "sha256": "7545d9a64c231121f72eabfacb0a8bff64078f4fc966b508cd322ed86100f388",
-      "bytes": 840348
+      "sha256": "a67615cd077e2d69698f16e23071f1db0c54fbd1f1b25c5d61d38d9550b13b2a",
+      "bytes": 841187
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "d9ccb207c2aae7988e828789b375e8a1f7c09060f63de669bcc70d730a871836",
-      "bytes": 854023
+      "sha256": "c7ba567ebace6186aea84fd60ec1356187e03b91f727342ec05749dbf46f9139",
+      "bytes": 855029
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.5.0",
-      "sha256": "43e522906302c58c25115d8dc3fba9c3b5c13093878290585cc46accf8a95303",
-      "bytes": 1242185
+      "sha256": "2db9476ff8fbf373091f1c2c824dbdc2899cc0c7dc81674d2844df6e1b6256bd",
+      "bytes": 1243191
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "07f655590f12aa3657f4048269843bec535d88b74002009193e8ee195c110241",
-      "bytes": 701222
+      "sha256": "e327b63d3087adb0b37ae15f2202f2e57fffaf9f2325e17081951237f7620e36",
+      "bytes": 702228
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "1c2877b31c00c71b9f542e202ed405d412fbac87e14f36b603f68454fe0da0ba",
-      "bytes": 1505542
+      "sha256": "932395b7b63c1c709af253f4084969a85e1d3b208821bd639ebd87fba219a0a6",
+      "bytes": 1512211
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e06b8a753d7f4ee002aa312f4db7aba1f8836b615504ca1b0eedc30e545aaf9d",
+  "enginesSha256": "1c52057f03b4eb7597dd3f84305162f05d1b320f851258a34e0d87f6eb9c5442",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61252,7 +61291,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.49";
+const VERSION = "3.2.50";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

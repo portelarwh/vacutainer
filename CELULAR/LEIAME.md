@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Validação do ADM (plataforma 3.2.50, 09/12/2026)
+
+- **Regra:** o que o técnico envia com equipamento ou modo de falha/tipo de melhoria **fora do cadastro** não vira OS direto. Na caixa de entrada (Administração › Importações › 07) o item fica **A validar** até o ADM decidir.
+- **Validar:** escolhe o equipamento do cadastro (a tela sugere pelo nome ou por "Outros nomes"), marca se quer **lembrar o nome como outro nome do equipamento** (grava `apelidos` pela fila do cadastro, só com permissão de editar Equipamentos) e, para modo/tipo novo, escolhe o do cadastro ou mantém como texto.
+- **No item:** a escolha fica em `val` (quem, quando, equipamento, modo); o pacote original não muda. `vacCelCaixa.efetivo(i)` devolve o pacote já validado.
+- **Equipamentos:** item a validar mostra "Aguardando validação do ADM" e não cria OS (caixa e importação avulsa). Depois de validado, Criar OS funciona como antes.
+- **Só Manutenção por enquanto.** Operação (turnos) fica para uma segunda etapa.
+- Teste: `man-novo-cadastro` (N3, N4, N6).
+
 ## Equipamento e falha fora do cadastro (Linha, Operação e Manutenção 2.1.0 · plataforma 3.2.49, 09/12/2026)
 
 - **Manutenção:** em Equipamento, a opção **＋ Não está na lista (escrever)** pede o nome e, se quiser, onde fica. Vale o mesmo para **Modo de falha**; quando o tipo é Melhoria, o campo vira **Tipo de melhoria**. O envio exige o nome escrito.

@@ -1,9 +1,10 @@
-// Manutenção 2.1.0 · plataforma 3.2.49 (pedido do responsável, 09/12/2026): o técnico viu um equipamento que não está no cadastro
+// Manutenção 2.1.0 · plataforma 3.2.50 (pedido do responsável, 09/12/2026): o técnico viu um equipamento que não está no cadastro
 // e quer registrar um modo de falha ou tipo de melhoria novo. Demonstração, dados fictícios. O que prova:
 //  N1. app: "Não está na lista (escrever)" no equipamento pede o nome (e onde fica); sem nome, o envio é recusado;
 //  N2. app: modo de falha novo (e, na melhoria, "Tipo de melhoria") pede o nome escrito; o pacote leva `eqNovo`, `eqn` e `mfn`, com `eq` e `mf` vazios;
-//  N3. plataforma: equipamento novo não vira OS sozinho (aviso e gravação recusada); ligado a um equipamento cadastrado, vira OS e o nome do técnico fica no detalhe;
-//  N4. plataforma: na caixa de entrada, a ligação fica no item (`eqVinc`), o pacote original não muda e o botão Criar OS só habilita depois de ligar;
+//  N3. plataforma (3.2.50): equipamento ou modo/tipo fora do cadastro não vira OS sem a validação do ADM (aviso e gravação recusada); validado, vira OS e o nome do técnico fica no detalhe;
+//  N4. Equipamentos, caixa de entrada: o item espera a validação (Criar OS desabilitado); a validação fica em `val`, o pacote original não muda;
+//  N6. Administração › Importações 07: o ADM valida (escolhe o equipamento; o nome do técnico vira "Outros nomes" pela fila do cadastro) e só então Equipamentos cria a OS;
 //  N5. atendimento com equipamento cadastrado continua igual (sem `eqNovo`); nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
@@ -56,7 +57,7 @@ const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }], modos: [{
     ok('N5: atendimento com equipamento cadastrado continua igual (sem eqNovo)');
     await ctx.close();
 
-    // ---------- N3 e N4 · a plataforma ----------
+    // ---------- N3 e N4 · Equipamentos: nada fora do cadastro vira OS sem a validação do ADM ----------
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     page.on('pageerror', e => erros.push('plataforma: ' + e.message)); page.on('dialog', d => d.accept());
@@ -68,36 +69,73 @@ const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }], modos: [{
       ini: '2026-11-10T08:00', fim: '2026-11-10T08:40', dur: 40, sint: 'Faltava proteção', causa: '', acao: 'Instalada', pecas: [], sit: 'concluida', tec: 'João', tecId: '', ...o });
     const n0 = await f.evaluate(() => Store.data.os.length);
     const pl = await f.evaluate(P => { const X = EqImp.plano(P); return { e: !!X.e, av: X.av.join(' | '), pode: EqImp.podeGravar(X), prev: EqImp.prevHtml(X) }; }, pac());
-    assert.equal(pl.e, false); assert.equal(pl.pode, false, 'sem ligar, não grava'); assert.match(pl.av, /Seladora 9 \(nova\).*informado pelo técnico.*não está no cadastro/);
-    assert.match(pl.prev, /data-vinc/); assert.match(pl.prev, /Tipo de melhoria/); assert.match(pl.prev, /EQ03 ·/);
-    const erro = await f.evaluate(P => { try { EqImp.aplicar(P); return ''; } catch (e) { return e.message; } }, pac()); assert.match(erro, /informado pelo técnico/);
+    assert.equal(pl.e, false); assert.equal(pl.pode, false, 'sem validar, não grava');
+    assert.match(pl.av, /Aguardando validação do ADM.*Seladora 9 \(nova\).*tipo de melhoria «Proteção de segurança»/); assert.match(pl.prev, /Tipo de melhoria/); assert.doesNotMatch(pl.prev, /data-vinc/, 'a ligação é do ADM, não de Equipamentos');
+    const erro = await f.evaluate(P => { try { EqImp.aplicar(P); return ''; } catch (e) { return e.message; } }, pac()); assert.match(erro, /Aguardando validação do ADM/);
+    // equipamento cadastrado, mas modo de falha novo: também espera a validação
+    const so = await f.evaluate(P => { const X = EqImp.plano(P); return { pode: EqImp.podeGravar(X), av: X.av.join(' ') }; }, pac({ eq: 'EQ03', eqNovo: undefined, tipo: 'corretiva' }));
+    assert.equal(so.pode, false); assert.match(so.av, /modo de falha «Proteção de segurança»/);
     assert.equal(await f.evaluate(() => Store.data.os.length), n0, 'nada foi criado');
-    assert.equal(await f.evaluate(() => (vacCad().equipamentos || []).length) > 0, true); // o cadastro não é tocado por este fluxo
     const cad0 = await f.evaluate(() => (vacCad().equipamentos || []).length);
-    const lig = pac({ eq: 'EQ03' });
-    const pl2 = await f.evaluate(P => { const X = EqImp.plano(P); return { e: X.e && X.e.codigo, pode: EqImp.podeGravar(X) }; }, lig); assert.deepEqual(pl2, { e: 'EQ03', pode: true });
-    const id = await f.evaluate(P => EqImp.aplicar(P), lig);
+    const val = pac({ eq: 'EQ03', validado: true });   // o que `efetivo(i)` devolve depois que o ADM valida
+    const pl2 = await f.evaluate(P => { const X = EqImp.plano(P); return { e: X.e && X.e.codigo, pode: EqImp.podeGravar(X) }; }, val); assert.deepEqual(pl2, { e: 'EQ03', pode: true });
+    const id = await f.evaluate(P => EqImp.aplicar(P), val);
     const os = await f.evaluate(i => JSON.parse(JSON.stringify(Store.data.os.find(o => o.id === i))), id);
     assert.equal(os.equipamento, 'EQ03'); assert.equal(os.tipo, 'melhoria'); assert.match(os.descricao, /Equipamento informado pelo técnico: Seladora 9 \(nova\) \(Linha 3\)/);
     assert.match(os.titulo, /Proteção de segurança/); assert.equal(await f.evaluate(() => (vacCad().equipamentos || []).length), cad0, 'nenhum equipamento foi cadastrado');
-    ok('N3: equipamento novo não vira OS sozinho; ligado a um cadastrado vira OS (tipo melhoria) com o nome do técnico no detalhe; o cadastro não muda');
+    ok('N3: fora do cadastro (equipamento ou modo/tipo) não vira OS sem a validação do ADM; validado, vira OS com o nome do técnico no detalhe; o cadastro não muda');
 
-    // caixa de entrada
-    const nk = await f.evaluate(P => { vacCelCaixa.receber(P); return vacCelCaixa.lista('mm').map(i => i.k); }, pac({ id: 'cx1', apId: 'cx1' }));
-    assert.ok(nk.includes('manutencao:cx1'));
+    // caixa de entrada de Equipamentos
+    await f.evaluate(P => { vacCelCaixa.receber(P); }, pac({ id: 'cx1', apId: 'cx1' }));
     assert.match(await f.evaluate(() => vacCelCaixa.resumo(vacCelCaixa.lista('mm').find(i => i.k === 'manutencao:cx1')).oque), /^novo · Seladora 9/);
+    assert.equal(await f.evaluate(() => vacCelCaixa.aValidar().length), 1);
     await f.evaluate(() => EqImp.caixa()); await f.waitForSelector('#cxTab');
     const lin = f.locator('#cxTab tr[data-k="manutencao:cx1"]');
-    assert.equal(await lin.locator('[data-cxg]').isDisabled(), true, 'sem ligar, Criar OS fica desabilitado');
-    assert.match(await lin.innerText(), /informado pelo técnico/);
-    await lin.locator('[data-cxv]').click(); await f.waitForSelector('#cxPrev [data-vinc]');
-    await f.selectOption('#cxPrev [data-vinc]', 'EQ03'); await f.waitForSelector('#cxTab tr[data-k="manutencao:cx1"] [data-cxg]:not([disabled])');
-    const item = await f.evaluate(() => { const i = vacCelCaixa.lista('mm').find(x => x.k === 'manutencao:cx1'); return { vinc: i.eqVinc, eqPacote: i.p.eq, tem: !!i.p.eqNovo }; });
-    assert.deepEqual(item, { vinc: 'EQ03', eqPacote: '', tem: true }, 'a ligação fica no item; o pacote original não muda');
+    assert.equal(await lin.locator('[data-cxg]').isDisabled(), true, 'sem validar, Criar OS fica desabilitado');
+    assert.match(await lin.innerText(), /Aguardando validação do ADM/);
+    assert.match(await f.locator('[data-ok]').innerText(), /\(0\)/, 'o botão de todos não conta o que espera validação');
+    await f.evaluate(() => vacCelCaixa.validar('manutencao:cx1', { eq: 'EQ03', eqn: 'x', mf: '', mfn: 'Proteção de segurança' }));
+    await f.evaluate(() => { document.querySelector('.mod-bg [data-x]').click(); EqImp.caixa(); }); await f.waitForSelector('#cxTab tr[data-k="manutencao:cx1"] [data-cxg]:not([disabled])');
+    const item = await f.evaluate(() => { const i = vacCelCaixa.lista('mm').find(x => x.k === 'manutencao:cx1'); return { val: i.val.eq, eqPacote: i.p.eq, tem: !!i.p.eqNovo }; });
+    assert.deepEqual(item, { val: 'EQ03', eqPacote: '', tem: true }, 'a validação fica no item; o pacote original não muda');
     const n1 = await f.evaluate(() => Store.data.os.length);
     await f.locator('#cxTab tr[data-k="manutencao:cx1"] [data-cxg]').click(); await f.waitForFunction(n => Store.data.os.length === n + 1, n1);
-    assert.equal(await f.evaluate(() => { const i = vacCelCaixa.lista('mm').find(x => x.k === 'manutencao:cx1'); return i.st; }), 'gravado');
-    ok('N4: na caixa, a ligação fica no item (eqVinc), o pacote não muda e Criar OS só habilita depois de ligar');
+    assert.equal(await f.evaluate(() => vacCelCaixa.lista('mm').find(x => x.k === 'manutencao:cx1').st), 'gravado');
+    ok('N4: na caixa de Equipamentos o item espera a validação (Criar OS desabilitado); validado, grava; o pacote original não muda');
+    await page.close();
+
+    // ---------- N6 · Administração › Importações 07: o ADM valida e o nome vira "Outros nomes" ----------
+    const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await pg.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
+    pg.on('pageerror', e => erros.push('plataforma/adm: ' + e.message)); pg.on('dialog', d => d.accept());
+    await pg.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+    await pg.goto('http://127.0.0.1:' + srvPlat.address().port + '/?demo=1'); await pg.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
+    await pg.evaluate(() => { location.hash = '#/importacoes'; }); await pg.locator('.import-row').first().waitFor();
+    await pg.locator('.import-row', { hasText: 'Importação via celular' }).getByRole('button').click();
+    const adm = await (await pg.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    await adm.waitForSelector('#impCel', { timeout: 30000 }); await adm.evaluate(() => localStorage.removeItem(vacCelCaixa.chave()));
+    const eq3 = await adm.evaluate(() => { const q = cadItem('equipamentos', 'EQ03'); return { nome: q.nome, ap: q.apelidos || '' }; });
+    const pk = { a: 'linha-plataforma', mt: [], mm: [pac({ id: 'adm1', apId: 'adm1', tecId: '' })] };
+    await adm.setInputFiles('#icArq', { name: 'linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pk)) });
+    await adm.waitForSelector('#icTab tr[data-k="manutencao:adm1"]');
+    const row = adm.locator('#icTab tr[data-k="manutencao:adm1"]');
+    assert.match(await row.innerText(), /a validar/i); assert.match(await adm.locator('#icCaixa').innerText(), /1 a validar/);
+    await row.locator('[data-icval]').click(); await adm.waitForSelector('#vlEq');
+    assert.match(await adm.locator('#coreModal').innerText(), /Seladora 9 \(nova\)/); assert.match(await adm.locator('#coreModal').innerText(), /Tipo de melhoria informado pelo técnico/);
+    await adm.click('#vlOk'); assert.ok(await adm.locator('#vlEq').count(), 'sem escolher o equipamento, o diálogo continua aberto');
+    await adm.selectOption('#vlEq', 'EQ03'); assert.equal(await adm.locator('#vlAp').isChecked(), true);
+    await adm.click('#vlOk'); await adm.waitForFunction(() => !document.querySelector('#coreModal.on'));
+    await adm.waitForFunction(() => /validado/i.test(document.querySelector('#icTab tr[data-k="manutencao:adm1"]').innerText));
+    const dep = await adm.evaluate(() => { const q = cadItem('equipamentos', 'EQ03'), i = vacCelCaixa.lista('mm')[0]; return { ap: q.apelidos || '', eq: i.val.eq, mfn: i.val.mfn, por: typeof i.val.por, precisa: vacCelCaixa.precisaValidar(i) }; });
+    assert.ok(dep.ap.split(';').map(x => x.trim()).includes('Seladora 9 (nova)'), 'o nome do técnico ficou em Outros nomes: ' + dep.ap);
+    if (eq3.ap) assert.ok(dep.ap.startsWith(eq3.ap), 'os outros nomes que já existiam continuam');
+    assert.deepEqual({ eq: dep.eq, mfn: dep.mfn, precisa: dep.precisa }, { eq: 'EQ03', mfn: 'Proteção de segurança', precisa: false });
+    ok('N6: Administração › Importações 07: o item chega "A validar"; o ADM escolhe o equipamento, o nome do técnico vai para "Outros nomes" e o item fica Validado');
+    await adm.click('[data-impir="cel-equip"]');
+    const eq = await (await pg.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame();
+    await eq.waitForSelector('#cxTab', { timeout: 30000 }); await eq.locator('#cxTab tr[data-k="manutencao:adm1"] [data-cxg]:not([disabled])').click();
+    await eq.waitForFunction(() => vacCelCaixa.lista('mm').find(x => x.k === 'manutencao:adm1').st === 'gravado');
+    ok('N6b: validado na Administração, Equipamentos cria a OS');
 
     assert.deepEqual(erros, [], 'nenhum erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'nenhum pedido à internet');
     ok('N5: nenhum erro de JavaScript e nenhum pedido à internet');
