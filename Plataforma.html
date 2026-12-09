@@ -5717,8 +5717,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.48',d:'2026-12-09',itens:[
-  ['melhoria','Celular › Operação 1.5: o início mostra o turno ao vivo (produzido/plano, barra, minutos parados) e o botão "Lançar HH:MM" abre direto na hora atual. Sem lançamento, nada fica vermelho. O último turno fechado ganha o botão Enviar quando ainda não foi enviado.'],
-  ['melhoria','Celular › Operação 1.5: Meu turno mais curto. Lote e ordem recolhem depois de preenchidos (abertos enquanto falta o lote, que é obrigatório para fechar); Foto do quadro e Observações recolhem quando vazias.'],
+  ['melhoria','Celular 2.0.0 (Linha, Operação e Manutenção com a mesma versão): o início da Operação mostra o turno ao vivo (produzido/plano, barra, minutos parados) e o botão "Lançar HH:MM" abre direto na hora atual. Sem lançamento, nada fica vermelho. O último turno fechado ganha o botão Enviar quando ainda não foi enviado.'],
+  ['melhoria','Celular › Operação: Meu turno mais curto. Lote e ordem recolhem depois de preenchidos (abertos enquanto falta o lote, que é obrigatório para fechar); Foto do quadro e Observações recolhem quando vazias.'],
   ['melhoria','Celular › Operação e Manutenção: Manutenção passa a ser âmbar; botões de tema e configuração com 48 px; títulos de seção em frase normal; botão "Galeria" com nome.']]},
  {v:'3.2.47',d:'2026-12-08',itens:[
   ['novo','Celular › Manutenção 0.9: Pendências na tela inicial (atendimentos pendentes e pontos a corrigir, com há quantos dias). Situação em 3 opções: Pendente (a ordem continua aberta, com o motivo), Concluída sem pendência e Concluída com pendência.'],
@@ -53751,7 +53751,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='1.5';
+const VERSAO='2.0.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -53916,7 +53916,7 @@ function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documen
 let turnoSel=null;const atual=()=>(turnoSel&amp;&amp;TURNOS.find(x=>x.id===turnoSel&amp;&amp;!x.fechado))||abertoHoje()||TURNOS.filter(x=>!x.fechado).slice(-1)[0];
 function slotAgora(T){const a=turnoAgora();if(a.data!==T.data||a.t!==T.turno)return -1;const d=new Date(),m=d.getHours()*60+d.getMinutes();
  return T.slots.findIndex(s=>{let x=hm2min(s.de),y=hm2min(s.ate);if(y<=x)y+=1440;let mm=m;if(mm<x)mm+=1440;return mm>=x&amp;&amp;mm<y})}
-/* 1.5 · blocos que se recolhem: abertos quando precisam de atenção (vazio e obrigatório) ou têm algo para ver; a escolha do operador vale até sair da tela */
+/* 2.0.0 · blocos que se recolhem: abertos quando precisam de atenção (vazio e obrigatório) ou têm algo para ver; a escolha do operador vale até sair da tela */
 const RECAB={};
 const rec=(id,tit,resumo,abertoPadrao,corpo)=>`<details class="rec" data-rec="${id}"${(RECAB[id]??abertoPadrao)?' open':''}><summary>${tit}<span class="rs">${resumo}</span></summary>${corpo}</details>`;
 function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div class="card">Nenhum turno aberto. <button class="btn pri blk" onclick="ir('inicio')">Voltar</button></div></main>`;
@@ -56741,7 +56741,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='0.10';
+const VERSAO='2.0.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57296,7 +57296,7 @@ render();
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
-  0.19 (09/12/2026, Operação 1.5, Manutenção 0.10): visual dos dois módulos (cartão do turno vivo no início da Operação, botão "Lançar HH:MM", cor do módulo, alvos de 48 px); sem mudança no pacote de dados.
+  2.0.0 (09/12/2026): Linha, Operação e Manutenção passam a ter a mesma versão, 2.0.0. Visual dos dois módulos (cartão do turno vivo no início da Operação, botão "Lançar HH:MM", cor do módulo, alvos de 48 px); sem mudança no pacote de dados.
   0.18 (08/12/2026, Manutenção 0.9): o pacote de manutenção leva `pecasT` (peças com código, descrição e quantidade), `pontos` (pontos a corrigir), `comPend` e `motivoPend`; o Linha entrega o leitor de QR (window.VAC_LINHA_JSQR) ao módulo Manutenção para ler o código da peça pela câmera.
   0.15 (07/12/2026, Manutenção 0.6): o Linha recebe a lista das OS abertas (pacote linha-os, enviada por Equipamentos) e a guarda em linha.os para a Manutenção.
   0.14 (07/12/2026, Manutenção 0.5): o Linha leva o jsPDF (biblioteca/jspdf, MIT) e o entrega ao módulo Manutenção (window.VAC_LINHA_JSPDF) para o relatório em PDF com fotos; o texto só é avaliado no primeiro relatório.
@@ -57374,7 +57374,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='0.19',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.0.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -60559,14 +60559,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "c31020737ebcf4649bd8660c16590dd5f4f148d9b2479f930fd91852cf0b2e8f",
-      "bytes": 1504552
+      "sha256": "bc535734f7b061a870642ed158ef092ec156395889f3b79aa19d3a5c5be53ea3",
+      "bytes": 1504604
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a7fc40d83702a56a3c99a8ac4833aca18aae8f98fbfacc41e58bf889a56aca5e",
+  "enginesSha256": "3cfd33fd6610595c6c8bab7a98514b96cb020027061fb33decf516c551b642f7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
