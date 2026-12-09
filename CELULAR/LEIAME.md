@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## OSM no atendimento e WhatsApp (Linha, Operação e Manutenção 2.2.0 · plataforma 3.2.51, 09/12/2026)
+
+- **OSM:** no começo do atendimento, **É uma OSM? Não / Sim**. Com **Sim**, o **Número da OSM** é obrigatório. É uma marcação: o tipo (Emergência, Corretiva, Preventiva, Melhoria) continua valendo.
+- **Pacote:** `osm` (texto) só quando marcada. Aparece no relatório (prévia e PDF), no texto do WhatsApp e na lista de atendimentos. Na plataforma, entra no detalhe da OS (`origem.dados.osm`) e na caixa de entrada. Nenhuma base muda de estrutura e nenhuma regra de OSM da plataforma foi alterada.
+- **WhatsApp · PDF + texto:** o WhatsApp descarta o texto que vai junto com o PDF; agora o texto é copiado antes do compartilhamento e o app avisa para colar (com atalho "Enviar o texto").
+- **Prévia do relatório:** o antigo "Ver relatório" da tela Enviar (Manutenção).
+- Testes: `man-resumo` (cópia do texto), `man-osm`.
+
 ## Validação do ADM (plataforma 3.2.50, 09/12/2026)
 
 - **Regra:** o que o técnico envia com equipamento ou modo de falha/tipo de melhoria **fora do cadastro** não vira OS direto. Na caixa de entrada (Administração › Importações › 07) o item fica **A validar** até o ADM decidir.

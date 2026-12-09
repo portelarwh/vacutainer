@@ -2435,7 +2435,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.1.0';
+const VERSAO='2.2.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2464,6 +2464,7 @@ function contratoManutencao(){
  }
  function faltas(a){
   const f=[];
+  if(a.osm&&!limpo(a.osmNum))f.push('número da OSM');
   if(!a.eq&&!(a.eqNovo&&limpo(a.eqTxt)))f.push(a.eqNovo?'nome do equipamento novo':'equipamento');
   if(!limpo(a.tec))f.push('técnico');
   if(!a.tipo)f.push('tipo do atendimento');
@@ -2479,7 +2480,7 @@ function contratoManutencao(){
  }
  function pacote(a,c,lista){
   const m=(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista);
-  return{a:'manutencao',v:1,id:a.id,apId:a.id,eq:a.eq,eqn:m?.n||(a.eqNovo?limpo(a.eqTxt):''),...(a.eqNovo&&!m?{eqNovo:{nome:limpo(a.eqTxt),onde:limpo(a.eqOnde)}}:{}),mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
+  return{a:'manutencao',v:1,id:a.id,apId:a.id,...(a.osm&&limpo(a.osmNum)?{osm:limpo(a.osmNum)}:{}),eq:a.eq,eqn:m?.n||(a.eqNovo?limpo(a.eqTxt):''),...(a.eqNovo&&!m?{eqNovo:{nome:limpo(a.eqTxt),onde:limpo(a.eqOnde)}}:{}),mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
    parou:condicao(a)==='linha',tipo:a.tipo||'',cond:condicao(a),ini:a.ini,fim:a.fim||'',dur:duracao(a),
    sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
    pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
@@ -2506,7 +2507,7 @@ function salvar(){
  return true;
 }
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
-function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',eqNovo:false,eqTxt:'',eqOnde:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',comPend:false,motivoPend:'',pontos:[],troca:false,pecasT:[],obs:'',fotos:[],osId:'',tipo:'',cond:'',criadoEm:new Date().toISOString(),enviado:false}}
+function novo(){return{id:uid(),tec:LS.get('tec',''),tecId:LS.get('tecId',''),eq:'',osm:false,osmNum:'',eqNovo:false,eqTxt:'',eqOnde:'',mf:'',mfTxt:'',parou:false,ini:agoraLocal(),fim:'',sint:'',causa:'',acao:'',pecas:'',sit:'concluida',comPend:false,motivoPend:'',pontos:[],troca:false,pecasT:[],obs:'',fotos:[],osId:'',tipo:'',cond:'',criadoEm:new Date().toISOString(),enviado:false}}
 /* 0.8 · tipo e condição (pedido do responsável, 08/12/2026): Emergência (não planejada), Corretiva, Preventiva e Melhoria (planejadas); durante o serviço a
    linha parada, só o equipamento parado ou tudo rodando. `parou` continua existindo e vale cond==='linha' (atendimento antigo: parou=true vira linha parada).
    Atendimento antigo sem tipo fica "Sem tipo": ausência não vira corretiva. */
@@ -2593,7 +2594,7 @@ const idCurto=a=>String(a.id||'').replace(/[^a-z0-9]/gi,'').slice(-6),V=x=>Strin
 function nomeRelatorio(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return(a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia+'.pdf'}
 const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},condNome=a=>({linha:'Linha parada',equip:'Só o equipamento parado',roda:'Tudo rodando'}[condDe(a)]||'—');
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
- return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(eqNome(a)),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
+ return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',osm:a.osm?String(a.osmNum||'').trim():'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(eqNome(a)),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
   situacao:sitTxt(a),quando:(a.ini?brh(a.ini):'—')+(a.fim?' até '+brh(a.fim):' · em andamento')+(durMin(a)!=null?' · '+durMin(a)+' min':''),   /* sem seta: o PDF usa a fonte padrão (WinAnsi) */
   modo:V(mfn),parou:condDe(a)==='linha',tipo:tipoNome(a),cond:condNome(a),sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
   fotos:(a.fotos||[]).map(x=>({id:x.id,etq:x.etq,leg:x.leg||'',w:x.w||4,h:x.h||3})),arq:nomeRelatorio(a)}}
@@ -2620,7 +2621,7 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
   T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);{const cs=D.cond.filter(c=>c[1]>0).map(c=>cNomePdf(c[0])+': '+fmtDur(c[1]));if(D.condSem>0)cs.push('Sem condição: '+fmtDur(D.condSem));if(cs.length)T(cs.join(' · '),10);const tg=D.grupos.filter(g=>g.min!=null).map(g=>g.n+': '+fmtDur(g.min));if(tg.length)T(tg.join(' · '),10);if(D.plan!=null)T('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%',10)}
   T('Concluídos: '+D.nConc+' · Pendentes: '+D.nPend,10)};
  const corpo=async R=>{
- T(R.titulo,17,true);T(R.osId?'OS '+R.osId:R.chamado,12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
+ T(R.titulo,17,true);T((R.osId?'OS '+R.osId:R.chamado)+(R.osm?' · OSM '+R.osm:''),12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
  if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
  KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Tipo',R.tipo);KV('Durante o serviço',R.cond);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
@@ -2643,7 +2644,7 @@ async function compartilharPdf(a){const f=await arquivoPdf(a);if(!f)return impri
 async function baixarPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel(a);baixarArq(f)}
 /* o mesmo desenho da prévia (.rl); na prévia as fotos entram depois, pelo id; na impressão vão como data URL */
 const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)}">✎ Editar</a>`:'',img=(f,i)=>`<div><img ${urls[i]?`src="${urls[i]}"`:`data-f="${esc(f.id)}"`} alt="${esc(f.etq)}"><small><b>${esc(f.etq)}</b>${f.leg?' · '+esc(f.leg):''}</small></div>`;
- return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><h3>${esc(R.titulo)}</h3><div class="rs">${esc(R.osId?'OS '+R.osId:R.chamado)} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
+ return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><h3>${esc(R.titulo)}</h3><div class="rs">${esc((R.osId?'OS '+R.osId:R.chamado)+(R.osm?' · OSM '+R.osm:''))} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
  <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Tipo</span><b>${esc(R.tipo)}</b><span>Durante o serviço</span><b>${esc(R.cond)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
  <div class="tt">Atividade executada${E()}</div><div><b>Sintoma:</b> ${esc(R.sint)}<br><b>Causa:</b> ${esc(R.causa)}<br><b>Ação:</b> ${esc(R.acao)}</div>
  <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
@@ -2691,7 +2692,7 @@ function waGrade(C,R,foot){const tx=v=>v==null||v===''?'-':String(v),H=C.map(c=>
 function waFalha(r,n,fmt,multi,pt){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),emo=cEmo(r.cond),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
  if(fmt!=='completo'){const sint=wa1(a.sint);if(pt)return'• *'+eq+'* · '+f+(emo?' '+emo:'')+(sint?'\n'+cut(sint):'');
   const info=[r.t!=='sem'?tInfo(r.t)[1]:'',cTxt(r.cond)].filter(Boolean).join(' · ');return n+') '+tInfo(r.t)[2]+' *'+eq+'* · '+f+(emo?' '+emo:'')+(info?'\n'+info:'')+(sint?'\n'+cut(sint):'')}
- const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
+ const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):'')+(a.osm&&String(a.osmNum||'').trim()?' · OSM '+wa1(String(a.osmNum).trim()):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
  if(tp)L.push('*Tipo:* '+tp);
  for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
  const pts=MM.pontos(a).map(x=>wa1(x.desc)).filter(Boolean);if(pts.length)L.push('*A corrigir:* '+pts.join('; '));L.push(a.sit==='concluida'?'✅ Concluído'+(a.comPend?' · 🆕 com pendência':''):'⏳ Pendente'+(a.motivoPend?' · '+motivoNome(a.motivoPend).toLowerCase():''));return L.join('\n')}
@@ -2707,6 +2708,8 @@ function txtResumo(L0,o){o=o||{};const fmt=o.fmt||'resumo',L=L0.filter(a=>!o.so|
  let txt=[cab,tab,corpo,t.join('\n')].join('\n\n'),cortado=false;if(txt.length>WA_MAX){const c=txt.slice(0,WA_MAX);txt=c.slice(0,c.lastIndexOf('\n'))+'\n… (continua no PDF)\n\n'+PDFLINHA;cortado=true}
  return{txt,cortado}}
 const soTexto=t=>t.replace(/\n*📎 PDF em anexo\s*$/,'').trim(),abrirWa=t=>{location.href='https://wa.me/?text='+encodeURIComponent(t)};
+/* 2.2.0 · o WhatsApp descarta o texto quando o PDF vai junto (no Android e no iPhone): o texto é copiado antes de abrir o compartilhamento, para colar na conversa */
+async function copiarTxt(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(x);x.select();const ok=document.execCommand('copy');x.remove();return !!ok}catch(e2){return false}}}
 /* compartilha o arquivo (com o texto, se houver); sem compartilhar arquivo no aparelho, baixa. Devolve compartilhou | cancelou | salvou */
 async function entregarPdf(f,txt){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share(txt?{files:[f],text:txt,title:f.name}:{files:[f],title:f.name});return'compartilhou'}catch(e){if(e&&e.name==='AbortError')return'cancelou'}}baixarArq(f);return'salvou'}
 /* 0.9 · pendências, situação em 3 opções e troca de peça (pedido do responsável, 08/12/2026).
@@ -2755,8 +2758,8 @@ function vRes(){const L=resLista(),volta=`<a class="ib" href="#${esc(RES.volta)}
  <div class="card"><h2>Texto do WhatsApp<span class="sp"></span><button class="lk" id="rrefaz">↺ Refazer</button></h2><textarea class="in wat" id="rtxt" spellcheck="false">${esc(RES.txt)}</textarea><div class="small muted" id="rinfo" style="margin-top:6px"></div></div>
  <div style="display:grid;gap:10px"><button class="btn wa blk" id="rWaPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="rWaTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button>
   ${L.length===1?'<button class="btn pri blk" id="rEnv">Enviar para a plataforma (QR ou arquivo)</button>':''}<button class="btn blk" id="rPdf">PDF (salvar e compartilhar)</button></div>
- <div class="small muted" style="text-align:center">O PDF leva um resumo na primeira página (com mais de um atendimento) e cada atendimento com as fotos. Pode editar o texto antes de enviar.</div>
- ${L.length===1?`<details class="card" id="rprev"><summary style="font-weight:700">Ver relatório</summary><div style="margin-top:10px">${relHtml(relModelo(L[0]),[],true,L[0].id)}</div></details>`:''}</main>`}
+ <div class="small muted" style="text-align:center">O WhatsApp costuma ignorar o texto quando vai PDF: por isso, em "PDF + texto", o texto é copiado para você colar na conversa. O PDF leva um resumo na primeira página (com mais de um atendimento) e cada atendimento com as fotos. Pode editar o texto antes de enviar.</div>
+ ${L.length===1?`<details class="card" id="rprev"><summary style="font-weight:700">Prévia do relatório</summary><div style="margin-top:10px">${relHtml(relModelo(L[0]),[],true,L[0].id)}</div></details>`:''}</main>`}
 function ligRes(){comum();const L=resLista();if(!L.length)return;const ta=$('#rtxt'),info=()=>{$('#rinfo').textContent=RES.cortado?'Texto longo: o final foi cortado. O PDF leva tudo.':''},rr=()=>{refazRes();render()};
  const ok=()=>!RES.edit||confirm('Refazer o texto apaga as suas edições. Continuar?');info();
  $$('#rfmt [data-f]').forEach(b=>b.onclick=()=>{if(b.dataset.f===RES.fmt||!ok())return;RES.fmt=b.dataset.f;rr()});
@@ -2765,8 +2768,9 @@ function ligRes(){comum();const L=resLista();if(!L.length)return;const ta=$('#rt
  ta.oninput=()=>{RES.txt=ta.value;RES.edit=true};$('#rrefaz').onclick=()=>{if(ok())rr()};
  const avancar=()=>{if(!RES.so)return;RES.sent.add(RES.so);const p=resumoDados(resLista()).grupos.map(g=>g.k).find(k=>!RES.sent.has(k));if(p){toast('Próximo: '+tInfo(p)[2]+' '+tInfo(p)[1]);RES.so=p;rr()}else{toast('Todos os tipos enviados');RES.so='';rr()}};
  $('#rWaTxt').onclick=()=>{const t=soTexto(ta.value);avancar();abrirWa(t)};
- $('#rWaPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const S=resSel(),f=await arquivoPdfLista(S);if(!f)return imprimirLista(S);const t=ta.value.trim(),r=await entregarPdf(f,t);
-  if(r==='salvou'){toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>{avancar();abrirWa(t)},900)}else if(r==='compartilhou')avancar()});
+ $('#rWaPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const t=ta.value.trim(),cp=copiarTxt(t),S=resSel(),f=await arquivoPdfLista(S);if(!f)return imprimirLista(S);const r=await entregarPdf(f,t),copiado=await cp;
+  if(r==='salvou'){toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>{avancar();abrirWa(t)},900)}
+  else if(r==='compartilhou'){toast(copiado?'PDF enviado. O texto está copiado: cole na conversa.':'O WhatsApp não leva o texto junto com o PDF.',{txt:'Enviar o texto',fn:()=>abrirWa(t),ms:9000});avancar()}});
  $('#rPdf').onclick=e=>ocupado(e.currentTarget,async()=>{const S=resSel(),f=await arquivoPdfLista(S);if(!f)return imprimirLista(S);if((await entregarPdf(f,''))!=='cancelou')avancar()});
  const pe=$('#rEnv');if(pe)pe.onclick=()=>{const f=faltaEnvio(L[0]);if(f.length)return toast('Falta: '+f.join(', '));ir('env/'+L[0].id)};
  $$('.rl img[data-f]').forEach(im=>FotoDB.ler(im.dataset.f).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);im.src=u}}))}
@@ -2873,7 +2877,7 @@ function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCo
   ${(()=>{const P=pendencias();return P.length?`<div class="card pdcard" id="pends"><h2>⏳ Pendências (${P.length})</h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=x.dias>=1?`<span class="pdage">há ${x.dias} ${x.dias===1?'dia':'dias'}</span>`:'';
    return x.k==='at'?`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${a.osId?' · OS '+esc(a.osId):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">Retomar</button></div>`
    :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?'Retomar':'Abrir'}</button></div>`}).join('')}</div>`:''})()}
-  <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
+  <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?L.map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.osm&&a.osmNum?' · OSM '+esc(a.osmNum):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join(''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · ${SEL.size?'selecionados ('+SEL.size+')':'hoje ('+doDia().length+')'}</button></div>`:''}`}
 function ligInicio(){comum();$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&&(a.pontos||[]).find(x=>x.id===pi);if(a&&pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
@@ -2892,6 +2896,8 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
  return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>${vinculoHtml(a)}${fotosHtml(a)}
  <div class="card"><h2>Quem e onde</h2><div style="display:grid;gap:10px">
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
+  ${dePonto?'':`<div class="fl">É uma OSM?<div class="seg" id="osmSel"><button type="button" data-osm="0" class="${a.osm?'':'on'}">Não</button><button type="button" data-osm="1" class="${a.osm?'on':''}">Sim, é uma OSM</button></div></div>
+  ${a.osm?`<label class="f">Número da OSM<input class="in" id="osmNum" inputmode="numeric" autocomplete="off" placeholder="Número da OSM" value="${esc(a.osmNum||'')}"></label>`:''}`}
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>
   ${a.eqNovo&&!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
   <label class="f">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
@@ -2920,6 +2926,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LS.set('tec',a.tec);LS.set('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LS.set('tec',a.tec);LS.set('tecId','');sv()};
  const tv=$('#tecvolta');if(tv)tv.onclick=()=>{TECLISTA='';a.tec='';a.tecId='';rr()};
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(a.eq&&!a.osId&&a.osRecusada!==a.eq&&osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
+ $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
  $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
  $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});$('#ini').onchange=e=>{a.ini=e.target.value;rr()};$('#fim').onchange=e=>{a.fim=e.target.value;rr()};
