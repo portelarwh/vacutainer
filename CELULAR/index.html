@@ -2433,7 +2433,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.2.0';
+const VERSAO='2.3.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2769,7 +2769,7 @@ function txtWA(T){const m=CFG.modeloWa&&String(CFG.modeloWa).trim()?CFG.modeloWa
 function vRel(id){const T=TURNOS.find(x=>x.id===id);if(!T)return topo('Relatório')+'<main><div class="card">Turno não encontrado.</div></main>';const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};
  return topo('Relatório do turno',`${t.n} · ${br(T.data)}`,'<a class="ib" href="#historico" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  <div class="card"><canvas id="cv" width="1080" height="1350" style="width:100%;border-radius:12px;display:block"></canvas></div>
- <div style="display:grid;gap:10px"><button class="btn wa blk" id="waImg">WhatsApp · imagem + texto</button><button class="btn wa blk" id="waPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="waTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button><button class="btn blk" id="pdf">PDF do turno (salvar e compartilhar)</button>
+ <div style="display:grid;gap:10px"><button class="btn wa blk" id="waImg">WhatsApp · imagem + texto</button><button class="btn blk" id="pngSalvar">Salvar PNG do turno</button><button class="btn wa blk" id="waPdf">WhatsApp · PDF + texto</button><button class="btn wa blk" id="waTxt" style="background:transparent;color:#1fa855">WhatsApp · só texto</button><button class="btn pri blk" id="env">Enviar para a plataforma (QR ou arquivo)</button><button class="btn blk" id="pdf">PDF do turno (salvar e compartilhar)</button>
   ${T.fechado?'<button class="btn blk" id="reab" style="color:var(--mut)">Reabrir para corrigir</button>':''}<button class="btn blk" id="apg" style="color:var(--crit)">🗑 Apagar turno</button></div>
  <div class="card"><h2>Texto que vai no WhatsApp</h2><pre class="wa">${waHtml(txtWA(T))}</pre></div></main>`}
 const waHtml=t=>esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');
@@ -2788,6 +2788,7 @@ async function cartao(T,cv){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno},x=
  x.fillStyle='#93a1ad';x.font=`500 26px ${F}`;x.fillText(`Scrap ${r.scrap==null?'—':nf(r.scrap)+' tubos'}${r.c&&r.c.gel?` · Gel ${r.gR==null?'—':nf(r.gR,1)+' kg'} (teórico ${nf(r.gT,1)})`:''}`,60,1310)}
 function ligRel(id){comum();const T=TURNOS.find(x=>x.id===id);if(!T)return;const cv=$('#cv');cartao(T,cv);const txt=txtWA(T);
  $('#waTxt').onclick=()=>{location.href='https://wa.me/?text='+encodeURIComponent(txt)};
+ $('#pngSalvar').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=`turno-${T.data}-${T.turno}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('Imagem salva em Downloads')};
  $('#waImg').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([b],`turno-${T.data}-${T.turno}.png`,{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();toast('Imagem salva; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};
  $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),`turno-${T.data}-${T.turno}.pdf`,()=>imprimir(T));
