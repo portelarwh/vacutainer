@@ -69,7 +69,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.deepEqual(lido.ok, ['Operação', 'Manutenção'], JSON.stringify(lido)); assert.ok(lido.motivos.includes('Parada enviada por QR'));
     await m.click('#canc');
     await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
-    const op = await m.evaluate(() => ({ mot: CFG.motivos.includes('Parada enviada por QR'), cod: CFG.motivosCod['Parada enviada por QR'], cont: /Continuar/.test(document.getElementById('lancar').textContent) }));
+    const op = await m.evaluate(() => ({ mot: CFG.motivos.includes('Parada enviada por QR'), cod: CFG.motivosCod['Parada enviada por QR'], cont: !/ainda sem lançamento/.test(document.querySelector('.tcard').textContent) }));
     assert.deepEqual(op, { mot: true, cod: 'QR9', cont: true }, 'Operação com o tipo de parada novo e o turno do celular continua: ' + JSON.stringify(op));
     console.log(`ok QR lidos (fora de ordem) pelo jsQR do celular: Operação e Manutenção atualizadas; tipo de parada novo no app; o turno continua`);
 

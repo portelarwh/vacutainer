@@ -41,7 +41,7 @@ console.log('ok modelo do app da linha na plataforma = CELULAR/linha.html');
     assert.equal(await m.locator('#trocaMod').count(), 1, 'Operação mostra Trocar de módulo');
     await m.click('#lancar'); await m.waitForSelector('[data-real]'); await m.fill('[data-real="0"]', '50'); await m.locator('[data-real="0"]').dispatchEvent('change');
     await m.goto(base + '/Linha.html'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
-    assert.match(await m.locator('#lancar').innerText(), /Continuar meu turno/, 'o turno lançado continua no módulo Operação');
+    assert.match(await m.locator('#lancar').innerText(), /Lançar \d\d:\d\d|Continuar meu turno/, 'o turno lançado continua no módulo Operação');
     console.log('ok Operação: abre o Meu Turno configurado, lança e o turno continua depois de reabrir');
 
     await m.click('#trocaMod'); await m.locator('[data-m="man"]').waitFor();
@@ -55,7 +55,7 @@ console.log('ok modelo do app da linha na plataforma = CELULAR/linha.html');
     const dados = await m.evaluate(() => Object.keys(localStorage).filter(k => /^(mt|mm)\./.test(k)).map(k => k.split('.')[0]));
     assert.ok(dados.includes('mt') && dados.includes('mm'), 'dados da Operação (mt.) e da Manutenção (mm.) no mesmo celular');
     await m.click('#trocaMod'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
-    assert.match(await m.locator('#lancar').innerText(), /Continuar meu turno/);
+    assert.match(await m.locator('#lancar').innerText(), /Lançar \d\d:\d\d|Continuar meu turno/);
     console.log('ok dados separados por módulo (mt. e mm.) e preservados ao trocar');
 
     // abrir direto no último módulo usado (opcional)

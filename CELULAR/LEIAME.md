@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Início da Operação ao vivo e visual dos módulos (Linha, Operação e Manutenção 2.0.0 · plataforma 3.2.48, 09/12/2026)
+
+- **Início da Operação:** cartão do turno com produzido/plano, barra (a marca é o plano das horas já lançadas), situação (No plano, Atenção, Abaixo do plano, com a diferença) e minutos parados. Sem lançamento, tudo neutro, sem vermelho. A situação usa as mesmas faixas do acumulado do Hora a hora (100% e 90%); nenhuma fórmula mudou.
+- **Botão "Lançar HH:MM":** abre o Meu turno já na hora atual, com o campo em foco.
+- **Último turno fechado:** se ainda não foi enviado, aparece o botão **Enviar** (abre Enviar para a plataforma).
+- **Meu turno mais curto:** **Lote e ordem** recolhe depois de preenchido e fica aberto enquanto falta o lote (obrigatório para fechar). **Foto do quadro** e **Observações** recolhem quando vazias e abrem quando têm conteúdo. O resumo aparece na linha do bloco; tocar abre ou fecha.
+- **Visual:** Manutenção em âmbar (botões principais e faixa do topo; Operação em azul); botões do topo com 48 px; títulos de seção em frase normal; **Galeria** com nome no rodapé do atendimento; barra do Meu turno neutra enquanto não há lançamento.
+- Testes ajustados: `meu-turno`, `app-cel-linha`, `app-cel-qr`, `mt-apagar`. `CELULAR/gerado/Linha.html` não foi refeito: gere de novo pela Administração › Apps de celular.
+
 ## Pendências, situação em 3 opções e troca de peça (Manutenção 0.9, Linha 0.18 · plataforma 3.2.47, 08/12/2026)
 
 - **Situação:** Pendente (com motivo), Concluída sem pendência, Concluída com pendência (registra o ponto a corrigir; na plataforma vira uma OS nova ligada à de origem).
