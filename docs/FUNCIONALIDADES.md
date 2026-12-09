@@ -244,6 +244,15 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
 - **Não estou na lista:** `MT_APP.todos` manda todos os usuários ao app quando a lista da área é menor; o app grava o ID escolhido.
 - Teste: `imp-celular`.
 
+## MAN-PEND · pendências, situação em 3 opções, pontos a corrigir e troca de peça · plataforma 3.2.47, Manutenção 0.9, Linha 0.18 (08/12/2026)
+
+- **Situação:** ⏳ Pendente (a OS continua aberta; motivo: aguardando peça, parada, terceiro ou outro), ✅ Concluída sem pendência, ✅ Concluída com pendência (pede o ponto a corrigir). Campos aditivos no pacote `manutencao` v1: `comPend`, `motivoPend`, `pontos[{id,eq,tipo,desc}]`, `pecasT[{cod,desc,qtd}]`. `pecas` (texto) continua sendo gerado a partir de `pecasT`.
+- **Pendências (Início):** atendimentos pendentes (Retomar) e pontos ainda não atendidos (Abrir cria um atendimento novo já preenchido e baixa o ponto), com "há N dias".
+- **Troca de peça:** linhas de código, descrição e quantidade; 📷 Ler lê QR (jsQR do Linha, `window.VAC_LINHA_JSQR`, Android e iPhone) e código de barras (`BarcodeDetector`, só Chrome/Android); sem leitor ou sem câmera, avisa e a pessoa digita. Não há leitura de letras (OCR).
+- **Plataforma (autorizado pelo responsável, 08/12/2026):** Equipamentos › Importar do celular cria, para cada ponto, uma OS aberta ligada à de origem (`origem.ref = celular:<atendimento>:p<ponto>`, `origem.dados.osOrigem`); reabrir o mesmo arquivo não duplica. Importações › 07 abre **vários arquivos** de uma vez. Não muda fórmula nem base: só OS novas pelo caminho de gravação de Equipamentos.
+- **Limite:** atendimento já importado que muda de situação (pendente → concluído) e é reenviado **não atualiza** a OS que já existe; só os pontos novos viram OS. Voz e câmera foram testadas só com simuladores.
+- Testes: `man-pendencias`, `man-pontos`, `man-resumo`, `man-celular`, `man-fotos`, `imp-celular`.
+
 ## MT-APAGAR · apagar turno no celular e aviso de verificação na plataforma · plataforma 3.2.46, Operação 1.4, Linha 0.17 (08/12/2026)
 
 - **Operação:** ⋮ em cada turno (Histórico e Último turno) e, segurando o dedo, a mesma folha (Abrir/Ver relatório, Reabrir, Apagar). Confirmação com o resumo do turno e **Desfazer** por 8 s. Turno aberto: **Descartar este turno**. **Reabrir** vale para qualquer dia.

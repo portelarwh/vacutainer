@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Pendências, situação em 3 opções e troca de peça (Manutenção 0.9, Linha 0.18 · plataforma 3.2.47, 08/12/2026)
+
+- **Situação:** Pendente (com motivo), Concluída sem pendência, Concluída com pendência (registra o ponto a corrigir; na plataforma vira uma OS nova ligada à de origem).
+- **Início:** cartão **Pendências** (Retomar / Abrir) com há quantos dias.
+- **Troca de peça:** código, descrição e quantidade por linha; 📷 Ler (QR em qualquer celular; código de barras só no Android/Chrome) ou digitar; 🎤 na descrição.
+- **Plataforma:** Importações › 07 abre vários arquivos `.json` de uma vez.
+- Testes: `man-pendencias`, `man-pontos`.
+
 ## Apagar turno e aviso de alteração depois do envio (Operação 1.4, Linha 0.17 · plataforma 3.2.46, 08/12/2026)
 
 - **Apagar:** ⋮ em cada turno do Histórico e do "Último turno fechado", ou segurar o dedo. A folha tem Abrir/Ver relatório, Reabrir para corrigir e **🗑 Apagar turno** (confirma e tem **Desfazer** por 8 s). Turno aberto: **Descartar este turno**. Reabrir vale para qualquer dia.

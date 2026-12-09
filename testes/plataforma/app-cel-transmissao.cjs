@@ -71,6 +71,13 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await B.locator('h1', { hasText: 'Dados recebidos' }).waitFor({ timeout: 10000 });
     assert.match(await B.locator('#txok').innerText(), /Turnos: 0 novo\(s\), 0 atualizado\(s\), 2 já.*Atendimentos: 0 novo\(s\), 0 atualizado\(s\), 1 já/s);
     est = await B.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).length); assert.equal(est, 3);
+    await B.click('#volta'); await B.click('#tx'); await B.click('#txRec');
+    const corrigido = { ...pd, mt: [], mm: [{ ...pd.mm[0], acao: 'Correção posterior', atualizadoEm: '2026-12-08T16:00:00.000Z' }] };
+    await B.setInputFiles('#arq', { name: 'corrigido.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(corrigido)) });
+    await B.locator('h1', { hasText: 'Dados recebidos' }).waitFor();
+    assert.match(await B.locator('#txok').innerText(), /Atendimentos: 0 novo\(s\), 1 atualizado/);
+    assert.equal(await B.evaluate(() => JSON.parse(localStorage.getItem('mm.atend'))[0].acao), 'Correção posterior');
+    assert.equal(await B.evaluate(p => VAC_LINHA_QR.aplicar(p).aa, pd), 0, 'pacote antigo não desfaz a revisão');
     // B abre a Operação: o turno recebido aparece no histórico
     await B.click('#volta'); await B.click('[data-m="op"]'); await B.locator('#lancar').waitFor();
     console.log('ok receber de novo não duplica; a Operação abre com os turnos recebidos');

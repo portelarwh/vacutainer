@@ -113,7 +113,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await m2.evaluate(() => scrollTo(0, document.body.scrollHeight)); let bb = await m2.locator('#bFoto').boundingBox();
     assert.ok(bb.height >= 56 && bb.y >= 0 && bb.y + bb.height <= vp.height + 1, 'barra fixa visível no fim da rolagem: ' + JSON.stringify(bb));
     ok('galeria aceita várias fotos; faixa com 3 miniaturas e etiquetas; selo "Salvo neste celular · 3 fotos · tamanho"; barra fixa de 56 px');
-    await m2.click('[data-sit="pendente"]'); await m2.click('[data-sit="concluida"]');
+    await m2.click('[data-s3="pend"]'); await m2.click('[data-s3="conc"]');
     assert.deepEqual(await m2.evaluate(() => AT[0].fotos.map(f => f.etq)), ['Antes', 'Outro', 'Depois']); ok('tocar em Concluído marca a última foto como Depois');
 
     await m2.click('#fotos .fth[data-i="1"]'); await m2.waitForSelector('#vw #vImg');

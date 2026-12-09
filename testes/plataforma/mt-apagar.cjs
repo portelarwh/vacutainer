@@ -50,6 +50,18 @@ const ok = m => console.log('ok ' + m);
 
     // ---------- 2) apagar ----------
     let msg = ''; cel.removeAllListeners('dialog'); cel.on('dialog', d => { msg = d.message(); d.accept(); });
+    await cel.evaluate(() => {
+      window.setItemOriginal = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'mt.alteracoes') throw new DOMException('Quota', 'QuotaExceededError');
+        return window.setItemOriginal.call(this, key, value);
+      };
+    });
+    await cel.click('[data-mais="tenv"]'); await cel.click('#fApagar');
+    assert.ok((await lista()).includes('tenv'), 'turno enviado fica salvo se não for possível gravar o aviso');
+    assert.equal(await cel.locator('.toast .tact').count(), 0);
+    await cel.evaluate(() => { Storage.prototype.setItem = window.setItemOriginal; });
+    await semToast();
     await cel.click('[data-mais="tlivre"]'); await cel.click('#fApagar'); await cel.waitForFunction(() => !document.querySelector('[data-rel="tlivre"]'));
     assert.match(msg, /Apagar este turno do celular\?[\s\S]*05\/12\/2026/); assert.doesNotMatch(msg, /Já foi enviado/); assert.deepEqual(await lista(), ['tenv', 'tenv2', 'taberto']);
     assert.equal(await cel.evaluate(() => localStorage.getItem('mt.alteracoes')), null, 'turno que nunca foi enviado não gera aviso');
