@@ -75,6 +75,33 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(mo.ord[0], 'A', 'o 1º catálogo continua no começo: ' + JSON.stringify(mo)); assert.equal([...mo.ord].sort().join(''), 'ABC', 'usa todos os catálogos uma vez'); assert.equal(mo.total, 101, 'total da melhor ordem que começa em A');
     await f.evaluate(() => { SetupB.a = SetupB.b = ''; SetupB.seq = []; render(); });
     console.log('ok bancada de trocas: atributos, padrão × medido, ranking e sequência (em memória, nada gravado)');
+    // 3.2.52 · SETUP-T3: "Contar trocas do 3º turno". Desmarcado, a troca que toca o T3 fica registrada e nas listas, mas fora dos indicadores.
+    const t3 = await f.evaluate(() => {
+      const d = db(), base = ServerData.dayStartMin('2026-11-23'), toca = (a, b) => setupToca3(d, PLAN_LINE, base + a, base + b);   /* segunda-feira; T3 = 23:00–30:00 */
+      const janela = { noite_ate_madrugada: toca(1320, 1680), tarde: toca(840, 900), encosta: toca(1320, 1380), madrugada_do_dia_seguinte: toca(1680, 1740), atravessa: toca(1300, 1900) };
+      /* o dia 23/11 nasce com T1, T2 e T3; uma troca às 17:00 (T2) e outra às 23:20 (T3), as duas TRC 360056 → 360060 */
+      const day = Actions.createDay('2026-11-23', PLAN_LINE, pontoOee(PLAN_LINE)), cat = k => (d.catalogs.find(c => c.code === k) || {}).id, code = d.downtimeCodes.find(c => c.code === 'TRC');
+      for (const [s, n] of [[1020, 'T2 teste'], [1400, 'T3 teste']]) Actions.saveEvent(day.id, { codeId: code.id, start: s, end: s + 30, prevCatalogId: cat('360056'), nextCatalogId: cat('360060'), note: n });
+      SetupV.de = '2026-11-23'; SetupV.ate = '2026-11-23'; SetupV.atalho = ''; SetupV.fonte = 'lancadas'; SetupV.tipo = 'todos'; SetupV.fDe = SetupV.fPara = ''; SetupV.par = '';
+      const lido = c => { SetupV.contarT3 = c; const X = setupDados(SetupV.de, SetupV.ate); return { est: X.est.lancadas.map(g => g.min), fora: X.fora3.lancadas.map(g => g.min), lista: X.lanc.map(r => [r.nota, r.t3]) }; };
+      return { janela, com: lido(true), sem: lido(false) };
+    });
+    assert.deepEqual(t3.janela, { noite_ate_madrugada: true, tarde: false, encosta: false, madrugada_do_dia_seguinte: true, atravessa: true }, 'toca o T3 (22h→4h sim; encostar às 23:00 não): ' + JSON.stringify(t3.janela));
+    assert.deepEqual([t3.com.est.length, t3.com.fora.length], [2, 0], 'marcado: as duas trocas contam, como sempre: ' + JSON.stringify(t3.com));
+    assert.deepEqual([t3.sem.est, t3.sem.fora], [[30], [30]], 'desmarcado: só a do T3 sai dos indicadores: ' + JSON.stringify(t3.sem));
+    assert.equal(t3.sem.lista.length, 2, 'as duas continuam registradas na lista'); assert.deepEqual(t3.sem.lista.map(x => x[1]).sort(), [false, true], 'a lista marca qual é do T3');
+    await f.evaluate(() => { SetupV.contarT3 = true; render(); }); await f.waitForSelector('#suT3'); await f.waitForTimeout(300);
+    assert.ok(await f.locator('#suT3').isChecked(), 'vem marcado (conta tudo, como antes)'); assert.equal(await f.locator('#suT3Nota').count(), 0, 'sem aviso enquanto conta tudo');
+    await f.click('#suT3'); await f.waitForSelector('#suT3Nota');
+    assert.match(await f.locator('#suT3Nota').innerText(), /1 troca do 3º turno ficou fora dos indicadores \(30 min no total\)/, 'aviso do que ficou de fora');
+    assert.equal(await f.evaluate(() => localStorage.getItem(SETUP_T3_CHAVE)), '0', 'a escolha fica guardada no navegador');
+    const linhasT3 = await f.evaluate(() => [...document.querySelectorAll('#suLanc tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())));
+    assert.deepEqual(linhasT3.map(r => r[8]).sort(), ['Não · 3º turno', 'Sim'], 'coluna Conta? das trocas lançadas: ' + JSON.stringify(linhasT3));
+    assert.match(await f.locator('#suKpis').innerText(), /30 min/, 'indicadores só com a troca do T2');
+    await f.click('#suT3'); await f.waitForFunction(() => !document.querySelector('#suT3Nota'));
+    assert.equal(await f.evaluate(() => localStorage.getItem(SETUP_T3_CHAVE)), '1'); assert.match(await f.locator('#suKpis').innerText(), /1 h|60 min/, 'marcado de novo: as duas voltam ao total (60 min)');
+    await f.evaluate(() => { const d = db(), day = d.productionDays.find(x => x.date === '2026-11-23' && !x.deleted); for (const e of day.events.filter(x => !x.deleted && /teste$/.test(x.note))) Actions.deleteEvent(day.id, e.id, 'teste T3'); localStorage.removeItem(SETUP_T3_CHAVE); SetupV.contarT3 = true; });
+    console.log('ok 3º turno: desmarcado, a troca do T3 fica na lista (Conta? = Não · 3º turno) e sai dos indicadores; escolha guardada no navegador');
     // 2. troca do servidor registrada como parada
     const s = await f.evaluate(() => {
       /* a demonstração tem um só trecho de lote do servidor: divide em dois lotes (fictícios) com um intervalo de pelo menos 25 min, só em memória */

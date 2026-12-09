@@ -4,6 +4,13 @@ Estado: vigente · atualizado 2026-12-07
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Imagens PNG e Salvar PNG (Linha, Operação e Manutenção 2.3.0 · plataforma 3.2.53, 09/12/2026)
+
+- **Por quê:** o WhatsApp descarta o texto que vai junto com um PDF (só dá para copiá-lo e colar). Com imagem, a legenda costuma ir junto no Android; no iPhone o WhatsApp pode ignorá-la.
+- **Manutenção (Enviar):** **WhatsApp · imagens + texto** gera **uma imagem PNG por atendimento** (mesmo conteúdo do PDF, desenhada no canvas, sem biblioteca), abre o compartilhar com **todas as imagens de uma vez** e leva o texto de legenda; o texto também é copiado, como reserva. Até 30 imagens por envio (limite do WhatsApp): acima disso, envie por tipo. **Salvar PNG** baixa as imagens. Se o celular pedir um novo toque para compartilhar, o aviso traz o botão **Compartilhar**. O **PDF** continua igual.
+- **Operação (relatório do turno):** já tinha **WhatsApp · imagem + texto**; ganhou **Salvar PNG do turno**.
+- Nenhuma base, pacote ou regra da plataforma muda. Teste: `man-png`.
+
 ## OSM no atendimento e WhatsApp (Linha, Operação e Manutenção 2.2.0 · plataforma 3.2.51, 09/12/2026)
 
 - **OSM:** no começo do atendimento, **É uma OSM? Não / Sim**. Com **Sim**, o **Número da OSM** é obrigatório. É uma marcação: o tipo (Emergência, Corretiva, Preventiva, Melhoria) continua valendo.
