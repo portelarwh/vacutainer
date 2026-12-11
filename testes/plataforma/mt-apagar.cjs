@@ -28,7 +28,7 @@ const ok = m => console.log('ok ' + m);
       slots, scrapModo: 'total', scrapTotal: 230, scrapMaq: {}, gel: { aplicadoKg: null, itens: {} }, obs: '', ...extra });
     const semente = { 'linha.instalado': '1', 'mt.cfg': cfgOp, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: '2026-12-06T10:00:00.000Z', cadRev: 5 }, 'mt.operador': 'Técnico Fictício',
       'mt.turnos': [turno('tlivre', '2026-12-05', true), turno('tenv', '2026-12-06', true, { enviadoEm: '2026-12-06T18:00:00.000Z' }), turno('tenv2', '2026-12-04', true, { enviadoEm: '2026-12-04T18:00:00.000Z' }), turno('taberto', '2026-12-08', false)] };
-    const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', acceptDownloads: true });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', acceptDownloads: true }); await ctx.addInitScript(() => { try { if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', '{"url":"","token":"","ap":""}'); } catch (e) {} }); /* backup do Drive (2.5.0) vem ligado de fábrica; este teste não trata dele */
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (!localStorage.getItem('ma.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('ma.semente', '1'); } }, semente);
     const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
@@ -37,7 +37,7 @@ const ok = m => console.log('ok ' + m);
     const lista = () => cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).map(t => t.id));
     const abreHist = async () => { await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('#hde'); await cel.fill('#hde', '2026-12-01'); await cel.locator('#hde').dispatchEvent('change'); await cel.waitForSelector('[data-rel="tenv2"]'); };
     await cel.click('[data-m="op"]'); await cel.waitForSelector('#lancar');
-    assert.match(await cel.textContent('body'), /versão 2\.4\.0/); await abreHist();
+    assert.match(await cel.textContent('body'), /versão 2\.5\.0/); await abreHist();
 
     // ---------- 1) ⋮ e segurar ----------
     assert.equal(await cel.locator('[data-mais]').count(), 3, 'um ⋮ em cada turno fechado');
