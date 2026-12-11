@@ -17,7 +17,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.evaluate(() => { location.hash = '#/perdas'; });
     const f = await (await page.locator('iframe[title="Módulo Waste"]').elementHandle()).contentFrame();
     await f.waitForFunction(() => typeof B !== 'undefined' && B && B.rows && B.rows.length);
-    await f.evaluate(() => { localStorage.removeItem('vac.waste.kpis'); renderPainel(); });
+    await f.evaluate(() => { localStorage.removeItem('vac.waste.kpis'); localStorage.setItem('perdas.cor', 'meta'); renderPainel(); });
     const dest = () => f.evaluate(() => [...document.querySelectorAll('#kpis .kpis-d .kpi .l')].map(x => x.textContent.trim()));
     const mais = () => f.evaluate(() => [...document.querySelectorAll('#kpis details .kpi .l')].map(x => x.textContent.trim()));
 
