@@ -58558,8 +58558,14 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     await filaDel(it.k);R.env++;R.rest--}}
   catch(e){R.erro=String(e&amp;&amp;e.message||e).slice(0,80)}finally{BKP.ocupado=false}return R}
  /* chamado pelos módulos (window.VAC_LINHA_BK.pdf) sempre que um PDF é gerado: põe na fila e já tenta mandar; devolve uma frase curta para o aviso do módulo */
+ /* nome do PDF no Drive (decisão do responsável, 11/12/2026): DATA_EQUIPAMENTO_OS, tudo em maiúsculo, ex. 2026-12-11_TULLIP-A_OS-123.pdf. Só a cópia do Drive; o arquivo do celular/WhatsApp mantém o nome de sempre. Outros PDFs: DATA_NOME (sem data: só o nome). */
+ function bkPdfNome(nome){let b=String(nome||'relatorio').replace(/\.pdf$/i,'').normalize('NFC'),d='';const m=b.match(/\d{4}-\d{2}-\d{2}/);
+  if(m){d=m[0];b=b.replace(d,'')}
+  let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
+  if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
+  return bkArqNome([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO',110)+'.pdf'}
  async function bkPdf(blob,nome,o){o=o||{};const c=bkCfg();if(!bkAtivo()||!c.arq||!blob||!blob.size)return{skip:true};
-  const meta=metaAtual(),nm=bkArqNome(['pdf',o.app||'app',bkSlug(meta.linha,24),bkAparelho(),String(nome||'relatorio.pdf').replace(/\.pdf$/i,'')].filter(Boolean).join('-'),110)+'.pdf',sub=bkSubDe(o.app,o.pessoa);
+  const nm=bkPdfNome(nome),sub=bkSubDe(o.app,o.pessoa);
   try{await filaPut({k:sub.join('/')+'/'+nm,nome:nm,sub:sub.join('/'),blob,tipo:'application/pdf',em:Date.now(),tent:0})}
   catch(e){return{ok:false,msg:'Não consegui guardar o PDF para o Drive ('+String(e&amp;&amp;e.message||e).slice(0,60)+')'}}
   const R=await bkFilaEsvaziar();
