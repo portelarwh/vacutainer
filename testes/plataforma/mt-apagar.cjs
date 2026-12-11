@@ -37,7 +37,7 @@ const ok = m => console.log('ok ' + m);
     const lista = () => cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).map(t => t.id));
     const abreHist = async () => { await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('#hde'); await cel.fill('#hde', '2026-12-01'); await cel.locator('#hde').dispatchEvent('change'); await cel.waitForSelector('[data-rel="tenv2"]'); };
     await cel.click('[data-m="op"]'); await cel.waitForSelector('#lancar');
-    assert.match(await cel.textContent('body'), /versão 2\.5\.0/); await abreHist();
+    assert.match(await cel.textContent('body'), /versão 2\.6\.0/); await abreHist();
 
     // ---------- 1) ⋮ e segurar ----------
     assert.equal(await cel.locator('[data-mais]').count(), 3, 'um ⋮ em cada turno fechado');
@@ -88,7 +88,7 @@ const ok = m => console.log('ok ' + m);
     // ---------- 4) Linha: enviar ----------
     await cel.evaluate(() => localStorage.setItem('mt.turnos', JSON.stringify(JSON.parse(localStorage.getItem('mt.turnos')).filter(x => x.id !== 'tlivre'))));   // tira o único turno nunca enviado: só ficam o corrigido e o aviso
     await cel.evaluate(() => { document.querySelector('[data-rel]'); VAC_LINHA.trocar(); }).catch(() => {});
-    await cel.waitForSelector('#envp'); assert.match(await cel.locator('#envp').innerText(), /2 novo\(s\)/, 'o turno alterado e o aviso do apagado contam como novos');
+    await cel.waitForSelector('#dados'); await cel.click('#dados'); assert.match(await cel.locator('#envp').innerText(), /2 novo\(s\)/, 'o turno alterado e o aviso do apagado contam como novos');
     await cel.click('#envp'); assert.match(await cel.locator('#vl').innerText(), /Avisos · 1 turno\(s\) apagado\(s\) depois de enviado[\s\S]*06\/12\/2026[\s\S]*conferir os apontamentos desse turno manualmente/i);
     assert.match(await cel.locator('[data-env="mt:tenv2"]').locator('xpath=..').innerText(), /alterado após o envio/);
     assert.match(await cel.locator('#envQR').innerText(), /Gerar QR \(2\)[\s\S]*1 turno\(s\) e 0 atendimento\(s\) · 1 aviso\(s\) de turno apagado/);
@@ -100,7 +100,7 @@ const ok = m => console.log('ok ' + m);
     await cel.click('#envOk'); await cel.locator('#envfim').waitFor();
     const dep = await cel.evaluate(() => ({ x: JSON.parse(localStorage.getItem('mt.alteracoes')), t: JSON.parse(localStorage.getItem('mt.turnos')).find(y => y.id === 'tenv2') }));
     assert.ok(dep.x[0].avisadoEm, 'avisado depois do "leu tudo"'); assert.ok(!(dep.t.alteradoEm > dep.t.enviadoEm), 'o turno corrigido voltou a ficar enviado (relógio fixo: mesmo instante)');
-    await cel.click('#volta'); assert.doesNotMatch(await cel.locator('#envp').innerText(), /novo\(s\)/, 'nada novo depois de avisar');
+    await cel.click('#volta'); await cel.click('#dados'); assert.doesNotMatch(await cel.locator('#envp').innerText(), /novo\(s\)/, 'nada novo depois de avisar');
     ok('Linha: Enviar lista o turno corrigido e o aviso do apagado; o pacote leva `alt` e `alteracoes`; só marca no "A plataforma leu tudo"');
 
     // ---------- 5) plataforma ----------

@@ -61,13 +61,13 @@ const ok = m => console.log('ok ' + m);
     const bk = () => c.evaluate(() => JSON.parse(localStorage.getItem('linha.backup') || 'null'));
     await c.goto(base + '/Linha.html'); await c.locator('[data-m="op"]').waitFor();
     let b = await bk(); assert.equal(b.url, URL1); assert.equal(b.token, TOKEN1); assert.equal(b.metaEm, m.geradoEm);
-    await c.click('#bkCfg'); await c.waitForSelector('#bkU'); assert.equal(await c.locator('#bkU').inputValue(), URL1, 'a configuração já vem preenchida'); await c.fill('#bkA', 'celular-9'); await c.click('#bkSalva');
+    await c.click('#dados'); await c.click('#bkCfg'); await c.waitForSelector('#bkU'); assert.equal(await c.locator('#bkU').inputValue(), URL1, 'a configuração já vem preenchida'); await c.fill('#bkA', 'celular-9'); await c.click('#bkSalva');
     await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.deepEqual([b.url, b.token, b.ap, b.metaEm], [URL1, TOKEN1, 'celular-9', m.geradoEm]);
     await c.reload(); await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.equal(b.ap, 'celular-9', 'o nome do aparelho não é perdido ao reaplicar');
     ok('o celular liga o backup sozinho com o Linha.html gerado e mantém o nome do aparelho');
 
     // A5
-    await c.click('#bkCfg'); await c.waitForSelector('#bkLimpa'); await c.click('#bkLimpa'); await c.locator('[data-m="op"]').waitFor();
+    await c.click('#dados'); await c.click('#bkCfg'); await c.waitForSelector('#bkLimpa'); await c.click('#bkLimpa'); await c.locator('[data-m="op"]').waitFor();
     b = await bk(); assert.deepEqual([b.url, b.token], ['', '']); await c.reload(); await c.locator('[data-m="op"]').waitFor();
     b = await bk(); assert.deepEqual([b.url, b.token], ['', ''], 'desligado no celular continua desligado ao reabrir o mesmo cadastro');
     const novo = await c.evaluate(([p, u, t]) => { const o = { ...p, meta: { ...p.meta, geradoEm: '2026-11-21T10:00:00.000Z', bk: { url: u, token: t } } };
