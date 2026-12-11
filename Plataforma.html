@@ -5752,6 +5752,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.63',d:'2026-12-11',itens:[
+  ['novo','Limpeza e organização: a execução dos níveis N1, N2 e N3 (e a folha em branco) também imprime um papel por pessoa da equipe, com as atividades divididas entre elas. Escolha em "Impressão".']]},
  {v:'3.2.62',d:'2026-12-11',itens:[
   ['novo','Menu lateral da plataforma recolhível: o botão na borda do menu deixa só os ícones (cada um com o nome ao passar o mouse) e dá mais espaço às telas. O estado fica salvo por pessoa.']]},
  {v:'3.2.61',d:'2026-12-11',itens:[
@@ -38960,7 +38962,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.6.0",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.7.0",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -39967,7 +39969,7 @@ function cilItemValidar(x){if(!x||CIL_ORD[x.cat]==null)return'Escolha a categori
  if(String(x.equip||'').length>40||String(x.sub||'').length>40||String(x.area||'').length>40||String(x.freqTxt||'').length>60)return'Texto longo demais (equipamento, sub e área até 40, frequência até 60 caracteres)';
  if(x.req&amp;&amp;['bloqueio','ferramentas','autorizacao'].some(k=>!Array.isArray(x.req[k])||x.req[k].length>12||x.req[k].some(v=>String(v).length>80)))return'Requisitos: até 12 por lista, 80 caracteres cada';return''}
 /* itens de uma execução: concluída ou cancelada usa o catálogo gravado nela (instantâneo); em andamento ou em branco, o catálogo atual */
-const cilItensExec=(e,D)=>e&amp;&amp;e.status&amp;&amp;e.status!=='aberta'&amp;&amp;Array.isArray(e.catalogo)?e.catalogo:cilDoNivel(cilItens(D),e.nivel);
+const cilItensExec=(e,D)=>{const L=e&amp;&amp;e.status&amp;&amp;e.status!=='aberta'&amp;&amp;Array.isArray(e.catalogo)?e.catalogo:cilDoNivel(cilItens(D),e.nivel);return e&amp;&amp;Array.isArray(e.soIds)?L.filter(i=>e.soIds.includes(i.id)):L};
 const cilFoto=(e,D)=>cilDoNivel(cilItens(D),e.nivel).map(i=>({id:i.id,cat:i.cat,o:i.o,como:i.como||'',crit:i.crit||'',resp:i.resp||'',min:+i.min||0,nivel:+i.nivel||1,gmp:!!i.gmp,equip:i.equip||'GERAL',pessoas:+i.pessoas||1,...(i.criado?{criado:true}:{})}));
 const cilSelo=i=>i&amp;&amp;i.criado?' <span class="pill none cil-selo" title="Item criado nesta base (não vem da semente)">criado aqui</span>':'';
 const cilCL=(D,todos)=>{const L=cilJunta(cilBloco(D||Store.data).centerline,CIL_SEMENTE.centerline);return todos?L:L.filter(c=>c.ativo!==false)};
@@ -40172,7 +40174,7 @@ function cilPlanoPadrao(){const ini=agoraLocal(),t=turnoEm(ini)||{dia:ini.slice(
 function cilMedir(e,blocos){const mm=px=>px/96*25.4,pg=document.createElement('article');pg.className='fm-pg cil-pg';pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  const c=document.createElement('div');c.className='fm-corpo';pg.appendChild(c);document.body.appendChild(pg);
  try{return blocos.map(b=>{if(b.k==='it'){c.innerHTML=cilBlocoHtml({k:'it',L:[b.i]},e);const li=c.querySelector('li');return mm(li.getBoundingClientRect().height)}c.innerHTML=cilBlocoHtml(b,e);return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}}
-function cilPaginas(e){const L=cilItensExec(e),C=cilDoNivel(cilCL(),e.nivel),B=[];let sec=0;
+function cilPaginas(e){const L=cilItensExec(e),C=e.pessoaK>1?[]:cilDoNivel(cilCL(),e.nivel),B=[];let sec=0;
  for(const cat of CIL_SEMENTE.categorias){const I=L.filter(i=>i.cat===cat.id);if(!I.length)continue;B.push({k:'sec',n:++sec,t:cat.nome.replace(/^\d+\s*·\s*/,''),nota:I.reduce((s,i)=>s+(+i.min||0),0)+' min previstos'});for(const i of I)B.push({k:'it',i})}
  if(C.length)B.push({k:'cl',n:++sec,L:C});B.push({k:'leg'});B.push({k:'fech',n:++sec});
  const H=cilMedir(e,B),FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=null;
@@ -40201,7 +40203,7 @@ function cilDesafioFolha(i,x,e){const vz='<i class="cil-pauta cil-pi"></i>',ver=
 function cilFolhas(e){const pags=cilPaginas(e),N=pags.length,nv=cilNivel(e.nivel),I=e.itens||{},r=cilResumo(e),preenchida=!!e.id,po=e.ponto&amp;&amp;P(e.ponto),tn=e.turno?fmTurnoNome(e.turno):'';
  const d={id:e.id||'CIL · N'+e.nivel,titulo:'Limpeza e organização · Nível '+e.nivel,tipo:'limpeza',fotos:[]};
  const c=(rot,v,cls)=>`<div class="fm-c${cls?' '+cls:''}"><small>${rot}</small><b>${v||'<span class="fm-vz">&amp;nbsp;</span>'}</b></div>`;
- const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Registro nº</small> <b>${esc(preenchida?e.id:'—')}</b></span><span><small>Nível</small> <b>N${+e.nivel} · ${esc(nv.janela||'')}</b></span><span><small>Gatilho</small> <b>${esc(CIL_GAT[e.nivel]||'')}</b></span><span><small>Parada</small> <b>203 CIL</b></span></div>
+ const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Registro nº</small> <b>${esc(preenchida?e.id:'—')}</b></span><span><small>Nível</small> <b>N${+e.nivel} · ${esc(nv.janela||'')}</b></span><span><small>Gatilho</small> <b>${esc(CIL_GAT[e.nivel]||'')}</b></span><span><small>Parada</small> <b>203 CIL</b></span>${e.pessoaN?`<span><small>Checklist</small> <b>${e.pessoaK} de ${e.pessoaN}</b></span>`:''}</div>
   <div class="cil-dg"><div class="fm-cg">${c('Data (início do turno)',preenchida?cilData(e.dia):'')}${c('Turno',esc(tn))}${c('Ponto / posto',esc([po?numeroPonto(po)+' · '+po.nome:'',e.posto||''].filter(Boolean).join(' · ')))}
    ${c('Executor',esc(cilPes(e.executorId,e.executor)))}${c('Verificador GMP',esc(cilPes(e.verificadorId,e.verificador)))}${c('Situação',preenchida?esc((CIL_ST[e.status]||CIL_ST.aberta)[0]):'')}
    ${c('Início',preenchida&amp;&amp;e.inicio?cilHora(e.inicio):'')}${c('Fim',preenchida&amp;&amp;e.fim?cilHora(e.fim):'')}${c('Tempo previsto × real',r.previsto+' min'+(r.real!=null?' × '+r.real+' min':' × ______ min'))}</div></div></section>`;
@@ -40259,7 +40261,12 @@ function cilValFolhas(h){h=h||hoje();const V=cilVals().slice().sort((a,b)=>(a.at
   <div class="cil-dg"><div class="fm-cg">${cilCelA4('Vencem em até '+CIL_VAL_AVISO_DIAS+' dias',String(vr.vencendo))}${cilCelA4('Último ciclo',ar.ultimo?cilData(ar.ultimo.data)+' · '+esc(ar.ultimo.ciclo):'')}${cilCelA4('Validade das peças',ar.ultimo?cilData(ar.ultimo.validade)+(ar.vencida?' (vencida)':''):'')}
    ${cilCelA4('Conferido por','')}${cilCelA4('Data','')}${cilCelA4('Assinatura','')}</div></div></section>`;
  return cilFolhasGen({cod:'VALIDADES '+h,titulo:'Limpeza e organização · Validades e autoclave',dados,blocos:B,contNota:cilData(h)})}
-function cilImprimir(e){const nome=['Limpeza e organização','Nível '+e.nivel,e.id?e.id:'em branco'].join(' - ');imprimirFolhas(cilFolhas(e),nome)}
+/* 3.7.0 · impressão do nível por pessoa: divide as atividades entre as pessoas da equipe (mesma divisão do Plano do dia) e imprime um papel para cada uma */
+const cilImpNE=e=>Math.max(1,Math.min(10,Math.round(+(e&amp;&amp;e.equipe)||cilEquipe())));
+function cilFolhasNivelPessoas(e,n){const P=cilDividir({ess:cilItensExec(e),esc:[]},n,'pont');
+ return P.filter(X=>X.L.length).map(X=>cilFolhas({...e,soIds:X.L.map(t=>t.i.id),pessoaK:X.k+1,pessoaN:n})).join('')}
+function cilImprimir(e){const pes=cilImpModo()==='pessoas'&amp;&amp;cilImpNE(e)>1,nome=['Limpeza e organização','Nível '+e.nivel,e.id?e.id:'em branco'].join(' - ')+(pes?' - um papel por pessoa':'');imprimirFolhas(pes?cilFolhasNivelPessoas(e,cilImpNE(e)):cilFolhas(e),nome)}
+const cilImpSel=e=>`<label class="small cil-impm" title="Tudo no mesmo papel ou um papel para cada pessoa da equipe">Impressão <select id="cilImpModoE" aria-label="Como imprimir o nível"><option value="junto"${cilImpModo()==='junto'?' selected':''}>Tudo no mesmo papel</option><option value="pessoas"${cilImpModo()==='pessoas'?' selected':''}>Um papel por pessoa (${cilImpNE(e)})</option></select></label>`
 
 /* ---------- arquivos: JSON da execução (salvar e abrir) e CSV ---------- */
 const CIL_SCHEMA='vac-linha360-cil-execucao';
@@ -40376,7 +40383,7 @@ function cilKpi(n){const x=cilExports(Store.data)||{niveis:[1,2,3].map(k=>({nive
 /* 3.3.0 · a aba tem quatro partes: execuções e catálogo (como antes), Plano do dia, tempos e equipe, qualidade e validades */
 const CIL_SUBS=[['exec','Execuções e catálogo'],['plano','Plano do dia'],['tempos','Tempos e equipe'],['val','Qualidade e validades']];
 function vCil(){const S=App.cil||(App.cil={nivel:1,e:null,sujo:false});if(!S.sub)S.sub='exec';if(!S.equipe)S.equipe=CIL_SEMENTE.equipeReferencia||3;if(S.e)return vCilExec();
- const eq=cilEquipe(),acoes=S.sub==='exec'?`<button class="b" id="cilBranco" title="Folha A4 do nível escolhido, para preencher à mão">Imprimir em branco</button><label class="b" id="cilImpL" title="Abre uma execução salva em JSON">Abrir JSON<input type="file" id="cilImp" accept=".json,application/json" hidden></label><button class="b" id="cilHistCsv">Exportar CSV</button>`
+ const eq=cilEquipe(),acoes=S.sub==='exec'?`${cilImpSel({equipe:eq})}<button class="b" id="cilBranco" title="Folha A4 do nível escolhido, para preencher à mão">Imprimir em branco</button><label class="b" id="cilImpL" title="Abre uma execução salva em JSON">Abrir JSON<input type="file" id="cilImp" accept=".json,application/json" hidden></label><button class="b" id="cilHistCsv">Exportar CSV</button>`
   :S.sub==='plano'?`<label class="small cil-impm" title="Tudo no mesmo papel (uma folha com todas as atividades) ou um papel para cada pessoa da equipe">Impressão <select id="cilPlImpModo" aria-label="Como imprimir o plano"><option value="junto"${cilImpModo()==='junto'?' selected':''}>Tudo no mesmo papel</option><option value="pessoas"${cilImpModo()==='pessoas'?' selected':''}>Um papel por pessoa (${cilImpN()})</option></select></label><button class="b" id="cilPlImp" title="Folha A4 do plano, com Feito para marcar">Imprimir / PDF</button><button class="b" id="cilPlJson">Salvar JSON</button><button class="b" id="cilPlCsv">Exportar CSV</button>`
   :S.sub==='val'?`<button class="b" id="cilValImp">Imprimir / PDF</button><button class="b" id="cilValJson">Salvar JSON</button><button class="b" id="cilValCsv">Exportar CSV</button>`:'';
  return`<div class="vk-hd"><div><h2>Limpeza e organização · 3 níveis</h2><p>${esc(CIL_SEMENTE.metodo)}. Cumulativo, com ${eq} pessoa${eq>1?'s':''}: N1 ${cilHm(cilTempoNivel(1,eq))}, N2 ${cilHm(cilTempoNivel(2,eq))}, N3 ${cilHm(cilTempoNivel(3,eq))} (soma das durações ${cilPrevisto(1)}, ${cilPrevisto(2)} e ${cilPrevisto(3)} min).</p></div><span class="sp"></span><div class="row wf">${acoes}</div></div>${semPasta()}
@@ -40552,7 +40559,7 @@ function vCilExec(){const S=App.cil,e=S.e,ro=e.status!=='aberta'||!cilPode('lanc
  const osHref=i=>h('equip','novaOS='+encodeURIComponent(JSON.stringify({equipamento:eq,titulo:('Anomalia CIL '+i.id+': '+i.o).slice(0,90),descricao:`Limpeza e organização ${e.id} (Nível ${e.nivel}, ${cilData(e.dia)}). ${i.id} · ${i.o}. ${(I[i.id]||{}).obs||''}`.slice(0,400),tipo:'anomalia',origem:{tipo:'linha360',ref:'cil|'+e.id+'|'+i.id,resumo:'Limpeza N'+e.nivel+' · '+e.id+' · '+i.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=cil'):''}})));
  let cat='';
  return`<div class="vk-hd"><div><h2>${esc(cilNivel(e.nivel).nome)}</h2><p>Execução <b>${esc(e.id)}</b> · <span class="pill ${st[1]}">${esc(st[0])}</span> · ${r.total} itens · ${r.previsto} min somados · previsto ${cilHm(r.tempoEq)} com ${r.equipe} pessoa${r.equipe>1?'s':''}</p></div><span class="sp"></span>
-  <div class="row wf"><button class="b" id="cilVolta">Voltar</button><button class="b" id="cilImpE">Imprimir / PDF</button><button class="b" id="cilJson">Salvar JSON</button><button class="b" id="cilCsv">Exportar CSV</button>${e.status==='aberta'&amp;&amp;!ro?'<button class="b" id="cilSalvar">Salvar</button><button class="b pri" id="cilConcluir">Concluir execução</button>':''}${e.status==='concluida'?'<button class="b" id="cilReabrir">Reabrir</button>':''}</div></div>
+  <div class="row wf"><button class="b" id="cilVolta">Voltar</button>${cilImpSel(e)}<button class="b" id="cilImpE">Imprimir / PDF</button><button class="b" id="cilJson">Salvar JSON</button><button class="b" id="cilCsv">Exportar CSV</button>${e.status==='aberta'&amp;&amp;!ro?'<button class="b" id="cilSalvar">Salvar</button><button class="b pri" id="cilConcluir">Concluir execução</button>':''}${e.status==='concluida'?'<button class="b" id="cilReabrir">Reabrir</button>':''}</div></div>
  <div class="l3-top"><div class="l3-k ${pct===100?'ok':''}"><span class="l">Progresso</span><span class="v">${pct}%</span><span class="s">${r.aval} de ${r.total} avaliados</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
   <div class="l3-k ${real!=null&amp;&amp;real>r.tempoEq?'warn':''}"><span class="l">Tempo previsto × real</span><span class="v">${real??'—'}<small> min</small></span><span class="s">${cilHm(r.tempoEq)} previstos com ${r.equipe} pessoa${r.equipe>1?'s':''}${decorrido!=null?' · em andamento':''}</span></div>
   <div class="l3-k ${r.nok?'crit':r.aval?'ok':''}"><span class="l">Resultado</span><span class="v">${r.pctOk!=null?nf(r.pctOk,r.pctOk%1?1:0)+'%':'—'}<small> OK</small></span><span class="s">${r.ok} OK · ${r.nok} NOK · ${r.na} NA</span></div>
@@ -40633,7 +40640,7 @@ function ligarCil(){const S=App.cil;if(!S)return;const on=(s,ev,f)=>{const x=$(s
  on('#cilValImp','onclick',()=>imprimirFolhas(cilValFolhas(),'Limpeza e organização - Validades e autoclave - '+hoje()));on('#cilValJson','onclick',cilValJson);on('#cilValCsv','onclick',cilValCsv);
  $$('[data-cilniv]').forEach(b=>b.onclick=()=>{S.nivel=+b.dataset.cilniv;render()});
  on('#cilNova','onclick',()=>{if(!cilPode('lancar'))return fmSemPerm('lancar');S.e=cilNova(S.nivel);S.sujo=true;render();scrollTo(0,0)});
- on('#cilBranco','onclick',()=>cilImprimir({nivel:S.nivel,itens:{},cl:{}}));on('#cilHistCsv','onclick',cilExpHistCsv);
+ on('#cilImpModoE','onchange',ev=>{const p=App.cil.plano||(App.cil.plano=cilPlanoPadrao());p.impModo=ev.target.value==='pessoas'?'pessoas':'junto';render()});on('#cilBranco','onclick',()=>cilImprimir({nivel:S.nivel,itens:{},cl:{},equipe:cilEquipe()}));on('#cilHistCsv','onclick',cilExpHistCsv);
  const cat=$('#cilCat');if(cat)cat.ontoggle=()=>{S.catAberto=cat.open};on('#cilCatSalvar','onclick',cilSalvarCatalogo);
  on('#cilCatBaixar','onclick',cilCatalogoBaixar);
  const sub=$('#cilCatSubir');if(sub)sub.onchange=async()=>{const f=sub.files[0];sub.value='';if(!f)return;if(!cilPode('configurar'))return fmSemPerm('configurar');const r=cilCatalogoLer(await f.text());if(r.erro)return toast(r.erro,1);S.prev={...r,nome:f.name};S.catAberto=true;render();const p=$('#cilPrev');if(p)p.scrollIntoView({block:'nearest'})};
@@ -61259,9 +61266,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.6.0",
-      "sha256": "710cb181e1af7e3eaa01a6b8f2177f1fb5f7109e4b3f92ceb46e5f01f9f9f2d2",
-      "bytes": 1256512
+      "version": "3.7.0",
+      "sha256": "71153a915b5ef55142f5bc065d99c2fa9e1e1f041071ecd382d274d284b615b5",
+      "bytes": 1257901
     },
     {
       "id": "projetos",
@@ -61274,14 +61281,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "b654cd2adac8eb32e6621d32babecad71e4f7db924e56fcd7b4d31ce7514feda",
-      "bytes": 1522987
+      "sha256": "dc0b572230a13a35a69f5f51c8c7f21a554cc5c0f28ee7ab158540c1827c6406",
+      "bytes": 1523235
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "93c88aea3b039713d31bcc037e9b9d4ebee1b75768a786a01d155703462fbac2",
+  "enginesSha256": "9e28fd096dd903bfa990f316dd060c4632936981f0c32e67d83877aaddcc6c72",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61352,7 +61359,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.6.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.7.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -61954,7 +61961,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.62";
+const VERSION = "3.2.63";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

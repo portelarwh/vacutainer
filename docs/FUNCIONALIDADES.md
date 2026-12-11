@@ -318,6 +318,14 @@ Pedido do responsável: escolher se o plano sai num papel só ou em papéis sepa
 - **Regras:** item da semente só muda tempo, critério, nível, GMP, ativo e planejamento (o texto vem do `itens.json`; mudança de texto aparece como ignorada). Atividade repetida na mesma categoria, categoria inexistente e número inválido viram erro e ficam de fora; as demais linhas aplicam.
 - **Teste:** `testes/plataforma/limpeza-catalogo-csv.cjs`.
 
+## CIL-04 · Impressão do nível (N1/N2/N3) por pessoa · plataforma 3.2.63, Linha 360° 3.7.0 (11/12/2026)
+
+Pedido do responsável: o nível também imprime um papel por pessoa da equipe.
+- **Onde:** seletor **Impressão** ao lado de Imprimir / PDF na execução do nível e ao lado de "Imprimir em branco" na lista. Mesmo ajuste do Plano do dia (`cilImpModo`). N = campo Equipe da execução (na folha em branco, a equipe padrão).
+- **Como divide:** `cilFolhasNivelPessoas` usa `cilDividir` (mesma divisão do Plano do dia, por pontos). Atividade de 2+ pessoas sai na lista de cada uma. Cada papel traz "Checklist k de N", só as atividades daquela pessoa, tempo previsto da lista e o fechamento (execução, anomalias, liberação GMP). O Center Line sai só no 1º papel.
+- **Só folha:** a execução gravada, o JSON e o CSV seguem inteiros; nada de fórmula, ID ou meta muda.
+- **Teste:** `testes/plataforma/limpeza-nivel-pessoa.cjs`.
+
 ## SRV-DATA · data ambígua no arquivo do servidor · Produção, plataforma 3.2.38 (07/12/2026)
 
 - Antes: sem dia > 12 na 1ª posição, a data era lida como M/D. Um arquivo D/M em 24 h de 1 a 12 do mês (ex.: 03/12/2026) entrava como 12 de março e a importação substituía o período errado.
