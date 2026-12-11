@@ -5752,6 +5752,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.60',d:'2026-12-11',itens:[
+  ['melhoria','Waste › Visão geral: filtros em linha do tempo (Competência e Moeda; depois Ano fiscal, Meses, Competência de/até e Semana; depois os demais). "Atual" e "Última" viraram um botão só (sem dados do mês corrente, mostra a última importada). Excel e CSV foram para o cabeçalho da página.'],
+  ['melhoria','Waste: os Paretos seguem o dashboard da controladoria: Top N pelos maiores impactos, do mais desfavorável (vermelho, esquerda) ao mais favorável (verde, direita). A altura do gráfico acompanha o tamanho dos rótulos, sem texto sobreposto.'],
+  ['melhoria','Waste: tabelas da Visão geral com tamanho padrão menor, sem quebra de linha nas células (antes só cabiam com zoom de 90%).']]},
  {v:'3.2.59',d:'2026-12-11',itens:[
   ['correcao','Waste: só importação em BRL entra em soma. Ordem gravada em USD (ou outra moeda) numa importação antiga fica fora de todos os totais, gráficos, metas e da conferência, sem conversão pela cotação, até ser reimportada em BRL. O botão BRL/USD continua só convertendo para exibir o que já é BRL.']]},
  {v:'3.2.58',d:'2026-12-11',itens:[
@@ -25085,6 +25089,19 @@ h2{font-size:21px;font-weight:700;text-transform:uppercase}
 .testband{background:var(--rule-bg);color:var(--rule);border-bottom:1px solid color-mix(in srgb,var(--rule) 40%,var(--line));text-align:center;font-family:var(--f-display);font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:var(--sp-4,4px);display:none}
 body.teste .testband{display:block}
 .testband .b{letter-spacing:normal;text-transform:none;margin-left:var(--sp-4,4px);vertical-align:middle}
+/* 3.2.60 · tabelas da Visão Geral: tamanho padrão menor (o que antes só cabia com zoom de 90%), sem quebra de linha nas células */
+#t-painel .tw table{font-size:11.7px}#t-painel .tw th,#t-painel .tw td{padding:3px 5px;white-space:nowrap}#t-painel .tw th{font-size:11px;letter-spacing:.02em}
+.filters.fl2{display:grid;gap:var(--sp-12,12px);padding:var(--sp-12,12px) var(--sp-16,16px)}
+.fl-r{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-end}
+.fl-comp{align-items:center;justify-content:space-between;padding-bottom:var(--sp-12,12px);border-bottom:1px solid var(--line)}
+.fl-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;margin-right:var(--sp-8,8px)}
+.fl-q{display:inline-flex;flex-wrap:wrap;gap:var(--sp-4,4px);margin-right:auto}
+.fl-moeda{display:inline-flex;align-items:center;gap:var(--sp-4,4px)}
+.fl-fim{display:inline-flex;gap:var(--sp-8,8px);margin-left:auto;align-items:flex-end}
+.fl-outros label.fbusca{flex:1 1 260px}.fl-outros label.fbusca input{width:100%;min-width:200px}
+.vk-hd-acoes{margin-left:auto;display:flex;gap:var(--sp-8,8px)}
+.filters.fl2 .fl-r select,.filters.fl2 .fl-r input,.filters.fl2 .fl-r summary,.filters.fl2 .fl-r .b{height:36px;min-height:36px;box-sizing:border-box;font-size:13px;padding-block:0;line-height:1.2}.filters.fl2 #fProd,.filters.fl2 #fComp,.filters.fl2 #fBusca{height:36px;min-height:36px;font-size:13px;padding-block:0}.filters.fl2 .fl-r select{min-width:96px;padding-inline:8px}.filters.fl2 .fl-r input{padding-inline:8px}.filters.fl2 .fl-r summary{display:flex;align-items:center}.filters.fl2 .fl-r .b.sm{height:32px;min-height:32px}.fl-outros label[for],.fl-r>label,.fl-r>.mlab{justify-content:flex-end}
+@media (max-width:700px){.fl-comp{align-items:flex-start}.fl-q{margin-right:0}}
 .compq{display:flex;flex-wrap:wrap;gap:var(--sp-4,4px);align-items:center;margin:var(--sp-8,8px) 0 var(--sp-4,4px)}
 .selo{margin:2px 0 var(--sp-8,8px)}.selo a{color:inherit;text-decoration:underline}
 label.fbusca input{min-width:220px}
@@ -25375,29 +25392,13 @@ button.b,label.b,a.b{border-radius:8px}
 
 <!-- ================= PAINEL ================= -->
 <section class="tab on" id="t-painel">
-  <div class="vk-hd"><div><h2>Visão geral do Waste</h2><p>Perdas por ordem (KKBC) frente à meta, por competência</p></div></div>
-  <div class="filters">
-    <label title="Competência = mês de referência da KKBC_ORD">Competência de <select id="fDe"></select></label>
-    <label>até <select id="fAte"></select></label>
-    <div class="mlab vk-opt" title="Marque meses salteados (ex.: Out e Dez). Vale além de Competência de/até.">Meses <details class="msel" id="fMeses"><summary>todos</summary><div class="mselp"></div></details></div>
-    <label class="vk-opt">Ano fiscal <select id="fFy"><option value="">—</option></select></label>
-    <label>Família / catálogo <input id="fProd" list="dlProd" placeholder="todos" size="14"></label>
-    <label class="vk-opt" title="Tubo = produto acabado; Preparação = solução/gel de aditivo (catálogo da Administração › Tipo de item; sem cadastro, pela unidade da ordem no MB51: L/G/KG)">Tipo de item <select id="fTipoItem"><option value="">todos</option><option value="tubo">Tubo</option><option value="preparacao">Preparação (aditivo)</option><option value="sem">Sem cadastro</option></select></label>
-    <div class="mlab vk-opt" title="Tipo de ordem do COOIS (ZP02 = normal, ZPRW = retrabalho), lido das Ordens da Produção (ordens-base.json)">Tipo de ordem <details class="msel" id="fTipoOrd"><summary>todos</summary><div class="mselp"></div></details></div>
-    <div class="mlab vk-opt" title="Linha do catálogo da ordem, pelo cadastro da Administração (Catálogos › Linha). Com uma linha escolhida, a meta é o target MUV dessa linha.">Linha <details class="msel" id="fLinha"><summary>todas</summary><div class="mselp"></div></details></div>
-    <div class="mlab vk-opt" title="Semana em que a ordem começou a produzir, pela Produção (1ª caixa ou 1º apontamento da ordem). A KKBC é mensal: a semana só filtra as ordens.">Semana <details class="msel" id="fSem"><summary>todas</summary><div class="mselp"></div></details></div>
-    <label class="vk-opt">Componente <input id="fComp" list="dlComp" placeholder="todos" size="14"></label>
-    <label class="vk-opt">Nível <select id="fNivel"><option value="">todos</option><option value="1">atenção ou mais</option><option value="2">alta ou mais</option><option value="3">crítica</option></select></label>
-    <label class="vk-opt">Status <select id="fSt"><option value="">todos</option><option value="aberta">abertas</option><option value="encerrada">encerradas</option><option value="sem">sem status</option></select></label>
-    <label class="fbusca">Busca livre <input id="fBusca" type="search" placeholder="ordem, lote, material, status, causa…" size="26" title="Procura em todos os campos da ordem: ordem, lote, catálogo, descrição, componentes, status, competência, nível, causa, comentários e ações. Várias palavras = todas precisam aparecer."></label>
-    <button type="button" class="b vk-mais" aria-expanded="false">Mais filtros ▾</button>
-    <button class="b" id="fLimpar">Limpar</button>
-    <span style="margin-left:auto"></span>
-    <button class="b" id="btnExpXlsx">⇩ Excel</button>
-    <button class="b" id="btnExpCsv">⇩ CSV</button>
+  <div class="vk-hd"><div><h2>Visão geral do Waste</h2><p>Perdas por ordem (KKBC) frente à meta, por competência</p></div><div class="vk-hd-acoes"><button class="b" id="btnExpXlsx">⇩ Excel</button><button class="b" id="btnExpCsv">⇩ CSV</button></div></div>
+  <div class="filters fl2">
+    <div class="fl-r fl-comp"><span class="fl-t">Competência</span><span class="fl-q" role="group" aria-label="Atalhos de competência"><button class="b sm" data-cq="atual" title="Mês corrente; se ainda não há dados dele, a última competência importada">Atual</button><button class="b sm" data-cq="ant">Anterior</button><button class="b sm" data-cq="tri">Últimas 3</button><button class="b sm" data-cq="fy">Ano fiscal atual</button><button class="b sm" data-cq="tudo">Todas</button></span><span class="fl-moeda"><span class="fl-t">Moeda</span><span class="moedaSeg" id="moedaSeg" title="Mostrar os valores em reais ou em dólar. A conversão usa a cotação do dólar do cadastro geral (Administração › Administração › Câmbio) vigente no último dia de cada competência."><button class="b sm" data-moeda="BRL">BRL</button><button class="b sm" data-moeda="USD">USD</button></span></span></div>
+    <div class="fl-r fl-tempo"><label class="vk-opt">Ano fiscal <select id="fFy"><option value="">—</option></select></label><div class="mlab vk-opt" title="Marque meses salteados (ex.: Out e Dez). Vale além de Competência de/até.">Meses <details class="msel" id="fMeses"><summary>todos</summary><div class="mselp"></div></details></div><label title="Competência = mês de referência da KKBC_ORD">Competência de <select id="fDe"></select></label><label>até <select id="fAte"></select></label><div class="mlab vk-opt" title="Semana em que a ordem começou a produzir, pela Produção (1ª caixa ou 1º apontamento da ordem). A KKBC é mensal: a semana só filtra as ordens.">Semana <details class="msel" id="fSem"><summary>todas</summary><div class="mselp"></div></details></div></div>
+    <div class="fl-r fl-outros"><div class="mlab vk-opt" title="Linha do catálogo da ordem, pelo cadastro da Administração (Catálogos › Linha). Com uma linha escolhida, a meta é o target MUV dessa linha.">Linha <details class="msel" id="fLinha"><summary>todas</summary><div class="mselp"></div></details></div><label>Família / catálogo <input id="fProd" list="dlProd" placeholder="todos" size="14"></label><label class="vk-opt" title="Tubo = produto acabado; Preparação = solução/gel de aditivo (catálogo da Administração › Tipo de item; sem cadastro, pela unidade da ordem no MB51: L/G/KG)">Tipo de item <select id="fTipoItem"><option value="">todos</option><option value="tubo">Tubo</option><option value="preparacao">Preparação (aditivo)</option><option value="sem">Sem cadastro</option></select></label><div class="mlab vk-opt" title="Tipo de ordem do COOIS (ZP02 = normal, ZPRW = retrabalho), lido das Ordens da Produção (ordens-base.json)">Tipo de ordem <details class="msel" id="fTipoOrd"><summary>todos</summary><div class="mselp"></div></details></div><label class="vk-opt">Componente <input id="fComp" list="dlComp" placeholder="todos" size="14"></label><label class="vk-opt">Nível <select id="fNivel"><option value="">todos</option><option value="1">atenção ou mais</option><option value="2">alta ou mais</option><option value="3">crítica</option></select></label><label class="vk-opt">Status <select id="fSt"><option value="">todos</option><option value="aberta">abertas</option><option value="encerrada">encerradas</option><option value="sem">sem status</option></select></label><label class="fbusca">Busca livre <input id="fBusca" type="search" placeholder="ordem, lote, material, status, causa…" size="26" title="Procura em todos os campos da ordem: ordem, lote, catálogo, descrição, componentes, status, competência, nível, causa, comentários e ações. Várias palavras = todas precisam aparecer."></label><span class="fl-fim"><button type="button" class="b vk-mais" aria-expanded="false">Mais filtros ▾</button><button class="b" id="fLimpar">Limpar</button></span></div>
   </div>
   <datalist id="dlProd"></datalist><datalist id="dlComp"></datalist>
-  <div class="compq"><span class="moedaSeg" id="moedaSeg" title="Mostrar os valores em reais ou em dólar. A conversão usa a cotação do dólar do cadastro geral (Administração › Administração › Câmbio) vigente no último dia de cada competência."><span class="muted small">Moeda:</span> <button class="b sm" data-moeda="BRL">BRL</button><button class="b sm" data-moeda="USD">USD</button></span> <span class="muted small">Competência:</span> <button class="b sm" data-cq="atual" title="Mês corrente">Atual</button><button class="b sm" data-cq="ult" title="Última competência importada">Última</button><button class="b sm" data-cq="ant">Anterior</button><button class="b sm" data-cq="tri">Últimas 3</button><button class="b sm" data-cq="fy">Ano fiscal atual</button><button class="b sm" data-cq="tudo">Todas</button></div>
   <div class="chips" id="chips"></div>
   <div class="selo small muted" id="selo"></div>
   <div id="emptyMsg"></div>
@@ -25420,7 +25421,7 @@ button.b,label.b,a.b{border-radius:8px}
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
   <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
-    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: Real vs Teórico (padrão, ordenado por |valor|), MUV, Efeito preço, Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
+    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: Real vs Teórico (padrão), MUV, Efeito preço, Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
       <div id="ondeCtl" class="pz-ctl"></div>
       <div id="pvCtl" class="pz-ctl"></div>
       <p class="small muted pv-leg" id="pvLeg"></p>
@@ -26578,7 +26579,7 @@ function ordemTexto(o){const r0=o.rows||[];const parts=[o.ordem,o.lote,o.prod,o.
 function buscaOk(o,q){const t=ordemTexto(o);return normB(q).split(/\s+/).filter(Boolean).every(w=>t.includes(w))}
 /* atalhos de competência (mês de referência da KKBC_ORD) */
 function setComp(k){const ps=allPers();const last=ps[ps.length-1]||'';F.fy='';
- if(k==='atual'){F.de=F.ate=curM();if(!ps.includes(curM()))toast('Ainda não há dados da competência atual ('+fmtM(curM())+'). Use "Última" para a última importada.',5000)}else if(k==='ult'){F.de=F.ate=last}else if(k==='ant'){const i=ps.length-2;F.de=F.ate=i>=0?ps[i]:last}
+ if(k==='atual'){const c=curM();F.de=F.ate=ps.includes(c)?c:last;if(last&amp;&amp;!ps.includes(c))toast('Ainda não há dados de '+fmtM(c)+'. Mostrando a última competência importada ('+fmtM(last)+').',5000)}else if(k==='ult'){F.de=F.ate=last}else if(k==='ant'){const i=ps.length-2;F.de=F.ate=i>=0?ps[i]:last}
  else if(k==='tri'){F.de=ps[Math.max(0,ps.length-3)]||'';F.ate=last}else if(k==='fy'){F.de=F.ate='';F.fy=last?fyOf(last):''}else{F.de=F.ate=''}
  renderPainel()}
 /* selo de origem: fonte, última importação, competência, filtros e registros */
@@ -26846,20 +26847,21 @@ function pvItens(ords,rows,dim,met,modo){const m=new Map(),vr=r=>met==='rvt'?rvt
  return[...m.values()].filter(x=>!x.semCambio).map(x=>(x.v=Math.round(x.v*100)/100,x)).filter(x=>x.v!==0&amp;&amp;(modo==='all'||(modo==='unf'?x.v>0:x.v<0))).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
 function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios para os filtros escolhidos.</p>';
  const absT=sum(arr,x=>Math.abs(x.v)),net=sum(arr,x=>x.v),unf=sum(arr.filter(x=>x.v>0),x=>x.v),fav=sum(arr.filter(x=>x.v<0),x=>x.v);
- vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n);   /* 1.13.0 · documento: Pareto ordenado por |valor| (a linha acumulada fica coerente) */
- const W=o.wide?1240:620,H=360,L=78,Rm=40,T=20,B=120,w=(W-L-Rm)/A.length,mxP=Math.max(0,...A.map(x=>x.v)),mxN=Math.min(0,...A.map(x=>x.v)),span=(mxP-mxN)||1,ph=H-T-B,Y=v=>T+ph*(mxP-v)/span,y0=Y(0);let c=0,pts=[],g='';
+ vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n).sort((a,b)=>b.v-a.v);   /* 3.2.60 · como o dashboard da controladoria (Dashboard Scrap FY27): Top N pelos maiores |impactos|, mostrados do mais DESFAVORÁVEL (vermelho, esquerda) ao mais FAVORÁVEL (verde, direita); a linha é o % acumulado do |impacto| nessa ordem */
+ const lbl=x=>{const raw=o.useSub&amp;&amp;x.sub?x.sub:String(x.l);return raw.length>24?raw.slice(0,23)+'…':raw};   /* 3.2.60 · a área dos rótulos cresce com o maior rótulo (a altura do gráfico acompanha), para o texto não encostar nas barras nem nos valores */
+ const W=o.wide?1240:620,L=78,Rm=40,T=24,ph=230,B=Math.round(Math.min(200,46+Math.max(...A.map(x=>lbl(x).length))*5.6)),H=T+ph+B,w=(W-L-Rm)/A.length,mxP=Math.max(0,...A.map(x=>x.v)),mxN=Math.min(0,...A.map(x=>x.v)),span=(mxP-mxN)||1,Y=v=>T+ph*(mxP-v)/span,y0=Y(0);let c=0,pts=[],g='';
  const k=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':v.toLocaleString('pt-BR',{maximumFractionDigits:0});
  for(let i=0;i<=5;i++){const v=mxN+span*i/5,yy=Y(v);g+=`<line x1="${L}" x2="${W-Rm}" y1="${yy}" y2="${yy}" stroke="var(--grid,#E4EBF2)"/><text x="${L-5}" y="${yy+3}" text-anchor="end">${k(v)}</text>`}
  for(let q=0;q<=4;q++){g+=`<text x="${W-Rm+5}" y="${T+ph*(1-q/4)+3}">${q*25}%</text>`}
  g+=`<line x1="${L}" x2="${W-Rm}" y1="${y0}" y2="${y0}" stroke="var(--muted,#64788F)"/>`;
  A.forEach((x,i)=>{c+=Math.abs(x.v);const cp=c/absT,X=L+i*w;pts.push([X+w/2,T+ph*(1-cp)]);const top=Math.min(Y(x.v),y0),h=Math.max(Math.abs(Y(x.v)-y0),1),sel=o.sel&amp;&amp;selAr(o.sel).includes(String(x.k)),nm=x.sub?`${x.l} – ${x.sub}`:x.l;
   g+=`<rect class="pv-bar" data-pvk="${esc(x.k)}" x="${X+w/2-Math.min(w*.76,110)/2}" y="${top}" width="${Math.min(w*.76,110)}" height="${h}" rx="2" fill="${x.v>0?'var(--crit-fill,#C94645)':'var(--ok-fill,#14804A)'}" opacity="${x.top?1:.45}" ${sel?'stroke="#D78B11" stroke-width="3"':''} tabindex="0" role="button" aria-label="${esc(nm+': '+fmtR(x.v)+(x.v>0?' desfavorável':' favorável'))}"><title>${esc(nm)}\n${esc(fmtR(x.v))} (${x.v>0?'Desfavorável':'Favorável'})\n% do impacto: ${(Math.abs(x.v)/absT*100).toFixed(1)}%\n% acumulado: ${(cp*100).toFixed(1)}%</title></rect>`;
-  if(A.length<=15)g+=`<text x="${X+w/2}" y="${x.v>0?top-4:top+h+11}" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:${x.v>0?'var(--crit,#BF3B3A)':'var(--ok,#14804A)'}">${k(x.v)}</text>`;
-  const raw=o.useSub&amp;&amp;x.sub?x.sub:String(x.l),lb=raw.length>24?raw.slice(0,23)+'…':raw;g+=`<text transform="translate(${X+w/2+3},${H-B+12}) rotate(-55)" text-anchor="end">${esc(lb)}</text>`});
+  if(A.length<=15){const dentro=x.v<0&amp;&amp;h>=16;g+=`<text x="${X+w/2}" y="${x.v>0?top-4:dentro?top+h-5:top+h+11}" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:${dentro?'#fff':x.v>0?'var(--crit,#BF3B3A)':'var(--ok,#14804A)'}">${k(x.v)}</text>`}
+  g+=`<text transform="translate(${X+w/2+3},${T+ph+22}) rotate(-55)" text-anchor="end">${esc(lbl(x))}</text>`});
  g+=`<polyline fill="none" stroke="var(--info-fill,#1972AE)" stroke-width="1.8" points="${pts.map(q=>q[0]+','+q[1]).join(' ')}"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="var(--info-fill,#1972AE)"/>`).join('');
  const y80=T+ph*.2;g+=`<line x1="${L}" x2="${W-Rm}" y1="${y80}" y2="${y80}" stroke="var(--info-fill,#1972AE)" stroke-dasharray="5 4" opacity=".55"/><text x="${L+4}" y="${y80-4}" style="fill:var(--info,#1466A0)">80%</text>`;
  const cl=v=>v>0?'pos':v<0?'neg':'',big=arr.filter(x=>x.v>0)[0];
- return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras ordenadas pelo valor absoluto do desvio e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras do mais desfavorável (vermelho, à esquerda) ao mais favorável (verde, à direita) e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
 /* QW4 (decisão do responsável, 02/12/2026): um cartão "Onde está a perda" mostra um Pareto por vez (dimensão × medida); os nove gráficos continuam sendo desenhados (ids pv-<dim>-<med>) e o da Causa também, só um fica visível */
 const ONDE_DIM={comp:'Componente',sku:'Catálogo (SKU)',linha:'Linha',causa:'Causa'},ONDE_MED={rvt:'Real vs Teórico',muv:'MUV',preco:'Efeito preço',estr:'Desv. estrutura',emp:'Desv. empregado'};
 function ondeSt(){let s={};try{s=JSON.parse(localStorage.getItem('vac.waste.onde')||'{}')}catch(e){}return{dim:ONDE_DIM[s.dim]?s.dim:'comp',med:ONDE_MED[s.med]?s.med:'rvt'}}
@@ -26873,8 +26875,8 @@ function ondeAplicar(){const ctl=$('#ondeCtl');if(!ctl)return;const st=ondeSt(),
 function renderParetoV(ords,rows){const ctl=$('#pvCtl'),box=$('#pvBox');if(!ctl||!box)return;const st=pvSt();
  const grp=(kk,obj)=>`<span class="pz-g" role="group" aria-label="${kk}">${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${String(st[kk])===String(v)?' p':''}" data-pv="${kk}" data-pvv="${v}" aria-pressed="${String(st[kk])===String(v)}">${t}</button>`).join('')}</span>`;
  ctl.innerHTML=grp('modo',PV_MODO)+grp('top',Object.fromEntries(PV_TOP.map(n=>[n,'Top '+n])));
- $('#pvLeg').innerHTML=`Ordenado por |valor| (maior impacto primeiro) · Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
- const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['rvt','Desvio Real vs Teórico (ordenado por |valor|)',1],['muv','MUV (Desv. estrutura + Desv. empregado)',0],['preco','Efeito preço (Real vs Teórico − MUV)',0],['estr','Desv. estrutura',0],['emp','Desv. empregado (Efeito quantidade)',0]];
+ $('#pvLeg').innerHTML=`Top N = maiores impactos; barras do mais desfavorável (esquerda) ao mais favorável (direita) · Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
+ const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['rvt','Desvio Real vs Teórico',1],['muv','MUV (Desv. estrutura + Desv. empregado)',0],['preco','Efeito preço (Real vs Teórico − MUV)',0],['estr','Desv. estrutura',0],['emp','Desv. empregado (Efeito quantidade)',0]];
  box.innerHTML=DIM.map(([d,dn,fk,sel])=>MET.map(([m,mn,wide])=>`<div class="card${wide?' pv-w':''}" id="pv-${d}-${m}" data-pvf="${fk}"><h3>Pareto por ${dn} · ${mn}</h3>${pvSvg(pvItens(ords,rows,d,m,st.modo),+st.top||15,{wide:!!wide,sel,useSub:d==='comp'})}</div>`).join('')).join('');
  ctl.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{st[b.dataset.pv]=b.dataset.pv==='top'?+b.dataset.pvv:b.dataset.pvv;try{localStorage.setItem('vac.waste.paretov',JSON.stringify(st))}catch(e){}renderParetoV(ords,rows)});
  box.querySelectorAll('.pv-bar').forEach(b=>{const f=()=>{const fk=b.closest('[data-pvf]').dataset.pvf,v=b.dataset.pvk;if(fk==='linha'){F.linha=selTog(F.linha,v);_metaMes.clear()}else F[fk]=String(F[fk]||'')===String(v)?'':v;renderPainel()};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});ondeAplicar()}
@@ -61100,8 +61102,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "1db897ea3d417eef7d150f8cf9be1271d1f3654fb90802b0b0d96429be78c9f4",
-      "bytes": 1091721
+      "sha256": "c3d35f5be24a444296176032b6f632fed6323c1101f08c053ab623cd63922946",
+      "bytes": 1094177
     },
     {
       "id": "gel",
@@ -61149,14 +61151,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "f7810acbbbf9d1a252dda312b2bec86b4cc7e565e08700166182d38eb12453fa",
-      "bytes": 1521066
+      "sha256": "ae3a9a1c6c1a64233b663d573d8faa2e053f0dd3e889c9ab67076d47168a81ac",
+      "bytes": 1521824
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "00380757c0558ab26da79b44ed8c407f26a51e8cdef7d46e370f9330fc37347c",
+  "enginesSha256": "52b0d08e56ae424c5699e53de927c1a14b612cdd3a8d9b81b1d48defb2d5bf8c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61829,7 +61831,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.59";
+const VERSION = "3.2.60";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
