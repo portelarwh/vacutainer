@@ -50,7 +50,7 @@ await q.click('#impProx');await q.waitForTimeout(200);console.log('próxima: foc
 // filtros tipo de item / tipo de ordem
 await q.evaluate(()=>{localStorage.setItem('vac.cadastros',JSON.stringify({catalogos:[{codigo:B.rows[0].cat,tipoItem:'preparacao'}]}));ORDX.idx=new Map([[String(B.rows[0].ordem).replace(/^0+/,''),{tipo:'ZPRW',ums:['L'],mat:[]}]]);showTab('painel')});await q.waitForTimeout(400);
 const n0=await q.evaluate(()=>filtered().ords.length);await q.selectOption('#fTipoItem','preparacao');await q.waitForTimeout(300);const n1=await q.evaluate(()=>filtered().ords.length);
-await q.selectOption('#fTipoItem','');await q.selectOption('#fTipoOrd','ZPRW');await q.waitForTimeout(300);const n2=await q.evaluate(()=>filtered().ords.length);
-console.log('ordens total/prep/ZPRW:',n0,n1,n2,'| opções tipo ordem:',await q.$eval('#fTipoOrd',e=>[...e.options].map(o=>o.text).join('|')),'| chips:',await q.$eval('#chips',e=>e.innerText));
+await q.selectOption('#fTipoItem','');await q.evaluate(()=>{document.querySelector('#fTipoOrd').open=true});await q.locator('#fTipoOrd input[value="ZPRW"]').check();await q.waitForTimeout(300);const n2=await q.evaluate(()=>filtered().ords.length);
+console.log('ordens total/prep/ZPRW:',n0,n1,n2,'| opções tipo ordem:',await q.$eval('#fTipoOrd',e=>[...e.querySelectorAll('label')].map(o=>o.textContent.trim()).join('|')),'| chips:',await q.$eval('#chips',e=>e.innerText));
 await q.screenshot({path:SS+'testes/saida/z4.png',clip:{x:0,y:0,width:1440,height:420}});
 console.log(errs.join('\n')||'sem erros');await b2.close()})();
