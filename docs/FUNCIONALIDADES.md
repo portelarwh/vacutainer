@@ -303,6 +303,15 @@ Pedido do responsável: gerar um checklist para cada pessoa do turno (3 pessoas 
 - **Arquivos:** folha A4 por pessoa ("Checklist k de N", quem faz, tempo estimado, início/fim/assinatura, seções por grupo); CSV com Categoria, Grupo de equipamentos e, dividido, Checklist e Quem faz (ID e nome); JSON com `organizar` e `porPessoa` (`checklist`, `pessoaId`, `pessoa`, `tempoMin`, `atividades`).
 - **Teste:** `testes/plataforma/limpeza-por-pessoa.cjs`.
 
+## CIL-03 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
+
+Pedido do responsável: escolher se o plano sai num papel só ou em papéis separados por pessoa; baixar os 91 itens e enviar atualizações ou itens novos.
+- **Impressão (Plano do dia):** seletor **Impressão** ao lado de Imprimir / PDF: "Tudo no mesmo papel" ou "Um papel por pessoa (N)" (N = Pessoas disponíveis). Só decide a folha; a tela e a divisão (`cilDividir`) seguem como antes. Sem escolha, segue o campo "Ver na tela um checklist por pessoa". JSON e CSV não mudam.
+- **Baixar lista de itens (CSV):** `cilCatalogoCsv`, todos os itens (ativos e desativados), `;`, BOM, colunas do catálogo (Código, Categoria, O que fazer, Como fazer, Critério, Responsável, Tempo, Nível, GMP, Ativo, Equipamento, Sub, Área, Código no cadastro, Frequência, Dia fixo, Evento, Criticidade, Efetividade, Pessoas, Bloqueio/Ferramentas/Autorização separados por `|`, Parada, Essencial, Origem).
+- **Enviar atualização (CSV):** `cilCatalogoLer` (prévia, não grava) e `cilCatalogoAplicar`. Código existente atualiza; sem código (ou código que não existe) cria item novo, com o código da categoria (<CAT>-101…). Coluna ausente não muda nada. Usa `cilEditarItem` e `cilCriarItem`: mesmas validações, histórico de → para e permissão **configurar**. Nunca apaga: desative com Ativo = não.
+- **Regras:** item da semente só muda tempo, critério, nível, GMP, ativo e planejamento (o texto vem do `itens.json`; mudança de texto aparece como ignorada). Atividade repetida na mesma categoria, categoria inexistente e número inválido viram erro e ficam de fora; as demais linhas aplicam.
+- **Teste:** `testes/plataforma/limpeza-catalogo-csv.cjs`.
+
 ## SRV-DATA · data ambígua no arquivo do servidor · Produção, plataforma 3.2.38 (07/12/2026)
 
 - Antes: sem dia > 12 na 1ª posição, a data era lida como M/D. Um arquivo D/M em 24 h de 1 a 12 do mês (ex.: 03/12/2026) entrava como 12 de março e a importação substituía o período errado.
