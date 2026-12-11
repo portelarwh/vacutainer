@@ -76,7 +76,7 @@ const LER = () => {
     ok(L.secoes.join('|') === 'Situação do período|De onde vem o desvio|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'seis seções na ordem: Situação, De onde vem o desvio, Números, Diagnóstico, Análises, Ordens');
     ok(L.pz && L.pz.comp === 9 && L.pz.top5 === 5 && L.pz.sku === 4 && /por SKU/.test(L.pz.skuTxt) && L.pz.estr && /^MUV favorável/.test(L.pz.fav) && L.pz.lembra, `Pareto do MUV: componente ${L.pz && L.pz.comp}, Top 5 = ${L.pz && L.pz.top5}, SKU ${L.pz && L.pz.sku}, estrutura sem desfavorável, favorável, escolha lembrada`);
     /* QW4 (02/12/2026): B, D e C viraram o cartão "Onde está a perda" (um Pareto por vez, escolhido por Dimensão e Medida); os 9 Paretos da controladoria seguem desenhados dentro dele */
-    ok(L.grupos.join(' ') === 'A:4 B:16', `gráficos e quadro em 2 grupos; A = duas tendências (MUV e Real vs Teórico); B = Onde está a perda com os 15 Paretos, só um visível (${L.grupos.join(' ')})`);
+    ok(L.grupos.join(' ') === 'A:5 B:16', `gráficos e quadro em 2 grupos; A = tendências (MUV e Real vs Teórico), acumulado e MUV × target por mês; B = Onde está a perda com os 15 Paretos, só um visível (${L.grupos.join(' ')})`);
     ok(/Desvio Real vs Teórico do período/.test(L.sit) && /MUV · desperdício/.test(L.sit) && /meta|Sem meta/i.test(L.sit) && /(Acima|Dentro) da meta|Sem meta/.test(L.sit), 'Situação: Real vs Teórico como principal e MUV × meta com estado em texto');
     ok(L.diag === 7 && L.resumoOculto, 'Decomposição com 4 cartões + Diagnóstico com 3; Resumo antigo junto dos indicadores (sem totais repetidos)');
     ok(L.fechou && L.lembrou, 'grupo recolhido lembra a escolha (vac.grupos.perdas)');

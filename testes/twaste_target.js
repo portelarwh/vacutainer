@@ -27,7 +27,7 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
     F.linha = 'VAC'; _metaMes.clear(); renderPainel(); await w(100); const nV = F._ords.length, catsV = [...new Set(F._ords.map(x => x.cat))].sort().join(), muvV = F._ords.reduce((a, x) => a + x.muv, 0);
     out.chip = document.getElementById('chips').textContent; out.sit = (document.querySelector('.vk-sit') || {}).textContent || '';
     F.linha = 'L2'; _metaMes.clear(); renderPainel(); await w(100); const nL = F._ords.length, muvL = F._ords.reduce((a, x) => a + x.muv, 0);
-    out.linhas = { nT, nV, nL, catsV, soma: Math.abs(muvT - muvV - muvL) < 0.01, opc: [...document.querySelectorAll('#fLinha option')].map(x => x.textContent).join('|') };
+    out.linhas = { nT, nV, nL, catsV, soma: Math.abs(muvT - muvV - muvL) < 0.01, opc: [...document.querySelectorAll('#fLinha label')].map(x => x.textContent).join('|') };
     // MUV × target acumulado (tela com todas as linhas)
     F.linha = ''; _metaMes.clear(); renderPainel(); await w(100);
     const ac = document.getElementById('chAcum'); out.acum = { bars: ac.querySelectorAll('svg rect').length, metas: (ac.innerHTML.match(/<title>meta /g) || []).length, linha: /stroke-dasharray/.test(ac.innerHTML), txt: ac.textContent.slice(-80) };

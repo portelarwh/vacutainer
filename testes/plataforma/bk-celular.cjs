@@ -1,4 +1,4 @@
-// Celular 2.4.0 (plataforma 3.2.54, pedido do responsável, 11/12/2026): backup diário para o Drive. Serve CELULAR/index.html (Operação) e
+// Celular 2.4.0 (plataforma 3.2.57, pedido do responsável, 11/12/2026): backup diário para o Drive. Serve CELULAR/index.html (Operação) e
 // CELULAR/manutencao.html (Manutenção) e a Plataforma.html. O receptor (Google Apps Script) é simulado; link e token do teste são fictícios.
 // O que prova:
 //  B1. sem link e token o recurso fica desligado: nada de popup, nenhum pedido; o botão Enviar backup leva à configuração, que recusa link fora do Google;
