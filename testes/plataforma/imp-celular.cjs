@@ -50,7 +50,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     console.log('ok celular: lista só o que não foi enviado (turno aberto e atendimento incompleto não vão) e deixa tirar item');
 
     await cel.click('#envQR'); await cel.waitForFunction(() => /^Parte/.test(document.getElementById('qrk').textContent));
-    assert.match(await cel.locator('#envres').innerText(), /1 turno\(s\) e 1 atendimento\(s\)/);
+    assert.match(await cel.locator('#envres').innerText(), /1 turno\(s\), 1 atendimento\(s\) e 0 rotina\(s\)/);
     const [dl] = await Promise.all([cel.waitForEvent('download'), cel.click('#txArq')]); const arq = fs.readFileSync(await dl.path(), 'utf8'), P = JSON.parse(arq);
     assert.match(dl.suggestedFilename(), /^linha-para-plataforma-2026-12-07\.json$/);
     assert.equal(P.a, 'linha-plataforma'); assert.equal(P.origem.n, 'Técnico Fictício');

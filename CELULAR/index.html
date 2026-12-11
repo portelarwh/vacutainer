@@ -2436,7 +2436,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.6.0';
+const VERSAO='2.7.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2988,7 +2988,7 @@ const BK_APP='operacao';
 /* Operação: os turnos FECHADOS de hoje e dos 2 dias anteriores, no pacote de "Enviar para a plataforma"; turno aberto fica de fora (ign) */
 function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),T=LS.get('turnos',[]),mt=[];let ign=0;
  for(const t of(Array.isArray(T)?T:[])){if(!t||!t.id||!t.data||t.data<de||t.data>h)continue;if(!t.fechado){ign++;continue}try{mt.push(pacote(t))}catch(e){ign++}}
- return{mt,mm:[],ign,de,origem:{n:LS.get('operador','')||'',id:LS.get('operadorId','')||''},linha:CFG.linha||''}}
+ return{mt,mm:[],rt:[],ign,de,origem:{n:LS.get('operador','')||'',id:LS.get('operadorId','')||''},linha:CFG.linha||''}}
 /* ===================== 2.4.0 · backup diário para o Drive (pedido do responsável, 11/12/2026) =====================
    Dentro do Linha (window.VAC_LINHA) este bloco fica quieto: o backup é o da home do Linha, que envia tudo de todos os módulos de uma vez.
    Uma vez ao dia, na primeira abertura, o app pergunta "Enviar backup para a plataforma?". Enviar agora manda os últimos 7 dias (turnos fechados ou
@@ -3011,10 +3011,10 @@ const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replac
 const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;try{a=localStorage.getItem('linha.aparelho')||'';if(!a){a='ap'+Math.random().toString(36).slice(2,6);localStorage.setItem('linha.aparelho',a)}}catch(e){a='ap0000'}return a};
 const bkNome=linha=>`backup-${BK_APP}-${bkSlug(linha,30)||'linha'}-${bkAparelho()}-${bkHoje()}${BKS.todos?'-completo':''}.json`;
 const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
-const bkContar=(mt,mm)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):''].filter(Boolean).join(' e ');
+const bkContar=(mt,mm,rt)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):'',rt?bkPlural(rt,'rotina','rotinas'):''].filter(Boolean).reduce((o,x,i,A)=>o+(i?(i===A.length-1?' e ':', '):'')+x,'');
 const bkFora=n=>n?` ${bkPlural(n,'item ainda aberto ou incompleto ficou','itens ainda abertos ou incompletos ficaram')} de fora.`:'';
 /* o pacote do backup: o de "Enviar para a plataforma" (linha-plataforma) com os últimos 7 dias; `backup` só identifica a origem */
-function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,alteracoes:[],
+function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,rt:c.rt||[],alteracoes:[],
  backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign,completo:!!BKS.todos}}}
 /* POST text/plain (não dispara preflight de CORS) e segue o redirect do Apps Script; só ok:true do receptor vale como enviado */
 async function bkEnviar(){
@@ -3023,7 +3023,7 @@ async function bkEnviar(){
  catch(e){clearTimeout(t);return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
- if(j&&j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
+ if(j&&j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
  return{ok:false,erro:j&&j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&&j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&&typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
@@ -3034,9 +3034,9 @@ function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.creat
 const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
 function bkTela(est,x){x=x||{};
  const T={
-  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
+  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
   carregando:`<div class="bkspin" aria-hidden="true"></div><h2 role="status">Enviando…</h2><p class="muted">Não feche o app.</p>`,
-  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
+  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
   erro:`<div class="bkic" style="color:var(--crit)" aria-hidden="true">!</div><h2 role="alert">Não enviou, tente de novo.</h2><p class="muted">${esc(x.erro||'')}</p><button class="btn pri blk" id="bkTenta">Tentar de novo</button><button class="btn blk" id="bkOk">Fechar</button>`};
  const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
  if(g('bkSim'))g('bkSim').onclick=bkRodar;if(g('bkDepois'))g('bkDepois').onclick=()=>{if(!BKS.todos)BKS.depois=true;bkFecha()};
@@ -3045,23 +3045,23 @@ async function bkRodar(){
  if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
  try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&&e.message||e).slice(0,80)+')'}}
  BKS.ocupado=false;
- if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,nome:r.nome});bkTela('ok',r)}
+ if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome});bkTela('ok',r)}
  else bkTela('erro',r);
  bkStatus()}
 /* botão Enviar backup (tela inicial): mesmo fluxo do popup diário, a qualquer hora */
 function bkIniciar(todos){BKS.todos=todos===true;
  if(!bkAtivo())return bkConfig('O backup está desligado. Cole o link e o token do receptor para ligar.');
  let c;try{c=bkConteudo()}catch(e){BKS.todos=false;return toast('Não consegui montar o backup: '+(e&&e.message||e))}
- if(!c.mt.length&&!c.mm.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
- if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign});
+ if(!c.mt.length&&!c.mm.length&&!c.rt.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
+ if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign});
  bkRodar()}
 /* popup diário: só com o recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
 function bkTalvez(){
  if(window.VAC_LINHA||!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
  if(bkEstado().ok===bkHoje()||navigator.onLine===false)return;
  let c;try{c=bkConteudo()}catch(e){return}
- if(!c.mt.length&&!c.mm.length)return;
- bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign})}
+ if(!c.mt.length&&!c.mm.length&&!c.rt.length)return;
+ bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
 function bkConfig(motivo){
  const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
   <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
