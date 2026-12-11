@@ -5752,6 +5752,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.62',d:'2026-12-11',itens:[
+  ['novo','Menu lateral da plataforma recolhível: o botão na borda do menu deixa só os ícones (cada um com o nome ao passar o mouse) e dá mais espaço às telas. O estado fica salvo por pessoa.']]},
  {v:'3.2.61',d:'2026-12-11',itens:[
   ['novo','Linha 360° › Limpeza e organização › Plano do dia: escolha no topo como imprimir. "Tudo no mesmo papel" (uma folha com todas as atividades) ou "Um papel por pessoa" (um checklist para cada pessoa da equipe, com a divisão que já existia).'],
   ['novo','Linha 360° › Limpeza e organização › Catálogo: "Baixar lista de itens (CSV)" traz os 91 itens atuais (e os criados depois) num arquivo que o Excel abre. "Enviar atualização (CSV)" lê o arquivo editado, mostra a prévia (alterados, novos e erros) e só grava ao aplicar. Linha sem código cria item novo; o texto dos itens da semente não muda por arquivo.']]},
@@ -61182,6 +61184,29 @@ body.vac-porta{overflow:hidden}
  .engine-commands-esq,.engine-commands-dir { flex-basis:100%; flex-wrap:wrap; margin-left:0; }
  .engine-commands-esq [data-cmd="opBtn"] { order:-1; }
 }
+
+/* Menu lateral recolhível (3.2.62): botão na borda do menu, só ícones quando recolhido; estado por pessoa em vac.casca.menuRecolhido */
+.sidebar-collapse { display:none; }
+@media(min-width:761px) {
+ .sidebar,.main-shell { transition:width .18s ease,margin-left .18s ease; }
+ .sidebar-collapse { display:grid; place-items:center; position:absolute; top:58px; right:-12px; width:24px; height:24px; padding:0; border-radius:50%; border:1px solid var(--sb-line); background:var(--sb-bg); color:var(--sb-ink); cursor:pointer; z-index:31; }
+ .sidebar-collapse svg { transform:rotate(180deg); transition:transform .18s ease; }
+ .sidebar-collapse:hover { background:var(--sb-hover); color:#fff; }
+ .sidebar-collapse:focus-visible { outline:2px solid var(--bd-white,#fff); outline-offset:2px; }
+ .menu-rec .sidebar { width:64px; }
+ .menu-rec .main-shell { margin-left:64px; }
+ .menu-rec .sidebar-collapse svg { transform:none; }
+ .menu-rec .brand { padding-inline:0; justify-content:center; }
+ .menu-rec .brand > span:last-child,.menu-rec .workspace-label,.menu-rec .nav-item span,.menu-rec .folder-info > div,.menu-rec .sidebar-foot { display:none; }
+ .menu-rec .sidebar nav { padding-inline:var(--sp-8,8px); }
+ .menu-rec .nav-label { font-size:0; padding:0; height:1px; margin:0 var(--sp-8,8px) var(--sp-8,8px); background:var(--sb-line); }
+ .menu-rec .nav-item { justify-content:center; padding-inline:0; position:relative; }
+ .menu-rec .nav-count { position:absolute; top:3px; right:3px; margin:0; padding:1px 5px; font-size:9px; }
+ .menu-rec .nav-dot { position:absolute; top:8px; right:10px; }
+ .menu-rec .sidebar-bottom { padding-inline:0; display:flex; justify-content:center; }
+ .menu-rec .folder-info { border-top:0; padding-top:0; }
+}
+@media print { .sidebar-collapse { display:none; } }
 </textarea>
 
 <!-- dados/manifesto -->
@@ -61249,14 +61274,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "9bbc3c1cdad207df3f000323a4d0ff4447b45a407d69670fcf7cac3804cc164e",
-      "bytes": 1522747
+      "sha256": "b654cd2adac8eb32e6621d32babecad71e4f7db924e56fcd7b4d31ce7514feda",
+      "bytes": 1522987
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ab366278ce5b35a465730c9efb626479b982c67cc14746a3612ed25b85e5c6eb",
+  "enginesSha256": "bb319ec6d4d268a621a356e6a4b6b46599afbb9eb945ac7709145ddfac3622f1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61929,7 +61954,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.61";
+const VERSION = "3.2.62";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -62079,7 +62104,7 @@ function App() {
   definirFuso(cad?.parametros?.fusoHorario);   /* 1.8.109 · A17: hoje e ontem no fuso da planta */
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;
   const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
-  const [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
+  const [menuRec, setMenuRec] = useState(() => { try { return localStorage.getItem("vac.casca.menuRecolhido") === "1"; } catch (e) { return false; } }), [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
   const ehAdmin = visaoCompleta(profile), completa = ehAdmin &amp;&amp; !verV1;
   const pageVisivel = (pg) => visaoPagina(pg, completa, cad, profile), abaVisivel = (pg, aba) => visaoAba(pg, aba, completa);
   const shellTabs0 = SHELL_TABS[route.page] || null, shellTabs = shellTabs0 ? shellTabs0.filter((t) => abaVisivel(route.page, t[0])) : null, shellTab = shellTabs0 ? shellTabs0.find((t) => t[0] === route.tab) || shellTabs[0] || shellTabs0[0] : null;   /* a aba pedida no endereço abre mesmo fora da V1 (o login sem sessão vem pela Situação da linha); a V1 só a tira da faixa */
@@ -62422,7 +62447,7 @@ function App() {
   const statusCurrent=current?statuses[current.id]:null;
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
-  return /* @__PURE__ */ jsxs("div", { className: "app-shell", children: [
+  return /* @__PURE__ */ jsxs("div", { className: "app-shell" + (menuRec ? " menu-rec" : ""), children: [
     /* B (crítica visual): a casca ganha o seu próprio "Ir para o conteúdo"; o link foca o conteúdo sem mexer no hash das rotas */
     /* @__PURE__ */ jsx("a", { className: "skip-link", href: "#conteudo", onClick: e => { e.preventDefault(); const m = document.getElementById("conteudo"); if (m) m.focus(); }, children: "Ir para o conteúdo" }),
     porta &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "porta" + (portaPasso === "login" ? " porta-login" : ""), role: portaPasso === "login" ? void 0 : "dialog", "aria-modal": portaPasso === "login" ? void 0 : "true", "aria-label": "Entrada da plataforma", children: [
@@ -62471,36 +62496,42 @@ function App() {
           /* @__PURE__ */ jsx("small", { children: "Plataforma da linha" })
         ] })
       ] }),
+      /* @__PURE__ */ jsx("button", { type: "button", className: "sidebar-collapse", "aria-label": menuRec ? "Expandir o menu lateral" : "Recolher o menu lateral", "aria-pressed": menuRec, title: menuRec ? "Expandir o menu lateral" : "Recolher o menu lateral (só os \xEDcones)", onClick: () => {
+        const novo = !menuRec;
+        setMenuRec(novo);
+        try { localStorage.setItem("vac.casca.menuRecolhido", novo ? "1" : "0"); } catch (e) {}
+        setTimeout(() => window.dispatchEvent(new Event("resize")), 220);
+      }, children: /* @__PURE__ */ jsx(Icon, { name: "chevron", size: 13 }) }),
       /* @__PURE__ */ jsx("button", { className: "sidebar-close icon-button", "aria-label": "Fechar menu", onClick: () => setNavOpen(false), children: /* @__PURE__ */ jsx(Icon, { name: "close" }) }),
       /* @__PURE__ */ jsxs("div", { className: "workspace-label", children: [
         "BD CURITIBA ",
         /* @__PURE__ */ jsx("span", { children: "LINHA VAC" })
       ] }),
       /* @__PURE__ */ jsxs("nav", { "aria-label": "Navega\xE7\xE3o principal", children: [
-        /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "inicio" ? "active" : ""), onClick: () => navigate("inicio"), children: [
+        /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "inicio" ? "active" : ""), title: "Vis\xE3o da linha", onClick: () => navigate("inicio"), children: [
           /* @__PURE__ */ jsx(Icon, { name: "home" }),
-          "Vis\xE3o da linha"
+          /* @__PURE__ */ jsx("span", { children: "Vis\xE3o da linha" })
         ] }),
         ["Opera\xE7\xE3o", "Gest\xE3o", "Sistema"].map((group) => /* @__PURE__ */ jsxs("div", { className: "nav-group", children: [
           /* @__PURE__ */ jsx("div", { className: "nav-label", children: group }),
-          modules.filter((m) => m.group === group &amp;&amp; moduleAllowed(m.id)).map((m) => /* @__PURE__ */ jsxs("button", { "aria-label": m.name, className: "nav-item " + (route.page === m.id ? "active" : ""), onClick: () => navigate(m.id), children: [
+          modules.filter((m) => m.group === group &amp;&amp; moduleAllowed(m.id)).map((m) => /* @__PURE__ */ jsxs("button", { "aria-label": m.name, title: m.name, className: "nav-item " + (route.page === m.id ? "active" : ""), onClick: () => navigate(m.id), children: [
             /* @__PURE__ */ jsx(Icon, { name: m.icon }),
             /* @__PURE__ */ jsx("span", { children: m.name }),
             m.id === "inic" &amp;&amp; openActions != null &amp;&amp; /* @__PURE__ */ jsx("b", { className: "nav-count", title: openActions + (openActions === 1 ? " ação aberta" : " ações abertas") + " em Iniciativas", children: openActions }),
             m.id === "projetos" &amp;&amp; /* @__PURE__ */ jsx("span", { className: "nav-dot", title: "Escopo em defini\xE7\xE3o" })
           ] }, m.id)),
           group === "Sistema" &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
-            pageVisivel("importacoes") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), onClick: () => navigate("importacoes"), children: [
+            pageVisivel("importacoes") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "importacoes" ? "active" : ""), title: "Importa\xE7\xF5es", onClick: () => navigate("importacoes"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "upload" }),
-              "Importa\xE7\xF5es"
+              /* @__PURE__ */ jsx("span", { children: "Importa\xE7\xF5es" })
             ] }),
-            pageVisivel("relatorios") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), onClick: () => navigate("relatorios"), children: [
+            pageVisivel("relatorios") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "relatorios" ? "active" : ""), title: "Relat\xF3rios e formul\xE1rios", onClick: () => navigate("relatorios"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "file" }),
-              "Relat\xF3rios e formul\xE1rios"
+              /* @__PURE__ */ jsx("span", { children: "Relat\xF3rios e formul\xE1rios" })
             ] }),
-            pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), onClick: () => navigate("saude"), children: [
+            pageVisivel("saude") &amp;&amp; /* @__PURE__ */ jsxs("button", { className: "nav-item " + (route.page === "saude" ? "active" : ""), title: "Sa\xFAde dos dados", onClick: () => navigate("saude"), children: [
               /* @__PURE__ */ jsx(Icon, { name: "shield" }),
-              "Sa\xFAde dos dados"
+              /* @__PURE__ */ jsx("span", { children: "Sa\xFAde dos dados" })
             ] })
           ] })
         ] }, group))
