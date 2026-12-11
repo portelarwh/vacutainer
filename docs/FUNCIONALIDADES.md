@@ -318,6 +318,16 @@ Pedido do responsável: escolher se o plano sai num papel só ou em papéis sepa
 - **Regras:** item da semente só muda tempo, critério, nível, GMP, ativo e planejamento (o texto vem do `itens.json`; mudança de texto aparece como ignorada). Atividade repetida na mesma categoria, categoria inexistente e número inválido viram erro e ficam de fora; as demais linhas aplicam.
 - **Teste:** `testes/plataforma/limpeza-catalogo-csv.cjs`.
 
+## ROT-01 · Rotinas do dia na plataforma · Equipamentos 3.8.0, plataforma 3.2.66 (11/12/2026)
+
+Pedido do responsável: a rotina do técnico (app Manutenção 2.7.0) chega à plataforma. Autorizado o bloco aditivo `rotinas` na base de Equipamentos.
+- **Caminho:** celular › Dados e envio › Enviar para a plataforma (pacote `linha-plataforma` com `rt`, ou `a:'rotina'` sozinho) → Importações › 07 (caixa, tipo `rt`, contada à parte) → Equipamentos › caixa › **Gravar** (uma) ou **Gravar todas**.
+- **Base:** `rotinas[]` em `equipamentos-base.json` (`id`, `d`, `tec`, `tecId`, `fechada`, `l[]` com `eq`, `eqn`, `tipo`, `min`, `atId`, `tot`, `gravadaEm`, `gravadaPor`). Bloco aditivo: `schemaVersion` continua 1; a chave só nasce na primeira rotina gravada (abrir e gravar sem rotina não muda o arquivo). Operação `rot` = upsert por `id` (regravar troca, não duplica; reaplicação da fila é idempotente). Linha sem minutos é descartada; rotina sem nenhuma linha com tempo é recusada.
+- **Aba Rotinas do dia:** período (padrão 7 dias) e técnico (chave = `tecId`, nome atual do cadastro; sem ID, o nome digitado). Cartões (tempo, rotinas, técnicos, ações), barra e % por tipo, tabelas por equipamento × tipo e por dia/técnico (dia ainda aberto marcado). Período sem rotina avisa, não mostra zero.
+- **Não faz:** não cria OS, não soma atendimento (`atId` é só ligação), não entra em OEE, parada ou fórmula.
+- **Permissão:** `[data-rtg]` e `#rtTodos` são ação de lançamento do Equipamentos (`VAC_PODE_MAPA`).
+- **Teste:** `testes/plataforma/equip-rotina.cjs`.
+
 ## CIL-04 · Impressão do nível (N1/N2/N3) por pessoa · plataforma 3.2.63, Linha 360° 3.7.0 (11/12/2026)
 
 Pedido do responsável: o nível também imprime um papel por pessoa da equipe.

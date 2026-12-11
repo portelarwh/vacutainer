@@ -1490,17 +1490,18 @@ const vacCelCaixa = {
   /* os itens de um pacote: 'linha-plataforma' (vários, do menu do app Linha) ou um 'meu-turno' / 'manutencao' (envio de um item só) */
   itens(P) {
     if (!P || typeof P !== 'object') throw new Error('O QR ou arquivo veio vazio.');
-    if (P.a === 'linha-plataforma') { if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.'); return [...P.mt, ...P.mm].filter(x => x &amp;&amp; x.id &amp;&amp; (x.a === 'meu-turno' || x.a === 'manutencao')); }
+    if (P.a === 'linha-plataforma') { if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.'); return [...P.mt, ...P.mm, ...(Array.isArray(P.rt) ? P.rt : [])].filter(x => x &amp;&amp; x.id &amp;&amp; (x.a === 'meu-turno' || x.a === 'manutencao' || (x.a === 'rotina' &amp;&amp; Array.isArray(x.l)))); }
     if ((P.a === 'meu-turno' || P.a === 'manutencao') &amp;&amp; P.id) return [P];
+    if (P.a === 'rotina' &amp;&amp; P.id &amp;&amp; Array.isArray(P.l)) return [P];
     if (P.a === 'linha-dados') throw new Error('Este QR é a Transmissão entre celulares. No celular, use o menu › Enviar para a plataforma.');
     if (P.a === 'linha-cadastro' || P.a === 'linha-dia') throw new Error('Este QR é o cadastro (ou o dia) que vai da plataforma para o celular, não o envio do celular.');
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
   },
   receber(P) {
-    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, mt: 0, mm: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
+    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, mt: 0, mm: 0, rt: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
     for (const x of L) {
-      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), quem = x.a === 'meu-turno' ? x.op : x.tec; if (x.a === 'meu-turno') r.mt++; else r.mm++;
-      if (i < 0) { c.itens.push({ k, tipo: x.a === 'meu-turno' ? 'mt' : 'mm', p: x, recebidoEm: agora, de: quem || de, st: 'pendente' }); r.novos++; }
+      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : 'mm', quem = tp === 'mt' ? x.op : x.tec; r[tp]++;
+      if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente' }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
       /* 3.2.57 · backup diário do celular reenvia os últimos 3 dias: item já gravado que só trocou a revisão do cadastro no celular (cr, cadRev) não volta a pendente */
       else if (c.itens[i].st === 'gravado' &amp;&amp; JSON.stringify({ ...c.itens[i].p, cr: 0, cadRev: 0 }) === JSON.stringify({ ...x, cr: 0, cadRev: 0 })) r.iguais++;
@@ -1544,6 +1545,7 @@ const vacCelCaixa = {
   /* resumo curto de um item, para as listas */
   resumo(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
     if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
+    if (i.tipo === 'rt') { const L = (P.l || []).filter(x => x &amp;&amp; x.min > 0), t = L.reduce((s, x) => s + (+x.min || 0), 0), hm = Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); return { quando: br(P.d) + ' · rotina', oque: L.length + ' ação(ões) · ' + hm + (P.fechada ? '' : ' · dia aberto'), quem: P.tec || '—' }; }
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + (P.osm ? ' · OSM ' + P.osm : '') + ' · ' + (P.mfn || 'sem modo de falha') + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
   ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
 };
@@ -2764,7 +2766,7 @@ const VAC_PODE_MAPA = {
     configurar: '[data-bkrs]'
   },
   equip: {
-    lancar: '#btNovaOS,#eqOS,#osNova,#osImpCel,#eqAn,#apAdd,[data-an2os],[data-st],[data-ed]',
+    lancar: '#btNovaOS,#eqOS,#osNova,#osImpCel,[data-rtg],#rtTodos,#eqAn,#apAdd,[data-an2os],[data-st],[data-ed]',
     configurar: '#eqTag,#tagNova,#padNovo,[data-tagv],[data-des]'
   },
   inic: {
@@ -5293,7 +5295,7 @@ function impCelValidar(k){const C=vacCelCaixa,it=C.lista('mm').find(i=>i.k===k);
     if(Cad.ops([{acao:'edição',tipo:'equipamentos',codigo:q.codigo,origem:'validação de importação do celular',motivo:'Nome informado pelo técnico no app Manutenção',mudancas:{apelidos:{antes:q.apelidos??null,depois:ap(q).concat([nomeEq]).join('; ')}}}])===false)return}}
   if(precisaMf){const cod=$('#vlMf',mb).value;if(cod){const q=cadItem('modosFalha',cod);if(q){v.mf=String(q.codigo);v.mfn=q.nome||P.mfn}}else{v.mf='';v.mfn=P.mfn}}
   C.validar(k,v);Modal.close();toast('Atendimento validado. Agora grave em Equipamentos.');App.render()}}
-function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
+function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
  const st=i=>`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
  const vai=(sis,n,rot)=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa=celular'}))}" data-impir="cel-${sis}">${rot} (${n}) ↗</a>`;
  m.innerHTML=`<div class="card" id="impCel"><p class="small" style="margin:0 0 6px"><a href="#importacao" id="icVolta">‹ Todas as importações</a></p>
@@ -5306,12 +5308,13 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  <div class="card" id="icCaixa"><h3>Caixa de entrada ${ib('Caixa de entrada','O que o celular mandou e ainda não foi gravado. Fica neste navegador, não numa base. Gravado: a página dona já gravou (com quem e quando). Com problema: a página gravou parte ou nada; veja o motivo e corrija na página. O mesmo turno ou atendimento recebido de novo com mudança volta a Pendente.')}</h3>
   <div class="row" style="gap:12px;flex-wrap:wrap">
    <div class="note" style="flex:1;min-width:260px"><b>Operação › Produção</b><br><span class="small">${pm} turno(s) pendente(s). Grava hora a hora, paradas, scrap e operador no Lançamento.</span><p style="margin:8px 0 0">${vai('oee',pm,'Gravar na Produção')}</p></div>
-   <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s)${pv?`, <b>${pv} a validar</b>`:''}. Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela. Equipamento ou modo de falha fora do cadastro só vira OS depois da sua validação.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div></div>
+   <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s)${pv?`, <b>${pv} a validar</b>`:''}. Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela. Equipamento ou modo de falha fora do cadastro só vira OS depois da sua validação.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div>
+   <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
- const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s) · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
+ const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icVolta').onclick=e=>{e.preventDefault();Imp.sec=null;ImpCel.msg='';ImpCel.parar();App.render()};
  $('#icLer').onclick=()=>{ImpCel.parar();const box=$('#icCam');box.hidden=false;const p=vacQR.camera($('#icV'),{status:t=>{const s=$('#icSt');if(s)s.textContent=t},pacote:receber});
   const obs=new MutationObserver(()=>{if(!document.body.contains(box)){p();obs.disconnect()}});obs.observe(document.body,{childList:true,subtree:true});ImpCel.parar=()=>{p();obs.disconnect();ImpCel.parar=()=>{}}};
@@ -5319,10 +5322,10 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  /* 3.2.47 · vários arquivos de uma vez (os .json que chegam pelo WhatsApp): cada um entra na caixa; os que falham ficam listados com o nome do arquivo, sem perder os que deram certo */
  $('#icArq').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;
   if(F.length===1){try{receber(JSON.parse(await F[0].text()))}catch(x){mostra('Arquivo inválido: '+esc(x.message||x),' w')}return}
-  const T={mt:0,mm:0,novos:0,atualizados:0,iguais:0,avisos:0},bad=[];let n=0;
+  const T={mt:0,mm:0,rt:0,novos:0,atualizados:0,iguais:0,avisos:0},bad=[];let n=0;
   for(const f of F){try{const r=C.receber(JSON.parse(await f.text()));n++;for(const k in T)T[k]+=(+r[k]||0)}catch(x){bad.push(f.name+': '+(x.message||x))}}
   if(n)ImpCel.parar();
-  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s) · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
+  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.rt?`, ${T.rt} rotina(s)`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $$('[data-icrem]').forEach(b=>b.onclick=()=>{C.remover(b.dataset.icrem);App.render()});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
@@ -5331,7 +5334,7 @@ function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!I
  const btn=c=>`<a class="b sm" href="${esc(impHref(c))}" data-impir="${c.id}">Importar ↗</a>`;
  const resumo=!falta.length&amp;&amp;!noPrazo.length?`<div class="note" style="border-color:var(--ok)"><b class="good">Dia ${fmtD(X)} 100% atualizado</b>: todas as importações obrigatórias cobrem o dia.</div>`:!falta.length?`<div class="note"><b>Dia ${fmtD(X)}: ${noPrazo.length} no prazo</b> · ${noPrazo.map(x=>esc(x.c.nome)+' até '+fmtD(x.k.lim)).join(' · ')}</div>`
   :`<div class="note w"><b>Dia ${fmtD(X)}: falta${falta.length>1?'m':''} ${falta.length} de ${diarias.length}</b> · ${falta.map(x=>esc(x.c.nome)).join(' · ')}${semLeitura.length?` <span class="small">(${semLeitura.length} página(s) sem leitura: conecte a pasta ou abra a página uma vez)</span>`:''}</div>`;
- m.innerHTML=`${impGrade()}<div class="note" id="icLink" style="margin-bottom:10px"><b>07 · Importação via celular</b> <span class="small">· turnos e atendimentos do app Linha${(()=>{const n=vacCelCaixa.pendentes().length,v=vacCelCaixa.avisos().length;return(n?` · <b>${n} pendente(s) na caixa</b>`:'')+(v?` · <b>⚠ ${v} para verificar manualmente</b>`:'')})()}</span> <a class="b sm p" href="#importacao/celular" id="icAbre">Abrir ›</a></div><div class="card"><h3>Importação ${ib('Importação','Todas as importações da plataforma num lugar só: a ordem recomendada, qual página cada relatório alimenta e o que falta em cada dia. O botão Importar abre a tela da página dona do relatório, que é quem grava na própria base (com prévia, trava e backup); depois de importar, volte aqui para conferir o status. As abas Importar das páginas trazem para cá.')}</h3>
+ m.innerHTML=`${impGrade()}<div class="note" id="icLink" style="margin-bottom:10px"><b>07 · Importação via celular</b> <span class="small">· turnos, atendimentos e rotinas do app Linha${(()=>{const n=vacCelCaixa.pendentes().length,v=vacCelCaixa.avisos().length;return(n?` · <b>${n} pendente(s) na caixa</b>`:'')+(v?` · <b>⚠ ${v} para verificar manualmente</b>`:'')})()}</span> <a class="b sm p" href="#importacao/celular" id="icAbre">Abrir ›</a></div><div class="card"><h3>Importação ${ib('Importação','Todas as importações da plataforma num lugar só: a ordem recomendada, qual página cada relatório alimenta e o que falta em cada dia. O botão Importar abre a tela da página dona do relatório, que é quem grava na própria base (com prévia, trava e backup); depois de importar, volte aqui para conferir o status. As abas Importar das páginas trazem para cá.')}</h3>
   <div class="reu-bar"><button class="b sm" id="iAnt" title="Dia anterior">‹</button><input type="date" id="iDia" value="${esc(X)}"><button class="b sm" id="iProx" title="Dia seguinte">›</button><span class="small muted">dia operacional (06:00 a 06:00)</span></div>${resumo}
   <h4 style="margin:12px 0 4px">Sequência recomendada ${ib('Sequência recomendada','A ordem que deixa cada página certa: 1) MES (a produção do dia, hora a hora e fora de turno); 2) Forms (paradas do dia); 3) estoque de LPs (gel); 4) MB51 e 5) COOIS (o COOIS usa as ordens do MB51); 6) KKBC_ORD no fechamento do mês (usa as ordens); 7) plano do PCP no início do mês. Status: verde = cobre o dia; amarelo = parcial ou desatualizado; vermelho = falta; cinza = mensal ou sem regra de dia.')}</h4>
   <div class="tw"><table id="impSeq"><tr><th>#</th><th>Relatório</th><th>Página</th><th>Frequência</th><th>Status do dia</th><th>Última importação</th><th></th></tr>
@@ -5752,6 +5755,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.66',d:'2026-12-11',itens:[
+  ['novo','Equipamentos 3.8.0 › Rotinas do dia: nova aba com o resumo do turno que o técnico faz no celular. Mostra o tempo por tipo (Emergência, Corretiva, Preventiva, Melhoria, Outros), por equipamento e por dia e técnico, com filtro de período e de pessoa. Só soma: não cria OS e não entra no OEE.'],
+  ['novo','Importações › 07: o app Manutenção agora também manda a rotina do dia. Ela chega na caixa, aparece em Manutenção › Rotinas do dia e é gravada em Equipamentos num clique (por rotina ou todas de uma vez), sem duplicar se vier de novo.']]},
  {v:'3.2.65',d:'2026-12-11',itens:[
   ['novo','Celular 2.7.0, Manutenção: Rotina do dia. O técnico registra, em poucos toques, onde atuou (equipamento ou Geral), o tipo (Emergência, Corretiva, Preventiva, Melhoria ou Outros) e quanto tempo, sem foto nem detalhe. Mostra o total do turno e por tipo, e sai no WhatsApp, no backup e no envio para a plataforma.']]},
  {v:'3.2.64',d:'2026-12-11',itens:[
@@ -36860,7 +36866,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.7.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.8.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -36978,6 +36984,7 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
   }
   if(nova)ev({os:o.id,tipo:'criação',para:o.status});
  }
+ else if(op.k==='rot'){const L=D.rotinas||(D.rotinas=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
  else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ev)ev({os:op.ac,...op.ev})}
  else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
@@ -37087,7 +37094,7 @@ function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-3
   kpis:[['OS abertas',String(ab.length),`${ab.filter(o=>osAtrasadaEm(o,h)).length} atrasada(s)`,ab.some(o=>osAtrasadaEm(o,h))?'bad':'good'],['Anomalias sem OS',String(D.anomalias.filter(a=>!a.os).length),'AM/TPM',''],['TAGs',String(D.tags.filter(t=>t.ativo!==false).length),'cadastradas',''],['Padrões AM/TPM',String(D.padroes.filter(p=>p.ativo!==false).length),'pontos','']]}}
 
 /* ---------- interface ---------- */
-const ABAS=[['saude','Quadro de saúde'],['equip','Equipamentos'],['os','Ordens de serviço'],['tags','TAGs'],['am','Padrões AM/TPM'],['config','Configuração']];
+const ABAS=[['saude','Quadro de saúde'],['equip','Equipamentos'],['os','Ordens de serviço'],['rot','Rotinas do dia'],['tags','TAGs'],['am','Padrões AM/TPM'],['config','Configuração']];
 const App={tab:'saude',eq:null,osSel:null,sp:'7',fsub:'visao',viz:'quadro',cam:'itp',tlDia:'',tlSel:'',gav:null,fq:'todas',agr:'saude',f:{st:'abertas',eq:'',q:''}};
 function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
@@ -37335,6 +37342,35 @@ function viewTags(){const D=Store.data;return`<div class="row barra"><span class
  <div class="card">${tagTabela(D.tags.filter(t=>t.ativo!==false).sort((a,b)=>a.codigo.localeCompare(b.codigo)))}</div>`}
 function viewAM(){const D=Store.data,P=D.padroes.filter(p=>p.ativo!==false);return`<div class="card"><h2 class="ttl">Padrões AM/TPM</h2><p>Estrutura dos padrões de manutenção autônoma (TPM-01, TPM-02): cada ponto tem o tipo (limpeza, inspeção, lubrificação ou Center Line), o equipamento, o ponto, a periodicidade, a faixa ou critério e quem pode executar. <b>O conteúdo vem da manutenção</b> (E13): nenhum procedimento, ponto ou faixa é inventado aqui.</p>
  <p class="small muted">Enquanto os padrões não chegam, a anomalia encontrada na rotina pode ser registrada no equipamento e virar OS (TPM-06).</p>${P.length?padTabela(P):''}<button class="b" id="padNovo">+ Ponto (com o padrão em mãos)</button></div>`}
+/* 3.2.66 · ROT-01 · aba Rotinas do dia: soma das linhas das rotinas gravadas (tempo por tipo, equipamento, técnico e dia). Só leitura: não calcula OEE
+   nem parada, e não soma atendimento/OS (a linha só guarda o atId como ligação). Técnico = ID do cadastro (tecId); o nome mostrado é o atual. */
+const ROT_TIPOS={emergencia:'Emergência',corretiva:'Corretiva',preventiva:'Preventiva',melhoria:'Melhoria',outros:'Outros'},ROT_COR={emergencia:'#d64545',corretiva:'#e08a1e',preventiva:'#2d8f5b',melhoria:'#3b6fd4',outros:'#8a93a0'};
+const hm=m=>{m=Math.round(+m)||0;return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')};
+const rotTec=r=>{const p=r.tecId&amp;&amp;typeof vacPessoa!=='undefined'?vacPessoa.achar(r.tecId):null;return{k:r.tecId?'id:'+r.tecId:'n:'+(typeof vacPessoa!=='undefined'?vacPessoa.norm(r.tec):String(r.tec||'').toLowerCase()),nome:(p&amp;&amp;p.nome)||r.tec||'Sem técnico'}};
+App.fr={de:'',ate:'',tec:''};
+function rotFiltradas(){const D=Store.data,F=App.fr,h=hoje(),de=F.de||addDias(h,-6),ate=F.ate||h;
+ const L=(D.rotinas||[]).filter(r=>r.d>=de&amp;&amp;r.d<=ate&amp;&amp;(!F.tec||rotTec(r).k===F.tec)).sort((a,b)=>b.d.localeCompare(a.d)||String(a.tec).localeCompare(String(b.tec)));
+ return{L,de,ate}}
+function viewRot(){const D=Store.data,{L,de,ate}=rotFiltradas(),todas=D.rotinas||[],T=Object.keys(ROT_TIPOS);
+ const tecs=new Map();todas.forEach(r=>{const t=rotTec(r);tecs.set(t.k,t.nome)});
+ const tot=L.reduce((s,r)=>s+r.tot,0),porT={},porE=new Map(),porD=[];T.forEach(t=>porT[t]=0);
+ for(const r of L){const t=rotTec(r),dia={r,t,por:{}};T.forEach(x=>dia.por[x]=0);for(const l of r.l){const tp=ROT_TIPOS[l.tipo]?l.tipo:'outros';porT[tp]+=l.min;dia.por[tp]+=l.min;
+   const cod=l.eq||('n:'+(l.eqn||'—')),cur=eqs().find(e=>String(e.codigo)===String(l.eq)),e=porE.get(cod)||{cod:l.eq,nome:(cur&amp;&amp;cur.nome)||l.eqn||(l.eq?'':'Sem equipamento'),por:{},tot:0};
+   if(!e.por[tp])e.por[tp]=0;e.por[tp]+=l.min;e.tot+=l.min;porE.set(cod,e)}porD.push(dia)}
+ const cel=m=>m?hm(m):'<span class="muted">·</span>',head=`<th>`+T.map(t=>`<span class="rtdot" style="background:${ROT_COR[t]}"></span>${ROT_TIPOS[t]}`).join('</th><th>')+`</th>`;
+ const barra=T.map(t=>tot?`<i style="width:${porT[t]/tot*100}%;background:${ROT_COR[t]}" title="${ROT_TIPOS[t]} · ${hm(porT[t])}"></i>`:'').join('');
+ return`<style>.rtdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.rtbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:8px 0}.rtbar i{display:block}.rtk{display:flex;gap:10px;flex-wrap:wrap}.rtk>div{flex:1;min-width:120px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}.rtk b{font-size:20px;display:block}</style>
+ <div class="row barra"><label class="small">De <input type="date" id="rtDe" value="${esc(de)}"></label><label class="small">Até <input type="date" id="rtAte" value="${esc(ate)}"></label>
+  <label class="small">Técnico <select id="rtTec"><option value="">Todos</option>${[...tecs].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}"${App.fr.tec===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  <span class="sp"></span><button class="b sm" id="rtCaixa">Caixa do celular</button>${help('Rotina do dia (app Manutenção, ROT-01): o técnico resume o turno em ações com equipamento, tipo (Emergência, Corretiva, Preventiva, Melhoria ou Outros) e tempo. Aqui só somamos esses minutos. Atendimento que virou OS não é somado de novo: a rotina é outro registro, feito pelo técnico, e não cria OS nem entra no OEE.')}</div>
+ ${L.length?`<div class="card"><div class="rtk"><div><span class="small muted">Tempo registrado</span><b>${hm(tot)}</b></div><div><span class="small muted">Rotinas (dias de técnico)</span><b>${L.length}</b></div><div><span class="small muted">Técnicos</span><b>${new Set(L.map(r=>rotTec(r).k)).size}</b></div><div><span class="small muted">Ações</span><b>${L.reduce((s,r)=>s+r.l.length,0)}</b></div></div>
+  <div class="rtbar" role="img" aria-label="Tempo por tipo">${barra}</div><div class="small">${T.map(t=>`<span style="margin-right:12px"><span class="rtdot" style="background:${ROT_COR[t]}"></span>${ROT_TIPOS[t]} <b>${hm(porT[t])}</b>${tot?' · '+nf(porT[t]/tot*100)+'%':''}</span>`).join('')}</div></div>
+ <div class="card"><h3 class="ttl2">Por equipamento</h3><div class="tw"><table class="t" id="rtEq"><tr><th>Equipamento</th>${head}<th>Total</th></tr>${[...porE.values()].sort((a,b)=>b.tot-a.tot).map(e=>`<tr><td>${[e.cod,e.nome].filter(Boolean).map(esc).join(' · ')}</td>${T.map(t=>`<td>${cel(e.por[t])}</td>`).join('')}<td><b>${hm(e.tot)}</b></td></tr>`).join('')}</table></div></div>
+ <div class="card"><h3 class="ttl2">Por dia e técnico</h3><div class="tw"><table class="t" id="rtDia"><tr><th>Dia</th><th>Técnico</th>${head}<th>Total</th><th></th></tr>${porD.map(x=>`<tr><td>${br(x.r.d)}</td><td>${esc(x.t.nome)}</td>${T.map(t=>`<td>${cel(x.por[t])}</td>`).join('')}<td><b>${hm(x.r.tot)}</b></td><td>${x.r.fechada?'':'<span class="pill warn">dia aberto</span>'}</td></tr>`).join('')}</table></div></div>`
+ :`<div class="card"><p class="vazio" id="rtVazia">Nenhuma rotina gravada entre ${br(de)} e ${br(ate)}. O técnico envia a rotina pelo app (Linha › Dados e envio › Enviar para a plataforma); depois grave em <b>Caixa do celular</b>.</p></div>`}`}
+function ligarRot(){const g=id=>document.getElementById(id);if(!g('rtDe'))return;
+ g('rtDe').onchange=e=>{App.fr.de=e.target.value;render()};g('rtAte').onchange=e=>{App.fr.ate=e.target.value;render()};g('rtTec').onchange=e=>{App.fr.tec=e.target.value;render()};
+ g('rtCaixa').onclick=()=>EqImp.caixa()}
 function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div class="card"><h2 class="ttl">Pasta e base</h2>
  <p class="small">${S.test?'Modo de teste: nada é gravado.':S.dir?`Pasta <b>${esc(S.dirName)}</b> · ${S.perm?'com permissão':'sem permissão'} · base ${S.baseFound?'encontrada':'ainda não gravada'} em 00. Bases/${esc(PAGE.baseFile)}`:'Sem pasta: os dados ficam só neste navegador até conectar.'}</p>
  <p class="small">Revisão ${D.rev||0}${D.revBy?` · gravada por ${esc(D.revBy)} em ${brh(D.revAt)}`:''} · ${D.os.length} OS · ${D.tags.length} TAG(s) · ${S.queue.length} alteração(ões) pendente(s) · Paradas: ${Ext.par?'lido':esc(Ext.parErr||'não lido')}</p>
@@ -37342,7 +37378,7 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Equipamentos e apelidos vêm do cadastro da Administração; aqui ficam as OS, as TAGs, as anomalias e os padrões AM/TPM (estrutura).</li><li>O histórico de falhas é lido do resumo do Paradas (exports): é histórico, não estado atual.</li><li>OS aberta a partir de um evento do Paradas guarda só a referência do evento; o Paradas mostra a OS no evento, lendo o resumo desta página.</li><li>Situação da OS: aberta · programada · em execução · concluída · cancelada. A nota/OS do SAP PM é um campo opcional.</li></ul></div></div>`}
 
-function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
+function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
  try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
  ligar();if(window.eqNovaOS)window.eqNovaOS()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
@@ -37484,14 +37520,27 @@ const EqImp={
    origem:{tipo:'celular',ref:'celular:'+P.id,resumo:'App Manutenção · '+brh(P.ini),dados:{osm:P.osm||null,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',parouLinha:!!P.parou,inicio:P.ini||null,fim:P.fim||null,duracaoMin:P.dur??null,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:P.motivoPend||'',comPend:!!P.comPend}},
    criadaEm:iso(P.ini)||new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:P.acao?[{id:'ap-'+P.id,em:iso(P.fim)||iso(P.ini)||new Date().toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt:'Ação: '+P.acao+((P.pecas||[]).length?' · Peças: '+P.pecas.join('; '):'')}]:[]};
   Store.commit({k:'os',it});return it.id},
+ /* 3.2.66 · ROT-01 (Rotina do dia, app Manutenção 2.7.0): resumo macro do turno do técnico (onde atuou, tipo e tempo). Grava só em `rotinas`
+    (bloco aditivo desta base); não cria OS, não mexe em OS existente e não entra em OEE nem em parada. A gravação repete sem duplicar (upsert por id). */
+ rotinaRegistro(P){
+  if(!P||P.a!=='rotina'||!P.id||!Array.isArray(P.l))throw new Error('Este QR/arquivo não é uma rotina do app Manutenção.');
+  const l=P.l.map(x=>({id:String((x&amp;&amp;x.id)||''),eq:String((x&amp;&amp;x.eq)||''),eqn:String((x&amp;&amp;x.eqn)||''),tipo:ROT_TIPOS[x&amp;&amp;x.tipo]?x.tipo:'outros',min:Math.round(+(x&amp;&amp;x.min))||0,atId:String((x&amp;&amp;x.atId)||'')})).filter(x=>x.min>0);
+  if(!l.length)throw new Error('A rotina não tem nenhuma ação com tempo.');
+  return{id:String(P.id),d:String(P.d||'').slice(0,10),tec:String(P.tec||''),tecId:String(P.tecId||''),fechada:!!P.fechada,l,tot:l.reduce((s,x)=>s+x.min,0)};
+ },
+ gravarRotina(P){const it=this.rotinaRegistro(P);Store.commit({k:'rot',it});return it.id},
  /* 3.2.40 · IMP-CEL: os atendimentos que a Administração (Importações › 07 Importação via celular) recebeu do app Linha. Um clique cria a
     OS de todos os pendentes (aplicar); atendimento já importado não duplica (fica marcado com a OS que já existe). */
  caixa(){if(document.getElementById('cxCorpo'))return;const C=vacCelCaixa,pc=i=>C.efetivo(i),linha=i=>{const r=C.resumo(i);let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}
    const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.ja?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span> ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
     <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
+  const rotPend=()=>C.lista('rt').filter(i=>i.st!=='gravado');
+  const rotLinha=i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td><td><button class="b sm pri" data-rtg="${esc(i.k)}"${i.st==='gravado'?' disabled':''}>Gravar</button></td></tr>`};
+  const rotSecao=()=>{const L=C.lista('rt'),n=rotPend().length;return L.length?`<h4 style="margin-top:14px">Rotinas do dia (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Resumo do turno do técnico (ação, tipo e tempo). Gravar guarda em Equipamentos › Rotinas; não cria OS.</p><div class="tw"><table class="t" id="cxRot"><tr><th>Dia</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rtTodos"${n?'':' disabled'}>Gravar todas</button></th></tr>${L.map(rotLinha).join('')}</table></div>`:''};
+  const gravaRot=i=>{try{const id=EqImp.gravarRotina(i.p);C.gravado(i.k,1,null,id);return true}catch(e){C.gravado(i.k,0,[e.message||String(e)]);return false}};
   const corpo=()=>{const L=C.lista('mm');return`<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). Equipamento ou modo de falha fora do cadastro espera a <b>validação do ADM</b> (lá, em Importações 07) antes de virar OS. <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
-   ${L.length?`<div class="tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${L.map(linha).join('')}</table></div>`:'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}<div id="cxPrev"></div>`};
+   ${L.length?`<div class="tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${L.map(linha).join('')}</table></div>`:'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}${rotSecao()}<div id="cxPrev"></div>`};
   const grava=i=>{const r=EqImp.gravar(pc(i));C.gravado(i.k,1,r.erros,r.id);return r};
   const pend=()=>C.lista('mm').filter(i=>{
    try{const X=EqImp.plano(pc(i));return !!(X.e||X.alvo||X.ja)&amp;&amp;!X.bloq&amp;&amp;(i.st!=='gravado'||EqImp.faltaPts(X).length>0)}catch(e){return false}
@@ -37500,6 +37549,8 @@ const EqImp={
    acao:bg=>{const L=pend();if(!L.length){toast('Nada pendente para gravar',1);return false}let ok=0,pr=0,ult=null;for(const i of L){try{const r=grava(i);ult=r.id;if(r.erros.length)pr++;else ok++}catch(e){C.gravado(i.k,0,[e.message||String(e)]);pr++}}
     if(ult)App.osSel=ult;render();toast(`${ok} OS criada(s) ou já existente(s)${pr?`, ${pr} com problema`:''}`)},
    aoAbrir:bg=>{const liga=()=>{const L=C.lista('mm'),n=pend().length,okb=bg.querySelector('[data-ok]');okb.textContent=`Criar OS de todos os pendentes (${n})`;okb.disabled=!n;
+     bg.querySelectorAll('[data-rtg]').forEach(b=>b.onclick=()=>{const i=C.lista('rt').find(x=>x.k===b.dataset.rtg);if(i){const ok=gravaRot(i);toast(ok?'Rotina gravada em Equipamentos › Rotinas':'Rotina com problema: veja a situação',ok?0:1)}$('#cxCorpo',bg).innerHTML=corpo();liga();render()});
+     const rtT=bg.querySelector('#rtTodos');if(rtT)rtT.onclick=()=>{let ok=0,pr=0;for(const i of rotPend())gravaRot(i)?ok++:pr++;toast(`${ok} rotina(s) gravada(s)${pr?`, ${pr} com problema`:''}`);$('#cxCorpo',bg).innerHTML=corpo();liga();render()};
      bg.querySelectorAll('[data-cxv]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxv);try{const pv=$('#cxPrev',bg);pv.innerHTML='<h4>Prévia</h4>'+EqImp.prevHtml(EqImp.plano(pc(i)))}catch(e){$('#cxPrev',bg).innerHTML=`<div class="aviso-dup">${esc(e.message||e)}</div>`}});
      bg.querySelectorAll('[data-cxg]').forEach(b=>b.onclick=()=>{const i=L.find(x=>x.k===b.dataset.cxg);try{const r=grava(i);App.osSel=r.id;toast(r.erros.length?r.erros.join(' '):'OS: '+r.id,r.erros.length?1:0)}catch(e){C.gravado(i.k,0,[e.message||String(e)]);toast(e.message||String(e),1)}$('#cxCorpo',bg).innerHTML=corpo();liga();render()})};liga()}})},
  abrir(){let parar=()=>{},X=null;janela({titulo:'Importar atendimento do celular',ok:'Criar OS',corpo:`<div class="row" style="gap:6px;margin-bottom:8px"><button class="b sm pri" data-mi="cam" aria-pressed="true">Webcam (QR)</button><button class="b sm" data-mi="arq" aria-pressed="false">Arquivo do celular</button></div>
@@ -37539,7 +37590,7 @@ function tagHist(t){const L=(t.vigencias||[]).slice().sort((a,b)=>b.de.localeCom
 function formPad(){janela({titulo:'Ponto do padrão AM/TPM',corpo:`<p class="small muted">Preencha só com o padrão técnico da manutenção em mãos.</p><div class="fgrid"><label>Equipamento *<select id="pE">${optEq(App.eq)}</select></label><label>Tipo<select id="pT">${PAD_TIPO.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label class="wf">Ponto *<input id="pP"></label><label>Periodicidade<input id="pR" placeholder="ex.: diária, semanal, 500 h"></label><label>Faixa / critério<input id="pF"></label><label>Quem executa<input id="pH" placeholder="habilitação"></label><label class="wf">Referência do padrão<input id="pX" placeholder="documento / revisão"></label></div>`,
  acao:bg=>{const g=id=>$('#'+id,bg).value.trim();if(!g('pE')||!g('pP')){toast('Equipamento e ponto são obrigatórios',1);return false}Store.commit({k:'pad',it:{id:uid('pd'),equipamento:g('pE'),tipo:g('pT'),ponto:g('pP'),periodicidade:g('pR'),faixa:g('pF'),habilitacao:g('pH'),referencia:g('pX'),ativo:true}})}})}
 function mudaOS(o,para){if(o.status===para)return;const f={status:para};if(para==='concluída')f.concluidaEm=new Date().toISOString();if(OS_ABERTA.includes(para))f.concluidaEm=null;Store.commit({k:'osc',ac:o.id,f,ev:{tipo:'status',de:o.status,para}});toast(`${o.id}: ${osNome(para)}`)}
-function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);
+function ligar(){const D=Store.data,O=id=>D.os.find(o=>o.id===id);ligarRot();
  /* 3.1.3 · EQ-TROCA: o item clicado fica destacado na hora (e a ficha atual esmaecida) e a troca vem no quadro seguinte, depois de pintar;
     a lista (que rola sozinha no celular) volta para a mesma posição em vez de ir para o topo */
  $$('[data-eq]').forEach(x=>x.onclick=()=>{App.eq=x.dataset.eq;$$('.eqi.on').forEach(o=>o.classList.remove('on'));x.classList.add('on');const fi=$('.ficha');if(fi)fi.classList.add('trocando');
@@ -37619,6 +37670,7 @@ window.VAC_GUIA.equip = {
   saude: { titulo: 'Quadro de saúde', para: 'Um cartão por equipamento com ITP, utilização, paradas, OS e ações, e as respostas do período: gargalo, mais limitante, máquinas com problema e perda por espera.', campos: [{ sel: '#sqPer', nome: 'Período', o: 'Hoje, ontem ou os últimos 7 ou 14 dias. O tempo por estado vem da Produção (dias lançados, só dentro dos turnos produtivos).' }] },
   equip: { titulo: 'Ficha do equipamento', para: 'Tudo de uma máquina: falhas (do Paradas), ordens de serviço, TAGs, anomalias e padrões AM/TPM.', campos: [{ sel: '#eqQ', nome: 'Filtrar equipamento', o: 'Escolha a máquina.' }, { sel: '#eqOS', nome: '+ Abrir OS', o: 'Ordem de serviço de manutenção.' }, { sel: '#eqAn', nome: '+ Registrar anomalia', o: 'Anomalia encontrada na inspeção (AM/TPM); pode virar OS.' }, { sel: '#eqTag', nome: '+ TAG', o: 'Etiqueta de anomalia pendurada na máquina.' }] },
   os: { titulo: 'Ordens de serviço', para: 'OS abertas, programadas e em execução, de todas as máquinas. A OS aberta a partir de uma parada aparece no Paradas.', campos: [{ sel: '#fSt', nome: 'Situação', o: 'Abertas, todas ou uma situação.' }, { sel: '#osNova', nome: '+ Abrir OS', o: 'Nova OS.' }] },
+  rot: { titulo: 'Rotinas do dia', para: 'Resumo do turno dos técnicos de manutenção (app Manutenção): tempo por tipo, equipamento, técnico e dia. Só soma; não cria OS e não entra no OEE.', campos: [{ sel: '#rtDe', nome: 'De / Até', o: 'Período das rotinas (padrão: últimos 7 dias).' }, { sel: '#rtTec', nome: 'Técnico', o: 'Filtra por pessoa (ID do cadastro).' }, { sel: '#rtCaixa', nome: 'Caixa do celular', o: 'Grava as rotinas que chegaram do celular.' }] },
   tags: { titulo: 'TAGs', para: 'Etiquetas de anomalia, com vigência e situação.', campos: [{ sel: '#tagNova', nome: '+ TAG', o: 'Nova etiqueta.' }] },
   am: { titulo: 'Padrões AM/TPM', para: 'Pontos de inspeção, limpeza e lubrificação por máquina. O conteúdo entra quando os padrões estiverem disponíveis.', campos: [{ sel: '#padNovo', nome: '+ Ponto', o: 'Cadastre com o padrão em mãos.' }] },
   config: { titulo: 'Configuração', para: 'Pasta e base, e como funciona a página.' }
@@ -61331,70 +61383,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.14",
-      "sha256": "f1891f7b0d8f4538256f84e41bc03fc235fb3e0d6bc534e1c20338499d1c3b69",
-      "bytes": 2600466
+      "sha256": "56257d9a1102c703f3d9857c588b6c72087383db3c162587c4e34e9d11759db8",
+      "bytes": 2600970
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "84f1c711b8e6ff35823d7cfa54b940a72daf48e2e1beadb168a942df283ceab9",
-      "bytes": 1096450
+      "sha256": "f4cd5654c0aee8a0464715c3bfc7d9fb3f153e1a605b1876eb5d1fafe9212c89",
+      "bytes": 1096954
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "34146565b524a07ed6d23cc5cb28fb80cdd01ec65bf70f05f4472dfce213f1c4",
-      "bytes": 1663371
+      "sha256": "4ee638c0a21b03ba300d5f05df6f47732ee1a5f74fa34ccb29996077584dfeef",
+      "bytes": 1663875
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "735de2a95ba53bcbfefcc096c28d3215a31920b23fbfeb58f1dcde50410e98b2",
-      "bytes": 981207
+      "sha256": "af986dffdf80e6a881175ddc78358c8b17fcfd281ca13321e2d79c3607fab796",
+      "bytes": 981711
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.7.0",
-      "sha256": "81cf473be470c10fb44e4f5d5bfb3b7b001f16d83d80f8d74f9bfdbe0cf8d030",
-      "bytes": 841729
+      "version": "3.8.0",
+      "sha256": "c9ef5858c40233c7641711e22bc15967171ba5a54434fa44a4ab16276abca1ef",
+      "bytes": 851386
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "a954891567eb4f519e9cbed532de2894824013dbce44fbf42ca9813180fb09d6",
-      "bytes": 855432
+      "sha256": "4493116ad98d4685ce1674fc88863622aef9a34b7eadc349b8867c9c99a5aafa",
+      "bytes": 855936
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.0",
-      "sha256": "71153a915b5ef55142f5bc065d99c2fa9e1e1f041071ecd382d274d284b615b5",
-      "bytes": 1257901
+      "sha256": "cdf6828cc7937f05ea1a971abeae626b4ac0394dcfea122b8349031c9dd31fe4",
+      "bytes": 1258405
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "1f49a609ce5098319f71355465c0f976eaebf6886b48e266aebd4000a39f1d18",
-      "bytes": 702631
+      "sha256": "aa9662c4989e4e197c9ac254ff79aafd3b7cf293fe57bfea43edcffbc0c05d17",
+      "bytes": 703135
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "356993678057edaa2ff738f94dc6a200b257b04e565887697f35c4cffde31570",
-      "bytes": 1524187
+      "sha256": "f9483305923177cf38935752fcfae64e06b8b66764ad986a9ae5d016a1d5a110",
+      "bytes": 1525919
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8670b604db9762906a47d04637a49bfec627e36e692d68392f895b26374e0787",
+  "enginesSha256": "48494953d694053f1b536f3cd61a78d72a4bdd46c8c06ef21ee4d99d40538202",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61465,7 +61517,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.7.0","inic":"3.0.0","linha":"3.7.0","projetos":"3.0.0","portal":"3.0.12"};
+const VERSOES = {"oee":"3.1.14","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.0","inic":"3.0.0","linha":"3.7.0","projetos":"3.0.0","portal":"3.0.12"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -62067,7 +62119,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.65";
+const VERSION = "3.2.66";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
