@@ -11,6 +11,7 @@ Estado: vigente · atualizado 2026-12-11
 - **Resumo:** total × 8 h do turno (`ROT_TURNO_MIN`), barra e etiquetas por tipo. **Fechar rotina** trava a edição (Reabrir libera). WhatsApp envia o texto do dia. Dá para voltar a dias anteriores (turno que vira a meia-noite).
 - **Dados:** `mm.rotinas` (uma por técnico e dia). **Pacote** `rotina` v1 (`MM.pacoteRotina`, no bloco `MANUTENCAO_CONTRATO`): `d`, `tec`, `tecId`, `fechada`, `l` (`eq`, `eqn`, `tipo`, `min`, `atId`; só minutos > 0), `tot`, `cr`, `cadRev`. Vai em `rt` do `linha-plataforma`: no **backup** (7 dias ou completo) e em **Enviar para a plataforma** (marca `enviado`). Só segue rotina **fechada** ou de **dia que já passou**; a aberta de hoje fica de fora e conta como item aberto.
 - Teste: `man-rotina`; `bk-celular` cobre o backup e o envio no Linha.
+- **Plataforma (3.2.66):** Importações › 07 recebe `rt`; Equipamentos grava em `rotinas` e mostra a aba **Rotinas do dia** (ver ROT-01 em docs/FUNCIONALIDADES.md). Teste: `equip-rotina`.
 
 ## Menu em uma tela e backup de 7 dias (Linha, Operação e Manutenção 2.6.0 · plataforma 3.2.64, 11/12/2026)
 
