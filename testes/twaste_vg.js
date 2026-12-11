@@ -43,7 +43,7 @@ const LER = () => {
     const v = k => (atual.kpis[k] || '').split(' | ')[0], num = t => +String(t).replace(/[^\d,-]/g, '').replace(',', '.');
     ok(Math.abs(num(v('MUV')) - (num(v('DESV. ESTRUTURA')) + num(v('EFEITO QUANTIDADE')))) < 0.02, `MUV = estrutura + empregado = efeito quantidade (${v('MUV')} = ${v('DESV. ESTRUTURA')} + ${v('EFEITO QUANTIDADE')})`);
     ok(v('DESVIO REAL VS TEÓRICO') === 'R$ 92.350,83', `Desvio Real vs Teórico igual ao Desvio líquido de antes da 1.10.0 (${v('DESVIO REAL VS TEÓRICO')})`);
-    for (const k of ['trend', 'comp', 'prod', 'causa', 'porComp', 'tabela', 'info']) ok(ref[k] === atual[k], `mesmo conteúdo: ${k}`);
+    for (const k of ['trend', 'comp', 'prod', 'causa', 'porComp', 'tabela', 'info']) ok(ref[k] === String(atual[k]).replace(/^[▾▸]/, ''), `mesmo conteúdo: ${k}`);   /* 3.2.60: a seta de recolher do cartão vem antes do título e não é conteúdo */
   }
   // 1.8.36 · gráficos (docs/DESIGN_SYSTEM.md): unidade na Tendência, moeda que acompanha a escolha, eixo sem rótulos repetidos
   const gr = await o.evaluate(() => { const t = document.getElementById('chTrend'), u = t.querySelector('.c-un'), ax = [...t.querySelectorAll('svg > text[text-anchor="end"]')].map(x => x.textContent);
@@ -73,7 +73,7 @@ const LER = () => {
       pzC('dim', 'comp'); pzC('sen', 'desf'); pzC('top', '10'); try { localStorage.removeItem('vac.waste.pareto'); } catch (e) { }
       return out; });
     console.log('     layout:', JSON.stringify({ ...L, sit: L.sit.replace(/\s+/g, ' ').slice(0, 120) }));
-    ok(L.secoes.join('|') === 'Situação do período|De onde vem o desvio|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'seis seções na ordem: Situação, De onde vem o desvio, Números, Diagnóstico, Análises, Ordens');
+    ok(L.secoes.join('|') === 'Filtros|Situação do período|De onde vem o desvio|Números do período|Diagnóstico rápido|Análises|Ordens e componentes', 'seis seções na ordem: Situação, De onde vem o desvio, Números, Diagnóstico, Análises, Ordens (mais Filtros no topo, 3.2.60)');
     ok(L.pz && L.pz.comp === 9 && L.pz.top5 === 5 && L.pz.sku === 4 && /por SKU/.test(L.pz.skuTxt) && L.pz.estr && /^MUV favorável/.test(L.pz.fav) && L.pz.lembra, `Pareto do MUV: componente ${L.pz && L.pz.comp}, Top 5 = ${L.pz && L.pz.top5}, SKU ${L.pz && L.pz.sku}, estrutura sem desfavorável, favorável, escolha lembrada`);
     /* QW4 (02/12/2026): B, D e C viraram o cartão "Onde está a perda" (um Pareto por vez, escolhido por Dimensão e Medida); os 9 Paretos da controladoria seguem desenhados dentro dele */
     ok(L.grupos.join(' ') === 'A:5 B:16', `gráficos e quadro em 2 grupos; A = tendências (MUV e Real vs Teórico), acumulado e MUV × target por mês; B = Onde está a perda com os 15 Paretos, só um visível (${L.grupos.join(' ')})`);
