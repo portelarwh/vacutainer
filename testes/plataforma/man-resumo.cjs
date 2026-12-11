@@ -54,7 +54,7 @@ const ATS = [
 
     // ---------- R2 · tipo e condição ----------
     await p.evaluate(() => { const a = AT.find(x => x.id === 'a4'); a.tipo = ''; a.cond = ''; a.parou = true; salvar(); render(); });
-    await p.click('[data-at="a4"]'); await p.waitForSelector('#tipo');
+    if (await p.locator('#verTodos').count()) await p.click('#verTodos'); await p.click('[data-at="a4"]'); await p.waitForSelector('#tipo');
     assert.equal(await p.locator('#tipo button').count(), 4); assert.equal(await p.locator('#cond button').count(), 3);
     assert.equal(await p.locator('#tipo button.on').count(), 0, 'atendimento antigo: sem tipo, nada marcado'); assert.equal(await p.locator('#cond button.on').textContent().then(t => /Linha parada/.test(t)), true, 'parou=true antigo aparece como linha parada');
     await p.click('[data-tipo=melhoria]'); await p.click('[data-cond=equip]');
@@ -64,7 +64,7 @@ const ATS = [
     ok('tipo (4 botões) e condição (3): antigo parou=true aparece como linha parada; pacote leva tipo/cond; plataforma exige os dois');
 
     // ---------- R3 · por horário (um tipo só) ----------
-    await p.goto(base + '/'); await p.check('[data-sel="a1"]'); await p.check('[data-sel="a5"]'); await p.click('#bRes'); await p.waitForSelector('#rtxt');
+    await p.goto(base + '/'); if (await p.locator('#verTodos').count()) await p.click('#verTodos'); await p.check('[data-sel="a1"]'); await p.check('[data-sel="a5"]'); await p.click('#bRes'); await p.waitForSelector('#rtxt');
     let t = await p.inputValue('#rtxt'), L = t.split('\n');
     assert.equal(await p.locator('#rso').count(), 0, 'um tipo só: sem escolha por tipo'); assert.equal(L[0], '🔧 *MANUTENÇÃO · Linha 3*'); assert.equal(L[1], '📅 08/12/2026 · 2 atendimentos'); assert.equal(L[2], 'Tec: João, Maria', 'Tec logo abaixo da data');
     assert.ok(tabela(t).every(x => x.length <= 25)); assert.match(tabela(t)[0], /^EQUIPAMENTO +\| MIN$/); assert.match(tabela(t).at(-1), /^TOTAL +\| +115$/);
