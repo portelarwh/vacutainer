@@ -46,7 +46,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const eq = await (await page.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame();
     await eq.waitForSelector('#cxRot', { timeout: 30000 });
     const nOS = await eq.evaluate(() => Store.data.os.length);
-    assert.equal(await eq.evaluate(() => (Store.data.rotinas || []).length), 0, 'base ainda sem rotinas');
+    assert.equal(await eq.evaluate(() => 'rotinas' in Store.data), false, 'base sem a chave até gravar a primeira rotina');
     await eq.click('#cxRot [data-rtg="rotina:rA"]'); await eq.waitForFunction(() => Store.data.rotinas.length === 1);
     assert.equal(await eq.locator('#cxRot [data-rtg="rotina:rA"]').isDisabled(), true, 'gravada: o botão fecha');
     await eq.click('#rtTodos'); await eq.waitForFunction(() => Store.data.rotinas.length === 2);
