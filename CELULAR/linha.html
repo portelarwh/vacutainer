@@ -13,6 +13,7 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  2.5.0 (11/12/2026): o link e o token do receptor já vêm no código (BK_PADRAO): celular novo abre com o backup ligado; Desligar vale. Também podem vir da plataforma (Administração › Apps de celular › Backup diário), embutidos no Linha.html gerado e no cadastro por QR/arquivo (meta.bk); o celular liga o backup sozinho, uma vez por cadastro. Configurar à mão continua valendo.
   2.4.0 (11/12/2026): backup diário para o Drive. Na HOME do Linha, o botão Enviar backup manda tudo de todos os módulos (turnos fechados da Operação e atendimentos completos da Manutenção, últimos 3 dias) num arquivo só (backup-linha-…), para quem usou os dois módulos não entrar em cada um; na primeira abertura do dia aparece o popup "Enviar backup para a plataforma?" (Enviar agora / Depois). Com o backup do dia por fazer, o menu abre antes do módulo lembrado. Configurar: link e token do receptor Google Apps Script, só neste celular (linha.backup); sem eles fica desligado. Só conta como enviado com ok:true; não marca nada como enviado à plataforma. Operação e Manutenção avulsas têm o mesmo botão; dentro do Linha ficam quietas.
   2.3.0 (09/12/2026): Manutenção: "WhatsApp · imagens + texto" gera uma imagem PNG por atendimento e compartilha todas de uma vez, com o texto de legenda (e copiado, como reserva); "Salvar PNG" baixa as imagens. Operação: "Salvar PNG do turno". PDF e pacote seguem iguais.
   2.2.0 (09/12/2026): Manutenção: pergunta "É uma OSM?" no começo do atendimento; sendo, o número da OSM é obrigatório e vai no pacote (`osm`), no relatório, no PDF e no texto do WhatsApp. Também: "WhatsApp · PDF + texto" copia o texto antes de compartilhar o PDF (o WhatsApp descarta o texto que vai junto com arquivo) e avisa para colar; "Ver relatório" passou a "Prévia do relatório".
@@ -98,7 +99,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.4.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.5.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -180,7 +181,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||'');
   el.innerHTML=(osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
    :`<header><h1>Cadastro atualizado</h1><p class="sub">${esc(ok.join(' e '))} · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}</p></header>
-   <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.</div>`)+`
+   <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.${meta.bk&&meta.bk.url?' O backup diário para o Drive veio junto e já está ligado.':''}</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu}
  function receber(modo){const el=document.getElementById('vl'),tx=modo==='tx';let parar=()=>{};pararTx();
@@ -404,9 +405,17 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
  const BK_APP='linha',BKS={ocupado:false,depois:false},BKE='linha.bk';
- const bkCfg=()=>{const c=lerLS('linha.backup',null)||{};return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+ /* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+ const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
+ const bkCfg=()=>{const c=lerLS('linha.backup',null)||BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
  const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&&c.token&&bkUrlOk(c.url))};
+ /* 2.5.0 · a plataforma (Administração › Apps de celular › Backup diário) pode mandar o link e o token junto do app gerado e do cadastro (meta.bk); aqui eles
+    viram o linha.backup deste celular, uma vez por cadastro (metaEm = geradoEm do cadastro aplicado). Quem desliga ou troca à mão não é sobrescrito até vir um cadastro mais novo. */
+ function bkAplicarMeta(){const m=metaAtual(),b=m&&m.bk,em=String((m&&m.geradoEm)||'');
+  if(!b||!em||!b.url||!b.token||!bkUrlOk(String(b.url).trim()))return;
+  const c=lerLS('linha.backup',null)||{};if(String(c.metaEm||'')>=em)return;
+  try{localStorage.setItem('linha.backup',JSON.stringify({url:String(b.url).trim(),token:String(b.token).trim(),ap:String(c.ap||''),metaEm:em}))}catch(e){}}
  const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
  const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;a=ls.get('linha.aparelho');if(!a){a='ap'+Math.random().toString(36).slice(2,6);ls.set('linha.aparelho',a)}return a};
  const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
@@ -474,9 +483,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   g('bkOk').onclick=()=>{bkFecha();bkStatus()};
   g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
-   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
+   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20),metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
    bkFecha();menu()};
-  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();menu()};
+  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:'',metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){}bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
    msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
    try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
@@ -484,7 +493,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
  const semCadDe=m=>!!(M.meta&&M.meta.site)&&!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&&semCadDe('op'))||(!!M.man&&semCadDe('man'));
- function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
+ function menu(){pararTx();PWA.agendar();bkAplicarMeta();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></div></header>
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
@@ -502,6 +511,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const ep=document.getElementById('envp');if(ep)ep.onclick=()=>{ENVP.todos=false;ENVP.fora.clear();enviar()};const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
   const be=document.getElementById('bkEnv');if(be)be.onclick=bkIniciar;const bc=document.getElementById('bkCfg');if(bc)bc.onclick=()=>bkConfig();
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
+ bkAplicarMeta();
  const ult=ls.get(K);
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */

@@ -2436,7 +2436,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.4.0';
+const VERSAO='2.5.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2999,7 +2999,9 @@ function bkConteudo(){const h=bkHoje(),de=bkAdd(h,-2),T=LS.get('turnos',[]),mt=[
    como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
 const BKS={ocupado:false,depois:false};
 const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
-const bkCfg=()=>{const c=bkLer('linha.backup');return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+/* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
+const bkCfg=()=>{let r=null;try{r=localStorage.getItem('linha.backup')}catch(e){}const c=r?bkLer('linha.backup'):BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
 const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
 const bkAtivo=()=>{const c=bkCfg();return!!(c.url&&c.token&&bkUrlOk(c.url))};
 const bkIso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -3072,7 +3074,7 @@ function bkConfig(motivo){
   if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
   bkFecha();bkStatus();toast('Backup ligado')};
- g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
+ g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:''}))}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
  g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
   msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}

@@ -5752,6 +5752,16 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.60',d:'2026-12-11',itens:[
+  ['melhoria','Waste › Visão geral: filtros em linha do tempo (Competência e Moeda; depois Ano fiscal, Meses, Competência de/até e Semana; depois os demais). "Atual" e "Última" viraram um botão só (sem dados do mês corrente, mostra a última importada). Excel e CSV foram para o cabeçalho da página.'],
+  ['melhoria','Waste: os Paretos seguem o dashboard da controladoria: Top N pelos maiores impactos, do mais desfavorável (vermelho, esquerda) ao mais favorável (verde, direita). A altura do gráfico acompanha o tamanho dos rótulos, sem texto sobreposto.'],
+  ['melhoria','Waste › Visão geral: Filtros virou uma seção e todos os cartões recolhem ou expandem pela seta à esquerda do título (a mesma de "Situação do período"); o estado fica salvo por pessoa.'],
+  ['melhoria','Waste: tabelas da Visão geral com tamanho padrão menor, sem quebra de linha nas células (antes só cabiam com zoom de 90%).']]},
+ {v:'3.2.59',d:'2026-12-11',itens:[
+  ['correcao','Waste: só importação em BRL entra em soma. Ordem gravada em USD (ou outra moeda) numa importação antiga fica fora de todos os totais, gráficos, metas e da conferência, sem conversão pela cotação, até ser reimportada em BRL. O botão BRL/USD continua só convertendo para exibir o que já é BRL.']]},
+ {v:'3.2.58',d:'2026-12-11',itens:[
+  ['novo','Administração › Apps de celular › Backup diário para o Drive: cole o link e o token do receptor uma vez. Eles vão dentro do Linha.html gerado e do cadastro enviado por QR ou arquivo, e o celular liga o backup sozinho (Linha 2.5.0). Ficam só neste navegador; nada entra em base.'],
+  ['novo','Celular 2.5.0: o link e o token do receptor já vêm no app; celular novo abre com o backup ligado, sem digitar. Desligar no aparelho continua valendo.']]},
  {v:'3.2.57',d:'2026-12-11',itens:[
   ['novo','Celular 2.4.0: backup diário para o Drive. Na home do Linha, um botão envia tudo de todos os módulos de uma vez; na primeira abertura do dia o app pergunta "Enviar backup para a plataforma?". Vão os últimos 3 dias, no formato do Importações › 07, e só diz "enviado com sucesso" quando o Drive confirma. Fica desligado até colar o link e o token em Configurar.'],
   ['melhoria','Importações › 07: o mesmo item recebido de novo não volta a pendente se já foi gravado e só mudou a revisão do cadastro no celular.']]},
@@ -6819,10 +6829,15 @@ const MT_APP={
   return{linha:linha.nome||'Linha',maqs,modos,pessoas,todos:this.todos(U,pessoas),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()}},
  /* 1.9.105 · APP-CEL fase 2 (27/11/2026): um arquivo só com os dois módulos (Operação e Manutenção). O lançador (bloco celular/linha)
     recebe os dois apps já gerados com o cadastro, como texto; cada módulo roda como o app separado, com os próprios dados no celular. */
+ /* 3.2.58 · backup diário para o Drive: link e token do receptor ficam SÓ neste navegador (localStorage vac.celBackup; nenhuma base, nenhum arquivo do repositório).
+    Quando preenchidos, vão no meta do Linha.html gerado e do cadastro por QR/arquivo (meta.bk) e o celular liga o backup sozinho. Vazio = nada vai. */
+ bkLer(){let c=null;try{c=JSON.parse(localStorage.getItem('vac.celBackup')||'null')}catch(e){}c=c||{};return{url:String(c.url||'').trim(),token:String(c.token||'').trim()}},
+ bkUrlOk(u){return/^https:\/\/script\.google\.com\/./.test(String(u||''))},
+ bkMeta(){const c=this.bkLer();return c.url&amp;&amp;c.token&amp;&amp;this.bkUrlOk(c.url)?{bk:{url:c.url,token:c.token}}:{}},
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null}};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,...this.bkMeta()}};
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   let h=t.slice(0,i+M.length)+seg(mods)+t.slice(i+M.length+4);
@@ -6836,7 +6851,7 @@ const MT_APP={
  /* 1.9.106 · APP-CEL fase 3 (27/11/2026): cadastro da plataforma para o celular por QR (ou arquivo). O pacote leva a configuração dos dois
     módulos, igual à do app gerado; o Linha.html no celular lê as partes pela câmera e grava em mt.cfg e mm.cfg (o módulo usa a mais nova). */
  pacoteCad(D){const at=x=>x&amp;&amp;x.ativo!==false,c=this.cfg(D).c,m=this.cfgMan(D);
-  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null}}},
+  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,...this.bkMeta()}}},
  /* 1.9.107 · APP-CEL fase 3, parte 2 (28/11/2026; o responsável pediu os quatro itens): o pacote do dia vai por QR para o celular. Tudo vem
     dos exports já publicados (Produção e Iniciativas), sem cálculo novo; o que não foi publicado vai como ausente (null), nunca como zero. */
  pacoteDia(){const hoje=todayISO(),o=(MOD.data.oee||{}).ex||null,ini=(MOD.data.inic||{}).ex||null;
@@ -6891,6 +6906,12 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   <p class="sub">O app usa os mesmos códigos do cadastro. O turno volta para a plataforma por QR (webcam) ou arquivo em Produção › Lançamento › Importar do celular.</p>
   <div class="note" style="margin:10px 0"><b>App da linha (Operação + Manutenção)</b> · um arquivo só: o celular abre e a pessoa escolhe o módulo. ${ib('App da linha','Gera o Linha.html com os dois módulos configurados com o cadastro de hoje. Cada módulo funciona como o app separado e guarda os próprios dados no celular; quem já usa MeuTurno.html ou Manutencao.html no Chrome continua com o histórico. Os arquivos separados abaixo continuam disponíveis.')}
    <div class="row" style="margin-top:8px"><button class="b pri" id="linhaGerar" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'}>Gerar Linha.html</button><button class="b" id="linhaDia" title="Ordens e lotes, plano e meta, ações abertas e o resumo de ontem, para o Linha.html do celular">Enviar o dia ao celular (QR)</button><button class="b" id="linhaQR" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'} title="Atualiza o cadastro no Linha.html do celular sem reenviar o arquivo">Enviar cadastro ao celular (QR)</button><span class="small muted">Arquivos separados (como antes) logo abaixo.</span></div></div>
+  ${(()=>{const b=MT_APP.bkLer(),on=!!MT_APP.bkMeta().bk;return`<div class="note" id="bkAdm" style="margin:10px 0"><b>Backup diário para o Drive</b> · <b>${on?'ligado neste navegador':'desligado'}</b> ${ib('Backup diário','Cole o link e o token do receptor (Google Apps Script) uma vez aqui. Eles vão dentro do Linha.html que você gerar e do cadastro enviado por QR ou arquivo: o celular liga o backup sozinho, sem digitar nada. Ficam só neste navegador; não entram em base, backup nem no repositório. Quem já tem o app precisa receber um cadastro novo (Enviar cadastro ao celular) ou o Linha.html gerado de novo. Se trocar de navegador ou de computador, cole de novo. Atenção: o token passa a estar dentro dos arquivos que você distribui.')}
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px">
+    <label style="display:grid;gap:4px">Link do receptor<input id="bkAdmU" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(b.url)}"></label>
+    <label style="display:grid;gap:4px">Token<input id="bkAdmT" type="password" autocomplete="off" spellcheck="false" placeholder="${b.token?'salvo neste navegador (vazio = manter)':'cole o token'}"></label></div>
+   <div class="row" style="margin-top:8px"><button class="b pri" id="bkAdmOk">Salvar</button><button class="b" id="bkAdmLimpa" ${on||b.url||b.token?'':'disabled'}>Limpar</button><span class="par-msg" id="bkAdmOkMsg"></span></div>
+   <p class="small muted">Depois de salvar: gere o Linha.html de novo ou use Enviar cadastro ao celular (QR). Os celulares que já têm o link e o token não precisam de nada.</p></div>`})()}
   <h4 style="margin:12px 0 6px">Meu Turno (operador)</h4>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>
    ${li(c.turnos.length,'Turnos',c.turnos.map(t=>esc(t.c+' '+t.i+'–'+t.f)).join(' · '))}
@@ -6919,6 +6940,13 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
     Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null});
     parAviso('mtWaOk',nv?'Mensagem salva. Gere o MeuTurno.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o MeuTurno.html de novo e reenvie.')}}}
+ {const u=$('#bkAdmU'),t=$('#bkAdmT'),msg=x=>parAviso('bkAdmOk',x,true),
+  sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||c.token;
+   if(!url&amp;&amp;!tok)return msg('Cole o link e o token.');
+   if(!MT_APP.bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
+   try{localStorage.setItem('vac.celBackup',JSON.stringify({url,token:tok}))}catch(e){return msg('Este navegador não deixou gravar (memória cheia ou bloqueada).')}
+   cadApps(el);parAviso('bkAdmOk','Salvo neste navegador. Gere o Linha.html de novo ou envie o cadastro ao celular.')};
+  const lp=$('#bkAdmLimpa');if(lp)lp.onclick=()=>{if(!confirm('Apagar o link e o token do backup deste navegador? Os celulares que já os receberam continuam com eles.'))return;try{localStorage.removeItem('vac.celBackup')}catch(e){}cadApps(el);parAviso('bkAdmOk','Apagado deste navegador. Novos arquivos e cadastros saem sem backup.')}}
  const ldi=$('#linhaDia');if(ldi)ldi.onclick=()=>{try{MT_APP.enviarQR(D,MT_APP.pacoteDia(),'Enviar o dia ao celular').catch(e=>toast(e.message||String(e),6000,true))}catch(e){toast(e.message||String(e),6000,true)}};
  const lq=$('#linhaQR');if(lq)lq.onclick=()=>MT_APP.enviarQR(D).catch(e=>toast(e.message||String(e),6000,true));
  const gl=$('#linhaGerar');if(gl)gl.onclick=()=>{try{const h=MT_APP.gerarLinha(D),b=new Blob([h],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Linha.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Linha.html gerado com o cadastro rev '+(D.rev??'—')+'. Envie aos celulares.')}catch(e){toast(e.message||String(e),6000,true)}};
@@ -25062,6 +25090,22 @@ h2{font-size:21px;font-weight:700;text-transform:uppercase}
 .testband{background:var(--rule-bg);color:var(--rule);border-bottom:1px solid color-mix(in srgb,var(--rule) 40%,var(--line));text-align:center;font-family:var(--f-display);font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:var(--sp-4,4px);display:none}
 body.teste .testband{display:block}
 .testband .b{letter-spacing:normal;text-transform:none;margin-left:var(--sp-4,4px);vertical-align:middle}
+/* 3.2.60 · todo cartão da Visão Geral recolhe/expande pela seta à esquerda do título (a mesma das seções); o estado fica por pessoa (vac.waste.cards) */
+.cd-h{display:flex;align-items:center;gap:var(--sp-8,8px)}.cd-tg.vk-sec-tg{min-width:28px;min-height:28px;width:28px;height:28px;padding:0;flex:none;font-size:14px}
+.cd-fechado>:not(.cd-h){display:none!important}.cd-fechado{padding-bottom:var(--sp-8,8px)}
+/* 3.2.60 · tabelas da Visão Geral: tamanho padrão menor (o que antes só cabia com zoom de 90%), sem quebra de linha nas células */
+#t-painel .tw table{font-size:11.7px}#t-painel .tw th,#t-painel .tw td{padding:3px 5px;white-space:nowrap}#t-painel .tw th{font-size:11px;letter-spacing:.02em}
+.filters.fl2{display:grid;gap:var(--sp-12,12px);padding:var(--sp-12,12px) var(--sp-16,16px)}
+.fl-r{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-end}
+.fl-comp{align-items:center;justify-content:space-between;padding-bottom:var(--sp-12,12px);border-bottom:1px solid var(--line)}
+.fl-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;margin-right:var(--sp-8,8px)}
+.fl-q{display:inline-flex;flex-wrap:wrap;gap:var(--sp-4,4px);margin-right:auto}
+.fl-moeda{display:inline-flex;align-items:center;gap:var(--sp-4,4px)}
+.fl-fim{display:inline-flex;gap:var(--sp-8,8px);margin-left:auto;align-items:flex-end}
+.fl-outros label.fbusca{flex:1 1 260px}.fl-outros label.fbusca input{width:100%;min-width:200px}
+.vk-hd-acoes{margin-left:auto;display:flex;gap:var(--sp-8,8px)}
+.filters.fl2 .fl-r select,.filters.fl2 .fl-r input,.filters.fl2 .fl-r summary,.filters.fl2 .fl-r .b{height:36px;min-height:36px;box-sizing:border-box;font-size:15px;padding-block:0;line-height:1.2}.filters.fl2 #fProd,.filters.fl2 #fComp,.filters.fl2 #fBusca{height:36px;min-height:36px;font-size:15px;padding-block:0}.filters.fl2 .fl-r select{min-width:96px;padding-inline:8px}.filters.fl2 .fl-r input{padding-inline:8px}.filters.fl2 .fl-r summary{display:flex;align-items:center}.filters.fl2 .fl-r .b.sm{height:32px;min-height:32px}.fl-outros label[for],.fl-r>label,.fl-r>.mlab{justify-content:flex-end}
+@media (max-width:700px){.fl-comp{align-items:flex-start}.fl-q{margin-right:0}}
 .compq{display:flex;flex-wrap:wrap;gap:var(--sp-4,4px);align-items:center;margin:var(--sp-8,8px) 0 var(--sp-4,4px)}
 .selo{margin:2px 0 var(--sp-8,8px)}.selo a{color:inherit;text-decoration:underline}
 label.fbusca input{min-width:220px}
@@ -25352,29 +25396,14 @@ button.b,label.b,a.b{border-radius:8px}
 
 <!-- ================= PAINEL ================= -->
 <section class="tab on" id="t-painel">
-  <div class="vk-hd"><div><h2>Visão geral do Waste</h2><p>Perdas por ordem (KKBC) frente à meta, por competência</p></div></div>
-  <div class="filters">
-    <label title="Competência = mês de referência da KKBC_ORD">Competência de <select id="fDe"></select></label>
-    <label>até <select id="fAte"></select></label>
-    <div class="mlab vk-opt" title="Marque meses salteados (ex.: Out e Dez). Vale além de Competência de/até.">Meses <details class="msel" id="fMeses"><summary>todos</summary><div class="mselp"></div></details></div>
-    <label class="vk-opt">Ano fiscal <select id="fFy"><option value="">—</option></select></label>
-    <label>Família / catálogo <input id="fProd" list="dlProd" placeholder="todos" size="14"></label>
-    <label class="vk-opt" title="Tubo = produto acabado; Preparação = solução/gel de aditivo (catálogo da Administração › Tipo de item; sem cadastro, pela unidade da ordem no MB51: L/G/KG)">Tipo de item <select id="fTipoItem"><option value="">todos</option><option value="tubo">Tubo</option><option value="preparacao">Preparação (aditivo)</option><option value="sem">Sem cadastro</option></select></label>
-    <div class="mlab vk-opt" title="Tipo de ordem do COOIS (ZP02 = normal, ZPRW = retrabalho), lido das Ordens da Produção (ordens-base.json)">Tipo de ordem <details class="msel" id="fTipoOrd"><summary>todos</summary><div class="mselp"></div></details></div>
-    <div class="mlab vk-opt" title="Linha do catálogo da ordem, pelo cadastro da Administração (Catálogos › Linha). Com uma linha escolhida, a meta é o target MUV dessa linha.">Linha <details class="msel" id="fLinha"><summary>todas</summary><div class="mselp"></div></details></div>
-    <div class="mlab vk-opt" title="Semana em que a ordem começou a produzir, pela Produção (1ª caixa ou 1º apontamento da ordem). A KKBC é mensal: a semana só filtra as ordens.">Semana <details class="msel" id="fSem"><summary>todas</summary><div class="mselp"></div></details></div>
-    <label class="vk-opt">Componente <input id="fComp" list="dlComp" placeholder="todos" size="14"></label>
-    <label class="vk-opt">Nível <select id="fNivel"><option value="">todos</option><option value="1">atenção ou mais</option><option value="2">alta ou mais</option><option value="3">crítica</option></select></label>
-    <label class="vk-opt">Status <select id="fSt"><option value="">todos</option><option value="aberta">abertas</option><option value="encerrada">encerradas</option><option value="sem">sem status</option></select></label>
-    <label class="fbusca">Busca livre <input id="fBusca" type="search" placeholder="ordem, lote, material, status, causa…" size="26" title="Procura em todos os campos da ordem: ordem, lote, catálogo, descrição, componentes, status, competência, nível, causa, comentários e ações. Várias palavras = todas precisam aparecer."></label>
-    <button type="button" class="b vk-mais" aria-expanded="false">Mais filtros ▾</button>
-    <button class="b" id="fLimpar">Limpar</button>
-    <span style="margin-left:auto"></span>
-    <button class="b" id="btnExpXlsx">⇩ Excel</button>
-    <button class="b" id="btnExpCsv">⇩ CSV</button>
+  <div class="vk-hd"><div><h2>Visão geral do Waste</h2><p>Perdas por ordem (KKBC) frente à meta, por competência</p></div><div class="vk-hd-acoes"><button class="b" id="btnExpXlsx">⇩ Excel</button><button class="b" id="btnExpCsv">⇩ CSV</button></div></div>
+  <div id="vkFiltros"><div class="vk-sec"><h3>Filtros</h3><span>Período e recorte da análise</span></div>
+  <div class="filters fl2">
+    <div class="fl-r fl-comp"><span class="fl-t">Competência</span><span class="fl-q" role="group" aria-label="Atalhos de competência"><button class="b sm" data-cq="atual" title="Mês corrente; se ainda não há dados dele, a última competência importada">Atual</button><button class="b sm" data-cq="ant">Anterior</button><button class="b sm" data-cq="tri">Últimas 3</button><button class="b sm" data-cq="fy">Ano fiscal atual</button><button class="b sm" data-cq="tudo">Todas</button></span><span class="fl-moeda"><span class="fl-t">Moeda</span><span class="moedaSeg" id="moedaSeg" title="Mostrar os valores em reais ou em dólar. A conversão usa a cotação do dólar do cadastro geral (Administração › Administração › Câmbio) vigente no último dia de cada competência."><button class="b sm" data-moeda="BRL">BRL</button><button class="b sm" data-moeda="USD">USD</button></span></span></div>
+    <div class="fl-r fl-tempo"><label class="vk-opt">Ano fiscal <select id="fFy"><option value="">—</option></select></label><div class="mlab vk-opt" title="Marque meses salteados (ex.: Out e Dez). Vale além de Competência de/até.">Meses <details class="msel" id="fMeses"><summary>todos</summary><div class="mselp"></div></details></div><label title="Competência = mês de referência da KKBC_ORD">Competência de <select id="fDe"></select></label><label>até <select id="fAte"></select></label><div class="mlab vk-opt" title="Semana em que a ordem começou a produzir, pela Produção (1ª caixa ou 1º apontamento da ordem). A KKBC é mensal: a semana só filtra as ordens.">Semana <details class="msel" id="fSem"><summary>todas</summary><div class="mselp"></div></details></div></div>
+    <div class="fl-r fl-outros"><div class="mlab vk-opt" title="Linha do catálogo da ordem, pelo cadastro da Administração (Catálogos › Linha). Com uma linha escolhida, a meta é o target MUV dessa linha.">Linha <details class="msel" id="fLinha"><summary>todas</summary><div class="mselp"></div></details></div><label>Família / catálogo <input id="fProd" list="dlProd" placeholder="todos" size="14"></label><label class="vk-opt" title="Tubo = produto acabado; Preparação = solução/gel de aditivo (catálogo da Administração › Tipo de item; sem cadastro, pela unidade da ordem no MB51: L/G/KG)">Tipo de item <select id="fTipoItem"><option value="">todos</option><option value="tubo">Tubo</option><option value="preparacao">Preparação (aditivo)</option><option value="sem">Sem cadastro</option></select></label><div class="mlab vk-opt" title="Tipo de ordem do COOIS (ZP02 = normal, ZPRW = retrabalho), lido das Ordens da Produção (ordens-base.json)">Tipo de ordem <details class="msel" id="fTipoOrd"><summary>todos</summary><div class="mselp"></div></details></div><label class="vk-opt">Componente <input id="fComp" list="dlComp" placeholder="todos" size="14"></label><label class="vk-opt">Nível <select id="fNivel"><option value="">todos</option><option value="1">atenção ou mais</option><option value="2">alta ou mais</option><option value="3">crítica</option></select></label><label class="vk-opt">Status <select id="fSt"><option value="">todos</option><option value="aberta">abertas</option><option value="encerrada">encerradas</option><option value="sem">sem status</option></select></label><label class="fbusca">Busca livre <input id="fBusca" type="search" placeholder="ordem, lote, material, status, causa…" size="26" title="Procura em todos os campos da ordem: ordem, lote, catálogo, descrição, componentes, status, competência, nível, causa, comentários e ações. Várias palavras = todas precisam aparecer."></label><span class="fl-fim"><button type="button" class="b vk-mais" aria-expanded="false">Mais filtros ▾</button><button class="b" id="fLimpar">Limpar</button></span></div>
   </div>
-  <datalist id="dlProd"></datalist><datalist id="dlComp"></datalist>
-  <div class="compq"><span class="moedaSeg" id="moedaSeg" title="Mostrar os valores em reais ou em dólar. A conversão usa a cotação do dólar do cadastro geral (Administração › Administração › Câmbio) vigente no último dia de cada competência."><span class="muted small">Moeda:</span> <button class="b sm" data-moeda="BRL">BRL</button><button class="b sm" data-moeda="USD">USD</button></span> <span class="muted small">Competência:</span> <button class="b sm" data-cq="atual" title="Mês corrente">Atual</button><button class="b sm" data-cq="ult" title="Última competência importada">Última</button><button class="b sm" data-cq="ant">Anterior</button><button class="b sm" data-cq="tri">Últimas 3</button><button class="b sm" data-cq="fy">Ano fiscal atual</button><button class="b sm" data-cq="tudo">Todas</button></div>
+  <datalist id="dlProd"></datalist><datalist id="dlComp"></datalist></div>
   <div class="chips" id="chips"></div>
   <div class="selo small muted" id="selo"></div>
   <div id="emptyMsg"></div>
@@ -25397,7 +25426,7 @@ button.b,label.b,a.b{border-radius:8px}
     <div class="card" id="porComp" style="display:none"></div>
   </div></section>
   <section class="vk-grp vk-dados" data-vk-grupo="B"><button type="button" class="vk-gh" aria-expanded="true" aria-controls="vkg-perdas-B"><span class="seta" aria-hidden="true">▾</span><span><span class="t">B · Onde está a perda</span><br><span class="q">Escolha a dimensão e a medida; os números são os mesmos dos Paretos</span></span></button><div class="vk-gb" id="vkg-perdas-B">
-    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: Real vs Teórico (padrão, ordenado por |valor|), MUV, Efeito preço, Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
+    <div class="card"><h3>Onde está a perda <i class="i" title="Um gráfico por vez. Dimensão: Componente, Catálogo (SKU), Linha ou Causa. Medida: Real vs Teórico (padrão), MUV, Efeito preço, Desv. estrutura ou Desv. empregado. Barras vermelhas = desfavorável (perda); verdes = favorável (ganho). Clique numa barra para filtrar. Causa só existe em MUV.">i</i></h3>
       <div id="ondeCtl" class="pz-ctl"></div>
       <div id="pvCtl" class="pz-ctl"></div>
       <p class="small muted pv-leg" id="pvLeg"></p>
@@ -25617,6 +25646,10 @@ const moedaVer=()=>{if(MOEDA_FORCAR)return MOEDA_FORCAR;let m='BRL';try{m=localS
    Bases atuais com linhas históricas sem moeda continuam sendo lidas em BRL, com aviso quando havia outra moeda padrão. */
 const moedaNorm=x=>{const m=String(x==null?'':x).trim().toUpperCase();if(!m)return'';if(m==='R$'||m==='REAL'||m==='BRL')return'BRL';if(m==='US$'||m==='USD')return'USD';return/^[A-Z]{3}$/.test(m)?m:'?'+m.slice(0,12)};
 const moedaRow=r=>moedaNorm(r.moeda)||'BRL';
+/* 3.2.59 · SOMA SÓ EM BRL (pedido do responsável, 11/12/2026): linha gravada em USD (ou outra moeda) numa importação antiga NUNCA entra em soma, média, Pareto, meta nem conferência,
+   nem convertida pela cotação: fica só nos avisos (Qualidade dos dados e reimportação) até a ordem ser reimportada em BRL. Linha sem moeda vale BRL, exceto em base que
+   guardava outra moeda padrão (moedaPadrao). O botão BRL/USD da tela só converte, para exibir, valores que já são BRL. */
+const rowBRL=r=>{const m=moedaNorm(r.moeda);if(m)return m==='BRL';const mp=B.config&amp;&amp;B.config.moedaPadrao;return!(mp&amp;&amp;mp!=='BRL')};
 const MOEDA_MSG='Moeda incorreta para importação de Waste. Exporte a KKBC_ORD em BRL e tente novamente.';
 /* decisão do responsável (07/12/2026): a KKBC_ORD sempre traz a coluna Moeda; arquivo sem ela (ou com a moeda em branco) é inválido, sem confirmação manual. */
 const MOEDA_SEM_MSG='Importação inválida: o arquivo não tem a coluna Moeda (ou há linhas com a moeda em branco). Exporte a KKBC_ORD com a coluna Moeda, em BRL, e tente novamente.';
@@ -26356,7 +26389,9 @@ const avisoCambio=rs=>{const L=[...new Set(rs.filter(r=>r._semCambio).map(r=>r.p
 const blocoCambio=rs=>{const texto=avisoCambio(rs);return texto?[{tipo:'texto',titulo:'Atenção: moeda sem cotação',texto}]:[]};
 const moedaIndisponivel=r=>{const x={...r,_semCambio:true};for(const c of CAMPOS_CAMBIO)x[c]=null;return x};
 let _cv={k:null,v:null};
-function vigRowsAll(){const base=vigRowsAll0(),para=moedaVer();if(!base.some(r=>moedaRow(r)!==para))return base;
+/* ordem+competência com qualquer linha vigente fora de BRL sai INTEIRA da soma (somar só as linhas BRL de uma ordem mista daria um total errado) */
+function vigRowsBRL0(){const v=vigRowsAll0(),fora=new Set();for(const r of v)if(!rowBRL(r))fora.add(r.ordem+'|'+r.per);return fora.size?v.filter(r=>!fora.has(r.ordem+'|'+r.per)):v}
+function vigRowsAll(){const base=vigRowsBRL0(),para=moedaVer();if(!base.some(r=>moedaRow(r)!==para))return base;
  let cad='';try{const c=typeof vacCad==='function'?vacCad():null;cad=JSON.stringify(c&amp;&amp;c.cambio||null)}catch(e){}
  const k=[para,B.rows.length,B.imports.length,B.imports.filter(i=>i.status==='cancelado').length,B.rev,cad].join('|');if(_cv.k===k)return _cv.v;
  const cache=new Map();
@@ -26549,7 +26584,7 @@ function ordemTexto(o){const r0=o.rows||[];const parts=[o.ordem,o.lote,o.prod,o.
 function buscaOk(o,q){const t=ordemTexto(o);return normB(q).split(/\s+/).filter(Boolean).every(w=>t.includes(w))}
 /* atalhos de competência (mês de referência da KKBC_ORD) */
 function setComp(k){const ps=allPers();const last=ps[ps.length-1]||'';F.fy='';
- if(k==='atual'){F.de=F.ate=curM();if(!ps.includes(curM()))toast('Ainda não há dados da competência atual ('+fmtM(curM())+'). Use "Última" para a última importada.',5000)}else if(k==='ult'){F.de=F.ate=last}else if(k==='ant'){const i=ps.length-2;F.de=F.ate=i>=0?ps[i]:last}
+ if(k==='atual'){const c=curM();F.de=F.ate=ps.includes(c)?c:last;if(last&amp;&amp;!ps.includes(c))toast('Ainda não há dados de '+fmtM(c)+'. Mostrando a última competência importada ('+fmtM(last)+').',5000)}else if(k==='ult'){F.de=F.ate=last}else if(k==='ant'){const i=ps.length-2;F.de=F.ate=i>=0?ps[i]:last}
  else if(k==='tri'){F.de=ps[Math.max(0,ps.length-3)]||'';F.ate=last}else if(k==='fy'){F.de=F.ate='';F.fy=last?fyOf(last):''}else{F.de=F.ate=''}
  renderPainel()}
 /* selo de origem: fonte, última importação, competência, filtros e registros */
@@ -26817,20 +26852,21 @@ function pvItens(ords,rows,dim,met,modo){const m=new Map(),vr=r=>met==='rvt'?rvt
  return[...m.values()].filter(x=>!x.semCambio).map(x=>(x.v=Math.round(x.v*100)/100,x)).filter(x=>x.v!==0&amp;&amp;(modo==='all'||(modo==='unf'?x.v>0:x.v<0))).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
 function pvSvg(arr,n,o){if(!arr.length)return'<p class="muted small">Sem desvios para os filtros escolhidos.</p>';
  const absT=sum(arr,x=>Math.abs(x.v)),net=sum(arr,x=>x.v),unf=sum(arr.filter(x=>x.v>0),x=>x.v),fav=sum(arr.filter(x=>x.v<0),x=>x.v);
- vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n);   /* 1.13.0 · documento: Pareto ordenado por |valor| (a linha acumulada fica coerente) */
- const W=o.wide?1240:620,H=360,L=78,Rm=40,T=20,B=120,w=(W-L-Rm)/A.length,mxP=Math.max(0,...A.map(x=>x.v)),mxN=Math.min(0,...A.map(x=>x.v)),span=(mxP-mxN)||1,ph=H-T-B,Y=v=>T+ph*(mxP-v)/span,y0=Y(0);let c=0,pts=[],g='';
+ vacPareto.calc(arr,{abs:true,ordenar:false}).itens.forEach((y,i)=>{arr[i].top=y.ate80});   /* 1.12.7 · D8: quem soma 80 % pela conta comum do kit */const A=arr.slice(0,n).sort((a,b)=>b.v-a.v);   /* 3.2.60 · como o dashboard da controladoria (Dashboard Scrap FY27): Top N pelos maiores |impactos|, mostrados do mais DESFAVORÁVEL (vermelho, esquerda) ao mais FAVORÁVEL (verde, direita); a linha é o % acumulado do |impacto| nessa ordem */
+ const lbl=x=>{const raw=o.useSub&amp;&amp;x.sub?x.sub:String(x.l);return raw.length>24?raw.slice(0,23)+'…':raw};   /* 3.2.60 · a área dos rótulos cresce com o maior rótulo (a altura do gráfico acompanha), para o texto não encostar nas barras nem nos valores */
+ const W=o.wide?1240:620,L=78,Rm=40,T=24,ph=230,B=Math.round(Math.min(200,46+Math.max(...A.map(x=>lbl(x).length))*5.6)),H=T+ph+B,w=(W-L-Rm)/A.length,mxP=Math.max(0,...A.map(x=>x.v)),mxN=Math.min(0,...A.map(x=>x.v)),span=(mxP-mxN)||1,Y=v=>T+ph*(mxP-v)/span,y0=Y(0);let c=0,pts=[],g='';
  const k=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':v.toLocaleString('pt-BR',{maximumFractionDigits:0});
  for(let i=0;i<=5;i++){const v=mxN+span*i/5,yy=Y(v);g+=`<line x1="${L}" x2="${W-Rm}" y1="${yy}" y2="${yy}" stroke="var(--grid,#E4EBF2)"/><text x="${L-5}" y="${yy+3}" text-anchor="end">${k(v)}</text>`}
  for(let q=0;q<=4;q++){g+=`<text x="${W-Rm+5}" y="${T+ph*(1-q/4)+3}">${q*25}%</text>`}
  g+=`<line x1="${L}" x2="${W-Rm}" y1="${y0}" y2="${y0}" stroke="var(--muted,#64788F)"/>`;
  A.forEach((x,i)=>{c+=Math.abs(x.v);const cp=c/absT,X=L+i*w;pts.push([X+w/2,T+ph*(1-cp)]);const top=Math.min(Y(x.v),y0),h=Math.max(Math.abs(Y(x.v)-y0),1),sel=o.sel&amp;&amp;selAr(o.sel).includes(String(x.k)),nm=x.sub?`${x.l} – ${x.sub}`:x.l;
   g+=`<rect class="pv-bar" data-pvk="${esc(x.k)}" x="${X+w/2-Math.min(w*.76,110)/2}" y="${top}" width="${Math.min(w*.76,110)}" height="${h}" rx="2" fill="${x.v>0?'var(--crit-fill,#C94645)':'var(--ok-fill,#14804A)'}" opacity="${x.top?1:.45}" ${sel?'stroke="#D78B11" stroke-width="3"':''} tabindex="0" role="button" aria-label="${esc(nm+': '+fmtR(x.v)+(x.v>0?' desfavorável':' favorável'))}"><title>${esc(nm)}\n${esc(fmtR(x.v))} (${x.v>0?'Desfavorável':'Favorável'})\n% do impacto: ${(Math.abs(x.v)/absT*100).toFixed(1)}%\n% acumulado: ${(cp*100).toFixed(1)}%</title></rect>`;
-  if(A.length<=15)g+=`<text x="${X+w/2}" y="${x.v>0?top-4:top+h+11}" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:${x.v>0?'var(--crit,#BF3B3A)':'var(--ok,#14804A)'}">${k(x.v)}</text>`;
-  const raw=o.useSub&amp;&amp;x.sub?x.sub:String(x.l),lb=raw.length>24?raw.slice(0,23)+'…':raw;g+=`<text transform="translate(${X+w/2+3},${H-B+12}) rotate(-55)" text-anchor="end">${esc(lb)}</text>`});
+  if(A.length<=15){const dentro=x.v<0&amp;&amp;h>=16;g+=`<text x="${X+w/2}" y="${x.v>0?top-4:dentro?top+h-5:top+h+11}" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:${dentro?'#fff':x.v>0?'var(--crit,#BF3B3A)':'var(--ok,#14804A)'}">${k(x.v)}</text>`}
+  g+=`<text transform="translate(${X+w/2+3},${T+ph+22}) rotate(-55)" text-anchor="end">${esc(lbl(x))}</text>`});
  g+=`<polyline fill="none" stroke="var(--info-fill,#1972AE)" stroke-width="1.8" points="${pts.map(q=>q[0]+','+q[1]).join(' ')}"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="var(--info-fill,#1972AE)"/>`).join('');
  const y80=T+ph*.2;g+=`<line x1="${L}" x2="${W-Rm}" y1="${y80}" y2="${y80}" stroke="var(--info-fill,#1972AE)" stroke-dasharray="5 4" opacity=".55"/><text x="${L+4}" y="${y80-4}" style="fill:var(--info,#1466A0)">80%</text>`;
  const cl=v=>v>0?'pos':v<0?'neg':'',big=arr.filter(x=>x.v>0)[0];
- return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras ordenadas pelo valor absoluto do desvio e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto vertical: barras do mais desfavorável (vermelho, à esquerda) ao mais favorável (verde, à direita) e linha de percentual acumulado">${g}</svg><p class="pv-sum">Saldo líquido: <b class="${cl(net)}">${fmtR(net)} (${net>0?'Desfavorável':'Favorável'})</b> · Desfavorável: <span class="pos">${fmtR(unf)}</span> · Favorável: <span class="neg">${fmtR(fav)}</span> · ${arr.length} item(ns)${arr.length>A.length?' (top '+A.length+')':''}</p>${big?`<p class="pv-sum muted">Maior impacto desfavorável: ${esc(big.sub?big.l+' – '+big.sub:big.l)}, ${fmtR(big.v)}.</p>`:''}`}
 /* QW4 (decisão do responsável, 02/12/2026): um cartão "Onde está a perda" mostra um Pareto por vez (dimensão × medida); os nove gráficos continuam sendo desenhados (ids pv-<dim>-<med>) e o da Causa também, só um fica visível */
 const ONDE_DIM={comp:'Componente',sku:'Catálogo (SKU)',linha:'Linha',causa:'Causa'},ONDE_MED={rvt:'Real vs Teórico',muv:'MUV',preco:'Efeito preço',estr:'Desv. estrutura',emp:'Desv. empregado'};
 function ondeSt(){let s={};try{s=JSON.parse(localStorage.getItem('vac.waste.onde')||'{}')}catch(e){}return{dim:ONDE_DIM[s.dim]?s.dim:'comp',med:ONDE_MED[s.med]?s.med:'rvt'}}
@@ -26844,8 +26880,8 @@ function ondeAplicar(){const ctl=$('#ondeCtl');if(!ctl)return;const st=ondeSt(),
 function renderParetoV(ords,rows){const ctl=$('#pvCtl'),box=$('#pvBox');if(!ctl||!box)return;const st=pvSt();
  const grp=(kk,obj)=>`<span class="pz-g" role="group" aria-label="${kk}">${Object.entries(obj).map(([v,t])=>`<button type="button" class="b sm${String(st[kk])===String(v)?' p':''}" data-pv="${kk}" data-pvv="${v}" aria-pressed="${String(st[kk])===String(v)}">${t}</button>`).join('')}</span>`;
  ctl.innerHTML=grp('modo',PV_MODO)+grp('top',Object.fromEntries(PV_TOP.map(n=>[n,'Top '+n])));
- $('#pvLeg').innerHTML=`Ordenado por |valor| (maior impacto primeiro) · Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
- const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['rvt','Desvio Real vs Teórico (ordenado por |valor|)',1],['muv','MUV (Desv. estrutura + Desv. empregado)',0],['preco','Efeito preço (Real vs Teórico − MUV)',0],['estr','Desv. estrutura',0],['emp','Desv. empregado (Efeito quantidade)',0]];
+ $('#pvLeg').innerHTML=`Top N = maiores impactos; barras do mais desfavorável (esquerda) ao mais favorável (direita) · Leitura:<i style="background:var(--crit-fill,#C94645)"></i>Desfavorável (valor positivo, perda)<i style="background:var(--ok-fill,#14804A)"></i>Favorável (valor negativo, ganho) · barras mais claras = fora dos itens que somam 80% do impacto · linha azul = % acumulado do impacto absoluto · contorno âmbar = filtro aplicado · Valores em ${msim()}`;
+ const DIM=[['linha','Linha','linha',F.linha],['sku','SKU (catálogo)','prod',F.prod],['comp','Componente','comp',F.comp]],MET=[['rvt','Desvio Real vs Teórico',1],['muv','MUV (Desv. estrutura + Desv. empregado)',0],['preco','Efeito preço (Real vs Teórico − MUV)',0],['estr','Desv. estrutura',0],['emp','Desv. empregado (Efeito quantidade)',0]];
  box.innerHTML=DIM.map(([d,dn,fk,sel])=>MET.map(([m,mn,wide])=>`<div class="card${wide?' pv-w':''}" id="pv-${d}-${m}" data-pvf="${fk}"><h3>Pareto por ${dn} · ${mn}</h3>${pvSvg(pvItens(ords,rows,d,m,st.modo),+st.top||15,{wide:!!wide,sel,useSub:d==='comp'})}</div>`).join('')).join('');
  ctl.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{st[b.dataset.pv]=b.dataset.pv==='top'?+b.dataset.pvv:b.dataset.pvv;try{localStorage.setItem('vac.waste.paretov',JSON.stringify(st))}catch(e){}renderParetoV(ords,rows)});
  box.querySelectorAll('.pv-bar').forEach(b=>{const f=()=>{const fk=b.closest('[data-pvf]').dataset.pvf,v=b.dataset.pvk;if(fk==='linha'){F.linha=selTog(F.linha,v);_metaMes.clear()}else F[fk]=String(F[fk]||'')===String(v)?'':v;renderPainel()};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});ondeAplicar()}
@@ -27544,8 +27580,8 @@ function qualityIssues(){
  {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
  /* 3.2.29 · WASTE-FIX: "Desvio do SAP diferente do calculado" saiu: é a V2 (Real vs Teórico × desvio do SAP) com tolerância maior e contava a mesma divergência duas vezes */
  const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
- {const nbm=rows.filter(r=>moedaRow(r)!=='BRL');if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): a conversão depende da cotação do cadastro. O BRL do SAP exige reimportação. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
-  const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;rows.some(r=>!r.moeda))add(2,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL. Se elas estavam em outra moeda, reimporte em BRL.`,[...new Set(rows.filter(r=>!r.moeda).map(r=>r.ordem))])}
+ {const nbm=vigRowsAll0().filter(r=>!rowBRL(r)&amp;&amp;!exclMap().has(r.ordem));if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): ficam FORA de todas as somas, sem conversão pela cotação. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
+  const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;vigRowsAll0().some(r=>!r.moeda))add(2,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL, a menos que a base guardasse outra moeda padrão: nesse caso ficam fora das somas até reimportar em BRL.`,[...new Set(vigRowsAll0().filter(r=>!r.moeda).map(r=>r.ordem))])}
  const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(2,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
  const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(1,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
  const np=ords.filter(o=>!o.prod);if(np.length)add(1,'Ordens sem material produzido',`${np.length} ordens sem catálogo: ficam fora do Pareto por catálogo.`,np.map(o=>o.ordem));
@@ -27564,7 +27600,7 @@ function qualityIssues(){
 /* 1.13.0 · VAL-DOC: quatro validações obrigatórias do documento "Validação Dashboard Waste", em TODAS as linhas importadas vigentes (valores originais, sem conversão de moeda), tolerância ± 0,01.
    V1 MUV = Estrutura + Empregado · V2 Real vs Teórico = Real − Teórico (confere com o desvio do SAP) · V3 Efeito preço = Real vs Teórico − MUV · V4 Desvio quantidade = Qtd real − Qtd teórica (confere com a coluna do SAP).
    "sem dado" = a coluna necessária não veio na importação: não é divergência, mas a validação não pôde ser feita. */
-function validacaoDoc(){const ex=exclMap(),rows=vigRowsAll0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)),inv=CFG().sapInv?-1:1;
+function validacaoDoc(){const ex=exclMap(),rows=vigRowsBRL0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)),inv=CFG().sapInv?-1:1;
  const V=[1,2,3,4].map(id=>({id,div:[],sem:0,ok:0})),nm=['MUV = Desv. estrutura + Desv. empregado','Real vs Teórico = Custo real − Custo teórico','Efeito preço = Real vs Teórico − MUV','Desvio quantidade = Qtd real − Qtd teórica'];V.forEach((v,i)=>v.nome=nm[i]);
  const dv=(v,r,esp,got,nota)=>v.div.push({ordem:r.ordem,comp:compKey(r),esp,got,dif:got-esp,nota:nota||''});
  for(const r of rows){
@@ -27594,12 +27630,12 @@ function confLerPlanilha(aoa){const hd=(aoa[0]||[]).map(h=>String(h==null?'':h).
  if(!out.length)throw new Error('Nenhum registro na aba Waste Report');return out}
 function confSoma(rows,f){const a={n:0,cT:0,cR:0,estr:0,emp:0,rvt:0};for(const r of rows){a.n++;a.cT+=f.cT(r)||0;a.cR+=f.cR(r)||0;a.estr+=f.estr(r)||0;a.emp+=f.emp(r)||0;a.rvt+=f.rvt(r)||0}a.muv=a.estr+a.emp;return a}
 function confComparar(reg){const pers=new Set(reg.map(r=>r.per).filter(Boolean)),ex=exclMap(),sg=CFG().sapInv?-1:1,own=r=>String(r.ordem);
- const W=vigRowsAll0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)&amp;&amp;(!pers.size||pers.has(r.per)));
+ const W=vigRowsBRL0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)&amp;&amp;(!pers.size||pers.has(r.per)));
  const fW={cT:r=>r.cT,cR:r=>r.cR,estr:r=>(r.dEstr||0)*sg,emp:r=>(r.dEmp||0)*sg,rvt:r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*sg:0)},fC={cT:r=>r.cT,cR:r=>r.cR,estr:r=>r.estr,emp:r=>r.emp,rvt:r=>r.rvt!=null?r.rvt:(r.cR||0)-(r.cT||0)};
  const gO=(rows,key)=>{const m=new Map();for(const r of rows){const k=key(r);(m.get(k)||m.set(k,[]).get(k)).push(r)}return m};
  const oC=gO(reg,r=>r.ordem),oW=gO(W,own),ords=[...new Set([...oC.keys(),...oW.keys()])];
  const tol=n=>0.05+0.005*n,dif=(a,b)=>['cT','cR','estr','emp','muv','rvt'].some(k=>Math.abs(a[k]-b[k])>tol(Math.max(a.n,b.n)));
- const res={pers:[...pers].sort(),totC:confSoma(reg,fC),totW:confSoma(W,fW),soC:[],soW:[],dif:[],iguais:0,naoBRL:W.filter(r=>(r.moeda||'BRL')!=='BRL').length,aprox:W.filter(r=>r.dEmp==null).length};
+ const res={pers:[...pers].sort(),totC:confSoma(reg,fC),totW:confSoma(W,fW),soC:[],soW:[],dif:[],iguais:0,naoBRL:vigRowsAll0().filter(r=>!rowBRL(r)&amp;&amp;!ex.has(r.ordem)&amp;&amp;!isDelivery(r)&amp;&amp;(!pers.size||pers.has(r.per))).length,aprox:W.filter(r=>r.dEmp==null).length};
  for(const o of ords){const rc=oC.get(o),rw=oW.get(o);if(rc&amp;&amp;!rw){res.soC.push({ordem:o,sku:rc[0].sku,tipo:rc[0].tipo,s:confSoma(rc,fC)});continue}if(rw&amp;&amp;!rc){res.soW.push({ordem:o,sku:rw[0].prod||'',tipo:tipoOrdDe(o)||'',s:confSoma(rw,fW)});continue}
   const a=confSoma(rc,fC),b=confSoma(rw,fW);if(!dif(a,b)){res.iguais++;continue}
   const cm=gO(rc,r=>r.comp),wm=gO(rw,compKey),comps=[];for(const k of new Set([...cm.keys(),...wm.keys()])){const x=cm.get(k),y=wm.get(k);if(x&amp;&amp;!y)comps.push({comp:k,lado:'só controladoria',c:confSoma(x,fC)});else if(y&amp;&amp;!x)comps.push({comp:k,lado:'só Waste',w:confSoma(y,fW)});else{const c=confSoma(x,fC),w=confSoma(y,fW);if(dif(c,w))comps.push({comp:k,lado:'valor diferente',c,w})}}
@@ -27611,7 +27647,7 @@ function confHtml(R){const m=v=>fmtR(v,2),K=[['Linhas',R.totC.n,R.totW.n,1],['Cu
  const orig=`<tr><td>Ordens só na controladoria (${R.soC.length})</td><td class="n">${m(sumX(R.soC,'muv'))}</td><td class="n">${m(sumX(R.soC,'rvt'))}</td></tr><tr><td>Ordens só no Waste (${R.soW.length})</td><td class="n">${m(-sumX(R.soW,'muv'))}</td><td class="n">${m(-sumX(R.soW,'rvt'))}</td></tr><tr><td>Ordens nos dois com valor diferente (${R.dif.length})</td><td class="n">${m(dd)}</td><td class="n">${m(dr)}</td></tr><tr class="tot"><td><b>Total (controladoria − Waste)</b></td><td class="n"><b>${m(R.totC.muv-R.totW.muv)}</b></td><td class="n"><b>${m(R.totC.rvt-R.totW.rvt)}</b></td></tr>`;
  const lst=(L,tit)=>L.length?`<details><summary><b>${tit}</b> (${L.length}${L.length>25?', maiores 25':''})</summary><div class="tw"><table class="t"><thead><tr><th>Ordem</th><th>SKU</th><th>Tipo</th><th class="n">Linhas</th><th class="n">Custo teórico</th><th class="n">MUV</th><th class="n">Real vs Teórico</th></tr></thead><tbody>${L.slice(0,25).map(x=>`<tr><td>${esc(x.ordem)}</td><td>${esc(x.sku)}</td><td>${esc(x.tipo)}</td><td class="n">${x.s.n}</td><td class="n">${m(x.s.cT)}</td><td class="n">${m(x.s.muv)}</td><td class="n">${m(x.s.rvt)}</td></tr>`).join('')}</tbody></table></div></details>`:'';
  const dl=R.dif.length?`<details open><summary><b>Ordens com valor diferente</b> (${R.dif.length}${R.dif.length>25?', maiores 25':''})</summary>${R.dif.slice(0,25).map(x=>`<details style="margin:4px 0 4px 12px"><summary>${esc(x.ordem)} · ${esc(x.sku)} · MUV controladoria ${m(x.c.muv)} × Waste ${m(x.w.muv)} (<span class="bad">${m(x.c.muv-x.w.muv)}</span>) · Real vs Teórico ${m(x.c.rvt)} × ${m(x.w.rvt)} (<span class="bad">${m(x.c.rvt-x.w.rvt)}</span>) · ${x.c.n} × ${x.w.n} linhas</summary><div class="tw"><table class="t"><thead><tr><th>Componente</th><th>Situação</th><th class="n">MUV controladoria</th><th class="n">MUV Waste</th><th class="n">Real vs Teórico controladoria</th><th class="n">Real vs Teórico Waste</th></tr></thead><tbody>${x.comps.map(c=>`<tr><td>${esc(c.comp)}</td><td>${c.lado}</td><td class="n">${c.c?m(c.c.muv):'–'}</td><td class="n">${c.w?m(c.w.muv):'–'}</td><td class="n">${c.c?m(c.c.rvt):'–'}</td><td class="n">${c.w?m(c.w.rvt):'–'}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}</details>`:'';
- const av=[R.naoBRL?`${fmtN(R.naoBRL)} linha(s) do Waste em outra moeda: comparação feita no valor bruto, sem conversão.`:'',R.aprox?`${fmtN(R.aprox)} linha(s) do Waste sem Desv. empregado (formato antigo): reimporte a KKBC.`:''].filter(Boolean);
+ const av=[R.naoBRL?`${fmtN(R.naoBRL)} linha(s) do Waste gravadas em outra moeda ficaram FORA da comparação (só BRL entra). Reimporte em BRL.`:'',R.aprox?`${fmtN(R.aprox)} linha(s) do Waste sem Desv. empregado (formato antigo): reimporte a KKBC.`:''].filter(Boolean);
  return`<p class="small muted">Competências comparadas: ${R.pers.map(fmtM).join(', ')||'todas'} · ${fmtN(R.iguais)} ordem(ns) iguais nos dois lados.</p>${av.map(a=>`<p class="small warn">${a}</p>`).join('')}<div class="tw"><table class="t"><thead><tr><th>Indicador</th><th class="n">Controladoria</th><th class="n">Waste</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
  <h4 style="margin:12px 0 4px">De onde vem a diferença</h4><div class="tw"><table class="t"><thead><tr><th>Origem</th><th class="n">MUV</th><th class="n">Real vs Teórico</th></tr></thead><tbody>${orig}</tbody></table></div>${lst(R.soC,'Só na controladoria')}${lst(R.soW,'Só no Waste')}${dl}`}
 function confAoa(R){const l=[['Situação','Ordem','SKU','Componente','MUV controladoria','MUV Waste','Real vs Teórico controladoria','Real vs Teórico Waste']];for(const x of R.soC)l.push(['Só na controladoria',x.ordem,x.sku,'',x.s.muv,'',x.s.rvt,'']);for(const x of R.soW)l.push(['Só no Waste',x.ordem,x.sku,'','',x.s.muv,'',x.s.rvt]);for(const x of R.dif){l.push(['Valor diferente',x.ordem,x.sku,'(ordem)',x.c.muv,x.w.muv,x.c.rvt,x.w.rvt]);for(const c of x.comps)l.push([c.lado,x.ordem,x.sku,c.comp,c.c?c.c.muv:'',c.w?c.w.muv:'',c.c?c.c.rvt:'',c.w?c.w.rvt:''])}return l}
@@ -27722,12 +27758,12 @@ function moedaSegRender(){const m=moedaVer();$$('[data-moeda]').forEach(b=>b.cla
  n.textContent=aviso}
 /* 1.9.0 · ordens vigentes importadas sem o Desv. de qtd. empregada (formato antigo): o MUV (estrutura + empregado) precisa delas
    reimportadas no layout da controladoria. A reimportação substitui a ordem (versão vigente por ordem), sem somar duas vezes. */
-function semEmpregado(){const by=new Map(),ex=exclMap();for(const r of vigRowsAll0().filter(r=>!ex.has(r.ordem))){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
+function semEmpregado(){const by=new Map(),ex=exclMap();for(const r of vigRowsBRL0().filter(r=>!ex.has(r.ordem))){const o=by.get(r.ordem)||{ordem:r.ordem,per:r.per,tem:false};if(r.dEmp!=null)o.tem=true;if(r.per>o.per)o.per=r.per;by.set(r.ordem,o)}
  const L=[...by.values()],sem=L.filter(o=>!o.tem),porPer={};for(const o of sem)porPer[o.per]=(porPer[o.per]||0)+1;return{total:L.length,sem:sem.length,porPer,ordens:sem.map(o=>o.ordem)}}
 /* 3.2.32 · REIMPORTAR-BRL: ordens já gravadas fora de BRL (importadas antes do bloqueio de moeda) ou sem moeda quando a Configuração antiga guardava outra moeda padrão.
    Aparecem como "a reimportar". Reimportar a KKBC_ORD em BRL substitui a ordem (mesma chave da importação: ordem, ou ordem e mês), sem duplicar; quando a última linha não BRL some, a ordem sai da lista. */
 function ordensReimportarBRL(){const ex=exclMap(),mp=B.config&amp;&amp;B.config.moedaPadrao,by=new Map();
- for(const r of vigRowsAll0()){if(ex.has(r.ordem))continue;const m=r.moeda?moedaNorm(r.moeda):(mp&amp;&amp;mp!=='BRL'?'sem moeda':'BRL');if(m==='BRL'||m==='')continue;
+ for(const r of vigRowsAll0()){if(ex.has(r.ordem))continue;if(rowBRL(r))continue;const m=r.moeda?moedaNorm(r.moeda):'sem moeda';
   const o=by.get(r.ordem)||{ordem:r.ordem,pers:new Set(),moedas:new Set()};o.pers.add(r.per);o.moedas.add(m);by.set(r.ordem,o)}
  const L=[...by.values()].map(o=>({ordem:o.ordem,pers:[...o.pers].sort(),moedas:[...o.moedas]}));const porPer={};for(const o of L)for(const p of o.pers)porPer[p]=(porPer[p]||0)+1;
  const total=new Set(vigRowsAll0().filter(r=>!ex.has(r.ordem)).map(r=>r.ordem)).size;return{total,n:L.length,lista:L,porPer,ordens:L.map(o=>o.ordem)}}
@@ -27736,9 +27772,9 @@ function reimpMoedaRender(){const el=$('#reimpMoedaBox');const S=vigRowsAll0().l
  if(!S||!S.n){if(av)av.remove();if(el)el.innerHTML=S&amp;&amp;S.total?`<div class="note small" style="border-left:4px solid var(--good,#15803d)">✓ Todas as ${fmtN(S.total)} ordens da base estão em BRL.</div>`:'';return}
  if(!av){const c=$('#chips');if(c){av=document.createElement('div');av.id='reimpMoedaAviso';av.className='note w small';c.parentNode.insertBefore(av,c)}}
  const ml=[...new Set(S.lista.flatMap(o=>o.moedas))].join(', ');
- if(av){av.innerHTML=`<b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (estão gravadas em ${esc(ml)}). <button class="b sm" id="reimpMoedaIr" type="button">Ver as ordens</button>`;const b=$('#reimpMoedaIr');if(b)b.onclick=()=>{showTab('importar');const x=$('#reimpMoedaBox');if(x&amp;&amp;x.scrollIntoView)x.scrollIntoView({block:'start'})}}
+ if(av){av.innerHTML=`<b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (estão gravadas em ${esc(ml)}; ficam fora das somas até lá). <button class="b sm" id="reimpMoedaIr" type="button">Ver as ordens</button>`;const b=$('#reimpMoedaIr');if(b)b.onclick=()=>{showTab('importar');const x=$('#reimpMoedaBox');if(x&amp;&amp;x.scrollIntoView)x.scrollIntoView({block:'start'})}}
  if(!el)return;const pers=Object.entries(S.porPer).sort((a,b)=>a[0]<b[0]?1:-1),mes=CFG().ver!=='ordem';
- el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). Quando há cotação, os valores são convertidos pelo cadastro. Reimporte para usar o BRL do SAP.
+ el.innerHTML=`<div class="note e small" id="reimpMoedaNota"><b>${fmtN(S.n)} de ${fmtN(S.total)} ordens precisam ser reimportadas em BRL</b> (gravadas em ${esc(ml)}). <b>Essas ordens ficam FORA de todas as somas</b> (totais, gráficos, metas e conferência) até a reimportação em BRL; nada é convertido pela cotação.
   <br>Como resolver: exporte a KKBC_ORD <b>em BRL, com a coluna Moeda</b>, e importe todas as ordens de uma vez. A importação <b>substitui</b> a ordem que já existe${mes?' (mesma ordem e mesma competência: importe na competência em que ela está gravada)':''}, sem duplicar. A lista abaixo some sozinha quando a ordem for reimportada.
   <div style="margin-top:4px">${pers.map(([p,n])=>`<span class="tag">${esc(fmtML(p))}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div class="mono" style="max-height:160px;overflow:auto">${S.lista.slice(0,800).map(o=>esc(o.ordem)+' ('+o.moedas.map(esc).join('+')+')').join(' · ')}${S.lista.length>800?' …':''}</div><button class="b sm" id="reimpMoedaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
@@ -27953,6 +27989,21 @@ window.VAC_GUIA.perdas = {
  new MutationObserver(agenda).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('DOMContentLoaded',agenda);agenda();
 })();
+</script>
+<script>
+/* 3.2.60 · cartões recolhíveis da Visão Geral: seta ▾/▸ à esquerda do título (mesma das seções). Só apresentação: esconde o corpo do cartão, não mexe em dados nem filtros. */
+(function(){const CH='vac.waste.cards',T=()=>document.getElementById('t-painel');
+ const ler=()=>{try{return JSON.parse(localStorage.getItem(CH)||'{}')||{}}catch(e){return{}}},gravar=o=>{try{localStorage.setItem(CH,JSON.stringify(o))}catch(e){}};
+ const chave=h=>(h.textContent||'').replace(/[▾▸]/g,'').replace(/[0-9]+/g,'').replace(/\s+/g,' ').trim().slice(0,48);
+ function aplicar(c,h,b,fe){c.classList.toggle('cd-fechado',fe);b.textContent=fe?'▸':'▾';b.setAttribute('aria-expanded',String(!fe));b.title=fe?'Mostrar o cartão':'Recolher o cartão'}
+ function montar(){const t=T();if(!t)return;const est=ler();
+  t.querySelectorAll('.card,.vk-card').forEach(c=>{const h=c.querySelector(':scope > h2,:scope > h3,:scope > h4,:scope > .l');if(!h||h.querySelector(':scope > .cd-tg'))return;
+   const b=document.createElement('button');b.type='button';b.className='vk-sec-tg cd-tg';b.setAttribute('aria-label','Recolher ou mostrar o cartão');h.classList.add('cd-h');h.prepend(b);
+   const k=chave(h);aplicar(c,h,b,!!est[k]);
+   b.addEventListener('click',e=>{e.stopPropagation();const fe=!c.classList.contains('cd-fechado'),o=ler();if(fe)o[k]=1;else delete o[k];gravar(o);aplicar(c,h,b,fe)})})}
+ let ag=0;const agenda=()=>{if(ag)return;ag=requestAnimationFrame(()=>{ag=0;montar()})};
+ function ligar(){const t=T();if(!t)return false;new MutationObserver(agenda).observe(t,{childList:true,subtree:true});montar();return true}
+ if(!ligar())document.addEventListener('DOMContentLoaded',ligar)})();
 </script>
 </body>
 </html>
@@ -53957,7 +54008,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.4.0';
+const VERSAO='2.5.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -54520,7 +54571,9 @@ function bkConteudo(){const h=bkHoje(),de=bkAdd(h,-2),T=LS.get('turnos',[]),mt=[
    como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
 const BKS={ocupado:false,depois:false};
 const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
-const bkCfg=()=>{const c=bkLer('linha.backup');return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+/* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
+const bkCfg=()=>{let r=null;try{r=localStorage.getItem('linha.backup')}catch(e){}const c=r?bkLer('linha.backup'):BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
 const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
 const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
 const bkIso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -54593,7 +54646,7 @@ function bkConfig(motivo){
   if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
   bkFecha();bkStatus();toast('Backup ligado')};
- g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
+ g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:''}))}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
  g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
   msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
@@ -57051,7 +57104,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.4.0';
+const VERSAO='2.5.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57643,7 +57696,9 @@ function bkConteudo(){const h=bkHoje(),de=bkAdd(h,-2),A=LS.get('atend',[]),L=Arr
    como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
 const BKS={ocupado:false,depois:false};
 const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
-const bkCfg=()=>{const c=bkLer('linha.backup');return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+/* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
+const bkCfg=()=>{let r=null;try{r=localStorage.getItem('linha.backup')}catch(e){}const c=r?bkLer('linha.backup'):BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
 const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
 const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
 const bkIso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -57716,7 +57771,7 @@ function bkConfig(motivo){
   if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
   bkFecha();bkStatus();toast('Backup ligado')};
- g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
+ g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:''}))}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
  g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
   msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
@@ -57749,6 +57804,7 @@ bkTalvez();
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  2.5.0 (11/12/2026): o link e o token do receptor já vêm no código (BK_PADRAO): celular novo abre com o backup ligado; Desligar vale. Também podem vir da plataforma (Administração › Apps de celular › Backup diário), embutidos no Linha.html gerado e no cadastro por QR/arquivo (meta.bk); o celular liga o backup sozinho, uma vez por cadastro. Configurar à mão continua valendo.
   2.4.0 (11/12/2026): backup diário para o Drive. Na HOME do Linha, o botão Enviar backup manda tudo de todos os módulos (turnos fechados da Operação e atendimentos completos da Manutenção, últimos 3 dias) num arquivo só (backup-linha-…), para quem usou os dois módulos não entrar em cada um; na primeira abertura do dia aparece o popup "Enviar backup para a plataforma?" (Enviar agora / Depois). Com o backup do dia por fazer, o menu abre antes do módulo lembrado. Configurar: link e token do receptor Google Apps Script, só neste celular (linha.backup); sem eles fica desligado. Só conta como enviado com ok:true; não marca nada como enviado à plataforma. Operação e Manutenção avulsas têm o mesmo botão; dentro do Linha ficam quietas.
   2.3.0 (09/12/2026): Manutenção: "WhatsApp · imagens + texto" gera uma imagem PNG por atendimento e compartilha todas de uma vez, com o texto de legenda (e copiado, como reserva); "Salvar PNG" baixa as imagens. Operação: "Salvar PNG do turno". PDF e pacote seguem iguais.
   2.2.0 (09/12/2026): Manutenção: pergunta "É uma OSM?" no começo do atendimento; sendo, o número da OSM é obrigatório e vai no pacote (`osm`), no relatório, no PDF e no texto do WhatsApp. Também: "WhatsApp · PDF + texto" copia o texto antes de compartilhar o PDF (o WhatsApp descarta o texto que vai junto com arquivo) e avisa para colar; "Ver relatório" passou a "Prévia do relatório".
@@ -57834,7 +57890,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.4.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.5.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -57916,7 +57972,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||'');
   el.innerHTML=(osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
    :`<header><h1>Cadastro atualizado</h1><p class="sub">${esc(ok.join(' e '))} · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}</p></header>
-   <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.</div>`)+`
+   <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.${meta.bk&amp;&amp;meta.bk.url?' O backup diário para o Drive veio junto e já está ligado.':''}</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu}
  function receber(modo){const el=document.getElementById('vl'),tx=modo==='tx';let parar=()=>{};pararTx();
@@ -58140,9 +58196,17 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
  const BK_APP='linha',BKS={ocupado:false,depois:false},BKE='linha.bk';
- const bkCfg=()=>{const c=lerLS('linha.backup',null)||{};return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+ /* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+ const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
+ const bkCfg=()=>{const c=lerLS('linha.backup',null)||BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
  const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
+ /* 2.5.0 · a plataforma (Administração › Apps de celular › Backup diário) pode mandar o link e o token junto do app gerado e do cadastro (meta.bk); aqui eles
+    viram o linha.backup deste celular, uma vez por cadastro (metaEm = geradoEm do cadastro aplicado). Quem desliga ou troca à mão não é sobrescrito até vir um cadastro mais novo. */
+ function bkAplicarMeta(){const m=metaAtual(),b=m&amp;&amp;m.bk,em=String((m&amp;&amp;m.geradoEm)||'');
+  if(!b||!em||!b.url||!b.token||!bkUrlOk(String(b.url).trim()))return;
+  const c=lerLS('linha.backup',null)||{};if(String(c.metaEm||'')>=em)return;
+  try{localStorage.setItem('linha.backup',JSON.stringify({url:String(b.url).trim(),token:String(b.token).trim(),ap:String(c.ap||''),metaEm:em}))}catch(e){}}
  const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
  const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;a=ls.get('linha.aparelho');if(!a){a='ap'+Math.random().toString(36).slice(2,6);ls.set('linha.aparelho',a)}return a};
  const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
@@ -58210,9 +58274,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   g('bkOk').onclick=()=>{bkFecha();bkStatus()};
   g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
-   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
+   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20),metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
    bkFecha();menu()};
-  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();menu()};
+  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:'',metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){}bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
    msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
    try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
@@ -58220,7 +58284,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
  const semCadDe=m=>!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&amp;&amp;semCadDe('op'))||(!!M.man&amp;&amp;semCadDe('man'));
- function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
+ function menu(){pararTx();PWA.agendar();bkAplicarMeta();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad();
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></div></header>
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
@@ -58238,6 +58302,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const a=document.getElementById('atu');if(a)a.onclick=()=>receber();const tx=document.getElementById('tx');if(tx)tx.onclick=transmissao;const ep=document.getElementById('envp');if(ep)ep.onclick=()=>{ENVP.todos=false;ENVP.fora.clear();enviar()};const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;
   const be=document.getElementById('bkEnv');if(be)be.onclick=bkIniciar;const bc=document.getElementById('bkCfg');if(bc)bc.onclick=()=>bkConfig();
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
+ bkAplicarMeta();
  const ult=ls.get(K);
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
@@ -61057,8 +61122,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "3f1ddbe0b119328be5247cd4edf132303a932376154c88b4b2ae3e59996ea7f2",
-      "bytes": 1090545
+      "sha256": "f2bef1d54fb1ac7a2a7e4cd67b08aa38797207060701fc8655fa73e41c50bf1a",
+      "bytes": 1096420
     },
     {
       "id": "gel",
@@ -61106,14 +61171,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "fc4a63b3896572f1468b81fac0b6b84d169b213a1dc0537fcf6200257831ea89",
-      "bytes": 1516769
+      "sha256": "3e2221656ae20cf9b0d13e2ffc09f827d39c0ab486cd4919b91ae13e9f7a4358",
+      "bytes": 1522037
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a2c14e0c6ac9c2f11c08cf4838f1dedd18e3554f8bcc1039a809e111d6c25c44",
+  "enginesSha256": "ed7b3750596e24c06ab5c9bda001e82f26b3b49e6424042d2275d715afae4904",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61786,7 +61851,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.57";
+const VERSION = "3.2.60";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

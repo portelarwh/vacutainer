@@ -2,7 +2,7 @@
 //  A03 Produção: dia sem nenhum lançamento fica fora do mês, do turno e do catálogo (ausência, não zero), como já ficava no porDia;
 //  A08 Produção: o ponto de medição do OEE é o equipamento de papel OEE do cadastro; sem ele, mac_line;
 //  A04 Waste: desfazer a importação do meio (A → B → C) deixa só C vigente para a ordem (não A e C somadas);
-//  A05 Waste: mês com linha em dólar sem cotação sai com semCambio e valores nulos (sem somar moedas); com BRL só, nada muda.
+//  A05 Waste: linha gravada em dólar fica fora das somas e dos exports (3.2.59: só BRL soma); com BRL só, nada muda.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -60,10 +60,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       assert.deepEqual(r.vig, ['impC3'], 'depois de desfazer B, só C vale para a ordem (A04): ' + JSON.stringify(r.vig));
       assert.equal(r.stA, 'substituído por versão posterior', 'A continua substituída');
       console.log('ok A04 Waste: desfazer a importação do meio deixa só a mais nova vigente (antes: A e C somadas)');
-      assert.deepEqual(r.mes, { semCambio: true, muv: null, ordens: 2 }, 'mês com dólar sem cotação: semCambio e MUV nulo (A05): ' + JSON.stringify(r.mes));
-      assert.deepEqual(r.ord, { semCambio: true, muv: null }, 'a ordem em dólar também'); assert.deepEqual(r.ordBRL, { semCambio: false, muv: 100 }, 'a ordem em real segue com o valor');
-      assert.deepEqual(r.mesBRL, { semCambio: false, muv: 30 }, 'mês só em real não muda'); assert.deepEqual(r.lista, ['2019-02']);
-      console.log('ok A05 Waste: competência com dólar sem cotação sai com semCambio e valores nulos; em real, nada muda');
+      /* 3.2.59 · só BRL soma: a linha em dólar gravada fica fora de tudo (não vira "sem cotação"); o mês soma só a ordem em real */
+      assert.deepEqual(r.mes, { semCambio: undefined, muv: 100, ordens: 1 }, 'mês com linha em dólar: só a ordem em real soma (A05): ' + JSON.stringify(r.mes));
+      assert.equal(r.ord, undefined, 'a ordem em dólar não entra nos exports'); assert.deepEqual(r.ordBRL, { semCambio: false, muv: 100 }, 'a ordem em real segue com o valor');
+      assert.deepEqual(r.mesBRL, { semCambio: false, muv: 30 }, 'mês só em real não muda'); assert.equal(r.lista, undefined, 'sem competência "sem cotação"');
+      console.log('ok A05 Waste: linha gravada em dólar fica fora das somas e dos exports; em real, nada muda');
       await ctx.close(); }
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
