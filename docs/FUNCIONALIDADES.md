@@ -303,6 +303,12 @@ Pedido do responsável: gerar um checklist para cada pessoa do turno (3 pessoas 
 - **Arquivos:** folha A4 por pessoa ("Checklist k de N", quem faz, tempo estimado, início/fim/assinatura, seções por grupo); CSV com Categoria, Grupo de equipamentos e, dividido, Checklist e Quem faz (ID e nome); JSON com `organizar` e `porPessoa` (`checklist`, `pessoaId`, `pessoa`, `tempoMin`, `atividades`).
 - **Teste:** `testes/plataforma/limpeza-por-pessoa.cjs`.
 
+## MENU-REC · Menu lateral recolhível · plataforma 3.2.62 (11/12/2026)
+
+- **Onde:** casca (`modulo/App`, `css/style`). Botão redondo na borda do menu (desktop, > 760 px): recolhe para 64 px só com ícones (nome no `title`), o conteúdo acompanha; selo de ações da Iniciativas vira distintivo no ícone.
+- **Estado:** por pessoa, `localStorage` `vac.casca.menuRecolhido` ("1" recolhido, "0" expandido; padrão expandido). Chave própria, separada de `vac.sidebarCollapsed` das páginas avulsas dos módulos. No celular o menu continua o de sempre.
+- **Só layout:** nada de número, filtro, rota ou permissão muda. Teste: `testes/plataforma/menu-recolhivel.cjs`.
+
 ## CIL-03 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
 
 Pedido do responsável: escolher se o plano sai num papel só ou em papéis separados por pessoa; baixar os 91 itens e enviar atualizações ou itens novos.
