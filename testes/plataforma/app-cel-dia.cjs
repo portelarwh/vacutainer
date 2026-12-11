@@ -55,7 +55,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok celular: QR do dia lido pelo jsQR do app; "Dia" mostra plano e meta, ordens e lotes, ações abertas e resumo de ontem');
 
     // 3. pelo arquivo, com a tela de confirmação; na Operação, o lote vira lista e preenche a OP
-    await m.click('#volta'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'dia-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
+    await m.click('#volta'); await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'dia-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
     await m.locator('h1', { hasText: 'Dia recebido' }).waitFor({ timeout: 10000 }); await m.click('#volta');
     await m.click('[data-m="op"]'); await m.click('#lancar'); await m.waitForSelector('#lote');
     assert.equal(await m.locator('#lote').getAttribute('list'), 'lotesDia'); assert.ok(await m.locator('#lotesDia option[value="6275187"]').count() === 1, 'lote do dia na lista');

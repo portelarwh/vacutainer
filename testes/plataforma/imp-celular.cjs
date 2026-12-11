@@ -39,7 +39,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (!localStorage.getItem('ic.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('ic.semente', '1'); } }, semente);
     const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
     await cel.clock.setFixedTime(hoje); await cel.goto(base);
-    assert.match(await cel.locator('#envp').innerText(), /2 novo\(s\)/, 'o menu conta o que ainda não foi enviado (sem o incompleto)');
+    await cel.click('#dados'); assert.match(await cel.locator('#envp').innerText(), /2 novo\(s\)/, 'o menu conta o que ainda não foi enviado (sem o incompleto)');
     await cel.click('#envp');
     assert.equal(await cel.locator('[data-env]').count(), 3, 'um turno e dois atendimentos ainda não enviados');
     assert.equal(await cel.locator('[data-env="mm:aincompleto"]').isDisabled(), true, 'atendimento incompleto não vai');
@@ -74,7 +74,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const est = await cel.evaluate(() => ({ t: JSON.parse(localStorage.getItem('mt.turnos')), a: JSON.parse(localStorage.getItem('mm.atend')) }));
     assert.ok(est.t.find(x => x.id === 'tnovo').enviadoEm, 'turno marcado como enviado'); assert.equal(est.a.find(x => x.id === 'anovo').enviado, true);
     assert.equal(est.t.find(x => x.id === 'taberto').enviadoEm, undefined); assert.equal(est.a.find(x => x.id === 'aincompleto').enviado, false);
-    await cel.click('#volta'); assert.doesNotMatch(await cel.locator('#envp').innerText(), /novo/, 'nada novo depois de enviado');
+    await cel.click('#volta'); await cel.click('#dados'); assert.doesNotMatch(await cel.locator('#envp').innerText(), /novo/, 'nada novo depois de enviado');
     await cel.click('#envp'); assert.equal(await cel.locator('#envvazio').count(), 0, 'o incompleto continua na lista');
     await cel.click('[data-ev="todos"]'); assert.equal(await cel.locator('[data-env^="mt:"]').count(), 2, 'Reenviar (7 dias) mostra os turnos já enviados');
     assert.match(await cel.locator('#vl').innerText(), /enviado em 07\/12\/2026/);

@@ -32,7 +32,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.addInitScript(() => { Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }); });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message));
-    await m.goto(base + '/Linha.html'); await m.click('#atu');
+    await m.goto(base + '/Linha.html'); await m.click('#dados'); await m.click('#atu');
     await m.waitForFunction(() => /câmera ao vivo não abre/.test((document.getElementById('st') || {}).textContent || ''), null, { timeout: 10000 });
     console.log('ok sem câmera ao vivo: o app diz o motivo e oferece a foto');
     assert.equal(await m.locator('#fotoArq').getAttribute('multiple') !== null, true, 'aceita várias fotos');

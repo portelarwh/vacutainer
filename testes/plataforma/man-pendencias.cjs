@@ -83,7 +83,7 @@ const ATS = [
     // ---------- P4 · cartão Pendências no Início ----------
     const { p: i } = await novoCel();
     await i.evaluate(() => { const a = AT.find(x => x.id === 'p2'); a.comPend = true; a.pontos = [{ id: 'pt1', eq: 'EQ1', tipo: 'corretiva', desc: 'Apertar grampo do cabeçote', feito: false }]; salvar(); render(); });
-    await i.waitForSelector('#pends');
+    await i.waitForSelector('#pendsTg'); assert.match(await i.textContent('#pendsTg'), /2 pendências/, 'a tela inicial mostra só uma linha'); await i.click('#pendsTg'); await i.waitForSelector('#pends');
     assert.match(await i.textContent('#pends h2'), /Pendências \(2\)/);
     assert.match(await i.textContent('#pends'), /há 2 dias/); assert.match(await i.textContent('#pends'), /Aguardando peça/); assert.match(await i.textContent('#pends'), /Apertar grampo/);
     const total = await i.evaluate(() => AT.length);

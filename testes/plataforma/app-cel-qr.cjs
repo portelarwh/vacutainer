@@ -50,7 +50,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
     await m.goto(base + '/Linha.html'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
     await m.click('#lancar'); await m.waitForSelector('[data-real]'); await m.fill('[data-real="0"]', '50'); await m.locator('[data-real="0"]').dispatchEvent('change');
-    await m.goto(base + '/Linha.html'); await m.click('#atu');
+    await m.goto(base + '/Linha.html'); await m.click('#dados'); await m.click('#atu');
     await m.waitForFunction(() => /Procurando o QR/.test((document.getElementById('st') || {}).textContent || ''), null, { timeout: 15000 });
     console.log('ok celular: Atualizar cadastro liga a câmera (câmera simulada) e procura o QR');
     // 0.11 · visor quadrado com mira, como um app de QR (antes, um retângulo vertical no celular em pé)
@@ -80,18 +80,18 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       const imgs = await Promise.all(svgs.map(async s => { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await i.decode(); return i; }));
       let k = 0; const pinta = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 720); g.drawImage(imgs[k++ % imgs.length], 340, 60, 600, 600); }; pinta(); setInterval(pinta, 300);
       return cv.captureStream(15); }; }, env.svgs);
-    await m2.goto(base + '/Linha.html'); await m2.click('#atu');
+    await m2.goto(base + '/Linha.html'); await m2.click('#dados'); await m2.click('#atu');
     await m2.waitForFunction(() => /Cadastro atualizado/.test(document.body.textContent), null, { timeout: 20000 });
     await m2.close();
     console.log(`ok celular: câmera ao vivo em paisagem lê as ${env.svgs.length} parte(s) do QR no quadrado do visor e atualiza o cadastro`);
 
     // 3. pelo arquivo: Abrir arquivo (.json) mostra "Cadastro atualizado"; o menu mostra a data e a revisão novas
-    await m.click('#trocaMod'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
+    await m.click('#trocaMod'); await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 });
     assert.match(await m.locator('header .sub').innerText(), /Operação e Manutenção · cadastro de \d\d\/\d\d\/\d{4}/);
     await m.click('#volta'); assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
     // arquivo que não é cadastro: avisa e não grava
-    await m.click('#atu'); await m.setInputFiles('#arq', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":"outra-coisa"}') });
+    await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":"outra-coisa"}') });
     await m.waitForFunction(() => /não é o cadastro nem o dia da linha/.test(document.getElementById('st').textContent), null, { timeout: 10000 });
     console.log('ok arquivo .json atualiza o cadastro; arquivo de outra coisa é recusado com aviso');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');

@@ -35,7 +35,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       op: { linha: 'Linha Fictícia', unidade: 'mil', junta: 45, turnos: [{ c: 'T1', n: 'Turno 1', i: '06:00', f: '14:00' }, { c: 'T2', n: 'Turno 2', i: '14:00', f: '22:00' }, { c: 'T3', n: 'Turno 3', i: '22:00', f: '06:00' }],
         cats: [{ c: 'C1', n: 'Produto fictício', meta: 40, gel: 0 }], maqs: ['Máquina fictícia'], maqsCod: { 'Máquina fictícia': 'MF1' }, motivos: ['Setup'], motivosCod: { Setup: 'S1' }, pessoas: [{ id: '9001', n: 'Pessoa Fictícia', t: 'T1' }], scrapGel: ['Purga'], modeloWa: '', fonte: { cadRev: 3, geradoEm: '2026-11-28T10:00:00.000Z' }, rev: Date.now() },
       man: { linha: 'Linha Fictícia', maqs: [{ c: 'MF1', n: 'Máquina fictícia' }], modos: [], pessoas: [], fonte: { cadRev: 3 }, rev: Date.now() } };
-    await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) });
+    await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) });
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 }); await m.click('#volta');
     assert.equal(await m.locator('#semcad').count(), 0); assert.ok(!(await m.locator('[data-m="op"]').isDisabled()));
     await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); assert.match(await m.locator('header h1').first().innerText(), /Linha Fictícia/);

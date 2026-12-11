@@ -33,7 +33,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       'mm.atend': [{ id: 'at1', tec: 'Ana Fictícia', tecId: '9001', eq: 'MF1', mf: '', mfTxt: '', parou: true, ini: iso(0) + 'T08:00', fim: iso(0) + 'T08:30', sint: 's', causa: 'c', acao: 'a', pecas: '', sit: 'concluida', obs: '', criadoEm: iso(0) + 'T11:00:00.000Z', enviado: false },
         { id: 'at9', tec: 'Ana Fictícia', ini: iso(-12) + 'T08:00', fim: '', sit: 'pendente', criadoEm: iso(-12) + 'T11:00:00.000Z' }]
     });
-    await A.click('#tx'); await A.click('#txEnv');
+    await A.click('#dados'); await A.click('#tx'); await A.click('#txEnv');
     await A.waitForFunction(() => /preparando|Parte/.test(document.getElementById('qrk').textContent));
     assert.match(await A.locator('#txres').innerText(), /^1 turno\(s\) fechado\(s\) e 1 atendimento\(s\)/, 'último dia: só o turno fechado de hoje e o atendimento de hoje');
     await A.click('[data-p="semana"]');
@@ -54,7 +54,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 
     // celular B: já tinha o turno sem5 com fechamento mais antigo (vai ser substituído) e um turno próprio
     const B = await celular('B', { 'mt.cfg': cfgOp, 'mm.cfg': cfgMan, 'mt.turnos': [{ ...turno('sem5', iso(-5), true, iso(-5) + 'T13:00:00.000Z', 'Ana Fictícia'), obs: 'versão antiga' }, turno('meuB', iso(-1), true, iso(-1) + 'T14:00:00.000Z', 'Bia Fictícia')] });
-    await B.click('#tx'); await B.click('#txRec'); await B.locator('h1', { hasText: 'Receber dados' }).waitFor();
+    await B.click('#dados'); await B.click('#tx'); await B.click('#txRec'); await B.locator('h1', { hasText: 'Receber dados' }).waitFor();
     const lista = fotos.map((b, i) => ({ name: 'qr' + i + '.png', mimeType: 'image/png', buffer: Buffer.from(b) })).reverse();
     await B.setInputFiles('#fotoArq', lista);
     await B.locator('h1', { hasText: 'Dados recebidos' }).waitFor({ timeout: 20000 });
@@ -66,12 +66,12 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     assert.equal(est.t.find(t => t.id === 'hoje1').recebido.de, 'Ana Fictícia'); assert.equal(est.a.length, 1);
     console.log('ok receber pelas fotos do QR (ordem trocada): junta pelo ID, substitui o turno fechado de novo e mantém o turno próprio');
     // receber de novo (pelo arquivo): nada muda
-    await B.click('#volta'); await B.click('#tx'); await B.click('#txRec');
+    await B.click('#volta'); await B.click('#dados'); await B.click('#tx'); await B.click('#txRec');
     await B.setInputFiles('#arq', { name: 'dados.json', mimeType: 'application/json', buffer: Buffer.from(arqDados) });
     await B.locator('h1', { hasText: 'Dados recebidos' }).waitFor({ timeout: 10000 });
     assert.match(await B.locator('#txok').innerText(), /Turnos: 0 novo\(s\), 0 atualizado\(s\), 2 já.*Atendimentos: 0 novo\(s\), 0 atualizado\(s\), 1 já/s);
     est = await B.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).length); assert.equal(est, 3);
-    await B.click('#volta'); await B.click('#tx'); await B.click('#txRec');
+    await B.click('#volta'); await B.click('#dados'); await B.click('#tx'); await B.click('#txRec');
     const corrigido = { ...pd, mt: [], mm: [{ ...pd.mm[0], acao: 'Correção posterior', atualizadoEm: '2026-12-08T16:00:00.000Z' }] };
     await B.setInputFiles('#arq', { name: 'corrigido.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(corrigido)) });
     await B.locator('h1', { hasText: 'Dados recebidos' }).waitFor();
@@ -88,12 +88,12 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     assert.match(await A.locator('#txres').innerText(), /Cadastro da linha \(rev 5\) · Operação e Manutenção/);
     const [dc] = await Promise.all([A.waitForEvent('download'), A.click('#txArq')]); assert.equal(dc.suggestedFilename(), 'cadastro-linha.json');
     const C = await celular('C', null); await C.locator('#semcad').waitFor();
-    await C.click('#atu'); await C.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: fs.readFileSync(await dc.path()) });
+    await C.click('#dados'); await C.click('#atu'); await C.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: fs.readFileSync(await dc.path()) });
     await C.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 });
     assert.match(await C.locator('header .sub').innerText(), /Operação e Manutenção · cadastro de 06\/12\/2026 \(rev 5\)/);
     await C.click('#volta'); assert.equal(await C.locator('#semcad').count(), 0, 'com o cadastro, os módulos ligam');
     // C sem dados: transmitir avisa que não há nada
-    await C.click('#tx'); await C.click('#txEnv'); assert.match(await C.locator('#txres').innerText(), /Nada para transmitir/);
+    await C.click('#dados'); await C.click('#tx'); await C.click('#txEnv'); assert.match(await C.locator('#txres').innerText(), /Nada para transmitir/);
     console.log('ok cadastro exportado em .json abre no celular de outro colega; celular vazio avisa que não há o que transmitir');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
