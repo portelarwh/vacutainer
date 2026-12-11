@@ -5753,7 +5753,8 @@ const NOVIDADES=[
  {v:'3.2.56',d:'2026-12-11',itens:[
   ['novo','Waste: filtros de seleção múltipla em Tipo de ordem, Linha, Semana e Meses (novo). Marque vários valores, inclusive meses salteados (Out e Dez). Clicar numa barra do Pareto por Linha marca e desmarca.'],
   ['novo','Waste › MUV × target: botão "Por área (setor)" soma as linhas pelo Setor do cadastro de Linhas, e um gráfico Target × MUV acompanha a tabela.'],
-  ['novo','Waste: gráfico "MUV × target por mês" com o target empilhado (Sustaining + MUV), o MUV do mês ao lado e o % do target.']]},
+  ['novo','Waste: gráfico "MUV × target por mês" com o target empilhado (Sustaining + MUV), o MUV do mês ao lado e o % do target.'],
+  ['novo','Waste › Qualidade dos dados › Conferir com a controladoria: sobe o Excel da controladoria (aba Waste Report) e compara com o Waste por ordem e por componente, com as ordens que só um lado tem. Baixa as divergências em Excel.']]},
  {v:'3.2.55',d:'2026-12-11',itens:[
   ['correcao','Waste: ordem de retrabalho (ZPRW) em que o próprio produto, como o gel, entra como consumo no grupo Materials passa a somar como componente, igual à controladoria. Antes a linha saía da conta e o MUV da ordem ficava R$ 403 mil negativo. O crédito de entrega continua fora.'],
   ['melhoria','Waste: cor dos valores pelo sinal por padrão (negativo verde, positivo vermelho). Em Configuração dá para voltar à cor pela meta.'],
@@ -25483,6 +25484,10 @@ button.b,label.b,a.b{border-radius:8px}
 <!-- ================= QUALIDADE ================= -->
 <section class="tab" id="t-qualidade">
   <div class="vk-hd"><div><h2>Qualidade dos dados</h2><p>Pontos a conferir antes de confiar nos números.</p></div></div>   <!-- 1.12.18 · padrão visual: cabeçalho da aba -->
+  <div class="card" id="cardConfCtrl"><h3>Conferir com a controladoria <i class="i" title="Sobe o Excel da controladoria (aba Waste Report) e compara ordem a ordem com o que o Waste tem nas mesmas competências: totais, ordens que só um lado tem e ordens com valor diferente (com os componentes). Nada é gravado; o arquivo só é lido neste navegador.">i</i></h3>
+    <p class="small muted" style="margin:0 0 8px">Suba o <b>.xlsm/.xlsx</b> da controladoria (aba <b>Waste Report</b>). Compara com as mesmas competências já importadas no Waste.</p>
+    <label class="b" style="display:inline-block;cursor:pointer">Escolher Excel da controladoria <input type="file" id="confFile" accept=".xlsm,.xlsx" hidden></label> <button class="b" id="confCsv" hidden>Baixar divergências (Excel)</button>
+    <div id="confOut" style="margin-top:10px"></div></div>
   <div class="card"><h3>Pontos a conferir <i class="i" title="Pontos a conferir antes de confiar nos números: sinal do SAP, ordens sem quantidade entregue, componentes com unidades diferentes, desvio do SAP diferente do calculado etc.">i</i></h3><div id="qResumo"></div><div id="qList"></div><div id="qOk"></div></div>
 </section>
 
@@ -27575,6 +27580,39 @@ function validacaoHtml(det){const R=validacaoDoc();if(!R.n)return'';
  return`<div class="card" id="qValid" style="border-left:4px solid ${R.div?'var(--bad,#b3261e)':'var(--good,#15803d)'}"><h3>Validações oficiais do Waste Report <i class="i" title="Documento 'Validação Dashboard Waste': as 4 conferências obrigatórias em todas as linhas importadas, com tolerância de ± R$ 0,01 (ou ± 0,01 na quantidade). Divergência = investigar a base de origem.">i</i></h3><ul class="small" style="margin:0;padding-left:18px">${R.V.map(lin).join('')}</ul>${R.V.map(tab).join('')}</div>`}
 /* lista fixa do que a aba confere (cada item aparece como pendência ou como "sem pendência") */
 const QUAL_CHECAGENS=[['Validação oficial do Waste Report','Validações oficiais (MUV, Real vs Teórico, Efeito preço, Desvio quantidade)'],['Sinal do SAP invertido','Sinal do desvio do SAP'],['Consumo sem base teórica','Consumo com custo meta (estrutura)'],['Ordens sem quantidade entregue','Quantidade entregue por ordem'],['Ordens sem material produzido','Catálogo (material produzido) por ordem'],['Componente com mais de uma unidade','Unidade única por componente'],['Ordens abertas','Ordens encerradas'],['Ordens altas/críticas sem causa','Causa nas ordens altas e críticas'],['Perda sem causa registrada','Causa registrada para a perda'],['Meta de perda cadastrada','Meta de perda cadastrada'],['Colunas não usadas','Colunas da importação aproveitadas'],['Linhas rejeitadas na importação','Linhas aceitas na importação'],['Importação atrasada','Importação em dia']];
+/* 3.2.56 · Conferir com a controladoria: lê a aba "Waste Report" do Excel (mesmas colunas do dashboard da controladoria) e compara por ordem e por componente com as linhas vigentes do Waste nas mesmas competências. Só leitura; ausência de um lado aparece como "só na controladoria"/"só no Waste", nunca como zero. */
+const CONF_COLS={sku:['SKU'],ordem:['ORDEM DE PRODUÇÃO','ORDEM DE PRODUCAO','ORDEM'],comp:['SKU COMPONENTE','COMPONENTE'],cT:['CUSTO TEÓRICO TOTAL (BRL)','CUSTO TEORICO TOTAL (BRL)'],cR:['CUSTO REAL TOTAL (BRL)'],estr:['DESVIO DE ESTRUTURA (BRL)'],emp:['DESVIO EMPREGADO (BRL)'],rvt:['DESVIO REAL VS TEÓRICO (BRL)','DESVIO REAL VS TEORICO (BRL)'],tipo:['TIPO DE ORDEM'],linha:['LINHA'],data:['DATA']};
+function confLerPlanilha(aoa){const hd=(aoa[0]||[]).map(h=>String(h==null?'':h).trim().toUpperCase()),C={};for(const [k,ns] of Object.entries(CONF_COLS))C[k]=ns.map(n=>hd.indexOf(n)).find(i=>i>=0)??-1;
+ const falta=['ordem','comp','cT','cR','estr','emp'].filter(k=>C[k]<0);if(falta.length)throw new Error('Colunas não encontradas na aba Waste Report: '+falta.map(k=>CONF_COLS[k][0]).join(', '));
+ const num=v=>typeof v==='number'&amp;&amp;isFinite(v)?v:null,per=v=>{if(typeof v==='number'&amp;&amp;v>30000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,7);if(v instanceof Date&amp;&amp;!isNaN(v))return v.toISOString().slice(0,7);const m=String(v||'').match(/^(\d{4})-(\d{2})/);return m?m[1]+'-'+m[2]:''};
+ const out=[];for(const r of aoa.slice(1)){if(!r)continue;const o=cleanOrd(r[C.ordem]);if(!o)continue;out.push({ordem:o,sku:C.sku>=0?String(r[C.sku]??'').trim():'',comp:cleanMat(r[C.comp]),cT:num(r[C.cT]),cR:num(r[C.cR]),estr:num(r[C.estr]),emp:num(r[C.emp]),rvt:C.rvt>=0?num(r[C.rvt]):null,tipo:C.tipo>=0?String(r[C.tipo]??'').trim():'',linha:C.linha>=0?String(r[C.linha]??'').trim():'',per:C.data>=0?per(r[C.data]):''})}
+ if(!out.length)throw new Error('Nenhum registro na aba Waste Report');return out}
+function confSoma(rows,f){const a={n:0,cT:0,cR:0,estr:0,emp:0,rvt:0};for(const r of rows){a.n++;a.cT+=f.cT(r)||0;a.cR+=f.cR(r)||0;a.estr+=f.estr(r)||0;a.emp+=f.emp(r)||0;a.rvt+=f.rvt(r)||0}a.muv=a.estr+a.emp;return a}
+function confComparar(reg){const pers=new Set(reg.map(r=>r.per).filter(Boolean)),ex=exclMap(),sg=CFG().sapInv?-1:1,own=r=>String(r.ordem);
+ const W=vigRowsAll0().filter(r=>!ex.has(r.ordem)&amp;&amp;!isDelivery(r)&amp;&amp;(!pers.size||pers.has(r.per)));
+ const fW={cT:r=>r.cT,cR:r=>r.cR,estr:r=>(r.dEstr||0)*sg,emp:r=>(r.dEmp||0)*sg,rvt:r=>(r.cR!=null||r.cT!=null)?(r.cR||0)-(r.cT||0):(r.dSap!=null?r.dSap*sg:0)},fC={cT:r=>r.cT,cR:r=>r.cR,estr:r=>r.estr,emp:r=>r.emp,rvt:r=>r.rvt!=null?r.rvt:(r.cR||0)-(r.cT||0)};
+ const gO=(rows,key)=>{const m=new Map();for(const r of rows){const k=key(r);(m.get(k)||m.set(k,[]).get(k)).push(r)}return m};
+ const oC=gO(reg,r=>r.ordem),oW=gO(W,own),ords=[...new Set([...oC.keys(),...oW.keys()])];
+ const tol=n=>0.05+0.005*n,dif=(a,b)=>['cT','cR','estr','emp','muv','rvt'].some(k=>Math.abs(a[k]-b[k])>tol(Math.max(a.n,b.n)));
+ const res={pers:[...pers].sort(),totC:confSoma(reg,fC),totW:confSoma(W,fW),soC:[],soW:[],dif:[],iguais:0,naoBRL:W.filter(r=>(r.moeda||'BRL')!=='BRL').length,aprox:W.filter(r=>r.dEmp==null).length};
+ for(const o of ords){const rc=oC.get(o),rw=oW.get(o);if(rc&amp;&amp;!rw){res.soC.push({ordem:o,sku:rc[0].sku,tipo:rc[0].tipo,s:confSoma(rc,fC)});continue}if(rw&amp;&amp;!rc){res.soW.push({ordem:o,sku:rw[0].prod||'',tipo:tipoOrdDe(o)||'',s:confSoma(rw,fW)});continue}
+  const a=confSoma(rc,fC),b=confSoma(rw,fW);if(!dif(a,b)){res.iguais++;continue}
+  const cm=gO(rc,r=>r.comp),wm=gO(rw,compKey),comps=[];for(const k of new Set([...cm.keys(),...wm.keys()])){const x=cm.get(k),y=wm.get(k);if(x&amp;&amp;!y)comps.push({comp:k,lado:'só controladoria',c:confSoma(x,fC)});else if(y&amp;&amp;!x)comps.push({comp:k,lado:'só Waste',w:confSoma(y,fW)});else{const c=confSoma(x,fC),w=confSoma(y,fW);if(dif(c,w))comps.push({comp:k,lado:'valor diferente',c,w})}}
+  res.dif.push({ordem:o,sku:rc[0].sku,tipo:rc[0].tipo,c:a,w:b,comps})}
+ const dm=x=>Math.abs((x.c?x.c.muv:x.s.muv)-(x.w?x.w.muv:0))+Math.abs((x.c?x.c.rvt:x.s.rvt)-(x.w?x.w.rvt:0));res.dif.sort((x,y)=>dm(y)-dm(x));const ab=x=>Math.abs(x.s.muv)+Math.abs(x.s.rvt);res.soC.sort((x,y)=>ab(y)-ab(x));res.soW.sort((x,y)=>ab(y)-ab(x));return res}
+function confHtml(R){const m=v=>fmtR(v,2),K=[['Linhas',R.totC.n,R.totW.n,1],['Custo teórico','cT'],['Custo real','cR'],['Desv. estrutura','estr'],['Desv. empregado','emp'],['MUV','muv'],['Real vs Teórico','rvt']];
+ const tr=K.map(k=>{if(k.length===4){const d=k[1]-k[2];return`<tr><td>${k[0]}</td><td class="n">${fmtN(k[1])}</td><td class="n">${fmtN(k[2])}</td><td class="n ${d?'bad':'good'}">${d?fmtN(d):'0'}</td><td>${d?'✗':'✓'}</td></tr>`}const a=R.totC[k[1]],b=R.totW[k[1]],d=a-b,ok=Math.abs(d)<=1;return`<tr><td>${k[0]}</td><td class="n">${m(a)}</td><td class="n">${m(b)}</td><td class="n ${ok?'good':'bad'}">${m(d)}</td><td>${ok?'✓':'✗'}</td></tr>`}).join('');
+ const sumX=(L,k)=>L.reduce((a,x)=>a+x.s[k],0),dd=R.dif.reduce((a,x)=>a+(x.c.muv-x.w.muv),0),dr=R.dif.reduce((a,x)=>a+(x.c.rvt-x.w.rvt),0);
+ const orig=`<tr><td>Ordens só na controladoria (${R.soC.length})</td><td class="n">${m(sumX(R.soC,'muv'))}</td><td class="n">${m(sumX(R.soC,'rvt'))}</td></tr><tr><td>Ordens só no Waste (${R.soW.length})</td><td class="n">${m(-sumX(R.soW,'muv'))}</td><td class="n">${m(-sumX(R.soW,'rvt'))}</td></tr><tr><td>Ordens nos dois com valor diferente (${R.dif.length})</td><td class="n">${m(dd)}</td><td class="n">${m(dr)}</td></tr><tr class="tot"><td><b>Total (controladoria − Waste)</b></td><td class="n"><b>${m(R.totC.muv-R.totW.muv)}</b></td><td class="n"><b>${m(R.totC.rvt-R.totW.rvt)}</b></td></tr>`;
+ const lst=(L,tit)=>L.length?`<details><summary><b>${tit}</b> (${L.length}${L.length>25?', maiores 25':''})</summary><div class="tw"><table class="t"><thead><tr><th>Ordem</th><th>SKU</th><th>Tipo</th><th class="n">Linhas</th><th class="n">Custo teórico</th><th class="n">MUV</th><th class="n">Real vs Teórico</th></tr></thead><tbody>${L.slice(0,25).map(x=>`<tr><td>${esc(x.ordem)}</td><td>${esc(x.sku)}</td><td>${esc(x.tipo)}</td><td class="n">${x.s.n}</td><td class="n">${m(x.s.cT)}</td><td class="n">${m(x.s.muv)}</td><td class="n">${m(x.s.rvt)}</td></tr>`).join('')}</tbody></table></div></details>`:'';
+ const dl=R.dif.length?`<details open><summary><b>Ordens com valor diferente</b> (${R.dif.length}${R.dif.length>25?', maiores 25':''})</summary>${R.dif.slice(0,25).map(x=>`<details style="margin:4px 0 4px 12px"><summary>${esc(x.ordem)} · ${esc(x.sku)} · MUV controladoria ${m(x.c.muv)} × Waste ${m(x.w.muv)} (<span class="bad">${m(x.c.muv-x.w.muv)}</span>) · Real vs Teórico ${m(x.c.rvt)} × ${m(x.w.rvt)} (<span class="bad">${m(x.c.rvt-x.w.rvt)}</span>) · ${x.c.n} × ${x.w.n} linhas</summary><div class="tw"><table class="t"><thead><tr><th>Componente</th><th>Situação</th><th class="n">MUV controladoria</th><th class="n">MUV Waste</th><th class="n">Real vs Teórico controladoria</th><th class="n">Real vs Teórico Waste</th></tr></thead><tbody>${x.comps.map(c=>`<tr><td>${esc(c.comp)}</td><td>${c.lado}</td><td class="n">${c.c?m(c.c.muv):'–'}</td><td class="n">${c.w?m(c.w.muv):'–'}</td><td class="n">${c.c?m(c.c.rvt):'–'}</td><td class="n">${c.w?m(c.w.rvt):'–'}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}</details>`:'';
+ const av=[R.naoBRL?`${fmtN(R.naoBRL)} linha(s) do Waste em outra moeda: comparação feita no valor bruto, sem conversão.`:'',R.aprox?`${fmtN(R.aprox)} linha(s) do Waste sem Desv. empregado (formato antigo): reimporte a KKBC.`:''].filter(Boolean);
+ return`<p class="small muted">Competências comparadas: ${R.pers.map(fmtM).join(', ')||'todas'} · ${fmtN(R.iguais)} ordem(ns) iguais nos dois lados.</p>${av.map(a=>`<p class="small warn">${a}</p>`).join('')}<div class="tw"><table class="t"><thead><tr><th>Indicador</th><th class="n">Controladoria</th><th class="n">Waste</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
+ <h4 style="margin:12px 0 4px">De onde vem a diferença</h4><div class="tw"><table class="t"><thead><tr><th>Origem</th><th class="n">MUV</th><th class="n">Real vs Teórico</th></tr></thead><tbody>${orig}</tbody></table></div>${lst(R.soC,'Só na controladoria')}${lst(R.soW,'Só no Waste')}${dl}`}
+function confAoa(R){const l=[['Situação','Ordem','SKU','Componente','MUV controladoria','MUV Waste','Real vs Teórico controladoria','Real vs Teórico Waste']];for(const x of R.soC)l.push(['Só na controladoria',x.ordem,x.sku,'',x.s.muv,'',x.s.rvt,'']);for(const x of R.soW)l.push(['Só no Waste',x.ordem,x.sku,'','',x.s.muv,'',x.s.rvt]);for(const x of R.dif){l.push(['Valor diferente',x.ordem,x.sku,'(ordem)',x.c.muv,x.w.muv,x.c.rvt,x.w.rvt]);for(const c of x.comps)l.push([c.lado,x.ordem,x.sku,c.comp,c.c?c.c.muv:'',c.w?c.w.muv:'',c.c?c.c.rvt:'',c.w?c.w.rvt:''])}return l}
+let _confR=null;
+async function confArquivo(file){const out=$('#confOut');out.innerHTML='<p class="muted">Lendo o Excel…</p>';try{const X=await loadXLSX(),wb=X.read(await file.arrayBuffer(),{type:'array'}),nm=wb.SheetNames.find(n=>String(n).trim().toLowerCase()==='waste report');if(!nm)throw new Error('Aba "Waste Report" não encontrada no arquivo.');
+  const reg=confLerPlanilha(X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:null}));_confR=confComparar(reg);out.innerHTML=confHtml(_confR);$('#confCsv').hidden=false}catch(e){_confR=null;$('#confCsv').hidden=true;out.innerHTML=`<p class="bad">${esc(e.message||e)}</p>`}}
 function renderQualidade(){const q=qualityIssues();
  {const ok=QUAL_CHECAGENS.filter(([t])=>!q.some(x=>x.tit===t)),lastP=allPers().slice(-1)[0],rows=vigRows(),ords=aggOrders(rows);
   $('#qResumo')&amp;&amp;($('#qResumo').innerHTML=`<p class="small muted" style="margin:0 0 8px">Verificado agora, sobre ${fmtN(ords.length)} ordens e ${fmtN(rows.length)} linhas${lastP?' · último mês importado: '+fmtM(lastP):''}. <b>${QUAL_CHECAGENS.length-ok.length}</b> de ${QUAL_CHECAGENS.length} checagens com pendência.</p>`);
@@ -27735,6 +27773,7 @@ $('#fFy').onchange=e=>{F.fy=e.target.value;renderPainel()};$('#fNivel').onchange
 document.addEventListener('click',ev=>{$$('details.msel[open]').forEach(d=>{if(!d.contains(ev.target))d.removeAttribute('open')})});
 $('#fSt').onchange=e=>{F.st=e.target.value;renderPainel()};$$('[data-cq]').forEach(b=>b.onclick=()=>setComp(b.dataset.cq));
 for(const id of['fProd','fComp','fBusca']){let t;$('#'+id).oninput=e=>{clearTimeout(t);t=setTimeout(()=>{F[id.slice(1).toLowerCase()]=e.target.value.trim();F.lim=200;renderPainel();$('#'+id).focus()},id==='fBusca'?200:350)}}
+$('#confFile').onchange=e=>{const f=e.target.files[0];if(f)confArquivo(f);e.target.value=''};$('#confCsv').onclick=()=>{if(_confR)exportXlsx(confAoa(_confR),'conferencia-controladoria.xlsx')};
 $('#fLimpar').onclick=()=>{Object.assign(F,{de:'',ate:'',fy:'',meses:'',prod:'',tipoItem:'',tipoOrd:'',linha:'',sem:'',comp:'',nivel:'',st:'',busca:''});$('#fBusca').value='';renderPainel()};
 $('#segView').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.view=b.dataset.v;F.lim=200;F._ps=0;F.sort={k:F.view==='prior'?'score':'d',dir:-1};renderPainel()};
 $('#btnMore').onclick=()=>{F.lim+=300;renderPainel()};
@@ -60718,8 +60757,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "bc41862b2c044adcb91cb4d0626f698dfb1983a7633d1be3837fe411641546bd",
-      "bytes": 1079633
+      "sha256": "4c273c10b5451480dff5a32bf04f0b98ca1548bc447fc8c21f82df68cde421ce",
+      "bytes": 1090208
     },
     {
       "id": "gel",
@@ -60767,14 +60806,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "ccd5849ddec2bfaaf161bfcd283d91d5bc2f40a54043af011c2c1dba00d7fe98",
-      "bytes": 1515606
+      "sha256": "810074a0338c0b66dc2f2b6c84572e9f3bb723bc81083e9ff22e0cbbd3a78f5b",
+      "bytes": 1515851
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b124bdbb7fa4ef215c8a51d87aedffe035014e4eef89fd81b22181ad7d3b53d7",
+  "enginesSha256": "c1789be8019497a559b211acf560af5a2629f5e8451ba5cd73c8a07cb120ca81",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
