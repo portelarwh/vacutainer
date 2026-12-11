@@ -38,7 +38,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       B.rows.push(lin('brl',ordem,per,'BRL1',100,'BRL'),lin('usd',ordem,per,'USD1',20,'USD'),
         lin('brl2',ordem,proximo,'BRL2',100,'BRL'),lin('brl3','700000003',per,'BRL3',55,'BRL'));
       B.config.ver='ordem+per';_cv.k=null;
-      B.closings.push({per,status:'fechado',muv:265,v:1,snapshot:[]});
+      B.closings.push({per,status:'fechado',muv:55,v:1,snapshot:[]});
       renderFechamento();
       const linha = [...document.querySelectorAll('#fechBox tr')].find(row=>row.textContent.includes('fev/19'));
       const ex=buildExports(), mes=ex.porMes.find(m=>m.per===per), mensal=docMensal(per), tipo=docPorTipo(per,per);
@@ -48,13 +48,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         mes:mes.muv,marco:ex.porOrdem.find(o=>o.ordem===ordem&&o.per===proximo).muv,
         componente:ex.porComponenteMes.find(x=>x.componente==='BRL3').muv,fechamento:linha?.textContent};
     });
-    assert.equal(cambio.mensal,'–');
-    assert.equal(cambio.porTipo,null);
-    assert.equal(cambio.alertaNoTipo,true);
-    assert.equal(cambio.mes,null);
+    assert.match(cambio.mensal,/^R\$\s55,00$/, 'a ordem com linha em USD sai inteira da soma (só BRL soma); sobra a BRL3');
+    assert.equal(cambio.porTipo,55);
+    assert.equal(cambio.alertaNoTipo,false, 'USD gravado não vira "sem cotação": simplesmente não soma');
+    assert.equal(cambio.mes,55);
     assert.equal(cambio.marco,100);
     assert.equal(cambio.componente,55);
-    assert.match(cambio.fechamento,/265/);
+    assert.match(cambio.fechamento,/55/);
     assert.doesNotMatch(cambio.fechamento,/fechado com alterações/);
     assert.ok(!erros.length, erros.join(' | '));
     console.log('ok relatório mensal = painel = custo real − custo teórico (30), sem a linha de entrega nem o desvio do SAP da entrega');
