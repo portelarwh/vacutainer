@@ -86,6 +86,15 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
       assert.equal(await p.evaluate(() => localStorage.getItem('mt.bk')), null, 'erro não marca o dia como enviado');
       await p.click('#bkOk'); await p.reload(); await popup(p).waitFor(); assert.match(await popup(p).innerText(), /Enviar backup para a plataforma\?/, 'depois do erro o popup volta na próxima abertura');
     }
+    // corpo da resposta que trava depois dos cabeçalhos: o prazo de 30 s também vale para ler o corpo (não fica preso em "Enviando…")
+    await p.evaluate(() => {
+      localStorage.removeItem('mt.bk'); const f0 = window.fetch, st0 = window.setTimeout;
+      window.fetch = (u, o) => f0(u, o).then(() => ({ json: () => new Promise((_, rej) => o.signal.addEventListener('abort', () => rej(Object.assign(new Error('abort'), { name: 'AbortError' })))) }));   // cabeçalhos chegam; o corpo nunca termina
+      window.setTimeout = (fn, ms, ...a) => st0(fn, ms === 30000 ? 300 : ms, ...a);   // o prazo de 30 s do envio vira 0,3 s
+    });
+    await p.evaluate(() => bkTela('pergunta', { mt: 1, mm: 0, ign: 0 })); await p.click('#bkSim');
+    await p.waitForFunction(() => /Não enviou/.test(document.getElementById('bkm').innerText), null, { timeout: 5000 }); assert.match(await popup(p).innerText(), /demorou demais/, 'corpo travado: vira erro por tempo, não fica em "Enviando…"');
+    assert.equal(await p.evaluate(() => BKS.ocupado), false, 'e dá para tentar de novo'); await p.reload();
     modo = 'ok'; await p.reload(); await popup(p).waitFor(); await p.click('#bkDepois'); assert.equal(await popup(p).count(), 0);
     assert.equal(await p.evaluate(() => localStorage.getItem('mt.bk')), null, 'Depois não marca o dia');
     await p.reload(); await popup(p).waitFor(); await p.click('#bkSim'); await p.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText));

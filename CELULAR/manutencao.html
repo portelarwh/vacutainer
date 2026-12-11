@@ -3049,9 +3049,9 @@ function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',
 async function bkEnviar(){
  const c=bkCfg(),pac=bkPacote(),nome=bkNome(pac.linha),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);let r;
  try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,nome,conteudo:JSON.stringify(pac)}),redirect:'follow',cache:'no-store',signal:ctl.signal})}
- catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
- finally{clearTimeout(t)}
- let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}
+ catch(e){clearTimeout(t);return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
+ /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
+ let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
  if(j&&j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
  return{ok:false,erro:j&&j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&&j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&&typeof s==='object'?s:{}};
