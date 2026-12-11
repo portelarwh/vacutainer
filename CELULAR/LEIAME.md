@@ -1,8 +1,20 @@
 # CELULAR · Linha no celular (Operação e Manutenção)
 
-Estado: vigente · atualizado 2026-12-07
+Estado: vigente · atualizado 2026-12-11
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
+
+## Backup diário para o Drive (Linha, Operação e Manutenção 2.4.0 · plataforma 3.2.57, 11/12/2026)
+
+- **Na home do Linha:** o botão **Enviar backup** manda **tudo de todos os módulos** de uma vez (quem usou Operação e Manutenção não precisa entrar em cada um). Um arquivo só: `backup-linha-<linha>-<aparelho>-<data>.json`. Dentro do Linha, Operação e Manutenção ficam quietas (sem cartão nem popup de backup).
+- **Fluxo:** na primeira abertura do dia aparece "Enviar backup para a plataforma?" (**Enviar agora** / **Depois**). Enviar mostra "Enviando…" e só diz **"Seus dados foram enviados com sucesso"** quando o receptor responde `ok:true`. Erro ou sem sinal: "Não enviou, tente de novo.", o dia **não** conta como enviado e o popup volta na próxima abertura. **Depois** adia até a próxima abertura. Sem sinal ao abrir ou sem nada para enviar, o popup não aparece. Com o backup do dia por fazer, o menu abre antes do módulo lembrado ("Abrir direto no último módulo"); depois de enviado, volta a abrir direto.
+- **Configurar backup** (home): link, token e nome do aparelho; **Testar conexão** confere se o receptor responde.
+- **Conteúdo:** os últimos 3 dias (hoje e os 2 anteriores): turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
+- **Avulsos:** `CELULAR/index.html` (Operação) e `CELULAR/manutencao.html` abertos fora do Linha têm o mesmo cartão (Enviar backup, Configurar) e o popup, com o arquivo `backup-operacao-…` / `backup-manutencao-…`.
+- **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
+- **Link e token ficam só no celular** (`localStorage` `linha.backup`, o mesmo para Linha, Operação e Manutenção; nome do aparelho gerado em `linha.aparelho`; estado do dia em `linha.bk`, `mt.bk`, `mm.bk`). Nunca vão no código, no repositório nem no app gerado pela Administração. Sem eles o recurso fica desligado.
+- **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.57: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
+- Código: bloco `bk*` no Linha (todos os módulos) e repetido em `index.html` e `manutencao.html` (avulsos; muda só `bkConteudo`). Teste: `bk-celular`.
 
 ## Imagens PNG e Salvar PNG (Linha, Operação e Manutenção 2.3.0 · plataforma 3.2.53, 09/12/2026)
 
