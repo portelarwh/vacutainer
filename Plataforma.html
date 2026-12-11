@@ -5750,6 +5750,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.55',d:'2026-12-11',itens:[
+  ['correcao','Waste: ordem de retrabalho (ZPRW) em que o próprio produto, como o gel, entra como consumo no grupo Materials passa a somar como componente, igual à controladoria. Antes a linha saía da conta e o MUV da ordem ficava R$ 403 mil negativo. O crédito de entrega continua fora.']]},
  {v:'3.2.54',d:'2026-12-09',itens:[
   ['melhoria','Waste › Importar: botão "Importar" ao lado de Interpretar e Limpar, igual ao do fim da prévia (libera quando a prévia está pronta).'],
   ['correcao','Waste: ao trocar de aba, os blocos da aba anterior (Comparativos, Ranking, Ordem a ordem, Tipo de item × catálogo, Ordens do grupo) saem da tela, e a nova aba abre no topo.'],
@@ -26342,7 +26344,8 @@ let _lnC={t:0,m:null};function linhaDe(o){const n=Date.now();if(!_lnC.m||n-_lnC.
  const x=o&amp;&amp;o.cat?_lnC.m.get(String(o.cat)):null;return x||{cod:'',nome:'Sem linha no cadastro'}}
 const compKey=r=>r.comp||r.el||'(sem componente)';
 const compName=r=>r.comp?(r.compDesc||''):(r.elDesc||r.compDesc||'');
-function isDelivery(r){return r.comp&amp;&amp;r.prod&amp;&amp;r.comp===r.prod}
+/* entrega = linha do próprio produto. Consumo positivo do produto na ordem (retrabalho ZPRW: o gel entra como componente, custo real positivo) é componente, como na controladoria */
+function isDelivery(r){return !!(r.comp&amp;&amp;r.prod&amp;&amp;r.comp===r.prod)&amp;&amp;!((r.cR||0)>0||(r.cT||0)>0)}
 function aggOrders(rows,ver=CFG().ver){const m=new Map();
  for(const r of rows){const k=impVerKey(r,ver);let o=m.get(k);
    if(!o)m.set(k,o={key:k,ordem:r.ordem,per:r.per,prod:r.prod,cat:r.cat,prodDesc:r.prodDesc,lote:r.lote,status:r.status,centro:r.centro,qOrd:null,qEnt:null,cT:0,cR:0,cTc:0,cRc:0,d:0,base:0,perda:0,ganho:0,muv:0,estr:0,emp:0,preco:0,rvt:0,efP:0,rvtSem:0,efPSem:0,qT:0,qR:0,uns:new Set(),qTem:0,mDesf:0,mFav:0,aprox:0,rows:[]});
@@ -60663,8 +60666,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "843f46c04e456ee0a4919ad138dfa1a4ec84461ef615ab605464997e4056bc70",
-      "bytes": 1068142
+      "sha256": "e52325721546cdf9ec071225ef4f451debb62556a7647088ea5229af968b1b6f",
+      "bytes": 1068360
     },
     {
       "id": "gel",
@@ -60712,14 +60715,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "26e7f2e35ee81c0ec612bb4810b4508c1f5d380a5aa667142555189950f48a20",
-      "bytes": 1514403
+      "sha256": "18dcb647d47d1bbb598bb6b732906729d2744e5c584d21248a911ee1179277eb",
+      "bytes": 1514736
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e6a680e1f0932a611698669409fca1552bfb76f4f0676305f9b91b1fa511511a",
+  "enginesSha256": "1303fb1039e3c1a31228f3c3d9ceb96736a2a3fe9cf31533f8c3bc8a1b318054",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61392,7 +61395,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.54";
+const VERSION = "3.2.55";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
