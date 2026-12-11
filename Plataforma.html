@@ -5755,6 +5755,7 @@ const NOVIDADES=[
  {v:'3.2.60',d:'2026-12-11',itens:[
   ['melhoria','Waste › Visão geral: filtros em linha do tempo (Competência e Moeda; depois Ano fiscal, Meses, Competência de/até e Semana; depois os demais). "Atual" e "Última" viraram um botão só (sem dados do mês corrente, mostra a última importada). Excel e CSV foram para o cabeçalho da página.'],
   ['melhoria','Waste: os Paretos seguem o dashboard da controladoria: Top N pelos maiores impactos, do mais desfavorável (vermelho, esquerda) ao mais favorável (verde, direita). A altura do gráfico acompanha o tamanho dos rótulos, sem texto sobreposto.'],
+  ['melhoria','Waste › Visão geral: Filtros virou uma seção e todos os cartões recolhem ou expandem pela seta à esquerda do título (a mesma de "Situação do período"); o estado fica salvo por pessoa.'],
   ['melhoria','Waste: tabelas da Visão geral com tamanho padrão menor, sem quebra de linha nas células (antes só cabiam com zoom de 90%).']]},
  {v:'3.2.59',d:'2026-12-11',itens:[
   ['correcao','Waste: só importação em BRL entra em soma. Ordem gravada em USD (ou outra moeda) numa importação antiga fica fora de todos os totais, gráficos, metas e da conferência, sem conversão pela cotação, até ser reimportada em BRL. O botão BRL/USD continua só convertendo para exibir o que já é BRL.']]},
@@ -25089,6 +25090,9 @@ h2{font-size:21px;font-weight:700;text-transform:uppercase}
 .testband{background:var(--rule-bg);color:var(--rule);border-bottom:1px solid color-mix(in srgb,var(--rule) 40%,var(--line));text-align:center;font-family:var(--f-display);font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:var(--sp-4,4px);display:none}
 body.teste .testband{display:block}
 .testband .b{letter-spacing:normal;text-transform:none;margin-left:var(--sp-4,4px);vertical-align:middle}
+/* 3.2.60 · todo cartão da Visão Geral recolhe/expande pela seta à esquerda do título (a mesma das seções); o estado fica por pessoa (vac.waste.cards) */
+.cd-h{display:flex;align-items:center;gap:var(--sp-8,8px)}.cd-tg.vk-sec-tg{min-width:28px;min-height:28px;width:28px;height:28px;padding:0;flex:none;font-size:14px}
+.cd-fechado>:not(.cd-h){display:none!important}.cd-fechado{padding-bottom:var(--sp-8,8px)}
 /* 3.2.60 · tabelas da Visão Geral: tamanho padrão menor (o que antes só cabia com zoom de 90%), sem quebra de linha nas células */
 #t-painel .tw table{font-size:11.7px}#t-painel .tw th,#t-painel .tw td{padding:3px 5px;white-space:nowrap}#t-painel .tw th{font-size:11px;letter-spacing:.02em}
 .filters.fl2{display:grid;gap:var(--sp-12,12px);padding:var(--sp-12,12px) var(--sp-16,16px)}
@@ -25393,12 +25397,13 @@ button.b,label.b,a.b{border-radius:8px}
 <!-- ================= PAINEL ================= -->
 <section class="tab on" id="t-painel">
   <div class="vk-hd"><div><h2>Visão geral do Waste</h2><p>Perdas por ordem (KKBC) frente à meta, por competência</p></div><div class="vk-hd-acoes"><button class="b" id="btnExpXlsx">⇩ Excel</button><button class="b" id="btnExpCsv">⇩ CSV</button></div></div>
+  <div id="vkFiltros"><div class="vk-sec"><h3>Filtros</h3><span>Período e recorte da análise</span></div>
   <div class="filters fl2">
     <div class="fl-r fl-comp"><span class="fl-t">Competência</span><span class="fl-q" role="group" aria-label="Atalhos de competência"><button class="b sm" data-cq="atual" title="Mês corrente; se ainda não há dados dele, a última competência importada">Atual</button><button class="b sm" data-cq="ant">Anterior</button><button class="b sm" data-cq="tri">Últimas 3</button><button class="b sm" data-cq="fy">Ano fiscal atual</button><button class="b sm" data-cq="tudo">Todas</button></span><span class="fl-moeda"><span class="fl-t">Moeda</span><span class="moedaSeg" id="moedaSeg" title="Mostrar os valores em reais ou em dólar. A conversão usa a cotação do dólar do cadastro geral (Administração › Administração › Câmbio) vigente no último dia de cada competência."><button class="b sm" data-moeda="BRL">BRL</button><button class="b sm" data-moeda="USD">USD</button></span></span></div>
     <div class="fl-r fl-tempo"><label class="vk-opt">Ano fiscal <select id="fFy"><option value="">—</option></select></label><div class="mlab vk-opt" title="Marque meses salteados (ex.: Out e Dez). Vale além de Competência de/até.">Meses <details class="msel" id="fMeses"><summary>todos</summary><div class="mselp"></div></details></div><label title="Competência = mês de referência da KKBC_ORD">Competência de <select id="fDe"></select></label><label>até <select id="fAte"></select></label><div class="mlab vk-opt" title="Semana em que a ordem começou a produzir, pela Produção (1ª caixa ou 1º apontamento da ordem). A KKBC é mensal: a semana só filtra as ordens.">Semana <details class="msel" id="fSem"><summary>todas</summary><div class="mselp"></div></details></div></div>
     <div class="fl-r fl-outros"><div class="mlab vk-opt" title="Linha do catálogo da ordem, pelo cadastro da Administração (Catálogos › Linha). Com uma linha escolhida, a meta é o target MUV dessa linha.">Linha <details class="msel" id="fLinha"><summary>todas</summary><div class="mselp"></div></details></div><label>Família / catálogo <input id="fProd" list="dlProd" placeholder="todos" size="14"></label><label class="vk-opt" title="Tubo = produto acabado; Preparação = solução/gel de aditivo (catálogo da Administração › Tipo de item; sem cadastro, pela unidade da ordem no MB51: L/G/KG)">Tipo de item <select id="fTipoItem"><option value="">todos</option><option value="tubo">Tubo</option><option value="preparacao">Preparação (aditivo)</option><option value="sem">Sem cadastro</option></select></label><div class="mlab vk-opt" title="Tipo de ordem do COOIS (ZP02 = normal, ZPRW = retrabalho), lido das Ordens da Produção (ordens-base.json)">Tipo de ordem <details class="msel" id="fTipoOrd"><summary>todos</summary><div class="mselp"></div></details></div><label class="vk-opt">Componente <input id="fComp" list="dlComp" placeholder="todos" size="14"></label><label class="vk-opt">Nível <select id="fNivel"><option value="">todos</option><option value="1">atenção ou mais</option><option value="2">alta ou mais</option><option value="3">crítica</option></select></label><label class="vk-opt">Status <select id="fSt"><option value="">todos</option><option value="aberta">abertas</option><option value="encerrada">encerradas</option><option value="sem">sem status</option></select></label><label class="fbusca">Busca livre <input id="fBusca" type="search" placeholder="ordem, lote, material, status, causa…" size="26" title="Procura em todos os campos da ordem: ordem, lote, catálogo, descrição, componentes, status, competência, nível, causa, comentários e ações. Várias palavras = todas precisam aparecer."></label><span class="fl-fim"><button type="button" class="b vk-mais" aria-expanded="false">Mais filtros ▾</button><button class="b" id="fLimpar">Limpar</button></span></div>
   </div>
-  <datalist id="dlProd"></datalist><datalist id="dlComp"></datalist>
+  <datalist id="dlProd"></datalist><datalist id="dlComp"></datalist></div>
   <div class="chips" id="chips"></div>
   <div class="selo small muted" id="selo"></div>
   <div id="emptyMsg"></div>
@@ -27984,6 +27989,21 @@ window.VAC_GUIA.perdas = {
  new MutationObserver(agenda).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('DOMContentLoaded',agenda);agenda();
 })();
+</script>
+<script>
+/* 3.2.60 · cartões recolhíveis da Visão Geral: seta ▾/▸ à esquerda do título (mesma das seções). Só apresentação: esconde o corpo do cartão, não mexe em dados nem filtros. */
+(function(){const CH='vac.waste.cards',T=()=>document.getElementById('t-painel');
+ const ler=()=>{try{return JSON.parse(localStorage.getItem(CH)||'{}')||{}}catch(e){return{}}},gravar=o=>{try{localStorage.setItem(CH,JSON.stringify(o))}catch(e){}};
+ const chave=h=>(h.textContent||'').replace(/[▾▸]/g,'').replace(/[0-9]+/g,'').replace(/\s+/g,' ').trim().slice(0,48);
+ function aplicar(c,h,b,fe){c.classList.toggle('cd-fechado',fe);b.textContent=fe?'▸':'▾';b.setAttribute('aria-expanded',String(!fe));b.title=fe?'Mostrar o cartão':'Recolher o cartão'}
+ function montar(){const t=T();if(!t)return;const est=ler();
+  t.querySelectorAll('.card,.vk-card').forEach(c=>{const h=c.querySelector(':scope > h2,:scope > h3,:scope > h4,:scope > .l');if(!h||h.querySelector(':scope > .cd-tg'))return;
+   const b=document.createElement('button');b.type='button';b.className='vk-sec-tg cd-tg';b.setAttribute('aria-label','Recolher ou mostrar o cartão');h.classList.add('cd-h');h.prepend(b);
+   const k=chave(h);aplicar(c,h,b,!!est[k]);
+   b.addEventListener('click',e=>{e.stopPropagation();const fe=!c.classList.contains('cd-fechado'),o=ler();if(fe)o[k]=1;else delete o[k];gravar(o);aplicar(c,h,b,fe)})})}
+ let ag=0;const agenda=()=>{if(ag)return;ag=requestAnimationFrame(()=>{ag=0;montar()})};
+ function ligar(){const t=T();if(!t)return false;new MutationObserver(agenda).observe(t,{childList:true,subtree:true});montar();return true}
+ if(!ligar())document.addEventListener('DOMContentLoaded',ligar)})();
 </script>
 </body>
 </html>
@@ -61102,8 +61122,8 @@ body.vac-porta{overflow:hidden}
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "c3d35f5be24a444296176032b6f632fed6323c1101f08c053ab623cd63922946",
-      "bytes": 1094177
+      "sha256": "9e91e34a6917bc63e58ed08e81fa2f36d523c369729fb9b82184a1636a36a140",
+      "bytes": 1096420
     },
     {
       "id": "gel",
@@ -61151,14 +61171,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "ae3a9a1c6c1a64233b663d573d8faa2e053f0dd3e889c9ab67076d47168a81ac",
-      "bytes": 1521824
+      "sha256": "3e2221656ae20cf9b0d13e2ffc09f827d39c0ab486cd4919b91ae13e9f7a4358",
+      "bytes": 1522037
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "52b0d08e56ae424c5699e53de927c1a14b612cdd3a8d9b81b1d48defb2d5bf8c",
+  "enginesSha256": "9d996b23dc00f91868c812c90101a7f6fdf7c345f0ab02858e4a076283c00d72",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

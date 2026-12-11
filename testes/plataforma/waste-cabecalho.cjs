@@ -37,7 +37,20 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       const vals = b.map(r => /var\(--crit/.test(r.getAttribute('fill')) ? 1 : -1); const txt = [...sv.querySelectorAll('text[transform]')].map(e => { const r = e.getBBox(), m = e.transform.baseVal.consolidate().matrix; return m.f + r.y + r.height; });
       return { vals, dentro: Math.max(...txt) <= vb.height + 2 } });
     assert.ok(pv.vals.length > 1 && pv.vals.every((v, i) => i === 0 || pv.vals[i - 1] >= v), 'desfavoráveis (vermelho) à esquerda, favoráveis (verde) à direita: ' + pv.vals); assert.ok(pv.dentro, 'rótulos dentro da altura do gráfico');
+    // Filtros e cartões recolhem/expandem pela seta à esquerda do título (a mesma de "Situação do período")
+    await page.waitForTimeout(400);
+    const rc = await f.evaluate(async () => {
+      const sec = document.querySelector('#vkFiltros > .vk-sec'), tg = sec.querySelector(':scope > .vk-sec-tg'), box = document.querySelector('#vkFiltros .filters');
+      const antes = box.offsetParent !== null; tg.click(); const fechou = box.offsetParent === null; tg.click(); const abriu = box.offsetParent !== null;
+      const cards = [...document.querySelectorAll('#t-painel .card,#t-painel .vk-card')].filter(c => c.offsetParent && c.querySelector(':scope > h2,:scope > h3,:scope > h4,:scope > .l'));
+      const sem = cards.filter(c => !c.querySelector('.cd-tg')).length, c = document.querySelector('#t-painel .card .cd-tg').closest('.card'), b = c.querySelector('.cd-tg');
+      const corpo = [...c.children].filter(x => !x.classList.contains('cd-h') && !x.querySelector(':scope > .cd-tg') && x.offsetParent !== null).length;
+      b.click(); const fechado = c.classList.contains('cd-fechado'), escondidos = [...c.children].filter(x => !x.classList.contains('cd-h') && x.offsetParent !== null).length, guardado = Object.keys(JSON.parse(localStorage.getItem('vac.waste.cards') || '{}')).length;
+      b.click(); return { antes, fechou, abriu, sem, n: cards.length, fechado, escondidos, guardado, reaberto: !c.classList.contains('cd-fechado') };
+    });
+    assert.ok(rc.antes && rc.fechou && rc.abriu, 'a seção Filtros recolhe e expande'); assert.equal(rc.sem, 0, 'todos os cartões visíveis têm a seta (' + rc.n + ')');
+    assert.ok(rc.fechado && rc.escondidos === 0 && rc.guardado === 1 && rc.reaberto, 'o cartão recolhe, guarda o estado e reabre: ' + JSON.stringify(rc));
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
-    console.log('ok Waste: filtros em linha do tempo, Atual = Última, Excel/CSV no cabeçalho e Pareto vermelho→verde sem rótulo sobreposto');
+    console.log('ok Waste: filtros em linha do tempo, Atual = Última, Excel/CSV no cabeçalho, Pareto vermelho→verde sem rótulo sobreposto, Filtros e cartões recolhíveis pela seta à esquerda');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
