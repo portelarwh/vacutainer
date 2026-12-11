@@ -3021,6 +3021,7 @@ function bkConteudo(){const h=bkHoje(),de=bkAdd(h,-2),A=LS.get('atend',[]),L=Arr
  for(const a of L){const d=a&&String(a.ini||a.criadoEm||'').slice(0,10);if(!a||!a.id||!d||d<de||d>h)continue;if(MM.faltas(a).length){ign++;continue}try{mm.push(MM.pacote(a,CFG,L))}catch(e){ign++}}
  return{mt:[],mm,ign,de,origem:{n:LS.get('tec','')||'',id:LS.get('tecId','')||''},linha:CFG.linha||''}}
 /* ===================== 2.4.0 · backup diário para o Drive (pedido do responsável, 11/12/2026) =====================
+   Dentro do Linha (window.VAC_LINHA) este bloco fica quieto: o backup é o da home do Linha, que envia tudo de todos os módulos de uma vez.
    Uma vez ao dia, na primeira abertura, o app pergunta "Enviar backup para a plataforma?". Enviar agora manda os últimos 3 dias (turnos fechados ou
    atendimentos completos) no MESMO formato de "Enviar para a plataforma" (pacote linha-plataforma) para um receptor Google Apps Script, que grava o
    arquivo na pasta compartilhada do Drive; a plataforma lê esse arquivo em Importações › 07 (ignora o que já entrou: mesmo ID e mesmo conteúdo).
@@ -3084,7 +3085,7 @@ function bkIniciar(){
  bkRodar()}
 /* popup diário: só com o recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
 function bkTalvez(){
- if(!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
+ if(window.VAC_LINHA||!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
  if(bkEstado().ok===bkHoje()||navigator.onLine===false)return;
  let c;try{c=bkConteudo()}catch(e){return}
  if(!c.mt.length&&!c.mm.length)return;
@@ -3108,7 +3109,7 @@ function bkConfig(motivo){
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
   catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
 /* cartão da tela inicial */
-const bkCard=()=>`<div class="card bkcard"><h2>Backup para a plataforma</h2><p class="small muted" id="bkst" role="status">${esc(bkTextoStatus())}</p><div class="g2"><button class="btn pri" id="bkEnv">Enviar backup</button><button class="btn" id="bkCfg">Configurar</button></div></div>`;
+const bkCard=()=>window.VAC_LINHA?'':`<div class="card bkcard"><h2>Backup para a plataforma</h2><p class="small muted" id="bkst" role="status">${esc(bkTextoStatus())}</p><div class="g2"><button class="btn pri" id="bkEnv">Enviar backup</button><button class="btn" id="bkCfg">Configurar</button></div></div>`;
 function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=bkIniciar;const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
 
 if(LS.get('tema',''))document.documentElement.dataset.tema=LS.get('tema','');
