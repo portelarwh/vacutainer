@@ -2445,7 +2445,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.7.0';
+const VERSAO='2.8.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2655,7 +2655,10 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  for(let i=0;i<Rs.length;i++){if(L.length>1)nova();await corpo(Rs[i])}
  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(arq+' · página '+i+' de '+n,M,H-8)}
  return doc.output('blob')}
-async function arquivoPdfLista(L){const b=await gerarPdfLista(L);return b?new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'}):null}
+/* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
+const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&&k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&&r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
+const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
+async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});bkPdf(f,f.name,tecDaLista(L));return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
 const baixarArq=(f,quieto)=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);if(!quieto)toast(f.type==='image/png'?'Imagem salva':'PDF salvo')};
 /* 2.3.0 · relatório como imagem PNG (pedido do responsável, 09/12/2026): uma imagem por atendimento, com o mesmo conteúdo do PDF, desenhada no canvas

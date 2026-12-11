@@ -2436,7 +2436,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.7.0';
+const VERSAO='2.8.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2865,7 +2865,9 @@ function pdfPeriodo(){const L=TURNOS.filter(x=>x.fechado&&x.data>=H.de&&x.data<=
  d.sec('Paradas por motivo');d.tab([{t:'Motivo',w:tw-190},{t:'Minutos',w:90,al:'r'},{t:'% do tempo parado',w:100,al:'r'}],Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([m,v])=>[m,nf(v),nf(v/pm*100,1)+'%']));
  return d.fim()}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
-async function pdfEntregar(blob,nome,txt,soCompartilhar){const f=new File([blob],nome,{type:'application/pdf'});
+/* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
+const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&&k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&&r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
+async function pdfEntregar(blob,nome,txt,soCompartilhar){const f=new File([blob],nome,{type:'application/pdf'});bkPdf(blob,nome,LS.get('operador',''));
  if(!soCompartilhar){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share(txt?{files:[f],text:txt,title:nome}:{files:[f],title:nome});return'compartilhou'}catch(e){return e&&e.name==='AbortError'?'cancelou':'salvou'}}
  return'salvou'}

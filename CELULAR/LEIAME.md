@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-11
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
+
+- **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.
+- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `pdf-<app>-<linha>-<aparelho>-<nome>.pdf` em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, 25 arquivos, 14 dias); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
+- **Ordens:** cada atendimento completo vira `ordem-<Técnico>-<dia>-<equip>-<id>.json` (pasta `Técnicos/<nome>`), uma vez e de novo só se o conteúdo mudar (hash em `linha.bk.ordens`).
+- **Receptor v2:** subpasta e PDF exigem colar `receptor-drive.gs` no Apps Script (manter `PASTA_ID` e `TOKEN`; Implantar › Gerenciar implantações › Nova versão; o link não muda). **Testar conexão** em Configurar diz "Receptor v2". Com o receptor antigo: backup e ordens continuam, tudo na mesma pasta com o técnico no nome do arquivo, e o PDF **não** é enviado (o app avisa uma vez).
+- Chaves: `linha.backup` (`auto`, `arq`), `linha.bk.auto`, `linha.bk.cap`, `linha.bk.ordens`, `linha.bk.arq`. Teste: `bk-auto`.
+
 ## Rotina do dia, Manutenção (Linha, Operação e Manutenção 2.7.0 · plataforma 3.2.65, 11/12/2026)
 
 - **Para quê:** o técnico não consegue abrir uma OS por item num dia corrido. A **Rotina** é o resumo macro do turno: cada linha diz **onde atuou** (equipamento do cadastro ou Geral), o **tipo** (Emergência, Corretiva, Preventiva, Melhoria — os da OSM — e **Outros**: deslocamento, reunião, 5S) e **quanto tempo**. Sem foto, peça, causa ou detalhe.

@@ -13,6 +13,7 @@
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  2.8.0 (11/12/2026): backup AUTOMÁTICO para o Drive (a cada 6 h, ao abrir/voltar ao app/recuperar sinal, sem popup; Configurar volta ao popup), PDFs gerados e cada ordem concluída salvos na pasta do técnico (Técnicos/<nome>; receptor v2, CELULAR/receptor-drive.gs; com o receptor antigo vai tudo na mesma pasta, sem PDF).
   2.7.0 (11/12/2026): Manutenção ganhou a Rotina do dia: resumo macro do turno do técnico (onde atuou, tipo da OSM ou Outros, e quanto tempo), sem foto nem detalhe; vai no backup e no Enviar para a plataforma (pacote `rt`).
   2.6.0 (11/12/2026): menu compacto, tudo numa tela sem rolagem: Operação e Manutenção lado a lado, e um botão Dados e envio (com bolinha do que está pendente) que abre a folha com Enviar para a plataforma, Enviar backup, Transmissão, Atualizar cadastro ou dia e Configurar backup. O backup passou a mandar os últimos 7 dias (antes 3) e a folha tem Backup do histórico completo (tudo o que está no celular).
   2.5.0 (11/12/2026): o link e o token do receptor já vêm no código (BK_PADRAO): celular novo abre com o backup ligado; Desligar vale. Também podem vir da plataforma (Administração › Apps de celular › Backup diário), embutidos no Linha.html gerado e no cadastro por QR/arquivo (meta.bk); o celular liga o backup sozinho, uma vez por cadastro. Configurar à mão continua valendo.
@@ -67,6 +68,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .logo{width:60px;height:60px;border-radius:15px;flex:none;box-shadow:0 2px 10px #0006}
 .pwa{position:fixed;inset:0;z-index:50;display:grid;align-items:end;background:#000a}
 .pwa-c{width:100%;max-width:560px;margin:0 auto;background:var(--sf);border:1px solid var(--ln);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;box-shadow:0 -10px 40px #0008}
+.pwa-c.bksh{max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
 .pwa-c h2{margin:0;font-size:20px}.pwa-c p{margin:0;color:var(--mut);font-size:15px}
 .pwa-c ol{margin:0;padding-left:22px;font-size:15px;display:grid;gap:6px}
 .pwa-t{display:flex;align-items:center;gap:12px}.pwa-t img{width:52px;height:52px;border-radius:13px;flex:none}
@@ -94,7 +96,7 @@ h1{margin:0;font-size:24px;font-weight:800}
   linear-gradient(var(--c),var(--c)) 0 100%/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 0 100%/var(--e) var(--l),
   linear-gradient(var(--c),var(--c)) 100% 100%/var(--l) var(--e),linear-gradient(var(--c),var(--c)) 100% 100%/var(--e) var(--l);background-repeat:no-repeat}
 .bksh h2{text-align:center}.bksh p{text-align:center}.bkic{font-size:44px;font-weight:800;line-height:1;text-align:center}.bkf{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
-.bkin{width:100%;min-height:48px;border-radius:11px;border:1px solid var(--ln);background:var(--bg);padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.bkchk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink);font-weight:600;line-height:1.3;text-align:left}.bkchk input{width:22px;height:22px;flex:none;margin-top:1px}.bkin{width:100%;min-height:48px;border-radius:11px;border:1px solid var(--ln);background:var(--bg);padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);outline:none}
 .bkspin{width:44px;height:44px;border-radius:50%;border:4px solid var(--ln);border-top-color:var(--ac);margin:4px auto;animation:bkg .9s linear infinite}@keyframes bkg{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bkspin{animation-duration:3s}}
 </style>
 </head>
@@ -105,7 +107,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.7.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.8.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -412,10 +414,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     para a plataforma" (pacote linha-plataforma) e mesmo receptor Google Apps Script (POST text/plain, segue o redirect). Link e token ficam só neste celular
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
- const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk';
+ const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_H=6,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
  /* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
  const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
- const bkCfg=()=>{const c=lerLS('linha.backup',null)||BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+ const bkCfg=()=>{const c=lerLS('linha.backup',null)||BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim(),auto:c.auto!==false,arq:c.arq!==false}};
  const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&&c.token&&bkUrlOk(c.url))};
  /* 2.5.0 · a plataforma (Administração › Apps de celular › Backup diário) pode mandar o link e o token junto do app gerado e do cadastro (meta.bk); aqui eles
@@ -423,7 +425,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  function bkAplicarMeta(){const m=metaAtual(),b=m&&m.bk,em=String((m&&m.geradoEm)||'');
   if(!b||!em||!b.url||!b.token||!bkUrlOk(String(b.url).trim()))return;
   const c=lerLS('linha.backup',null)||{};if(String(c.metaEm||'')>=em)return;
-  try{localStorage.setItem('linha.backup',JSON.stringify({url:String(b.url).trim(),token:String(b.token).trim(),ap:String(c.ap||''),metaEm:em}))}catch(e){}}
+  try{localStorage.setItem('linha.backup',JSON.stringify({url:String(b.url).trim(),token:String(b.token).trim(),ap:String(c.ap||''),auto:c.auto!==false,arq:c.arq!==false,metaEm:em}))}catch(e){}}
  const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
  const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;a=ls.get('linha.aparelho');if(!a){a='ap'+Math.random().toString(36).slice(2,6);ls.set('linha.aparelho',a)}return a};
  const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
@@ -446,8 +448,11 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
   if(j&&j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
   return{ok:false,erro:j&&j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&&j.erro||'sem motivo').slice(0,80)+')'}}
- function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
-  if(s.ok===hojeISO())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.'}
+ const bkHM=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getHours())+':'+p2(d.getMinutes())};
+ function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
+  if(!c.auto)return s.ok===hojeISO()?'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.':s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.';
+  let x='Automático a cada '+BK_AUTO_H+' h · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
+  if(a.falha&&a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x}
  const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();if(document.getElementById('dados'))menu()};
  function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='pwa';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
   m.innerHTML=`<div class="pwa-c bksh">${h}</div>`;const b=m.querySelector('button');if(b)b.focus();return m}
@@ -462,11 +467,12 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
   if(g('bkSim'))g('bkSim').onclick=bkRodar;if(g('bkDepois'))g('bkDepois').onclick=()=>{if(!BKS.todos)BKS.depois=true;bkFecha()};
   if(g('bkTenta'))g('bkTenta').onclick=bkRodar;if(g('bkOk'))g('bkOk').onclick=bkFecha}
+ function bkMarcar(r,auto){const d=new Date();try{localStorage.setItem(BKE,JSON.stringify({ok:hojeISO(),em:d.toISOString(),hm:p2(d.getHours())+':'+p2(d.getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome,auto:!!auto}))}catch(e){}}
  async function bkRodar(){
   if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
   try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&&e.message||e).slice(0,80)+')'}}
   BKS.ocupado=false;
-  if(r.ok){const d=new Date();try{localStorage.setItem(BKE,JSON.stringify({ok:hojeISO(),em:d.toISOString(),hm:p2(d.getHours())+':'+p2(d.getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome}))}catch(e){}bkTela('ok',r)}
+  if(r.ok){bkMarcar(r);bkTela('ok',r)}
   else bkTela('erro',r);
   bkStatus()}
  /* botão da home: mesmo fluxo do popup, a qualquer hora */
@@ -478,27 +484,119 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   bkRodar()}
  /* o que há para enviar hoje (ou null): recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
  function bkDevido(){
-  if(!bkAtivo()||BKS.depois||BKS.ocupado||bkEstado().ok===hojeISO()||navigator.onLine===false)return null;
+  if(!bkAtivo()||bkCfg().auto||BKS.depois||BKS.ocupado||bkEstado().ok===hojeISO()||navigator.onLine===false)return null;   /* 2.8.0 · com o automático ligado não há popup */
   let c;try{c=bkConteudo()}catch(e){return null}
   return c.mt.length||c.mm.length||c.rt.length?c:null}
  function bkTalvez(){if(document.getElementById('bkm'))return;const c=bkDevido();if(c)bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
+ /* ===== 2.8.0 · backup automático, PDFs e ordens na pasta do Drive (pedido do responsável, 11/12/2026) =====
+    1) Automático: com o backup ligado, o app manda sozinho os últimos 7 dias quando passaram BK_AUTO_H horas do último envio (ao abrir, ao voltar para o app, ao
+       recuperar o sinal e a cada 10 min enquanto estiver aberto, também dentro de Operação e Manutenção). Sem popup: só um aviso curto. Falhou: tenta de novo em 15 min.
+       Desligar em Configurar volta ao popup do dia e ao botão manual, que continuam iguais.
+    2) PDF: todo PDF que Operação ou Manutenção gera vai para a pasta (fila no aparelho; sem sinal, sai quando voltar). Pasta: Técnicos/<nome> (Manutenção) ou Operação/<nome>.
+    3) Ordens: cada atendimento completo vira um arquivo ordem-<técnico>-… na pasta do técnico, uma vez e de novo se mudar.
+    Só o receptor v2 (CELULAR/receptor-drive.gs) aceita PDF e subpasta. Com o receptor antigo o backup e as ordens continuam, tudo na mesma pasta (o nome do técnico vai no
+    arquivo) e PDF não é enviado (nunca se grava texto base64 como .pdf). */
+ const bkToast=(t,ms)=>{try{const d=document.createElement('div');d.setAttribute('role','status');d.className='bktoast';d.textContent=t;
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;background:#162033;color:#fff;border-radius:12px;padding:12px 14px;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px #0007;text-align:center';
+  (document.body||document.documentElement).appendChild(d);setTimeout(()=>d.remove(),ms||4500)}catch(e){}};
+ const bkPessoa=s=>String(s||'').normalize('NFC').replace(/[^\p{L}\p{N}_\- ]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,40);
+ const bkArqNome=(s,max)=>{const x=String(s||'').normalize('NFC').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').replace(/^-+|-+$/g,'');return x.slice(0,max||120)};
+ const bkHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+':'+s.length};
+ /* POST genérico ao receptor (texto, ou base64 com b64:true); o prazo vale também para ler a resposta */
+ async function bkPost(o,ms){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||60000);let r,j=null;
+  try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,...o}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
+  catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':j===null&&r?'resposta inválida do receptor':'sem conexão com o receptor'}}finally{clearTimeout(t)}
+  if(j&&j.ok===true)return{ok:true,nome:j.nome};
+  return{ok:false,erro:j&&j.erro==='token'?'o receptor não aceitou o token':'o receptor recusou ('+String(j&&j.erro||'sem motivo').slice(0,80)+')'}}
+ /* o que o receptor sabe fazer: GET responde {ok,v,pdf,sub}; v1 não tem v. Guardado por 6 h (20 min enquanto não sabe PDF, para notar a atualização logo) */
+ async function bkCap(force){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},idade=Date.now()-(Date.parse(s.em||'')||0);
+  if(!force&&s.url===c.url&&s.ok!==undefined&&idade<(s.sub?6*3600e3:20*60e3))return s;
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
+  try{const r=await fetch(c.url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
+   const cap={url:c.url,em:new Date().toISOString(),ok:!!(j&&j.ok===true),v:+(j&&j.v)||1,sub:!!(j&&j.ok===true&&j.pdf===true&&j.sub===true)};
+   try{localStorage.setItem('linha.bk.cap',JSON.stringify(cap))}catch(e){}return cap}
+  catch(e){return{url:c.url,semResp:true,sub:false}}finally{clearTimeout(t)}}
+ /* fila de arquivos (PDF) no aparelho: IndexedDB guarda o arquivo até o receptor receber */
+ const BKP={ocupado:false,avisou:false},BKO={ocupado:false},BK_FILA_MAX=25,BK_FILA_DIAS=14;
+ const filaDB=()=>new Promise((ok,no)=>{if(!window.indexedDB)return no(new Error('sem IndexedDB'));const q=indexedDB.open('linha-bk',1);q.onupgradeneeded=()=>q.result.createObjectStore('fila',{keyPath:'k'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ async function filaOp(modo,fn){const db=await filaDB();return new Promise((ok,no)=>{const t=db.transaction('fila',modo);let rq;try{rq=fn(t.objectStore('fila'))}catch(e){db.close();return no(e)}
+  t.oncomplete=()=>{db.close();ok(rq&&rq.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}})}
+ const filaPut=it=>filaOp('readwrite',s=>s.put(it)),filaDel=k=>filaOp('readwrite',s=>s.delete(k)),filaTodos=async()=>(await filaOp('readonly',s=>s.getAll()))||[];
+ const blobB64=b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]||'');f.onerror=()=>no(f.error);f.readAsDataURL(b)});
+ const bkSubDe=(app,pessoa)=>app==='manutencao'?['Técnicos',bkPessoa(pessoa)||'Sem técnico']:['Operação',bkPessoa(pessoa)||'Sem operador'];
+ async function bkFilaEsvaziar(){if(BKP.ocupado||!bkAtivo()||!bkCfg().arq)return{};BKP.ocupado=true;const R={env:0,rest:0};
+  try{let L=await filaTodos();const lim=Date.now()-BK_FILA_DIAS*864e5;
+   for(const it of L.filter(x=>x.em<lim))await filaDel(it.k);L=L.filter(x=>x.em>=lim).sort((a,b)=>a.em-b.em);
+   while(L.length>BK_FILA_MAX)await filaDel(L.shift().k);
+   R.rest=L.length;if(!L.length||navigator.onLine===false)return R;
+   const cap=await bkCap();if(cap.semResp)return R;if(!cap.sub){R.semSuporte=true;return R}
+   for(const it of L){const r=await bkPost({nome:it.nome,conteudo:await blobB64(it.blob),b64:true,tipo:it.tipo||'application/pdf',sub:it.sub},90000);
+    if(!r.ok){R.erro=r.erro;it.tent=(it.tent||0)+1;await filaPut(it);break}
+    await filaDel(it.k);R.env++;R.rest--}}
+  catch(e){R.erro=String(e&&e.message||e).slice(0,80)}finally{BKP.ocupado=false}return R}
+ /* chamado pelos módulos (window.VAC_LINHA_BK.pdf) sempre que um PDF é gerado: põe na fila e já tenta mandar; devolve uma frase curta para o aviso do módulo */
+ async function bkPdf(blob,nome,o){o=o||{};const c=bkCfg();if(!bkAtivo()||!c.arq||!blob||!blob.size)return{skip:true};
+  const meta=metaAtual(),nm=bkArqNome(['pdf',o.app||'app',bkSlug(meta.linha,24),bkAparelho(),String(nome||'relatorio.pdf').replace(/\.pdf$/i,'')].filter(Boolean).join('-'),110)+'.pdf',sub=bkSubDe(o.app,o.pessoa);
+  try{await filaPut({k:sub.join('/')+'/'+nm,nome:nm,sub:sub.join('/'),blob,tipo:'application/pdf',em:Date.now(),tent:0})}
+  catch(e){return{ok:false,msg:'Não consegui guardar o PDF para o Drive ('+String(e&&e.message||e).slice(0,60)+')'}}
+  const R=await bkFilaEsvaziar();
+  if(R.semSuporte){if(BKP.avisou)return{ok:false,fila:R.rest};BKP.avisou=true;return{ok:false,fila:R.rest,msg:'PDF não foi para o Drive: o receptor precisa ser atualizado (CELULAR/receptor-drive.gs)'}}
+  if(R.env&&!R.rest)return{ok:true,msg:'PDF salvo também na pasta do Drive ('+sub.join('/')+')'};
+  if(R.erro)return{ok:false,fila:R.rest,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
+  return{ok:false,fila:R.rest,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
+ /* ordens: cada atendimento completo é um arquivo na pasta do técnico (receptor v2) ou na pasta de sempre, com o nome do técnico no arquivo (receptor antigo) */
+ async function bkOrdens(){const c=bkCfg();if(!bkAtivo()||!c.arq||BKO.ocupado||navigator.onLine===false)return;
+  const A0=lerLS('mm.atend',[]),A=Array.isArray(A0)?A0:[],Cq=lerLS('mm.cfg',null)||{},mapa=lerLS('linha.bk.ordens',null)||{},pend=[];
+  for(const a of A){if(!a||!a.id||!diaAt(a)||envIncompleto(a))continue;let p;try{p=MM.pacote(a,Cq,A)}catch(e){continue}
+   const h=bkHash(JSON.stringify({...p,cr:0,cadRev:0}));if(mapa[a.id]!==h)pend.push({a,p,h})}
+  if(!pend.length)return;
+  BKO.ocupado=true;let n=0;const cap=await bkCap();if(cap.semResp){BKO.ocupado=false;return}
+  try{for(const x of pend.slice(0,40)){const tec=bkPessoa(x.p.tec)||'Sem tecnico',
+    nome=bkArqNome('ordem-'+tec.replace(/ /g,'-')+'-'+diaAt(x.a)+'-'+(bkSlug(x.p.eqn||x.p.eq,20)||'equip')+'-'+bkSlug(x.a.id,20),120)+'.json',
+    r=await bkPost({nome,conteudo:JSON.stringify(x.p),tipo:'application/json',...(cap.sub?{sub:'Técnicos/'+tec}:{})},40000);
+    if(!r.ok){BKO.erro=r.erro;break}mapa[x.a.id]=x.h;n++;try{localStorage.setItem('linha.bk.ordens',JSON.stringify(mapa))}catch(e){}}}
+  finally{BKO.ocupado=false}
+  if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,ordens:(+s.ordens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
+ /* backup automático: devido quando passaram BK_AUTO_H h do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
+ function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
+  const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
+  if(agora-(Date.parse(s.em||'')||0)<BK_AUTO_H*3600e3||agora-(Date.parse(a.tent||'')||0)<BK_TRY_MIN*60e3)return null;
+  let c;try{c=bkConteudo()}catch(e){return null}return c.mt.length||c.mm.length||c.rt.length?c:null}
+ async function bkAuto(){if(!bkAutoDevido())return;BKS.ocupado=true;const tent=new Date().toISOString();
+  try{localStorage.setItem('linha.bk.auto',JSON.stringify({tent}))}catch(e){}
+  let r;try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&&e.message||e).slice(0,80)+')'}}
+  BKS.ocupado=false;
+  if(r.ok){bkMarcar(r,true);bkToast('Backup automático enviado às '+bkHM(new Date().toISOString())+' · '+bkContar(r.mt,r.mm,r.rt)+'.')}
+  else{const a=lerLS('linha.bk.auto',null)||{};try{localStorage.setItem('linha.bk.auto',JSON.stringify({tent,falha:new Date().toISOString(),erro:r.erro}))}catch(e){}
+   if(!a.avisadoEm||Date.now()-Date.parse(a.avisadoEm)>36e5){try{localStorage.setItem('linha.bk.auto',JSON.stringify({tent,falha:new Date().toISOString(),erro:r.erro,avisadoEm:new Date().toISOString()}))}catch(e){}bkToast('Backup automático não enviou ('+r.erro+'). Tento de novo em '+BK_TRY_MIN+' min.',6000)}}
+  bkStatus()}
+ let bkUltTick=0;
+ async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&&Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();
+  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkOrdens()}catch(e){}}
+ /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
+ function bkAutoLigar(){const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.on)}
+  const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick()};
+  window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',on);
+  window.VAC_LINHA_BK={pdf:bkPdf,tick:()=>bkTick(true)};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
    <label class="bkf">Link do receptor<input class="bkin" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
    <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
+   <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
+   <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive os PDFs que eu gerar e cada ordem concluída (pasta de cada técnico).</span></label>
    <p id="bkMsg" role="status"></p>
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),
    g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
   g('bkOk').onclick=()=>{bkFecha();bkStatus()};
   g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
-   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20),metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
-   bkFecha();menu()};
-  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:'',metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){}bkFecha();menu()};
+   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20),auto:g('bkAutoC').checked,arq:g('bkArqC').checked,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
+   bkFecha();menu();bkTick(true)};
+  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.setItem('linha.backup',JSON.stringify({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){}bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
    msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
-   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
+   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?(j.pdf===true&&j.sub===true?'Receptor v'+(+j.v||2)+': backup, PDFs e pastas por técnico funcionam. O token é conferido no primeiro envio.':'Receptor antigo: o backup e as ordens funcionam (tudo na mesma pasta), mas PDF e pasta por técnico precisam do receptor v2 (arquivo CELULAR/receptor-drive.gs). O token é conferido no primeiro envio.'):'O link respondeu, mas não parece o receptor do backup.')}
    catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
@@ -506,12 +604,12 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* 2.6.0 · "Dados e envio": enviar para a plataforma, backup (7 dias ou histórico completo), transmissão, atualizar cadastro ou dia e configurar backup ficam numa folha só,
     para o menu caber na tela sem rolagem (pedido do responsável, 11/12/2026). A bolinha mostra o que está pendente. */
  const dadosNovos=()=>{try{const I=envItens(false);return I.mt.length+I.mm.filter(a=>!envIncompleto(a)).length+I.alt.length+I.rt.length}catch(e){return 0}};
- const dadosBkDevido=()=>bkAtivo()&&bkEstado().ok!==hojeISO();
+ const dadosBkDevido=()=>{if(!bkAtivo())return false;if(!bkCfg().auto)return bkEstado().ok!==hojeISO();const a=lerLS('linha.bk.auto',null)||{};return!!(a.falha&&a.falha>String(bkEstado().em||''))};
  const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0);
- const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(bkAtivo()?(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'):'backup desligado');return p.join(' · ')};
+ const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
  function dadosEnvio(){const n=dadosNovos(),m=bkModal(`<div class="dsh"><h2>Dados e envio</h2>
    <button class="mod c" id="envp"><i style="background:var(--ac)">⇪</i><div><b>Enviar para a plataforma</b><span>${n?n+' novo(s) · ':''}QR de turnos e atendimentos</span></div></button>
-   <button class="mod c" id="bkEnv"><i style="background:#1f8a5b">☁</i><div><b>Enviar backup</b><span id="bkst">${esc(bkTextoStatus())} Últimos 7 dias.</span></div></button>
+   <button class="mod c" id="bkEnv"><i style="background:#1f8a5b">☁</i><div><b>Enviar backup</b><span id="bkst">${esc(bkTextoStatus())} Botão: envia agora os últimos 7 dias.</span></div></button>
    <button class="mod c" id="tx"><i style="background:#2f9e6e">⇄</i><div><b>Transmissão</b><span>Transmitir ou receber pelo QR</span></div></button>
    <button class="mod c" id="atu"><i style="background:var(--mut)">⟳</i><div><b>Atualizar cadastro ou dia</b><span>Pelo QR da plataforma ou arquivo</span></div></button>
    <div class="g2"><button class="bt" id="bkTudo" title="Envia tudo o que está guardado neste celular, não só os últimos 7 dias">Backup do histórico completo</button><button class="bt" id="bkCfg">Configurar backup</button></div>
@@ -538,6 +636,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
  if(ult&&M[ult]&&ls.get(K+'.lembrar')&&!semCadDe(ult)&&!PWA.pode()&&!bkDevido())abrir(ult);else{menu();bkTalvez()}
+ bkAutoLigar();
 })();
 </script>
 </body>
