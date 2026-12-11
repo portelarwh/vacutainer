@@ -127,15 +127,15 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     const tn = (id, data, fechado) => ({ id, data, turno: 'T1', operador: 'Técnico Fictício', operadorId: '', cat: '360060', lote: 'L1', op: 'O1', fechado, fechadoEm: fechado ? data + 'T17:00:00.000Z' : null, slots, scrapModo: 'total', scrapTotal: 5, scrapMaq: {}, gel: { aplicadoKg: null, itens: {} }, obs: '' });
     const am = (id, o) => ({ id, tec: 'Técnico Fictício', tecId: '', eq: 'EQ01', mf: 'MF01', mfTxt: '', parou: true, tipo: 'corretiva', cond: 'linha', ini: HOJE + 'T08:00', fim: HOJE + 'T08:40', sint: 'ruído', causa: 'rolamento', acao: 'troca', pecas: '', sit: 'concluida', obs: '', fotos: [], criadoEm: HOJE + 'T11:00:00.000Z', enviado: false, ...o });
     const semente = { 'linha.instalado': '1', 'mt.cfg': cfgOp, 'mm.cfg': cfgMan, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: '2026-12-06T10:00:00.000Z', cadRev: 5 }, 'mt.operador': 'Técnico Fictício', 'mm.tec': 'Técnico Fictício',
-      'mt.turnos': [tn('l-hoje', HOJE, true), tn('l-ontem', '2026-12-10', true), tn('l-velho', '2026-12-03', true), tn('l-aberto', HOJE, false)], 'mm.atend': [am('l-at'), am('l-inc', { tec: '' })], 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'linha-1' } };
+      'mt.turnos': [tn('l-hoje', HOJE, true), tn('l-ontem', '2026-12-10', true), tn('l-velho', '2026-12-03', true), tn('l-aberto', HOJE, false)], 'mm.atend': [am('l-at'), am('l-inc', { tec: '' })], 'mm.rotinas': [{ id: 'l-rot', data: HOJE, tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'a', eq: 'EQ01', tipo: 'corretiva', min: 45 }, { id: 'b', eq: '', eqn: 'Geral', tipo: 'outros', min: 30 }], fechada: true, enviado: false }, { id: 'l-rot2', data: '2026-12-10', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'c', eq: 'EQ01', tipo: 'preventiva', min: 60 }], fechada: false, enviado: false }, { id: 'l-rot-velha', data: '2026-12-03', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'd', eq: 'EQ01', tipo: 'melhoria', min: 20 }], fechada: true, enviado: false }], 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'linha-1' } };
     await ctx2.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, semente);
     const L = await ctx2.newPage(); L.on('pageerror', e => erros.push('linha: ' + e.message)); L.on('dialog', d => d.accept());
     pedidos.length = 0; await L.goto(base + '/linha/'); await popup(L).waitFor();
-    assert.match(await popup(L).innerText(), /Enviar backup para a plataforma\?\s*2 turnos e 1 atendimento dos últimos 7 dias, de todos os módulos.*2 itens ainda abertos ou incompletos ficaram de fora/s, 'o popup está na home e conta os dois módulos');
-    await L.click('#bkSim'); await L.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText)); assert.match(await popup(L).innerText(), /2 turnos e 1 atendimento/);
+    assert.match(await popup(L).innerText(), /Enviar backup para a plataforma\?\s*2 turnos, 1 atendimento e 2 rotinas dos últimos 7 dias, de todos os módulos.*2 itens ainda abertos ou incompletos ficaram de fora/s, 'o popup está na home e conta os dois módulos');
+    await L.click('#bkSim'); await L.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText)); assert.match(await popup(L).innerText(), /2 turnos, 1 atendimento e 2 rotinas/);
     const cl = JSON.parse(pedidos[0].corpo), Pl = JSON.parse(cl.conteudo);
     assert.equal(cl.nome, 'backup-linha-Linha-Ficticia-linha-1-2026-12-11.json', 'um arquivo só: backup-linha-…'); assert.equal(pedidos[0].m, 'POST'); assert.match(pedidos[0].ct, /^text\/plain;\s*charset=utf-8$/i);
-    assert.deepEqual(Pl.mt.map(x => x.id).sort(), ['l-hoje', 'l-ontem'], 'turnos fechados dos 3 dias (aberto e antigo de fora)'); assert.deepEqual(Pl.mm.map(x => x.id), ['l-at'], 'atendimento completo (o incompleto fica de fora)');
+    assert.deepEqual(Pl.mt.map(x => x.id).sort(), ['l-hoje', 'l-ontem'], 'turnos fechados dos 3 dias (aberto e antigo de fora)'); assert.deepEqual(Pl.mm.map(x => x.id), ['l-at'], 'atendimento completo (o incompleto fica de fora)'); assert.deepEqual(Pl.rt.map(x => x.id).sort(), ['l-rot', 'l-rot2'], 'rotina fechada e a aberta de dia passado; a velha fica de fora'); assert.equal(Pl.rt.find(x => x.id === 'l-rot').tot, 75);
     assert.ok(Pl.mt.every(x => x.a === 'meu-turno') && Pl.mm.every(x => x.a === 'manutencao')); assert.equal(Pl.a, 'linha-plataforma'); assert.equal(Pl.backup.app, 'linha');
     assert.equal(await L.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).filter(x => x.enviadoEm).length + JSON.parse(localStorage.getItem('mm.atend')).filter(x => x.enviado).length), 0, 'não marca nada como enviado à plataforma');
     assert.equal((await L.evaluate(() => JSON.parse(localStorage.getItem('linha.bk')))).ok, HOJE);
@@ -150,10 +150,18 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     await L.click('#dados'); await L.click('#bkTudo'); await L.click('#bkSim'); await L.waitForFunction(() => /sucesso/.test((document.getElementById('bkm') || {}).innerText || ''));
     const ct = JSON.parse(pedidos[0].corpo), Pt = JSON.parse(ct.conteudo);
     assert.equal(ct.nome, 'backup-linha-Linha-Ficticia-linha-1-2026-12-11-completo.json'); assert.equal(Pt.backup.completo, true);
-    assert.deepEqual(Pt.mt.map(x => x.id).sort(), ['l-hoje', 'l-ontem', 'l-velho'], 'o completo leva também o turno antigo (o aberto continua de fora)');
+    assert.deepEqual(Pt.mt.map(x => x.id).sort(), ['l-hoje', 'l-ontem', 'l-velho'], 'o completo leva também o turno antigo (o aberto continua de fora)'); assert.deepEqual(Pt.rt.map(x => x.id).sort(), ['l-rot', 'l-rot-velha', 'l-rot2'], 'e a rotina antiga');
     await L.click('#bkOk'); pedidos.length = 0; await L.click('#dados'); await L.click('#bkEnv'); await L.waitForFunction(() => /sucesso/.test((document.getElementById('bkm') || {}).innerText || ''));
     const c7 = JSON.parse(pedidos[0].corpo); assert.ok(!/completo/.test(c7.nome), 'o envio normal volta a ser de 7 dias'); assert.equal(JSON.parse(c7.conteudo).backup.completo, false); await L.click('#bkOk');
     ok('Linha: Backup do histórico completo pede confirmação, leva o turno antigo e o arquivo termina em -completo; o envio normal segue de 7 dias');
+    // Rotinas no "Enviar para a plataforma" (QR): lista as prontas, entra no pacote e marca como enviada
+    await L.click('#dados'); await L.click('#envp'); await L.waitForSelector('[data-env^="rt:"]');
+    assert.deepEqual(await L.locator('[data-env^="rt:"]').evaluateAll(l => l.map(x => x.dataset.env).sort()), ['rt:l-rot', 'rt:l-rot-velha', 'rt:l-rot2'], 'rotina fechada, a antiga ainda não enviada e a aberta de dia passado');
+    await L.click('#envQR'); await L.waitForSelector('#envOk'); assert.match(await L.locator('#envres').innerText(), /3 rotina\(s\)/);
+    await L.click('#envOk'); await L.waitForSelector('#envfim'); assert.match(await L.locator('.sub').first().innerText(), /3 rotina\(s\) marcados como enviados/);
+    assert.deepEqual(await L.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas')).map(x => [x.id, !!x.enviado])), [['l-rot', true], ['l-rot2', true], ['l-rot-velha', true]]);
+    await L.click('#volta'); await L.waitForSelector('#dados');
+    ok('Linha: Enviar para a plataforma lista as rotinas prontas, leva no pacote (rt) e marca como enviadas');
     // menu numa tela só (360×640) e Manutenção com os 3 últimos atendimentos
     await L.setViewportSize({ width: 360, height: 640 });
     assert.ok(await L.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'menu do Linha sem rolagem');

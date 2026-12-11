@@ -5752,6 +5752,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.65',d:'2026-12-11',itens:[
+  ['novo','Celular 2.7.0, Manutenção: Rotina do dia. O técnico registra, em poucos toques, onde atuou (equipamento ou Geral), o tipo (Emergência, Corretiva, Preventiva, Melhoria ou Outros) e quanto tempo, sem foto nem detalhe. Mostra o total do turno e por tipo, e sai no WhatsApp, no backup e no envio para a plataforma.']]},
  {v:'3.2.64',d:'2026-12-11',itens:[
   ['novo','Celular 2.6.0: o menu do Linha cabe numa tela só. Operação e Manutenção lado a lado e um botão Dados e envio (com bolinha do que está pendente) reúne Enviar para a plataforma, Enviar backup, Transmissão, Atualizar cadastro e Configurar.'],
   ['novo','Backup do celular: o padrão agora manda os últimos 7 dias e há o botão Backup do histórico completo, para quando precisar de tudo.'],
@@ -54099,7 +54101,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.6.0';
+const VERSAO='2.7.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -54651,7 +54653,7 @@ const BK_APP='operacao';
 /* Operação: os turnos FECHADOS de hoje e dos 2 dias anteriores, no pacote de "Enviar para a plataforma"; turno aberto fica de fora (ign) */
 function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),T=LS.get('turnos',[]),mt=[];let ign=0;
  for(const t of(Array.isArray(T)?T:[])){if(!t||!t.id||!t.data||t.data<de||t.data>h)continue;if(!t.fechado){ign++;continue}try{mt.push(pacote(t))}catch(e){ign++}}
- return{mt,mm:[],ign,de,origem:{n:LS.get('operador','')||'',id:LS.get('operadorId','')||''},linha:CFG.linha||''}}
+ return{mt,mm:[],rt:[],ign,de,origem:{n:LS.get('operador','')||'',id:LS.get('operadorId','')||''},linha:CFG.linha||''}}
 /* ===================== 2.4.0 · backup diário para o Drive (pedido do responsável, 11/12/2026) =====================
    Dentro do Linha (window.VAC_LINHA) este bloco fica quieto: o backup é o da home do Linha, que envia tudo de todos os módulos de uma vez.
    Uma vez ao dia, na primeira abertura, o app pergunta "Enviar backup para a plataforma?". Enviar agora manda os últimos 7 dias (turnos fechados ou
@@ -54674,10 +54676,10 @@ const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replac
 const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;try{a=localStorage.getItem('linha.aparelho')||'';if(!a){a='ap'+Math.random().toString(36).slice(2,6);localStorage.setItem('linha.aparelho',a)}}catch(e){a='ap0000'}return a};
 const bkNome=linha=>`backup-${BK_APP}-${bkSlug(linha,30)||'linha'}-${bkAparelho()}-${bkHoje()}${BKS.todos?'-completo':''}.json`;
 const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
-const bkContar=(mt,mm)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):''].filter(Boolean).join(' e ');
+const bkContar=(mt,mm,rt)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):'',rt?bkPlural(rt,'rotina','rotinas'):''].filter(Boolean).reduce((o,x,i,A)=>o+(i?(i===A.length-1?' e ':', '):'')+x,'');
 const bkFora=n=>n?` ${bkPlural(n,'item ainda aberto ou incompleto ficou','itens ainda abertos ou incompletos ficaram')} de fora.`:'';
 /* o pacote do backup: o de "Enviar para a plataforma" (linha-plataforma) com os últimos 7 dias; `backup` só identifica a origem */
-function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,alteracoes:[],
+function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,rt:c.rt||[],alteracoes:[],
  backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign,completo:!!BKS.todos}}}
 /* POST text/plain (não dispara preflight de CORS) e segue o redirect do Apps Script; só ok:true do receptor vale como enviado */
 async function bkEnviar(){
@@ -54686,7 +54688,7 @@ async function bkEnviar(){
  catch(e){clearTimeout(t);return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
- if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
+ if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
@@ -54697,9 +54699,9 @@ function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.creat
 const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
 function bkTela(est,x){x=x||{};
  const T={
-  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
+  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
   carregando:`<div class="bkspin" aria-hidden="true"></div><h2 role="status">Enviando…</h2><p class="muted">Não feche o app.</p>`,
-  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
+  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
   erro:`<div class="bkic" style="color:var(--crit)" aria-hidden="true">!</div><h2 role="alert">Não enviou, tente de novo.</h2><p class="muted">${esc(x.erro||'')}</p><button class="btn pri blk" id="bkTenta">Tentar de novo</button><button class="btn blk" id="bkOk">Fechar</button>`};
  const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
  if(g('bkSim'))g('bkSim').onclick=bkRodar;if(g('bkDepois'))g('bkDepois').onclick=()=>{if(!BKS.todos)BKS.depois=true;bkFecha()};
@@ -54708,23 +54710,23 @@ async function bkRodar(){
  if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
  try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&amp;&amp;e.message||e).slice(0,80)+')'}}
  BKS.ocupado=false;
- if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,nome:r.nome});bkTela('ok',r)}
+ if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome});bkTela('ok',r)}
  else bkTela('erro',r);
  bkStatus()}
 /* botão Enviar backup (tela inicial): mesmo fluxo do popup diário, a qualquer hora */
 function bkIniciar(todos){BKS.todos=todos===true;
  if(!bkAtivo())return bkConfig('O backup está desligado. Cole o link e o token do receptor para ligar.');
  let c;try{c=bkConteudo()}catch(e){BKS.todos=false;return toast('Não consegui montar o backup: '+(e&amp;&amp;e.message||e))}
- if(!c.mt.length&amp;&amp;!c.mm.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
- if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign});
+ if(!c.mt.length&amp;&amp;!c.mm.length&amp;&amp;!c.rt.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
+ if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign});
  bkRodar()}
 /* popup diário: só com o recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
 function bkTalvez(){
  if(window.VAC_LINHA||!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
  if(bkEstado().ok===bkHoje()||navigator.onLine===false)return;
  let c;try{c=bkConteudo()}catch(e){return}
- if(!c.mt.length&amp;&amp;!c.mm.length)return;
- bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign})}
+ if(!c.mt.length&amp;&amp;!c.mm.length&amp;&amp;!c.rt.length)return;
+ bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
 function bkConfig(motivo){
  const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
   <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
@@ -54868,6 +54870,13 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .bksh{display:grid;gap:12px;text-align:center}.bksh h2{margin:0;font-size:20px}.bksh p{margin:0}.bkic{font-size:44px;font-weight:800;line-height:1}.bkf{display:grid;gap:5px;text-align:left;font-size:13px;color:var(--mut);font-weight:600}
 .bkspin{width:44px;height:44px;border-radius:50%;border:4px solid var(--ln);border-top-color:var(--ac);margin:4px auto;animation:bkg .9s linear infinite}@keyframes bkg{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bkspin{animation-duration:3s}}
 .bkcard{display:grid;gap:10px}.bkcard h2,.bkcard p{margin:0}
+.rdia{display:flex;align-items:center;justify-content:space-between;padding:8px 10px}.rdia b{font-size:17px}.rdia .ib:disabled{opacity:.35}
+.rtipos{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rt{min-height:62px;border-radius:12px;border:2px solid var(--ln);background:var(--sf2);font-weight:700;font-size:12.5px;display:grid;place-items:center;gap:2px;padding:6px 2px;color:var(--ink)}.rt span{font-size:20px;line-height:1}
+.rt.on.t-emergencia,.rdot.t-emergencia,.rbar .t-emergencia{background:#c93c3c;border-color:#c93c3c;color:#fff}.rt.on.t-corretiva,.rdot.t-corretiva,.rbar .t-corretiva{background:#d9822b;border-color:#d9822b;color:#fff}.rt.on.t-preventiva,.rdot.t-preventiva,.rbar .t-preventiva{background:#2f6fd6;border-color:#2f6fd6;color:#fff}.rt.on.t-melhoria,.rdot.t-melhoria,.rbar .t-melhoria{background:#2f9e6e;border-color:#2f9e6e;color:#fff}.rt.on.t-outros,.rdot.t-outros,.rbar .t-outros{background:#7b8794;border-color:#7b8794;color:#fff}
+.rtempo{min-width:64px;justify-content:center}.rrow{display:grid;grid-template-columns:44px 1fr auto 36px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--ln)}.rrow:first-of-type{border-top:0}
+.rdot{width:44px;height:44px;border-radius:50%;border:2px solid var(--ln);font-size:20px;display:grid;place-items:center}.rnm{min-width:0}.rnm b,.rnm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnm span{font-size:12.5px;color:var(--mut)}
+.rmin{display:flex;align-items:center;gap:6px}.rmin button{width:34px;height:34px;border-radius:10px;border:1px solid var(--ln);background:var(--sf2);font-size:18px;font-weight:800;color:var(--ink)}.rmin b{min-width:52px;text-align:center}.rrow .x{background:none;border:0;font-size:22px;color:var(--mut);height:36px}
+.rbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--sf2);border:1px solid var(--ln)}.rbar i{display:block;min-width:2px}.rbar .rlivre{background:transparent}.rtot{margin:8px 0;font-size:16px}.rp{border-color:transparent;color:#fff}.rp.t-emergencia{background:#c93c3c}.rp.t-corretiva{background:#d9822b}.rp.t-preventiva{background:#2f6fd6}.rp.t-melhoria{background:#2f9e6e}.rp.t-outros{background:#7b8794}.rfech{border-color:var(--ok);color:var(--ok);font-weight:700}
 </style>
 <style>.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px}.it div{flex:1;display:grid}.it span{font-size:13px;color:var(--mut)}.it i{font-style:normal;color:var(--mut);font-size:20px}
 /* 0.7 · resumo WhatsApp: seleção na lista, texto editável e ditado por voz */
@@ -57196,7 +57205,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.6.0';
+const VERSAO='2.7.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57249,7 +57258,16 @@ function contratoManutencao(){
    obs:a.obs,osId:a.osId||'',fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||''})),
    ...(o?{pontoOrigem:o}:{}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
- return{condicao,duracao,origem,pontos,faltas,pacote};
+ /* 2.7.0 · Rotina do dia: resumo macro do turno (onde atuou, de que tipo e por quanto tempo). Só minutos > 0 vão no pacote; entra em `rt` do linha-plataforma. */
+ const rotTotal=r=>(r.linhas||[]).reduce((s,l)=>s+(Math.max(0,+l.min)||0),0);
+ const rotPronta=(r,hoje)=>!!r&amp;&amp;!!r.id&amp;&amp;(r.linhas||[]).some(l=>Math.max(0,+l.min)>0)&amp;&amp;(!!r.fechada||String(r.data||'')<hoje);
+ function pacoteRotina(r,c){
+  const L=(r.linhas||[]).filter(l=>Math.max(0,+l.min)>0);
+  return{a:'rotina',v:1,id:r.id,d:r.data,tec:limpo(r.tec),tecId:r.tecId||'',fechada:!!r.fechada,
+   l:L.map(l=>{const m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',min:Math.round(+l.min),atId:l.atId||''}}),
+   tot:rotTotal({linhas:L}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
+ }
+ return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,pacoteRotina};
 }
 /* MANUTENCAO_CONTRATO */
 const MM=contratoManutencao();
@@ -57666,17 +57684,75 @@ function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documen
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
 function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');pararMic();if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():vInicio();({at:ligAt,env:ligEnv,res:ligRes}[rota]||ligInicio)(arg);scrollTo(0,0)}
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot}[rota]||ligInicio)(arg);scrollTo(0,0)}
+/* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
+   Para o dia corrido: o técnico não abre uma OS por item. A Rotina é o resumo macro do turno: cada linha é ONDE atuou (equipamento), o TIPO (os da OSM +
+   Outros) e QUANTO TEMPO. Sem foto, sem peça, sem causa. Uma rotina por técnico e por dia (guardada em mm.rotinas). Vai para a plataforma no backup e no
+   "Enviar para a plataforma" (pacote `rt`); a plataforma soma só as linhas da rotina (atId só liga a linha ao atendimento detalhado, sem somar duas vezes). */
+const ROT_TIPOS=[['emergencia','Emergência','🔴','Emerg.'],['corretiva','Corretiva','🟠','Corret.'],['preventiva','Preventiva','🔵','Prev.'],['melhoria','Melhoria','🟢','Melhoria'],['outros','Outros','⚪','Outros']],ROT_TEMPOS=[15,30,45,60,90,120],ROT_TURNO_MIN=480;
+let ROT=LS.get('rotinas',[]);if(!Array.isArray(ROT))ROT=[];
+const rotSalvar=()=>LS.set('rotinas',ROT);
+const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS.find(t=>t[0]===k)||ROT_TIPOS[4];
+const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
+const rotEqNome=l=>{const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
+const rotMesmoTec=r=>{const id=LS.get('tecId',''),n=LS.get('tec','');return id?String(r.tecId||'')===String(id):String(r.tec||'')===String(n)};
+const rotAchar=d=>ROT.find(r=>r.data===d&amp;&amp;rotMesmoTec(r));
+let ROTD='',ROTSEL={tipo:'',eq:''};
+const rotDia=()=>ROTD||hojeIso();
+function rotGarantir(d){let r=rotAchar(d);if(!r){r={id:uid(),data:d,tec:LS.get('tec',''),tecId:LS.get('tecId',''),linhas:[],fechada:false,enviado:false,criadoEm:new Date().toISOString()};ROT.push(r)}return r}
+function rotMut(r,fn){fn(r);r.atualizadoEm=new Date().toISOString();r.enviado=false;return rotSalvar()}
+const rotPorTipo=r=>{const o={};for(const l of r.linhas||[])o[l.tipo]=(o[l.tipo]||0)+(+l.min||0);return o};
+const rotRecentes=()=>{const c=[];for(const r of ROT.slice().sort((a,b)=>String(b.data).localeCompare(a.data)))for(const l of r.linhas||[])if(l.eq&amp;&amp;maq(l.eq)&amp;&amp;!c.includes(l.eq))c.push(l.eq);for(const a of AT.slice().reverse())if(a.eq&amp;&amp;maq(a.eq)&amp;&amp;!c.includes(a.eq))c.push(a.eq);return c.slice(0,6)};
+const rotTexto=(r)=>{const pt=rotPorTipo(r),tot=MM.rotTotal(r),L=(r.linhas||[]).filter(l=>+l.min>0);
+ return `🛠 ROTINA ${brDia(r.data).slice(0,5)}${r.tec?' · '+r.tec:''}\nTotal ${rotHm(tot)}${tot?' de '+rotHm(ROT_TURNO_MIN):''}\n`+ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`${t[2]} ${t[1]} ${rotHm(pt[t[0]])}`).join(' · ')+'\n\n'+L.map(l=>`${rotTipo(l.tipo)[2]} ${rotEqNome(l)} · ${rotHm(l.min)}`).join('\n')};
+const brDia=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=!!r.fechada,tot=MM.rotTotal(r),pt=rotPorTipo(r),rec=rotRecentes(),P0=CFG.pessoas||[],semTec=!LS.get('tec','');
+ const livres=AT.filter(a=>String(a.ini||'').slice(0,10)===d&amp;&amp;!(r.linhas||[]).some(l=>l.atId===a.id));
+ return topo('Rotina do dia',`${d===hoje?'Hoje · ':''}${brDia(d)}${LS.get('tec','')?' · '+LS.get('tec',''):''}`,'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
+ <div class="card rdia"><button class="ib" id="rdAnt" aria-label="Dia anterior">‹</button><b>${d===hoje?'Hoje · ':''}${brDia(d)}</b><button class="ib" id="rdProx" aria-label="Próximo dia"${d>=hoje?' disabled':''}>›</button></div>
+ ${semTec?`<div class="card"><label class="f">Técnico${P0.length?`<select class="in" id="rtec"><option value="">— escolha seu nome —</option>${P0.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')}</select>`:`<input class="in" id="rtec" placeholder="Seu nome" autocomplete="name">`}</label></div>`:''}
+ ${fech?`<div class="card rfech">✓ Rotina fechada. <button class="lk" id="rReabrir">Reabrir para editar</button></div>`:`<div class="card"><h2>Registrar</h2><div style="display:grid;gap:10px">
+  <div class="rtipos" id="rtipos" role="group" aria-label="Tipo">${ROT_TIPOS.map(t=>`<button class="rt t-${t[0]}${ROTSEL.tipo===t[0]?' on':''}" data-rt="${t[0]}" aria-pressed="${ROTSEL.tipo===t[0]}"><span>${t[2]}</span>${t[3]}</button>`).join('')}</div>
+  <div class="fl">Equipamento<div class="chips" style="margin-top:6px">${rec.map(c=>`<button class="chip${ROTSEL.eq===c?' on':''}" data-re="${esc(c)}">${esc((maq(c)||{}).n||c)}</button>`).join('')}<button class="chip${ROTSEL.eq==='_g'?' on':''}" data-re="_g">Geral</button></div></div>
+  <select class="in" id="reSel" aria-label="Outro equipamento"><option value="">— outro equipamento —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${ROTSEL.eq===m.c&amp;&amp;!rec.includes(m.c)?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}</select>
+  <div class="fl">Tempo · toque para registrar<div class="chips" style="margin-top:6px">${ROT_TEMPOS.map(m=>`<button class="chip rtempo" data-rm="${m}">${rotHm(m)}</button>`).join('')}<button class="chip rtempo" data-rm="x">Outro…</button></div></div>
+ </div></div>`}
+ <div class="card"><h2>Linhas do dia (${(r.linhas||[]).length})</h2>${(r.linhas||[]).length?(r.linhas||[]).map(l=>`<div class="rrow"><button class="rdot t-${l.tipo}" data-rc="${l.id}" aria-label="Tipo: ${esc(rotTipo(l.tipo)[1])}. Toque para trocar"${fech?' disabled':''}>${rotTipo(l.tipo)[2]}</button><div class="rnm"><b>${esc(rotEqNome(l))}</b><span>${esc(rotTipo(l.tipo)[1])}${l.atId?' · com atendimento':''}</span></div><div class="rmin"><button data-rmn="${l.id}" aria-label="Menos 15 minutos"${fech?' disabled':''}>−</button><b class="tn">${rotHm(l.min)}</b><button data-rmp="${l.id}" aria-label="Mais 15 minutos"${fech?' disabled':''}>+</button></div><button class="x" data-rx="${l.id}" aria-label="Apagar a linha"${fech?' disabled':''}>×</button></div>`).join(''):'<p class="small muted">Nada registrado ainda. Escolha o tipo e o equipamento e toque no tempo.</p>'}</div>
+ ${!fech&amp;&amp;livres.length?`<div class="card"><h2>Atendimentos de ${d===hoje?'hoje':'este dia'} (${livres.length})</h2>${livres.map(a=>{const du=MM.duracao(a),ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="rrow"><div class="rnm"><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${du>0?rotHm(du):'sem duração'}</span></div><button class="btn sm" data-rat="${a.id}">+ Rotina</button></div>`}).join('')}</div>`:''}
+ <div class="card"><h2>Resumo do dia</h2><div class="rbar" aria-hidden="true">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<i class="t-${t[0]}" style="flex:${pt[t[0]]}"></i>`).join('')}${tot<ROT_TURNO_MIN?`<i class="rlivre" style="flex:${ROT_TURNO_MIN-tot}"></i>`:''}</div>
+  <p class="rtot"><b class="tn">${rotHm(tot)}</b> registrados de ${rotHm(ROT_TURNO_MIN)}${tot>ROT_TURNO_MIN?' <span class="small muted">(passou do turno: confira)</span>':''}</p>
+  <div class="chips">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<span class="pill rp t-${t[0]}">${t[2]} ${rotHm(pt[t[0]])}</span>`).join('')||'<span class="small muted">—</span>'}</div></div>
+ ${(r.linhas||[]).length?`<div class="g2">${fech?'':'<button class="btn pri" id="rFechar">Fechar rotina</button>'}<button class="btn wa" id="rWa">WhatsApp</button></div>`:''}
+ </main>`}
+function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+ $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
+ const rt=$('#rtec');if(rt)rt.onchange=()=>{if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
+ $$('[data-rt]').forEach(b=>b.onclick=()=>{ROTSEL.tipo=ROTSEL.tipo===b.dataset.rt?'':b.dataset.rt;rr()});
+ $$('[data-re]').forEach(b=>b.onclick=()=>{ROTSEL.eq=ROTSEL.eq===b.dataset.re?'':b.dataset.re;rr()});
+ const se=$('#reSel');if(se)se.onchange=()=>{ROTSEL.eq=se.value;rr()};
+ const add=min=>{if(!ROTSEL.tipo)return toast('Escolha o tipo (Emergência, Corretiva…).');if(!ROTSEL.eq)return toast('Escolha o equipamento (ou Geral).');
+  const g=ROTSEL.eq==='_g',r=rotGarantir(d);if(!rotMut(r,x=>x.linhas.push({id:uid(),eq:g?'':ROTSEL.eq,eqn:g?'Geral':'',tipo:ROTSEL.tipo,min}))){r.linhas.pop();return}ROTSEL.eq='';rr()};
+ $$('[data-rm]').forEach(b=>b.onclick=()=>{let m=b.dataset.rm;if(m==='x'){const v=prompt('Quantos minutos?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}add(+m)});
+ const lin=id=>{const r=rotAchar(d);return r&amp;&amp;(r.linhas||[]).find(l=>l.id===id)};
+ $$('[data-rc]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rc),r=rotAchar(d);if(!l)return;const i=ROT_TIPOS.findIndex(t=>t[0]===l.tipo);rotMut(r,()=>{l.tipo=ROT_TIPOS[(i+1)%ROT_TIPOS.length][0]});rr()});
+ $$('[data-rmp]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rmp),r=rotAchar(d);if(!l)return;rotMut(r,()=>{l.min=Math.min(1440,(+l.min||0)+15)});rr()});
+ $$('[data-rmn]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rmn),r=rotAchar(d);if(!l)return;rotMut(r,()=>{l.min=Math.max(15,(+l.min||0)-15)});rr()});
+ $$('[data-rx]').forEach(b=>b.onclick=()=>{const r=rotAchar(d),l=lin(b.dataset.rx);if(!l)return;const bak=JSON.stringify(r.linhas);rotMut(r,()=>{r.linhas=r.linhas.filter(x=>x.id!==l.id)});rr();toast('Linha apagada.',{txt:'Desfazer',fn:()=>{rotMut(r,()=>{r.linhas=JSON.parse(bak)});rr()}})});
+ $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a)return;let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
+  const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
+ const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
+ const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
+ const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))}}
 let PEND_OPEN=false,VER_TODOS=false;
 function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
- return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><button class="btn pri blk" id="novo">+ Novo atendimento</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
+ return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><div class="g2"><button class="btn pri" id="novo">+ Novo atendimento</button><button class="btn" id="rotina">📋 Rotina do dia${(()=>{const r=rotAchar(hojeIso()),t=r?MM.rotTotal(r):0;return t?' · '+rotHm(t):''})()}</button></div>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
   ${(()=>{const P=pendencias();if(P.length&amp;&amp;!PEND_OPEN)return`<button class="btn blk pdlinha" id="pendsTg" aria-expanded="false">⏳ ${P.length} pendência${P.length>1?'s':''} para retomar ›</button>`;return P.length?`<div class="card pdcard" id="pends"><h2>⏳ Pendências (${P.length})<span class="sp"></span><button class="lk" id="pendsTg" aria-expanded="true">Recolher</button></h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=x.dias>=1?`<span class="pdage">há ${x.dias} ${x.dias===1?'dia':'dias'}</span>`:'';
    return x.k==='at'?`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${a.osId?' · OS '+esc(a.osId):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">Retomar</button></div>`
    :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?'Retomar':'Abrir'}</button></div>`}).join('')}</div>`:''})()}
   <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?(VER_TODOS?L:L.slice(0,3)).map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)} · ${esc((modo(a.mf)||{}).n||a.mfTxt||'—')} · ${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.osm&amp;&amp;a.osmNum?' · OSM '+esc(a.osmNum):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join('')+(L.length>3?`<button class="lk blk" id="verTodos" style="text-align:center;padding:10px">${VER_TODOS?'Mostrar só os 3 últimos':'Ver todos ('+L.length+')'}</button>`:''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
   ${bkCard()}
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · ${SEL.size?'selecionados ('+SEL.size+')':'hoje ('+doDia().length+')'}</button></div>`:''}`}
-function ligInicio(){comum();const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function ligInicio(){comum();const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -57778,7 +57854,8 @@ const BK_APP='manutencao';
 /* Manutenção: os atendimentos COMPLETOS (sem faltas) de hoje e dos 2 dias anteriores, no pacote de "Enviar para a plataforma"; incompleto fica de fora (ign) */
 function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),A=LS.get('atend',[]),L=Array.isArray(A)?A:[],mm=[];let ign=0;
  for(const a of L){const d=a&amp;&amp;String(a.ini||a.criadoEm||'').slice(0,10);if(!a||!a.id||!d||d<de||d>h)continue;if(MM.faltas(a).length){ign++;continue}try{mm.push(MM.pacote(a,CFG,L))}catch(e){ign++}}
- return{mt:[],mm,ign,de,origem:{n:LS.get('tec','')||'',id:LS.get('tecId','')||''},linha:CFG.linha||''}}
+ const rt=[];for(const r of(Array.isArray(ROT)?ROT:[])){if(!r||!r.id||!r.data||r.data<de||r.data>h)continue;if(!MM.rotPronta(r,h)){if((r.linhas||[]).length)ign++;continue}try{rt.push(MM.pacoteRotina(r,CFG))}catch(e){ign++}}
+ return{mt:[],mm,rt,ign,de,origem:{n:LS.get('tec','')||'',id:LS.get('tecId','')||''},linha:CFG.linha||''}}
 /* ===================== 2.4.0 · backup diário para o Drive (pedido do responsável, 11/12/2026) =====================
    Dentro do Linha (window.VAC_LINHA) este bloco fica quieto: o backup é o da home do Linha, que envia tudo de todos os módulos de uma vez.
    Uma vez ao dia, na primeira abertura, o app pergunta "Enviar backup para a plataforma?". Enviar agora manda os últimos 7 dias (turnos fechados ou
@@ -57801,10 +57878,10 @@ const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replac
 const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;try{a=localStorage.getItem('linha.aparelho')||'';if(!a){a='ap'+Math.random().toString(36).slice(2,6);localStorage.setItem('linha.aparelho',a)}}catch(e){a='ap0000'}return a};
 const bkNome=linha=>`backup-${BK_APP}-${bkSlug(linha,30)||'linha'}-${bkAparelho()}-${bkHoje()}${BKS.todos?'-completo':''}.json`;
 const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
-const bkContar=(mt,mm)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):''].filter(Boolean).join(' e ');
+const bkContar=(mt,mm,rt)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):'',rt?bkPlural(rt,'rotina','rotinas'):''].filter(Boolean).reduce((o,x,i,A)=>o+(i?(i===A.length-1?' e ':', '):'')+x,'');
 const bkFora=n=>n?` ${bkPlural(n,'item ainda aberto ou incompleto ficou','itens ainda abertos ou incompletos ficaram')} de fora.`:'';
 /* o pacote do backup: o de "Enviar para a plataforma" (linha-plataforma) com os últimos 7 dias; `backup` só identifica a origem */
-function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,alteracoes:[],
+function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,rt:c.rt||[],alteracoes:[],
  backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign,completo:!!BKS.todos}}}
 /* POST text/plain (não dispara preflight de CORS) e segue o redirect do Apps Script; só ok:true do receptor vale como enviado */
 async function bkEnviar(){
@@ -57813,7 +57890,7 @@ async function bkEnviar(){
  catch(e){clearTimeout(t);return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
- if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
+ if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
@@ -57824,9 +57901,9 @@ function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.creat
 const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
 function bkTela(est,x){x=x||{};
  const T={
-  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
+  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'} vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
   carregando:`<div class="bkspin" aria-hidden="true"></div><h2 role="status">Enviando…</h2><p class="muted">Não feche o app.</p>`,
-  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
+  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm,x.rt))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
   erro:`<div class="bkic" style="color:var(--crit)" aria-hidden="true">!</div><h2 role="alert">Não enviou, tente de novo.</h2><p class="muted">${esc(x.erro||'')}</p><button class="btn pri blk" id="bkTenta">Tentar de novo</button><button class="btn blk" id="bkOk">Fechar</button>`};
  const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
  if(g('bkSim'))g('bkSim').onclick=bkRodar;if(g('bkDepois'))g('bkDepois').onclick=()=>{if(!BKS.todos)BKS.depois=true;bkFecha()};
@@ -57835,23 +57912,23 @@ async function bkRodar(){
  if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
  try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&amp;&amp;e.message||e).slice(0,80)+')'}}
  BKS.ocupado=false;
- if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,nome:r.nome});bkTela('ok',r)}
+ if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome});bkTela('ok',r)}
  else bkTela('erro',r);
  bkStatus()}
 /* botão Enviar backup (tela inicial): mesmo fluxo do popup diário, a qualquer hora */
 function bkIniciar(todos){BKS.todos=todos===true;
  if(!bkAtivo())return bkConfig('O backup está desligado. Cole o link e o token do receptor para ligar.');
  let c;try{c=bkConteudo()}catch(e){BKS.todos=false;return toast('Não consegui montar o backup: '+(e&amp;&amp;e.message||e))}
- if(!c.mt.length&amp;&amp;!c.mm.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
- if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign});
+ if(!c.mt.length&amp;&amp;!c.mm.length&amp;&amp;!c.rt.length){const t='Nada para enviar: nenhum item completo '+(BKS.todos?'no histórico.':'nos últimos 7 dias.')+bkFora(c.ign);BKS.todos=false;return toast(t)}
+ if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign});
  bkRodar()}
 /* popup diário: só com o recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
 function bkTalvez(){
  if(window.VAC_LINHA||!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
  if(bkEstado().ok===bkHoje()||navigator.onLine===false)return;
  let c;try{c=bkConteudo()}catch(e){return}
- if(!c.mt.length&amp;&amp;!c.mm.length)return;
- bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign})}
+ if(!c.mt.length&amp;&amp;!c.mm.length&amp;&amp;!c.rt.length)return;
+ bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
 function bkConfig(motivo){
  const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
   <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
@@ -57898,6 +57975,7 @@ bkTalvez();
   arquivo com os dois módulos já configurados com o cadastro (bloco celular/linha); aqui, no repositório, é só o modelo (VAC_MODS null).
   Cada módulo roda como antes, com os próprios dados no celular (chaves mt. e mm.): este lançador só escolhe qual abrir, lembra a
   escolha e oferece "Trocar de módulo" (recarrega, porque cada módulo tem as próprias variáveis). Sem internet e sem servidor.
+  2.7.0 (11/12/2026): Manutenção ganhou a Rotina do dia: resumo macro do turno do técnico (onde atuou, tipo da OSM ou Outros, e quanto tempo), sem foto nem detalhe; vai no backup e no Enviar para a plataforma (pacote `rt`).
   2.6.0 (11/12/2026): menu compacto, tudo numa tela sem rolagem: Operação e Manutenção lado a lado, e um botão Dados e envio (com bolinha do que está pendente) que abre a folha com Enviar para a plataforma, Enviar backup, Transmissão, Atualizar cadastro ou dia e Configurar backup. O backup passou a mandar os últimos 7 dias (antes 3) e a folha tem Backup do histórico completo (tudo o que está no celular).
   2.5.0 (11/12/2026): o link e o token do receptor já vêm no código (BK_PADRAO): celular novo abre com o backup ligado; Desligar vale. Também podem vir da plataforma (Administração › Apps de celular › Backup diário), embutidos no Linha.html gerado e no cadastro por QR/arquivo (meta.bk); o celular liga o backup sozinho, uma vez por cadastro. Configurar à mão continua valendo.
   2.4.0 (11/12/2026): backup diário para o Drive. Na HOME do Linha, o botão Enviar backup manda tudo de todos os módulos (turnos fechados da Operação e atendimentos completos da Manutenção, últimos 7 dias) num arquivo só (backup-linha-…), para quem usou os dois módulos não entrar em cada um; na primeira abertura do dia aparece o popup "Enviar backup para a plataforma?" (Enviar agora / Depois). Com o backup do dia por fazer, o menu abre antes do módulo lembrado. Configurar: link e token do receptor Google Apps Script, só neste celular (linha.backup); sem eles fica desligado. Só conta como enviado com ok:true; não marca nada como enviado à plataforma. Operação e Manutenção avulsas têm o mesmo botão; dentro do Linha ficam quietas.
@@ -57989,7 +58067,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.6.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.7.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -58224,21 +58302,22 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    g:{a:g.aplicadoKg??null,i:g.itens||{}},n:T.obs||'',f:!!T.fechado,cr:C.rev||0,cadRev:(C.fonte||{}).cadRev||null,...(altDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}};
  const envFaltas=a=>MM?MM.faltas(a):['módulo de Manutenção'];
  const envIncompleto=a=>envFaltas(a).length>0;
- function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
+ function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),R0=lerLS('mm.rotinas',[]),R=Array.isArray(R0)?R0:[],T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
   const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;x.tipo==='apagado'&amp;&amp;!x.avisadoEm&amp;&amp;!T.some(t=>t?.id===x.id));
-  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
- const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend});
- function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
+  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,rt:R.filter(x=>MM&amp;&amp;MM.rotPronta(x,hojeISO())&amp;&amp;(todos?x.data>=lim:!x.enviado)),abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
+ const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend,rt:I.rt.filter(x=>!ENVP.fora.has('rt:'+x.id))});
+ function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length+S.rt.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const nomeT=t=>((Cm.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno||'',nomeQ=a=>((Cq.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||'sem equipamento';
   const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
    <div class="seg" role="group" aria-label="O que enviar"><button data-ev="novos" class="${ENVP.todos?'':'on'}">Ainda não enviados</button><button data-ev="todos" class="${ENVP.todos?'on':''}">Reenviar (7 dias)</button></div>
    ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)?' · ⚠ alterado após o envio':t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
    ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
+   ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':''))).join('')}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
-   ${I.mt.length+I.mm.length+I.alt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
+   ${I.mt.length+I.mm.length+I.alt.length+I.rt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
    ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
-   ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s) e ${S.mm.length} atendimento(s)${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
+   ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s), ${S.mm.length} atendimento(s) e ${S.rt.length} rotina(s)${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
    <button class="bt" id="volta">Voltar</button>`;
   el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ENVP.todos=b.dataset.ev==='todos';ENVP.fora.clear();enviar()});
   el.querySelectorAll('[data-env]').forEach(c=>c.onchange=()=>{const k=c.dataset.env;if(c.checked)ENVP.fora.delete(k);else ENVP.fora.add(k);const y=scrollY;enviar();scrollTo(0,y)});
@@ -58246,9 +58325,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
-   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
+   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),rt:S.rt.map(x=>MM.pacoteRotina(x,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
-   <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s) e <b>${pac.mm.length}</b> atendimento(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
+   <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s), <b>${pac.mm.length}</b> atendimento(s) e <b>${pac.rt.length}</b> rotina(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
     <div class="g3"><button class="bt" id="qra" aria-label="Parte anterior">‹</button><button class="bt" id="qrp">Pausar</button><button class="bt" id="qrn" aria-label="Próxima parte">›</button></div></div>
    <button class="bt" id="txArq">Compartilhar arquivo (.json)</button>
@@ -58256,15 +58335,16 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <button class="mod op" id="envOk"><i>✓</i><div><b>A plataforma leu tudo</b><span>Marca estes itens como enviados neste celular</span></div></button>
    <button class="bt" id="volta">Voltar</button>`;
   document.getElementById('txArq').onclick=async()=>{const m=await compartilhar(pac,`linha-para-plataforma-${hojeISO()}.json`);const s=document.getElementById('txst');if(s&amp;&amp;m)s.textContent=m};
-  document.getElementById('envOk').onclick=()=>{if(!confirm(`A plataforma leu tudo? ${pac.mt.length+pac.mm.length+pac.alteracoes.length} item(ns) ficam marcados como enviados.`))return;
+  document.getElementById('envOk').onclick=()=>{if(!confirm(`A plataforma leu tudo? ${pac.mt.length+pac.mm.length+pac.rt.length+pac.alteracoes.length} item(ns) ficam marcados como enviados.`))return;
    try{envMarcar(S)}catch(x){const s=document.getElementById('txst');if(s)s.textContent='Não consegui marcar (memória cheia?). Nada mudou.';return}ENVP.fora.clear();ENVP.todos=false;enviado(pac)};
   document.getElementById('volta').onclick=enviar;scrollTo(0,0);girarQR(pac,gen,450,1600)}
- function envMarcar(S){const agora=new Date().toISOString(),T=lerLS('mt.turnos',[]),A=lerLS('mm.atend',[]),it=new Set(S.mt.map(t=>t.id)),ia=new Set(S.mm.map(a=>a.id)),ix=new Set((S.alt||[]).map(x=>x.id)),X=lerLS('mt.alteracoes',[]);
+ function envMarcar(S){const agora=new Date().toISOString(),T=lerLS('mt.turnos',[]),A=lerLS('mm.atend',[]),it=new Set(S.mt.map(t=>t.id)),ia=new Set(S.mm.map(a=>a.id)),ix=new Set((S.alt||[]).map(x=>x.id)),ir=new Set((S.rt||[]).map(x=>x.id)),X=lerLS('mt.alteracoes',[]);
   if(ix.size&amp;&amp;Array.isArray(X)){X.forEach(x=>{if(x&amp;&amp;ix.has(x.id)&amp;&amp;x.tipo==='apagado')x.avisadoEm=agora});localStorage.setItem('mt.alteracoes',JSON.stringify(X))}
   if(it.size&amp;&amp;Array.isArray(T)){T.forEach(t=>{if(t&amp;&amp;it.has(t.id))t.enviadoEm=agora});localStorage.setItem('mt.turnos',JSON.stringify(T))}
-  if(ia.size&amp;&amp;Array.isArray(A)){A.forEach(a=>{if(a&amp;&amp;ia.has(a.id))a.enviado=true});localStorage.setItem('mm.atend',JSON.stringify(A))}}
+  if(ia.size&amp;&amp;Array.isArray(A)){A.forEach(a=>{if(a&amp;&amp;ia.has(a.id))a.enviado=true});localStorage.setItem('mm.atend',JSON.stringify(A))}
+  if(ir.size){const RR=lerLS('mm.rotinas',[]);if(Array.isArray(RR)){RR.forEach(x=>{if(x&amp;&amp;ir.has(x.id))x.enviado=true});localStorage.setItem('mm.rotinas',JSON.stringify(RR))}}}
  function enviado(pac){pararTx();const el=document.getElementById('vl');
-  el.innerHTML=`<header><h1>Enviado</h1><p class="sub">${pac.mt.length} turno(s) e ${pac.mm.length} atendimento(s) marcados como enviados</p></header>
+  el.innerHTML=`<header><h1>Enviado</h1><p class="sub">${pac.mt.length} turno(s), ${pac.mm.length} atendimento(s) e ${(pac.rt||[]).length} rotina(s) marcados como enviados</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="envfim">Pronto. Na plataforma, grave cada parte na página dona: Produção (turnos) e Equipamentos (atendimentos).</div>
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
@@ -58309,15 +58389,16 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
  const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;a=ls.get('linha.aparelho');if(!a){a='ap'+Math.random().toString(36).slice(2,6);ls.set('linha.aparelho',a)}return a};
  const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
- const bkContar=(mt,mm)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):''].filter(Boolean).join(' e ');
+ const bkContar=(mt,mm,rt)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):'',rt?bkPlural(rt,'rotina','rotinas'):''].filter(Boolean).reduce((o,x,i,A)=>o+(i?(i===A.length-1?' e ':', '):'')+x,'');
  const bkFora=n=>n?` ${bkPlural(n,'item ainda aberto ou incompleto ficou','itens ainda abertos ou incompletos ficaram')} de fora.`:'';
  const bkEstado=()=>lerLS(BKE,null)||{};
  /* os últimos 7 dias (hoje e os 2 anteriores) de todos os módulos; turno aberto e atendimento incompleto ficam de fora (ign) */
  function bkConteudo(){const h=hojeISO(),de=BKS.todos?'0000-01-01':addDias(h,-6),T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},mt=[],mm=[];let ign=0;
   for(const t of T){if(!t||!t.id||!t.data||t.data<de||t.data>h)continue;if(!t.fechado){ign++;continue}try{mt.push(pacMT(t,Cm))}catch(e){ign++}}
   for(const a of A){const d=a&amp;&amp;diaAt(a);if(!a||!a.id||!d||d<de||d>h)continue;if(envIncompleto(a)){ign++;continue}try{mm.push(MM.pacote(a,Cq,A))}catch(e){ign++}}
-  return{mt,mm,ign,de,origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||Cm.linha||Cq.linha||''}}
- function bkPacote(){const c=bkConteudo(),h=hojeISO();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,alteracoes:[],
+  const R0=lerLS('mm.rotinas',[]),rt=[];for(const r of(Array.isArray(R0)?R0:[])){if(!r||!r.id||!r.data||r.data<de||r.data>h)continue;if(!MM.rotPronta(r,h)){if((r.linhas||[]).length)ign++;continue}try{rt.push(MM.pacoteRotina(r,Cq))}catch(e){ign++}}
+  return{mt,mm,rt,ign,de,origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||Cm.linha||Cq.linha||''}}
+ function bkPacote(){const c=bkConteudo(),h=hojeISO();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,rt:c.rt||[],alteracoes:[],
    backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign,completo:!!BKS.todos}}}
  async function bkEnviar(){
   const c=bkCfg(),pac=bkPacote(),nome=`backup-${BK_APP}-${bkSlug(pac.linha,30)||'linha'}-${bkAparelho()}-${hojeISO()}${BKS.todos?'-completo':''}.json`,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);let r;
@@ -58325,7 +58406,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   catch(e){clearTimeout(t);return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
   /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
   let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
-  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
+  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
   return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
   if(s.ok===hojeISO())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.'}
@@ -58335,9 +58416,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
  function bkTela(est,x){x=x||{};
   const T={
-   pergunta:`<h2>Enviar backup para a plataforma?</h2><p>${esc(bkContar(x.mt,x.mm))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'}, de todos os módulos, vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="bt pri" id="bkSim">Enviar agora</button><button class="bt" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
+   pergunta:`<h2>Enviar backup para a plataforma?</h2><p>${esc(bkContar(x.mt,x.mm,x.rt))}${BKS.todos?', de todo o histórico deste celular,':' dos últimos 7 dias'}, de todos os módulos, vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="bt pri" id="bkSim">Enviar agora</button><button class="bt" id="bkDepois">${BKS.todos?'Cancelar':'Depois'}</button>`,
    carregando:`<div class="bkspin" aria-hidden="true"></div><h2 role="status">Enviando…</h2><p>Não feche o app.</p>`,
-   ok:`<div class="bkic" style="color:#3fb27f" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p>${esc(bkContar(x.mt,x.mm))}.${esc(bkFora(x.ign))}</p><button class="bt pri" id="bkOk">Fechar</button>`,
+   ok:`<div class="bkic" style="color:#3fb27f" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p>${esc(bkContar(x.mt,x.mm,x.rt))}.${esc(bkFora(x.ign))}</p><button class="bt pri" id="bkOk">Fechar</button>`,
    erro:`<div class="bkic" style="color:#e5534b" aria-hidden="true">!</div><h2 role="alert">Não enviou, tente de novo.</h2><p>${esc(x.erro||'')}</p><button class="bt pri" id="bkTenta">Tentar de novo</button><button class="bt" id="bkOk">Fechar</button>`,
    vazio:`<h2>Nada para enviar</h2><p>Nenhum item completo ${BKS.todos?'no histórico':'nos últimos 7 dias'}.${esc(bkFora(x.ign))}</p><button class="bt pri" id="bkOk">Fechar</button>`};
   const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
@@ -58347,22 +58428,22 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
   try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&amp;&amp;e.message||e).slice(0,80)+')'}}
   BKS.ocupado=false;
-  if(r.ok){const d=new Date();try{localStorage.setItem(BKE,JSON.stringify({ok:hojeISO(),em:d.toISOString(),hm:p2(d.getHours())+':'+p2(d.getMinutes()),mt:r.mt,mm:r.mm,nome:r.nome}))}catch(e){}bkTela('ok',r)}
+  if(r.ok){const d=new Date();try{localStorage.setItem(BKE,JSON.stringify({ok:hojeISO(),em:d.toISOString(),hm:p2(d.getHours())+':'+p2(d.getMinutes()),mt:r.mt,mm:r.mm,rt:r.rt,nome:r.nome}))}catch(e){}bkTela('ok',r)}
   else bkTela('erro',r);
   bkStatus()}
  /* botão da home: mesmo fluxo do popup, a qualquer hora */
  function bkIniciar(todos){BKS.todos=todos===true;
   if(!bkAtivo())return bkConfig('O backup está desligado. Cole o link e o token do receptor para ligar.');
   let c;try{c=bkConteudo()}catch(e){return bkTela('erro',{erro:'não consegui montar o backup ('+(e&amp;&amp;e.message||e)+')'})}
-  if(!c.mt.length&amp;&amp;!c.mm.length)return bkTela('vazio',{ign:c.ign});
-  if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign});
+  if(!c.mt.length&amp;&amp;!c.mm.length&amp;&amp;!c.rt.length)return bkTela('vazio',{ign:c.ign});
+  if(BKS.todos)return bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign});
   bkRodar()}
  /* o que há para enviar hoje (ou null): recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
  function bkDevido(){
   if(!bkAtivo()||BKS.depois||BKS.ocupado||bkEstado().ok===hojeISO()||navigator.onLine===false)return null;
   let c;try{c=bkConteudo()}catch(e){return null}
-  return c.mt.length||c.mm.length?c:null}
- function bkTalvez(){if(document.getElementById('bkm'))return;const c=bkDevido();if(c)bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign})}
+  return c.mt.length||c.mm.length||c.rt.length?c:null}
+ function bkTalvez(){if(document.getElementById('bkm'))return;const c=bkDevido();if(c)bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
    <label class="bkf">Link do receptor<input class="bkin" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
@@ -58386,7 +58467,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  const semCadDe=m=>!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&amp;&amp;semCadDe('op'))||(!!M.man&amp;&amp;semCadDe('man'));
  /* 2.6.0 · "Dados e envio": enviar para a plataforma, backup (7 dias ou histórico completo), transmissão, atualizar cadastro ou dia e configurar backup ficam numa folha só,
     para o menu caber na tela sem rolagem (pedido do responsável, 11/12/2026). A bolinha mostra o que está pendente. */
- const dadosNovos=()=>{try{const I=envItens(false);return I.mt.length+I.mm.filter(a=>!envIncompleto(a)).length+I.alt.length}catch(e){return 0}};
+ const dadosNovos=()=>{try{const I=envItens(false);return I.mt.length+I.mm.filter(a=>!envIncompleto(a)).length+I.alt.length+I.rt.length}catch(e){return 0}};
  const dadosBkDevido=()=>bkAtivo()&amp;&amp;bkEstado().ok!==hojeISO();
  const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0);
  const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(bkAtivo()?(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'):'backup desligado');return p.join(' · ')};
@@ -61306,14 +61387,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "27835270e5d9b50cbe1e969cb85f62debbb251cdf16e562a469d89589a7a3acd",
-      "bytes": 1523820
+      "sha256": "356993678057edaa2ff738f94dc6a200b257b04e565887697f35c4cffde31570",
+      "bytes": 1524187
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "013f412b66094c04c75470a983189c395e85a3ed11de85612639563aeac860a7",
+  "enginesSha256": "8670b604db9762906a47d04637a49bfec627e36e692d68392f895b26374e0787",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -61986,7 +62067,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.64";
+const VERSION = "3.2.65";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

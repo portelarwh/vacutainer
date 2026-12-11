@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-11
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Rotina do dia, Manutenção (Linha, Operação e Manutenção 2.7.0 · plataforma 3.2.65, 11/12/2026)
+
+- **Para quê:** o técnico não consegue abrir uma OS por item num dia corrido. A **Rotina** é o resumo macro do turno: cada linha diz **onde atuou** (equipamento do cadastro ou Geral), o **tipo** (Emergência, Corretiva, Preventiva, Melhoria — os da OSM — e **Outros**: deslocamento, reunião, 5S) e **quanto tempo**. Sem foto, peça, causa ou detalhe.
+- **Tela:** botão **📋 Rotina do dia** ao lado de "+ Novo atendimento". Escolha o tipo, o equipamento (recentes, Geral ou a lista) e toque no tempo (15 min a 2 h ou "Outro…"): a linha entra na hora. O botão redondo da linha troca o tipo (muda de cor); − e + mexem de 15 em 15 min; × apaga (Desfazer). **Atendimentos do dia** podem entrar na rotina por "+ Rotina" (tipo, equipamento e duração do atendimento; `atId` liga os dois, sem somar duas vezes: a plataforma soma só as linhas da rotina).
+- **Resumo:** total × 8 h do turno (`ROT_TURNO_MIN`), barra e etiquetas por tipo. **Fechar rotina** trava a edição (Reabrir libera). WhatsApp envia o texto do dia. Dá para voltar a dias anteriores (turno que vira a meia-noite).
+- **Dados:** `mm.rotinas` (uma por técnico e dia). **Pacote** `rotina` v1 (`MM.pacoteRotina`, no bloco `MANUTENCAO_CONTRATO`): `d`, `tec`, `tecId`, `fechada`, `l` (`eq`, `eqn`, `tipo`, `min`, `atId`; só minutos > 0), `tot`, `cr`, `cadRev`. Vai em `rt` do `linha-plataforma`: no **backup** (7 dias ou completo) e em **Enviar para a plataforma** (marca `enviado`). Só segue rotina **fechada** ou de **dia que já passou**; a aberta de hoje fica de fora e conta como item aberto.
+- Teste: `man-rotina`; `bk-celular` cobre o backup e o envio no Linha.
+
 ## Menu em uma tela e backup de 7 dias (Linha, Operação e Manutenção 2.6.0 · plataforma 3.2.64, 11/12/2026)
 
 - **Menu do Linha sem rolagem (360×640):** Operação e Manutenção lado a lado, **Dia** (quando há) e um botão **Dados e envio** com bolinha do que está pendente (itens a enviar + backup do dia por fazer). A folha **Dados e envio** reúne: Enviar para a plataforma, Enviar backup, Transmissão, Atualizar cadastro ou dia, **Backup do histórico completo** e Configurar backup. Mesmos ids (`#envp`, `#bkEnv`, `#tx`, `#atu`, `#bkTudo`, `#bkCfg`), agora dentro da folha (abre em `#dados`).
