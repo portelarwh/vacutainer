@@ -107,6 +107,9 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .rp .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.rp .kpi div{border:1px solid #ccd;border-radius:6px;padding:5px 8px}.rp .kpi small{display:block;font-size:7.5pt;color:#556;text-transform:uppercase;font-weight:700}.rp .kpi b{font-size:13pt}
 .rp table{width:100%;border-collapse:collapse;margin:6px 0}.rp th,.rp td{border:1px solid #ccd;padding:3px 5px;text-align:left;font-size:9pt}.rp th{background:#eef2f8;font-size:8pt;text-transform:uppercase}.rp td.n{text-align:right;font-variant-numeric:tabular-nums}
 .rp h2{font-size:10.5pt;margin:10px 0 2px;color:#1f4fb0;text-transform:uppercase}.rp .neg{color:#c62828;font-weight:700}.rp .pos{color:#197a4a;font-weight:700}.rp img{max-width:100%;max-height:120mm;border:1px solid #ccd;border-radius:4px}
+.bksh{display:grid;gap:12px;text-align:center}.bksh h2{margin:0;font-size:20px}.bksh p{margin:0}.bkic{font-size:44px;font-weight:800;line-height:1}.bkf{display:grid;gap:5px;text-align:left;font-size:13px;color:var(--mut);font-weight:600}
+.bkspin{width:44px;height:44px;border-radius:50%;border:4px solid var(--ln);border-top-color:var(--ac);margin:4px auto;animation:bkg .9s linear infinite}@keyframes bkg{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bkspin{animation-duration:3s}}
+.bkcard{display:grid;gap:10px}.bkcard h2,.bkcard p{margin:0}
 </style>
 </head>
 <body>
@@ -2433,7 +2436,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.3.0';
+const VERSAO='2.4.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2585,12 +2588,13 @@ function vInicio(){const a=turnoAgora(),t=turnoDe(a.t),ab=abertoHoje(),ult=TURNO
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2"><button class="tile" id="hist"><i>☰</i><div><b>Histórico</b><span>Por turno ou período</span></div></button>
   <button class="tile" id="gel"><i>⚗</i><div><b>Gel na ordem</b><span>Quanto gel apontar</span></div></button>${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i>⇄</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
+  ${bkCard()}
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
   <p class="small muted" style="text-align:center">Os dados ficam neste celular e saem por WhatsApp ou PDF. Sem ligação com o servidor. · versão ${VERSAO}${CFG.fonte&&CFG.fonte.geradoEm?` · cadastro de ${esc(br(String(CFG.fonte.geradoEm).slice(0,10)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
 function itemTurno(T){const r=resumo(T),t=turnoDe(T.turno)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':r.ader>=.9?'warn':'crit'})"></span>
  <div><b>${br(T.data)} · ${esc(t.n)}</b>${alteradoDepois(T)?'<span class="pill-alt">⚠ alterado após envio</span>':''}<div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}${T.enviadoEm?' · enviado':''}</div></div>
  <div style="text-align:right"><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b><div class="small muted tn">${nf(r.re)} / ${nf(r.pl)}</div></div></button><button class="mais" data-mais="${T.id}" aria-label="Mais ações do turno">⋮</button></div>`}
-function ligInicio(){$('#lancar').onclick=()=>{const a=turnoAgora();if(!abertoHoje()){TURNOS.push(novoTurno(a.t,a.data));salvarT()}ir('turno');setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==document.body)return;/* se a pessoa já tocou em outro campo, não rouba o foco */const i=$('.slot.agora [data-real]');if(!i)return;i.scrollIntoView({block:'center'});try{i.focus({preventScroll:true});i.select()}catch(e){}},80)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);$('#hist').onclick=()=>ir('historico');$('#gel').onclick=()=>ir('gel');const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();comum()}
+function ligInicio(){$('#lancar').onclick=()=>{const a=turnoAgora();if(!abertoHoje()){TURNOS.push(novoTurno(a.t,a.data));salvarT()}ir('turno');setTimeout(()=>{const ae=document.activeElement;if(ae&&ae!==document.body)return;/* se a pessoa já tocou em outro campo, não rouba o foco */const i=$('.slot.agora [data-real]');if(!i)return;i.scrollIntoView({block:'center'});try{i.focus({preventScroll:true});i.select()}catch(e){}},80)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);$('#hist').onclick=()=>ir('historico');$('#gel').onclick=()=>ir('gel');const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)};$$('[data-rel]').forEach(b=>{b.onclick=()=>ir('rel/'+b.dataset.rel);pressLongo(b,()=>{const T=TURNOS.find(x=>x.id===b.dataset.rel);if(T)folhaTurno(T)})});$$('[data-mais]').forEach(b=>b.onclick=()=>{const T=TURNOS.find(x=>x.id===b.dataset.mais);if(T)folhaTurno(T)})}
 
 /* ============================ meu turno ============================ */
@@ -2980,9 +2984,106 @@ function ligCfg(){comum();$('#cn').onclick=()=>{CFG.cats.push({c:'',n:'',meta:56
   const f=new File([h],'MeuTurno.html',{type:'text/html'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:'App Meu Turno ('+CFG.linha+'): abra no Chrome'})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();toast('MeuTurno.html salvo em Downloads')}};
  $('#cim').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.cfg||!Array.isArray(j.cfg.turnos))throw 0;CFG={...j.cfg,rev:Date.now()};LS.set('cfg',CFG);toast('Configuração recebida');render()}catch(er){toast('Arquivo de configuração inválido')}}}
 
+const BK_APP='operacao';
+/* Operação: os turnos FECHADOS de hoje e dos 2 dias anteriores, no pacote de "Enviar para a plataforma"; turno aberto fica de fora (ign) */
+function bkConteudo(){const h=bkHoje(),de=bkAdd(h,-2),T=LS.get('turnos',[]),mt=[];let ign=0;
+ for(const t of(Array.isArray(T)?T:[])){if(!t||!t.id||!t.data||t.data<de||t.data>h)continue;if(!t.fechado){ign++;continue}try{mt.push(pacote(t))}catch(e){ign++}}
+ return{mt,mm:[],ign,de,origem:{n:LS.get('operador','')||'',id:LS.get('operadorId','')||''},linha:CFG.linha||''}}
+/* ===================== 2.4.0 · backup diário para o Drive (pedido do responsável, 11/12/2026) =====================
+   Uma vez ao dia, na primeira abertura, o app pergunta "Enviar backup para a plataforma?". Enviar agora manda os últimos 3 dias (turnos fechados ou
+   atendimentos completos) no MESMO formato de "Enviar para a plataforma" (pacote linha-plataforma) para um receptor Google Apps Script, que grava o
+   arquivo na pasta compartilhada do Drive; a plataforma lê esse arquivo em Importações › 07 (ignora o que já entrou: mesmo ID e mesmo conteúdo).
+   O link do receptor e o token ficam só neste celular (localStorage linha.backup, o mesmo para Operação e Manutenção); nada disso vai no código nem
+   no app gerado. Sem link e token o recurso fica desligado. O dia só conta como enviado quando o receptor responde ok:true. O backup NÃO marca nada
+   como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
+const BKS={ocupado:false,depois:false};
+const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
+const bkCfg=()=>{const c=bkLer('linha.backup');return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
+const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
+const bkAtivo=()=>{const c=bkCfg();return!!(c.url&&c.token&&bkUrlOk(c.url))};
+const bkIso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const bkHoje=()=>bkIso(new Date());
+const bkAdd=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return bkIso(d)};
+const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
+const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;try{a=localStorage.getItem('linha.aparelho')||'';if(!a){a='ap'+Math.random().toString(36).slice(2,6);localStorage.setItem('linha.aparelho',a)}}catch(e){a='ap0000'}return a};
+const bkNome=linha=>`backup-${BK_APP}-${bkSlug(linha,30)||'linha'}-${bkAparelho()}-${bkHoje()}.json`;
+const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
+const bkContar=(mt,mm)=>[mt?bkPlural(mt,'turno','turnos'):'',mm?bkPlural(mm,'atendimento','atendimentos'):''].filter(Boolean).join(' e ');
+const bkFora=n=>n?` ${bkPlural(n,'item ainda aberto ou incompleto ficou','itens ainda abertos ou incompletos ficaram')} de fora.`:'';
+/* o pacote do backup: o de "Enviar para a plataforma" (linha-plataforma) com os últimos 3 dias; `backup` só identifica a origem */
+function bkPacote(){const c=bkConteudo(),h=bkHoje();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h,geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,alteracoes:[],
+ backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign}}}
+/* POST text/plain (não dispara preflight de CORS) e segue o redirect do Apps Script; só ok:true do receptor vale como enviado */
+async function bkEnviar(){
+ const c=bkCfg(),pac=bkPacote(),nome=bkNome(pac.linha),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);let r;
+ try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,nome,conteudo:JSON.stringify(pac)}),redirect:'follow',cache:'no-store',signal:ctl.signal})}
+ catch(e){return{ok:false,erro:e&&e.name==='AbortError'?'o receptor demorou demais':'sem conexão com o receptor'}}
+ finally{clearTimeout(t)}
+ let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}
+ if(j&&j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,ign:pac.backup.ign||0};
+ return{ok:false,erro:j&&j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&&j.erro||'sem motivo').slice(0,80)+')'}}
+const bkEstado=()=>{const s=LS.get('bk',{});return s&&typeof s==='object'?s:{}};
+function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
+ if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
+const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus()};
+function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
+ m.innerHTML=`<div class="sheet bksh">${h}</div>`;const b=m.querySelector('button');if(b)b.focus();return m}
+const bkFecha=()=>{const m=document.getElementById('bkm');if(m)m.remove()};
+function bkTela(est,x){x=x||{};
+ const T={
+  pergunta:`<h2>Enviar backup para a plataforma?</h2><p class="muted">${esc(bkContar(x.mt,x.mm))} dos últimos 3 dias vão para a pasta compartilhada do Drive.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkSim">Enviar agora</button><button class="btn blk" id="bkDepois">Depois</button>`,
+  carregando:`<div class="bkspin" aria-hidden="true"></div><h2 role="status">Enviando…</h2><p class="muted">Não feche o app.</p>`,
+  ok:`<div class="bkic" style="color:var(--ok)" aria-hidden="true">✓</div><h2 role="status">Seus dados foram enviados com sucesso</h2><p class="muted">${esc(bkContar(x.mt,x.mm))}.${esc(bkFora(x.ign))}</p><button class="btn pri blk" id="bkOk">Fechar</button>`,
+  erro:`<div class="bkic" style="color:var(--crit)" aria-hidden="true">!</div><h2 role="alert">Não enviou, tente de novo.</h2><p class="muted">${esc(x.erro||'')}</p><button class="btn pri blk" id="bkTenta">Tentar de novo</button><button class="btn blk" id="bkOk">Fechar</button>`};
+ const m=bkModal(T[est]),g=i=>m.querySelector('#'+i);
+ if(g('bkSim'))g('bkSim').onclick=bkRodar;if(g('bkDepois'))g('bkDepois').onclick=()=>{BKS.depois=true;bkFecha()};
+ if(g('bkTenta'))g('bkTenta').onclick=bkRodar;if(g('bkOk'))g('bkOk').onclick=bkFecha}
+async function bkRodar(){
+ if(BKS.ocupado)return;BKS.ocupado=true;bkTela('carregando');let r;
+ try{r=await bkEnviar()}catch(e){r={ok:false,erro:'erro inesperado ('+String(e&&e.message||e).slice(0,80)+')'}}
+ BKS.ocupado=false;
+ if(r.ok){LS.set('bk',{ok:bkHoje(),em:new Date().toISOString(),hm:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),mt:r.mt,mm:r.mm,nome:r.nome});bkTela('ok',r)}
+ else bkTela('erro',r);
+ bkStatus()}
+/* botão Enviar backup (tela inicial): mesmo fluxo do popup diário, a qualquer hora */
+function bkIniciar(){
+ if(!bkAtivo())return bkConfig('O backup está desligado. Cole o link e o token do receptor para ligar.');
+ let c;try{c=bkConteudo()}catch(e){return toast('Não consegui montar o backup: '+(e&&e.message||e))}
+ if(!c.mt.length&&!c.mm.length)return toast('Nada para enviar: nenhum item completo nos últimos 3 dias.'+bkFora(c.ign));
+ bkRodar()}
+/* popup diário: só com o recurso ligado, sem envio feito hoje, com sinal e com algo para enviar; "Depois" vale até a próxima abertura do app */
+function bkTalvez(){
+ if(!bkAtivo()||BKS.depois||BKS.ocupado||document.getElementById('bkm'))return;
+ if(bkEstado().ok===bkHoje()||navigator.onLine===false)return;
+ let c;try{c=bkConteudo()}catch(e){return}
+ if(!c.mt.length&&!c.mm.length)return;
+ bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,ign:c.ign})}
+function bkConfig(motivo){
+ const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
+  <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
+  <label class="bkf">Token<input class="in" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
+  <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="in" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
+  <p class="small muted" id="bkMsg" role="status"></p>
+  <button class="btn pri blk" id="bkSalva">Salvar</button><button class="btn blk" id="bkTesta">Testar conexão</button><button class="btn blk" id="bkLimpa">Desligar e apagar o token</button><button class="btn blk" id="bkOk">Fechar</button>`),
+  g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
+ g('bkOk').onclick=()=>{bkFecha();bkStatus()};
+ g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
+  if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
+  try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
+  bkFecha();bkStatus();toast('Backup ligado')};
+ g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;try{localStorage.removeItem('linha.backup')}catch(e){}bkFecha();bkStatus();toast('Backup desligado')};
+ g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
+  msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&&j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
+  catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
+/* cartão da tela inicial */
+const bkCard=()=>`<div class="card bkcard"><h2>Backup para a plataforma</h2><p class="small muted" id="bkst" role="status">${esc(bkTextoStatus())}</p><div class="g2"><button class="btn pri" id="bkEnv">Enviar backup</button><button class="btn" id="bkCfg">Configurar</button></div></div>`;
+function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=bkIniciar;const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
+
 /* ============================ partida ============================ */
 document.documentElement.dataset.tema=LS.get('tema','');
 render();
+bkTalvez();
 </script>
 </body>
 </html>

@@ -1,8 +1,18 @@
 # CELULAR · Linha no celular (Operação e Manutenção)
 
-Estado: vigente · atualizado 2026-12-07
+Estado: vigente · atualizado 2026-12-11
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
+
+## Backup diário para o Drive (Linha, Operação e Manutenção 2.4.0 · plataforma 3.2.54, 11/12/2026)
+
+- **Fluxo:** na primeira abertura do dia aparece "Enviar backup para a plataforma?" (**Enviar agora** / **Depois**). Enviar mostra "Enviando…" e só diz **"Seus dados foram enviados com sucesso"** quando o receptor responde `ok:true`. Erro ou sem sinal: "Não enviou, tente de novo.", o dia **não** conta como enviado e o popup volta na próxima abertura. **Depois** adia até a próxima abertura. Sem sinal ao abrir, o popup não aparece. Sem nada para enviar, também não.
+- **Botão Enviar backup** na tela inicial (Operação e Manutenção) envia a qualquer hora, com o mesmo fluxo. **Configurar** abre link, token e nome do aparelho; **Testar conexão** confere se o receptor responde.
+- **Conteúdo:** os últimos 3 dias (hoje e os 2 anteriores), um arquivo por app: turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Nome: `backup-<app>-<linha>-<aparelho>-<data>.json`; reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
+- **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
+- **Link e token ficam só no celular** (`localStorage` `linha.backup`, o mesmo para Operação e Manutenção; o nome do aparelho gerado fica em `linha.aparelho`). Nunca vão no código, no repositório nem no app gerado pela Administração. Sem eles o recurso fica desligado. O estado do dia fica em `mt.bk` e `mm.bk`.
+- **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.54: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
+- Código: bloco `bk*` repetido em `index.html` e `manutencao.html` (muda só `bkConteudo`). Teste: `bk-celular`.
 
 ## Imagens PNG e Salvar PNG (Linha, Operação e Manutenção 2.3.0 · plataforma 3.2.53, 09/12/2026)
 
