@@ -2445,7 +2445,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.8.0';
+const VERSAO='2.9.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2523,6 +2523,7 @@ function salvar(){
  }
  if(!LS.set('atend',AT))return false;
  gravados=atuais;
+ pdfAutoAgendar();
  return true;
 }
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
@@ -2666,6 +2667,21 @@ const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&&k.pdf)k.pdf(
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
 async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});bkPdf(f,f.name,tecDaLista(L));return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
+/* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo atendimento COMPLETO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do técnico
+   no Drive, sem apertar nada (PDF, imagem ou texto). Uma vez por conteúdo (hash em mm.pdfauto); se o atendimento mudar, gera de novo e o arquivo de mesmo nome é
+   substituído. Só dentro do Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
+const hsPdf=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+':'+s.length};
+const PA={ocupado:false,t:null};
+function pdfAutoAgendar(ms){if(!window.VAC_LINHA_BK)return;clearTimeout(PA.t);PA.t=setTimeout(pdfAutoVarrer,ms==null?8000:ms)}
+async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocupado)return;
+ const lim=agoraLocal(new Date(Date.now()-7*864e5)).slice(0,10),mapa=LS.get('pdfauto',{}),fila=[];
+ for(const a of AT){if(!a||!a.id||String(a.ini||'').slice(0,10)<lim)continue;let f;try{f=MM.faltas(a)}catch(e){continue}if(f.length)continue;const h=hsPdf(conteudoAt(a));if(mapa[a.id]!==h)fila.push({a,h})}
+ if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
+ try{for(const x of fila){if(n>=3){mais=true;break}
+   const b=await gerarPdfLista([x.a]);if(!b)break;const f=new File([b],nomeRelatorio(x.a),{type:'application/pdf'}),r=await k.pdf(f,f.name,{app:BK_APP,pessoa:x.a.tec});
+   if(!r||r.skip)break;if(r.ok||r.fila!==undefined){mapa[x.a.id]=x.h;LS.set('pdfauto',mapa);n++}else break}}
+ catch(e){}finally{PA.ocupado=false}
+ if(n&&mais)pdfAutoAgendar(3000)}
 const baixarArq=(f,quieto)=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);if(!quieto)toast(f.type==='image/png'?'Imagem salva':'PDF salvo')};
 /* 2.3.0 · relatório como imagem PNG (pedido do responsável, 09/12/2026): uma imagem por atendimento, com o mesmo conteúdo do PDF, desenhada no canvas
    (sem biblioteca). "WhatsApp · imagens + texto" compartilha todas de uma vez (o texto vai como legenda onde o WhatsApp aceitar e fica copiado);
@@ -3204,6 +3220,7 @@ if(LS.get('tema',''))document.documentElement.dataset.tema=LS.get('tema','');
 limparFotosOrfas();
 render();
 bkTalvez();
+pdfAutoAgendar(6000);
 </script>
 </body>
 </html>

@@ -107,7 +107,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.8.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.9.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -546,10 +546,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   try{await filaPut({k:sub.join('/')+'/'+nm,nome:nm,sub:sub.join('/'),blob,tipo:'application/pdf',em:Date.now(),tent:0})}
   catch(e){return{ok:false,msg:'Não consegui guardar o PDF para o Drive ('+String(e&&e.message||e).slice(0,60)+')'}}
   const R=await bkFilaEsvaziar();
-  if(R.semSuporte){if(BKP.avisou)return{ok:false,fila:R.rest};BKP.avisou=true;return{ok:false,fila:R.rest,msg:'PDF não foi para o Drive: o receptor precisa ser atualizado (CELULAR/receptor-drive.gs)'}}
+  if(R.semSuporte){if(BKP.avisou)return{ok:false,fila:R.rest||0};BKP.avisou=true;return{ok:false,fila:R.rest||0,msg:'PDF não foi para o Drive: o receptor precisa ser atualizado (CELULAR/receptor-drive.gs)'}}
   if(R.env&&!R.rest)return{ok:true,msg:'PDF salvo também na pasta do Drive ('+sub.join('/')+')'};
-  if(R.erro)return{ok:false,fila:R.rest,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
-  return{ok:false,fila:R.rest,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
+  if(R.erro)return{ok:false,fila:R.rest||0,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
+  return{ok:false,fila:R.rest||0,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
  /* ordens: cada atendimento completo é um arquivo na pasta do técnico (receptor v2) ou na pasta de sempre, com o nome do técnico no arquivo (receptor antigo) */
  async function bkOrdens(){const c=bkCfg();if(!bkAtivo()||!c.arq||BKO.ocupado||navigator.onLine===false)return;
   const A0=lerLS('mm.atend',[]),A=Array.isArray(A0)?A0:[],Cq=lerLS('mm.cfg',null)||{},mapa=lerLS('linha.bk.ordens',null)||{},pend=[];
@@ -590,7 +590,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
    <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
-   <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive os PDFs que eu gerar e cada ordem concluída (pasta de cada técnico).</span></label>
+   <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive o PDF de cada ordem e de cada turno concluído (gerado sozinho) e a ordem em arquivo (pasta de cada técnico).</span></label>
    <p id="bkMsg" role="status"></p>
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),
    g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
