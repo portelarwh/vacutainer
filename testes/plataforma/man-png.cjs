@@ -33,7 +33,7 @@ const ATS = [at('a1', { mf: 'M1', parou: true, cond: 'linha', tipo: 'emergencia'
     const s = await p.evaluate(() => ({ sh: window.__sh[0], cp: window.__cp }));
     assert.equal(s.sh.fs.length, 2, 'uma imagem por atendimento, todas no mesmo compartilhar'); assert.ok(s.sh.fs.every(f => f.t === 'image/png' && /\.png$/.test(f.n) && f.s > 5000), 'PNG com conteúdo: ' + JSON.stringify(s.sh.fs));
     assert.equal(s.sh.text.trim(), txt.trim(), 'o texto vai de legenda'); assert.deepEqual(s.cp, [txt.trim()], 'e fica copiado, como reserva');
-    assert.match(s.sh.fs[0].n, /OS-4501234_Seladora-2_2026-12-08\.png/, 'nome do arquivo como o do PDF, em .png');
+    assert.match(s.sh.fs[0].n, /2026-12-08_SELADORA-2_OS-4501234\.png/, 'nome do arquivo como o do PDF, em .png');
     const img = await p.evaluate(async () => { const out = []; for (const f of window.__files) { const u = new Uint8Array(await f.arrayBuffer()), bm = await createImageBitmap(f), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; const x = c.getContext('2d'); x.drawImage(bm, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let escuro = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) escuro++; out.push({ sig: [...u.slice(0, 4)], w: bm.width, h: bm.height, escuro }); } return out; });
     for (const i of img) { assert.deepEqual(i.sig, [137, 80, 78, 71], 'assinatura PNG'); assert.equal(i.w, 1080); assert.ok(i.h > 700 && i.escuro > 2000, 'desenhada, não em branco: ' + JSON.stringify(i)); }
     const comFoto = await p.evaluate(async () => { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const x = cv.getContext('2d'); x.fillStyle = '#c33'; x.fillRect(0, 0, 400, 300);
@@ -44,7 +44,7 @@ const ATS = [at('a1', { mf: 'M1', parou: true, cond: 'linha', tipo: 'emergencia'
     ok('imagens + texto: 2 PNGs (1080 px, desenhados) num compartilhar só, texto de legenda e copiado; com fotos a imagem cresce');
     // P3
     const baixados = []; p.on('download', d => baixados.push(d.suggestedFilename())); await p.click('#rPng'); await p.waitForEvent('download', { predicate: () => baixados.length >= 2, timeout: 10000 }); const nomes = baixados.slice().sort();
-    assert.deepEqual(nomes.map(n => n.replace(/\.png$/, '')), ['Chamado-' + ATS[1].id.replace(/[^a-z0-9]/gi, '').slice(-6) + '_Encaixadora_2026-12-08', 'OS-4501234_Seladora-2_2026-12-08'].sort(), 'Salvar PNG baixa uma imagem por atendimento: ' + nomes.join(' | '));
+    assert.deepEqual(nomes.map(n => n.replace(/\.png$/, '')), ['2026-12-08_ENCAIXADORA_CHAMADO-' + ATS[1].id.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase(), '2026-12-08_SELADORA-2_OS-4501234'].sort(), 'Salvar PNG baixa uma imagem por atendimento: ' + nomes.join(' | '));
     await p.evaluate(() => { navigator.share = async () => { const e = new Error('precisa de gesto'); e.name = 'NotAllowedError'; throw e; }; }); await p.click('#rWaImg');
     await p.waitForSelector('.toast .tact:text-is("Compartilhar")', { timeout: 8000 });
     ok('Salvar PNG baixa uma imagem por atendimento; se o celular pede novo toque, o aviso oferece Compartilhar');
