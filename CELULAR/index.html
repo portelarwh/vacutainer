@@ -2795,8 +2795,8 @@ function ligRel(id){comum();const T=TURNOS.find(x=>x.id===id);if(!T)return;const
  $('#pngSalvar').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=`turno-${T.data}-${T.turno}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('Imagem salva em Downloads')};
  $('#waImg').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([b],`turno-${T.data}-${T.turno}.png`,{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();toast('Imagem salva; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};
- $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),`turno-${T.data}-${T.turno}.pdf`,()=>imprimir(T));
- $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&&e.message||e)+')');return}const n=`turno-${T.data}-${T.turno}.pdf`,r=await pdfEntregar(b,n,txt,true);
+ $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),nomePdfPadrao(`turno-${T.data}-${T.turno}`),()=>imprimir(T));
+ $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&&e.message||e)+')');return}const n=nomePdfPadrao(`turno-${T.data}-${T.turno}`),r=await pdfEntregar(b,n,txt,true);
   if(r==='salvou'){await pdfEntregar(b,n,'',false);toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>reabrirTurno(T);$('#apg').onclick=()=>apagarTurno(T,()=>ir('historico'))}
 
 /* ============================ PDF próprio (1.3 · plataforma 3.2.41) ============================
@@ -2864,6 +2864,12 @@ function pdfPeriodo(){const L=TURNOS.filter(x=>x.fechado&&x.data>=H.de&&x.data<=
   L.map((T,i)=>{const r=R[i];return[br(T.data),T.turno,T.operador||'—',`${T.cat} · ${T.lote||'—'}`,nf(r.pl),nf(r.re),{t:r.ader==null?'—':nf(r.ader*100)+'%',cor:r.ader==null?null:r.ader>=1?PDF_VD:PDF_VM,b:r.ader!=null},r.pm,r.scrap==null?'—':nf(r.scrap)]}));
  d.sec('Paradas por motivo');d.tab([{t:'Motivo',w:tw-190},{t:'Minutos',w:90,al:'r'},{t:'% do tempo parado',w:100,al:'r'}],Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([m,v])=>[m,nf(v),nf(v/pm*100,1)+'%']));
  return d.fim()}
+/* 2.8.0 · nome do PDF (decisão do responsável, 11/12/2026): DATA_EQUIPAMENTO_OS em maiúsculo, igual no celular e no Drive. Ex.: 2026-12-11_TULLIP-A_OS-123.pdf */
+function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png)$/i,'').normalize('NFC'),d='';const m=b.match(/\d{4}-\d{2}-\d{2}/);
+ if(m){d=m[0];b=b.replace(d,'')}
+ let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
+ if(p.length>1&&/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
+ return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&&k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&&r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
@@ -2939,7 +2945,7 @@ function txtPeriodo(){const L=TURNOS.filter(x=>x.fechado&&x.data>=H.de&&x.data<=
 function ligHist(){comum();$$('[data-hm]').forEach(b=>b.onclick=()=>{H.modo=b.dataset.hm;render()});$$('[data-htc]').forEach(b=>b.onclick=()=>{H.tc=b.dataset.htc;render()});
  $$('[data-per]').forEach(b=>b.onclick=()=>{const h=hojeISO();H.ate=h;H.de=b.dataset.per==='m'?h.slice(0,8)+'01':addDias(h,-(+b.dataset.per)+1);render()});
  $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
- const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),`periodo-${H.de}-a-${H.ate}.pdf`,()=>imprimirPeriodo());
+ const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),nomePdfPadrao(`periodo-${H.de}-a-${H.ate}`),()=>imprimirPeriodo());
  $('#exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`meu-turno-${hojeISO()}.json`;a.click()};
  $('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());const ids=new Set(TURNOS.map(t=>t.id));const n=(j.turnos||[]).filter(t=>!ids.has(t.id));TURNOS.push(...n);if(!salvarT()){TURNOS.splice(TURNOS.length-n.length,n.length);return}toast(n.length+' turno(s) importado(s)');render()}catch(er){toast('Arquivo inválido')}}}
 function imprimirPeriodo(){const L=TURNOS.filter(x=>x.fechado&&x.data>=H.de&&x.data<=H.ate&&(!H.tc||x.turno===H.tc)).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));

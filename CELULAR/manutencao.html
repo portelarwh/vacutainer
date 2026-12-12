@@ -2610,7 +2610,13 @@ function folhaOS(a,aoFim){const L=osAbertas(a.eq);if(!L.length)return;const m=ma
    o relatório cai no diálogo de impressão ("Salvar como PDF"). Nada bloqueia o relatório: campo vazio sai como "—". */
 const asc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const idCurto=a=>String(a.id||'').replace(/[^a-z0-9]/gi,'').slice(-6),V=x=>String(x==null?'':x).trim()||'—';
-function nomeRelatorio(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return(a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia+'.pdf'}
+/* 2.8.0 · nome do PDF (decisão do responsável, 11/12/2026): DATA_EQUIPAMENTO_OS em maiúsculo, igual no celular e no Drive. Ex.: 2026-12-11_TULLIP-A_OS-123.pdf */
+function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png)$/i,'').normalize('NFC'),d='';const m=b.match(/\d{4}-\d{2}-\d{2}/);
+ if(m){d=m[0];b=b.replace(d,'')}
+ let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
+ if(p.length>1&&/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
+ return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
+function nomeRelatorio(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return nomePdfPadrao((a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia)}
 const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},condNome=a=>({linha:'Linha parada',equip:'Só o equipamento parado',roda:'Tudo rodando'}[condDe(a)]||'—');
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
  return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',osm:a.osm?String(a.osmNum||'').trim():'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(eqNome(a)),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
@@ -2730,7 +2736,7 @@ function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{return{a,eqn:V(eqN
  plan=!rows.some(r=>r.t==='sem'&&r.min!=null)&&totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
  return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
   totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
-function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return'Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&&D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:'')+'.pdf'}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return nomePdfPadrao('Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&&D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:''))}
 /* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
 const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim(),cut=s=>s.length>140?s.slice(0,139)+'…':s;
 const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';

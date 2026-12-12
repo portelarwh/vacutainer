@@ -5758,6 +5758,7 @@ const NOVIDADES=[
  {v:'3.2.67',d:'2026-12-11',itens:[
   ['novo','Linha 2.8.0 › Backup automático: o celular manda o backup sozinho, a cada 6 h, quando o app é aberto (e a cada 10 min enquanto aberto, ao voltar o sinal ou ao voltar para o app). Sem popup: só um aviso rápido. O popup do dia e o botão manual continuam e voltam se o automático for desmarcado em Configurar.'],
   ['novo','Linha 2.8.0 › Todo PDF gerado (turno, período, OS, resumo de rotina) também vai para a pasta do Drive, na pasta de quem gerou: Técnicos/<nome> ou Operação/<nome>. Sem sinal, o PDF fica na fila do aparelho e sai quando o sinal voltar.'],
+  ['melhoria','Linha 2.8.0 › Nome do PDF padronizado, em maiúsculo e com a data primeiro, igual no celular e no Drive: 2026-12-11_TULLIP-A_OS-123.pdf (turno: 2026-12-11_TURNO-T1.pdf).'],
   ['novo','Linha 2.8.0 › Cada ordem (atendimento completo) é salva sozinha na pasta do técnico, uma vez e de novo só se mudar. Para PDFs e pastas é preciso atualizar o receptor do Drive com CELULAR/receptor-drive.gs; com o receptor antigo o backup e as ordens seguem, tudo na mesma pasta, com o nome do técnico no arquivo.']]},
  {v:'3.2.66',d:'2026-12-11',itens:[
   ['novo','Equipamentos 3.8.0 › Rotinas do dia: nova aba com o resumo do turno que o técnico faz no celular. Mostra o tempo por tipo (Emergência, Corretiva, Preventiva, Melhoria, Outros), por equipamento e por dia e técnico, com filtro de período e de pessoa. Só soma: não cria OS e não entra no OEE.'],
@@ -54516,8 +54517,8 @@ function ligRel(id){comum();const T=TURNOS.find(x=>x.id===id);if(!T)return;const
  $('#pngSalvar').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=`turno-${T.data}-${T.turno}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('Imagem salva em Downloads')};
  $('#waImg').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([b],`turno-${T.data}-${T.turno}.png`,{type:'image/png'});
   if(navigator.canShare&amp;&amp;navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();toast('Imagem salva; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};
- $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),`turno-${T.data}-${T.turno}.pdf`,()=>imprimir(T));
- $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')');return}const n=`turno-${T.data}-${T.turno}.pdf`,r=await pdfEntregar(b,n,txt,true);
+ $('#pdf').onclick=()=>pdfBotao(()=>pdfTurno(T),nomePdfPadrao(`turno-${T.data}-${T.turno}`),()=>imprimir(T));
+ $('#waPdf').onclick=async()=>{let b;try{b=await pdfTurno(T)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')');return}const n=nomePdfPadrao(`turno-${T.data}-${T.turno}`),r=await pdfEntregar(b,n,txt,true);
   if(r==='salvou'){await pdfEntregar(b,n,'',false);toast('PDF salvo; o texto abre no WhatsApp');setTimeout(()=>location.href='https://wa.me/?text='+encodeURIComponent(txt),900)}};$('#env').onclick=()=>ir('env/'+T.id);const rb=$('#reab');if(rb)rb.onclick=()=>reabrirTurno(T);$('#apg').onclick=()=>apagarTurno(T,()=>ir('historico'))}
 
 /* ============================ PDF próprio (1.3 · plataforma 3.2.41) ============================
@@ -54585,6 +54586,12 @@ function pdfPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&a
   L.map((T,i)=>{const r=R[i];return[br(T.data),T.turno,T.operador||'—',`${T.cat} · ${T.lote||'—'}`,nf(r.pl),nf(r.re),{t:r.ader==null?'—':nf(r.ader*100)+'%',cor:r.ader==null?null:r.ader>=1?PDF_VD:PDF_VM,b:r.ader!=null},r.pm,r.scrap==null?'—':nf(r.scrap)]}));
  d.sec('Paradas por motivo');d.tab([{t:'Motivo',w:tw-190},{t:'Minutos',w:90,al:'r'},{t:'% do tempo parado',w:100,al:'r'}],Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([m,v])=>[m,nf(v),nf(v/pm*100,1)+'%']));
  return d.fim()}
+/* 2.8.0 · nome do PDF (decisão do responsável, 11/12/2026): DATA_EQUIPAMENTO_OS em maiúsculo, igual no celular e no Drive. Ex.: 2026-12-11_TULLIP-A_OS-123.pdf */
+function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png)$/i,'').normalize('NFC'),d='';const m=b.match(/\d{4}-\d{2}-\d{2}/);
+ if(m){d=m[0];b=b.replace(d,'')}
+ let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
+ if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
+ return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
@@ -54660,7 +54667,7 @@ function txtPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&a
 function ligHist(){comum();$$('[data-hm]').forEach(b=>b.onclick=()=>{H.modo=b.dataset.hm;render()});$$('[data-htc]').forEach(b=>b.onclick=()=>{H.tc=b.dataset.htc;render()});
  $$('[data-per]').forEach(b=>b.onclick=()=>{const h=hojeISO();H.ate=h;H.de=b.dataset.per==='m'?h.slice(0,8)+'01':addDias(h,-(+b.dataset.per)+1);render()});
  $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
- const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),`periodo-${H.de}-a-${H.ate}.pdf`,()=>imprimirPeriodo());
+ const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),nomePdfPadrao(`periodo-${H.de}-a-${H.ate}`),()=>imprimirPeriodo());
  $('#exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`meu-turno-${hojeISO()}.json`;a.click()};
  $('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());const ids=new Set(TURNOS.map(t=>t.id));const n=(j.turnos||[]).filter(t=>!ids.has(t.id));TURNOS.push(...n);if(!salvarT()){TURNOS.splice(TURNOS.length-n.length,n.length);return}toast(n.length+' turno(s) importado(s)');render()}catch(er){toast('Arquivo inválido')}}}
 function imprimirPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&amp;x.data<=H.ate&amp;&amp;(!H.tc||x.turno===H.tc)).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
@@ -57428,7 +57435,13 @@ function folhaOS(a,aoFim){const L=osAbertas(a.eq);if(!L.length)return;const m=ma
    o relatório cai no diálogo de impressão ("Salvar como PDF"). Nada bloqueia o relatório: campo vazio sai como "—". */
 const asc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const idCurto=a=>String(a.id||'').replace(/[^a-z0-9]/gi,'').slice(-6),V=x=>String(x==null?'':x).trim()||'—';
-function nomeRelatorio(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return(a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia+'.pdf'}
+/* 2.8.0 · nome do PDF (decisão do responsável, 11/12/2026): DATA_EQUIPAMENTO_OS em maiúsculo, igual no celular e no Drive. Ex.: 2026-12-11_TULLIP-A_OS-123.pdf */
+function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png)$/i,'').normalize('NFC'),d='';const m=b.match(/\d{4}-\d{2}-\d{2}/);
+ if(m){d=m[0];b=b.replace(d,'')}
+ let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
+ if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
+ return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
+function nomeRelatorio(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return nomePdfPadrao((a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia)}
 const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},condNome=a=>({linha:'Linha parada',equip:'Só o equipamento parado',roda:'Tudo rodando'}[condDe(a)]||'—');
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
  return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',osm:a.osm?String(a.osmNum||'').trim():'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(eqNome(a)),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
@@ -57548,7 +57561,7 @@ function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{return{a,eqn:V(eqN
  plan=!rows.some(r=>r.t==='sem'&amp;&amp;r.min!=null)&amp;&amp;totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
  return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
   totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
-function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return'Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&amp;&amp;D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:'')+'.pdf'}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return nomePdfPadrao('Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&amp;&amp;D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:''))}
 /* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
 const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim(),cut=s=>s.length>140?s.slice(0,139)+'…':s;
 const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';
@@ -61553,14 +61566,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "ffb5d57f35d9a05e760d5af350f7766eac18a35900f08197eb5a9ee6aaebea86",
-      "bytes": 1526874
+      "sha256": "6424fd699a75606d81dd2a434446e6ee2d29b8bd1066999a26a653185a8f6981",
+      "bytes": 1527064
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ddce8039421c73a1bc71e2c1a26a2735405f671d939c1a1a3b0d33ac27f65b06",
+  "enginesSha256": "397d91c587d4eeccbfd5ff71cd89d3d3fbf5b5eea27aea75937779089a28c09a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

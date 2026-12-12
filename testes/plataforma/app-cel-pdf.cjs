@@ -38,7 +38,7 @@ const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages'
 
     // 1) PDF do turno: baixa e abre o compartilhar, sem imprimir
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#pdf')]); const f1 = path.join(saida, 'app-cel-pdf-turno.pdf'); await dl.saveAs(f1);
-    assert.match(dl.suggestedFilename(), /^turno-2026-11-20-T\d\.pdf$/);
+    assert.match(dl.suggestedFilename(), /^2026-11-20_TURNO-T\d\.pdf$/);
     await p.waitForFunction(() => window.__share);
     assert.deepEqual(await p.evaluate(() => ({ n: window.__share.nomes.length, tipo: window.__share.nomes[0].split(':')[1], print: window.__print, t: window.__share.text })), { n: 1, tipo: 'application/pdf', print: 0, t: '' }, 'abre o compartilhar com o PDF e não imprime');
     const b = fs.readFileSync(f1); assert.equal(b.slice(0, 5).toString(), '%PDF-'); assert.match(b.slice(-8).toString(), /%%EOF/);
@@ -53,7 +53,7 @@ const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages'
     await p.evaluate(() => { window.__share = null; let n = 0; document.addEventListener('click', () => {}); window.__dl = 0; const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl++; return o.call(this); }; });
     await p.click('#waPdf'); await p.waitForFunction(() => window.__share);
     const w = await p.evaluate(() => ({ n: window.__share.nomes[0], t: window.__share.text, dl: window.__dl }));
-    assert.match(w.n, /^turno-.*\.pdf:application\/pdf$/); assert.match(w.t, /DESEMPENHO DO TURNO/); assert.equal(w.dl, 0, 'compartilhar com o texto não baixa o arquivo');
+    assert.match(w.n, /^\d{4}-\d{2}-\d{2}_TURNO-.*\.pdf:application\/pdf$/); assert.match(w.t, /DESEMPENHO DO TURNO/); assert.equal(w.dl, 0, 'compartilhar com o texto não baixa o arquivo');
     console.log('ok WhatsApp · PDF + texto: compartilha o PDF com a mensagem, sem baixar');
 
     // 3) sem compartilhar (computador): só salva
@@ -65,7 +65,7 @@ const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages'
     // 4) PDF do período
     await p.evaluate(() => { navigator.canShare = d => !!(d && d.files && d.files.length); location.hash = 'historico'; }); await p.click('[data-hm="periodo"]'); await p.waitForSelector('#pPdf');
     const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#pPdf')]); const f3 = path.join(saida, 'app-cel-pdf-periodo.pdf'); await dl3.saveAs(f3);
-    assert.match(dl3.suggestedFilename(), /^periodo-.*\.pdf$/); const t3 = pdftext(f3);
+    assert.match(dl3.suggestedFilename(), /^\d{4}-\d{2}-\d{2}_PERIODO-.*\.pdf$/); const t3 = pdftext(f3);
     for (const re of [/RELATÓRIO DO PERÍODO/, /1 turno\(s\)/, /Por turno/, /Ana Líder/, /Paradas por motivo/, /% do tempo parado/]) assert.match(t3, re, 'PDF do período: ' + re);
     assert.equal(await p.evaluate(() => window.__print), 0);
     console.log('ok PDF do período: baixa e compartilha, com o por turno e as paradas por motivo');

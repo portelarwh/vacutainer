@@ -89,7 +89,7 @@ const ATS = [
     await q.evaluate(() => { window.__cp = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__cp.push(t); } }, configurable: true }); });
     await q.click('#rWaPdf'); await q.waitForFunction(() => window.__sh && window.__sh.length === 1); const s1 = await q.evaluate(() => window.__sh[0]);
     const cp = await q.evaluate(() => window.__cp); assert.equal(cp.length, 1, 'o texto é copiado antes de compartilhar'); assert.match(cp[0], /Obs minha$/); assert.match(await q.locator('.toast').first().innerText(), /texto está copiado/); assert.equal(await q.locator('.toast .tact').first().innerText(), 'Enviar o texto');
-    assert.equal(s1.n, 'Manutencao_Linha-3_2026-12-08_2-atendimentos_emergencia.pdf'); assert.match(s1.text, /Obs minha$/, 'o texto editado vai junto');
+    assert.equal(s1.n, '2026-12-08_MANUTENCAO_LINHA-3_2-ATENDIMENTOS_EMERGENCIA.pdf'); assert.match(s1.text, /Obs minha$/, 'o texto editado vai junto');
     await q.waitForFunction(() => /Próximo/.test(document.body.textContent) || document.querySelector('#rso .chip.on[data-so=corretiva]'));
     assert.equal(await q.locator('#rso .chip.on').getAttribute('data-so'), 'corretiva', 'avança para o próximo tipo'); assert.match(await q.locator('#rso [data-so=emergencia]').textContent(), /^✓/, '✓ no já enviado');
     assert.match(await q.inputValue('#rtxt'), /^🟠 \*CORRETIVA · Linha 3\*/);
@@ -102,7 +102,7 @@ const ATS = [
     const [rq] = await Promise.all([q.waitForRequest(/wa\.me/), q.click('#rWaTxt')]); assert.equal(decodeURIComponent(rq.url().split('?text=')[1]), 'MEU TEXTO', 'só texto: sem a linha do PDF');
     await q.goto(base + '/'); // o wa.me tirou a página do app
     const pdf = await q.evaluate(async () => { const f = await arquivoPdfLista(AT.slice()), u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return { n: f.name, pg: (s.match(/\/Type\s*\/Page(?![s\w])/g) || []).length, resumo: s.includes('Resumo de manuten'), tec: s.includes('Tec: Jo'), total: s.includes('Total: 3h45'), plan: s.includes('Planejado: 49%'), tipo: s.includes('Emerg\xeancia') }; });
-    assert.equal(pdf.pg, 6, 'resumo + 5 atendimentos'); assert.equal(pdf.n, 'Manutencao_Linha-3_2026-12-08_5-atendimentos.pdf'); assert.ok(pdf.resumo && pdf.tec && pdf.total && pdf.plan && pdf.tipo);
+    assert.equal(pdf.pg, 6, 'resumo + 5 atendimentos'); assert.equal(pdf.n, '2026-12-08_MANUTENCAO_LINHA-3_5-ATENDIMENTOS.pdf'); assert.ok(pdf.resumo && pdf.tec && pdf.total && pdf.plan && pdf.tipo);
     ok('só texto abre o wa.me sem "PDF em anexo"; PDF consolidado: 6 páginas (resumo + 5), tipos, condição e Planejado 49%');
 
     // ---------- R7 · apagar ----------
