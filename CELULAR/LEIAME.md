@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-11
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## PDF automático no Drive (Linha, Operação e Manutenção 2.9.0 · plataforma 3.2.68, 12/12/2026)
+
+- Sem apertar nada: a Manutenção gera em segundo plano o PDF de cada atendimento **completo** (sem faltas) e de cada **rotina do dia pronta** (fechada ou de dia passado; `2026-12-11_ROTINA.pdf`, também no botão **PDF** da tela da rotina) dos últimos 7 dias, e a Operação o de cada turno **fechado**. Padrão de fábrica: backup, automático e salvar na pasta já vêm ligados (`BK_PADRAO`; Desligar vale). Vai para `Técnicos/<nome>` ou `Operação/<nome>` com o nome padrão (`2026-12-11_TULLIP-A_OS-123.pdf`, `2026-12-11_TURNO-T1.pdf`).
+- Roda 6 s depois de abrir o módulo e 8 s depois de cada gravação, até 3 por rodada, sem aviso na tela. Uma vez por conteúdo (hash em `mm.pdfauto` / `mt.pdfauto`); se mudar, gera de novo com o mesmo nome e o receptor substitui o arquivo.
+- Só dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado. Sem sinal ou receptor antigo, o PDF fica na fila do aparelho (25 arquivos, 14 dias). Teste: `bk-pdf-auto`.
+
 ## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
 
 - **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.

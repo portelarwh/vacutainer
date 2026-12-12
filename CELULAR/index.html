@@ -2436,7 +2436,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.8.0';
+const VERSAO='2.9.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2478,7 +2478,7 @@ function turnoAgora(d=new Date()){const m=d.getHours()*60+d.getMinutes();for(con
   if(b>a?(m>=a&&m<b):(m>=a||m<b))return{t:t.c,data:b<=a&&m<b?addDias(hojeISO(d),-1):hojeISO(d)}}return{t:CFG.turnos[0].c,data:hojeISO(d)}}
 
 /* ============================ dados do aparelho ============================ */
-let TURNOS=LS.get('turnos',[]);const salvarT=()=>LS.set('turnos',TURNOS);
+let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);if(ok)pdfAutoAgendar();return ok};
 /* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
    Turno já enviado que é apagado entra em `alteracoes` (tipo 'apagado'); o app Linha leva essa lista no próximo envio por QR e a
    plataforma avisa para conferir os apontamentos manualmente. Turno enviado que é reaberto ganha `alteradoEm` e volta a ser enviado
@@ -2872,6 +2872,21 @@ function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png
  return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
+/* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo turno FECHADO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do operador no
+   Drive, sem apertar nada. Uma vez por conteúdo (hash em mt.pdfauto); se o turno for reaberto e fechado de novo, o arquivo de mesmo nome é substituído. Só dentro do
+   Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
+const hsPdf=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+':'+s.length};
+const PA={ocupado:false,t:null};
+function pdfAutoAgendar(ms){if(!window.VAC_LINHA_BK)return;clearTimeout(PA.t);PA.t=setTimeout(pdfAutoVarrer,ms==null?8000:ms)}
+async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocupado)return;
+ const lim=hojeISO(new Date(Date.now()-7*864e5)),mapa=LS.get('pdfauto',{}),fila=[];
+ for(const T of TURNOS){if(!T||!T.id||!T.fechado||String(T.data||'')<lim)continue;const{enviadoEm,alteracoes,...d}=T,h=hsPdf(JSON.stringify(d));if(mapa[T.id]!==h)fila.push({T,h})}
+ if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
+ try{for(const x of fila){if(n>=3){mais=true;break}
+   const b=await pdfTurno(x.T);if(!b)break;const nome=nomePdfPadrao(`turno-${x.T.data}-${x.T.turno}`),f=new File([b],nome,{type:'application/pdf'}),r=await k.pdf(f,nome,{app:BK_APP,pessoa:x.T.operador});
+   if(!r||r.skip)break;if(r.ok||r.fila!==undefined){mapa[x.T.id]=x.h;LS.set('pdfauto',mapa);n++}else break}}
+ catch(e){}finally{PA.ocupado=false}
+ if(n&&mais)pdfAutoAgendar(3000)}
 const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&&k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&&r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 async function pdfEntregar(blob,nome,txt,soCompartilhar){const f=new File([blob],nome,{type:'application/pdf'});bkPdf(blob,nome,LS.get('operador',''));
  if(!soCompartilhar){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
@@ -3096,6 +3111,7 @@ function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$
 document.documentElement.dataset.tema=LS.get('tema','');
 render();
 bkTalvez();
+pdfAutoAgendar(6000);
 </script>
 </body>
 </html>

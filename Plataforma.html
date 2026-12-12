@@ -5755,6 +5755,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.68',d:'2026-12-12',itens:[
+  ['novo','Celular 2.9.0 › Rotina do dia ganhou o botão PDF (2026-12-11_ROTINA.pdf: total, tempo por tipo e por equipamento e as linhas do dia). Backup, automático e salvar na pasta do Drive já vêm ligados em todo celular novo.'],
+  ['novo','Celular 2.9.0 › PDF automático: toda ordem completa e toda rotina fechada (Manutenção) e todo turno fechado (Operação) dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do técnico ou do operador no Drive, sem apertar PDF, imagem ou texto. Gera de novo só se o conteúdo mudar, com o mesmo nome (o arquivo é substituído). Vale dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado.']]},
  {v:'3.2.67',d:'2026-12-11',itens:[
   ['novo','Linha 2.8.0 › Backup automático: o celular manda o backup sozinho, a cada 6 h, quando o app é aberto (e a cada 10 min enquanto aberto, ao voltar o sinal ou ao voltar para o app). Sem popup: só um aviso rápido. O popup do dia e o botão manual continuam e voltam se o automático for desmarcado em Configurar.'],
   ['novo','Linha 2.8.0 › Todo PDF gerado (turno, período, OS, resumo de rotina) também vai para a pasta do Drive, na pasta de quem gerou: Técnicos/<nome> ou Operação/<nome>. Sem sinal, o PDF fica na fila do aparelho e sai quando o sinal voltar.'],
@@ -54158,7 +54161,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.8.0';
+const VERSAO='2.9.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -54200,7 +54203,7 @@ function turnoAgora(d=new Date()){const m=d.getHours()*60+d.getMinutes();for(con
   if(b>a?(m>=a&amp;&amp;m<b):(m>=a||m<b))return{t:t.c,data:b<=a&amp;&amp;m<b?addDias(hojeISO(d),-1):hojeISO(d)}}return{t:CFG.turnos[0].c,data:hojeISO(d)}}
 
 /* ============================ dados do aparelho ============================ */
-let TURNOS=LS.get('turnos',[]);const salvarT=()=>LS.set('turnos',TURNOS);
+let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);if(ok)pdfAutoAgendar();return ok};
 /* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
    Turno já enviado que é apagado entra em `alteracoes` (tipo 'apagado'); o app Linha leva essa lista no próximo envio por QR e a
    plataforma avisa para conferir os apontamentos manualmente. Turno enviado que é reaberto ganha `alteradoEm` e volta a ser enviado
@@ -54594,6 +54597,21 @@ function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png
  return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
+/* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo turno FECHADO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do operador no
+   Drive, sem apertar nada. Uma vez por conteúdo (hash em mt.pdfauto); se o turno for reaberto e fechado de novo, o arquivo de mesmo nome é substituído. Só dentro do
+   Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
+const hsPdf=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+':'+s.length};
+const PA={ocupado:false,t:null};
+function pdfAutoAgendar(ms){if(!window.VAC_LINHA_BK)return;clearTimeout(PA.t);PA.t=setTimeout(pdfAutoVarrer,ms==null?8000:ms)}
+async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocupado)return;
+ const lim=hojeISO(new Date(Date.now()-7*864e5)),mapa=LS.get('pdfauto',{}),fila=[];
+ for(const T of TURNOS){if(!T||!T.id||!T.fechado||String(T.data||'')<lim)continue;const{enviadoEm,alteracoes,...d}=T,h=hsPdf(JSON.stringify(d));if(mapa[T.id]!==h)fila.push({T,h})}
+ if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
+ try{for(const x of fila){if(n>=3){mais=true;break}
+   const b=await pdfTurno(x.T);if(!b)break;const nome=nomePdfPadrao(`turno-${x.T.data}-${x.T.turno}`),f=new File([b],nome,{type:'application/pdf'}),r=await k.pdf(f,nome,{app:BK_APP,pessoa:x.T.operador});
+   if(!r||r.skip)break;if(r.ok||r.fila!==undefined){mapa[x.T.id]=x.h;LS.set('pdfauto',mapa);n++}else break}}
+ catch(e){}finally{PA.ocupado=false}
+ if(n&amp;&amp;mais)pdfAutoAgendar(3000)}
 const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||''}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 async function pdfEntregar(blob,nome,txt,soCompartilhar){const f=new File([blob],nome,{type:'application/pdf'});bkPdf(blob,nome,LS.get('operador',''));
  if(!soCompartilhar){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
@@ -54818,6 +54836,7 @@ function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$
 document.documentElement.dataset.tema=LS.get('tema','');
 render();
 bkTalvez();
+pdfAutoAgendar(6000);
 </script>
 </body>
 </html>
@@ -57270,7 +57289,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.8.0';
+const VERSAO='2.9.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57348,6 +57367,7 @@ function salvar(){
  }
  if(!LS.set('atend',AT))return false;
  gravados=atuais;
+ pdfAutoAgendar();
  return true;
 }
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
@@ -57491,6 +57511,42 @@ const bkPdf=(b,nome,pessoa)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pd
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
 async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});bkPdf(f,f.name,tecDaLista(L));return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
+/* 2.9.0 · PDF da Rotina do dia (pedido do responsável, 12/12/2026): uma página A4 com o total, o tempo por tipo, por equipamento e as linhas do dia. Mesmo nome padrão: 2026-12-11_ROTINA.pdf */
+const nomeRotinaPdf=r=>nomePdfPadrao('Rotina_'+(r.data||hojeIso()));
+async function gerarPdfRotina(r){const J=jsPdf();if(!J)return null;const doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=nomeRotinaPdf(r),L=(r.linhas||[]).filter(l=>+l.min>0),tot=MM.rotTotal({linhas:L});let y=M;
+ const nova=()=>{doc.addPage();y=M};
+ const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
+  for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
+ const lin=(c,neg,cor)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(9.5);doc.setTextColor(cor[0],cor[1],cor[2]);const eq=doc.splitTextToSize(String(c[1]),CW-62),lh=9.5*PT*1.45*Math.max(1,eq.length);if(y+lh>H-M-6)nova();
+  doc.text(String(c[0]),M,y+9.5*PT);doc.text(eq,M+34,y+9.5*PT);doc.text(String(c[2]),W-M,y+9.5*PT,{align:'right'});y+=lh};
+ T('Rotina do dia',17,true);T(brDia(r.data)+(r.tec?' · '+r.tec:''),12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
+ y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
+ T('Total registrado: '+rotHm(tot)+(tot?' de '+rotHm(ROT_TURNO_MIN):'')+(r.fechada?' · rotina fechada':''),11,true);
+ const pt=rotPorTipo({linhas:L});T(ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>t[1]+' '+rotHm(pt[t[0]])+(tot?' ('+Math.round(pt[t[0]]/tot*100)+'%)':'')).join(' · ')||'—',10);
+ y+=2;T('Por equipamento',11,true,[47,111,224]);const pe={};for(const l of L){const n=rotEqNome(l);pe[n]=(pe[n]||0)+(+l.min||0)}
+ for(const [n,m] of Object.entries(pe).sort((a,b)=>b[1]-a[1]))lin(['',n,rotHm(m)],false,[20,32,43]);
+ y+=2;T('Linhas do dia',11,true,[47,111,224]);lin(['Tipo','Equipamento','Tempo'],true,[91,107,120]);
+ for(const l of L)lin([rotTipo(l.tipo)[1],rotEqNome(l),rotHm(l.min)],false,[20,32,43]);
+ y+=1;doc.line(M,y,W-M,y);y+=3;T('Soma só do que foi registrado na rotina; não cria OS e não entra no OEE.',8.5,false,[91,107,120]);
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(arq+' · página '+i+' de '+n,M,H-8)}
+ return doc.output('blob')}
+async function arquivoPdfRotina(r){const b=await gerarPdfRotina(r);if(!b)return null;const f=new File([b],nomeRotinaPdf(r),{type:'application/pdf'});bkPdf(f,f.name,r.tec||LS.get('tec',''));return f}
+/* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo atendimento COMPLETO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do técnico
+   no Drive, sem apertar nada (PDF, imagem ou texto). Uma vez por conteúdo (hash em mm.pdfauto); se o atendimento mudar, gera de novo e o arquivo de mesmo nome é
+   substituído. Só dentro do Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
+const hsPdf=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+':'+s.length};
+const PA={ocupado:false,t:null};
+function pdfAutoAgendar(ms){if(!window.VAC_LINHA_BK)return;clearTimeout(PA.t);PA.t=setTimeout(pdfAutoVarrer,ms==null?8000:ms)}
+async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocupado)return;
+ const lim=agoraLocal(new Date(Date.now()-7*864e5)).slice(0,10),mapa=LS.get('pdfauto',{}),fila=[];
+ for(const a of AT){if(!a||!a.id||String(a.ini||'').slice(0,10)<lim)continue;let f;try{f=MM.faltas(a)}catch(e){continue}if(f.length)continue;const h=hsPdf(conteudoAt(a));if(mapa[a.id]!==h)fila.push({a,h})}
+ for(const r of ROT){if(!r||!r.id||String(r.data||'')<lim||!MM.rotPronta(r,hojeIso()))continue;const{enviado,atualizadoEm,criadoEm,...d}=r,h=hsPdf(JSON.stringify(d));if(mapa['rot:'+r.id]!==h)fila.push({r,h})}
+ if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
+ try{for(const x of fila){if(n>=3){mais=true;break}
+   const rot=!!x.r,b=rot?await gerarPdfRotina(x.r):await gerarPdfLista([x.a]);if(!b)break;const nm=rot?nomeRotinaPdf(x.r):nomeRelatorio(x.a),f=new File([b],nm,{type:'application/pdf'}),r=await k.pdf(f,nm,{app:BK_APP,pessoa:rot?x.r.tec:x.a.tec}),chv=rot?'rot:'+x.r.id:x.a.id;
+   if(!r||r.skip)break;if(r.ok||r.fila!==undefined){mapa[chv]=x.h;LS.set('pdfauto',mapa);n++}else break}}
+ catch(e){}finally{PA.ocupado=false}
+ if(n&amp;&amp;mais)pdfAutoAgendar(3000)}
 const baixarArq=(f,quieto)=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);if(!quieto)toast(f.type==='image/png'?'Imagem salva':'PDF salvo')};
 /* 2.3.0 · relatório como imagem PNG (pedido do responsável, 09/12/2026): uma imagem por atendimento, com o mesmo conteúdo do PDF, desenhada no canvas
    (sem biblioteca). "WhatsApp · imagens + texto" compartilha todas de uma vez (o texto vai como legenda onde o WhatsApp aceitar e fica copiado);
@@ -57765,7 +57821,7 @@ function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/'
    "Enviar para a plataforma" (pacote `rt`); a plataforma soma só as linhas da rotina (atId só liga a linha ao atendimento detalhado, sem somar duas vezes). */
 const ROT_TIPOS=[['emergencia','Emergência','🔴','Emerg.'],['corretiva','Corretiva','🟠','Corret.'],['preventiva','Preventiva','🔵','Prev.'],['melhoria','Melhoria','🟢','Melhoria'],['outros','Outros','⚪','Outros']],ROT_TEMPOS=[15,30,45,60,90,120],ROT_TURNO_MIN=480;
 let ROT=LS.get('rotinas',[]);if(!Array.isArray(ROT))ROT=[];
-const rotSalvar=()=>LS.set('rotinas',ROT);
+const rotSalvar=()=>{const ok=LS.set('rotinas',ROT);if(ok)pdfAutoAgendar();return ok};
 const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS.find(t=>t[0]===k)||ROT_TIPOS[4];
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
@@ -57796,7 +57852,7 @@ function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=
  <div class="card"><h2>Resumo do dia</h2><div class="rbar" aria-hidden="true">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<i class="t-${t[0]}" style="flex:${pt[t[0]]}"></i>`).join('')}${tot<ROT_TURNO_MIN?`<i class="rlivre" style="flex:${ROT_TURNO_MIN-tot}"></i>`:''}</div>
   <p class="rtot"><b class="tn">${rotHm(tot)}</b> registrados de ${rotHm(ROT_TURNO_MIN)}${tot>ROT_TURNO_MIN?' <span class="small muted">(passou do turno: confira)</span>':''}</p>
   <div class="chips">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<span class="pill rp t-${t[0]}">${t[2]} ${rotHm(pt[t[0]])}</span>`).join('')||'<span class="small muted">—</span>'}</div></div>
- ${(r.linhas||[]).length?`<div class="g2">${fech?'':'<button class="btn pri" id="rFechar">Fechar rotina</button>'}<button class="btn wa" id="rWa">WhatsApp</button></div>`:''}
+ ${(r.linhas||[]).length?`<div class="${fech?'g2':'g3'}">${fech?'':'<button class="btn pri" id="rFechar">Fechar rotina</button>'}<button class="btn wa" id="rWa">WhatsApp</button><button class="btn" id="rPdf">PDF</button></div>`:''}
  </main>`}
 function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
  $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
@@ -57816,7 +57872,8 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
   const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
  const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
  const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
- const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))}}
+ const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))};
+ const pf=$('#rPdf');if(pf)pf.onclick=async()=>{const r=rotAchar(d);if(!r)return;if(!jsPdf())return toast('PDF indisponível neste app. Abra pelo Linha.');pf.disabled=true;try{const f=await arquivoPdfRotina(r);if(f)baixarArq(f)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')')}finally{pf.disabled=false}}}
 let PEND_OPEN=false,VER_TODOS=false;
 function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden><div class="g2"><button class="btn pri" id="novo">+ Novo atendimento</button><button class="btn" id="rotina">📋 Rotina do dia${(()=>{const r=rotAchar(hojeIso()),t=r?MM.rotTotal(r):0;return t?' · '+rotHm(t):''})()}</button></div>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo (Operação / Manutenção)</button>':''}
@@ -58029,6 +58086,7 @@ if(LS.get('tema',''))document.documentElement.dataset.tema=LS.get('tema','');
 limparFotosOrfas();
 render();
 bkTalvez();
+pdfAutoAgendar(6000);
 </script>
 </body>
 </html>
@@ -58143,7 +58201,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.8.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.9.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -58582,10 +58640,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   try{await filaPut({k:sub.join('/')+'/'+nm,nome:nm,sub:sub.join('/'),blob,tipo:'application/pdf',em:Date.now(),tent:0})}
   catch(e){return{ok:false,msg:'Não consegui guardar o PDF para o Drive ('+String(e&amp;&amp;e.message||e).slice(0,60)+')'}}
   const R=await bkFilaEsvaziar();
-  if(R.semSuporte){if(BKP.avisou)return{ok:false,fila:R.rest};BKP.avisou=true;return{ok:false,fila:R.rest,msg:'PDF não foi para o Drive: o receptor precisa ser atualizado (CELULAR/receptor-drive.gs)'}}
+  if(R.semSuporte){if(BKP.avisou)return{ok:false,fila:R.rest||0};BKP.avisou=true;return{ok:false,fila:R.rest||0,msg:'PDF não foi para o Drive: o receptor precisa ser atualizado (CELULAR/receptor-drive.gs)'}}
   if(R.env&amp;&amp;!R.rest)return{ok:true,msg:'PDF salvo também na pasta do Drive ('+sub.join('/')+')'};
-  if(R.erro)return{ok:false,fila:R.rest,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
-  return{ok:false,fila:R.rest,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
+  if(R.erro)return{ok:false,fila:R.rest||0,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
+  return{ok:false,fila:R.rest||0,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
  /* ordens: cada atendimento completo é um arquivo na pasta do técnico (receptor v2) ou na pasta de sempre, com o nome do técnico no arquivo (receptor antigo) */
  async function bkOrdens(){const c=bkCfg();if(!bkAtivo()||!c.arq||BKO.ocupado||navigator.onLine===false)return;
   const A0=lerLS('mm.atend',[]),A=Array.isArray(A0)?A0:[],Cq=lerLS('mm.cfg',null)||{},mapa=lerLS('linha.bk.ordens',null)||{},pend=[];
@@ -58626,7 +58684,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
    <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
-   <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive os PDFs que eu gerar e cada ordem concluída (pasta de cada técnico).</span></label>
+   <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive o PDF de cada ordem e de cada turno concluído (gerado sozinho) e a ordem em arquivo (pasta de cada técnico).</span></label>
    <p id="bkMsg" role="status"></p>
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),
    g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
@@ -61566,14 +61624,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.12",
-      "sha256": "6424fd699a75606d81dd2a434446e6ee2d29b8bd1066999a26a653185a8f6981",
-      "bytes": 1527064
+      "sha256": "6e0859686082b06f9a306483ef1d679b9a31a5d98dbce56d6cc5da166fb06bd1",
+      "bytes": 1527780
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "397d91c587d4eeccbfd5ff71cd89d3d3fbf5b5eea27aea75937779089a28c09a",
+  "enginesSha256": "b93a94c68ed52e796a38c521d499d58dcbfc6d60ac84806b14c680d2b8797f12",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -62246,7 +62304,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.67";
+const VERSION = "3.2.68";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
