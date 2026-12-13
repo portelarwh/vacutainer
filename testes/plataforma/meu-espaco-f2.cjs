@@ -35,6 +35,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     /* reprovou de novo na CI do PR 221: o painel apareceu e foi redesenhado antes do clique. O clique vai dentro da mesma verificação, quando o
        botão existe, e repete até a atividade entrar no Meu dia */
     await f.waitForFunction(() => { if (meuDiaIds().includes('G-HOJE')) return true; const bt = document.querySelector('[data-eudia="G-HOJE"]'); if (bt) bt.click(); else if (App.tab !== 'eu') { App.euVis = 'painel'; ir('eu'); } return false; }, null, { timeout: 30000, polling: 300 });
+    /* idem: a volta para Ações pode vir depois do Meu dia; reprovou na CI da main a3c5b77 */
+    await f.waitForFunction(() => { if (document.querySelector('[data-euvis="dia"]')) return true; if (App.tab !== 'eu') { App.euVis = 'painel'; ir('eu'); } return false; }, null, { timeout: 30000, polling: 300 });
     await f.click('[data-euvis="dia"]');
     let tela = await f.locator('#main').innerText();
     assert.match(tela, /Sugestões para hoje/); assert.match(tela, /Atividade G-ATR/); assert.match(tela, /Atividade G-RISCO/);
