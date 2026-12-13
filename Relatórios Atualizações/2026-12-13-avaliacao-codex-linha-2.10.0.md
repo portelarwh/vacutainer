@@ -1,0 +1,73 @@
+# Avaliação da entrega do Codex · Linha 2.10.0 · plataforma 3.2.69 (13/12/2026)
+
+Base: a3c5b77 + 19 arquivos do pacote `entrega-linha-2.10.0.zip` (commit local do Codex d0ea9bf).
+Referências: [revisão L01–L22](2026-12-12-revisao-linha.md) e [plano de correção](2026-12-13-plano-correcao-linha.md).
+
+## Veredito
+
+**Aceitar com ajustes.** As correções resolvem os defeitos altos. Antes do merge, corrigir os 3 itens obrigatórios.
+
+## Testes (rodados aqui)
+
+| Verificação | Resultado |
+|---|---|
+| `npm run build` / `test:reprodutibilidade` | OK, mesmo SHA |
+| `npm run test:unit` | 97/97 |
+| `npm run test:celular` | 7/7 |
+| ESLint nos arquivos alterados | limpo |
+| 45 roteiros do celular, backup, OS, turnos e paradas | 42 ok · **3 falham** |
+
+Falhas:
+
+- `mt-apagar.cjs:40`: o teste ainda espera "versão 2.9.0". O Codex não atualizou o teste. **Falha real.**
+- `man-fotos.cjs:255`: a nova trava em `ligEnv` (ficha incompleta não abre o QR) barra a ficha usada no teste. **Falha real.** O teste precisa de ficha completa, ou a trava precisa ser revista.
+- `bk-pdf-auto.cjs:56`: intermitente, só sob carga. Já falhava na main e na CI do PR #296. Sozinho, passa.
+
+O `verificacao.txt` do Codex marca `man-fotos` como OK. Aqui ele falha sempre. O `npm test` completo não foi concluído nem pelo Codex.
+
+## Obrigatório antes do merge
+
+1. **Consertar os 2 testes**: `mt-apagar` (versão) e `man-fotos` (ficha completa).
+2. **A04 mudou a fórmula da Produção sem autorização** (contrato 7).
+   - `Engine.shiftBreakMinutes` e `turnoMinDia` agora unem pausas sobrepostas e recortam a pausa à janela do turno.
+   - Efeito de borda: no T3 (23:00–30:00), uma pausa escrita "02:00–02:30", e não "26:00–26:30", passa de 30 min para 0. O tempo planejado e o OEE mudam.
+   - Decidir: autorizar a A04, ou reverter na Produção e manter só no celular.
+   - Se for autorizada, a validação do cadastro (Plataforma:6488) deve recusar pausa fora do turno.
+3. **C04 bloqueia o pacote inteiro.**
+   - `vacCelCaixa.receber` lança erro quando um item chega mais velho e diferente do que já está na caixa.
+   - Um item ruim derruba o backup de 7 dias inteiro.
+   - Trocar por: pular o item, contar como "conflito" e mostrar na caixa.
+
+## Atenção (decisão do responsável)
+
+- **Máquina fora do cadastro** bloqueia o turno inteiro na importação. Antes, entrava sem equipamento. Falta um caminho de saída na prévia.
+- **Turno importado antes da 3.2.69** não pode ser reimportado ("Importação anterior sem vínculo"). Está coerente com a base limpa, mas é preciso avisar os líderes.
+- **`junta` passou de 45 para 30 min** no celular. Agora segue a Produção (`fimTurnoMaxMin`), mas a grade dos aparelhos muda ao receber o cadastro novo.
+- **A fila de PDFs ficou sem limite.** O descarte por 14 dias e o teto de 25 itens saíram. Itens de outro destino ficam até alguém salvar. Risco de lotar a cota do IndexedDB.
+- **`responsibleId` vem de `P.opId`** sem conferir o cadastro. O ID desconhecido é gravado assim mesmo (contrato 8).
+- **C02** ficou "limpa só a hora que o próprio celular gravou antes; edição local gera conflito". É mais seguro que a premissa "manter e avisar" e pode ser aceito.
+
+## Correções confirmadas por leitura
+
+- **L01** (OS sem conclusão): `EqImp` conclui a OS (`fimCel`), bloqueia quem foi alterado ou é de outro equipamento, e calcula a duração pelo fim.
+- **L02** (parada somada de novo): `turnoCel`/`itemCel` e mutação única `Actions.importarTurno` (atômica pelo `Store.mutate`).
+- **L03** (gatilhos do backup): `bkAutoLigar()` volta a rodar depois do `document.write`.
+- **L05** (concluída sem fim): bloqueada no celular (`faltas`) e na plataforma.
+- **L07** (scrap negativo ou NaN): scrap inteiro e gel ≥ 0 na tela e no fechamento.
+- **L08** (paradas maiores que a faixa): a soma das paradas por faixa fica limitada aos minutos da faixa.
+- **L09/L10** (caixa e histórico sem limite): arquivar exige cópia baixada e conferida byte a byte.
+- **L11** (token público): o token saiu do código, do HTML gerado e do arquivo de cadastro. O QR leva o token só depois de confirmar. O receptor lê `TOKEN` das propriedades do script.
+- **A12** (autorizada): a pausa respeita `deducts:false` no evento.
+- Receptor: só apaga o arquivo antigo depois de criar o novo com o tamanho conferido.
+- `envMarcar`: só marca o que não mudou desde o QR e informa o que ficou pendente.
+
+## Ação externa (só o responsável)
+
+- O token antigo continua no **histórico Git** (commit d5477d0) e no site publicado antes.
+- Gerar um token novo como propriedade `TOKEN` do script.
+- Publicar uma nova versão do receptor e **desativar as implantações antigas**.
+- Reconfigurar os aparelhos pelo QR privado da Administração.
+
+## Não verificado
+
+- As provas da auditoria externa (`provas.cjs` e companhia) usam números de linha fixos de a3c5b77 e não rodam no código alterado. A conferência foi feita por leitura e pelos roteiros.
