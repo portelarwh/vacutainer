@@ -134,10 +134,14 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
       const cad = vacCad(), orig = JSON.stringify(cad.parametros.gel || {});
       cad.parametros.gel = { ...(cad.parametros.gel || {}), processo: [] }; vacDemo.salvar('cad', cad);
       const vista = S.config.planView; S.config.planView = 'tubos'; ui.tab = 'sim'; let erro = '';
-      try { if (typeof memoClear === 'function') memoClear(); derive(); render(); await new Promise(r => setTimeout(r, 300)); } catch (e) { erro = e.message; }
+      const RX = /Sem perdas teóricas do gel vigentes em (parte do período|\d{2}\/\d{2}\/\d{4})[.:]/;
+      try { if (typeof memoClear === 'function') memoClear(); derive(); render();
+        /* espera o aviso até 10 s (antes 300 ms fixos: na CI lenta o texto ainda não estava na tela) */
+        for (const t0 = Date.now(); !RX.test(document.body.textContent) && Date.now() - t0 < 10000;) await new Promise(r => setTimeout(r, 100));
+      } catch (e) { erro = e.message; }
       const txt = document.body.textContent;
       S.config.planView = vista; cad.parametros.gel = JSON.parse(orig); vacDemo.salvar('cad', cad);
-      return { erro, card: txt.includes('Programação de produção com gel'), aviso: /Sem perdas teóricas do gel vigentes em (parte do período|\d{2}\/\d{2}\/\d{4})[.:]/.test(txt) };
+      return { erro, card: txt.includes('Programação de produção com gel'), aviso: RX.test(txt) };
     });
     assert.deepEqual(f, { erro: '', card: true, aviso: true }, 'programação em tubos sem perdas vigentes: card com o aviso, sem erro ' + JSON.stringify(f));
     console.log('ok (f) Gestão de Gel › programação em tubos sem perdas vigentes: aviso e card sem erro');
