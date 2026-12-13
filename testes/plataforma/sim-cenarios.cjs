@@ -35,7 +35,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(perm, { mapa: true, igual: true }, 'permissão: lançar para salvar, excluir para excluir');
     console.log('ok salvar: grava na base da Produção só as entradas, com nome, quem e o resumo dos 6 meses');
     // 2) mexer na tela e abrir o cenário de volta
-    await f.locator('[data-simq]').last().fill('100000'); await f.locator('[data-simq]').last().dispatchEvent('change'); await f.waitForFunction(() => SimS.hz && SimS.inp.itens[0].qty === 100000);
+    /* valor e change no mesmo elemento: entre fill e dispatchEvent a tabela podia ser redesenhada e o change ia com o valor antigo */
+    await f.locator('[data-simq]').last().evaluate(e => { e.value = '100000'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await f.waitForFunction(() => SimS.hz && SimS.inp.itens[0].qty === 100000);
     await f.click('[data-simpardel="0"]'); await f.waitForFunction(() => !SimS.paradas.length);
     // 3) comparar (a tela não muda)
     await f.click('#simCmpBtn'); await f.waitForSelector('#simCmpT tbody tr');
