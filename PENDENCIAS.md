@@ -1,6 +1,6 @@
 # Pendências atuais · Vacutainer
 
-Estado: vigente · atualizado 2026-12-08
+Estado: vigente · atualizado 2026-12-13
 
 Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
@@ -149,6 +149,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 | E13 | Aguardando material | **O que é:** conteúdo de manutenção autônoma por equipamento e checklist (AM/TPM, CILT, center line, lubrificação e 5S). **Falta:** os padrões da manutenção e da operação; destrava a parte técnica de Equipamentos e dos checklists da Linha 360°. | Manutenção e operação |
 | E15 | Parte 1 feita (1.8.119); restante aguardando escopo | **O que é:** área Projetos (melhoria, investimento e compra de máquina). **Feito:** lista de projetos em Iniciativas › Projetos, ligada às ações, com progresso e relatório (decisão do responsável de 28/11/2026, docs/PLANO-MEU-ESPACO.md). **Falta:** o escopo do restante: cronograma, marcos, investimento e compra de máquina. | Responsável |
 | REG-01 | Pronto, aguardando conferência (Paradas 1.2.20) | **O que é:** limite de microparada. Decisão do responsável (21/11/2026): **5 min por padrão** (abaixo de 5 min = microparada, Performance; a partir de 5 min = parada operacional, Disponibilidade). Um valor diferente só pelo cadastro (Administração › Parâmetros, `limiteMicroMin`). **Falta:** conferir na pasta real que o cadastro não guarda o 10 antigo. | Responsável pela regra |
+| BK-QR | Aguardando decisão (para depois, 13/12/2026) | **O que é:** tirar o link e o token do Drive do código (`BK_PADRAO` nos apps do celular e `TOKEN` no `receptor-drive.gs`) e configurar cada celular por **QR privado** lido na plataforma offline. O token deixaria de ir no Linha.html, no arquivo de cadastro e no GitHub. **Hoje:** por decisão do responsável, link, token e receptor continuam no código, como na 2.5.0, para não complicar o início da plataforma. **Já feito e guardado:** a versão do Codex (commit a9a2a6a, desfeita em c1b6303, PR #296) pode ser reaproveitada: pergunta da credencial ao gerar o QR, confirmação no celular e `TOKEN` nas propriedades do script. **Quando ativar:** trocar o token (o atual está no histórico do Git), desativar as implantações antigas do receptor e reler o QR em cada celular. **Falta:** o responsável decidir o momento, com a plataforma estável. | Responsável |
 
 ## Demais homologações
 
