@@ -173,8 +173,8 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     // ---------- T4 · relatório PDF ----------
     const t4 = await novoCel({ jspdf: true }), m4 = t4.p;
     r = await m4.evaluate(() => { CFG.maqs = [{ c: 'EQ02', n: 'Bomba 02' }]; const a = AT[0]; Object.assign(a, { eq: 'EQ02', ini: '2026-12-07T14:10', fim: '', sit: 'pendente', osId: '1234' }); const n1 = nomeRelatorio(a); a.osId = ''; return { n1, n2: nomeRelatorio(a), id: a.id }; });
-    assert.equal(r.n1, '2026-12-07_BOMBA-02_OS-1234.pdf'); assert.match(r.n2, /^2026-12-07_BOMBA-02_CHAMADO-[A-Z0-9]{6}\.pdf$/); assert.ok(r.n2.includes(r.id.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()));
-    ok('nome do PDF: 2026-12-07_BOMBA-02_OS-1234.pdf; sem OS, …_CHAMADO-<ID CURTO>');
+    assert.match(r.n1, /^2026-12-07_BOMBA-02_OS-1234_AT-[A-F0-9]+\.pdf$/); assert.match(r.n2, /^2026-12-07_BOMBA-02_CHAMADO-[A-Z0-9]{6}\.pdf$/); assert.ok(r.n2.includes(r.id.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()));
+    ok('nome do PDF: OS e ID do atendimento; sem OS, …_CHAMADO-<ID CURTO>');
     r = await m4.evaluate(() => { const a = AT[0]; a.sit = 'pendente'; a.fim = ''; const p1 = relModelo(a).parcial; a.sit = 'concluida'; const p2 = relModelo(a).parcial; a.fim = '2026-12-07T15:00'; const p3 = relModelo(a).parcial; a.sit = 'pendente'; const p4 = relModelo(a).parcial; return [p1, p2, p3, p4]; });
     assert.deepEqual(r, [true, true, false, true], 'PARCIAL quando pendente ou sem fim'); ok('PARCIAL: pendente ou sem fim; concluído com fim não é parcial');
     r = await m4.evaluate(async () => { const a = novo(), R = relModelo(a), b = await gerarPdf(a); return { tec: R.tec, acao: R.acao, eqn: R.eqn, pecas: R.pecas, tipo: b && b.type, tam: b && b.size }; });
@@ -191,10 +191,10 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await m4.evaluate(() => { const a = AT[0]; a.osId = '1234'; a.eq = 'EQ02'; salvar(); abrirEnviar([a.id], 'inicio'); }); await m4.waitForSelector('#rPdf');
     await m4.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type, sz: d.files[0].size }; }; });
     await m4.click('#rPdf'); await m4.waitForFunction(() => window.__sh);
-    r = await m4.evaluate(() => window.__sh); assert.equal(r.n, '2026-12-07_BOMBA-02_OS-1234.pdf'); assert.equal(r.t, 'application/pdf'); assert.ok(r.sz > 1000);
+    r = await m4.evaluate(() => window.__sh); assert.match(r.n, /^2026-12-07_BOMBA-02_OS-1234_AT-[A-F0-9]+\.pdf$/); assert.equal(r.t, 'application/pdf'); assert.ok(r.sz > 1000);
     ok('Enviar › PDF (salvar e compartilhar) chama o menu do celular com o arquivo .pdf certo');
     await m4.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
-    const [dl] = await Promise.all([m4.waitForEvent('download'), m4.click('#rPdf')]); assert.equal(dl.suggestedFilename(), '2026-12-07_BOMBA-02_OS-1234.pdf');
+    const [dl] = await Promise.all([m4.waitForEvent('download'), m4.click('#rPdf')]); assert.match(dl.suggestedFilename(), /^2026-12-07_BOMBA-02_OS-1234_AT-[A-F0-9]+\.pdf$/);
     ok('sem compartilhamento de arquivo no aparelho, PDF (salvar e compartilhar) baixa o PDF');
 
     // prévia

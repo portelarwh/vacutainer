@@ -15,7 +15,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/equip');
     const f = await (await page.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForSelector('.sq-viz', { timeout: 30000 });
-    const aba = async t => { await f.evaluate(k => { App.tab = k; render(); }, t); await page.waitForTimeout(300); };
+    const aba = async t => {
+      await page.locator('.module-tabs button[data-tab-id="' + t + '"]').click();
+      await f.waitForSelector(t === 'equip' ? '#eqOS' : '#btNovaOS', {state:'attached'});
+    };
 
     // A-06: um botão de OS. Na ficha (aba Equipamentos) só o da ficha; na aba Ordens de serviço, o da página.
     await aba('equip');

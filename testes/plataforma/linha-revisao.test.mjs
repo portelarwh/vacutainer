@@ -50,6 +50,15 @@ test('Uma OS criada pendente recebe o fim, peças e ação uma única vez',()=>{
  b.fim='2026-12-12T12:00';eq.gravar(b);eq.gravar(b);
  assert.equal(data.os.length,1);
  const o=data.os[0];assert.equal(o.status,'concluída');assert.equal(o.origem.dados.duracaoMin,60);assert.equal(o.origem.dados.pecas[0],'P');assert.equal(o.apontamentos.length,1);
+ data.os.length=0;
+ eq.gravar({...b,editadoEm:'2026-12-12T12:00Z'});
+ const corrigida={...b,editadoEm:'2026-12-12T13:00Z',fim:'2026-12-12T12:30',acao:'Ajuste',pecas:['B']};
+ eq.gravar(corrigida);eq.gravar(corrigida);
+ assert.equal(data.os[0].origem.dados.duracaoMin,90);assert.equal(data.os[0].origem.dados.pecas[0],'B');
+ assert.match(data.os[0].apontamentos[0].txt,/Ajuste/);assert.equal(data.os[0].apontamentos.length,1);
+ assert.throws(()=>eq.gravar({...corrigida,acao:'Outra'}),/divergente/);
+ data.os[0].atualizadaEm='2026-12-12T14:00Z';
+ assert.throws(()=>eq.gravar({...corrigida,acao:'Outra',editadoEm:'2026-12-12T15:00Z'}),/alterada/);
  // A visita pode terminar e a ordem continuar pendente de peça.
  data.os.length=0;
  eq.gravar({...a,fim:'2026-12-12T11:15',acao:'Aguardando material'});
@@ -63,11 +72,16 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const day={lineId:'A',date:'2026-12-12',id:1,shifts:[ps],events:[{id:'local',minutes:2,intervalId:1}]};
  const d={productionDays:[day],shifts:[{code:'T1'}],catalogs:[{code:'C',id:1}],downtimeCodes:[{code:'R',id:1,allowsManualDuration:true}],machines:[{id:1,code:'M1'},{id:2,code:'M2'}]};
  const ctx={App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
+ ctx.vacCelCaixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
  ctx.toMin=ctx.U.toMin;ctx.vacPessoa={achar:id=>id==='02'?{codigo:'02',nome:'Cadastrado'}:null};
  const imp=rodar(trecho(prod,'function impactSnap(code)','function saveEvent(')+trecho(prod,'function importarTurno(','function setGoods(')+'const Actions={importarTurno};'+trecho(prod,'const CelImp = {','/* 3.2.40 · IMP-CEL')+'};CelImp',ctx);
  const pacote={a:'meu-turno',id:'X',d:day.date,t:'T1',c:'C',opId:'02',op:'Homônimo',s:[['06:00','07:00',12]],st:3,n:'original'};
  const evento=(min,maq='M1')=>['06:00',min,'R','R',maq];
  const aplicar=(p,extra={})=>{const r=imp.aplicar({...pacote,p,...extra});assert.equal(r.erros.length,0,r.erros.join())};
+ ps.scrap=17;ps.responsibleId='local';
+ const recusa=imp.aplicar({...pacote,p:[],s:[['06:00','07:00',null]]},false);
+ assert.match(recusa.erros.join(),/scrap.*responsável/);assert.equal(ps.scrap,17);assert.equal(ps.responsibleId,'local');
+ delete ps.scrap;delete ps.responsibleId;
  aplicar([evento(10)]);aplicar([evento(15),evento(15,'M2')]);
  assert.equal(day.events.filter(e=>!e.deleted&&e.turnoCel).reduce((a,e)=>a+e.minutes,0),30);
  assert.equal(ps.responsibleId,'02');
@@ -78,15 +92,21 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const P2={...pacote,opId:'99',s:[['06:00','07:00',null]],st:null,p:[['06:00',5,'R','R','M9','Máquina nova']]};
  assert.match(imp.aplicar(P2).erros.join(),/não está no cadastro/);
  assert.ok(imp.plano(P2).av.some(a=>/M[áa]quina nova|ID 99/.test(a)));
- imp.escolhas.X={0:'__sem'};
+ imp.escolhas.X={[imp.plano(P2).paradas[0].chave]:'__sem'};
  assert.equal(imp.aplicar(P2).erros.length,0);
  const ev=day.events.find(e=>!e.deleted&&e.turnoCel==='X');
  assert.equal(ev.equipmentId,null);assert.match(ev.note,/Máquina nova/);
- imp.escolhas.X={0:2};
+ imp.escolhas.X={[imp.plano(P2).paradas[0].chave]:2};
  assert.equal(imp.aplicar(P2).erros.length,0);
  assert.equal(day.events.find(e=>!e.deleted&&e.turnoCel==='X').equipmentId,2);
  // ID do operador fora do cadastro não é gravado
  assert.equal(ps.responsibleId,null);
+ const mudou={...P2,p:[['06:00',5,'R','R','M8','Outra','','B']]};
+ assert.equal(imp.plano(mudou).paradas[0].faltaMaq,true);
+ const rev={...pacote,p:[],editadoEm:'2026-12-13T15:00Z'};
+ assert.equal(imp.aplicar(rev).erros.length,0);
+ assert.match(imp.aplicar({...rev,st:44}).erros.join(),/Revisão igual/);
+ assert.match(imp.aplicar({...rev,editadoEm:'2026-12-13T16:00Z',s:[['06:00','08:00',null]],p:[evento(2)]}).erros.join(),/Grade/);
 });
 
 test('Caixa preserva a revisão nova e QR não confirma uma edição posterior',()=>{
@@ -111,7 +131,7 @@ test('Receptor conserva o anterior se o Drive não aceitar o PDF novo',()=>{
  const gs=fs.readFileSync('CELULAR/receptor-drive.gs','utf8');
  let lixo=false,n=1;
  const pasta={getFilesByName:()=>({hasNext:()=>n>0,next(){n--;return{setTrashed:()=>lixo=true}}}),createFile(){throw Error('quota')}};
- const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},TOKEN:'teste',PASTA_ID:'teste',limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById(){}},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
+ const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'teste'})},limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById(){}},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
  assert.equal(post({postData:{contents:JSON.stringify({nome:'a.pdf',token:'teste',conteudo:'abc',b64:true})}}).ok,false);
  assert.equal(lixo,false);
 });
@@ -211,4 +231,62 @@ test('Fila de PDFs não descarta e avisa acima de 50 itens ou 30 dias',async()=>
  assert.equal(await alerta(Array.from({length:50},()=>({em:Date.now()}))),'');
  assert.match(await alerta(Array.from({length:51},()=>({em:Date.now()}))),/51 PDF/);
  assert.match(await alerta([{em:Date.now()-31*864e5}]),/1 há mais de 30 dias/);
+});
+
+test('Atendimentos diferentes da mesma OS conservam PDFs diferentes',()=>{
+ const nome=rodar(trecho(man,'const asc=', 'const tipoNome=')+'nomeRelatorio',{eqNome:()=>'Máquina'.repeat(25)});
+ const a={id:'A123456',ini:'2026-12-13T09:00',osId:'OS-22'};
+ assert.notEqual(nome(a),nome({...a,id:'B123456'}));
+ assert.equal(nome(a),nome({...a,acao:'corrigida'}));assert.ok(nome(a).length<=114);
+});
+
+test('O backup do mesmo turno mantém o aviso de reabertura e não cria conflito',()=>{
+ const caixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
+ const item={a:'meu-turno',id:'T',editadoEm:'2026-12-12',st:14};
+ caixa.receber({...item,alt:{tipo:'reaberto',em:'2026-12-11'}});
+ assert.equal(caixa.receber(item).iguais,1);assert.ok(caixa.lista()[0].p.alt);
+ assert.equal(caixa.receber({...item,st:17}).conflitos,1);
+});
+
+test('Rotina com técnico viaja uma vez, peça exige quantidade e QR antigo não substitui o dia ou as OS',()=>{
+ const localStorage=memoria(),lerLS=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d;
+ const MM=rodar(trecho(man,'function contratoManutencao()', '/* MANUTENCAO_CONTRATO */')+'contratoManutencao()');
+ for(const qtd of ['',0,-2,1.2])assert.ok(MM.faltas({troca:true,pecasT:[{desc:'anel',qtd}]}).some(t=>t.includes('quantidade')));
+ const hojeISO=()=> '2026-12-12',item={id:'1',tec:'Ana',linhas:[{min:10}],fechada:true,data:hojeISO()};
+ assert.equal(MM.rotPronta({...item,tec:' '},hojeISO()),false);
+ const TX=rodar(trecho(linha,'const diaAt=', '/* gerador de QR:')+'TX',{MM,localStorage,lerLS,hojeISO,addDias:hojeISO,metaAtual:()=>({})});
+ localStorage.setItem('mm.rotinas',JSON.stringify([item]));
+ const pacote=TX.dados('dia');assert.equal(pacote.rt.length,1);localStorage.setItem('mm.rotinas','[]');
+ assert.equal(TX.mesclar(pacote).rn,1);assert.equal(TX.mesclar(pacote).rj,1);
+ const QR=rodar(trecho(linha,'const QR={','window.VAC_LINHA_QR=')+'QR',{localStorage,lerLS,br:String});
+ for(const a of ['linha-dia','linha-os']){
+  const atual={a,geradoEm:'2026-12-12T12:00Z',dia:hojeISO(),os:[]};
+  QR.aplicar(atual);assert.throws(()=>QR.aplicar({...atual,geradoEm:'2026-12-11T12:00Z'}),/anterior/);
+ }
+});
+
+test('O Drive no QR é autenticado junto com o pacote e a chave varia a cada emissão',async()=>{
+ const api=rodar(linha.split('/* LINHA_DRIVE_PRIVADO */')[1]+';drivePrivado()',{crypto:globalThis.crypto,TextEncoder,TextDecoder,btoa,atob});
+ const p={a:'linha-dados',mt:[],mm:[]},b={url:'https://script.google.com/macros/s/FICTICIO/exec',token:'apenas-teste-900'};
+ const a=await api.proteger(p,b),outro=await api.proteger(p,b);
+ assert.notEqual(a.codigo,outro.codigo);
+ for(const valor of [b.url,b.token,a.codigo])assert.ok(!JSON.stringify(a.pacote).includes(valor));
+ assert.equal((await api.abrir(a.pacote,a.codigo)).token,b.token);
+ await assert.rejects(api.abrir({...a.pacote,mt:[{id:2}]},a.codigo),/alterado/);
+ await assert.rejects(api.abrir(a.pacote,outro.codigo),/incorreto/);
+});
+
+test('Receptor exige as duas propriedades privadas e o token configurado antes de acessar a pasta',()=>{
+ const gs=fs.readFileSync('CELULAR/receptor-drive.gs','utf8');
+ const cfg={};let acessos=0;
+ const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{
+  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>cfg[k]})},
+  DriveApp:{getFolderById(){acessos++;return {getFilesByName:()=>({hasNext:()=>false}),createFile(){}}}},
+  MAX_BYTES:1000,VERSAO:2,limpa:s=>s,saida:o=>o,subpasta:p=>p
+ });
+ const enviar=token=>post({postData:{contents:JSON.stringify({nome:'teste.json',token,conteudo:'{}'})}});
+ assert.equal(enviar('').ok,false);cfg.TOKEN='novo';assert.equal(enviar('novo').ok,false);
+ cfg.PASTA_ID='teste';assert.equal(enviar('anterior').ok,false);assert.equal(acessos,0);
+ assert.equal(enviar('novo').ok,true);assert.equal(acessos,1);
 });

@@ -30,7 +30,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     assert.equal(await m.locator('link[rel="manifest"]').count(),0);
     assert.ok(await m.locator('[data-m="op"]').isDisabled() && await m.locator('[data-m="man"]').isDisabled());
     assert.equal(await m.evaluate(()=>localStorage.getItem('linha.backup')),null);
-    console.log('ok HTML avulso atualizado e sem cadastro, manifesto ou configuração do Drive');
+    console.log('ok HTML avulso atualizado, sem cadastro, manifesto ou credencial do Drive');
     await m.goto(base); await m.locator('#semcad').waitFor();
     const mods = await m.evaluate(() => [VAC_MODS.op, VAC_MODS.man].map(h => /const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(h)));
     assert.deepEqual(mods, [true, true], 'os dois apps sem cadastro embutido');

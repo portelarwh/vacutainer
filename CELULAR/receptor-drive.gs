@@ -1,13 +1,9 @@
 /**
  * Receptor Backup Plataforma · versão 2 (11/12/2026)
  *
- * Como atualizar (uma vez, 2 minutos):
- *  1. Abra o seu projeto "Receptor Backup Plataforma" em script.google.com.
- *  2. Mantenha as DUAS primeiras linhas do seu código atual (PASTA_ID e TOKEN) com os valores que já estão aí.
- *  3. Apague o resto e cole tudo a partir de "// ---- daqui para baixo" (abaixo).
- *  4. Implantar › Gerenciar implantações › lápis (editar) › Versão: "Nova versão" › Implantar.
- *     O link continua o mesmo; o app não precisa ser reconfigurado.
- *  5. No celular: Dados e envio › Configurar backup › Testar conexão. Deve dizer "Receptor v2".
+ * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
+ * Use a pasta atual e um novo token privado. Atualize a implantação e arquive as antigas.
+ * Transmita a nova credencial aos aparelhos pelo QR privado ou por configuração manual.
  *
  * O que muda em relação à versão 1:
  *  - continua gravando o backup em JSON na pasta raiz (mesmo nome = sobrescreve);
@@ -15,11 +11,6 @@
  *  - o GET responde { ok, v: 2, pdf: true, sub: true }: é assim que o app sabe que pode mandar PDF e ordens por técnico.
  *    Com o receptor antigo o app só manda o backup (nunca joga base64 em arquivo .pdf).
  */
-
-const PASTA_ID = 'COLE_AQUI_O_ID_DA_PASTA_QUE_JA_ESTA_NO_SEU_SCRIPT';
-const TOKEN = 'COLE_AQUI_O_TOKEN_QUE_JA_ESTA_NO_SEU_SCRIPT';
-
-// ---- daqui para baixo --------------------------------------------------------------------------------------------
 
 const VERSAO = 2;
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
@@ -33,7 +24,9 @@ function doPost(e) {
   const trava = LockService.getScriptLock();
   try {
     const d = JSON.parse(e.postData.contents);
-    if (d.token !== TOKEN) return saida({ ok: false, erro: 'token' });
+    const props = PropertiesService.getScriptProperties();
+    const TOKEN = props.getProperty('TOKEN'), PASTA_ID = props.getProperty('PASTA_ID');
+    if (!TOKEN || !TOKEN.trim() || !PASTA_ID || !PASTA_ID.trim() || d.token !== TOKEN) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     if (!nome || !d.conteudo) return saida({ ok: false, erro: 'vazio' });
 

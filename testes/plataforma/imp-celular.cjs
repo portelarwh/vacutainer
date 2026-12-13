@@ -118,7 +118,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       ps.intervals.find(i=>!i.deleted && i.start%1440===360).good=12000;
     },dia);
     await oee.click('#cxTodos');
-    assert.match(await oee.locator('#cxTab').innerText(), /produção local diferente/i);
+    assert.match(await oee.locator('#cxTab').innerText(), /dados locais diferentes.*produção por hora/i);
     await oee.click('[data-cxg]'); await oee.waitForFunction(() => /Gravado/i.test(document.getElementById("cxTab").innerText));
     const g = await oee.evaluate(d => { const day = db().productionDays.find(x => !x.deleted && x.date === d && x.lineId === 'line_vac'), ps = day.shifts.find(s => !s.deleted && s.snap.code === 'T1');
       const iv = ps.intervals.find(i => !i.deleted && ((i.start % 1440) + 1440) % 1440 === 360), ev = (day.events || []).filter(e => !e.deleted && e.intervalId === iv.id && +e.minutes === 12);

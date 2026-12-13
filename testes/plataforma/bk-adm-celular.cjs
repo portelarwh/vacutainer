@@ -1,14 +1,4 @@
-// Plataforma 3.2.58 / Linha 2.5.0 (pedido do responsável, 11/12/2026): o link e o token do backup diário vêm da Administração.
-// Administração › Apps de celular › "Backup diário para o Drive": campos Link e Token, guardados SÓ no navegador de quem administra
-// (localStorage vac.celBackup; nenhuma base). Preenchidos, vão no meta do Linha.html gerado e do cadastro por QR/arquivo (meta.bk) e o
-// celular liga o backup sozinho, uma vez por cadastro. Link e token do teste são FICTÍCIOS; nada disso existe no código.
-// O que prova:
-//  A1. o campo existe, começa desligado e o Linha.html gerado sai sem backup (meta sem bk);
-//  A2. recusa link fora de https://script.google.com/ e salva sem token; com os dois, fica ligado e persiste ao reabrir a tela;
-//  A3. Linha.html gerado e pacote do cadastro (pacoteCad) levam meta.bk;
-//  A4. o celular que abre esse Linha.html fica com o backup ligado (linha.backup) sem digitar nada, mantendo o nome do aparelho;
-//  A5. quem desliga no celular não é religado ao reabrir; um cadastro mais novo (QR/arquivo) com outro token substitui;
-//  A6. Limpar na Administração: o arquivo gerado depois sai sem bk; sem erro de JavaScript e sem pedido externo; nada digitado na tela vai para o código.
+// Linha 2.11.0 · provisionamento offline com dados fictícios, sem acesso ao receptor.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 const URL1 = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', TOKEN1 = 'token-ficticio-1', URL2 = 'https://script.google.com/macros/s/TESTE-FICTICIO-2/exec', TOKEN2 = 'token-ficticio-2';
@@ -22,7 +12,7 @@ const ok = m => console.log('ok ' + m);
     const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [];
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }), page = await ctx.newPage();
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
-    page.on('pageerror', e => erros.push('plataforma: ' + e.message)); page.on('dialog', d => d.accept());
+    page.on('pageerror', e => erros.push('plataforma: ' + e.message)); let codigo='';page.on('dialog', d => {if(d.type()==='alert')codigo=d.message().split('\n')[2];return d.accept()});
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     await page.goto(base + '/?demo=1#/portal');
     const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
@@ -44,43 +34,55 @@ const ok = m => console.log('ok ' + m);
     await f.fill('#bkAdmT', TOKEN1); await f.click('#bkAdmOk'); await f.waitForSelector('#bkAdmOkMsg:has-text("Salvo")');
     assert.match(await f.locator('#bkAdm').innerText(), /ligado neste navegador/); assert.deepEqual(await f.evaluate(() => JSON.parse(localStorage.getItem('vac.celBackup'))), { url: URL1, token: TOKEN1 });
     await abrir(); assert.equal(await f.locator('#bkAdmU').inputValue(), URL1, 'persiste ao reabrir a tela'); assert.equal(await f.locator('#bkAdmT').inputValue(), '', 'o token não volta escrito na tela');
-    await f.fill('#bkAdmU', URL2); await f.click('#bkAdmOk'); await f.waitForSelector('#bkAdmOkMsg:has-text("Salvo")');
-    assert.deepEqual(await f.evaluate(() => JSON.parse(localStorage.getItem('vac.celBackup'))), { url: URL2, token: TOKEN1 }, 'token vazio mantém o salvo'); await f.fill('#bkAdmU', URL1); await f.click('#bkAdmOk'); await f.waitForSelector('#bkAdmOkMsg:has-text("Salvo")');
-    ok('recusa link fora do Google, exige token, salva só neste navegador e persiste');
-
-    // A3
-    app = await gerar(); const m = meta(app); assert.deepEqual(m.bk, { url: URL1, token: TOKEN1 }); assert.ok(m.linha && m.geradoEm);
-    const pac = await f.evaluate(() => MT_APP.pacoteCad(Cad.D)); assert.equal(pac.a, 'linha-cadastro'); assert.deepEqual(pac.meta.bk, { url: URL1, token: TOKEN1 });
-    ok('o Linha.html gerado e o cadastro por QR/arquivo levam o backup (meta.bk)');
-
-    // A4
-    const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
-    await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
-    await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
-    const c = await cel.newPage(); c.on('pageerror', e => erros.push('celular: ' + e.message)); c.on('dialog', d => d.accept());
-    const bk = () => c.evaluate(() => JSON.parse(localStorage.getItem('linha.backup') || 'null'));
-    await c.goto(base + '/Linha.html'); await c.locator('[data-m="op"]').waitFor();
-    let b = await bk(); assert.equal(b.url, URL1); assert.equal(b.token, TOKEN1); assert.equal(b.metaEm, m.geradoEm);
-    await c.click('#dados'); await c.click('#bkCfg'); await c.waitForSelector('#bkU'); assert.equal(await c.locator('#bkU').inputValue(), URL1, 'a configuração já vem preenchida'); await c.fill('#bkA', 'celular-9'); await c.click('#bkSalva');
-    await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.deepEqual([b.url, b.token, b.ap, b.metaEm], [URL1, TOKEN1, 'celular-9', m.geradoEm]);
-    await c.reload(); await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.equal(b.ap, 'celular-9', 'o nome do aparelho não é perdido ao reaplicar');
-    ok('o celular liga o backup sozinho com o Linha.html gerado e mantém o nome do aparelho');
-
-    // A5
-    await c.click('#dados'); await c.click('#bkCfg'); await c.waitForSelector('#bkLimpa'); await c.click('#bkLimpa'); await c.locator('[data-m="op"]').waitFor();
-    b = await bk(); assert.deepEqual([b.url, b.token], ['', '']); await c.reload(); await c.locator('[data-m="op"]').waitFor();
-    b = await bk(); assert.deepEqual([b.url, b.token], ['', ''], 'desligado no celular continua desligado ao reabrir o mesmo cadastro');
-    const novo = await c.evaluate(([p, u, t]) => { const o = { ...p, meta: { ...p.meta, geradoEm: '2026-11-21T10:00:00.000Z', bk: { url: u, token: t } } };
-      window.VAC_LINHA_QR.aplicar(o); return o.meta.geradoEm; }, [pac, URL2, TOKEN2]);
-    await c.reload(); await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.deepEqual([b.url, b.token, b.metaEm], [URL2, TOKEN2, novo], 'cadastro mais novo religa com o token novo');
-    ok('desligar no celular vale até chegar um cadastro mais novo; ele troca o link e o token');
-    // A5b · pela tela (Dados e envio › Atualizar cadastro › arquivo): a mensagem confirma o backup e ele fica ligado ao voltar ao menu
-    const pelaTela = { ...pac, meta: { ...pac.meta, geradoEm: '2026-11-22T10:00:00.000Z', bk: { url: URL1, token: TOKEN1 } } };
-    await c.click('#dados'); await c.click('#atu'); await c.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pelaTela)) });
-    await c.waitForSelector('text=O backup diário para o Drive veio junto e já está ligado.');
-    await c.click('#volta'); await c.locator('[data-m="op"]').waitFor(); b = await bk(); assert.deepEqual([b.url, b.token, b.metaEm], [URL1, TOKEN1, pelaTela.meta.geradoEm], 'a mensagem corresponde ao backup ligado');
-    ok('pela tela: o cadastro com o backup mostra "veio junto e já está ligado" e o backup fica ligado');
-
+    await f.fill('#bkAdmU',URL2);await f.click('#bkAdmOk');
+    assert.match(await f.innerText('#bkAdmOkMsg'),/Falta o token/);
+    await abrir();app=await gerar();
+    assert.equal(meta(app).bk,undefined);assert.ok(!app.includes(TOKEN1)&&!app.includes(URL1));
+    const comum=await f.evaluate(()=>MT_APP.pacoteCad(Cad.D));
+    assert.equal(comum.meta.bk,undefined);
+    ok('HTML e cadastro comum sem credencial, troca de link exige novo token');
+    // Captura as partes efetivamente enviadas pelo botão, antes da conversão para SVG.
+    await f.evaluate(()=>{const partes=MT_APP.partes;MT_APP.partes=async function(...a){return window.partesTeste=await partes.apply(this,a)}});
+    await f.click('#bkPrivado');await f.waitForSelector('#cqQr svg');
+    const partes=await f.evaluate(()=>window.partesTeste);
+    assert.equal(codigo.length,19);
+    const [dl]=await Promise.all([page.waitForEvent('download'),f.click('#cqArq')]);
+    const texto=fs.readFileSync(await dl.path(),'utf8');
+    assert.ok(!texto.includes(TOKEN1)&&!texto.includes(URL1)&&!texto.includes('drivePrivado'));
+    const cel=await browser.newContext({...devices['Pixel 7'],locale:'pt-BR'});
+    await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/,r=>r.abort());
+    const c=await cel.newPage();c.on('pageerror',e=>erros.push(e.message));
+    let entrada='ERRADO';
+    c.on('dialog',d=>d.type()==='prompt'?d.accept(entrada):d.type()==='alert'?(codigo=d.message().split('\n')[2],d.accept()):d.accept());
+    await c.goto(base+'/Linha.html');await c.waitForSelector('#dados');
+    const priv=await c.evaluate(async partes=>{const q=VAC_LINHA_QR,e={};partes.forEach(t=>q.juntar(e,t));return q.pacote(e)},partes);
+    assert.ok(priv.drivePrivado&&!JSON.stringify(priv).includes(TOKEN1)&&!JSON.stringify(priv).includes(URL1));
+    const enviar=o=>c.setInputFiles('#arq',{name:'teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(o))});
+    await c.click('#dados');await c.click('#atu');await enviar(priv);
+    await c.waitForSelector('#st:has-text("Código incorreto")');
+    assert.equal(await c.evaluate(()=>localStorage.getItem('linha.backup')),null);
+    entrada=codigo;await c.click('#canc');await c.click('#dados');await c.click('#atu');await enviar(priv);
+    await c.waitForSelector('text=Configuração do Drive salva neste aparelho.');
+    assert.equal(await c.evaluate(()=>JSON.parse(localStorage.getItem('linha.backup')).token),TOKEN1);
+    assert.ok(await c.evaluate(()=>!JSON.parse(localStorage.getItem('linha.meta')).bk));
+    ok('QR privado da Administração, código incorreto sem gravação, código correto ativa o Drive, JSON sem segredo');
+    await c.click('#volta');await c.click('#dados');await c.click('#tx');await c.click('#txEnv');
+    await c.click('#txDrive');await c.waitForSelector('#qr svg');
+    const A=c, B=await browser.newPage({...devices['Pixel 7']});
+    await B.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/,r=>r.abort());
+    B.on('dialog',d=>d.type()==='prompt'?d.accept(codigo):d.accept());
+    await B.goto(base+'/Linha.html');await B.click('#dados');await B.click('#tx');await B.click('#txRec');
+    if (await A.locator('#qrp').isEnabled()) await A.click('#qrp');
+    const n=+((await A.innerText('#qrk')).match(/de (\d+)/)||[0,1])[1],svgs=[];
+    for(let i=0;i<n;i++){svgs.push(await A.locator('#qr').innerHTML());if(n>1)await A.click('#qrn')}
+    const fotos = await A.evaluate(async svgs => { const out = []; for (const s of svgs) { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await img.decode();
+        const cv = document.createElement('canvas'); cv.width = 1400; cv.height = 1400; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1400, 1400); g.drawImage(img, 100, 100, 1200, 1200);
+        out.push(Array.from(new Uint8Array(await new Promise(r => cv.toBlob(r, 'image/png')).then(b => b.arrayBuffer())))); } return out; }, svgs);
+    await B.setInputFiles('#fotoArq',fotos.map((b,i)=>({name:'qr'+i+'.png',mimeType:'image/png',buffer:Buffer.from(b)})).reverse());
+    await B.waitForSelector('#txok:has-text("Configuração do Drive salva")');
+    assert.equal(await B.evaluate(()=>JSON.parse(localStorage.getItem('linha.backup')).token),TOKEN1);
+    ok('transferência entre celulares pelo leitor de fotos do QR privado, sem acesso à rede externa');
+    await f.evaluate(()=>Modal.close());
     // A6
     await abrir(); await f.click('#bkAdmLimpa'); await f.waitForSelector('#bkAdm:has-text("desligado")'); assert.equal(await f.evaluate(() => localStorage.getItem('vac.celBackup')), null);
     app = await gerar(); assert.equal(meta(app).bk, undefined); assert.equal((await f.evaluate(() => MT_APP.pacoteCad(Cad.D))).meta.bk, undefined);

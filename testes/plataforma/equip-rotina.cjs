@@ -58,7 +58,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await adm.evaluate(() => vacCelCaixa.pendentes('rt').length), 1, 'rotina corrigida volta a pendente');
     await eq.evaluate(() => { const i = vacCelCaixa.lista('rt').find(x => x.k === 'rotina:rA'); EqImp.gravarRotina(i.p); vacCelCaixa.gravado(i.k, 1, null, i.p.id); });
     assert.deepEqual(await eq.evaluate(() => Store.data.rotinas.filter(x => x.id === 'rA').map(x => [x.tot, x.l[0].min])), [[150, 75]], 'mesmo id: troca, não duplica');
-    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({ a: 'rotina', id: 'z', l: [{ id: '1', eq: 'EQ01', tipo: 'corretiva', min: 0 }] }); return 'gravou'; } catch (e) { return e.message; } }), /nenhuma ação com tempo/);
+    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({a:'rotina',id:'sem-tecnico',tec:'  ',l:[{min:20}]});return 'gravou'; } catch(e){return e.message} }),/Informe o técnico/);
+    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({ a: 'rotina', id: 'z', tec: 'Técnico Fictício', l: [{ id: '1', eq: 'EQ01', tipo: 'corretiva', min: 0 }] }); return 'gravou'; } catch (e) { return e.message; } }), /nenhuma ação com tempo/);
     console.log('ok Equipamentos: a caixa grava a rotina (uma ou todas) em `rotinas`, sem criar OS e sem mudar a versão da base; regravar troca');
 
     // 3) aba Rotinas do dia
