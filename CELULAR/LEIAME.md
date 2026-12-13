@@ -1,21 +1,39 @@
 # CELULAR · Linha no celular (Operação e Manutenção)
 
-Estado: vigente · atualizado 2026-12-11
+Estado vigente · atualizado em 2026-12-13
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Linha 2.10.0 · Plataforma 3.2.69 · 13/12/2026
+
+Para gerar a cópia avulsa sem cadastro e sem credencial, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
+
+### Ativar o Drive em ambiente privado
+
+1. Substitua o código do Apps Script por [receptor-drive.gs](receptor-drive.gs). Preencha `PASTA_ID` com o ID da pasta. Em Configurações do projeto › Propriedades do script, defina `TOKEN` com um valor novo, longo e aleatório. Considere comprometido o valor antigo. Publique a nova versão e desative todas as implantações que aceitavam a credencial anterior.
+2. Na Plataforma › Administração › Apps de celular, salve o endereço da implantação e o token. Em **Enviar cadastro ao celular**, confirme a inclusão do Drive e mostre o QR em ambiente privado. Cancelar gera o QR sem credencial. Quem capturar esse QR poderá enviar arquivos. No Linha › Dados e envio › Atualizar cadastro ou dia, confira o destino e confirme a inclusão do Drive.
+3. Como alternativa, use **Dados e envio › Configurar backup** no aparelho e informe endereço e token manualmente. O cadastro JSON e o HTML gerado não contêm o token. Ao trocar de endereço, informe o token de novo. A configuração é local ao navegador. Restrinja o acesso ao navegador e ao aparelho.
+4. Faça um envio fictício, confira o conteúdo na pasta e teste a leitura em Importações › 07. Testar conexão confirma a disponibilidade do serviço. Somente o envio confirma autorização para gravação.
+5. Atualize cada instalação. Antes de mudar de arquivo ou de endereço, faça uma cópia e confira os dados na origem. Os históricos pertencem ao armazenamento do navegador. PDFs pendentes sem endereço conhecido ou de outro receptor ficam retidos. Em Dados e envio, salve uma cópia local ou retome o endereço original.
+
+### Reenvio e histórico
+
+- **Manutenção.** Informe o horário de fim para enviar como concluída. Reenvie a conclusão pela mesma identificação do atendimento. Confira pendências quando a OS já tiver edição local.
+- **Operação.** Use a mesma identificação de turno na correção. A plataforma verifica a revisão e a grade. Conflitos pedem conferência individual. Em históricos de versões anteriores sem vínculo com a origem, confira paradas e lançamentos antes de reimportar.
+- **Arquivar.** Em Dados e envio › Arquivar histórico ou Administração › Importações › 07, baixe a cópia JSON, selecione o mesmo arquivo para conferência e confirme. Só registros elegíveis com mais de 30 dias saem do navegador. Pendências ficam. No celular, mantenha também os registros com fotos ou pontos vinculados. Guarde o JSON em local protegido para consulta. A cópia de arquivo não substitui o backup do sistema.
+
 ## PDF automático no Drive (Linha, Operação e Manutenção 2.9.0 · plataforma 3.2.68, 12/12/2026)
 
-- Sem apertar nada: a Manutenção gera em segundo plano o PDF de cada atendimento **completo** (sem faltas) e de cada **rotina do dia pronta** (fechada ou de dia passado; `2026-12-11_ROTINA.pdf`, também no botão **PDF** da tela da rotina) dos últimos 7 dias, e a Operação o de cada turno **fechado**. Padrão de fábrica: backup, automático e salvar na pasta já vêm ligados (`BK_PADRAO`; Desligar vale). Vai para `Técnicos/<nome>` ou `Operação/<nome>` com o nome padrão (`2026-12-11_TULLIP-A_OS-123.pdf`, `2026-12-11_TURNO-T1.pdf`).
+- Sem apertar nada: a Manutenção gera em segundo plano o PDF de cada atendimento **completo** (sem faltas) e de cada **rotina do dia pronta** (fechada ou de dia passado; `2026-12-11_ROTINA.pdf`, também no botão **PDF** da tela da rotina) dos últimos 7 dias, e a Operação o de cada turno **fechado**. O envio requer configuração privada. Vai para `Técnicos/<nome>` ou `Operação/<nome>` com o nome padrão (`2026-12-11_TULLIP-A_OS-123.pdf`, `2026-12-11_TURNO-T1.pdf`).
 - Roda 6 s depois de abrir o módulo e 8 s depois de cada gravação, até 3 por rodada, sem aviso na tela. Uma vez por conteúdo (hash em `mm.pdfauto` / `mt.pdfauto`); se mudar, gera de novo com o mesmo nome e o receptor substitui o arquivo.
-- Só dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado. Sem sinal ou receptor antigo, o PDF fica na fila do aparelho (25 arquivos, 14 dias). Teste: `bk-pdf-auto`.
+- Só dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado. Sem sinal ou receptor antigo, o PDF fica na fila do aparelho (lotes de até 25, sem descarte automático por idade ou contagem). Teste: `bk-pdf-auto`.
 
 ## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
 
 - **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.
-- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, 25 arquivos, 14 dias); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
+- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
 - **Ordens:** cada atendimento completo vira `ordem-<Técnico>-<dia>-<equip>-<id>.json` (pasta `Técnicos/<nome>`), uma vez e de novo só se o conteúdo mudar (hash em `linha.bk.ordens`).
-- **Receptor v2:** subpasta e PDF exigem colar `receptor-drive.gs` no Apps Script (manter `PASTA_ID` e `TOKEN`; Implantar › Gerenciar implantações › Nova versão; o link não muda). **Testar conexão** em Configurar diz "Receptor v2". Com o receptor antigo: backup e ordens continuam, tudo na mesma pasta com o técnico no nome do arquivo, e o PDF **não** é enviado (o app avisa uma vez).
+- **Receptor v2.** Use [receptor-drive.gs](receptor-drive.gs) e as instruções da versão atual acima. A conexão precisa aceitar PDF e subpastas.
 - Chaves: `linha.backup` (`auto`, `arq`), `linha.bk.auto`, `linha.bk.cap`, `linha.bk.ordens`, `linha.bk.arq`. Teste: `bk-auto`.
 
 ## Rotina do dia, Manutenção (Linha, Operação e Manutenção 2.7.0 · plataforma 3.2.65, 11/12/2026)
@@ -42,7 +60,7 @@ Estado: vigente · atualizado 2026-12-11
 - **Conteúdo:** os últimos 7 dias (hoje e os 6 anteriores; até 2.5.0 eram 3): turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
 - **Avulsos:** `CELULAR/index.html` (Operação) e `CELULAR/manutencao.html` abertos fora do Linha têm o mesmo cartão (Enviar backup, Configurar) e o popup, com o arquivo `backup-operacao-…` / `backup-manutencao-…`.
 - **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
-- **Link e token (2.5.0, 11/12/2026):** por pedido do responsável, o link e o token do receptor **estão no código** (`BK_PADRAO`, igual em `index.html`, `manutencao.html` e `linha.html`): celular novo abre **com o backup já ligado**, sem digitar nada. Quem **Desligar** no aparelho grava link e token vazios (`localStorage` `linha.backup`) e fica desligado. **Configurar backup** troca à mão. A plataforma também pode mandar (Administração › Apps de celular › Backup diário para o Drive; guarda só no navegador de quem administra, `vac.celBackup`) no Linha.html gerado e no cadastro por QR/arquivo (`meta.bk`); o celular aplica uma vez por cadastro (`metaEm`) e um cadastro mais novo troca o link e o token. **Atenção:** quem tem o repositório ou o app tem o token; para trocar o token, mude o receptor, o `BK_PADRAO` nos três arquivos e gere de novo. Nome do aparelho: `linha.aparelho`; estado do dia: `linha.bk`, `mt.bk`, `mm.bk`.
+- **Link e token.** A configuração embutida foi retirada em 2.10.0. Veja o procedimento de ativação no início deste documento.
 - **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.57: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
 - Código: bloco `bk*` no Linha (todos os módulos) e repetido em `index.html` e `manutencao.html` (avulsos; muda só `bkConteudo`). Testes: `bk-celular`, `bk-adm-celular`.
 
@@ -84,7 +102,7 @@ Estado: vigente · atualizado 2026-12-11
 - **Último turno fechado:** se ainda não foi enviado, aparece o botão **Enviar** (abre Enviar para a plataforma).
 - **Meu turno mais curto:** **Lote e ordem** recolhe depois de preenchido e fica aberto enquanto falta o lote (obrigatório para fechar). **Foto do quadro** e **Observações** recolhem quando vazias e abrem quando têm conteúdo. O resumo aparece na linha do bloco; tocar abre ou fecha.
 - **Visual:** Manutenção em âmbar (botões principais e faixa do topo; Operação em azul); botões do topo com 48 px; títulos de seção em frase normal; **Galeria** com nome no rodapé do atendimento; barra do Meu turno neutra enquanto não há lançamento.
-- Testes ajustados: `meu-turno`, `app-cel-linha`, `app-cel-qr`, `mt-apagar`. `CELULAR/gerado/Linha.html` não foi refeito: gere de novo pela Administração › Apps de celular.
+- Testes ajustados: `meu-turno`, `app-cel-linha`, `app-cel-qr`, `mt-apagar`.
 
 ## Pendências, situação em 3 opções e troca de peça (Manutenção 0.9, Linha 0.18 · plataforma 3.2.47, 08/12/2026)
 

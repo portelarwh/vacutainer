@@ -3,11 +3,11 @@
  *
  * Como atualizar (uma vez, 2 minutos):
  *  1. Abra o seu projeto "Receptor Backup Plataforma" em script.google.com.
- *  2. Mantenha as DUAS primeiras linhas do seu código atual (PASTA_ID e TOKEN) com os valores que já estão aí.
- *  3. Apague o resto e cole tudo a partir de "// ---- daqui para baixo" (abaixo).
- *  4. Implantar › Gerenciar implantações › lápis (editar) › Versão: "Nova versão" › Implantar.
- *     O link continua o mesmo; o app não precisa ser reconfigurado.
- *  5. No celular: Dados e envio › Configurar backup › Testar conexão. Deve dizer "Receptor v2".
+ *  2. Substitua o código completo e informe o PASTA_ID da pasta atual.
+ *  3. Em Configurações do projeto, adicione a propriedade de script TOKEN com novo valor privado.
+ *  4. Publique uma nova versão e desative implantações antigas.
+ *  5. Reconfigure o QR privado na Administração ou o link e token no aparelho.
+ *     Confira o recebimento de um arquivo de teste na pasta antes de usar.
  *
  * O que muda em relação à versão 1:
  *  - continua gravando o backup em JSON na pasta raiz (mesmo nome = sobrescreve);
@@ -17,7 +17,7 @@
  */
 
 const PASTA_ID = 'COLE_AQUI_O_ID_DA_PASTA_QUE_JA_ESTA_NO_SEU_SCRIPT';
-const TOKEN = 'COLE_AQUI_O_TOKEN_QUE_JA_ESTA_NO_SEU_SCRIPT';
+const TOKEN = PropertiesService.getScriptProperties().getProperty('TOKEN');
 
 // ---- daqui para baixo --------------------------------------------------------------------------------------------
 
@@ -33,7 +33,7 @@ function doPost(e) {
   const trava = LockService.getScriptLock();
   try {
     const d = JSON.parse(e.postData.contents);
-    if (d.token !== TOKEN) return saida({ ok: false, erro: 'token' });
+    if (!TOKEN || d.token !== TOKEN) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     if (!nome || !d.conteudo) return saida({ ok: false, erro: 'vazio' });
 
@@ -46,8 +46,11 @@ function doPost(e) {
       const tipo = String(d.tipo || 'application/pdf');
       const blob = Utilities.newBlob(Utilities.base64Decode(d.conteudo), tipo, nome);
       const it = pasta.getFilesByName(nome);
-      while (it.hasNext()) it.next().setTrashed(true);      // mesmo nome = versão nova substitui a anterior
-      pasta.createFile(blob);
+      const anteriores = [];
+      while (it.hasNext()) anteriores.push(it.next());
+      const novo = pasta.createFile(blob);
+      if (!novo || novo.getSize() !== blob.getBytes().length) throw new Error('PDF sem confirmação de tamanho');
+      anteriores.forEach(function (f) { f.setTrashed(true); });
     } else {                                                // texto (JSON do backup e das ordens)
       const it = pasta.getFilesByName(nome);
       if (it.hasNext()) it.next().setContent(d.conteudo);

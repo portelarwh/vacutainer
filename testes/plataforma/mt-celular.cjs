@@ -80,6 +80,7 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
     assert.ok(Q3.partes.length > 1); assert.deepEqual(P3, P, 'várias partes, lidas fora de ordem, dão o mesmo pacote');
     console.log(`ok QR em ${Q3.partes.length} partes, lidas fora de ordem, dão o mesmo pacote`);
 
+    page.on('dialog', d => d.message().startsWith('Substituir as horas preenchidas') ? d.accept() : d.dismiss());
     // 4. prévia e gravação
     const r = await f.evaluate(P => { db().downtimeCodes.filter(c => c.code === 'FME').forEach(c => { c.allowsManualDuration = true; });   /* o cadastro do cenário não permite duração manual no FME; o celular lança só a duração */
       const X = CelImp.plano(P); const prev = { av: X.av, horas: X.horas.filter(h => h.real != null).length, par: X.paradas.map(p => [!!p.code, !!p.eq]), dia: !!X.day, antes: X.horas.map(h => h.antes) };

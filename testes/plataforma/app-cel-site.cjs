@@ -7,6 +7,9 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-linha-site-'));
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
+  const avulso = path.join(dir,'Linha.html');
+  execFileSync(process.execPath,[path.resolve(__dirname,'../../scripts/celular-site.mjs'),'--arquivo',avulso],{stdio:'pipe'});
+  assert.ok(fs.readFileSync(avulso).equals(fs.readFileSync(path.resolve(__dirname,'../../CELULAR/gerado/Linha.html'))),'Linha avulso atualizado');
   const idx = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   for (const f of ['manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png', 'versao.json', '.nojekyll']) assert.ok(fs.existsSync(path.join(dir, f)), f + ' na página');
   for (const w of ['Tullip', 'Kallfass', 'Cap Placer', 'Evacuator', 'Vacutainer', '100234567']) assert.ok(!idx.includes(w), 'a página não leva "' + w + '"');
@@ -23,6 +26,11 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
+    await m.goto(base+'Linha.html'); await m.locator('#semcad').waitFor();
+    assert.equal(await m.locator('link[rel="manifest"]').count(),0);
+    assert.ok(await m.locator('[data-m="op"]').isDisabled() && await m.locator('[data-m="man"]').isDisabled());
+    assert.equal(await m.evaluate(()=>localStorage.getItem('linha.backup')),null);
+    console.log('ok HTML avulso atualizado e sem cadastro, manifesto ou configuração do Drive');
     await m.goto(base); await m.locator('#semcad').waitFor();
     const mods = await m.evaluate(() => [VAC_MODS.op, VAC_MODS.man].map(h => /const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(h)));
     assert.deepEqual(mods, [true, true], 'os dois apps sem cadastro embutido');

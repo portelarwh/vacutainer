@@ -12,7 +12,7 @@
 //  B5b. LINHA (home): UM botão/popup envia tudo de todos os módulos num arquivo só (backup-linha-…); dentro do Linha os módulos ficam quietos; com o backup do dia por
 //      fazer o menu abre antes do módulo lembrado; depois de enviado, abre direto; erro não conta o dia;
 //  B6. plataforma (Importações › 07): o mesmo arquivo recebido de novo não duplica, nem quando só o cadastro (cr/cadRev) mudou depois de gravado;
-//  B7. nenhum erro de JavaScript e nenhum pedido à internet além do receptor simulado; B8 (2.5.0): o link e o token do receptor estão no código (BK_PADRAO, iguais nos três apps, por pedido do responsável em 11/12/2026) e um celular novo já vem com o backup ligado; Desligar no aparelho vale.
+//  B7. nenhum erro de JavaScript e nenhum pedido à internet além do receptor simulado; B8. modelos sem credencial embutida.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const arq = n => fs.readFileSync(path.resolve(__dirname, '../../' + n));
 const OP = arq('CELULAR/index.html'), MAN = arq('CELULAR/manutencao.html'), PLAT = arq('Plataforma.html');
@@ -40,7 +40,6 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     });
     await ctx.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
     const abrir = async (rota, ini) => { const p = await ctx.newPage(); p.on('pageerror', e => erros.push(rota + ': ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(base + rota); if (ini) await p.evaluate(ini); return p; };
-    const salvarCfg = p => p.evaluate(([u, t]) => localStorage.setItem('linha.backup', JSON.stringify({ url: u, token: t, ap: 'celular-1' })), [URL_RX, TOKEN]);
     const popup = p => p.locator('#bkm');
 
     // ---------- Operação ----------
@@ -115,6 +114,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     ok('Manutenção: mesmo fluxo; arquivo backup-manutencao-…, só atendimentos completos dos últimos 7 dias, sem marcar como enviado');
 
 
+    // Ordens e PDFs separados têm teste próprio em bk-auto.
     // ---------- Linha (home): um envio só, de todos os módulos ----------
     const ctx2 = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await ctx2.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
@@ -127,7 +127,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     const tn = (id, data, fechado) => ({ id, data, turno: 'T1', operador: 'Técnico Fictício', operadorId: '', cat: '360060', lote: 'L1', op: 'O1', fechado, fechadoEm: fechado ? data + 'T17:00:00.000Z' : null, slots, scrapModo: 'total', scrapTotal: 5, scrapMaq: {}, gel: { aplicadoKg: null, itens: {} }, obs: '' });
     const am = (id, o) => ({ id, tec: 'Técnico Fictício', tecId: '', eq: 'EQ01', mf: 'MF01', mfTxt: '', parou: true, tipo: 'corretiva', cond: 'linha', ini: HOJE + 'T08:00', fim: HOJE + 'T08:40', sint: 'ruído', causa: 'rolamento', acao: 'troca', pecas: '', sit: 'concluida', obs: '', fotos: [], criadoEm: HOJE + 'T11:00:00.000Z', enviado: false, ...o });
     const semente = { 'linha.instalado': '1', 'mt.cfg': cfgOp, 'mm.cfg': cfgMan, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: '2026-12-06T10:00:00.000Z', cadRev: 5 }, 'mt.operador': 'Técnico Fictício', 'mm.tec': 'Técnico Fictício',
-      'mt.turnos': [tn('l-hoje', HOJE, true), tn('l-ontem', '2026-12-10', true), tn('l-velho', '2026-12-03', true), tn('l-aberto', HOJE, false)], 'mm.atend': [am('l-at'), am('l-inc', { tec: '' })], 'mm.rotinas': [{ id: 'l-rot', data: HOJE, tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'a', eq: 'EQ01', tipo: 'corretiva', min: 45 }, { id: 'b', eq: '', eqn: 'Geral', tipo: 'outros', min: 30 }], fechada: true, enviado: false }, { id: 'l-rot2', data: '2026-12-10', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'c', eq: 'EQ01', tipo: 'preventiva', min: 60 }], fechada: false, enviado: false }, { id: 'l-rot-velha', data: '2026-12-03', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'd', eq: 'EQ01', tipo: 'melhoria', min: 20 }], fechada: true, enviado: false }], 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'linha-1', auto: false } };
+      'mt.turnos': [tn('l-hoje', HOJE, true), tn('l-ontem', '2026-12-10', true), tn('l-velho', '2026-12-03', true), tn('l-aberto', HOJE, false)], 'mm.atend': [am('l-at'), am('l-inc', { tec: '' })], 'mm.rotinas': [{ id: 'l-rot', data: HOJE, tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'a', eq: 'EQ01', tipo: 'corretiva', min: 45 }, { id: 'b', eq: '', eqn: 'Geral', tipo: 'outros', min: 30 }], fechada: true, enviado: false }, { id: 'l-rot2', data: '2026-12-10', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'c', eq: 'EQ01', tipo: 'preventiva', min: 60 }], fechada: false, enviado: false }, { id: 'l-rot-velha', data: '2026-12-03', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'd', eq: 'EQ01', tipo: 'melhoria', min: 20 }], fechada: true, enviado: false }], 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'linha-1', auto: false, arq: false } };
     await ctx2.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, semente);
     const L = await ctx2.newPage(); L.on('pageerror', e => erros.push('linha: ' + e.message)); L.on('dialog', d => d.accept());
     pedidos.length = 0; await L.goto(base + '/linha/'); await popup(L).waitFor();
@@ -205,28 +205,17 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     const r3 = await adm.evaluate(c => { const P = JSON.parse(c); const k = 'meu-turno:' + P.mt[0].id; vacCelCaixa.marcar(k, 'gravado'); P.mt.forEach(t => { t.cr = (t.cr || 0) + 1; t.cadRev = (t.cadRev || 0) + 1; });
       const r = vacCelCaixa.receber(P); return { r, st: vacCelCaixa.ler().itens.find(i => i.k === k).st, n: vacCelCaixa.ler().itens.length }; }, arquivoOp);
     assert.equal(r3.st, 'gravado', 'item já gravado não volta a pendente só porque o cadastro (cr/cadRev) mudou'); assert.equal(r3.n, 3); assert.deepEqual([r3.r.iguais, r3.r.atualizados], [1, 2], 'o gravado conta como igual; os dois ainda pendentes só recebem o conteúdo novo');
-    const r4 = await adm.evaluate(c => { const P = JSON.parse(c); const t = P.mt[0]; t.l = 'OUTRO-LOTE'; const r = vacCelCaixa.receber(P); return { r, st: vacCelCaixa.ler().itens.find(i => i.k === 'meu-turno:' + t.id).st }; }, arquivoOp);
+    const r4 = await adm.evaluate(c => { const P = JSON.parse(c); const t = P.mt[0]; t.l = 'OUTRO-LOTE'; t.editadoEm = new Date(Date.parse(t.editadoEm) + 1000).toISOString(); const r = vacCelCaixa.receber(P); return { r, st: vacCelCaixa.ler().itens.find(i => i.k === 'meu-turno:' + t.id).st }; }, arquivoOp);
     assert.ok(r4.r.atualizados >= 1); assert.equal(r4.st, 'pendente', 'mudança de conteúdo de verdade continua voltando a pendente (regra existente)');
     const rm = await adm.evaluate(c => vacCelCaixa.receber(JSON.parse(c)), JSON.stringify(Pm)); assert.deepEqual([rm.novos, rm.mm], [2, 2], 'o backup da Manutenção também entra na caixa');
     const rl = await adm.evaluate(c => vacCelCaixa.receber(JSON.parse(c)), cl.conteudo); assert.deepEqual([rl.mt, rl.mm], [2, 1], 'o backup do Linha (turnos e atendimentos num arquivo) entra na caixa');
     ok('plataforma: Importações › 07 lê o arquivo do backup, não duplica ao receber de novo (3 dias de sobreposição) e não repõe como pendente o item gravado quando só cr/cadRev mudou');
 
-    // ---------- padrão no código (11/12/2026: o responsável mandou incluir o link e o token no repositório) ----------
-    const pad = t => { const m = t.toString('utf8').match(/const BK_PADRAO=(\{url:"https:\/\/script\.google\.com\/[^"]+",token:"[^"]+"\});/); assert.ok(m, 'BK_PADRAO no código'); return m[1]; };
-    assert.equal(pad(OP), pad(MAN), 'Operação e Manutenção com o mesmo padrão'); assert.equal(pad(OP), pad(LINHA), 'e o Linha também'); assert.equal(pad(OP), pad(fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html'))), 'e o modelo do Linha');
-    const PAD = new Function('return ' + pad(OP).replace(/^\{url:/, '({url:').replace(/\}$/, '})'))();
-    assert.equal(pad(PLAT), pad(OP), 'os modelos dentro da plataforma têm o mesmo padrão');
-    const ctx3 = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }); const pad3 = [];
-    await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
-    await ctx3.route(PAD.url, r => { const q = r.request(); pad3.push({ m: q.method(), j: q.postData() }); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }); });
-    await ctx3.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
-    const n = await ctx3.newPage(); n.on('pageerror', e => erros.push('novo: ' + e.message)); n.on('dialog', d => d.accept());
-    await n.goto(base + '/'); await n.evaluate(turnos); await n.evaluate(() => localStorage.removeItem('linha.backup')); await n.reload(); await n.waitForSelector('#bkEnv');
-    assert.match(await n.locator('#bkst').innerText(), /Ainda não enviado|Enviado/, 'celular novo, sem configurar nada, já vem com o backup ligado');
-    await popup(n).waitFor(); await n.click('#bkSim'); await n.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText));
-    assert.equal(pad3.length, 1); assert.equal(pad3[0].m, 'POST'); assert.equal(JSON.parse(pad3[0].j).token, PAD.token, 'enviou com o token do padrão');
-    ok('o link e o token estão no código (iguais nos três apps) e um celular novo já envia o backup sem digitar nada');
-
+    for(const modelo of [OP,MAN,LINHA,PLAT]){
+      assert.match(modelo.toString('utf8'), /const BK_PADRAO=\{url:"",token:""\}/);
+      assert.doesNotMatch(modelo.toString('utf8'), /const BK_PADRAO=\{url:"https:/);
+    }
+    ok('nenhuma credencial de backup nos modelos');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet além do receptor simulado');
     ok('sem erro de JavaScript, sem pedido à internet além do receptor simulado');
   } finally { if (browser) await browser.close(); srv.close(); }
