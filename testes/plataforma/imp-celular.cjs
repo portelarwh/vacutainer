@@ -110,13 +110,22 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await oee.locator('#cxTab').innerText(), /07\/12\/2026 · turno T1[\s\S]*Técnico Fictício[\s\S]*Pendente/i);
     await oee.click('[data-cxv]'); assert.match(await oee.locator('#cxPrev').innerText(), /Hora a hora \(1 de 2 preenchidas/);
     await oee.evaluate(() => db().downtimeCodes.filter(c => c.code === 'FME').forEach(c => { c.allowsManualDuration = true; }));   /* o cadastro do cenário não permite duração manual no FME; o celular lança só a duração (como em mt-celular) */
-    await oee.click('#cxTodos'); await oee.waitForFunction(() => /Gravado/i.test(document.getElementById("cxTab").innerText));
+    // Com produção prévia, a gravação em lote preserva os valores e pede revisão.
+    await oee.evaluate(d => {
+      const X=CelImp.plano(vacCelCaixa.lista('mt')[0].p);
+      if(!X.day) Actions.createDay(d,X.L,pontoOee(X.L));
+      const ps=CelImp.plano(X.P).ps;
+      ps.intervals.find(i=>!i.deleted && i.start%1440===360).good=12000;
+    },dia);
+    await oee.click('#cxTodos');
+    assert.match(await oee.locator('#cxTab').innerText(), /dados locais diferentes.*produção por hora/i);
+    await oee.click('[data-cxg]'); await oee.waitForFunction(() => /Gravado/i.test(document.getElementById("cxTab").innerText));
     const g = await oee.evaluate(d => { const day = db().productionDays.find(x => !x.deleted && x.date === d && x.lineId === 'line_vac'), ps = day.shifts.find(s => !s.deleted && s.snap.code === 'T1');
       const iv = ps.intervals.find(i => !i.deleted && ((i.start % 1440) + 1440) % 1440 === 360), ev = (day.events || []).filter(e => !e.deleted && e.intervalId === iv.id && +e.minutes === 12);
       return { good: iv.good, ev: ev.length, scrap: ps.scrap, resp: ps.responsible, nota: /\[Meu Turno tnovo\]/.test(ps.note || '') }; }, dia);
     assert.deepEqual(g, { good: 41000, ev: 1, scrap: 230, resp: 'Técnico Fictício', nota: true }, 'hora a hora em tubos, parada, scrap, operador e a marca do celular');
     await oee.click('[data-close]');
-    console.log('ok Produção: "Gravar todos os pendentes" lança hora a hora (41 mil), a parada de 12 min, o scrap e o operador');
+    console.log('ok Produção: lote preserva o conflito e confirmação individual lança hora a hora (41 mil), a parada de 12 min, o scrap e o operador');
 
     // Equipamentos: um clique cria a OS
     await importacoes(); await card.getByRole('button').click(); await adm.waitForSelector('#icTab');

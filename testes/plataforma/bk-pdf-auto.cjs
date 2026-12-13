@@ -52,7 +52,8 @@ const ok = m => console.log('ok ' + m);
     assert.equal(dl.suggestedFilename(), '2026-12-11_ROTINA.pdf'); ok('Rotina: botão PDF na tela baixa o arquivo com o mesmo nome padrão');
     await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo');
     // P3: uma vez por conteúdo
-    const n1 = pdfs().length; await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await L.waitForTimeout(9000);
+    /* o botão PDF da rotina também manda ao Drive (o receptor substitui); espera a fila esvaziar antes de contar */
+    await L.waitForTimeout(9000); const n1 = pdfs().length; await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await L.waitForTimeout(9000);
     assert.equal(pdfs().length, n1, 'reabrir não reenvia o que não mudou');
     await L.evaluate(() => { const A = JSON.parse(localStorage.getItem('mm.atend')); A.find(a => a.id === 'a-ok').acao = 'troca do rolamento e limpeza'; localStorage.setItem('mm.atend', JSON.stringify(A)); });
     await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await ate(() => pdfs().length === n1 + 1, 'mudou: gera de novo');
@@ -74,7 +75,7 @@ const ok = m => console.log('ok ' + m);
     await M.goto(base + '/linha/'); await M.click('[data-m="man"]'); await M.waitForSelector('#novo'); await M.waitForTimeout(9000);
     assert.equal(pedidos.slice(antes).filter(p => p.x === 2 && p.m === 'POST' && JSON.parse(p.corpo).b64).length, 0, 'com "Salvar na pasta" desmarcado nenhum PDF é enviado');
     ok('com "Salvar na pasta do Drive" desmarcado nenhum PDF é gerado nem enviado');
-    // P5: celular novo (sem linha.backup): backup, automático e salvar na pasta já vêm ligados
+    // P5: ausência de configuração não autoriza o envio.
     const ctx3 = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), ped3 = [];
     await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, async r => { const q = r.request(); if (!/^https:\/\/script\.google\.com\//.test(q.url())) { externos.push(q.url()); return r.abort(); } ped3.push({ m: q.method(), corpo: q.postData() });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(q.method() === 'GET' ? { ok: true, v: 2, pdf: true, sub: true } : { ok: true }) }); });
@@ -82,10 +83,9 @@ const ok = m => console.log('ok ' + m);
     const sn = semente({}); delete sn['linha.backup'];
     await ctx3.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, sn);
     const N = await ctx3.newPage(); N.on('pageerror', e => erros.push(e.message)); await N.goto(base + '/linha/'); await N.waitForSelector('#dados');
-    assert.equal(await N.locator('#bkm').count(), 0, 'sem popup: o automático vem ligado'); await N.click('[data-m="man"]'); await N.waitForSelector('#novo');
-    for (let i = 0; i < 200 && !(ped3.filter(p => p.m === 'POST').some(p => JSON.parse(p.corpo).b64) && ped3.filter(p => p.m === 'POST').some(p => /^backup-linha/.test(JSON.parse(p.corpo).nome))); i++) await N.waitForTimeout(100);
-    const p3 = ped3.filter(p => p.m === 'POST').map(p => JSON.parse(p.corpo)); assert.ok(p3.some(j => /^backup-linha/.test(j.nome)), 'backup automático de celular novo'); assert.ok(p3.some(j => j.b64 && /ROTINA|CHAMADO|OS-/.test(j.nome)), 'PDF para a pasta de celular novo');
-    ok('celular novo: backup automático e "Salvar na pasta do Drive" já vêm ligados (sem configurar nada)');
+    assert.equal(await N.locator('#bkm').count(),0);await N.click('[data-m="man"]');await N.waitForSelector('#novo');
+    await N.waitForTimeout(4500);assert.equal(ped3.length,0);
+    ok('celular novo não envia PDFs ou dados sem credencial');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');
   } finally { if (browser) await browser.close(); srv.close(); }

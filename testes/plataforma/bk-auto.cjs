@@ -80,6 +80,27 @@ const ok = m => console.log('ok ' + m);
     assert.ok(posts().slice(n4).some(p => p.j.b64), 'o PDF da fila foi enviado');
     ok('Linha: sem sinal o PDF fica na fila do aparelho e vai sozinho quando o sinal volta');
 
+    // document.open remove os eventos da janela ao entrar nos módulos.
+    await L.evaluate(()=>{const c=JSON.parse(localStorage.getItem('linha.backup')); localStorage.setItem('linha.backup',JSON.stringify({...c,arq:false}));});
+    for(const mod of ['op','man']){
+      await L.click('[data-m="'+mod+'"]');
+      await L.waitForFunction(id=>window.VAC_LINHA?.modulo===id && !document.getElementById('dados'),mod);
+      await L.waitForTimeout(1600);
+      for(const evento of ['online','visibilitychange']){
+        const backups=()=>posts().filter(p=>/^backup-linha-/.test(p.j.nome)).length;
+        const antes=backups();
+        await L.evaluate(ev=>{
+          localStorage.removeItem('linha.bk');localStorage.removeItem('linha.bk.auto');
+          if(ev==='visibilitychange')document.dispatchEvent(new Event(ev,{bubbles:true}));
+          else window.dispatchEvent(new Event(ev));
+        },evento);
+        await ate(()=>backups()===antes+1,mod+' › '+evento);
+        await L.waitForFunction(()=>JSON.parse(localStorage.getItem('linha.bk'))?.ok);
+      }
+      await L.evaluate(()=>window.VAC_LINHA.trocar()); await L.waitForSelector('#dados');
+    }
+    ok('Operação e Manutenção retomam o backup ao recuperar o sinal e ao voltar ao app');
+
     // A2b: auto desligado → popup do dia
     const L2 = await ctx.newPage(); L2.on('dialog', d => d.accept());
     await L2.addInitScript(() => { localStorage.removeItem('linha.bk'); localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', token: 'token-fictício-de-teste', ap: 'l2', auto: false })); });

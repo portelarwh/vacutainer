@@ -30,6 +30,15 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.deepEqual(val.ok, [], 'Seg–Sex e Sáb no mesmo período: sem erro');
     assert.ok(val.ruim.some(e => /se sobrepõem em Sex/.test(e)), 'Sex nas duas linhas: recusado ' + JSON.stringify(val.ruim));
     console.log('ok validação: Seg–Sex + Sáb passa; o mesmo dia em duas linhas é recusado');
+    // 1b) 3.2.69 · pausa com horário fora do turno é recusada (no T3, depois da meia-noite, use 24 h+)
+    const pz = await f.evaluate(() => {
+      const it = JSON.parse(JSON.stringify(Cad.D.turnos.find(t => t.codigo === 'T3'))), v0 = it.vigencias[0];
+      const com = p => cadValidarItem('turnos', { ...it, vigencias: [{ ...v0, pausas: [p] }] }, Cad.D, {});
+      return { fora: com({ nome: 'Janta', inicio: '02:00', fim: '02:30' }), dentro: com({ nome: 'Janta', inicio: '26:00', fim: '26:30' }) };
+    });
+    assert.ok(pz.fora.some(e => /fora do horário do turno/.test(e)), 'pausa 02:00 no T3 recusada ' + JSON.stringify(pz.fora));
+    assert.ok(!pz.dentro.some(e => /fora do horário/.test(e)), 'pausa 26:00 no T3 aceita ' + JSON.stringify(pz.dentro));
+    console.log('ok validação: pausa fora do horário do turno é recusada; 26:00 no T3 passa');
 
     // 2) tela: nova vigência, tira o Sáb, "+ Horário para outros dias" cria a linha do Sáb; o Sáb fica desabilitado na outra linha
     /* datas a partir de hoje (o cenário da demonstração calcula as vigências pelo dia de hoje; datas fixas quebravam à meia-noite) */

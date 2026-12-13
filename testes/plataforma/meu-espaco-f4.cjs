@@ -19,7 +19,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const topo = () => p.evaluate(() => scrollTo(0, 0)), ok = sel => f.locator(sel).last().evaluate(b => b.click());
 
     // 1. criar projeto
-    await f.evaluate(() => { vacPessoa.eu = () => ({ id: '9001', nome: vacPessoa.nome('9001', '') }); ir('proj'); }); await topo();
+    await f.evaluate(() => { vacPessoa.eu = () => ({ id: '9001', nome: vacPessoa.nome('9001', '') }); ir('proj'); });
+    /* a primeira montagem da página pode voltar para Ações depois do ir('proj') (mesmo caso do meu-espaco-f2; reprovou na CI do PR 296): reabre até o botão aparecer */
+    await f.waitForFunction(() => { if (document.querySelector('#pjNovo')) return true; if (App.tab !== 'proj') ir('proj'); return false; }, null, { timeout: 30000, polling: 300 }); await topo();
     await f.click('#pjNovo'); await f.fill('#pjN', 'Reduzir setup da linha (fictício)'); await f.fill('#pjO', 'Setup de 48 para 30 min (fictício)'); await f.fill('#pjZ', '2027-03-31');
     await ok('.mod-bg [data-ok]');
     await f.waitForFunction(() => (Store.data.projetos || []).length === 1);

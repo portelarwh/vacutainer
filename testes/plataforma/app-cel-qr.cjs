@@ -26,7 +26,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 1. a plataforma mostra o cadastro em QR (partes que se alternam) e baixa o mesmo pacote em .json
     await f.click('#linhaQR'); await f.waitForSelector('#cqQr svg');
-    assert.match(await f.locator('#cqSt').innerText(), /^Parte 1 de \d+$/);
+    await f.waitForFunction(() => /^Parte 1 de \d+$/.test(document.querySelector('#cqSt').innerText));
     const [dj] = await Promise.all([page.waitForEvent('download'), f.click('#cqArq')]); assert.equal(dj.suggestedFilename(), 'cadastro-linha.json');
     const arq = JSON.parse(fs.readFileSync(await dj.path(), 'utf8')); assert.equal(arq.a, 'linha-cadastro'); assert.ok(arq.op && arq.man, 'Operação e Manutenção no pacote');
     // 3.2.38 · velocidade da troca dos QR: Rápido (padrão) / Normal / Lento, lembrada no computador

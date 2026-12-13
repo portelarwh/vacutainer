@@ -38,6 +38,10 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt
     assert.equal(await p.locator('.rrow .rdot').count(), 2); ok('R1 tipo + equipamento + tempo cria a linha; sem tipo ou equipamento avisa e não cria');
 
     // R2
+    await p.evaluate(()=>{ROT[0].linhas[1].min=10});
+    await p.click('[data-rmn="'+r.linhas[1].id+'"]');
+    assert.equal((await rr()).linhas[1].min,10,'diminuir não eleva um tempo personalizado inferior a 15 min');
+    await p.evaluate(()=>{ROT[0].linhas[1].min=45});
     const id1 = r.linhas[1].id;
     await p.click(`[data-rc="${id1}"]`); assert.equal((await rr()).linhas[1].tipo, 'corretiva', 'o botão redondo troca o tipo em ciclo');
     for (let k = 0; k < 4; k++) await p.click(`[data-rc="${id1}"]`); assert.equal((await rr()).linhas[1].tipo, 'emergencia', 'volta ao início depois de cinco toques (Emerg., Corret., Prev., Melhoria, Outros)');

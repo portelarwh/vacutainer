@@ -80,6 +80,7 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
     assert.ok(Q3.partes.length > 1); assert.deepEqual(P3, P, 'várias partes, lidas fora de ordem, dão o mesmo pacote');
     console.log(`ok QR em ${Q3.partes.length} partes, lidas fora de ordem, dão o mesmo pacote`);
 
+    page.on('dialog', d => /^Substituir os dados locais.*produção por hora.*scrap/.test(d.message()) ? d.accept() : d.dismiss());
     // 4. prévia e gravação
     const r = await f.evaluate(P => { db().downtimeCodes.filter(c => c.code === 'FME').forEach(c => { c.allowsManualDuration = true; });   /* o cadastro do cenário não permite duração manual no FME; o celular lança só a duração */
       const X = CelImp.plano(P); const prev = { av: X.av, horas: X.horas.filter(h => h.real != null).length, par: X.paradas.map(p => [!!p.code, !!p.eq]), dia: !!X.day, antes: X.horas.map(h => h.antes) };
@@ -88,7 +89,9 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
       const ev = d.events.filter(e => !e.deleted && e.note === 'sensor (TESTE)').map(e => ({ code: (db().downtimeCodes.find(c => c.id === e.codeId) || {}).code, eq: (db().machines.find(x => x.id === e.equipmentId) || {}).code, min: e.minutes }));
       const g2 = CelImp.aplicar(P); const ev2 = d.events.filter(e => !e.deleted && e.note === 'sensor (TESTE)').length;
       return { prev, g, ivs, ev, ev2, scrap: ps.scrap, resp: ps.responsible, respId: ps.responsibleId, note: ps.note, g2 }; }, P);
-    assert.ok(!r.prev.av.length && r.prev.horas === 3 && r.prev.par.every(([a, b]) => a && b), 'prévia: códigos resolvidos ' + JSON.stringify(r.prev));
+    assert.equal(r.prev.av.length,1);
+    assert.match(r.prev.av[0],/^Confira antes de substituir: produção por hora, scrap .*420/);
+    assert.ok(r.prev.horas === 3 && r.prev.par.every(([a, b]) => a && b), 'prévia: códigos resolvidos ' + JSON.stringify(r.prev));
     assert.deepEqual(r.g.erros, [], 'gravação sem erro'); assert.deepEqual(r.ivs.slice(0, 4), [50000, 52000, r.prev.antes[2], 49000], 'horas do celular; a hora que veio vazia mantém o que estava lançado');
     assert.deepEqual(r.ev, [{ code: T.par.motc, eq: T.par.maqc, min: 12 }], 'parada com tipo e máquina do cadastro');
     assert.equal(r.scrap, 420); assert.equal(r.respId, pes.id, 'operador com o ID do cadastro'); assert.match(r.note, /Turno de teste do QR/); assert.match(r.note, /Lote 6275199/);
