@@ -4,6 +4,17 @@ Estado vigente · atualizado em 2026-12-13
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Fase 1 da usabilidade (Linha, Operação e Manutenção 2.12.0 · plataforma 3.2.74, 13/12/2026)
+
+Pedido do responsável (13/12/2026). Só comportamento e tamanho de toque; nenhuma fórmula, regra ou formato de dado muda.
+
+- **Hora em digitação × gravada (Operação).** A hora que está sendo digitada fica com borda tracejada, a etiqueta "editando" e o acumulado em prévia (itálico, cinza). Depois de gravada, mostra "✓ salvo" por 2 s e o acumulado volta à cor do resultado.
+- **Grava sozinho.** A hora é gravada 0,7 s depois da última tecla, sem fechar o teclado. Ao trocar de app, bloquear a tela ou fechar, o que estiver digitado (hora, scrap, gel) é gravado na hora. A barra de baixo mostra "✓ Salvo neste celular às HH:MM", "● Não salvo · digitando" ou "! Não gravou neste celular". Apagar o número continua "não informado", nunca zero.
+- **Toque de 48 px.** Botões pequenos, etiquetas, botões de opção, campo e ⏱ da hora, remover parada, links de ação, Retomar, microfone, − e + da Rotina e o botão do aviso passam a ter pelo menos 48 px. A linha da Rotina ficou em duas faixas (nome em cima, − tempo + embaixo).
+- Teste `mt-rascunho`.
+
+**Fase 2 (decidida, a fazer):** aviso que não bloqueia nem muda o número quando a hora passa de 150% do plano, quando a hora tem 0 sem parada e quando o scrap passa de 2,5%; limites no cadastro da Administração. Lista de pendências no fechamento do turno e da Rotina.
+
 ## Linha 2.11.0 · Plataforma 3.2.73 · 13/12/2026
 
 Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
