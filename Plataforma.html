@@ -5788,7 +5788,7 @@ const NOVIDADES=[
  {v:'3.2.69',d:'2026-12-13',itens:[
   ['correcao','Linha respeita a jornada da madrugada, os horários de sábado e as pausas.'],
   ['correcao','Reenvios do celular atualizam paradas e conclusões de atendimento. A caixa sinaliza conflitos.'],
-  ['melhoria','Backup configurado por QR privado ou no aparelho. Confira os arquivos pendentes antes de trocar de destino.'],
+  ['melhoria','Backup do celular: PDFs pendentes ficam ligados ao receptor de origem. O link e o token do Drive continuam no código, como antes.'],
   ['melhoria','Produção › Pausas que se sobrepõem contam uma vez só e a parte fora do turno não conta. Pausa com horário fora do turno é recusada no cadastro (depois da meia-noite, use 24 h+, ex.: 26:00).'],
   ['melhoria','Importações › 07: versão antiga de um item não trava mais o envio. O item é pulado e aparece em Verificar manualmente.'],
   ['melhoria','Importar turno do celular: máquina que não está no cadastro é escolhida na prévia, ou o turno é gravado sem ela.'],
@@ -6903,14 +6903,14 @@ const MT_APP={
  /* 1.9.105 · APP-CEL fase 2 (27/11/2026): um arquivo só com os dois módulos (Operação e Manutenção). O lançador (bloco celular/linha)
     recebe os dois apps já gerados com o cadastro, como texto; cada módulo roda como o app separado, com os próprios dados no celular. */
  /* 3.2.58 · backup diário para o Drive: link e token do receptor ficam SÓ neste navegador (localStorage vac.celBackup; nenhuma base, nenhum arquivo do repositório).
-    Somente o QR privado leva meta.bk. HTML e arquivo baixado não incluem o token. */
+    Quando preenchidos, vão no meta do Linha.html gerado e do cadastro por QR/arquivo (meta.bk) e o celular liga o backup sozinho. Vazio = nada vai. */
  bkLer(){let c=null;try{c=JSON.parse(localStorage.getItem('vac.celBackup')||'null')}catch(e){}c=c||{};return{url:String(c.url||'').trim(),token:String(c.token||'').trim()}},
  bkUrlOk(u){return/^https:\/\/script\.google\.com\/./.test(String(u||''))},
  bkMeta(){const c=this.bkLer();return c.url&amp;&amp;c.token&amp;&amp;this.bkUrlOk(c.url)?{bk:{url:c.url,token:c.token}}:{}},
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null}};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,...this.bkMeta()}};
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   let h=t.slice(0,i+M.length)+seg(mods)+t.slice(i+M.length+4);
@@ -6953,9 +6953,8 @@ const MT_APP={
  VEL:[['rapido','Rápido',900],['normal','Normal',1500],['lento','Lento',2500]],
  velAtual(){let v='';try{v=localStorage.getItem('vac.qrVel')||''}catch(e){}return this.VEL.some(x=>x[0]===v)?v:'rapido'},
  async enviarQR(D,P0,tit){const P=P0||this.pacoteCad(D);if(!P0&amp;&amp;!P.op&amp;&amp;!P.man)return toast('Nada para enviar: cadastre turnos e catálogos (Operação) ou equipamentos (Manutenção).',6000,true);
-  if(P.meta?.bk&amp;&amp;!confirm('Incluir a credencial do Drive neste QR privado? Mostre apenas ao responsável pelo aparelho. Cancelar gera o QR do cadastro sem a credencial.'))delete P.meta.bk;
   const partes=await this.partes(P),svgs=partes.map(x=>this.qrSvg(x));let k=0,tm=0;
-  const mb=Modal.open(`<h2>${esc(tit||'Enviar cadastro ao celular')}</h2><p class="sub">${P.meta?.bk?'<b>QR privado com credencial do Drive. Mostre somente ao responsável pelo aparelho. O arquivo baixado não contém a credencial.</b> ':''}No celular: abra o <b>Linha.html</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes.</p>
+  const mb=Modal.open(`<h2>${esc(tit||'Enviar cadastro ao celular')}</h2><p class="sub">No celular: abra o <b>Linha.html</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes.</p>
    <div id="cqQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="cqSt" style="text-align:center"></p>
    <div class="row" style="justify-content:center;align-items:center;gap:8px"><span class="small muted">Velocidade</span><span class="seg" id="cqVel" role="group" aria-label="Velocidade da troca dos QR">${MT_APP.VEL.map(([v,l,ms])=>`<button type="button" data-v="${v}" title="Troca a cada ${String(ms/1000).replace('.',',')} s">${l}</button>`).join('')}</span></div>
    <div class="row" style="justify-content:center"><button class="b" id="cqPausa">Pausar</button><button class="b" id="cqArq">Baixar arquivo (.json)</button></div>
@@ -6967,7 +6966,7 @@ const MT_APP={
   const passo=()=>{k=(k+1)%svgs.length;mostra()};mostra();if(svgs.length>1)tm=setInterval(passo,ms());
   mb.querySelector('#cqVel').onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;vel=b.dataset.v;try{localStorage.setItem('vac.qrVel',vel)}catch(x){}marcaVel();if(tm){clearInterval(tm);tm=setInterval(passo,ms())}};
   mb.querySelector('#cqPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,ms());e.target.textContent='Pausar'}};
-  mb.querySelector('#cqArq').onclick=()=>{const b=new Blob([JSON.stringify(P.meta?.bk?{...P,meta:{...P.meta,bk:undefined}}:P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=P.a==='linha-dia'?'dia-linha.json':'cadastro-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  mb.querySelector('#cqArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=P.a==='linha-dia'?'dia-linha.json':'cadastro-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   Modal.onClose=()=>{if(tm)clearInterval(tm)};
   return{partes,svgs}},
  gerar(D,app='meu-turno'){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular(app):null;if(!t)throw new Error('Modelo do app não encontrado nesta plataforma.');
@@ -6980,12 +6979,12 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   <p class="sub">O app usa os mesmos códigos do cadastro. O turno volta para a plataforma por QR (webcam) ou arquivo em Produção › Lançamento › Importar do celular.</p>
   <div class="note" style="margin:10px 0"><b>App da linha (Operação + Manutenção)</b> · um arquivo só: o celular abre e a pessoa escolhe o módulo. ${ib('App da linha','Gera o Linha.html com os dois módulos configurados com o cadastro de hoje. Cada módulo funciona como o app separado e guarda os próprios dados no celular; quem já usa MeuTurno.html ou Manutencao.html no Chrome continua com o histórico. Os arquivos separados abaixo continuam disponíveis.')}
    <div class="row" style="margin-top:8px"><button class="b pri" id="linhaGerar" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'}>Gerar Linha.html</button><button class="b" id="linhaDia" title="Ordens e lotes, plano e meta, ações abertas e o resumo de ontem, para o Linha.html do celular">Enviar o dia ao celular (QR)</button><button class="b" id="linhaQR" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'} title="Atualiza o cadastro no Linha.html do celular sem reenviar o arquivo">Enviar cadastro ao celular (QR)</button><span class="small muted">Arquivos separados (como antes) logo abaixo.</span></div></div>
-  ${(()=>{const b=MT_APP.bkLer(),on=!!MT_APP.bkMeta().bk;return`<div class="note" id="bkAdm" style="margin:10px 0"><b>Backup diário para o Drive</b> · <b>${on?'ligado neste navegador':'desligado'}</b> ${ib('Backup diário','O link e o token ficam neste navegador. O QR privado de cadastro configura o Drive após confirmação no aparelho. Nunca compartilhe a imagem do QR.')}
+  ${(()=>{const b=MT_APP.bkLer(),on=!!MT_APP.bkMeta().bk;return`<div class="note" id="bkAdm" style="margin:10px 0"><b>Backup diário para o Drive</b> · <b>${on?'ligado neste navegador':'desligado'}</b> ${ib('Backup diário','Cole o link e o token do receptor (Google Apps Script) uma vez aqui. Eles vão dentro do Linha.html que você gerar e do cadastro enviado por QR ou arquivo: o celular liga o backup sozinho, sem digitar nada. Ficam só neste navegador; não entram em base, backup nem no repositório. Quem já tem o app precisa receber um cadastro novo (Enviar cadastro ao celular) ou o Linha.html gerado de novo. Se trocar de navegador ou de computador, cole de novo. Atenção: o token passa a estar dentro dos arquivos que você distribui.')}
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px">
     <label style="display:grid;gap:4px">Link do receptor<input id="bkAdmU" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(b.url)}"></label>
-    <label style="display:grid;gap:4px">Token<input id="bkAdmT" type="password" autocomplete="off" spellcheck="false" placeholder="${b.token?'salvo para este link':'cole o token'}"></label></div>
+    <label style="display:grid;gap:4px">Token<input id="bkAdmT" type="password" autocomplete="off" spellcheck="false" placeholder="${b.token?'salvo neste navegador (vazio = manter)':'cole o token'}"></label></div>
    <div class="row" style="margin-top:8px"><button class="b pri" id="bkAdmOk">Salvar</button><button class="b" id="bkAdmLimpa" ${on||b.url||b.token?'':'disabled'}>Limpar</button><span class="par-msg" id="bkAdmOkMsg"></span></div>
-   <p class="small muted">Depois de salvar: use Enviar cadastro ao celular em ambiente privado. O arquivo HTML e o JSON não levam o token.</p></div>`})()}
+   <p class="small muted">Depois de salvar: gere o Linha.html de novo ou use Enviar cadastro ao celular (QR). Os celulares que já têm o link e o token não precisam de nada.</p></div>`})()}
   <h4 style="margin:12px 0 6px">Meu Turno (operador)</h4>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>
    ${li(c.turnos.length,'Turnos',c.turnos.map(t=>esc(t.c+' '+t.i+'–'+t.f)).join(' · '))}
@@ -7015,7 +7014,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
     Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null});
     parAviso('mtWaOk',nv?'Mensagem salva. Gere o MeuTurno.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o MeuTurno.html de novo e reenvie.')}}}
  {const u=$('#bkAdmU'),t=$('#bkAdmT'),msg=x=>parAviso('bkAdmOk',x,true),
-  sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||(url===c.url?c.token:'');
+  sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||c.token;
    if(!url&amp;&amp;!tok)return msg('Cole o link e o token.');
    if(!MT_APP.bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
    try{localStorage.setItem('vac.celBackup',JSON.stringify({url,token:tok}))}catch(e){return msg('Este navegador não deixou gravar (memória cheia ou bloqueada).')}
@@ -54975,8 +54974,8 @@ function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),T=L
    como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
 const BKS={ocupado:false,depois:false,todos:false};
 const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
-/* O receptor é configurado no aparelho, manualmente ou por QR privado. */
-const BK_PADRAO={url:"",token:""};
+/* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
 const bkCfg=()=>{let r=null;try{r=localStorage.getItem('linha.backup')}catch(e){}const c=r?bkLer('linha.backup'):BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
 const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
 const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
@@ -55041,13 +55040,13 @@ function bkTalvez(){
 function bkConfig(motivo){
  const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
   <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
-  <label class="bkf">Token<input class="in" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo para este link':'cole o token'}"></label>
+  <label class="bkf">Token<input class="in" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
   <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="in" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
   <p class="small muted" id="bkMsg" role="status"></p>
   <button class="btn pri blk" id="bkSalva">Salvar</button><button class="btn blk" id="bkTesta">Testar conexão</button><button class="btn blk" id="bkLimpa">Desligar e apagar o token</button><button class="btn blk" id="bkOk">Fechar</button>`),
   g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
  g('bkOk').onclick=()=>{bkFecha();bkStatus()};
- g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||(url===c.url?c.token:'');
+ g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
   if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
   bkFecha();bkStatus();toast('Backup ligado')};
@@ -58226,8 +58225,8 @@ function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),A=L
    como enviado à plataforma (isso continua sendo "A plataforma leu tudo"). O mesmo bloco está em Operação e Manutenção; muda só o bkConteudo. */
 const BKS={ocupado:false,depois:false,todos:false};
 const bkLer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return{}}};
-/* O receptor é configurado no aparelho, manualmente ou por QR privado. */
-const BK_PADRAO={url:"",token:""};
+/* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
 const bkCfg=()=>{let r=null;try{r=localStorage.getItem('linha.backup')}catch(e){}const c=r?bkLer('linha.backup'):BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim()}};
 const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
 const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
@@ -58292,13 +58291,13 @@ function bkTalvez(){
 function bkConfig(motivo){
  const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p class="muted small">${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
   <label class="bkf">Link do receptor<input class="in" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
-  <label class="bkf">Token<input class="in" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo para este link':'cole o token'}"></label>
+  <label class="bkf">Token<input class="in" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
   <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="in" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
   <p class="small muted" id="bkMsg" role="status"></p>
   <button class="btn pri blk" id="bkSalva">Salvar</button><button class="btn blk" id="bkTesta">Testar conexão</button><button class="btn blk" id="bkLimpa">Desligar e apagar o token</button><button class="btn blk" id="bkOk">Fechar</button>`),
   g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
  g('bkOk').onclick=()=>{bkFecha();bkStatus()};
- g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||(url===c.url?c.token:'');
+ g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
   if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
   try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20)}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
   bkFecha();bkStatus();toast('Backup ligado')};
@@ -58339,6 +58338,7 @@ pdfAutoAgendar(6000);
   2.8.0 (11/12/2026): backup AUTOMÁTICO para o Drive (a cada 6 h, ao abrir/voltar ao app/recuperar sinal, sem popup; Configurar volta ao popup), PDFs gerados e cada ordem concluída salvos na pasta do técnico (Técnicos/<nome>; receptor v2, CELULAR/receptor-drive.gs; com o receptor antigo vai tudo na mesma pasta, sem PDF).
   2.7.0 (11/12/2026): Manutenção ganhou a Rotina do dia: resumo macro do turno do técnico (onde atuou, tipo da OSM ou Outros, e quanto tempo), sem foto nem detalhe; vai no backup e no Enviar para a plataforma (pacote `rt`).
   2.6.0 (11/12/2026): menu compacto, tudo numa tela sem rolagem: Operação e Manutenção lado a lado, e um botão Dados e envio (com bolinha do que está pendente) que abre a folha com Enviar para a plataforma, Enviar backup, Transmissão, Atualizar cadastro ou dia e Configurar backup. O backup passou a mandar os últimos 7 dias (antes 3) e a folha tem Backup do histórico completo (tudo o que está no celular).
+  2.5.0 (11/12/2026): o link e o token do receptor já vêm no código (BK_PADRAO): celular novo abre com o backup ligado; Desligar vale. Também podem vir da plataforma (Administração › Apps de celular › Backup diário), embutidos no Linha.html gerado e no cadastro por QR/arquivo (meta.bk); o celular liga o backup sozinho, uma vez por cadastro. Configurar à mão continua valendo.
   2.4.0 (11/12/2026): backup diário para o Drive. Na HOME do Linha, o botão Enviar backup manda tudo de todos os módulos (turnos fechados da Operação e atendimentos completos da Manutenção, últimos 7 dias) num arquivo só (backup-linha-…), para quem usou os dois módulos não entrar em cada um; na primeira abertura do dia aparece o popup "Enviar backup para a plataforma?" (Enviar agora / Depois). Com o backup do dia por fazer, o menu abre antes do módulo lembrado. Configurar: link e token do receptor Google Apps Script, só neste celular (linha.backup); sem eles fica desligado. Só conta como enviado com ok:true; não marca nada como enviado à plataforma. Operação e Manutenção avulsas têm o mesmo botão; dentro do Linha ficam quietas.
   2.3.0 (09/12/2026): Manutenção: "WhatsApp · imagens + texto" gera uma imagem PNG por atendimento e compartilha todas de uma vez, com o texto de legenda (e copiado, como reserva); "Salvar PNG" baixa as imagens. Operação: "Salvar PNG do turno". PDF e pacote seguem iguais.
   2.2.0 (09/12/2026): Manutenção: pergunta "É uma OSM?" no começo do atendimento; sendo, o número da OSM é obrigatório e vai no pacote (`osm`), no relatório, no PDF e no texto do WhatsApp. Também: "WhatsApp · PDF + texto" copia o texto antes de compartilhar o PDF (o WhatsApp descarta o texto que vai junto com arquivo) e avisa para colar; "Ver relatório" passou a "Prévia do relatório".
@@ -58504,11 +58504,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if((nr(m.cadRev)!=null&amp;&amp;nr(ant.cadRev)!=null&amp;&amp;nr(m.cadRev)<nr(ant.cadRev))||(nr(m.cadRev)==null&amp;&amp;m.geradoEm&amp;&amp;ant.geradoEm&amp;&amp;String(m.geradoEm)<String(ant.geradoEm)))
     throw new Error('Este cadastro'+(nr(m.cadRev)!=null?' (rev '+m.cadRev+')':'')+' é mais antigo que o deste celular'+(nr(ant.cadRev)!=null?' (rev '+ant.cadRev+')':'')+'. Nada foi trocado.');
    const ok=[];if(o.op){localStorage.setItem('mt.cfg',JSON.stringify(o.op));ok.push('Operação')}if(o.man){localStorage.setItem('mm.cfg',JSON.stringify(o.man));ok.push('Manutenção')}
-   const meta={...m};delete meta.bk;
-   if(m.bk?.url&amp;&amp;m.bk.token&amp;&amp;bkUrlOk(m.bk.url)&amp;&amp;confirm('Configurar o Drive deste aparelho pelo QR privado da Administração? O histórico elegível poderá ser enviado a esse destino. Confira o receptor antes de aceitar.\n'+m.bk.url)){
-    const c=bkCfg();localStorage.setItem('linha.backup',JSON.stringify({...c,url:m.bk.url,token:m.bk.token,metaEm:m.geradoEm||''}))
-   }
-   localStorage.setItem('linha.meta',JSON.stringify(meta));return ok}
+   localStorage.setItem('linha.meta',JSON.stringify(o.meta||{}));return ok}
  };
  window.VAC_LINHA_QR=QR;
  function feito(ok,meta){const el=document.getElementById('vl');
@@ -58583,7 +58579,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    return{a:'linha-dados',v:1,id:'tx'+Date.now().toString(36),de,ate,geradoEm:new Date().toISOString(),
     origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt,mm}},
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
-  cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:{...metaAtual()}};delete o.meta.bk;if(op)o.op=op;if(man)o.man=man;return o},
+  cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaAtual()};if(op)o.op=op;if(man)o.man=man;return o},
   mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
    const rec={de:(o.origem||{}).n||'',deId:(o.origem||{}).id||'',em:new Date().toISOString()};
    const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],r={dados:true,tn:0,ta:0,tj:0,an:0,aa:0,aj:0};
@@ -58751,11 +58747,17 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
  const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_H=6,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
-/* O receptor é configurado no aparelho, manualmente ou por QR privado. */
- const BK_PADRAO={url:"",token:""};
+ /* 2.5.0 · o responsável mandou incluir o link e o token do receptor direto no código (11/12/2026): o backup já vem ligado em celular novo. Desligar no aparelho grava link e token vazios e vale; a plataforma (meta.bk) ou Configurar trocam. */
+ const BK_PADRAO={url:"https://script.google.com/macros/s/AKfycbx5WPIVciQ01eY55k8Y3VAdmHpKyQwFWoVbUxE3EBPhnTs-AIhqhMytqEIjotiCfdek/exec",token:"Vac-vAVwRpqsHfygSRHrfE7r6C5y"};
  const bkCfg=()=>{const c=lerLS('linha.backup',null)||BK_PADRAO;return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim(),auto:c.auto!==false,arq:c.arq!==false}};
  const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
+ /* 2.5.0 · a plataforma (Administração › Apps de celular › Backup diário) pode mandar o link e o token junto do app gerado e do cadastro (meta.bk); aqui eles
+    viram o linha.backup deste celular, uma vez por cadastro (metaEm = geradoEm do cadastro aplicado). Quem desliga ou troca à mão não é sobrescrito até vir um cadastro mais novo. */
+ function bkAplicarMeta(){const m=metaAtual(),b=m&amp;&amp;m.bk,em=String((m&amp;&amp;m.geradoEm)||'');
+  if(!b||!em||!b.url||!b.token||!bkUrlOk(String(b.url).trim()))return;
+  const c=lerLS('linha.backup',null)||{};if(String(c.metaEm||'')>=em)return;
+  try{localStorage.setItem('linha.backup',JSON.stringify({url:String(b.url).trim(),token:String(b.token).trim(),ap:String(c.ap||''),auto:c.auto!==false,arq:c.arq!==false,metaEm:em}))}catch(e){}}
  const bkSlug=(s,n)=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n);
  const bkAparelho=()=>{let a=bkSlug(bkCfg().ap,20);if(a)return a;a=ls.get('linha.aparelho');if(!a){a='ap'+Math.random().toString(36).slice(2,6);ls.set('linha.aparelho',a)}return a};
  const bkPlural=(n,u,p)=>n+' '+(n===1?u:p);
@@ -58957,7 +58959,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Cole o link e o token do receptor do Drive. Ficam só neste celular. Sem os dois, o backup fica desligado.')}</p>
    <label class="bkf">Link do receptor<input class="bkin" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
-   <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo para este link':'cole o token'}"></label>
+   <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo (vazio = manter)':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
    <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
    <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive o PDF de cada ordem e de cada turno concluído (gerado sozinho) e a ordem em arquivo (pasta de cada técnico).</span></label>
@@ -58965,8 +58967,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),
    g=i=>m.querySelector('#'+i),msg=t=>{g('bkMsg').textContent=t};
   g('bkOk').onclick=()=>{bkFecha();bkStatus()};
-  g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||(url===c.url?c.token:'');
-   if(c.url&amp;&amp;url!==c.url&amp;&amp;bkUrlOk(url)&amp;&amp;!confirm('O histórico elegível poderá ir ao novo receptor. PDFs pendentes continuam ligados ao destino original. Confirmar a troca?'))return;
+  g('bkSalva').onclick=()=>{const url=g('bkU').value.trim(),tok=g('bkT').value.trim()||c.token;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
    try{localStorage.setItem('linha.backup',JSON.stringify({url,token:tok,ap:bkSlug(g('bkA').value,20),auto:g('bkAutoC').checked,arq:g('bkArqC').checked,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))}catch(e){return msg('Não gravou neste celular (memória cheia?).')}
    bkFecha();menu();bkTick(true)};
@@ -59029,7 +59030,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   g('envp').onclick=()=>{bkFecha();ENVP.todos=false;ENVP.fora.clear();enviar()};
   g('bkEnv').onclick=()=>bkIniciar();g('bkTudo').onclick=()=>bkIniciar(true);
   g('tx').onclick=()=>{bkFecha();transmissao()};g('atu').onclick=()=>{bkFecha();receber()};g('bkCfg').onclick=()=>bkConfig()}
- function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad(),pend=ok?dadosPend():0;
+ function menu(){pararTx();PWA.agendar();bkAplicarMeta();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad(),pend=ok?dadosPend():0;
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></div></header>
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
@@ -59044,7 +59045,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;const dx=document.getElementById('dados');if(dx)dx.onclick=dadosEnvio;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'');
   const fa=document.getElementById('filaAlerta');if(fa)filaAlerta().then(t=>{if(t){fa.textContent=t;fa.hidden=false}}).catch(()=>{})}
-
+ bkAplicarMeta();
  const ult=ls.get(K);
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
@@ -61937,14 +61938,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "6e57669090964fc8d96248dce4c003a6f871363261daa3a4653ac74db8ce4e8d",
-      "bytes": 1532717
+      "sha256": "0090b96f53571729fb19c5030976c1a7a869e3178e67c98e9243e04a4deb0a9d",
+      "bytes": 1532846
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "28732250b31518519476008f69682d16a67e5529a0544bf1bc052e632bbe80fa",
+  "enginesSha256": "213618e46f6141d404f292ab5c79d44886c5d33757373cbadc84e6247b11b3f7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -83,8 +83,17 @@ A entrega do Codex entrou sem alteração no commit a9a2a6a. Os ajustes vieram n
 - **opId:** só é gravado se existir no cadastro. Se não existir, a prévia avisa.
 - **Fila de PDF:** sem descarte. O menu e Dados e envio avisam acima de 50 PDFs ou com PDF de mais de 30 dias.
 - **Junção de 30 min:** mantida.
-- **Token antigo:** fica como está, por decisão do responsável.
+- **Token:** a retirada feita pelo Codex foi desfeita (ver a seção abaixo).
 - **Novidades 3.2.69:** acrescentadas as entradas acima.
 - **Teste `bk-pdf-auto`:** espera a fila esvaziar antes de contar. O PDF extra era o do botão PDF da rotina, legítimo, chegando atrasado.
 - **Novo roteiro `imp-celular-maquina`:** cobre seletor, bloqueio, "Gravar sem máquina" e ID desconhecido.
 - **Verificação:** build OK, unit 98/98, celular 7/7, reprodutibilidade OK, 47 de 48 roteiros na 1ª rodada. `bk-pdf-auto` passou 4/4 depois do ajuste.
+
+## Token do Drive: mudança do Codex desfeita (13/12/2026)
+
+Decisão do responsável: no início da plataforma, sem configuração extra. Link, token e receptor continuam vindo do GitHub.
+
+- Voltaram ao original (a3c5b77): `BK_PADRAO` nos três apps, `bkAplicarMeta`, `meta.bk` no Linha.html gerado, no QR e no arquivo do cadastro (sem a pergunta da credencial), o painel Backup diário da Administração e o `TOKEN` no código do `receptor-drive.gs`.
+- Continuam: PDFs pendentes ligados ao receptor de origem, gatilhos do backup depois de abrir um módulo, e o receptor criando o arquivo novo antes de apagar o antigo.
+- **Mensagem do backup corrigida:** na versão do Codex, "O backup diário para o Drive veio junto e já está ligado" aparecia mesmo quando a pessoa recusava a credencial. Com a volta ao original, a mensagem só aparece com o backup de fato aplicado. Novo passo A5b no `bk-adm-celular` prova isso pela tela.
+- Testes da parte do token voltaram ao original: `bk-adm-celular` (com o passo A5b), `bk-celular` (B8) e `bk-pdf-auto` (P5).

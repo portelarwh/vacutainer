@@ -43,7 +43,8 @@ const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
     console.log('ok tocar em outra hora grava a anterior e mantém o foco na hora tocada');
 
     // 4) Enter na última hora: fecha o teclado e avisa; parada pelo ⏱ depois
-    await p.focus(`[data-real="${n - 1}"]`); await p.keyboard.type('90'); await p.keyboard.press('Enter');
+    /* o toque anterior ainda redesenha a lista: espera assentar e preenche de uma vez (digitar tecla a tecla perdia o 1º dígito) */
+    await p.waitForTimeout(400); await p.focus(`[data-real="${n - 1}"]`); await p.fill(`[data-real="${n - 1}"]`, '90'); await p.keyboard.press('Enter');
     assert.equal(await foco(), null, 'teclado fechado'); assert.match(await p.textContent('.toast'), /Ainda há hora sem produção acima/);
     assert.equal((await reais())[n - 1], 90);
     await p.click('[data-addp="3"]'); await p.fill('#pmin', '25'); await p.click('[data-mot="Falta de material"]'); await p.click('#pok');

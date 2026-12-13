@@ -4,7 +4,7 @@
 //  P2. Operação: o turno fechado gera PDF sozinho → sub Operação/<nome>, nome DATA_TURNO-<T>; o turno aberto não;
 //  P3. uma vez por conteúdo: reabrir o módulo não reenvia; mudar o atendimento gera de novo, com o mesmo nome (o receptor substitui);
 //  P1b. a rotina fechada também vira PDF sozinha (2026-12-11_ROTINA.pdf) e a tela da rotina tem o botão PDF com o mesmo nome;
-//  P4. arquivos desligados (arq:false): nada é gerado nem enviado; P5. celular novo (sem linha.backup): nenhum envio até configurar.
+//  P4. arquivos desligados (arq:false): nada é gerado nem enviado; P5. celular novo (sem linha.backup): backup, automático e pasta já ligados.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process');
 const { chromium, devices } = require('playwright');
@@ -75,7 +75,7 @@ const ok = m => console.log('ok ' + m);
     await M.goto(base + '/linha/'); await M.click('[data-m="man"]'); await M.waitForSelector('#novo'); await M.waitForTimeout(9000);
     assert.equal(pedidos.slice(antes).filter(p => p.x === 2 && p.m === 'POST' && JSON.parse(p.corpo).b64).length, 0, 'com "Salvar na pasta" desmarcado nenhum PDF é enviado');
     ok('com "Salvar na pasta do Drive" desmarcado nenhum PDF é gerado nem enviado');
-    // P5: celular novo (sem linha.backup): não pode conectar sem credenciais
+    // P5: celular novo (sem linha.backup): backup, automático e salvar na pasta já vêm ligados
     const ctx3 = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), ped3 = [];
     await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, async r => { const q = r.request(); if (!/^https:\/\/script\.google\.com\//.test(q.url())) { externos.push(q.url()); return r.abort(); } ped3.push({ m: q.method(), corpo: q.postData() });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(q.method() === 'GET' ? { ok: true, v: 2, pdf: true, sub: true } : { ok: true }) }); });
@@ -83,10 +83,10 @@ const ok = m => console.log('ok ' + m);
     const sn = semente({}); delete sn['linha.backup'];
     await ctx3.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, sn);
     const N = await ctx3.newPage(); N.on('pageerror', e => erros.push(e.message)); await N.goto(base + '/linha/'); await N.waitForSelector('#dados');
-    assert.equal(await N.locator('#bkm').count(), 0, 'sem popup antes do cadastro'); await N.click('[data-m="man"]'); await N.waitForSelector('#novo');
-    await N.waitForTimeout(7500);
-    assert.deepEqual(ped3, [], 'não envia nada antes da configuração privada');
-    ok('celular novo: o backup exige QR privado ou configuração manual');
+    assert.equal(await N.locator('#bkm').count(), 0, 'sem popup: o automático vem ligado'); await N.click('[data-m="man"]'); await N.waitForSelector('#novo');
+    for (let i = 0; i < 200 && !(ped3.filter(p => p.m === 'POST').some(p => JSON.parse(p.corpo).b64) && ped3.filter(p => p.m === 'POST').some(p => /^backup-linha/.test(JSON.parse(p.corpo).nome))); i++) await N.waitForTimeout(100);
+    const p3 = ped3.filter(p => p.m === 'POST').map(p => JSON.parse(p.corpo)); assert.ok(p3.some(j => /^backup-linha/.test(j.nome)), 'backup automático de celular novo'); assert.ok(p3.some(j => j.b64 && /ROTINA|CHAMADO|OS-/.test(j.nome)), 'PDF para a pasta de celular novo');
+    ok('celular novo: backup automático e "Salvar na pasta do Drive" já vêm ligados (sem configurar nada)');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');
   } finally { if (browser) await browser.close(); srv.close(); }

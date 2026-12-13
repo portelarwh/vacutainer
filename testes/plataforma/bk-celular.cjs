@@ -12,7 +12,7 @@
 //  B5b. LINHA (home): UM botão/popup envia tudo de todos os módulos num arquivo só (backup-linha-…); dentro do Linha os módulos ficam quietos; com o backup do dia por
 //      fazer o menu abre antes do módulo lembrado; depois de enviado, abre direto; erro não conta o dia;
 //  B6. plataforma (Importações › 07): o mesmo arquivo recebido de novo não duplica, nem quando só o cadastro (cr/cadRev) mudou depois de gravado;
-//  B7. nenhum erro de JavaScript e nenhum pedido à internet além do receptor simulado; B8. modelos sem credencial embutida.
+//  B7. nenhum erro de JavaScript e nenhum pedido à internet além do receptor simulado; B8 (2.5.0): o link e o token do receptor estão no código (BK_PADRAO, iguais nos três apps, por pedido do responsável em 11/12/2026) e um celular novo já vem com o backup ligado; Desligar no aparelho vale.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const arq = n => fs.readFileSync(path.resolve(__dirname, '../../' + n));
 const OP = arq('CELULAR/index.html'), MAN = arq('CELULAR/manutencao.html'), PLAT = arq('Plataforma.html');
@@ -211,11 +211,22 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     const rl = await adm.evaluate(c => vacCelCaixa.receber(JSON.parse(c)), cl.conteudo); assert.deepEqual([rl.mt, rl.mm], [2, 1], 'o backup do Linha (turnos e atendimentos num arquivo) entra na caixa');
     ok('plataforma: Importações › 07 lê o arquivo do backup, não duplica ao receber de novo (3 dias de sobreposição) e não repõe como pendente o item gravado quando só cr/cadRev mudou');
 
-    for(const modelo of [OP,MAN,LINHA,PLAT]){
-      assert.match(modelo.toString('utf8'), /const BK_PADRAO=\{url:"",token:""\}/);
-      assert.doesNotMatch(modelo.toString('utf8'), /const BK_PADRAO=\{url:"https:/);
-    }
-    ok('nenhuma credencial de backup nos modelos');
+    // ---------- padrão no código (11/12/2026: o responsável mandou incluir o link e o token no repositório) ----------
+    const pad = t => { const m = t.toString('utf8').match(/const BK_PADRAO=(\{url:"https:\/\/script\.google\.com\/[^"]+",token:"[^"]+"\});/); assert.ok(m, 'BK_PADRAO no código'); return m[1]; };
+    assert.equal(pad(OP), pad(MAN), 'Operação e Manutenção com o mesmo padrão'); assert.equal(pad(OP), pad(LINHA), 'e o Linha também'); assert.equal(pad(OP), pad(fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html'))), 'e o modelo do Linha');
+    const PAD = new Function('return ' + pad(OP).replace(/^\{url:/, '({url:').replace(/\}$/, '})'))();
+    assert.equal(pad(PLAT), pad(OP), 'os modelos dentro da plataforma têm o mesmo padrão');
+    const ctx3 = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }); const pad3 = [];
+    await ctx3.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
+    await ctx3.route(PAD.url, r => { const q = r.request(); pad3.push({ m: q.method(), j: q.postData() }); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }); });
+    await ctx3.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
+    const n = await ctx3.newPage(); n.on('pageerror', e => erros.push('novo: ' + e.message)); n.on('dialog', d => d.accept());
+    await n.goto(base + '/'); await n.evaluate(turnos); await n.evaluate(() => localStorage.removeItem('linha.backup')); await n.reload(); await n.waitForSelector('#bkEnv');
+    assert.match(await n.locator('#bkst').innerText(), /Ainda não enviado|Enviado/, 'celular novo, sem configurar nada, já vem com o backup ligado');
+    await popup(n).waitFor(); await n.click('#bkSim'); await n.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText));
+    assert.equal(pad3.length, 1); assert.equal(pad3[0].m, 'POST'); assert.equal(JSON.parse(pad3[0].j).token, PAD.token, 'enviou com o token do padrão');
+    ok('o link e o token estão no código (iguais nos três apps) e um celular novo já envia o backup sem digitar nada');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet além do receptor simulado');
     ok('sem erro de JavaScript, sem pedido à internet além do receptor simulado');
   } finally { if (browser) await browser.close(); srv.close(); }

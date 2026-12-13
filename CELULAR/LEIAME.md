@@ -6,15 +6,11 @@ Estado vigente · atualizado em 2026-12-13
 
 ## Linha 2.10.0 · Plataforma 3.2.69 · 13/12/2026
 
-Para gerar a cópia avulsa sem cadastro e sem credencial, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
+Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
 
-### Ativar o Drive em ambiente privado
+### Link e token do Drive
 
-1. Substitua o código do Apps Script por [receptor-drive.gs](receptor-drive.gs). Preencha `PASTA_ID` com o ID da pasta. Em Configurações do projeto › Propriedades do script, defina `TOKEN` com um valor novo, longo e aleatório. Considere comprometido o valor antigo. Publique a nova versão e desative todas as implantações que aceitavam a credencial anterior.
-2. Na Plataforma › Administração › Apps de celular, salve o endereço da implantação e o token. Em **Enviar cadastro ao celular**, confirme a inclusão do Drive e mostre o QR em ambiente privado. Cancelar gera o QR sem credencial. Quem capturar esse QR poderá enviar arquivos. No Linha › Dados e envio › Atualizar cadastro ou dia, confira o destino e confirme a inclusão do Drive.
-3. Como alternativa, use **Dados e envio › Configurar backup** no aparelho e informe endereço e token manualmente. O cadastro JSON e o HTML gerado não contêm o token. Ao trocar de endereço, informe o token de novo. A configuração é local ao navegador. Restrinja o acesso ao navegador e ao aparelho.
-4. Faça um envio fictício, confira o conteúdo na pasta e teste a leitura em Importações › 07. Testar conexão confirma a disponibilidade do serviço. Somente o envio confirma autorização para gravação.
-5. Atualize cada instalação. Antes de mudar de arquivo ou de endereço, faça uma cópia e confira os dados na origem. Os históricos pertencem ao armazenamento do navegador. PDFs pendentes sem endereço conhecido ou de outro receptor ficam retidos. Em Dados e envio, salve uma cópia local ou retome o endereço original.
+Continuam no código (`BK_PADRAO`), como na 2.5.0 (decisão do responsável, 13/12/2026: no início da plataforma, sem configuração extra). Celular novo abre com o backup ligado. A configuração por QR privado fica para depois.
 
 ### Reenvio e histórico
 
@@ -33,7 +29,7 @@ Para gerar a cópia avulsa sem cadastro e sem credencial, execute `npm run celul
 - **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.
 - **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
 - **Ordens:** cada atendimento completo vira `ordem-<Técnico>-<dia>-<equip>-<id>.json` (pasta `Técnicos/<nome>`), uma vez e de novo só se o conteúdo mudar (hash em `linha.bk.ordens`).
-- **Receptor v2.** Use [receptor-drive.gs](receptor-drive.gs) e as instruções da versão atual acima. A conexão precisa aceitar PDF e subpastas.
+- **Receptor v2:** subpasta e PDF exigem colar `receptor-drive.gs` no Apps Script (manter `PASTA_ID` e `TOKEN`; Implantar › Gerenciar implantações › Nova versão; o link não muda). **Testar conexão** em Configurar diz "Receptor v2". Com o receptor antigo: backup e ordens continuam, tudo na mesma pasta com o técnico no nome do arquivo, e o PDF **não** é enviado (o app avisa uma vez).
 - Chaves: `linha.backup` (`auto`, `arq`), `linha.bk.auto`, `linha.bk.cap`, `linha.bk.ordens`, `linha.bk.arq`. Teste: `bk-auto`.
 
 ## Rotina do dia, Manutenção (Linha, Operação e Manutenção 2.7.0 · plataforma 3.2.65, 11/12/2026)
@@ -60,7 +56,7 @@ Para gerar a cópia avulsa sem cadastro e sem credencial, execute `npm run celul
 - **Conteúdo:** os últimos 7 dias (hoje e os 6 anteriores; até 2.5.0 eram 3): turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
 - **Avulsos:** `CELULAR/index.html` (Operação) e `CELULAR/manutencao.html` abertos fora do Linha têm o mesmo cartão (Enviar backup, Configurar) e o popup, com o arquivo `backup-operacao-…` / `backup-manutencao-…`.
 - **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
-- **Link e token.** A configuração embutida foi retirada em 2.10.0. Veja o procedimento de ativação no início deste documento.
+- **Link e token (2.5.0, 11/12/2026):** por pedido do responsável, o link e o token do receptor **estão no código** (`BK_PADRAO`, igual em `index.html`, `manutencao.html` e `linha.html`): celular novo abre **com o backup já ligado**, sem digitar nada. Quem **Desligar** no aparelho grava link e token vazios (`localStorage` `linha.backup`) e fica desligado. **Configurar backup** troca à mão. A plataforma também pode mandar (Administração › Apps de celular › Backup diário para o Drive; guarda só no navegador de quem administra, `vac.celBackup`) no Linha.html gerado e no cadastro por QR/arquivo (`meta.bk`); o celular aplica uma vez por cadastro (`metaEm`) e um cadastro mais novo troca o link e o token. **Atenção:** quem tem o repositório ou o app tem o token; para trocar o token, mude o receptor, o `BK_PADRAO` nos três arquivos e gere de novo. Nome do aparelho: `linha.aparelho`; estado do dia: `linha.bk`, `mt.bk`, `mm.bk`.
 - **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.57: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
 - Código: bloco `bk*` no Linha (todos os módulos) e repetido em `index.html` e `manutencao.html` (avulsos; muda só `bkConteudo`). Testes: `bk-celular`, `bk-adm-celular`.
 
