@@ -72,13 +72,14 @@ Cada lote: correção + teste que hoje falha e passa depois + `node scripts/bloc
 | B10 | Celular: aviso de espaço; arquivar só o que já foi enviado e passou de 90 dias. |
 | B11 | Trocar o token e tirar do código público (depende da decisão abaixo). |
 
-## Fora do escopo sem autorização (contrato 7)
-- **A12 · Produção desconta pausa desmarcada.** É regra de cálculo da Produção (montagem do dia). Só com autorização explícita.
-- **L20 · Gel na ordem "Falta apontar".** Confirmar a regra antes.
+## Decisões (13/12/2026)
+| # | Tema | Decisão |
+|---|---|---|
+| 1 | Fim obrigatório em "Concluída" | **Assumido: exigir fim** (sem resposta; recomendado). Confirmar antes do Lote 4. |
+| 2 | C02 · campo apagado no reenvio | **Assumido: manter o valor da plataforma e avisar** (ausência não é zero). |
+| 3 | B11 · token do Drive | **Sem resposta: mantido como está** por ora. Trocar exige atualizar o Apps Script; fica para decisão. |
+| 4 | A12 · pausa desmarcada na Produção | **Autorizado corrigir** (responsável, 13/12/2026). Entra no Lote 1, com teste e aviso de mudança do OEE. |
+| 5 | A13 · pasta `Nome (ID)` no Drive | Pendente. |
 
-## Decisões do responsável
-1. **Fim obrigatório** para "Concluída" no celular? (recomendado: sim)
-2. **C02 · campo apagado no reenvio:** manter o valor da plataforma e avisar a divergência (recomendado, "ausência não é zero") ou limpar?
-3. **B11 · token:** trocar agora e gerar um token por linha na Administração (recomendado) ou manter?
-4. **A12:** autoriza corrigir a pausa desmarcada na Produção?
-5. **A13 · pasta do Drive:** passar a `Técnicos/Nome (ID)`? Muda o nome das pastas existentes.
+## Pendente de autorização
+- **L20 · Gel na ordem "Falta apontar".** Confirmar a regra antes.
