@@ -71,3 +71,20 @@ O `verificacao.txt` do Codex marca `man-fotos` como OK. Aqui ele falha sempre. O
 ## Não verificado
 
 - As provas da auditoria externa (`provas.cjs` e companhia) usam números de linha fixos de a3c5b77 e não rodam no código alterado. A conferência foi feita por leitura e pelos roteiros.
+
+## Ajustes aplicados (13/12/2026, decisões do responsável)
+
+A entrega do Codex entrou sem alteração no commit a9a2a6a. Os ajustes vieram no commit seguinte.
+
+- **Testes:** `mt-apagar` passa a esperar a versão 2.10.0. `man-fotos` usa fichas completas.
+- **C04:** a versão antiga é pulada e vira aviso "conflito" em Verificar manualmente. O resto do pacote entra.
+- **A04:** autorizada. O cadastro recusa pausa com horário fora do turno.
+- **Máquina fora do cadastro:** seletor na prévia, com as máquinas ou "Gravar sem máquina". A checagem acontece antes de qualquer mudança no turno.
+- **opId:** só é gravado se existir no cadastro. Se não existir, a prévia avisa.
+- **Fila de PDF:** sem descarte. O menu e Dados e envio avisam acima de 50 PDFs ou com PDF de mais de 30 dias.
+- **Junção de 30 min:** mantida.
+- **Token antigo:** fica como está, por decisão do responsável.
+- **Novidades 3.2.69:** acrescentadas as entradas acima.
+- **Teste `bk-pdf-auto`:** espera a fila esvaziar antes de contar. O PDF extra era o do botão PDF da rotina, legítimo, chegando atrasado.
+- **Novo roteiro `imp-celular-maquina`:** cobre seletor, bloqueio, "Gravar sem máquina" e ID desconhecido.
+- **Verificação:** build OK, unit 98/98, celular 7/7, reprodutibilidade OK, 47 de 48 roteiros na 1ª rodada. `bk-pdf-auto` passou 4/4 depois do ajuste.

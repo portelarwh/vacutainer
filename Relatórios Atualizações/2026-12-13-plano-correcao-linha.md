@@ -76,10 +76,18 @@ Cada lote: correção + teste que hoje falha e passa depois + `node scripts/bloc
 | # | Tema | Decisão |
 |---|---|---|
 | 1 | Fim obrigatório em "Concluída" | **Assumido: exigir fim** (sem resposta; recomendado). Confirmar antes do Lote 4. |
-| 2 | C02 · campo apagado no reenvio | **Assumido: manter o valor da plataforma e avisar** (ausência não é zero). |
-| 3 | B11 · token do Drive | **Sem resposta: mantido como está** por ora. Trocar exige atualizar o Apps Script; fica para decisão. |
+| 2 | C02 · campo apagado no reenvio | Substituído pelo item 13. |
+| 3 | B11 · token do Drive | Token tirado do código (entrega do Codex). O token antigo fica sem troca: ver item 12. |
 | 4 | A12 · pausa desmarcada na Produção | **Autorizado corrigir** (responsável, 13/12/2026). Entra no Lote 1, com teste e aviso de mudança do OEE. |
 | 5 | A13 · pasta `Nome (ID)` no Drive | Pendente. |
+| 6 | A04 · pausas sobrepostas e fora do turno (Produção) | **Autorizado com validação** (responsável, 13/12/2026). A fórmula nova do Codex fica. O cadastro recusa pausa fora do turno. |
+| 7 | C04 · versão antiga do celular na caixa | **Pular o item e avisar** em Verificar manualmente. O resto do pacote entra. |
+| 8 | Máquina do celular fora do cadastro | **Escolher na prévia** a máquina ou "Gravar sem máquina". O nome do celular fica na observação da parada. |
+| 9 | Fila de PDFs do celular | **Sem limite, com alerta** acima de 50 PDFs ou com PDF de mais de 30 dias. |
+| 10 | ID do operador (opId) | **Conferir no cadastro.** ID desconhecido não é gravado e o turno fica em Sem responsável. |
+| 11 | Junção da última faixa no celular | **Manter 30 min**, igual à Produção. |
+| 12 | Token antigo do Drive | **Deixar como está** (responsável, 13/12/2026). Risco aceito: o token segue no histórico Git e no site antigo. |
+| 13 | C02 (revisão) | Fica a regra do Codex: a hora em branco limpa só o que o próprio celular gravou antes. Edição local gera conflito. |
 
 ## Pendente de autorização
 - **L20 · Gel na ordem "Falta apontar".** Confirmar a regra antes.

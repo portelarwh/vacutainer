@@ -562,11 +562,18 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   }catch(e){R.erro=String(e&&e.message||e).slice(0,80)}finally{BKP.ocupado=false}
   return R
  }
+ /* 2.10.0 · a fila não descarta nada (decisão do responsável, 13/12/2026): passando de 50 PDFs ou com PDF de mais de 30 dias, avisa no menu e em Dados e envio */
+ const FILA_ALERTA_N=50,FILA_ALERTA_DIAS=30;
+ async function filaAlerta(){
+  const L=await filaTodos(),velhos=L.filter(x=>Date.now()-(+x.em||0)>FILA_ALERTA_DIAS*864e5).length;
+  if(L.length<=FILA_ALERTA_N&&!velhos)return '';
+  return 'Há '+L.length+' PDF(s) esperando envio ao Drive'+(velhos?', '+velhos+' há mais de '+FILA_ALERTA_DIAS+' dias':'')+'. A memória do celular pode lotar: confira o sinal e o backup em Dados e envio, ou salve as cópias.';
+ }
  async function verFila(el){
   try{
-   const L=await filaTodos(),fora=L.filter(x=>x.destino!==bkCfg().url);
+   const L=await filaTodos(),fora=L.filter(x=>x.destino!==bkCfg().url),al=await filaAlerta();
    if(!L.length){el.hidden=true;return}
-   el.textContent=L.length+' PDF(s) aguardando envio.'+(fora.length?' '+fora.length+' de outro destino ou sem vínculo. Restaure o destino original ou salve as cópias.':'');
+   el.textContent=(al||L.length+' PDF(s) aguardando envio.')+(fora.length?' '+fora.length+' de outro destino ou sem vínculo. Restaure o destino original ou salve as cópias.':'');
    for(const it of fora){
     const b=document.createElement('button');b.className='bt';b.textContent='Salvar cópia de '+it.nome;
     b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(it.blob);a.download=it.nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};el.append(b)
@@ -707,11 +714,13 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span>Atendimento e rotina</span></div></button>':''}</div>
    ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e resumo de ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:#1f8a5b">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
+   <div class="aviso" id="filaAlerta" hidden></div>
    <label class="lembra"><input type="checkbox" id="lem"${lem?' checked':''}> Abrir direto no último módulo usado</label>`:''}
    <p class="rod">Linha no celular ${VERSAO}${meta.geradoEm?` · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}`:''} · os dados ficam neste celular</p>`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ls.set(K,b.dataset.m);abrir(b.dataset.m)});
   const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;const dx=document.getElementById('dados');if(dx)dx.onclick=dadosEnvio;
-  const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'')}
+  const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'');
+  const fa=document.getElementById('filaAlerta');if(fa)filaAlerta().then(t=>{if(t){fa.textContent=t;fa.hidden=false}}).catch(()=>{})}
 
  const ult=ls.get(K);
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */

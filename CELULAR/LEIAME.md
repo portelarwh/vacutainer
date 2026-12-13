@@ -26,7 +26,7 @@ Para gerar a cópia avulsa sem cadastro e sem credencial, execute `npm run celul
 
 - Sem apertar nada: a Manutenção gera em segundo plano o PDF de cada atendimento **completo** (sem faltas) e de cada **rotina do dia pronta** (fechada ou de dia passado; `2026-12-11_ROTINA.pdf`, também no botão **PDF** da tela da rotina) dos últimos 7 dias, e a Operação o de cada turno **fechado**. O envio requer configuração privada. Vai para `Técnicos/<nome>` ou `Operação/<nome>` com o nome padrão (`2026-12-11_TULLIP-A_OS-123.pdf`, `2026-12-11_TURNO-T1.pdf`).
 - Roda 6 s depois de abrir o módulo e 8 s depois de cada gravação, até 3 por rodada, sem aviso na tela. Uma vez por conteúdo (hash em `mm.pdfauto` / `mt.pdfauto`); se mudar, gera de novo com o mesmo nome e o receptor substitui o arquivo.
-- Só dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado. Sem sinal ou receptor antigo, o PDF fica na fila do aparelho (lotes de até 25, sem descarte automático por idade ou contagem). Teste: `bk-pdf-auto`.
+- Só dentro do Linha, com o backup ligado e "Salvar na pasta do Drive" marcado. Sem sinal ou receptor antigo, o PDF fica na fila do aparelho (lotes de até 25, sem descarte automático por idade ou contagem). Teste: `bk-pdf-auto`. Acima de 50 PDFs ou com PDF de mais de 30 dias, o menu e Dados e envio avisam (2.10.0).
 
 ## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
 

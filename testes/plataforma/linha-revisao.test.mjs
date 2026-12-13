@@ -63,7 +63,7 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const day={lineId:'A',date:'2026-12-12',id:1,shifts:[ps],events:[{id:'local',minutes:2,intervalId:1}]};
  const d={productionDays:[day],shifts:[{code:'T1'}],catalogs:[{code:'C',id:1}],downtimeCodes:[{code:'R',id:1,allowsManualDuration:true}],machines:[{id:1,code:'M1'},{id:2,code:'M2'}]};
  const ctx={App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
- ctx.toMin=ctx.U.toMin;
+ ctx.toMin=ctx.U.toMin;ctx.vacPessoa={achar:id=>id==='02'?{codigo:'02',nome:'Cadastrado'}:null};
  const imp=rodar(trecho(prod,'function impactSnap(code)','function saveEvent(')+trecho(prod,'function importarTurno(','function setGoods(')+'const Actions={importarTurno};'+trecho(prod,'const CelImp = {','/* 3.2.40 · IMP-CEL')+'};CelImp',ctx);
  const pacote={a:'meu-turno',id:'X',d:day.date,t:'T1',c:'C',opId:'02',op:'Homônimo',s:[['06:00','07:00',12]],st:3,n:'original'};
  const evento=(min,maq='M1')=>['06:00',min,'R','R',maq];
@@ -74,14 +74,33 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  aplicar([],{s:[['06:00','07:00',null]],st:null,n:'ajuste'});
  assert.equal(day.events.filter(e=>!e.deleted).length,1);assert.equal(ps.intervals[0].good,null);assert.equal(ps.scrap,null);assert.match(ps.note,/ajuste/);
  assert.match(imp.aplicar({...pacote,p:[],s:[['07:00','08:00',8]]}).erros.join(),/Grade/);
+ // máquina fora do cadastro: bloqueia até escolher na prévia; "Gravar sem máquina" grava sem equipamento e guarda o nome na observação
+ const P2={...pacote,opId:'99',s:[['06:00','07:00',null]],st:null,p:[['06:00',5,'R','R','M9','Máquina nova']]};
+ assert.match(imp.aplicar(P2).erros.join(),/não está no cadastro/);
+ assert.ok(imp.plano(P2).av.some(a=>/M[áa]quina nova|ID 99/.test(a)));
+ imp.escolhas.X={0:'__sem'};
+ assert.equal(imp.aplicar(P2).erros.length,0);
+ const ev=day.events.find(e=>!e.deleted&&e.turnoCel==='X');
+ assert.equal(ev.equipmentId,null);assert.match(ev.note,/Máquina nova/);
+ imp.escolhas.X={0:2};
+ assert.equal(imp.aplicar(P2).erros.length,0);
+ assert.equal(day.events.find(e=>!e.deleted&&e.turnoCel==='X').equipmentId,2);
+ // ID do operador fora do cadastro não é gravado
+ assert.equal(ps.responsibleId,null);
 });
 
 test('Caixa preserva a revisão nova e QR não confirma uma edição posterior',()=>{
  const localStorage=memoria();
  const caixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage});
  const item={a:'meu-turno',id:1,editadoEm:'2026-12-12',n:'novo'};
- caixa.receber(item);assert.throws(()=>caixa.receber({...item,editadoEm:'2026-12-11',n:'antigo'}),/anterior|antiga/);
- assert.equal(caixa.lista()[0].p.n,'novo');
+ caixa.receber(item);
+ // versão antiga é pulada e vira aviso; o resto do pacote entra
+ const r=caixa.receber({a:'linha-plataforma',mt:[{...item,editadoEm:'2026-12-11',n:'antigo'},{a:'meu-turno',id:2,editadoEm:'2026-12-11',n:'outro'}],mm:[]});
+ assert.equal(r.conflitos,1);assert.equal(r.novos,1);
+ assert.equal(caixa.lista().find(i=>i.k==='meu-turno:1').p.n,'novo');
+ assert.ok(caixa.lista().some(i=>i.k==='meu-turno:2'));
+ const av=caixa.avisos();assert.equal(av.length,1);assert.equal(av[0].tipo,'conflito');
+ assert.equal(caixa.receber({...item,editadoEm:'2026-12-11',n:'antigo'}).conflitos,0,'o mesmo conflito não duplica o aviso');
  const marcar=rodar(trecho(linha,'function envMarcar(','function enviado(')+'envMarcar',{localStorage});
  localStorage.setItem('mm.atend','[{"id":1,"acao":"nova"}]');
  assert.throws(()=>marcar({mm:[{id:1,acao:'velha'}]}),/alterados/);
@@ -185,4 +204,11 @@ test('Falha parcial no QR indica o grupo já gravado e deixa o restante pendente
  assert.throws(()=>marcar({mt,mm}),/mm.atend.*mt.turnos/);
  assert.ok(JSON.parse(localStorage.getItem('mt.turnos'))[0].enviadoEm);
  assert.equal(JSON.parse(localStorage.getItem('mm.atend'))[0].enviado,undefined);
+});
+
+test('Fila de PDFs não descarta e avisa acima de 50 itens ou 30 dias',async()=>{
+ const alerta=L=>rodar(trecho(linha,'const FILA_ALERTA_N','async function verFila(')+'filaAlerta',{filaTodos:async()=>L,Date})();
+ assert.equal(await alerta(Array.from({length:50},()=>({em:Date.now()}))),'');
+ assert.match(await alerta(Array.from({length:51},()=>({em:Date.now()}))),/51 PDF/);
+ assert.match(await alerta([{em:Date.now()-31*864e5}]),/1 há mais de 30 dias/);
 });

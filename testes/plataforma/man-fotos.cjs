@@ -251,11 +251,11 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
 
     // ---------- T6 · "Enviar o PDF também?" na tela de envio ----------
     const t6 = await novoCel({ jspdf: true }), m6 = t6.p;
-    await m6.evaluate(async () => { const a = AT[0]; a.eq = 'EQ02'; a.mf = 'MF01'; a.tec = 'Carlos'; a.acao = 'Troca do selo'; await anexarFotos(a, [await __mk(1600, 1000, '#a33')]); salvar(); navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type }; }; location.hash = '#env/' + a.id; });
+    await m6.evaluate(async () => { const a = AT[0]; a.eq = 'EQ02'; a.mf = 'MF01'; a.tec = 'Carlos'; a.tipo = 'corretiva'; a.cond = 'linha'; a.fim = a.ini; a.acao = 'Troca do selo'; await anexarFotos(a, [await __mk(1600, 1000, '#a33')]); salvar(); navigator.canShare = () => true; navigator.share = async d => { window.__sh = { n: d.files[0].name, t: d.files[0].type }; }; location.hash = '#env/' + a.id; });
     await m6.waitForSelector('#qr svg'); await m6.waitForSelector('#pdfEnv');
     await m6.click('#pdfEnv'); await m6.waitForFunction(() => window.__sh); assert.equal(await m6.evaluate(() => window.__sh.t), 'application/pdf'); assert.match(await m6.evaluate(() => window.__sh.n), /^\d{4}-\d{2}-\d{2}_.+_CHAMADO-[A-Z0-9]{6}\.pdf$/);
     await m6.click('#ok'); await m6.waitForFunction(() => AT[0].enviado === true); ok('tela de envio: "Enviar o PDF também?" compartilha o mesmo PDF; Marcar como enviado continua igual');
-    await m6.evaluate(() => { const b = novo(); AT.push(b); salvar(); location.hash = '#env/' + b.id; }); await m6.waitForSelector('#qr svg');
+    await m6.evaluate(() => { /* 2.10.0: só a ficha completa abre o QR; esta não tem texto nem foto */ const b = Object.assign(novo(), { eq: 'EQ02', mf: 'MF01', tec: 'Carlos', tipo: 'corretiva', cond: 'linha', sit: 'pendente', motivoPend: 'peca' }); AT.push(b); salvar(); location.hash = '#env/' + b.id; }); await m6.waitForSelector('#qr svg');
     assert.equal(await m6.locator('#pdfEnv').count(), 0, 'atendimento vazio não oferece o PDF'); ok('atendimento sem texto e sem foto não oferece o PDF');
     await t6.ctx.close();
 

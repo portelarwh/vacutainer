@@ -52,7 +52,8 @@ const ok = m => console.log('ok ' + m);
     assert.equal(dl.suggestedFilename(), '2026-12-11_ROTINA.pdf'); ok('Rotina: botão PDF na tela baixa o arquivo com o mesmo nome padrão');
     await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo');
     // P3: uma vez por conteúdo
-    const n1 = pdfs().length; await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await L.waitForTimeout(9000);
+    /* o botão PDF da rotina também manda ao Drive (o receptor substitui); espera a fila esvaziar antes de contar */
+    await L.waitForTimeout(9000); const n1 = pdfs().length; await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await L.waitForTimeout(9000);
     assert.equal(pdfs().length, n1, 'reabrir não reenvia o que não mudou');
     await L.evaluate(() => { const A = JSON.parse(localStorage.getItem('mm.atend')); A.find(a => a.id === 'a-ok').acao = 'troca do rolamento e limpeza'; localStorage.setItem('mm.atend', JSON.stringify(A)); });
     await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo'); await ate(() => pdfs().length === n1 + 1, 'mudou: gera de novo');
