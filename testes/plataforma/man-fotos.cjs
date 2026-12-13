@@ -219,6 +219,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await new Promise(r => s2.listen(0, '127.0.0.1', r));
       const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', acceptDownloads: true, serviceWorkers: 'block' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); }); await ctx.addInitScript(MK);
+      await ctx.addInitScript(() => { try { if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', '{"url":"","token":"","ap":""}'); } catch (e) {} }); /* backup do Drive vem ligado de fábrica; aqui só o PDF local é testado (sem isso o envio da fila podia sair antes de fechar o contexto) */
       if (!comCadastro) await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'M1', n: 'Máquina 1' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });   // a página publicada não traz cadastro: ele chega por QR ou arquivo
       const pg = await ctx.newPage(); pg.on('pageerror', e => erros.push(nome + ': ' + e.message)); pg.on('dialog', d => d.accept());
       await pg.goto('http://127.0.0.1:' + s2.address().port + '/'); await pg.click('[data-m="man"]'); await pg.locator('#novo').waitFor(); await pg.click('#novo'); await pg.waitForSelector('#eq');
