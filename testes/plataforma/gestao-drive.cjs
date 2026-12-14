@@ -14,7 +14,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(LINHA); });
   // receptor v3 em memória: pastas '' (raiz) e 'Gestao'
   const drive = { '': new Map(), Gestao: new Map() }, pedidos = [];
-  let fora = false, t = Date.parse('2026-12-14T10:00:00Z');
+  let fora = false, falhaIdx = false, t = Date.parse('2026-12-14T10:00:00Z');
   const por = (sub, nome, conteudo) => { const p = drive[sub || ''] || (drive[sub] = new Map()); p.set(nome, { c: conteudo, em: new Date(t += 60000).toISOString() }); };
   const rx = o => {
     const grava = o.token === GRAVA, le = grava || o.token === LE, sub = o.sub || '';
@@ -25,6 +25,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
       const x = p.get(o.nome); return x ? { ok: true, v: 3, nome: o.nome, conteudo: x.c } : { ok: false, erro: 'ausente' };
     }
     if (!grava) return { ok: false, erro: 'token' };
+    if (falhaIdx && o.nome === 'indice.json') { falhaIdx = false; return { ok: false, erro: 'cota' }; }
     por(sub, o.nome, o.conteudo); return { ok: true, v: 3, nome: o.nome };
   };
   let browser;
@@ -86,12 +87,31 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     const r6 = await cli.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r6.novos, 3);
     console.log('ok 3 dias parados sobem de uma vez e o cliente baixa só esses 3');
 
+    // 4b. o técnico corrige a data do atendimento a2 (13 → 14): sai do dia 13 e entra no 14, sem cópia
+    por('', 'backup-linha-L1-tec1-2026-12-18.json', JSON.stringify(backup('tec1', '2026-12-18T18:00:00Z', [], [atend('a2', '2026-12-14', '2026-12-18T09:00:00Z', 'concluida')], [])));
+    const r5b = await adm.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r5b.ok, true, JSON.stringify(r5b));
+    const mm = d => JSON.parse(drive.Gestao.get(d + '.json').c).equipe.mm.map(a => a.id);
+    assert.deepEqual(mm('2026-12-13'), [], 'a2 saiu do dia antigo'); assert.deepEqual(mm('2026-12-14'), ['a2'], 'a2 entrou no dia novo');
+    por('', 'backup-linha-L1-tec1-2026-12-18b.json', JSON.stringify(backup('tec1', '2026-12-18T19:00:00Z', [], [atend('b0', '2026-12-16', '2026-12-18T10:00:00Z', 'concluida')], [])));
+    await adm.evaluate(() => VAC_GESTAO.atualizar());
+    assert.deepEqual(mm('2026-12-15'), [], 'dia que ficou vazio é republicado vazio'); assert.deepEqual(mm('2026-12-16'), ['b0', 'b1']);
+    console.log('ok atendimento com data corrigida muda de dia, sem cópia no dia antigo');
+
+    // 4c. falha ao gravar o índice: na próxima rodada o índice é regravado, mesmo sem dado novo
+    por('', 'backup-linha-L1-tec1-2026-12-19.json', JSON.stringify(backup('tec1', '2026-12-19T18:00:00Z', [], [atend('c1', '2026-12-19', '2026-12-19T09:00:00Z', 'concluida')], [])));
+    falhaIdx = true; const r5c = await adm.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r5c.ok, false, 'falha do índice aparece');
+    assert.ok(!JSON.parse(drive.Gestao.get('indice.json').c).dias.some(d => d.dia === '2026-12-19'));
+    const r5d = await adm.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r5d.ok, true, JSON.stringify(r5d));
+    assert.ok(JSON.parse(drive.Gestao.get('indice.json').c).dias.some(d => d.dia === '2026-12-19'), 'índice regravado na rodada seguinte');
+    const r5e = await cli.evaluate(() => VAC_GESTAO.atualizar()); assert.ok(r5e.novos >= 3, JSON.stringify(r5e));
+    console.log('ok índice que falhou é regravado na rodada seguinte e o cliente recebe os dias');
+
     // 5. receptor fora do ar ou token recusado: aviso, e os dias guardados continuam
     fora = true; const r7 = await cli.evaluate(async () => ({ r: await VAC_GESTAO.atualizar(), n: (await VAC_GESTAO.dias()).length }));
-    assert.equal(r7.r.ok, false); assert.match(r7.r.erro, /sem conexão/); assert.equal(r7.n, 6); fora = false;
+    assert.equal(r7.r.ok, false); assert.match(r7.r.erro, /sem conexão/); assert.equal(r7.n, 7); fora = false;
     await cli.evaluate(() => localStorage.setItem('linha.gestao.cfg', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', leitura: 'errado' })));
     const r8 = await cli.evaluate(async () => ({ r: await VAC_GESTAO.atualizar(), n: (await VAC_GESTAO.dias()).length }));
-    assert.equal(r8.r.ok, false); assert.match(r8.r.erro, /token/); assert.equal(r8.n, 6);
+    assert.equal(r8.r.ok, false); assert.match(r8.r.erro, /token/); assert.equal(r8.n, 7);
     console.log('ok sem conexão ou token recusado: aviso e nenhum dia apagado');
 
     // 7. celular só com backup (operador/técnico) que nunca abriu a Gestão: nenhuma leitura automática do Drive

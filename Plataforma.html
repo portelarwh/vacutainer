@@ -58977,24 +58977,31 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(j&amp;&amp;j.ok===true)return j;if(j&amp;&amp;j.erro==='ausente')return null;
    throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
   diaDe(x){return String(x.a==='manutencao'?x.ini||'':x.d||'').slice(0,10)},
-  async agregar(){const b=bkCfg(),L=await this.post({acao:'listar'},b.token),lidos=lerLS('linha.gestao.lidos',null)||{},novos={};let n=0;
+  /* registro = módulo + ID: vale a cópia mais nova (editadoEm) entre todos os backups e todos os dias guardados; se a data mudou, sai do dia antigo */
+  async agregar(){const b=bkCfg(),L=await this.post({acao:'listar'},b.token),lidos=lerLS('linha.gestao.lidos',null)||{},win=new Map();let n=0;
    for(const f of(L&amp;&amp;L.arquivos||[]).filter(f=>/^backup-linha-.*\.json$/.test(f.nome)&amp;&amp;f.em!==lidos[f.nome]).sort((x,y)=>String(x.em).localeCompare(String(y.em)))){
     const x=await this.post({acao:'ler',nome:f.nome},b.token);let P=null;try{P=x&amp;&amp;JSON.parse(x.conteudo)}catch(e){}
     if(P&amp;&amp;P.a==='linha-plataforma')for(const k of['mt','mm','rt'])for(const it of Array.isArray(P[k])?P[k]:[]){const d=it&amp;&amp;it.id&amp;&amp;this.diaDe(it);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
-     const em=String(it.editadoEm||P.geradoEm||''),D=novos[d]||(novos[d]={mt:new Map(),mm:new Map(),rt:new Map()}),ant=D[k].get(it.id);if(!ant||em>=ant._em)D[k].set(it.id,{...it,_em:em,_ap:(P.backup||{}).aparelho||''})}
+     const em=String(it.editadoEm||P.geradoEm||''),ch=k+'|'+it.id,ant=win.get(ch);if(!ant||em>=ant.x._em)win.set(ch,{k,d,x:{...it,_em:em,_ap:(P.backup||{}).aparelho||''}})}
     lidos[f.nome]=f.em;n++}
-   const guard=new Map((await GES.dias()).map(d=>[d.dia,d]));
-   for(const[d,D]of Object.entries(novos)){const eq=(guard.get(d)||GES.vazio(d)).equipe||{mt:[],mm:[],rt:[]},out={};
-    for(const k of['mt','mm','rt']){const m=new Map((eq[k]||[]).map(x=>[x.id,x]));for(const[id,x]of D[k]){const a=m.get(id);if(!a||String(x._em)>=String(a._em||''))m.set(id,x)}out[k]=[...m.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id)))}
-    await GES.gravar({dia:d,equipe:out,equipeEm:new Date().toISOString()})}
+   if(win.size){const guard=new Map((await GES.dias()).map(d=>[d.dia,d])),eqs=new Map(),tocados=new Set();
+    const eq=d=>{if(!eqs.has(d)){const e=(guard.get(d)||GES.vazio(d)).equipe||{};eqs.set(d,{mt:[...(e.mt||[])],mm:[...(e.mm||[])],rt:[...(e.rt||[])]})}return eqs.get(d)};
+    for(const{k,d,x}of win.values()){const ach=[...new Set([...guard.keys(),...eqs.keys()])].map(dd=>[dd,eq(dd)[k].findIndex(y=>y.id===x.id)]).filter(([,i])=>i>=0);
+     if(ach.some(([dd,i])=>String(eq(dd)[k][i]._em||'')>String(x._em)))continue;
+     for(const[dd,i]of ach)if(dd!==d){eq(dd)[k].splice(i,1);tocados.add(dd)}
+     const E=eq(d),i=E[k].findIndex(y=>y.id===x.id);if(i>=0)E[k][i]=x;else E[k].push(x);tocados.add(d)}
+    for(const d of tocados){const E=eqs.get(d);for(const k of['mt','mm','rt'])E[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));await GES.gravar({dia:d,equipe:E,equipeEm:new Date().toISOString()})}}
    try{localStorage.setItem('linha.gestao.lidos',JSON.stringify(lidos))}catch(e){}return n},
   hash(d){return bkHash(JSON.stringify([d.plataforma,d.estado,d.equipe]))},
-  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>d.plataforma||d.estado||(d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));let n=0;
+  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
+   /* índice pendente: marcado antes do 1º dia gravado e só limpo quando o índice grava; falhou, a próxima rodada regrava o índice */
+   const pend=ls.get('linha.gestao.idxPend')==='1';
    for(const d of L){const h=this.hash(d);if(pub[d.dia]&amp;&amp;pub[d.dia].h===h)continue;
+    if(!n)ls.set('linha.gestao.idxPend','1');
     await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...d}),tipo:'application/json',sub:'Gestao'},b.token);
     pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
-   if(n){const ind={a:'linha-gestao-indice',v:1,geradoEm:new Date().toISOString(),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
-    await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token)}
+   if(n||pend){const ind={a:'linha-gestao-indice',v:1,geradoEm:new Date().toISOString(),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+    await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','')}
    return n},
   async baixar(){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
    if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice da Gestão inválido');
