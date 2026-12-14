@@ -58802,6 +58802,31 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   addEventListener('appinstalled',()=>{ls.set('linha.instalado','1');PWA.ev=null;PWA.fechar()})}
  /* 0.2 · APP-CEL fase 3: receber o cadastro da plataforma (Administração › Apps de celular › Enviar cadastro ao celular). Mesmo formato
     do envio do celular para a plataforma: partes "MT1:id:k/n:" com 'Z' (deflate-raw em base64) ou 'J' (JSON em base64). */
+ /* 2.15.0 · Gestão (14/12/2026): base do aparelho com os dias da fábrica (IndexedDB linha-gestao, 90 dias). Cada parte do dia
+    (plataforma + estado, que vêm da plataforma; equipe, que vem dos backups do Drive) só é trocada por uma versão mais nova. */
+ const GES={MAX:90,DB:null,
+  db(){return this.DB||(this.DB=new Promise((ok,no)=>{if(!window.indexedDB)return no(new Error('sem IndexedDB'));const q=indexedDB.open('linha-gestao',1);
+   q.onupgradeneeded=()=>q.result.createObjectStore('dias',{keyPath:'dia'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}))},
+  async op(modo,fn){const db=await this.db();return new Promise((ok,no)=>{const t=db.transaction('dias',modo),st=t.objectStore('dias');let r;try{r=fn(st)}catch(e){return no(e)}
+   t.oncomplete=()=>ok(r&amp;&amp;'result' in r?r.result:r);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error('gravação interrompida'))})},
+  vazio(d){return{dia:d,plataforma:null,plataformaEm:'',estado:null,estadoEm:'',equipe:{mt:[],mm:[],rt:[]},equipeEm:'',geradoEm:''}},
+  async dias(){const L=await this.op('readonly',st=>st.getAll());return(L||[]).sort((a,b)=>b.dia.localeCompare(a.dia))},
+  /* junta as partes que forem mais novas; devolve true se algo mudou */
+  async gravar(n){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(n&amp;&amp;n.dia||'')))throw Error('Dia inválido.');let mudou=false;
+   await this.op('readwrite',st=>{const q=st.get(n.dia);q.onsuccess=()=>{const a=q.result||this.vazio(n.dia);
+    for(const k of['plataforma','estado','equipe']){const em=n[k+'Em'];if(em===undefined||!(k in n))continue;if(!(Date.parse(em)>(Date.parse(a[k+'Em'])||0)))continue;a[k]=n[k];a[k+'Em']=em;mudou=true}
+    if(mudou){a.geradoEm=[a.plataformaEm,a.estadoEm,a.equipeEm].filter(Boolean).sort().pop()||'';st.put(a)}}});
+   if(mudou)await this.podar();return mudou},
+  async podar(){const L=await this.dias();if(L.length>this.MAX)await this.op('readwrite',st=>{for(const d of L.slice(this.MAX))st.delete(d.dia)})},
+  marcar(origem){try{localStorage.setItem('linha.gestao.at',JSON.stringify({em:new Date().toISOString(),origem}))}catch(e){}},
+  async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote da gestão inválido: sem dias ou sem data.');let n=0;
+   for(const d of o.dias){const{dia,...pl}=d;if(await this.gravar({dia,plataforma:pl,plataformaEm:o.geradoEm,...(dia===o.ate?{estado:o.estado||null,estadoEm:o.geradoEm}:{})}))n++}
+   if(!n)throw Error('Este pacote da gestão é anterior ao que já está no aparelho. Nada foi trocado.');
+   this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Gestão: '+n+(n===1?' dia recebido':' dias recebidos')]}
+ };
+ window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
+  atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
+  linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:async()=>({ok:false,novos:0,erro:'Drive não configurado'})};
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
@@ -58816,6 +58841,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   async pacote(e){let t='';for(let k=1;k<=e.n;k++)t+=e.p[k];return this.decodificar(t)},
   /* grava a configuração de cada módulo onde o próprio módulo lê (mt.cfg, mm.cfg); o módulo usa a mais nova (rev) */
   aplicar(o){if(o&amp;&amp;o.a==='linha-dados')return TX.mesclar(o);
+   if(o&amp;&amp;o.a==='linha-gestao')return GES.receber(o);
    /* 0.15 · MAN-FOTOS-B: lista das OS abertas que Equipamentos manda; a Manutenção lê dela o aviso "Já existe OS aberta" e o vínculo por osId */
    if(o&amp;&amp;(o.a==='linha-os'||o.a==='linha-dia')){
     if(o.a==='linha-os')if(!Array.isArray(o.os))throw new Error('Lista de OS inválida: não veio a lista de OS.');
@@ -58824,7 +58850,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     if(o.a==='linha-dia'&amp;&amp;(!o.dia||atual?.dia>o.dia))throw Error('Dia ausente ou anterior ao que já está no aparelho.');
    }
    if(o&amp;&amp;o.a==='linha-os'){localStorage.setItem('linha.os',JSON.stringify(o));return['OS abertas ('+o.os.length+')']}if(o&amp;&amp;o.a==='linha-dia'){localStorage.setItem('linha.dia',JSON.stringify(o));return['Dia '+br(o.dia)]}
-   if(!o||o.a!=='linha-cadastro'||!(o.op||o.man))throw new Error('Este QR ou arquivo não é o cadastro nem o dia da linha, nem a lista de OS, nem dados de um colega.');
+   if(!o||o.a!=='linha-cadastro'||!(o.op||o.man))throw new Error('Este QR ou arquivo não é o cadastro nem o dia da linha, nem a gestão, nem a lista de OS, nem dados de um colega.');
    /* 0.5 · A19 (auditoria 28/11/2026): cadastro mais antigo que o deste celular não substitui o mais novo (nem os metadados dele) */
    const ant=metaAtual(),nr=x=>x!=null&amp;&amp;x!==''&amp;&amp;isFinite(x)?+x:null,m=o.meta||{};
    if((nr(m.cadRev)!=null&amp;&amp;nr(ant.cadRev)!=null&amp;&amp;nr(m.cadRev)<nr(ant.cadRev))||(nr(m.cadRev)==null&amp;&amp;m.geradoEm&amp;&amp;ant.geradoEm&amp;&amp;String(m.geradoEm)<String(ant.geradoEm)))
@@ -58834,8 +58860,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  };
  window.VAC_LINHA_QR=QR;
  function feito(ok,meta){const el=document.getElementById('vl');
-  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||'');
-  el.innerHTML=(osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
+  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Gestão: /.test(ok[0]||'');
+  el.innerHTML=(ges?`<header><h1>Gestão recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra a Gestão para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
    :`<header><h1>Cadastro atualizado</h1><p class="sub">${esc(ok.join(' e '))} · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}</p></header>
    <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.${esc(ok.drive?' '+ok.drive:meta.bk?' Este cadastro antigo não configura o Drive. Use o QR privado.':'')}</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
