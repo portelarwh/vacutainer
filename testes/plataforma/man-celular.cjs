@@ -1,7 +1,7 @@
 // Plataforma 1.8.50 · MAN-01 (pedido do responsável, 22/11/2026): app "Manutenção" (corretiva) gerado pela Administração e o atendimento
 // de volta como OS em Equipamentos › Ordens de serviço, por QR (webcam) ou arquivo. Demonstração: dados fictícios. O que este teste prova:
-//  1. o modelo do app na plataforma (bloco celular/manutencao) é o próprio CELULAR/manutencao.html;
-//  2. Administração › Apps de celular gera o Manutencao.html com equipamentos, modos de falha e pessoas (só ID, nome e turno);
+//  1. o modelo do app vem do bloco celular/manutencao do Plataforma.html;
+//  2. Administração › Apps de celular gera o Linha.html; a Manutenção dentro dele leva equipamentos, modos de falha e pessoas (só ID, nome e turno);
 //  3. no celular (Pixel 7): técnico da lista, equipamento, modo de falha (ou "outro"), parou a linha, início/fim, sintoma, causa, ação,
 //     peças e situação; "Enviar para a plataforma" desenha o QR;
 //  4. Equipamentos lê o QR (leitor comum vacQR), cria a OS corretiva concluída com o técnico (ID), detalhe e apontamento; importar de
@@ -9,8 +9,6 @@
 //  5. nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
-assert.equal(require('../../scripts/html.cjs').load().text('celular/manutencao'), fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'), 'utf8'), 'bloco celular/manutencao igual a CELULAR/manutencao.html (use: node scripts/bloco.mjs celular/manutencao CELULAR/manutencao.html)');
-console.log('ok modelo do app na plataforma = CELULAR/manutencao.html');
 (async () => {
   let app = '';
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Manutencao') ? app : html); });
@@ -26,11 +24,11 @@ console.log('ok modelo do app na plataforma = CELULAR/manutencao.html');
     const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await (await page.locator(`iframe[title="Módulo ${nome}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
 
     let f = await frame('#/portal', 'Administração');
-    await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#mmGerar');
-    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#mmGerar')]);
-    app = fs.readFileSync(await dl.path(), 'utf8'); const cfg = JSON.parse(app.match(/const CFG_EMB=\/\*CFG\*\/([\s\S]*?)\/\*CFG\*\//)[1]);
-    assert.equal(dl.suggestedFilename(), 'Manutencao.html'); assert.ok(cfg.maqs.length >= 5 && cfg.pessoas.length >= 1 && cfg.pessoas.every(p => p.id && p.n && !p.email), 'cadastro embutido');
-    console.log(`ok Administração gera Manutencao.html: ${cfg.maqs.length} equipamentos, ${cfg.modos.length} modos de falha, ${cfg.pessoas.length} pessoas · cadastro rev ${cfg.fonte.cadRev}`);
+    await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#linhaGerar');
+    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]);
+    app = require('./linha-modulo.cjs')(fs.readFileSync(await dl.path(), 'utf8'), 'man'); const cfg = JSON.parse(app.match(/const CFG_EMB=\/\*CFG\*\/([\s\S]*?)\/\*CFG\*\//)[1]);
+    assert.equal(dl.suggestedFilename(), 'Linha.html'); assert.ok(cfg.maqs.length >= 5 && cfg.pessoas.length >= 1 && cfg.pessoas.every(p => p.id && p.n && !p.email), 'cadastro embutido');
+    console.log(`ok Administração gera Linha.html com a Manutenção: ${cfg.maqs.length} equipamentos, ${cfg.modos.length} modos de falha, ${cfg.pessoas.length} pessoas · cadastro rev ${cfg.fonte.cadRev}`);
 
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });

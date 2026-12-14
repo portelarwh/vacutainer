@@ -8,7 +8,7 @@
 //  R6. backup (avulso): leva rotina fechada de hoje e a aberta de ontem; a aberta de hoje fica de fora e conta como item aberto;
 //  R7. WhatsApp: texto com total, tipos e linhas; sem erro de JavaScript e sem pedido externo.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }, { c: 'EQ2', n: 'Encaixadora' }], modos: [{ c: 'M1', n: 'Desgaste' }], pessoas: [], rev: 3 };
 const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt: '', parou: false, ini: '2026-12-08T06:10', fim: '2026-12-08T06:50', sint: 'Falha', causa: 'x', acao: 'y', pecas: '', sit: 'concluida', obs: '', fotos: [], osId: '', tipo: 'corretiva', cond: 'linha', criadoEm: '2026-12-08T09:10:00Z', enviado: false, ...o });

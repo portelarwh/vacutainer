@@ -5,7 +5,7 @@
 //  D4. Histórico › Resumo: atendimentos, horas e pendentes do período; yamazumi por dia;
 //  D5. Histórico › Calendário: filtro por tipo deixa em cinza o dia trabalhado sem aquele tipo; tocar no dia mostra o que foi feito e o total.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }, { c: 'EQ2', n: 'Encaixadora' }], modos: [{ c: 'M1', n: 'Desgaste' }], pessoas: [], rev: 3 };
 const at = (id, d, i, f, tipo, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt: '', parou: false, ini: d + 'T' + i, fim: f ? d + 'T' + f : '', sint: 'x', causa: 'x', acao: 'y', pecas: '', sit: 'concluida', obs: '', fotos: [], osId: '', tipo, cond: 'linha', criadoEm: d + 'T09:00:00Z', enviado: false, ...o });

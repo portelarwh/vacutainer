@@ -7,7 +7,7 @@
 //  N6. Administração › Importações 07: o ADM valida (escolhe o equipamento; o nome do técnico vira "Outros nomes" pela fila do cadastro) e só então Equipamentos cria a OS;
 //  N5. atendimento com equipamento cadastrado continua igual (sem `eqNovo`); nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 const ok = m => console.log('ok ' + m);
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }], modos: [{ c: 'M1', n: 'Desgaste' }], pessoas: [] };

@@ -9,7 +9,6 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
   const avulso = path.join(dir,'Linha.html');
   execFileSync(process.execPath,[path.resolve(__dirname,'../../scripts/celular-site.mjs'),'--arquivo',avulso],{stdio:'pipe'});
-  assert.ok(fs.readFileSync(avulso).equals(fs.readFileSync(path.resolve(__dirname,'../../CELULAR/gerado/Linha.html'))),'Linha avulso atualizado');
   const idx = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   for (const f of ['manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png', 'versao.json', '.nojekyll']) assert.ok(fs.existsSync(path.join(dir, f)), f + ' na página');
   for (const w of ['Tullip', 'Kallfass', 'Cap Placer', 'Evacuator', 'Vacutainer', '100234567']) assert.ok(!idx.includes(w), 'a página não leva "' + w + '"');
@@ -30,7 +29,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     assert.equal(await m.locator('link[rel="manifest"]').count(),0);
     assert.ok(await m.locator('[data-m="op"]').isDisabled() && await m.locator('[data-m="man"]').isDisabled());
     assert.equal(await m.evaluate(()=>localStorage.getItem('linha.backup')),null);
-    console.log('ok HTML avulso atualizado, sem cadastro, manifesto ou credencial do Drive');
+    console.log('ok HTML avulso sem cadastro, manifesto ou credencial do Drive');
     await m.goto(base); await m.locator('#semcad').waitFor();
     const mods = await m.evaluate(() => [VAC_MODS.op, VAC_MODS.man].map(h => /const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(h)));
     assert.deepEqual(mods, [true, true], 'os dois apps sem cadastro embutido');

@@ -8,7 +8,7 @@
 //  P6. ler o código pela câmera (leitor com BarcodeDetector simulado) e sem leitor/câmera (aviso e digitação);
 //  P7. atendimento antigo (só texto em `pecas`) abre com a peça migrada; nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
 const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }, { c: 'EQ2', n: 'Encaixadora' }], modos: [{ c: 'M1', n: 'Desgaste' }], pessoas: [] };

@@ -37,7 +37,7 @@ const ok = m => console.log('ok ' + m);
     const lista = () => cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).map(t => t.id));
     const abreHist = async () => { await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('#hde'); await cel.fill('#hde', '2026-12-01'); await cel.locator('#hde').dispatchEvent('change'); await cel.waitForSelector('[data-rel="tenv2"]'); };
     await cel.click('[data-m="op"]'); await cel.waitForSelector('#lancar');
-    assert.match(await cel.textContent('body'), /versão 2\.14\.0/); await abreHist();
+    assert.match(await cel.textContent('body'), /versão 2\.14\.1/); await abreHist();
 
     // ---------- 1) ⋮ e segurar ----------
     assert.equal(await cel.locator('[data-mais]').count(), 3, 'um ⋮ em cada turno fechado');
@@ -125,7 +125,7 @@ const ok = m => console.log('ok ' + m);
     ok('plataforma: Importações mostra "Verificar manualmente" (apagado e corrigido), não grava base, não duplica; "Já conferi" tira o aviso');
 
     // ---------- 6) iPhone, erros e internet ----------
-    const fonte = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'), 'utf8');
+    const fonte = require('../../scripts/html.cjs').current().text('celular/meu-turno');
     assert.ok(fonte.includes('@supports (-webkit-touch-callout:none){input[type=date].in'), 'ajuste da data só para iPhone');
     assert.equal(await cel.evaluate(() => 1), 1);
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');

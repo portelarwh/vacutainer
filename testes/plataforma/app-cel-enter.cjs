@@ -6,7 +6,7 @@
 //  4. Enter na última hora fecha o teclado e avisa; a parada continua no ⏱ e o botão passa a mostrar os minutos;
 //  5. nenhum número muda de regra (acumulado = Σ produzido) e não há erro de JavaScript.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno');
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(mt); });
   let browser;

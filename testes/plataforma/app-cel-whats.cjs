@@ -18,7 +18,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 60000 });
     await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#mtWa');
-    const gerar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#mtGerar')]); return fs.readFileSync(await dl.path(), 'utf8'); };
+    const gerar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]); return require('./linha-modulo.cjs')(fs.readFileSync(await dl.path(), 'utf8'), 'op'); };
     const cfgDe = h => JSON.parse(h.match(/const CFG_EMB=\/\*CFG\*\/([\s\S]*?)\/\*CFG\*\//)[1]);
 
     // 1. sem modelo: a prévia mostra a mensagem padrão e o app gerado não leva modelo

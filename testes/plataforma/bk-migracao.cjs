@@ -1,6 +1,9 @@
 // Linha 2.10.1 · Uma atualização preserva o destino do aparelho. Só cadastro recebido pode propor a troca.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const fonte=fs.readFileSync(path.resolve(__dirname,'../../CELULAR/gerado/Linha.html'),'utf8');
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
+// O Linha avulso é gerado na hora (não fica no Git).
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bk-migracao-')),avulso=path.join(tmp,'Linha.html');
+execFileSync(process.execPath,[path.resolve(__dirname,'../../scripts/celular-site.mjs'),'--arquivo',avulso],{stdio:'pipe'});
+const fonte=fs.readFileSync(avulso,'utf8');fs.rmSync(tmp,{recursive:true,force:true});
 const padrao={url:'https://script.google.com/macros/s/FICTICIO/exec',token:'ficticio'};
 const outro={url:'https://script.google.com/macros/s/OUTRO/exec',token:'outro'};
 const meta={bk:outro,geradoEm:'2027-01-01T00:00:00Z'};

@@ -19,7 +19,7 @@ const COMUM = [
 export const PROIBIDO = {
   'comum/bases': COMUM.concat([/vacMoverBases/, /vacAvisoBases/, /\.migrando/, /registro-backup\.log/, /avisoImportacao/, /bomPct/, /cg\.gTubo/]),
   'comum/interface': COMUM.concat([/acoesLegado/, /#mwTrazer/]),
-  'motor/portal': [/vacMoverBases/, /vacAvisoBases/, /\.importar\(/, /ImportarV1/, /importação v1/, /cadV1/, /admNivelTransicao/, /TrazCfg/, /cadTrazerCfg/,
+  'motor/portal': [/mtGerar/, /mmGerar/, /vacMoverBases/, /vacAvisoBases/, /\.importar\(/, /ImportarV1/, /importação v1/, /cadV1/, /admNivelTransicao/, /TrazCfg/, /cadTrazerCfg/,
     /Carga\.abrir/, /Carga\.completar/, /Criar cadastro a partir das páginas/, /GEL_PROC_DEF/, /schemaVersion\s*<\s*2/, /formato antigo/,
     /vacExportsOk\([^)]*,\s*1\s*\)/, /DEFAULT_PERFIS\.find\(x\s*=>\s*x\.codigo\s*===\s*u\.perfil\)\|\|null\}/],
   'motor/oee': [/vacMoverBases/, /vacAvisoBases/, /\.importar\(/, /db\.schemaVersion = SCHEMA_VERSION/,
@@ -34,6 +34,8 @@ export const PROIBIDO = {
   'motor/equip': [/vacMoverBases/, /vacAvisoBases/, /\.importar\(/],
   'motor/inic': [/vacMoverBases/, /vacAvisoBases/, /\.importar\(/],
   'motor/linha': [/vacMoverBases/, /vacAvisoBases/, /\.importar\(/],
+  // Linha é o único app do celular (14/12/2026): sem gerar módulo solto
+  'celular/meu-turno': [/id="capp"/, /gerarApp/],
 };
 
 const html = helpers.current();

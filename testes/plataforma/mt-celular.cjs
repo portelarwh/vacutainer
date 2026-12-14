@@ -1,6 +1,6 @@
 // Plataforma 1.8.49 · MT-01 (pedido do responsável, 22/11/2026): app "Meu Turno" gerado pela Administração com o cadastro e o turno de
 // volta na Produção por QR (webcam) ou arquivo. Demonstração: dados fictícios. O que este teste prova:
-//  1. Administração › Apps de celular gera o MeuTurno.html com turnos, catálogos (meta por hora), equipamentos, tipos de parada e
+//  1. Administração › Apps de celular gera o Linha.html; a Operação dentro dele leva turnos, catálogos (meta por hora), equipamentos, tipos de parada e
 //     pessoas (só ID, nome e turno), cada nome com o código do cadastro;
 //  2. o app gerado abre num celular (Pixel 7) já configurado: operador escolhido da lista, parada com tipo e máquina do cadastro;
 //  3. "Enviar para a plataforma" desenha o QR; a Produção lê a imagem do QR (o mesmo leitor da webcam) e junta as partes;
@@ -10,9 +10,6 @@
 //  6. nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
-// o modelo do app dentro da plataforma (bloco celular/meu-turno) é o próprio CELULAR/index.html: editar um sem o outro reprova
-assert.equal(require('../../scripts/html.cjs').load().text('celular/meu-turno'), fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'), 'utf8'), 'bloco celular/meu-turno igual a CELULAR/index.html (use: node scripts/bloco.mjs celular/meu-turno CELULAR/index.html)');
-console.log('ok modelo do app na plataforma = CELULAR/index.html');
 (async () => {
   let app = '';
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/MeuTurno') ? app : html); });
@@ -29,16 +26,16 @@ console.log('ok modelo do app na plataforma = CELULAR/index.html');
 
     // 1. Administração › Apps de celular
     let f = await frame('#/portal', 'Administração');
-    await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#mtGerar');
-    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#mtGerar')]);
-    app = fs.readFileSync(await dl.path(), 'utf8');
+    await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#linhaGerar');
+    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]);
+    app = require('./linha-modulo.cjs')(fs.readFileSync(await dl.path(), 'utf8'), 'op');
     const cfg = JSON.parse(app.match(/const CFG_EMB=\/\*CFG\*\/([\s\S]*?)\/\*CFG\*\//)[1]);
-    assert.equal(dl.suggestedFilename(), 'MeuTurno.html');
+    assert.equal(dl.suggestedFilename(), 'Linha.html');
     assert.ok(cfg.turnos.length >= 3 && cfg.cats.length >= 1 && cfg.maqs.length >= 5 && cfg.motivos.length >= 3 && cfg.pessoas.length >= 1, 'cadastro embutido');
     assert.ok(Object.values(cfg.maqsCod).every(Boolean) && Object.values(cfg.motivosCod).every(Boolean) && cfg.pessoas.every(p => p.id && p.n && !p.email), 'códigos ao lado dos nomes; pessoas só com ID, nome e turno');
     assert.ok(cfg.fonte && cfg.fonte.cadRev != null, 'revisão do cadastro no app');
     assert.ok(cfg.motivos.every(x => typeof cfg.motivosCat[x] === 'string') && new Set(Object.values(cfg.motivosCat)).size > 1, 'categoria de cada tipo de parada');
-    console.log(`ok Administração gera MeuTurno.html: ${cfg.turnos.length} turnos, ${cfg.cats.length} catálogos (meta ${cfg.cats.map(c => c.c + ' ' + c.meta).join(', ')} mil/h), ${cfg.maqs.length} equipamentos, ${cfg.motivos.length} tipos de parada, ${cfg.pessoas.length} pessoas · cadastro rev ${cfg.fonte.cadRev}`);
+    console.log(`ok Administração gera Linha.html com a Operação: ${cfg.turnos.length} turnos, ${cfg.cats.length} catálogos (meta ${cfg.cats.map(c => c.c + ' ' + c.meta).join(', ')} mil/h), ${cfg.maqs.length} equipamentos, ${cfg.motivos.length} tipos de parada, ${cfg.pessoas.length} pessoas · cadastro rev ${cfg.fonte.cadRev}`);
 
     // 2. o app no celular
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
