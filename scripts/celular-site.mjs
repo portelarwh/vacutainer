@@ -1,5 +1,5 @@
 // APP-CEL fase 4 (28/11/2026; liberado pelo responsável, a TI aceita página pública só com o código): monta a página do app da linha
-// (Linha no celular com Operação e Manutenção) para publicar no GitHub Pages. Vai SÓ o código: nenhum cadastro é embutido (CFG_EMB fica
+// (Linha no celular com Operação, Manutenção e Gestão) para publicar no GitHub Pages. Vai SÓ o código: nenhum cadastro é embutido (CFG_EMB fica
 // null) e a configuração padrão dos dois apps (CFG0, que traz nomes de máquinas e catálogos de exemplo) é trocada por uma neutra; o
 // cadastro entra no celular pelo QR ou arquivo da plataforma (Linha › Atualizar cadastro ou dia). A página é instalável (manifesto) e
 // funciona sem internet depois da primeira abertura (service worker); ao abrir com internet, busca a versão nova.
@@ -28,7 +28,7 @@ const seg = x => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '
 const op = neutro(texto('celular/meu-turno'), 'meu-turno'), man = neutro(texto('celular/manutencao'), 'manutencao');
 if (!/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(op) || !/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(man)) throw new Error('os apps devem sair sem cadastro embutido');
 let h = texto('celular/linha');
-h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true }), versao } }) + '/*MODS*/', 'linha');
+h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('celular/gestao'), meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true }), versao } }) + '/*MODS*/', 'linha');
 h = troca(h, '/*JSQR*/null/*JSQR*/', '/*JSQR*/' + seg(texto('biblioteca/jsqr')) + '/*JSQR*/', 'linha');
 h = troca(h, '/*JSPDF*/null/*JSPDF*/', '/*JSPDF*/' + seg(texto('biblioteca/jspdf')) + '/*JSPDF*/', 'linha');   // relatório em PDF da Manutenção
 if (arquivo) {

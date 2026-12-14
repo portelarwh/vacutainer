@@ -1,10 +1,36 @@
-# CELULAR · Linha no celular (Operação e Manutenção)
+# CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-13
+Estado vigente · atualizado em 2026-12-14
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 3 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação) e `celular/manutencao` (Manutenção). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+
+## Gestão (Linha 2.15.0 · plataforma 3.2.78, 14/12/2026)
+
+3º botão do Linha, **só leitura**, sempre ligado (não depende do cadastro). Resumo da fábrica por dia. Projeto: `docs/superpowers/specs/2026-12-14-linha-gestao-design.md`.
+
+**Fluxo**
+1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno) + retrato de hoje (Waste do mês, OS, ações, plano). Só números já publicados; ausência = `null`, nunca zero.
+2. Celular ADM lê o QR (Dados e envio › Atualizar cadastro ou dia). Pacote mais antigo que o do aparelho é recusado.
+3. Técnicos e operadores já mandam o backup ao Drive (automático, 6 h).
+4. Celular ADM com **Agregador da Gestão** ligado (Gestão › Drive): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
+5. Todo Linha com link + token baixa só os dias novos: ao abrir, a cada 1 h e em **Atualizar agora**. O automático só roda no ADM e em quem usa a Gestão (já abriu o módulo ou configurou o Drive dela); celular só com backup não consulta o Drive. Guarda 90 dias (IndexedDB `linha-gestao`).
+
+**Tela:** cartões OEE, Produção boa, Scrap (scrap ÷ (boa + scrap)), Paradas, Waste do mês, OS, Ações, Plano do mês (realizado de plano · ritmo). ◀ dia ▶. Toque em OEE/Produção/Scrap/Paradas: detalhe por turno ou motivo. Verde/vermelho só com meta; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
+
+**Tokens**
+- Gravação (`TOKEN`): só no celular que faz backup; vem no QR privado. Também lê.
+- Leitura (`TOKEN_LEITURA`): para quem só vê a Gestão; o receptor deixa ler só a pasta `Gestao`. Na plataforma: Configurar backup › **Token de leitura (Gestão)**; vai no QR privado. No celular: Gestão › Drive.
+- Nunca em QR comum, HTML ou JSON aberto.
+
+**Para ligar (responsável)**
+1. Apps Script: substitua o código por `receptor-drive.gs` (v3) e **atualize a implantação** existente.
+2. Propriedades do script: crie `TOKEN_LEITURA` com um valor novo.
+3. Plataforma: informe o token de leitura em Configurar backup e reenvie o QR privado.
+4. No seu celular: Gestão › Drive › marque **Agregador da Gestão**.
+
+Testes: `gestao-pacote`, `gestao-base`, `gestao-drive`, `gestao-tela`, `receptor-drive.test.mjs`.
 
 ## Layout final (Linha 2.14.0 · plataforma 3.2.76, 14/12/2026)
 
