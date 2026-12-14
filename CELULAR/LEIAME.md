@@ -4,6 +4,39 @@ Estado vigente · atualizado em 2026-12-13
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Layout final (Linha 2.14.0 · plataforma 3.2.76, 14/12/2026)
+
+Escolha do responsável na prancha de telas (13 e 14/12/2026). Layout não muda fórmula nem número; o único campo novo é `ini` na linha da Rotina (autorizado).
+
+- **Menu.** Estrutura B no visual claro A: cabeçalho azul-marinho com linha âmbar; botão de cada módulo com o próximo passo ("Turno aberto · 2 de 8 horas", "2 pendências").
+- **Operação.** Hora pintada só de verde (no plano ou acima) ou vermelho (abaixo); sem amarelo em todo o app. Abaixo da grade, Resumo do turno (paradas, scrap, gel, foto). Histórico: Meu mês (calendário verde/vermelho por dia; toque filtra o dia) → produção por dia com linha de 100% e os números do período (aderência = soma produzida ÷ soma planejada) → Minhas paradas por motivo → turnos.
+- **Manutenção · tempo do dia.** Linhas da Rotina + atendimentos do dia do mesmo técnico, contra 8h. Atendimento ligado a uma linha (atId) conta uma vez, pela linha. Cartão no Início.
+- **Rotina.** Tipos pintados; "Começou às" sugere o fim do último bloco (vazio hoje = agora menos o tempo) e grava `ini` (HH:MM) na linha; agenda em ordem com "Livre" entre blocos (toque sugere início e minutos); lista "Sem horário". O pacote para a plataforma não leva `ini`.
+- **Histórico (Manutenção).** Resumo (7 dias, 30 dias, mês: atendimentos, horas, pendentes, horas por tipo, tempo por dia, equipamentos) e Calendário (coluna empilhada por tipo; filtro deixa em cinza o dia trabalhado sem o tipo; toque no dia mostra o que foi feito e o total). Só deste celular. Teste `man-dia`.
+- **Atendimento.** Cartões de tipo e de condição sempre na cor; o marcado ganha ✓ e contorno.
+
+## Fase 2 da usabilidade (Linha 2.13.0 · plataforma 3.2.75, 14/12/2026)
+
+Pedido do responsável (13/12/2026). Os avisos só avisam: não bloqueiam, não mudam número, fórmula nem formato de dado.
+
+- **Hora fora do padrão (Operação).** Logo abaixo da hora: "Confere? 85 = 152% do plano." quando passa do limite (padrão 150% do plano da hora) e "Hora zerada sem parada." quando a hora tem 0 com plano e sem parada. Some ao corrigir ou ao lançar a parada.
+- **Scrap (Operação).** Aviso no cartão do scrap quando o scrap do turno passa do limite (padrão 2,5%).
+- **Limites.** Administração › Apps de celular › Avisos no Meu Turno (`parametros.celular.alertas = {horaPct, scrapPct}`); vazio = padrão. Vão embutidos no MeuTurno.html gerado (`CFG.alertas`).
+- **Pendências ao fechar.** Turno: horas sem produção, horas zeradas sem parada, horas acima do limite, scrap e gel. Rotina: atendimentos do dia fora da rotina, linhas sem tempo e total diferente de 8h. Fecha do mesmo jeito; operador e lote continuam obrigatórios, como antes.
+- **PDF do resumo da Manutenção com nome curto:** `2026-12-08_MANUT. VACT_5 ATEND.pdf` ("Linha" sai; Vacutainer vira VACT; número da linha vira L3).
+- Testes `mt-avisos` e `man-rotina`.
+
+## Fase 1 da usabilidade (Linha, Operação e Manutenção 2.12.0 · plataforma 3.2.74, 13/12/2026)
+
+Pedido do responsável (13/12/2026). Só comportamento e tamanho de toque; nenhuma fórmula, regra ou formato de dado muda.
+
+- **Hora em digitação × gravada (Operação).** A hora que está sendo digitada fica com borda tracejada, a etiqueta "editando" e o acumulado em prévia (itálico, cinza). Depois de gravada, mostra "✓ salvo" por 2 s e o acumulado volta à cor do resultado.
+- **Grava sozinho.** A hora é gravada 0,7 s depois da última tecla, sem fechar o teclado. Ao trocar de app, bloquear a tela ou fechar, o que estiver digitado (hora, scrap, gel) é gravado na hora. A barra de baixo mostra "✓ Salvo neste celular às HH:MM", "● Não salvo · digitando" ou "! Não gravou neste celular". Apagar o número continua "não informado", nunca zero.
+- **Toque de 48 px.** Botões pequenos, etiquetas, botões de opção, campo e ⏱ da hora, remover parada, links de ação, Retomar, microfone, − e + da Rotina e o botão do aviso passam a ter pelo menos 48 px. A linha da Rotina ficou em duas faixas (nome em cima, − tempo + embaixo).
+- Teste `mt-rascunho`.
+
+
+
 ## Linha 2.11.0 · Plataforma 3.2.73 · 13/12/2026
 
 Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.

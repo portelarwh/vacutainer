@@ -63,7 +63,7 @@ const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages'
     console.log('ok sem compartilhar: o PDF só é salvo (Downloads) e o app avisa');
 
     // 4) PDF do período
-    await p.evaluate(() => { navigator.canShare = d => !!(d && d.files && d.files.length); location.hash = 'historico'; }); await p.click('[data-hm="periodo"]'); await p.waitForSelector('#pPdf');
+    await p.evaluate(() => { navigator.canShare = d => !!(d && d.files && d.files.length); location.hash = 'historico'; }); await p.waitForSelector('#pPdf');
     const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#pPdf')]); const f3 = path.join(saida, 'app-cel-pdf-periodo.pdf'); await dl3.saveAs(f3);
     assert.match(dl3.suggestedFilename(), /^\d{4}-\d{2}-\d{2}_PERIODO-.*\.pdf$/); const t3 = pdftext(f3);
     for (const re of [/RELATÓRIO DO PERÍODO/, /1 turno\(s\)/, /Por turno/, /Ana Líder/, /Paradas por motivo/, /% do tempo parado/]) assert.match(t3, re, 'PDF do período: ' + re);
