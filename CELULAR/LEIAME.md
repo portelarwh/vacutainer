@@ -15,7 +15,7 @@ Estado vigente · atualizado em 2026-12-14
 2. Celular ADM lê o QR (Dados e envio › Atualizar cadastro ou dia). Pacote mais antigo que o do aparelho é recusado.
 3. Técnicos e operadores já mandam o backup ao Drive (automático, 6 h).
 4. Celular ADM com **Agregador da Gestão** ligado (Gestão › Drive): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
-5. Todo Linha com link + token baixa só os dias novos: ao abrir, a cada 1 h e em **Atualizar agora**. Guarda 90 dias (IndexedDB `linha-gestao`).
+5. Todo Linha com link + token baixa só os dias novos: ao abrir, a cada 1 h e em **Atualizar agora**. O automático só roda no ADM e em quem usa a Gestão (já abriu o módulo ou configurou o Drive dela); celular só com backup não consulta o Drive. Guarda 90 dias (IndexedDB `linha-gestao`).
 
 **Tela:** cartões OEE, Produção boa, Scrap (scrap ÷ (boa + scrap)), Paradas, Waste do mês, OS, Ações, Plano do mês (realizado de plano · ritmo). ◀ dia ▶. Toque em OEE/Produção/Scrap/Paradas: detalhe por turno ou motivo. Verde/vermelho só com meta; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
 

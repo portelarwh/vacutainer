@@ -58904,7 +58904,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
  /* abrir um módulo: substitui esta página pelo app escolhido (o mesmo HTML do app separado); só um módulo por carregamento */
- function abrir(id){const h=M[id];if(!h)return;window.VAC_LINHA={modulo:id,trocar(){ls.set(K,'');location.replace(location.pathname+location.search)}};
+ function abrir(id){const h=M[id];if(!h)return;if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,trocar(){ls.set(K,'');location.replace(location.pathname+location.search)}};
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   document.open();document.write(h);document.close();bkAutoLigar()}
  /* 0.10 · PWA: popup de instalação, só na página publicada (M.meta.site, https). O navegador do Android/Chrome avisa que dá para instalar (beforeinstallprompt) e o
@@ -58969,6 +58969,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   cfg(){const g=lerLS('linha.gestao.cfg',null)||{},b=bkLocal()||{},bu=String(b.url||'').trim(),url=String(g.url||bu||'').trim();
    const tok=String(g.leitura||'').trim()||(url===bu?String(b.token||'').trim()||String(b.leitura||'').trim():'');return{url,tok,ok:!!(url&amp;&amp;tok&amp;&amp;bkUrlOk(url))}},
   adm(){return ls.get('linha.gestao.adm')==='1'&amp;&amp;bkAtivo()},
+  /* automático só em quem usa a Gestão (abriu o módulo ou configurou o Drive dela); o celular só com backup não consulta o Drive à toa */
+  usa(){return ls.get('linha.gestao.uso')==='1'||!!lerLS('linha.gestao.cfg',null)},
   async post(o,tok,ms=30000){const c=this.cfg(),url=o.url||c.url,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);let j=null;
    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
    catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
@@ -59008,8 +59010,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     catch(e){r={...r,ok:false,erro:e.message||String(e)}}
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
    try{return await this.rodando}finally{this.rodando=null}},
-  /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 1 h com internet */
-  ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.cfg().ok||this.adm())this.atualizar()};
+  /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 1 h com internet; só no ADM ou em quem usa a Gestão */
+  ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
    setTimeout(vez,2500);setInterval(vez,3600e3);window.addEventListener('online',vez)}
  };
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),

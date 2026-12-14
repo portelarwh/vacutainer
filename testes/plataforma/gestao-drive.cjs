@@ -94,6 +94,13 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     assert.equal(r8.r.ok, false); assert.match(r8.r.erro, /token/); assert.equal(r8.n, 6);
     console.log('ok sem conexão ou token recusado: aviso e nenhum dia apagado');
 
+    // 7. celular só com backup (operador/técnico) que nunca abriu a Gestão: nenhuma leitura automática do Drive
+    pedidos.length = 0;
+    const so = await novo(() => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', token: 'grava-ficticio', auto: false, arq: true })); });
+    await so.waitForTimeout(4000);
+    assert.ok(!pedidos.some(o => o.acao === 'ler' || o.acao === 'listar'), 'quem não usa a Gestão não lê o Drive sozinho');
+    console.log('ok celular que não usa a Gestão não consulta o Drive sozinho');
+
     // 6. o token de leitura não lê a raiz (os backups)
     assert.ok(!pedidos.some(o => o.token === LE && o.acao && o.sub !== 'Gestao'), 'cliente com token de leitura só pede Gestao');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet além do receptor simulado');
