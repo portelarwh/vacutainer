@@ -71,6 +71,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       window.alert = () => {}; const x = await api.proteger({ a: 'linha-cadastro', op: {} }, MT_APP.bkMeta().bk); return api.abrir(x.pacote, x.codigo); });
     assert.deepEqual(dec, { url: 'https://script.google.com/macros/s/FICTICIO/exec', token: 'grava-ficticio', leitura: 'le-ficticio' }, 'o QR privado cifra e devolve o token de leitura');
     console.log('ok token de leitura salvo e incluído no QR privado');
+    // 5. ADM no app: o cadastro do celular leva os IDs de quem é ADMIN ativo na plataforma (só ID, sem senha)
+    const A = await f.evaluate(() => { const D = { ...Cad.D, usuarios: [{ codigo: 7001, nome: 'Adm Ativo', perfil: 'ADMIN', ativo: true }, { codigo: '7002', nome: 'Adm Inativo', perfil: 'admin', ativo: false }, { codigo: '7003', nome: 'Líder', perfil: 'LIDER', ativo: true }] };
+      return { cad: MT_APP.pacoteCad(D).meta.adms, linha: JSON.parse(MT_APP.gerarLinha(Cad.D).match(/\/\*MODS\*\/([\s\S]*?)\/\*MODS\*\//)[1]).meta.adms, D: MT_APP.admIds(D) }; });
+    assert.deepEqual(A.D, ['7001'], 'só ADMIN ativo, ID como texto'); assert.deepEqual(A.cad, ['7001']); assert.ok(Array.isArray(A.linha), 'Linha gerado também leva a lista');
+    console.log('ok cadastro do celular leva os IDs dos ADMIN ativos');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

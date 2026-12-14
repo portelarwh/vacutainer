@@ -14,7 +14,7 @@ Estado vigente · atualizado em 2026-12-14
 1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno) + retrato de hoje (Waste do mês, OS, ações, plano). Só números já publicados; ausência = `null`, nunca zero.
 2. Celular ADM lê o QR (Dados e envio › Atualizar cadastro ou dia). Pacote mais antigo que o do aparelho é recusado.
 3. Técnicos e operadores já mandam o backup ao Drive (automático, 6 h).
-4. Celular ADM com **Agregador da Gestão** ligado (Gestão › Drive): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
+4. Celular ADM (Gestão › Drive › **Entrar como ADM** com o próprio ID; só quem é ADMIN ativo na plataforma, lista `meta.adms` do cadastro, e com o token de gravação do QR privado; tirado de ADMIN, perde o ADM no próximo cadastro): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
 5. Todo Linha com link + token baixa só os dias novos: ao abrir, a cada 1 h e em **Atualizar agora**. O automático só roda no ADM e em quem usa a Gestão (já abriu o módulo ou configurou o Drive dela); celular só com backup não consulta o Drive. Guarda 90 dias (IndexedDB `linha-gestao`).
 
 **Tela:** cartões OEE, Produção boa, Scrap (scrap ÷ (boa + scrap)), Paradas, Waste do mês, OS, Ações, Plano do mês (realizado de plano · ritmo). ◀ dia ▶. Toque em OEE/Produção/Scrap/Paradas: detalhe por turno ou motivo. Verde/vermelho só com meta; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
@@ -28,9 +28,9 @@ Estado vigente · atualizado em 2026-12-14
 1. Apps Script: substitua o código por `receptor-drive.gs` (v3) e **atualize a implantação** existente.
 2. Propriedades do script: crie `TOKEN_LEITURA` com um valor novo.
 3. Plataforma: informe o token de leitura em Configurar backup e reenvie o QR privado.
-4. No seu celular: Gestão › Drive › marque **Agregador da Gestão**.
+4. No seu celular: receba o cadastro e o QR privado; depois Gestão › Drive › digite seu ID › **Entrar como ADM** (Linha 2.16.0 · plataforma 3.2.79). Sem senha fixa: a página é pública.
 
-Testes: `gestao-pacote`, `gestao-base`, `gestao-drive`, `gestao-tela`, `receptor-drive.test.mjs`.
+Testes: `gestao-pacote`, `gestao-base`, `gestao-drive`, `gestao-tela`, `gestao-adm`, `receptor-drive.test.mjs`.
 
 ## Layout final (Linha 2.14.0 · plataforma 3.2.76, 14/12/2026)
 
