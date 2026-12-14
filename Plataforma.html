@@ -58824,9 +58824,61 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(!n)throw Error('Este pacote da gestão é anterior ao que já está no aparelho. Nada foi trocado.');
    this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Gestão: '+n+(n===1?' dia recebido':' dias recebidos')]}
  };
+ /* Drive (receptor v3): o celular ADM (backup com token de gravação + "Agregador da Gestão") junta os backups de todos da raiz e publica
+    Gestao/AAAA-MM-DD.json e Gestao/indice.json; todo Linha com link e token (leitura ou gravação) baixa só os dias novos ou mudados. */
+ const GD={rodando:null,
+  cfg(){const g=lerLS('linha.gestao.cfg',null)||{},b=bkLocal()||{},bu=String(b.url||'').trim(),url=String(g.url||bu||'').trim();
+   const tok=String(g.leitura||'').trim()||(url===bu?String(b.token||'').trim()||String(b.leitura||'').trim():'');return{url,tok,ok:!!(url&amp;&amp;tok&amp;&amp;bkUrlOk(url))}},
+  adm(){return ls.get('linha.gestao.adm')==='1'&amp;&amp;bkAtivo()},
+  async post(o,tok,ms=30000){const c=this.cfg(),url=o.url||c.url,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);let j=null;
+   try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
+   catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
+   if(j&amp;&amp;j.ok===true)return j;if(j&amp;&amp;j.erro==='ausente')return null;
+   throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
+  diaDe(x){return String(x.a==='manutencao'?x.ini||'':x.d||'').slice(0,10)},
+  async agregar(){const b=bkCfg(),L=await this.post({acao:'listar'},b.token),lidos=lerLS('linha.gestao.lidos',null)||{},novos={};let n=0;
+   for(const f of(L&amp;&amp;L.arquivos||[]).filter(f=>/^backup-linha-.*\.json$/.test(f.nome)&amp;&amp;f.em!==lidos[f.nome]).sort((x,y)=>String(x.em).localeCompare(String(y.em)))){
+    const x=await this.post({acao:'ler',nome:f.nome},b.token);let P=null;try{P=x&amp;&amp;JSON.parse(x.conteudo)}catch(e){}
+    if(P&amp;&amp;P.a==='linha-plataforma')for(const k of['mt','mm','rt'])for(const it of Array.isArray(P[k])?P[k]:[]){const d=it&amp;&amp;it.id&amp;&amp;this.diaDe(it);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
+     const em=String(it.editadoEm||P.geradoEm||''),D=novos[d]||(novos[d]={mt:new Map(),mm:new Map(),rt:new Map()}),ant=D[k].get(it.id);if(!ant||em>=ant._em)D[k].set(it.id,{...it,_em:em,_ap:(P.backup||{}).aparelho||''})}
+    lidos[f.nome]=f.em;n++}
+   const guard=new Map((await GES.dias()).map(d=>[d.dia,d]));
+   for(const[d,D]of Object.entries(novos)){const eq=(guard.get(d)||GES.vazio(d)).equipe||{mt:[],mm:[],rt:[]},out={};
+    for(const k of['mt','mm','rt']){const m=new Map((eq[k]||[]).map(x=>[x.id,x]));for(const[id,x]of D[k]){const a=m.get(id);if(!a||String(x._em)>=String(a._em||''))m.set(id,x)}out[k]=[...m.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id)))}
+    await GES.gravar({dia:d,equipe:out,equipeEm:new Date().toISOString()})}
+   try{localStorage.setItem('linha.gestao.lidos',JSON.stringify(lidos))}catch(e){}return n},
+  hash(d){return bkHash(JSON.stringify([d.plataforma,d.estado,d.equipe]))},
+  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>d.plataforma||d.estado||(d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));let n=0;
+   for(const d of L){const h=this.hash(d);if(pub[d.dia]&amp;&amp;pub[d.dia].h===h)continue;
+    await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...d}),tipo:'application/json',sub:'Gestao'},b.token);
+    pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
+   if(n){const ind={a:'linha-gestao-indice',v:1,geradoEm:new Date().toISOString(),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+    await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token)}
+   return n},
+  async baixar(){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
+   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice da Gestão inválido');
+   const hs=lerLS('linha.gestao.h',null)||{};let n=0;
+   for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
+    const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
+    if(!D||D.a!=='linha-gestao-dia'||D.dia!==e.dia)continue;
+    const{a,v,...dia}=D;if(await GES.gravar(dia))n++;hs[e.dia]=e.h;try{localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(x){}}
+   if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}return n},
+  async atualizar(){if(this.rodando)return this.rodando;
+   this.rodando=(async()=>{const c=this.cfg(),adm=this.adm();if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
+    try{if(adm){r.lidos=await this.agregar();r.publicados=await this.publicar()}if(c.ok)r.novos=await this.baixar();if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
+    catch(e){r={...r,ok:false,erro:e.message||String(e)}}
+    try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
+   try{return await this.rodando}finally{this.rodando=null}},
+  /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 1 h com internet */
+  ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.cfg().ok||this.adm())this.atualizar()};
+   setTimeout(vez,2500);setInterval(vez,3600e3);window.addEventListener('online',vez)}
+ };
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
-  linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:async()=>({ok:false,novos:0,erro:'Drive não configurado'})};
+  linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
+  drive:()=>({...GD.cfg(),tok:undefined,adm:GD.adm(),estado:lerLS('linha.gestao.drive',null)}),
+  configurar(o){const g={url:String(o.url||'').trim(),leitura:String(o.leitura||'').trim()};if(g.url&amp;&amp;!bkUrlOk(g.url))throw Error('O link precisa começar com https://script.google.com/');
+   localStorage.setItem('linha.gestao.cfg',JSON.stringify(g));if('adm' in o)ls.set('linha.gestao.adm',o.adm?'1':'')}};
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
@@ -59134,7 +59186,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    const codigo=Array.from(bytes(16),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
    const salt=bytes(16),iv=bytes(12),key=await chave(codigo,salt);
    const id=Array.from(bytes(8),n=>n.toString(16).padStart(2,'0')).join('');
-   const publico={...pac,id},dados=utf.encode(JSON.stringify({url:cfg.url,token:cfg.token}));
+   const publico={...pac,id},dados=utf.encode(JSON.stringify({url:cfg.url,token:cfg.token,...(cfg.leitura?{leitura:cfg.leitura}:{})}));
    const cifra=await crypto.subtle.encrypt(parametros(publico,iv),key,dados);
    return {codigo:codigo.match(/.{4}/g).join('-'),pacote:{...publico,drivePrivado:{v:1,sal:b64(salt),iv:b64(iv),texto:b64(cifra)}}}
   }
@@ -59148,7 +59200,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     const key=await chave(codigo,ler(d.sal));
     const obj=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(parametros(publico,ler(d.iv)),key,ler(d.texto))));
     if(!/^https:\/\/script\.google\.com\/./.test(obj.url)||typeof obj.token!=='string'||!obj.token.trim())throw Error();
-    return {url:obj.url,token:obj.token}
+    return {url:obj.url,token:obj.token,...(typeof obj.leitura==='string'&amp;&amp;obj.leitura.trim()?{leitura:obj.leitura}:{})}
    }catch(e){throw Error('Código incorreto ou QR alterado. Nada foi gravado.')}
   }
   function mostrar(codigo){
@@ -59190,7 +59242,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   const codigo=prompt('Digite o código do Drive informado pela pessoa que gerou este QR. Se você não a conhece, cancele.');
   if(!codigo)throw Error('Recebimento cancelado. Nada foi gravado.');
   const b=await drivePrivado().abrir(o,codigo);
-  const c=bkCfg(),igual=c.url===b.url&amp;&amp;c.token===b.token;
+  const c=bkCfg(),igual=c.url===b.url&amp;&amp;c.token===b.token&amp;&amp;String((bkLocal()||{}).leitura||'')===String(b.leitura||'');
   const usar=!igual&amp;&amp;confirm((bkAtivo()?'Substituir o destino ou o token do backup':'Ativar o backup do Drive')+' neste aparelho? Confirme apenas se conhece a origem. Cancelar mantém o backup atual e recebe os demais dados.');
   const ok=QR.aplicar(o);
   ok.drive=igual?'O Drive já estava configurado.':!usar?'Configuração do Drive mantida.':
@@ -59497,7 +59549,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
  if(!bkAviso&amp;&amp;ult&amp;&amp;M[ult]&amp;&amp;ls.get(K+'.lembrar')&amp;&amp;!semCadDe(ult)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido())abrir(ult);else{menu();bkTalvez()}
- bkAutoLigar();
+ bkAutoLigar();GD.ligar();
 })();
 </script>
 </body>

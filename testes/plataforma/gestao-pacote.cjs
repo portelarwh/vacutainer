@@ -67,6 +67,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.fill('#bkAdmU', 'https://script.google.com/macros/s/FICTICIO/exec'); await f.fill('#bkAdmT', 'grava-ficticio'); await f.fill('#bkAdmL', 'le-ficticio'); await f.click('#bkAdmOk');
     const meta = await f.evaluate(() => ({ ler: MT_APP.bkLer(), meta: MT_APP.bkMeta() }));
     assert.equal(meta.ler.leitura, 'le-ficticio'); assert.deepEqual(meta.meta.bk, { url: 'https://script.google.com/macros/s/FICTICIO/exec', token: 'grava-ficticio', leitura: 'le-ficticio' });
+    const dec = await f.evaluate(async () => { const fonte = vacCodigo.celular('linha').split('/* LINHA_DRIVE_PRIVADO */')[1], api = new Function(fonte + ';return drivePrivado()')();
+      window.alert = () => {}; const x = await api.proteger({ a: 'linha-cadastro', op: {} }, MT_APP.bkMeta().bk); return api.abrir(x.pacote, x.codigo); });
+    assert.deepEqual(dec, { url: 'https://script.google.com/macros/s/FICTICIO/exec', token: 'grava-ficticio', leitura: 'le-ficticio' }, 'o QR privado cifra e devolve o token de leitura');
     console.log('ok token de leitura salvo e incluído no QR privado');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
