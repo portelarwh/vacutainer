@@ -4,6 +4,17 @@ Estado vigente · atualizado em 2026-12-13
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Layout final (Linha 2.14.0 · plataforma 3.2.76, 14/12/2026)
+
+Escolha do responsável na prancha de telas (13 e 14/12/2026). Layout não muda fórmula nem número; o único campo novo é `ini` na linha da Rotina (autorizado).
+
+- **Menu.** Estrutura B no visual claro A: cabeçalho azul-marinho com linha âmbar; botão de cada módulo com o próximo passo ("Turno aberto · 2 de 8 horas", "2 pendências").
+- **Operação.** Hora pintada só de verde (no plano ou acima) ou vermelho (abaixo); sem amarelo em todo o app. Abaixo da grade, Resumo do turno (paradas, scrap, gel, foto). Histórico: Meu mês (calendário verde/vermelho por dia; toque filtra o dia) → produção por dia com linha de 100% e os números do período (aderência = soma produzida ÷ soma planejada) → Minhas paradas por motivo → turnos.
+- **Manutenção · tempo do dia.** Linhas da Rotina + atendimentos do dia do mesmo técnico, contra 8h. Atendimento ligado a uma linha (atId) conta uma vez, pela linha. Cartão no Início.
+- **Rotina.** Tipos pintados; "Começou às" sugere o fim do último bloco (vazio hoje = agora menos o tempo) e grava `ini` (HH:MM) na linha; agenda em ordem com "Livre" entre blocos (toque sugere início e minutos); lista "Sem horário". O pacote para a plataforma não leva `ini`.
+- **Histórico (Manutenção).** Resumo (7 dias, 30 dias, mês: atendimentos, horas, pendentes, horas por tipo, tempo por dia, equipamentos) e Calendário (coluna empilhada por tipo; filtro deixa em cinza o dia trabalhado sem o tipo; toque no dia mostra o que foi feito e o total). Só deste celular. Teste `man-dia`.
+- **Atendimento.** Cartões de tipo e de condição sempre na cor; o marcado ganha ✓ e contorno.
+
 ## Fase 2 da usabilidade (Linha 2.13.0 · plataforma 3.2.75, 14/12/2026)
 
 Pedido do responsável (13/12/2026). Os avisos só avisam: não bloqueiam, não mudam número, fórmula nem formato de dado.

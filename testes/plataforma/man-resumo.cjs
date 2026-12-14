@@ -111,7 +111,7 @@ const ATS = [
     await d.click('[data-mais="a2"]'); await d.waitForSelector('#folhaAt'); assert.ok(await d.locator('#fApagar').isVisible()); await d.click('#fApagar');
     assert.match(msg, /Encaixadora/); assert.match(msg, /Já foi enviado à plataforma\. Apagar aqui NÃO apaga a OS lá/, 'aviso de já enviado'); await d.waitForFunction(() => !document.querySelector('[data-at="a2"]')); assert.equal(await d.evaluate(() => AT.length), 4);
     assert.match(await d.locator('.toast').textContent(), /Atendimento apagado[\s\S]*Desfazer/); await d.click('.toast .tact'); await d.waitForSelector('[data-at="a2"]'); assert.equal(await d.evaluate(() => AT.length), 5, 'Desfazer devolve');
-    const bb = await d.locator('[data-at="a3"]').boundingBox(); await d.mouse.move(bb.x + 40, bb.y + 20); await d.mouse.down(); await d.waitForTimeout(800); await d.mouse.up();
+    await d.locator('[data-at="a3"]').scrollIntoViewIfNeeded(); await d.evaluate(() => scrollBy(0, 120)); const bb = await d.locator('[data-at="a3"]').boundingBox(); await d.mouse.move(bb.x + 40, bb.y + 20); await d.mouse.down(); await d.waitForTimeout(800); await d.mouse.up();
     await d.waitForSelector('#folhaAt'); assert.match(await d.locator('#folhaAt h3').textContent(), /Etiquetadora/); assert.match(d.url(), /#?$|\/$/, 'segurar não abriu o atendimento'); await d.click('#fFecha'); assert.equal(await d.locator('#folhaAt').count(), 0);
     await d.click('[data-at="a3"]'); await d.waitForSelector('#tipo'); ok('apagar: ⋮ e segurar o dedo abrem a folha; já enviado avisa que a OS continua; Desfazer devolve; toque normal abre');
 

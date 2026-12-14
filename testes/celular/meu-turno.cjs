@@ -69,7 +69,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')
     console.log('ok gel na ordem: 667,2 g; falta apontar 167,2 g');
 
     // 5) histórico por período e sem internet nem erro
-    await p.goto(p.url().split('#')[0] + '#historico'); await p.click('[data-hm="periodo"]');
+    await p.goto(p.url().split('#')[0] + '#historico'); await p.waitForSelector('#hgraf');
     assert.match(await p.textContent('main'), /Resumo do período · 1 turno\(s\)[\s\S]*164 mil[\s\S]*Falta de material/);
     const per = await p.evaluate(() => txtPeriodo());   /* 1.1 · as tabelas do período no mesmo padrão */
     assert.match(per, /\*Por turno\*\n\n```\nTURNO +\| REAL \| PLANO\n20\/11 T2 \|  164 \|   35%\n```$/, per); assert.match(per, /\nFalta de material \|  25\n/);
