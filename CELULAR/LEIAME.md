@@ -39,7 +39,7 @@ Pedido do responsável (13/12/2026). Só comportamento e tamanho de toque; nenhu
 
 ## Linha 2.11.0 · Plataforma 3.2.73 · 13/12/2026
 
-Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`. Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
+Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arquivo`. O resultado fica em `CELULAR/gerado/Linha.html`, pasta ignorada pelo Git (é saída, não fonte). Para publicar a versão instalável, gere o site com `npm run celular:site` e use a pasta `_site`.
 
 ### Link e token do Drive
 
