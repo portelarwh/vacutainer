@@ -5,11 +5,9 @@
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const H = require('../../scripts/html.cjs');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
-assert.equal(H.load().text('celular/linha'), fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html'), 'utf8'), 'bloco celular/linha igual a CELULAR/linha.html (use: node scripts/bloco.mjs celular/linha CELULAR/linha.html)');
-console.log('ok modelo do app da linha na plataforma = CELULAR/linha.html');
 (async () => {
   let app = '';
-  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Linha') ? app : q.url.startsWith('/Modelo') ? fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html')) : html); });
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Linha') ? app : q.url.startsWith('/Modelo') ? require('../../scripts/html.cjs').current().text('celular/linha') : html); });
   let browser;
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());

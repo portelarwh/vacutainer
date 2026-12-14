@@ -11,7 +11,7 @@
 //  R8. ditado por voz e o ajuste de data e hora do iPhone;
 //  R9. nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
 const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }, { c: 'EQ2', n: 'Encaixadora' }, { c: 'EQ3', n: 'Rotuladora de tubos longa demais' }, { c: 'EQ4', n: 'Etiquetadora' }], modos: [{ c: 'M1', n: 'Sensor' }], pessoas: [], rev: 1 };

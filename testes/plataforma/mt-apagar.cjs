@@ -125,7 +125,7 @@ const ok = m => console.log('ok ' + m);
     ok('plataforma: Importações mostra "Verificar manualmente" (apagado e corrigido), não grava base, não duplica; "Já conferi" tira o aviso');
 
     // ---------- 6) iPhone, erros e internet ----------
-    const fonte = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'), 'utf8');
+    const fonte = require('../../scripts/html.cjs').current().text('celular/meu-turno');
     assert.ok(fonte.includes('@supports (-webkit-touch-callout:none){input[type=date].in'), 'ajuste da data só para iPhone');
     assert.equal(await cel.evaluate(() => 1), 1);
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');

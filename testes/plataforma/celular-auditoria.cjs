@@ -11,7 +11,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cel-auditoria-'));
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
-  const meuTurno = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+  const meuTurno = require('../../scripts/html.cjs').current().text('celular/meu-turno');
   let falhar503 = false;
   const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
   const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]);

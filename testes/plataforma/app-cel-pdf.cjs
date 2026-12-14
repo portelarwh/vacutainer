@@ -6,7 +6,7 @@
 //  3. "WhatsApp · PDF + texto" compartilha o PDF com a mensagem, sem baixar; sem compartilhar (computador) só salva;
 //  4. "PDF do período" faz o mesmo para o histórico; acentos saem certos; nenhum erro de JavaScript.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
-const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno');
 const saida = path.resolve(__dirname, '../saida'); fs.mkdirSync(saida, { recursive: true });
 /* texto do PDF: poppler quando existe; sem ele (CI), lê direto os "(texto) Tj" do próprio PDF, agrupando por linha (y) e ordenando por x */
 const pdftext = f => { try { return execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) {}

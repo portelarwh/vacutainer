@@ -6,7 +6,7 @@
 //  4. apagar o número volta a "não informado" (null), nunca zero;
 //  5. áreas de toque de pelo menos 48 px nos botões, campos e etiquetas da Operação e da Manutenção; nenhum erro de JavaScript.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const arq = { '/op': fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html')), '/man': fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html')) };
+const arq = { '/op': require('../../scripts/html.cjs').current().text('celular/meu-turno'), '/man': require('../../scripts/html.cjs').current().text('celular/manutencao') };
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(arq[q.url.split(/[?#]/)[0]] || ''); });
   let browser;

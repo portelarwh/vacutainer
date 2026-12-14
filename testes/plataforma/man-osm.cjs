@@ -5,7 +5,7 @@
 //  O4. plataforma: a OSM entra no detalhe da OS e em origem.dados.osm; nenhuma estrutura de base muda;
 //  O5. nenhum erro de JavaScript e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 const ok = m => console.log('ok ' + m);
 const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }], modos: [{ c: 'M1', n: 'Desgaste' }], pessoas: [] };

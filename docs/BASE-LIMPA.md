@@ -246,5 +246,5 @@ Nada sai.
 | `celular/meu-turno` `indexedDB.open('meuturno',1)` com `onupgradeneeded` | cria o store | fica | entrada de dado nova |
 | `celular/manutencao` `LS` "atendimentos antigos" | mensagem de memória cheia | fica | texto |
 
-Nada sai. Se `CELULAR/*.html` mudar, regerar os blocos com `node scripts/bloco.mjs celular/meu-turno CELULAR/index.html` e `celular/manutencao CELULAR/manutencao.html`.
+Nada sai. Os módulos do celular só existem como blocos do `Plataforma.html` (editar com `node scripts/bloco.mjs`).
 

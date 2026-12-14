@@ -5,7 +5,7 @@
 //  3. scrap acima de 2,5% avisa no cartão do scrap; os números gravados não mudam (o aviso não corrige nada);
 //  4. fechar o turno mostra a lista de pendências sem bloquear; com os limites do app gerado (120% e 1%), o aviso segue o cadastro.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), op = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), op = require('../../scripts/html.cjs').current().text('celular/meu-turno');
 (async () => {
   let app = '';
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); const u = q.url.split(/[?#]/)[0]; r.end(u === '/MeuTurno.html' ? app : u === '/op' ? op : html); });
@@ -22,7 +22,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 60000 });
     await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#mtAlH');
-    const gerar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#mtGerar')]); return fs.readFileSync(await dl.path(), 'utf8'); };
+    const gerar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]); return require('./linha-modulo.cjs')(fs.readFileSync(await dl.path(), 'utf8'), 'op'); };
     const cfgDe = h => JSON.parse(h.match(/const CFG_EMB=\/\*CFG\*\/([\s\S]*?)\/\*CFG\*\//)[1]);
     assert.deepEqual(cfgDe(await gerar()).alertas, { horaPct: 150, scrapPct: 2.5 }, 'sem limite salvo, o app leva o padrão');
     await f.fill('#mtWa', 'Turno {turno}'); await f.click('#mtWaOk');

@@ -8,7 +8,7 @@
 //  T5. o Linha (gerado e publicado) entrega o jsPDF ao módulo;
 //  T6. "Enviar o PDF também?" na tela de envio.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { spawnSync } = require('child_process');
-const app = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/manutencao.html'));
+const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
 const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');   // o mesmo jsPDF que o Linha entrega ao módulo
 // imagem de teste gerada no próprio celular (canvas → JPEG), como uma foto grande da câmera
@@ -212,7 +212,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await t5.ctx.close();
 
     // ---------- T5 · o Linha entrega o jsPDF ao módulo ----------
-    assert.ok(fs.readFileSync(path.resolve(__dirname, '../../CELULAR/linha.html'), 'utf8').includes('/*JSPDF*/null/*JSPDF*/'), 'o modelo do Linha no repositório tem o marcador do jsPDF');
+    assert.ok(require('../../scripts/html.cjs').current().text('celular/linha').includes('/*JSPDF*/null/*JSPDF*/'), 'o modelo do Linha no repositório tem o marcador do jsPDF');
     // abre um Linha.html no celular, entra na Manutenção, anexa uma foto e baixa o relatório em PDF
     const fluxoLinha = async (htmlLinha, nome, comCadastro = true) => {
       const s2 = http.createServer((q, r) => { if (q.url.split('?')[0] === '/' || /^\/Linha/.test(q.url)) { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(htmlLinha); } else { r.statusCode = 404; r.end(); } });

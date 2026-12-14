@@ -3,7 +3,7 @@
 // tubos sobre produção em mil, gel teórico e "gel na ordem", fechamento sem transformar hora vazia em zero, texto do WhatsApp,
 // histórico por período e nenhum pedido à internet.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+const html = require('../../scripts/html.cjs').current().text('celular/meu-turno');
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
   let browser;

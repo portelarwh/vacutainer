@@ -5,7 +5,7 @@
 //  4. a categoria da parada vem da família (centenas do número) quando o cadastro não traz, e a explícita vale mais.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
-const mt = fs.readFileSync(path.resolve(__dirname, '../../CELULAR/index.html'));
+const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno');
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/mt') ? mt : html); });
   let browser;

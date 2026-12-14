@@ -5794,6 +5794,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.77',d:'2026-12-14',itens:[
+  ['melhoria','Apps de celular: o Linha.html é o único app enviado aos celulares. Saem os botões Gerar MeuTurno.html e Gerar Manutencao.html; Operação e Manutenção vêm dentro do Linha.']]},
  {v:'3.2.76',d:'2026-12-14',itens:[
   ['nova','Linha 2.14.0 · Manutenção: tempo do dia contra 8h, somando Rotina e atendimentos sem contar duas vezes, com cartão no Início.'],
   ['nova','Linha 2.14.0 · Rotina: Começou às (sugere o fim do último bloco), agenda do dia e Livre para preencher.'],
@@ -7029,8 +7031,8 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
  el.innerHTML=`<div class="card"><h3>Apps de celular ${ib('Apps de celular','Gera o app com o cadastro de hoje embutido. Envie o arquivo aos celulares (WhatsApp, Teams ou cabo) e abra no Chrome. Quando o cadastro mudar, gere de novo e reenvie com o mesmo nome: o histórico de cada celular continua.')}</h3>
   <p class="sub">O app usa os mesmos códigos do cadastro. O turno volta para a plataforma por QR (webcam) ou arquivo em Produção › Lançamento › Importar do celular.</p>
-  <div class="note" style="margin:10px 0"><b>App da linha (Operação + Manutenção)</b> · um arquivo só: o celular abre e a pessoa escolhe o módulo. ${ib('App da linha','Gera o Linha.html com os dois módulos configurados com o cadastro de hoje. Cada módulo funciona como o app separado e guarda os próprios dados no celular; quem já usa MeuTurno.html ou Manutencao.html no Chrome continua com o histórico. Os arquivos separados abaixo continuam disponíveis.')}
-   <div class="row" style="margin-top:8px"><button class="b pri" id="linhaGerar" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'}>Gerar Linha.html</button><button class="b" id="linhaDia" title="Ordens e lotes, plano e meta, ações abertas e o resumo de ontem, para o Linha.html do celular">Enviar o dia ao celular (QR)</button><button class="b" id="linhaQR" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'} title="Atualiza o cadastro no Linha.html do celular sem reenviar o arquivo">Enviar cadastro ao celular (QR)</button><span class="small muted">Arquivos separados (como antes) logo abaixo.</span></div></div>
+  <div class="note" style="margin:10px 0"><b>App da linha (Operação + Manutenção)</b> · um arquivo só: o celular abre e a pessoa escolhe o módulo. ${ib('App da linha','Gera o Linha.html com os dois módulos configurados com o cadastro de hoje. Cada módulo guarda os próprios dados no celular. É o único app enviado aos celulares: Operação e Manutenção não são distribuídos separados.')}
+   <div class="row" style="margin-top:8px"><button class="b pri" id="linhaGerar" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'}>Gerar Linha.html</button><button class="b" id="linhaDia" title="Ordens e lotes, plano e meta, ações abertas e o resumo de ontem, para o Linha.html do celular">Enviar o dia ao celular (QR)</button><button class="b" id="linhaQR" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'} title="Atualiza o cadastro no Linha.html do celular sem reenviar o arquivo">Enviar cadastro ao celular (QR)</button></div></div>
   ${(()=>{const b=MT_APP.bkLer(),on=!!MT_APP.bkMeta().bk;return`<div class="note" id="bkAdm" style="margin:10px 0"><b>Backup diário para o Drive</b> · <b>${on?'ligado neste navegador':'desligado'}</b> ${ib('Backup diário','O link e o token ficam neste navegador. Use o QR privado para enviar cadastro e Drive com um código separado. Os arquivos e o QR comum ficam sem a credencial.')}
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px">
     <label style="display:grid;gap:4px">Link do receptor<input id="bkAdmU" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(b.url)}"></label>
@@ -7044,21 +7046,20 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    ${li(c.maqs.length,'Equipamentos (máquina da parada e do scrap)','')}${li(c.motivos.length,'Tipos de parada (motivo)','')}
    ${li(c.pessoas.length,'Pessoas (só ID, nome e turno)','escolhidas da lista no app')}</tbody></table></div>
   <p class="small muted">Cadastro rev ${esc(D.rev??'—')} · gerado agora por ${esc(user()||'—')}. Os dados ficam só no arquivo que você enviar; o repositório não recebe o cadastro real.</p>
-  <div class="row"><button class="b pri" id="mtGerar" ${ok?'':'disabled'}>Gerar MeuTurno.html</button>${ok?'':'<span class="small muted">Cadastre turnos e catálogos com PPH antes de gerar.</span>'}</div>
-  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',mo=String(((D.parametros||{}).celular||{}).mensagemWhats||'');return`<h4 style="margin:18px 0 6px">Mensagem do WhatsApp (Meu Turno) ${ib('Mensagem do WhatsApp','Texto que o app monta no botão WhatsApp do relatório do turno. Use os marcadores entre chaves; eles viram os valores do turno. Vazio = a mensagem padrão do app. Depois de salvar, gere o MeuTurno.html de novo e reenvie: a mensagem vai embutida no arquivo.')}</h4>
+  ${ok?'':'<p class="small muted">Cadastre turnos e catálogos com PPH para ligar a Operação no Linha.html.</p>'}
+  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',mo=String(((D.parametros||{}).celular||{}).mensagemWhats||'');return`<h4 style="margin:18px 0 6px">Mensagem do WhatsApp (Meu Turno) ${ib('Mensagem do WhatsApp','Texto que o app monta no botão WhatsApp do relatório do turno. Use os marcadores entre chaves; eles viram os valores do turno. Vazio = a mensagem padrão do app. Depois de salvar, gere o Linha.html de novo e reenvie: a mensagem vai embutida no arquivo.')}</h4>
   <div class="mtwa" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
    <label style="display:grid;gap:4px">Modelo<textarea id="mtWa" rows="12" spellcheck="false" style="font-family:var(--f-mono,ui-monospace,monospace);font-size:13px" placeholder="Vazio = mensagem padrão do app"${dis}>${esc(mo)}&lt;/textarea></label>
    <div style="display:grid;gap:4px;align-content:start"><span>Prévia (valores fictícios)</span><pre id="mtWaPrev" style="white-space:pre-wrap;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:200px"></pre></div>
   </div>
   <p class="small muted" id="mtWaMarcas">Marcadores: ${MT_APP.WA_MARCAS.map(([k,l])=>`<button type="button" class="b sm" data-wa="${k}" title="${esc(l)}"${dis}>{${k}}</button>`).join(' ')}</p>
   <div class="row">${pe?`<button class="b pri" id="mtWaOk">Salvar mensagem</button><button class="b" id="mtWaPad">Usar o modelo padrão</button><button class="b" id="mtWaLimpa">Voltar à mensagem do app</button>`:'<span class="small muted">Só quem edita o assunto Sistema muda a mensagem.</span>'}<span class="par-msg" id="mtWaOkMsg"></span></div>`})()}
-  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o MeuTurno.html de novo e reenvie.')}</h4>
+  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o Linha.html de novo e reenvie.')}</h4>
   <div class="fg" id="mtAl"><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
   <div class="row">${pe?'<button class="b pri" id="mtAlOk">Salvar avisos</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mtAlOkMsg"></span></div>`})()}
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
-  <div class="row"><button class="b pri" id="mmGerar" ${m.maqs.length?'':'disabled'}>Gerar Manutencao.html</button></div>`})()}</div>`;
- const baixar=(app,nome)=>{try{const h=MT_APP.gerar(D,app),b=new Blob([h],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(nome+' gerado com o cadastro rev '+(D.rev??'—')+'. Envie aos celulares.')}catch(e){toast(e.message||String(e),6000,true)}};
+  ${m.maqs.length?'':'<p class="small muted">Cadastre equipamentos para ligar a Manutenção no Linha.html.</p>'}`})()}</div>`;
  {const ta=$('#mtWa'),pv=$('#mtWaPrev'),prev=()=>{if(pv)pv.textContent=MT_APP.waPreencher((ta&amp;&amp;ta.value.trim())?ta.value:MT_APP.WA_PADRAO,MT_APP.WA_EXEMPLO).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+((ta&amp;&amp;ta.value.trim())?'':'\n\n(mensagem padrão do app)')};
   if(ta){ta.addEventListener('input',prev);prev();
    $$('#mtWaMarcas [data-wa]').forEach(b=>b.onclick=()=>{const s=ta.selectionStart??ta.value.length,e=ta.selectionEnd??s,ins='{'+b.dataset.wa+'}';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;prev()});
@@ -7067,7 +7068,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    const ok=$('#mtWaOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,nv=ta.value.replace(/\r\n/g,'\n').replace(/\s+$/,'');
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
     Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null});
-    parAviso('mtWaOk',nv?'Mensagem salva. Gere o MeuTurno.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o MeuTurno.html de novo e reenvie.')}}}
+    parAviso('mtWaOk',nv?'Mensagem salva. Gere o Linha.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o Linha.html de novo e reenvie.')}}}
  {const ok=$('#mtAlOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,
    ler=(id,min)=>{const t=String($(id).value).trim().replace(',','.');if(t==='')return{v:null};const v=+t;return Number.isFinite(v)&amp;&amp;v>=min?{v}:{erro:1}},h=ler('#mtAlH',101),sc=ler('#mtAlS',0.1);
    if(h.erro)return parAviso('mtAlOk','Hora acima de: use um número maior que 100 (% do plano), ou deixe vazio.',true);
@@ -7076,7 +7077,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    if(deq(al.horaPct??null,nv.horaPct??null)&amp;&amp;deq(al.scrapPct??null,nv.scrapPct??null))return parAviso('mtAlOk','Nada mudou.');
    const dep={...(an||{})};if(Object.keys(nv).length)dep.alertas=nv;else delete dep.alertas;
    Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:dep}},motivo:null});
-   parAviso('mtAlOk','Avisos salvos. Gere o MeuTurno.html de novo e reenvie aos celulares.')}}
+   parAviso('mtAlOk','Avisos salvos. Gere o Linha.html de novo e reenvie aos celulares.')}}
  {const u=$('#bkAdmU'),t=$('#bkAdmT'),msg=x=>parAviso('bkAdmOk',x,true),
   sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||(url===c.url?c.token:'');
    if(!url&amp;&amp;!tok)return msg('Cole o link e o token.');
@@ -7088,8 +7089,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
  const priv=$('#bkPrivado');if(priv)priv.onclick=()=>MT_APP.enviarQR(D,null,'QR privado · cadastro e Drive',true).catch(e=>toast(e.message||String(e),6000,true));
  const lq=$('#linhaQR');if(lq)lq.onclick=()=>MT_APP.enviarQR(D).catch(e=>toast(e.message||String(e),6000,true));
  const gl=$('#linhaGerar');if(gl)gl.onclick=()=>{try{const h=MT_APP.gerarLinha(D),b=new Blob([h],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Linha.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Linha.html gerado com o cadastro rev '+(D.rev??'—')+'. Envie aos celulares.')}catch(e){toast(e.message||String(e),6000,true)}};
- const gm=$('#mmGerar');if(gm)gm.onclick=()=>baixar('manutencao','Manutencao.html');
- const g=$('#mtGerar');if(g)g.onclick=()=>{try{const h=MT_APP.gerar(D),b=new Blob([h],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='MeuTurno.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('MeuTurno.html gerado com o cadastro rev '+(D.rev??'—')+'. Envie aos celulares.')}catch(e){toast(e.message||String(e),6000,true)}}}
+}
 /* 1.7 · menu da Administração (o mesmo na aba de cadastros e na Configuração do Portal) */
 /* ADM-CENTRAL (bloco 1): a Administração por assunto. Cada tela (sec) mora em um só assunto; Resumo fica acima deles. */
 const ADM_ASSUNTOS=[
@@ -62340,14 +62340,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "0c1c2072d281c8e1e59cd2f3b74a9adfe1b4c458a5246921f5d10645895bc7ad",
-      "bytes": 1538458
+      "sha256": "8e91c68f956d03750fa6ebb8203d4257a7714d77a57f5b88c3235ea02a245d59",
+      "bytes": 1537520
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "742ee546572718f43be75bd8e399cc9b522f62d7f56114f2226aa784fcb322e9",
+  "enginesSha256": "b3d7e810ad98ebed375e5ee630d127a09f0ed651b2d5f015e553b51119d6adec",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63020,7 +63020,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.76";
+const VERSION = "3.2.77";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

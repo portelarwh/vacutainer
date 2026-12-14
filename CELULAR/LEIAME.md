@@ -2,7 +2,9 @@
 
 Estado vigente · atualizado em 2026-12-13
 
-**Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
+**Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
+
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 3 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação) e `celular/manutencao` (Manutenção). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Layout final (Linha 2.14.0 · plataforma 3.2.76, 14/12/2026)
 
@@ -94,7 +96,6 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 - **Fluxo:** na primeira abertura do dia aparece "Enviar backup para a plataforma?" (**Enviar agora** / **Depois**). Enviar mostra "Enviando…" e só diz **"Seus dados foram enviados com sucesso"** quando o receptor responde `ok:true`. Erro ou sem sinal: "Não enviou, tente de novo.", o dia **não** conta como enviado e o popup volta na próxima abertura. **Depois** adia até a próxima abertura. Sem sinal ao abrir ou sem nada para enviar, o popup não aparece. Com o backup do dia por fazer, o menu abre antes do módulo lembrado ("Abrir direto no último módulo"); depois de enviado, volta a abrir direto.
 - **Configurar backup** (home): link, token e nome do aparelho; **Testar conexão** confere se o receptor responde.
 - **Conteúdo:** os últimos 7 dias (hoje e os 6 anteriores; até 2.5.0 eram 3): turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
-- **Avulsos:** `CELULAR/index.html` (Operação) e `CELULAR/manutencao.html` abertos fora do Linha têm o mesmo cartão (Enviar backup, Configurar) e o popup, com o arquivo `backup-operacao-…` / `backup-manutencao-…`.
 - **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
 - **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.57: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
 - Código: bloco `bk*` no Linha (todos os módulos) e repetido em `index.html` e `manutencao.html` (avulsos; muda só `bkConteudo`). Testes: `bk-celular`, `bk-adm-celular`.
@@ -261,21 +262,20 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 App de celular para o operador lançar a produção do turno. É **independente da [Plataforma](../Plataforma.html)**: os celulares não acessam o servidor da linha, então o app não lê nem grava as bases. Ele usa a mesma lógica da plataforma e entrega o resultado por **WhatsApp**, **PDF** ou, desde a versão 0.4, **de volta para a plataforma** (QR pela webcam ou arquivo).
 
-Arquivo único: [index.html](index.html), HTML, CSS e JavaScript nativos, sem internet (embute a biblioteca de QR qrcode-generator, licença MIT). Teste: `npm run test:celular` ([testes/celular/meu-turno.cjs](../testes/celular/meu-turno.cjs)) e, com a plataforma, [testes/plataforma/mt-celular.cjs](../testes/plataforma/mt-celular.cjs).
+Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, sem internet (embute a biblioteca de QR qrcode-generator, licença MIT). Teste: `npm run test:celular` ([testes/celular/meu-turno.cjs](../testes/celular/meu-turno.cjs)) e, com a plataforma, [testes/plataforma/mt-celular.cjs](../testes/plataforma/mt-celular.cjs).
 
 ## Gerado pela plataforma (0.4 · MT-01, 22/11/2026)
 
-- O mesmo arquivo está dentro do `Plataforma.html` (bloco `celular/meu-turno`). **Ao mudar este `index.html`, atualize o bloco:** `node scripts/bloco.mjs celular/meu-turno CELULAR/index.html` (o teste `mt-celular` reprova se os dois forem diferentes).
-- **Administração › Apps de celular › Gerar MeuTurno.html** embute o cadastro de hoje: linha, turnos (vigência do dia), catálogos com a meta por hora (PPH × OEE meta mais específica; sem meta de OEE, o PPH), equipamentos, tipos de parada e pessoas (só ID, nome e turno). Cada nome vai com o código do cadastro. Envie o arquivo aos celulares; quando o cadastro mudar, gere de novo e reenvie com o mesmo nome (o histórico do celular continua).
+- **Administração › Apps de celular › Gerar Linha.html** embute na Operação o cadastro de hoje: linha, turnos (vigência do dia), catálogos com a meta por hora (PPH × OEE meta mais específica; sem meta de OEE, o PPH), equipamentos, tipos de parada e pessoas (só ID, nome e turno). Cada nome vai com o código do cadastro. Envie o arquivo aos celulares; quando o cadastro mudar, gere de novo e reenvie com o mesmo nome (o histórico do celular continua).
 - No app gerado, o operador escolhe o nome na lista (o turno guarda o ID) e cada parada guarda o código do tipo e da máquina.
 - **Relatório do turno › Enviar para a plataforma:** mostra o QR (partes de até 450 caracteres, compactadas, que passam sozinhas) e baixa o arquivo `.mt.json` com o mesmo conteúdo.
 - Na plataforma, **Produção › Lançamento › Importar do celular** lê os QR pela webcam (ou abre o arquivo), mostra a prévia e grava hora a hora, paradas (tipo e máquina), scrap, operador e observações pelas ações normais do Lançamento. Hora vazia no celular não muda o que está lançado; reimportar não duplica paradas. O gel do celular não é gravado (é da Gestão de Gel).
 
 ## Um app só: Linha no celular (APP-CEL fase 2, 27/11/2026)
 
-- [linha.html](linha.html) é o lançador (bloco `celular/linha`; ao mudar, `node scripts/bloco.mjs celular/linha CELULAR/linha.html`). No repositório ele é só o modelo e avisa que o arquivo é gerado pela plataforma.
-- **Administração › Apps de celular › Gerar Linha.html** junta os dois apps já configurados com o cadastro: **Operação** (Meu Turno, este `index.html`) e **Manutenção** (`manutencao.html`). No celular, a pessoa abre o arquivo e escolhe o módulo; na tela inicial de cada módulo, **Trocar de módulo** volta à escolha. Opcional: "Abrir direto no último módulo usado".
-- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os botões dos arquivos separados `MeuTurno.html` e `Manutencao.html` ainda existem na Administração; pelo contrato de 07/12/2026 saem (pendência APP-LINHA).
+- O lançador é o bloco `celular/linha`. Sem módulos embutidos, ele avisa que o arquivo é gerado pela plataforma.
+- **Administração › Apps de celular › Gerar Linha.html** junta os dois apps já configurados com o cadastro: **Operação** (Meu Turno) e **Manutenção**. No celular, a pessoa abre o arquivo e escolhe o módulo; na tela inicial de cada módulo, **Trocar de módulo** volta à escolha. Opcional: "Abrir direto no último módulo usado".
+- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os botões dos arquivos separados saíram da Administração (plataforma 3.2.77), e o "Gerar app com esta configuração" saiu da Operação (Linha 2.14.1).
 - Para quem já usa os arquivos separados: abra o `Linha.html` no Chrome, do mesmo jeito; antes, por segurança, use **Exportar histórico**. Se o celular abrir o arquivo por outro caminho (outro app de arquivos), os dados podem ficar em outro lugar: o histórico exportado volta por Importar histórico.
 - Teste: [testes/plataforma/app-cel-linha.cjs](../testes/plataforma/app-cel-linha.cjs).
 
@@ -377,6 +377,6 @@ Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo
 
 ## App Manutenção (MAN-01, 22/11/2026)
 
-Arquivo único [manutencao.html](manutencao.html), no mesmo molde do Meu Turno, para o técnico registrar o **atendimento corretivo**: técnico (da lista), equipamento, modo de falha (ou "outro"), se parou a linha, início e fim, sintoma, causa, ação, peças e situação (concluído ou pendente). Gerado em **Administração › Apps de celular › Gerar Manutencao.html** com equipamentos, modos de falha e pessoas da manutenção (só ID, nome e turno). **Enviar para a plataforma** mostra o QR e baixa o `.mm.json`; em **Equipamentos › Ordens de serviço › Importar do celular** ele vira uma OS corretiva (concluída ou aberta) com o técnico (ID), detalhe e apontamento; importar de novo não duplica. Os dados ficam só no celular; a foto ainda não vai junto.
+Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registrar o **atendimento corretivo**: técnico (da lista), equipamento, modo de falha (ou "outro"), se parou a linha, início e fim, sintoma, causa, ação, peças e situação (concluído ou pendente). Vai dentro do Linha gerado em **Administração › Apps de celular › Gerar Linha.html** com equipamentos, modos de falha e pessoas da manutenção (só ID, nome e turno). **Enviar para a plataforma** mostra o QR e baixa o `.mm.json`; em **Equipamentos › Ordens de serviço › Importar do celular** ele vira uma OS corretiva (concluída ou aberta) com o técnico (ID), detalhe e apontamento; importar de novo não duplica. Os dados ficam só no celular; a foto ainda não vai junto.
 
-O mesmo arquivo está no bloco `celular/manutencao`: ao mudar `manutencao.html`, rode `node scripts/bloco.mjs celular/manutencao CELULAR/manutencao.html` (o teste `man-celular` confere).
+Teste: `man-celular`.

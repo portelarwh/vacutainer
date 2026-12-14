@@ -15,7 +15,8 @@
 //  B7. nenhum erro de JavaScript e nenhum pedido à internet além do receptor simulado; B8 (2.11.0) sem padrão embutido.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const arq = n => fs.readFileSync(path.resolve(__dirname, '../../' + n));
-const OP = arq('CELULAR/index.html'), MAN = arq('CELULAR/manutencao.html'), PLAT = arq('Plataforma.html');
+const bloco = id => require('../../scripts/html.cjs').current().text(id);
+const OP = bloco('celular/meu-turno'), MAN = bloco('celular/manutencao'), PLAT = arq('Plataforma.html');
 const ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', TOKEN = 'token-fictício-de-teste';
 const HOJE = '2026-12-11';
