@@ -2445,7 +2445,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.12.0';
+const VERSAO='2.13.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2782,7 +2782,12 @@ function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{return{a,eqn:V(eqN
  plan=!rows.some(r=>r.t==='sem'&&r.min!=null)&&totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
  return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
   totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
-function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return nomePdfPadrao('Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&&D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:''))}
+/* 2.13.0 · nome do PDF do resumo com palavras curtas (pedido do responsável, 14/12/2026): 2026-12-08_MANUT. VACT_5 ATEND.pdf.
+   "Linha" sai do nome; o nome da linha que começa com VACUT vira VACT; outras palavras longas ficam com 4 letras; número da linha vira L3. */
+const ABREV={EMERGENCIA:'EMERG',CORRETIVA:'CORRET',PREVENTIVA:'PREV',MELHORIA:'MELH',PREDITIVA:'PRED',ROTINA:'ROT'};
+function siglaLinha(n){const w=asc(n||'').toUpperCase().split(/[^A-Z0-9]+/).filter(x=>x&&x!=='LINHA');if(!w.length)return'LINHA';if(w.every(x=>/^\d+$/.test(x)))return'L'+w.join('');return w.map(x=>/^VACUT/.test(x)?'VACT':ABREV[x]||(x.length>5?x.slice(0,4):x)).join(' ')}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1,g=D.grupos.length===1&&D.grupos[0].k!=='sem'?String(D.grupos[0].k).toUpperCase():'';
+ return(d1+(d2!==d1?'_a_'+d2:'')+'_MANUT. '+siglaLinha(CFG.linha)+'_'+L.length+' ATEND'+(g?'_'+(ABREV[asc(g).toUpperCase()]||asc(g).toUpperCase().slice(0,5)):'')).replace(/[^\p{L}\p{N}_. \-]+/gu,'-').slice(0,110)+'.pdf'}
 /* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
 const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim(),cut=s=>s.length>140?s.slice(0,139)+'…':s;
 const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';
@@ -3019,6 +3024,10 @@ function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=
   <div class="chips">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<span class="pill rp t-${t[0]}">${t[2]} ${rotHm(pt[t[0]])}</span>`).join('')||'<span class="small muted">—</span>'}</div></div>
  ${(r.linhas||[]).length?`<div class="${fech?'g2':'g3'}">${fech?'':'<button class="btn pri" id="rFechar">Fechar rotina</button>'}<button class="btn wa" id="rWa">WhatsApp</button><button class="btn" id="rPdf">PDF</button></div>`:''}
  </main>`}
+/* 2.13.0 · Fase 2 (pedido do responsável, 13/12/2026): o que falta antes de fechar a rotina. Só aviso; fecha do mesmo jeito se a pessoa confirmar. */
+function rotPendencias(r,d){const L=[],tot=MM.rotTotal(r),liv=AT.filter(a=>String(a.ini||'').slice(0,10)===d&&!(r.linhas||[]).some(l=>l.atId===a.id)),zer=(r.linhas||[]).filter(l=>!(+l.min>0));
+ if(liv.length)L.push(liv.length+' atendimento(s) do dia fora da rotina.');if(zer.length)L.push(zer.length+' linha(s) sem tempo.');
+ if(tot<ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+' de '+rotHm(ROT_TURNO_MIN)+'.');else if(tot>ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+': passou do turno ('+rotHm(ROT_TURNO_MIN)+').');return L}
 function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
  $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
  const rt=$('#rtec');if(rt)rt.onchange=()=>{if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
@@ -3035,7 +3044,7 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
  $$('[data-rx]').forEach(b=>b.onclick=()=>{const r=rotAchar(d),l=lin(b.dataset.rx);if(!l)return;const bak=JSON.stringify(r.linhas);rotMut(r,()=>{r.linhas=r.linhas.filter(x=>x.id!==l.id)});rr();toast('Linha apagada.',{txt:'Desfazer',fn:()=>{rotMut(r,()=>{r.linhas=JSON.parse(bak)});rr()}})});
  $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a)return;if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&&m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
   const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
- const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;if(!String(r.tec||'').trim())return toast('Informe o técnico da rotina.');rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
+ const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;if(!String(r.tec||'').trim())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(pe.length&&!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
  const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
  const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))};
  const pf=$('#rPdf');if(pf)pf.onclick=async()=>{const r=rotAchar(d);if(!r)return;if(!jsPdf())return toast('PDF indisponível neste app. Abra pelo Linha.');pf.disabled=true;try{const f=await arquivoPdfRotina(r);if(f)baixarArq(f)}catch(e){toast('Não consegui montar o PDF ('+(e&&e.message||e)+')')}finally{pf.disabled=false}}}

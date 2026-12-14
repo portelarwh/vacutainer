@@ -5794,6 +5794,12 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.75',d:'2026-12-14',itens:[
+  ['nova','Linha 2.13.0: o Meu Turno avisa hora acima do limite do plano, hora zerada sem parada e scrap acima do limite. Só avisa; não bloqueia nem muda o número.'],
+  ['nova','Linha 2.13.0: ao fechar o turno ou a Rotina da Manutenção, lista do que falta, sem impedir o fechamento.'],
+  ['nova','Administração › Apps de celular: limites dos avisos do Meu Turno (padrão: hora acima de 150% do plano e scrap acima de 2,5%).'],
+  ['melhoria','Linha 2.13.0: PDF do resumo da Manutenção com nome curto (ex.: 2026-12-08_MANUT. VACT_5 ATEND.pdf).'],
+ ]},
  {v:'3.2.74',d:'2026-12-13',itens:[
   ['melhoria','Linha 2.12.0: a hora em digitação aparece diferente da gravada e é gravada sozinha, também ao sair do app.'],
   ['melhoria','Linha 2.12.0: botões, campos e etiquetas da Operação e da Manutenção com pelo menos 48 px de toque.'],
@@ -6909,7 +6915,11 @@ const MT_APP={
   const pessoas=(prod.length?prod:U).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
   const todos=this.todos(U,pessoas);   /* 3.2.40 · "Não estou na lista": quem não é da produção (ex.: o técnico que lança o turno nas férias) */
   return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:30,turnos,jornadas,turnosVig,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,this.catPar(parAt[i])])),
-   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
+   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),alertas:this.alertas(D),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
+ /* 3.2.75 · Linha 2.13.0, Fase 2 (pedido do responsável, 13/12/2026): limites dos avisos do Meu Turno (parametros.celular.alertas = {horaPct, scrapPct}).
+    Só avisam no celular; não bloqueiam nem mudam número. Vazio = padrão do app: hora acima de 150% do plano e scrap acima de 2,5%. */
+ ALERTA_PADRAO:{horaPct:150,scrapPct:2.5},
+ alertas(D){const a=((D.parametros||{}).celular||{}).alertas||{},n=v=>{const x=+v;return v!=null&amp;&amp;v!==''&amp;&amp;x>0?x:null};return{horaPct:n(a.horaPct)??this.ALERTA_PADRAO.horaPct,scrapPct:n(a.scrapPct)??this.ALERTA_PADRAO.scrapPct}},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
@@ -7035,6 +7045,9 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   </div>
   <p class="small muted" id="mtWaMarcas">Marcadores: ${MT_APP.WA_MARCAS.map(([k,l])=>`<button type="button" class="b sm" data-wa="${k}" title="${esc(l)}"${dis}>{${k}}</button>`).join(' ')}</p>
   <div class="row">${pe?`<button class="b pri" id="mtWaOk">Salvar mensagem</button><button class="b" id="mtWaPad">Usar o modelo padrão</button><button class="b" id="mtWaLimpa">Voltar à mensagem do app</button>`:'<span class="small muted">Só quem edita o assunto Sistema muda a mensagem.</span>'}<span class="par-msg" id="mtWaOkMsg"></span></div>`})()}
+  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o MeuTurno.html de novo e reenvie.')}</h4>
+  <div class="fg" id="mtAl"><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
+  <div class="row">${pe?'<button class="b pri" id="mtAlOk">Salvar avisos</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mtAlOkMsg"></span></div>`})()}
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
   <div class="row"><button class="b pri" id="mmGerar" ${m.maqs.length?'':'disabled'}>Gerar Manutencao.html</button></div>`})()}</div>`;
@@ -7048,6 +7061,15 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
     Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null});
     parAviso('mtWaOk',nv?'Mensagem salva. Gere o MeuTurno.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o MeuTurno.html de novo e reenvie.')}}}
+ {const ok=$('#mtAlOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,
+   ler=(id,min)=>{const t=String($(id).value).trim().replace(',','.');if(t==='')return{v:null};const v=+t;return Number.isFinite(v)&amp;&amp;v>=min?{v}:{erro:1}},h=ler('#mtAlH',101),sc=ler('#mtAlS',0.1);
+   if(h.erro)return parAviso('mtAlOk','Hora acima de: use um número maior que 100 (% do plano), ou deixe vazio.',true);
+   if(sc.erro||(sc.v!=null&amp;&amp;sc.v>100))return parAviso('mtAlOk','Scrap acima de: use um número entre 0,1 e 100 (%), ou deixe vazio.',true);
+   const nv={};if(h.v!=null)nv.horaPct=h.v;if(sc.v!=null)nv.scrapPct=sc.v;const al=(an&amp;&amp;an.alertas)||{};
+   if(deq(al.horaPct??null,nv.horaPct??null)&amp;&amp;deq(al.scrapPct??null,nv.scrapPct??null))return parAviso('mtAlOk','Nada mudou.');
+   const dep={...(an||{})};if(Object.keys(nv).length)dep.alertas=nv;else delete dep.alertas;
+   Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:dep}},motivo:null});
+   parAviso('mtAlOk','Avisos salvos. Gere o MeuTurno.html de novo e reenvie aos celulares.')}}
  {const u=$('#bkAdmU'),t=$('#bkAdmT'),msg=x=>parAviso('bkAdmOk',x,true),
   sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||(url===c.url?c.token:'');
    if(!url&amp;&amp;!tok)return msg('Cole o link e o token.');
@@ -52054,6 +52076,9 @@ label.f{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
 .slot.hl.ed{border-style:dashed;border-color:var(--warn);box-shadow:none}.slot.hl.ed .in{border-color:var(--warn)}.sst{font-size:10.5px;font-weight:750;line-height:1.1}.sst:empty{display:none}.sst.ed{color:var(--warn)}.sst.bad{color:var(--crit)}.sst.ok{color:var(--ok)}.acc.pv{font-style:italic}.acc.pv b{color:var(--mut)}.svst{font-size:12px;font-weight:650;color:var(--ok)}.svst.pend{color:var(--warn)}.svst.crit{color:var(--crit)}
 .pb{height:48px;border-radius:9px;border:1px dashed var(--ln);background:none;color:var(--mut);font-size:15px}.pb.t{border-style:solid;border-color:var(--warn);color:var(--warn);font-weight:800;font-size:12.5px}
 .slot.hl .pars{grid-column:1/-1}
+/* 2.13.0 · Fase 2: avisos (só avisam; não bloqueiam nem mudam número) */
+.avh{grid-column:1/-1;font-size:13.5px;font-weight:650;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--sf));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--ln));border-radius:10px;padding:8px 10px}.avh[hidden]{display:none}
+.pend{display:grid;gap:6px;margin:0;padding:0;list-style:none}.pend li{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;font-size:14px;line-height:1.35}.pend .i{font-weight:900;text-align:center}.pend .w .i{color:var(--warn)}.pend .k .i{color:var(--ok)}
 .slot .r{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
 .slot .in{font-size:22px;font-weight:750;text-align:center;min-height:52px}
 .acc{font-size:12.5px;color:var(--mut);text-align:right;line-height:1.3}.acc b{font-size:15px}
@@ -54418,7 +54443,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.12.0';
+const VERSAO='2.13.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -54570,6 +54595,13 @@ function diaDe(T){const r=resumo(T),L=[];
  const ok=L.every(x=>x.boa!=null&amp;&amp;x.cap),sb=L.reduce((a,x)=>a+(x.boa||0),0),sc=L.reduce((a,x)=>a+(x.cap||0),0);
  const sm=ok&amp;&amp;L.every(x=>x.meta!=null)?L.reduce((a,x)=>a+x.meta*x.cap,0)/sc:null;   /* meta do dia ponderada pela capacidade */
  return{L,ok,boa:ok?sb:null,cap:ok?sc:null,oee:ok&amp;&amp;sc?sb/sc:null,meta:sm,faltam:L.filter(x=>x.boa==null||!x.cap).map(x=>x.c)}}
+/* 2.13.0 · Fase 2 (pedido do responsável, 13/12/2026): avisos de valor fora do padrão. Só avisam: não bloqueiam, não mudam número nem fórmula.
+   Limites da Administração › Apps de celular (parametros.celular.alertas, embutidos em CFG.alertas); sem eles, hora acima de 150% do plano e scrap acima de 2,5%. */
+const ALERTA=()=>{const a=(CFG&amp;&amp;CFG.alertas)||{},h=+a.horaPct,s=+a.scrapPct;return{horaPct:h>0?h:150,scrapPct:s>0?s:2.5}};
+function avisoHora(T,s){if(!s||s.real==null||Number.isNaN(+s.real))return'';const p=planoSlot(T,s),pm=(s.par||[]).reduce((a,x)=>a+(+x.min||0),0),L=ALERTA().horaPct;
+ if(p>0&amp;&amp;+s.real===0&amp;&amp;!pm)return'Hora zerada sem parada. Lance a parada no ⏱.';
+ if(p>0&amp;&amp;+s.real>p*L/100)return`Confere? ${nf(s.real)} = ${nf(s.real/p*100)}% do plano.`;return''}
+function avisoScrap(r){const L=ALERTA().scrapPct;return r&amp;&amp;r.scrapPct!=null&amp;&amp;r.scrapPct*100>L?`Scrap ${nf(r.scrapPct*100,2)}% acima de ${nf(L,1)}%. Confira a contagem.`:''}
 function resumo(T){const c=catDo(T)||{},pl=T.slots.reduce((a,s)=>a+planoSlot(T,s),0),inf=T.slots.filter(s=>s.real!=null),re=inf.reduce((a,s)=>a+(+s.real||0),0);
  const par=T.slots.flatMap(s=>s.par.map(p=>({...p,de:s.de,ate:s.ate}))),pm=par.reduce((a,p)=>a+(+p.min||0),0);
  const scrap=T.scrapModo==='maq'?Object.values(T.scrapMaq).reduce((a,v)=>a+(+v||0),0):(T.scrapTotal==null?null:+T.scrapTotal);
@@ -54651,13 +54683,14 @@ function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div cla
    <input class="in tn" data-real="${i}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${i===T.slots.length-1?'done':'next'}" placeholder="—" value="${s.real??''}" aria-label="Produzido ${s.de} a ${s.ate}">
    <span class="acc tn" data-acc="${i}"><b class="${s.real==null?'muted':corAder(acR/acP)}">${s.real==null?'—':nf(acR)}</b>/${nf(acP)}</span>
    <button class="pb${pm?' t':''}" data-addp="${i}" aria-label="Parada ${s.de} a ${s.ate}${pm?` (${pm} min)`:''}">${pm?pm+"'":'⏱'}</button>
+   ${(()=>{const a=avisoHora(T,s);return`<div class="avh" data-avh="${i}" role="status"${a?'':' hidden'}>${a?'⚠ '+esc(a):''}</div>`})()}
    ${s.par.length?`<div class="pars">${s.par.map((x,k)=>`<div class="par"><span class="m tn">${x.min}'</span><span>${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:''}</div>`}).join('')}
  </div></div>
  ${turnosAntes(T).length?cartaoDia(T):''}
  <div class="card"><h2>Scrap de tubos</h2><div style="display:grid;gap:10px"><div class="seg"><button data-sm="total" class="${T.scrapModo==='total'?'on':''}">Total</button><button data-sm="maq" class="${T.scrapModo==='maq'?'on':''}">Por máquina</button></div>
   ${T.scrapModo==='total'?`<label class="f">Scrap total (tubos)<input class="in tn" id="scT" inputmode="numeric" value="${T.scrapTotal??''}" placeholder="0"></label>`
    :`<div style="display:grid;gap:8px">${CFG.maqs.map(m=>`<label class="f" style="grid-template-columns:1fr 120px;align-items:center">${esc(m)}<input class="in tn" data-scm="${esc(m)}" inputmode="numeric" value="${T.scrapMaq[m]??''}" placeholder="0" style="min-height:44px;font-size:16px;text-align:right"></label>`).join('')}</div>`}
-  <div class="small muted">Total: <b class="tn">${r.scrap==null?'—':nf(r.scrap)}</b> tubos${r.scrapPct!=null?` · ${nf(r.scrapPct*100,2)}%`:''}</div></div></div>
+  <div class="small muted">Total: <b class="tn">${r.scrap==null?'—':nf(r.scrap)}</b> tubos${r.scrapPct!=null?` · ${nf(r.scrapPct*100,2)}%`:''}</div>${avisoScrap(r)?`<div class="avh" id="avScrap" role="status">⚠ ${esc(avisoScrap(r))}</div>`:''}</div></div>
  ${c.gel?`<div class="card"><h2>Gel <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">catálogo com gel</span></h2><div style="display:grid;gap:10px">
   <label class="f">Gel aplicado no turno (kg)<input class="in tn" id="gA" inputmode="decimal" value="${T.gel.aplicadoKg??''}" placeholder="pesagem dos barris"></label>
   <div class="g3">${CFG.scrapGel.map(k=>`<label class="f">${esc(k)} (g)<input class="in tn" data-sg="${esc(k)}" inputmode="decimal" value="${T.gel.itens[k]??''}" placeholder="0"></label>`).join('')}</div>
@@ -54699,7 +54732,8 @@ function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary
  const barra=()=>{const r=resumo(T),b=$('#barTot'),u=$('#barSub');if(b)b.innerHTML=barTot(r);if(u)u.textContent=barSub(r)};
  const marca=(i,st)=>{const row=i.closest('.slot'),e=$(`[data-sst="${i.dataset.real}"]`);if(row)row.classList.toggle('ed',st==='ed'||st==='bad');if(e){e.className='sst'+(st?' '+st:'');e.textContent=st==='ed'?'editando':st==='bad'?'confira':st==='ok'?'✓ salvo':''}};
  const parar=i=>{clearTimeout(PEND.get(i));PEND.delete(i)};
- const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT())return;marca(i,'ok');pinta();barra();setTimeout(()=>{if(i.isConnected&amp;&amp;!PEND.has(i)&amp;&amp;!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
+ const avisa=i=>{const k=+i.dataset.real,e=$(`[data-avh="${k}"]`),a=avisoHora(T,T.slots[k]);if(e){e.hidden=!a;e.textContent=a?'⚠ '+a:''}};
+ const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT())return;marca(i,'ok');avisa(i);pinta();barra();setTimeout(()=>{if(i.isConnected&amp;&amp;!PEND.has(i)&amp;&amp;!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
  FLUSH=tudo=>{for(const i of[...PEND.keys()])salvaJa(i);const a=document.activeElement;if(tudo&amp;&amp;a&amp;&amp;a.isConnected&amp;&amp;a.closest&amp;&amp;a.closest('#app')&amp;&amp;a.dataset&amp;&amp;a.dataset.real==null&amp;&amp;/^(INPUT|TEXTAREA)$/.test(a.tagName))a.dispatchEvent(new Event('change'))};
  $$('[data-real]').forEach(i=>{
   i.oninput=()=>{const v=lerV(i);marca(i,Number.isNaN(v)?'bad':'ed');if(!Number.isNaN(v))pinta({i:+i.dataset.real,v});svStatus(null);parar(i);PEND.set(i,setTimeout(()=>salvaJa(i),700))};
@@ -54752,12 +54786,22 @@ function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.
   pinta();
   $('#pok',m).onclick=()=>{const v=+$('#pmin',m).value;if(!(v>0))return toast('Informe os minutos');if(v+s.par.reduce((a,p)=>a+Number(p.min),0)>s.min)return toast(`As paradas ultrapassam os ${s.min} min do intervalo`);if(!mot)return toast('Escolha o motivo');
    const mq=$('#pmaq',m).value;s.par.push({id:uid(),min:v,mot,motc:codMot(mot),maq:mq,maqc:codMaq(mq),obs:$('#pobs',m).value.trim()});fim();rr()}})}
+/* 2.13.0 · Fase 2: lista do que falta antes de fechar. Só aviso: o turno fecha do mesmo jeito (operador e lote continuam obrigatórios, como antes). */
+function pendencias(T,r,vaz){const L=[],w=(t)=>L.push(['w',t]),k=t=>L.push(['k',t]),c=catDo(T)||{};
+ if(vaz.length)w(`${vaz.length} hora(s) sem produção informada: ${vaz.map(s=>s.de).join(', ')}. Elas vão como "não informado", não como zero.`);else k('Todas as horas lançadas.');
+ const zer=T.slots.filter(s=>avisoHora(T,s).startsWith('Hora zerada')),alt=T.slots.filter(s=>avisoHora(T,s).startsWith('Confere'));
+ if(zer.length)w(`Hora zerada sem parada: ${zer.map(s=>s.de).join(', ')}.`);
+ if(alt.length)w(`Acima de ${nf(ALERTA().horaPct)}% do plano: ${alt.map(s=>s.de+' ('+nf(s.real)+')').join(', ')}.`);
+ if(r.scrap==null)w('Scrap não informado.');else if(avisoScrap(r))w(avisoScrap(r));else k('Scrap informado.');
+ if(c.gel){if(T.gel.aplicadoKg==null)w('Gel aplicado não informado.');else k('Gel informado.')}
+ const n=L.filter(x=>x[0]==='w').length;
+ return`<div class="${n?'warnbox':'card'}" id="pend"><b>${n?n+' pendência(s) · não impedem o fechamento':'Nada pendente'}</b><ul class="pend" style="margin-top:6px">${L.map(([t,x])=>`<li class="${t}"><span class="i">${t==='w'?'⚠':'✓'}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>`}
 function fecharTurno(T){const invalido=document.querySelector('#app input:invalid');if(invalido){invalido.reportValidity();return}
  if([T.scrapTotal,...Object.values(T.scrapMaq||{})].some(v=>v!=null&amp;&amp;(!Number.isSafeInteger(v)||v<0))||[T.gel.aplicadoKg,...Object.values(T.gel.itens||{})].some(v=>v!=null&amp;&amp;(!Number.isFinite(v)||v<0)))return toast('Confira scrap e gel.');
  if(T.slots.some(s=>s.par.reduce((a,p)=>a+Number(p.min),0)>s.min))return toast('As paradas ultrapassam a duração da faixa.');const r=resumo(T),vaz=T.slots.filter(s=>s.real==null);const av=[];
  if(!T.operador)av.push('Informe o operador.');if(!T.lote)av.push('Informe o lote.');
  folha(`<h3>Fechar o turno</h3><div class="kp"><div><small>Produzido</small><b class="tn ${corAder(r.ader)}">${nf(r.re)} ${CFG.unidade}</b></div><div><small>Plano</small><b class="tn">${nf(r.pl)} ${CFG.unidade}</b></div><div><small>Aderência</small><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b></div><div><small>Paradas</small><b class="tn">${r.pm} min</b></div></div>
-  ${vaz.length?`<div class="warnbox">${vaz.length} hora(s) sem produção informada: ${vaz.map(s=>s.de).join(', ')}. Elas vão como "não informado", não como zero.</div>`:''}
+  ${pendencias(T,r,vaz)}
   ${av.length?`<div class="warnbox">${av.join(' ')}</div>`:''}
   <button class="btn ok blk" id="fok"${av.length?' disabled style="opacity:.5"':''}>Fechar e gerar relatório</button><button class="btn blk" id="fno">Continuar lançando</button>`,(m,fim)=>{
   $('#fno',m).onclick=fim;$('#fok',m).onclick=()=>{T.fechado=true;T.fechadoEm=new Date(Math.max(Date.now(),(Date.parse(T.fechadoEm)||0)+1)).toISOString();if(!salvarT()){T.fechado=false;delete T.fechadoEm;return}fim();toast('Turno fechado');ir('rel/'+T.id)}})}
@@ -57613,7 +57657,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.12.0';
+const VERSAO='2.13.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57950,7 +57994,12 @@ function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{return{a,eqn:V(eqN
  plan=!rows.some(r=>r.t==='sem'&amp;&amp;r.min!=null)&amp;&amp;totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
  return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
   totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
-function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1;return nomePdfPadrao('Manutencao_'+(asc(CFG.linha||'Linha')||'Linha')+'_'+d1+(d2!==d1?'_a_'+d2:'')+'_'+L.length+'-atendimentos'+(D.grupos.length===1&amp;&amp;D.grupos[0].k!=='sem'?'_'+D.grupos[0].k:''))}
+/* 2.13.0 · nome do PDF do resumo com palavras curtas (pedido do responsável, 14/12/2026): 2026-12-08_MANUT. VACT_5 ATEND.pdf.
+   "Linha" sai do nome; o nome da linha que começa com VACUT vira VACT; outras palavras longas ficam com 4 letras; número da linha vira L3. */
+const ABREV={EMERGENCIA:'EMERG',CORRETIVA:'CORRET',PREVENTIVA:'PREV',MELHORIA:'MELH',PREDITIVA:'PRED',ROTINA:'ROT'};
+function siglaLinha(n){const w=asc(n||'').toUpperCase().split(/[^A-Z0-9]+/).filter(x=>x&amp;&amp;x!=='LINHA');if(!w.length)return'LINHA';if(w.every(x=>/^\d+$/.test(x)))return'L'+w.join('');return w.map(x=>/^VACUT/.test(x)?'VACT':ABREV[x]||(x.length>5?x.slice(0,4):x)).join(' ')}
+function nomeResumoPdf(L){const D=resumoDados(L),d1=D.dias[0]||agoraLocal().slice(0,10),d2=D.dias[D.dias.length-1]||d1,g=D.grupos.length===1&amp;&amp;D.grupos[0].k!=='sem'?String(D.grupos[0].k).toUpperCase():'';
+ return(d1+(d2!==d1?'_a_'+d2:'')+'_MANUT. '+siglaLinha(CFG.linha)+'_'+L.length+' ATEND'+(g?'_'+(ABREV[asc(g).toUpperCase()]||asc(g).toUpperCase().slice(0,5)):'')).replace(/[^\p{L}\p{N}_. \-]+/gu,'-').slice(0,110)+'.pdf'}
 /* texto para o WhatsApp: sem * e ` do usuário (viram formatação); hora como 06h10 (06:00 vira link em alguns aparelhos) */
 const wa1=s=>String(s==null?'':s).replace(/[*`]/g,'').replace(/\s+/g,' ').trim(),waL=s=>String(s==null?'':s).replace(/[*`]/g,'').trim(),cut=s=>s.length>140?s.slice(0,139)+'…':s;
 const waH=s=>{const m=/T(\d{2}):(\d{2})/.exec(String(s||''));return m?m[1]+'h'+(m[2]==='00'?'':m[2]):'—'},dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+' ';
@@ -58187,6 +58236,10 @@ function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=
   <div class="chips">${ROT_TIPOS.filter(t=>pt[t[0]]).map(t=>`<span class="pill rp t-${t[0]}">${t[2]} ${rotHm(pt[t[0]])}</span>`).join('')||'<span class="small muted">—</span>'}</div></div>
  ${(r.linhas||[]).length?`<div class="${fech?'g2':'g3'}">${fech?'':'<button class="btn pri" id="rFechar">Fechar rotina</button>'}<button class="btn wa" id="rWa">WhatsApp</button><button class="btn" id="rPdf">PDF</button></div>`:''}
  </main>`}
+/* 2.13.0 · Fase 2 (pedido do responsável, 13/12/2026): o que falta antes de fechar a rotina. Só aviso; fecha do mesmo jeito se a pessoa confirmar. */
+function rotPendencias(r,d){const L=[],tot=MM.rotTotal(r),liv=AT.filter(a=>String(a.ini||'').slice(0,10)===d&amp;&amp;!(r.linhas||[]).some(l=>l.atId===a.id)),zer=(r.linhas||[]).filter(l=>!(+l.min>0));
+ if(liv.length)L.push(liv.length+' atendimento(s) do dia fora da rotina.');if(zer.length)L.push(zer.length+' linha(s) sem tempo.');
+ if(tot<ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+' de '+rotHm(ROT_TURNO_MIN)+'.');else if(tot>ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+': passou do turno ('+rotHm(ROT_TURNO_MIN)+').');return L}
 function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
  $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
  const rt=$('#rtec');if(rt)rt.onchange=()=>{if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
@@ -58203,7 +58256,7 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
  $$('[data-rx]').forEach(b=>b.onclick=()=>{const r=rotAchar(d),l=lin(b.dataset.rx);if(!l)return;const bak=JSON.stringify(r.linhas);rotMut(r,()=>{r.linhas=r.linhas.filter(x=>x.id!==l.id)});rr();toast('Linha apagada.',{txt:'Desfazer',fn:()=>{rotMut(r,()=>{r.linhas=JSON.parse(bak)});rr()}})});
  $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a)return;if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
   const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
- const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;if(!String(r.tec||'').trim())return toast('Informe o técnico da rotina.');rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
+ const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;if(!String(r.tec||'').trim())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(pe.length&amp;&amp;!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
  const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
  const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))};
  const pf=$('#rPdf');if(pf)pf.onclick=async()=>{const r=rotAchar(d);if(!r)return;if(!jsPdf())return toast('PDF indisponível neste app. Abra pelo Linha.');pf.disabled=true;try{const f=await arquivoPdfRotina(r);if(f)baixarArq(f)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')')}finally{pf.disabled=false}}}
@@ -58532,7 +58585,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.12.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.13.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -62139,14 +62192,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "226ee0d21cacaa8e1a24dd252f832b3d60fadb0c0ac0c17f10bae1346a54e6d4",
-      "bytes": 1534285
+      "sha256": "99bd83407919675945e769e18654fb0e7e6e44aeb1040f0ce6f18b2678f658a7",
+      "bytes": 1537677
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a386be3f84c16a0c9e199623fca6e36dfb0f929c6725c0edb8e85e09efb498ba",
+  "enginesSha256": "9517170f7432d13401e9bd4778edeefdf37797ac0c0895cf75099c09fa552829",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -62819,7 +62872,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.74";
+const VERSION = "3.2.75";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

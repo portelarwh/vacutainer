@@ -4,6 +4,17 @@ Estado vigente · atualizado em 2026-12-13
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação (`index.html`, "Meu Turno") e Manutenção (`manutencao.html`) são módulos dele, não apps separados para distribuir. O lançador é [linha.html](linha.html) (bloco `celular/linha`).
 
+## Fase 2 da usabilidade (Linha 2.13.0 · plataforma 3.2.75, 14/12/2026)
+
+Pedido do responsável (13/12/2026). Os avisos só avisam: não bloqueiam, não mudam número, fórmula nem formato de dado.
+
+- **Hora fora do padrão (Operação).** Logo abaixo da hora: "Confere? 85 = 152% do plano." quando passa do limite (padrão 150% do plano da hora) e "Hora zerada sem parada." quando a hora tem 0 com plano e sem parada. Some ao corrigir ou ao lançar a parada.
+- **Scrap (Operação).** Aviso no cartão do scrap quando o scrap do turno passa do limite (padrão 2,5%).
+- **Limites.** Administração › Apps de celular › Avisos no Meu Turno (`parametros.celular.alertas = {horaPct, scrapPct}`); vazio = padrão. Vão embutidos no MeuTurno.html gerado (`CFG.alertas`).
+- **Pendências ao fechar.** Turno: horas sem produção, horas zeradas sem parada, horas acima do limite, scrap e gel. Rotina: atendimentos do dia fora da rotina, linhas sem tempo e total diferente de 8h. Fecha do mesmo jeito; operador e lote continuam obrigatórios, como antes.
+- **PDF do resumo da Manutenção com nome curto:** `2026-12-08_MANUT. VACT_5 ATEND.pdf` ("Linha" sai; Vacutainer vira VACT; número da linha vira L3).
+- Testes `mt-avisos` e `man-rotina`.
+
 ## Fase 1 da usabilidade (Linha, Operação e Manutenção 2.12.0 · plataforma 3.2.74, 13/12/2026)
 
 Pedido do responsável (13/12/2026). Só comportamento e tamanho de toque; nenhuma fórmula, regra ou formato de dado muda.
@@ -13,7 +24,7 @@ Pedido do responsável (13/12/2026). Só comportamento e tamanho de toque; nenhu
 - **Toque de 48 px.** Botões pequenos, etiquetas, botões de opção, campo e ⏱ da hora, remover parada, links de ação, Retomar, microfone, − e + da Rotina e o botão do aviso passam a ter pelo menos 48 px. A linha da Rotina ficou em duas faixas (nome em cima, − tempo + embaixo).
 - Teste `mt-rascunho`.
 
-**Fase 2 (decidida, a fazer):** aviso que não bloqueia nem muda o número quando a hora passa de 150% do plano, quando a hora tem 0 sem parada e quando o scrap passa de 2,5%; limites no cadastro da Administração. Lista de pendências no fechamento do turno e da Rotina.
+
 
 ## Linha 2.11.0 · Plataforma 3.2.73 · 13/12/2026
 

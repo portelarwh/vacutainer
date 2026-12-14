@@ -73,6 +73,9 @@ label.f{display:grid;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
 .slot.hl.ed{border-style:dashed;border-color:var(--warn);box-shadow:none}.slot.hl.ed .in{border-color:var(--warn)}.sst{font-size:10.5px;font-weight:750;line-height:1.1}.sst:empty{display:none}.sst.ed{color:var(--warn)}.sst.bad{color:var(--crit)}.sst.ok{color:var(--ok)}.acc.pv{font-style:italic}.acc.pv b{color:var(--mut)}.svst{font-size:12px;font-weight:650;color:var(--ok)}.svst.pend{color:var(--warn)}.svst.crit{color:var(--crit)}
 .pb{height:48px;border-radius:9px;border:1px dashed var(--ln);background:none;color:var(--mut);font-size:15px}.pb.t{border-style:solid;border-color:var(--warn);color:var(--warn);font-weight:800;font-size:12.5px}
 .slot.hl .pars{grid-column:1/-1}
+/* 2.13.0 · Fase 2: avisos (só avisam; não bloqueiam nem mudam número) */
+.avh{grid-column:1/-1;font-size:13.5px;font-weight:650;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--sf));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--ln));border-radius:10px;padding:8px 10px}.avh[hidden]{display:none}
+.pend{display:grid;gap:6px;margin:0;padding:0;list-style:none}.pend li{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;font-size:14px;line-height:1.35}.pend .i{font-weight:900;text-align:center}.pend .w .i{color:var(--warn)}.pend .k .i{color:var(--ok)}
 .slot .r{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
 .slot .in{font-size:22px;font-weight:750;text-align:center;min-height:52px}
 .acc{font-size:12.5px;color:var(--mut);text-align:right;line-height:1.3}.acc b{font-size:15px}
@@ -2437,7 +2440,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.12.0';
+const VERSAO='2.13.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -2589,6 +2592,13 @@ function diaDe(T){const r=resumo(T),L=[];
  const ok=L.every(x=>x.boa!=null&&x.cap),sb=L.reduce((a,x)=>a+(x.boa||0),0),sc=L.reduce((a,x)=>a+(x.cap||0),0);
  const sm=ok&&L.every(x=>x.meta!=null)?L.reduce((a,x)=>a+x.meta*x.cap,0)/sc:null;   /* meta do dia ponderada pela capacidade */
  return{L,ok,boa:ok?sb:null,cap:ok?sc:null,oee:ok&&sc?sb/sc:null,meta:sm,faltam:L.filter(x=>x.boa==null||!x.cap).map(x=>x.c)}}
+/* 2.13.0 · Fase 2 (pedido do responsável, 13/12/2026): avisos de valor fora do padrão. Só avisam: não bloqueiam, não mudam número nem fórmula.
+   Limites da Administração › Apps de celular (parametros.celular.alertas, embutidos em CFG.alertas); sem eles, hora acima de 150% do plano e scrap acima de 2,5%. */
+const ALERTA=()=>{const a=(CFG&&CFG.alertas)||{},h=+a.horaPct,s=+a.scrapPct;return{horaPct:h>0?h:150,scrapPct:s>0?s:2.5}};
+function avisoHora(T,s){if(!s||s.real==null||Number.isNaN(+s.real))return'';const p=planoSlot(T,s),pm=(s.par||[]).reduce((a,x)=>a+(+x.min||0),0),L=ALERTA().horaPct;
+ if(p>0&&+s.real===0&&!pm)return'Hora zerada sem parada. Lance a parada no ⏱.';
+ if(p>0&&+s.real>p*L/100)return`Confere? ${nf(s.real)} = ${nf(s.real/p*100)}% do plano.`;return''}
+function avisoScrap(r){const L=ALERTA().scrapPct;return r&&r.scrapPct!=null&&r.scrapPct*100>L?`Scrap ${nf(r.scrapPct*100,2)}% acima de ${nf(L,1)}%. Confira a contagem.`:''}
 function resumo(T){const c=catDo(T)||{},pl=T.slots.reduce((a,s)=>a+planoSlot(T,s),0),inf=T.slots.filter(s=>s.real!=null),re=inf.reduce((a,s)=>a+(+s.real||0),0);
  const par=T.slots.flatMap(s=>s.par.map(p=>({...p,de:s.de,ate:s.ate}))),pm=par.reduce((a,p)=>a+(+p.min||0),0);
  const scrap=T.scrapModo==='maq'?Object.values(T.scrapMaq).reduce((a,v)=>a+(+v||0),0):(T.scrapTotal==null?null:+T.scrapTotal);
@@ -2670,13 +2680,14 @@ function vTurno(){const T=atual();if(!T)return topo('Meu turno')+`<main><div cla
    <input class="in tn" data-real="${i}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${i===T.slots.length-1?'done':'next'}" placeholder="—" value="${s.real??''}" aria-label="Produzido ${s.de} a ${s.ate}">
    <span class="acc tn" data-acc="${i}"><b class="${s.real==null?'muted':corAder(acR/acP)}">${s.real==null?'—':nf(acR)}</b>/${nf(acP)}</span>
    <button class="pb${pm?' t':''}" data-addp="${i}" aria-label="Parada ${s.de} a ${s.ate}${pm?` (${pm} min)`:''}">${pm?pm+"'":'⏱'}</button>
+   ${(()=>{const a=avisoHora(T,s);return`<div class="avh" data-avh="${i}" role="status"${a?'':' hidden'}>${a?'⚠ '+esc(a):''}</div>`})()}
    ${s.par.length?`<div class="pars">${s.par.map((x,k)=>`<div class="par"><span class="m tn">${x.min}'</span><span>${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:''}</div>`}).join('')}
  </div></div>
  ${turnosAntes(T).length?cartaoDia(T):''}
  <div class="card"><h2>Scrap de tubos</h2><div style="display:grid;gap:10px"><div class="seg"><button data-sm="total" class="${T.scrapModo==='total'?'on':''}">Total</button><button data-sm="maq" class="${T.scrapModo==='maq'?'on':''}">Por máquina</button></div>
   ${T.scrapModo==='total'?`<label class="f">Scrap total (tubos)<input class="in tn" id="scT" inputmode="numeric" value="${T.scrapTotal??''}" placeholder="0"></label>`
    :`<div style="display:grid;gap:8px">${CFG.maqs.map(m=>`<label class="f" style="grid-template-columns:1fr 120px;align-items:center">${esc(m)}<input class="in tn" data-scm="${esc(m)}" inputmode="numeric" value="${T.scrapMaq[m]??''}" placeholder="0" style="min-height:44px;font-size:16px;text-align:right"></label>`).join('')}</div>`}
-  <div class="small muted">Total: <b class="tn">${r.scrap==null?'—':nf(r.scrap)}</b> tubos${r.scrapPct!=null?` · ${nf(r.scrapPct*100,2)}%`:''}</div></div></div>
+  <div class="small muted">Total: <b class="tn">${r.scrap==null?'—':nf(r.scrap)}</b> tubos${r.scrapPct!=null?` · ${nf(r.scrapPct*100,2)}%`:''}</div>${avisoScrap(r)?`<div class="avh" id="avScrap" role="status">⚠ ${esc(avisoScrap(r))}</div>`:''}</div></div>
  ${c.gel?`<div class="card"><h2>Gel <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">catálogo com gel</span></h2><div style="display:grid;gap:10px">
   <label class="f">Gel aplicado no turno (kg)<input class="in tn" id="gA" inputmode="decimal" value="${T.gel.aplicadoKg??''}" placeholder="pesagem dos barris"></label>
   <div class="g3">${CFG.scrapGel.map(k=>`<label class="f">${esc(k)} (g)<input class="in tn" data-sg="${esc(k)}" inputmode="decimal" value="${T.gel.itens[k]??''}" placeholder="0"></label>`).join('')}</div>
@@ -2718,7 +2729,8 @@ function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary
  const barra=()=>{const r=resumo(T),b=$('#barTot'),u=$('#barSub');if(b)b.innerHTML=barTot(r);if(u)u.textContent=barSub(r)};
  const marca=(i,st)=>{const row=i.closest('.slot'),e=$(`[data-sst="${i.dataset.real}"]`);if(row)row.classList.toggle('ed',st==='ed'||st==='bad');if(e){e.className='sst'+(st?' '+st:'');e.textContent=st==='ed'?'editando':st==='bad'?'confira':st==='ok'?'✓ salvo':''}};
  const parar=i=>{clearTimeout(PEND.get(i));PEND.delete(i)};
- const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT())return;marca(i,'ok');pinta();barra();setTimeout(()=>{if(i.isConnected&&!PEND.has(i)&&!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
+ const avisa=i=>{const k=+i.dataset.real,e=$(`[data-avh="${k}"]`),a=avisoHora(T,T.slots[k]);if(e){e.hidden=!a;e.textContent=a?'⚠ '+a:''}};
+ const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT())return;marca(i,'ok');avisa(i);pinta();barra();setTimeout(()=>{if(i.isConnected&&!PEND.has(i)&&!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
  FLUSH=tudo=>{for(const i of[...PEND.keys()])salvaJa(i);const a=document.activeElement;if(tudo&&a&&a.isConnected&&a.closest&&a.closest('#app')&&a.dataset&&a.dataset.real==null&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.dispatchEvent(new Event('change'))};
  $$('[data-real]').forEach(i=>{
   i.oninput=()=>{const v=lerV(i);marca(i,Number.isNaN(v)?'bad':'ed');if(!Number.isNaN(v))pinta({i:+i.dataset.real,v});svStatus(null);parar(i);PEND.set(i,setTimeout(()=>salvaJa(i),700))};
@@ -2771,12 +2783,22 @@ function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.
   pinta();
   $('#pok',m).onclick=()=>{const v=+$('#pmin',m).value;if(!(v>0))return toast('Informe os minutos');if(v+s.par.reduce((a,p)=>a+Number(p.min),0)>s.min)return toast(`As paradas ultrapassam os ${s.min} min do intervalo`);if(!mot)return toast('Escolha o motivo');
    const mq=$('#pmaq',m).value;s.par.push({id:uid(),min:v,mot,motc:codMot(mot),maq:mq,maqc:codMaq(mq),obs:$('#pobs',m).value.trim()});fim();rr()}})}
+/* 2.13.0 · Fase 2: lista do que falta antes de fechar. Só aviso: o turno fecha do mesmo jeito (operador e lote continuam obrigatórios, como antes). */
+function pendencias(T,r,vaz){const L=[],w=(t)=>L.push(['w',t]),k=t=>L.push(['k',t]),c=catDo(T)||{};
+ if(vaz.length)w(`${vaz.length} hora(s) sem produção informada: ${vaz.map(s=>s.de).join(', ')}. Elas vão como "não informado", não como zero.`);else k('Todas as horas lançadas.');
+ const zer=T.slots.filter(s=>avisoHora(T,s).startsWith('Hora zerada')),alt=T.slots.filter(s=>avisoHora(T,s).startsWith('Confere'));
+ if(zer.length)w(`Hora zerada sem parada: ${zer.map(s=>s.de).join(', ')}.`);
+ if(alt.length)w(`Acima de ${nf(ALERTA().horaPct)}% do plano: ${alt.map(s=>s.de+' ('+nf(s.real)+')').join(', ')}.`);
+ if(r.scrap==null)w('Scrap não informado.');else if(avisoScrap(r))w(avisoScrap(r));else k('Scrap informado.');
+ if(c.gel){if(T.gel.aplicadoKg==null)w('Gel aplicado não informado.');else k('Gel informado.')}
+ const n=L.filter(x=>x[0]==='w').length;
+ return`<div class="${n?'warnbox':'card'}" id="pend"><b>${n?n+' pendência(s) · não impedem o fechamento':'Nada pendente'}</b><ul class="pend" style="margin-top:6px">${L.map(([t,x])=>`<li class="${t}"><span class="i">${t==='w'?'⚠':'✓'}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>`}
 function fecharTurno(T){const invalido=document.querySelector('#app input:invalid');if(invalido){invalido.reportValidity();return}
  if([T.scrapTotal,...Object.values(T.scrapMaq||{})].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||[T.gel.aplicadoKg,...Object.values(T.gel.itens||{})].some(v=>v!=null&&(!Number.isFinite(v)||v<0)))return toast('Confira scrap e gel.');
  if(T.slots.some(s=>s.par.reduce((a,p)=>a+Number(p.min),0)>s.min))return toast('As paradas ultrapassam a duração da faixa.');const r=resumo(T),vaz=T.slots.filter(s=>s.real==null);const av=[];
  if(!T.operador)av.push('Informe o operador.');if(!T.lote)av.push('Informe o lote.');
  folha(`<h3>Fechar o turno</h3><div class="kp"><div><small>Produzido</small><b class="tn ${corAder(r.ader)}">${nf(r.re)} ${CFG.unidade}</b></div><div><small>Plano</small><b class="tn">${nf(r.pl)} ${CFG.unidade}</b></div><div><small>Aderência</small><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b></div><div><small>Paradas</small><b class="tn">${r.pm} min</b></div></div>
-  ${vaz.length?`<div class="warnbox">${vaz.length} hora(s) sem produção informada: ${vaz.map(s=>s.de).join(', ')}. Elas vão como "não informado", não como zero.</div>`:''}
+  ${pendencias(T,r,vaz)}
   ${av.length?`<div class="warnbox">${av.join(' ')}</div>`:''}
   <button class="btn ok blk" id="fok"${av.length?' disabled style="opacity:.5"':''}>Fechar e gerar relatório</button><button class="btn blk" id="fno">Continuar lançando</button>`,(m,fim)=>{
   $('#fno',m).onclick=fim;$('#fok',m).onclick=()=>{T.fechado=true;T.fechadoEm=new Date(Math.max(Date.now(),(Date.parse(T.fechadoEm)||0)+1)).toISOString();if(!salvarT()){T.fechado=false;delete T.fechadoEm;return}fim();toast('Turno fechado');ir('rel/'+T.id)}})}

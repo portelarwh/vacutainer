@@ -23,7 +23,7 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.clock.install({ time: new Date('2026-12-08T16:00:00-03:00') });
     await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); localStorage.setItem('mm.tec', JSON.stringify('João')); localStorage.setItem('linha.backup', JSON.stringify({ url: '', token: '', ap: '' })); } }, [CFG, [at('a1')]]);
-    const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept('20'));
+    const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); const dialogos = []; p.on('dialog', d => { dialogos.push(d.message()); d.accept('20'); });
     await p.goto(base + '/'); await p.waitForSelector('#rotina');
     const tela = async () => (await p.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas') || '[]')));
     const rr = () => p.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas')).find(x => x.data === '2026-12-08'));
@@ -61,7 +61,8 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt
 
     // R4
     assert.match(await p.locator('.rtot').innerText(), /2h45 registrados de 8h/); assert.match(await p.locator('.rp.t-corretiva').innerText(), /2h10/);
-    await p.click('#rFechar'); assert.equal((await rr()).fechada, true); assert.equal(await p.locator('#rtipos').count(), 0, 'fechada: sem registrar'); assert.ok(await p.locator('[data-rmp]').first().isDisabled());
+    dialogos.length = 0; await p.click('#rFechar'); assert.equal((await rr()).fechada, true);
+    assert.match(dialogos.join('\n'), /^Antes de fechar a rotina:[\s\S]*⚠ Registrado [^\n]* de 8h[\s\S]*Fechar assim mesmo\?$/, 'Fase 2: lista do que falta antes de fechar a rotina (só aviso)'); assert.equal(await p.locator('#rtipos').count(), 0, 'fechada: sem registrar'); assert.ok(await p.locator('[data-rmp]').first().isDisabled());
     await p.click('#rReabrir'); await p.waitForSelector('#rtipos'); assert.equal((await rr()).fechada, false);
     await p.click('#rdAnt'); assert.match(await p.textContent('.rdia'), /07\/12\/2026/); assert.equal(await p.locator('.rrow .rdot').count(), 0); await p.click('#rdProx'); assert.equal(await p.locator('.rrow .rdot').count(), 4);
     assert.ok(await p.locator('#rdProx').isDisabled(), 'não passa de hoje');
