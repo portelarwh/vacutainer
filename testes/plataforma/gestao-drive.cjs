@@ -54,7 +54,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     por('', 'outro-arquivo.json', '{"nada":1}');
 
     // 1. ADM: agrega, publica 3 dias + índice
-    const adm = await novo(() => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', token: 'grava-ficticio', auto: false, arq: true })); localStorage.setItem('linha.gestao.adm', '1'); });
+    const adm = await novo(() => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', token: 'grava-ficticio', auto: false, arq: true })); localStorage.setItem('linha.gestao.adm', '1'); localStorage.setItem('linha.gestao.admId', '7001'); localStorage.setItem('linha.meta', JSON.stringify({ linha: 'Linha Fictícia', geradoEm: '2026-12-14T00:00:00Z', adms: ['7001'] })); });
     const r1 = await adm.evaluate(() => VAC_GESTAO.atualizar());
     assert.equal(r1.ok, true, JSON.stringify(r1)); assert.equal(r1.publicados, 3);
     assert.deepEqual([...drive.Gestao.keys()].sort(), ['2026-12-12.json', '2026-12-13.json', '2026-12-14.json', 'indice.json']);
