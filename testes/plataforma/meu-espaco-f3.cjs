@@ -48,7 +48,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
 
     // tela: prévia, emitir, histórico
     await f.evaluate(() => { App.euVis = 'rel'; App.euRel = null; ir('eu'); }); await topo();
-    await f.waitForFunction(() => /Status das atividades/.test(document.querySelector('#relPrev').srcdoc || ''));
+    // A casca pode reaplicar a aba dela (acoes) logo depois de o módulo ficar pronto; refaz a navegação até a prévia aparecer.
+    await f.waitForFunction(() => { if (App.tab !== 'eu') { App.euVis = 'rel'; App.euRel = null; ir('eu'); } return /Status das atividades/.test(document.querySelector('#relPrev')?.srcdoc || ''); });
     assert.equal(await f.getAttribute('#relPrev', 'sandbox'), '', 'prévia numa moldura sem scripts');
     await f.selectOption('#relPer', 'semana-1');
     await f.click('[data-relsai="outlook"]');
@@ -66,7 +67,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const snap = await f.evaluate(() => pesDe().relatorios[0].doc.blocos.find(b => b.titulo === 'O que foi feito').linhas.map(l => l[0]));
     assert.deepEqual(snap, ['Atividade H-ANT (fictícia)'], 'o relatório emitido não muda');
     await f.evaluate(() => render()); await f.click('#relHist [data-relver]');
-    await f.waitForFunction(() => /Atividade H-ANT \(fictícia\)/.test(document.querySelector('#relPrev').srcdoc || ''));
+    await f.waitForFunction(() => /Atividade H-ANT \(fictícia\)/.test(document.querySelector('#relPrev')?.srcdoc || ''));
     console.log('ok "Ver" mostra o relatório como saiu, mesmo depois de editar a atividade');
 
     // revisão do Codex (PR 214): com "Ver", a saída envia o relatório como saiu; nenhuma seção marcada não vira todas; data do resolvido no fuso da planta
