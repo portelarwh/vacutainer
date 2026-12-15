@@ -6,6 +6,16 @@ Estado vigente · atualizado em 2026-12-15
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
+## Envio na hora e Equipe (Linha 2.28.0 · plataforma 3.2.91 · receptor v4, 15/12/2026)
+
+- **Envio na hora:** cada atendimento, rotina (com atividade) e turno dos últimos 7 dias vai para a pasta da pessoa no Drive, 3 s depois da última gravação: `Técnicos/<ID> <nome>/item-mm-<id>.json`, `item-rt-<id>.json` e `Operação/<ID> <nome>/item-mt-<id>.json`. Nome fixo pelo ID: editar substitui, não duplica. Incompleto e turno aberto também vão (`item.completo:false`, "em andamento"). Conteúdo igual não sai de novo. Sem sinal: sai quando o sinal volta. Apagado no celular: sai do resumo e o arquivo vai para o lixo. Substitui o `ordem-*.json` (os antigos ficam). Backup de 30 min e PDFs continuam.
+- **Resumo da equipe (receptor v4):** o receptor junta cada item em `Gestao/equipe/<dia>.json` e `Gestao/equipe/indice.json` (rev de cada dia). Edição mais antiga que a guardada não sobrescreve; dia trocado tira o item do dia antigo; o índice guarda 60 dias. `TOKEN_LEITURA` lê também `Gestao/equipe`.
+- **Leitura:** Indicadores, Passagem de turno, 👥 Equipe e ADM baixam o índice e só os dias que mudaram: ao abrir, a cada 15 min com o app aberto e em Atualizar. Técnico (Manutenção) também lê sozinho.
+- **Tempo de ponta a ponta:** Salvar → ~5–15 s no Drive → até 15 min nos outros celulares (na hora, com Atualizar).
+- **ADM:** com o resumo, não junta mais os backups (ficam como recuperação) e publica os dias só com os números da plataforma. Arquivo para a plataforma: só os completos; os em andamento ficam de fora e aparecem contados.
+- **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
+- **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
+
 ## Drive automático e Indicadores (Linha 2.27.0 · plataforma 3.2.90, 15/12/2026)
 
 - **Sem configuração inicial:** a página publicada (`github.io`) já traz o link do receptor, o token de gravação e o de leitura. O celular que abre o app sem Drive configurado adota esse padrão sozinho: backup automático e PDFs ligados. Vale para Android e iPhone.
