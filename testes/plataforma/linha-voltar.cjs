@@ -44,6 +44,12 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await voltar(); await noMenu();
     console.log('ok Manutenção: atendimento → Voltar → início → Voltar → menu');
 
+    // folha sem aria-modal (menu ⋯ do atendimento): o Voltar fecha a folha primeiro, sem sair da tela (revisão final, Linha 2.24.0)
+    await m.click('[data-m="man"]'); await m.locator('#novo').waitFor(); await m.click('[data-mais]'); await m.locator('#folhaAt').waitFor();
+    await voltar(); assert.equal(await m.locator('#folhaAt').count(), 0, 'Voltar fecha a folha do atendimento'); assert.ok(await m.locator('#novo').isVisible(), 'continua no início da Manutenção');
+    await voltar(); await noMenu();
+    console.log('ok Manutenção: Voltar fecha a folha ⋯ do atendimento antes de sair da tela');
+
     // ir ao início pelo próprio módulo não deixa tela velha para trás
     await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.click('#hist'); await m.waitForFunction(() => /historico/.test(location.hash));
     await m.evaluate(() => { location.hash = '#inicio'; }); await m.locator('#lancar').waitFor();
