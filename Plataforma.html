@@ -5794,6 +5794,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.86',d:'2026-12-15',itens:[
+  ['nova','Linha 2.23.0: o celular ADM baixa um arquivo único com tudo o que a equipe lançou (7, 30 ou 90 dias), com as correções aplicadas; a plataforma lê em Importações › 07, sem subir nada para a nuvem.']]},
  {v:'3.2.85',d:'2026-12-15',itens:[
   ['nova','Linha 2.22.0: o celular ADM cria equipamento provisório e corrige atendimentos lançados pelos técnicos; o original fica guardado e a correção mostra quem e quando.'],
   ['nova','Linha 2.22.0: os ajustes do ADM vão a todos pelo Drive (Gestao/ajustes.json); a Manutenção oferece o equipamento provisório, que chega à plataforma como fora do cadastro para validar.']]},
@@ -54510,7 +54512,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.22.0';
+const VERSAO='2.23.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -57773,7 +57775,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.22.0';
+const VERSAO='2.23.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -58778,7 +58780,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.22.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.23.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -58905,11 +58907,18 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
     :`ADM (quem é ADMIN na plataforma): seu ID<input type="text" id="gcAdmId" autocomplete="off" autocapitalize="off"><button class="bt" id="gcAdmOk">Entrar como ADM</button><p class="msg" id="gcAdmMsg" role="status"></p>`}</div>
    ${d.adm?`<div class="fd" id="gcEqBox"><b>Equipamento provisório</b><span>Vai a todos no próximo Atualizar; a plataforma valida depois.</span>
     <input type="text" id="gcEqNome" placeholder="Nome do equipamento" autocomplete="off"><input type="text" id="gcEqOnde" placeholder="Onde fica (opcional)" autocomplete="off">
-    <button class="bt" id="gcEqCriar">Criar equipamento provisório</button><p class="msg" id="gcEqMsg" role="status"></p><div id="gcEqLista">${eqLista()}</div></div>`:''}
+    <button class="bt" id="gcEqCriar">Criar equipamento provisório</button><p class="msg" id="gcEqMsg" role="status"></p><div id="gcEqLista">${eqLista()}</div></div>
+   <div class="fd" id="gcArqBox"><b>Arquivo para a plataforma</b><span>Tudo o que a equipe lançou, com as suas correções. Na plataforma: Importações › 07.</span>
+    <select id="gcArqDias" class="sel"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select>
+    <button class="bt" id="gcArq">Baixar arquivo para a plataforma</button><p class="msg" id="gcArqMsg" role="status"></p></div>`:''}
    <p class="msg erro" id="gcErro"></p><div class="g2"><button class="bt" id="gcNao">Cancelar</button><button class="bt pri" id="gcOk">Salvar</button></div></div>`;
   document.body.appendChild(o);const g=x=>document.getElementById(x);g('gcNao').onclick=()=>o.remove();
   if(g('gcAdmOk'))g('gcAdmOk').onclick=()=>{const m=g('gcAdmMsg');try{m.textContent=G.entrarAdm(g('gcAdmId').value);m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcEqCriar'))g('gcEqCriar').onclick=()=>{const m=g('gcEqMsg');try{G.ajustes.equipNovo(g('gcEqNome').value,g('gcEqOnde').value);m.textContent=g('gcEqNome').value.trim()+' criado. Toque em Atualizar agora para enviar a todos.';m.className='msg';g('gcEqNome').value='';g('gcEqOnde').value='';g('gcEqLista').innerHTML=eqLista()}catch(e){m.textContent=e.message;m.className='msg erro'}};
+  if(g('gcArq'))g('gcArq').onclick=async()=>{const m=g('gcArqMsg');try{const P=await G.consolidado(+g('gcArqDias').value),pl=(n,a,b)=>n+' '+(n===1?a:b);
+   const nome='linha-consolidado-'+(String(P.linha||'linha').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'linha')+'-'+P.consolidado.ate+'.json';
+   const u=URL.createObjectURL(new Blob([JSON.stringify(P)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5e3);
+   m.textContent=`Arquivo baixado: ${pl(P.mt.length,'turno','turnos')} · ${pl(P.mm.length,'atendimento','atendimentos')} · ${pl(P.rt.length,'rotina','rotinas')} (${br(P.consolidado.de)} a ${br(P.consolidado.ate)}).`;m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcAdmSair'))g('gcAdmSair').onclick=()=>{G.sairAdm();o.remove();msg='ADM desligado.';erro=false;render()};
   g('gcOk').onclick=()=>{try{G.configurar({url:g('gcUrl').value,leitura:g('gcTok').value});o.remove();msg='Drive salvo.';erro=false;render()}catch(e){g('gcErro').textContent=e.message}}}
  async function atualizar(){const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
@@ -59052,7 +59061,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.22.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.23.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59246,7 +59255,27 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    ls.set('linha.gestao.admId',v);ls.set('linha.gestao.adm','1');return'ADM ligado · ID '+v},
   sairAdm(){ls.set('linha.gestao.adm','');ls.set('linha.gestao.admId','')},
   ajustes:Object.assign(()=>{const a=AJ.ler();return{equip:a.equip,cor:a.cor,pend:a.pend}},{equipNovo:(n,o)=>AJ.equipNovo(n,o),corrigir:(k,c)=>AJ.corrigir(k,c)}),
-  maqs:()=>((lerLS('mm.cfg',null)||{}).maqs||[]).filter(m=>m&amp;&amp;m.c)};
+  maqs:()=>((lerLS('mm.cfg',null)||{}).maqs||[]).filter(m=>m&amp;&amp;m.c),
+  /* 2.23.0 · Fase 4: arquivo do ADM para a plataforma (ela não sobe nada para a nuvem). Tudo o que a equipe lançou no período, no
+     formato "Enviar para a plataforma" (linha-plataforma), sem os campos internos do celular (_*). As correções do ADM vão aplicadas, com
+     o original em ajusteADM.antes; provisório vai como fora do cadastro (eqNovo) e modo de falha corrigido sem código (mf vazio), para
+     a plataforma validar. A plataforma lê em Importações › 07 (caixa de entrada, sem gravar base). */
+  consolidado(n){const por=AJ.dono(),dd=[7,30,90].includes(+n)?+n:7,p2=x=>String(x).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),h=new Date(),d0=new Date(h);d0.setDate(d0.getDate()-dd);
+   const DE=iso(d0),ATE=iso(h),A=AJ.ler(),maqs=(lerLS('mm.cfg',null)||{}).maqs||[];
+   return GES.dias().then(L=>{const o={mt:[],mm:[],rt:[]};
+    for(const D of L){if(D.dia<DE||D.dia>ATE)continue;const Q=D.equipe||{};
+     for(const k of['mt','mm','rt'])for(const x of Array.isArray(Q[k])?Q[k]:[]){if(!x||!x.id)continue;const y={};for(const[f,v]of Object.entries(x))if(f[0]!=='_')y[f]=v;
+      const r=A.cor[k+':'+x.id];
+      if(r&amp;&amp;r.c){const antes={};
+       for(const[f,v]of Object.entries(r.c)){
+        if(f==='eq'){antes.eq=x.eq??'';antes.eqn=x.eqn??'';if(x.eqNovo)antes.eqNovo=x.eqNovo;
+         if(/^PROV-/.test(v)){const e=A.equip.find(e=>e.c===v);y.eq='';y.eqn=e?e.n:v;y.eqNovo={nome:e?e.n:v,onde:e&amp;&amp;e.onde||'',prov:v}}
+         else{const m=maqs.find(m=>m.c===v);y.eq=v;y.eqn=m?m.n:(x.eqn||'');delete y.eqNovo}}
+        else{antes[f]=x[f]??'';y[f]=v;if(f==='mfn'){antes.mf=x.mf??'';y.mf=''}}}
+       y.ajusteADM={por:r.por||'',em:r.em||'',antes}}
+      o[k].push(y)}}
+    for(const k of['mt','mm','rt'])o[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    return{a:'linha-plataforma',v:1,id:'adm-'+por+'-'+ATE,geradoEm:new Date().toISOString(),origem:{n:'ADM',id:por},linha:VAC_GESTAO.linha(),consolidado:{por,de:DE,ate:ATE,dias:dd},mt:o.mt,mm:o.mm,rt:o.rt,alteracoes:[]}})},};
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
@@ -62811,14 +62840,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "270fca973d9fae1c2dd1ccc6592536dcaa72ecc7e4021215715eb23f4c637fcc",
-      "bytes": 1544151
+      "sha256": "80d66b0e5d46e980f218419049db42540b63a9d73ccf2a6ff93d38b3ac0602bc",
+      "bytes": 1544408
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4b4a7298462f30277f5f6e9bdc8987a1c8841be6134ab13dda5dd4194e415aac",
+  "enginesSha256": "be91a30b8d39ca644272eab2dc464221513fb67c7bab690aa7ddcd9fbfc1bde9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63491,7 +63520,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.85";
+const VERSION = "3.2.86";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
