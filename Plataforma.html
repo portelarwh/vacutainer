@@ -59681,7 +59681,15 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  }
  // Retirar a credencial de cadastros antigos antes de retransmitir.
  const metaPublica=m=>{const {bk,drivePrivado,...publica}=m||{};return publica};
+ /* 2.27.0 · Drive padrão da página publicada (window.VAC_LINHA_PADRAO, segredos do GitHub; decisão do responsável, 15/12/2026): só preenche o que
+    falta. Celular já configurado (link e token) fica como está; no mesmo link, completa a leitura do Indicadores. Quem desligou (padraoRecusado) não religa. */
+ function bkPadrao(){const P=window.VAC_LINHA_PADRAO;if(!P||!bkUrlOk(String(P.url||''))||!P.token)return false;
+  const local=bkLocal();if(bkAviso)return false;const c=local||{};if(c.padraoRecusado)return false;
+  if(!String(c.url||'').trim()||!String(c.token||'').trim())return bkGravar({url:P.url,token:P.token,leitura:String(P.leitura||''),auto:true,arq:true,ap:String(c.ap||''),origem:'pagina'});
+  if(!String(c.leitura||'').trim()&amp;&amp;P.leitura&amp;&amp;String(c.url).trim()===P.url)return bkGravar({...c,leitura:P.leitura});
+  return false}
  function bkPreparar(){
+  bkPadrao();
   const local=bkLocal(),m=lerLS('linha.meta',null),b=m?.bk;
   if(!b||bkAviso){
    if(!bkAviso&amp;&amp;local===null&amp;&amp;lerLS(BKE,null)?.ok)bkAviso='Backup do Drive desligado. Este aparelho já enviou arquivos, mas não tem configuração salva. Receba o QR privado ou abra Dados e envio › Configurar backup.';
@@ -59920,7 +59928,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
    if(!bkGravar({url,token:tok,ap:bkSlug(g('bkA').value,20),auto:g('bkAutoC').checked,arq:g('bkArqC').checked,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))return msg(bkAviso);
    bkFecha();menu();bkTick(true)};
-  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;if(!bkGravar({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))return msg(bkAviso);bkFecha();menu()};
+  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;if(!bkGravar({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||''),padraoRecusado:true}))return msg(bkAviso);bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
    msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
    try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?(j.pdf===true&amp;&amp;j.sub===true?'Receptor v'+(+j.v||2)+': backup, PDFs e pastas por técnico funcionam. O token é conferido no primeiro envio.':'Receptor antigo: o backup e as ordens funcionam (tudo na mesma pasta), mas PDF e pasta por técnico precisam do receptor v2 (arquivo CELULAR/receptor-drive.gs). O token é conferido no primeiro envio.'):'O link respondeu, mas não parece o receptor do backup.')}
