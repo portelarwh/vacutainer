@@ -19,6 +19,8 @@ Estado vigente · atualizado em 2026-12-14
 
 **Tela:** cartões OEE, Produção boa, Scrap (scrap ÷ (boa + scrap)), Paradas, Waste do mês, OS, Ações, Plano do mês (realizado de plano · ritmo). ◀ dia ▶. Toque em OEE/Produção/Scrap/Paradas: detalhe por turno ou motivo. Verde/vermelho só com meta; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
 
+**Consulta (Linha 2.20.0 · plataforma 3.2.83):** todo lançamento abre a **ficha completa**, só leitura. Turno: operador com ID, ordem, lote, hora a hora, paradas (máquina, motivo, obs.), scrap por máquina, observação. Atendimento: técnico com ID, tipo, situação, início/fim/duração, OSM, linha parou, modo de falha, sintoma, causa, ação, peças, pendência, observações, nº de fotos. Rotina: atividades e minutos. Paradas e OS abrem a lista do dia; cada item abre a ficha por cima. Aba **Histórico**: 7/30/90 dias (padrão 30), Tudo/Turnos/Atendimentos/Rotinas e busca (pessoa, ID, máquina, motivo, OSM), agrupado por dia. O Voltar do Android fecha a camada de cima primeiro. Teste `gestao-consulta`.
+
 **Tokens**
 - Gravação (`TOKEN`): só no celular que faz backup; vem no QR privado. Também lê.
 - Leitura (`TOKEN_LEITURA`): para quem só vê a Gestão; o receptor deixa ler só a pasta `Gestao`. Na plataforma: Configurar backup › **Token de leitura (Gestão)**; vai no QR privado. No celular: Gestão › Drive.
