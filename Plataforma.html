@@ -59622,7 +59622,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     para a plataforma" (pacote linha-plataforma) e mesmo receptor Google Apps Script (POST text/plain, segue o redirect). Link e token ficam só neste celular
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
- const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_H=6,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
+ const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_MIN=30,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
  /* LINHA_DRIVE_PRIVADO */
  // Este trecho também é usado pela Administração a partir do modelo local do Linha.
  function drivePrivado(){
@@ -59737,7 +59737,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
   const falha=BKO.erro?' Falha no envio de ordens: '+BKO.erro+'.':'';
   if(!c.auto)return falha+(s.ok===hojeISO()?'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.':s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.');
-  let x='Automático a cada '+BK_AUTO_H+' h · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
+  let x='Automático a cada '+BK_AUTO_MIN+' min · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
   if(a.falha&amp;&amp;a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x+falha}
  const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();if(document.getElementById('dados'))menu()};
  function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='pwa';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
@@ -59775,7 +59775,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   return c.mt.length||c.mm.length||c.rt.length?c:null}
  function bkTalvez(){if(document.getElementById('bkm'))return;const c=bkDevido();if(c)bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
  /* ===== 2.8.0 · backup automático, PDFs e ordens na pasta do Drive (pedido do responsável, 11/12/2026) =====
-    1) Automático: com o backup ligado, o app manda sozinho os últimos 7 dias quando passaram BK_AUTO_H horas do último envio (ao abrir, ao voltar para o app, ao
+    1) Automático: com o backup ligado, o app manda sozinho os últimos 7 dias quando passaram BK_AUTO_MIN minutos do último envio (2.27.0: 30 min; antes 6 h) (ao abrir, ao voltar para o app, ao
        recuperar o sinal e a cada 10 min enquanto estiver aberto, também dentro de Operação e Manutenção). Sem popup: só um aviso curto. Falhou: tenta de novo em 15 min.
        Desligar em Configurar volta ao popup do dia e ao botão manual, que continuam iguais.
     2) PDF: todo PDF que Operação ou Manutenção gera vai para a pasta (fila no aparelho; sem sinal, sai quando voltar). Pasta: Técnicos/<nome> (Manutenção) ou Operação/<nome>.
@@ -59891,10 +59891,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus()}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,ordens:(+s.ordens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
- /* backup automático: devido quando passaram BK_AUTO_H h do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
+ /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
-  if(agora-(Date.parse(s.em||'')||0)<BK_AUTO_H*3600e3||agora-(Date.parse(a.tent||'')||0)<BK_TRY_MIN*60e3)return null;
+  if(agora-(Date.parse(s.em||'')||0)<BK_AUTO_MIN*60e3||agora-(Date.parse(a.tent||'')||0)<BK_TRY_MIN*60e3)return null;
   let c;try{c=bkConteudo()}catch(e){return null}return c.mt.length||c.mm.length||c.rt.length?c:null}
  async function bkAuto(){if(!bkAutoDevido())return;BKS.ocupado=true;const tent=new Date().toISOString();
   try{localStorage.setItem('linha.bk.auto',JSON.stringify({...lerLS('linha.bk.auto',{}),tent}))}catch(e){}
@@ -59918,7 +59918,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <label class="bkf">Link do receptor<input class="bkin" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
    <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo para este link':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
-   <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
+   <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_MIN} min, sem popup. Desmarcado: volta o popup do dia.</span></label>
    <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive o PDF de cada ordem e de cada turno concluído (gerado sozinho) e a ordem em arquivo (pasta de cada técnico).</span></label>
    <p id="bkMsg" role="status"></p>
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),

@@ -1,4 +1,4 @@
-// bk-auto — Linha 2.8.0: backup automático a cada 6 h (sem popup), PDFs e ordens na pasta do Drive por técnico.
+// bk-auto — Linha 2.8.0: backup automático a cada 6 h (2.27.0: 30 min) (sem popup), PDFs e ordens na pasta do Drive por técnico.
 //  A1. automático é o padrão: abre, não mostra popup e manda o backup sozinho; abrir de novo dentro de 6 h não manda; passadas 6 h manda;
 //  A2. falha: aviso, sem nova tentativa antes de 15 min, nova tentativa depois; auto desligado em Configurar volta o popup do dia;
 //  A3. ordens: cada atendimento completo vira um arquivo, uma vez só (hash); receptor antigo = tudo na mesma pasta com o técnico no nome; v2 = sub Técnicos/<nome>;
@@ -45,11 +45,12 @@ const ok = m => console.log('ok ' + m);
     const est = await L.evaluate(() => JSON.parse(localStorage.getItem('linha.bk'))); assert.equal(est.ok, HOJE); assert.equal(est.auto, true);
     ok('Linha: automático por padrão, sem popup; backup e ordem saem sozinhos; receptor antigo recebe tudo na mesma pasta com o técnico no nome');
     const n1 = posts().length; await L.reload(); await L.waitForSelector('#dados'); await L.waitForTimeout(2500);
-    assert.equal(posts().length, n1, 'dentro de 6 h e com a ordem igual, nada novo sai');
-    await L.evaluate(() => { const e = JSON.parse(localStorage.getItem('linha.bk')); e.em = new Date(Date.now() - 7 * 3600e3).toISOString(); localStorage.setItem('linha.bk', JSON.stringify(e)); localStorage.removeItem('linha.bk.auto'); });
-    await L.evaluate(() => window.VAC_LINHA_BK.tick()); await ate(() => posts().length === n1 + 1, 'novo backup depois de 6 h');
+    assert.equal(posts().length, n1, 'dentro de 30 min e com a ordem igual, nada novo sai');
+    const atras = m => L.evaluate(m => { const e = JSON.parse(localStorage.getItem('linha.bk')); e.em = new Date(Date.now() - m * 60e3).toISOString(); localStorage.setItem('linha.bk', JSON.stringify(e)); localStorage.removeItem('linha.bk.auto'); }, m);
+    await atras(29); await L.evaluate(() => window.VAC_LINHA_BK.tick()); await L.waitForTimeout(800); assert.equal(posts().length, n1, '29 min depois: ainda não (2.27.0: 30 min)');
+    await atras(31); await L.evaluate(() => window.VAC_LINHA_BK.tick()); await ate(() => posts().length === n1 + 1, 'novo backup depois de 30 min');
     assert.ok(/^backup-linha-/.test(posts().pop().j.nome)); assert.equal(posts().filter(p => /^ordem-/.test(p.j.nome)).length, 1, 'a ordem não foi reenviada');
-    ok('Linha: abrir de novo dentro de 6 h não envia; passadas 6 h envia de novo; a ordem sem mudança não é reenviada');
+    ok('Linha: abrir de novo dentro de 30 min não envia (29 min também não); passados 30 min envia de novo; a ordem sem mudança não é reenviada');
 
     // A2: falha
     modo = 'token'; const n2 = posts().length;
