@@ -24,7 +24,7 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     // sem dados: botão Gestão ligado mesmo sem cadastro; tela vazia explica o que fazer
     assert.ok(!(await m.locator('[data-m="ges"]').isDisabled()), 'Gestão não depende do cadastro');
     await m.click('[data-m="ges"]'); await m.locator('#gesVazio').waitFor();
-    assert.match(await m.locator('#gesVazio').innerText(), /Receba a gestão pelo QR da plataforma ou configure o Drive/);
+    assert.match(await m.locator('#gesVazio').innerText(), /Receba os indicadores pelo QR da plataforma ou configure o Drive/);
     console.log('ok sem dados: Gestão abre sem cadastro e explica como receber');
 
     // dados: 13/12 com plataforma (OEE abaixo da meta), 12/12 só com equipe

@@ -52,6 +52,7 @@ ok('P4 o HTML avulso (--arquivo) nunca recebe o padrão');
     const p1 = await cel({ 'mm.tec': 'José da Silva' });
     assert.deepEqual(await bk(p1), { url: URL_RX, token: TOK, leitura: LEIT, auto: true, arq: true, ap: '', origem: 'pagina' }, 'adotou o padrão');
     { const t = await p1.innerText('body'), mm = t.match(/.{0,80}(não configurad|desligado).{0,80}/i); assert.equal(mm && mm[0], null, 'nada de "não configurado"'); }
+    { const t = await p1.innerText('body'); assert.match(t, /Indicadores/, 'menu mostra Indicadores'); assert.doesNotMatch(t, /Gestão/, 'sem "Gestão" visível'); }
     await p1.reload(); await p1.waitForSelector('[data-m]'); assert.equal((await bk(p1)).token, TOK, 'continua depois de reabrir');
     ok('A1 celular sem configuração adota o padrão (link, token, leitura, automático ligado) e mostra o Drive ligado');
 

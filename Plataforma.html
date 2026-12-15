@@ -58535,7 +58535,7 @@ function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),
 async function ptCarregar(){const box=$('#ttAnt'),G=window.VAC_GESTAO;if(!box||!G)return;let dias=[];try{dias=await G.dias()}catch(e){}
  if(!document.body.contains(box))return;PTD=dias;
  const at=G.atualizadoEm&amp;&amp;G.atualizadoEm(),org=G.origem&amp;&amp;G.origem(),rod=`<p class="small muted">Só leitura${at?' · dados até '+esc(ptLoc(at))+' ('+(org==='drive'?'Drive':'QR')+')':''}</p>`;
- if(!dias.length){box.innerHTML='<h2>🔁 Passagem de turno</h2><p class="small muted">Para ver o que o outro turno fez, ligue o Drive da Gestão: Trocar de módulo › Gestão › Drive.</p>';return}
+ if(!dias.length){box.innerHTML='<h2>🔁 Passagem de turno</h2><p class="small muted">Para ver o que o outro turno fez, ligue o Drive dos Indicadores: Trocar de módulo › Indicadores › Drive.</p>';return}
  const S=ptSel(dias),T=S.mt[0],pend=S.mm.filter(x=>x.sit==='pendente').length;
  const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
  const L=[...S.mm.map(x=>it('mm',x,'🔧 '+esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
@@ -58766,7 +58766,7 @@ pdfAutoAgendar(6000);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060A3D">
-<title>Gestão · Linha no celular</title>
+<title>Indicadores · Linha no celular</title>
 <!--
   Gestão 2.15.0 (14/12/2026; 2.20.0, 15/12/2026: tudo abre a ficha completa e há a aba Histórico; docs/superpowers/specs/2026-12-14-linha-gestao-design.md): 3º módulo do Linha, só leitura. Mostra os dias
   guardados pelo lançador (window.VAC_GESTAO, IndexedDB linha-gestao): números da plataforma (QR ou Drive) e os apontamentos da equipe
@@ -58893,8 +58893,8 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  function render(){const linha=G?G.linha():'',D=dia(),ate=DIAS.find(d=>d.plataforma),at=G&amp;&amp;G.atualizadoEm(),org=G&amp;&amp;G.origem();
   const cab=`<header class="cab"><h1>GESTÃO${linha?' · '+esc(linha):''}</h1><p>${ate?'dados até '+esc(br(ate.dia)):'sem dados da plataforma'}${at?' · Atualizado '+esc(hora(at))+' · '+(org==='drive'?'Drive':'QR'):''}</p></header>`;
   const pe=`<div class="g2"><button class="bt pri" id="gesAtu">Atualizar agora</button><button class="bt" id="gesCfg">Drive</button></div><p class="msg${erro?' erro':''}" id="gesMsg" role="status">${esc(msg)}</p>
-   <button class="bt" id="gesTroca">Trocar de módulo</button><p class="rod">Gestão ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
-  if(!D){el.innerHTML=cab+`<div class="vazio" id="gesVazio">Nenhum dado ainda. Receba a gestão pelo QR da plataforma ou configure o Drive.</div>`+pe;return ligar()}
+   <button class="bt" id="gesTroca">Trocar de módulo</button><p class="rod">Indicadores ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
+  if(!D){el.innerHTML=cab+`<div class="vazio" id="gesVazio">Nenhum dado ainda. Receba os indicadores pelo QR da plataforma ou configure o Drive.</div>`+pe;return ligar()}
   el.innerHTML=cab+`<div class="seg" role="tablist"><button id="gesTabResumo" class="${aba==='resumo'?'on':''}" role="tab">Resumo</button><button id="gesTabEquipe" class="${aba==='equipe'?'on':''}" role="tab">Equipe</button><button id="gesTabHist" class="${aba==='hist'?'on':''}" role="tab">Histórico</button></div>
    ${aba==='hist'?historico():`<div class="nav"><button id="gesAnt" aria-label="Dia anterior"${i>=DIAS.length-1?' disabled':''}>◀</button><b id="gesDia">${esc(sem(D.dia))} ${esc(br(D.dia))}</b><button id="gesProx" aria-label="Dia seguinte"${i<=0?' disabled':''}>▶</button></div>
    ${aba==='resumo'?resumo(D):equipe(D)}`}`+pe;ligar()}
@@ -58949,12 +58949,12 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    try{G.ajustes.corrigir(ch,c)}catch(e){g('corErro').textContent=e.message;return}o.remove();fic.remove();ficha(ch);if(aba!=='resumo'){const y=scrollY;render();scrollTo(0,y)}}}
  const eqLista=()=>{const P=AJU().equip.filter(e=>e.ativo!==false);return P.length?P.map(e=>`<p class="msg">${esc(e.n)}${e.onde?' · '+esc(e.onde):''} · ${e.por?'ID '+esc(e.por):''}</p>`).join(''):''};
  function cfg(){const d=G.drive(),c=(()=>{try{return JSON.parse(localStorage.getItem('linha.gestao.cfg')||'{}')||{}}catch(e){return{}}})();
-  const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><h2>Drive da Gestão</h2>
+  const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><h2>Drive dos Indicadores</h2>
    <p class="msg">${d.ok?'Ligado':'Não configurado'}${d.estado?' · última tentativa '+esc(hora(d.estado.em))+(d.estado.ok?'':' · '+esc(d.estado.erro)):''}</p>
    ${(()=>{const u=G.publicacao&amp;&amp;G.publicacao();return u&amp;&amp;u.em?`<p class="msg" id="gcPub">Último pacote: ${u.id?'ID '+esc(u.id):'sem ID'} · ${esc(hora(u.em))}</p>`:''})()}
    <label class="fd">Link do receptor<input type="url" id="gcUrl" value="${esc(c.url||'')}" placeholder="${d.url?'usa o link do backup':'https://script.google.com/…'}"></label>
    <label class="fd">Token de leitura<input type="password" id="gcTok" value="${esc(c.leitura||'')}" placeholder="${d.url?'usa o token do backup':''}" autocomplete="off"></label>
-   <div class="fd" id="gcAdmBox">${d.adm?`<p class="msg" id="gcAdmEst">ADM ligado · ID ${esc(G.admId())}: este celular junta os backups de todos e publica a Gestão no Drive.</p><button class="bt" id="gcAdmSair">Sair do ADM</button>`
+   <div class="fd" id="gcAdmBox">${d.adm?`<p class="msg" id="gcAdmEst">ADM ligado · ID ${esc(G.admId())}: este celular junta os backups de todos e publica os Indicadores no Drive.</p><button class="bt" id="gcAdmSair">Sair do ADM</button>`
     :`ADM (quem é ADMIN na plataforma): seu ID<input type="text" id="gcAdmId" autocomplete="off" autocapitalize="off"><button class="bt" id="gcAdmOk">Entrar como ADM</button><p class="msg" id="gcAdmMsg" role="status"></p>`}</div>
    ${d.adm?`<div class="fd" id="gcEqBox"><b>Equipamento provisório</b><span>Vai a todos no próximo Atualizar; a plataforma valida depois.</span>
     <input type="text" id="gcEqNome" placeholder="Nome do equipamento" autocomplete="off"><input type="text" id="gcEqOnde" placeholder="Onde fica (opcional)" autocomplete="off">
@@ -58985,10 +58985,10 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   el.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{hPer=+b.dataset.per;render()});
   el.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{hTipo=b.dataset.tipo;render()});
   const bu=g('gesBusca');if(bu)bu.oninput=()=>{hBusca=bu.value;const H=g('gesHist');H.innerHTML=histLista();H.querySelectorAll('[data-ficha]').forEach(b=>b.onclick=()=>ficha(b.dataset.ficha))}}
- if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra a Gestão pelo app Linha.</div>';return}
+ if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra os Indicadores pelo app Linha.</div>';return}
  /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 1 h); a tela confere a cada minuto se chegou algo novo */
  setInterval(()=>{if(G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true)},60e3);
- carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base da Gestão neste celular: '+esc(e.message)+'</div>'});
+ carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base dos Indicadores neste celular: '+esc(e.message)+'</div>'});
 })();
 </script>
 </body>
@@ -59151,7 +59151,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    const bar=document.createElement('div');bar.id='vacBar';bar.innerHTML='<button type="button" id="vacVoltar" aria-label="Voltar uma tela"><span aria-hidden="true">‹</span> Voltar</button><b>'+esc(nome)+'</b>';
    const st=document.createElement('style');st.textContent='#vacBar{position:fixed;top:0;left:0;right:0;z-index:15;box-sizing:border-box;height:calc(59px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#060A3D;color:#fff;border-bottom:3px solid #FF6E00;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}#vacBar b{font-size:15px;color:#E0E5FF;font-weight:700;margin-left:auto}#vacVoltar{min-height:44px;min-width:104px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#044ED7;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#vacVoltar span{font-size:24px;line-height:0;vertical-align:-2px;margin-right:2px}#vacVoltar:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}body{padding-top:calc(59px + env(safe-area-inset-top))!important}';
    document.head.appendChild(st);document.body.prepend(bar);bar.querySelector('#vacVoltar').onclick=()=>this.voltar()}};
- const NOMES={op:'Operação',man:'Manutenção',ges:'Gestão'};
+ const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores'};
  function abrir(id){const h=M[id];if(!h)return;if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
   document.open();document.write(h);document.close();NAV.ligar(NOMES[id]||'');bkAutoLigar()}
@@ -59206,10 +59206,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(mudou)await this.podar();return mudou},
   async podar(){const L=await this.dias();if(L.length>this.MAX)await this.op('readwrite',st=>{for(const d of L.slice(this.MAX))st.delete(d.dia)})},
   marcar(origem){try{localStorage.setItem('linha.gestao.at',JSON.stringify({em:new Date().toISOString(),origem}))}catch(e){}},
-  async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote da gestão inválido: sem dias ou sem data.');let n=0;
+  async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote dos indicadores inválido: sem dias ou sem data.');let n=0;
    for(const d of o.dias){const{dia,...pl}=d;if(await this.gravar({dia,plataforma:pl,plataformaEm:o.geradoEm,...(dia===o.ate?{estado:o.estado||null,estadoEm:o.geradoEm}:{})}))n++}
-   if(!n)throw Error('Este pacote da gestão é anterior ao que já está no aparelho. Nada foi trocado.');
-   this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Gestão: '+n+(n===1?' dia recebido':' dias recebidos')]}
+   if(!n)throw Error('Este pacote dos indicadores é anterior ao que já está no aparelho. Nada foi trocado.');
+   this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Indicadores: '+n+(n===1?' dia recebido':' dias recebidos')]}
  };
  /* Drive (receptor v3): o celular ADM (backup com token de gravação + "Agregador da Gestão") junta os backups de todos da raiz e publica
     Gestao/AAAA-MM-DD.json e Gestao/indice.json; todo Linha com link e token (leitura ou gravação) baixa só os dias novos ou mudados. */
@@ -59258,7 +59258,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
      é juntado (parte mais nova vale) e não é apagado. O índice diz quem publicou; outro ADM nas últimas 6 h gera aviso. */
   async baixar(tok){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
-   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice da Gestão inválido');
+   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
@@ -59365,8 +59365,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  };
  window.VAC_LINHA_QR=QR;
  function feito(ok,meta){const el=document.getElementById('vl');
-  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Gestão: /.test(ok[0]||'');
-  el.innerHTML=(ges?`<header><h1>Gestão recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra a Gestão para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
+  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Indicadores: /.test(ok[0]||'');
+  el.innerHTML=(ges?`<header><h1>Indicadores recebidos</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra os Indicadores para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
    :`<header><h1>Cadastro atualizado</h1><p class="sub">${esc(ok.join(' e '))} · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}</p></header>
    <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.${esc(ok.drive?' '+ok.drive:meta.bk?' Este cadastro antigo não configura o Drive. Use o QR privado.':'')}</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
@@ -60001,7 +60001,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
    <div class="mods2">${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span'+(stMan()?' class="px"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
-   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Gestão</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}</div>
+   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
    ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e resumo de ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:var(--ok)">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
