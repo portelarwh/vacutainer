@@ -49,16 +49,17 @@ Para a junta dos dados:
 - B) Gatilho a cada 15 min no Apps Script. Mais atraso e mais uma coisa para ligar.
 - C) Cada celular do Indicadores junta tudo sozinho. Cada celular leria todas as pastas, o que é lento e consome mais dados.
 
-## Entrega 1 · Configuração automática + nome Indicadores (Linha 2.26.0)
+## Entrega 1 · Configuração automática, backup 30 min e nome Indicadores (Linha 2.27.0)
 
 - **Página publicada:** `celular-site.mjs` aceita `LINHA_DRIVE_URL/TOKEN/TOKEN_LEITURA` do ambiente e injeta `window.VAC_LINHA_PADRAO={url,token,leitura}` no `index.html`. Sem os três, nada é injetado (a página é a de hoje). `Linha.html` gerado pela Administração e `--arquivo` não recebem a configuração padrão.
 - **No app:** ao abrir, se `linha.backup` não tiver `url`+`token`, copia de `VAC_LINHA_PADRAO` (marcando `origem:'pagina'`) e liga o backup automático e o "Salvar na pasta do Drive". O que o celular já tem nunca é trocado. O token de leitura da Gestão também é preenchido se faltar. Configuração salva fica no celular mesmo depois que a página deixar de trazer o padrão.
 - **Nome do aparelho:** se vazio, é preenchido com o nome da pessoa (o técnico ou operador da última gravação); se ainda não houver, usa `celular-<4 letras>`, como hoje.
 - **Texto da tela:** "Gestão" vira **Indicadores** no lançador, no topo do módulo, nas folhas (ex.: "Drive dos Indicadores"), nos avisos e no LEIAME. IDs, chaves e a pasta `Gestao` não mudam.
+- **Backup a cada 30 min (decisão do responsável, 15/12/2026):** o backup automático passa de 6 h para 30 min (ao abrir, ao voltar para o app, ao voltar o sinal e no tique de 10 min). Arquivo pequeno, em segundo plano; com o app fechado o navegador não roda nada.
 - **Workflow:** `app-linha.yml` repassa os 3 segredos no passo que roda `celular-site.mjs` (nas duas tarefas). Os segredos nunca são impressos.
 - **Testes:** com variáveis fictícias, o `index.html` montado traz o padrão e o app sem configuração fica pronto; com configuração local, nada muda; sem variáveis, a página fica igual à de hoje; os textos "Indicadores" aparecem.
 
-## Entrega 2 · Envio na hora, resumo no Drive e Equipe (Linha 2.27.0, receptor v4)
+## Entrega 2 · Envio na hora, resumo no Drive e Equipe (Linha 2.28.0, receptor v4)
 
 - **Envio na hora:** cada gravação de atendimento (Manutenção), rotina ou turno (Operação) agenda, 3 s depois da última mudança, o envio de **um arquivo por item** para a pasta da pessoa: `item-mm-<id>.json`, `item-rt-<id>.json`, `item-mt-<id>.json`, com o pacote do módulo (mesma forma do "Enviar para a plataforma") mais `completo: true/false`. Nome fixo pelo ID: a edição substitui o arquivo, sem duplicar. Atendimento **incompleto e turno aberto também vão**, marcados `completo:false` ("em andamento"). Sem sinal: fica numa fila e sai quando voltar. O arquivo `ordem-*.json` atual é substituído pelo `item-mm-*.json`; o backup de 6 h e os PDFs continuam como rede de segurança.
 - **Receptor v4** (`CELULAR/receptor-drive.gs`):
