@@ -78,7 +78,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     assert.equal(r3.r.ok, true); assert.equal(r3.r.novos, 3); assert.deepEqual(r3.dias.map(d => d.dia), ['2026-12-14', '2026-12-13', '2026-12-12']); assert.equal(r3.origem, 'drive');
     assert.deepEqual(r3.dias[2].equipe.mm.map(a => a.id), ['a1']);
     pedidos.length = 0; const r4 = await cli.evaluate(() => VAC_GESTAO.atualizar());
-    assert.equal(r4.novos, 0); assert.deepEqual(pedidos.map(o => o.nome || o.acao), ['indice.json'], 'só o índice é lido');
+    assert.equal(r4.novos, 0); assert.deepEqual(pedidos.map(o => (o.sub ? o.sub + '/' : '') + (o.nome || o.acao)), ['Gestao/equipe/indice.json', 'Gestao/indice.json'], 'só os índices são lidos (2.28.0: o da equipe também; o receptor v3 recusa)');
     console.log('ok celular com token de leitura baixa os 3 dias; sem mudança, só lê o índice');
 
     // 4. três dias sem publicar sobem de uma vez; o cliente baixa só eles

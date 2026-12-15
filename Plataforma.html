@@ -5794,6 +5794,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.91',d:'2026-12-15',itens:[
+  ['nova','Linha 2.28.0: cada atendimento, rotina ou turno salvo vai na hora para a pasta da pessoa no Drive (em andamento também, marcado).'],
+  ['nova','Manutenção: botão 👥 Equipe com o que os colegas fizeram no dia.'],
+  ['melhoria','Indicadores e Passagem de turno atualizam a cada 15 min pelo resumo do Drive (receptor v4).']]},
  {v:'3.2.90',d:'2026-12-15',itens:[
   ['nova','Linha 2.27.0: o app da página já vem com o Drive configurado; ninguém precisa ler QR nem digitar código.'],
   ['melhoria','Backup automático a cada 30 min com o app aberto.'],
@@ -54524,7 +54528,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.27.0';
+const VERSAO='2.28.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -54593,7 +54597,7 @@ function svTexto(ok){if(ok===null)return['pend','● Não salvo · digitando'];i
 function svStatus(ok){const e=document.getElementById('svst');if(!e)return;const[c,t]=svTexto(ok);e.className='svst'+(c?' '+c:'');e.textContent=t}
 /* ao sair do app (trocar de app, bloquear a tela, fechar), o que estiver digitado é gravado na hora */
 addEventListener('pagehide',()=>{try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});
-let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);SVERR=!ok;if(ok){ULTSV=new Date();pdfAutoAgendar()}svStatus(ok);return ok};
+let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);SVERR=!ok;if(ok){ULTSV=new Date();pdfAutoAgendar();bkItens()}svStatus(ok);return ok};
 /* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
    Turno já enviado que é apagado entra em `alteracoes` (tipo 'apagado'); o app Linha leva essa lista no próximo envio por QR e a
    plataforma avisa para conferir os apontamentos manualmente. Turno enviado que é reaberto ganha `alteradoEm` e volta a ser enviado
@@ -55054,6 +55058,8 @@ function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png
  if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
  return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
+/* 2.28.0 · cada gravação avisa o Linha, que manda o item para a pasta do Drive 3 s depois da última (VAC_LINHA_BK.itens). Fora do Linha não faz nada. */
+function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens()}catch(e){}}
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 /* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo turno FECHADO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do operador no
    Drive, sem apertar nada. Uma vez por conteúdo (hash em mt.pdfauto); se o turno for reaberto e fechado de novo, o arquivo de mesmo nome é substituído. Só dentro do
@@ -55459,6 +55465,8 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .hbar{display:grid;grid-template-columns:86px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:13px;margin-top:6px}.hbar .tr{height:9px;border-radius:5px;background:var(--sf2);overflow:hidden}.hbar .tr i{display:block;height:100%}
 .ptcard{display:grid;gap:8px}.ptcard h2{margin:0}.ptcard .it{margin:0}.pttb{width:100%;border-collapse:collapse;font-size:15px}.pttb th{text-align:left;font-weight:600;color:var(--mut);padding:7px 8px 7px 0;border-bottom:1px solid var(--ln)}.pttb td{text-align:right;font-weight:700;padding:7px 0;border-bottom:1px solid var(--ln)}#ptFicha h3{margin:4px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}#ptFicha p{margin:0;white-space:pre-wrap}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpis div{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:8px 10px}.kpis span{display:block;font-size:11.5px;color:var(--mut);font-weight:700}.kpis b{font-size:19px}
+.andm{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);margin-left:6px;vertical-align:middle}
+.eqnav{display:flex;align-items:center;justify-content:space-between;gap:10px}.eqnav b{font-size:17px}
 </style>
 <style>.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px}.it div{flex:1;display:grid}.it span{font-size:13px;color:var(--mut)}.it i{font-style:normal;color:var(--mut);font-size:20px}
 /* 0.7 · resumo WhatsApp: seleção na lista, texto editável e ditado por voz */
@@ -57792,7 +57800,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.27.0';
+const VERSAO='2.28.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57876,7 +57884,7 @@ function salvar(){
  }
  if(!LS.set('atend',AT))return false;
  gravados=atuais;
- pdfAutoAgendar();
+ pdfAutoAgendar();bkItens();
  return true;
 }
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
@@ -58039,6 +58047,8 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  for(let i=0;i<Rs.length;i++){if(L.length>1)nova();await corpo(Rs[i])}
  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(arq+' · página '+i+' de '+n,M,H-8)}
  return doc.output('blob')}
+/* 2.28.0 · cada gravação avisa o Linha, que manda o item para a pasta do Drive 3 s depois da última (VAC_LINHA_BK.itens). Fora do Linha não faz nada. */
+function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens()}catch(e){}}
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa,pessoaId)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||'',pessoaId}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
@@ -58352,14 +58362,14 @@ function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documen
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
 function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');pararMic();if(rota!=='at')OUTRA=false;fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist}[rota]||ligInicio)(arg);scrollTo(0,0)}
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe}[rota]||ligInicio)(arg);scrollTo(0,0)}
 /* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
    Para o dia corrido: o técnico não abre uma OS por item. A Rotina é o resumo macro do turno: cada linha é ONDE atuou (equipamento), o TIPO (os da OSM +
    Outros) e QUANTO TEMPO. Sem foto, sem peça, sem causa. Uma rotina por técnico e por dia (guardada em mm.rotinas). Vai para a plataforma no backup e no
    "Enviar para a plataforma" (pacote `rt`); a plataforma soma só as linhas da rotina (atId só liga a linha ao atendimento detalhado, sem somar duas vezes). */
 const ROT_TIPOS=[['emergencia','Emergência','🔴','Emerg.'],['corretiva','Corretiva','🟠','Corret.'],['preventiva','Preventiva','🔵','Prev.'],['melhoria','Melhoria','🟢','Melhoria'],['outros','Outros','⚪','Outros']],ROT_TEMPOS=[15,30,45,60,90,120],ROT_TURNO_MIN=480;
 let ROT=LS.get('rotinas',[]);if(!Array.isArray(ROT))ROT=[];
-const rotSalvar=()=>{const ok=LS.set('rotinas',ROT);if(ok)pdfAutoAgendar();return ok};
+const rotSalvar=()=>{const ok=LS.set('rotinas',ROT);if(ok){pdfAutoAgendar();bkItens()}return ok};
 const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS.find(t=>t[0]===k)||ROT_TIPOS[4];
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
@@ -58490,7 +58500,7 @@ function ligHist(){comum();const rr=()=>{const y=scrollY;render();scrollTo(0,y)}
  const a=$('#hmAnt');if(a)a.onclick=()=>mv(-1);const p=$('#hmProx');if(p)p.onclick=()=>{if((HIST.mes||h.slice(0,7))<h.slice(0,7))mv(1)}}
 let PEND_OPEN=false,VER_TODOS=false;
 function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
- return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden>${(()=>{const D=diaItens(hojeIso()),t=diaTotal(D);return`<button class="card rotcard" id="rotCard" aria-label="Rotina do dia: ${rotHm(t)} de 8h"><span class="rc1"><b class="t">ROTINA DO DIA</b><span class="v tn">${rotHm(t)}</span><span class="small muted">de 8h</span></span>${barraDia(D,22)}${legDia(D)}</button>`})()}<div class="g2"><button class="btn pri" id="novo">+ Novo atendimento</button><button class="btn" id="rotina">📋 Rotina do dia</button></div><button class="btn blk" id="histBt">📊 Histórico e calendário</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo</button>':''}
+ return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden>${(()=>{const D=diaItens(hojeIso()),t=diaTotal(D);return`<button class="card rotcard" id="rotCard" aria-label="Rotina do dia: ${rotHm(t)} de 8h"><span class="rc1"><b class="t">ROTINA DO DIA</b><span class="v tn">${rotHm(t)}</span><span class="small muted">de 8h</span></span>${barraDia(D,22)}${legDia(D)}</button>`})()}<div class="g2"><button class="btn pri" id="novo">+ Novo atendimento</button><button class="btn" id="rotina">📋 Rotina do dia</button></div>${window.VAC_GESTAO?'<button class="btn blk" id="eqBt">👥 Equipe</button>':''}<button class="btn blk" id="histBt">📊 Histórico e calendário</button>${window.VAC_LINHA?'<button class="btn blk" id="trocaMod">⇄ Trocar de módulo</button>':''}
   ${(()=>{const P=pendencias();if(P.length&amp;&amp;!PEND_OPEN)return`<button class="btn blk pdlinha" id="pendsTg" aria-expanded="false">⏳ ${P.length} pendência${P.length>1?'s':''} para retomar ›</button>`;return P.length?`<div class="card pdcard" id="pends"><h2>⏳ Pendências (${P.length})<span class="sp"></span><button class="lk" id="pendsTg" aria-expanded="true">Recolher</button></h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=x.dias>=1?`<span class="pdage">há ${x.dias} ${x.dias===1?'dia':'dias'}</span>`:'';
    return x.k==='at'?`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${a.osId?' · OS '+esc(a.osId):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">Retomar</button></div>`
    :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?'Retomar':'Abrir'}</button></div>`}).join('')}</div>`:''})()}
@@ -58510,7 +58520,7 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
  SEL.clear();const u={its,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;render();
  toast(its.length+(its.length===1?' atendimento apagado':' atendimentos apagados'),{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
-function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist')}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -58536,17 +58546,45 @@ function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),
  mt.sort((a,b)=>(String(b.d)+String(b.t)).localeCompare(String(a.d)+String(a.t)));
  mm.sort((a,b)=>((a.sit==='pendente')===(b.sit==='pendente')?String(b.ini).localeCompare(String(a.ini)):a.sit==='pendente'?-1:1));
  return{mt:mt.slice(0,2),mm,rt}}
+/* 2.28.0 · linhas da passagem de turno e da Equipe: em andamento (_andamento, item ainda incompleto no celular de quem lançou) ganha o selo */
+const ptAnd='<span class="andm">em andamento</span>';
+function ptItens(S){const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
+ return[...S.mm.map(x=>it('mm',x,'🔧 '+esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x._andamento?ptAnd:x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
+  ...S.rt.map(x=>it('rt',x,'📋 Rotina · '+esc(x.tec||'Sem técnico'),`${ptN(x.tot)?rotHm(x.tot):'—'} · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · '+ptAnd:''}`)),
+  ...S.mt.map(x=>it('mt',x,'🏭 Operação · '+esc(x.t||'Turno')+' · '+esc(x.op||'Sem operador'),`${ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'} · ${(x.p||[]).length?ptInt(ptPar(x))+' min de parada':'sem parada'} · ${x._andamento?ptAnd:x.f?'fechado':'aberto'}`))]}
 async function ptCarregar(){const box=$('#ttAnt'),G=window.VAC_GESTAO;if(!box||!G)return;let dias=[];try{dias=await G.dias()}catch(e){}
  if(!document.body.contains(box))return;PTD=dias;
  const at=G.atualizadoEm&amp;&amp;G.atualizadoEm(),org=G.origem&amp;&amp;G.origem(),rod=`<p class="small muted">Só leitura${at?' · dados até '+esc(ptLoc(at))+' ('+(org==='drive'?'Drive':'QR')+')':''}</p>`;
  if(!dias.length){box.innerHTML='<h2>🔁 Passagem de turno</h2><p class="small muted">Para ver o que o outro turno fez, ligue o Drive dos Indicadores: Trocar de módulo › Indicadores › Drive.</p>';return}
  const S=ptSel(dias),T=S.mt[0],pend=S.mm.filter(x=>x.sit==='pendente').length;
- const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
- const L=[...S.mm.map(x=>it('mm',x,'🔧 '+esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
-  ...S.rt.map(x=>it('rt',x,'📋 Rotina · '+esc(x.tec||'Sem técnico'),`${ptN(x.tot)?rotHm(x.tot):'—'} · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}`)),
-  ...S.mt.map(x=>it('mt',x,'🏭 Operação · '+esc(x.t||'Turno')+' · '+esc(x.op||'Sem operador'),`${ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'} · ${(x.p||[]).length?ptInt(ptPar(x))+' min de parada':'sem parada'} · ${x.f?'fechado':'aberto'}`))];
+ const L=ptItens(S);
  box.innerHTML=`<h2>🔁 Passagem de turno · últimas 24 h</h2>`+(T?`<div class="kpis"><div><span>${esc(T.t||'Turno')} · produção</span><b>${ptInt(ptProd(T))}${ptN(ptProd(T))&amp;&amp;T.u?' '+esc(T.u):''}</b></div><div><span>Paradas</span><b>${(T.p||[]).length?ptInt(ptPar(T))+' min':'—'}</b></div><div><span>Pendentes</span><b>${pend}</b></div></div>`:'')
   +(L.length?L.join(''):'<p class="small muted">Nada lançado pelo outro turno nas últimas 24 h.</p>')+rod;
+ $$('[data-pt]',box).forEach(b=>b.onclick=()=>ptFicha(b.dataset.pt))}
+/* 2.28.0 · 👥 Equipe (pedido do responsável, 15/12/2026): o dia da equipe, só leitura, com os dados dos Indicadores (resumo do Drive,
+   atualizado a cada 15 min ou em Atualizar): atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação. Os do próprio
+   técnico ficam de fora pelo ID, nunca pelo nome. A ficha é a mesma da passagem de turno. */
+let EQD={dia:''};
+const eqMais=(d,n)=>{const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+const eqRot=d=>{const h=hojeIso();return d===h?'Hoje':d===eqMais(h,-1)?'Ontem':d.split('-').reverse().join('/')};
+function vEquipe(){if(!window.VAC_GESTAO)return vInicio();const h=hojeIso(),d=EQD.dia&amp;&amp;EQD.dia<=h?EQD.dia:h,volta='<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>';EQD.dia=d;
+ return topo('Equipe',CFG.linha,volta)+`<main><div class="card eqnav"><button class="btn" id="eqAnt" aria-label="Dia anterior">◀</button><b class="tn" id="eqDia">${esc(eqRot(d))}${d===h||d===eqMais(h,-1)?' · '+esc(d.split('-').reverse().slice(0,2).join('/')):''}</b><button class="btn" id="eqProx" aria-label="Próximo dia"${d>=h?' disabled':''}>▶</button></div>
+  <div id="eqLista" aria-live="polite"><p class="small muted">Carregando…</p></div><button class="btn blk" id="eqAtu">↻ Atualizar</button><p class="small muted" id="eqMsg" role="status"></p></main>`}
+function ligEquipe(){if(!window.VAC_GESTAO)return ligInicio();comum();eqCarregar();
+ $('#eqAnt').onclick=()=>{EQD.dia=eqMais(EQD.dia||hojeIso(),-1);render()};
+ $('#eqProx').onclick=()=>{const h=hojeIso(),n=eqMais(EQD.dia||h,1);if(n<=h){EQD.dia=n;render()}};
+ $('#eqAtu').onclick=async()=>{const b=$('#eqAtu'),m=$('#eqMsg');b.disabled=true;m.textContent='Atualizando…';let r=null;try{r=await window.VAC_GESTAO.atualizar()}catch(e){r={ok:false,erro:e.message}}
+  if(!document.body.contains(b))return;b.disabled=false;m.textContent=r&amp;&amp;r.ok?'':'Não atualizou: '+String(r&amp;&amp;r.erro||'sem resposta');eqCarregar()}}
+async function eqCarregar(){const box=$('#eqLista'),G=window.VAC_GESTAO;if(!box||!G)return;let dias=[];try{dias=await G.dias()}catch(e){}
+ if(!document.body.contains(box))return;PTD=dias;
+ if(!dias.length){box.innerHTML='<p class="small muted" id="eqVazio">Ainda sem dados da equipe. Toque em Atualizar.</p>';return}
+ const d=EQD.dia||hojeIso(),meu=String(LS.get('tecId','')||''),outro=x=>!(meu&amp;&amp;String(x.tecId||'')===meu),D=dias.find(x=>x.dia===d),Q=D&amp;&amp;D.equipe||{};
+ const at=G.atualizadoEm&amp;&amp;G.atualizadoEm(),quando=at?' Atualizado às '+ptLoc(at).slice(6)+'.':'';
+ const S={mm:(Q.mm||[]).filter(x=>x&amp;&amp;x.id&amp;&amp;outro(x)).sort((a,b)=>(!!b._andamento-!!a._andamento)||String(b.ini).localeCompare(String(a.ini))),
+  rt:(Q.rt||[]).filter(x=>x&amp;&amp;x.id&amp;&amp;outro(x)),mt:(Q.mt||[]).filter(x=>x&amp;&amp;x.id).sort((a,b)=>String(a.t).localeCompare(String(b.t)))};
+ if(!S.mm.length&amp;&amp;!S.rt.length&amp;&amp;!S.mt.length){box.innerHTML=`<p class="small muted" id="eqVazio">Nada da equipe neste dia.${quando}</p>`;return}
+ const L=ptItens(S),n1=S.mm.length,n2=n1+S.rt.length,card=(t,a)=>a.length?`<div class="card ptcard"><h2>${t}</h2>${a.join('')}</div>`:'';
+ box.innerHTML=card('🔧 Atendimentos',L.slice(0,n1))+card('📋 Rotinas',L.slice(n1,n2))+card('🏭 Operação',L.slice(n2))+`<p class="small muted">Só leitura.${quando}</p>`;
  $$('[data-pt]',box).forEach(b=>b.onclick=()=>ptFicha(b.dataset.pt))}
 function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);let x=null;for(const D of PTD){x=((D.equipe||{})[k]||[]).find(y=>String(y.id)===id);if(x)break}if(!x)return;
  const kv=L=>`<table class="pttb">${L.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>`,pes=(n,i)=>n?esc(n)+(i?' · ID '+esc(i):' · sem ID'):'—',tx=(t,v)=>v?`<h3>${t}</h3><p>${esc(v)}</p>`:'';let h='';
@@ -58555,6 +58593,7 @@ function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);le
  else if(k==='rt')h=`<h2>📋 Rotina · ${ptV(x.tec)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Total',ptN(x.tot)?rotHm(x.tot):'—']])+((x.l||[]).length?kv(x.l.map(l=>[esc(l.eqn||l.eq||'—')+' · '+esc(l.tipo||''),ptN(l.min)?ptInt(l.min)+' min':'—'])):'');
  else h=`<h2>🏭 Operação · ${ptV(x.t)}</h2>`+kv([['Operador',pes(x.op,x.opId)],['Ordem',ptV(x.o)],['Produção',ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'],['Scrap',ptN(x.st)?ptInt(x.st):'—'],['Situação',x.f?'Fechado':'Aberto']])
   +((x.p||[]).length?'<h3>Paradas</h3>'+kv(x.p.map(p=>[esc(p[0]||'')+' · '+esc(p[5]||p[4]||'Máquina')+' · '+esc(p[3]||p[2]||'Parada')+(p[6]?'<br><small>'+esc(p[6])+'</small>':''),ptN(p[1])?ptInt(p[1])+' min':'—'])):'')+tx('Observação',x.n);
+ if(x._andamento)h=h.replace('</h2>',' <span class="andm">Em andamento</span></h2>');
  const d=document.createElement('div');d.className='modal ov';d.innerHTML=`<div class="sheet" id="ptFicha" role="dialog" aria-modal="true">${h}<button class="btn blk" id="ptFecha">Fechar</button></div>`;
  document.body.appendChild(d);const f=()=>d.remove();d.onclick=e=>{if(e.target===d)f()};$('#ptFecha',d).onclick=f}
 /* 0.4 · "Não estou na lista" (07/12/2026): quem não é da manutenção escolhe na lista de todos do cadastro (CFG.todos, com o ID); sem essa
@@ -58835,7 +58874,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.27.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.28.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -58873,10 +58912,10 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const AJU=()=>G&amp;&amp;G.ajustes?G.ajustes():{equip:[],cor:{}},eqNome=c=>{const m=(G&amp;&amp;G.maqs?G.maqs():[]).find(x=>x.c===c);if(m)return m.n;const p=AJU().equip.find(x=>x.c===c);return p?p.n+' (provisório)':c};
  function vis(k,x){const r=AJU().cor[k+':'+x.id];if(!r||!r.c)return x;const c=r.c,y={...x,_cor:r,_orig:x};for(const f of Object.keys(c))y[f]=c[f];if(c.eq!=null)y.eqn=eqNome(c.eq);return y}
  function item(k,x0){const x=vis(k,x0),a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
-  if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
-  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${esc(x.tipo||'')}${x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
-  return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x.fechada?' · fechada':''}</em></button>`}
- const eqD=D=>{const Q=D&amp;&amp;D.equipe||{};return{mt:(Q.mt||[]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t))),mm:(Q.mm||[]).slice().sort((a,b)=>String(a.ini).localeCompare(String(b.ini))),rt:Q.rt||[]}};
+  if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x._andamento?'em andamento':x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
+  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${esc(x.tipo||'')}${x._andamento?' · em andamento':x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
+  return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · em andamento':x.fechada?' · fechada':''}</em></button>`}
+ const eqD=D=>{const Q=D&amp;&amp;D.equipe||{};return{mt:(Q.mt||[]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t))),mm:(Q.mm||[]).slice().sort((a,b)=>(!!b._andamento-!!a._andamento)||String(a.ini).localeCompare(String(b.ini))),rt:Q.rt||[]}};
  function equipe(D){const Q=eqD(D);
   if(!Q.mt.length&amp;&amp;!Q.mm.length&amp;&amp;!Q.rt.length)return'<div class="vazio" id="gesEquipe">Nenhum apontamento da equipe neste dia.</div>';
   const L=k=>Q[k].map(x=>item(k,x)).join('');
@@ -58973,7 +59012,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   if(g('gcArq'))g('gcArq').onclick=async()=>{const m=g('gcArqMsg');try{const P=await G.consolidado(+g('gcArqDias').value),pl=(n,a,b)=>n+' '+(n===1?a:b);
    const nome='linha-consolidado-'+(String(P.linha||'linha').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'linha')+'-'+P.consolidado.ate+'.json';
    const u=URL.createObjectURL(new Blob([JSON.stringify(P)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5e3);
-   m.textContent=`Arquivo baixado: ${pl(P.mt.length,'turno','turnos')} · ${pl(P.mm.length,'atendimento','atendimentos')} · ${pl(P.rt.length,'rotina','rotinas')} (${br(P.consolidado.de)} a ${br(P.consolidado.ate)}).`;m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
+   m.textContent=`Arquivo baixado: ${pl(P.mt.length,'turno','turnos')} · ${pl(P.mm.length,'atendimento','atendimentos')} · ${pl(P.rt.length,'rotina','rotinas')} (${br(P.consolidado.de)} a ${br(P.consolidado.ate)}).${P.andamento?' · '+P.andamento+(P.andamento===1?' em andamento ficou de fora':' em andamento ficaram de fora'):''}`;m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcAdmSair'))g('gcAdmSair').onclick=()=>{G.sairAdm();o.remove();msg='ADM desligado.';erro=false;render()};
   g('gcOk').onclick=()=>{try{G.configurar({url:g('gcUrl').value,leitura:g('gcTok').value});o.remove();msg='Drive salvo.';erro=false;render()}catch(e){g('gcErro').textContent=e.message}}}
  async function atualizar(){const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
@@ -59116,7 +59155,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.27.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.28.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59208,6 +59247,11 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     for(const k of['plataforma','estado','equipe']){const em=n[k+'Em'];if(em===undefined||!(k in n))continue;if(!(Date.parse(em)>(Date.parse(a[k+'Em'])||0)))continue;a[k]=n[k];a[k+'Em']=em;mudou=true}
     if(mudou){a.geradoEm=[a.plataformaEm,a.estadoEm,a.equipeEm].filter(Boolean).sort().pop()||'';st.put(a)}}});
    if(mudou)await this.podar();return mudou},
+  /* 2.28.0 · resumo da equipe do receptor v4 (Gestao/equipe): é a fonte da equipe do dia, então troca sem comparar datas */
+  async trocarEquipe(dia,E,em){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dia||'')))return false;let mudou=false;
+   await this.op('readwrite',st=>{const q=st.get(dia);q.onsuccess=()=>{const a=q.result||this.vazio(dia);a.equipe={mt:[...(E.mt||[])],mm:[...(E.mm||[])],rt:[...(E.rt||[])]};a.equipeEm=String(em||'');
+    a.geradoEm=[a.plataformaEm,a.estadoEm,a.equipeEm].filter(Boolean).sort().pop()||'';st.put(a);mudou=true}});
+   if(mudou)await this.podar();return mudou},
   async podar(){const L=await this.dias();if(L.length>this.MAX)await this.op('readwrite',st=>{for(const d of L.slice(this.MAX))st.delete(d.dia)})},
   marcar(origem){try{localStorage.setItem('linha.gestao.at',JSON.stringify({em:new Date().toISOString(),origem}))}catch(e){}},
   async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote dos indicadores inválido: sem dias ou sem data.');let n=0;
@@ -59224,7 +59268,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   admOk(id){const a=metaAtual().adms;return Array.isArray(a)&amp;&amp;!!String(id||'').trim()&amp;&amp;a.map(String).includes(String(id).trim())},
   adm(){return ls.get('linha.gestao.adm')==='1'&amp;&amp;bkAtivo()&amp;&amp;this.admOk(ls.get('linha.gestao.admId'))},
   /* automático só em quem usa a Gestão (abriu o módulo ou configurou o Drive dela); o celular só com backup não consulta o Drive à toa */
-  usa(){return ls.get('linha.gestao.uso')==='1'||!!lerLS('linha.gestao.cfg',null)},
+  usa(){return ls.get('linha.gestao.uso')==='1'||!!lerLS('linha.gestao.cfg',null)||!!lerLS('mm.tecId','')||!!lerLS('mm.tec','')},   /* 2.28.0: o técnico usa (Equipe e Passagem de turno) */
   async post(o,tok,ms=30000){const c=this.cfg(),url=o.url||c.url,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);let j=null;
    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
    catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
@@ -59246,13 +59290,15 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
      const E=eq(d),i=E[k].findIndex(y=>y.id===x.id);if(i>=0)E[k][i]=x;else E[k].push(x);tocados.add(d)}
     for(const d of tocados){const E=eqs.get(d);for(const k of['mt','mm','rt'])E[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));await GES.gravar({dia:d,equipe:E,equipeEm:new Date().toISOString()})}}
    try{localStorage.setItem('linha.gestao.lidos',JSON.stringify(lidos))}catch(e){}return n},
-  hash(d){return bkHash(JSON.stringify([d.plataforma,d.estado,d.equipe]))},
-  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
+  hash(d){return bkHash(JSON.stringify(this.resumo?[d.plataforma,d.estado]:[d.plataforma,d.estado,d.equipe]))},
+  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(!this.resumo&amp;&amp;d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
    /* índice pendente: marcado antes do 1º dia gravado e só limpo quando o índice grava; falhou, a próxima rodada regrava o índice */
    const pend=ls.get('linha.gestao.idxPend')==='1';
    for(const d of L){const h=this.hash(d);if(pub[d.dia]&amp;&amp;pub[d.dia].h===h)continue;
     if(!n)ls.set('linha.gestao.idxPend','1');
-    await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...d}),tipo:'application/json',sub:'Gestao'},b.token);
+    /* 2.28.0 · com o resumo da equipe no Drive, o dia publicado leva só plataforma e estado (a equipe vem de Gestao/equipe) */
+    const{equipe,equipeEm,...semEq}=d;
+    await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...(this.resumo?semEq:d)}),tipo:'application/json',sub:'Gestao'},b.token);
     pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
    {const a=AJ.ler();if(a.pend){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([a.equip,a.cor]));await this.post({nome:'ajustes.json',conteudo:JSON.stringify({a:'linha-gestao-ajustes',v:1,geradoEm:new Date().toISOString(),por:{id:ls.get('linha.gestao.admId')||''},equip:a.equip,cor:a.cor}),tipo:'application/json',sub:'Gestao'},b.token);const d=AJ.ler();d.pend=false;AJ.gravar(d);ls.set('linha.gestao.ajh',h);n++}}
    const ajh=ls.get('linha.gestao.ajh')||'';
@@ -59269,19 +59315,33 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
     if(!D||D.a!=='linha-gestao-dia'||D.dia!==e.dia)continue;
-    const{a,v,...dia}=D;if(await GES.gravar(dia))n++;hs[e.dia]=e.h;try{localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(x){}}
+    const{a,v,...dia}=D;if(this.resumo){delete dia.equipe;delete dia.equipeEm}if(await GES.gravar(dia))n++;hs[e.dia]=e.h;try{localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(x){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
+  /* 2.28.0 · resumo da equipe (receptor v4): baixa o índice de Gestao/equipe e só os dias com rev novo. Receptor v3 (sem o índice, ou
+     o token de leitura recusado nessa pasta) = sem resumo: tudo como na 2.27.0 (o ADM junta os backups). */
+  async baixarEquipe(tok){const c=this.cfg(),t=tok||c.tok;let x;
+   try{x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},t)}catch(e){if(/token/.test(e.message||''))return{existe:false,novos:0};throw e}
+   if(!x)return{existe:false,novos:0};let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
+   if(!I||I.a!=='linha-equipe-indice'||!I.dias||typeof I.dias!=='object')throw Error('Drive: índice da equipe inválido');
+   const rv=lerLS('linha.gestao.eqrev',null)||{};let n=0;
+   for(const[dia,e]of Object.entries(I.dias).filter(([d,e])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&amp;&amp;e&amp;&amp;e.rev!==rv[d]).sort((p,q)=>q[0].localeCompare(p[0]))){
+    const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},t);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(z){}
+    if(!D||D.a!=='linha-equipe-dia'||D.dia!==dia)continue;
+    if(await GES.trocarEquipe(dia,{mt:Array.isArray(D.mt)?D.mt:[],mm:Array.isArray(D.mm)?D.mm:[],rt:Array.isArray(D.rt)?D.rt:[]},D.em||e.em))n++;
+    rv[dia]=e.rev;try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}
+   return{existe:true,novos:n}},
   async atualizar(){if(this.rodando)return this.rodando;
    this.rodando=(async()=>{const c=this.cfg(),adm=this.adm();if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
-    try{this.outro='';if(adm){const b=bkCfg();r.novos=await this.baixar(b.token);if(this.outro)r.aviso=this.outro;r.lidos=await this.agregar();r.publicados=await this.publicar()}else if(c.ok)r.novos=await this.baixar();if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
+    try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar()}
+     else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos+await this.baixar()}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
     catch(e){r={...r,ok:false,erro:e.message||String(e)}}
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
    try{return await this.rodando}finally{this.rodando=null}},
-  /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 1 h com internet; só no ADM ou em quem usa a Gestão */
+  /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 15 min (2.28.0; antes 1 h) com internet; só no ADM ou em quem usa os Indicadores ou a Manutenção */
   ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
-   setTimeout(vez,2500);setInterval(vez,3600e3);window.addEventListener('online',vez)}
+   setTimeout(vez,2500);setInterval(vez,15*60e3);window.addEventListener('online',vez)}
  };
  /* 2.22.0 · Ajustes do ADM (pedido do responsável, 15/12/2026; exceção ao "só a plataforma cadastra" liberada): o celular ADM cria
     equipamento provisório e corrige o que a equipe lançou. Nada do original é apagado: a correção fica por cima, com quem (ID) e quando.
@@ -59322,9 +59382,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
      a plataforma validar. A plataforma lê em Importações › 07 (caixa de entrada, sem gravar base). */
   consolidado(n){const por=AJ.dono(),dd=[7,30,90].includes(+n)?+n:7,p2=x=>String(x).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),h=new Date(),d0=new Date(h);d0.setDate(d0.getDate()-dd);
    const DE=iso(d0),ATE=iso(h),A=AJ.ler(),maqs=(lerLS('mm.cfg',null)||{}).maqs||[];
-   return GES.dias().then(L=>{const o={mt:[],mm:[],rt:[]};
+   return GES.dias().then(L=>{const o={mt:[],mm:[],rt:[]};let andamento=0;   /* 2.28.0 · em andamento (_andamento) fica de fora e é contado */
     for(const D of L){if(D.dia<DE||D.dia>ATE)continue;const Q=D.equipe||{};
-     for(const k of['mt','mm','rt'])for(const x of Array.isArray(Q[k])?Q[k]:[]){if(!x||!x.id)continue;const y={};for(const[f,v]of Object.entries(x))if(f[0]!=='_')y[f]=v;
+     for(const k of['mt','mm','rt'])for(const x of Array.isArray(Q[k])?Q[k]:[]){if(!x||!x.id)continue;if(x._andamento){andamento++;continue}const y={};for(const[f,v]of Object.entries(x))if(f[0]!=='_')y[f]=v;
       const r=A.cor[k+':'+x.id];
       if(r&amp;&amp;r.c){const antes={};
        for(const[f,v]of Object.entries(r.c)){
@@ -59335,7 +59395,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
        y.ajusteADM={por:r.por||'',em:r.em||'',antes}}
       o[k].push(y)}}
     for(const k of['mt','mm','rt'])o[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    return{a:'linha-plataforma',v:1,id:'adm-'+por+'-'+ATE,geradoEm:new Date().toISOString(),origem:{n:'ADM',id:por},linha:VAC_GESTAO.linha(),consolidado:{por,de:DE,ate:ATE,dias:dd},mt:o.mt,mm:o.mm,rt:o.rt,alteracoes:[]}})},};
+    const P={a:'linha-plataforma',v:1,id:'adm-'+por+'-'+ATE,geradoEm:new Date().toISOString(),origem:{n:'ADM',id:por},linha:VAC_GESTAO.linha(),consolidado:{por,de:DE,ate:ATE,dias:dd},mt:o.mt,mm:o.mm,rt:o.rt,alteracoes:[]};
+    Object.defineProperty(P,'andamento',{value:andamento,enumerable:false});return P})},};   /* a contagem não vai no arquivo */
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
@@ -59739,7 +59800,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  const bkHM=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getHours())+':'+p2(d.getMinutes())};
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
-  const falha=BKO.erro?' Falha no envio de ordens: '+BKO.erro+'.':'';
+  const falha=BKO.erro?' Falha no envio dos itens: '+BKO.erro+'.':'';
   if(!c.auto)return falha+(s.ok===hojeISO()?'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.':s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.');
   let x='Automático a cada '+BK_AUTO_MIN+' min · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
   if(a.falha&amp;&amp;a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x+falha}
@@ -59880,21 +59941,39 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   if(R.confirmados?.includes(versao))return{ok:true,msg:'PDF salvo também na pasta do Drive ('+sub.join('/')+')'};
   if(R.erro)return{ok:false,fila:R.rest||0,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
   return{ok:false,fila:R.rest||0,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
- /* ordens: cada atendimento completo é um arquivo na pasta do técnico (receptor v2) ou na pasta de sempre, com o nome do técnico no arquivo (receptor antigo) */
- async function bkOrdens(){const c=bkCfg();if(!bkAtivo()||!c.arq||BKO.ocupado||navigator.onLine===false)return;
-  const A0=lerLS('mm.atend',[]),A=Array.isArray(A0)?A0:[],Cq=lerLS('mm.cfg',null)||{},mapa=lerLS('linha.bk.ordens',null)||{},pend=[];
-  for(const a of A){if(!a||!a.id||!diaAt(a)||envIncompleto(a))continue;let p;try{p=MM.pacote(a,Cq,A)}catch(e){continue}
-   const h=bkHash(c.url+JSON.stringify({...p,cr:0,cadRev:0}));if(mapa[a.id]!==h)pend.push({a,p,h})}
-  if(!pend.length){BKO.erro='';return}
-  BKO.ocupado=true;let n=0;
-  try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}
-   BKO.erro='';for(const x of pend.slice(0,40)){const tec=(x.p.tecId?bkArqNome(String(x.p.tecId),20)+' ':'')+(bkPessoa(x.p.tec)||'Sem tecnico'),
-    nome=bkArqNome('ordem-'+tec.replace(/ /g,'-')+'-'+diaAt(x.a)+'-'+(bkSlug(x.p.eqn||x.p.eq,20)||'equip')+'-'+bkSlug(x.a.id,20),120)+'.json',
-    r=await bkPost({nome,conteudo:JSON.stringify(x.p),tipo:'application/json',...(cap.sub?{sub:'Técnicos/'+tec}:{})},40000,c.url);
-    if(!r.ok){BKO.erro=r.erro;break}mapa[x.a.id]=x.h;n++;try{localStorage.setItem('linha.bk.ordens',JSON.stringify(mapa))}catch(e){}}}
+ /* 2.28.0 · envio na hora (pedido do responsável, 15/12/2026): cada atendimento, rotina (com atividade) e turno dos últimos 7 dias vira um
+    arquivo item-<k>-<id>.json na pasta da pessoa (Técnicos/ ou Operação/<ID> <nome>), completo ou em andamento (item.completo), 3 s depois
+    da última gravação dos módulos (VAC_LINHA_BK.itens) e a cada rodada do backup. O mapa linha.bk.itens guarda o hash do que já foi (conteúdo
+    igual não sai de novo); o que some do celular vai como "apagado" (receptor v4; no v3 só sai do mapa). O receptor v4 junta no resumo do
+    dia (Gestao/equipe). Substitui o ordem-*.json (os antigos ficam no Drive). Sem sinal nada é marcado: sai quando o sinal volta. */
+ const BKI={t:0,outra:false};
+ function bkItemSub(k,p){const n=k==='mt'?p.op:p.tec,i=k==='mt'?p.opId:p.tecId,quem=(i?bkArqNome(String(i),20)+' ':'')+(bkPessoa(n)||(k==='mt'?'Sem operador':'Sem tecnico'));return(k==='mt'?'Operação/':'Técnicos/')+quem}
+ function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,
+   T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),R0=lerLS('mm.rotinas',[]),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[];
+  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{L.push({k:'mm',id:String(a.id),dia:d,completo:!envIncompleto(a),p:MM.pacote(a,Cq,A)})}catch(e){}}
+  for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{L.push({k:'rt',id:String(r.id),dia:r.data,completo:!!MM.rotPronta(r,h),p:MM.pacoteRotina(r,Cq)})}catch(e){}}
+  for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push({k:'mt',id:String(t.id),dia:t.data,completo:!!t.fechado,p:pacMT(t,Cm)})}catch(e){}}
+  return{L,ids}}
+ async function bkItens(){const c=bkCfg();if(!bkAtivo()||!c.arq||navigator.onLine===false)return;if(BKO.ocupado){BKI.outra=true;return}
+  const mapa=lerLS('linha.bk.itens',null)||{},{L,ids}=bkItensLista(),pend=[],grava=()=>{try{localStorage.setItem('linha.bk.itens',JSON.stringify(mapa))}catch(e){}};
+  for(const x of L){const ch=x.k+':'+x.id,nome=bkArqNome('item-'+x.k+'-'+(bkSlug(x.id,40)||'sem-id'),120)+'.json',sub=bkItemSub(x.k,x.p),ed=String(x.p.editadoEm||''),
+    h=bkHash(c.url+JSON.stringify([x.k,x.dia,x.completo,{...x.p,cr:0,cadRev:0},sub,nome]));
+   if(!mapa[ch]||mapa[ch].h!==h)pend.push({x,ch,nome,sub,ed,h})}
+  const apag=Object.keys(mapa).filter(ch=>!ids.has(ch));
+  if(!pend.length&amp;&amp;!apag.length){BKO.erro='';return}
+  BKO.ocupado=true;let n=0,q=40;
+  try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}if(!cap.sub)return;BKO.erro='';
+   for(const ch of apag){if(q--<=0)break;const m=mapa[ch]||{},i=ch.indexOf(':');
+    if(+cap.v>=4&amp;&amp;m.nome){const r=await bkPost({nome:m.nome,sub:m.sub,item:{k:ch.slice(0,i),id:ch.slice(i+1),apagado:true}},40000,c.url);if(!r.ok){BKO.erro=r.erro;return}}
+    delete mapa[ch];grava()}
+   const meta={origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||''};
+   for(const y of pend){if(q--<=0)break;const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
+    const r=await bkPost({nome:y.nome,sub:y.sub,conteudo:JSON.stringify(corpo),tipo:'application/json',item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed}},40000,c.url);
+    if(!r.ok){BKO.erro=r.erro;break}mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub};n++;grava()}}
   catch(e){BKO.erro='envio interrompido'}
-  finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus()}
-  if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,ordens:(+s.ordens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
+  finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
+  if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
+ function bkItensAgendar(){clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{})},3000)}
  /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
@@ -59910,12 +59989,12 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   bkStatus()}
  let bkUltTick=0;
  async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();
-  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkOrdens()}catch(e){}}
+  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}}
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
  function bkAutoLigar(){const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
   window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
-  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true)};setTimeout(()=>bkTick(true),1200)}
+  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Para alterar o backup, informe o link e o token do receptor do Drive.')}</p>
    <p class="sub" id="bkLocal">${esc(bkAviso||(bkAtivo()?'Configuração salva neste aparelho.':'Backup desligado.'))}</p>
@@ -62912,14 +62991,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "9bfbc4361f4ebd4ba1c94c334775b0ffd534d6b1c558438e64dc5d71c39226b0",
-      "bytes": 1545609
+      "sha256": "3785874eef329febe05fc1e6d53f2a195a496a721a6da7fdc2b9c5bb5fec3207",
+      "bytes": 1545986
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cacfb27dff5eaa3ca8ebf5ee43ea9825561a69a38b08791483b3aa12a210b3d1",
+  "enginesSha256": "3449b66d8de2b4c1ee91783258ef69f6f1c8fad7b2dfe498ee32b8ecfae91c8c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63592,7 +63671,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.90";
+const VERSION = "3.2.91";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

@@ -1,45 +1,14 @@
-// Receptor do Drive v3 (Gestão, 14/12/2026): listar e ler arquivos, com token de gravação (raiz e Gestao) e token de leitura (só Gestao).
-// Drive, propriedades e saída do Apps Script são simulados em memória. Dados fictícios.
+// Receptor do Drive v4 (14–15/12/2026): listar e ler (v3) e o resumo da equipe por dia em Gestao/equipe (v4), com token de gravação
+// e token de leitura (só Gestao e Gestao/equipe). Drive, propriedades e saída do Apps Script em memória (testes/receptor-sim.cjs). Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-
-const fonte = fs.readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8');
-
-function drive() {
-  let t = Date.parse('2026-12-14T10:00:00Z');
-  const pasta = nome => ({ nome, pastas: [], arquivos: [],
-    getFoldersByName(n) { const L = this.pastas.filter(p => p.nome === n); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    createFolder(n) { const p = pasta(n); this.pastas.push(p); return p; },
-    getFilesByName(n) { const L = this.arquivos.filter(a => a.nome === n && !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    getFiles() { const L = this.arquivos.filter(a => !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    createFile(n, c) { const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
-  const arquivo = (nome, c) => { const a = { nome, c, em: new Date(t += 60000), lixo: false,
-    getName: () => a.nome, setContent(x) { a.c = x; a.em = new Date(t += 60000); }, getLastUpdated: () => a.em,
-    getBlob: () => ({ getDataAsString: () => a.c }), setTrashed(v) { a.lixo = v; }, getSize: () => a.c.length }; return a; };
-  return pasta('raiz');
-}
-
-function receptor(props) {
-  const raiz = drive();
-  const ctx = {
-    DriveApp: { getFolderById: () => raiz },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
-    Utilities: { newBlob: () => ({}), base64Decode: () => [] },
-  };
-  vm.createContext(ctx); vm.runInContext(fonte, ctx);
-  const post = o => ctx.doPost({ postData: { contents: JSON.stringify(o) } });
-  return { raiz, post, get: () => ctx.doGet() };
-}
-
+import { createRequire } from 'node:module';
+const { receptor } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
-test('GET anuncia a versão 3 com leitura', () => {
+test('GET anuncia a versão 4 com leitura', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 3); assert.equal(r.ler, true); assert.equal(r.sub, true);
+  assert.equal(r.v, 4); assert.equal(r.ler, true); assert.equal(r.sub, true);
 });
 
 test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
@@ -49,7 +18,7 @@ test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
   const L = post({ token: 'grava', acao: 'listar' });
   assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome), ['backup-linha-a.json']);
   assert.match(L.arquivos[0].em, /^2026-12-14T/);
-  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 3 });
+  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 4 });
   assert.equal(post({ token: 'grava', acao: 'ler', nome: 'indice.json', sub: 'Gestao' }).conteudo, '{"d":2}');
 });
 
@@ -77,4 +46,98 @@ test('sem TOKEN_LEITURA configurado, nenhum outro token lê', () => {
   const { post } = receptor({ TOKEN: 'grava', PASTA_ID: 'x' });
   assert.equal(post({ token: '', acao: 'listar', sub: 'Gestao' }).erro, 'token');
   assert.equal(post({ token: 'null', acao: 'listar', sub: 'Gestao' }).erro, 'token');
+});
+
+// ---- v4 · resumo da equipe ----
+const D = '2026-12-15', SUB = 'Técnicos/9002 João';
+const pac = (id, ed, completo, extra) => JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-' + id, mt: [], rt: [], mm: [{ a: 'manutencao', id, editadoEm: ed, tec: 'João', tecId: '9002', ...(extra || {}) }], alteracoes: [], item: { k: 'mm', id, dia: D, editadoEm: ed, completo } });
+const envia = (post, id, ed, completo, dia, extra) => post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: pac(id, ed, completo, extra), tipo: 'application/json', item: { k: 'mm', id, dia: dia || D, editadoEm: ed } });
+
+test('GET anuncia a versão 4 com resumo da equipe', () => {
+  const r = receptor(P).get();
+  assert.equal(r.v, 4); assert.equal(r.equipe, true);
+});
+
+test('item grava o arquivo e entra no resumo do dia', () => {
+  const R = receptor(P);
+  assert.equal(envia(R.post, 'a1', '2026-12-15T10:00:00Z', false).ok, true);
+  assert.ok(R.arquivo(SUB + '/item-mm-a1.json'), 'arquivo na pasta do técnico');
+  const dia = R.json('Gestao/equipe/' + D + '.json');
+  assert.equal(dia.a, 'linha-equipe-dia'); assert.equal(dia.dia, D); assert.equal(dia.rev, 1);
+  assert.equal(dia.mm.length, 1); assert.equal(dia.mm[0].id, 'a1'); assert.equal(dia.mm[0]._andamento, true); assert.equal(dia.mm[0]._em, '2026-12-15T10:00:00Z');
+  assert.deepEqual(dia.mt, []); assert.deepEqual(dia.rt, []);
+  const ind = R.json('Gestao/equipe/indice.json');
+  assert.equal(ind.a, 'linha-equipe-indice'); assert.equal(ind.itens['mm:a1'], D); assert.equal(ind.dias[D].rev, 1); assert.ok(ind.dias[D].em);
+});
+
+test('edição substitui pelo id, sem duplicar; completo tira o em andamento', () => {
+  const R = receptor(P);
+  envia(R.post, 'a1', '2026-12-15T10:00:00Z', false);
+  envia(R.post, 'a1', '2026-12-15T10:05:00Z', true, D, { acao: 'trocou a correia' });
+  const dia = R.json('Gestao/equipe/' + D + '.json');
+  assert.equal(dia.mm.length, 1); assert.equal(dia.rev, 2); assert.equal(dia.mm[0].acao, 'trocou a correia'); assert.equal(dia.mm[0]._andamento, undefined);
+  assert.equal(R.pasta(SUB).arquivos.filter(a => !a.lixo).length, 1, 'um arquivo só por item');
+});
+
+test('editadoEm mais antigo não sobrescreve (nem o resumo nem o arquivo)', () => {
+  const R = receptor(P);
+  envia(R.post, 'a1', '2026-12-15T10:05:00Z', true, D, { acao: 'nova' });
+  const r = envia(R.post, 'a1', '2026-12-15T10:00:00Z', false, D, { acao: 'velha' });
+  assert.equal(r.ok, true); assert.equal(r.antigo, true);
+  const dia = R.json('Gestao/equipe/' + D + '.json');
+  assert.equal(dia.mm[0].acao, 'nova'); assert.equal(dia.rev, 1);
+  assert.equal(JSON.parse(R.arquivo(SUB + '/item-mm-a1.json').c).mm[0].acao, 'nova');
+});
+
+test('troca de dia tira o item do dia antigo', () => {
+  const R = receptor(P);
+  envia(R.post, 'a1', '2026-12-15T10:00:00Z', true);
+  envia(R.post, 'a1', '2026-12-15T10:10:00Z', true, '2026-12-14');
+  assert.deepEqual(R.json('Gestao/equipe/' + D + '.json').mm, []);
+  assert.equal(R.json('Gestao/equipe/2026-12-14.json').mm[0].id, 'a1');
+  const ind = R.json('Gestao/equipe/indice.json');
+  assert.equal(ind.itens['mm:a1'], '2026-12-14'); assert.equal(ind.dias[D].rev, 2); assert.equal(ind.dias['2026-12-14'].rev, 1);
+});
+
+test('apagado tira do resumo e põe o arquivo no lixo', () => {
+  const R = receptor(P);
+  envia(R.post, 'a1', '2026-12-15T10:00:00Z', true);
+  envia(R.post, 'a2', '2026-12-15T10:00:00Z', true);
+  const r = R.post({ token: 'grava', nome: 'item-mm-a1.json', sub: SUB, item: { k: 'mm', id: 'a1', apagado: true } });
+  assert.equal(r.ok, true);
+  assert.deepEqual(R.json('Gestao/equipe/' + D + '.json').mm.map(x => x.id), ['a2']);
+  assert.equal(R.json('Gestao/equipe/indice.json').itens['mm:a1'], undefined);
+  assert.equal(R.arquivo(SUB + '/item-mm-a1.json'), null);
+  assert.equal(R.pasta(SUB).arquivos.find(a => a.nome === 'item-mm-a1.json').lixo, true);
+});
+
+test('item inválido é recusado sem gravar nada', () => {
+  const R = receptor(P);
+  for (const item of [{ k: 'xx', id: 'a', dia: D }, { k: 'mm', id: '', dia: D }, { k: 'mm', id: 'a', dia: '15/12/2026' }])
+    assert.equal(R.post({ token: 'grava', nome: 'item-x.json', sub: SUB, conteudo: '{}', item }).erro, 'item');
+  assert.equal(R.raiz.pastas.length, 0);
+});
+
+test('token de leitura lê Gestao/equipe e mais nada', () => {
+  const R = receptor(P);
+  envia(R.post, 'a1', '2026-12-15T10:00:00Z', true);
+  assert.deepEqual(R.post({ token: 'le', acao: 'listar', sub: 'Gestao/equipe' }).arquivos.map(a => a.nome).sort(), [D + '.json', 'indice.json']);
+  assert.equal(JSON.parse(R.post({ token: 'le', acao: 'ler', sub: 'Gestao/equipe', nome: 'indice.json' }).conteudo).itens['mm:a1'], D);
+  assert.equal(R.post({ token: 'le', acao: 'listar', sub: SUB }).erro, 'token');
+  assert.equal(R.post({ token: 'le', nome: 'item-mm-b.json', sub: SUB, conteudo: pac('b', 'x', true), item: { k: 'mm', id: 'b', dia: D, editadoEm: 'x' } }).erro, 'token');
+});
+
+test('POST sem item segue como na v3 (não cria Gestao)', () => {
+  const R = receptor(P);
+  assert.equal(R.post({ token: 'grava', nome: 'ordem-x.json', conteudo: '{}', sub: SUB }).ok, true);
+  assert.ok(R.arquivo(SUB + '/ordem-x.json'));
+  assert.equal(R.pasta('Gestao'), null);
+});
+
+test('o índice esquece dias e itens de mais de 60 dias (o arquivo do dia fica)', () => {
+  const R = receptor(P);
+  envia(R.post, 'velho', '2020-01-01T10:00:00Z', true, '2020-01-01');
+  const ind = R.json('Gestao/equipe/indice.json');
+  assert.equal(ind.itens['mm:velho'], undefined); assert.equal(ind.dias['2020-01-01'], undefined);
+  assert.ok(R.json('Gestao/equipe/2020-01-01.json'));
 });

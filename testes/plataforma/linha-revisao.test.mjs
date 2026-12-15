@@ -143,7 +143,7 @@ test('PDF novo sobrevive à confirmação antiga e 26 pendências sobrevivem sem
   const q=cb({get(k){return {result:itens.get(k)}},delete(k){itens.delete(k)}});
   q.onsuccess();
  };
- const f=rodar(trecho(linha,'const bkPessoa=', 'const bkHash=')+trecho(linha,'const bkSubDe=', 'async function verFila(')+trecho(linha,'function bkPdfNome(','/* ordens:')+'({bkPdf,bkFilaEsvaziar})',{
+ const f=rodar(trecho(linha,'const bkPessoa=', 'const bkHash=')+trecho(linha,'const bkSubDe=', 'async function verFila(')+trecho(linha,'function bkPdfNome(','/* 2.28.0 · envio na hora')+'({bkPdf,bkFilaEsvaziar})',{
   BKP,BK_LOTE:25,navigator,bkAtivo:()=>true,bkCfg:()=>({url:destino,arq:true}),bkCap:async()=>({sub:true}),
   filaTodos:async()=>[...itens.values()],filaPut:async x=>itens.set(x.k,x),filaOp,blobB64:async b=>b.text(),setTimeout(){},
   bkPost:async(o,t,u)=>{assert.equal(u,destino);if(durante)await durante();return {ok:true}}

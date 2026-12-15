@@ -16,15 +16,27 @@
  *  - acao "listar" devolve { arquivos: [{ nome, em }] } da pasta (raiz ou sub); acao "ler" devolve { conteudo } de um arquivo;
  *  - TOKEN lista e lê qualquer pasta; TOKEN_LEITURA só lista e lê a pasta Gestao e não grava;
  *  - listar e ler não criam pasta; o nome lido não pode ter barra nem "..".
+ *
+ * Versão 4 (Linha 2.28.0, 15/12/2026 · resumo da equipe):
+ *  - POST com item: { k: 'mm'|'rt'|'mt', id, dia: 'AAAA-MM-DD', editadoEm } grava o arquivo do item (item-<k>-<id>.json, na pasta
+ *    da pessoa) e, na mesma trava, atualiza Gestao/equipe/<dia>.json (listas mt, mm, rt; o item entra pelo id, com _em = editadoEm e
+ *    _andamento quando o conteúdo diz item.completo === false) e Gestao/equipe/indice.json (rev e hora de cada dia; id → dia);
+ *  - editadoEm mais antigo que o guardado não troca nada (responde antigo: true); se o dia mudou, o item sai do dia antigo;
+ *  - item: { k, id, apagado: true } tira o item do resumo e põe o arquivo no lixo;
+ *  - o índice esquece dias e itens com mais de EQ_DIAS dias (os arquivos ficam);
+ *  - TOKEN_LEITURA lê também Gestao/equipe; POST sem item grava como na versão 3.
+ *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
+ *  o link continua o mesmo.
  */
 
-const VERSAO = 3;
-const PASTA_LEITURA = 'Gestao';
+const VERSAO = 4;
+const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe';
+const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true });
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true });
 }
 
 function doPost(e) {
@@ -37,16 +49,35 @@ function doPost(e) {
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
-      if (!le || (!grava && partes(d.sub).join('/') !== PASTA_LEITURA)) return saida({ ok: false, erro: 'token' });
+      const lida = partes(d.sub).join('/');
+      if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE)) return saida({ ok: false, erro: 'token' });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
     }
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
+    const it = d.item == null ? null : itemOk(d.item);
+    if (it === false) return saida({ ok: false, erro: 'item' });
+    if (it && it.apagado) {
+      if (!nome) return saida({ ok: false, erro: 'vazio' });
+      trava.waitLock(20000);
+      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = pa.getFilesByName(nome);
+      while (fa.hasNext()) fa.next().setTrashed(true);
+      equipeApagar(raizA, it);
+      return saida({ ok: true, nome: nome, v: VERSAO });
+    }
     if (!nome || !d.conteudo) return saida({ ok: false, erro: 'vazio' });
+    let pac = null;
+    if (it) {
+      try { pac = JSON.parse(d.conteudo); } catch (x) { pac = null; }
+      if (!pac || !Array.isArray(pac[it.k]) || !pac[it.k][0] || typeof pac[it.k][0] !== 'object') return saida({ ok: false, erro: 'item' });
+    }
 
     // duas gravações iguais ao mesmo tempo não podem criar o arquivo (ou a pasta) duas vezes
     trava.waitLock(20000);
-    const pasta = subpasta(DriveApp.getFolderById(PASTA_ID), d.sub);
+    const raiz = DriveApp.getFolderById(PASTA_ID);
+    const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false)) : null;
+    if (eq && eq.antigo) return saida({ ok: true, nome: nome, antigo: true, v: VERSAO });
+    const pasta = subpasta(raiz, d.sub);
 
     if (d.b64 === true) {                                   // arquivo binário (PDF): base64 → bytes
       if (String(d.conteudo).length > MAX_BYTES * 1.4) return saida({ ok: false, erro: 'grande' });
@@ -63,6 +94,7 @@ function doPost(e) {
       if (it.hasNext()) it.next().setContent(d.conteudo);
       else pasta.createFile(nome, d.conteudo, String(d.tipo || 'application/json'));
     }
+    if (eq) eq.salvar();
     return saida({ ok: true, nome: nome, v: VERSAO });
   } catch (err) {
     return saida({ ok: false, erro: String(err) });
@@ -103,6 +135,87 @@ function ler(raiz, d) {
   const it = pasta.getFilesByName(bruto);
   if (!it.hasNext()) return { ok: false, erro: 'ausente' };
   return { ok: true, nome: bruto, conteudo: it.next().getBlob().getDataAsString(), v: VERSAO };
+}
+
+// v4 · item do POST: { k, id, dia, editadoEm } ou { k, id, apagado: true }; false = inválido
+function itemOk(i) {
+  if (!i || typeof i !== 'object' || ['mm', 'rt', 'mt'].indexOf(i.k) < 0) return false;
+  const id = String(i.id == null ? '' : i.id).trim();
+  if (!id) return false;
+  if (i.apagado === true) return { k: i.k, id: id, apagado: true };
+  const dia = String(i.dia || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return false;
+  return { k: i.k, id: id, dia: dia, editadoEm: String(i.editadoEm || '') };
+}
+
+function lerJson(pasta, nome) {
+  const it = pasta.getFilesByName(nome);
+  if (!it.hasNext()) return null;
+  try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (x) { return null; }
+}
+
+function gravaJson(pasta, nome, o) {
+  const it = pasta.getFilesByName(nome), s = JSON.stringify(o);
+  if (it.hasNext()) it.next().setContent(s); else pasta.createFile(nome, s, 'application/json');
+}
+
+function eqIndice(pasta) {
+  const I = lerJson(pasta, 'indice.json');
+  if (I && I.a === 'linha-equipe-indice' && I.dias && typeof I.dias === 'object' && I.itens && typeof I.itens === 'object') return I;
+  return { a: 'linha-equipe-indice', v: 1, em: '', dias: {}, itens: {} };
+}
+
+function eqDia(pasta, dia) {
+  const D = lerJson(pasta, dia + '.json');
+  if (!D || D.a !== 'linha-equipe-dia' || D.dia !== dia) return { a: 'linha-equipe-dia', v: 1, dia: dia, em: '', rev: 0, mt: [], mm: [], rt: [] };
+  ['mt', 'mm', 'rt'].forEach(function (k) { if (!Array.isArray(D[k])) D[k] = []; });
+  D.rev = +D.rev || 0;
+  return D;
+}
+
+function eqTroca(pasta, I, D, agora) {
+  D.rev++; D.em = agora;
+  gravaJson(pasta, D.dia + '.json', D);
+  I.dias[D.dia] = { rev: D.rev, em: agora };
+}
+
+function eqGravaIndice(pasta, I, agora) {
+  const lim = new Date(Date.now() - EQ_DIAS * 864e5).toISOString().slice(0, 10);
+  Object.keys(I.dias).forEach(function (d) { if (d < lim) delete I.dias[d]; });
+  Object.keys(I.itens).forEach(function (c) { if (String(I.itens[c]) < lim) delete I.itens[c]; });
+  I.em = agora;
+  gravaJson(pasta, 'indice.json', I);
+}
+
+// item novo ou editado: antigo = editadoEm anterior ao guardado (nada muda); salvar() grava o dia (e tira do dia antigo) e o índice
+function equipe(raiz, it, x, completo) {
+  const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, diaAnt = I.itens[ch];
+  const D0 = diaAnt ? eqDia(pasta, diaAnt) : null, achou = D0 ? D0[it.k].filter(function (y) { return y && String(y.id) === it.id; })[0] : null;
+  if (achou && it.editadoEm < String(achou._em || '')) return { antigo: true };
+  return { antigo: false, salvar: function () {
+    const agora = new Date().toISOString(), novo = JSON.parse(JSON.stringify(x));
+    novo.id = x.id == null ? it.id : x.id; novo._em = it.editadoEm; delete novo._andamento;
+    if (!completo) novo._andamento = true;
+    if (D0 && diaAnt !== it.dia) {
+      D0[it.k] = D0[it.k].filter(function (y) { return !(y && String(y.id) === it.id); });
+      eqTroca(pasta, I, D0, agora);
+    }
+    const D = D0 && diaAnt === it.dia ? D0 : eqDia(pasta, it.dia), i = D[it.k].map(function (y) { return y && String(y.id); }).indexOf(it.id);
+    if (i >= 0) D[it.k][i] = novo; else D[it.k].push(novo);
+    eqTroca(pasta, I, D, agora);
+    I.itens[ch] = it.dia;
+    eqGravaIndice(pasta, I, agora);
+  } };
+}
+
+function equipeApagar(raiz, it) {
+  const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, dia = I.itens[ch];
+  if (!dia) return;
+  const agora = new Date().toISOString(), D = eqDia(pasta, dia);
+  D[it.k] = D[it.k].filter(function (y) { return !(y && String(y.id) === it.id); });
+  eqTroca(pasta, I, D, agora);
+  delete I.itens[ch];
+  eqGravaIndice(pasta, I, agora);
 }
 
 function subpasta(raiz, sub) {
