@@ -38,7 +38,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const tec = cfg.pessoas[0], eq = cfg.maqs[2];
     await m.selectOption('#tec', tec.id); await m.selectOption('#eq', eq.c);
     if (cfg.modos.length) await m.selectOption('#mf', cfg.modos[0].c); else { await m.selectOption('#mf', '_'); await m.fill('#mfTxt', 'Folga (TESTE)'); await m.locator('#mfTxt').dispatchEvent('input'); }
-    await m.click('[data-tipo=emergencia]'); await m.click('[data-cond=linha]'); await m.fill('#ini', '2026-11-20T09:05'); await m.locator('#ini').dispatchEvent('change'); await m.fill('#fim', '2026-11-20T09:37'); await m.locator('#fim').dispatchEvent('change');
+    await m.click('[data-tipo=emergencia]'); await m.click('[data-cond=linha]'); await m.fill('#ini', '2026-11-20T09:05'); await m.locator('#ini').dispatchEvent('change'); await m.fill('#durMin', '32'); await m.locator('#durMin').dispatchEvent('change'); assert.equal(await m.evaluate(() => AT[0].fim), '2026-11-20T09:37', '2.25.0: fim = início + duração');
     for (const [k, v] of [['sint', 'Ruído no cabeçote (TESTE)'], ['causa', 'Rolamento gasto'], ['acao', 'Troca do rolamento e ajuste']]) { await m.fill('#' + k, v); await m.locator('#' + k).dispatchEvent('input'); }
     await m.click('[data-troca="1"]'); await m.fill('[data-pf=desc]', 'Rolamento 6204'); await m.click('#pAdd'); await m.locator('[data-pf=desc]').nth(1).fill('Graxa');
     await m.click('#bEnviar'); await m.click('#rEnv'); await m.waitForFunction(() => document.querySelector('#qr svg'));
