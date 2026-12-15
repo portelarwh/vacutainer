@@ -37,6 +37,21 @@ if (arquivo) {
   console.log('Linha sem cadastro embutido em ' + saida);
   process.exit(0);
 }
+// Linha 2.27.0 · Drive padrão (decisão do responsável, 15/12/2026): os segredos do GitHub LINHA_DRIVE_URL, LINHA_DRIVE_TOKEN e
+// LINHA_DRIVE_TOKEN_LEITURA chegam pelo ambiente do workflow e vão para window.VAC_LINHA_PADRAO na página publicada (nunca no Git nem no
+// --arquivo). O app só usa o padrão quando o celular não tem configuração. Os três vão juntos; os valores nunca são impressos.
+const DRV = ['LINHA_DRIVE_URL', 'LINHA_DRIVE_TOKEN', 'LINHA_DRIVE_TOKEN_LEITURA'].map(k => [k, String(process.env[k] || '').trim()]);
+const drvFalta = DRV.filter(([, v]) => !v).map(([k]) => k);
+let drvPadrao = false;
+if (drvFalta.length && drvFalta.length < DRV.length) throw new Error('Drive padrão incompleto: falta ' + drvFalta.join(', ') + '. LINHA_DRIVE_URL, LINHA_DRIVE_TOKEN e LINHA_DRIVE_TOKEN_LEITURA vão juntos.');
+if (!drvFalta.length) {
+  const [[, url], [, token], [, leitura]] = DRV;
+  if (!/^https:\/\/script\.google\.com\/./.test(url)) throw new Error('LINHA_DRIVE_URL deve começar com https://script.google.com/');
+  const i = h.indexOf('<script');
+  if (i < 0) throw new Error('script do lançador não encontrado');
+  h = h.slice(0, i) + '<script>window.VAC_LINHA_PADRAO=' + seg({ url, token, leitura }) + '</script>\n' + h.slice(i);
+  drvPadrao = true;
+}
 h = troca(h, '<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="apple-mobile-web-app-capable" content="yes">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icone-apple-180.png">', 'linha');
 h = troca(h, '</body>', `<script>/* página publicada: instala e funciona sem internet (sw.js); versão ${versao} */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)))navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -68,4 +83,4 @@ fs.writeFileSync(path.join(saida, 'sw.js'), sw);
 for (const f of ICONES) fs.copyFileSync(path.join(pastaIcones, f), path.join(saida, f));
 fs.writeFileSync(path.join(saida, 'versao.json'), JSON.stringify({ versao, geradoEm: new Date().toISOString() }));
 fs.writeFileSync(path.join(saida, '.nojekyll'), '');
-console.log(`Página do app da linha em ${saida} (plataforma ${versao}; ${Math.round(h.length / 1024)} KB; sem cadastro embutido)`);
+console.log(`Página do app da linha em ${saida} (plataforma ${versao}; ${Math.round(h.length / 1024)} KB; sem cadastro embutido; ${drvPadrao ? 'com Drive padrão' : 'sem Drive padrão'})`);

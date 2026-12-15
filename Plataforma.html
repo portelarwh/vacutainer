@@ -5794,6 +5794,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.90',d:'2026-12-15',itens:[
+  ['nova','Linha 2.27.0: o app da página já vem com o Drive configurado; ninguém precisa ler QR nem digitar código.'],
+  ['melhoria','Backup automático a cada 30 min com o app aberto.'],
+  ['melhoria','O módulo Gestão agora se chama Indicadores.']]},
  {v:'3.2.89',d:'2026-12-15',itens:[
   ['nova','Linha 2.26.0: na Manutenção, com atendimentos marcados, a barra mostra Enviar (WhatsApp, PDF, PNG), Plataforma (só os marcados) e Apagar (com Desfazer).']]},
  {v:'3.2.88',d:'2026-12-15',itens:[
@@ -54520,7 +54524,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.26.0';
+const VERSAO='2.27.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -57788,7 +57792,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.26.0';
+const VERSAO='2.27.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -58535,7 +58539,7 @@ function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),
 async function ptCarregar(){const box=$('#ttAnt'),G=window.VAC_GESTAO;if(!box||!G)return;let dias=[];try{dias=await G.dias()}catch(e){}
  if(!document.body.contains(box))return;PTD=dias;
  const at=G.atualizadoEm&amp;&amp;G.atualizadoEm(),org=G.origem&amp;&amp;G.origem(),rod=`<p class="small muted">Só leitura${at?' · dados até '+esc(ptLoc(at))+' ('+(org==='drive'?'Drive':'QR')+')':''}</p>`;
- if(!dias.length){box.innerHTML='<h2>🔁 Passagem de turno</h2><p class="small muted">Para ver o que o outro turno fez, ligue o Drive da Gestão: Trocar de módulo › Gestão › Drive.</p>';return}
+ if(!dias.length){box.innerHTML='<h2>🔁 Passagem de turno</h2><p class="small muted">Para ver o que o outro turno fez, ligue o Drive dos Indicadores: Trocar de módulo › Indicadores › Drive.</p>';return}
  const S=ptSel(dias),T=S.mt[0],pend=S.mm.filter(x=>x.sit==='pendente').length;
  const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
  const L=[...S.mm.map(x=>it('mm',x,'🔧 '+esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
@@ -58766,7 +58770,7 @@ pdfAutoAgendar(6000);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060A3D">
-<title>Gestão · Linha no celular</title>
+<title>Indicadores · Linha no celular</title>
 <!--
   Gestão 2.15.0 (14/12/2026; 2.20.0, 15/12/2026: tudo abre a ficha completa e há a aba Histórico; docs/superpowers/specs/2026-12-14-linha-gestao-design.md): 3º módulo do Linha, só leitura. Mostra os dias
   guardados pelo lançador (window.VAC_GESTAO, IndexedDB linha-gestao): números da plataforma (QR ou Drive) e os apontamentos da equipe
@@ -58831,7 +58835,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.26.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.27.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -58893,8 +58897,8 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  function render(){const linha=G?G.linha():'',D=dia(),ate=DIAS.find(d=>d.plataforma),at=G&amp;&amp;G.atualizadoEm(),org=G&amp;&amp;G.origem();
   const cab=`<header class="cab"><h1>GESTÃO${linha?' · '+esc(linha):''}</h1><p>${ate?'dados até '+esc(br(ate.dia)):'sem dados da plataforma'}${at?' · Atualizado '+esc(hora(at))+' · '+(org==='drive'?'Drive':'QR'):''}</p></header>`;
   const pe=`<div class="g2"><button class="bt pri" id="gesAtu">Atualizar agora</button><button class="bt" id="gesCfg">Drive</button></div><p class="msg${erro?' erro':''}" id="gesMsg" role="status">${esc(msg)}</p>
-   <button class="bt" id="gesTroca">Trocar de módulo</button><p class="rod">Gestão ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
-  if(!D){el.innerHTML=cab+`<div class="vazio" id="gesVazio">Nenhum dado ainda. Receba a gestão pelo QR da plataforma ou configure o Drive.</div>`+pe;return ligar()}
+   <button class="bt" id="gesTroca">Trocar de módulo</button><p class="rod">Indicadores ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
+  if(!D){el.innerHTML=cab+`<div class="vazio" id="gesVazio">Nenhum dado ainda. Receba os indicadores pelo QR da plataforma ou configure o Drive.</div>`+pe;return ligar()}
   el.innerHTML=cab+`<div class="seg" role="tablist"><button id="gesTabResumo" class="${aba==='resumo'?'on':''}" role="tab">Resumo</button><button id="gesTabEquipe" class="${aba==='equipe'?'on':''}" role="tab">Equipe</button><button id="gesTabHist" class="${aba==='hist'?'on':''}" role="tab">Histórico</button></div>
    ${aba==='hist'?historico():`<div class="nav"><button id="gesAnt" aria-label="Dia anterior"${i>=DIAS.length-1?' disabled':''}>◀</button><b id="gesDia">${esc(sem(D.dia))} ${esc(br(D.dia))}</b><button id="gesProx" aria-label="Dia seguinte"${i<=0?' disabled':''}>▶</button></div>
    ${aba==='resumo'?resumo(D):equipe(D)}`}`+pe;ligar()}
@@ -58949,12 +58953,12 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    try{G.ajustes.corrigir(ch,c)}catch(e){g('corErro').textContent=e.message;return}o.remove();fic.remove();ficha(ch);if(aba!=='resumo'){const y=scrollY;render();scrollTo(0,y)}}}
  const eqLista=()=>{const P=AJU().equip.filter(e=>e.ativo!==false);return P.length?P.map(e=>`<p class="msg">${esc(e.n)}${e.onde?' · '+esc(e.onde):''} · ${e.por?'ID '+esc(e.por):''}</p>`).join(''):''};
  function cfg(){const d=G.drive(),c=(()=>{try{return JSON.parse(localStorage.getItem('linha.gestao.cfg')||'{}')||{}}catch(e){return{}}})();
-  const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><h2>Drive da Gestão</h2>
+  const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><h2>Drive dos Indicadores</h2>
    <p class="msg">${d.ok?'Ligado':'Não configurado'}${d.estado?' · última tentativa '+esc(hora(d.estado.em))+(d.estado.ok?'':' · '+esc(d.estado.erro)):''}</p>
    ${(()=>{const u=G.publicacao&amp;&amp;G.publicacao();return u&amp;&amp;u.em?`<p class="msg" id="gcPub">Último pacote: ${u.id?'ID '+esc(u.id):'sem ID'} · ${esc(hora(u.em))}</p>`:''})()}
    <label class="fd">Link do receptor<input type="url" id="gcUrl" value="${esc(c.url||'')}" placeholder="${d.url?'usa o link do backup':'https://script.google.com/…'}"></label>
    <label class="fd">Token de leitura<input type="password" id="gcTok" value="${esc(c.leitura||'')}" placeholder="${d.url?'usa o token do backup':''}" autocomplete="off"></label>
-   <div class="fd" id="gcAdmBox">${d.adm?`<p class="msg" id="gcAdmEst">ADM ligado · ID ${esc(G.admId())}: este celular junta os backups de todos e publica a Gestão no Drive.</p><button class="bt" id="gcAdmSair">Sair do ADM</button>`
+   <div class="fd" id="gcAdmBox">${d.adm?`<p class="msg" id="gcAdmEst">ADM ligado · ID ${esc(G.admId())}: este celular junta os backups de todos e publica os Indicadores no Drive.</p><button class="bt" id="gcAdmSair">Sair do ADM</button>`
     :`ADM (quem é ADMIN na plataforma): seu ID<input type="text" id="gcAdmId" autocomplete="off" autocapitalize="off"><button class="bt" id="gcAdmOk">Entrar como ADM</button><p class="msg" id="gcAdmMsg" role="status"></p>`}</div>
    ${d.adm?`<div class="fd" id="gcEqBox"><b>Equipamento provisório</b><span>Vai a todos no próximo Atualizar; a plataforma valida depois.</span>
     <input type="text" id="gcEqNome" placeholder="Nome do equipamento" autocomplete="off"><input type="text" id="gcEqOnde" placeholder="Onde fica (opcional)" autocomplete="off">
@@ -58985,10 +58989,10 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   el.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{hPer=+b.dataset.per;render()});
   el.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{hTipo=b.dataset.tipo;render()});
   const bu=g('gesBusca');if(bu)bu.oninput=()=>{hBusca=bu.value;const H=g('gesHist');H.innerHTML=histLista();H.querySelectorAll('[data-ficha]').forEach(b=>b.onclick=()=>ficha(b.dataset.ficha))}}
- if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra a Gestão pelo app Linha.</div>';return}
+ if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra os Indicadores pelo app Linha.</div>';return}
  /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 1 h); a tela confere a cada minuto se chegou algo novo */
  setInterval(()=>{if(G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true)},60e3);
- carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base da Gestão neste celular: '+esc(e.message)+'</div>'});
+ carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base dos Indicadores neste celular: '+esc(e.message)+'</div>'});
 })();
 </script>
 </body>
@@ -59112,7 +59116,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.26.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.27.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59151,7 +59155,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    const bar=document.createElement('div');bar.id='vacBar';bar.innerHTML='<button type="button" id="vacVoltar" aria-label="Voltar uma tela"><span aria-hidden="true">‹</span> Voltar</button><b>'+esc(nome)+'</b>';
    const st=document.createElement('style');st.textContent='#vacBar{position:fixed;top:0;left:0;right:0;z-index:15;box-sizing:border-box;height:calc(59px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#060A3D;color:#fff;border-bottom:3px solid #FF6E00;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}#vacBar b{font-size:15px;color:#E0E5FF;font-weight:700;margin-left:auto}#vacVoltar{min-height:44px;min-width:104px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#044ED7;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#vacVoltar span{font-size:24px;line-height:0;vertical-align:-2px;margin-right:2px}#vacVoltar:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}body{padding-top:calc(59px + env(safe-area-inset-top))!important}';
    document.head.appendChild(st);document.body.prepend(bar);bar.querySelector('#vacVoltar').onclick=()=>this.voltar()}};
- const NOMES={op:'Operação',man:'Manutenção',ges:'Gestão'};
+ const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores'};
  function abrir(id){const h=M[id];if(!h)return;if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
   document.open();document.write(h);document.close();NAV.ligar(NOMES[id]||'');bkAutoLigar()}
@@ -59206,10 +59210,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(mudou)await this.podar();return mudou},
   async podar(){const L=await this.dias();if(L.length>this.MAX)await this.op('readwrite',st=>{for(const d of L.slice(this.MAX))st.delete(d.dia)})},
   marcar(origem){try{localStorage.setItem('linha.gestao.at',JSON.stringify({em:new Date().toISOString(),origem}))}catch(e){}},
-  async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote da gestão inválido: sem dias ou sem data.');let n=0;
+  async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote dos indicadores inválido: sem dias ou sem data.');let n=0;
    for(const d of o.dias){const{dia,...pl}=d;if(await this.gravar({dia,plataforma:pl,plataformaEm:o.geradoEm,...(dia===o.ate?{estado:o.estado||null,estadoEm:o.geradoEm}:{})}))n++}
-   if(!n)throw Error('Este pacote da gestão é anterior ao que já está no aparelho. Nada foi trocado.');
-   this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Gestão: '+n+(n===1?' dia recebido':' dias recebidos')]}
+   if(!n)throw Error('Este pacote dos indicadores é anterior ao que já está no aparelho. Nada foi trocado.');
+   this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Indicadores: '+n+(n===1?' dia recebido':' dias recebidos')]}
  };
  /* Drive (receptor v3): o celular ADM (backup com token de gravação + "Agregador da Gestão") junta os backups de todos da raiz e publica
     Gestao/AAAA-MM-DD.json e Gestao/indice.json; todo Linha com link e token (leitura ou gravação) baixa só os dias novos ou mudados. */
@@ -59258,7 +59262,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
      é juntado (parte mais nova vale) e não é apagado. O índice diz quem publicou; outro ADM nas últimas 6 h gera aviso. */
   async baixar(tok){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
-   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice da Gestão inválido');
+   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
@@ -59365,8 +59369,8 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  };
  window.VAC_LINHA_QR=QR;
  function feito(ok,meta){const el=document.getElementById('vl');
-  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Gestão: /.test(ok[0]||'');
-  el.innerHTML=(ges?`<header><h1>Gestão recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra a Gestão para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
+  const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Indicadores: /.test(ok[0]||'');
+  el.innerHTML=(ges?`<header><h1>Indicadores recebidos</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra os Indicadores para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
    :`<header><h1>Cadastro atualizado</h1><p class="sub">${esc(ok.join(' e '))} · cadastro de ${esc(br(meta.geradoEm))}${meta.cadRev!=null?' (rev '+esc(meta.cadRev)+')':''}</p></header>
    <div class="aviso" style="border-color:var(--ac)">Pronto. Os módulos já abrem com o cadastro novo; os turnos e atendimentos deste celular continuam.${esc(ok.drive?' '+ok.drive:meta.bk?' Este cadastro antigo não configura o Drive. Use o QR privado.':'')}</div>`)+`
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
@@ -59622,7 +59626,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     para a plataforma" (pacote linha-plataforma) e mesmo receptor Google Apps Script (POST text/plain, segue o redirect). Link e token ficam só neste celular
     (localStorage linha.backup, o mesmo dos módulos avulsos); sem eles o recurso fica desligado. Só conta como enviado com ok:true do receptor; o backup não marca
     nada como enviado à plataforma. Dentro do Linha, Operação e Manutenção não mostram o backup (é o da home); avulsos, cada um tem o seu. */
- const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_H=6,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
+ const BK_APP='linha',BKS={ocupado:false,depois:false,todos:false},BKE='linha.bk',BK_AUTO_MIN=30,BK_TRY_MIN=15,BK_TICK_MS=10*60*1000;
  /* LINHA_DRIVE_PRIVADO */
  // Este trecho também é usado pela Administração a partir do modelo local do Linha.
  function drivePrivado(){
@@ -59681,7 +59685,15 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  }
  // Retirar a credencial de cadastros antigos antes de retransmitir.
  const metaPublica=m=>{const {bk,drivePrivado,...publica}=m||{};return publica};
+ /* 2.27.0 · Drive padrão da página publicada (window.VAC_LINHA_PADRAO, segredos do GitHub; decisão do responsável, 15/12/2026): só preenche o que
+    falta. Celular já configurado (link e token) fica como está; no mesmo link, completa a leitura do Indicadores. Quem desligou (padraoRecusado) não religa. */
+ function bkPadrao(){const P=window.VAC_LINHA_PADRAO;if(!P||!bkUrlOk(String(P.url||''))||!P.token)return false;
+  const local=bkLocal();if(bkAviso)return false;const c=local||{};if(c.padraoRecusado)return false;
+  if(!String(c.url||'').trim()||!String(c.token||'').trim())return bkGravar({url:P.url,token:P.token,leitura:String(P.leitura||''),auto:true,arq:true,ap:String(c.ap||''),origem:'pagina'});
+  if(!String(c.leitura||'').trim()&amp;&amp;P.leitura&amp;&amp;String(c.url).trim()===P.url)return bkGravar({...c,leitura:P.leitura});
+  return false}
  function bkPreparar(){
+  bkPadrao();
   const local=bkLocal(),m=lerLS('linha.meta',null),b=m?.bk;
   if(!b||bkAviso){
    if(!bkAviso&amp;&amp;local===null&amp;&amp;lerLS(BKE,null)?.ok)bkAviso='Backup do Drive desligado. Este aparelho já enviou arquivos, mas não tem configuração salva. Receba o QR privado ou abra Dados e envio › Configurar backup.';
@@ -59729,7 +59741,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
   const falha=BKO.erro?' Falha no envio de ordens: '+BKO.erro+'.':'';
   if(!c.auto)return falha+(s.ok===hojeISO()?'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.':s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.');
-  let x='Automático a cada '+BK_AUTO_H+' h · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
+  let x='Automático a cada '+BK_AUTO_MIN+' min · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
   if(a.falha&amp;&amp;a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x+falha}
  const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();if(document.getElementById('dados'))menu()};
  function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='pwa';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
@@ -59767,7 +59779,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   return c.mt.length||c.mm.length||c.rt.length?c:null}
  function bkTalvez(){if(document.getElementById('bkm'))return;const c=bkDevido();if(c)bkTela('pergunta',{mt:c.mt.length,mm:c.mm.length,rt:c.rt.length,ign:c.ign})}
  /* ===== 2.8.0 · backup automático, PDFs e ordens na pasta do Drive (pedido do responsável, 11/12/2026) =====
-    1) Automático: com o backup ligado, o app manda sozinho os últimos 7 dias quando passaram BK_AUTO_H horas do último envio (ao abrir, ao voltar para o app, ao
+    1) Automático: com o backup ligado, o app manda sozinho os últimos 7 dias quando passaram BK_AUTO_MIN minutos do último envio (2.27.0: 30 min; antes 6 h) (ao abrir, ao voltar para o app, ao
        recuperar o sinal e a cada 10 min enquanto estiver aberto, também dentro de Operação e Manutenção). Sem popup: só um aviso curto. Falhou: tenta de novo em 15 min.
        Desligar em Configurar volta ao popup do dia e ao botão manual, que continuam iguais.
     2) PDF: todo PDF que Operação ou Manutenção gera vai para a pasta (fila no aparelho; sem sinal, sai quando voltar). Pasta: Técnicos/<nome> (Manutenção) ou Operação/<nome>.
@@ -59883,10 +59895,10 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus()}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,ordens:(+s.ordens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
- /* backup automático: devido quando passaram BK_AUTO_H h do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
+ /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
-  if(agora-(Date.parse(s.em||'')||0)<BK_AUTO_H*3600e3||agora-(Date.parse(a.tent||'')||0)<BK_TRY_MIN*60e3)return null;
+  if(agora-(Date.parse(s.em||'')||0)<BK_AUTO_MIN*60e3||agora-(Date.parse(a.tent||'')||0)<BK_TRY_MIN*60e3)return null;
   let c;try{c=bkConteudo()}catch(e){return null}return c.mt.length||c.mm.length||c.rt.length?c:null}
  async function bkAuto(){if(!bkAutoDevido())return;BKS.ocupado=true;const tent=new Date().toISOString();
   try{localStorage.setItem('linha.bk.auto',JSON.stringify({...lerLS('linha.bk.auto',{}),tent}))}catch(e){}
@@ -59910,7 +59922,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    <label class="bkf">Link do receptor<input class="bkin" id="bkU" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}"></label>
    <label class="bkf">Token<input class="bkin" id="bkT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.token?'salvo para este link':'cole o token'}"></label>
    <label class="bkf">Nome deste aparelho (vai no nome do arquivo)<input class="bkin" id="bkA" autocomplete="off" maxlength="20" placeholder="${esc(bkAparelho())}" value="${esc(c.ap)}"></label>
-   <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_H} horas, sem popup. Desmarcado: volta o popup do dia.</span></label>
+   <label class="bkchk"><input type="checkbox" id="bkAutoC"${c.auto?' checked':''}> <span>Backup automático a cada ${BK_AUTO_MIN} min, sem popup. Desmarcado: volta o popup do dia.</span></label>
    <label class="bkchk"><input type="checkbox" id="bkArqC"${c.arq?' checked':''}> <span>Salvar na pasta do Drive o PDF de cada ordem e de cada turno concluído (gerado sozinho) e a ordem em arquivo (pasta de cada técnico).</span></label>
    <p id="bkMsg" role="status"></p>
    <button class="bt pri" id="bkSalva">Salvar</button><button class="bt" id="bkTesta">Testar conexão</button><button class="bt" id="bkLimpa">Desligar e apagar o token</button><button class="bt" id="bkOk">Fechar</button>`),
@@ -59920,7 +59932,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    if(!bkUrlOk(url))return msg('O link precisa começar com https://script.google.com/');if(!tok)return msg('Falta o token.');
    if(!bkGravar({url,token:tok,ap:bkSlug(g('bkA').value,20),auto:g('bkAutoC').checked,arq:g('bkArqC').checked,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))return msg(bkAviso);
    bkFecha();menu();bkTick(true)};
-  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;if(!bkGravar({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||'')}))return msg(bkAviso);bkFecha();menu()};
+  g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;if(!bkGravar({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||''),padraoRecusado:true}))return msg(bkAviso);bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
    msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
    try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?(j.pdf===true&amp;&amp;j.sub===true?'Receptor v'+(+j.v||2)+': backup, PDFs e pastas por técnico funcionam. O token é conferido no primeiro envio.':'Receptor antigo: o backup e as ordens funcionam (tudo na mesma pasta), mas PDF e pasta por técnico precisam do receptor v2 (arquivo CELULAR/receptor-drive.gs). O token é conferido no primeiro envio.'):'O link respondeu, mas não parece o receptor do backup.')}
@@ -59993,7 +60005,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
    <div class="mods2">${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span'+(stMan()?' class="px"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
-   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Gestão</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}</div>
+   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
    ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e resumo de ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:var(--ok)">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
@@ -62900,14 +62912,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "d69341994b5de1811c458abcf91843430d9195ffd115de7c6db014e123b2b2e1",
-      "bytes": 1545315
+      "sha256": "9bfbc4361f4ebd4ba1c94c334775b0ffd534d6b1c558438e64dc5d71c39226b0",
+      "bytes": 1545609
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "975e13932eafcc901046004d35785d4e2a66f4b69ea7d2262f75518940cd55b7",
+  "enginesSha256": "cacfb27dff5eaa3ca8ebf5ee43ea9825561a69a38b08791483b3aa12a210b3d1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63580,7 +63592,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.89";
+const VERSION = "3.2.90";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

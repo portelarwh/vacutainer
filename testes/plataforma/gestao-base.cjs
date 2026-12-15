@@ -20,7 +20,7 @@ const pacote = (ate, n, em, o) => ({ a: 'linha-gestao', v: 1, id: 'g' + n, linha
 
     // 1. pacote de 7 dias: 7 dias guardados, o retrato só no último
     const r1 = await m.evaluate(async p => ({ ok: await VAC_LINHA_QR.aplicar(p), dias: await VAC_GESTAO.dias(), em: VAC_GESTAO.atualizadoEm(), origem: VAC_GESTAO.origem() }), pacote('2026-12-13', 7, '2026-12-14T08:00:00Z'));
-    assert.deepEqual(r1.ok, ['Gestão: 7 dias recebidos']);
+    assert.deepEqual(r1.ok, ['Indicadores: 7 dias recebidos']);
     assert.deepEqual(r1.dias.map(d => d.dia), ['2026-12-13', '2026-12-12', '2026-12-11', '2026-12-10', '2026-12-09', '2026-12-08', '2026-12-07']);
     assert.equal(r1.dias[0].plataforma.boa, 800000); assert.deepEqual(r1.dias[0].estado.acoes, { abertas: 4, atrasadas: 1 }); assert.equal(r1.dias[1].estado, null);
     assert.deepEqual(r1.dias[0].equipe, { mt: [], mm: [], rt: [] }); assert.equal(r1.origem, 'qr'); assert.ok(r1.em);
@@ -47,7 +47,7 @@ const pacote = (ate, n, em, o) => ({ a: 'linha-gestao', v: 1, id: 'g' + n, linha
     // 4. pelo arquivo, com a tela de confirmação
     await m.reload(); await m.waitForFunction(() => window.VAC_GESTAO);
     await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'gestao-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pacote('2026-12-14', 1, '2026-12-15T08:00:00Z'))) });
-    await m.locator('h1', { hasText: 'Gestão recebida' }).waitFor({ timeout: 10000 });
+    await m.locator('h1', { hasText: 'Indicadores recebidos' }).waitFor({ timeout: 10000 });
     assert.equal((await m.evaluate(() => VAC_GESTAO.dias()))[0].dia, '2026-12-14');
     console.log('ok arquivo gestao-linha.json recebido pela tela Atualizar cadastro ou dia');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');

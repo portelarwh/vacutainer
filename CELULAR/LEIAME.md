@@ -1,10 +1,20 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-14
+Estado vigente · atualizado em 2026-12-15
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+
+## Drive automático e Indicadores (Linha 2.27.0 · plataforma 3.2.90, 15/12/2026)
+
+- **Sem configuração inicial:** a página publicada (`github.io`) já traz o link do receptor, o token de gravação e o de leitura. O celular que abre o app sem Drive configurado adota esse padrão sozinho: backup automático e PDFs ligados. Vale para Android e iPhone.
+- **De onde vem:** 3 segredos do repositório (GitHub › Settings › Secrets and variables › Actions › New repository secret): `LINHA_DRIVE_URL`, `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA`, com os mesmos valores do Apps Script. O workflow `app-linha.yml` repassa ao `scripts/celular-site.mjs`. Sem os 3, a página sai sem padrão; com só 1 ou 2, o build falha. O token nunca entra no Git, mas fica visível na página publicada (uso interno nesta rodada).
+- **Não troca o que já existe:** celular com link e token próprios (ex.: ADM pelo QR) fica como está; só o token de leitura vazio é completado quando o link é o mesmo. Configurar › Desligar fica desligado (o padrão não religa).
+- **Linha.html da Administração** e `celular-site.mjs --arquivo` não recebem o padrão.
+- **Backup automático a cada 30 min** com o app aberto (antes 6 h). Falha espera 15 min.
+- **Gestão agora se chama Indicadores** (só o texto; pasta `Gestao`, id `ges` e chaves `linha.gestao.*` iguais).
+- **Quando o padrão sair da página** (próxima rodada, links por WhatsApp): troque `TOKEN` e `TOKEN_LEITURA` no Apps Script e reenvie a configuração aos celulares.
 
 ## Gestão (Linha 2.15.0 · plataforma 3.2.78, 14/12/2026)
 
