@@ -23,6 +23,8 @@ Estado vigente · atualizado em 2026-12-14
 
 **Passagem de turno na Manutenção (Linha 2.21.0 · plataforma 3.2.84):** na tela inicial, cartão com o que o outro turno fez nas últimas 24 h, com os dias da Gestão (Drive): atendimentos dos colegas (pendente primeiro), rotinas e os 2 últimos turnos da Operação (produção, paradas). Os do próprio técnico ficam de fora pelo ID. Toque abre a ficha; Voltar fecha. Sem dados da Gestão, o cartão diz como ligar o Drive. Teste `man-passagem`.
 
+**Ajustes do ADM (Linha 2.22.0 · plataforma 3.2.85; exceção liberada pelo responsável):** no celular ADM, Gestão › Drive › **Equipamento provisório** (nome obrigatório, sem repetir) e, na ficha do atendimento, **Corrigir (ADM)** (equipamento, tipo, modo de falha, causa, ação, OSM, observações). O original nunca muda: a correção fica por cima, com "antes:", ID de quem corrigiu e hora. No Atualizar, vai a todos em `Gestao/ajustes.json`; entre ADMs vale a entrada mais nova. A Manutenção mostra o provisório na lista ("(provisório)"); o atendimento sai no pacote com `eq` vazio e `eqNovo {nome, onde, prov}`, e o ADM valida na plataforma (fluxo de equipamento fora do cadastro). Só o ADM altera. Teste `gestao-ajustes`.
+
 **Tokens**
 - Gravação (`TOKEN`): só no celular que faz backup; vem no QR privado. Também lê.
 - Leitura (`TOKEN_LEITURA`): para quem só vê a Gestão; o receptor deixa ler só a pasta `Gestao`. Na plataforma: Configurar backup › **Token de leitura (Gestão)**; vai no QR privado. No celular: Gestão › Drive.
