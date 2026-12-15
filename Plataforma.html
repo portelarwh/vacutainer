@@ -5794,6 +5794,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.85',d:'2026-12-15',itens:[
+  ['nova','Linha 2.22.0: o celular ADM cria equipamento provisório e corrige atendimentos lançados pelos técnicos; o original fica guardado e a correção mostra quem e quando.'],
+  ['nova','Linha 2.22.0: os ajustes do ADM vão a todos pelo Drive (Gestao/ajustes.json); a Manutenção oferece o equipamento provisório, que chega à plataforma como fora do cadastro para validar.']]},
  {v:'3.2.84',d:'2026-12-15',itens:[
   ['nova','Linha 2.21.0: Passagem de turno na Manutenção: o técnico vê o que o outro turno fez nas últimas 24 h (atendimentos e rotinas dos colegas, produção e paradas da Operação), pendente primeiro; toque abre a ficha.'],
   ['melhoria','Linha 2.21.0: botão Trocar de módulo da Manutenção com nome curto.']]},
@@ -54507,7 +54510,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.21.0';
+const VERSAO='2.22.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -57770,7 +57773,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.21.0';
+const VERSAO='2.22.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57783,10 +57786,14 @@ const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse
 const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ02',n:'Máquina B (TESTE)'}],modos:[{c:'MF01',n:'Desgaste'},{c:'MF02',n:'Ruptura'},{c:'MF03',n:'Folga'}],pessoas:[],rev:0};
 let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&amp;&amp;(!l||(l.rev||0)<(CFG_EMB.rev||0))){LS.set('cfg',CFG_EMB);return JSON.parse(JSON.stringify(CFG_EMB))}return l||JSON.parse(JSON.stringify(CFG0))})();
 /* 0.6 · lista das OS abertas que Equipamentos mandou pelo Linha (pacote linha-os, guardado em linha.os): CFG.os e CFG.osEm; sem ela o técnico digita o número */
+/* 2.22.0 · equipamentos provisórios do ADM (linha.ajustes) entram na lista, marcados; só em memória, o cadastro não muda */
+try{const aj=JSON.parse(localStorage.getItem('linha.ajustes')||'{}')||{};CFG.maqs=Array.isArray(CFG.maqs)?CFG.maqs:[];for(const e of Array.isArray(aj.equip)?aj.equip:[])if(e&amp;&amp;e.c&amp;&amp;e.n&amp;&amp;e.ativo!==false&amp;&amp;!CFG.maqs.some(m=>m.c===e.c))CFG.maqs.push({c:e.c,n:e.n+' (provisório)',prov:1,onde:e.onde||''})}catch(e){}
 try{const lo=JSON.parse(localStorage.getItem('linha.os')||'null');if(lo&amp;&amp;Array.isArray(lo.os)){CFG.os=lo.os;CFG.osEm=lo.geradoEm||''}}catch(e){}
 /* MANUTENCAO_CONTRATO */
 function contratoManutencao(){
  const limpo=v=>String(v??'').trim();
+ /* 2.22.0 · equipamento provisório (criado no celular ADM, vem em linha.ajustes): sai como "fora do cadastro" (eqNovo), que o ADM valida na plataforma */
+ const prov=c=>{if(!/^PROV-/.test(String(c||'')))return null;try{const e=((JSON.parse(localStorage.getItem('linha.ajustes')||'{}')||{}).equip||[]).find(x=>x&amp;&amp;x.c===c);if(e)return{c,n:limpo(e.n),onde:limpo(e.onde)}}catch(x){}return{c,n:c,onde:''}};
  const condicao=a=>a.cond||(a.parou?'linha':'');
  const duracao=a=>a.ini&amp;&amp;a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
  const origensAtivas=a=>a.sit==='concluida'&amp;&amp;!!a.comPend;
@@ -57816,8 +57823,8 @@ function contratoManutencao(){
   return f;
  }
  function pacote(a,c,lista){
-  const m=(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista);
-  return{a:'manutencao',v:1,id:a.id,editadoEm:a.atualizadoEm||a.fim||'',apId:a.id,...(a.osm&amp;&amp;limpo(a.osmNum)?{osm:limpo(a.osmNum)}:{}),eq:a.eq,eqn:m?.n||(a.eqNovo?limpo(a.eqTxt):''),...(a.eqNovo&amp;&amp;!m?{eqNovo:{nome:limpo(a.eqTxt),onde:limpo(a.eqOnde)}}:{}),mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
+  const pv=prov(a.eq),m=pv?null:(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista);
+  return{a:'manutencao',v:1,id:a.id,editadoEm:a.atualizadoEm||a.fim||'',apId:a.id,...(a.osm&amp;&amp;limpo(a.osmNum)?{osm:limpo(a.osmNum)}:{}),eq:pv?'':a.eq,eqn:pv?pv.n:m?.n||(a.eqNovo?limpo(a.eqTxt):''),...(pv?{eqNovo:{nome:pv.n,onde:pv.onde,prov:pv.c}}:a.eqNovo&amp;&amp;!m?{eqNovo:{nome:limpo(a.eqTxt),onde:limpo(a.eqOnde)}}:{}),mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
    parou:condicao(a)==='linha',tipo:a.tipo||'',cond:condicao(a),ini:a.ini,fim:a.fim||'',dur:duracao(a),
    sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
    pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
@@ -57831,7 +57838,7 @@ function contratoManutencao(){
  function pacoteRotina(r,c){
   const L=(r.linhas||[]).filter(l=>Math.max(0,+l.min)>0);
   return{a:'rotina',v:1,id:r.id,editadoEm:r.atualizadoEm||'',d:r.data,tec:limpo(r.tec),tecId:r.tecId||'',fechada:!!r.fechada,
-   l:L.map(l=>{const m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',min:Math.round(+l.min),atId:l.atId||''}}),
+   l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',min:Math.round(+l.min),atId:l.atId||''}}),
    tot:rotTotal({linhas:L}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
  return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,pacoteRotina};
@@ -58749,7 +58756,7 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .sh h2{margin:0;font-size:19px}
 .tb{width:100%;border-collapse:collapse;font-size:15px}.tb th,.tb td{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb th:first-child,.tb td:first-child{text-align:left}
 .tb td.bom{color:var(--bom);font-weight:800}.tb td.ruim{color:var(--ruim);font-weight:800}
-.fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.fd input[type=url],.fd input[type=password],.fd input[type=text]{min-height:46px;border-radius:10px;border:1px solid var(--ln);padding:0 12px;font:inherit;color:var(--ink)}
+.fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.fd b{color:var(--ink);font-size:15px}.fd input[type=url],.fd input[type=password],.fd input[type=text]{min-height:46px;border-radius:10px;border:1px solid var(--ln);padding:0 12px;font:inherit;color:var(--ink)}
 .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600}.ck input{width:22px;height:22px;flex:none}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
 /* 2.20.0 · consulta: todo item abre a ficha; faixa de cor por tipo (Operação azul, Manutenção laranja, Rotina verde) */
@@ -58762,6 +58769,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 .sh .lista{display:grid;gap:8px}.tb td small{display:block;color:var(--mut);font-size:12.5px}
 .fil{display:flex;gap:6px;flex-wrap:wrap}.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--ln);background:var(--sf);font:inherit;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.antes{display:block;color:var(--mut);font-size:12.5px;font-weight:400;text-decoration:line-through}.msg.cor{color:var(--ac);font-weight:700}.sel{min-height:46px;border-radius:10px;border:1px solid var(--ln);padding:0 10px;font:inherit;color:var(--ink);background:var(--sf)}
 .busca{min-height:48px;width:100%;border-radius:12px;border:1px solid var(--ln);padding:0 14px;font:inherit;color:var(--ink);background:var(--sf)}
 .hist{display:grid;gap:8px}.hist h2{margin:8px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
 </style>
@@ -58770,7 +58778,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.21.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.22.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -58804,7 +58812,10 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  /* 2.20.0 · itens da equipe: um botão por lançamento; data-ficha="tipo:id" abre a ficha completa */
  const tem=a=>(a||[]).some(x=>num(x&amp;&amp;x[2])),soma=a=>(a||[]).reduce((s,x)=>s+(num(x&amp;&amp;x[2])?+x[2]:0),0),minPar=x=>(x.p||[]).reduce((s,p)=>s+(+p[1]||0),0);
  const hm=iso=>String(iso||'').slice(11,16);
- function item(k,x){const a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
+ /* 2.22.0 · ajustes do ADM: a correção fica por cima do original (que não muda); eq corrigido mostra o nome do cadastro ou do provisório */
+ const AJU=()=>G&amp;&amp;G.ajustes?G.ajustes():{equip:[],cor:{}},eqNome=c=>{const m=(G&amp;&amp;G.maqs?G.maqs():[]).find(x=>x.c===c);if(m)return m.n;const p=AJU().equip.find(x=>x.c===c);return p?p.n+' (provisório)':c};
+ function vis(k,x){const r=AJU().cor[k+':'+x.id];if(!r||!r.c)return x;const c=r.c,y={...x,_cor:r,_orig:x};for(const f of Object.keys(c))y[f]=c[f];if(c.eq!=null)y.eqn=eqNome(c.eq);return y}
+ function item(k,x0){const x=vis(k,x0),a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
   if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
   if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${esc(x.tipo||'')}${x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
   return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x.fechada?' · fechada':''}</em></button>`}
@@ -58818,7 +58829,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const texto=(k,x)=>sa([x.t,x.op,x.opId,x.o,x.l,x.tec,x.tecId,x.eq,x.eqn,x.osm,x.mfn,x.tipo,x.sit,x.n,x.obs,x.causa,x.acao,x.sint,x._ap,...(x.p||[]).flatMap(p=>[p[2],p[3],p[4],p[5],p[6]]),...(Array.isArray(x.l)?x.l:[]).flatMap(l=>[l&amp;&amp;l.eq,l&amp;&amp;l.eqn,l&amp;&amp;l.tipo])].filter(v=>v!=null&amp;&amp;v!=='').join(' '));
  const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  function histLista(){const L=new Date();L.setDate(L.getDate()-hPer);const lim=isoLocal(L),q=sa(hBusca).trim(),ks=hTipo==='tudo'?['mt','mm','rt']:[hTipo];let h='';
-  for(const D of DIAS){if(D.dia<lim)continue;const Q=eqD(D),its=ks.flatMap(k=>Q[k].filter(x=>!q||texto(k,x).includes(q)).map(x=>item(k,x)));
+  for(const D of DIAS){if(D.dia<lim)continue;const Q=eqD(D),its=ks.flatMap(k=>Q[k].filter(x=>!q||texto(k,vis(k,x)).includes(q)).map(x=>item(k,x)));
    if(its.length)h+=`<h2>${esc(sem(D.dia))} ${esc(br(D.dia))}</h2>`+its.join('')}
   return h||'<div class="vazio">Nada encontrado nesse período.</div>'}
  function historico(){const ch=(a,v,t,on)=>`<button class="chip${on?' on':''}" data-${a}="${v}">${t}</button>`;
@@ -58851,8 +58862,9 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   camada('gesDet',h,'gesDetFecha')}
  function acharItem(k,id){for(const D of DIAS){const x=((D.equipe||{})[k]||[]).find(y=>String(y.id)===id);if(x)return{D,x}}return null}
  const vv=v=>v==null||v===''?'—':esc(v),kv=L=>`<dl class="kv">${L.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`,pessoa=(n,id)=>n?esc(n)+(id?' · ID '+esc(id):' · sem ID'):'—';
- const bloco=(t,v)=>v?`<h3>${t}</h3><p class="tx">${esc(v)}</p>`:'';
- function ficha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),A=acharItem(k,ch.slice(j+1));if(!A)return;const{D,x}=A;let h='';
+ const bloco=(t,v,ex='')=>v?`<h3>${t}</h3><p class="tx">${esc(v)}</p>${ex}`:'';
+ function ficha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),A=acharItem(k,ch.slice(j+1));if(!A)return;const D=A.D,x=vis(k,A.x),O=A.x,R=x._cor;let h='';
+  const an=(f,v)=>R&amp;&amp;R.c[f]!=null&amp;&amp;String(O[f]??'')!==String(R.c[f])?v+`<small class="antes">antes: ${f==='eq'?vv(O.eqn||O.eq):vv(O[f])}</small>`:v;
   if(k==='mt'){const S=x.s||[],Pp=x.p||[],sq=x.sq||[];
    h=`<h2>Turno ${vv(x.t)} · ${esc(sem(x.d||D.dia))} ${esc(br(x.d||D.dia))}</h2>`+kv([['Operador',pessoa(x.op,x.opId)],['Ordem',vv(x.o)],['Lote',vv(x.l)],['Produção',tem(S)?int(soma(S))+(x.u?' '+esc(x.u):''):'—'],['Paradas',Pp.length?int(minPar(x))+' min · '+Pp.length:'—'],['Scrap',num(x.st)?int(x.st):'—'],['Situação',x.f?'Fechado':'Aberto'],['Enviado',x.editadoEm?esc(hora(x.editadoEm)):'—'],['Aparelho',vv(x._ap)]])
     +(S.length?`<h3>Hora a hora</h3><table class="tb"><tr><th>Horário</th><th>Real</th></tr>${S.map(s=>`<tr><td>${esc(s[0]||'')}–${esc(s[1]||'')}</td><td>${num(s[2])?int(s[2]):'—'}</td></tr>`).join('')}</table>`:'')
@@ -58860,13 +58872,29 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
     +(sq.length?`<h3>Scrap por máquina</h3><table class="tb"><tr><th>Máquina</th><th>Qtd</th></tr>${sq.map(s=>`<tr><td>${esc(s[1]||s[0]||'')}</td><td>${int(s[2])}</td></tr>`).join('')}</table>`:'')
     +bloco('Observação',x.n)}
   else if(k==='mm'){const pc=Array.isArray(x.pecas)?x.pecas:[],ft=(x.fotos||[]).length;
-   h=`<h2>${vv(x.eqn||x.eq)}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],['Tipo',vv(x.tipo)],['Situação',vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],['OSM',vv(x.osm)],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',vv(x.mfn)],['Equipamento',vv(x.eq)]])
-    +bloco('Sintoma',x.sint)+bloco('Causa',x.causa)+bloco('Ação',x.acao)+(pc.length?`<h3>Peças</h3><p class="tx">${pc.map(esc).join('\n')}</p>`:'')+bloco('Pendência',x.motivoPend)+bloco('Observações',x.obs)
+   h=`<h2>${an('eq',vv(x.eqn||x.eq))}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],['Tipo',an('tipo',vv(x.tipo))],['Situação',vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],['OSM',an('osm',vv(x.osm))],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',an('mfn',vv(x.mfn))],['Código',/^PROV-/.test(String(x.eq||''))?'provisório':vv(x.eq)]])
+    +bloco('Sintoma',x.sint,an('sint',''))+bloco('Causa',x.causa,an('causa',''))+bloco('Ação',x.acao,an('acao',''))+(pc.length?`<h3>Peças</h3><p class="tx">${pc.map(esc).join('\n')}</p>`:'')+bloco('Pendência',x.motivoPend)+bloco('Observações',x.obs,an('obs',''))
     +(ft?`<p class="msg">${ft} foto${ft===1?'':'s'} no celular do técnico</p>`:'')}
   else{const L=x.l||[];
    h=`<h2>Rotina · ${vv(x.tec)}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],['Dia',esc(br(x.d||D.dia))],['Total',num(x.tot)?int(x.tot)+' min':'—'],['Situação',x.fechada?'Fechada':'Aberta']])
     +(L.length?`<h3>Atividades</h3><table class="tb"><tr><th>Onde · tipo</th><th>min</th></tr>${L.map(l=>`<tr><td>${esc(l.eqn||l.eq||'—')} · ${esc(l.tipo||'')}</td><td>${num(l.min)?int(l.min):'—'}</td></tr>`).join('')}</table>`:'')}
-  camada('gesFicha',h,'gesFichaFecha')}
+  if(R)h+=`<p class="msg cor">Corrigido por ${R.por?'ID '+esc(R.por):'ADM'} · ${esc(hora(R.em))} · o lançamento original continua guardado</p>`;
+  if(k==='mm'&amp;&amp;G.drive().adm)h+='<button class="bt pri" id="gesCorrigir">Corrigir (ADM)</button>';
+  const o=camada('gesFicha',h,'gesFichaFecha'),bc=o.querySelector('#gesCorrigir');if(bc)bc.onclick=()=>corrigir(ch,x,o)}
+ /* formulário do ADM: só os campos do atendimento que fazem sentido corrigir; vazio = não mexe */
+ function corrigir(ch,x,fic){const M=G.maqs(),P=AJU().equip.filter(e=>e.ativo!==false),T=['corretiva','preventiva','emergencia','melhoria','outros'];
+  const ce=x._cor&amp;&amp;x._cor.c&amp;&amp;x._cor.c.eq||x.eq||'';
+  const inp=(id,rot,v)=>`<label class="fd">${rot}<input type="text" id="${id}" value="${esc(v||'')}" autocomplete="off"></label>`;
+  const h=`<h2>Corrigir · ${vv(x.eqn||x.eq)}</h2><p class="msg">O original fica guardado. A correção vai a todos no próximo Atualizar.</p>
+   <label class="fd">Equipamento<select id="corEq" class="sel">${M.map(m=>`<option value="${esc(m.c)}"${m.c===ce?' selected':''}>${esc(m.n)}</option>`).join('')}${P.map(e=>`<option value="${esc(e.c)}"${e.c===ce?' selected':''}>${esc(e.n)} (provisório)</option>`).join('')}${ce&amp;&amp;!M.some(m=>m.c===ce)&amp;&amp;!P.some(e=>e.c===ce)?`<option value="${esc(ce)}" selected>${esc(x.eqn||ce)}</option>`:''}</select></label>
+   <label class="fd">Tipo<select id="corTipo" class="sel">${T.map(t=>`<option${t===x.tipo?' selected':''}>${t}</option>`).join('')}</select></label>
+   ${inp('corMf','Modo de falha',x.mfn)}${inp('corCausa','Causa',x.causa)}${inp('corAcao','Ação',x.acao)}${inp('corOsm','OSM',x.osm)}${inp('corObs','Observações',x.obs)}
+   <p class="msg erro" id="corErro"></p><button class="bt pri" id="corSalvar">Salvar correção</button>`;
+  const o=camada('gesCor',h,'corFecha'),g=id=>o.querySelector('#'+id);
+  g('corSalvar').onclick=()=>{const v={eq:g('corEq').value,tipo:g('corTipo').value,mfn:g('corMf').value,causa:g('corCausa').value,acao:g('corAcao').value,osm:g('corOsm').value,obs:g('corObs').value},O=x._orig||x,c={};
+   for(const[f,val]of Object.entries(v))if(String(val).trim()!==String((f==='eq'?(x._cor&amp;&amp;x._cor.c.eq)||O.eq:x[f])??'').trim()||(x._cor&amp;&amp;x._cor.c[f]!=null))c[f]=val;
+   try{G.ajustes.corrigir(ch,c)}catch(e){g('corErro').textContent=e.message;return}o.remove();fic.remove();ficha(ch);if(aba!=='resumo'){const y=scrollY;render();scrollTo(0,y)}}}
+ const eqLista=()=>{const P=AJU().equip.filter(e=>e.ativo!==false);return P.length?P.map(e=>`<p class="msg">${esc(e.n)}${e.onde?' · '+esc(e.onde):''} · ${e.por?'ID '+esc(e.por):''}</p>`).join(''):''};
  function cfg(){const d=G.drive(),c=(()=>{try{return JSON.parse(localStorage.getItem('linha.gestao.cfg')||'{}')||{}}catch(e){return{}}})();
   const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true"><h2>Drive da Gestão</h2>
    <p class="msg">${d.ok?'Ligado':'Não configurado'}${d.estado?' · última tentativa '+esc(hora(d.estado.em))+(d.estado.ok?'':' · '+esc(d.estado.erro)):''}</p>
@@ -58875,9 +58903,13 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    <label class="fd">Token de leitura<input type="password" id="gcTok" value="${esc(c.leitura||'')}" placeholder="${d.url?'usa o token do backup':''}" autocomplete="off"></label>
    <div class="fd" id="gcAdmBox">${d.adm?`<p class="msg" id="gcAdmEst">ADM ligado · ID ${esc(G.admId())}: este celular junta os backups de todos e publica a Gestão no Drive.</p><button class="bt" id="gcAdmSair">Sair do ADM</button>`
     :`ADM (quem é ADMIN na plataforma): seu ID<input type="text" id="gcAdmId" autocomplete="off" autocapitalize="off"><button class="bt" id="gcAdmOk">Entrar como ADM</button><p class="msg" id="gcAdmMsg" role="status"></p>`}</div>
+   ${d.adm?`<div class="fd" id="gcEqBox"><b>Equipamento provisório</b><span>Vai a todos no próximo Atualizar; a plataforma valida depois.</span>
+    <input type="text" id="gcEqNome" placeholder="Nome do equipamento" autocomplete="off"><input type="text" id="gcEqOnde" placeholder="Onde fica (opcional)" autocomplete="off">
+    <button class="bt" id="gcEqCriar">Criar equipamento provisório</button><p class="msg" id="gcEqMsg" role="status"></p><div id="gcEqLista">${eqLista()}</div></div>`:''}
    <p class="msg erro" id="gcErro"></p><div class="g2"><button class="bt" id="gcNao">Cancelar</button><button class="bt pri" id="gcOk">Salvar</button></div></div>`;
   document.body.appendChild(o);const g=x=>document.getElementById(x);g('gcNao').onclick=()=>o.remove();
   if(g('gcAdmOk'))g('gcAdmOk').onclick=()=>{const m=g('gcAdmMsg');try{m.textContent=G.entrarAdm(g('gcAdmId').value);m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
+  if(g('gcEqCriar'))g('gcEqCriar').onclick=()=>{const m=g('gcEqMsg');try{G.ajustes.equipNovo(g('gcEqNome').value,g('gcEqOnde').value);m.textContent=g('gcEqNome').value.trim()+' criado. Toque em Atualizar agora para enviar a todos.';m.className='msg';g('gcEqNome').value='';g('gcEqOnde').value='';g('gcEqLista').innerHTML=eqLista()}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcAdmSair'))g('gcAdmSair').onclick=()=>{G.sairAdm();o.remove();msg='ADM desligado.';erro=false;render()};
   g('gcOk').onclick=()=>{try{G.configurar({url:g('gcUrl').value,leitura:g('gcTok').value});o.remove();msg='Drive salvo.';erro=false;render()}catch(e){g('gcErro').textContent=e.message}}}
  async function atualizar(){const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
@@ -59020,7 +59052,7 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 (function(){
- const VERSAO='2.21.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.22.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59153,13 +59185,17 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
     if(!n)ls.set('linha.gestao.idxPend','1');
     await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...d}),tipo:'application/json',sub:'Gestao'},b.token);
     pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
-   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+   {const a=AJ.ler();if(a.pend){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([a.equip,a.cor]));await this.post({nome:'ajustes.json',conteudo:JSON.stringify({a:'linha-gestao-ajustes',v:1,geradoEm:new Date().toISOString(),por:{id:ls.get('linha.gestao.admId')||''},equip:a.equip,cor:a.cor}),tipo:'application/json',sub:'Gestao'},b.token);const d=AJ.ler();d.pend=false;AJ.gravar(d);ls.set('linha.gestao.ajh',h);n++}}
+   const ajh=ls.get('linha.gestao.ajh')||'';
+   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
      é juntado (parte mais nova vale) e não é apagado. O índice diz quem publicou; outro ADM nas últimas 6 h gera aviso. */
   async baixar(tok){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
    if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice da Gestão inválido');
+   /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
+   if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
@@ -59178,6 +59214,25 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
    setTimeout(vez,2500);setInterval(vez,3600e3);window.addEventListener('online',vez)}
  };
+ /* 2.22.0 · Ajustes do ADM (pedido do responsável, 15/12/2026; exceção ao "só a plataforma cadastra" liberada): o celular ADM cria
+    equipamento provisório e corrige o que a equipe lançou. Nada do original é apagado: a correção fica por cima, com quem (ID) e quando.
+    Vai a todos em Gestao/ajustes.json; entre ADMs vale a entrada mais nova (por código do equipamento e por item corrigido). O provisório
+    chega à plataforma como "fora do cadastro" (eqNovo), que o ADM valida lá. */
+ const AJ={K:'linha.ajustes',CAMPOS:['eq','tipo','mfn','sint','causa','acao','osm','obs'],
+  ler(){const a=lerLS(this.K,null)||{};return{equip:Array.isArray(a.equip)?a.equip.filter(e=>e&amp;&amp;e.c&amp;&amp;e.n):[],cor:a.cor&amp;&amp;typeof a.cor==='object'&amp;&amp;!Array.isArray(a.cor)?a.cor:{},pend:!!a.pend}},
+  gravar(a){localStorage.setItem(this.K,JSON.stringify(a))},
+  dono(){if(!GD.adm())throw Error('Só o celular ADM faz ajustes.');return String(ls.get('linha.gestao.admId')||'')},
+  equipNovo(nome,onde){const por=this.dono(),n=String(nome||'').replace(/\s+/g,' ').trim(),o=String(onde||'').replace(/\s+/g,' ').trim();if(!n)throw Error('Digite o nome do equipamento.');
+   const sa=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),a=this.ler(),cad=(lerLS('mm.cfg',null)||{}).maqs||[];
+   if([...a.equip.filter(e=>e.ativo!==false),...cad].some(e=>e&amp;&amp;sa(e.n)===sa(n)))throw Error('Já existe um equipamento com esse nome.');
+   const c='PROV-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,4).toUpperCase();a.equip.push({c,n,onde:o,por,em:new Date().toISOString(),ativo:true});a.pend=true;this.gravar(a);return c},
+  corrigir(ch,campos){const por=this.dono();if(!/^(mm|mt|rt):./.test(String(ch||'')))throw Error('Item inválido.');const c={};
+   for(const k of this.CAMPOS)if(campos&amp;&amp;campos[k]!=null&amp;&amp;String(campos[k]).trim()!=='')c[k]=String(campos[k]).trim();if(!Object.keys(c).length)throw Error('Nada para corrigir.');
+   const a=this.ler();a.cor[ch]={c,por,em:new Date().toISOString()};a.pend=true;this.gravar(a)},
+  juntar(R){if(!R||R.a!=='linha-gestao-ajustes')return;const a=this.ler(),m=new Map(a.equip.map(e=>[e.c,e]));
+   for(const e of Array.isArray(R.equip)?R.equip:[])if(e&amp;&amp;e.c&amp;&amp;e.n){const x=m.get(e.c);if(!x||String(e.em||'')>String(x.em||''))m.set(e.c,e)}
+   a.equip=[...m.values()];for(const[k,v]of Object.entries(R.cor&amp;&amp;typeof R.cor==='object'?R.cor:{}))if(v&amp;&amp;v.c){const x=a.cor[k];if(!x||String(v.em||'')>String(x.em||''))a.cor[k]=v}this.gravar(a)}
+ };
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
@@ -59189,7 +59244,9 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   entrarAdm(id){const v=String(id||'').trim();if(!Array.isArray(metaAtual().adms))throw Error('Receba antes o cadastro da plataforma (ele traz quem é ADM).');
    if(!GD.admOk(v))throw Error('Este ID não é ADM na plataforma.');if(!bkAtivo())throw Error('Receba antes o QR privado da plataforma (backup com token de gravação).');
    ls.set('linha.gestao.admId',v);ls.set('linha.gestao.adm','1');return'ADM ligado · ID '+v},
-  sairAdm(){ls.set('linha.gestao.adm','');ls.set('linha.gestao.admId','')}};
+  sairAdm(){ls.set('linha.gestao.adm','');ls.set('linha.gestao.admId','')},
+  ajustes:Object.assign(()=>{const a=AJ.ler();return{equip:a.equip,cor:a.cor,pend:a.pend}},{equipNovo:(n,o)=>AJ.equipNovo(n,o),corrigir:(k,c)=>AJ.corrigir(k,c)}),
+  maqs:()=>((lerLS('mm.cfg',null)||{}).maqs||[]).filter(m=>m&amp;&amp;m.c)};
  const QR={
   juntar(e,txt){const m=/^MT1:([A-Za-z0-9]+):(\d+)\/(\d+):(.*)$/s.exec(String(txt||''));if(!m)return false;const[,id,k,n,d]=m;if(e.id!==id){e.id=id;e.n=+n;e.p={}}e.p[+k]=d;return true},
   completo(e){return!!e.n&amp;&amp;Object.keys(e.p||{}).length===e.n},
@@ -62754,14 +62811,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "2770d84ca5db720d16687e9a0c48d29996d446f946055d6f5cbde9727a28dc5f",
-      "bytes": 1543727
+      "sha256": "270fca973d9fae1c2dd1ccc6592536dcaa72ecc7e4021215715eb23f4c637fcc",
+      "bytes": 1544151
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d6d9e20d955cf645ea1fa996297da6fc98125112c9ca8eee67c3c06ccd5cefeb",
+  "enginesSha256": "4b4a7298462f30277f5f6e9bdc8987a1c8841be6134ab13dda5dd4194e415aac",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63434,7 +63491,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.84";
+const VERSION = "3.2.85";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
