@@ -54593,7 +54593,7 @@ function svTexto(ok){if(ok===null)return['pend','● Não salvo · digitando'];i
 function svStatus(ok){const e=document.getElementById('svst');if(!e)return;const[c,t]=svTexto(ok);e.className='svst'+(c?' '+c:'');e.textContent=t}
 /* ao sair do app (trocar de app, bloquear a tela, fechar), o que estiver digitado é gravado na hora */
 addEventListener('pagehide',()=>{try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});
-let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);SVERR=!ok;if(ok){ULTSV=new Date();pdfAutoAgendar()}svStatus(ok);return ok};
+let TURNOS=LS.get('turnos',[]);const salvarT=()=>{const ok=LS.set('turnos',TURNOS);SVERR=!ok;if(ok){ULTSV=new Date();pdfAutoAgendar();bkItens()}svStatus(ok);return ok};
 /* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
    Turno já enviado que é apagado entra em `alteracoes` (tipo 'apagado'); o app Linha leva essa lista no próximo envio por QR e a
    plataforma avisa para conferir os apontamentos manualmente. Turno enviado que é reaberto ganha `alteradoEm` e volta a ser enviado
@@ -55054,6 +55054,8 @@ function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png
  if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
  return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
 /* salva no celular e abre o compartilhar; soCompartilhar (WhatsApp · PDF + texto) não baixa */
+/* 2.28.0 · cada gravação avisa o Linha, que manda o item para a pasta do Drive 3 s depois da última (VAC_LINHA_BK.itens). Fora do Linha não faz nada. */
+function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens()}catch(e){}}
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 /* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo turno FECHADO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do operador no
    Drive, sem apertar nada. Uma vez por conteúdo (hash em mt.pdfauto); se o turno for reaberto e fechado de novo, o arquivo de mesmo nome é substituído. Só dentro do
@@ -57876,7 +57878,7 @@ function salvar(){
  }
  if(!LS.set('atend',AT))return false;
  gravados=atuais;
- pdfAutoAgendar();
+ pdfAutoAgendar();bkItens();
  return true;
 }
 const maq=c=>(CFG.maqs||[]).find(m=>m.c===c),modo=c=>(CFG.modos||[]).find(m=>m.c===c);
@@ -58039,6 +58041,8 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  for(let i=0;i<Rs.length;i++){if(L.length>1)nova();await corpo(Rs[i])}
  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(arq+' · página '+i+' de '+n,M,H-8)}
  return doc.output('blob')}
+/* 2.28.0 · cada gravação avisa o Linha, que manda o item para a pasta do Drive 3 s depois da última (VAC_LINHA_BK.itens). Fora do Linha não faz nada. */
+function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens()}catch(e){}}
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa,pessoaId)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||'',pessoaId}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
@@ -58359,7 +58363,7 @@ function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/'
    "Enviar para a plataforma" (pacote `rt`); a plataforma soma só as linhas da rotina (atId só liga a linha ao atendimento detalhado, sem somar duas vezes). */
 const ROT_TIPOS=[['emergencia','Emergência','🔴','Emerg.'],['corretiva','Corretiva','🟠','Corret.'],['preventiva','Preventiva','🔵','Prev.'],['melhoria','Melhoria','🟢','Melhoria'],['outros','Outros','⚪','Outros']],ROT_TEMPOS=[15,30,45,60,90,120],ROT_TURNO_MIN=480;
 let ROT=LS.get('rotinas',[]);if(!Array.isArray(ROT))ROT=[];
-const rotSalvar=()=>{const ok=LS.set('rotinas',ROT);if(ok)pdfAutoAgendar();return ok};
+const rotSalvar=()=>{const ok=LS.set('rotinas',ROT);if(ok){pdfAutoAgendar();bkItens()}return ok};
 const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS.find(t=>t[0]===k)||ROT_TIPOS[4];
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
@@ -59739,7 +59743,7 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  const bkHM=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getHours())+':'+p2(d.getMinutes())};
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
-  const falha=BKO.erro?' Falha no envio de ordens: '+BKO.erro+'.':'';
+  const falha=BKO.erro?' Falha no envio dos itens: '+BKO.erro+'.':'';
   if(!c.auto)return falha+(s.ok===hojeISO()?'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.':s.ok?'Último envio em '+br(s.ok)+'. Hoje ainda não.':'Ainda não enviado.');
   let x='Automático a cada '+BK_AUTO_MIN+' min · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
   if(a.falha&amp;&amp;a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x+falha}
@@ -59880,21 +59884,39 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   if(R.confirmados?.includes(versao))return{ok:true,msg:'PDF salvo também na pasta do Drive ('+sub.join('/')+')'};
   if(R.erro)return{ok:false,fila:R.rest||0,msg:'PDF na fila do Drive: '+R.erro+'. Tento de novo sozinho.'};
   return{ok:false,fila:R.rest||0,msg:'PDF guardado: vai para o Drive quando houver sinal'}}
- /* ordens: cada atendimento completo é um arquivo na pasta do técnico (receptor v2) ou na pasta de sempre, com o nome do técnico no arquivo (receptor antigo) */
- async function bkOrdens(){const c=bkCfg();if(!bkAtivo()||!c.arq||BKO.ocupado||navigator.onLine===false)return;
-  const A0=lerLS('mm.atend',[]),A=Array.isArray(A0)?A0:[],Cq=lerLS('mm.cfg',null)||{},mapa=lerLS('linha.bk.ordens',null)||{},pend=[];
-  for(const a of A){if(!a||!a.id||!diaAt(a)||envIncompleto(a))continue;let p;try{p=MM.pacote(a,Cq,A)}catch(e){continue}
-   const h=bkHash(c.url+JSON.stringify({...p,cr:0,cadRev:0}));if(mapa[a.id]!==h)pend.push({a,p,h})}
-  if(!pend.length){BKO.erro='';return}
-  BKO.ocupado=true;let n=0;
-  try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}
-   BKO.erro='';for(const x of pend.slice(0,40)){const tec=(x.p.tecId?bkArqNome(String(x.p.tecId),20)+' ':'')+(bkPessoa(x.p.tec)||'Sem tecnico'),
-    nome=bkArqNome('ordem-'+tec.replace(/ /g,'-')+'-'+diaAt(x.a)+'-'+(bkSlug(x.p.eqn||x.p.eq,20)||'equip')+'-'+bkSlug(x.a.id,20),120)+'.json',
-    r=await bkPost({nome,conteudo:JSON.stringify(x.p),tipo:'application/json',...(cap.sub?{sub:'Técnicos/'+tec}:{})},40000,c.url);
-    if(!r.ok){BKO.erro=r.erro;break}mapa[x.a.id]=x.h;n++;try{localStorage.setItem('linha.bk.ordens',JSON.stringify(mapa))}catch(e){}}}
+ /* 2.28.0 · envio na hora (pedido do responsável, 15/12/2026): cada atendimento, rotina (com atividade) e turno dos últimos 7 dias vira um
+    arquivo item-<k>-<id>.json na pasta da pessoa (Técnicos/ ou Operação/<ID> <nome>), completo ou em andamento (item.completo), 3 s depois
+    da última gravação dos módulos (VAC_LINHA_BK.itens) e a cada rodada do backup. O mapa linha.bk.itens guarda o hash do que já foi (conteúdo
+    igual não sai de novo); o que some do celular vai como "apagado" (receptor v4; no v3 só sai do mapa). O receptor v4 junta no resumo do
+    dia (Gestao/equipe). Substitui o ordem-*.json (os antigos ficam no Drive). Sem sinal nada é marcado: sai quando o sinal volta. */
+ const BKI={t:0,outra:false};
+ function bkItemSub(k,p){const n=k==='mt'?p.op:p.tec,i=k==='mt'?p.opId:p.tecId,quem=(i?bkArqNome(String(i),20)+' ':'')+(bkPessoa(n)||(k==='mt'?'Sem operador':'Sem tecnico'));return(k==='mt'?'Operação/':'Técnicos/')+quem}
+ function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,
+   T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),R0=lerLS('mm.rotinas',[]),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[];
+  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{L.push({k:'mm',id:String(a.id),dia:d,completo:!envIncompleto(a),p:MM.pacote(a,Cq,A)})}catch(e){}}
+  for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{L.push({k:'rt',id:String(r.id),dia:r.data,completo:!!MM.rotPronta(r,h),p:MM.pacoteRotina(r,Cq)})}catch(e){}}
+  for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push({k:'mt',id:String(t.id),dia:t.data,completo:!!t.fechado,p:pacMT(t,Cm)})}catch(e){}}
+  return{L,ids}}
+ async function bkItens(){const c=bkCfg();if(!bkAtivo()||!c.arq||navigator.onLine===false)return;if(BKO.ocupado){BKI.outra=true;return}
+  const mapa=lerLS('linha.bk.itens',null)||{},{L,ids}=bkItensLista(),pend=[],grava=()=>{try{localStorage.setItem('linha.bk.itens',JSON.stringify(mapa))}catch(e){}};
+  for(const x of L){const ch=x.k+':'+x.id,nome=bkArqNome('item-'+x.k+'-'+(bkSlug(x.id,40)||'sem-id'),120)+'.json',sub=bkItemSub(x.k,x.p),ed=String(x.p.editadoEm||''),
+    h=bkHash(c.url+JSON.stringify([x.k,x.dia,x.completo,{...x.p,cr:0,cadRev:0},sub,nome]));
+   if(!mapa[ch]||mapa[ch].h!==h)pend.push({x,ch,nome,sub,ed,h})}
+  const apag=Object.keys(mapa).filter(ch=>!ids.has(ch));
+  if(!pend.length&amp;&amp;!apag.length){BKO.erro='';return}
+  BKO.ocupado=true;let n=0,q=40;
+  try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}if(!cap.sub)return;BKO.erro='';
+   for(const ch of apag){if(q--<=0)break;const m=mapa[ch]||{},i=ch.indexOf(':');
+    if(+cap.v>=4&amp;&amp;m.nome){const r=await bkPost({nome:m.nome,sub:m.sub,item:{k:ch.slice(0,i),id:ch.slice(i+1),apagado:true}},40000,c.url);if(!r.ok){BKO.erro=r.erro;return}}
+    delete mapa[ch];grava()}
+   const meta={origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||''};
+   for(const y of pend){if(q--<=0)break;const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
+    const r=await bkPost({nome:y.nome,sub:y.sub,conteudo:JSON.stringify(corpo),tipo:'application/json',item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed}},40000,c.url);
+    if(!r.ok){BKO.erro=r.erro;break}mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub};n++;grava()}}
   catch(e){BKO.erro='envio interrompido'}
-  finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus()}
-  if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,ordens:(+s.ordens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
+  finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
+  if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
+ function bkItensAgendar(){clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{})},3000)}
  /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
@@ -59910,12 +59932,12 @@ const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
   bkStatus()}
  let bkUltTick=0;
  async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();
-  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkOrdens()}catch(e){}}
+  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}}
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
  function bkAutoLigar(){const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
   window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
-  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true)};setTimeout(()=>bkTick(true),1200)}
+  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Para alterar o backup, informe o link e o token do receptor do Drive.')}</p>
    <p class="sub" id="bkLocal">${esc(bkAviso||(bkAtivo()?'Configuração salva neste aparelho.':'Backup desligado.'))}</p>

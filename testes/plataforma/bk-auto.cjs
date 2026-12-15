@@ -1,7 +1,7 @@
-// bk-auto — Linha 2.8.0: backup automático a cada 6 h (2.27.0: 30 min) (sem popup), PDFs e ordens na pasta do Drive por técnico.
+// bk-auto — Linha 2.8.0: backup automático a cada 6 h (2.27.0: 30 min) (sem popup), PDFs e itens (2.28.0; antes ordens) na pasta do Drive por pessoa.
 //  A1. automático é o padrão: abre, não mostra popup e manda o backup sozinho; abrir de novo dentro de 6 h não manda; passadas 6 h manda;
 //  A2. falha: aviso, sem nova tentativa antes de 15 min, nova tentativa depois; auto desligado em Configurar volta o popup do dia;
-//  A3. ordens: cada atendimento completo vira um arquivo, uma vez só (hash); receptor antigo = tudo na mesma pasta com o técnico no nome; v2 = sub Técnicos/<nome>;
+//  A3. itens (2.28.0, no lugar das ordens): cada atendimento e turno vira item-<k>-<id>.json, uma vez só (hash); receptor antigo (sem subpasta) não recebe item; v2 = sub Técnicos/<nome> e Operação/<nome>;
 //  A4. PDF: receptor v2 recebe base64 com sub; receptor antigo não recebe PDF (nunca texto como .pdf); sem sinal fica na fila e vai ao voltar.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process');
@@ -37,20 +37,20 @@ const ok = m => console.log('ok ' + m);
 
     // A1 + A3 (receptor antigo): backup automático sem popup; ordem plana com o técnico no nome
     await L.goto(base + '/linha/'); await L.waitForSelector('#dados');
-    await ate(() => posts().length >= 2, 'backup e ordem enviados sozinhos');
+    await ate(() => posts().length >= 1, 'backup enviado sozinho'); await L.waitForTimeout(1500);
     assert.equal(await popup().count(), 0, 'modo automático não abre popup');
-    const P1 = posts(), bk = P1.find(p => /^backup-linha-/.test(p.j.nome)), or = P1.find(p => /^ordem-/.test(p.j.nome));
-    assert.ok(bk && or, 'um backup e uma ordem'); assert.ok(!('sub' in or.j), 'receptor antigo: sem subpasta'); assert.ok(/Técnico-Fictício/.test(or.j.nome), 'técnico no nome do arquivo: ' + or.j.nome);
+    const P1 = posts(), bk = P1.find(p => /^backup-linha-/.test(p.j.nome));
+    assert.ok(bk, 'um backup'); assert.ok(!P1.some(p => /^(ordem|item)-/.test(p.j.nome)), 'receptor antigo (sem subpasta): itens não saem');
     assert.ok(!P1.some(p => p.j.b64), 'receptor antigo nunca recebe base64');
     const est = await L.evaluate(() => JSON.parse(localStorage.getItem('linha.bk'))); assert.equal(est.ok, HOJE); assert.equal(est.auto, true);
-    ok('Linha: automático por padrão, sem popup; backup e ordem saem sozinhos; receptor antigo recebe tudo na mesma pasta com o técnico no nome');
+    ok('Linha: automático por padrão, sem popup; o backup sai sozinho; receptor antigo não recebe itens');
     const n1 = posts().length; await L.reload(); await L.waitForSelector('#dados'); await L.waitForTimeout(2500);
-    assert.equal(posts().length, n1, 'dentro de 30 min e com a ordem igual, nada novo sai');
+    assert.equal(posts().length, n1, 'dentro de 30 min, nada novo sai');
     const atras = m => L.evaluate(m => { const e = JSON.parse(localStorage.getItem('linha.bk')); e.em = new Date(Date.now() - m * 60e3).toISOString(); localStorage.setItem('linha.bk', JSON.stringify(e)); localStorage.removeItem('linha.bk.auto'); }, m);
     await atras(29); await L.evaluate(() => window.VAC_LINHA_BK.tick()); await L.waitForTimeout(800); assert.equal(posts().length, n1, '29 min depois: ainda não (2.27.0: 30 min)');
     await atras(31); await L.evaluate(() => window.VAC_LINHA_BK.tick()); await ate(() => posts().length === n1 + 1, 'novo backup depois de 30 min');
-    assert.ok(/^backup-linha-/.test(posts().pop().j.nome)); assert.equal(posts().filter(p => /^ordem-/.test(p.j.nome)).length, 1, 'a ordem não foi reenviada');
-    ok('Linha: abrir de novo dentro de 30 min não envia (29 min também não); passados 30 min envia de novo; a ordem sem mudança não é reenviada');
+    assert.ok(/^backup-linha-/.test(posts().pop().j.nome));
+    ok('Linha: abrir de novo dentro de 30 min não envia (29 min também não); passados 30 min envia de novo');
 
     // A2: falha
     modo = 'token'; const n2 = posts().length;
@@ -72,10 +72,14 @@ const ok = m => console.log('ok ' + m);
     assert.ok(Buffer.from(pp.conteudo, 'base64').toString().startsWith('%PDF'), 'o conteúdo é o PDF');
     const r2 = await L.evaluate(() => window.VAC_LINHA_BK.pdf(new Blob(['%PDF-1.4 dois'], { type: 'application/pdf' }), 'turno-2026-12-11-T1.pdf', { app: 'operacao', pessoa: 'Operador Fictício' }));
     assert.equal(r2.ok, true); assert.equal(posts().filter(p => p.j.b64).pop().j.sub, 'Operação/Operador Fictício'); assert.equal(posts().filter(p => p.j.b64).pop().j.nome, '2026-12-11_TURNO-T1.pdf');
-    const ordV2 = posts().filter(p => /^ordem-/.test(p.j.nome)).length;
-    await L.evaluate(() => { const m = JSON.parse(localStorage.getItem('linha.bk.ordens')); localStorage.setItem('linha.bk.ordens', JSON.stringify({ ...m, 'a-at': 'x' })); }); await L.evaluate(() => window.VAC_LINHA_BK.tick());
-    await ate(() => posts().filter(p => /^ordem-/.test(p.j.nome)).length === ordV2 + 1, 'ordem reenviada ao mudar'); assert.equal(posts().filter(p => /^ordem-/.test(p.j.nome)).pop().j.sub, 'Técnicos/Técnico Fictício');
-    ok('Linha: receptor antigo não recebe PDF; receptor v2 recebe PDF em base64 na pasta Técnicos/<nome> ou Operação/<nome>, e a ordem na pasta do técnico');
+    const itm = () => posts().filter(p => /^item-mm-/.test(p.j.nome)), itt = () => posts().filter(p => /^item-mt-/.test(p.j.nome));
+    await ate(() => itm().length === 1 && itt().length === 1, 'itens enviados ao receptor v2');
+    assert.equal(itm()[0].j.nome, 'item-mm-a-at.json'); assert.equal(itm()[0].j.sub, 'Técnicos/Técnico Fictício'); assert.equal(itm()[0].j.item.k, 'mm');
+    assert.equal(itt()[0].j.nome, 'item-mt-a-hoje.json'); assert.equal(itt()[0].j.sub, 'Operação/Operador Fictício'); assert.equal(JSON.parse(itt()[0].j.conteudo).item.completo, true);
+    await L.evaluate(() => window.VAC_LINHA_BK.tick()); await L.waitForTimeout(800); assert.equal(itm().length, 1, 'item sem mudança não é reenviado');
+    await L.evaluate(() => { const m = JSON.parse(localStorage.getItem('linha.bk.itens')); m['mm:a-at'].h = 'x'; localStorage.setItem('linha.bk.itens', JSON.stringify(m)); }); await L.evaluate(() => window.VAC_LINHA_BK.tick());
+    await ate(() => itm().length === 2, 'item reenviado ao mudar'); assert.equal(itm().pop().j.sub, 'Técnicos/Técnico Fictício');
+    ok('Linha: receptor antigo não recebe PDF; receptor v2 recebe PDF em base64 na pasta Técnicos/<nome> ou Operação/<nome>, e cada item (atendimento, turno) na pasta da pessoa');
     await ctx.setOffline(true); const n4 = posts().length; const r3 = await pdf(); assert.equal(r3.ok, false); assert.match(r3.msg, /quando houver sinal/); assert.equal(posts().length, n4);
     await ctx.setOffline(false); await L.evaluate(() => window.dispatchEvent(new Event('online'))); await ate(() => posts().length > n4, 'fila esvaziada ao voltar o sinal');
     assert.ok(posts().slice(n4).some(p => p.j.b64), 'o PDF da fila foi enviado');
