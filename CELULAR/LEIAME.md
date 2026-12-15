@@ -21,6 +21,8 @@ Estado vigente · atualizado em 2026-12-14
 
 **Consulta (Linha 2.20.0 · plataforma 3.2.83):** todo lançamento abre a **ficha completa**, só leitura. Turno: operador com ID, ordem, lote, hora a hora, paradas (máquina, motivo, obs.), scrap por máquina, observação. Atendimento: técnico com ID, tipo, situação, início/fim/duração, OSM, linha parou, modo de falha, sintoma, causa, ação, peças, pendência, observações, nº de fotos. Rotina: atividades e minutos. Paradas e OS abrem a lista do dia; cada item abre a ficha por cima. Aba **Histórico**: 7/30/90 dias (padrão 30), Tudo/Turnos/Atendimentos/Rotinas e busca (pessoa, ID, máquina, motivo, OSM), agrupado por dia. O Voltar do Android fecha a camada de cima primeiro. Teste `gestao-consulta`.
 
+**Passagem de turno na Manutenção (Linha 2.21.0 · plataforma 3.2.84):** na tela inicial, cartão com o que o outro turno fez nas últimas 24 h, com os dias da Gestão (Drive): atendimentos dos colegas (pendente primeiro), rotinas e os 2 últimos turnos da Operação (produção, paradas). Os do próprio técnico ficam de fora pelo ID. Toque abre a ficha; Voltar fecha. Sem dados da Gestão, o cartão diz como ligar o Drive. Teste `man-passagem`.
+
 **Tokens**
 - Gravação (`TOKEN`): só no celular que faz backup; vem no QR privado. Também lê.
 - Leitura (`TOKEN_LEITURA`): para quem só vê a Gestão; o receptor deixa ler só a pasta `Gestao`. Na plataforma: Configurar backup › **Token de leitura (Gestão)**; vai no QR privado. No celular: Gestão › Drive.
