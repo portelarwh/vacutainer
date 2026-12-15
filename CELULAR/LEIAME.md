@@ -415,4 +415,6 @@ Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registr
 
 
 **Tempo do atendimento e Salvar (Linha 2.25.0 · plataforma 3.2.88):** "Começou às" fica sempre à vista (linha do tempo do técnico). O tempo fecha por **Duração** (15 min a 4h ou outro tempo; fim = início + duração) ou por **Hora do fim** (duração = fim − início, botão Agora); cada técnico escolhe e o celular lembra (`mm.tempoModo`). Fim depois de agora gera aviso. O pacote segue com `ini`, `fim` e `dur`. **💾 Salvar** na barra grava no celular, volta à lista e diz o que falta (Completar) ou "Completo"; não envia. Teste: `man-duracao`.
+
+**Seleção em lote (Linha 2.26.0 · plataforma 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **📤 Enviar** (WhatsApp, PDF e PNG dos marcados), **☁ Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
 Teste: `man-celular`.

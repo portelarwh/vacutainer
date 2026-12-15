@@ -47,10 +47,10 @@ const ATS = [
     // ---------- R1 · lista ----------
     const { p } = await novoCel();
     assert.match(await p.textContent('#bRes'), /Resumo WhatsApp · hoje \(5\)/, 'sem seleção, o botão fixo pega os de hoje');
-    await p.check('[data-sel="a1"]'); assert.match(await p.textContent('#bRes'), /selecionados \(1\)/);
-    await p.click('#selTodos'); assert.match(await p.textContent('#bRes'), /selecionados \(5\)/);
+    await p.check('[data-sel="a1"]'); assert.equal(await p.textContent('#barSel .selk b'), '1 selecionado'); assert.equal((await p.textContent('#bRes')).trim(), '📤 Enviar');
+    await p.click('#selTodos'); assert.equal(await p.textContent('#barSel .selk b'), '5 selecionados');
     await p.click('#selTodos'); assert.match(await p.textContent('#bRes'), /hoje \(5\)/, 'Limpar seleção volta ao padrão');
-    ok('lista: botão fixo "Resumo WhatsApp" (hoje ou selecionados), Selecionar todos e limpar');
+    ok('lista: botão fixo "Resumo WhatsApp" (hoje), barra de seleção (2.26.0), Selecionar todos e limpar');
 
     // ---------- R2 · tipo e condição ----------
     await p.evaluate(() => { const a = AT.find(x => x.id === 'a4'); a.tipo = ''; a.cond = ''; a.parou = true; salvar(); render(); });
