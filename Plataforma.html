@@ -37490,6 +37490,27 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();render()})}
 
 /* ---------- exports (Paradas mostra a OS no evento; Portal: cartão, pendências, Minha fila) ---------- */
+/* 3.2.94 · MAPA-02 (Entrega 3): atendimentos do celular (OS e linhas da Rotina) com o local marcado na planta, para a camada Atendimentos da Linha 360°.
+   Aditivo (exportsVersion continua 1). Sem local = local null (a Linha 360° conta em "Sem local no mapa"). OS própria do celular: um item pela origem; OS de
+   outra origem (ou apontamento de outro atendimento nela): um item por apontamento do celular. Linha da Rotina ligada a atendimento (atId) e tipo "outros" ficam de fora. Só os 4 tipos de atendimento. */
+function atendimentosMapa(D,fim){
+ const TP=['emergencia','corretiva','preventiva','melhoria'],tipoDe=t=>TP.includes(t)?t:'corretiva',zero=()=>({emergencia:0,corretiva:0,preventiva:0,melhoria:0});
+ const loc=l=>l&amp;&amp;Number.isFinite(+l.x)&amp;&amp;Number.isFinite(+l.y)&amp;&amp;l.x!=null&amp;&amp;l.y!=null&amp;&amp;l.x!==''&amp;&amp;l.y!==''?{x:+l.x,y:+l.y,ponto:String(l.ponto||'')}:null;
+ const itens=m=>({...zero(),...Object.fromEntries(TP.map(k=>[k,Math.max(0,Math.round(+(m&amp;&amp;m[k])||0))]))});
+ const L=[];
+ for(const o of D.os){const og=o.origem||{};if(og.tipo!=='celular')continue;
+  const proprio=String(og.ref||'').startsWith('celular:')&amp;&amp;!og.dados?.osOrigem&amp;&amp;!/:p\d/.test(String(og.ref));
+  if(proprio){const d=og.dados||{},dia=String(d.inicio||o.criadaEm||'').slice(0,10);if(dia<fim)continue;
+   L.push({id:String(og.ref).slice(8),dia,origem:'os',tipo:tipoDe(d.tipoCelular),local:loc(d.local),equipamento:String(o.equipamento||''),itens:itens(d.marcas),min:Math.max(0,Math.round(+d.duracaoMin)||0)})}
+ }
+ const vistos=new Set(L.map(x=>x.id));
+ for(const o of D.os){
+  for(const a of o.apontamentos||[]){const c=a.cel;if(!c)continue;const id=String(c.apId||a.id),dia=String(c.ini||a.em||'').slice(0,10);if(vistos.has(id)||dia<fim)continue;vistos.add(id);
+   L.push({id,dia,origem:'os',tipo:tipoDe(c.tipoCelular),local:loc(c.local),equipamento:String(o.equipamento||''),itens:itens(c.marcas),min:Math.max(0,Math.round(+c.duracaoMin)||0)})}}
+ for(const r of D.rotinas||[]){const dia=String(r.d||'').slice(0,10);if(dia<fim)continue;
+  for(const l of r.l||[]){if(l.atId||!TP.includes(l.tipo))continue;
+   L.push({id:String(r.id)+':'+String(l.id),dia,origem:'rotina',tipo:l.tipo,local:loc(l.local),equipamento:String(l.eq||''),itens:zero(),min:Math.max(0,Math.round(+l.min)||0)})}}
+ return L}
 function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-365);
  const porEvento={};for(const o of D.os)if(o.origem&amp;&amp;o.origem.tipo==='paradas'&amp;&amp;o.origem.ref)(porEvento[o.origem.ref]=porEvento[o.origem.ref]||[]).push({id:o.id,status:o.status,titulo:o.titulo});
  const pend=[];for(const o of ab){if(o.programadaPara&amp;&amp;o.programadaPara<h)pend.push({sev:1,tipo:'osAtrasada',id:o.id,txt:`OS ${o.id} programada para ${br(o.programadaPara)} ainda ${osNome(o.status).toLowerCase()}: ${o.titulo}`,responsavel:nomeOS(o),responsavelId:vacPessoa.id(o.responsavel,o.responsavelId),prazo:o.programadaPara,link:'os='+o.id});
@@ -37500,6 +37521,7 @@ function calcExports(D){const h=hoje(),ab=D.os.filter(osAberta),fim=addDias(h,-3
   os:D.os.filter(o=>osAberta(o)||String(o.atualizadaEm||o.criadaEm||'').slice(0,10)>=fim).map(o=>({id:o.id,equipamento:o.equipamento,titulo:o.titulo,tipo:o.tipo,status:o.status,prioridade:o.prioridade||null,responsavel:nomeOS(o),responsavelId:vacPessoa.id(o.responsavel,o.responsavelId),programadaPara:o.programadaPara||null,criadaEm:o.criadaEm,concluidaEm:o.concluidaEm||null,sapNota:o.sapNota||null,origem:o.origem?{tipo:o.origem.tipo,ref:o.origem.ref||null}:null})),
   porEvento,
   tags:D.tags.filter(t=>t.ativo!==false).map(t=>{const v=vigDe(t);return{codigo:t.codigo,equipamento:t.equipamento,proposito:t.proposito||'',tipo:v?v.tipo:null,nomeMes:v?v.nomeMes:null,unidade:v?v.unidade:null,vigenteDesde:v?v.de:null}}),
+  atendimentosMapa:atendimentosMapa(D,fim),
   pendencias:pend,
   kpis:[['OS abertas',String(ab.length),`${ab.filter(o=>osAtrasadaEm(o,h)).length} atrasada(s)`,ab.some(o=>osAtrasadaEm(o,h))?'bad':'good'],['Anomalias sem OS',String(D.anomalias.filter(a=>!a.os).length),'AM/TPM',''],['TAGs',String(D.tags.filter(t=>t.ativo!==false).length),'cadastradas',''],['Padrões AM/TPM',String(D.padroes.filter(p=>p.ativo!==false).length),'pontos','']]}}
 
@@ -37754,7 +37776,7 @@ function viewAM(){const D=Store.data,P=D.padroes.filter(p=>p.ativo!==false);retu
  <p class="small muted">Enquanto os padrões não chegam, a anomalia encontrada na rotina pode ser registrada no equipamento e virar OS (TPM-06).</p>${P.length?padTabela(P):''}<button class="b" id="padNovo">+ Ponto (com o padrão em mãos)</button></div>`}
 /* 3.2.66 · ROT-01 · aba Rotinas do dia: soma das linhas das rotinas gravadas (tempo por tipo, equipamento, técnico e dia). Só leitura: não calcula OEE
    nem parada, e não soma atendimento/OS (a linha só guarda o atId como ligação). Técnico = ID do cadastro (tecId); o nome mostrado é o atual. */
-const ROT_TIPOS={emergencia:'Emergência',corretiva:'Corretiva',preventiva:'Preventiva',melhoria:'Melhoria',outros:'Outros'},ROT_COR={emergencia:'#d64545',corretiva:'#e08a1e',preventiva:'#2d8f5b',melhoria:'#3b6fd4',outros:'#8a93a0'};
+const ROT_TIPOS={emergencia:'Emergência',corretiva:'Corretiva',preventiva:'Preventiva',melhoria:'Melhoria',outros:'Outros'},ROT_COR={emergencia:vacMarcas.cor('emergencia'),corretiva:vacMarcas.cor('corretiva'),preventiva:vacMarcas.cor('preventiva'),melhoria:vacMarcas.cor('melhoria'),outros:'#8a93a0'};   /* 3.2.94 · paleta única do app */
 const hm=m=>{m=Math.round(+m)||0;return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')};
 const rotTec=r=>{const p=r.tecId&amp;&amp;typeof vacPessoa!=='undefined'?vacPessoa.achar(r.tecId):null;return{k:r.tecId?'id:'+r.tecId:'n:'+(typeof vacPessoa!=='undefined'?vacPessoa.norm(r.tec):String(r.tec||'').toLowerCase()),nome:(p&amp;&amp;p.nome)||r.tec||'Sem técnico'}};
 App.fr={de:'',ate:'',tec:''};
@@ -63233,8 +63255,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.1",
-      "sha256": "53d5688377b956f95086441ca7839c463a43ff47769e66cbd36fcece1cee9b00",
-      "bytes": 862813
+      "sha256": "1dd34ae740695b52f7b4c5836cd10325fbc27a86042b1c0fe4ec475cf24c05c1",
+      "bytes": 865241
     },
     {
       "id": "inic",
@@ -63268,7 +63290,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f5c7b3d2d57192e6c80b1cad34dd93756cafa6a4f1d2232c290ed20265e07a0d",
+  "enginesSha256": "a45432d7902980f08430361a6f15e3461587d9f95a5faa100174dff6f84dba5c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
