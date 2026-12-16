@@ -7081,6 +7081,9 @@ const MT_APP={
   /* 3.2.41 · o jsPDF (biblioteca/jspdf, MIT) vai junto, para o relatório em PDF com fotos da Manutenção; o app só o avalia no primeiro relatório */
   const P='/*JSPDF*/',k=h.indexOf(P+'null'+P),pd=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.biblioteca?vacCodigo.biblioteca('jspdf.umd.min.js'):null;
   if(k>=0&amp;&amp;pd)h=h.slice(0,k+P.length)+seg(pd)+h.slice(k+P.length+4);
+  /* 3.2.92 · o bloco comum/marcas (paleta e desenho das marcas) vai junto; o módulo Manutenção o usa por window.VAC_MARCAS */
+  const MC='/*MARCAS*/',mi=h.indexOf(MC+'null'+MC),mt=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.comum?vacCodigo.comum('marcas'):null;
+  if(mi>=0&amp;&amp;mt)h=h.slice(0,mi+MC.length)+seg(mt)+h.slice(mi+MC.length+4);
   return h},
  /* 1.9.106 · APP-CEL fase 3 (27/11/2026): cadastro da plataforma para o celular por QR (ou arquivo). O pacote leva a configuração dos dois
     módulos, igual à do app gerado; o Linha.html no celular lê as partes pela câmera e grava em mt.cfg e mm.cfg (o módulo usa a mais nova). */
@@ -59217,6 +59220,9 @@ h1{margin:0;font-size:24px;font-weight:800}
 const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
+const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
+/* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
+if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
  const VERSAO='2.28.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
@@ -63054,14 +63060,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "3785874eef329febe05fc1e6d53f2a195a496a721a6da7fdc2b9c5bb5fec3207",
-      "bytes": 1545986
+      "sha256": "560ead6c880a4f1f9a6eef4b8c549f824b20f79c686905d8103e652f9254de10",
+      "bytes": 1546325
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8f12104555ca76e660fec04ad854c511ae766d8e8ffa956e24b646d66d5edfa3",
+  "enginesSha256": "34a2ad0981e330a661b534d07977b6c5285ceda6d79abc10801bd2539b94dcbd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65753,7 +65759,9 @@ function runtimePrelude(config) {
       return id ? parent.vacFonte.texto('biblioteca/' + id) : null;
     },
     /* 1.8.49 · MT-01: modelo dos apps de celular (bloco celular/<nome>), para a Administração gerar o app com o cadastro */
-    celular: nome => { try { return parent.vacFonte.texto('celular/' + nome); } catch (e) { return null; } }
+    celular: nome => { try { return parent.vacFonte.texto('celular/' + nome); } catch (e) { return null; } },
+    /* 3.2.92 · MARCAS-01: blocos comuns que o app do celular recebe junto (comum/marcas: paleta e desenho das marcas na foto) */
+    comum: nome => { try { return parent.vacFonte.texto('comum/' + nome); } catch (e) { return null; } }
   };
   // Também captura botões antigos que atribuem location.href diretamente.
   if (W.navigation) W.navigation.addEventListener('navigate', evento => {
