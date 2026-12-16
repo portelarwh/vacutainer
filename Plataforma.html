@@ -3703,6 +3703,76 @@ const vacGrade = (() => {
 })();
 </script></textarea>
 
+<!-- comum/marcas -->
+<textarea data-vac-source="comum/marcas" spellcheck="false">/* ----- vac-marcas v1 · 16/12/2026 · paleta e desenho únicos das marcas na foto ---------------------------------------------------
+   Fonte única das cores e do desenho das marcações (seta, círculo, retângulo, número) da Linha 360° (Formulários) e do app Linha
+   (Manutenção). Marca = vetor em % da foto: {id,t,tp,c,x1,y1,x2,y2,txt,rot?}. tp = tipo (4 cores contam; as 2 informativas não);
+   marca antiga tem só c e fica informativa: o tipo nunca é inferido pelo hex. A imagem não é alterada.
+   A plataforma inclui este bloco pelo marcador de bloco (arroba-arroba vac); o app recebe pelo lançador (marcador MARCAS) e usa window.VAC_MARCAS. */
+const vacMarcas = (() => {
+  const PALETA = [
+    { tp: 'emergencia', cor: '#c93c3c', nome: 'Emergência', conta: true },
+    { tp: 'corretiva', cor: '#d9822b', nome: 'Corretiva', conta: true },
+    { tp: 'preventiva', cor: '#2f6fd6', nome: 'Preventiva', conta: true },
+    { tp: 'melhoria', cor: '#2f9e6e', nome: 'Melhoria', conta: true },
+    { tp: 'info-preto', cor: '#111111', nome: 'Informativa (preto)', conta: false },
+    { tp: 'info-branco', cor: '#ffffff', nome: 'Informativa (branco)', conta: false }];
+  const FERRAMENTAS = [['seta', 'Seta', '➚'], ['circulo', 'Círculo', '◯'], ['retangulo', 'Retângulo', '▭'], ['numero', 'Só o número', '①']];
+  const cor = tp => (PALETA.find(p => p.tp === tp) || { cor: '#111111' }).cor;
+  const tpDe = hex => { const h = String(hex || '').toLowerCase(); const p = h &amp;&amp; PALETA.find(q => q.cor === h); return p ? p.tp : ''; };
+  const contar = marcas => {
+    const o = { emergencia: 0, corretiva: 0, preventiva: 0, melhoria: 0 };
+    for (const m of Array.isArray(marcas) ? marcas : []) if (m &amp;&amp; Object.prototype.hasOwnProperty.call(o, m.tp)) o[m.tp]++;
+    return o;
+  };
+  const esc = s => String(s == null ? '' : s).replace(/[&amp;<>"']/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' }[c]));
+  /* desenho em SVG, em unidades da foto (largura 1000); f = {marcas,w,h}; n0 = número da primeira marca; selId = marca selecionada */
+  function svg(f, n0, selId) {
+    f = f || {};
+    const W = 1000, H = Math.round(1000 * (f.h || 750) / (f.w || 1000)), X = v => v * W / 100, Y = v => v * H / 100, sw = 7, rb = 24;
+    let s = '', bad = '';
+    (f.marcas || []).forEach((m, i) => {
+      const c = m.c || PALETA[0].cor, n = n0 + i, sel = m.id === selId ? ' sel' : '', x1 = X(m.x1), y1 = Y(m.y1), x2 = X(m.x2 ?? m.x1), y2 = Y(m.y2 ?? m.y1);
+      let bx = x1, by = y1;
+      const dupla = el => `<g class="fm-mk${sel}" data-mk="${esc(m.id)}">${el.replace('$S', '#fff').replace('$W', sw + 6)}${el.replace('$S', c).replace('$W', sw)}</g>`;
+      if (m.t === 'seta') {
+        const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1), hl = Math.min(46, Math.max(22, L * .3)), p = (r, d) => [x2 - hl * Math.cos(a + r) * d, y2 - hl * Math.sin(a + r) * d];
+        const [ax, ay] = p(.45, 1), [bx2, by2] = p(-.45, 1);
+        s += dupla(`<path d="M${x1},${y1} L${x2},${y2} M${ax},${ay} L${x2},${y2} L${bx2},${by2}" fill="none" stroke="$S" stroke-width="$W" stroke-linecap="round" stroke-linejoin="round"/>`);
+        bx = x1 - Math.cos(a) * (rb + 6); by = y1 - Math.sin(a) * (rb + 6);
+      } else if (m.t === 'circulo') {
+        const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = Math.max(8, Math.abs(x2 - x1) / 2), ry = Math.max(8, Math.abs(y2 - y1) / 2);
+        s += dupla(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${m.rot ? ` transform="rotate(${+m.rot} ${cx} ${cy})"` : ''} fill="none" stroke="$S" stroke-width="$W"/>`);
+        bx = cx - rx * .72 - rb * .5; by = cy - ry * .72 - rb * .5;
+      } else if (m.t === 'retangulo') {
+        const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.max(8, Math.abs(x2 - x1)), h = Math.max(8, Math.abs(y2 - y1));
+        s += dupla(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"${m.rot ? ` transform="rotate(${+m.rot} ${x + w / 2} ${y + h / 2})"` : ''} fill="none" stroke="$S" stroke-width="$W"/>`);
+        bx = x - rb * .6; by = y - rb * .6;
+      } else s += `<g class="fm-mk${sel}" data-mk="${esc(m.id)}"></g>`;
+      bx = Math.max(rb, Math.min(W - rb, bx)); by = Math.max(rb, Math.min(H - rb, by));
+      const claro = /^#fff/i.test(c);
+      bad += `<g class="fm-nbg${sel}" data-mk="${esc(m.id)}"><circle cx="${bx}" cy="${by}" r="${rb}" fill="${c}" stroke="${claro ? '#111' : '#fff'}" stroke-width="4"/><text x="${bx}" y="${by}" dy=".35em" text-anchor="middle" font-size="${n > 99 ? 20 : 26}" font-weight="800" fill="${claro ? '#111' : '#fff'}">${n}</text></g>`;
+    });
+    return { W, H, svg: s + bad };
+  }
+  /* foto + marcas num JPEG (PDF e impressão do app); sem marcas, ou sem navegador, devolve o próprio blob; erro também */
+  async function compor(blob, f) {
+    if (!blob || !f || !Array.isArray(f.marcas) || !f.marcas.length || typeof document === 'undefined' || typeof Image === 'undefined') return blob;
+    const carga = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('imagem')); im.src = src; });
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = await carga(url), w = im.naturalWidth, h = im.naturalHeight, r = svg({ marcas: f.marcas, w, h }, 1);
+      const sv = await carga('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" width="${w}" height="${h}" preserveAspectRatio="none">${r.svg}</svg>`));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); g.drawImage(sv, 0, 0, w, h);
+      return await new Promise(ok => c.toBlob(b => ok(b || blob), 'image/jpeg', .85));
+    } catch (e) { return blob; } finally { URL.revokeObjectURL(url); }
+  }
+  return { PALETA, FERRAMENTAS, cor, tpDe, contar, svg, compor };
+})();
+if (typeof window !== 'undefined') window.VAC_MARCAS = vacMarcas;
+</textarea>
+
 <!-- comum/cabecalho-css -->
 <textarea data-vac-source="comum/cabecalho-css" spellcheck="false"><style>
 /* ===== vac-cabecalho v2 · barra do sistema + cabeçalho da página (igual em todas as páginas; não editar só numa) ===== */
