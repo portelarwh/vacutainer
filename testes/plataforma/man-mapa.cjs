@@ -117,6 +117,50 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
     ok('P8 pacote do atendimento leva local só quando existe; sem local fica idêntico ao de antes');
     await s3.ctx.close();
 
+    // ---------- Rotina · P9–P13 ----------
+    const rot = async (op = {}) => {
+      const c = await novoCel(op); await c.p.evaluate(() => { LS.set('tec', 'Técnico Fictício'); location.hash = '#rot'; }); await c.p.waitForSelector('[data-rm]');
+      return c;
+    };
+    const addLinha = (p, eq, min) => p.evaluate(([eq, min]) => { ROTSEL.tipo = 'corretiva'; ROTSEL.eq = eq; render(); return null; }, [eq, min]).then(() => p.click('[data-rm="' + min + '"]'));
+    const linhas = p => p.evaluate(() => JSON.parse(JSON.stringify(ROT.flatMap(r => r.linhas))));
+    const r1 = await rot();
+    await addLinha(r1.p, 'EQ01', 30); await r1.p.waitForSelector('#mp #mpC img');
+    assert.equal((await linhas(r1.p)).length, 0, 'a linha só é criada depois do mapa');
+    assert.equal(await r1.p.locator('#mpTxt').isVisible(), true, 'campo "o que fez" na Rotina');
+    await r1.p.waitForFunction(() => { const i = document.querySelector('#mpImg'); return i && i.complete && i.naturalWidth > 0; });
+    await toca(r1.p, 21, 31); await r1.p.fill('#mpTxt', 'Troquei o selo da Tullip'); await r1.p.click('#mpOk'); await r1.p.waitForSelector('#mp', { state: 'detached' });
+    let L1 = await linhas(r1.p); assert.equal(L1.length, 1); assert.equal(L1[0].eq, 'EQ01'); assert.equal(L1[0].min, 30); assert.equal(L1[0].local.ponto, '1'); assert.equal(L1[0].local.mapaRev, 'm1'); assert.equal(L1[0].txt, 'Troquei o selo da Tullip');
+    assert.match(await r1.p.locator('.rlin').first().innerText(), /Ponto 1/); assert.match(await r1.p.locator('.rlin').first().innerText(), /Troquei o selo/);
+    ok('P9 adicionar linha na Rotina abre o mapa; a linha nasce com local e o que foi feito (e mostra os dois)');
+
+    await addLinha(r1.p, 'EQ02', 15); await r1.p.waitForSelector('#mp #mpC img'); await r1.p.click('#mpPular'); await r1.p.waitForSelector('#mp', { state: 'detached' });
+    L1 = await linhas(r1.p); assert.equal(L1.length, 2); assert.equal(L1[1].local, undefined); assert.equal(L1[1].txt, undefined);
+    await addLinha(r1.p, 'EQ03', 15); await r1.p.waitForSelector('#mp #mpC img'); await r1.p.click('#mpX'); await r1.p.waitForSelector('#mp', { state: 'detached' });
+    assert.equal((await linhas(r1.p)).length, 2, '✕ cancela: nenhuma linha nova');
+    ok('P10 Pular cria a linha sem local; ✕ cancela e não cria linha');
+
+    await r1.p.click('[data-rl]'); await r1.p.waitForSelector('#mp #mpC img');
+    assert.equal(await r1.p.locator('#mpTxt').inputValue(), 'Troquei o selo da Tullip'); assert.equal((await mp(r1.p)).ok, true, 'o local atual já vem marcado');
+    await toca(r1.p, 68, 58); await r1.p.fill('#mpTxt', 'Ajuste na seladora'); await r1.p.click('#mpOk'); await r1.p.waitForSelector('#mp', { state: 'detached' });
+    L1 = await linhas(r1.p); assert.equal(L1[0].local.ponto, '2'); assert.equal(L1[0].txt, 'Ajuste na seladora'); assert.equal(L1[0].eq, 'EQ01', 'o equipamento da linha não muda');
+    await r1.p.click('[data-rl]'); await r1.p.waitForSelector('#mp #mpC img'); await r1.p.click('#mpX'); await r1.p.waitForSelector('#mp', { state: 'detached' });
+    assert.equal((await linhas(r1.p))[0].local.ponto, '2', '✕ na edição não muda nada');
+    ok('P11 o 📍 da linha reabre o mapa com o local e o texto atuais; muda o local e o texto; ✕ não muda nada');
+
+    const pr = await r1.p.evaluate(() => { const r = ROT[0], c = JSON.parse(JSON.stringify(MM.pacoteRotina(r, CFG))); return { l: c.l }; });
+    assert.deepEqual(pr.l[0].local && Object.keys(pr.l[0].local).sort(), ['mapaRev', 'ponto', 'x', 'y']); assert.equal(pr.l[0].txt, 'Ajuste na seladora');
+    assert.equal('local' in pr.l[1], false); assert.equal('txt' in pr.l[1], false, 'linha sem local nem texto: pacote idêntico ao de antes');
+    assert.deepEqual(Object.keys(pr.l[1]).sort(), ['atId', 'eq', 'eqn', 'id', 'min', 'tipo']);
+    ok('P13 pacote da rotina leva local e txt só nas linhas que têm');
+    await r1.ctx.close();
+
+    const r2 = await rot({ mapa: false });
+    await addLinha(r2.p, 'EQ01', 30); await r2.p.waitForFunction(() => ROT.flatMap(r => r.linhas).length === 1);
+    assert.equal(await r2.p.locator('#mp').count(), 0); assert.equal(await r2.p.locator('[data-rl]').count(), 0, 'sem mapa não há botão de local');
+    ok('P12 sem mapa a linha da Rotina é criada direto, como antes');
+    await r2.ctx.close();
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'sem pedido externo: ' + externos.join(' | '));
     ok('sem erro de JavaScript e sem pedido externo');
   } finally { if (browser) await browser.close(); srv.close(); }
