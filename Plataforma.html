@@ -3719,6 +3719,8 @@ const vacMarcas = (() => {
     { tp: 'info-branco', cor: '#ffffff', nome: 'Informativa (branco)', conta: false }];
   const FERRAMENTAS = [['seta', 'Seta', '➚'], ['circulo', 'Círculo', '◯'], ['retangulo', 'Retângulo', '▭'], ['numero', 'Só o número', '①']];
   const cor = tp => (PALETA.find(p => p.tp === tp) || { cor: '#111111' }).cor;
+  /* cor da marca vai direto para atributo SVG: só #rgb/#rrggbb passa; senão, a cor do tipo (ou a primeira da paleta) */
+  const corDe = m => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String((m &amp;&amp; m.c) || '')) ? m.c : ((m &amp;&amp; PALETA.find(p => p.tp === m.tp)) || PALETA[0]).cor;
   const tpDe = hex => { const h = String(hex || '').toLowerCase(); const p = h &amp;&amp; PALETA.find(q => q.cor === h); return p ? p.tp : ''; };
   const contar = marcas => {
     const o = { emergencia: 0, corretiva: 0, preventiva: 0, melhoria: 0 };
@@ -3732,7 +3734,7 @@ const vacMarcas = (() => {
     const W = 1000, H = Math.round(1000 * (f.h || 750) / (f.w || 1000)), X = v => v * W / 100, Y = v => v * H / 100, sw = 7, rb = 24;
     let s = '', bad = '';
     (f.marcas || []).forEach((m, i) => {
-      const c = m.c || PALETA[0].cor, n = n0 + i, sel = m.id === selId ? ' sel' : '', x1 = X(m.x1), y1 = Y(m.y1), x2 = X(m.x2 ?? m.x1), y2 = Y(m.y2 ?? m.y1);
+      const c = corDe(m), n = n0 + i, sel = m.id === selId ? ' sel' : '', x1 = X(m.x1), y1 = Y(m.y1), x2 = X(m.x2 ?? m.x1), y2 = Y(m.y2 ?? m.y1);
       let bx = x1, by = y1;
       const dupla = el => `<g class="fm-mk${sel}" data-mk="${esc(m.id)}">${el.replace('$S', '#fff').replace('$W', sw + 6)}${el.replace('$S', c).replace('$W', sw)}</g>`;
       if (m.t === 'seta') {
@@ -39713,6 +39715,30 @@ const numeroPonto=p=>p.numero||p.id;
 /* 3.2.93 · MAPA-01 (Entrega 2): manda ao celular os pontos da planta (em % do desenho) e os equipamentos de cada um, para o técnico apontar onde está
    ao abrir um atendimento ou uma linha da Rotina. Pacote `linha-mapa` v1, em QR por partes (MT1, o mesmo formato do cadastro) ou arquivo. Só leitura:
    nada é gravado na base desta página. */
+/* 3.2.94 · MAPA-02 (Entrega 3): conta da camada Atendimentos. Lê Equipamentos › exports.atendimentosMapa (OS do celular e linhas da Rotina com local na planta).
+   Sem export (ou export sem o campo) = null ("sem dados", nunca zero). Respeita o período da página; o chip de tipo liga/desliga cada cor; preto/branco e "outros" não existem aqui.
+   Contar: "os" = 1 por atendimento (OS ou linha da Rotina); "itens" = soma das marcas dos 4 tipos nas fotos (a Rotina não tem foto: soma 0 e não vira bolha). */
+const AtMapa={
+ TIPOS:['emergencia','corretiva','preventiva','melhoria'],RAIO:4,
+ cor(tp){return vacMarcas.cor(tp)},
+ nome(tp){const p=vacMarcas.PALETA.find(x=>x.tp===tp);return p?p.nome:tp},
+ estado(){return App.at},
+ dados(){const ex=Ext.equip;if(!ex||!Array.isArray(ex.atendimentosMapa))return null;const[de,ate]=periodo(),at=App.at.tipos;
+  const L=ex.atendimentosMapa.filter(x=>x&amp;&amp;x.dia>=de&amp;&amp;x.dia<=ate&amp;&amp;this.TIPOS.includes(x.tipo)&amp;&amp;at[x.tipo]);
+  return{itens:L,semLocal:L.filter(x=>!x.local).length,total:L.length}},
+ peso(i,modo){return modo==='itens'?this.TIPOS.reduce((s,k)=>s+(+(i.itens&amp;&amp;i.itens[k])||0),0):1},
+ bolhas(itens,modo){const lim=this.RAIO/100*Planta.w,B=[];
+  for(const i of itens){if(!i.local)continue;const w=this.peso(i,modo);if(!(w>0))continue;
+   const px=i.local.x*Planta.w/100,py=i.local.y*Planta.h/100;
+   let b=B.find(c=>Math.hypot(c.cx/c.n-px,c.cy/c.n-py)<=lim);
+   if(!b){b={cx:0,cy:0,n:0,lista:[],porTipo:{emergencia:0,corretiva:0,preventiva:0,melhoria:0}};B.push(b)}
+   b.cx+=px*w;b.cy+=py*w;b.n+=w;b.lista.push(i);
+   if(modo==='itens')for(const k of this.TIPOS)b.porTipo[k]+=(+(i.itens&amp;&amp;i.itens[k])||0);else b.porTipo[i.tipo]+=1}
+  return B.map(b=>{const x=b.cx/b.n*100/Planta.w,y=b.cy/b.n*100/Planta.h,pts=new Map();for(const i of b.lista)pts.set(i.local.ponto,(pts.get(i.local.ponto)||0)+1);
+   const dom=this.TIPOS.reduce((m,k)=>b.porTipo[k]>b.porTipo[m]?k:m,this.TIPOS[0]),ponto=[...pts.entries()].sort((a,c)=>c[1]-a[1])[0][0];
+   return{x:Math.round(x*10)/10,y:Math.round(y*10)/10,ponto,n:b.n,porTipo:b.porTipo,dom,lista:b.lista}}).sort((a,c)=>c.n-a.n)},
+ raio(n){return Math.min(46,Math.max(14,12+6*Math.sqrt(Math.max(0,+n||0))))}
+};
 const MapaEnv={
  pacote(){const L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String)}));
   return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L}},
@@ -39998,7 +40024,7 @@ async function lerExt(){if(Store.test||!Store.dir||!Store.perm)return;for(const[
    Ext[k]=v.ok?j.exports:null;Ext.erros[k]=v.ok?'':(nome+': '+(v.motivo||'sem exports'))}catch(e){Ext[k]=null;Ext.erros[k]=nome+': '+(vacNaoAchou(e)?arq+' não está na pasta':'não consegui ler '+arq)}}Ext.em=new Date()}
 
 /* ---------- números do período (nenhum cálculo novo: só somas do que as páginas publicam) ---------- */
-const App={tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null};
+const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null};
 function periodo(){const h=hoje(),f=App.f;if(f.per==='p'&amp;&amp;f.de&amp;&amp;f.ate)return[f.de<=f.ate?f.de:f.ate,f.de<=f.ate?f.ate:f.de];if(f.per==='0')return[h,h];if(f.per==='1')return[addDias(h,-1),addDias(h,-1)];if(f.per==='m')return[h.slice(0,8)+'01',h];return[addDias(h,-(+f.per||7)+1),h]}
 function eventos(){const[de,ate]=periodo(),f=App.f;return((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(e=>e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(!f.turno||e.turno===f.turno)&amp;&amp;(!f.ordem||String(e.ordem||'')===f.ordem))}
 const acAberta=a=>!/conclu|cancel/i.test(a.status||'');
@@ -63255,8 +63281,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.1",
-      "sha256": "1dd34ae740695b52f7b4c5836cd10325fbc27a86042b1c0fe4ec475cf24c05c1",
-      "bytes": 865241
+      "sha256": "5e5a3517638e4bd825fa81c4b9796e1822981457aa708ea8e853942eae09d3e4",
+      "bytes": 865505
     },
     {
       "id": "inic",
@@ -63269,8 +63295,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.2",
-      "sha256": "9a31da92f2b2d7c2d68e076e3422bc14a3979d7a12936b7fa60cc06d5bca9384",
-      "bytes": 1268527
+      "sha256": "f3f1d9bb5c80550a601a63dcfd0bfa9ff29d087ac1a0daf1127f5b05c487c8ce",
+      "bytes": 1271077
     },
     {
       "id": "projetos",
@@ -63290,7 +63316,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a45432d7902980f08430361a6f15e3461587d9f95a5faa100174dff6f84dba5c",
+  "enginesSha256": "6a3ad669c695ac0852f0bf9660b02a15af6d5591a6edf951ed010690d433df00",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
