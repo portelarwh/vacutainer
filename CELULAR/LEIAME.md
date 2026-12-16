@@ -1,10 +1,18 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-15
+Estado vigente · atualizado em 2026-12-16
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+
+## Marcas na foto (Linha 2.29.0 · plataforma 3.2.92, 16/12/2026)
+
+- **✏️ Marcar** (Manutenção): na foto aberta, seta, círculo, retângulo e Nº com o dedo; cor padrão = tipo do atendimento (🔴 Emergência, 🟠 Corretiva, 🔵 Preventiva, 🟢 Melhoria; preto e branco só informam). Concluir grava as marcas; trocar a foto as apaga.
+- **Saem no PDF, na impressão e no pacote** da plataforma (`fotos[].marcas`). Mesma paleta do Linha 360° › Formulários.
+- **Código compartilhado:** o bloco `comum/marcas` entra no lançador (marcador `/*MARCAS*/`) por `celular-site.mjs` e pela Administração (Gerar Linha). Módulo avulso sem ele não mostra o botão.
+- **Envio ao Drive:** técnico renomeado leva o arquivo para a pasta nova (o antigo vai para o lixo, receptor v4); item recusado não trava os outros; 3 recusas seguidas ou token recusado encerram a rodada.
+- **Conferir no celular:** atualizar a página, ver 2.29.0, abrir foto › ✏️ Marcar, desenhar uma seta, Concluir, gerar o PDF.
 
 ## Envio na hora e Equipe (Linha 2.28.0 · plataforma 3.2.91 · receptor v4, 15/12/2026)
 

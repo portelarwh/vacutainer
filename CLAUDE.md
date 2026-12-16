@@ -18,6 +18,7 @@ O arquivo não é gerado de outro HTML ou de uma árvore TypeScript. JavaScript 
 | css/brand; css/style | Identidade BD e layout da plataforma. |
 | comum/visual; css/kit; comum/interface | Estilos, cabeçalho, componentes e contrato vacPagina compartilhados. |
 | comum/bases | Persistência, filas, adaptação do cenário e utilitários comuns. |
+| comum/marcas | Paleta única das marcas na foto (4 tipos que contam, preto e branco informativos) e desenho (`vacMarcas`, `VAC_MARCAS`); usado pelo Linha 360° e entregue ao Linha no celular (marcador `/*MARCAS*/`). |
 | motor/portal | Administração e cadastro geral; base portal-base.json. Na plataforma 1.3.0 as telas de acompanhamento dele aparecem como abas da casca: Visão geral, Pendências e ações e Reunião diária na Visão da linha; Relatórios e Importação nas páginas Relatórios e formulários e Importações. Administração mostra só cadastros e configuração. |
 | motor/oee | Produção, OEE, SAP, turnos, scrap, gel, SQDCP e Timeline Operacional (aba Linha do tempo: `Timeline`, `TLV`, `Cfg.tags`; bloco aditivo `db.timeline`; ver docs/timeline-operacional.md); bases oee-vacutainer-base.json e ordens-base.json. |
 | motor/perdas; motor/gel; motor/paradas | Waste/MUV, estoque e consumo de gel, paradas. |
