@@ -74,6 +74,19 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     assert.ok(await m.locator('#vw').count() === 1, 'volta ao visualizador'); assert.equal(await m.locator('#vw #vOv .fm-nbg').count(), 2, 'visualizador mostra as marcas por cima da foto');
     ok('M5 Concluir grava f.marcas, a miniatura e o visualizador mostram as marcas e o atendimento volta a "não enviado"');
 
+    // ---------- M10/M11 · pacote leva as marcas (vetores em %, sem imagem); foto sem marcas fica {etq,leg} ----------
+    const pk = await m.evaluate(() => { const a = AT[0], k = pacote(a); return { f: JSON.parse(JSON.stringify(k.fotos)), marcas: a.fotos[0].marcas.map(x => x.id) }; });
+    assert.equal(pk.f.length, 1); assert.deepEqual(Object.keys(pk.f[0]).sort(), ['etq', 'leg', 'marcas']);
+    assert.deepEqual(pk.f[0].marcas.map(x => x.id), pk.marcas);
+    assert.deepEqual(Object.keys(pk.f[0].marcas[0]).sort(), ['c', 'id', 't', 'tp', 'txt', 'x1', 'x2', 'y1', 'y2'], 'só os campos do vetor');
+    assert.deepEqual(pk.f[0].marcas.map(x => [x.t, x.tp, x.c]), [['retangulo', 'corretiva', '#d9822b'], ['seta', 'emergencia', '#c93c3c']]);
+    assert.ok(!JSON.stringify(pk.f).includes('data:image'), 'o pacote não carrega a imagem');
+    ok('M10 pacote da Manutenção leva as marcas das fotos (vetores, sem imagem)');
+    const sem = await m.evaluate(async () => { const a = AT[0]; a.fotos.push({ id: 'semmarca', etq: 'Sem marca', leg: 'x', w: 4, h: 3 }); return JSON.parse(JSON.stringify(pacote(a).fotos[1])); });
+    assert.deepEqual(sem, { etq: 'Sem marca', leg: 'x' }, 'foto sem marcas continua exatamente {etq,leg}');
+    await m.evaluate(() => { AT[0].fotos.pop(); });
+    ok('M11 foto sem marcas: pacote idêntico ao de antes');
+
     // descartar não grava
     await m.click('#vMarcar'); await m.waitForSelector('#mkSv'); await m.waitForFunction(() => document.querySelector('#mkImg').getBoundingClientRect().width > 50); await arrasta(m, 5, 5, 20, 20);
     assert.equal(await m.evaluate(() => MK.marcas.length), 3); await m.click('#mkCancel'); await m.waitForSelector('#mk', { state: 'detached' });
