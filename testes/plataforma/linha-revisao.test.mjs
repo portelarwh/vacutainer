@@ -42,7 +42,7 @@ test('Uma OS criada pendente recebe o fim, peças e ação uma única vez',()=>{
  const data={os:[],eventos:[]};
  const apply=rodar(trecho(equip,'function applyOp(D,op)','/* ---------- Store:')+'applyOp',{clone:structuredClone});
  const Store={data,commit:op=>apply(data,{...op,id:Math.random()})};
- const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{exigeValidacao:()=>false},novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
+ const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{exigeValidacao:()=>false},vacMarcas:rodar(app.text('comum/marcas')+'\n;vacMarcas'),novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
  const a={a:'manutencao',id:'Z',tec:'Ana',eq:'E',ini:'2026-12-12T11:00',sit:'pendente',motivoPend:'peca',tipo:'corretiva',mf:'R',cond:'linha'};
  eq.gravar(a);
  const b={...a,sit:'concluida',acao:'Feito',pecas:['P']};

@@ -13,6 +13,7 @@ Estado vigente · atualizado em 2026-12-16
 - **Manutenção:** **+ Novo** e **adicionar linha da Rotina** abrem o mapa: toque onde está, confira o ponto e o equipamento, Confirmar (ou Pular). **📍** no atendimento e na linha da Rotina muda o local; na Rotina, "o que fez" fica na linha.
 - **Sem mapa ou planta** nada bloqueia: o app segue como antes e avisa "Mapa ainda não baixado".
 - **Conferir no celular:** atualizar a página (2.30.0), tocar em + Novo, tocar no mapa, Confirmar.
+- **Na plataforma (3.2.94):** o local de cada atendimento e da Rotina chega pelo envio normal, o Equipamentos guarda e a Linha 360° mostra a camada **Atendimentos** (bolhas por local; sem local conta à parte).
 
 ## Marcas na foto (Linha 2.29.0 · plataforma 3.2.92, 16/12/2026)
 
