@@ -39366,6 +39366,7 @@ img.vac-img-falta{visibility:hidden}
 .l3-lk{display:grid;gap:var(--sp-4,4px)}.l3-lk a,.l3-lk button{display:flex;align-items:center;gap:var(--sp-8,8px);justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:var(--sp-8,8px) var(--sp-12,12px);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600;font-size:13.5px;cursor:pointer;min-height:40px}
 .l3-lk a:hover,.l3-lk button:hover{border-color:var(--accent);color:var(--accent)}
 .l3-lk span{display:inline-flex;align-items:center;gap:var(--sp-8,8px)}
+.l3-mapaenv{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:900;padding:16px}.l3-mapamod{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto}.l3-mapamod h3{margin:0 0 6px}
 .l3-av{border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:var(--sp-8,8px) var(--sp-12,12px);font-size:13px;margin:0 0 var(--sp-12,12px)}
 .l3-av a{color:inherit;font-weight:700}
 .l3-g3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-12,12px)}
@@ -39458,7 +39459,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.7.1",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.7.2",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -39671,6 +39672,32 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
  return D}
 const junta=(base,pad)=>{const m=new Map(pad.map(x=>[x.id,{...x}]));for(const x of base||[])m.set(x.id,{...(m.get(x.id)||{}),...x});return[...m.values()].filter(x=>x.ativo!==false)};
 const numeroPonto=p=>p.numero||p.id;
+/* 3.2.93 · MAPA-01 (Entrega 2): manda ao celular os pontos da planta (em % do desenho) e os equipamentos de cada um, para o técnico apontar onde está
+   ao abrir um atendimento ou uma linha da Rotina. Pacote `linha-mapa` v1, em QR por partes (MT1, o mesmo formato do cadastro) ou arquivo. Só leitura:
+   nada é gravado na base desta página. */
+const MapaEnv={
+ pacote(){const L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String)}));
+  return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L}},
+ async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
+  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
+  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
+  const N=Math.max(1,Math.ceil(b64.length/tam));return Array.from({length:N},(_,k)=>`MT1:${obj.id}:${k+1}/${N}:`+b64.slice(k*tam,(k+1)*tam))},
+ /* o mesmo qrcode-generator (MIT) que vai no app, lido do modelo do Meu Turno (uma cópia só) */
+ qrSvg(txt){if(!window.qrcode){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('meu-turno'):null,i=t?t.indexOf('/* qrcode-generator'):-1,j=i>=0?t.indexOf('</'+'script>',i):-1;
+   if(j<0)throw new Error('Gerador de QR não encontrado nesta plataforma.');(0,eval)(t.slice(i,j));if(!window.qrcode)throw new Error('Gerador de QR não carregou.')}
+  const q=window.qrcode(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})},
+ async abrir(){const P=this.pacote();if(!P.pontos.length){toast('Nenhum ponto da planta tem posição para enviar',1);return}let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar mapa ao celular"><h3>Enviar mapa ao celular</h3>
+   <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica o mapa no Drive e os outros celulares recebem em Atualizar.</p>
+   <div id="mapaQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="mapaSt" style="text-align:center"></p>
+   <div class="row" style="justify-content:center"><button class="b" id="mapaPausa" type="button">Pausar</button><button class="b" id="mapaArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="mapaFecha" type="button">Fechar</button></div>
+   <p class="small muted">${P.pontos.length} ponto(s) · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div>`;document.body.appendChild(bg);
+  let k=0,tm=0;const box=bg.querySelector('#mapaQr'),st=bg.querySelector('#mapaSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);bg.remove()};
+  mostra();if(svgs.length>1)tm=setInterval(passo,900);
+  bg.querySelector('#mapaPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
+  bg.querySelector('#mapaArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  bg.querySelector('#mapaFecha').onclick=fecha;bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()})}
+};
 const pontos=()=>junta(Store.data.pontos,PONTOS_PADRAO).sort((a,b)=>(+numeroPonto(a)||999)-(+numeroPonto(b)||999)||String(a.id).localeCompare(String(b.id)));
 const areas=()=>junta(Store.data.areas,AREAS_PADRAO);
 const postos=()=>junta(Store.data.postos,POSTOS_PADRAO).sort((a,b)=>a.id.localeCompare(b.id));
@@ -41536,6 +41563,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
    <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span></div>${plantaHtml('config')}</section>${App.cfFotos&amp;&amp;!App.desenho?fotosPainel(false)+'</div>':''}
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
+ <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
  <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome" maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
@@ -41606,6 +41634,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
    const igual=v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;v.equipamentos.join()===q.lista.join()&amp;&amp;!q.sugerido;App.ptRasc=App.ptRasc||{};if(igual)delete App.ptRasc[id];else App.ptRasc[id]=v;tr.classList.toggle('l3-sujo',!igual);ptBarraAtualiza()};
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
  $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;for(const id of ids){const v=R[id];Store.commit({k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo,equipamentos:v.equipamentos}},{silencio:true})}App.ptRasc={};render();toast(`${ids.length} ponto(s) salvo(s)`)});
+ {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
@@ -63108,9 +63137,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.7.1",
-      "sha256": "17eebe328e33ee298b070f6b14343726c347d3b5e147da616a95ab619e5e68d9",
-      "bytes": 1263692
+      "version": "3.7.2",
+      "sha256": "2d7e682fe79700594c73ffd894707d034c686cd32593cb35dacd55704f3b94ef",
+      "bytes": 1268513
     },
     {
       "id": "projetos",
@@ -63130,7 +63159,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "69d6a01f06a72d90eda57157e5e3ccbaefff45bb1e2c8c38d9a418556d1de9bd",
+  "enginesSha256": "7c3e14c11643c8f4838970a6bc0f1337f3473403caf1fe6739eba23adce0747c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63201,7 +63230,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.1","inic":"3.0.0","linha":"3.7.1","projetos":"3.0.0","portal":"3.0.13"};
+const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.1","inic":"3.0.0","linha":"3.7.2","projetos":"3.0.0","portal":"3.0.13"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
