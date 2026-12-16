@@ -5866,6 +5866,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.96',d:'2026-12-16',itens:[
+  ['correcao','Linha 2.30.1 (iPhone): a foto ampliada não cobre mais os botões Antes, Peça, Depois e Outro, nem Legenda, Marcar, Trocar e Remover. O quadro da foto corta o que passa; o mesmo vale para o editor Marcar.']]},
  {v:'3.2.95',d:'2026-12-16',itens:[
   ['correcao','Ao abrir um módulo a tela podia ficar em branco por instantes raros (o tema era aplicado no módulo antes de ele terminar de abrir). Agora espera o módulo abrir.']]},
  {v:'3.2.94',d:'2026-12-16',itens:[
@@ -54725,7 +54727,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.30.0';
+const VERSAO='2.30.1';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -55620,12 +55622,13 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .rl .band{position:absolute;top:14px;right:-34px;background:#e0a43a;color:#2a1d00;font-weight:800;font-size:12px;padding:3px 40px;transform:rotate(35deg)}
 .vw{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;color:#fff}
 .vwt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.vwt b{flex:1}.vwt .ib:disabled{opacity:.35}
-.vwi{flex:1;min-height:0;display:grid;place-items:center;position:relative}.vwi img{max-width:100%;max-height:100%;object-fit:contain}.vov{position:absolute;pointer-events:none}
+/* 2.30.1 · iPhone: a foto não pode cobrir o painel. O quadro corta o que passa e a imagem é posicionada nele (o max-height em % da <img> numa grade flexível não resolvia no Safari) */
+.vwi{flex:1;min-height:0;position:relative;overflow:hidden}.vwi img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.vov{position:absolute;pointer-events:none}
 /* 2.29.0 · Marcar foto (comum/marcas): miniatura, visualizador e editor em tela cheia */
 .fth svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mk{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}.mkt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.mkt b{flex:1}
-.mki{flex:1;min-height:0;display:grid}.mki svg{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
-.mkp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.mki{flex:1;min-height:0;position:relative;overflow:hidden}.mki svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.mkp{position:relative;z-index:1;background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .mkf,.mkc{display:flex;gap:6px;flex-wrap:wrap}.mkf .btn{flex:1;min-width:64px;padding:10px 6px;font-size:14px}.mkf .btn.on{outline:3px solid var(--ink);outline-offset:-3px}
 .mkcor{flex:1;min-width:48px;display:grid;justify-items:center;gap:3px;background:none;border:0;padding:2px 0;color:var(--ink);font:inherit;font-size:11px;font-weight:700}.mkcor i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--ln)}.mkcor.on i{outline:3px solid var(--ink);outline-offset:2px}
 .mkx{display:flex;gap:8px}.mkx[hidden]{display:none}.mkx .in{flex:1}
@@ -55641,7 +55644,7 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .rnm span.rx2{white-space:normal;overflow:visible;margin-top:2px}.rnm span.rtxt{font-size:13px}
 .mpe{border:2px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700}.mpe.on{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--sf))}
 
-.vwp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.vwp{position:relative;z-index:1;background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
 .warnbox{border:1px solid color-mix(in srgb,var(--warn) 50%,var(--ln));background:color-mix(in srgb,var(--warn) 10%,var(--sf));border-radius:12px;padding:10px 12px;font-size:14px}
 pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;padding:12px;font:14px/1.45 var(--f);margin:0;border:1px solid #1f2c33}
@@ -58017,7 +58020,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.30.0';
+const VERSAO='2.30.1';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59191,7 +59194,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.30.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.30.1',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59475,7 +59478,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.30.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.30.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -63343,14 +63346,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "d97273826f0e44bba189f807b89cd80729a4aa1059c3216b83de8d5f559d4e37",
-      "bytes": 1546007
+      "sha256": "d6929ad29880e761b47bddb49603d58831b65117c584a26a85f85c220175edf1",
+      "bytes": 1546269
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6e035107f9f6827e249419ec3250daf5822191441f0905514e4ca8895cba8f5e",
+  "enginesSha256": "264eaf78b16cb0ab1f45451cfcf08d316d12b0726ec4501f999c8c09fa31ef6e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64023,7 +64026,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.95";
+const VERSION = "3.2.96";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
