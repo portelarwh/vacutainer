@@ -37292,6 +37292,7 @@ window.addEventListener('storage',e=>{if(['vac.user','vac.userId','vac.cadastros
 </script>
 @@vac:comum/interface@@
 <script>
+@@vac:comum/marcas@@
 /* =====================================================================================
    Equipamentos · ficha do equipamento, ordens de serviço, TAGs e padrões AM/TPM (E11 do plano único, 08/11/2026).
    Base: equipamentos-base.json em 00. Bases (só esta página grava; regra 1). Equipamentos e apelidos vêm do cadastro do Portal.
@@ -37930,11 +37931,19 @@ const EqImp={
   }
   return erros;
  },
+ /* 3.2.94 · MAPA-02 (Entrega 3): o local que o técnico marcou na planta e quantas marcas pôs na foto, por tipo (preto e branco não contam). Só quando existe;
+    sem local nem marcas o registro fica idêntico ao de antes. A chave é o id do atendimento (reimportar não conta de novo). */
+ mapaCel(P){
+  const l=P&amp;&amp;P.local,okL=l&amp;&amp;l.x!=null&amp;&amp;l.y!=null&amp;&amp;l.x!==''&amp;&amp;l.y!==''&amp;&amp;Number.isFinite(+l.x)&amp;&amp;Number.isFinite(+l.y);
+  const marcas=vacMarcas.contar([].concat(...((P&amp;&amp;P.fotos)||[]).map(f=>(f&amp;&amp;f.marcas)||[]))),tem=Object.values(marcas).some(n=>n>0);
+  if(!okL&amp;&amp;!tem)return null;
+  return{atId:String(P.id),...(okL?{local:{x:+l.x,y:+l.y,ponto:String(l.ponto||'')}}:{}),...(tem?{marcas}:{})}
+ },
  apontamento(X){
   const P=X.P,nomeT=(X.tec?.nome)||P.tec||'',fotos=(P.fotos||[]).map(f=>({etq:String(f.etq||''),leg:String(f.leg||'')}));
   const txt=[(P.sit==='concluida'?'Concluído':'Pendente')+' no celular',P.sint?'Sintoma: '+P.sint:'',P.causa?'Causa: '+P.causa:'',P.acao?'Ação: '+P.acao:'',(P.pecas||[]).length?'Peças: '+P.pecas.join('; '):''].filter(Boolean).join(' · ');
   return{id:'ap-'+X.apId,em:new Date(P.fim||P.ini||Date.now()).toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt,
-   cel:{revisao:this.revisao(P),pecasT:P.pecasT||[],apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos}};
+   cel:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),pecasT:P.pecasT||[],apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos}};
  },
  gravarPontoAtendido(X){
   if(X.ja)return X.ja.id;
@@ -37950,7 +37959,7 @@ const EqImp={
    const ap=this.apontamento(X),duracaoMin=Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000);
    ap.cel.duracaoMin=duracaoMin;
    Store.commit({k:'fimCel',ac:X.ja.id,antes:JSON.stringify(X.ja),propria:X.propria,ap,descricao:this.detalhe(P),
-    dados:{revisao:this.revisao(P),inicio:P.ini,fim:P.fim,duracaoMin,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:'',comPend:!!P.comPend}});
+    dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),inicio:P.ini,fim:P.fim,duracaoMin,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:'',comPend:!!P.comPend}});
    return X.ja.id
   }
   if(X.ja)return X.ja.id;
@@ -37958,14 +37967,17 @@ const EqImp={
   if(!X.e)throw new Error(X.av.join(' '));const iso=s=>s?new Date(s).toISOString():null,nomeT=(X.tec&amp;&amp;X.tec.nome)||P.tec||'';
   const conc=P.sit==='concluida',it={id:novoId('OS'),equipamento:String(P.eq),tipo:celTipoOS(P),titulo:((P.mfn?P.mfn+': ':'')+(P.sint||P.acao||'atendimento do celular')).slice(0,120),descricao:this.detalhe(P),
    responsavel:nomeT,responsavelId:X.tec?String(X.tec.codigo):(P.tecId||null),prioridade:celPrio(P),programadaPara:null,sapNota:null,status:conc?'concluída':'aberta',concluidaEm:conc?iso(P.fim):null,
-   origem:{tipo:'celular',ref:'celular:'+P.id,resumo:'App Manutenção · '+brh(P.ini),dados:{revisao:this.revisao(P),osm:P.osm||null,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',parouLinha:!!P.parou,inicio:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:P.motivoPend||'',comPend:!!P.comPend}},
+   origem:{tipo:'celular',ref:'celular:'+P.id,resumo:'App Manutenção · '+brh(P.ini),dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),osm:P.osm||null,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',parouLinha:!!P.parou,inicio:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:P.motivoPend||'',comPend:!!P.comPend}},
    criadaEm:iso(P.ini)||new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:P.acao?[{id:'ap-'+P.id,em:iso(P.fim)||iso(P.ini)||new Date().toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt:'Ação: '+P.acao+((P.pecas||[]).length?' · Peças: '+P.pecas.join('; '):'')}]:[]};
   Store.commit({k:'os',it});return it.id},
  /* 3.2.66 · ROT-01 (Rotina do dia, app Manutenção 2.7.0): resumo macro do turno do técnico (onde atuou, tipo e tempo). Grava só em `rotinas`
     (bloco aditivo desta base); não cria OS, não mexe em OS existente e não entra em OEE nem em parada. A gravação repete sem duplicar (upsert por id). */
+ /* 3.2.94 · MAPA-02: local ({x,y,ponto}) e o que fez (≤120) da linha da Rotina, só quando existem */
+ rotLocal(x){const l=x&amp;&amp;x.local,t=String((x&amp;&amp;x.txt)||'').replace(/\s+/g,' ').trim().slice(0,120);
+  return{...(l&amp;&amp;l.x!=null&amp;&amp;l.y!=null&amp;&amp;l.x!==''&amp;&amp;l.y!==''&amp;&amp;Number.isFinite(+l.x)&amp;&amp;Number.isFinite(+l.y)?{local:{x:+l.x,y:+l.y,ponto:String(l.ponto||'')}}:{}),...(t?{txt:t}:{})}},
  rotinaRegistro(P){
   if(!P||P.a!=='rotina'||!P.id||!Array.isArray(P.l))throw new Error('Este QR/arquivo não é uma rotina do app Manutenção.');
-  const l=P.l.map(x=>({id:String((x&amp;&amp;x.id)||''),eq:String((x&amp;&amp;x.eq)||''),eqn:String((x&amp;&amp;x.eqn)||''),tipo:ROT_TIPOS[x&amp;&amp;x.tipo]?x.tipo:'outros',min:Math.round(+(x&amp;&amp;x.min))||0,atId:String((x&amp;&amp;x.atId)||'')})).filter(x=>x.min>0);
+  const l=P.l.map(x=>({id:String((x&amp;&amp;x.id)||''),eq:String((x&amp;&amp;x.eq)||''),eqn:String((x&amp;&amp;x.eqn)||''),tipo:ROT_TIPOS[x&amp;&amp;x.tipo]?x.tipo:'outros',min:Math.round(+(x&amp;&amp;x.min))||0,atId:String((x&amp;&amp;x.atId)||''),...this.rotLocal(x)})).filter(x=>x.min>0);
   if(!String(P.tec||'').trim())throw new Error('Informe o técnico da rotina.');
   if(!l.length)throw new Error('A rotina não tem nenhuma ação com tempo.');
   return{id:String(P.id),d:String(P.d||'').slice(0,10),tec:String(P.tec||''),tecId:String(P.tecId||''),fechada:!!P.fechada,l,tot:l.reduce((s,x)=>s+x.min,0)};
@@ -63221,8 +63233,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.1",
-      "sha256": "862371410f30fcf798b2f0418a175e72f16ab0ce50eb5fedc1c8b74ff535f230",
-      "bytes": 855640
+      "sha256": "53d5688377b956f95086441ca7839c463a43ff47769e66cbd36fcece1cee9b00",
+      "bytes": 862813
     },
     {
       "id": "inic",
@@ -63256,7 +63268,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8bc24ac78bb5e34b18cf5f150fdfff8c06283e11a0cb0b7898706cefce4182de",
+  "enginesSha256": "f5c7b3d2d57192e6c80b1cad34dd93756cafa6a4f1d2232c290ed20265e07a0d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
