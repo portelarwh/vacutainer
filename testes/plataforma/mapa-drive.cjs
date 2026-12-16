@@ -75,6 +75,7 @@ const svg = cor => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 50
     const t2b = await L.p.evaluate(() => VAC_LINHA_PLANTA()); assert.equal(t2b, t1); assert.equal(lerPl(), 1, 'sem forçar, dentro de 15 min nem confere');
     R.post({ token: GRAVA, nome: 'planta_baixa.svg', sub: 'Gestao', conteudo: svg('#def'), tipo: 'image/svg+xml' });
     const t3 = await L.p.evaluate(() => VAC_LINHA_PLANTA(true)); assert.ok(t3.includes('#def'), 'planta nova substitui'); assert.equal(lerPl(), 2);
+    const antesSo = cL.length, tSo = await L.p.evaluate(() => VAC_LINHA_PLANTA(true, true)); assert.equal(tSo, t3, 'só guardada devolve a planta'); assert.equal(cL.length, antesSo, 'só guardada não fala com o Drive');
     await L.ctx.setOffline(true);
     const t4 = await L.p.evaluate(() => VAC_LINHA_PLANTA(true)); assert.equal(t4, t3, 'sem rede devolve a guardada');
     await L.ctx.setOffline(false);

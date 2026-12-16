@@ -55532,6 +55532,15 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .mkcor{flex:1;min-width:48px;display:grid;justify-items:center;gap:3px;background:none;border:0;padding:2px 0;color:var(--ink);font:inherit;font-size:11px;font-weight:700}.mkcor i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--ln)}.mkcor.on i{outline:3px solid var(--ink);outline-offset:2px}
 .mkx{display:flex;gap:8px}.mkx[hidden]{display:none}.mkx .in{flex:1}
 .fm-mk.sel path,.fm-mk.sel ellipse,.fm-mk.sel rect{filter:drop-shadow(0 0 8px #fff)}.fm-nbg.sel circle{stroke:#ffd54a;stroke-width:8}
+/* 2.30.0 · mapa da linha (MAPA-01): tela cheia com a planta, zoom por pinça, arrastar e toque */
+.mp{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}.mpt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.mpt b{flex:1}
+.mpv{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;background:#1b1e24;user-select:none;-webkit-user-select:none}
+.mpc{position:absolute;left:0;top:0;transform-origin:0 0}.mpc img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.mpp{position:absolute;transform:translate(-50%,-50%) scale(var(--inv,1));min-width:24px;height:24px;border-radius:12px;background:#1f4fb0;color:#fff;border:2px solid #fff;font:700 12px/20px var(--f);text-align:center;padding:0 4px;pointer-events:none;box-sizing:border-box}
+.mpm{position:absolute;transform:translate(-50%,-100%) scale(var(--inv,1));transform-origin:50% 100%;font-size:30px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
+.mpb{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}.mpi{font-size:16px;min-height:22px}
+.mpa{display:flex;gap:8px;flex-wrap:wrap}.mpa .btn{flex:1;min-width:110px}.mpq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mpe{border:2px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700}.mpe.on{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--sf))}
 
 .vwp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
@@ -57965,7 +57974,7 @@ function contratoManutencao(){
    sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
    pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
    comPend:origensAtivas(a),motivoPend:a.sit==='pendente'?a.motivoPend||'':'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',
-   obs:a.obs,osId:a.osId||'',fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||'',...(f.marcas&amp;&amp;f.marcas.length?{marcas:f.marcas.map(m=>({id:m.id,t:m.t,tp:m.tp||'',c:m.c,x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2,txt:m.txt||'',...(m.rot?{rot:m.rot}:{})}))}:{})})),
+   obs:a.obs,osId:a.osId||'',...(a.local&amp;&amp;Number.isFinite(+a.local.x)&amp;&amp;Number.isFinite(+a.local.y)?{local:{x:+a.local.x,y:+a.local.y,ponto:String(a.local.ponto||''),mapaRev:String(a.local.mapaRev||'')}}:{}),fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||'',...(f.marcas&amp;&amp;f.marcas.length?{marcas:f.marcas.map(m=>({id:m.id,t:m.t,tp:m.tp||'',c:m.c,x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2,txt:m.txt||'',...(m.rot?{rot:m.rot}:{})}))}:{})})),
    ...(o?{pontoOrigem:o}:{}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
  /* 2.7.0 · Rotina do dia: resumo macro do turno (onde atuou, de que tipo e por quanto tempo). Só minutos > 0 vão no pacote; entra em `rt` do linha-plataforma. */
@@ -58086,6 +58095,51 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
    e só Concluir grava em f.marcas. Cor padrão = tipo do atendimento (sem tipo, informativa preta). pointercancel (rolagem ou pinça) desfaz a marca em curso. */
 let MK=null;
 const mkCurto={emergencia:'Emerg.',corretiva:'Corret.',preventiva:'Prev.',melhoria:'Melhoria','info-preto':'Info ●','info-branco':'Info ○'};
+/* 2.30.0 · MAPA-01 (Entrega 2): o mapa da linha. Pontos e equipamentos vêm de `linha.mapa` (o Linha 360° gera, o ADM publica no Drive); a planta vem de
+   window.VAC_LINHA_PLANTA (lançador: Gestao/planta_baixa.svg, guardada no aparelho). Sem um dos dois o mapa não abre e nada bloqueia. */
+let MP=null,NOVOEM=false;
+const mapaLer=()=>{try{const m=JSON.parse(localStorage.getItem('linha.mapa')||'null');return m&amp;&amp;Array.isArray(m.pontos)&amp;&amp;m.pontos.length&amp;&amp;Array.isArray(m.vb)&amp;&amp;m.vb[0]>0&amp;&amp;m.vb[1]>0?m:null}catch(e){return null}};
+async function mapaPronto(){const m=mapaLer();if(!m)return null;let s=null;try{s=window.VAC_LINHA_PLANTA?await window.VAC_LINHA_PLANTA(false,true):null}catch(e){}return s&amp;&amp;/<svg\b/i.test(s)?{mapa:m,svg:s}:null}
+function mapaFundo(){try{if(window.VAC_LINHA_PLANTA)Promise.resolve(window.VAC_LINHA_PLANTA()).catch(()=>{})}catch(e){}}
+const mapaTxtLocal=l=>{if(!l)return'';const m=mapaLer(),p=m&amp;&amp;m.pontos.find(x=>x.id===String(l.ponto));return p?'Ponto '+p.n+' · '+p.nome:'Local marcado'};
+function mapaFechar(){if(!MP)return;if(MP.url)URL.revokeObjectURL(MP.url);removeEventListener('hashchange',MP.hc);removeEventListener('resize',MP.rs);const d=$('#mp');if(d)d.remove();MP=null}
+/* o={titulo,pronto:{mapa,svg},local?,ult?,eqAtual,mostraTxt?,txt?,aoFim(local|null,{eq,txt,cancel})}: Confirmar entrega o local; Pular (ou "Tirar o local") entrega null; ✕ ou Voltar entregam null com cancel */
+function abrirMapa(o){mapaFechar();const{mapa,svg}=o.pronto,W=mapa.vb[0],HH=mapa.vb[1],dist=(x,y,p)=>Math.hypot((p.x-x)*W/100,(p.y-y)*HH/100);
+ MP={o,mapa,S:{k:1,tx:0,ty:0},loc:o.local?{...o.local}:null,eq:'',eqManual:false,url:URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))};
+ const ult=o.ult&amp;&amp;o.ult.mapaRev===mapa.id?o.ult:null,d=document.createElement('div');d.id='mp';d.className='mp';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Mapa da linha');
+ d.innerHTML=`<div class="mpt"><button class="ib" id="mpX" aria-label="Fechar o mapa">✕</button><b>${esc(o.titulo||'Onde você está?')}</b></div>
+ <div class="mpv" id="mpV"><div class="mpc" id="mpC"><img id="mpImg" alt="Planta da linha" draggable="false" src="${MP.url}"><div id="mpPts">${mapa.pontos.map(p=>`<span class="mpp" data-mpp="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%">${esc(p.n)}</span>`).join('')}</div><span class="mpm" id="mpMk" hidden>📍</span></div></div>
+ <div class="mpb"><div id="mpInfo" class="mpi"></div><div class="mpq" id="mpEq"></div>${o.mostraTxt?`<label class="f">O que você fez aqui (opcional)<input class="in" id="mpTxt" maxlength="120" autocomplete="off" value="${esc(o.txt||'')}"></label>`:''}
+ <div class="mpa"><button class="btn pri" id="mpOk" disabled>Confirmar</button>${ult?'<button class="btn" id="mpUlt">Mesmo local de antes</button>':''}<button class="btn" id="mpPular">${o.local?'Tirar o local':'Pular'}</button></div></div>`;
+ document.body.appendChild(d);
+ const V=$('#mpV'),C=$('#mpC'),P=new Map();let g=null,Vw=0,Vh=0,cw=0,ch=0;
+ const aplica=()=>{const S=MP.S,sw=cw*S.k,sh=ch*S.k;S.tx=sw<=Vw?(Vw-sw)/2:Math.min(0,Math.max(Vw-sw,S.tx));S.ty=sh<=Vh?(Vh-sh)/2:Math.min(0,Math.max(Vh-sh,S.ty));C.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.k})`;C.style.setProperty('--inv',String(1/S.k))};
+ const medir=()=>{Vw=V.clientWidth;Vh=V.clientHeight;cw=Math.min(Vw,Vh*W/HH);ch=cw*HH/W;C.style.width=cw+'px';C.style.height=ch+'px';aplica()};
+ const nm=c=>{const m=(CFG.maqs||[]).find(x=>x.c===c);return m?m.n:''};
+ const mostra=()=>{const l=MP.loc,mk=$('#mpMk'),ok=$('#mpOk');if(!l){mk.hidden=true;$('#mpInfo').textContent='Toque no mapa onde você está trabalhando.';$('#mpEq').innerHTML='';ok.disabled=true;return}
+  mk.hidden=false;mk.style.left=l.x+'%';mk.style.top=l.y+'%';const p=mapa.pontos.find(x=>x.id===String(l.ponto));
+  $('#mpInfo').innerHTML=p?`<b>Ponto ${esc(p.n)}</b> · ${esc(p.nome)}`:'Local marcado';
+  $('#mpEq').innerHTML=p&amp;&amp;p.eqs.length?'<span class="small muted">Equipamento deste ponto:</span>'+p.eqs.map(c=>`<button type="button" class="mpe${MP.eq===c?' on':''}" data-mpeq="${esc(c)}">${esc(c+(nm(c)?' · '+nm(c):''))}</button>`).join(''):'';
+  $$('[data-mpeq]',d).forEach(b=>b.onclick=()=>{MP.eq=MP.eq===b.dataset.mpeq?'':b.dataset.mpeq;MP.eqManual=true;mostra()});ok.disabled=false};
+ const sug=pt=>{const L=(pt&amp;&amp;pt.eqs)||[];return o.eqAtual?(L.includes(o.eqAtual)?o.eqAtual:''):(L.length===1?L[0]:'')};
+ const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;const x=(cx-r.left)/r.width*100,y=(cy-r.top)/r.height*100;if(x<0||x>100||y<0||y>100)return;
+  let pt=null,m=Infinity;for(const p of mapa.pontos){const q=dist(x,y,p);if(q<m){m=q;pt=p}}
+  MP.loc={x:Math.round(x*10)/10,y:Math.round(y*10)/10,ponto:pt?pt.id:'',mapaRev:mapa.id};MP.eqManual=false;MP.eq=sug(pt);mostra()};
+ V.onpointerdown=e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()});try{V.setPointerCapture(e.pointerId)}catch(x){}
+  if(P.size===1)g={multi:false,moved:false,tx:MP.S.tx,ty:MP.S.ty};
+  else if(P.size===2&amp;&amp;g){const[a,b]=[...P.values()],r=V.getBoundingClientRect();g.multi=true;g.d0=Math.hypot(a.x-b.x,a.y-b.y)||1;g.k0=MP.S.k;g.wx=((a.x+b.x)/2-r.left-MP.S.tx)/MP.S.k;g.wy=((a.y+b.y)/2-r.top-MP.S.ty)/MP.S.k}};
+ V.onpointermove=e=>{const q=P.get(e.pointerId);if(!q||!g)return;q.x=e.clientX;q.y=e.clientY;
+  if(P.size>=2&amp;&amp;g.d0){const[a,b]=[...P.values()],r=V.getBoundingClientRect(),dd=Math.hypot(a.x-b.x,a.y-b.y)||1,k=Math.max(1,Math.min(6,g.k0*dd/g.d0));MP.S.k=k;MP.S.tx=(a.x+b.x)/2-r.left-g.wx*k;MP.S.ty=(a.y+b.y)/2-r.top-g.wy*k;g.moved=true;aplica();return}
+  if(P.size===1&amp;&amp;!g.multi){const dx=q.x-q.x0,dy=q.y-q.y0;if(g.moved||Math.hypot(dx,dy)>8){g.moved=true;MP.S.tx=g.tx+dx;MP.S.ty=g.ty+dy;aplica()}}};
+ const solta=e=>{const q=P.get(e.pointerId);if(!q)return;P.delete(e.pointerId);
+  if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;P.size===0&amp;&amp;Date.now()-q.t<800)toque(e.clientX,e.clientY);
+  if(P.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
+ V.onpointerup=solta;V.onpointercancel=solta;
+ const fim=(loc,cancel)=>{const tx=$('#mpTxt'),eq=(MP.eqManual||!o.eqAtual)?MP.eq:'',cb=o.aoFim,txt=tx?tx.value.trim().slice(0,120):'';mapaFechar();cb(loc,{eq,txt,cancel:!!cancel})};
+ $('#mpOk').onclick=()=>{if(MP.loc)fim(MP.loc)};$('#mpPular').onclick=()=>fim(null);$('#mpX').onclick=()=>fim(null,true);const u=$('#mpUlt');if(u)u.onclick=()=>fim({...ult});
+ MP.hc=()=>fim(null,true);addEventListener('hashchange',MP.hc);MP.rs=medir;addEventListener('resize',medir);
+ if(MP.loc){const p=mapa.pontos.find(x=>x.id===String(MP.loc.ponto));MP.eq=sug(p)}
+ medir();mostra();requestAnimationFrame(medir)}
 function mkFechar(){if(!MK)return;if(MK.url)URL.revokeObjectURL(MK.url);const d=$('#mk');if(d)d.remove();MK=null}
 function abrirMarcas(a,i){const V=window.VAC_MARCAS,f=(a.fotos||[])[i];if(!V||!f)return;fecharViewer();mkFechar();
  const pad=(V.PALETA.find(p=>p.tp===a.tipo&amp;&amp;p.conta)||{tp:'info-preto'}).tp,W=1000,H=Math.round(1000*(f.h||750)/(f.w||1000));
@@ -58674,7 +58728,8 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
  SEL.clear();const u={its,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;render();
  toast(its.length+(its.length===1?' atendimento apagado':' atendimentos apagados'),{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
-function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=async()=>{if(NOVOEM)return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
+  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}};mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -58761,6 +58816,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
   ${dePonto?'':`<div class="fl">É uma OSM?<div class="seg" id="osmSel"><button type="button" data-osm="0" class="${a.osm?'':'on'}">Não</button><button type="button" data-osm="1" class="${a.osm?'on':''}">Sim, é uma OSM</button></div></div>
   ${a.osm?`<label class="f">Número da OSM<input class="in" id="osmNum" inputmode="numeric" autocomplete="off" placeholder="Número da OSM" value="${esc(a.osmNum||'')}"></label>`:''}`}
+  <div class="fl">Local no mapa<button type="button" class="btn" id="mpBt"${mapaLer()?'':' disabled'}>📍 ${mapaLer()?(a.local?esc(mapaTxtLocal(a.local)):'Escolher no mapa'):'Mapa ainda não baixado'}</button></div>
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>
   ${a.eqNovo&amp;&amp;!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
   <label class="f">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
@@ -58790,6 +58846,8 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
  $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
+ const mb=$('#mpBt');if(mb)mb.onclick=async()=>{const pr=await mapaPronto();if(!pr){mapaFundo();return toast('Mapa ainda não baixado. Abra o Linha com internet e tente de novo.')}
+  abrirMapa({titulo:'Local do atendimento',pronto:pr,local:a.local,ult:LS.get('localUlt',null),eqAtual:a.eq,aoFim:(loc,ex)=>{if(ex.cancel)return;if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq&amp;&amp;!a.eq&amp;&amp;!a.eqNovo)a.eq=ex.eq}else delete a.local;rr()}})};
  $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
  $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});/* 2.25.0 · no modo Duração, mudar o início leva o fim junto (a duração fica) */
  $('#ini').onchange=e=>{const m=durMin(a);a.ini=e.target.value;if(tempoModo()==='dur'&amp;&amp;m>0&amp;&amp;a.ini)a.fim=isoMais(a.ini,m);rr()};const fi=$('#fim');if(fi)fi.onchange=e=>{a.fim=e.target.value;rr()};
@@ -59483,8 +59541,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
   /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
      a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
-  async planta(forcar){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
+  async planta(forcar,so){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
    const g=await(async()=>{try{const ca=await abre(),r=ca&amp;&amp;await ca.match(KEY);return r?{t:await r.text(),em:r.headers.get('x-em')||''}:null}catch(e){return null}})();
+   if(so)return g?g.t:null;   /* só o que já está guardado (sem rede): a Manutenção abre o mapa na hora */
    const adm=this.adm(),c=this.cfg(),tok=adm?bkCfg().token:c.tok;
    if(navigator.onLine===false||(!adm&amp;&amp;!c.ok)||!tok)return g?g.t:null;
    if(!forcar&amp;&amp;g&amp;&amp;Date.now()-(+ls.get('linha.mapa.chk')||0)<15*60e3)return g.t;
@@ -59537,7 +59596,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    for(const e of Array.isArray(R.equip)?R.equip:[])if(e&amp;&amp;e.c&amp;&amp;e.n){const x=m.get(e.c);if(!x||String(e.em||'')>String(x.em||''))m.set(e.c,e)}
    a.equip=[...m.values()];for(const[k,v]of Object.entries(R.cor&amp;&amp;typeof R.cor==='object'?R.cor:{}))if(v&amp;&amp;v.c){const x=a.cor[k];if(!x||String(v.em||'')>String(x.em||''))a.cor[k]=v}this.gravar(a)}
  };
- window.VAC_LINHA_PLANTA=f=>GD.planta(!!f);
+ window.VAC_LINHA_PLANTA=(f,so)=>GD.planta(!!f,!!so);
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
