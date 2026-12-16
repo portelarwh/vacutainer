@@ -67,6 +67,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.evaluate(() => { const d = App.fm.d; d.fotos.push({ id: 'ftr', w: 800, h: 600, arq: '', ponto: '', eq: '', marcas: [{ id: 'mr', t: 'retangulo', c: '#E5322D', x1: 20, y1: 20, x2: 50, y2: 40, txt: 'Painel' }, { id: 'mc', t: 'circulo', c: '#1F6FE5', x1: 60, y1: 50, x2: 80, y2: 70, txt: 'Bico' }] }); render(); fmEditor('ftr'); App.fm.ed.sel = 'mr'; fmEdDesenhar(); });
     await f.waitForSelector('#edRot');
     await f.click('#edRotP'); await f.click('#edRotP'); await f.locator('#edRot').fill('-40');
+    // marca antiga (só hex, fora da paleta nova): continua desenhada com a cor que tinha e não vira tipo
+    assert.deepEqual(await f.evaluate(() => ({ cor: document.querySelector('#edSvg [data-mk="mr"] rect:last-child').getAttribute('stroke'), tp: vacMarcas.tpDe('#E5322D'), n: vacMarcas.contar(App.fm.ed.f.marcas) })), { cor: '#E5322D', tp: '', n: { emergencia: 0, corretiva: 0, preventiva: 0, melhoria: 0 } }, 'marca antiga segue informativa');
     const r4 = await f.evaluate(() => ({ rot: App.fm.ed.f.marcas[0].rot, tr: document.querySelector('#edSvg [data-mk="mr"] rect').getAttribute('transform'), v: document.querySelector('#edRotV').textContent }));
     assert.deepEqual(r4, { rot: -40, tr: 'rotate(-40 350 225)', v: '-40°' }, 'retângulo girado ' + JSON.stringify(r4));
     await f.evaluate(() => { App.fm.ed.sel = 'mc'; fmEdDesenhar(); }); await f.click('#edRotP');

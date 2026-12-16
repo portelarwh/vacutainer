@@ -19,12 +19,12 @@ const ok = m => console.log('ok ' + m);
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(LINHA); }); let browser;
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
-    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [], corpos = [];
+    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [], corpos = []; let recusa = null, versao = 0;   // recusa(o) → resposta forçada; versao → força a versão que o receptor diz ter
     const R = receptor({ TOKEN, TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x' });
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { if (r.request().url().startsWith(URL_RX)) return r.fallback(); externos.push(r.request().url()); return r.abort(); });
     await ctx.route(URL_RX + '*', r => { const q = r.request(); let j;
-      if (q.method() === 'GET') j = R.get(); else { const o = JSON.parse(q.postData()); corpos.push(o); j = R.post(o); }
+      if (q.method() === 'GET') { j = R.get(); if (versao) j.v = versao; } else { const o = JSON.parse(q.postData()); corpos.push(o); j = (recusa && recusa(o)) || R.post(o); }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
     const cfgOp = { linha: 'Linha Fictícia', unidade: 'mil', junta: 45, turnos: [{ c: 'T1', n: '1º Turno', i: '06:00', f: '14:00' }], cats: [{ c: '360060', n: 'Produto fictício', meta: 40, gel: 0 }], maqs: ['Tullip A'], maqsCod: { 'Tullip A': 'EQ01' }, motivos: ['Falha mecânica'], motivosCod: { 'Falha mecânica': 'FME' }, scrapGel: [], fonte: { cadRev: 5 }, rev: 7 };
     const cfgMan = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }], modos: [{ c: 'MF01', n: 'Desgaste' }], pessoas: [], fonte: { cadRev: 5 }, rev: 8 };
@@ -88,6 +88,48 @@ const ok = m => console.log('ok ' + m);
     const ap = corpos.find(o => o.item && o.item.apagado); assert.equal(ap.item.k, 'mm'); assert.equal(ap.item.id, id); assert.equal(ap.nome, e1.nome); assert.equal(ap.sub, e1.sub);
     assert.deepEqual(resumo().mm, []); assert.ok(!pastaTec().arquivos.some(a => a.nome === e1.nome && !a.lixo), 'arquivo no lixo');
     ok('E6 apagar no celular tira o item do resumo e põe o arquivo no lixo');
+
+    // E9 · o nome do técnico mudou: o arquivo vai para a pasta nova e o da pasta antiga vai para o lixo (receptor v4)
+    const criar = (id, eq, tec) => p.evaluate(([id, eq, tec, h]) => { const a = novo(); Object.assign(a, { id, tec, tecId: '9002', eq, mf: 'MF01', ini: h + 'T09:00', sint: 's' + id }); AT.unshift(a); salvar(); return a.id; }, [id, eq, tec, HOJE]);
+    const itensDe = id => corpos.filter(o => o.item && o.item.id === id && !o.item.apagado);
+    await criar('ren-1', 'EQ01', 'Técnico Fictício'); await ate(() => itensDe('ren-1').length === 1, 'envio inicial', 9000);
+    const sub0 = itensDe('ren-1')[0].sub, nome0 = itensDe('ren-1')[0].nome;
+    await p.evaluate(() => { const a = AT.find(x => x.id === 'ren-1'); a.tec = 'Técnico Renomeado'; salvar(); });
+    await ate(() => itensDe('ren-1').length === 2, 'envio com o nome novo', 9000);
+    const sub1 = itensDe('ren-1')[1].sub; assert.notEqual(sub1, sub0); assert.match(sub1, /^Técnicos\/9002 Técnico Renomeado/);
+    assert.ok(R.arquivo(sub1 + '/' + nome0), 'arquivo na pasta nova'); assert.equal(R.arquivo(sub0 + '/' + nome0), null, 'arquivo da pasta antiga foi para o lixo');
+    assert.equal(resumo().mm.filter(x => x.id === 'ren-1').length, 1, 'o resumo tem o item uma vez só');
+    ok('E9 técnico renomeado: o arquivo muda de pasta, o antigo vai para o lixo e o resumo não duplica');
+    const apagadosAntes = corpos.filter(o => o.item && o.item.apagado && o.item.id === 'ren-1').length;
+    versao = 3; await p.evaluate(() => localStorage.removeItem('linha.bk.cap'));   // receptor v3: não sabe apagar item; o comportamento anterior continua
+    await p.evaluate(() => { const a = AT.find(x => x.id === 'ren-1'); a.tec = 'Técnico Terceiro'; salvar(); });
+    await ate(() => itensDe('ren-1').length === 3, 'envio com receptor v3', 9000);
+    assert.equal(corpos.filter(o => o.item && o.item.apagado && o.item.id === 'ren-1').length, apagadosAntes, 'v3 não recebe pedido de apagar item');
+    assert.ok(R.arquivo(sub1 + '/' + nome0), 'com receptor v3 o arquivo antigo fica (comportamento da 2.28.0)');
+    versao = 0; await p.evaluate(() => localStorage.removeItem('linha.bk.cap'));
+    ok('E9 com receptor v3 nada de apagar: o arquivo antigo fica como antes');
+
+    // E10 · um item recusado não trava os outros; 3 recusas seguidas ou token recusado encerram a rodada
+    const rodada = async (fn, esperaMs = 6000) => { const n = corpos.length; await p.evaluate(() => VAC_LINHA_BK.itens()); await p.waitForTimeout(esperaMs); return corpos.slice(n).filter(o => o.item && !o.item.apagado); };
+    recusa = o => o.item && o.item.id === 'rec-1' ? { ok: false, erro: 'boom' } : null;
+    await criar('rec-1', 'EQ01', 'Técnico Terceiro'); await criar('rec-2', 'EQ01', 'Técnico Terceiro');
+    await ate(() => itensDe('rec-2').length >= 1, 'o segundo chega apesar de o primeiro ser recusado', 10000);
+    assert.ok(R.arquivo(itensDe('rec-2')[0].sub + '/' + itensDe('rec-2')[0].nome), 'rec-2 no Drive');
+    assert.equal(await p.evaluate(() => (JSON.parse(localStorage.getItem('linha.bk.itens')) || {})['mm:rec-1']), undefined, 'o recusado continua pendente');
+    assert.match(await p.evaluate(() => VAC_LINHA_BK.erro()), /boom/);
+    recusa = null; await p.evaluate(() => VAC_LINHA_BK.itens()); await ate(() => R.arquivo(itensDe('rec-1')[0].sub + '/' + itensDe('rec-1')[0].nome), 'o recusado sai na rodada seguinte', 10000);
+    ok('E10 item recusado é pulado: os outros chegam e ele volta na rodada seguinte');
+    for (const i of [1, 2, 3, 4]) await criar('tri-' + i, 'EQ01', 'Técnico Terceiro');
+    recusa = o => o.item && /^tri-/.test(o.item.id) ? { ok: false, erro: 'boom' } : null;
+    await ate(() => corpos.filter(o => o.item && /^tri-/.test(o.item.id)).length >= 3, 'três tentativas', 10000); await p.waitForTimeout(2500);
+    const nTri = corpos.filter(o => o.item && /^tri-/.test(o.item.id)).length;
+    assert.equal(nTri, 3, 'três recusas seguidas param a rodada (4 itens pendentes, exatamente 3 tentativas na rodada)');
+    recusa = o => ({ ok: false, erro: 'token' });
+    const antesTk = corpos.length; await p.evaluate(() => VAC_LINHA_BK.itens()); await p.waitForTimeout(5000);
+    assert.equal(corpos.slice(antesTk).filter(o => o.item && !o.item.apagado).length, 1, 'token recusado encerra a rodada no primeiro item');
+    recusa = null; await p.evaluate(() => VAC_LINHA_BK.itens());
+    await ate(() => [1, 2, 3, 4].every(i => itensDe('tri-' + i).some(o => R.arquivo(o.sub + '/' + o.nome))), 'todos saem quando o receptor volta', 12000);
+    ok('E10 três recusas seguidas ou token recusado encerram a rodada; tudo sai quando o receptor volta');
 
     // E8 rotina (na Manutenção)
     await p.evaluate(h => { ROT.push({ id: 'r-teste', data: h, tec: 'Técnico Fictício', tecId: '9002', linhas: [{ id: 'l1', eq: 'EQ01', tipo: 'preventiva', min: 30 }], atualizadoEm: new Date().toISOString() }); rotSalvar(); }, HOJE);

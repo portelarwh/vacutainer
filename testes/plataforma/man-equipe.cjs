@@ -77,7 +77,7 @@ const ok = m => console.log('ok ' + m);
 
     // Q6
     await p.click('#eqProx'); await p.click('#eqProx'); await p.locator('#eqLista', { hasText: 'Seladora Norte' }).waitFor();
-    await p.evaluate(h => { window.__atu = 0; VAC_GESTAO.atualizar = async () => { window.__atu++; await VAC_GESTAO._gravar({ dia: h, equipeEm: new Date(Date.now() + 1000).toISOString(), equipe: { mt: [], mm: [{ id: 'n1', eq: 'EQ9', eqn: 'Máquina Nova', ini: h + 'T10:00', sit: 'concluida', tec: 'Caio', tecId: '9003' }], rt: [] } }); return { ok: true, novos: 1 }; }; }, HOJE);
+    await p.evaluate(h => { window.__atu = 0; VAC_GESTAO.atualizar = async () => { window.__atu++; await VAC_GESTAO._gravar({ dia: h, equipeEm: h + 'T23:59:00Z', equipe: { mt: [], mm: [{ id: 'n1', eq: 'EQ9', eqn: 'Máquina Nova', ini: h + 'T10:00', sit: 'concluida', tec: 'Caio', tecId: '9003' }], rt: [] } }); return { ok: true, novos: 1 }; }; }, HOJE);
     await p.click('#eqAtu'); await p.locator('#eqLista', { hasText: 'Máquina Nova' }).waitFor();
     assert.equal(await p.evaluate(() => window.__atu), 1);
     ok('Q6 Atualizar busca de novo e redesenha o dia');
