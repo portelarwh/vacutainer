@@ -33,7 +33,7 @@ const ok = m => console.log('ok ' + m);
     // M3 · botão abre o QR e o arquivo é o mesmo pacote
     await f.click('#mapaEnv'); await f.waitForSelector('#mapaQr svg');
     assert.match(await f.locator('#mapaSt').innerText(), /Parte 1 de \d+/);
-    const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#mapaArq')]);
+    const baixou = new Promise(r => page.once('download', r)); await f.click('#mapaArq'); const dl = await baixou;
     assert.equal(dl.suggestedFilename(), 'mapa-linha.json');
     const arq = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.equal(arq.a, 'linha-mapa'); assert.deepEqual(arq.pontos.map(p => p.id), P.pontos.map(p => p.id)); assert.deepEqual(arq.vb, P.vb);

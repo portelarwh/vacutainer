@@ -4,6 +4,18 @@ Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MAPA-01 · Mapa da linha na OS e na Rotina · Linha 2.30.0, Linha 360° 3.7.2, plataforma 3.2.93 (16/12/2026)
+
+Pedido do responsável: ao abrir uma OS (atendimento) e a Rotina, o técnico aponta no mapa da linha onde está trabalhando; isso alimenta, depois, o mapa de calor da Linha 360° (Entrega 3).
+
+- **Linha 360° (Configuração › Pontos e equipamentos):** botão **Enviar mapa ao celular** gera o pacote `linha-mapa` v1 (`vb` = medida da planta, `pontos:[{id,n,nome,x,y,eqs}]`, posições em % do desenho) em QR por partes (MT1) ou arquivo `mapa-linha.json`. Só leitura; nada é gravado na base.
+- **Celular ADM:** lê o pacote (Atualizar cadastro ou dia), guarda em `linha.mapa` e, em Atualizar, publica `Gestao/mapa.json`; o hash vai no `indice.json` (`mp.h`). Os outros celulares baixam só quando o hash muda. Mapa mais antigo que o do aparelho é recusado.
+- **Planta:** o arquivo `planta_baixa.svg` (o mesmo `IMAGENS/PLANTA_BAIXA.SVG` da plataforma) é colocado à mão na pasta `Gestao/` do Drive. O Linha baixa uma vez, guarda no aparelho (Cache Storage) e confere a data do arquivo a cada 15 min. Sem mapa ou sem planta nada bloqueia: o botão mostra "Mapa ainda não baixado".
+- **Tela do mapa (Manutenção):** tela cheia; planta com zoom por pinça (1×–6×) e arrastar; os pontos aparecem como bolinhas numeradas; um toque põe o marcador e mostra o ponto mais próximo e os equipamentos dele como sugestão; **Confirmar**, **Pular** (ou **Tirar o local** na edição), **Mesmo local de antes**. Arrastar e pinça nunca põem marcador.
+- **Quando abre:** ao tocar em **+ Novo** (o atendimento já fica salvo) e ao adicionar uma linha da Rotina (a linha só nasce depois do mapa; ✕ cancela). Atendimento já salvo nunca reabre sozinho; o botão **📍 Local no mapa** muda o local. Ponto com um equipamento só preenche o equipamento vazio; o já escolhido não é trocado.
+- **Dados (aditivos):** atendimento `local:{x,y,ponto,mapaRev}`; linha da Rotina `local` e `txt` (o que fez, até 120 caracteres; editável sem mapa por "+ o que fez"). Os pacotes `manutencao` e `rotina` levam os campos só quando existem (sem eles ficam idênticos aos de antes).
+- **Receptor:** sem mudança. **Próxima entrega (3.2.94):** importação em Equipamentos, exportação `atendimentosMapa` e camada Atendimentos na Linha 360° (desenho em `docs/superpowers/specs/2026-12-16-linha-marcas-mapa-design.md`).
+
 ## MARCAS-01 · Marcas coloridas na foto, paleta única · Linha 2.29.0, Linha 360° 3.7.1, plataforma 3.2.92 (16/12/2026)
 
 Pedido do responsável: marcar a foto no celular como se faz na plataforma, e a cor ter o mesmo significado nos dois lugares.
