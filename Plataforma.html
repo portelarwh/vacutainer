@@ -5864,6 +5864,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.93',d:'2026-12-16',itens:[
+  ['nova','Linha 2.30.0: o mapa da linha abre ao criar um atendimento e ao adicionar uma linha da Rotina; o técnico toca onde está e o app sugere o equipamento.'],
+  ['nova','Linha 360° › Configuração: Enviar mapa ao celular (QR ou arquivo) com os pontos da planta e seus equipamentos.'],
+  ['melhoria','A planta (planta_baixa.svg) vem da pasta Gestao do Drive e fica guardada no celular; sem ela nada bloqueia.']]},
  {v:'3.2.92',d:'2026-12-16',itens:[
   ['nova','Linha 2.29.0: marcar a foto no app (seta, círculo, retângulo, número) com as cores dos tipos; as marcas saem no PDF e na impressão.'],
   ['melhoria','Linha 360° › Formulários usa a mesma paleta de 6 cores do app (preto e branco só informam, não contam).'],
@@ -39366,6 +39370,7 @@ img.vac-img-falta{visibility:hidden}
 .l3-lk{display:grid;gap:var(--sp-4,4px)}.l3-lk a,.l3-lk button{display:flex;align-items:center;gap:var(--sp-8,8px);justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:var(--sp-8,8px) var(--sp-12,12px);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600;font-size:13.5px;cursor:pointer;min-height:40px}
 .l3-lk a:hover,.l3-lk button:hover{border-color:var(--accent);color:var(--accent)}
 .l3-lk span{display:inline-flex;align-items:center;gap:var(--sp-8,8px)}
+.l3-mapaenv{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:900;padding:16px}.l3-mapamod{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto}.l3-mapamod h3{margin:0 0 6px}
 .l3-av{border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:var(--sp-8,8px) var(--sp-12,12px);font-size:13px;margin:0 0 var(--sp-12,12px)}
 .l3-av a{color:inherit;font-weight:700}
 .l3-g3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-12,12px)}
@@ -39458,7 +39463,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.7.1",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.7.2",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -39671,6 +39676,32 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
  return D}
 const junta=(base,pad)=>{const m=new Map(pad.map(x=>[x.id,{...x}]));for(const x of base||[])m.set(x.id,{...(m.get(x.id)||{}),...x});return[...m.values()].filter(x=>x.ativo!==false)};
 const numeroPonto=p=>p.numero||p.id;
+/* 3.2.93 · MAPA-01 (Entrega 2): manda ao celular os pontos da planta (em % do desenho) e os equipamentos de cada um, para o técnico apontar onde está
+   ao abrir um atendimento ou uma linha da Rotina. Pacote `linha-mapa` v1, em QR por partes (MT1, o mesmo formato do cadastro) ou arquivo. Só leitura:
+   nada é gravado na base desta página. */
+const MapaEnv={
+ pacote(){const L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String)}));
+  return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L}},
+ async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
+  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
+  catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
+  const N=Math.max(1,Math.ceil(b64.length/tam));return Array.from({length:N},(_,k)=>`MT1:${obj.id}:${k+1}/${N}:`+b64.slice(k*tam,(k+1)*tam))},
+ /* o mesmo qrcode-generator (MIT) que vai no app, lido do modelo do Meu Turno (uma cópia só) */
+ qrSvg(txt){if(!window.qrcode){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('meu-turno'):null,i=t?t.indexOf('/* qrcode-generator'):-1,j=i>=0?t.indexOf('</'+'script>',i):-1;
+   if(j<0)throw new Error('Gerador de QR não encontrado nesta plataforma.');(0,eval)(t.slice(i,j));if(!window.qrcode)throw new Error('Gerador de QR não carregou.')}
+  const q=window.qrcode(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})},
+ async abrir(){const P=this.pacote();if(!P.pontos.length){toast('Nenhum ponto da planta tem posição para enviar',1);return}let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar mapa ao celular"><h3>Enviar mapa ao celular</h3>
+   <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica o mapa no Drive e os outros celulares recebem em Atualizar.</p>
+   <div id="mapaQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="mapaSt" style="text-align:center"></p>
+   <div class="row" style="justify-content:center"><button class="b" id="mapaPausa" type="button">Pausar</button><button class="b" id="mapaArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="mapaFecha" type="button">Fechar</button></div>
+   <p class="small muted">${P.pontos.length} ponto(s) · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div>`;document.body.appendChild(bg);l3Visivel(bg);
+  let k=0,tm=0;const box=bg.querySelector('#mapaQr'),st=bg.querySelector('#mapaSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);bg.remove()};
+  mostra();if(svgs.length>1)tm=setInterval(passo,900);
+  bg.querySelector('#mapaPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
+  bg.querySelector('#mapaArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  bg.querySelector('#mapaFecha').onclick=fecha;bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()})}
+};
 const pontos=()=>junta(Store.data.pontos,PONTOS_PADRAO).sort((a,b)=>(+numeroPonto(a)||999)-(+numeroPonto(b)||999)||String(a.id).localeCompare(String(b.id)));
 const areas=()=>junta(Store.data.areas,AREAS_PADRAO);
 const postos=()=>junta(Store.data.postos,POSTOS_PADRAO).sort((a,b)=>a.id.localeCompare(b.id));
@@ -41536,6 +41567,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
    <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span></div>${plantaHtml('config')}</section>${App.cfFotos&amp;&amp;!App.desenho?fotosPainel(false)+'</div>':''}
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
+ <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
  <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome" maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
@@ -41606,6 +41638,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
    const igual=v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;v.equipamentos.join()===q.lista.join()&amp;&amp;!q.sugerido;App.ptRasc=App.ptRasc||{};if(igual)delete App.ptRasc[id];else App.ptRasc[id]=v;tr.classList.toggle('l3-sujo',!igual);ptBarraAtualiza()};
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
  $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;for(const id of ids){const v=R[id];Store.commit({k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo,equipamentos:v.equipamentos}},{silencio:true})}App.ptRasc={};render();toast(`${ids.length} ponto(s) salvo(s)`)});
+ {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
@@ -54598,7 +54631,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.29.0';
+const VERSAO='2.30.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -55503,6 +55536,16 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .mkcor{flex:1;min-width:48px;display:grid;justify-items:center;gap:3px;background:none;border:0;padding:2px 0;color:var(--ink);font:inherit;font-size:11px;font-weight:700}.mkcor i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--ln)}.mkcor.on i{outline:3px solid var(--ink);outline-offset:2px}
 .mkx{display:flex;gap:8px}.mkx[hidden]{display:none}.mkx .in{flex:1}
 .fm-mk.sel path,.fm-mk.sel ellipse,.fm-mk.sel rect{filter:drop-shadow(0 0 8px #fff)}.fm-nbg.sel circle{stroke:#ffd54a;stroke-width:8}
+/* 2.30.0 · mapa da linha (MAPA-01): tela cheia com a planta, zoom por pinça, arrastar e toque */
+.mp{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}.mpt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.mpt b{flex:1}
+.mpv{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;background:#1b1e24;user-select:none;-webkit-user-select:none}
+.mpc{position:absolute;left:0;top:0;transform-origin:0 0}.mpc img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.mpp{position:absolute;transform:translate(-50%,-50%) scale(var(--inv,1));min-width:24px;height:24px;border-radius:12px;background:#1f4fb0;color:#fff;border:2px solid #fff;font:700 12px/20px var(--f);text-align:center;padding:0 4px;pointer-events:none;box-sizing:border-box}
+.mpm{position:absolute;transform:translate(-50%,-100%) scale(var(--inv,1));transform-origin:50% 100%;font-size:30px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
+.mpb{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}.mpi{font-size:16px;min-height:22px}
+.mpa{display:flex;gap:8px;flex-wrap:wrap}.mpa .btn{flex:1;min-width:110px}.mpq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rnm span.rx2{white-space:normal;overflow:visible;margin-top:2px}.rnm span.rtxt{font-size:13px}
+.mpe{border:2px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700}.mpe.on{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--sf))}
 
 .vwp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
@@ -57880,7 +57923,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.29.0';
+const VERSAO='2.30.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -57936,7 +57979,7 @@ function contratoManutencao(){
    sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
    pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
    comPend:origensAtivas(a),motivoPend:a.sit==='pendente'?a.motivoPend||'':'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',
-   obs:a.obs,osId:a.osId||'',fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||'',...(f.marcas&amp;&amp;f.marcas.length?{marcas:f.marcas.map(m=>({id:m.id,t:m.t,tp:m.tp||'',c:m.c,x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2,txt:m.txt||'',...(m.rot?{rot:m.rot}:{})}))}:{})})),
+   obs:a.obs,osId:a.osId||'',...(a.local&amp;&amp;Number.isFinite(+a.local.x)&amp;&amp;Number.isFinite(+a.local.y)?{local:{x:+a.local.x,y:+a.local.y,ponto:String(a.local.ponto||''),mapaRev:String(a.local.mapaRev||'')}}:{}),fotos:(a.fotos||[]).map(f=>({etq:f.etq,leg:f.leg||'',...(f.marcas&amp;&amp;f.marcas.length?{marcas:f.marcas.map(m=>({id:m.id,t:m.t,tp:m.tp||'',c:m.c,x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2,txt:m.txt||'',...(m.rot?{rot:m.rot}:{})}))}:{})})),
    ...(o?{pontoOrigem:o}:{}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
  /* 2.7.0 · Rotina do dia: resumo macro do turno (onde atuou, de que tipo e por quanto tempo). Só minutos > 0 vão no pacote; entra em `rt` do linha-plataforma. */
@@ -57945,7 +57988,7 @@ function contratoManutencao(){
  function pacoteRotina(r,c){
   const L=(r.linhas||[]).filter(l=>Math.max(0,+l.min)>0);
   return{a:'rotina',v:1,id:r.id,editadoEm:r.atualizadoEm||'',d:r.data,tec:limpo(r.tec),tecId:r.tecId||'',fechada:!!r.fechada,
-   l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',min:Math.round(+l.min),atId:l.atId||''}}),
+   l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',min:Math.round(+l.min),atId:l.atId||'',...(l.local&amp;&amp;Number.isFinite(+l.local.x)&amp;&amp;Number.isFinite(+l.local.y)?{local:{x:+l.local.x,y:+l.local.y,ponto:String(l.local.ponto||''),mapaRev:String(l.local.mapaRev||'')}}:{}),...(limpo(l.txt)?{txt:limpo(l.txt).slice(0,120)}:{})}}),
    tot:rotTotal({linhas:L}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
  return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,pacoteRotina};
@@ -58057,6 +58100,51 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
    e só Concluir grava em f.marcas. Cor padrão = tipo do atendimento (sem tipo, informativa preta). pointercancel (rolagem ou pinça) desfaz a marca em curso. */
 let MK=null;
 const mkCurto={emergencia:'Emerg.',corretiva:'Corret.',preventiva:'Prev.',melhoria:'Melhoria','info-preto':'Info ●','info-branco':'Info ○'};
+/* 2.30.0 · MAPA-01 (Entrega 2): o mapa da linha. Pontos e equipamentos vêm de `linha.mapa` (o Linha 360° gera, o ADM publica no Drive); a planta vem de
+   window.VAC_LINHA_PLANTA (lançador: Gestao/planta_baixa.svg, guardada no aparelho). Sem um dos dois o mapa não abre e nada bloqueia. */
+let MP=null,NOVOEM=false;
+const mapaLer=()=>{try{const m=JSON.parse(localStorage.getItem('linha.mapa')||'null');return m&amp;&amp;Array.isArray(m.pontos)&amp;&amp;m.pontos.length&amp;&amp;Array.isArray(m.vb)&amp;&amp;m.vb[0]>0&amp;&amp;m.vb[1]>0?m:null}catch(e){return null}};
+async function mapaPronto(){const m=mapaLer();if(!m)return null;let s=null;try{s=window.VAC_LINHA_PLANTA?await window.VAC_LINHA_PLANTA(false,true):null}catch(e){}return s&amp;&amp;/<svg\b/i.test(s)?{mapa:m,svg:s}:null}
+function mapaFundo(){try{if(window.VAC_LINHA_PLANTA)Promise.resolve(window.VAC_LINHA_PLANTA()).catch(()=>{})}catch(e){}}
+const mapaTxtLocal=l=>{if(!l)return'';const m=mapaLer(),p=m&amp;&amp;m.pontos.find(x=>x.id===String(l.ponto));return p?'Ponto '+p.n+' · '+p.nome:'Local marcado'};
+function mapaFechar(){if(!MP)return;if(MP.url)URL.revokeObjectURL(MP.url);removeEventListener('hashchange',MP.hc);removeEventListener('resize',MP.rs);const d=$('#mp');if(d)d.remove();MP=null}
+/* o={titulo,pronto:{mapa,svg},local?,ult?,eqAtual,mostraTxt?,txt?,aoFim(local|null,{eq,txt,cancel})}: Confirmar entrega o local; Pular (ou "Tirar o local") entrega null; ✕ ou Voltar entregam null com cancel */
+function abrirMapa(o){mapaFechar();const{mapa,svg}=o.pronto,W=mapa.vb[0],HH=mapa.vb[1],dist=(x,y,p)=>Math.hypot((p.x-x)*W/100,(p.y-y)*HH/100);
+ MP={o,mapa,S:{k:1,tx:0,ty:0},loc:o.local?{...o.local}:null,eq:'',eqManual:false,url:URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))};
+ const ult=o.ult&amp;&amp;o.ult.mapaRev===mapa.id?o.ult:null,d=document.createElement('div');d.id='mp';d.className='mp';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Mapa da linha');
+ d.innerHTML=`<div class="mpt"><button class="ib" id="mpX" aria-label="Fechar o mapa">✕</button><b>${esc(o.titulo||'Onde você está?')}</b></div>
+ <div class="mpv" id="mpV"><div class="mpc" id="mpC"><img id="mpImg" alt="Planta da linha" draggable="false" src="${MP.url}"><div id="mpPts">${mapa.pontos.map(p=>`<span class="mpp" data-mpp="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%">${esc(p.n)}</span>`).join('')}</div><span class="mpm" id="mpMk" hidden>📍</span></div></div>
+ <div class="mpb"><div id="mpInfo" class="mpi"></div><div class="mpq" id="mpEq"></div>${o.mostraTxt?`<label class="f">O que você fez aqui (opcional)<input class="in" id="mpTxt" maxlength="120" autocomplete="off" value="${esc(o.txt||'')}"></label>`:''}
+ <div class="mpa"><button class="btn pri" id="mpOk" disabled>Confirmar</button>${ult?'<button class="btn" id="mpUlt">Mesmo local de antes</button>':''}<button class="btn" id="mpPular">${o.local?'Tirar o local':'Pular'}</button></div></div>`;
+ document.body.appendChild(d);
+ const V=$('#mpV'),C=$('#mpC'),P=new Map();let g=null,Vw=0,Vh=0,cw=0,ch=0;
+ const aplica=()=>{const S=MP.S,sw=cw*S.k,sh=ch*S.k;S.tx=sw<=Vw?(Vw-sw)/2:Math.min(0,Math.max(Vw-sw,S.tx));S.ty=sh<=Vh?(Vh-sh)/2:Math.min(0,Math.max(Vh-sh,S.ty));C.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.k})`;C.style.setProperty('--inv',String(1/S.k))};
+ const medir=()=>{Vw=V.clientWidth;Vh=V.clientHeight;cw=Math.min(Vw,Vh*W/HH);ch=cw*HH/W;C.style.width=cw+'px';C.style.height=ch+'px';aplica()};
+ const nm=c=>{const m=(CFG.maqs||[]).find(x=>x.c===c);return m?m.n:''};
+ const mostra=()=>{const l=MP.loc,mk=$('#mpMk'),ok=$('#mpOk');if(!l){mk.hidden=true;$('#mpInfo').textContent='Toque no mapa onde você está trabalhando.';$('#mpEq').innerHTML='';ok.disabled=true;return}
+  mk.hidden=false;mk.style.left=l.x+'%';mk.style.top=l.y+'%';const p=mapa.pontos.find(x=>x.id===String(l.ponto));
+  $('#mpInfo').innerHTML=p?`<b>Ponto ${esc(p.n)}</b> · ${esc(p.nome)}`:'Local marcado';
+  $('#mpEq').innerHTML=p&amp;&amp;p.eqs.length?'<span class="small muted">Equipamento deste ponto:</span>'+p.eqs.map(c=>`<button type="button" class="mpe${MP.eq===c?' on':''}" data-mpeq="${esc(c)}">${esc(c+(nm(c)?' · '+nm(c):''))}</button>`).join(''):'';
+  $$('[data-mpeq]',d).forEach(b=>b.onclick=()=>{MP.eq=MP.eq===b.dataset.mpeq?'':b.dataset.mpeq;MP.eqManual=true;mostra()});ok.disabled=false};
+ const sug=pt=>{const L=(pt&amp;&amp;pt.eqs)||[];return o.eqAtual?(L.includes(o.eqAtual)?o.eqAtual:''):(L.length===1?L[0]:'')};
+ const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;const x=(cx-r.left)/r.width*100,y=(cy-r.top)/r.height*100;if(x<0||x>100||y<0||y>100)return;
+  let pt=null,m=Infinity;for(const p of mapa.pontos){const q=dist(x,y,p);if(q<m){m=q;pt=p}}
+  MP.loc={x:Math.round(x*10)/10,y:Math.round(y*10)/10,ponto:pt?pt.id:'',mapaRev:mapa.id};MP.eqManual=false;MP.eq=sug(pt);mostra()};
+ V.onpointerdown=e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()});try{V.setPointerCapture(e.pointerId)}catch(x){}
+  if(P.size===1)g={multi:false,moved:false,tx:MP.S.tx,ty:MP.S.ty};
+  else if(P.size===2&amp;&amp;g){const[a,b]=[...P.values()],r=V.getBoundingClientRect();g.multi=true;g.d0=Math.hypot(a.x-b.x,a.y-b.y)||1;g.k0=MP.S.k;g.wx=((a.x+b.x)/2-r.left-MP.S.tx)/MP.S.k;g.wy=((a.y+b.y)/2-r.top-MP.S.ty)/MP.S.k}};
+ V.onpointermove=e=>{const q=P.get(e.pointerId);if(!q||!g)return;q.x=e.clientX;q.y=e.clientY;
+  if(P.size>=2&amp;&amp;g.d0){const[a,b]=[...P.values()],r=V.getBoundingClientRect(),dd=Math.hypot(a.x-b.x,a.y-b.y)||1,k=Math.max(1,Math.min(6,g.k0*dd/g.d0));MP.S.k=k;MP.S.tx=(a.x+b.x)/2-r.left-g.wx*k;MP.S.ty=(a.y+b.y)/2-r.top-g.wy*k;g.moved=true;aplica();return}
+  if(P.size===1&amp;&amp;!g.multi){const dx=q.x-q.x0,dy=q.y-q.y0;if(g.moved||Math.hypot(dx,dy)>8){g.moved=true;MP.S.tx=g.tx+dx;MP.S.ty=g.ty+dy;aplica()}}};
+ const solta=e=>{const q=P.get(e.pointerId);if(!q)return;P.delete(e.pointerId);
+  if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;P.size===0&amp;&amp;Date.now()-q.t<800)toque(e.clientX,e.clientY);
+  if(P.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
+ V.onpointerup=solta;V.onpointercancel=solta;
+ const fim=(loc,cancel)=>{const tx=$('#mpTxt'),eq=(MP.eqManual||!o.eqAtual)?MP.eq:'',cb=o.aoFim,txt=tx?tx.value.trim().slice(0,120):'';mapaFechar();cb(loc,{eq,txt,cancel:!!cancel})};
+ $('#mpOk').onclick=()=>{if(MP.loc)fim(MP.loc)};$('#mpPular').onclick=()=>fim(null);$('#mpX').onclick=()=>fim(null,true);const u=$('#mpUlt');if(u)u.onclick=()=>fim({...ult});
+ MP.hc=()=>fim(null,true);addEventListener('hashchange',MP.hc);MP.rs=medir;addEventListener('resize',medir);
+ if(MP.loc){const p=mapa.pontos.find(x=>x.id===String(MP.loc.ponto));MP.eq=sug(p)}
+ medir();mostra();requestAnimationFrame(medir)}
 function mkFechar(){if(!MK)return;if(MK.url)URL.revokeObjectURL(MK.url);const d=$('#mk');if(d)d.remove();MK=null}
 function abrirMarcas(a,i){const V=window.VAC_MARCAS,f=(a.fotos||[])[i];if(!V||!f)return;fecharViewer();mkFechar();
  const pad=(V.PALETA.find(p=>p.tp===a.tipo&amp;&amp;p.conta)||{tp:'info-preto'}).tp,W=1000,H=Math.round(1000*(f.h||750)/(f.w||1000));
@@ -58543,7 +58631,7 @@ function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=
  </div></div>`}
  <div class="card"><h2>Agenda do dia</h2>${AG.length?`<div class="ag" id="ragenda">${AG.map(bloco).join('')}</div>`:'<p class="small muted">Sem blocos com horário ainda.</p>'}
   ${sem.length?`<p class="small muted" style="margin:10px 0 4px">Sem horário (${sem.length})</p><div class="ag">${sem.map(x=>`<div class="agb t-${x.tipo}"><b>${esc(x.nome)}</b><span>${esc(rotTipo(x.tipo)[1])} · ${x.min>0?rotHm(x.min):'sem duração'}</span></div>`).join('')}</div>`:''}</div>
- <div class="card"><h2>Linhas do dia (${(r.linhas||[]).length})</h2>${(r.linhas||[]).length?(r.linhas||[]).map(l=>`<div class="rrow rlin"><button class="rdot t-${l.tipo}" data-rc="${l.id}" aria-label="Tipo: ${esc(rotTipo(l.tipo)[1])}. Toque para trocar"${fech?' disabled':''}>${rotTipo(l.tipo)[2]}</button><div class="rnm"><b>${esc(rotEqNome(l))}</b><span>${esc(rotTipo(l.tipo)[1])}${l.atId?' · com atendimento':''} · <button class="lk" data-rini="${l.id}"${fech?' disabled':''}>${l.ini?'às '+esc(l.ini):'+ horário'}</button></span></div><div class="rmin"><button data-rmn="${l.id}" aria-label="Menos 15 minutos"${fech?' disabled':''}>−</button><b class="tn">${rotHm(l.min)}</b><button data-rmp="${l.id}" aria-label="Mais 15 minutos"${fech?' disabled':''}>+</button></div><button class="x" data-rx="${l.id}" aria-label="Apagar a linha"${fech?' disabled':''}>×</button></div>`).join(''):'<p class="small muted">Nada registrado ainda. Escolha o tipo e o equipamento e toque no tempo.</p>'}</div>
+ <div class="card"><h2>Linhas do dia (${(r.linhas||[]).length})</h2>${(r.linhas||[]).length?(r.linhas||[]).map(l=>`<div class="rrow rlin"><button class="rdot t-${l.tipo}" data-rc="${l.id}" aria-label="Tipo: ${esc(rotTipo(l.tipo)[1])}. Toque para trocar"${fech?' disabled':''}>${rotTipo(l.tipo)[2]}</button><div class="rnm"><b>${esc(rotEqNome(l))}</b><span>${esc(rotTipo(l.tipo)[1])}${l.atId?' · com atendimento':''} · <button class="lk" data-rini="${l.id}"${fech?' disabled':''}>${l.ini?'às '+esc(l.ini):'+ horário'}</button></span><span class="rx2">${(l.local||mapaLer())?`<button class="lk" data-rl="${l.id}"${fech?' disabled':''}>📍 ${l.local?esc(mapaTxtLocal(l.local)):'local'}</button> · `:''}<button class="lk" data-rtx="${l.id}"${fech?' disabled':''}>${l.txt?'✎ texto':'+ o que fez'}</button></span>${l.txt?`<span class="rx2 rtxt">${esc(l.txt)}</span>`:''}</div><div class="rmin"><button data-rmn="${l.id}" aria-label="Menos 15 minutos"${fech?' disabled':''}>−</button><b class="tn">${rotHm(l.min)}</b><button data-rmp="${l.id}" aria-label="Mais 15 minutos"${fech?' disabled':''}>+</button></div><button class="x" data-rx="${l.id}" aria-label="Apagar a linha"${fech?' disabled':''}>×</button></div>`).join(''):'<p class="small muted">Nada registrado ainda. Escolha o tipo e o equipamento e toque no tempo.</p>'}</div>
  ${!fech&amp;&amp;livres.length?`<div class="card"><h2>Atendimentos de ${d===hoje?'hoje':'este dia'} fora da rotina (${livres.length})</h2><p class="small muted" style="margin:0 0 6px">Já contam no tempo do dia. "+ Rotina" leva para a rotina enviada à plataforma.</p>${livres.map(a=>{const du=MM.duracao(a),ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="rrow rliv"><div class="rnm"><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${du>0?rotHm(du):'sem duração'}</span></div><button class="btn sm" data-rat="${a.id}">+ Rotina</button></div>`}).join('')}</div>`:''}
  <div class="card"><h2>Resumo do dia</h2>${barraDia(D,16)}
   <p class="rtot"><b class="tn">${rotHm(tot)}</b> registrados de ${rotHm(ROT_TURNO_MIN)}${tot>ROT_TURNO_MIN?' <span class="small muted">(passou do turno: confira)</span>':''}</p>
@@ -58566,9 +58654,15 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
  $$('[data-glv]').forEach(b=>b.onclick=()=>{const[i,m]=b.dataset.glv.split(':').map(Number);ROTSEL.ini=m2hm(i);ROTSEL.sug=m;rr();const g=$('#rReg');if(g)g.scrollIntoView({block:'start'});toast('Livre '+m2hm(i)+' · '+rotHm(m)+': escolha tipo e equipamento e toque no tempo.')});
  $$('[data-agat]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.agat));
  $$('[data-rini]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rini),r=rotAchar(d);if(!l)return;const v=prompt('Começou às (HH:MM). Vazio tira o horário.',l.ini||'');if(v==null)return;const t=v.trim();if(t&amp;&amp;hm2m(t)==null)return toast('Use HH:MM, por exemplo 08:30.');rotMut(r,()=>{if(t)l.ini=m2hm(hm2m(t));else delete l.ini});rr()});
- const add=min=>{if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');if(!ROTSEL.tipo)return toast('Escolha o tipo (Emergência, Corretiva…).');if(!ROTSEL.eq)return toast('Escolha o equipamento (ou Geral).');
-  const g=ROTSEL.eq==='_g',r=rotGarantir(d),iv=($('#rIni')||{}).value||'',agora=new Date(),ini=hm2m(iv)!=null?m2hm(hm2m(iv)):(d===hoje?m2hm(Math.max(0,agora.getHours()*60+agora.getMinutes()-min)):''),nl={id:uid(),eq:g?'':ROTSEL.eq,eqn:g?'Geral':'',tipo:ROTSEL.tipo,min};if(ini)nl.ini=ini;
-  if(!rotMut(r,x=>x.linhas.push(nl))){r.linhas.pop();return}ROTSEL.eq='';ROTSEL.ini='';ROTSEL.sug=0;rr()};
+ const add=async min=>{if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');if(!ROTSEL.tipo)return toast('Escolha o tipo (Emergência, Corretiva…).');if(!ROTSEL.eq)return toast('Escolha o equipamento (ou Geral).');
+  const g=ROTSEL.eq==='_g',iv=($('#rIni')||{}).value||'',agora=new Date(),ini=hm2m(iv)!=null?m2hm(hm2m(iv)):(d===hoje?m2hm(Math.max(0,agora.getHours()*60+agora.getMinutes()-min)):''),nl={id:uid(),eq:g?'':ROTSEL.eq,eqn:g?'Geral':'',tipo:ROTSEL.tipo,min};if(ini)nl.ini=ini;
+  /* 2.30.0 · MAPA-01: com o mapa disponível, a linha só nasce depois do mapa (Confirmar ou Pular); ✕ cancela */
+  const cria=(loc,ex)=>{if(ex&amp;&amp;ex.cancel)return;if(loc){nl.local=loc;LS.set('localUlt',loc)}if(ex&amp;&amp;ex.txt)nl.txt=ex.txt;const r=rotGarantir(d);if(!rotMut(r,x=>x.linhas.push(nl))){r.linhas.pop();return}ROTSEL.eq='';ROTSEL.ini='';ROTSEL.sug=0;rr()};
+  const pr=await mapaPronto();if(!pr){mapaFundo();return cria(null,null)}
+  abrirMapa({titulo:'Onde você fez?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:g?'':nl.eq,mostraTxt:true,aoFim:cria})};
+ $$('[data-rl]').forEach(b=>b.onclick=async()=>{const l=lin(b.dataset.rl),r=rotAchar(d);if(!l)return;const pr=await mapaPronto();if(!pr){mapaFundo();return toast('Mapa ainda não baixado. Abra o Linha com internet e tente de novo.')}
+  abrirMapa({titulo:'Onde você fez?',pronto:pr,local:l.local,txt:l.txt||'',ult:LS.get('localUlt',null),eqAtual:l.eq,mostraTxt:true,aoFim:(loc,ex)=>{if(ex.cancel)return;rotMut(r,()=>{if(loc){l.local=loc;LS.set('localUlt',loc)}else delete l.local;if(ex.txt)l.txt=ex.txt;else delete l.txt});rr()}})});
+ $$('[data-rtx]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rtx),r=rotAchar(d);if(!l)return;const v=prompt('O que você fez aqui? (vazio apaga)',l.txt||'');if(v==null)return;const x=v.trim().slice(0,120);rotMut(r,()=>{if(x)l.txt=x;else delete l.txt});rr()});
  $$('[data-rm]').forEach(b=>b.onclick=()=>{let m=b.dataset.rm;if(m==='x'){const v=prompt('Quantos minutos?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}add(+m)});
  const lin=id=>{const r=rotAchar(d);return r&amp;&amp;(r.linhas||[]).find(l=>l.id===id)};
  $$('[data-rc]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rc),r=rotAchar(d);if(!l)return;const i=ROT_TIPOS.findIndex(t=>t[0]===l.tipo);rotMut(r,()=>{l.tipo=ROT_TIPOS[(i+1)%ROT_TIPOS.length][0]});rr()});
@@ -58645,7 +58739,8 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
  SEL.clear();const u={its,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;render();
  toast(its.length+(its.length===1?' atendimento apagado':' atendimentos apagados'),{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
-function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=()=>{const a=novo();AT.push(a);salvar();ir('at/'+a.id)};$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function ligInicio(){comum();ptCarregar();{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();$('#rotina').onclick=()=>{ROTD='';ir('rot')};$('#novo').onclick=async()=>{if(NOVOEM)return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
+  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}};mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -58732,6 +58827,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
   ${dePonto?'':`<div class="fl">É uma OSM?<div class="seg" id="osmSel"><button type="button" data-osm="0" class="${a.osm?'':'on'}">Não</button><button type="button" data-osm="1" class="${a.osm?'on':''}">Sim, é uma OSM</button></div></div>
   ${a.osm?`<label class="f">Número da OSM<input class="in" id="osmNum" inputmode="numeric" autocomplete="off" placeholder="Número da OSM" value="${esc(a.osmNum||'')}"></label>`:''}`}
+  <div class="fl">Local no mapa<button type="button" class="btn" id="mpBt"${mapaLer()?'':' disabled'}>📍 ${mapaLer()?(a.local?esc(mapaTxtLocal(a.local)):'Escolher no mapa'):'Mapa ainda não baixado'}</button></div>
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>
   ${a.eqNovo&amp;&amp;!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
   <label class="f">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
@@ -58761,6 +58857,8 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
  $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
+ const mb=$('#mpBt');if(mb)mb.onclick=async()=>{const pr=await mapaPronto();if(!pr){mapaFundo();return toast('Mapa ainda não baixado. Abra o Linha com internet e tente de novo.')}
+  abrirMapa({titulo:'Local do atendimento',pronto:pr,local:a.local,ult:LS.get('localUlt',null),eqAtual:a.eq,aoFim:(loc,ex)=>{if(ex.cancel)return;if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq&amp;&amp;!a.eq&amp;&amp;!a.eqNovo)a.eq=ex.eq}else delete a.local;rr()}})};
  $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
  $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});/* 2.25.0 · no modo Duração, mudar o início leva o fim junto (a duração fica) */
  $('#ini').onchange=e=>{const m=durMin(a);a.ini=e.target.value;if(tempoModo()==='dur'&amp;&amp;m>0&amp;&amp;a.ini)a.fim=isoMais(a.ini,m);rr()};const fi=$('#fim');if(fi)fi.onchange=e=>{a.fim=e.target.value;rr()};
@@ -58999,7 +59097,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.29.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.30.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59283,7 +59381,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.29.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.30.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59429,8 +59527,10 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...(this.resumo?semEq:d)}),tipo:'application/json',sub:'Gestao'},b.token);
     pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
    {const a=AJ.ler();if(a.pend){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([a.equip,a.cor]));await this.post({nome:'ajustes.json',conteudo:JSON.stringify({a:'linha-gestao-ajustes',v:1,geradoEm:new Date().toISOString(),por:{id:ls.get('linha.gestao.admId')||''},equip:a.equip,cor:a.cor}),tipo:'application/json',sub:'Gestao'},b.token);const d=AJ.ler();d.pend=false;AJ.gravar(d);ls.set('linha.gestao.ajh',h);n++}}
-   const ajh=ls.get('linha.gestao.ajh')||'';
-   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+   /* 2.30.0 · mapa da planta: o ADM que carregou o mapa publica mapa.json; o hash vai no índice (mp) e quem lê só baixa quando muda */
+   {const mp=lerLS('linha.mapa',null);if(mp&amp;&amp;ls.get('linha.gestao.mpPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([mp.id,mp.geradoEm]));await this.post({nome:'mapa.json',conteudo:JSON.stringify(mp),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mpPend','');ls.set('linha.gestao.mph',h);n++}}
+   const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'';
+   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
@@ -59439,6 +59539,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
+   /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
+   if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
+    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);if(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||'')))try{localStorage.setItem('linha.mapa',JSON.stringify(R))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
@@ -59447,6 +59550,19 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
+  /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
+     a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
+  async planta(forcar,so){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
+   const g=await(async()=>{try{const ca=await abre(),r=ca&amp;&amp;await ca.match(KEY);return r?{t:await r.text(),em:r.headers.get('x-em')||''}:null}catch(e){return null}})();
+   if(so)return g?g.t:null;   /* só o que já está guardado (sem rede): a Manutenção abre o mapa na hora */
+   const adm=this.adm(),c=this.cfg(),tok=adm?bkCfg().token:c.tok;
+   if(navigator.onLine===false||(!adm&amp;&amp;!c.ok)||!tok)return g?g.t:null;
+   if(!forcar&amp;&amp;g&amp;&amp;Date.now()-(+ls.get('linha.mapa.chk')||0)<15*60e3)return g.t;
+   try{const L=await this.post({acao:'listar',sub:'Gestao'},tok),f=((L&amp;&amp;L.arquivos)||[]).find(x=>/^planta_baixa\.svg$/i.test(x.nome||''));ls.set('linha.mapa.chk',String(Date.now()));
+    if(!f)return g?g.t:null;if(g&amp;&amp;g.em===(f.em||''))return g.t;
+    const x=await this.post({acao:'ler',sub:'Gestao',nome:f.nome},tok);if(!x||!/<svg\b/i.test(x.conteudo||''))return g?g.t:null;
+    try{const ca=await abre();if(ca)await ca.put(KEY,new Response(x.conteudo,{headers:{'content-type':'image/svg+xml','x-em':f.em||''}}))}catch(e){}
+    return x.conteudo}catch(e){return g?g.t:null}},
   /* 2.28.0 · resumo da equipe (receptor v4): baixa o índice de Gestao/equipe e só os dias com rev novo. Receptor v3 (sem o índice, ou
      o token de leitura recusado nessa pasta) = sem resumo: tudo como na 2.27.0 (o ADM junta os backups). */
   async baixarEquipe(tok){const c=this.cfg(),t=tok||c.tok;let x;
@@ -59491,6 +59607,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    for(const e of Array.isArray(R.equip)?R.equip:[])if(e&amp;&amp;e.c&amp;&amp;e.n){const x=m.get(e.c);if(!x||String(e.em||'')>String(x.em||''))m.set(e.c,e)}
    a.equip=[...m.values()];for(const[k,v]of Object.entries(R.cor&amp;&amp;typeof R.cor==='object'?R.cor:{}))if(v&amp;&amp;v.c){const x=a.cor[k];if(!x||String(v.em||'')>String(x.em||''))a.cor[k]=v}this.gravar(a)}
  };
+ window.VAC_LINHA_PLANTA=(f,so)=>GD.planta(!!f,!!so);
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
@@ -59541,6 +59658,15 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* grava a configuração de cada módulo onde o próprio módulo lê (mt.cfg, mm.cfg); o módulo usa a mais nova (rev) */
   aplicar(o){if(o&amp;&amp;o.a==='linha-dados')return TX.mesclar(o);
    if(o&amp;&amp;o.a==='linha-gestao')return GES.receber(o);
+   /* 2.30.0 · MAPA-01: pontos da planta e equipamentos de cada um (Linha 360°); o ADM publica em Gestao/mapa.json e os outros baixam */
+   if(o&amp;&amp;o.a==='linha-mapa'){
+    const vb=Array.isArray(o.vb)?o.vb.map(Number):[],pts=(Array.isArray(o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30)}));
+    if(!pts.length||!(vb[0]>0&amp;&amp;vb[1]>0)||!o.id)throw Error('Mapa inválido: sem pontos com posição ou sem a medida da planta.');
+    const atual=lerLS('linha.mapa',null);
+    if(atual?.geradoEm&amp;&amp;!(Date.parse(o.geradoEm)>=Date.parse(atual.geradoEm)))throw Error('Este mapa é anterior ao que já está no aparelho ou não tem data válida. Nada foi trocado.');
+    localStorage.setItem('linha.mapa',JSON.stringify({a:'linha-mapa',v:1,id:String(o.id),geradoEm:String(o.geradoEm||''),vb:[vb[0],vb[1]],pontos:pts}));
+    if(GD.adm())ls.set('linha.gestao.mpPend','1');
+    return['Mapa da planta ('+pts.length+' pontos)']}
    /* 0.15 · MAN-FOTOS-B: lista das OS abertas que Equipamentos manda; a Manutenção lê dela o aviso "Já existe OS aberta" e o vínculo por osId */
    if(o&amp;&amp;(o.a==='linha-os'||o.a==='linha-dia')){
     if(o.a==='linha-os')if(!Array.isArray(o.os))throw new Error('Lista de OS inválida: não veio a lista de OS.');
@@ -63108,9 +63234,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.7.1",
-      "sha256": "17eebe328e33ee298b070f6b14343726c347d3b5e147da616a95ab619e5e68d9",
-      "bytes": 1263692
+      "version": "3.7.2",
+      "sha256": "9a31da92f2b2d7c2d68e076e3422bc14a3979d7a12936b7fa60cc06d5bca9384",
+      "bytes": 1268527
     },
     {
       "id": "projetos",
@@ -63123,14 +63249,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "f05187cffbbad8e7f99c451e51377480a8d4b794b85352d593cee08df51d22b3",
-      "bytes": 1546792
+      "sha256": "b4e905bd7a044e0f6efd7a6ccc87b83c5b072feb67149414e6625c4773391e30",
+      "bytes": 1547252
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "69d6a01f06a72d90eda57157e5e3ccbaefff45bb1e2c8c38d9a418556d1de9bd",
+  "enginesSha256": "8bc24ac78bb5e34b18cf5f150fdfff8c06283e11a0cb0b7898706cefce4182de",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -63201,7 +63327,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.1","inic":"3.0.0","linha":"3.7.1","projetos":"3.0.0","portal":"3.0.13"};
+const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.1","inic":"3.0.0","linha":"3.7.2","projetos":"3.0.0","portal":"3.0.13"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -63803,7 +63929,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.92";
+const VERSION = "3.2.93";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

@@ -6,6 +6,14 @@ Estado vigente · atualizado em 2026-12-16
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
+## Mapa da linha (Linha 2.30.0 · plataforma 3.2.93, 16/12/2026)
+
+- **Linha 360° › Configuração › Enviar mapa ao celular** gera o pacote `linha-mapa` (QR ou `mapa-linha.json`). O celular ADM lê em Atualizar cadastro ou dia; Atualizar publica `Gestao/mapa.json`; os outros celulares baixam sozinhos.
+- **Planta:** coloque `planta_baixa.svg` (o mesmo `IMAGENS/PLANTA_BAIXA.SVG`) na pasta `Gestao/` do Drive. O Linha baixa uma vez e confere a data a cada 15 min.
+- **Manutenção:** **+ Novo** e **adicionar linha da Rotina** abrem o mapa: toque onde está, confira o ponto e o equipamento, Confirmar (ou Pular). **📍** no atendimento e na linha da Rotina muda o local; na Rotina, "o que fez" fica na linha.
+- **Sem mapa ou planta** nada bloqueia: o app segue como antes e avisa "Mapa ainda não baixado".
+- **Conferir no celular:** atualizar a página (2.30.0), tocar em + Novo, tocar no mapa, Confirmar.
+
 ## Marcas na foto (Linha 2.29.0 · plataforma 3.2.92, 16/12/2026)
 
 - **✏️ Marcar** (Manutenção): na foto aberta, seta, círculo, retângulo e Nº com o dedo; cor padrão = tipo do atendimento (🔴 Emergência, 🟠 Corretiva, 🔵 Preventiva, 🟢 Melhoria; preto e branco só informam). Concluir grava as marcas; trocar a foto as apaga.
