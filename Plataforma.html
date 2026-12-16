@@ -55489,7 +55489,17 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .rl .band{position:absolute;top:14px;right:-34px;background:#e0a43a;color:#2a1d00;font-weight:800;font-size:12px;padding:3px 40px;transform:rotate(35deg)}
 .vw{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;color:#fff}
 .vwt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.vwt b{flex:1}.vwt .ib:disabled{opacity:.35}
-.vwi{flex:1;min-height:0;display:grid;place-items:center}.vwi img{max-width:100%;max-height:100%;object-fit:contain}
+.vwi{flex:1;min-height:0;display:grid;place-items:center;position:relative}.vwi img{max-width:100%;max-height:100%;object-fit:contain}.vov{position:absolute;pointer-events:none}
+/* 2.29.0 · Marcar foto (comum/marcas): miniatura, visualizador e editor em tela cheia */
+.fth svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mk{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}.mkt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.mkt b{flex:1}
+.mki{flex:1;min-height:0;display:grid}.mki svg{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.mkp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.mkf,.mkc{display:flex;gap:6px;flex-wrap:wrap}.mkf .btn{flex:1;min-width:64px;padding:10px 6px;font-size:14px}.mkf .btn.on{outline:3px solid var(--ink);outline-offset:-3px}
+.mkcor{flex:1;min-width:48px;display:grid;justify-items:center;gap:3px;background:none;border:0;padding:2px 0;color:var(--ink);font:inherit;font-size:11px;font-weight:700}.mkcor i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--ln)}.mkcor.on i{outline:3px solid var(--ink);outline-offset:2px}
+.mkx{display:flex;gap:8px}.mkx[hidden]{display:none}.mkx .in{flex:1}
+.fm-mk.sel path,.fm-mk.sel ellipse,.fm-mk.sel rect{filter:drop-shadow(0 0 8px #fff)}.fm-nbg.sel circle{stroke:#ffd54a;stroke-width:8}
+
 .vwp{background:var(--sf);color:var(--ink);border-top:1px solid var(--ln);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px}
 .res{font-size:30px;font-weight:800}.res small{font-size:15px;color:var(--mut);font-weight:600}
 .warnbox{border:1px solid color-mix(in srgb,var(--warn) 50%,var(--ln));background:color-mix(in srgb,var(--warn) 10%,var(--sf));border-radius:12px;padding:10px 12px;font-size:14px}
@@ -58013,27 +58023,70 @@ async function memFotos(a){let n=0;for(const f of a.fotos||[]){const b=await Fot
 const ETQ=['Antes','Peça','Depois','Outro'],THURLS=[];let OUTRA=false;
 const nFotos=a=>(a.fotos||[]).length,mbTxt=b=>b<104858?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';
 const seloTxt=(a,b)=>'● Salvo neste celular'+(nFotos(a)?' · '+nFotos(a)+(nFotos(a)>1?' fotos':' foto')+(b!=null?' · '+mbTxt(b):''):'');
+/* 2.29.0 · marcas da foto (window.VAC_MARCAS, entregue pelo Linha): desenho pequeno por cima da miniatura; sem o bloco ou sem marcas, nada */
+const miniMarcas=f=>{const V=window.VAC_MARCAS;if(!V||!f.marcas||!f.marcas.length)return'';const r=V.svg(f,1);return`<svg viewBox="0 0 ${r.W} ${r.H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${r.svg}</svg>`};
 const fotosHtml=a=>{const F=a.fotos||[];return`<div class="selo" id="selo">${seloTxt(a)}</div>
  <div class="card" id="fotos"><h2>Fotos da atividade<span class="sp"></span><span class="muted small">${F.length?F.length+(F.length>1?' fotos':' foto'):''}</span></h2>
-  <div class="strip">${F.map((f,i)=>`<button class="fth" data-i="${i}" aria-label="Foto ${i+1}: ${esc(f.etq)}"><img alt=""><i>${esc(f.etq)}</i></button>`).join('')}<button class="fadd" id="add" aria-label="Adicionar foto">+</button></div>
+  <div class="strip">${F.map((f,i)=>`<button class="fth" data-i="${i}" aria-label="Foto ${i+1}: ${esc(f.etq)}"><img alt=""><i>${esc(f.etq)}</i>${miniMarcas(f)}</button>`).join('')}<button class="fadd" id="add" aria-label="Adicionar foto">+</button></div>
   ${OUTRA?'<button class="btn blk" id="outra" style="margin-top:10px">📷 + Outra foto</button>':''}</div>
  <input type="file" id="fotoCam" accept="image/*" capture="environment" hidden><input type="file" id="fotoGal" accept="image/*" multiple hidden>`};
 const barraHtml=()=>`<div class="bar" id="barra"><button class="btn pri" id="bFoto" style="flex:2.2">📷 Foto</button><button class="btn" id="bGal" style="flex:1" aria-label="Escolher da galeria">🖼</button><button class="btn" id="bSalvar" style="flex:2.2">💾 Salvar</button><button class="btn wa" id="bEnviar" style="flex:2.2">📤 Enviar</button></div>`;
 function fecharViewer(){const d=$('#vw');if(!d)return;const im=$('img',d);if(im&amp;&amp;im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);d.remove()}
 function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return;const d=document.createElement('div');d.id='vw';d.className='vw';
  d.innerHTML=`<div class="vwt"><button class="ib" id="vFecha" aria-label="Fechar">✕</button><b>Foto ${i+1} de ${F.length}</b><button class="ib" id="vAnt" aria-label="Anterior"${i?'':' disabled'}>‹</button><button class="ib" id="vProx" aria-label="Próxima"${i<F.length-1?'':' disabled'}>›</button></div>
- <div class="vwi"><img id="vImg" alt="Foto ${i+1}"></div>
+ <div class="vwi"><img id="vImg" alt="Foto ${i+1}">${window.VAC_MARCAS&amp;&amp;(f.marcas||[]).length?'<svg class="vov" id="vOv" viewBox="0 0 '+window.VAC_MARCAS.svg(f,1).W+' '+window.VAC_MARCAS.svg(f,1).H+'" preserveAspectRatio="none" aria-hidden="true">'+window.VAC_MARCAS.svg(f,1).svg+'</svg>':''}</div>
  <div class="vwp"><div class="chips">${ETQ.map(e=>`<button class="chip${f.etq===e?' on':''}" data-etq="${e}">${e}</button>`).join('')}</div>
   <input class="in" id="vLeg" maxlength="80" placeholder="Legenda (opcional)" value="${esc(f.leg)}">
+  ${window.VAC_MARCAS?'<button class="btn blk" id="vMarcar">✏️ Marcar'+((f.marcas||[]).length?' ('+f.marcas.length+')':'')+'</button>':''}
   <div class="g2"><label class="btn" for="vArq">🔄 Trocar</label><button class="btn" id="vRem" style="color:var(--crit)">🗑 Remover</button></div>
   <input type="file" id="vArq" accept="image/*" hidden></div>`;document.body.appendChild(d);
- FotoDB.ler(f.id).then(b=>{const im=$('#vImg');if(b&amp;&amp;im&amp;&amp;$('#vw')===d)im.src=URL.createObjectURL(b)});
+ FotoDB.ler(f.id).then(b=>{const im=$('#vImg');if(b&amp;&amp;im&amp;&amp;$('#vw')===d){im.onload=()=>{const ov=$('#vOv'),pa=$('.vwi',d);if(!ov||!pa)return;const r=im.getBoundingClientRect(),q=pa.getBoundingClientRect();Object.assign(ov.style,{left:(r.left-q.left)+'px',top:(r.top-q.top)+'px',width:r.width+'px',height:r.height+'px'})};im.src=URL.createObjectURL(b)}});
+ const vm=$('#vMarcar');if(vm)vm.onclick=()=>abrirMarcas(a,i);
  const rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  $('#vFecha').onclick=fecharViewer;$('#vAnt').onclick=()=>abrirViewer(a,i-1);$('#vProx').onclick=()=>abrirViewer(a,i+1);
  $$('[data-etq]',d).forEach(b=>b.onclick=()=>{fotoEtq(a,f.id,b.dataset.etq);rr();abrirViewer(a,i)});
  $('#vLeg').oninput=e=>fotoLeg(a,f.id,e.target.value);
  $('#vRem').onclick=()=>{if(!removerFoto(a,f.id))return;fecharViewer();rr();toast('Foto removida',{txt:'Desfazer',fn:()=>{if(desfazerRemover())rr()}})};
- $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length)return;try{const r=await reduzirFoto(L[0]);await FotoDB.por(f.id,r.blob);f.w=r.w;f.h=r.h;rr();abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
+ $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length)return;try{const r=await reduzirFoto(L[0]);await FotoDB.por(f.id,r.blob);f.w=r.w;f.h=r.h;if(f.marcas&amp;&amp;f.marcas.length){delete f.marcas;toast('Marcações removidas: a foto mudou')}rr();abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
+/* 2.29.0 · Marcar foto (MARCAS-01): editor em tela cheia, feito para o dedo. A foto e as marcas ficam no mesmo SVG (viewBox da foto), então o
+   desenho acompanha a imagem em qualquer tela. Marca = vetor em % da foto ({id,t,tp,c,x1,y1,x2,y2,txt}); a imagem não muda. Trabalha numa cópia (MK.marcas)
+   e só Concluir grava em f.marcas. Cor padrão = tipo do atendimento (sem tipo, informativa preta). pointercancel (rolagem ou pinça) desfaz a marca em curso. */
+let MK=null;
+const mkCurto={emergencia:'Emerg.',corretiva:'Corret.',preventiva:'Prev.',melhoria:'Melhoria','info-preto':'Info ●','info-branco':'Info ○'};
+function mkFechar(){if(!MK)return;if(MK.url)URL.revokeObjectURL(MK.url);const d=$('#mk');if(d)d.remove();MK=null}
+function abrirMarcas(a,i){const V=window.VAC_MARCAS,f=(a.fotos||[])[i];if(!V||!f)return;fecharViewer();mkFechar();
+ const pad=(V.PALETA.find(p=>p.tp===a.tipo&amp;&amp;p.conta)||{tp:'info-preto'}).tp,W=1000,H=Math.round(1000*(f.h||750)/(f.w||1000));
+ MK={a,i,f,marcas:JSON.parse(JSON.stringify(f.marcas||[])),ferr:'seta',cor:pad,sel:null,url:'',W,H};
+ const d=document.createElement('div');d.id='mk';d.className='mk';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Marcar foto');
+ d.innerHTML=`<div class="mkt"><button class="ib" id="mkCancel" aria-label="Descartar">✕</button><b>Marcar foto ${i+1}</b><button class="btn pri" id="mkOk">Concluir</button></div>
+ <div class="mki"><svg id="mkSv" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><image id="mkImg" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/><g id="mkG"></g></svg></div>
+ <div class="mkp"><div class="mkf" role="toolbar" aria-label="Ferramentas">${V.FERRAMENTAS.map(([k,t,ic])=>`<button class="btn" data-mkferr="${k}" aria-label="${t}"><span aria-hidden="true">${ic}</span> ${t.replace('Só o número','Nº')}</button>`).join('')}<button class="btn" id="mkDesf">↶ Desfazer</button></div>
+  <div class="mkc" role="toolbar" aria-label="Cor (tipo)">${V.PALETA.map(p=>`<button class="mkcor" data-mkcor="${p.tp}" title="${esc(p.nome)}" aria-label="${esc(p.nome)}"><i style="background:${p.cor}"></i>${mkCurto[p.tp]}</button>`).join('')}</div>
+  <div class="mkx" id="mkSelBox" hidden><input class="in" id="mkTxt" maxlength="80" placeholder="O que é (opcional)"><button class="btn" id="mkApagar" aria-label="Apagar a marca" style="color:var(--crit)">🗑</button></div></div>`;
+ document.body.appendChild(d);
+ FotoDB.ler(f.id).then(b=>{if(b&amp;&amp;MK&amp;&amp;$('#mk')===d){MK.url=URL.createObjectURL(b);$('#mkImg').setAttribute('href',MK.url)}});
+ const sv=$('#mkSv'),sel=()=>MK.marcas.find(m=>m.id===MK.sel),
+  pc=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),c=v=>Math.round(Math.max(0,Math.min(100,v))*10)/10;return[c(q.x/MK.W*100),c(q.y/MK.H*100)]},
+  nova=(x1,y1)=>({id:'mk'+uid(),t:MK.ferr,tp:MK.cor,c:V.cor(MK.cor),x1,y1,...(MK.ferr==='numero'?{}:{x2:x1,y2:y1}),txt:''});
+ const desenhar=()=>{$('#mkG').innerHTML=V.svg({marcas:MK.marcas,w:f.w,h:f.h},1,MK.sel).svg;
+  $$('[data-mkferr]',d).forEach(b=>b.classList.toggle('on',b.dataset.mkferr===MK.ferr));$$('[data-mkcor]',d).forEach(b=>{const on=b.dataset.mkcor===MK.cor;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const s=sel(),box=$('#mkSelBox');box.hidden=!s;if(s&amp;&amp;document.activeElement!==$('#mkTxt'))$('#mkTxt').value=s.txt||''};
+ sv.onpointerdown=e=>{const g=e.target.closest&amp;&amp;e.target.closest('[data-mk]');if(g&amp;&amp;MK.ferr!=='numero'&amp;&amp;!e.shiftKey){MK.sel=g.dataset.mk;MK.rec=true;desenhar();return}
+  e.preventDefault();const[x1,y1]=pc(e),m=nova(x1,y1);
+  if(MK.ferr==='numero'){MK.marcas.push(m);MK.sel=m.id;MK.rec=false;desenhar();setTimeout(()=>{const t=$('#mkTxt');if(t)t.focus()},0);return}
+  try{sv.setPointerCapture(e.pointerId)}catch(x){}
+  MK.marcas.push(m);const fim=()=>{sv.onpointermove=sv.onpointerup=sv.onpointercancel=null};
+  sv.onpointermove=ev=>{[m.x2,m.y2]=pc(ev);desenhar()};
+  sv.onpointerup=()=>{fim();if(Math.hypot(m.x2-m.x1,m.y2-m.y1)<1.2){if(m.t==='seta'){m.x1=Math.max(0,m.x2-8);m.y1=Math.max(0,m.y2-8)}else{m.x2=Math.min(100,m.x1+10);m.y2=Math.min(100,m.y1+10)}}MK.sel=m.id;MK.rec=false;desenhar();setTimeout(()=>{const t=$('#mkTxt');if(t)t.focus()},0)};
+  sv.onpointercancel=()=>{fim();MK.marcas=MK.marcas.filter(x=>x!==m);if(MK.sel===m.id)MK.sel=null;desenhar()}};
+ $$('[data-mkferr]',d).forEach(b=>b.onclick=()=>{MK.ferr=b.dataset.mkferr;desenhar()});
+ $$('[data-mkcor]',d).forEach(b=>b.onclick=()=>{MK.cor=b.dataset.mkcor;const s=sel();if(s&amp;&amp;MK.rec){s.tp=MK.cor;s.c=V.cor(MK.cor)}desenhar()});   /* a cor vale para as próximas; recolore a marca só quando ela foi escolhida por toque */
+ $('#mkTxt').oninput=e=>{const s=sel();if(s)s.txt=e.target.value.slice(0,80)};
+ $('#mkDesf').onclick=()=>{MK.marcas.pop();if(!sel())MK.sel=null;desenhar()};
+ $('#mkApagar').onclick=()=>{MK.marcas=MK.marcas.filter(x=>x.id!==MK.sel);MK.sel=null;desenhar()};
+ $('#mkCancel').onclick=()=>{mkFechar();abrirViewer(a,i)};
+ $('#mkOk').onclick=()=>{const L=MK.marcas.map(x=>({...x}));mkFechar();if(L.length)f.marcas=L;else delete f.marcas;salvar();const y=scrollY;render();scrollTo(0,y);abrirViewer(a,i)};
+ desenhar()}
 /* 0.5 · vínculo com OS existente: `osId` é o número da OS (texto) e `apId` o id do apontamento (o do atendimento); os dois vão no pacote e no
    relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: vem do pacote linha-os que Equipamentos envia (Linha 0.15, guardado em linha.os); sem ela o técnico digita o número. */
 /* 2.1.0 · equipamento que o técnico viu e não está no cadastro: guarda o nome (eqTxt) e onde fica (eqOnde); a plataforma pede para vincular ou cadastrar */
