@@ -5,6 +5,7 @@
 // não deixa marca pela metade; trocar a foto limpa as marcas; foto sem marcas fica como antes; pacote e PDF (tarefas 5 e 6). Dados fictícios.
 const { chromium, devices } = require('playwright'), http = require('http'), assert = require('assert/strict');
 const H = require('../../scripts/html.cjs').current(), app = H.text('celular/manutencao'), MARCAS = H.text('comum/marcas');
+const JSPDF = require('../../scripts/html.cjs').load().text('biblioteca/jspdf');
 const ok = m => console.log('ok ' + m);
 const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=cor;g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(w*.1,h*.1,w*.3,h*.3);c.toBlob(b=>r(new File([b],nome||'f.jpg',{type:'image/jpeg'})),'image/jpeg',.9)})`;
 (async () => {
@@ -14,11 +15,11 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     await new Promise(r => srv.listen(0, '127.0.0.1', r));
     browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [];
-    const novoCel = async ({ marcas = true, tipo = '' } = {}) => {
+    const novoCel = async ({ marcas = true, tipo = '', jspdf = false } = {}) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.clock.install({ time: new Date('2026-12-16T14:10:00-03:00') });
-      await ctx.addInitScript(MK); if (marcas) await ctx.addInitScript('(0,eval)(' + JSON.stringify(MARCAS) + ')');
+      await ctx.addInitScript(MK); if (jspdf) await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}'); if (marcas) await ctx.addInitScript('(0,eval)(' + JSON.stringify(MARCAS) + ')');
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
       await p.goto(base + '/'); await p.click('#novo'); await p.waitForSelector('#eq');
       await p.evaluate(async t => { const a = AT[0]; a.tipo = t; await anexarFotos(a, [await __mk(800, 600, '#456')]); salvar(); render(); }, tipo);
@@ -116,6 +117,34 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     const n2 = await novoCel({ marcas: false, tipo: 'melhoria' }); await n2.p.click('.fth'); await n2.p.waitForSelector('#vw');
     assert.equal(await n2.p.locator('#vMarcar').count(), 0, 'sem window.VAC_MARCAS não há botão'); await n2.ctx.close();
     ok('M3 sem tipo = informativa preta; M8 sem o bloco comum/marcas não há botão Marcar e nada dá erro');
+
+    // ---------- M12–M15 · PDF e impressão levam a foto composta com as marcas ----------
+    const marca1 = { id: 'm1', t: 'seta', tp: 'melhoria', c: '#2f9e6e', x1: 10, y1: 10, x2: 60, y2: 60, txt: '' };
+    const espia = `window.__n=0;{const o=VAC_MARCAS.compor;VAC_MARCAS.compor=async(b,f)=>{__n++;return o(b,f)}}`;
+    const t6 = await novoCel({ jspdf: true, tipo: 'melhoria' }), p6 = t6.p;
+    await p6.evaluate(espia);
+    const tam0 = await p6.evaluate(async () => (await gerarPdf(AT[0])).size);
+    assert.equal(await p6.evaluate(() => __n), 0, 'M13 foto sem marcas: compor não é chamado');
+    await p6.evaluate(() => { AT[0].fotos[0].marcas = []; });
+    assert.equal(await p6.evaluate(async () => (await gerarPdf(AT[0])).size), tam0, 'M13 marcas vazias: PDF igual ao de antes');
+    assert.equal(await p6.evaluate(() => __n), 0);
+    await p6.evaluate(m => { AT[0].fotos[0].marcas = [m]; }, marca1);
+    const r12 = await p6.evaluate(async () => { const b = await gerarPdf(AT[0]); return { tipo: b && b.type, tam: b && b.size, n: __n }; });
+    assert.equal(r12.tipo, 'application/pdf'); assert.equal(r12.n, 1, 'M12 compor chamado uma vez'); assert.notEqual(r12.tam, tam0, 'a foto composta muda o PDF');
+    ok('M12 PDF leva a foto composta; M13 sem marcas nada muda (compor não é chamado, PDF igual)');
+    const r15 = await p6.evaluate(async () => { window.print = () => {}; const antes = __n; await imprimirLista([AT[0]]); const img = document.querySelector('#print img'); return { n: __n - antes, src: img && img.src.slice(0, 22), len: img && img.src.length }; });
+    assert.equal(r15.n, 1, 'M15 impressão compõe a foto marcada'); assert.equal(r15.src, 'data:image/jpeg;base64'.slice(0, 22));
+    await p6.evaluate(() => { delete AT[0].fotos[0].marcas; });
+    const r15b = await p6.evaluate(async () => { const antes = __n; await imprimirLista([AT[0]]); return { n: __n - antes, len: document.querySelector('#print img').src.length }; });
+    assert.equal(r15b.n, 0, 'M15 sem marcas a impressão não compõe'); assert.notEqual(r15b.len, r15.len, 'a imagem composta é outra');
+    ok('M15 impressão usa a imagem composta quando há marcas');
+    await t6.ctx.close();
+    const t7 = await novoCel({ jspdf: true, marcas: false, tipo: 'melhoria' }), p7 = t7.p;
+    await p7.evaluate(m => { AT[0].fotos[0].marcas = [m]; }, marca1);
+    const r14 = await p7.evaluate(async () => { const b = await gerarPdf(AT[0]); window.print = () => {}; await imprimirLista([AT[0]]); return { tipo: b && b.type, img: !!document.querySelector('#print img') }; });
+    assert.equal(r14.tipo, 'application/pdf'); assert.ok(r14.img, 'M14 sem VAC_MARCAS: PDF e impressão saem com a foto original, sem erro');
+    ok('M14 sem o bloco comum/marcas o PDF e a impressão saem como antes');
+    await t7.ctx.close();
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'sem pedido externo: ' + externos.join(' | '));
     ok('sem erro de JavaScript e sem pedido externo');
