@@ -59458,8 +59458,10 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     await this.post({nome:d.dia+'.json',conteudo:JSON.stringify({a:'linha-gestao-dia',v:1,...(this.resumo?semEq:d)}),tipo:'application/json',sub:'Gestao'},b.token);
     pub[d.dia]={h,em:d.geradoEm};hs[d.dia]=h;n++;try{localStorage.setItem('linha.gestao.pub',JSON.stringify(pub));localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(e){}}
    {const a=AJ.ler();if(a.pend){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([a.equip,a.cor]));await this.post({nome:'ajustes.json',conteudo:JSON.stringify({a:'linha-gestao-ajustes',v:1,geradoEm:new Date().toISOString(),por:{id:ls.get('linha.gestao.admId')||''},equip:a.equip,cor:a.cor}),tipo:'application/json',sub:'Gestao'},b.token);const d=AJ.ler();d.pend=false;AJ.gravar(d);ls.set('linha.gestao.ajh',h);n++}}
-   const ajh=ls.get('linha.gestao.ajh')||'';
-   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+   /* 2.30.0 · mapa da planta: o ADM que carregou o mapa publica mapa.json; o hash vai no índice (mp) e quem lê só baixa quando muda */
+   {const mp=lerLS('linha.mapa',null);if(mp&amp;&amp;ls.get('linha.gestao.mpPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([mp.id,mp.geradoEm]));await this.post({nome:'mapa.json',conteudo:JSON.stringify(mp),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mpPend','');ls.set('linha.gestao.mph',h);n++}}
+   const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'';
+   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
@@ -59468,6 +59470,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
+   /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
+   if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
+    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);if(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||'')))try{localStorage.setItem('linha.mapa',JSON.stringify(R))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
@@ -59476,6 +59481,18 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
+  /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
+     a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
+  async planta(forcar){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
+   const g=await(async()=>{try{const ca=await abre(),r=ca&amp;&amp;await ca.match(KEY);return r?{t:await r.text(),em:r.headers.get('x-em')||''}:null}catch(e){return null}})();
+   const adm=this.adm(),c=this.cfg(),tok=adm?bkCfg().token:c.tok;
+   if(navigator.onLine===false||(!adm&amp;&amp;!c.ok)||!tok)return g?g.t:null;
+   if(!forcar&amp;&amp;g&amp;&amp;Date.now()-(+ls.get('linha.mapa.chk')||0)<15*60e3)return g.t;
+   try{const L=await this.post({acao:'listar',sub:'Gestao'},tok),f=((L&amp;&amp;L.arquivos)||[]).find(x=>/^planta_baixa\.svg$/i.test(x.nome||''));ls.set('linha.mapa.chk',String(Date.now()));
+    if(!f)return g?g.t:null;if(g&amp;&amp;g.em===(f.em||''))return g.t;
+    const x=await this.post({acao:'ler',sub:'Gestao',nome:f.nome},tok);if(!x||!/<svg\b/i.test(x.conteudo||''))return g?g.t:null;
+    try{const ca=await abre();if(ca)await ca.put(KEY,new Response(x.conteudo,{headers:{'content-type':'image/svg+xml','x-em':f.em||''}}))}catch(e){}
+    return x.conteudo}catch(e){return g?g.t:null}},
   /* 2.28.0 · resumo da equipe (receptor v4): baixa o índice de Gestao/equipe e só os dias com rev novo. Receptor v3 (sem o índice, ou
      o token de leitura recusado nessa pasta) = sem resumo: tudo como na 2.27.0 (o ADM junta os backups). */
   async baixarEquipe(tok){const c=this.cfg(),t=tok||c.tok;let x;
@@ -59520,6 +59537,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    for(const e of Array.isArray(R.equip)?R.equip:[])if(e&amp;&amp;e.c&amp;&amp;e.n){const x=m.get(e.c);if(!x||String(e.em||'')>String(x.em||''))m.set(e.c,e)}
    a.equip=[...m.values()];for(const[k,v]of Object.entries(R.cor&amp;&amp;typeof R.cor==='object'?R.cor:{}))if(v&amp;&amp;v.c){const x=a.cor[k];if(!x||String(v.em||'')>String(x.em||''))a.cor[k]=v}this.gravar(a)}
  };
+ window.VAC_LINHA_PLANTA=f=>GD.planta(!!f);
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
@@ -59570,6 +59588,15 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* grava a configuração de cada módulo onde o próprio módulo lê (mt.cfg, mm.cfg); o módulo usa a mais nova (rev) */
   aplicar(o){if(o&amp;&amp;o.a==='linha-dados')return TX.mesclar(o);
    if(o&amp;&amp;o.a==='linha-gestao')return GES.receber(o);
+   /* 2.30.0 · MAPA-01: pontos da planta e equipamentos de cada um (Linha 360°); o ADM publica em Gestao/mapa.json e os outros baixam */
+   if(o&amp;&amp;o.a==='linha-mapa'){
+    const vb=Array.isArray(o.vb)?o.vb.map(Number):[],pts=(Array.isArray(o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30)}));
+    if(!pts.length||!(vb[0]>0&amp;&amp;vb[1]>0)||!o.id)throw Error('Mapa inválido: sem pontos com posição ou sem a medida da planta.');
+    const atual=lerLS('linha.mapa',null);
+    if(atual?.geradoEm&amp;&amp;!(Date.parse(o.geradoEm)>=Date.parse(atual.geradoEm)))throw Error('Este mapa é anterior ao que já está no aparelho ou não tem data válida. Nada foi trocado.');
+    localStorage.setItem('linha.mapa',JSON.stringify({a:'linha-mapa',v:1,id:String(o.id),geradoEm:String(o.geradoEm||''),vb:[vb[0],vb[1]],pontos:pts}));
+    if(GD.adm())ls.set('linha.gestao.mpPend','1');
+    return['Mapa da planta ('+pts.length+' pontos)']}
    /* 0.15 · MAN-FOTOS-B: lista das OS abertas que Equipamentos manda; a Manutenção lê dela o aviso "Já existe OS aberta" e o vínculo por osId */
    if(o&amp;&amp;(o.a==='linha-os'||o.a==='linha-dia')){
     if(o.a==='linha-os')if(!Array.isArray(o.os))throw new Error('Lista de OS inválida: não veio a lista de OS.');
