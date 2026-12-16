@@ -16,8 +16,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(id === alvo ? conteudo : JSON.stringify(bases[id])); await w.close(); }
       window.showDirectoryPicker = async () => root; }, { bases: cache.bases, files, alvo, conteudo });
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#/oee');
-    const c = p.locator('.heading-actions').locator('[data-act="connect"]'); await c.waitFor({ timeout: 60000 }); await c.click();
-    await p.locator('.folder-info strong').filter({ hasText: 'Pasta-Nova-Ficticia' }).waitFor({ timeout: 60000 });
+    await require('./conectar-pasta.cjs')(p, 'Pasta-Nova-Ficticia');
     await p.evaluate(() => { const pr = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(pr + 'vac.userId', '9099'); localStorage.setItem(pr + 'vac.user', 'Pessoa Fictícia de Verificação'); localStorage.setItem(pr + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); });
     await p.evaluate(r => { location.hash = '#/' + r; }, alvo);
     const arquivo0 = () => p.evaluate(async n => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia')).getDirectoryHandle('00. Bases'); const fl = await (await d.getFileHandle(n)).getFile(); return { size: fl.size, txt: await fl.text() }; }, files[alvo]);

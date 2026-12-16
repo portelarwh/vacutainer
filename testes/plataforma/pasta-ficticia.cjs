@@ -14,8 +14,7 @@ module.exports = async function abrir(rota, titulo, fn) {
       for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
       window.fixtureDir = dir; window.showDirectoryPicker = async () => root; }, { bases: cache.bases, files });
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#/oee');
-    const conectar = p.locator('.heading-actions').locator('[data-act="connect"]'); await conectar.waitFor({ timeout: 60000 }); await conectar.click();
-    await p.locator('.folder-info strong').filter({ hasText: 'Somente-Ficticio' }).waitFor({ timeout: 60000 });
+    await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
     await p.evaluate(() => { const prefix = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(prefix + 'vac.userId', '9099'); localStorage.setItem(prefix + 'vac.user', 'Pessoa Fictícia de Verificação'); localStorage.setItem(prefix + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); });
     await p.evaluate(r => { location.hash = '#/' + r; }, rota);
     const q = p.locator('iframe[title="' + titulo + '"]'); await q.waitFor({ timeout: 60000 }); const f = await (await q.elementHandle()).contentFrame(); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
