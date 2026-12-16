@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-07
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MAPA-02 · Camada Atendimentos na Linha 360° · Equipamentos 3.8.2, Linha 360° 3.7.3, plataforma 3.2.94 (16/12/2026)
+
+O local que o técnico marca no celular (MAPA-01) agora aparece na Visão da linha como mapa de calor de atendimentos.
+
+- **Equipamentos (importação):** o atendimento do celular guarda `local:{x,y,ponto}` e as marcas contadas por tipo (`marcas`, só os 4 tipos; preto e branco não contam) e o id do atendimento (`atId`): em `origem.dados` da OS nova e em `cel` do apontamento. A linha da Rotina guarda `local` e `txt`. Sem local nem marcas, o registro fica igual ao de antes.
+- **Export aditivo** (`exportsVersion` continua 1): `atendimentosMapa:[{id, dia, origem:'os'|'rotina', tipo, local:{x,y,ponto}|null, equipamento, itens:{emergencia,corretiva,preventiva,melhoria}, min}]`. Um item por atendimento (reimportar não duplica); `local:null` = sem local. Linha da Rotina ligada a atendimento (`atId`) e tipo "outros" ficam fora. Janela de 365 dias, como as OS. As rotinas usam as cores do app (`ROT_COR`).
+- **Camada Atendimentos** (Linha 360° › Visão da linha, ao lado de Ações abertas): uma bolha por local agrupado (a menos de 4% da largura da planta se juntam); **tamanho** cresce com a raiz da contagem (14 a 46 px de raio), **cor** pelo tipo (mista = fatias), número dentro. **Chips** ligam/desligam cada tipo. **Contar: OS | Itens marcados**: OS conta 1 por atendimento (OS ou linha da Rotina); Itens soma as marcas das fotos (a Rotina não tem foto e não aparece nesse modo). **Sem local no mapa: N** conta à parte. Clicar na bolha lista os atendimentos do local por tipo. Respeita o período; Turno, Ordem e Fluxo não se aplicam.
+- **Sem dados:** sem export do Equipamentos (ou export antigo sem o campo) a camada diz "Sem dados" e não desenha nada; nunca vira zero.
+- **Cor da marca:** `vacMarcas.svg` só aceita `#rgb`/`#rrggbb` em `m.c`; outro valor cai na cor do tipo.
+
 ## MAPA-01 · Mapa da linha na OS e na Rotina · Linha 2.30.0, Linha 360° 3.7.2, plataforma 3.2.93 (16/12/2026)
 
 Pedido do responsável: ao abrir uma OS (atendimento) e a Rotina, o técnico aponta no mapa da linha onde está trabalhando; isso alimenta, depois, o mapa de calor da Linha 360° (Entrega 3).
