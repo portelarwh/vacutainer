@@ -93,6 +93,13 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     assert.equal(idx(), 2, 'lê de novo aos 15 min');
     ok('R5 leitura automática ao abrir e a cada 15 min, não antes');
 
+    // R6 · dias que já não estão no aparelho saem do controle de revisões (eqrev)
+    await B5.evaluate(() => { const r = JSON.parse(localStorage.getItem('linha.gestao.eqrev') || '{}'); r['2026-12-01'] = 3; r['2026-11-30'] = 7; localStorage.setItem('linha.gestao.eqrev', JSON.stringify(r)); });
+    const r6 = await B5.evaluate(async () => { await VAC_GESTAO.atualizar(); const r = JSON.parse(localStorage.getItem('linha.gestao.eqrev') || '{}'), have = (await VAC_GESTAO.dias()).map(d => d.dia); return { chaves: Object.keys(r), have }; });
+    assert.ok(!r6.chaves.includes('2026-12-01') && !r6.chaves.includes('2026-11-30'), 'dias que não existem mais saem de eqrev: ' + JSON.stringify(r6));
+    assert.ok(r6.chaves.every(d => r6.have.includes(d)), 'eqrev só guarda dias que estão no aparelho');
+    ok('R6 eqrev não guarda dias que saíram do aparelho');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');
   } finally { if (browser) await browser.close(); srv.close(); }

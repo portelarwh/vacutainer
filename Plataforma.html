@@ -59450,6 +59450,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!x)return{existe:false,novos:0};let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
    if(!I||I.a!=='linha-equipe-indice'||!I.dias||typeof I.dias!=='object')throw Error('Drive: índice da equipe inválido');
    const rv=lerLS('linha.gestao.eqrev',null)||{};let n=0;
+   {const tem=new Set((await GES.dias()).map(d=>d.dia));let podou=false;for(const d of Object.keys(rv))if(!tem.has(d)){delete rv[d];podou=true}if(podou)try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}   /* dia que saiu do aparelho sai do controle (e volta a ser lido se o receptor ainda o tem) */
    for(const[dia,e]of Object.entries(I.dias).filter(([d,e])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&amp;&amp;e&amp;&amp;e.rev!==rv[d]).sort((p,q)=>q[0].localeCompare(p[0]))){
     const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},t);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(z){}
     if(!D||D.a!=='linha-equipe-dia'||D.dia!==dia)continue;
@@ -59982,7 +59983,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,...o}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
   catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':j===null&amp;&amp;r?'resposta inválida do receptor':'sem conexão com o receptor'}}finally{clearTimeout(t)}
   if(j&amp;&amp;j.ok===true)return{ok:true,nome:j.nome};
-  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+  return{ok:false,token:!!(j&amp;&amp;j.erro==='token'),erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  /* o que o receptor sabe fazer: GET responde {ok,v,pdf,sub}; v1 não tem v. Guardado por 6 h (20 min enquanto não sabe PDF, para notar a atualização logo) */
  async function bkCap(force){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},idade=Date.now()-(Date.parse(s.em||'')||0);
   if(!force&amp;&amp;s.url===c.url&amp;&amp;s.ok!==undefined&amp;&amp;idade<(s.sub?6*3600e3:20*60e3))return s;
@@ -60091,9 +60092,12 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     if(+cap.v>=4&amp;&amp;m.nome){const r=await bkPost({nome:m.nome,sub:m.sub,item:{k:ch.slice(0,i),id:ch.slice(i+1),apagado:true}},40000,c.url);if(!r.ok){BKO.erro=r.erro;return}}
     delete mapa[ch];grava()}
    const meta={origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||''};
-   for(const y of pend){if(q--<=0)break;const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
+   let seg=0;   /* recusas seguidas: 3 encerram a rodada; token recusado encerra na hora */
+   for(const y of pend){if(q--<=0)break;const ant=mapa[y.ch];
+    if(ant&amp;&amp;ant.nome&amp;&amp;ant.sub&amp;&amp;ant.sub!==y.sub&amp;&amp;+cap.v>=4)await bkPost({nome:ant.nome,sub:ant.sub,item:{k:y.x.k,id:y.x.id,apagado:true}},40000,c.url);   /* pasta mudou (nome da pessoa): o arquivo antigo vai para o lixo; se falhar, o novo sai do mesmo jeito */
+    const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
     const r=await bkPost({nome:y.nome,sub:y.sub,conteudo:JSON.stringify(corpo),tipo:'application/json',item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed}},40000,c.url);
-    if(!r.ok){BKO.erro=r.erro;break}mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub};n++;grava()}}
+    if(!r.ok){BKO.erro=r.erro;if(r.token||++seg>=3)break;continue}seg=0;mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub};n++;grava()}}
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
@@ -60118,7 +60122,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  function bkAutoLigar(){const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
   window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
-  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar};setTimeout(()=>bkTick(true),1200)}
+  window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar,erro:()=>BKO.erro};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Para alterar o backup, informe o link e o token do receptor do Drive.')}</p>
    <p class="sub" id="bkLocal">${esc(bkAviso||(bkAtivo()?'Configuração salva neste aparelho.':'Backup desligado.'))}</p>
