@@ -40803,10 +40803,11 @@ const cilPontuacao=(atraso,i)=>CIL_PESOS.atraso*atraso/CIL_ATRASO_MAX+CIL_PESOS.
    Atrasada: período anterior fechou sem cumprir a cota, o item já tinha histórico antes deste período e nada foi feito neste.
    As demais recebem dia-alvo: maior esforço primeiro (empate: código), no dia útil livre de menor carga (empate: o mais cedo), respeitando o
    espaçamento ⌊dias úteis do período ÷ vezes⌋ entre execuções. Vence hoje quem tem o primeiro alvo = ref; feita hoje continua na lista. */
+/* Estado do início do dia: feitas = só dias antes de ref; "feita hoje" é marca por cima. Assim marcar Feito não muda o que vence hoje (a folha impressa de manhã continua valendo). */
 function cilCota(ref,itens,H,util){util=util||cilDiaUtil;const out=new Map(),G={semana:[],mes:[]},esf=i=>(+i.min||0)*(+i.pessoas||1);
  for(const i of itens||[]){const q=cilFreq(i);if((q.periodo==='semana'||q.periodo==='mes')&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null)G[q.periodo].push({i,q})}
  for(const per of['semana','mes']){if(!G[per].length)continue;const P=cilPeriodo(ref,per),U=cilDiasUteis(ref,per,util),i0=U.indexOf(ref),livres=i0<0?0:U.length-i0,ant=cilPeriodo(cilSomaDia(P.de,-1),per);
-  const carga=U.map(()=>0),A=G[per].map(({i,q})=>{const S=(H&amp;&amp;H[i.id])||new Set(),dias=[...S],feitas=dias.filter(d=>d>=P.de&amp;&amp;d<=ref).sort(),restante=Math.max(0,q.vezes-feitas.length),feitoHoje=feitas.includes(ref);
+  const carga=U.map(()=>0),A=G[per].map(({i,q})=>{const S=(H&amp;&amp;H[i.id])||new Set(),dias=[...S],feitas=dias.filter(d=>d>=P.de&amp;&amp;d<ref).sort(),restante=Math.max(0,q.vezes-feitas.length),feitoHoje=S.has(ref);
    const atrasada=feitas.length===0&amp;&amp;dias.some(d=>d<P.de)&amp;&amp;dias.filter(d=>d>=ant.de&amp;&amp;d<=ant.ate).length<q.vezes,forcada=i0>=0&amp;&amp;restante>0&amp;&amp;(atrasada||restante>=livres);
    return{i,q,feitas,restante,feitoHoje,atrasada,forcada,alvos:[]}});
   for(const a of A.filter(a=>a.forcada)){a.alvos=a.atrasada?[ref]:U.slice(i0,i0+Math.min(a.restante,livres));carga[i0]+=esf(a.i)}
@@ -40816,7 +40817,7 @@ function cilCota(ref,itens,H,util){util=util||cilDiaUtil;const out=new Map(),G={
     a.alvos.push(U[m]);carga[m]+=esf(a.i);ini=m+gap}}
   for(const a of A){const forca=a.forcada&amp;&amp;!a.feitoHoje,venc=a.feitoHoje||(i0>=0&amp;&amp;a.alvos[0]===ref),atraso=a.atrasada?CIL_ATRASO_MAX:livres?Math.min(CIL_ATRASO_MAX,a.restante/livres):0;
    const tag=a.feitoHoje?'feita hoje':a.atrasada?'atrasada ('+(per==='semana'?'semana de '+ant.de.slice(8)+'/'+ant.de.slice(5,7):'mês de '+ant.de.slice(5,7)+'/'+ant.de.slice(0,4))+')':a.forcada?'obrigatória hoje':'';
-   out.set(a.i.id,{venc,forca,atrasada:a.atrasada,atraso,tag,feitoHoje:a.feitoHoje,restante:a.restante,feitas:a.feitas,alvos:a.alvos})}}
+   out.set(a.i.id,{venc,forca,atrasada:a.atrasada&amp;&amp;!a.feitoHoje,atraso,tag,feitoHoje:a.feitoHoje,restante:a.restante,feitas:a.feitoHoje?[...a.feitas,ref]:a.feitas,alvos:a.alvos})}}
  return out}
 function cilPlanejar(p,D){const ref=p.data,A=cilItens(D),H=cilHistAtiv(D),pes=Math.max(1,Math.round(+p.pessoas||1)),tempo=Math.max(0,+p.tempo||0),cap=tempo*pes,dow=cilDow(ref);
  const ess=A.filter(i=>i.essencial),usEss=cilEsforco(ess),Q=cilCota(ref,A.filter(i=>!i.essencial),H,cilDiaUtil);
@@ -63628,8 +63629,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.8.0",
-      "sha256": "ff64607c117280cb9c4e47273bbf0ac64a1a71b16c82a3fc024762f7afda8eb7",
-      "bytes": 1294713
+      "sha256": "efa8a242d72a5f1837de589e80ffea685106644b2adb9f67aaf9bb828757f0c7",
+      "bytes": 1294935
     },
     {
       "id": "projetos",
@@ -63649,7 +63650,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5f0a501adbdc86b4d42383a29588d7f056640ea917827404fd08923b41d8733a",
+  "enginesSha256": "5c69edb11e3bf9d570fdf2c6a25aff851b554c543bfbd0bf29a0d85a011c308a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

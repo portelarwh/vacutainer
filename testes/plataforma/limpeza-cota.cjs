@@ -108,7 +108,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(c3.t09, [true, false]); assert.deepEqual(c3.t11, [true, true]);
     assert.deepEqual(c3.m01, ['M1']); assert.equal(c3.m23, 23, '23 mensais de mesmo esforço: um alvo por dia útil');
     assert.deepEqual(c3.atr, [true, true, 3, true, true]); assert.equal(c3.semHist, false, 'sem histórico não é atrasada'); assert.equal(c3.prevOk, false, 'feita na semana anterior'); assert.equal(c3.atrRec, false, 'atrasada feita na semana atual deixa de vencer');
-    assert.deepEqual(c3.fh, [true, true, true, 0], 'feita hoje continua na lista'); assert.deepEqual(c3.dom, [], 'dia sem turno: nada por cota vence');
+    assert.deepEqual(c3.fh, [true, true, true, 1], 'feita hoje continua na lista (restante é o do início do dia)'); assert.deepEqual(c3.dom, [], 'dia sem turno: nada por cota vence');
     assert.equal(c3.u2, true, 'semana de 2 dias úteis: 2×/semana é obrigatória'); assert.deepEqual(c3.u3, [[true, true, true], [true, true, true], [true, true, true]], '5× em 3 dias úteis: obrigatória todo dia');
     assert.deepEqual(c3.outros, ['W1'], 'dia, a cada X dias, evento e dia fixo ficam fora da cota'); assert.ok(c3.det, 'resultado igual com itens e histórico em outra ordem; Feito duplicado não conta duas vezes');
     console.log('ok motor de cota: 1×/semana espalhado, 2×/semana com espaçamento, mensal, atrasada, feita hoje, dia sem turno, semanas curtas, determinismo');
@@ -240,6 +240,20 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.equal(await f.locator('#cilCumpr tbody tr').count(), 7, 'tabela de cumprimento: 4 semanas + 3 meses');
     await f.evaluate(() => { App.cil.sub = 'exec'; render(); });
     console.log('ok cumprimento: 4 semanas e 3 meses fechados, não cumpridas no prazo, atrasadas nos exports e pendência sev 2 (cilAtrasada)');
+
+    // 8) estabilidade no dia: marcar "Feito" não pode mudar o que vence hoje (a folha impressa de manhã continua valendo)
+    const e8 = await f.evaluate(() => {
+      const D = { cil: { feitos: [] } }, ref = '2026-12-09', P = { data: ref, turno: '', tempo: 100000, pessoas: 10, troca: false };
+      const ids = () => cilPlanejar(P, D).esc.filter(c => c.q && c.q.venc).map(c => c.i.id).sort();
+      const a = ids(), alvo = cilPlanejar(P, D).esc.filter(c => c.q && c.q.venc && !c.feitoHoje).map(c => c.i.id), muda = [];
+      for (const id of alvo) { D.cil.feitos.push({ id: id + '|' + ref + '|T3', item: id, dia: ref, turno: 'T3' }); const n = ids(); muda.push([n.filter(x => !a.includes(x)).length, a.filter(x => !n.includes(x)).length]); }
+      const ap = cilPlanejar(P, D), atrDepois = ap.esc.filter(c => c.atrasada).length;
+      return { n: a.length, muda: JSON.stringify(muda), semFeitoNaFolha: alvo.length, atrDepois };
+    });
+    assert.ok(e8.n > 0 && e8.semFeitoNaFolha === e8.n, 'há itens de cota a vencer hoje: ' + JSON.stringify(e8));
+    assert.equal(e8.muda, JSON.stringify(Array.from({ length: e8.n }, () => [0, 0])), 'marcar Feito não faz entrar nem sair item da lista do dia: ' + e8.muda);
+    assert.equal(e8.atrDepois, 0, 'item feito hoje deixa de contar como atrasada');
+    console.log('ok estabilidade no dia: marcar Feito não muda o que vence hoje');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
