@@ -11,10 +11,10 @@ function drive() {
     createFolder(n) { const p = pasta(n); this.pastas.push(p); return p; },
     getFilesByName(n) { const L = this.arquivos.filter(a => a.nome === n && !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
     getFiles() { const L = this.arquivos.filter(a => !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    createFile(n, c) { const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
+    createFile(n, c) { if (n && typeof n === 'object') { const a = arquivo(n.nome, ''); a.bytes = n.bytes; a.getSize = () => n.bytes.length; this.arquivos.push(a); return a; } const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
   const arquivo = (nome, c) => { const a = { nome, c, em: new Date(t += 60000), lixo: false,
     getName: () => a.nome, setContent(x) { a.c = x; a.em = new Date(t += 60000); }, getLastUpdated: () => a.em,
-    getBlob: () => ({ getDataAsString: () => a.c }), setTrashed(v) { a.lixo = v; }, getSize: () => a.c.length }; return a; };
+    getBlob: () => ({ getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }), setTrashed(v) { a.lixo = v; }, getSize: () => a.c.length }; return a; };
   return pasta('raiz');
 }
 
@@ -29,7 +29,7 @@ function receptor(props) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
-    Utilities: { newBlob: () => ({}), base64Decode: () => [] },
+    Utilities: { newBlob: (bytes, tipo, nome) => ({ bytes, tipo, nome, getBytes: () => bytes }), base64Decode: b => [...Buffer.from(String(b), 'base64')], base64Encode: bytes => Buffer.from(bytes).toString('base64') },
   };
   vm.createContext(ctx); vm.runInContext(fonte, ctx);
   const post = o => JSON.parse(JSON.stringify(ctx.doPost({ postData: { contents: JSON.stringify(o) } })));

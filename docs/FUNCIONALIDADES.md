@@ -363,6 +363,8 @@ Pedido do responsável: a rotina do técnico (app Manutenção 2.7.0) chega à p
 - **Permissão:** `[data-rtg]` e `#rtTodos` são ação de lançamento do Equipamentos (`VAC_PODE_MAPA`).
 - **Teste:** `testes/plataforma/equip-rotina.cjs`.
 
+- **Atendimentos ⚡ rápidos (3.2.103, 17/12/2026):** o app Manutenção 2.34.0 envia o atendimento rápido (`porte:'rapido'`) como `manutencao`; a caixa de Equipamentos tem a seção "Atendimentos rápidos" e grava em `rapidos` (bloco aditivo, `schemaVersion` não muda), sem OS e sem OEE; regravar o mesmo id troca o registro; duração mínima 1 min; equipamento fora do cadastro espera validação. A aba Rotinas do dia ganha o cartão "Atendimentos rápidos" (visitas e minutos por equipamento e técnico; mesmos filtros). Autorização do responsável para o campo `porte` e o bloco `rapidos`. Teste: `equip-rapido`.
+
 ## CIL-04 · Impressão do nível (N1/N2/N3) por pessoa · plataforma 3.2.63, Linha 360° 3.7.0 (11/12/2026)
 
 Pedido do responsável: o nível também imprime um papel por pessoa da equipe.

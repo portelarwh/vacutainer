@@ -66,7 +66,7 @@ const arq = { '/op': require('../../scripts/html.cjs').current().text('celular/m
     await p.goto(base + '/man#inicio'); await p.click('#novo'); await p.waitForSelector('#sint');
     const MAN = '#app button,#app input:not([type=checkbox]):not([type=radio]):not([type=file]),#app select,#app .chip,#app .lk';
     assert.deepEqual(await pequenos(MAN), [], 'Atendimento: tudo com 48 px ou mais');
-    await p.evaluate(() => { localStorage.setItem('mm.tec', JSON.stringify('Técnico (TESTE)')); location.hash = 'rot'; }); await p.waitForSelector('[data-rt]');
+    await p.evaluate(() => { localStorage.setItem('mm.tec', JSON.stringify('Técnico (TESTE)')); ROTSEL.modo = 'maq'; location.hash = 'rot'; }); await p.waitForSelector('[data-rt]');
     await p.click('[data-rt="corretiva"]'); await p.click('[data-re="_g"]'); await p.click('[data-rm="30"]'); await p.waitForSelector('.rrow.rlin');
     assert.deepEqual(await pequenos(MAN), [], 'Rotina: tudo com 48 px ou mais');
     const lin = await p.evaluate(() => { const r = document.querySelector('.rrow.rlin'), n = r.querySelector('.rnm').getBoundingClientRect(); return { nome: Math.round(n.width), cabe: r.scrollWidth <= r.clientWidth }; });

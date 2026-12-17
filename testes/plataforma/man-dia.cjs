@@ -36,7 +36,7 @@ const ROT = [{ id: 'r8', data: '2026-12-08', tec: 'João', tecId: '', linhas: [{
     ok('D1 tempo do dia soma rotina + atendimentos do técnico, sem contar duas vezes; cartão no Início');
 
     // D2
-    await p.click('#rotCard'); await p.waitForSelector('#rIni');
+    await p.click('#rotCard'); await p.click('#rModoMaq'); await p.waitForSelector('#rIni');
     assert.equal(await p.inputValue('#rIni'), '14:00', 'sugere o fim do último bloco (a2 até 14:00)');
     await p.click('[data-rt="melhoria"]'); await p.click('[data-re="_g"]'); await p.click('[data-rm="30"]');
     let r = await rr(); assert.equal(r.linhas[2].ini, '14:00'); assert.equal(r.linhas[2].min, 30);

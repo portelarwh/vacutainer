@@ -45,6 +45,28 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **Envio ao Drive:** técnico renomeado leva o arquivo para a pasta nova (o antigo vai para o lixo, receptor v4); item recusado não trava os outros; 3 recusas seguidas ou token recusado encerram a rodada.
 - **Conferir no celular:** atualizar a página, ver 2.29.0, abrir foto › ✏️ Marcar, desenhar uma seta, Concluir, gerar o PDF.
 
+## Fluxo da Manutenção: na máquina × fora da máquina (Linha 2.33.0 · plataforma 3.2.102, 17/12/2026)
+
+- **Tela inicial:** 🔧 Atendimento na máquina e 🧰 Atividade fora da máquina; 📋 Rotina do dia continua como resumo do dia.
+- **Atendimento › Porte:** ⚡ **Rápido** (reset, ajuste, orientação; minutos): pede só equipamento, início, duração (chips de 1 a 30 min ou digitar, mínimo 1 min), parada e "o que foi feito"; fica completo sem modo de falha, causa, peças e situação (sempre concluído). 🛠 **Com intervenção:** o formulário de sempre. "Virou intervenção" = tocar de volta no porte.
+- **Rápido vai à plataforma, sem OS** (Linha 2.34.0 · plataforma 3.2.103, decisão do responsável, 17/12/2026): segue no arquivo, no QR e no backup como `manutencao` com `porte:'rapido'` (sem modo de falha, causa, peças nem OSM); não gera PDF. Em Equipamentos › Caixa do celular a seção **Atendimentos rápidos** grava em `rapidos` (bloco aditivo da base; `schemaVersion` não muda); não cria OS e não entra no OEE; regravar o mesmo id troca o registro; equipamento fora do cadastro espera a validação do ADM. Aba Rotinas do dia: cartão com visitas e minutos por equipamento e técnico. Teste: `equip-rapido`.
+- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). A Rotina antiga continua em "Na máquina".
+- **Conflito de horário:** atividade nova pergunta antes se a janela bate com atendimento ou outra atividade do dia; atendimento salvo avisa. O tempo do dia mostra 🧰 Fora na barra e na legenda. Teste: `man-fluxo`.
+
+## Ordens abertas (Linha 2.32.0 · plataforma 3.2.101, 17/12/2026)
+
+- **Aberta** = atendimento pendente ou em andamento (tem início e não tem fim) e turno de Operação não fechado. **Atrasada** = aberta de um dia para o outro ou há mais de 12 h.
+- **Técnico/operador:** o lançador mostra "N para fechar · M atrasados" na Manutenção e "Turno aberto de ontem · feche" na Operação; o cartão de pendências da Manutenção inclui o atendimento em andamento (botão Completar) com a idade em horas ou dias; o ícone do app leva o total (`setAppBadge`, atualiza quando o lançador aparece).
+- **ADM (Indicadores):** cartão "Atendimentos abertos" (vermelho se há atrasado) sobre os dias guardados; ao tocar, lista por técnico/operador com a idade e abre a ficha. Atualiza com a Equipe (a cada 2 min com a tela aberta). Testes: `gestao-abertas`, `linha-abertas`.
+- **Push com o app fechado:** não incluído (exige servidor de notificações); o aviso aparece ao abrir o app.
+
+## PDF do atendimento na ficha da Equipe (Linha 2.31.0 · plataforma 3.2.100 · receptor v5, 17/12/2026)
+
+- **Botão PDF** na ficha (Indicadores › Equipe › toque na atividade): atendimento, e rotina do técnico. Busca no Drive o PDF que o celular do técnico já manda (`Técnicos/<ID> <nome>/`), mostra o tamanho e oferece **Compartilhar** (menu do celular: WhatsApp, e-mail, outro celular) e **Abrir / baixar**. Sem compartilhar com arquivo no aparelho, baixa.
+- **Como acha o arquivo:** atendimento com OS: `AT-<id em hexa>` no nome; chamado sem OS: data + `CHAMADO-<6 últimos do id>`; rotina: `DATA_ROTINA.pdf`.
+- **Receptor v5 (passo do responsável):** colar `CELULAR/receptor-drive.gs` no Apps Script e editar a implantação existente (Nova versão). O token de leitura passa a listar e ler só `.pdf` dentro de `Técnicos/<pessoa>` (não lista as pessoas, não lê JSON de item, Operação nem a raiz). Receptor antigo: o botão avisa para atualizar.
+- **Limites:** só vale o que o celular do técnico já enviou (atendimento completo dos últimos 7 dias, com internet). PDF que ainda não chegou: aviso, dá para tentar de novo. Teste: `gestao-pdf` (+ `receptor-drive.test`).
+
 ## Envio na hora e Equipe (Linha 2.28.0 · plataforma 3.2.91 · receptor v4, 15/12/2026)
 
 - **Envio na hora:** cada atendimento, rotina (com atividade) e turno dos últimos 7 dias vai para a pasta da pessoa no Drive, 3 s depois da última gravação: `Técnicos/<ID> <nome>/item-mm-<id>.json`, `item-rt-<id>.json` e `Operação/<ID> <nome>/item-mt-<id>.json`. Nome fixo pelo ID: editar substitui, não duplica. Incompleto e turno aberto também vão (`item.completo:false`, "em andamento"). Conteúdo igual não sai de novo. Sem sinal: sai quando o sinal volta. Apagado no celular: sai do resumo e o arquivo vai para o lixo. Substitui o `ordem-*.json` (os antigos ficam). Backup de 30 min e PDFs continuam.

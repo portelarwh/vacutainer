@@ -25,18 +25,24 @@
  *  - item: { k, id, apagado: true } tira o item do resumo e põe o arquivo no lixo;
  *  - o índice esquece dias e itens com mais de EQ_DIAS dias (os arquivos ficam);
  *  - TOKEN_LEITURA lê também Gestao/equipe; POST sem item grava como na versão 3.
+ *
+ * Versão 5 (Linha 2.31.0, 17/12/2026 · PDF do atendimento na ficha da Equipe):
+ *  - acao "ler" com b64: true devolve { b64 } (bytes do arquivo em base64) em vez de { conteudo } texto; serve para PDF;
+ *  - TOKEN_LEITURA lista e lê também os PDFs de Técnicos/<pessoa> (só arquivo .pdf, só dentro de uma pasta de pessoa);
+ *    não lista a pasta Técnicos, não lê JSON de item nem outras pastas (Operação, raiz) e continua sem gravar;
+ *  - o GET anuncia pdfLer: true.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 4;
-const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe';
+const VERSAO = 5;
+const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true });
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true });
 }
 
 function doPost(e) {
@@ -50,7 +56,8 @@ function doPost(e) {
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
       const lida = partes(d.sub).join('/');
-      if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE)) return saida({ ok: false, erro: 'token' });
+      const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
+      if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
     }
     if (!grava) return saida({ ok: false, erro: 'token' });
@@ -134,7 +141,13 @@ function ler(raiz, d) {
   if (!bruto || /[\/]/.test(bruto) || bruto.indexOf('..') >= 0 || limpa(bruto, 120, true) !== bruto) return { ok: false, erro: 'nome' };
   const it = pasta.getFilesByName(bruto);
   if (!it.hasNext()) return { ok: false, erro: 'ausente' };
-  return { ok: true, nome: bruto, conteudo: it.next().getBlob().getDataAsString(), v: VERSAO };
+  const blob = it.next().getBlob();
+  if (d.b64 === true) {                                   // v5: arquivo binário (PDF) em base64
+    const bytes = blob.getBytes();
+    if (bytes.length > MAX_BYTES) return { ok: false, erro: 'grande' };
+    return { ok: true, nome: bruto, b64: Utilities.base64Encode(bytes), v: VERSAO };
+  }
+  return { ok: true, nome: bruto, conteudo: blob.getDataAsString(), v: VERSAO };
 }
 
 // v4 · item do POST: { k, id, dia, editadoEm } ou { k, id, apagado: true }; false = inválido
