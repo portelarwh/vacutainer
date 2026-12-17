@@ -187,6 +187,33 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(csv.ult, ['Vezes', 'Por']); assert.deepEqual(csv.a, [['LIM-09', { vezes: 2, periodo: 'mes', freq: 30 }]]); assert.equal(csv.v, 0, 'CSV antigo, sem as duas colunas, não altera nada'); assert.equal(csv.e.length, 1); assert.match(csv.e[0][1], /Por/);
     console.log('ok cadastro por cota: Quantas vezes + Por, seletor na lista, lista por frequência e CSV com Vezes/Por (CSV antigo intacto)');
 
+    // 6) agenda da semana e do mês
+    const a6 = await f.evaluate(() => {
+      const orig = window.cilDiaUtil; window.cilDiaUtil = d => ![0, 6].includes(cilDow(d));
+      try {
+        const q = per => cilItens({ cil: { feitos: [] } }).filter(i => !i.essencial && !i.evento && i.diaSemana == null && i.periodo === per), esf = i => i.min * i.pessoas, R = {};
+        const sem = cilAgenda('2026-12-09', 'semana', { cil: { feitos: [] } }), qs = q('semana');
+        R.dias = sem.dias; R.nLinhas = [sem.linhas.length, qs.length]; R.ids = sem.linhas.every(l => qs.some(x => x.id === l.i.id));
+        R.cels = sem.linhas.filter(l => Object.values(l.cel).filter(Boolean).length !== l.i.vezes).map(l => l.i.id);
+        const tot = qs.reduce((a, i) => a + i.vezes * esf(i), 0), mx = Math.max(...qs.map(esf)); R.carga = [sem.dias.map(d => sem.carga[d] || 0), tot, mx];
+        R.limite = sem.dias.every(d => (sem.carga[d] || 0) <= Math.ceil(tot / 3) + mx); R.cap = sem.cap;
+        const atr = cilAgenda('2026-12-09', 'semana', { cil: { feitos: [{ id: 'LIM-08|2026-11-23|T3', item: 'LIM-08', dia: '2026-11-23', turno: 'T3' }, { id: 'LIM-09|2026-12-07|T3', item: 'LIM-09', dia: '2026-12-07', turno: 'T3' }] } });
+        R.atr = atr.linhas.find(l => l.i.id === 'LIM-08').cel['2026-12-09']; R.feito = atr.linhas.find(l => l.i.id === 'LIM-09').cel['2026-12-07'];
+        const mes = cilAgenda('2026-12-09', 'mes', { cil: { feitos: [] } }); R.mes = [mes.dias.length, mes.linhas.length, q('mes').length, mes.linhas.every(l => Object.values(l.cel).filter(Boolean).length === 1)];
+        return R;
+      } finally { window.cilDiaUtil = orig; }
+    });
+    assert.deepEqual(a6.dias, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']); assert.equal(a6.nLinhas[0], a6.nLinhas[1]); assert.ok(a6.nLinhas[0] >= 20 && a6.ids, 'só semanais por cota');
+    assert.deepEqual(a6.cels, [], 'cada linha tem exatamente "vezes" células marcadas'); assert.deepEqual(a6.carga[0].slice(0, 2), [0, 0], 'dias que já passaram não recebem alvo'); assert.ok(a6.limite, 'carga nivelada nos dias que restam'); assert.ok(a6.cap > 0);
+    assert.equal(a6.atr, 'atrasada'); assert.equal(a6.feito, 'feito'); assert.deepEqual([a6.mes[0], a6.mes[1] === a6.mes[2], a6.mes[3]], [23, true, true]);
+    await f.evaluate(() => { App.cil.sub = 'agenda'; render(); }); await f.waitForSelector('table.cil-ag');
+    const t6 = await f.evaluate(() => { const ref = (App.cil.plano || cilPlanoPadrao()).data; return { th: document.querySelectorAll('table.cil-ag th[data-dia]').length, esp: cilDiasUteis(ref, 'semana').length, barras: document.querySelectorAll('table.cil-ag .cil-agc .cil-bar-p').length }; });
+    assert.ok(t6.th >= 1); assert.equal(t6.th, t6.esp); assert.equal(t6.barras, t6.th, 'uma barra de carga por dia');
+    await f.click('[data-cilagper="mes"]'); await f.waitForFunction(() => document.querySelectorAll('table.cil-ag th[data-dia]').length > 15);
+    await f.click('[data-cilagper="semana"]'); await f.waitForFunction(() => document.querySelectorAll('table.cil-ag th[data-dia]').length < 8);
+    await f.evaluate(() => { App.cil.sub = 'exec'; render(); });
+    console.log('ok agenda: grade semana/mês, carga por dia nivelada, ✓ feito, ● alvo e ! atrasada');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -39536,6 +39536,7 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 .cil-subs{margin:var(--sp-12,12px) 0 var(--sp-4,4px)}.cil-subs .fm-sb{min-width:0;padding:0 var(--sp-12,12px)}
 .fm-campos label.cil-ck{display:flex;flex-direction:row;align-items:center;gap:var(--sp-8,8px)}.fm-campos label.cil-ck input{width:auto;min-height:0}
 .cil-it .cil-t>.pill{justify-self:start}
+.cil-ag td{text-align:center}.cil-ag td.code,.cil-ag td:nth-child(2),.cil-ag td:nth-child(3){text-align:left}.cil-ag th.cil-hoje,.cil-ag td.cil-hoje{background:color-mix(in srgb,var(--accent) 10%,transparent)}.cil-agc td{min-width:64px}
 .cil-est{color:var(--muted);font-weight:700;margin-left:2px;cursor:help}
 .cil-plt td:first-child{width:56px;text-align:center}.cil-plt input[type=checkbox]{width:20px;height:20px}.cil-plt td.num{white-space:nowrap;text-align:right}
 tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
@@ -40855,6 +40856,20 @@ function cilDividir(R,n,org){n=Math.max(1,Math.min(10,Math.round(+n||1)));const 
  for(const p of P)p.L=cilOrdenar(p.L,org);return P}
 const cilPesNome=(p,k)=>{const id=((p.nomes||[])[k])||'';return id?vacPessoa.nome(id,''):'Pessoa '+(k+1)};
 const CIL_PORQUE={pessoas:'precisa de mais pessoas do que as disponíveis',tempo:'mais longa que o tempo disponível',capacidade:'não coube no tempo restante'};
+/* CIL-03 · agenda: cada atividade por cota (semana ou mês) × dias úteis do período. cel: 'feito' (✓), 'alvo' (●), 'atrasada' (!) ou ''. carga = pessoa·min por dia
+   (feito + alvo); cap = tempo × pessoas do plano. Só leitura: o que vence hoje continua no Plano do dia. */
+function cilAgenda(ref,periodo,D){const A=cilItens(D),Q=cilCota(ref,A,cilHistAtiv(D),cilDiaUtil),dias=cilDiasUteis(ref,periodo),carga={},p=App.cil&amp;&amp;App.cil.plano||cilPlanoPadrao(),linhas=[];
+ for(const i of A){const q=Q.get(i.id);if(!q||cilFreq(i).periodo!==periodo)continue;const cel={};for(const d of q.feitas)if(dias.includes(d))cel[d]='feito';q.alvos.forEach((d,k)=>{if(dias.includes(d))cel[d]=k===0&amp;&amp;q.atrasada?'atrasada':'alvo'});
+  for(const[d,v]of Object.entries(cel))carga[d]=(carga[d]||0)+(+i.min||0)*(+i.pessoas||1);linhas.push({i,cel,q})}
+ return{dias,linhas,carga,cap:Math.max(0,+p.tempo||0)*Math.max(1,+p.pessoas||1)}}
+const CIL_AG_SIMB={feito:['✓','Feito'],alvo:['●','Alvo do dia'],atrasada:['!','Atrasada']};
+function cilAgendaHtml(){const S=App.cil,ag=S.agenda||(S.agenda={periodo:'semana'}),p=S.plano||(S.plano=cilPlanoPadrao()),R=cilAgenda(p.data,ag.periodo),dd=d=>d.slice(8)+'/'+d.slice(5,7);
+ const nome=ag.periodo==='mes'?'mês':'semana',max=Math.max(R.cap,...R.dias.map(d=>R.carga[d]||0),1);
+ return`${vacLayout.sec('01','Agenda',`Atividades por cota, ${nome} de ${cilData(p.data)} · só dias úteis · ✓ feito · ● alvo · ! atrasada`)}
+ <div class="row wf cil-bar"><span class="fm-seg" role="radiogroup" aria-label="Período">${[['semana','Semana'],['mes','Mês']].map(([k,t])=>`<button type="button" role="radio" class="fm-sb${ag.periodo===k?' on':''}" data-cilagper="${k}" aria-checked="${ag.periodo===k}">${t}</button>`).join('')}</span><span class="small muted">Data do plano: ${cilData(p.data)} (mude na aba Plano do dia) · ${R.linhas.length} atividade${R.linhas.length===1?'':'s'}</span></div>
+ ${R.linhas.length?`<div class="tw"><table class="t cil-ag"><thead><tr><th scope="col">Código</th><th scope="col">Atividade</th><th scope="col">Frequência</th>${R.dias.map(d=>`<th scope="col" data-dia="${d}" class="${d===p.data?'cil-hoje':''}">${esc(CIL_DIAS[cilDow(d)].slice(0,3))}<br>${dd(d)}</th>`).join('')}</tr></thead><tbody>
+ ${R.linhas.map(l=>`<tr><td class="code">${esc(l.i.id)}</td><td>${esc(l.i.o)}</td><td class="small">${esc(cilFreqTxt(l.i))}</td>${R.dias.map(d=>{const c=l.cel[d];return`<td class="${d===p.data?'cil-hoje':''}"${c?` title="${esc(CIL_AG_SIMB[c][1])}" aria-label="${esc(CIL_AG_SIMB[c][1])}"`:''}>${c?CIL_AG_SIMB[c][0]:''}</td>`}).join('')}</tr>`).join('')}
+ <tr class="cil-agc"><th scope="row" colspan="3">Carga (pessoa·min) × capacidade do plano ${cilHm(R.cap)}</th>${R.dias.map(d=>{const v=R.carga[d]||0;return`<td><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${v}"><i style="width:${Math.min(100,Math.round(v/max*100))}%"></i></div><span class="small">${cilHm(v)}</span></td>`}).join('')}</tr></tbody></table></div>`:'<div class="card"><p class="small muted">Nenhuma atividade por cota neste período.</p></div>'}`}
 const cilPlanoResumo=R=>`${R.esc.length} a vencer hoje · ${R.atrasadas} atrasada${R.atrasadas===1?'':'s'} · ${R.fora.length} ficam para depois`;
 function cilMotivo(c){const m=[];const per=c.q?cilFreq(c.i).periodo==='mes'?'mês':'semana':'';if(c.tag)m.push(c.tag);else if(c.q)m.push(c.venc?`alvo de hoje (faltam ${c.q.restante} na ${per})`:c.q.restante?`alvo em ${c.q.alvos[0].slice(8)}/${c.q.alvos[0].slice(5,7)}`:'cota do período cumprida');else m.push(c.u==null?'nunca registrada':c.d>=c.i.freq||(c.i.diaSemana!=null&amp;&amp;c.d>7)?`vencida: feita há ${c.d} d (freq. ${c.i.freq} d)`:`em dia (feita há ${c.d} d)`);
  if(c.i.criticidade===3)m.push('crítica');if(c.i.efetividade===3)m.push('alta efetividade');if(c.i.pessoas>1)m.push(c.i.pessoas+' pessoas');return m}
@@ -41084,7 +41099,7 @@ function cilValJson(){const h=hoje();cilJsonBaixar({schema:CIL_SCHEMA_VAL,versao
 function cilKpi(n){const x=cilExports(Store.data)||{niveis:[1,2,3].map(k=>({nivel:k,previstoMin:cilPrevisto(k),ultima:null,vencido:false}))},v=x.niveis[n-1],u=v.ultima,eq=cilEquipe(),t=cilTempoNivel(n,eq),[jc,jt]=cilJanela(n,t);
  return`<div class="l3-k ${u?(v.vencido?'warn':'ok'):''}"><span class="l">${esc(cilNivel(n).nome)}</span><span class="v">${u?cilData(u.dia):'—'}</span><span class="s">${u?`real ${v.tempoRealMin??'—'} min · ${v.pctOk!=null?nf(v.pctOk,v.pctOk%1?1:0)+'% OK':'sem OK/NOK'} · ${v.nok} NOK`:'sem execução'}${v.vencido&amp;&amp;u?' · <b>vencida</b>':''}</span><span class="s">Previsto ${cilHm(t)} com ${eq} pessoa${eq>1?'s':''} <span class="pill ${jc}">${esc(jt)}</span> · gatilho: ${esc(CIL_GAT[n])}</span></div>`}
 /* 3.3.0 · a aba tem quatro partes: execuções e catálogo (como antes), Plano do dia, tempos e equipe, qualidade e validades */
-const CIL_SUBS=[['exec','Execuções e catálogo'],['plano','Plano do dia'],['tempos','Tempos e equipe'],['val','Qualidade e validades']];
+const CIL_SUBS=[['exec','Execuções e catálogo'],['plano','Plano do dia'],['agenda','Agenda'],['tempos','Tempos e equipe'],['val','Qualidade e validades']];
 function vCil(){const S=App.cil||(App.cil={nivel:1,e:null,sujo:false});if(!S.sub)S.sub='exec';if(!S.equipe)S.equipe=CIL_SEMENTE.equipeReferencia||3;if(S.e)return vCilExec();
  const eq=cilEquipe(),acoes=S.sub==='exec'?`${cilImpSel({equipe:eq})}<button class="b" id="cilBranco" title="Folha A4 do nível escolhido, para preencher à mão">Imprimir em branco</button><label class="b" id="cilImpL" title="Abre uma execução salva em JSON">Abrir JSON<input type="file" id="cilImp" accept=".json,application/json" hidden></label><button class="b" id="cilHistCsv">Exportar CSV</button>`
   :S.sub==='plano'?`<label class="small cil-impm" title="Tudo no mesmo papel (uma folha com todas as atividades) ou um papel para cada pessoa da equipe">Impressão <select id="cilPlImpModo" aria-label="Como imprimir o plano"><option value="junto"${cilImpModo()==='junto'?' selected':''}>Tudo no mesmo papel</option><option value="pessoas"${cilImpModo()==='pessoas'?' selected':''}>Um papel por pessoa (${cilImpN()})</option></select></label><button class="b" id="cilPlImp" title="Folha A4 do plano, com Feito para marcar">Imprimir / PDF</button><button class="b" id="cilPlJson">Salvar JSON</button><button class="b" id="cilPlCsv">Exportar CSV</button>`
@@ -41092,7 +41107,7 @@ function vCil(){const S=App.cil||(App.cil={nivel:1,e:null,sujo:false});if(!S.sub
  return`<div class="vk-hd"><div><h2>Limpeza e organização · 3 níveis</h2><p>${esc(CIL_SEMENTE.metodo)}. Cumulativo, com ${eq} pessoa${eq>1?'s':''}: N1 ${cilHm(cilTempoNivel(1,eq))}, N2 ${cilHm(cilTempoNivel(2,eq))}, N3 ${cilHm(cilTempoNivel(3,eq))} (soma das durações ${cilPrevisto(1)}, ${cilPrevisto(2)} e ${cilPrevisto(3)} min).</p></div><span class="sp"></span><div class="row wf">${acoes}</div></div>${semPasta()}
  <div class="l3-top">${[1,2,3].map(cilKpi).join('')}</div>
  <div class="row wf cil-bar cil-subs"><span class="fm-seg cil-niv" role="tablist" aria-label="Partes da limpeza e organização">${CIL_SUBS.map(([k,t])=>`<button type="button" role="tab" class="fm-sb${S.sub===k?' on':''}" data-cilsub="${k}" aria-selected="${S.sub===k}">${t}</button>`).join('')}</span></div>
- ${S.sub==='plano'?cilPlanoHtml():S.sub==='tempos'?cilTemposHtml():S.sub==='val'?cilValHtml():cilExecHtml()}`}
+ ${S.sub==='plano'?cilPlanoHtml():S.sub==='agenda'?cilAgendaHtml():S.sub==='tempos'?cilTemposHtml():S.sub==='val'?cilValHtml():cilExecHtml()}`}
 function cilExecHtml(){const S=App.cil,E=cilExecs(),ab=E.filter(e=>e.status==='aberta'),H=E.filter(e=>e.status!=='aberta').sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||String(b.fim||'').localeCompare(String(a.fim||''))),pc=cilPode('configurar'),eq=cilEquipe();
  return`${vacLayout.sec('01','Executar','Escolha o nível; o Nível 2 inclui o 1 e o 3 inclui o 2')}
  <div class="card"><div class="row wf cil-bar"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Nível">${[1,2,3].map(n=>`<button type="button" role="radio" class="fm-sb${S.nivel===n?' on':''}" data-cilniv="${n}" aria-checked="${S.nivel===n}">N${n} · ${cilHm(cilTempoNivel(n,eq))}</button>`).join('')}</span>
@@ -41332,6 +41347,7 @@ function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configu
  App.cil.catAberto=true;render();toast(n?n+' alteração(ões) do catálogo salva(s)':'Nada mudou no catálogo');return n}
 function ligarCil(){const S=App.cil;if(!S)return;const on=(s,ev,f)=>{const x=$(s);if(x)x[ev]=f};
  $$('[data-cilsub]').forEach(b=>b.onclick=()=>{S.sub=b.dataset.cilsub;S.form=null;render()});
+ $$('[data-cilagper]').forEach(b=>b.onclick=()=>{(S.agenda||(S.agenda={})).periodo=b.dataset.cilagper;render()});
  on('#cilEquipe','onchange',()=>{S.equipe=Math.max(1,+$('#cilEquipe').value||3);render()});
  /* Plano do dia */
  ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia','#cilPlOrd','#cilPlDiv'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
@@ -63589,8 +63605,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.3",
-      "sha256": "5f5ce362bf092577adea27edf1e9b8f7eb06523e99368482202bd1f7f9b3bc83",
-      "bytes": 1288433
+      "sha256": "66a3904dda844b77a4758f3b6f5afca304a42cc21b351dbc77de5edc68702929",
+      "bytes": 1291961
     },
     {
       "id": "projetos",
@@ -63610,7 +63626,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d8a6ad36cfb2143bcc12e94ea3bf1c25107054874f4f4c8cfd5fbdc07cbe6247",
+  "enginesSha256": "c5c00bd152d8dfcdf7aaab0d59650082fd2339a3fc09e409af50f33b4259c135",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
