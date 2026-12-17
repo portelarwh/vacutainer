@@ -45,6 +45,13 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **Envio ao Drive:** técnico renomeado leva o arquivo para a pasta nova (o antigo vai para o lixo, receptor v4); item recusado não trava os outros; 3 recusas seguidas ou token recusado encerram a rodada.
 - **Conferir no celular:** atualizar a página, ver 2.29.0, abrir foto › ✏️ Marcar, desenhar uma seta, Concluir, gerar o PDF.
 
+## Ordens abertas (Linha 2.32.0 · plataforma 3.2.101, 17/12/2026)
+
+- **Aberta** = atendimento pendente ou em andamento (tem início e não tem fim) e turno de Operação não fechado. **Atrasada** = aberta de um dia para o outro ou há mais de 12 h.
+- **Técnico/operador:** o lançador mostra "N para fechar · M atrasados" na Manutenção e "Turno aberto de ontem · feche" na Operação; o cartão de pendências da Manutenção inclui o atendimento em andamento (botão Completar) com a idade em horas ou dias; o ícone do app leva o total (`setAppBadge`, atualiza quando o lançador aparece).
+- **ADM (Indicadores):** cartão "Atendimentos abertos" (vermelho se há atrasado) sobre os dias guardados; ao tocar, lista por técnico/operador com a idade e abre a ficha. Atualiza com a Equipe (a cada 2 min com a tela aberta). Testes: `gestao-abertas`, `linha-abertas`.
+- **Push com o app fechado:** não incluído (exige servidor de notificações); o aviso aparece ao abrir o app.
+
 ## PDF do atendimento na ficha da Equipe (Linha 2.31.0 · plataforma 3.2.100 · receptor v5, 17/12/2026)
 
 - **Botão PDF** na ficha (Indicadores › Equipe › toque na atividade): atendimento, e rotina do técnico. Busca no Drive o PDF que o celular do técnico já manda (`Técnicos/<ID> <nome>/`), mostra o tamanho e oferece **Compartilhar** (menu do celular: WhatsApp, e-mail, outro celular) e **Abrir / baixar**. Sem compartilhar com arquivo no aparelho, baixa.
