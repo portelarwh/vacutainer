@@ -48,7 +48,7 @@ const ok = m => console.log('ok ' + m);
     const pr = pdfs().filter(j => /ROTINA/.test(j.nome)); assert.equal(pr.length, 1, 'só a rotina fechada (a aberta de hoje ou futura não)'); assert.equal(pr[0].nome, '2026-12-11_ROTINA.pdf'); assert.equal(pr[0].sub, 'Técnicos/Técnico Fictício');
     assert.ok(Buffer.from(pr[0].conteudo, 'base64').toString('latin1').startsWith('%PDF'));
     ok('Rotina: a rotina fechada vira PDF sozinha na pasta do técnico (2026-12-11_ROTINA.pdf)');
-    await L.click('#rotina'); await L.waitForSelector('#rPdf'); const [dl] = await Promise.all([L.waitForEvent('download'), L.click('#rPdf')]);
+    await L.click('#rotCard'); await L.waitForSelector('#rPdf'); const [dl] = await Promise.all([L.waitForEvent('download'), L.click('#rPdf')]);
     assert.equal(dl.suggestedFilename(), '2026-12-11_ROTINA.pdf'); ok('Rotina: botão PDF na tela baixa o arquivo com o mesmo nome padrão');
     await L.goto(base + '/linha/'); await L.click('[data-m="man"]'); await L.waitForSelector('#novo');
     // P3: uma vez por conteúdo
