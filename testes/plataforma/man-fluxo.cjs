@@ -4,7 +4,7 @@
 //  F2. fora da máquina: sem categoria ou sem hora não cria; com os dois vira linha (cat, ini, min, sem equipamento) e entra na barra do dia como "Fora";
 //  F3. conflito: atividade que bate com um atendimento do dia pergunta antes; cancelar não cria, aceitar cria;
 //  F4. atendimento ⚡ Rápido: esconde modo de falha, causa, peças e situação; só equipamento, início, duração em minutos, parada e "o que foi feito"; fica completo;
-//  F5. rápido que bate com outra atividade: aviso de conflito ao salvar; F6. rápido não vai ao arquivo da plataforma; F7. a Rotina antiga ainda existe (Na máquina).
+//  F5. rápido que bate com outra atividade: aviso de conflito ao salvar; F6. rápido vai à plataforma (porte 'rapido', sem OS); F7. a Rotina antiga ainda existe (Na máquina).
 const { chromium, devices } = require('playwright'), http = require('http'), assert = require('assert/strict');
 const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
@@ -62,9 +62,11 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ1', mf: 'M1', mfTxt
     await p.fill('#ini', '2026-12-08T08:50'); await p.dispatchEvent('#ini', 'change'); await p.click('[data-dur="5"]'); await p.click('#bSalvar');
     await p.locator('.toast').last().waitFor(); assert.match(await p.locator('.toast').last().innerText(), /Conflito de horário/); ok('F5 rápido que bate com outra atividade: aviso ao salvar');
 
-    // F6 · rápido não vai ao arquivo da plataforma
-    const mm = await p.evaluate(() => bkConteudo().mm.map(x => x.id)); const idRap = await p.evaluate(() => AT[AT.length - 1].id);
-    assert.ok(!mm.includes(idRap) && mm.includes('a1'), JSON.stringify(mm)); ok('F6 o rápido fica fora do arquivo da plataforma; o atendimento com intervenção segue');
+    // F6 · o rápido vai à plataforma (arquivo, backup e QR) como atendimento com porte 'rapido', sem OS/OSM/modo de falha
+    const bk = await p.evaluate(() => bkConteudo().mm.map(x => [x.id, x.porte || '', x.mf, x.osm || '', x.dur, x.acao])); const idRap = await p.evaluate(() => AT[AT.length - 1].id);
+    const rr = bk.find(x => x[0] === idRap); assert.ok(rr && rr[1] === 'rapido' && rr[2] === '' && rr[3] === '' && rr[4] === 5 && rr[5] === 'Reset / rearme', JSON.stringify(bk)); assert.ok(bk.some(x => x[0] === 'a1' && x[1] === ''), 'o atendimento com intervenção segue igual');
+    await p.evaluate(id => { location.hash = 'env/' + id; }, idRap); await p.locator('#qr svg').waitFor({ timeout: 15000 }); assert.doesNotMatch(await p.locator('body').innerText(), /fica só no Linha/);
+    ok('F6 o rápido vai à plataforma (arquivo, backup e QR) com porte rapido, sem OS nem modo de falha; o atendimento com intervenção segue igual');
 
     // F7 · Rotina antiga
     await p.evaluate(() => { ROTSEL.modo = 'fora'; ir('rot'); }); await p.click('#rModoMaq'); await p.locator('#rtipos').waitFor(); assert.match(await p.textContent('#rReg'), /Foi um atendimento na máquina/);
