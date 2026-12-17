@@ -59347,7 +59347,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    m.textContent=`Arquivo baixado: ${pl(P.mt.length,'turno','turnos')} · ${pl(P.mm.length,'atendimento','atendimentos')} · ${pl(P.rt.length,'rotina','rotinas')} (${br(P.consolidado.de)} a ${br(P.consolidado.ate)}).${P.andamento?' · '+P.andamento+(P.andamento===1?' em andamento ficou de fora':' em andamento ficaram de fora'):''}`;m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcAdmSair'))g('gcAdmSair').onclick=()=>{G.sairAdm();o.remove();msg='ADM desligado.';erro=false;render()};
   g('gcOk').onclick=()=>{try{G.configurar({url:g('gcUrl').value,leitura:g('gcTok').value});o.remove();msg='Drive salvo.';erro=false;render()}catch(e){g('gcErro').textContent=e.message}}}
- async function atualizar(){const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
+ async function atualizar(){ultAuto=Date.now();const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
   let r;try{r=await G.atualizar()}catch(e){r={ok:false,erro:e.message}}
   erro=!r.ok;msg=r.ok?(r.novos||r.publicados?[r.novos?r.novos+(r.novos===1?' dia novo':' dias novos'):'',r.publicados?r.publicados+' publicados':''].filter(Boolean).join(' · '):'Já está em dia.'):String(r.erro||'Falha ao atualizar');if(r.ok&amp;&amp;r.aviso)msg+=' · '+r.aviso;
   await carregar(true)}
@@ -59361,8 +59361,17 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   el.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{hTipo=b.dataset.tipo;render()});
   const bu=g('gesBusca');if(bu)bu.oninput=()=>{hBusca=bu.value;const H=g('gesHist');H.innerHTML=histLista();H.querySelectorAll('[data-ficha]').forEach(b=>b.onclick=()=>ficha(b.dataset.ficha))}}
  if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra os Indicadores pelo app Linha.</div>';return}
- /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 1 h); a tela confere a cada minuto se chegou algo novo */
+ /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 15 min); a tela confere a cada minuto se chegou algo novo */
  setInterval(()=>{if(G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true)},60e3);
+ /* 2.30.4 · segundo plano: com a tela visível e internet, confere o Drive a cada 2 min e ao voltar ao app (≥ 45 s desde a última); sem mexer em botão nem mensagem.
+    A cota do receptor aguenta (≈ 2 a 3 chamadas por conferência, só em quem está com o Indicadores aberto). Sai sozinho quando a tela é trocada. */
+ let ultAuto=Date.now(),autoRod=false;
+ async function auto(minimo){if(!el.isConnected||autoRod||document.hidden||navigator.onLine===false||Date.now()-ultAuto<minimo)return;
+  autoRod=true;ultAuto=Date.now();try{await G.atualizar()}catch(e){}finally{autoRod=false;ultAuto=Date.now()}
+  if(el.isConnected&amp;&amp;G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true).catch(()=>{})}
+ const tAuto=setInterval(()=>{if(!el.isConnected){clearInterval(tAuto);return}auto(110e3)},30e3);
+ const volta=()=>{if(!el.isConnected){document.removeEventListener('visibilitychange',volta);window.removeEventListener('online',volta);window.removeEventListener('focus',volta);return}auto(45e3)};
+ document.addEventListener('visibilitychange',volta);window.addEventListener('online',volta);window.addEventListener('focus',volta);
  carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base dos Indicadores neste celular: '+esc(e.message)+'</div>'});
 })();
 </script>
