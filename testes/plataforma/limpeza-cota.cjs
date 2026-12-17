@@ -214,6 +214,33 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await f.evaluate(() => { App.cil.sub = 'exec'; render(); });
     console.log('ok agenda: grade semana/mês, carga por dia nivelada, ✓ feito, ● alvo e ! atrasada');
 
+    // 7) cumprimento, exports e pendências
+    const c7 = await f.evaluate(() => {
+      const orig = window.cilDiaUtil; window.cilDiaUtil = d => ![0, 6].includes(cilDow(d));
+      try {
+        const fe = (item, dia) => ({ id: item + '|' + dia + '|T3', item, dia, turno: 'T3' }), mes = cilItens().find(i => i.periodo === 'mes' && !i.essencial && !i.evento && i.diaSemana == null).id;
+        const D = { cil: { feitos: [fe('LIM-08', '2026-11-10'), fe('LIM-08', '2026-12-03'), fe('LIM-09', '2026-11-10'), fe(mes, '2026-10-15')], execucoes: [], historico: [] } }, R = {};
+        const C = cilCumprimento('2026-12-07', D); R.n = C.periodos.map(p => p.periodo).join();
+        const s1 = C.periodos[0]; R.s1 = [s1.de, s1.ate, s1.previstas, s1.cumpridas, s1.naoCumpridas.map(x => x.id), s1.naoCumpridas.map(x => [x.vezes, x.feitas])];
+        const s2 = C.periodos[1]; R.s2 = [s2.previstas, s2.cumpridas, s2.naoCumpridas.map(x => x.id).sort()];
+        const nov = C.periodos.find(p => p.periodo === 'mes' && p.de === '2026-11-01'), out = C.periodos.find(p => p.periodo === 'mes' && p.de === '2026-10-01');
+        R.nov = [nov.previstas, nov.cumpridas, nov.naoCumpridas.map(x => x.id)]; R.out = [out.previstas, out.cumpridas, out.naoCumpridas.length];
+        R.semHist = cilCumprimento('2026-12-07', { cil: { feitos: [], execucoes: [], historico: [] } }).periodos.every(p => p.previstas === 0 && p.naoCumpridas.length === 0);
+        const D2 = { cil: { feitos: [fe('LIM-08', '2026-11-23')], execucoes: [], historico: [] } }, x = cilExports(D2, '2026-12-07');
+        R.atr = x.atrasadas.map(a => [a.id, a.periodo, a.desde]); const P = cilPendencias(x).filter(p => p.tipo === 'cilAtrasada'); R.pend = [P.length, P.every(p => p.sev === 2), P.map(p => p.id)];
+        R.semAtr = cilExports({ cil: { feitos: [], execucoes: [], historico: [] } }, '2026-12-07').atrasadas.length; R.cump = !!x.cumprimento && x.cumprimento.periodos.length === 7;
+        return R;
+      } finally { window.cilDiaUtil = orig; }
+    });
+    assert.equal(c7.n, 'semana,semana,semana,semana,mes,mes,mes', '4 semanas e 3 meses fechados, do mais novo ao mais antigo');
+    assert.deepEqual(c7.s1, ['2026-11-30', '2026-12-06', 2, 1, ['LIM-09'], [[1, 0]]]); assert.deepEqual(c7.s2, [2, 0, ['LIM-08', 'LIM-09']]);
+    assert.deepEqual(c7.nov.slice(0, 2), [1, 0]); assert.equal(c7.nov[2].length, 1); assert.deepEqual(c7.out, [1, 1, 0]); assert.ok(c7.semHist, 'item sem nenhum histórico não conta como não cumprido');
+    assert.deepEqual(c7.atr, [['LIM-08', 'semana', '2026-11-30']]); assert.deepEqual(c7.pend, [1, true, ['LIM-08']]); assert.equal(c7.semAtr, 0); assert.ok(c7.cump);
+    await f.evaluate(() => { App.cil.sub = 'agenda'; render(); }); await f.waitForSelector('#cilCumpr');
+    assert.equal(await f.locator('#cilCumpr tbody tr').count(), 7, 'tabela de cumprimento: 4 semanas + 3 meses');
+    await f.evaluate(() => { App.cil.sub = 'exec'; render(); });
+    console.log('ok cumprimento: 4 semanas e 3 meses fechados, não cumpridas no prazo, atrasadas nos exports e pendência sev 2 (cilAtrasada)');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
