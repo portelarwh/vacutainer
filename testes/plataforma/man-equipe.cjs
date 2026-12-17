@@ -2,7 +2,7 @@
 // (◀ dia ▶, hoje por padrão), só leitura, com os dados dos Indicadores (resumo do Drive): atendimentos dos colegas com "em andamento"
 // primeiro, rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID. Celular simulado (Pixel 7), dados fictícios.
 //  Q1 botão só dentro do Linha;  Q2 hoje, em andamento primeiro, sem os do próprio técnico;  Q3 ◀ ontem, ▶ volta, não passa de hoje;
-//  Q4 ficha só leitura com "Em andamento";  Q5 dia sem dados e aparelho sem dados;  Q6 Atualizar;  Q7 selo nos Indicadores;  Voltar.
+//  Q4 ficha só leitura com "Em andamento" (a Situação não diz "concluida" enquanto está incompleto);  Q5 dia sem dados e aparelho sem dados;  Q6 Atualizar;  Q7 selo nos Indicadores;  Voltar.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process');
 const { chromium, devices } = require('playwright');
@@ -65,6 +65,7 @@ const ok = m => console.log('ok ' + m);
     // Q4
     await p.click('#eqLista [data-pt="mm:b1"]'); await p.locator('#ptFicha').waitFor();
     assert.match(await p.locator('#ptFicha').innerText(), /Em andamento/); assert.match(await p.locator('#ptFicha').innerText(), /Seladora Norte/);
+    const fic = (await p.locator('#ptFicha').innerText()).replace(/\s+/g, ' '); assert.match(fic, /Situação Em andamento · ainda não completado no celular/); assert.doesNotMatch(fic, /concluida/i, 'item em andamento não pode dizer "concluida" (Linha 2.34.1)');
     await p.click('#ptFecha');
     ok('Q4 tocar abre a ficha só leitura com "Em andamento"');
 

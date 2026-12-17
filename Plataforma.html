@@ -5866,6 +5866,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.104',d:'2026-12-17',itens:[
+  ['correcao','Linha 2.34.1 · A ficha do atendimento (Equipe e Indicadores) não diz mais "concluida" quando ele ainda está em andamento: a Situação mostra "Em andamento · ainda não completado no celular". Concluído aparece como Concluída.'],
+ ]},
  {v:'3.2.103',d:'2026-12-17',itens:[
   ['novo','Linha 2.34.0 · Atendimento ⚡ rápido (reset, ajuste, orientação) agora vai para a plataforma, sem OS. Em Equipamentos › Caixa do celular há a seção Atendimentos rápidos; ao gravar, ele fica em Rotinas do dia.'],
   ['novo','Equipamentos › Rotinas do dia: cartão Atendimentos rápidos com visitas e minutos por equipamento e por técnico, nos mesmos filtros de período e técnico.'],
@@ -54784,7 +54787,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.34.0';
+const VERSAO='2.34.1';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -58078,7 +58081,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.34.0';
+const VERSAO='2.34.1';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59003,7 +59006,7 @@ async function eqCarregar(){const box=$('#eqLista'),G=window.VAC_GESTAO;if(!box|
  $$('[data-pt]',box).forEach(b=>b.onclick=()=>ptFicha(b.dataset.pt))}
 function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);let x=null;for(const D of PTD){x=((D.equipe||{})[k]||[]).find(y=>String(y.id)===id);if(x)break}if(!x)return;
  const kv=L=>`<table class="pttb">${L.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>`,pes=(n,i)=>n?esc(n)+(i?' · ID '+esc(i):' · sem ID'):'—',tx=(t,v)=>v?`<h3>${t}</h3><p>${esc(v)}</p>`:'';let h='';
- if(k==='mm')h=`<h2>🔧 ${ptV(x.eqn||x.eq)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Tipo',ptV(x.tipo)],['Situação',x.sit==='pendente'?'Pendente':ptV(x.sit)],['Início',x.ini?esc(brh(x.ini)):'—'],['Fim',x.fim?esc(brh(x.fim)):'—'],['Duração',ptN(x.dur)?ptInt(x.dur)+' min':'—'],['OSM',ptV(x.osm)],['Modo de falha',ptV(x.mfn)]])
+ if(k==='mm')h=`<h2>🔧 ${ptV(x.eqn||x.eq)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Tipo',ptV(x.tipo)],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':ptV(x.sit)],['Início',x.ini?esc(brh(x.ini)):'—'],['Fim',x.fim?esc(brh(x.fim)):'—'],['Duração',ptN(x.dur)?ptInt(x.dur)+' min':'—'],['OSM',ptV(x.osm)],['Modo de falha',ptV(x.mfn)]])
   +tx('Pendência',x.motivoPend)+tx('Sintoma',x.sint)+tx('Causa',x.causa)+tx('Ação',x.acao)+(Array.isArray(x.pecas)&amp;&amp;x.pecas.length?`<h3>Peças</h3><p>${x.pecas.map(esc).join('<br>')}</p>`:'')+tx('Observações',x.obs);
  else if(k==='rt')h=`<h2>📋 Rotina · ${ptV(x.tec)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Total',ptN(x.tot)?rotHm(x.tot):'—']])+((x.l||[]).length?kv(x.l.map(l=>[esc(l.eqn||l.eq||'—')+' · '+esc(l.tipo||''),ptN(l.min)?ptInt(l.min)+' min':'—'])):'');
  else h=`<h2>🏭 Operação · ${ptV(x.t)}</h2>`+kv([['Operador',pes(x.op,x.opId)],['Ordem',ptV(x.o)],['Produção',ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'],['Scrap',ptN(x.st)?ptInt(x.st):'—'],['Situação',x.f?'Fechado':'Aberto']])
@@ -59297,7 +59300,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.34.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.34.1',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59406,7 +59409,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
     +(sq.length?`<h3>Scrap por máquina</h3><table class="tb"><tr><th>Máquina</th><th>Qtd</th></tr>${sq.map(s=>`<tr><td>${esc(s[1]||s[0]||'')}</td><td>${int(s[2])}</td></tr>`).join('')}</table>`:'')
     +bloco('Observação',x.n)}
   else if(k==='mm'){const pc=Array.isArray(x.pecas)?x.pecas:[],ft=(x.fotos||[]).length;
-   h=`<h2>${an('eq',vv(x.eqn||x.eq))}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],...(x.porte==='rapido'?[['Porte','⚡ Rápido']]:[]),['Tipo',an('tipo',vv(x.tipo))],['Situação',vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],['OSM',an('osm',vv(x.osm))],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',an('mfn',vv(x.mfn))],['Código',/^PROV-/.test(String(x.eq||''))?'provisório':vv(x.eq)]])
+   h=`<h2>${an('eq',vv(x.eqn||x.eq))}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],...(x.porte==='rapido'?[['Porte','⚡ Rápido']]:[]),['Tipo',an('tipo',vv(x.tipo))],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],['OSM',an('osm',vv(x.osm))],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',an('mfn',vv(x.mfn))],['Código',/^PROV-/.test(String(x.eq||''))?'provisório':vv(x.eq)]])
     +bloco('Sintoma',x.sint,an('sint',''))+bloco('Causa',x.causa,an('causa',''))+bloco('Ação',x.acao,an('acao',''))+(pc.length?`<h3>Peças</h3><p class="tx">${pc.map(esc).join('\n')}</p>`:'')+bloco('Pendência',x.motivoPend)+bloco('Observações',x.obs,an('obs',''))
     +(ft?`<p class="msg">${ft} foto${ft===1?'':'s'} no celular do técnico</p>`:'')}
   else{const L=x.l||[];
@@ -59619,7 +59622,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.34.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.34.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -63534,14 +63537,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "f3283cd13c369f16ecf228c35645ecce89e46e50bd36ca4624e98e34d95c70b8",
-      "bytes": 1549688
+      "sha256": "c0b91bd77a0bae40a31c1600c74d939aee56843c045a887680bd2f78ab9650b3",
+      "bytes": 1549981
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e20ddf2e0b9d12911008dfc04f811c2f4d3c8c3f54a7c3cb6045f78cd67551bb",
+  "enginesSha256": "daab3a5ea85df0844b0c9f8e8fa02bf4f31e14659a82e8bd344aa57d1e843fa9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64214,7 +64217,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.103";
+const VERSION = "3.2.104";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
