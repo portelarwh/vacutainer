@@ -29,15 +29,15 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await f.waitForSelector('#ficha');
     await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
-    // 1) semente v1.3 e tempo pela equipe
-    assert.equal(fonte.versao, '1.3'); assert.equal(fonte.itens.length, 91);
+    // 1) semente v1.4 e tempo pela equipe
+    assert.equal(fonte.versao, '1.4'); assert.equal(fonte.itens.length, 91);
     const t = await f.evaluate(() => ({ v: CIL_SEMENTE.versao, n: cilItens().length, qua: cilItens().filter(i => i.cat === 'QUA').map(i => i.id), cats: CIL_SEMENTE.categorias.map(c => c.id),
       som: [1, 2, 3].map(n => cilPrevisto(n)), cnt: [1, 2, 3].map(n => cilDoNivel(cilItens(), n).length), esf: [1, 2, 3].map(n => cilEsforco(cilDoNivel(cilItens(), n))),
       t3: [1, 2, 3].map(n => Math.round(cilTempoNivel(n, 3))), t2: [1, 2, 3].map(n => Math.round(cilTempoNivel(n, 2))), hm: [1, 2, 3].map(n => cilHm(cilTempoNivel(n, 3))),
       jan3: [1, 2, 3].map(n => cilJanela(n, cilTempoNivel(n, 3))[1]), jan2: cilJanela(3, cilTempoNivel(3, 2))[1], eqRef: CIL_SEMENTE.equipeReferencia,
       maxDur: cilTempoEq([{ min: 30, pessoas: 1 }, { min: 5, pessoas: 1 }], 4), campos: (({ equip, freq, diaSemana, evento, criticidade, efetividade, pessoas, req, parada, est }) => ({ equip, freq, diaSemana, evento, criticidade, efetividade, pessoas, bl: req.bloqueio.length, parada, est: est.length > 0 }))(cilItens().find(i => i.id === 'SIL-02')),
       base: 'cil' in Store.data }));
-    assert.equal(t.v, '1.3'); assert.equal(t.n, 91); assert.deepEqual(t.qua, ['QUA-01', 'QUA-02', 'QUA-03', 'QUA-04']);
+    assert.equal(t.v, '1.4'); assert.equal(t.n, 91); assert.deepEqual(t.qua, ['QUA-01', 'QUA-02', 'QUA-03', 'QUA-04']);
     assert.deepEqual(t.cats, ['SEG', 'LIM', 'INS', 'LUB', 'CL', 'QUA', 'GMP', 'REG']);
     assert.deepEqual(t.som, [375, 595, 1130], 'soma das durações'); assert.deepEqual(t.cnt, [42, 65, 91]); assert.deepEqual(t.esf, [375, 595, 1345], 'esforço (min × pessoas)');
     assert.deepEqual(t.t3, [125, 198, 448]); assert.deepEqual(t.hm, ['2h05', '3h18', '7h28'], 'com 3 pessoas'); assert.deepEqual(t.t2, [188, 298, 673]);
