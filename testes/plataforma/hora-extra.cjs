@@ -20,6 +20,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       return { ps: ps.id, nome: ps.snap.name, extra: ps.intervals.filter(i => !i.deleted && i.kind === 'extra').map(i => U.range(i.start, i.end)), gross: sr.agg.grossMin, meta: Math.round(sr.agg.metaDec), cap: Math.round(sr.agg.cap), card: (document.querySelector(`[data-hxps="${ps.id}"]`) || {}).textContent || '' }; });
 
     // 1) cartão do 1º turno: pergunta e as duas opções com o horário
+    await o.waitForSelector('[data-hxps]', { state: 'attached', timeout: 30000 });   /* o cartão desenha depois do `pronto()`: no CI lento lia vazio */
     const a = await estado();
     assert.match(a.card, /HORA EXTRA[\s\S]*Houve hora extra neste turno\?[\s\S]*Antes do início \(05:00–06:00\)/, a.card);
     assert.doesNotMatch(a.card, /Depois do fim/, 'depois do fim do 1º turno é horário do 2º: a opção não aparece');

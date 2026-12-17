@@ -5866,6 +5866,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.99',d:'2026-12-17',itens:[
+  ['novo','Linha 2.30.4: os Indicadores (inclusive a Equipe) conferem o Drive sozinhos a cada 2 min com a tela aberta e ao voltar ao app. Não precisa mais apertar Atualizar agora.']]},
  {v:'3.2.98',d:'2026-12-17',itens:[
   ['correcao','Linha 2.30.3: o mapa mostra a planta sobre uma folha branca. Antes o traço escuro da planta sumia no fundo escuro do mapa.']]},
  {v:'3.2.97',d:'2026-12-17',itens:[
@@ -54732,7 +54734,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.30.3';
+const VERSAO='2.30.4';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -58026,7 +58028,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.30.3';
+const VERSAO='2.30.4';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59206,7 +59208,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.30.3',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.30.4',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59347,7 +59349,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    m.textContent=`Arquivo baixado: ${pl(P.mt.length,'turno','turnos')} · ${pl(P.mm.length,'atendimento','atendimentos')} · ${pl(P.rt.length,'rotina','rotinas')} (${br(P.consolidado.de)} a ${br(P.consolidado.ate)}).${P.andamento?' · '+P.andamento+(P.andamento===1?' em andamento ficou de fora':' em andamento ficaram de fora'):''}`;m.className='msg'}catch(e){m.textContent=e.message;m.className='msg erro'}};
   if(g('gcAdmSair'))g('gcAdmSair').onclick=()=>{G.sairAdm();o.remove();msg='ADM desligado.';erro=false;render()};
   g('gcOk').onclick=()=>{try{G.configurar({url:g('gcUrl').value,leitura:g('gcTok').value});o.remove();msg='Drive salvo.';erro=false;render()}catch(e){g('gcErro').textContent=e.message}}}
- async function atualizar(){const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
+ async function atualizar(){ultAuto=Date.now();const b=document.getElementById('gesAtu');if(b)b.disabled=true;msg='Atualizando…';erro=false;const m=document.getElementById('gesMsg');if(m){m.textContent=msg;m.className='msg'}
   let r;try{r=await G.atualizar()}catch(e){r={ok:false,erro:e.message}}
   erro=!r.ok;msg=r.ok?(r.novos||r.publicados?[r.novos?r.novos+(r.novos===1?' dia novo':' dias novos'):'',r.publicados?r.publicados+' publicados':''].filter(Boolean).join(' · '):'Já está em dia.'):String(r.erro||'Falha ao atualizar');if(r.ok&amp;&amp;r.aviso)msg+=' · '+r.aviso;
   await carregar(true)}
@@ -59361,8 +59363,17 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   el.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{hTipo=b.dataset.tipo;render()});
   const bu=g('gesBusca');if(bu)bu.oninput=()=>{hBusca=bu.value;const H=g('gesHist');H.innerHTML=histLista();H.querySelectorAll('[data-ficha]').forEach(b=>b.onclick=()=>ficha(b.dataset.ficha))}}
  if(!G){el.innerHTML='<div class="vazio" id="gesVazio">Abra os Indicadores pelo app Linha.</div>';return}
- /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 1 h); a tela confere a cada minuto se chegou algo novo */
+ /* o lançador atualiza pelo Drive sozinho (ao abrir e a cada 15 min); a tela confere a cada minuto se chegou algo novo */
  setInterval(()=>{if(G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true)},60e3);
+ /* 2.30.4 · segundo plano: com a tela visível e internet, confere o Drive a cada 2 min e ao voltar ao app (≥ 45 s desde a última); sem mexer em botão nem mensagem.
+    A cota do receptor aguenta (≈ 2 a 3 chamadas por conferência, só em quem está com o Indicadores aberto). Sai sozinho quando a tela é trocada. */
+ let ultAuto=Date.now(),autoRod=false;
+ async function auto(minimo){if(!el.isConnected||autoRod||document.hidden||navigator.onLine===false||Date.now()-ultAuto<minimo)return;
+  autoRod=true;ultAuto=Date.now();try{await G.atualizar()}catch(e){}finally{autoRod=false;ultAuto=Date.now()}
+  if(el.isConnected&amp;&amp;G.atualizadoEm()!==vistoEm&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='gesBusca'))carregar(true).catch(()=>{})}
+ const tAuto=setInterval(()=>{if(!el.isConnected){clearInterval(tAuto);return}auto(110e3)},30e3);
+ const volta=()=>{if(!el.isConnected){document.removeEventListener('visibilitychange',volta);window.removeEventListener('online',volta);window.removeEventListener('focus',volta);return}auto(45e3)};
+ document.addEventListener('visibilitychange',volta);window.addEventListener('online',volta);window.addEventListener('focus',volta);
  carregar(false).catch(e=>{el.innerHTML='<div class="vazio" id="gesVazio">Não foi possível ler a base dos Indicadores neste celular: '+esc(e.message)+'</div>'});
 })();
 </script>
@@ -59490,7 +59501,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.30.3',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.30.4',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -63383,14 +63394,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "6dfd2c14f25886f55ec0644dfb508c04db13bc47ac7222cdd11ff60a8ba2c7d9",
-      "bytes": 1546869
+      "sha256": "b507e788223e05a3f9b526af696c4f394b38468eb38d67eb272e0a7b72fc1808",
+      "bytes": 1547091
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1d97b1f66e846a96175aa5e9eb535c5191ae83fc0fa246e0166662599da11089",
+  "enginesSha256": "f61f97bc403487a1ff0b2c4372d6d0f2c819733f6b46380634ed010e7559a3a2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64063,7 +64074,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.98";
+const VERSION = "3.2.99";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
