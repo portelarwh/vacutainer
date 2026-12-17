@@ -5866,6 +5866,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.100',d:'2026-12-17',itens:[
+  ['novo','Linha 2.31.0: na ficha do atendimento (e da rotina) em Indicadores › Equipe há o botão PDF. Ele busca no Drive o PDF que o celular do técnico já envia, e dá para compartilhar (WhatsApp, e-mail, outro celular) ou baixar.'],
+  ['melhoria','Receptor do Drive v5: reimplante o código novo (CELULAR/receptor-drive.gs) para o PDF abrir. O token de leitura lê só os PDFs das pastas dos técnicos.']]},
  {v:'3.2.99',d:'2026-12-17',itens:[
   ['novo','Linha 2.30.4: os Indicadores (inclusive a Equipe) conferem o Drive sozinhos a cada 2 min com a tela aberta e ao voltar ao app. Não precisa mais apertar Atualizar agora.']]},
  {v:'3.2.98',d:'2026-12-17',itens:[
@@ -54734,7 +54737,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.30.4';
+const VERSAO='2.31.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -58028,7 +58031,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.30.4';
+const VERSAO='2.31.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59208,7 +59211,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.30.4',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.31.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59308,9 +59311,23 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   else{const L=x.l||[];
    h=`<h2>Rotina · ${vv(x.tec)}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],['Dia',esc(br(x.d||D.dia))],['Total',num(x.tot)?int(x.tot)+' min':'—'],['Situação',x.fechada?'Fechada':'Aberta']])
     +(L.length?`<h3>Atividades</h3><table class="tb"><tr><th>Onde · tipo</th><th>min</th></tr>${L.map(l=>`<tr><td>${esc(l.eqn||l.eq||'—')} · ${esc(l.tipo||'')}</td><td>${num(l.min)?int(l.min):'—'}</td></tr>`).join('')}</table>`:'')}
+  if(k==='mm'||k==='rt')h+=`<button class="bt" id="gesPdf">${k==='rt'?'PDF da rotina':'PDF do atendimento'}</button><div class="g2" id="gesPdfAcoes" style="display:none"><button class="bt pri" id="gesPdfShare">Compartilhar</button><button class="bt" id="gesPdfAbrir">Abrir / baixar</button></div><p class="msg" id="gesPdfMsg" role="status"></p>`;
   if(R)h+=`<p class="msg cor">Corrigido por ${R.por?'ID '+esc(R.por):'ADM'} · ${esc(hora(R.em))} · o lançamento original continua guardado</p>`;
   if(k==='mm'&amp;&amp;G.drive().adm)h+='<button class="bt pri" id="gesCorrigir">Corrigir (ADM)</button>';
-  const o=camada('gesFicha',h,'gesFichaFecha'),bc=o.querySelector('#gesCorrigir');if(bc)bc.onclick=()=>corrigir(ch,x,o)}
+  const o=camada('gesFicha',h,'gesFichaFecha'),bc=o.querySelector('#gesCorrigir');if(bc)bc.onclick=()=>corrigir(ch,x,o);pdfFicha(k,x,o)}
+ /* 2.31.0 · PDF do Drive na ficha: busca (1 toque) e depois Compartilhar (menu do celular: WhatsApp, e-mail, outro celular…) ou Abrir/baixar; o arquivo fica em memória só enquanto a ficha está aberta */
+ function pdfFicha(k,x,o){const b=o.querySelector('#gesPdf');if(!b)return;const m=o.querySelector('#gesPdfMsg'),ac=o.querySelector('#gesPdfAcoes');let arq=null;
+  const dizer=(t,e)=>{m.textContent=t;m.className='msg'+(e?' erro':'')};
+  b.onclick=async()=>{b.disabled=true;ac.style.display='none';dizer('Buscando o PDF no Drive…');
+   try{arq=await G.pdf(k,x);if(!arq)dizer('O PDF ainda não chegou ao Drive. O celular do técnico envia depois de concluir o atendimento, com internet. Tente de novo mais tarde.',true);
+    else{ac.style.display='';dizer(arq.nome+' · '+Math.max(1,Math.round(arq.blob.size/1024))+' KB')}}
+   catch(e){dizer(String(e&amp;&amp;e.message||e),true)}finally{b.disabled=false}};
+  const arquivo=()=>new File([arq.blob],arq.nome,{type:'application/pdf'});
+  const baixar=()=>{const u=URL.createObjectURL(arq.blob),a=document.createElement('a');a.href=u;a.download=arq.nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)};
+  o.querySelector('#gesPdfAbrir').onclick=()=>{if(arq)baixar()};
+  o.querySelector('#gesPdfShare').onclick=async()=>{if(!arq)return;const f=arquivo();
+   try{if(navigator.canShare&amp;&amp;navigator.canShare({files:[f]}))await navigator.share({files:[f],title:arq.nome});else{baixar();dizer('Este aparelho não abre o compartilhar com arquivo. O PDF foi baixado: envie pelo WhatsApp ou e-mail a partir dele.')}}
+   catch(e){if(e&amp;&amp;e.name!=='AbortError'){baixar();dizer('Não consegui abrir o compartilhar. O PDF foi baixado.',true)}}}}
  /* formulário do ADM: só os campos do atendimento que fazem sentido corrigir; vazio = não mexe */
  function corrigir(ch,x,fic){const M=G.maqs(),P=AJU().equip.filter(e=>e.ativo!==false),T=['corretiva','preventiva','emergencia','melhoria','outros'];
   const ce=x._cor&amp;&amp;x._cor.c&amp;&amp;x._cor.c.eq||x.eq||'';
@@ -59501,7 +59518,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.30.4',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.31.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59620,6 +59637,19 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
    if(j&amp;&amp;j.ok===true)return j;if(j&amp;&amp;j.erro==='ausente')return null;
    throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
+  /* 2.31.0 · PDF do atendimento/rotina na ficha da Equipe: o celular do técnico já manda o PDF para Técnicos/<ID> <nome> (receptor v5 deixa o token de leitura listar e ler só .pdf ali).
+     Atendimento com OS: o nome leva AT-<id em hexa>; chamado: CHAMADO-<6 últimos do id>; rotina: DATA_ROTINA.pdf. Devolve {blob,nome}, ou null se o PDF ainda não chegou ao Drive. */
+  async pdf(k,x){const c=this.cfg();if(!c.ok)throw Error('Configure o Drive (botão Drive) para abrir o PDF');
+   const sub='Técnicos/'+(x.tecId?bkArqNome(String(x.tecId),28)+' ':'')+(bkPessoa(x.tec)||'Sem técnico').slice(0,30),d=String(k==='rt'?x.d||'':x.ini||'').slice(0,10),id=String(x.id||'');
+   const velho=Error('O receptor do Drive precisa ser atualizado para a versão 5 (ou o token está errado) para abrir o PDF');
+   let L;try{L=await this.post({acao:'listar',sub},c.tok)}catch(e){throw/token/.test(e.message)?velho:e}
+   const nomes=((L&amp;&amp;L.arquivos)||[]).map(f=>f.nome).filter(n=>/\.pdf$/i.test(n));let nm=null;
+   if(k==='rt')nm=nomes.find(n=>n===d+'_ROTINA.pdf');
+   else{const cod=Array.from(id,ch=>ch.codePointAt(0).toString(16).padStart(2,'0')).join('').toUpperCase(),ch=cod.length<=72?'AT-'+cod:'AT-'+cod.slice(-50)+'-',curto='CHAMADO-'+id.replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+    nm=nomes.find(n=>n.toUpperCase().includes(ch))||nomes.find(n=>n.startsWith(d)&amp;&amp;n.toUpperCase().includes(curto))}
+   if(!nm)return null;
+   const r=await this.post({acao:'ler',sub,nome:nm,b64:true},c.tok,90000);if(!r)return null;if(!r.b64)throw velho;
+   const bin=atob(r.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return{blob:new Blob([u],{type:'application/pdf'}),nome:nm}},
   diaDe(x){return String(x.a==='manutencao'?x.ini||'':x.d||'').slice(0,10)},
   /* registro = módulo + ID: vale a cópia mais nova (editadoEm) entre todos os backups e todos os dias guardados; se a data mudou, sai do dia antigo */
   async agregar(){const b=bkCfg(),L=await this.post({acao:'listar'},b.token),lidos=lerLS('linha.gestao.lidos',null)||{},win=new Map();let n=0;
@@ -59744,7 +59774,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  window.VAC_LINHA_PLANTA_ESTADO=()=>GD.plantaEst();
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
-  linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
+  linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),pdf:(k,x)=>GD.pdf(k,x),
   drive:()=>({...GD.cfg(),tok:undefined,adm:GD.adm(),estado:lerLS('linha.gestao.drive',null)}),
   configurar(o){const g={url:String(o.url||'').trim(),leitura:String(o.leitura||'').trim()};if(g.url&amp;&amp;!bkUrlOk(g.url))throw Error('O link precisa começar com https://script.google.com/');
    localStorage.setItem('linha.gestao.cfg',JSON.stringify(g))},
@@ -63394,14 +63424,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "b507e788223e05a3f9b526af696c4f394b38468eb38d67eb272e0a7b72fc1808",
-      "bytes": 1547091
+      "sha256": "bbaac4d8480442d40e9413e0ab509392febae49f03943b18a22c1734fdc639cd",
+      "bytes": 1547544
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f61f97bc403487a1ff0b2c4372d6d0f2c819733f6b46380634ed010e7559a3a2",
+  "enginesSha256": "1f26cf30388a68755bd084c01406b05b7c0c94da35333f1e8c0ad3e46b904c8b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64074,7 +64104,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.99";
+const VERSION = "3.2.100";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

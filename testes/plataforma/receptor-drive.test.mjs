@@ -6,9 +6,9 @@ import { createRequire } from 'node:module';
 const { receptor } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
-test('GET anuncia a versão 4 com leitura', () => {
+test('GET anuncia a versão 5 com leitura e leitura de PDF', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 4); assert.equal(r.ler, true); assert.equal(r.sub, true);
+  assert.equal(r.v, 5); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
 });
 
 test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
@@ -18,7 +18,7 @@ test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
   const L = post({ token: 'grava', acao: 'listar' });
   assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome), ['backup-linha-a.json']);
   assert.match(L.arquivos[0].em, /^2026-12-14T/);
-  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 4 });
+  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 5 });
   assert.equal(post({ token: 'grava', acao: 'ler', nome: 'indice.json', sub: 'Gestao' }).conteudo, '{"d":2}');
 });
 
@@ -53,9 +53,9 @@ const D = '2026-12-15', SUB = 'Técnicos/9002 João';
 const pac = (id, ed, completo, extra) => JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-' + id, mt: [], rt: [], mm: [{ a: 'manutencao', id, editadoEm: ed, tec: 'João', tecId: '9002', ...(extra || {}) }], alteracoes: [], item: { k: 'mm', id, dia: D, editadoEm: ed, completo } });
 const envia = (post, id, ed, completo, dia, extra) => post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: pac(id, ed, completo, extra), tipo: 'application/json', item: { k: 'mm', id, dia: dia || D, editadoEm: ed } });
 
-test('GET anuncia a versão 4 com resumo da equipe', () => {
+test('GET anuncia a versão 5 com resumo da equipe', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 4); assert.equal(r.equipe, true);
+  assert.equal(r.v, 5); assert.equal(r.equipe, true);
 });
 
 test('item grava o arquivo e entra no resumo do dia', () => {
@@ -123,7 +123,8 @@ test('token de leitura lê Gestao/equipe e mais nada', () => {
   envia(R.post, 'a1', '2026-12-15T10:00:00Z', true);
   assert.deepEqual(R.post({ token: 'le', acao: 'listar', sub: 'Gestao/equipe' }).arquivos.map(a => a.nome).sort(), [D + '.json', 'indice.json']);
   assert.equal(JSON.parse(R.post({ token: 'le', acao: 'ler', sub: 'Gestao/equipe', nome: 'indice.json' }).conteudo).itens['mm:a1'], D);
-  assert.equal(R.post({ token: 'le', acao: 'listar', sub: SUB }).erro, 'token');
+  assert.equal(R.post({ token: 'le', acao: 'ler', sub: SUB, nome: 'item-mm-a1.json' }).erro, 'token', 'o JSON do item na pasta da pessoa não é lido (v5 só libera .pdf)');
+  assert.equal(R.post({ token: 'le', acao: 'listar', sub: 'Operação/Ana' }).erro, 'token');
   assert.equal(R.post({ token: 'le', nome: 'item-mm-b.json', sub: SUB, conteudo: pac('b', 'x', true), item: { k: 'mm', id: 'b', dia: D, editadoEm: 'x' } }).erro, 'token');
 });
 
@@ -140,4 +141,26 @@ test('o índice esquece dias e itens de mais de 60 dias (o arquivo do dia fica)'
   const ind = R.json('Gestao/equipe/indice.json');
   assert.equal(ind.itens['mm:velho'], undefined); assert.equal(ind.dias['2020-01-01'], undefined);
   assert.ok(R.json('Gestao/equipe/2020-01-01.json'));
+});
+
+// v5 (Linha 2.31.0): o token de leitura lista e lê os PDFs de Técnicos/<pessoa> (a ficha da Equipe abre o PDF do atendimento)
+const PDF_B64 = Buffer.from('%PDF-1.4 fictício\n%%EOF').toString('base64');
+test('v5: ler com b64 devolve o PDF em base64; o token de leitura lê só PDF em Técnicos/<pessoa>', () => {
+  const { post } = receptor(P);
+  assert.equal(post({ token: 'grava', nome: '2026-12-11_TULLIP-A_OS-1_AT-6131.pdf', conteudo: PDF_B64, b64: true, tipo: 'application/pdf', sub: 'Técnicos/9002 João' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'item-mm-a1.json', conteudo: '{"x":1}', sub: 'Técnicos/9002 João' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'outro.pdf', conteudo: PDF_B64, b64: true, sub: 'Operação/7 Ana' }).ok, true);
+  const L = post({ token: 'le', acao: 'listar', sub: 'Técnicos/9002 João' });
+  assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome).sort(), ['2026-12-11_TULLIP-A_OS-1_AT-6131.pdf', 'item-mm-a1.json']);
+  const r = post({ token: 'le', acao: 'ler', nome: '2026-12-11_TULLIP-A_OS-1_AT-6131.pdf', sub: 'Técnicos/9002 João', b64: true });
+  assert.equal(r.ok, true); assert.equal(r.b64, PDF_B64); assert.equal(r.conteudo, undefined);
+  assert.equal(post({ token: 'grava', acao: 'ler', nome: '2026-12-11_TULLIP-A_OS-1_AT-6131.pdf', sub: 'Técnicos/9002 João', b64: true }).b64, PDF_B64, 'gravação lê igual');
+  // o que o token de leitura NÃO alcança
+  assert.equal(post({ token: 'le', acao: 'ler', nome: 'item-mm-a1.json', sub: 'Técnicos/9002 João' }).erro, 'token', 'só .pdf');
+  assert.equal(post({ token: 'le', acao: 'ler', nome: 'outro.pdf', sub: 'Operação/7 Ana', b64: true }).erro, 'token', 'só Técnicos');
+  assert.equal(post({ token: 'le', acao: 'listar', sub: 'Operação/7 Ana' }).erro, 'token');
+  assert.equal(post({ token: 'le', acao: 'listar', sub: 'Técnicos' }).erro, 'token', 'não lista as pessoas');
+  assert.equal(post({ token: 'le', acao: 'listar' }).erro, 'token');
+  assert.equal(post({ token: 'le', acao: 'ler', nome: 'x.pdf', sub: 'Técnicos/9002 João', b64: true }).erro, 'ausente');
+  assert.equal(post({ token: 'le', nome: 'z.pdf', conteudo: PDF_B64, b64: true, sub: 'Técnicos/9002 João' }).erro, 'token', 'leitura não grava');
 });
