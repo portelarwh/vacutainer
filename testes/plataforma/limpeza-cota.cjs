@@ -113,6 +113,44 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(c3.outros, ['W1'], 'dia, a cada X dias, evento e dia fixo ficam fora da cota'); assert.ok(c3.det, 'resultado igual com itens e histórico em outra ordem; Feito duplicado não conta duas vezes');
     console.log('ok motor de cota: 1×/semana espalhado, 2×/semana com espaçamento, mensal, atrasada, feita hoje, dia sem turno, semanas curtas, determinismo');
 
+    // 4) Plano do dia usa a cota
+    const p4 = await f.evaluate(() => {
+      const origUtil = window.cilDiaUtil; window.cilDiaUtil = d => ![0, 6].includes(cilDow(d));
+      try {
+        const base = (data, o) => ({ data, turno: 'T3', tempo: 600, pessoas: 3, troca: false, ...o }), quota = cilItens().filter(i => !i.essencial && !i.evento && i.diaSemana == null && ['semana', 'mes'].includes(i.periodo));
+        const ids = R => R.esc.map(c => c.i.id).concat(R.fora.map(c => c.i.id)), R = {}, D0 = { cil: { feitos: [] } };
+        const seg = cilPlanejar(base('2026-12-07'), D0); R.nQuota = quota.length; R.segQuota = ids(seg).filter(id => quota.some(q => q.id === id)).length;
+        R.segFixos = ['GEL-D2', 'PKT-01', 'SIL-02', 'EDT-02'].map(id => ids(seg).includes(id)); R.atr0 = seg.atrasadas; R.hojeN = [seg.hojeN, ids(seg).filter(id => quota.some(q => q.id === id)).length];
+        // semana simulada: marca como feito tudo o que o plano escolhe, de segunda a sexta
+        const D = { cil: { feitos: [] } }, vezesDe = {}, aparece = {}; for (const q of quota.filter(q => q.periodo === 'semana')) { vezesDe[q.id] = q.vezes; aparece[q.id] = 0 }
+        for (const d of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']) {
+          const r = cilPlanejar(base(d), D);
+          for (const c of r.esc) { if (c.i.id in aparece) aparece[c.i.id]++; D.cil.feitos.push({ id: c.i.id + '|' + d + '|T3', item: c.i.id, dia: d, turno: 'T3' }) }
+        }
+        const H = cilHistAtiv(D); R.semana = Object.keys(vezesDe).filter(id => [...H[id] || []].length !== vezesDe[id] || aparece[id] !== vezesDe[id]); R.nSemana = Object.keys(vezesDe).length;
+        // feita hoje continua na lista; atrasada vem primeiro; sem histórico não há atrasada
+        const fh = cilPlanejar(base('2026-12-07'), { cil: { feitos: [{ id: 'LIM-08|2026-12-07|T3', item: 'LIM-08', dia: '2026-12-07', turno: 'T3' }] } }); const l8 = fh.esc.find(c => c.i.id === 'LIM-08'); R.fh = [!!l8, l8 && l8.feitoHoje];
+        const at = cilPlanejar(base('2026-12-07'), { cil: { feitos: [{ id: 'LIM-08|2026-11-23|T3', item: 'LIM-08', dia: '2026-11-23', turno: 'T3' }] } }); R.atr = [at.atrasadas, at.esc[0].i.id, at.esc[0].atrasada, at.esc[0].forca];
+        // forçada passa por cima da capacidade, mas não de pessoas e tempo
+        const sex = cilPlanejar(base('2026-12-11', { tempo: 30 }), D0); R.forca = [sex.esc.some(c => c.forca), sex.esc.filter(c => c.forca).every(c => c.i.min <= 30 && c.i.pessoas <= 3), sex.fora.filter(c => c.forca).every(c => c.porque !== 'capacidade'), sex.forcadas === sex.esc.filter(c => c.forca).length];
+        const fs = sex.esc.map(c => !!c.forca); R.ordem = fs.every((x, k) => !k || !(x && !fs[k - 1]));
+        const dom = cilPlanejar(base('2026-12-06'), D0); R.dom = ids(dom).filter(id => quota.some(q => q.id === id));
+        const vh = cilVencemHoje('2026-12-07', D0), big = cilPlanejar(base('2026-12-07', { tempo: 600, pessoas: 10 }), D0);
+        R.vh = [vh.map(i => i.id).sort().join() === [...big.ess, ...big.esc.map(c => c.i), ...big.fora.map(c => c.i)].map(i => i.id).sort().join(), vh.some(i => i.essencial), vh.length > 0];
+        return R;
+      } finally { window.cilDiaUtil = origUtil; }
+    });
+    assert.ok(p4.nQuota >= 25 && p4.segQuota >= 1 && p4.segQuota < p4.nQuota, 'segunda: só uma parte das atividades por cota (' + p4.segQuota + ' de ' + p4.nQuota + ')');
+    assert.deepEqual(p4.segFixos, [true, true, true, true], 'dia fixo continua como antes'); assert.equal(p4.atr0, 0, 'catálogo sem histórico: nenhuma atrasada'); assert.deepEqual(p4.hojeN, [p4.segQuota, p4.segQuota]);
+    assert.ok(p4.nSemana >= 20); assert.deepEqual(p4.semana, [], 'ao fim da semana cada semanal por cota foi feita exatamente "vezes" e só apareceu no dia em que foi feita');
+    assert.deepEqual(p4.fh, [true, true], 'feita hoje continua na folha, marcada'); assert.deepEqual(p4.atr, [1, 'LIM-08', true, true], 'atrasada entra primeiro');
+    assert.deepEqual(p4.forca, [true, true, true, true], 'obrigatória passa por cima da capacidade, mas não de pessoas e tempo'); assert.ok(p4.ordem, 'obrigatórias e atrasadas antes das demais'); assert.deepEqual(p4.dom, [], 'domingo sem turno: nenhuma por cota');
+    assert.deepEqual(p4.vh, [true, true, true], 'cilVencemHoje = essenciais + o que vence, sem corte por capacidade');
+    await f.evaluate(() => { App.cil.sub = 'plano'; App.cil.plano = null; render(); }); await f.waitForSelector('#cilPlResumo');
+    const ui4 = await f.evaluate(() => { const R = cilPlanejar(App.cil.plano), q = R.esc.concat(R.fora).find(c => c.q && c.venc); return { resumo: document.querySelector('#cilPlResumo').textContent, a4: JSON.stringify(cilPlanoFolhas(R, App.cil.plano)).includes(cilPlanoResumo(R)), motivo: q ? cilMotivo(q).join(' | ') : '' }; });
+    assert.match(ui4.resumo, /^\d+ a vencer hoje · \d+ atrasadas? · \d+ ficam para depois$/); assert.ok(ui4.a4, 'folha A4 traz o mesmo resumo'); assert.match(ui4.motivo, /alvo de hoje|obrigatória hoje|feita hoje|atrasada/);
+    console.log(`ok Plano do dia por cota: segunda ${p4.segQuota} de ${p4.nQuota} por cota; semana simulada fecha ${p4.nSemana} semanais; feita hoje fica; atrasada e obrigatória primeiro`);
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

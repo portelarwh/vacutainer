@@ -40809,18 +40809,22 @@ function cilCota(ref,itens,H,util){util=util||cilDiaUtil;const out=new Map(),G={
    out.set(a.i.id,{venc,forca,atrasada:a.atrasada,atraso,tag,feitoHoje:a.feitoHoje,restante:a.restante,feitas:a.feitas,alvos:a.alvos})}}
  return out}
 function cilPlanejar(p,D){const ref=p.data,A=cilItens(D),H=cilHistAtiv(D),pes=Math.max(1,Math.round(+p.pessoas||1)),tempo=Math.max(0,+p.tempo||0),cap=tempo*pes,dow=cilDow(ref);
- const ess=A.filter(i=>i.essencial),usEss=cilEsforco(ess);
- const C=A.filter(i=>!i.essencial).map(i=>{const u=cilUltima(H,i.id,ref),d=u?cilDias(u,ref):null,hojeDia=i.diaSemana!=null&amp;&amp;i.diaSemana===dow;let atraso,venc,tag='';
-  if(i.evento==='troca'){venc=!!(p.troca||hojeDia)&amp;&amp;d!==0;atraso=venc?CIL_ATRASO_MAX:0;tag=p.troca?'troca de catálogo/setup hoje':hojeDia?'programada para hoje ('+CIL_DIAS[dow]+')':''}
+ const ess=A.filter(i=>i.essencial),usEss=cilEsforco(ess),Q=cilCota(ref,A.filter(i=>!i.essencial),H,cilDiaUtil);
+ const C=A.filter(i=>!i.essencial).map(i=>{const u=cilUltima(H,i.id,ref),d=u?cilDias(u,ref):null,hojeDia=i.diaSemana!=null&amp;&amp;i.diaSemana===dow,q=Q.get(i.id);let atraso,venc,tag='';
+  if(q){atraso=q.atraso;venc=q.venc;tag=q.tag}
+  else if(i.evento==='troca'){venc=!!(p.troca||hojeDia)&amp;&amp;d!==0;atraso=venc?CIL_ATRASO_MAX:0;tag=p.troca?'troca de catálogo/setup hoje':hojeDia?'programada para hoje ('+CIL_DIAS[dow]+')':''}
   else if(i.diaSemana!=null){venc=(hojeDia&amp;&amp;d!==0)||(u!=null&amp;&amp;d>7);atraso=venc?Math.max(1,Math.min(CIL_ATRASO_MAX,u?d/i.freq:CIL_ATRASO_MAX)):0;tag=hojeDia?'programada para hoje ('+CIL_DIAS[dow]+')':''}
   else{atraso=u==null?CIL_ATRASO_MAX:Math.min(CIL_ATRASO_MAX,d/i.freq);venc=u==null||d>=i.freq}
-  return{i,u,d,atraso,venc,tag,score:cilPontuacao(atraso,i)}});
- const pool=C.filter(c=>c.venc||p.naoVenc).sort((a,b)=>b.score-a.score||a.i.min*a.i.pessoas-b.i.min*b.i.pessoas||String(a.i.id).localeCompare(String(b.i.id)));
+  return{i,u,d,atraso,venc,tag,score:cilPontuacao(atraso,i),q:q||null,forca:!!(q&amp;&amp;q.forca),atrasada:!!(q&amp;&amp;q.atrasada),feitoHoje:!!(q&amp;&amp;q.feitoHoje)}});
+ const pool=C.filter(c=>c.venc||p.naoVenc).sort((a,b)=>(b.forca-a.forca)||b.score-a.score||a.i.min*a.i.pessoas-b.i.min*b.i.pessoas||String(a.i.id).localeCompare(String(b.i.id)));
  let livre=cap-usEss;const esc=[],fora=[];
- for(const c of pool){const custo=c.i.min*c.i.pessoas;if(c.i.pessoas<=pes&amp;&amp;c.i.min<=tempo&amp;&amp;custo<=livre){esc.push(c);livre-=custo}else fora.push({...c,porque:c.i.pessoas>pes?'pessoas':c.i.min>tempo?'tempo':'capacidade'})}
+ for(const c of pool){const custo=c.i.min*c.i.pessoas;if(c.i.pessoas<=pes&amp;&amp;c.i.min<=tempo&amp;&amp;(c.forca||custo<=livre)){esc.push(c);livre-=custo}else fora.push({...c,porque:c.i.pessoas>pes?'pessoas':c.i.min>tempo?'tempo':'capacidade'})}
  const usado=usEss+cilEsforco(esc.map(c=>c.i));
- return{ref,turno:p.turno||'',troca:!!p.troca,dow,pessoas:pes,tempoDisp:tempo,cap,usEss,ess,esc,fora,usado,essFalta:usEss>cap,emDia:C.filter(c=>!c.venc).length,vencidasFora:fora.filter(c=>c.venc).length,
+ return{ref,turno:p.turno||'',troca:!!p.troca,dow,pessoas:pes,tempoDisp:tempo,cap,usEss,ess,esc,fora,usado,essFalta:usEss>cap,emDia:C.filter(c=>!c.venc).length,atrasadas:C.filter(c=>c.atrasada&amp;&amp;c.venc).length,forcadas:esc.filter(c=>c.forca).length,hojeN:C.filter(c=>c.q&amp;&amp;c.venc).length,vencidasFora:fora.filter(c=>c.venc).length,
   tempo:cilTempoEq([...ess,...esc.map(c=>c.i)],pes),cabe:[1,2,3].map(n=>[n,cilEsforco(cilDoNivel(A,n))<=cap])}}
+/* CIL-03 · o que vence em ref (essenciais, diárias, cota, intervalo, dia fixo, evento), sem corte por tempo ou pessoas; os Formulários e Checklists do ponto
+   poderão reaproveitar. Mesma ordem do plano (essenciais, depois obrigatórias/atrasadas e pontuação). */
+function cilVencemHoje(ref,D){const R=cilPlanejar({data:ref,turno:'',tempo:100000,pessoas:10,troca:false},D);return[...R.ess,...R.esc.map(c=>c.i),...R.fora.filter(c=>c.venc).map(c=>c.i)]}
 /* Linha 360° 3.5.0 · CIL-02 (pedido do responsável, 07/12/2026): o Plano do dia pode sair organizado por categoria, equipamento ou grupo de
    equipamentos (área) e dividido num checklist por pessoa. Só a apresentação: quem entra no plano (cilPlanejar) não muda.
    Divisão: atividade de 2+ pessoas vai para as pessoas menos carregadas (cada uma conta a duração inteira); as de 1 pessoa vão em blocos do
@@ -40851,7 +40855,8 @@ function cilDividir(R,n,org){n=Math.max(1,Math.min(10,Math.round(+n||1)));const 
  for(const p of P)p.L=cilOrdenar(p.L,org);return P}
 const cilPesNome=(p,k)=>{const id=((p.nomes||[])[k])||'';return id?vacPessoa.nome(id,''):'Pessoa '+(k+1)};
 const CIL_PORQUE={pessoas:'precisa de mais pessoas do que as disponíveis',tempo:'mais longa que o tempo disponível',capacidade:'não coube no tempo restante'};
-function cilMotivo(c){const m=[];if(c.tag)m.push(c.tag);else m.push(c.u==null?'nunca registrada':c.d>=c.i.freq||(c.i.diaSemana!=null&amp;&amp;c.d>7)?`vencida: feita há ${c.d} d (freq. ${c.i.freq} d)`:`em dia (feita há ${c.d} d)`);
+const cilPlanoResumo=R=>`${R.esc.length} a vencer hoje · ${R.atrasadas} atrasada${R.atrasadas===1?'':'s'} · ${R.fora.length} ficam para depois`;
+function cilMotivo(c){const m=[];const per=c.q?cilFreq(c.i).periodo==='mes'?'mês':'semana':'';if(c.tag)m.push(c.tag);else if(c.q)m.push(c.venc?`alvo de hoje (faltam ${c.q.restante} na ${per})`:c.q.restante?`alvo em ${c.q.alvos[0].slice(8)}/${c.q.alvos[0].slice(5,7)}`:'cota do período cumprida');else m.push(c.u==null?'nunca registrada':c.d>=c.i.freq||(c.i.diaSemana!=null&amp;&amp;c.d>7)?`vencida: feita há ${c.d} d (freq. ${c.i.freq} d)`:`em dia (feita há ${c.d} d)`);
  if(c.i.criticidade===3)m.push('crítica');if(c.i.efetividade===3)m.push('alta efetividade');if(c.i.pessoas>1)m.push(c.i.pessoas+' pessoas');return m}
 /* "Feito" no Plano do dia: registro por atividade, dia (início do turno) e turno; desmarcar grava feito:false (nada se apaga) */
 const cilFeitos=D=>(cilBloco(D||Store.data).feitos||[]).filter(f=>f&amp;&amp;f.id);
@@ -40930,7 +40935,7 @@ function cilPlanoFolhas(R,p){p=p||{};const org=p.org||'pont';if(p.porPessoa)retu
  B.push({k:'sec',h:fmSec(2,'Atividades escolhidas',R.esc.length+(org==='pont'?' · por pontuação (atraso, criticidade, efetividade)':' · por '+cilOrgRot(org).toLowerCase()))});if(R.esc.length)grupos(R.esc.map(c=>({i:c.i,c})));else B.push({k:'raw',h:'<p class="cil-a4n">Nada vencido cabe no tempo e na equipe informados.</p>'});
  B.push({k:'sec',h:fmSec(3,'Ficam para depois',R.fora.length+' atividade(s)')});if(R.fora.length)for(const c of R.fora)B.push({k:'li',h:cilLiA4(c.i.id,esc(c.i.o),esc(cilEquipTxt(c.i))+' · '+esc(CIL_PORQUE[c.porque])+' · '+esc(cilMotivo(c).join(' · ')),`${+c.i.min||0} min × ${c.i.pessoas}`,'')});else B.push({k:'raw',h:'<p class="cil-a4n">Nenhuma.</p>'});
  B.push({k:'raw',h:`<section class="fm-leg"><b>Regra</b><small>Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3. Essenciais (segurança, desafios de qualidade, liberação de linha, registro) entram sempre. Tempos com ~ são estimativas a validar. Data = início do turno.</small></section>`});
- const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Plano do dia</small> <b>${cilData(R.ref)} · ${esc(tn)}</b></span><span><small>Dia</small> <b>${esc(CIL_DIAS[R.dow])}</b></span><span><small>Troca de catálogo</small> <b>${R.troca?'sim':'não'}</b></span><span><small>Parada</small> <b>203 CIL</b></span></div>
+ const dados=`<section class="fm-dados"><div class="fm-reg"><span><small>Plano do dia</small> <b>${cilData(R.ref)} · ${esc(tn)}</b></span><span><small>Dia</small> <b>${esc(CIL_DIAS[R.dow])}</b></span><span><small>Troca de catálogo</small> <b>${R.troca?'sim':'não'}</b></span><span><small>Parada</small> <b>203 CIL</b></span><span><small>Hoje</small> <b>${esc(cilPlanoResumo(R))}</b></span></div>
   <div class="cil-dg"><div class="fm-cg">${cilCelA4('Tempo disponível',cilHm(R.tempoDisp))}${cilCelA4('Pessoas',String(R.pessoas))}${cilCelA4('Capacidade (pessoa·min)',cilHm(R.cap))}
    ${cilCelA4('Planejado (pessoa·min)',cilHm(R.usado))}${cilCelA4('Tempo estimado',cilHm(R.tempo))}${cilCelA4('Vencidas que ficaram de fora',String(R.vencidasFora))}
    ${cilCelA4('Emitido por',esc(eu.nome||user()||''))}${cilCelA4('Executor (assinatura)','')}${cilCelA4('Verificador GMP (assinatura)','')}</div></div></section>`;
@@ -41121,6 +41126,7 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
   <label>Organizar por<select id="cilPlOrd">${CIL_ORG.map(([v,t])=>`<option value="${v}"${(p.org||'pont')===v?' selected':''}>${t}</option>`).join('')}</select></label>
   <label class="cil-ck w2"><input type="checkbox" id="cilPlDiv"${p.porPessoa?' checked':''}> Ver na tela um checklist por pessoa (divide as atividades entre as ${R.pessoas} pessoas e deixa escolher quem faz cada um). Para só imprimir, use "Impressão" no topo.</label></fieldset>
   <p class="small muted">${esc(CIL_DIAS[R.dow])} · a troca de catálogo é marcada aqui (a leitura da Produção ainda não está ligada). Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3.</p></form>
+ <p class="small" id="cilPlResumo"><b>${esc(cilPlanoResumo(R))}</b></p>
  <div class="l3-top"><div class="l3-k"><span class="l">Capacidade</span><span class="v">${cilHm(R.cap)}</span><span class="s">${cilHm(R.tempoDisp)} × ${R.pessoas} pessoa${R.pessoas>1?'s':''}</span></div>
   <div class="l3-k ${R.usado>R.cap?'crit':''}"><span class="l">Planejado (pessoa·min)</span><span class="v">${cilHm(R.usado)}</span><span class="s">${tot}% da capacidade</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,tot)}"><i style="width:${Math.min(100,tot)}%"></i></div></div>
   <div class="l3-k"><span class="l">Tempo estimado</span><span class="v">${cilHm(R.tempo)}</span><span class="s">com ${R.pessoas} pessoa${R.pessoas>1?'s':''}</span></div>
@@ -63567,8 +63573,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.3",
-      "sha256": "e5fdb64abe7dbe79cef1cd03d6b955afe5aaa013a0987ea2de2c80aa96a6aa65",
-      "bytes": 1283627
+      "sha256": "a0611360fbcbd74ce92166a32a1bcae4b0d61f82ea784cf6ce82ab0f5a7c746d",
+      "bytes": 1284975
     },
     {
       "id": "projetos",
@@ -63588,7 +63594,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3b302a422607ac9ad63dae1e9fce136fa2508f5b3257dcfcf5e64b64de75fdf8",
+  "enginesSha256": "5a3f5f3be27ba82a807e97f7c40573e03a7dcc690e2e52648f5ec4fad493210f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
