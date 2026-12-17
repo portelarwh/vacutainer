@@ -75,7 +75,9 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
     s = await mp(p); assert.deepEqual(s.eqs, [['EQ01', true]], 'um equipamento só: já vem marcado');
     await p.click('#mpOk'); await p.waitForSelector('#eq'); assert.equal(await p.evaluate(() => AT[AT.length - 1].eq), 'EQ01'); assert.equal(await p.inputValue('#eq'), 'EQ01');
     await p.evaluate(() => { AT[AT.length - 1].eq = 'EQ03'; salvar(); render(); }); await p.waitForSelector('#mpBt');
-    await p.click('#mpBt'); await p.waitForSelector('#mp #mpC img'); await toca(p, 21, 31); await p.click('#mpOk'); await p.waitForSelector('#eq');
+    await p.click('#mpBt'); await p.waitForSelector('#mp #mpC img');
+    assert.equal(await p.locator('#mpC').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)', 'a planta (traço escuro) vai sobre uma folha branca, não sobre o fundo escuro do mapa');
+    await toca(p, 21, 31); await p.click('#mpOk'); await p.waitForSelector('#eq');
     assert.equal(await p.evaluate(() => AT[AT.length - 1].eq), 'EQ03', 'equipamento já escolhido não é trocado pela sugestão');
     assert.equal(await p.evaluate(() => AT[AT.length - 1].local.ponto), '1');
     ok('P5 ponto com um equipamento preenche o vazio; o já escolhido continua; 📍 muda o local (P6)');
