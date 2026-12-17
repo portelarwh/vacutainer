@@ -1,4 +1,4 @@
-// Plataforma 3.2.105 (Linha 360° 3.6.0) · CIL-03: checklist do dia por cota de período.
+// Plataforma 3.2.106 (Linha 360° 3.8.0) · CIL-03: checklist do dia por cota de período.
 // Demonstração, dados fictícios (nada é gravado em pasta). O que este teste prova (uma seção por etapa; ver
 // docs/superpowers/specs/2026-12-17-cil-rotina-por-periodo-design.md):
 //  1. modelo de frequência (vezes + período), texto da frequência, validação e semente v1.4;

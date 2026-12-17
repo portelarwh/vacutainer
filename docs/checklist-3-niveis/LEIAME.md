@@ -18,6 +18,7 @@ Na plataforma (Linha 360° › Limpeza e organização), `itens.json` é só a *
 
 - **Tema claro e escuro** (botão Tema; segue o sistema na primeira vez). A impressão é sempre clara.
 - **59 atividades**: as 41 do modelo + 18 informadas pelo responsável (TULLIP, METRO, SPRAYS, GEL DOSADOR, EQ TRAYLOADER, LABEL PRINTER, GERAL, KALLFASS), cada uma com equipamento, frequência, criticidade, efetividade, duração, pessoas, bloqueio/energias, ferramentas e autorizações. Valores com `~` são estimativas ou padrões a validar.
+- **Frequência por período (CIL-03, semente v1.4)**: cada atividade tem `vezes` + `periodo` (dia, semana, mês, a cada N dias). A plataforma distribui as semanais e mensais pelos dias úteis e a folha do dia traz só o que vence (ver docs/FUNCIONALIDADES.md › CIL-03). O nível vira filtro de visão.
 - **Plano do dia**: escolhe as atividades pelo vencimento da frequência, criticidade, efetividade, duração, tempo disponível e pessoas; segurança, liberação de linha e registro entram sempre. Marcar "Feito" (ou OK numa folha) grava o histórico.
 - **Atividades**: criar, editar e desativar atividades (ficam no navegador e no arquivo exportado).
 - **Tempo por equipe**: esforço (pessoas × minutos) ÷ equipe; com 2 pessoas os níveis ficam em 1h38, 3h48 e 6h00.

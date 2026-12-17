@@ -35,6 +35,8 @@ Entradas: data (início do turno), turno, tempo disponível, pessoas, "hoje tem 
 - dia fixo da semana: vence no dia ou após 7 dias; evento `troca`: vence na troca ou no dia fixo;
 - pontuação = 0,40 × atraso/3 + 0,30 × criticidade/3 + 0,30 × efetividade/3;
 - ordem decrescente de pontuação; cabe se pessoas ≤ equipe, duração ≤ tempo e esforço (min × pessoas) ≤ capacidade restante (tempo × pessoas).
+**CIL-03 (17/12/2026):** atividade com `periodo` (semana/mês) entra por **cota do período** (`cilCota`), não pelo atraso em dias: dias úteis restantes, nivelamento por esforço e espaçamento mínimo; quem não fecha a cota até o fim do período fica **atrasada** e vem primeiro no dia seguinte. Frequência diária e "a cada N dias" seguem a regra acima. Detalhe em docs/FUNCIONALIDADES.md › CIL-03.
+
 Mostra o que fica para depois e o motivo. Pesos ajustáveis na configuração (decisão do responsável).
 
 ## 4. Tempo e equipe
