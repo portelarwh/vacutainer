@@ -1,4 +1,4 @@
-// Linha 2.30.0 · plataforma 3.2.93 · MAPA-01 (Entrega 2): o celular ADM recebe o pacote `linha-mapa` (QR/arquivo), publica Gestao/mapa.json e
+// Linha 2.30.0 · plataforma 3.2.93 (A6 e A7: Linha 2.30.2 · plataforma 3.2.97) · MAPA-01 (Entrega 2): o celular ADM recebe o pacote `linha-mapa` (QR/arquivo), publica Gestao/mapa.json e
 // todo celular com leitura baixa; a planta (Gestao/planta_baixa.svg, colocada à mão no Drive) é baixada uma vez e guardada no aparelho.
 // Receptor v4 em Node (testes/receptor-sim.cjs); celular simulado (Pixel 7), planta e pontos fictícios.
 //  A1. ADM aplica o mapa → fica em linha.mapa e Atualizar publica Gestao/mapa.json com mp.h no índice;  A2. outro celular baixa o mesmo mapa;
@@ -82,6 +82,34 @@ const svg = cor => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 50
     const so = await novo(R, [], u => { localStorage.setItem('linha.instalado', '1'); });
     assert.equal(await so.p.evaluate(() => VAC_LINHA_PLANTA(true)), null, 'aparelho sem Drive configurado: null'); await so.ctx.close();
     ok('A5 planta: baixa uma vez, não repete com a mesma data, troca com data nova, offline usa a guardada, sem arquivo ou sem Drive devolve null');
+
+    // A6 · a planta diz por que não veio (motivo guardado em linha.mapa.est; texto em VAC_LINHA_PLANTA_ESTADO)
+    const est = p => p.evaluate(() => VAC_LINHA_PLANTA_ESTADO());
+    await L.p.evaluate(() => VAC_LINHA_PLANTA(true)); assert.equal((await est(L.p)).s, 'ok', 'com sinal e arquivo, a tentativa dá certo');
+    await L.ctx.setOffline(true); await L.p.evaluate(() => VAC_LINHA_PLANTA(true));
+    const eOff = await est(L.p); assert.equal(eOff.s, 'offline'); assert.match(eOff.txt, /sem internet/); await L.ctx.setOffline(false);
+    await L.p.evaluate(() => VAC_LINHA_PLANTA(true)); assert.equal((await est(L.p)).s, 'ok', 'voltou o sinal: o motivo some');
+    const semDrive = await novo(R, [], u => { localStorage.setItem('linha.instalado', '1'); }); await semDrive.p.evaluate(() => VAC_LINHA_PLANTA(true));
+    const eCfg = await est(semDrive.p); assert.equal(eCfg.s, 'config'); assert.match(eCfg.txt, /não tem o link e o token do Drive/); await semDrive.ctx.close();
+    const velhoTok = await novo(R, [], u => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.gestao.cfg', JSON.stringify({ url: u.url, leitura: 'token-antigo' })); localStorage.setItem('mm.tecId', JSON.stringify('9003')); });
+    assert.equal(await velhoTok.p.evaluate(() => VAC_LINHA_PLANTA(true)), null);
+    const eTok = await est(velhoTok.p); assert.equal(eTok.s, 'token'); assert.match(eTok.txt, /o receptor não aceitou o token deste celular/); assert.match(eTok.txt, /Testar conexão/); await velhoTok.ctx.close();
+    const R2 = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' }), v2 = await novo(R2, [], leitor);
+    assert.equal(await v2.p.evaluate(() => VAC_LINHA_PLANTA(true)), null); const eSem = await est(v2.p); assert.equal(eSem.s, 'sem-arquivo'); assert.match(eSem.txt, /planta_baixa\.svg não está na pasta Gestao/);
+    R2.post({ token: GRAVA, nome: 'planta_baixa.svg', sub: 'Gestao', conteudo: '<html>não é planta</html>' });
+    assert.equal(await v2.p.evaluate(() => VAC_LINHA_PLANTA(true)), null); const eInv = await est(v2.p); assert.equal(eInv.s, 'invalido'); assert.match(eInv.txt, /não é um SVG válido/); await v2.ctx.close();
+    ok('A6 sem internet, sem Drive configurado, token recusado, arquivo ausente e arquivo inválido: cada um tem o seu motivo; o motivo some quando dá certo');
+
+    // A7 · Dados e envio › Configurar backup › Testar conexão confere receptor, token, planta e pontos do mapa, uma linha para cada
+    const msgBk = async () => (await A.p.locator('#bkMsg').innerText()).replace(/\s+/g, ' ');
+    await A.p.click('#dados'); await A.p.click('#bkCfg'); await A.p.waitForSelector('#bkTesta');
+    await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /Pontos do mapa/.test(document.querySelector('#bkMsg').textContent));
+    let m7 = await msgBk(); assert.match(m7, /✅ Receptor v\d+ respondeu/); assert.match(m7, /✅ Token de gravação aceito/); assert.match(m7, /✅ Planta: planta_baixa\.svg encontrada/); assert.match(m7, /✅ Pontos do mapa: 1/);
+    await A.p.fill('#bkT', 'token-errado'); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /NÃO aceitou/.test(document.querySelector('#bkMsg').textContent));
+    m7 = await msgBk(); assert.match(m7, /✅ Receptor/); assert.match(m7, /❌ O receptor NÃO aceitou este token/); assert.doesNotMatch(m7, /Planta:/, 'token recusado: não adianta conferir a planta');
+    await A.p.fill('#bkT', LE); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /LEITURA/.test(document.querySelector('#bkMsg').textContent));
+    m7 = await msgBk(); assert.match(m7, /token de LEITURA/); assert.match(m7, /✅ Planta/);
+    ok('A7 Testar conexão: receptor, token (gravação, só leitura ou recusado), planta e pontos do mapa, uma linha para cada');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');

@@ -6,12 +6,34 @@ Estado vigente · atualizado em 2026-12-16
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
+## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
+
+O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 📍 avisa o motivo.
+
+| Peça | O que é | De onde vem | Quem coloca |
+|---|---|---|---|
+| **Pontos** (`Gestao/mapa.json`) | cada ponto da planta (x, y, nome) e os equipamentos dele | Linha 360° › Configuração › Enviar mapa ao celular → QR ou arquivo → **celular ADM** (Atualizar cadastro ou dia) → **Atualizar** publica no Drive | ADM |
+| **Planta** (`Gestao/planta_baixa.svg`) | só o desenho | colocado à mão na subpasta `Gestao` da pasta do receptor; o app baixa sozinho e guarda | responsável |
+| **Token** | a senha do receptor do Drive | `TOKEN` (gravação: backup, PDFs, Indicadores) e `TOKEN_LEITURA` (só vê Indicadores), nas Propriedades do script | responsável |
+
+**Por que passa pelo celular ADM:** a plataforma não escreve no Drive; só o celular ADM, pelo receptor. Mesmo caminho do cadastro.
+
+**Qual token cada celular usa:** o celular que já tem link e token próprios (QR privado ou digitado) mantém o dele e **não** adota o da página. Se o `TOKEN` do Apps Script mudou depois disso, esse celular fica com o token velho: backup e mapa falham com "o receptor não aceitou o token".
+
+**Testar conexão** (Dados e envio › Configurar backup) mostra uma linha para cada item: receptor, token, planta, pontos. Foi feito para achar o que falta sem adivinhar.
+
+**Mensagens do 📍:**
+- "Os pontos do mapa ainda não chegaram": o ADM ainda não enviou e publicou o mapa.
+- "Sem a planta: o receptor não aceitou o token": digite o `TOKEN` atual em Configurar backup.
+- "Sem a planta: planta_baixa.svg não está na pasta Gestao": nome exato e subpasta `Gestao` dentro da pasta do receptor.
+- "Sem a planta: sem internet / sem conexão com o receptor": abra o app com sinal.
+
 ## Mapa da linha (Linha 2.30.0 · plataforma 3.2.93, 16/12/2026)
 
 - **Linha 360° › Configuração › Enviar mapa ao celular** gera o pacote `linha-mapa` (QR ou `mapa-linha.json`). O celular ADM lê em Atualizar cadastro ou dia; Atualizar publica `Gestao/mapa.json`; os outros celulares baixam sozinhos.
 - **Planta:** coloque `planta_baixa.svg` (o mesmo `IMAGENS/PLANTA_BAIXA.SVG`) na pasta `Gestao/` do Drive. O Linha baixa uma vez e confere a data a cada 15 min.
 - **Manutenção:** **+ Novo** e **adicionar linha da Rotina** abrem o mapa: toque onde está, confira o ponto e o equipamento, Confirmar (ou Pular). **📍** no atendimento e na linha da Rotina muda o local; na Rotina, "o que fez" fica na linha.
-- **Sem mapa ou planta** nada bloqueia: o app segue como antes e avisa "Mapa ainda não baixado".
+- **Sem mapa ou planta** nada bloqueia: o app segue como antes. Desde a 2.30.2 o 📍 diz o motivo (ver o guia acima).
 - **Conferir no celular:** atualizar a página (2.30.0), tocar em + Novo, tocar no mapa, Confirmar.
 - **Na plataforma (3.2.94):** o local de cada atendimento e da Rotina chega pelo envio normal, o Equipamentos guarda e a Linha 360° mostra a camada **Atendimentos** (bolhas por local; sem local conta à parte).
 

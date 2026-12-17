@@ -5866,6 +5866,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.97',d:'2026-12-17',itens:[
+  ['melhoria','Linha 2.30.2: o mapa diz por que não abre (sem os pontos, sem internet, token recusado, planta_baixa.svg ausente ou inválida) e tenta baixar a planta na hora ao tocar em 📍.'],
+  ['melhoria','Dados e envio › Configurar backup › Testar conexão agora confere o token (gravação, só leitura ou recusado), a planta e os pontos do mapa, uma linha para cada.']]},
  {v:'3.2.96',d:'2026-12-16',itens:[
   ['correcao','Linha 2.30.1 (iPhone): a foto ampliada não cobre mais os botões Antes, Peça, Depois e Outro, nem Legenda, Marcar, Trocar e Remover. O quadro da foto corta o que passa; o mesmo vale para o editor Marcar.']]},
  {v:'3.2.95',d:'2026-12-16',itens:[
@@ -54727,7 +54730,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.30.1';
+const VERSAO='2.30.2';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -58020,7 +58023,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.30.1';
+const VERSAO='2.30.2';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -58202,6 +58205,12 @@ const mkCurto={emergencia:'Emerg.',corretiva:'Corret.',preventiva:'Prev.',melhor
 let MP=null,NOVOEM=false;
 const mapaLer=()=>{try{const m=JSON.parse(localStorage.getItem('linha.mapa')||'null');return m&amp;&amp;Array.isArray(m.pontos)&amp;&amp;m.pontos.length&amp;&amp;Array.isArray(m.vb)&amp;&amp;m.vb[0]>0&amp;&amp;m.vb[1]>0?m:null}catch(e){return null}};
 async function mapaPronto(){const m=mapaLer();if(!m)return null;let s=null;try{s=window.VAC_LINHA_PLANTA?await window.VAC_LINHA_PLANTA(false,true):null}catch(e){}return s&amp;&amp;/<svg\b/i.test(s)?{mapa:m,svg:s}:null}
+/* 2.30.2 · ao tocar no mapa sem a planta: tenta baixar agora e, se não der, diz o motivo (sem pontos, sem token, sem arquivo no Drive, sem internet…) */
+async function mapaTentar(){if(!mapaLer())return{msg:'Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.'};
+ let pr=await mapaPronto();if(pr)return{pr};toast('Baixando a planta…');
+ try{if(window.VAC_LINHA_PLANTA)await window.VAC_LINHA_PLANTA(true)}catch(e){}
+ pr=await mapaPronto();if(pr)return{pr};const e=window.VAC_LINHA_PLANTA_ESTADO?window.VAC_LINHA_PLANTA_ESTADO():null;
+ return{msg:'Mapa sem a planta: '+(e&amp;&amp;e.txt||'a planta ainda não foi baixada. Abra o Linha com internet e tente de novo.')}}
 function mapaFundo(){try{if(window.VAC_LINHA_PLANTA)Promise.resolve(window.VAC_LINHA_PLANTA()).catch(()=>{})}catch(e){}}
 const mapaTxtLocal=l=>{if(!l)return'';const m=mapaLer(),p=m&amp;&amp;m.pontos.find(x=>x.id===String(l.ponto));return p?'Ponto '+p.n+' · '+p.nome:'Local marcado'};
 function mapaFechar(){if(!MP)return;if(MP.url)URL.revokeObjectURL(MP.url);removeEventListener('hashchange',MP.hc);removeEventListener('resize',MP.rs);const d=$('#mp');if(d)d.remove();MP=null}
@@ -58757,7 +58766,7 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
   const cria=(loc,ex)=>{if(ex&amp;&amp;ex.cancel)return;if(loc){nl.local=loc;LS.set('localUlt',loc)}if(ex&amp;&amp;ex.txt)nl.txt=ex.txt;const r=rotGarantir(d);if(!rotMut(r,x=>x.linhas.push(nl))){r.linhas.pop();return}ROTSEL.eq='';ROTSEL.ini='';ROTSEL.sug=0;rr()};
   const pr=await mapaPronto();if(!pr){mapaFundo();return cria(null,null)}
   abrirMapa({titulo:'Onde você fez?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:g?'':nl.eq,mostraTxt:true,aoFim:cria})};
- $$('[data-rl]').forEach(b=>b.onclick=async()=>{const l=lin(b.dataset.rl),r=rotAchar(d);if(!l)return;const pr=await mapaPronto();if(!pr){mapaFundo();return toast('Mapa ainda não baixado. Abra o Linha com internet e tente de novo.')}
+ $$('[data-rl]').forEach(b=>b.onclick=async()=>{const l=lin(b.dataset.rl),r=rotAchar(d);if(!l)return;const t=await mapaTentar();if(!t.pr)return toast(t.msg);const pr=t.pr;
   abrirMapa({titulo:'Onde você fez?',pronto:pr,local:l.local,txt:l.txt||'',ult:LS.get('localUlt',null),eqAtual:l.eq,mostraTxt:true,aoFim:(loc,ex)=>{if(ex.cancel)return;rotMut(r,()=>{if(loc){l.local=loc;LS.set('localUlt',loc)}else delete l.local;if(ex.txt)l.txt=ex.txt;else delete l.txt});rr()}})});
  $$('[data-rtx]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rtx),r=rotAchar(d);if(!l)return;const v=prompt('O que você fez aqui? (vazio apaga)',l.txt||'');if(v==null)return;const x=v.trim().slice(0,120);rotMut(r,()=>{if(x)l.txt=x;else delete l.txt});rr()});
  $$('[data-rm]').forEach(b=>b.onclick=()=>{let m=b.dataset.rm;if(m==='x'){const v=prompt('Quantos minutos?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}add(+m)});
@@ -58924,7 +58933,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
   ${dePonto?'':`<div class="fl">É uma OSM?<div class="seg" id="osmSel"><button type="button" data-osm="0" class="${a.osm?'':'on'}">Não</button><button type="button" data-osm="1" class="${a.osm?'on':''}">Sim, é uma OSM</button></div></div>
   ${a.osm?`<label class="f">Número da OSM<input class="in" id="osmNum" inputmode="numeric" autocomplete="off" placeholder="Número da OSM" value="${esc(a.osmNum||'')}"></label>`:''}`}
-  <div class="fl">Local no mapa<button type="button" class="btn" id="mpBt"${mapaLer()?'':' disabled'}>📍 ${mapaLer()?(a.local?esc(mapaTxtLocal(a.local)):'Escolher no mapa'):'Mapa ainda não baixado'}</button></div>
+  <div class="fl">Local no mapa<button type="button" class="btn" id="mpBt">📍 ${mapaLer()?(a.local?esc(mapaTxtLocal(a.local)):'Escolher no mapa'):'Mapa indisponível · toque para ver o motivo'}</button></div>
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>
   ${a.eqNovo&amp;&amp;!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
   <label class="f">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
@@ -58954,7 +58963,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
  $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
  $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
- const mb=$('#mpBt');if(mb)mb.onclick=async()=>{const pr=await mapaPronto();if(!pr){mapaFundo();return toast('Mapa ainda não baixado. Abra o Linha com internet e tente de novo.')}
+ const mb=$('#mpBt');if(mb)mb.onclick=async()=>{const t=await mapaTentar();if(!t.pr)return toast(t.msg);const pr=t.pr;
   abrirMapa({titulo:'Local do atendimento',pronto:pr,local:a.local,ult:LS.get('localUlt',null),eqAtual:a.eq,aoFim:(loc,ex)=>{if(ex.cancel)return;if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq&amp;&amp;!a.eq&amp;&amp;!a.eqNovo)a.eq=ex.eq}else delete a.local;rr()}})};
  $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
  $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});/* 2.25.0 · no modo Duração, mudar o início leva o fim junto (a duração fica) */
@@ -59194,7 +59203,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.30.1',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.30.2',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59478,7 +59487,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.30.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.30.2',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -59649,17 +59658,30 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
   /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
      a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
+  /* 2.30.2 · a planta diz por que não veio: cada tentativa grava o motivo em linha.mapa.est (s: ok, config, offline, rede, token, receptor, sem-arquivo, invalido); o Manutenção mostra
+     o texto (VAC_LINHA_PLANTA_ESTADO) e Configurar backup › Testar conexão confere tudo. Quem baixa: plantaBuscar (lista Gestao, compara a data, lê e guarda). */
+  async plantaBuscar(url,tok,g,guardar){const CH='linha-planta',KEY='/planta_baixa.svg',erro=e=>{const m=String((e&amp;&amp;e.message)||e||'');return{s:/token/.test(m)?'token':/sem conexão|demorou/.test(m)?'rede':'receptor',m:m.replace(/^Drive:\s*/,'')}};
+   let L;try{L=await this.post({acao:'listar',sub:'Gestao',url},tok)}catch(e){return erro(e)}
+   try{ls.set('linha.mapa.chk',String(Date.now()))}catch(e){}
+   const f=((L&amp;&amp;L.arquivos)||[]).find(x=>/^planta_baixa\.svg$/i.test(x.nome||''));if(!f)return{s:'sem-arquivo'};
+   if(g&amp;&amp;g.em===(f.em||''))return{s:'ok',t:g.t,novo:false};
+   let x;try{x=await this.post({acao:'ler',sub:'Gestao',nome:f.nome,url},tok)}catch(e){return erro(e)}
+   if(!x||!/<svg\b/i.test(x.conteudo||''))return{s:'invalido'};
+   if(guardar)try{const ca=await caches.open(CH);await ca.put(KEY,new Response(x.conteudo,{headers:{'content-type':'image/svg+xml','x-em':f.em||''}}))}catch(e){}
+   return{s:'ok',t:x.conteudo,novo:true}},
+  plantaMarca(s,m){try{ls.set('linha.mapa.est',JSON.stringify({s,m:String(m||'').slice(0,80),em:new Date().toISOString()}))}catch(e){}},
+  plantaEst(){const e=lerLS('linha.mapa.est',null)||{},T={config:'este celular não tem o link e o token do Drive. Abra Dados e envio › Configurar backup.',offline:'sem internet. Abra o Linha com sinal e tente de novo.',
+    rede:'sem conexão com o receptor do Drive. Confira o sinal e tente de novo.',token:'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão.',
+    receptor:'o receptor recusou o pedido'+(e.m?' ('+e.m+')':'')+'.','sem-arquivo':'o arquivo planta_baixa.svg não está na pasta Gestao do Drive (dentro da pasta do receptor).',invalido:'o planta_baixa.svg do Drive não é um SVG válido.'};
+   return{s:e.s||'nunca',txt:T[e.s]||'a planta ainda não foi baixada. Abra o Linha com internet e tente de novo.'}},
   async planta(forcar,so){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
    const g=await(async()=>{try{const ca=await abre(),r=ca&amp;&amp;await ca.match(KEY);return r?{t:await r.text(),em:r.headers.get('x-em')||''}:null}catch(e){return null}})();
    if(so)return g?g.t:null;   /* só o que já está guardado (sem rede): a Manutenção abre o mapa na hora */
-   const adm=this.adm(),c=this.cfg(),tok=adm?bkCfg().token:c.tok;
-   if(navigator.onLine===false||(!adm&amp;&amp;!c.ok)||!tok)return g?g.t:null;
+   const adm=this.adm(),c=this.cfg(),tok=adm?bkCfg().token:c.tok,fim=(s,m)=>{this.plantaMarca(s,m);return g?g.t:null};
+   if(navigator.onLine===false)return fim('offline');
+   if((!adm&amp;&amp;!c.ok)||!tok)return fim('config');
    if(!forcar&amp;&amp;g&amp;&amp;Date.now()-(+ls.get('linha.mapa.chk')||0)<15*60e3)return g.t;
-   try{const L=await this.post({acao:'listar',sub:'Gestao'},tok),f=((L&amp;&amp;L.arquivos)||[]).find(x=>/^planta_baixa\.svg$/i.test(x.nome||''));ls.set('linha.mapa.chk',String(Date.now()));
-    if(!f)return g?g.t:null;if(g&amp;&amp;g.em===(f.em||''))return g.t;
-    const x=await this.post({acao:'ler',sub:'Gestao',nome:f.nome},tok);if(!x||!/<svg\b/i.test(x.conteudo||''))return g?g.t:null;
-    try{const ca=await abre();if(ca)await ca.put(KEY,new Response(x.conteudo,{headers:{'content-type':'image/svg+xml','x-em':f.em||''}}))}catch(e){}
-    return x.conteudo}catch(e){return g?g.t:null}},
+   const r=await this.plantaBuscar(c.url,tok,g,true);this.plantaMarca(r.s,r.m);return r.s==='ok'?r.t:(g?g.t:null)},
   /* 2.28.0 · resumo da equipe (receptor v4): baixa o índice de Gestao/equipe e só os dias com rev novo. Receptor v3 (sem o índice, ou
      o token de leitura recusado nessa pasta) = sem resumo: tudo como na 2.27.0 (o ADM junta os backups). */
   async baixarEquipe(tok){const c=this.cfg(),t=tok||c.tok;let x;
@@ -59705,6 +59727,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    a.equip=[...m.values()];for(const[k,v]of Object.entries(R.cor&amp;&amp;typeof R.cor==='object'?R.cor:{}))if(v&amp;&amp;v.c){const x=a.cor[k];if(!x||String(v.em||'')>String(x.em||''))a.cor[k]=v}this.gravar(a)}
  };
  window.VAC_LINHA_PLANTA=(f,so)=>GD.planta(!!f,!!so);
+ window.VAC_LINHA_PLANTA_ESTADO=()=>GD.plantaEst();
  window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),
@@ -60368,9 +60391,20 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    bkFecha();menu();bkTick(true)};
   g('bkLimpa').onclick=()=>{if(!confirm('Desligar o backup e apagar o link e o token deste celular?'))return;if(!bkGravar({url:'',token:'',ap:'',auto:c.auto,arq:c.arq,metaEm:String(metaAtual().geradoEm||c.metaEm||''),padraoRecusado:true}))return msg(bkAviso);bkFecha();menu()};
   g('bkTesta').onclick=async()=>{const url=g('bkU').value.trim();if(!bkUrlOk(url))return msg('Cole primeiro o link (começa com https://script.google.com/).');
-   msg('Testando…');const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
-   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?(j.pdf===true&amp;&amp;j.sub===true?'Receptor v'+(+j.v||2)+': backup, PDFs e pastas por técnico funcionam. O token é conferido no primeiro envio.':'Receptor antigo: o backup e as ordens funcionam (tudo na mesma pasta), mas PDF e pasta por técnico precisam do receptor v2 (arquivo CELULAR/receptor-drive.gs). O token é conferido no primeiro envio.'):'O link respondeu, mas não parece o receptor do backup.')}
-   catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
+   /* 2.30.2 · Testar conexão confere o receptor, o TOKEN (gravação ou só leitura), a planta do mapa e os pontos do mapa, uma linha para cada */
+   const L=[],ver=()=>{g('bkMsg').style.whiteSpace='pre-line';msg(L.join('\n'))};L.push('Testando…');ver();
+   let j=null;const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
+   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}catch(e){L.length=0;L.push('❌ Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".');ver();return}finally{clearTimeout(t)}
+   L.length=0;if(!(j&amp;&amp;j.ok===true)){L.push('❌ O link respondeu, mas não parece o receptor do backup.');ver();return}
+   L.push('✅ Receptor v'+(+j.v||2)+' respondeu'+(j.pdf===true&amp;&amp;j.sub===true?'.':' (antigo: backup e ordens funcionam, mas PDF e pasta por técnico precisam do receptor v2).'));ver();
+   const tok=g('bkT').value.trim()||(url===c.url?c.token:'');
+   if(!tok){L.push('❌ Falta o token. Cole o TOKEN do Apps Script (Configurações do projeto › Propriedades do script).');ver();return}
+   let grava=false,leit=false;try{await GD.post({acao:'listar',url},tok);grava=true}catch(e){if(/token/.test(e.message||'')){try{await GD.post({acao:'listar',sub:'Gestao',url},tok);leit=true}catch(z){}}else{L.push('⚠ Não consegui conferir o token: '+String(e.message||e).replace(/^Drive:\s*/,'')+'.');ver();return}}
+   L.push(grava?'✅ Token de gravação aceito (backup, PDFs e Indicadores).':leit?'⚠ Este é o token de LEITURA: serve só para ver os Indicadores. Para o backup, digite o TOKEN de gravação.':'❌ O receptor NÃO aceitou este token. Digite o TOKEN atual do Apps Script e toque em Salvar.');ver();
+   if(grava||leit){const gd=await(async()=>{try{const ca=await caches.open('linha-planta'),r=await ca.match('/planta_baixa.svg');return r?{t:await r.text(),em:r.headers.get('x-em')||''}:null}catch(e){return null}})(),r=await GD.plantaBuscar(url,tok,gd,url===c.url);if(url===c.url)GD.plantaMarca(r.s,r.m);
+    L.push(r.s==='ok'?'✅ Planta: planta_baixa.svg encontrada'+(url===c.url?' e guardada neste celular.':'.'):r.s==='sem-arquivo'?'❌ Planta: planta_baixa.svg não está na pasta Gestao do Drive (dentro da pasta do receptor).':r.s==='invalido'?'❌ Planta: o planta_baixa.svg do Drive não é um SVG válido.':'⚠ Planta: não consegui conferir ('+(r.m||r.s)+').')}
+   const mp=lerLS('linha.mapa',null),np=mp&amp;&amp;Array.isArray(mp.pontos)?mp.pontos.length:0;
+   L.push(np?'✅ Pontos do mapa: '+np+(mp.geradoEm?' (gerado em '+new Date(mp.geradoEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+').':'.'):'❌ Pontos do mapa: ainda não chegaram a este celular. O ADM gera o mapa no Linha 360° (Enviar mapa ao celular) e publica em Atualizar.');ver()}}
  /* 0.4 · APP-CEL fase 4: na página publicada (só o código, M.meta.site) os módulos esperam o cadastro chegar pelo QR ou arquivo */
  /* 0.5 · A19: cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção com as opções de exemplo) */
  const semCadDe=m=>!!(M.meta?.site||M.meta?.exigeCadastro)&amp;&amp;!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>(!!M.op&amp;&amp;semCadDe('op'))||(!!M.man&amp;&amp;semCadDe('man'));
@@ -63346,14 +63380,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "d6929ad29880e761b47bddb49603d58831b65117c584a26a85f85c220175edf1",
-      "bytes": 1546269
+      "sha256": "539dd2a4fca023605ea5ee3d99cf73d5a76d7f8a5db5bde400721a7a97a628d6",
+      "bytes": 1546689
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "264eaf78b16cb0ab1f45451cfcf08d316d12b0726ec4501f999c8c09fa31ef6e",
+  "enginesSha256": "41f16aaa7b57fc0fcd5d212765a4e10cdc47d584604041b0fd35dda40c5b5bbf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64026,7 +64060,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.96";
+const VERSION = "3.2.97";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
