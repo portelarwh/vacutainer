@@ -134,7 +134,7 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
       const c = await novoCel(op); await c.p.evaluate(() => { LS.set('tec', 'Técnico Fictício'); location.hash = '#rot'; }); await c.p.waitForSelector('[data-rm]');
       return c;
     };
-    const addLinha = (p, eq, min) => p.evaluate(([eq, min]) => { ROTSEL.tipo = 'corretiva'; ROTSEL.eq = eq; render(); return null; }, [eq, min]).then(() => p.click('[data-rm="' + min + '"]'));
+    const addLinha = (p, eq, min) => p.evaluate(([eq, min]) => { ROTSEL.modo = 'maq'; ROTSEL.tipo = 'corretiva'; ROTSEL.eq = eq; render(); return null; }, [eq, min]).then(() => p.click('[data-rm="' + min + '"]'));
     const linhas = p => p.evaluate(() => JSON.parse(JSON.stringify(ROT.flatMap(r => r.linhas))));
     const r1 = await rot();
     await addLinha(r1.p, 'EQ01', 30); await r1.p.waitForSelector('#mp #mpC img');

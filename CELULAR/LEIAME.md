@@ -45,6 +45,14 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **Envio ao Drive:** técnico renomeado leva o arquivo para a pasta nova (o antigo vai para o lixo, receptor v4); item recusado não trava os outros; 3 recusas seguidas ou token recusado encerram a rodada.
 - **Conferir no celular:** atualizar a página, ver 2.29.0, abrir foto › ✏️ Marcar, desenhar uma seta, Concluir, gerar o PDF.
 
+## Fluxo da Manutenção: na máquina × fora da máquina (Linha 2.33.0 · plataforma 3.2.102, 17/12/2026)
+
+- **Tela inicial:** 🔧 Atendimento na máquina e 🧰 Atividade fora da máquina; 📋 Rotina do dia continua como resumo do dia.
+- **Atendimento › Porte:** ⚡ **Rápido** (reset, ajuste, orientação; minutos): pede só equipamento, início, duração (chips de 1 a 30 min ou digitar, mínimo 1 min), parada e "o que foi feito"; fica completo sem modo de falha, causa, peças e situação (sempre concluído). 🛠 **Com intervenção:** o formulário de sempre. "Virou intervenção" = tocar de volta no porte.
+- **Rápido não vai à plataforma, ao arquivo/QR nem ao PDF** nesta versão: vai ao Drive por item e aparece nos Indicadores com ⚡ (decisão em aberto: levá-lo à plataforma como atendimento rápido).
+- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). A Rotina antiga continua em "Na máquina".
+- **Conflito de horário:** atividade nova pergunta antes se a janela bate com atendimento ou outra atividade do dia; atendimento salvo avisa. O tempo do dia mostra 🧰 Fora na barra e na legenda. Teste: `man-fluxo`.
+
 ## Ordens abertas (Linha 2.32.0 · plataforma 3.2.101, 17/12/2026)
 
 - **Aberta** = atendimento pendente ou em andamento (tem início e não tem fim) e turno de Operação não fechado. **Atrasada** = aberta de um dia para o outro ou há mais de 12 h.

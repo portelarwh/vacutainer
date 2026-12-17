@@ -47,7 +47,8 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     assert.equal(R.post(item(atend('os1', HOJE, HOJE + 'T09:00:00Z', { osId: '4501', eqn: 'Seladora Norte' }), HOJE, true)).ok, true);
     assert.equal(R.post(item(atend('ch1', HOJE, HOJE + 'T09:10:00Z', { eqn: 'Envasadora Sul' }), HOJE, true)).ok, true);
     assert.equal(R.post(item(atend('sem1', HOJE, HOJE + 'T09:20:00Z', { eqn: 'Esteira Leste' }), HOJE, true)).ok, true);
-    assert.equal(R.post(itemRt(rot('r1', HOJE), HOJE)).ok, true);
+    assert.equal(R.post(itemRt({ ...rot('r1', HOJE), l: [{ eq: '', eqn: 'Limpeza e organização', tipo: 'outros', cat: 'limpeza', ini: '07:00', txt: 'bancada', min: 60 }] }, HOJE)).ok, true);
+    assert.equal(R.post(item(atend('rp1', HOJE, HOJE + 'T09:30:00Z', { eqn: 'Esteira Norte', porte: 'rapido' }), HOJE, true)).ok, true);
     assert.equal(pdf(HOJE + '_SELADORA-NORTE_AT-' + hex('os1') + '_OS-4501.pdf').ok, true);
     assert.equal(pdf(HOJE + '_ENVASADORA-SUL_CHAMADO-CH1.pdf').ok, true);
     assert.equal(pdf(HOJE + '_ROTINA.pdf').ok, true);
@@ -85,6 +86,11 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     // F3 · rotina
     await B.click('[data-ficha="rt:r1"]'); await B.click('#gesPdf'); await B.locator('#gesPdfShare').waitFor({ timeout: 10000 });
     await B.click('#gesPdfShare'); await B.waitForFunction(() => window.__share.length === 3); assert.equal((await B.evaluate(() => window.__share)).pop().nome, HOJE + '_ROTINA.pdf'); ok('F3 rotina: abre o PDF da rotina do dia'); await B.click('#gesFichaFecha');
+
+    // F6 · rápido: selo e sem botão de PDF; rotina fora da máquina: horário e categoria na ficha
+    await B.click('[data-ficha="mm:rp1"]'); await B.locator('#gesFicha').waitFor(); assert.match(await B.locator('#gesFicha').innerText(), /⚡ Rápido/); assert.equal(await B.locator('#gesPdf').count(), 0, 'rápido não tem PDF'); await B.click('#gesFichaFecha');
+    await B.click('[data-ficha="rt:r1"]'); await B.locator('#gesFicha').waitFor(); const fr = (await B.locator('#gesFicha').innerText()).replace(/\s+/g, ' '); assert.match(fr, /07:00 · Limpeza e organização · fora da máquina/); assert.match(fr, /bancada/); await B.click('#gesFichaFecha');
+    ok('F6 rápido mostra o selo e não tem PDF; a rotina fora da máquina mostra horário, categoria e o que fez');
 
     // F5 · receptor v4 (não conhece listar em Técnicos para o token de leitura)
     const R4 = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' });

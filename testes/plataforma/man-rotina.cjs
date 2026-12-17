@@ -29,7 +29,7 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt
     const rr = () => p.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas')).find(x => x.data === '2026-12-08'));
 
     // R1
-    await p.click('#rotina'); await p.waitForSelector('#rtipos'); assert.match(await p.textContent('h1'), /Rotina do dia/);
+    await p.click('#rotina'); await p.click('#rModoMaq'); await p.waitForSelector('#rtipos'); assert.match(await p.textContent('h1'), /Rotina do dia/);
     await p.click('[data-rm="30"]'); assert.match(await p.locator('.toast').first().innerText(), /tipo/); assert.equal((await tela()).length, 0, 'sem tipo não cria');
     await p.click('[data-rt="corretiva"]'); await p.click('[data-rm="30"]'); assert.match(await p.locator('.toast').last().innerText(), /equipamento/); assert.equal((await tela()).length, 0, 'sem equipamento não cria');
     await p.click('[data-re="_g"]'); await p.click('[data-rm="90"]');
