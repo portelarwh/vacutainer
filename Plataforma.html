@@ -40787,6 +40787,27 @@ const cilPontuacao=(atraso,i)=>CIL_PESOS.atraso*atraso/CIL_ATRASO_MAX+CIL_PESOS.
    Essenciais entram sempre. As demais entram se vencidas: frequência; dia fixo da semana (vence no dia ou depois de 7 dias); evento 'troca'
    (vence na troca ou no dia fixo). Ordem: pontuação decrescente (empate: menor esforço). Cabe se pessoas ≤ equipe, duração ≤ tempo e
    esforço (min × pessoas) ≤ capacidade restante (tempo × pessoas). */
+/* CIL-03 · cota por período. cilCota(ref, itens, H, util) → Map id → {venc, forca, atrasada, atraso, tag, feitoHoje, restante, feitas, alvos}.
+   Só itens por semana/mês, sem dia fixo nem evento. Sem estado gravado: tudo vem do histórico H (cilHistAtiv) e dos dias úteis, então todas as estações
+   chegam à mesma lista. restante = vezes − dias feitos no período. Forçada (obrigatória hoje): restante ≥ dias úteis livres (hoje incluído).
+   Atrasada: período anterior fechou sem cumprir a cota, o item já tinha histórico antes deste período e nada foi feito neste.
+   As demais recebem dia-alvo: maior esforço primeiro (empate: código), no dia útil livre de menor carga (empate: o mais cedo), respeitando o
+   espaçamento ⌊dias úteis do período ÷ vezes⌋ entre execuções. Vence hoje quem tem o primeiro alvo = ref; feita hoje continua na lista. */
+function cilCota(ref,itens,H,util){util=util||cilDiaUtil;const out=new Map(),G={semana:[],mes:[]},esf=i=>(+i.min||0)*(+i.pessoas||1);
+ for(const i of itens||[]){const q=cilFreq(i);if((q.periodo==='semana'||q.periodo==='mes')&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null)G[q.periodo].push({i,q})}
+ for(const per of['semana','mes']){if(!G[per].length)continue;const P=cilPeriodo(ref,per),U=cilDiasUteis(ref,per,util),i0=U.indexOf(ref),livres=i0<0?0:U.length-i0,ant=cilPeriodo(cilSomaDia(P.de,-1),per);
+  const carga=U.map(()=>0),A=G[per].map(({i,q})=>{const S=(H&amp;&amp;H[i.id])||new Set(),dias=[...S],feitas=dias.filter(d=>d>=P.de&amp;&amp;d<=ref).sort(),restante=Math.max(0,q.vezes-feitas.length),feitoHoje=feitas.includes(ref);
+   const atrasada=feitas.length===0&amp;&amp;dias.some(d=>d<P.de)&amp;&amp;dias.filter(d=>d>=ant.de&amp;&amp;d<=ant.ate).length<q.vezes,forcada=i0>=0&amp;&amp;restante>0&amp;&amp;(atrasada||restante>=livres);
+   return{i,q,feitas,restante,feitoHoje,atrasada,forcada,alvos:[]}});
+  for(const a of A.filter(a=>a.forcada)){a.alvos=a.atrasada?[ref]:U.slice(i0,i0+Math.min(a.restante,livres));carga[i0]+=esf(a.i)}
+  for(const a of A.filter(a=>i0>=0&amp;&amp;a.restante>0&amp;&amp;!a.forcada).sort((x,y)=>esf(y.i)-esf(x.i)||String(x.i.id).localeCompare(String(y.i.id)))){
+   const gap=Math.max(1,Math.floor(U.length/a.q.vezes)),ult=a.feitas.length?a.feitas[a.feitas.length-1]:null;let prev=-1;U.forEach((d,k)=>{if(ult&amp;&amp;d<=ult)prev=k});
+   let ini=ult?Math.max(i0,prev+gap):i0;for(let k=0;k<a.restante;k++){ini=Math.min(ini,U.length-1);const fim=Math.max(ini,U.length-1-(a.restante-1-k)*gap);let m=ini;for(let j=ini;j<=fim;j++)if(carga[j]<carga[m])m=j;
+    a.alvos.push(U[m]);carga[m]+=esf(a.i);ini=m+gap}}
+  for(const a of A){const forca=a.forcada&amp;&amp;!a.feitoHoje,venc=a.feitoHoje||(i0>=0&amp;&amp;a.alvos[0]===ref),atraso=a.atrasada?CIL_ATRASO_MAX:livres?Math.min(CIL_ATRASO_MAX,a.restante/livres):0;
+   const tag=a.feitoHoje?'feita hoje':a.atrasada?'atrasada ('+(per==='semana'?'semana de '+ant.de.slice(8)+'/'+ant.de.slice(5,7):'mês de '+ant.de.slice(5,7)+'/'+ant.de.slice(0,4))+')':a.forcada?'obrigatória hoje':'';
+   out.set(a.i.id,{venc,forca,atrasada:a.atrasada,atraso,tag,feitoHoje:a.feitoHoje,restante:a.restante,feitas:a.feitas,alvos:a.alvos})}}
+ return out}
 function cilPlanejar(p,D){const ref=p.data,A=cilItens(D),H=cilHistAtiv(D),pes=Math.max(1,Math.round(+p.pessoas||1)),tempo=Math.max(0,+p.tempo||0),cap=tempo*pes,dow=cilDow(ref);
  const ess=A.filter(i=>i.essencial),usEss=cilEsforco(ess);
  const C=A.filter(i=>!i.essencial).map(i=>{const u=cilUltima(H,i.id,ref),d=u?cilDias(u,ref):null,hojeDia=i.diaSemana!=null&amp;&amp;i.diaSemana===dow;let atraso,venc,tag='';
@@ -63546,8 +63567,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.3",
-      "sha256": "c37bad84de1cefd4d7936b4e694aabd5f2ff3a55d33daf5c615fb7676edc2ec1",
-      "bytes": 1280540
+      "sha256": "e5fdb64abe7dbe79cef1cd03d6b955afe5aaa013a0987ea2de2c80aa96a6aa65",
+      "bytes": 1283627
     },
     {
       "id": "projetos",
@@ -63567,7 +63588,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e492a8c49dd2ad32a3d2e59fea209cc5edf7e562c5c9b6e0f9a0d77ce8811f95",
+  "enginesSha256": "3b302a422607ac9ad63dae1e9fce136fa2508f5b3257dcfcf5e64b64de75fdf8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

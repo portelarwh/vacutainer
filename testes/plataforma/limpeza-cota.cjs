@@ -71,6 +71,48 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(d2.vazio, [true, false], 'cadastro sem turno ativo: segunda a sexta'); assert.deepEqual(d2.erro, [true, false], 'cadastro ilegível: segunda a sexta, sem erro');
     console.log('ok dias úteis e períodos: semana seg–dom, mês do calendário, turnos + calendário de produção, fallback segunda a sexta');
 
+    // 3) motor de cota: cilCota(ref, itens, H, util)
+    const c3 = await f.evaluate(() => {
+      const util = d => ![0, 6].includes(cilDow(d)), it = (id, o) => cilDef({ id, o: 'x', cat: 'LIM', min: 10, pessoas: 1, nivel: 2, ...o });
+      const H = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, new Set(v)]));
+      const venc = m => [...m.entries()].filter(([, v]) => v.venc).map(([k]) => k).sort();
+      const W = ['W1', 'W2', 'W3', 'W4', 'W5'].map(id => it(id, { periodo: 'semana', vezes: 1 })), T = it('T', { periodo: 'semana', vezes: 2 });
+      const ser = m => JSON.stringify([...m.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1));
+      const R = {};
+      R.w07 = venc(cilCota('2026-12-07', W, {}, util)); R.w08 = venc(cilCota('2026-12-08', W, {}, util));
+      const w08 = cilCota('2026-12-08', W, H({ W1: ['2026-12-07'] }), util); R.w08b = venc(w08); R.w1 = { restante: w08.get('W1').restante, venc: w08.get('W1').venc };
+      const w11 = cilCota('2026-12-11', W, H({ W1: ['2026-12-07'], W2: ['2026-12-08'], W3: ['2026-12-09'], W4: ['2026-12-10'] }), util); R.w11 = venc(w11); R.w11f = w11.get('W5').forca;
+      const t07 = cilCota('2026-12-07', [T], {}, util).get('T'); R.t07 = [t07.venc, t07.forca, t07.alvos];
+      const t08 = cilCota('2026-12-08', [T], H({ T: ['2026-12-07'] }), util).get('T'); R.t08 = [t08.venc, t08.alvos, t08.restante];
+      const t09 = cilCota('2026-12-09', [T], H({ T: ['2026-12-07'] }), util).get('T'); R.t09 = [t09.venc, t09.forca];
+      const t11 = cilCota('2026-12-11', [T], {}, util).get('T'); R.t11 = [t11.venc, t11.forca];
+      const M = ['M1', 'M2', 'M3', 'M4'].map(id => it(id, { periodo: 'mes', vezes: 1 })); R.m01 = venc(cilCota('2026-12-01', M, {}, util));
+      const M23 = Array.from({ length: 23 }, (_, k) => it('N' + String(k).padStart(2, '0'), { periodo: 'mes', vezes: 1 })), m23 = cilCota('2026-12-01', M23, {}, util);
+      R.m23 = new Set([...m23.values()].map(v => v.alvos[0])).size;
+      const a = cilCota('2026-12-07', [W[0]], H({ W1: ['2026-11-23'] }), util).get('W1'); R.atr = [a.atrasada, a.forca, a.atraso, /atrasada/.test(a.tag), a.venc];
+      R.semHist = cilCota('2026-12-07', [W[0]], {}, util).get('W1').atrasada; R.prevOk = cilCota('2026-12-07', [W[0]], H({ W1: ['2026-12-03'] }), util).get('W1').atrasada;
+      R.atrRec = cilCota('2026-12-08', [W[0]], H({ W1: ['2026-11-23', '2026-12-07'] }), util).get('W1').venc;
+      const fh = cilCota('2026-12-07', [W[0]], H({ W1: ['2026-12-07'] }), util).get('W1'); R.fh = [fh.venc, fh.feitoHoje, /feita hoje/.test(fh.tag), fh.restante];
+      R.dom = venc(cilCota('2026-12-06', [...W, T, ...M], {}, util));
+      const u2 = d => ['2026-12-07', '2026-12-08'].includes(d), u3 = d => ['2026-12-07', '2026-12-08', '2026-12-09'].includes(d), V = it('V', { periodo: 'semana', vezes: 5 });
+      R.u2 = cilCota('2026-12-07', [T], {}, u2).get('T').forca; R.u3 = ['2026-12-07', '2026-12-08', '2026-12-09'].map(d => { const v = cilCota(d, [V], {}, u3).get('V'); return [v.forca, v.venc, v.alvos.length <= 3]; });
+      const outros = [it('D1', { periodo: 'dia' }), it('X1', { periodo: 'dias', freq: 3 }), it('E1', { periodo: 'semana', evento: 'troca' }), it('F1', { periodo: 'semana', diaSemana: 1 })];
+      R.outros = [...cilCota('2026-12-07', [...outros, W[0]], {}, util).keys()];
+      const hA = H({ W1: ['2026-12-07', '2026-12-02'], T: ['2026-12-08'] }), hB = { T: new Set(['2026-12-08']), W1: new Set(['2026-12-02', '2026-12-07', '2026-12-07']) };
+      R.det = ser(cilCota('2026-12-09', [...W, T, ...M], hA, util)) === ser(cilCota('2026-12-09', [...M, T, ...W].reverse(), hB, util));
+      return R;
+    });
+    assert.deepEqual(c3.w07, ['W1']); assert.deepEqual(c3.w08, ['W1', 'W5']); assert.deepEqual(c3.w08b, ['W2']); assert.deepEqual(c3.w1, { restante: 0, venc: false });
+    assert.deepEqual(c3.w11, ['W5']); assert.equal(c3.w11f, true, 'último dia: obrigatória');
+    assert.deepEqual(c3.t07, [true, false, ['2026-12-07', '2026-12-09']], '2×/semana: espaçamento de 2 dias úteis'); assert.deepEqual(c3.t08, [false, ['2026-12-09'], 1]);
+    assert.deepEqual(c3.t09, [true, false]); assert.deepEqual(c3.t11, [true, true]);
+    assert.deepEqual(c3.m01, ['M1']); assert.equal(c3.m23, 23, '23 mensais de mesmo esforço: um alvo por dia útil');
+    assert.deepEqual(c3.atr, [true, true, 3, true, true]); assert.equal(c3.semHist, false, 'sem histórico não é atrasada'); assert.equal(c3.prevOk, false, 'feita na semana anterior'); assert.equal(c3.atrRec, false, 'atrasada feita na semana atual deixa de vencer');
+    assert.deepEqual(c3.fh, [true, true, true, 0], 'feita hoje continua na lista'); assert.deepEqual(c3.dom, [], 'dia sem turno: nada por cota vence');
+    assert.equal(c3.u2, true, 'semana de 2 dias úteis: 2×/semana é obrigatória'); assert.deepEqual(c3.u3, [[true, true, true], [true, true, true], [true, true, true]], '5× em 3 dias úteis: obrigatória todo dia');
+    assert.deepEqual(c3.outros, ['W1'], 'dia, a cada X dias, evento e dia fixo ficam fora da cota'); assert.ok(c3.det, 'resultado igual com itens e histórico em outra ordem; Feito duplicado não conta duas vezes');
+    console.log('ok motor de cota: 1×/semana espalhado, 2×/semana com espaçamento, mensal, atrasada, feita hoje, dia sem turno, semanas curtas, determinismo');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
