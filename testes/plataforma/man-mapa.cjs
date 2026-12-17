@@ -18,14 +18,15 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
     await new Promise(r => srv.listen(0, '127.0.0.1', r));
     browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [];
-    const novoCel = async ({ mapa = true, planta = true } = {}) => {
+    const novoCel = async ({ mapa = true, planta = true, estado = null, soForcada = false } = {}) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.clock.install({ time: new Date('2026-12-16T14:10:00-03:00') });
-      await ctx.addInitScript(([cfg, mapa, planta, svg]) => {
+      await ctx.addInitScript(([cfg, mapa, planta, svg, estado, soForcada]) => {
         if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); if (mapa) localStorage.setItem('linha.mapa', JSON.stringify(mapa)); }
-        window.__pl = { chamadas: [] }; window.VAC_LINHA_PLANTA = async (f, so) => { window.__pl.chamadas.push([!!f, !!so]); return planta ? svg : null; };
-      }, [CFG, mapa ? MAPA : null, planta, PLANTA]);
+        window.__pl = { chamadas: [] }; window.VAC_LINHA_PLANTA = async (f, so) => { window.__pl.chamadas.push([!!f, !!so]); if (f) window.__pl.baixou = true; return planta && (!soForcada || window.__pl.baixou) ? svg : null; };   /* soForcada: só depois de baixar (forçado) a planta fica guardada */
+        if (estado) window.VAC_LINHA_PLANTA_ESTADO = () => estado;   /* o Linha guarda o motivo da última tentativa */
+      }, [CFG, mapa ? MAPA : null, planta, PLANTA, estado, soForcada]);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
       await p.goto(base + '/'); await p.waitForSelector('#novo');
       return { ctx, p };
@@ -102,19 +103,28 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
 
     // ---------- P7 · sem mapa ou sem planta nada bloqueia ----------
     const s1 = await novoCel({ mapa: false }); await s1.p.click('#novo'); await s1.p.waitForSelector('#eq');
-    assert.equal(await s1.p.locator('#mp').count(), 0); assert.equal(await s1.p.locator('#mpBt').isDisabled(), true); assert.match(await s1.p.locator('#mpBt').innerText(), /Mapa ainda não baixado/);
+    assert.equal(await s1.p.locator('#mp').count(), 0); assert.equal(await s1.p.locator('#mpBt').isDisabled(), false, 'o botão não fica mudo: explica o motivo');
+    assert.match(await s1.p.locator('#mpBt').innerText(), /Mapa indisponível/);
+    await s1.p.click('#mpBt'); await s1.p.waitForSelector('.toast'); assert.match(await s1.p.locator('.toast').first().innerText(), /pontos do mapa ainda não chegaram/);
+    assert.equal(await s1.p.locator('#mp').count(), 0);
     await s1.ctx.close();
-    const s3 = await novoCel({ planta: false }); await s3.p.click('#novo'); await s3.p.waitForSelector('#eq');
+    const s3 = await novoCel({ planta: false, estado: { s: 'token', txt: 'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão.' } }); await s3.p.click('#novo'); await s3.p.waitForSelector('#eq');
     assert.equal(await s3.p.locator('#mp').count(), 0, 'sem planta o mapa não abre e o atendimento segue');
-    await s3.p.click('#mpBt'); await s3.p.waitForSelector('.toast'); assert.match(await s3.p.locator('.toast').first().innerText(), /Mapa ainda não baixado/);
+    await s3.p.click('#mpBt'); await s3.p.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /Mapa sem a planta/.test(t.textContent)));
+    assert.match(await s3.p.locator('.toast', { hasText: 'Mapa sem a planta' }).first().innerText(), /o receptor não aceitou o token deste celular/);
     assert.equal(await s3.p.locator('#mp').count(), 0);
-    ok('P7 sem mapa: botão desabilitado; sem planta: o mapa não abre e avisa "Mapa ainda não baixado"; nada bloqueia');
+    assert.ok((await s3.p.evaluate(() => window.__pl.chamadas)).some(c => c[0] === true && c[1] === false), 'ao tocar, tenta baixar a planta na hora (forçando)');
+    const s4 = await novoCel({ soForcada: true }); await s4.p.click('#novo'); await s4.p.waitForSelector('#eq');
+    await s4.p.click('#mpBt'); await s4.p.waitForSelector('#mp #mpC img'); assert.equal(await s4.p.locator('#mp').count(), 1, 'baixou na hora e abriu o mapa no mesmo toque');
+    await s4.ctx.close();
+    ok('P7 sem pontos: o botão explica; sem planta: tenta baixar na hora e diz o motivo (ex.: token recusado); se baixa, abre o mapa; nada bloqueia');
 
     // ---------- P8 · pacote ----------
     const pk = await s3.p.evaluate(() => { const a = AT[0]; const sem = JSON.parse(JSON.stringify(pacote(a))); a.local = { x: 12.3, y: 45.6, ponto: '2', mapaRev: 'm1' }; const com = JSON.parse(JSON.stringify(pacote(a))); delete a.local; return { sem, com, de: JSON.parse(JSON.stringify(pacote(a))) }; });
     assert.equal('local' in pk.sem, false, 'sem local o pacote não tem o campo'); assert.deepEqual(pk.com.local, { x: 12.3, y: 45.6, ponto: '2', mapaRev: 'm1' });
     const { local, ...resto } = pk.com; assert.deepEqual(resto, pk.sem, 'fora o local, o pacote é idêntico'); assert.deepEqual(pk.de, pk.sem);
     ok('P8 pacote do atendimento leva local só quando existe; sem local fica idêntico ao de antes');
+    await s3.ctx.close();
     await s3.ctx.close();
 
     // ---------- Rotina · P9–P13 ----------
