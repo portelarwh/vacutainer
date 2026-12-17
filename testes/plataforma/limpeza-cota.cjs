@@ -151,6 +151,42 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.match(ui4.resumo, /^\d+ a vencer hoje · \d+ atrasadas? · \d+ ficam para depois$/); assert.ok(ui4.a4, 'folha A4 traz o mesmo resumo'); assert.match(ui4.motivo, /alvo de hoje|obrigatória hoje|feita hoje|atrasada/);
     console.log(`ok Plano do dia por cota: segunda ${p4.segQuota} de ${p4.nQuota} por cota; semana simulada fecha ${p4.nSemana} semanais; feita hoje fica; atrasada e obrigatória primeiro`);
 
+    // 5) cadastro, CSV e lista por frequência
+    await f.evaluate(() => { App.cil.sub = 'exec'; App.cil.catAberto = true; App.cil.form = null; render(); }); await f.waitForSelector('#cilNovoItem');
+    const n0 = await f.evaluate(() => cilItens(null, true).length);
+    await f.click('#cilNovoItem'); await f.waitForSelector('#cilNfPor');
+    await f.fill('#cilNfO', 'Passar pano na bancada da Herma'); await f.fill('#cilNfMin', '10'); await f.fill('#cilNfVezes', '3'); await f.selectOption('#cilNfPor', 'dia');
+    assert.equal(await f.locator('#cilNfFreqL').isHidden(), true, 'a cada (dias) só aparece com "a cada X dias"');
+    await f.click('#cilItemSalvar'); assert.equal(await f.evaluate(() => cilItens(null, true).length), n0, '1× por dia é o máximo: não grava com 3');
+    await f.selectOption('#cilNfPor', 'semana'); await f.fill('#cilNfVezes', '2'); await f.click('#cilItemSalvar'); await f.waitForSelector('#cilNovoItem');
+    const nov = await f.evaluate(() => { const i = cilItens(null, true).find(x => x.o === 'Passar pano na bancada da Herma'); return i && { id: i.id, periodo: i.periodo, vezes: i.vezes, txt: cilFreqTxt(i), freqTxt: i.freqTxt || '', nivel: i.nivel, freq: i.freq }; });
+    assert.deepEqual([nov.periodo, nov.vezes, nov.txt, nov.freqTxt, nov.nivel, nov.freq], ['semana', 2, '2× por semana', '', 2, 7], 'item novo 2× por semana: nível 2 por padrão, texto gerado');
+    // editar item da semente: 1× por mês, só o override entra na base e o histórico guarda de → para
+    await f.click('[data-cilited="LIM-08"]'); await f.waitForSelector('#cilNfPor'); await f.selectOption('#cilNfPor', 'mes'); await f.fill('#cilNfVezes', '1'); await f.click('#cilItemSalvar'); await f.waitForSelector('#cilNovoItem');
+    const ed = await f.evaluate(() => { const C = Store.data.cil, h = C.historico[C.historico.length - 1]; return { it: C.itens.find(i => i.id === 'LIM-08'), mudou: h.mudou, alvo: h.alvo, atual: [cilItens().find(i => i.id === 'LIM-08').periodo, cilItens().find(i => i.id === 'LIM-08').vezes] }; });
+    assert.deepEqual(ed.mudou.periodo, ['semana', 'mes']); assert.equal(ed.alvo, 'LIM-08'); assert.deepEqual(ed.atual, ['mes', 1]); assert.equal(ed.it.periodo, 'mes');
+    // seletor 1 clique na lista
+    await f.selectOption('[data-cilfreq="LIM-08"]', 'semana:2'); await f.waitForSelector('[data-cilfreq="LIM-08"]');
+    const sel = await f.evaluate(() => { const i = cilItens().find(x => x.id === 'LIM-08'), h = Store.data.cil.historico; return { f: [i.periodo, i.vezes, i.freq], h: h[h.length - 1].mudou.periodo, ev: !!document.querySelector('[data-cilfreq="GEL-D2"]') }; });
+    assert.deepEqual(sel.f, ['semana', 2, 7]); assert.deepEqual(sel.h, ['mes', 'semana']); assert.equal(sel.ev, false, 'item de dia fixo/evento não tem o seletor (a regra deles é outra)');
+    const perm = await f.evaluate(() => { const o = window.vacPodeAqui; window.vacPodeAqui = fn => fn !== 'configurar'; try { render(); return [...document.querySelectorAll('[data-cilfreq]')].every(x => x.disabled) || document.querySelectorAll('[data-cilfreq]').length === 0; } finally { window.vacPodeAqui = o; render(); } });
+    assert.ok(perm, 'sem permissão configurar o seletor não edita');
+    // lista por frequência
+    await f.selectOption('#cilCatGrupo', 'freq'); await f.waitForSelector('tr.cil-grp');
+    const gr = await f.evaluate(() => ({ g: [...document.querySelectorAll('#cilCat tr.cil-grp th')].map(t => t.textContent.trim().replace(/ ·.*$/, '')), linhas: document.querySelectorAll('#cilCat tr[data-cilit]').length, total: cilItens(null, true).length }));
+    assert.deepEqual(gr.g, ['Diárias', 'Semanais', 'Mensais', 'A cada X dias', 'Por evento / dia fixo']); assert.equal(gr.linhas, gr.total, 'os grupos somam o catálogo');
+    await f.selectOption('#cilCatGrupo', 'cat');
+    // CSV: colunas novas no fim; CSV antigo não mexe; Por inválido vira erro de linha
+    const csv = await f.evaluate(() => {
+      const R = cilCatalogoCsv(), tx = A => A.map(r => r.map(cilCsvCel).join(';')).join('\r\n'), cab = R[0], iv = cab.indexOf('Vezes'), ip = cab.indexOf('Por'), ii = cab.indexOf('Código'), k = R.findIndex(r => r[ii] === 'LIM-09');
+      const alt = R.map(r => r.slice()); alt[k][iv] = 2; alt[k][ip] = 'mês';
+      const velho = R.map(r => r.slice(0, -2)), ruim = R.map(r => r.slice()); ruim[k][ip] = 'ano';
+      const r1 = cilCatalogoLer(tx(alt)), r2 = cilCatalogoLer(tx(velho)), r3 = cilCatalogoLer(tx(ruim)), f = (r, id) => r.itens ? r.itens.find(x => x.id === id) : (r.L || r.linhas || []).find(x => x.id === id);
+      return { ult: cab.slice(-2), r1: Object.keys(r1), a: (r1.L || r1.linhas || r1.itens || []).filter(x => x.tipo === 'alterado').map(x => [x.id, x.x]), v: (r2.L || r2.linhas || r2.itens || []).filter(x => x.tipo !== 'igual').length, e: (r3.L || r3.linhas || r3.itens || []).filter(x => x.tipo === 'erro').map(x => [x.id, x.erros.join('|')]) };
+    });
+    assert.deepEqual(csv.ult, ['Vezes', 'Por']); assert.deepEqual(csv.a, [['LIM-09', { vezes: 2, periodo: 'mes', freq: 30 }]]); assert.equal(csv.v, 0, 'CSV antigo, sem as duas colunas, não altera nada'); assert.equal(csv.e.length, 1); assert.match(csv.e[0][1], /Por/);
+    console.log('ok cadastro por cota: Quantas vezes + Por, seletor na lista, lista por frequência e CSV com Vezes/Por (CSV antigo intacto)');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

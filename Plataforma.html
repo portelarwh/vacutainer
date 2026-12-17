@@ -40994,7 +40994,7 @@ function cilExpHistCsv(){const R=[['Execução','Nível','Data (início do turno
    e envie de volta. Linha com código existente atualiza o item; linha sem código (ou com código que não existe) cria item novo (o código sai da
    categoria). Nada grava sem a prévia. Item da semente só muda tempo, critério, nível, GMP, ativo e planejamento (o texto vem do itens.json).
    Passa pelas mesmas operações e validações de "Editar" e "+ Novo item" (histórico de → para, auditoria); nunca apaga: desative com Ativo = não. */
-const CIL_COLS=[['Código','id'],['Categoria (código)','cat'],['Categoria (nome)','_catnome'],['O que fazer','o'],['Como fazer','como'],['Critério','crit'],['Responsável','resp'],['Tempo (min)','min'],['Nível mínimo','nivel'],['GMP','gmp'],['Ativo','ativo'],['Equipamento','equip'],['Sub-equipamento','sub'],['Área','area'],['Código no cadastro','equipCod'],['Frequência (dias)','freq'],['Frequência (texto)','freqTxt'],['Dia fixo','diaSemana'],['Evento','evento'],['Criticidade (1-3)','criticidade'],['Efetividade (1-3)','efetividade'],['Pessoas','pessoas'],['Bloqueio (separar por |)','bloqueio'],['Ferramentas (separar por |)','ferramentas'],['Autorização (separar por |)','autorizacao'],['Parada','parada'],['Essencial','essencial'],['Origem','_origem']];
+const CIL_COLS=[['Código','id'],['Categoria (código)','cat'],['Categoria (nome)','_catnome'],['O que fazer','o'],['Como fazer','como'],['Critério','crit'],['Responsável','resp'],['Tempo (min)','min'],['Nível mínimo','nivel'],['GMP','gmp'],['Ativo','ativo'],['Equipamento','equip'],['Sub-equipamento','sub'],['Área','area'],['Código no cadastro','equipCod'],['Frequência (dias)','freq'],['Frequência (texto)','freqTxt'],['Dia fixo','diaSemana'],['Evento','evento'],['Criticidade (1-3)','criticidade'],['Efetividade (1-3)','efetividade'],['Pessoas','pessoas'],['Bloqueio (separar por |)','bloqueio'],['Ferramentas (separar por |)','ferramentas'],['Autorização (separar por |)','autorizacao'],['Parada','parada'],['Essencial','essencial'],['Origem','_origem'],['Vezes','vezes'],['Por','periodo']];
 const cilN=v=>String(v??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const CIL_COL_IDX=(()=>{const m=new Map();for(const[h,k]of CIL_COLS)m.set(cilN(h),k);for(const[h,k]of CIL_COLS){const a=cilN(h.replace(/\(.*?\)/g,''));if(a&amp;&amp;!m.has(a))m.set(a,k)}
  for(const[a,k]of[['atividade','o'],['o que','o'],['tempo','min'],['nivel','nivel'],['pessoas','pessoas'],['codigo','id']])if(!m.has(a))m.set(a,k);return m})();
@@ -41009,9 +41009,10 @@ function cilCsvLer(t){t=String(t||'').replace(/^﻿/,'');const prim=t.split(/\r?
  if(c!==''||r.length){r.push(c);R.push(r)}return R.filter(x=>x.some(v=>String(v).trim()!==''))}
 const cilDiaNome=d=>d==null||d===''?'':CIL_DIAS[+d]||'';
 function cilCatalogoCsv(){const R=[CIL_COLS.map(c=>c[0])];
- for(const i of cilItens(null,true)){const r=i.req||{};R.push([i.id,i.cat,cilCatNome(i.cat),i.o,i.como||'',i.crit||'',i.resp||'',+i.min||0,+i.nivel||1,CIL_SN(!!i.gmp),CIL_SN(i.ativo!==false),i.equip||'GERAL',i.sub||'',i.area||'',i.equipCod||'',i.freq,i.freqTxt||'',cilDiaNome(i.diaSemana),i.evento||'',i.criticidade,i.efetividade,i.pessoas,(r.bloqueio||[]).join('|'),(r.ferramentas||[]).join('|'),(r.autorizacao||[]).join('|'),CIL_SN(!!i.parada),CIL_SN(!!i.essencial),i.criado?'criado aqui':'semente'])}
+ for(const i of cilItens(null,true)){const r=i.req||{};R.push([i.id,i.cat,cilCatNome(i.cat),i.o,i.como||'',i.crit||'',i.resp||'',+i.min||0,+i.nivel||1,CIL_SN(!!i.gmp),CIL_SN(i.ativo!==false),i.equip||'GERAL',i.sub||'',i.area||'',i.equipCod||'',i.freq,i.freqTxt||'',cilDiaNome(i.diaSemana),i.evento||'',i.criticidade,i.efetividade,i.pessoas,(r.bloqueio||[]).join('|'),(r.ferramentas||[]).join('|'),(r.autorizacao||[]).join('|'),CIL_SN(!!i.parada),CIL_SN(!!i.essencial),i.criado?'criado aqui':'semente',i.vezes,CIL_POR_ROT[i.periodo]||'dias'])}
  return R}
 const CIL_SN=v=>v?'sim':'não';
+const CIL_POR_ROT={dia:'dia',semana:'semana',mes:'mês',dias:'dias'};
 function cilCatalogoBaixar(){const R=cilCatalogoCsv();cilCsv('limpeza-3-niveis-itens-'+hoje()+'.csv',R);toast(`${R.length-1} itens baixados. Edite no Excel e envie de volta em "Enviar atualização".`)}
 function cilCatalogoLer(texto){const T=cilCsvLer(texto);if(T.length<2)return{erro:'Arquivo vazio ou sem linhas de itens'};
  const idx={};T[0].forEach((h,j)=>{const k=CIL_COL_IDX.get(cilN(h))||CIL_COL_IDX.get(cilN(String(h).replace(/\(.*?\)/g,'')));if(k&amp;&amp;!k.startsWith('_')&amp;&amp;idx[k]==null)idx[k]=j});
@@ -41024,7 +41025,9 @@ function cilCatalogoLer(texto){const T=cilCsvLer(texto);if(T.length<2)return{err
   for(const k of['o','como','crit','resp','sub','area','equipCod','freqTxt']){const v=get(k);if(v!==undefined&amp;&amp;!(v===''&amp;&amp;k==='o'))x[k]=v}
   const eq=get('equip');if(eq)x.equip=eq;
   const c=get('cat');if(c){const cc=catDe(c);if(cc)x.cat=cc;else e.push('categoria "'+c+'" não existe')}
-  for(const[k,rot]of[['min','Tempo'],['freq','Frequência'],['criticidade','Criticidade'],['efetividade','Efetividade'],['pessoas','Pessoas']]){const v=get(k);if(v===undefined)continue;const q=nu(v);if(q.e)e.push(rot+': '+q.e);else if(q.v!==undefined)x[k]=q.v}
+  for(const[k,rot]of[['min','Tempo'],['freq','Frequência'],['vezes','Quantas vezes'],['criticidade','Criticidade'],['efetividade','Efetividade'],['pessoas','Pessoas']]){const v=get(k);if(v===undefined)continue;const q=nu(v);if(q.e)e.push(rot+': '+q.e);else if(q.v!==undefined)x[k]=q.v}
+  const por=get('periodo');if(por!==undefined&amp;&amp;por!==''){const t=cilN(por),pp=t==='dia'?'dia':/^semana/.test(t)?'semana':/^mes/.test(t)?'mes':/^dias$|^a cada/.test(t)?'dias':'';if(pp)x.periodo=pp;else e.push('Por: dia, semana, mês ou dias (a cada X dias)')}
+  if(x.periodo&amp;&amp;x.periodo!=='dias'&amp;&amp;x.freq===undefined)x.freq=cilFreq({periodo:x.periodo}).freq;
   const nv=get('nivel');if(nv!==undefined&amp;&amp;nv!==''){const m=/([123])/.exec(nv);if(m)x.nivel=+m[1];else e.push('Nível mínimo: use 1, 2 ou 3')}
   for(const k of['gmp','ativo','parada','essencial']){const v=get(k);if(v!==undefined&amp;&amp;v!=='')x[k]=cilSim(v)}
   const dia=get('diaSemana');if(dia!==undefined){const d=cilN(dia);if(d==='')x.diaSemana=null;else if(/^[0-6]$/.test(d))x.diaSemana=+d;else{const j=['dom','seg','ter','qua','qui','sex','sab'].findIndex(p=>d.startsWith(p));if(j<0)e.push('Dia fixo: domingo a sábado');else x.diaSemana=j}}
@@ -41034,6 +41037,7 @@ function cilCatalogoLer(texto){const T=cilCsvLer(texto);if(T.length<2)return{err
   if(!id&amp;&amp;!x.o&amp;&amp;!x.cat){continue}
   if(a){/* atualização */
    const C=a.criado?CIL_CAMPOS:CIL_CAMPOS_SEMENTE,at={...a,ativo:a.ativo!==false,gmp:!!a.gmp},nv2={...at},mudou=[],ign=[];
+   if(x.periodo&amp;&amp;x.periodo!==at.periodo&amp;&amp;x.periodo!=='dias'&amp;&amp;x.freq!==undefined&amp;&amp;cilCmp(x.freq)===cilCmp(at.freq))x.freq=cilFreq({periodo:x.periodo}).freq;
    for(const k of Object.keys(x)){if(cilCmp(at[k])===cilCmp(x[k]))continue;if(k==='cat'||!C.includes(k)){ign.push(k);continue}nv2[k]=x[k];mudou.push([k,at[k],x[k]])}
    if(!e.length){const er=cilItemValidar(nv2);if(er)e.push(er)}
    L.push({n,id:a.id,tipo:e.length?'erro':mudou.length?'alterado':'igual',x:Object.fromEntries(mudou.map(m=>[m[0],m[2]])),mudou,ign,erros:e,rot:a.o})}
@@ -41201,7 +41205,9 @@ function cilFormHtml(F){const a=F.id?cilItens(null,true).find(i=>i.id===F.id)||{
   <label>Subequipamento<input id="cilNfSub" maxlength="40" value="${esc(a.sub||'')}" placeholder="Ex.: Herma"></label>
   <label>Área<input id="cilNfArea" maxlength="40" value="${esc(a.area||'')}" placeholder="Ex.: PACKOUT"></label>
   <label>Equipamento do cadastro<select id="cilNfCad"><option value="">${cad?'Automático: '+esc(cad.codigo+' · '+cad.nome):'Automático (sem correspondência: fica o texto)'}</option>${E.map(x=>`<option value="${esc(x.codigo)}"${a.equipCod===x.codigo?' selected':''}>${esc(x.codigo+' · '+x.nome)}</option>`).join('')}</select></label>
-  <label>Frequência (dias)<input id="cilNfFreq" type="number" min="1" max="365" step="1" value="${+a.freq||1}"></label>
+  <label>Quantas vezes<input id="cilNfVezes" type="number" min="1" max="31" step="1" value="${+a.vezes||1}"></label>
+  <label>Por<select id="cilNfPor">${[['dia','dia'],['semana','semana'],['mes','mês'],['dias','a cada X dias']].map(([v,t])=>`<option value="${v}"${a.periodo===v?' selected':''}>${t}</option>`).join('')}</select></label>
+  <label id="cilNfFreqL"${a.periodo==='dias'?'':' style="display:none"'}>A cada (dias)<input id="cilNfFreq" type="number" min="1" max="365" step="1" value="${+a.freq||1}"></label>
   <label>Frequência (texto)<input id="cilNfFreqTxt" maxlength="60" value="${esc(a.freqTxt||'')}" placeholder="Ex.: Toda segunda-feira"></label>
   <label>Dia fixo da semana<select id="cilNfDia"><option value="">—</option>${CIL_DIAS.map((d,k)=>`<option value="${k}"${a.diaSemana===k?' selected':''}>${d}</option>`).join('')}</select></label>
   <label>Evento<select id="cilNfEv"><option value="">—</option><option value="troca"${a.evento==='troca'?' selected':''}>Troca de catálogo / setup</option></select></label>
@@ -41218,16 +41224,16 @@ function cilFormHtml(F){const a=F.id?cilItens(null,true).find(i=>i.id===F.id)||{
   ${(a.est||[]).length?`<p class="small muted">Campos com estimativa (~, a validar): ${esc(a.est.join(', '))}. Ao mudar um deles aqui, ele deixa de ser estimativa.</p>`:''}
   <div class="row wf mt"><button class="b pri" id="cilItemSalvar">${ed?'Salvar item':'Criar item'}</button><button class="b" id="cilItemCanc" type="button">Cancelar</button><span class="small muted">${ed?'O código não muda.':'O código sai da categoria (ex.: LIM-101) ao gravar e nunca é reaproveitado.'}</span></div></form>`}
 /* lê o formulário de item */
-function cilFormLer(){const v=s=>($(s)||{}).value??'';const ativo=$('#cilNfAtivo'),lista=s=>v(s).split(';').map(x=>x.trim()).filter(Boolean),dia=v('#cilNfDia');
+function cilFormLer(){const v=s=>($(s)||{}).value??'',per=v('#cilNfPor')||'dia',F=App.cil&amp;&amp;App.cil.form,cur=F&amp;&amp;F.id?cilItens(null,true).find(i=>i.id===F.id):null;const ativo=$('#cilNfAtivo'),lista=s=>v(s).split(';').map(x=>x.trim()).filter(Boolean),dia=v('#cilNfDia');
  return{cat:v('#cilNfCat'),o:v('#cilNfO').trim(),como:v('#cilNfComo').trim(),crit:v('#cilNfCrit').trim(),resp:v('#cilNfResp').trim(),min:Number(v('#cilNfMin')),nivel:+v('#cilNfNiv'),gmp:!!($('#cilNfGmp')||{}).checked,
-  equip:v('#cilNfEq').trim()||'GERAL',sub:v('#cilNfSub').trim(),area:v('#cilNfArea').trim(),equipCod:v('#cilNfCad'),freq:Number(v('#cilNfFreq')),freqTxt:v('#cilNfFreqTxt').trim(),diaSemana:dia===''?null:+dia,evento:v('#cilNfEv'),
+  equip:v('#cilNfEq').trim()||'GERAL',sub:v('#cilNfSub').trim(),area:v('#cilNfArea').trim(),equipCod:v('#cilNfCad'),freq:per==='dias'?Number(v('#cilNfFreq')):cur&amp;&amp;cur.periodo===per?cur.freq:cilFreq({periodo:per}).freq,vezes:Number(v('#cilNfVezes')),periodo:per,freqTxt:v('#cilNfFreqTxt').trim(),diaSemana:dia===''?null:+dia,evento:v('#cilNfEv'),
   criticidade:+v('#cilNfCrit3'),efetividade:+v('#cilNfEf'),pessoas:Number(v('#cilNfPes')),req:{bloqueio:$$('[data-cilnfbl]').filter(x=>x.checked).map(x=>x.dataset.cilnfbl),ferramentas:lista('#cilNfFer'),autorizacao:lista('#cilNfAut')},
   parada:!!($('#cilNfPar')||{}).checked,essencial:!!($('#cilNfEss')||{}).checked,...(ativo?{ativo:ativo.checked}:{})}}
 /* cria um item no catálogo (permissão configurar); volta a chave da operação (o código sai da aplicação sobre a base) ou false */
 function cilCriarItem(x){if(!cilPode('configurar'))return fmSemPerm('configurar');const er=cilItemValidar(x);if(er)return toast(er,1),false;
  const eu=vacPessoa.eu(),em=new Date().toISOString(),porId=eu.id||'',por=eu.nome||user()||'',chave=uid('ci'),d=cilDef({...x,est:[]});
  const it={chave,cat:x.cat,o:x.o,como:x.como||'',crit:x.crit||'',resp:x.resp||'',min:x.min,nivel:x.nivel,gmp:!!x.gmp,ativo:true,criado:true,criadoEm:em,criadoPorId:porId,criadoPor:por,
-  equip:d.equip,equipCod:x.equipCod||'',sub:x.sub||'',area:x.area||'',freq:d.freq,freqTxt:d.freqTxt,diaSemana:d.diaSemana,evento:d.evento,criticidade:d.criticidade,efetividade:d.efetividade,pessoas:d.pessoas,req:d.req,parada:d.parada,essencial:d.essencial,
+  equip:d.equip,equipCod:x.equipCod||'',sub:x.sub||'',area:x.area||'',freq:d.freq,vezes:d.vezes,periodo:d.periodo,freqTxt:d.freqTxt,diaSemana:d.diaSemana,evento:d.evento,criticidade:d.criticidade,efetividade:d.efetividade,pessoas:d.pessoas,req:d.req,parada:d.parada,essencial:d.essencial,
   est:x.freq==null?['freq','criticidade','efetividade','pessoas','req']:[]},mudou={};
  for(const k of CIL_CAMPOS)mudou[k]=['',it[k]];Store.commit({k:'cil',t:'novo',it,h:{id:uid('ch'),em,porId,por,tipo:'novo',alvo:'',mudou}},{silencio:true});return chave}
 /* edita (ou desativa) um item: criado aqui (todos os campos menos a categoria) ou da semente (tempo, critério, nível, GMP, ativo e planejamento);
@@ -41239,12 +41245,18 @@ function cilEditarItem(id,x){if(!cilPode('configurar'))return fmSemPerm('configu
  const est=(a.est||[]).filter(k=>!(k in mudou)&amp;&amp;!(k==='req'&amp;&amp;('req' in mudou)));if(est.length!==(a.est||[]).length)novo.est=est;
  Store.commit({k:'cil',t:'item',it:{id,...(a.chave?{chave:a.chave}:{}),...novo,atualizadoEm:em,atualizadoPorId:porId,atualizadoPor:por},h:{id:uid('ch'),em,porId,por,tipo:'item',alvo:id,mudou}},{silencio:true});return Object.keys(mudou).length}
 const cilHistV=v=>v===''||v==null?'—':v===true?'sim':v===false?'não':typeof v==='object'?(cilReqTxt({req:v})||'—'):v;
-function cilCatalogoHtml(pc){const L=cilItens(null,true),C=cilCL(null,true),dis=pc?'':' disabled',hist=(cilBloco(Store.data).historico||[]).slice(-8).reverse();
+const CIL_GRUPOS_FREQ=['Diárias','Semanais','Mensais','A cada X dias','Por evento / dia fixo'];
+const cilGrupoFreq=i=>i.evento||i.diaSemana!=null?CIL_GRUPOS_FREQ[4]:CIL_GRUPOS_FREQ[{dia:0,semana:1,mes:2,dias:3}[i.periodo]??3];
+const cilCatOrdem=L=>App.cil.catGrupo==='freq'?L.map((i,k)=>({...i,_g:cilGrupoFreq(i),_k:k})).sort((a,b)=>CIL_GRUPOS_FREQ.indexOf(a._g)-CIL_GRUPOS_FREQ.indexOf(b._g)||a._k-b._k):L.map(i=>({...i,_g:''}));
+const CIL_PRESETS=[['dia:1','1× por dia'],['semana:1','1× por semana'],['semana:2','2× por semana'],['semana:3','3× por semana'],['mes:1','1× por mês']];
+const cilFreqSel=i=>{const at=i.periodo+':'+i.vezes,ok=CIL_PRESETS.some(p=>p[0]===at);return`<br><select class="cil-fq" data-cilfreq="${esc(i.id)}" aria-label="Frequência de ${esc(i.id)}">${ok?'':`<option value="">${esc(cilFreqTxt(i))} (atual)</option>`}${CIL_PRESETS.map(([v,t])=>`<option value="${v}"${v===at?' selected':''}>${t}</option>`).join('')}</select>`};
+function cilCatalogoHtml(pc){const grp=App.cil.catGrupo==='freq';let g0=null;const L=cilItens(null,true),C=cilCL(null,true),dis=pc?'':' disabled',hist=(cilBloco(Store.data).historico||[]).slice(-8).reverse();
  return`<details class="card cil-cat"${App.cil.catAberto?' open':''} id="cilCat"><summary><b>Itens do checklist (${L.filter(i=>i.ativo!==false).length} ativos de ${L.length}${L.some(i=>i.criado)?' · '+L.filter(i=>i.criado).length+' criados aqui':''})</b> <span class="small muted">· ${pc?'edite e salve tudo de uma vez; Editar abre os demais campos':'só consulta: seu perfil não configura'} · ~ = estimativa a validar</span></summary>
+  <div class="row wf"><label class="small">Agrupar por <select id="cilCatGrupo"><option value="cat"${grp?'':' selected'}>Categoria</option><option value="freq"${grp?' selected':''}>Frequência</option></select></label></div>
   <div class="tw"><table class="t cil-ct"><thead><tr><th scope="col">Código</th><th scope="col">O que</th><th scope="col">Equipamento</th><th scope="col">Frequência</th><th scope="col">Critério</th><th scope="col">Tempo (min)</th><th scope="col">Pessoas</th><th scope="col">Nível mínimo</th><th scope="col">Ativo</th></tr></thead><tbody>
-  ${L.map(i=>{const c=cilEquipCad(i);return`<tr data-cilit="${esc(i.id)}"><td class="code">${esc(i.id)}</td><td>${esc(i.o)}${i.gmp?' <span class="pill info">GMP</span>':''}${i.essencial?' <span class="pill ok">essencial</span>':''}${cilSelo(i)}${pc?` <button class="b sm" type="button" data-cilited="${esc(i.id)}">Editar</button>`:''}</td>
+  ${cilCatOrdem(L).map(i=>{const c=cilEquipCad(i);return(grp&amp;&amp;i._g!==g0?(g0=i._g,`<tr class="cil-grp"><th colspan="9" scope="rowgroup">${esc(g0)} <span class="small muted">· ${L.filter(x=>cilGrupoFreq(x)===g0).length}</span></th></tr>`):'')+`<tr data-cilit="${esc(i.id)}"><td class="code">${esc(i.id)}</td><td>${esc(i.o)}${i.gmp?' <span class="pill info">GMP</span>':''}${i.essencial?' <span class="pill ok">essencial</span>':''}${cilSelo(i)}${pc?` <button class="b sm" type="button" data-cilited="${esc(i.id)}">Editar</button>`:''}</td>
    <td data-cileqc="${esc(i.id)}">${esc((i.area&amp;&amp;i.area!==i.equip?i.area+' › ':'')+(i.equip||'GERAL')+(i.sub?' › '+i.sub:''))}${c?c.ausente?` <span class="pill warn" title="Código não encontrado no cadastro">${esc(c.codigo)}?</span>`:` <span class="pill ${c.auto?'none':'info'}" title="${c.auto?'Correspondência pelo nome ou apelido do cadastro':'Vinculado ao cadastro'}">${esc(c.codigo)}</span>`:''}</td>
-   <td class="small">${esc(cilFreqTxt(i))}${cilEst(i,'freq')}</td><td><textarea data-c="crit" rows="2" maxlength="300"${dis} aria-label="Critério de ${esc(i.id)}">${esc(i.crit||'')}&lt;/textarea></td>
+   <td class="small">${esc(cilFreqTxt(i))}${cilEst(i,'freq')}${pc&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null?cilFreqSel(i):''}</td><td><textarea data-c="crit" rows="2" maxlength="300"${dis} aria-label="Critério de ${esc(i.id)}">${esc(i.crit||'')}&lt;/textarea></td>
    <td><input data-c="min" type="number" min="0" max="600" step="1" value="${+i.min||0}"${dis} aria-label="Tempo de ${esc(i.id)}">${cilEst(i,'min')}</td><td class="num">${i.pessoas}${cilEst(i,'pessoas')}</td><td><select data-c="nivel"${dis} aria-label="Nível mínimo de ${esc(i.id)}">${[1,2,3].map(n=>`<option value="${n}"${+i.nivel===n?' selected':''}>N${n}</option>`).join('')}</select></td>
    <td><input data-c="ativo" type="checkbox"${i.ativo!==false?' checked':''}${dis} aria-label="${esc(i.id)} ativo"></td></tr>`}).join('')}</tbody></table></div>
   <h4 class="cil-h4">Center Line</h4><p class="small muted">${esc(CIL_SEMENTE.aviso)}</p>
@@ -41349,6 +41361,10 @@ function ligarCil(){const S=App.cil;if(!S)return;const on=(s,ev,f)=>{const x=$(s
  on('#cilNovoItem','onclick',()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={};render();const x=$('#cilNfO');if(x)x.focus()});
  $$('[data-cilited]').forEach(b=>b.onclick=()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={id:b.dataset.cilited};render();const f=$('#cilItemForm');if(f)f.scrollIntoView({block:'nearest'})});
  on('#cilItemCanc','onclick',()=>{S.form=null;render()});
+ const por=$('#cilNfPor');if(por){const nv=$('#cilNfNiv'),fl=$('#cilNfFreqL');if(nv)nv.onchange=()=>{nv.dataset.tocado='1'};
+  por.onchange=()=>{if(fl)fl.style.display=por.value==='dias'?'':'none';if(nv&amp;&amp;!(S.form&amp;&amp;S.form.id)&amp;&amp;nv.dataset.tocado!=='1')nv.value=String({dia:1,semana:2,mes:3,dias:2}[por.value]||1)}}
+ $$('[data-cilfreq]').forEach(s=>s.onchange=()=>{const[pp,n]=s.value.split(':');if(!pp)return;if(cilEditarItem(s.dataset.cilfreq,{periodo:pp,vezes:+n,freq:cilFreq({periodo:pp}).freq})===false)return;S.catAberto=true;render()});
+ const gr=$('#cilCatGrupo');if(gr)gr.onchange=()=>{S.catGrupo=gr.value;S.catAberto=true;render()};
  on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x):cilCriarItem(x);if(r===false)return;
   if(!F.id){const it=cilItens(null,true).find(i=>i.chave===r);toast('Item '+(it?it.id:'')+' criado no catálogo')}else if(r)toast('Item '+F.id+' salvo');S.form=null;S.catAberto=true;render()});
  const imp=$('#cilImp');if(imp)imp.onchange=async()=>{const f=imp.files[0];imp.value='';if(!f)return;const r=cilLerJson(await f.text());if(r.erro)return toast(r.erro,1);
@@ -63573,8 +63589,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.3",
-      "sha256": "a0611360fbcbd74ce92166a32a1bcae4b0d61f82ea784cf6ce82ab0f5a7c746d",
-      "bytes": 1284975
+      "sha256": "5f5ce362bf092577adea27edf1e9b8f7eb06523e99368482202bd1f7f9b3bc83",
+      "bytes": 1288433
     },
     {
       "id": "projetos",
@@ -63594,7 +63610,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5a3f5f3be27ba82a807e97f7c40573e03a7dcc690e2e52648f5ec4fad493210f",
+  "enginesSha256": "d8a6ad36cfb2143bcc12e94ea3bf1c25107054874f4f4c8cfd5fbdc07cbe6247",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
