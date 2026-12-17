@@ -46,6 +46,31 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual([cont(i => i.freq === 1), cont(i => i.freq === 7), cont(i => i.freq === 30), cont(i => i.freq === 3), cont(i => i.diaSemana != null), cont(i => i.evento === 'troca')], [42, 38, 9, 2, 11, 14]);
     console.log('ok modelo de frequência: cilFreq (dia/semana/mês/a cada X dias), texto, validação e semente v1.4 (LUR-02 = 2×/semana)');
 
+    // 2) dias úteis e períodos
+    const d2 = await f.evaluate(() => {
+      const util = d => ![0, 6].includes(cilDow(d)), sem = d => util(d) && d !== '2026-12-24' && d !== '2026-12-25', orig = window.vacCad;
+      const R = { sem1: cilPeriodo('2026-12-09', 'semana'), sem2: cilPeriodo('2026-12-13', 'semana').de, mes: cilPeriodo('2026-12-09', 'mes'), mesFev: cilPeriodo('2028-02-10', 'mes').ate,
+        u: cilDiasUteis('2026-12-09', 'semana', util), mes23: cilDiasUteis('2026-12-09', 'mes', util).length, mes21: cilDiasUteis('2026-12-09', 'mes', sem).length };
+      const demo = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-12'].map(d => [cilDiaUtil(d), vacTurnosEm(d).length > 0]);
+      R.demoIgual = demo.every(x => x[0] === x[1]);
+      try {
+        window.vacCad = () => null; R.semCad = ['2026-12-07', '2026-12-06', '2026-12-12'].map(cilDiaUtil);
+        const T = [{ codigo: 'T1', nome: 'T1', ativo: true, vigencias: [{ de: '2020-01-01', dias: [1, 2, 3, 4, 5], inicio: '06:00', fim: '14:30' }] }];
+        window.vacCad = () => ({ turnos: T, calendario: [{ codigo: '2026-12-08', tipo: 'sem produção' }, { codigo: '2026-12-06', tipo: 'dia extra' }, { codigo: '2026-12-09', tipo: 'sem produção', ativo: false }] });
+        R.cal = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-06', '2026-12-12'].map(cilDiaUtil);
+        window.vacCad = () => ({ turnos: [], calendario: [] }); R.vazio = ['2026-12-07', '2026-12-06'].map(cilDiaUtil);
+        window.vacCad = () => { throw new Error('ilegível'); }; R.erro = ['2026-12-07', '2026-12-06'].map(cilDiaUtil);
+      } finally { window.vacCad = orig; }
+      return R;
+    });
+    assert.deepEqual(d2.sem1, { de: '2026-12-07', ate: '2026-12-13' }); assert.equal(d2.sem2, '2026-12-07', 'domingo fecha a semana'); assert.deepEqual(d2.mes, { de: '2026-12-01', ate: '2026-12-31' }); assert.equal(d2.mesFev, '2028-02-29');
+    assert.deepEqual(d2.u, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']); assert.equal(d2.mes23, 23); assert.equal(d2.mes21, 21);
+    assert.ok(d2.demoIgual, 'sem calendário, dia útil = há turno no cadastro');
+    assert.deepEqual(d2.semCad, [true, false, false], 'sem cadastro: segunda a sexta');
+    assert.deepEqual(d2.cal, [true, false, true, true, false], '"sem produção" fecha o dia, "dia extra" abre, inativo é ignorado (09/12 tem turno)');
+    assert.deepEqual(d2.vazio, [true, false], 'cadastro sem turno ativo: segunda a sexta'); assert.deepEqual(d2.erro, [true, false], 'cadastro ilegível: segunda a sexta, sem erro');
+    console.log('ok dias úteis e períodos: semana seg–dom, mês do calendário, turnos + calendário de produção, fallback segunda a sexta');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

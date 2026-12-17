@@ -40767,6 +40767,17 @@ function cilHistAtiv(D){const H={},add=(id,d)=>{if(id&amp;&amp;/^\d{4}-\d{2}-\d{
 const cilUltima=(H,id,ref)=>[...(H[id]||[])].filter(d=>d<=ref).sort().pop()||null;
 const cilDias=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
 const cilDow=d=>new Date(d+'T00:00:00Z').getUTCDay();
+/* CIL-03 · dias úteis e períodos. Dia útil = há turno ativo no cadastro naquele dia (vacTurnosEm), com o calendário de produção por cima
+   ("sem produção" fecha o dia, "dia extra" abre); sem cadastro legível ou sem nenhum turno ativo, segunda a sexta. Nunca lança erro. */
+const cilSomaDia=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+function cilDiaUtil(dia){const seg=()=>![0,6].includes(cilDow(dia));let c=null;try{c=vacCad()}catch(e){}
+ if(!c||!Array.isArray(c.turnos)||!c.turnos.some(t=>t&amp;&amp;t.ativo!==false))return seg();
+ try{const cal=(c.calendario||[]).filter(x=>x&amp;&amp;x.codigo===dia&amp;&amp;x.ativo!==false);if(cal.some(x=>x.tipo==='sem produção'))return false;if(cal.some(x=>x.tipo==='dia extra'))return true}catch(e){}
+ try{return(vacTurnosEm(dia)||[]).length>0}catch(e){return seg()}}
+/* semana = segunda a domingo; mês = mês do calendário */
+function cilPeriodo(ref,periodo){if(periodo==='mes'){const[y,m]=ref.split('-').map(Number);return{de:ref.slice(0,8)+'01',ate:new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)}}
+ const de=cilSomaDia(ref,-((cilDow(ref)+6)%7));return{de,ate:cilSomaDia(de,6)}}
+function cilDiasUteis(ref,periodo,util){util=util||cilDiaUtil;const p=cilPeriodo(ref,periodo),L=[];for(let d=p.de;d<=p.ate;d=cilSomaDia(d,1))if(util(d))L.push(d);return L}
 /* PONTUAÇÃO do Plano do dia (pesos do protótipo docs/checklist-3-niveis/modelo.html; mudar só com o responsável):
    pontuação = 0,40 × atraso/3 + 0,30 × criticidade/3 + 0,30 × efetividade/3 */
 const CIL_PESOS={atraso:0.40,criticidade:0.30,efetividade:0.30};
@@ -63535,8 +63546,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.7.3",
-      "sha256": "7b31c2eddc92b7e3b5e8bfa0a9cb0f7b7bfc025d79e0efa7c3cd2e581668013d",
-      "bytes": 1279212
+      "sha256": "c37bad84de1cefd4d7936b4e694aabd5f2ff3a55d33daf5c615fb7676edc2ec1",
+      "bytes": 1280540
     },
     {
       "id": "projetos",
@@ -63556,7 +63567,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2cf24c41dd2756db8f5234d223fcfe63d01d7da523b28b7e12b19ae829e7a8cf",
+  "enginesSha256": "e492a8c49dd2ad32a3d2e59fea209cc5edf7e562c5c9b6e0f9a0d77ce8811f95",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
