@@ -67,21 +67,22 @@ Prévia visual de todo o módulo (telas 1, 6 e 7 são desta fase; 2 a 5 são da 
 **Versão oficial** (`linha-modelos`, v1) é o catálogo **completo e já resolvido** (semente v1.4 + edições aprovadas). O celular não carrega a semente, então o pacote é autossuficiente e não depende da versão da semente. Só a **proposta** viaja como diferença.
 
 ```
-{ a:'linha-modelos', v:1, id, rev:<inteiro oficial>, geradoEm, semente:'1.4',
+{ a:'linha-modelos', v:1, id, rev:<inteiro oficial>, geradoEm, semente:'1.4', aprovadas:[<ids de proposta>],
   cil:{ categorias:[{id,nome,ordem,ativo,criado?}], itens:[…todos…], centerline:[…] },
   form:{ modelos:[{id,nome,tipo,freq,prazoDias,equipCod?,pontoId?,tarefas:[{id,texto,foto?}],ativo,rev}] } }
 ```
 
 - Tamanho: o catálogo atual (91 atividades) cabe em um arquivo pequeno; por QR são várias partes (como o cadastro). Drive e arquivo são o caminho principal; QR é plano B. O teste `modelos-pacote` mede o número de partes.
 - **Modelo de formulário** leva tipo, frequência, prazo em dias, equipamento/ponto opcionais e tarefas (texto e se exige foto). **Não leva pessoa** (responsável e quem confirma são definidos na emissão, porque pessoas mudam).
-- Cada item/parâmetro/modelo carrega `editadoEm` e `editadoPorId`.
+- Cada item/parâmetro/modelo carrega `atualizadoEm` e `atualizadoPorId` (os nomes que o `cil` já usa na base).
+- `aprovadas` lista os `id` das propostas já aprovadas; é por ela que o celular limpa o rascunho cuja proposta foi aprovada.
 - `rev` sobe de 1 em 1 a cada aprovação. Começa em 0 (só semente).
 - Pergunta do CIL mantém todos os campos atuais (`cat`, `o`, `como`, `crit`, `resp`, `min`, `nivel`, `gmp`, `vezes`, `periodo`, `equip`/`equipCod`, `req`, `criticidade`, `efetividade`, `pessoas`, `diaSemana`, `evento`, `essencial`, `ativo`).
 - Código e categoria de uma pergunta existente **não mudam**. Perguntas novas ganham código `<CAT>-1xx`, dado **na plataforma ao aprovar** (como `novo` já faz hoje), para que dois ADMs não gerem o mesmo código.
 
-**Proposta** (`linha-modelos-proposta`, v1): `{a, v, id, base:<rev>, geradoEm, porId, mudancas:[{alvo:'cil.item'|'cil.cl'|'cil.cat'|'form.modelo', ref, tipo:'novo'|'item'|'desativar'|'ativar', chave?, campos:{campo:[de,para]}, em}]}`. Item novo leva `chave` única (o código vem na aprovação). Nada leva texto de pessoa além do ID.
+**Proposta** (`linha-modelos-proposta`, v1): `{a, v, id, base:<rev>, baseEm:<geradoEm da oficial usada>, geradoEm, porId, mudancas:[{alvo:'cil.item'|'cil.cl'|'cil.cat'|'form.modelo', ref, tipo:'novo'|'item'|'desativar'|'ativar', chave?, campos:{campo:[de,para]}, em}]}`. Item novo leva `chave` única (o código vem na aprovação). Nada leva texto de pessoa além do ID.
 
-**Plataforma** (bloco aditivo): `cil.rev`, `cil.categorias` (só criadas), `formularios.modelos`, `cil.historico` (já existe; ganha entradas `tipo:'modelo'`). Edição de pergunta e Center Line reutiliza as operações `{k:'cil', t:'item'|'novo'|'cl'}` já idempotentes; só entram operações novas para categoria (`t:'cat'`) e modelo de formulário (`{k:'form', t:'modelo'}`).
+**Plataforma** (bloco aditivo): `cil.rev`, `cil.categorias` (só criadas), `cil.propostas` (ids já aprovados), `modelosForm` (lista nova no nível da base; `formularios` já é a lista dos formulários emitidos e não muda), `cil.historico` (já existe; ganha entradas `tipo:'modelo'`). Edição de pergunta e Center Line reutiliza as operações `{k:'cil', t:'item'|'novo'|'cl'}` já idempotentes; só entram operações novas para categoria (`t:'cat'`) e modelo de formulário (`{k:'form', t:'modelo'}`).
 
 ### 2. Fluxo
 
@@ -95,7 +96,7 @@ Prévia visual de todo o módulo (telas 1, 6 e 7 são desta fase; 2 a 5 são da 
 ### 3. Versão e conflito
 
 - Proposta com `base` igual ao `rev` atual: aplica.
-- `base` menor que o `rev` atual: a plataforma compara por item. Item que ninguém mais tocou desde a `base` entra; item tocado depois (por `editadoEm`) vira **conflito**, mostrado lado a lado (versão aprovada × proposta); o responsável escolhe por item. Nada é sobrescrito sem escolha.
+- `base` menor que o `rev` atual: a plataforma compara por item. Item que ninguém mais tocou desde a `base` entra; item tocado depois (`atualizadoEm` maior que `baseEm`) vira **conflito**, mostrado lado a lado (versão aprovada × proposta); o responsável escolhe por item. Nada é sobrescrito sem escolha.
 - Proposta repetida (mesmo `id`) é ignorada. Aplicar duas vezes não duplica (chave de item novo).
 - Pacote oficial mais antigo que o do aparelho é recusado, como nos demais pacotes.
 
