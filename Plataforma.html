@@ -59781,7 +59781,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <!--
   Checklist e formulários 2.36.0 (18/12/2026; docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md): 4º módulo do Linha. Fase 1: consulta dos modelos
   oficiais recebidos da plataforma (QR) ou do Drive (window.VAC_LINHA_MODELOS, guardados em linha.modelos): perguntas por categoria, Center Line e modelos de
-  formulário, com todos os campos. Nada é calculado aqui; campo vazio é "—", nunca zero. Funciona sem internet. O editor do ADM entra nas próximas tarefas.
+  formulário, com todos os campos. Nada é calculado aqui; campo vazio é "—", nunca zero. Funciona sem internet. Só o celular ADM edita (rascunho local → proposta).
 -->
 <style>
 :root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--ck:#0B7285;--ruim:#C62828;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
@@ -59805,13 +59805,19 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 .it.off{opacity:.62;border-style:dashed}.it .tag{color:var(--ruim);font-weight:800;font-size:12.5px;text-transform:uppercase}
 .it.n1{border-left:5px solid #197A4A}.it.n2{border-left:5px solid #FF6E00}.it.n3{border-left:5px solid #C62828}
 .busca{min-height:48px;width:100%;border-radius:12px;border:1px solid var(--ln);padding:0 14px;font:inherit;color:var(--ink);background:var(--sf)}
-.ck{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;min-height:44px}.ck input{width:22px;height:22px;flex:none}
+.ck{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;min-height:48px}.ck input{width:22px;height:22px;flex:none}
 .ov{position:fixed;inset:0;z-index:20;display:grid;align-items:end;background:#000a}
 .sh{width:100%;max-width:560px;margin:0 auto;background:var(--sf);border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:90dvh;overflow-y:auto}
 .sh h2{margin:0;font-size:19px;overflow-wrap:anywhere}
 .sh h3{margin:6px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}.sh .tx{margin:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0;font-size:15px}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
 .sh ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px}
+.adm{display:flex;gap:8px;flex-wrap:wrap}.chip{min-height:48px;padding:0 16px;border-radius:24px;border:1px solid var(--ln);background:var(--sf);font:inherit;font-weight:700;color:var(--ink);cursor:pointer}.chip.on{background:var(--ck);border-color:var(--ck);color:#fff}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bt.pri{background:var(--ck);border-color:var(--ck);color:#fff}
+.fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.in{min-height:48px;width:100%;border-radius:10px;border:1px solid var(--ln);padding:8px 12px;font:inherit;color:var(--ink);background:var(--sf)}textarea.in{resize:vertical}
+.ro{min-height:48px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:#f1eeec;color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+.tar{display:grid;gap:6px;padding:8px;border:1px solid var(--ln);border-radius:12px}.tag.r{color:var(--ck)}.it.rr{border-right:5px solid var(--ck)}
+.it [data-rdes]{grid-column:1/-1}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
 </style>
 </head>
@@ -59884,7 +59890,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    if(!/^[A-Z]{2,4}$/.test(id))throw Error('Código da categoria: 2 a 4 letras maiúsculas');if(!nome)throw Error('Informe o nome da categoria');
    if((P.cil.categorias||[]).some(x=>x.id===id)||r.mudancas.some(m=>m.alvo==='cil.cat'&amp;&amp;m.ref===id))throw Error('Essa categoria já existe');
    r.mudancas.push({alvo:'cil.cat',ref:id,tipo:'novo',campos:{nome:['',nome]},em:new Date().toISOString()});this.gravar(r);return id},
-  desfazer(){this.guarda();const r=this.ler();if(!r.mudancas.length)return null;const m=r.mudancas.pop();this.gravar(r);return m},
+  desfazer(i){this.guarda();const r=this.ler();if(!r.mudancas.length)return null;const n=i==null?r.mudancas.length-1:+i;if(!Number.isInteger(n)||n<0||n>=r.mudancas.length)return null;const m=r.mudancas.splice(n,1)[0];this.gravar(r);return m},
   proposta(){this.guarda();const r=this.ler();if(!r.mudancas.length)throw Error('Nenhuma mudança no rascunho');
    /* o id sai do conteúdo: o mesmo rascunho reenviado é a mesma proposta (a plataforma ignora a repetida); mudou o conteúdo, é outra */
    const s=JSON.stringify(r.mudancas);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
@@ -59892,46 +59898,139 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   limpar(){this.guarda();try{localStorage.removeItem(RK)}catch(e){}}};
  window.VAC_RASCUNHO=RASC;
 
+ const adm=()=>!!(MD&amp;&amp;MD.ehAdm&amp;&amp;MD.ehAdm());
+ const NADA='Nada é apagado: pergunta antiga é desativada.';
  function camada(id,h){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" id="${id}" role="dialog" aria-modal="true">${h}<button class="bt" id="ckFecha">Fechar</button></div>`;
   document.body.appendChild(o);o.querySelector('#ckFecha').onclick=()=>o.remove();o.onclick=e=>{if(e.target===o)o.remove()};return o}
+ const fechaTudo=()=>document.querySelectorAll('.ov').forEach(o=>o.remove());
  const kv=L=>'<dl class="kv">'+L.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+v+'</dd>').join('')+'</dl>';
- function fichaPerg(P,i){const c=(P.cil.categorias||[]).find(x=>x.id===i.cat),r=i.req||{};
-  camada('ckFicha',`<h2>${esc(i.o)}</h2>`+kv([['Código',esc(i.id)],['Categoria',esc(c?c.nome:i.cat)],['Situação',i.ativo===false?'Desativada':'Ativa'],['Nível','N'+vz(i.nivel)],
+ /* o que o ADM vê: a oficial com o rascunho por cima (marcado). Quem não é ADM vê só a oficial. */
+ function efetivo(P){
+  const E={itens:P.cil.itens.map(i=>({...i})),cl:P.cil.centerline.map(c=>({...c})),cats:P.cil.categorias.map(c=>({...c})),modelos:((P.form&amp;&amp;P.form.modelos)||[]).map(m=>({...m}))};
+  if(!adm())return E;
+  const L={'cil.item':E.itens,'cil.cl':E.cl,'cil.cat':E.cats,'form.modelo':E.modelos};
+  for(const m of RASC.ler().mudancas){const A=L[m.alvo];if(!A)continue;const para=Object.fromEntries(Object.entries(m.campos||{}).map(([k,v])=>[k,v[1]]));
+   if(m.tipo==='novo'){const o={...para,ativo:para.ativo!==false,_r:'novo'};if(m.alvo==='cil.item'||m.alvo==='cil.cl'){o.id=m.chave;o._nova=true}else o.id=m.ref;
+    if(m.alvo==='cil.cat')o.ordem=Math.max(0,...A.map(x=>+x.ordem||0))+1;A.push(o)}
+   else{const x=A.find(y=>y.id===m.ref);if(!x)continue;Object.assign(x,para);if(m.tipo==='ativar')x.ativo=true;if(m.tipo==='desativar')x.ativo=false;x._r='edit'}}
+  return E}
+ const nRasc=()=>adm()?RASC.ler().mudancas.length:0;
+ const tagR=x=>x._r?' · <span class="tag r">'+(x._r==='novo'?'Novo no rascunho':'Alterado no rascunho')+'</span>':'';
+ /* ---- fichas (consulta) + botões do ADM ---- */
+ const botoesAdm=(nome,desativado)=>adm()?`<div class="acoes"><button class="bt pri" id="ckEd" data-ck-adm>Editar</button><button class="bt" id="ckAt" data-ck-adm>${desativado?'Reativar':'Desativar'}</button></div><p class="rod" id="ckNada">${NADA}</p>`:'';
+ function fichaPerg(P,i){const c=P.cil.categorias.find(x=>x.id===i.cat),r=i.req||{};
+  const o=camada('ckFicha',`<h2>${esc(i.o)}</h2>`+kv([['Código',i._nova?'dado pela plataforma ao aprovar':esc(i.id)],['Categoria',esc(c?c.nome:i.cat)],['Situação',i.ativo===false?'Desativada':'Ativa'],['Nível','N'+vz(i.nivel)],
    ['Tempo',i.min!=null&amp;&amp;i.min!==''?esc(i.min)+' min':'—'],['Responsável',vz(i.resp)],['GMP',i.gmp?'Sim':'Não'],
    ['Frequência',i.vezes?esc(i.vezes)+'× por '+esc(i.periodo||'dia'):vz(i.freqTxt)],['Equipamento',vz(i.equip)],
    ['Criticidade',vz(i.criticidade)],['Efetividade',vz(i.efetividade)],['Pessoas',vz(i.pessoas)]])+
    `<h3>Como fazer</h3><p class="tx">${esc(i.como||'—')}</p><h3>Critério</h3><p class="tx">${esc(i.crit||'—')}</p>`+
-   `<h3>Antes de começar</h3>`+kv([['Bloqueio',lista(r.bloqueio)],['Ferramentas',lista(r.ferramentas)],['Autorização',lista(r.autorizacao)]]))}
- function fichaCL(c){camada('ckFicha',`<h2>${esc(c.parametro)}</h2>`+kv([['Código',esc(c.id)],['Nível','N'+vz(c.nivel)],['Unidade',vz(c.unidade)],['Nominal',vz(c.nominal)],['Mínimo',vz(c.min)],['Máximo',vz(c.max)],['Situação',c.ativo===false?'Desativado':'Ativo']]))}
- function fichaForm(m){const T=Array.isArray(m.tarefas)?m.tarefas:[];
-  camada('ckFicha',`<h2>${esc(m.nome)}</h2>`+kv([['Código',esc(m.id)],['Tipo',esc(TIPOS[m.tipo]||m.tipo||'—')],['Frequência',esc(FREQ[m.freq]||m.freq||'—')],['Prazo',m.prazoDias!=null&amp;&amp;m.prazoDias!==''?esc(m.prazoDias)+' dias':'—'],
-   ['Equipamento',vz(m.equipCod)],['Situação',m.ativo===false?'Desativado':'Ativo']])+`<h3>Tarefas (${T.length})</h3>`+(T.length?'<ol>'+T.map(t=>'<li>'+esc(t.txt)+(t.foto?' · <b>foto</b>':'')+'</li>').join('')+'</ol>':'<p class="tx">—</p>'))}
+   `<h3>Antes de começar</h3>`+kv([['Bloqueio',lista(r.bloqueio)],['Ferramentas',lista(r.ferramentas)],['Autorização',lista(r.autorizacao)]])+botoesAdm('pergunta',i.ativo===false));
+  const e=o.querySelector('#ckEd');if(e)e.onclick=()=>{o.remove();formPerg(P,i)};const a=o.querySelector('#ckAt');if(a)a.onclick=()=>agir(()=>RASC.ativar('cil.item',i.id,i.ativo===false))}
+ function fichaCL(P,c){const o=camada('ckFicha',`<h2>${esc(c.parametro)}</h2>`+kv([['Código',c._nova?'dado pela plataforma ao aprovar':esc(c.id)],['Nível','N'+vz(c.nivel)],['Unidade',vz(c.unidade)],['Nominal',vz(c.nominal)],['Mínimo',vz(c.min)],['Máximo',vz(c.max)],['Situação',c.ativo===false?'Desativado':'Ativo']])+botoesAdm('parâmetro',c.ativo===false));
+  const e=o.querySelector('#ckEd');if(e)e.onclick=()=>{o.remove();formCL(c)};const a=o.querySelector('#ckAt');if(a)a.onclick=()=>agir(()=>RASC.ativar('cil.cl',c.id,c.ativo===false))}
+ function fichaForm(P,m){const T=Array.isArray(m.tarefas)?m.tarefas:[];
+  const o=camada('ckFicha',`<h2>${esc(m.nome)}</h2>`+kv([['Código',esc(m.id)],['Tipo',esc(TIPOS[m.tipo]||m.tipo||'—')],['Frequência',esc(FREQ[m.freq]||m.freq||'—')],['Prazo',m.prazoDias!=null&amp;&amp;m.prazoDias!==''?esc(m.prazoDias)+' dias':'—'],
+   ['Equipamento',vz(m.equipCod)],['Situação',m.ativo===false?'Desativado':'Ativo']])+`<h3>Tarefas (${T.length})</h3>`+(T.length?'<ol>'+T.map(t=>'<li>'+esc(t.txt)+(t.foto?' · <b>foto</b>':'')+'</li>').join('')+'</ol>':'<p class="tx">—</p>')+botoesAdm('modelo',m.ativo===false));
+  const e=o.querySelector('#ckEd');if(e)e.onclick=()=>{o.remove();formModelo(m)};const a=o.querySelector('#ckAt');if(a)a.onclick=()=>agir(()=>RASC.ativar('form.modelo',m.id,m.ativo===false))}
+ /* grava no rascunho, fecha as camadas e repinta; erro aparece na camada de cima, nunca some em silêncio */
+ function agir(fn,msg){try{fn()}catch(e){if(msg)msg(e.message);else alert(e.message);return false}fechaTudo();tela();return true}
+ /* ---- formulários do ADM ---- */
+ const num=v=>{const t=String(v??'').trim();return t===''?'':Number(t.replace(',','.'))};
+ const campoHtml=d=>{const id='f_'+d.k,rot=`<label class="fd" for="${id}">${esc(d.l)}`,v=d.v==null?'':d.v;
+  if(d.t==='area')return rot+`<textarea class="in" id="${id}" data-f="${d.k}" rows="3">${esc(v)}&lt;/textarea></label>`;
+  if(d.t==='sel')return rot+`<select class="in" id="${id}" data-f="${d.k}">${d.o.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+  if(d.t==='chk')return`<label class="ck"><input type="checkbox" id="${id}" data-f="${d.k}"${v?' checked':''}> ${esc(d.l)}</label>`;
+  if(d.t==='ro')return rot+`<div class="ro" id="${id}">${esc(v)}</div></label>`;
+  return rot+`<input class="in" id="${id}" data-f="${d.k}" type="text"${d.t==='num'?' inputmode="decimal"':''} value="${esc(v)}" autocomplete="off"></label>`};
+ const lerForm=o=>{const v={};o.querySelectorAll('[data-f]').forEach(x=>{v[x.dataset.f]=x.type==='checkbox'?x.checked:x.value});return v};
+ function abreForm(titulo,defs,extra,salvar){
+  const o=camada('ckForm',`<h2>${esc(titulo)}</h2>${defs.map(campoHtml).join('')}${extra||''}<div class="msg erro" id="fMsg" role="alert" hidden></div><button class="bt pri" id="fSalvar">Guardar no rascunho</button><p class="rod">${NADA}</p>`),
+   msg=t=>{const m=o.querySelector('#fMsg');m.textContent=t;m.hidden=!t};
+  o.querySelector('#fSalvar').onclick=()=>{try{const v=lerForm(o);const r=salvar(v,o);if(typeof r==='string'){msg(r);return}}catch(e){msg(e.message);return}fechaTudo();tela()};return{o,msg}}
+ const NIV=[['1','Nível 1'],['2','Nível 2'],['3','Nível 3']],PER=[['','—'],['dia','por dia'],['semana','por semana'],['mes','por mês'],['dias','a cada X dias']];
+ /* campos da pergunta: texto/número vindos da tela viram o tipo da base; só vai para o rascunho o que mudou em relação ao que está na tela */
+ function normPerg(v){return{o:v.o.trim(),como:v.como.trim(),crit:v.crit.trim(),resp:v.resp.trim(),min:num(v.min),nivel:Number(v.nivel),gmp:!!v.gmp,vezes:num(v.vezes),periodo:v.periodo,freq:num(v.freq),equip:v.equip.trim()}}
+ function erroPerg(n,ant){const inteiro=x=>Number.isInteger(x);
+  if(n.o.length<3)return'Descreva a atividade (o que fazer)';if(n.o.length>200||n.como.length>600||n.crit.length>300||n.resp.length>60||n.equip.length>40)return'Texto longo demais (atividade até 200, como fazer até 600, critério até 300, responsável até 60, equipamento até 40)';
+  if(!inteiro(n.min)||n.min<0||n.min>600)return'Tempo previsto: número inteiro de 0 a 600 min';if(![1,2,3].includes(n.nivel))return'Nível mínimo: 1, 2 ou 3';
+  if(n.vezes===''&amp;&amp;ant&amp;&amp;ant.vezes!=null&amp;&amp;ant.vezes!=='')return'Quantas vezes: número inteiro de 1 a 31';if(n.vezes!==''&amp;&amp;(!inteiro(n.vezes)||n.vezes<1||n.vezes>31))return'Quantas vezes: número inteiro de 1 a 31';
+  if(n.periodo==='dia'&amp;&amp;n.vezes!==''&amp;&amp;n.vezes!==1)return'Quantas vezes por dia: só 1 (para mais, use por semana)';if(n.periodo==='semana'&amp;&amp;n.vezes!==''&amp;&amp;n.vezes>7)return'Quantas vezes por semana: de 1 a 7';
+  if(n.freq===''&amp;&amp;ant&amp;&amp;ant.freq!=null&amp;&amp;ant.freq!=='')return'A cada quantos dias: número inteiro de 1 a 365';if(n.freq!==''&amp;&amp;(!inteiro(n.freq)||n.freq<1||n.freq>365))return'A cada quantos dias: número inteiro de 1 a 365';
+  if(n.periodo==='dias'&amp;&amp;n.freq==='')return'Informe a cada quantos dias';return''}
+ const defsPerg=(i,P)=>[...(i?[{k:'cod',l:'Código',t:'ro',v:i._nova?'dado pela plataforma ao aprovar':i.id},{k:'catn',l:'Categoria',t:'ro',v:(P.cil.categorias.find(c=>c.id===i.cat)||{}).nome||i.cat}]:[]),
+  {k:'o',l:'O que fazer',t:'text',v:i&amp;&amp;i.o},{k:'como',l:'Como fazer',t:'area',v:i&amp;&amp;i.como},{k:'crit',l:'Critério de aceitação',t:'area',v:i&amp;&amp;i.crit},{k:'resp',l:'Responsável',t:'text',v:i?i.resp:'Operador'},
+  {k:'min',l:'Tempo previsto (min)',t:'num',v:i?i.min:5},{k:'nivel',l:'Nível mínimo',t:'sel',o:NIV,v:i?i.nivel:1},{k:'gmp',l:'GMP',t:'chk',v:i&amp;&amp;i.gmp},
+  {k:'vezes',l:'Quantas vezes',t:'num',v:i?i.vezes:1},{k:'periodo',l:'Por',t:'sel',o:PER,v:i?i.periodo:'dia'},{k:'freq',l:'A cada quantos dias (só em "a cada X dias")',t:'num',v:i&amp;&amp;i.freq},{k:'equip',l:'Equipamento',t:'text',v:i&amp;&amp;i.equip}];
+ function formPerg(P,i){abreForm('Editar pergunta',defsPerg(i,P),'',v=>{const n=normPerg(v),er=erroPerg(n,i);if(er)return er;
+  const campos={};for(const k of Object.keys(n)){const a=i[k]??'';if(String(n[k])!==String(a)&amp;&amp;!(k==='gmp'&amp;&amp;n.gmp===!!i.gmp))campos[k]=n[k]}
+  if(!Object.keys(campos).length)return'Nada mudou.';RASC.editarItem(i.id,campos)})}
+ function formNovaPerg(P){const cats=efetivo(P).cats.filter(c=>c.ativo!==false).sort((a,b)=>(a.ordem??99)-(b.ordem??99));
+  abreForm('Nova pergunta',[{k:'cat',l:'Categoria',t:'sel',o:cats.map(c=>[c.id,c.nome]),v:cats[0]&amp;&amp;cats[0].id},...defsPerg(null,P)],'',v=>{const n=normPerg(v),er=erroPerg(n,null);if(er)return er;
+   const c={};for(const k of Object.keys(n)){if(n[k]!==''&amp;&amp;!(k==='periodo'&amp;&amp;n[k]==='')&amp;&amp;!(k==='gmp'&amp;&amp;!n.gmp))c[k]=n[k]}RASC.novoItem(v.cat,c)})}
+ /* categoria: o id de 2 a 4 letras maiúsculas é conferido aqui e de novo pela plataforma */
+ function formCat(){abreForm('Nova categoria',[{k:'id',l:'Código (2 a 4 letras maiúsculas)',t:'text',v:''},{k:'nome',l:'Nome (ex.: 9 · Zona extra)',t:'text',v:''}],'',v=>{RASC.novaCategoria({id:v.id.trim(),nome:v.nome})})}
+ const ND=/^-?\d+([.,]\d+)?$/;
+ function formCL(c){const nova=!c;abreForm(nova?'Novo parâmetro de Center Line':'Editar parâmetro',[{k:'parametro',l:'Parâmetro',t:'text',v:c&amp;&amp;c.parametro},{k:'unidade',l:'Unidade',t:'text',v:c&amp;&amp;c.unidade},{k:'nominal',l:'Nominal',t:'text',v:c&amp;&amp;c.nominal},{k:'min',l:'Mínimo',t:'text',v:c&amp;&amp;c.min},{k:'max',l:'Máximo',t:'text',v:c&amp;&amp;c.max},{k:'nivel',l:'Nível',t:'sel',o:NIV,v:c?c.nivel:1}],'',v=>{
+   const n={parametro:v.parametro.trim(),unidade:v.unidade.trim(),nominal:v.nominal.trim(),min:v.min.trim(),max:v.max.trim(),nivel:Number(v.nivel)};
+   if(!n.parametro)return'Informe o parâmetro';for(const k of['nominal','min','max'])if(n[k]!==''&amp;&amp;!ND.test(n[k]))return(k==='nominal'?'Nominal':k==='min'?'Mínimo':'Máximo')+' precisa ser um número';
+   if(n.min!==''&amp;&amp;n.max!==''&amp;&amp;Number(n.min.replace(',','.'))>Number(n.max.replace(',','.')))return'O mínimo é maior que o máximo';
+   if(nova)return void RASC.editarCL(null,n);const campos={};for(const k of Object.keys(n))if(String(n[k])!==String(c[k]??''))campos[k]=n[k];if(!Object.keys(campos).length)return'Nada mudou.';RASC.editarCL(c.id,campos)})}
+ function formModelo(m){const nova=!m,T=nova?[{id:'t1',txt:''}]:(m.tarefas||[]).map(t=>({...t}));
+  const linhas=L=>L.map((t,n)=>`<div class="tar" data-tid="${esc(t.id)}"><input class="in" data-tt placeholder="Tarefa ${n+1}" value="${esc(t.txt)}" aria-label="Tarefa ${n+1}"><label class="ck"><input type="checkbox" data-tf${t.foto?' checked':''}> Exigir foto</label><button type="button" class="bt" data-tdel>Remover</button></div>`).join('');
+  const f=abreForm(nova?'Novo modelo de formulário':'Editar modelo',[{k:'nome',l:'Nome',t:'text',v:m&amp;&amp;m.nome},{k:'tipo',l:'Tipo',t:'sel',o:Object.entries(TIPOS),v:m?m.tipo:'checklist'},{k:'freq',l:'Frequência',t:'sel',o:Object.entries(FREQ),v:m?m.freq:'dia'},{k:'prazoDias',l:'Prazo (dias)',t:'num',v:m&amp;&amp;m.prazoDias}],
+   `<h3>Tarefas</h3><div id="ftar">${linhas(T)}</div><button type="button" class="bt" id="ftarAdd">+ Tarefa</button>`,(v,o)=>{
+   const nome=v.nome.trim(),pd=num(v.prazoDias);if(!nome)return'Informe o nome do modelo';if(pd!==''&amp;&amp;(!Number.isInteger(pd)||pd<0||pd>365))return'Prazo: número inteiro de 0 a 365 dias';
+   if(pd===''&amp;&amp;m&amp;&amp;m.prazoDias!=null&amp;&amp;m.prazoDias!=='')return'Prazo: número inteiro de 0 a 365 dias';
+   const rows=[...o.querySelectorAll('.tar')],ids=new Set(rows.map(r=>r.dataset.tid).filter(Boolean));let mx=0;for(const t of[...T,...rows.map(r=>({id:r.dataset.tid}))]){const q=/^t(\d+)$/.exec(String(t.id||''));if(q)mx=Math.max(mx,+q[1])}
+   const tar=[];for(const r of rows){const txt=r.querySelector('[data-tt]').value.trim();if(!txt)continue;let id=r.dataset.tid;if(!id){mx++;id='t'+mx;r.dataset.tid=id}tar.push({id,txt,...(r.querySelector('[data-tf]').checked?{foto:true}:{})})}
+   if(!tar.length)return'Inclua ao menos uma tarefa';
+   const n={nome,tipo:v.tipo,freq:v.freq,...(pd!==''?{prazoDias:pd}:{}),tarefas:tar};
+   if(nova)return void RASC.editarModelo(null,n);const campos={};for(const k of Object.keys(n)){if(JSON.stringify(n[k])!==JSON.stringify(m[k]??''))campos[k]=n[k]}if(!Object.keys(campos).length)return'Nada mudou.';RASC.editarModelo(m.id,campos)});
+  const o=f.o,bind=()=>{o.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=()=>{if(o.querySelectorAll('.tar').length>1)b.closest('.tar').remove();else f.msg('O modelo precisa de ao menos uma tarefa')})};bind();
+  o.querySelector('#ftarAdd').onclick=()=>{const box=o.querySelector('#ftar'),d=document.createElement('div');d.innerHTML=linhas([{id:'',txt:''}]);const n=d.firstChild;n.querySelector('[data-tt]').placeholder='Tarefa '+(box.children.length+1);box.appendChild(n);bind();n.querySelector('[data-tt]').focus()}}
+ /* ---- Rascunho: o que muda, com desfazer por linha ---- */
+ const ROT={o:'Atividade',como:'Como fazer',crit:'Critério',resp:'Responsável',min:'Tempo (min)',nivel:'Nível',gmp:'GMP',vezes:'Vezes',periodo:'Período',freq:'A cada (dias)',equip:'Equipamento',parametro:'Parâmetro',unidade:'Unidade',nominal:'Nominal',max:'Máximo',nome:'Nome',tipo:'Tipo',prazoDias:'Prazo (dias)',tarefas:'Tarefas',ativo:'Situação',cat:'Categoria'};
+ const mostra=v=>v===true?'Sim':v===false?'Não':Array.isArray(v)?v.length+' item(ns)':v===''||v==null?'—':String(v).length>60?String(v).slice(0,57)+'…':String(v);
+ const rotulo=(m,k)=>m.alvo==='cil.cl'&amp;&amp;k==='min'?'Mínimo':ROT[k]||k;
+ function descMud(m,P){const NOMES={'cil.item':'Pergunta','cil.cl':'Center Line','cil.cat':'Categoria','form.modelo':'Modelo'};
+  const par=Object.fromEntries(Object.entries(m.campos||{}).map(([k,v])=>[k,v[1]])),nm=m.alvo==='cil.item'?par.o:m.alvo==='cil.cl'?par.parametro:par.nome;
+  const orig=m.tipo==='novo'?null:ALVOS[m.alvo].lista(P).find(x=>x.id===m.ref),tit=m.tipo==='novo'?(nm||m.ref):(orig?(orig.o||orig.parametro||orig.nome||m.ref):m.ref);
+  const ac=m.tipo==='novo'?'Novo':m.tipo==='ativar'?'Reativar':m.tipo==='desativar'?'Desativar':'Alterar';
+  const det=m.tipo==='ativar'||m.tipo==='desativar'?'':Object.entries(m.campos||{}).map(([k,[de,para]])=>m.tipo==='novo'?(k==='cat'||k==='ativo'?'':rotulo(m,k)+': '+mostra(para)):rotulo(m,k)+': '+mostra(de)+' → '+mostra(para)).filter(Boolean).join(' · ');
+  return{ac:ac+' · '+NOMES[m.alvo],tit:(m.tipo==='novo'?'':m.ref+' · ')+tit,det}}
+ function telaRasc(P){const r=RASC.ler(),n=r.mudancas.length;
+  const o=camada('ckRascTela',`<h2>Rascunho (${n})</h2><p class="rod">Sobre a versão ${esc(r.base)} · ${NADA}</p>`+(n?r.mudancas.map((m,i)=>{const d=descMud(m,P);return`<div class="it" data-rmud="${i}"><b>${esc(d.tit)}</b><span class="n">${esc(d.ac)}</span><em>${esc(d.det||'—')}</em><button type="button" class="bt" data-rdes="${i}">Desfazer</button></div>`}).join('')+`<button type="button" class="bt" id="rLimpar">Descartar tudo</button>`:'<div class="vazio" id="rVazio">Nenhuma mudança ainda. Edite uma pergunta, um parâmetro ou um modelo.</div>'));
+  o.querySelectorAll('[data-rdes]').forEach(b=>b.onclick=()=>{try{RASC.desfazer(+b.dataset.rdes)}catch(e){alert(e.message);return}o.remove();tela();telaRasc(P)});
+  const l=o.querySelector('#rLimpar');if(l)l.onclick=()=>{if(!confirm('Descartar todas as mudanças do rascunho?'))return;RASC.limpar();fechaTudo();tela()}}
  function tela(){
   const P=MD.oficial(),erro=MD.erro&amp;&amp;MD.erro();vista=sig(P);
   if(!P){el.innerHTML=`<header class="cab"><h1>Checklist e formulários</h1><p>Modelos oficiais da plataforma</p></header>${erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':''}
    <div class="vazio" id="ckVazio"><b>Receba os modelos da plataforma</b>Na Linha 360° › Configuração, use "Enviar modelos ao celular" e leia o QR em Dados e envio. No celular ADM o Drive traz sozinho.</div>
    <button class="bt" id="ckTroca">Trocar de módulo</button>`;el.querySelector('#ckTroca').onclick=()=>window.VAC_LINHA&amp;&amp;window.VAC_LINHA.trocar();return}
-  const itens=P.cil.itens,at=itens.filter(i=>i.ativo!==false).length,des=itens.length-at;
+  const E=efetivo(P),itens=E.itens,at=P.cil.itens.filter(i=>i.ativo!==false).length,des=P.cil.itens.length-at,A=adm();
   const cab=`<header class="cab" id="ckCab"><h1>Checklist e formulários</h1><p>Versão ${esc(P.rev)} · gerada ${dh(P.geradoEm)} · ${at} pergunta${at===1?'':'s'}${des?' ('+des+' desativada'+(des>1?'s':'')+')':''}</p></header>`;
   const seg=`<div class="seg" role="tablist"><button data-ckaba="perg" class="${aba==='perg'?'on':''}">Perguntas</button><button data-ckaba="cl" class="${aba==='cl'?'on':''}">Center Line</button><button data-ckaba="form" class="${aba==='form'?'on':''}">Formulários</button></div>`;
+  const barra=A?`<div class="adm" id="ckAdm"><button class="chip${nRasc()?' on':''}" id="ckRasc" data-ck-adm>Rascunho (${nRasc()})</button>${aba==='perg'?'<button class="chip" id="ckNovaPerg" data-ck-adm>+ Pergunta</button><button class="chip" id="ckNovaCat" data-ck-adm>+ Categoria</button>':aba==='cl'?'<button class="chip" id="ckNovoCL" data-ck-adm>+ Parâmetro</button>':'<button class="chip" id="ckNovoForm" data-ck-adm>+ Modelo</button>'}</div>`:'';
   let corpo='';
   if(aba==='perg'){
-   const q=busca.trim().toLowerCase(),cats=[...P.cil.categorias].sort((a,b)=>(a.ordem??99)-(b.ordem??99));
+   const q=busca.trim().toLowerCase(),cats=[...E.cats].sort((a,b)=>(a.ordem??99)-(b.ordem??99));
    corpo=`<input class="busca" id="ckBusca" type="search" placeholder="Buscar pergunta ou código" value="${esc(busca)}" autocomplete="off"><label class="ck"><input type="checkbox" id="ckOff"${off?' checked':''}> Mostrar desativadas</label><div class="eq" id="ckPerg">`+
-    cats.map(c=>{const L=itens.filter(i=>i.cat===c.id&amp;&amp;(off||i.ativo!==false)&amp;&amp;(!q||(i.o+' '+i.id).toLowerCase().includes(q)));if(!L.length)return'';
+    cats.map(c=>{const L=itens.filter(i=>i.cat===c.id&amp;&amp;(off||i.ativo!==false||i._r)&amp;&amp;(!q||((i.o||'')+' '+i.id).toLowerCase().includes(q)));if(!L.length)return'';
      const n=L.filter(i=>i.ativo!==false).length;
-     return`<h2>${esc(c.nome)} · ${n}</h2>`+L.map(i=>`<button class="it n${esc(i.nivel)}${i.ativo===false?' off':''}" data-ckit="${esc(i.id)}"><b>${esc(i.o)}</b><span class="n">N${vz(i.nivel)}</span><em>${esc(i.id)}${i.min!=null&amp;&amp;i.min!==''?' · '+esc(i.min)+' min':''}${i.gmp?' · GMP':''}${i.ativo===false?' · <span class="tag">Desativada</span>':''}</em></button>`).join('')}).join('')+'</div>';
+     return`<h2>${esc(c.nome)} · ${n}</h2>`+L.map(i=>`<button class="it n${esc(i.nivel)}${i.ativo===false?' off':''}${i._r?' rr':''}" data-ckit="${esc(i.id)}"><b>${esc(i.o)}</b><span class="n">N${vz(i.nivel)}</span><em>${i._nova?'nova':esc(i.id)}${i.min!=null&amp;&amp;i.min!==''?' · '+esc(i.min)+' min':''}${i.gmp?' · GMP':''}${i.ativo===false?' · <span class="tag">Desativada</span>':''}${tagR(i)}</em></button>`).join('')}).join('')+'</div>';
    if(!corpo.includes('data-ckit'))corpo+='<div class="vazio">Nenhuma pergunta encontrada.</div>'}
-  else if(aba==='cl'){const L=P.cil.centerline;corpo=`<div class="eq" id="ckCL">`+(L.length?L.map(c=>`<button class="it n${esc(c.nivel)}${c.ativo===false?' off':''}" data-ckcl="${esc(c.id)}"><b>${esc(c.parametro)}</b><span class="n">${c.nominal!=null&amp;&amp;c.nominal!==''?esc(c.nominal)+(c.unidade?' '+esc(c.unidade):''):'—'}</span><em>${esc(c.id)} · N${vz(c.nivel)}${c.ativo===false?' · <span class="tag">Desativado</span>':''}</em></button>`).join(''):'<div class="vazio">Nenhum parâmetro.</div>')+'</div>'}
-  else{const L=(P.form&amp;&amp;P.form.modelos)||[];corpo=`<div class="eq" id="ckFm">`+(L.length?L.map(m=>`<button class="it${m.ativo===false?' off':''}" data-ckform="${esc(m.id)}"><b>${esc(m.nome)}</b><span class="n">${(m.tarefas||[]).length}</span><em>${esc(TIPOS[m.tipo]||m.tipo||'')} · ${esc(FREQ[m.freq]||m.freq||'')}${m.ativo===false?' · <span class="tag">Desativado</span>':''}</em></button>`).join(''):'<div class="vazio" id="ckFmVazio">Nenhum modelo de formulário criado ainda.</div>')+'</div>'}
-  el.innerHTML=cab+(erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':'')+seg+corpo+`<button class="bt" id="ckTroca">Trocar de módulo</button><p class="rod">Checklist e formulários ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
+  else if(aba==='cl'){const L=E.cl;corpo=`<div class="eq" id="ckCL">`+(L.length?L.map(c=>`<button class="it n${esc(c.nivel)}${c.ativo===false?' off':''}${c._r?' rr':''}" data-ckcl="${esc(c.id)}"><b>${esc(c.parametro)}</b><span class="n">${c.nominal!=null&amp;&amp;c.nominal!==''?esc(c.nominal)+(c.unidade?' '+esc(c.unidade):''):'—'}</span><em>${c._nova?'novo':esc(c.id)} · N${vz(c.nivel)}${c.ativo===false?' · <span class="tag">Desativado</span>':''}${tagR(c)}</em></button>`).join(''):'<div class="vazio">Nenhum parâmetro.</div>')+'</div>'}
+  else{const L=E.modelos;corpo=`<div class="eq" id="ckFm">`+(L.length?L.map(m=>`<button class="it${m.ativo===false?' off':''}${m._r?' rr':''}" data-ckform="${esc(m.id)}"><b>${esc(m.nome)}</b><span class="n">${(m.tarefas||[]).length}</span><em>${esc(TIPOS[m.tipo]||m.tipo||'')} · ${esc(FREQ[m.freq]||m.freq||'')}${m.ativo===false?' · <span class="tag">Desativado</span>':''}${tagR(m)}</em></button>`).join(''):'<div class="vazio" id="ckFmVazio">Nenhum modelo de formulário criado ainda.</div>')+'</div>'}
+  el.innerHTML=cab+(erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':'')+seg+barra+corpo+`<button class="bt" id="ckTroca">Trocar de módulo</button><p class="rod">Checklist e formulários ${VERSAO} · ${A?'ADM · edita e envia a proposta':'só leitura'} · os dados ficam neste celular</p>`;
   el.querySelectorAll('[data-ckaba]').forEach(b=>b.onclick=()=>{aba=b.dataset.ckaba;tela()});
   el.querySelector('#ckTroca').onclick=()=>window.VAC_LINHA&amp;&amp;window.VAC_LINHA.trocar();
   const bo=el.querySelector('#ckOff');if(bo)bo.onchange=()=>{off=bo.checked;tela()};
   const bb=el.querySelector('#ckBusca');if(bb)bb.oninput=()=>{busca=bb.value;const f=bb.selectionStart;tela();const n=el.querySelector('#ckBusca');n.focus();try{n.setSelectionRange(f,f)}catch(e){}};
   el.querySelectorAll('[data-ckit]').forEach(b=>b.onclick=()=>fichaPerg(P,itens.find(i=>i.id===b.dataset.ckit)));
-  el.querySelectorAll('[data-ckcl]').forEach(b=>b.onclick=()=>fichaCL(P.cil.centerline.find(c=>c.id===b.dataset.ckcl)));
-  el.querySelectorAll('[data-ckform]').forEach(b=>b.onclick=()=>fichaForm(P.form.modelos.find(m=>m.id===b.dataset.ckform)))}
+  el.querySelectorAll('[data-ckcl]').forEach(b=>b.onclick=()=>fichaCL(P,E.cl.find(c=>c.id===b.dataset.ckcl)));
+  el.querySelectorAll('[data-ckform]').forEach(b=>b.onclick=()=>fichaForm(P,E.modelos.find(m=>m.id===b.dataset.ckform)));
+  const on=(id,f)=>{const b=el.querySelector('#'+id);if(b)b.onclick=f};
+  on('ckRasc',()=>telaRasc(P));on('ckNovaPerg',()=>formNovaPerg(P));on('ckNovaCat',()=>formCat());on('ckNovoCL',()=>formCL(null));on('ckNovoForm',()=>formModelo(null))}
  /* pacote novo (QR ou Drive) com a tela aberta: repinta, mas nunca por cima de uma ficha aberta nem de quem está digitando */
  const t=setInterval(()=>{if(!el.isConnected){clearInterval(t);return}if(sig(MD.oficial())!==vista&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='ckBusca'))tela()},5e3);
  tela();
