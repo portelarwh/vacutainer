@@ -40742,6 +40742,12 @@ function cilAplicar(D,op){if(!D.cil||typeof D.cil!=='object'||Array.isArray(D.ci
  for(const[t,k]of[['feito','feitos'],['val','validades'],['auto','autoclave']])if(op.t===t&amp;&amp;!Array.isArray(C[k]))C[k]=[];
  const hist=alvo=>{if(op.h&amp;&amp;op.h.id&amp;&amp;!C.historico.some(x=>x.id===op.h.id))C.historico.push({...clone(op.h),...(alvo?{alvo}:{})})};
  /* item criado: o código é dado aqui, sobre a base em que a operação é aplicada (a mais nova ao gravar); reaplicar com a mesma chave não cria outro */
+ /* parâmetro de Center Line criado: o código CLP-<n> (n ≥ 101) é dado aqui, pela chave, sobre a base em que a operação é aplicada */
+ if(op.t==='clnovo'){const it=op.it;if(!it||!it.chave||!String(it.parametro||'').trim())return;let a=C.centerline.find(x=>x&amp;&amp;x.chave===it.chave);
+  if(!a){let mx=100;for(const x of[...CIL_SEMENTE.centerline,...C.centerline]){const q=/^CLP-(\d+)$/.exec(String(x&amp;&amp;x.id||''));if(q)mx=Math.max(mx,+q[1])}a={...clone(it),id:'CLP-'+(mx+1),criado:true};C.centerline.push(a)}
+  it.id=a.id;hist(a.id);return}
+ /* proposta de modelos aprovada: guarda o id (cil.propostas) e sobe cil.rev uma vez só (idempotente) */
+ if(op.t==='aprov'){const id=String(op.it&amp;&amp;op.it.id||'');if(!id)return;if(!Array.isArray(C.propostas))C.propostas=[];if(C.propostas.includes(id))return;C.propostas.push(id);C.rev=(Math.round(+C.rev)||0)+1;hist('');return}
  /* categoria criada pelo ADM: id de 2 a 4 letras maiúsculas; idempotente pelo id; as da semente não se recriam; ordem = maior + 1 se não vier */
  if(op.t==='cat'){const it=op.it,id=String(it&amp;&amp;it.id||''),nome=String(it&amp;&amp;it.nome||'').trim();if(!/^[A-Z]{2,4}$/.test(id)||!nome||CIL_SEMENTE.categorias.some(c=>c.id===id))return;
   if(!Array.isArray(C.categorias))C.categorias=[];let a=C.categorias.find(x=>x&amp;&amp;x.id===id);
@@ -41319,21 +41325,80 @@ function cilFormLer(){const v=s=>($(s)||{}).value??'',per=v('#cilNfPor')||'dia',
   equip:v('#cilNfEq').trim()||'GERAL',sub:v('#cilNfSub').trim(),area:v('#cilNfArea').trim(),equipCod:v('#cilNfCad'),freq:per==='dias'?Number(v('#cilNfFreq')):cur&amp;&amp;cur.periodo===per?cur.freq:cilFreq({periodo:per}).freq,vezes:Number(v('#cilNfVezes')),periodo:per,freqTxt:v('#cilNfFreqTxt').trim(),diaSemana:dia===''?null:+dia,evento:v('#cilNfEv'),
   criticidade:+v('#cilNfCrit3'),efetividade:+v('#cilNfEf'),pessoas:Number(v('#cilNfPes')),req:{bloqueio:$$('[data-cilnfbl]').filter(x=>x.checked).map(x=>x.dataset.cilnfbl),ferramentas:lista('#cilNfFer'),autorizacao:lista('#cilNfAut')},
   parada:!!($('#cilNfPar')||{}).checked,essencial:!!($('#cilNfEss')||{}).checked,...(ativo?{ativo:ativo.checked}:{})}}
+/* o item novo como é gravado (código vem da aplicação, pela chave); usado ao criar na tela e ao aprovar uma proposta */
+function cilNovoIt(x,chave,em,porId,por){const d=cilDef({...x,est:[]});return {chave,cat:x.cat,o:x.o,como:x.como||'',crit:x.crit||'',resp:x.resp||'',min:x.min,nivel:x.nivel,gmp:!!x.gmp,ativo:true,criado:true,criadoEm:em,criadoPorId:porId,criadoPor:por,
+  equip:d.equip,equipCod:x.equipCod||'',sub:x.sub||'',area:x.area||'',freq:d.freq,vezes:d.vezes,periodo:d.periodo,freqTxt:d.freqTxt,diaSemana:d.diaSemana,evento:d.evento,criticidade:d.criticidade,efetividade:d.efetividade,pessoas:d.pessoas,req:d.req,parada:d.parada,essencial:d.essencial,
+  est:x.freq==null?['freq','criticidade','efetividade','pessoas','req']:[]}}
 /* cria um item no catálogo (permissão configurar); volta a chave da operação (o código sai da aplicação sobre a base) ou false */
 function cilCriarItem(x){if(!cilPode('configurar'))return fmSemPerm('configurar');const er=cilItemValidar(x);if(er)return toast(er,1),false;
- const eu=vacPessoa.eu(),em=new Date().toISOString(),porId=eu.id||'',por=eu.nome||user()||'',chave=uid('ci'),d=cilDef({...x,est:[]});
- const it={chave,cat:x.cat,o:x.o,como:x.como||'',crit:x.crit||'',resp:x.resp||'',min:x.min,nivel:x.nivel,gmp:!!x.gmp,ativo:true,criado:true,criadoEm:em,criadoPorId:porId,criadoPor:por,
-  equip:d.equip,equipCod:x.equipCod||'',sub:x.sub||'',area:x.area||'',freq:d.freq,vezes:d.vezes,periodo:d.periodo,freqTxt:d.freqTxt,diaSemana:d.diaSemana,evento:d.evento,criticidade:d.criticidade,efetividade:d.efetividade,pessoas:d.pessoas,req:d.req,parada:d.parada,essencial:d.essencial,
-  est:x.freq==null?['freq','criticidade','efetividade','pessoas','req']:[]},mudou={};
+ const eu=vacPessoa.eu(),em=new Date().toISOString(),porId=eu.id||'',por=eu.nome||user()||'',chave=uid('ci'),it=cilNovoIt(x,chave,em,porId,por),mudou={};
  for(const k of CIL_CAMPOS)mudou[k]=['',it[k]];Store.commit({k:'cil',t:'novo',it,h:{id:uid('ch'),em,porId,por,tipo:'novo',alvo:'',mudou}},{silencio:true});return chave}
 /* edita (ou desativa) um item: criado aqui (todos os campos menos a categoria) ou da semente (tempo, critério, nível, GMP, ativo e planejamento);
    de → para no histórico; o campo mudado deixa de ser estimativa (~) */
-function cilEditarItem(id,x){if(!cilPode('configurar'))return fmSemPerm('configurar');const a0=cilItens(null,true).find(i=>i.id===id),a=a0&amp;&amp;{...a0,ativo:a0.ativo!==false,gmp:!!a0.gmp};if(!a)return toast('Item não encontrado',1),false;
+function cilEditarItem(id,x,extra){if(!cilPode('configurar'))return fmSemPerm('configurar');const a0=cilItens(null,true).find(i=>i.id===id),a=a0&amp;&amp;{...a0,ativo:a0.ativo!==false,gmp:!!a0.gmp};if(!a)return toast('Item não encontrado',1),false;
  const C=a.criado?CIL_CAMPOS:CIL_CAMPOS_SEM_EDIT,nv={...a};for(const k of C)if(x[k]!==undefined)nv[k]=x[k];nv.cat=a.cat;if(nv.ativo==null)nv.ativo=a.ativo!==false;const er=cilItemValidar(nv);if(er)return toast(er,1),false;
  const mudou={};for(const k of C)if(cilCmp(a[k])!==cilCmp(nv[k]))mudou[k]=[a[k]??'',nv[k]];if(!Object.keys(mudou).length)return toast('Nada mudou no item'),0;
  const eu=vacPessoa.eu(),em=new Date().toISOString(),porId=eu.id||'',por=eu.nome||user()||'',novo={};for(const k of Object.keys(mudou))novo[k]=nv[k];
  const est=(a.est||[]).filter(k=>!(k in mudou)&amp;&amp;!(k==='req'&amp;&amp;('req' in mudou)));if(est.length!==(a.est||[]).length)novo.est=est;
- Store.commit({k:'cil',t:'item',it:{id,...(a.chave?{chave:a.chave}:{}),...novo,atualizadoEm:em,atualizadoPorId:porId,atualizadoPor:por},h:{id:uid('ch'),em,porId,por,tipo:'item',alvo:id,mudou}},{silencio:true});return Object.keys(mudou).length}
+ Store.commit({k:'cil',t:'item',it:{id,...(a.chave?{chave:a.chave}:{}),...novo,atualizadoEm:em,atualizadoPorId:porId,atualizadoPor:por},h:{id:uid('ch'),em,porId,por,tipo:'item',alvo:id,mudou,...(extra||{})}},{silencio:true});return Object.keys(mudou).length}
+/* Checklist e formulários (fase 1) · aprovação de proposta `linha-modelos-proposta` (vinda do celular ADM pela caixa 07). P = {a,v:1,id,base,baseEm,geradoEm,porId,
+   mudancas:[{alvo:'cil.item'|'cil.cl'|'cil.cat'|'form.modelo',ref,tipo:'novo'|'item'|'desativar'|'ativar',chave?,campos:{campo:[de,para]},em}]}.
+   analisar(P,D) → {id,base,rev,baseEm,repetida,linhas:[{i,m,estado:'ok'|'conflito'|'repetida'|'ausente'|'invalida',motivo?,atual?}]}: conflito = o alvo foi mudado aqui depois de
+   baseEm (atualizadoEm maior); repetida = já aplicada (chave/id existe, valores iguais) ou a proposta inteira já foi aprovada. aplicar(P,escolhas) grava as linhas ok e as de
+   conflito marcadas 'aceitar' (nunca sobrescreve sem escolha), dá o código às perguntas novas pela chave, e fecha com {t:'aprov'} (rev + 1, id em cil.propostas). Idempotente. */
+const MOD_ALVOS=['cil.item','cil.cl','cil.cat','form.modelo'],MOD_TIPOS=['novo','item','desativar','ativar'];
+const MOD_CAMPOS_CL=['parametro','unidade','nominal','min','max','nivel','ativo'],MOD_CAMPOS_CAT=['nome','ordem','ativo'],MOD_CAMPOS_MOD=['nome','tipo','freq','prazoDias','equipCod','pontoId','tarefas','ativo'];
+function cilClErro(c){if(!String(c.parametro||'').trim())return'Center Line: informe o parâmetro';if(![1,2,3].includes(+c.nivel))return'Center Line: nível 1, 2 ou 3';
+ for(const k of['nominal','min','max'])if(c[k]!==''&amp;&amp;c[k]!=null&amp;&amp;cilNum(c[k])==null)return'Center Line: '+k+' precisa ser um número';
+ if(c.min!==''&amp;&amp;c.min!=null&amp;&amp;c.max!==''&amp;&amp;c.max!=null&amp;&amp;cilNum(c.min)>cilNum(c.max))return'Center Line: o mínimo é maior que o máximo';return''}
+const ModProp={
+ valida(P){if(!P||typeof P!=='object'||P.a!=='linha-modelos-proposta'||+P.v!==1)throw new Error('O arquivo não é uma proposta de modelos');
+  if(!/^[\w.-]{1,60}$/.test(String(P.id||'')))throw new Error('Proposta sem identificação');if(!Number.isInteger(P.base)||P.base<0)throw new Error('Proposta sem a versão-base');
+  if(!Array.isArray(P.mudancas))throw new Error('Proposta sem a lista de mudanças');return P},
+ atual(m,D){if(m.alvo==='cil.item')return cilItens(D,true).find(i=>i.id===m.ref)||null;if(m.alvo==='cil.cl')return cilCL(D,true).find(c=>c.id===m.ref)||null;
+  if(m.alvo==='cil.cat')return cilCats(D).find(c=>c.id===m.ref)||null;return modelosFormLista(D).find(x=>x.id===m.ref)||null},
+ analisar(P,D){D=D||Store.data;this.valida(P);const C=cilBloco(D),rev=Math.round(+C.rev)||0;
+  if(P.base>rev)throw new Error(`Proposta feita sobre uma versão mais nova (${P.base}) que a desta plataforma (${rev}). Atualize a plataforma e envie os modelos de novo.`);
+  const R=(i,m,estado,x)=>({i,m,estado,...(x||{})}),linhas=P.mudancas.map((m,i)=>{
+   if(!m||typeof m!=='object'||!MOD_ALVOS.includes(m.alvo)||!MOD_TIPOS.includes(m.tipo)||!m.campos||typeof m.campos!=='object'||Array.isArray(m.campos))return R(i,m,'invalida',{motivo:'Mudança desconhecida'});
+   const para={};for(const k of Object.keys(m.campos)){const v=m.campos[k];if(!Array.isArray(v)||v.length!==2)return R(i,m,'invalida',{motivo:'Campo '+k+' malformado'});para[k]=v[1]}
+   if(m.tipo==='desativar'||m.tipo==='ativar')para.ativo=m.tipo==='ativar';
+   if(m.tipo==='novo'){
+    if(m.alvo==='cil.item'){if(!m.chave)return R(i,m,'invalida',{motivo:'Pergunta nova sem chave'});if((C.itens||[]).some(x=>x&amp;&amp;x.chave===m.chave))return R(i,m,'repetida');const er=cilItemValidar(para);return er?R(i,m,'invalida',{motivo:er}):R(i,m,'ok')}
+    if(m.alvo==='cil.cl'){if(!m.chave)return R(i,m,'invalida',{motivo:'Parâmetro novo sem chave'});if((C.centerline||[]).some(x=>x&amp;&amp;x.chave===m.chave))return R(i,m,'repetida');const er=cilClErro(para);return er?R(i,m,'invalida',{motivo:er}):R(i,m,'ok')}
+    if(m.alvo==='cil.cat'){if(!/^[A-Z]{2,4}$/.test(String(m.ref||'')))return R(i,m,'invalida',{motivo:'Código da categoria: 2 a 4 letras maiúsculas'});if(CIL_SEMENTE.categorias.some(c=>c.id===m.ref))return R(i,m,'invalida',{motivo:'Categoria da semente não se recria'});
+     if((C.categorias||[]).some(x=>x&amp;&amp;x.id===m.ref))return R(i,m,'repetida');return String(para.nome||'').trim()?R(i,m,'ok'):R(i,m,'invalida',{motivo:'Categoria sem nome'})}
+    if(modelosFormLista(D).some(x=>x.id===m.ref))return R(i,m,'repetida');return modeloFormValido({id:m.ref,...para})&amp;&amp;String(para.nome||'').trim()&amp;&amp;FM_TIPOS.some(t=>t[0]===para.tipo)&amp;&amp;Array.isArray(para.tarefas)?R(i,m,'ok'):R(i,m,'invalida',{motivo:'Modelo de formulário incompleto'})}
+   const cur=this.atual(m,D);if(!cur)return R(i,m,'ausente',{motivo:'Não existe mais nesta plataforma'});
+   const ok=m.alvo==='cil.item'?(cur.criado?CIL_CAMPOS:CIL_CAMPOS_SEM_EDIT):m.alvo==='cil.cl'?MOD_CAMPOS_CL:m.alvo==='cil.cat'?MOD_CAMPOS_CAT:MOD_CAMPOS_MOD;
+   if(m.alvo==='cil.cat'&amp;&amp;CIL_SEMENTE.categorias.some(c=>c.id===m.ref))return R(i,m,'invalida',{motivo:'Categoria da semente não muda'});
+   for(const k of Object.keys(para))if(!ok.includes(k)&amp;&amp;!(k==='cat'&amp;&amp;para.cat===cur.cat))return R(i,m,'invalida',{motivo:'Campo '+k+' não pode mudar'});
+   const nv={...cur,...para},er=m.alvo==='cil.item'?cilItemValidar({...nv,cat:cur.cat}):m.alvo==='cil.cl'?cilClErro(nv):m.alvo==='form.modelo'&amp;&amp;!modeloFormValido(nv)?'Modelo de formulário inválido':m.alvo==='cil.cat'&amp;&amp;!String(nv.nome||'').trim()?'Categoria sem nome':'';
+   if(er)return R(i,m,'invalida',{motivo:er});
+   const ks=Object.keys(para).filter(k=>k!=='cat'||para.cat!==cur.cat);if(ks.every(k=>cilCmp(cur[k])===cilCmp(para[k])))return R(i,m,'repetida');
+   if(cur.atualizadoEm&amp;&amp;P.baseEm&amp;&amp;String(cur.atualizadoEm)>String(P.baseEm))return R(i,m,'conflito',{atual:Object.fromEntries(ks.map(k=>[k,cur[k]]))});
+   return R(i,m,'ok')});
+  return{id:P.id,base:P.base,rev,baseEm:P.baseEm||'',repetida:(C.propostas||[]).includes(P.id),linhas}},
+ um(l,P,c){const m=l.m,D=Store.data,para={};for(const k of Object.keys(m.campos))para[k]=m.campos[k][1];if(m.tipo==='desativar'||m.tipo==='ativar')para.ativo=m.tipo==='ativar';
+  const h=(tipo,alvo,mudou)=>({id:uid('ch'),em:c.em,porId:c.porId,por:c.por,tipo,alvo,proposta:P.id,propostoPorId:c.pp,mudou}),cur=m.tipo==='novo'?null:this.atual(m,D),
+   dif=()=>{const x={};for(const k of Object.keys(para))if(cilCmp(cur[k])!==cilCmp(para[k]))x[k]=[cur[k]??'',para[k]];return x},ed={atualizadoEm:c.em,atualizadoPorId:c.porId,atualizadoPor:c.por};
+  if(m.alvo==='cil.item'){if(m.tipo==='novo'){const it=cilNovoIt(para,m.chave,c.em,c.pp||c.porId,c.ppN||c.por),mudou={};for(const k of CIL_CAMPOS)mudou[k]=['',it[k]];Object.assign(it,ed);
+    Store.commit({k:'cil',t:'novo',it,h:h('novo','',mudou)},{silencio:true});return true}
+   const nv={...cur,...para};delete nv.cat;return!!cilEditarItem(m.ref,nv,{proposta:P.id,propostoPorId:c.pp})}
+  if(m.alvo==='cil.cat'){const id=m.ref,nome=String((para.nome??(cur&amp;&amp;cur.nome))||'').trim();const it={id,nome,...(para.ordem!=null&amp;&amp;para.ordem!==''?{ordem:+para.ordem}:{}),...(para.ativo!=null?{ativo:!!para.ativo}:{}),...ed};
+   Store.commit({k:'cil',t:'cat',it,h:h(m.tipo==='novo'?'novo':'cat',id,m.tipo==='novo'?{nome:['',nome]}:dif())},{silencio:true});return true}
+  if(m.alvo==='cil.cl'){if(m.tipo==='novo'){const it={chave:m.chave,nivel:+para.nivel,parametro:String(para.parametro).trim(),unidade:para.unidade??'',nominal:para.nominal??'',min:para.min??'',max:para.max??'',ativo:para.ativo!==false,criado:true,...ed};
+    Store.commit({k:'cil',t:'clnovo',it,h:h('novo','',{parametro:['',it.parametro]})},{silencio:true});return true}
+   const x={};for(const k of MOD_CAMPOS_CL)if(k in para)x[k]=k==='nivel'?+para[k]:para[k];Store.commit({k:'cil',t:'cl',it:{id:m.ref,...x,...ed},h:h('cl',m.ref,dif())},{silencio:true});return true}
+  const it={id:m.ref,...para,...(m.tipo==='novo'&amp;&amp;para.ativo==null?{ativo:true}:{}),atualizadoEm:c.em,atualizadoPorId:c.porId};Store.commit({k:'form',t:'modelo',it});return true},
+ aplicar(P,esc){if(!cilPode('configurar'))return fmSemPerm('configurar');const A=this.analisar(P),rev0=Math.round(+cilBloco(Store.data).rev)||0;
+  if(A.repetida)return{rev:rev0,aplicadas:0,recusadas:0,repetida:true};
+  const eu=vacPessoa.eu(),pp=String(P.porId||''),c={em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||user()||'',pp,ppN:pp?vacPessoa.nome(pp,''):''};let ap=0,rc=0;
+  for(const l of A.linhas){if(l.estado==='repetida')continue;if(l.estado==='ok'||(l.estado==='conflito'&amp;&amp;esc&amp;&amp;esc[l.i]==='aceitar')){if(this.um(l,P,c))ap++;else rc++}else rc++}
+  if(!ap)return{rev:rev0,aplicadas:0,recusadas:rc,repetida:false};
+  Store.commit({k:'cil',t:'aprov',it:{id:P.id},h:{id:uid('ch'),em:c.em,porId:c.porId,por:c.por,tipo:'modelo',alvo:P.id,propostoPorId:pp,n:ap,mudou:{}}},{silencio:true});
+  return{rev:Math.round(+cilBloco(Store.data).rev)||0,aplicadas:ap,recusadas:rc,repetida:false}}
+};
 const cilHistV=v=>v===''||v==null?'—':v===true?'sim':v===false?'não':typeof v==='object'?(cilReqTxt({req:v})||'—'):v;
 const CIL_GRUPOS_FREQ=['Diárias','Semanais','Mensais','A cada X dias','Por evento / dia fixo'];
 const cilGrupoFreq=i=>i.evento||i.diaSemana!=null?CIL_GRUPOS_FREQ[4]:CIL_GRUPOS_FREQ[{dia:0,semana:1,mes:2,dias:3}[i.periodo]??3];
@@ -63686,8 +63751,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.8.0",
-      "sha256": "a33530c7ba1ff8567e5c46568e0ff2e7ef4aab819f386b4c79e4a6089b6ba8fb",
-      "bytes": 1302295
+      "sha256": "9515a1e5b0890f5b06833904fc2cf17e503410994bf814eacd905d5ccf416fd2",
+      "bytes": 1312084
     },
     {
       "id": "projetos",
@@ -63707,7 +63772,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "67c30c402a859b8bfc97b2b47b0a377b8db8a9e746a74dbb17a449d976a632b5",
+  "enginesSha256": "8d620c9690d95a6f607f66d6935ce8bf6b03cbfe54c735d52642124601db6b78",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
