@@ -482,6 +482,17 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
+## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.110, 18/12/2026)
+
+Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo de `MM.faltas`.
+
+- **Novo atendimento em 3 passos:** Quem e onde (técnico, OSM, local, equipamento, modo de falha, porte, fotos) → Tipo e tempo → O que houve. Os campos dos outros passos ficam na página, escondidos, então voltar nunca perde nada.
+- **Falta ao vivo:** a barra de baixo mostra "Falta: …" do passo atual e some quando completo. No último passo mostra tudo o que falta; Salvar e Enviar só aparecem lá.
+- **Ver tudo numa tela** (link no topo) volta ao formulário antigo; a escolha fica em `mm.passos` neste celular.
+- **Recentes e Mais usados:** até 3 equipamentos recentes e 4 modos de falha mais frequentes, calculados dos atendimentos já salvos (nada novo é gravado).
+- **Barra com nomes:** 📷 Foto, 💾 Salvar, 📤 Enviar; a galeria virou "🖼 Escolher da galeria" dentro do cartão de fotos.
+- Teste: `man-passos`; os testes antigos do formulário rodam em "Ver tudo numa tela".
+
 ## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
 
 4º botão do Linha, bloco `celular/checklist`. **Fase 1: o editor dos modelos e a sincronização.** Execução no celular (plano do dia, OK/NOK/N/A, foto antes/depois, carimbo de assinatura) é a fase 2.
