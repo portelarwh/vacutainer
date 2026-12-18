@@ -21,6 +21,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (s && !localStorage.getItem('tx.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('tx.semente', '1'); } }, semente || null);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push(nome + ': ' + e.message)); p.on('dialog', d => d.accept());
+      await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
       await p.clock.setFixedTime(hoje); await p.goto(base); return p;
     };
     const turno = (id, data, fechado, fechadoEm, op) => ({ id, data, turno: 'T1', operador: op, operadorId: '9001', cat: 'C1', lote: 'L' + id, op: '', fechado, fechadoEm, slots: [{ de: '06:00', ate: '07:00', real: 40, par: [] }], scrapMaq: {}, gel: { itens: {} }, obs: 'turno fictício ' + id + ' ' + Array.from({ length: 60 }, (_, i) => (i * 7919 + id.length * 104729).toString(36)).join(' ') });

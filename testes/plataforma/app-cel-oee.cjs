@@ -33,6 +33,7 @@ const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno')
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo' }); await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
     await cel.addInitScript(c => { if (!localStorage.getItem('mt.cfg')) localStorage.setItem('mt.cfg', JSON.stringify(c)); }, cfg);
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.clock.setFixedTime(new Date(prod.dia + 'T16:00:00-03:00'));
     await m.goto(base + '/mt.html'); await m.waitForFunction(() => typeof capDe === 'function' && typeof txtWA === 'function');
     const caps = await m.evaluate(T => T.map(x => ({ turno: x.turno, cel: Math.round(capDe(turnoDe(x.turno), cat('360060'), x.dia) * 1000), prod: x.cap })), prod.T.map(x => ({ ...x, dia: prod.dia })));

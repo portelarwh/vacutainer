@@ -41,6 +41,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/MeuTurno.html#inicio');
     const rodape = await m.locator('main p.small.muted').last().innerText();
     assert.match(rodape, /versão \d+\.\d+/); assert.match(rodape, /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/, 'rodapé com a data e a revisão do cadastro: ' + rodape);
@@ -54,6 +55,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 4. sem modelo no app (o gerado antes): a mensagem padrão de antes
     app = app0; const m0 = await cel.newPage(); m0.on('pageerror', e => erros.push('celular: ' + e.message));
+    await m0.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m0.evaluate(() => localStorage.clear()).catch(() => {}); await m0.goto(base + '/MeuTurno.html#inicio');
     await m0.evaluate(() => localStorage.clear()); await m0.reload(); await m0.click('#lancar'); await m0.waitForSelector('[data-real]');
     await m0.selectOption('#op', cfg.pessoas[0].id); await m0.selectOption('#cat', cfg.cats[0].c);

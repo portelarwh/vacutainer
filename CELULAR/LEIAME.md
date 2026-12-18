@@ -482,6 +482,16 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
+## Operação · Lançar por etapas (Linha 2.38.0 · plataforma 3.2.114, 18/12/2026)
+
+Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o turno fecha do mesmo jeito.
+
+- **Topo:** produzido ÷ plano (com a aderência) e minutos parados, atualizados ao digitar.
+- **Etapas:** Turno (operador, catálogo, lote), Horas (n/N), Paradas (lista do turno e botão por hora), Scrap, Gel (só catálogo com gel) e Mais (dia até agora, foto, observações, descartar). Cada uma mostra ✓ ou ! e a contagem. Os campos das outras etapas ficam na página, escondidos.
+- **Barra:** "Falta para fechar: operador, lote, 6 horas, scrap, gel" (mesma lista das pendências ao fechar) e dois botões: **Salvar rascunho** (guarda e volta ao início, turno segue aberto) e **Fechar turno** (continua só avisando; fica neutro enquanto falta algo).
+- **Ver tudo numa tela** (link no topo) mostra a página inteira como antes; a escolha fica em `mt.etapas` neste celular.
+- Teste: `mt-etapas`; os testes antigos da Operação rodam em "Ver tudo numa tela".
+
 ## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.113, 18/12/2026)
 
 Completa a proposta aprovada. Só layout, no modo passo a passo; "Ver tudo numa tela" continua como era.
