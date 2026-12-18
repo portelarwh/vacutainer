@@ -59817,7 +59817,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 .fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.in{min-height:48px;width:100%;border-radius:10px;border:1px solid var(--ln);padding:8px 12px;font:inherit;color:var(--ink);background:var(--sf)}textarea.in{resize:vertical}
 .ro{min-height:48px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:#f1eeec;color:var(--ink);font-weight:700;overflow-wrap:anywhere}
 .tar{display:grid;gap:6px;padding:8px;border:1px solid var(--ln);border-radius:12px}.tag.r{color:var(--ck)}.it.rr{border-right:5px solid var(--ck)}
-.it [data-rdes]{grid-column:1/-1}
+.it [data-rdes]{grid-column:1/-1}.aviso{padding:10px 12px;border-radius:12px;border:1px solid var(--ck);background:#e6f4f6;font-size:14px}.qrbox{display:grid;gap:8px;justify-items:center}.qr{width:min(100%,320px);aspect-ratio:1}.qr svg{width:100%;height:auto}.g3{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;width:100%}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
 </style>
 </head>
@@ -59844,9 +59844,9 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   guarda(){if(!MD||!MD.ehAdm())throw Error('Só o ADM edita');const P=MD.oficial();if(!P)throw Error('Receba os modelos da plataforma');return P},
   admId(){return String(MD.admId()||'')},
   ler(){const P=MD&amp;&amp;MD.oficial();let r=null;try{r=JSON.parse(localStorage.getItem(RK)||'null')}catch(e){try{localStorage.setItem(RK+'.defeito',localStorage.getItem(RK))}catch(x){}}
-   if(r&amp;&amp;Array.isArray(r.mudancas)&amp;&amp;r.mudancas.length)return{base:r.base,baseEm:r.baseEm||'',mudancas:r.mudancas};
+   if(r&amp;&amp;Array.isArray(r.mudancas)&amp;&amp;r.mudancas.length)return{base:r.base,baseEm:r.baseEm||'',mudancas:r.mudancas,...(r.enviada?{enviada:r.enviada}:{})};
    return{base:P?P.rev:null,baseEm:P?P.geradoEm:'',mudancas:[]}},
-  gravar(r){try{if(r.mudancas.length)localStorage.setItem(RK,JSON.stringify({base:r.base,baseEm:r.baseEm,mudancas:r.mudancas}));else localStorage.removeItem(RK)}catch(e){throw Error('Não foi possível guardar o rascunho neste celular')}return r},
+  gravar(r){try{if(r.mudancas.length)localStorage.setItem(RK,JSON.stringify({base:r.base,baseEm:r.baseEm,mudancas:r.mudancas,...(r.enviada?{enviada:r.enviada}:{})}));else localStorage.removeItem(RK)}catch(e){throw Error('Não foi possível guardar o rascunho neste celular')}return r},
   /* tira a mudança (se existir) e devolve o que sobrou; o chamador põe a nova no fim, então a última mexida é a que o Desfazer tira */
   acha(r,alvo,ref,tipos){return r.mudancas.findIndex(m=>m.alvo===alvo&amp;&amp;m.ref===ref&amp;&amp;tipos.includes(m.tipo))},
   atual(P,alvo,ref){return ALVOS[alvo].lista(P).find(x=>x&amp;&amp;x.id===ref)||null},
@@ -59891,10 +59891,27 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    if((P.cil.categorias||[]).some(x=>x.id===id)||r.mudancas.some(m=>m.alvo==='cil.cat'&amp;&amp;m.ref===id))throw Error('Essa categoria já existe');
    r.mudancas.push({alvo:'cil.cat',ref:id,tipo:'novo',campos:{nome:['',nome]},em:new Date().toISOString()});this.gravar(r);return id},
   desfazer(i){this.guarda();const r=this.ler();if(!r.mudancas.length)return null;const n=i==null?r.mudancas.length-1:+i;if(!Number.isInteger(n)||n<0||n>=r.mudancas.length)return null;const m=r.mudancas.splice(n,1)[0];this.gravar(r);return m},
+  /* o id sai do conteúdo: o mesmo rascunho reenviado é a mesma proposta (a plataforma ignora a repetida); mudou o conteúdo, é outra */
+  pid(r){const s=JSON.stringify(r.mudancas);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return'p'+r.base+'-'+h.toString(36)},
   proposta(){this.guarda();const r=this.ler();if(!r.mudancas.length)throw Error('Nenhuma mudança no rascunho');
-   /* o id sai do conteúdo: o mesmo rascunho reenviado é a mesma proposta (a plataforma ignora a repetida); mudou o conteúdo, é outra */
-   const s=JSON.stringify(r.mudancas);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
-   return{a:'linha-modelos-proposta',v:1,id:'p'+r.base+'-'+h.toString(36),base:r.base,baseEm:r.baseEm,geradoEm:new Date().toISOString(),porId:this.admId(),mudancas:clone(r.mudancas)}},
+   /* geradoEm = a mexida mais recente do rascunho: o mesmo rascunho gera sempre os mesmos bytes (Drive, QR e arquivo iguais) */
+   return{a:'linha-modelos-proposta',v:1,id:this.pid(r),base:r.base,baseEm:r.baseEm,geradoEm:r.mudancas.reduce((a,m)=>m.em>a?m.em:a,''),porId:this.admId(),mudancas:clone(r.mudancas)}},
+  /* envio ao Drive (Checklist/): o nome leva o ID do ADM e um contador local, para dois ADMs nunca se sobrescreverem; o mesmo rascunho reenviado reusa o nome (não duplica).
+     As mudanças ficam no rascunho até a plataforma aprovar. */
+  async enviar(){const P=this.proposta(),r0=this.ler();let nome=r0.enviada&amp;&amp;r0.enviada.id===P.id&amp;&amp;r0.enviada.nome||'',n=0;
+   if(!nome){try{n=(+localStorage.getItem('linha.modelos.envios')||0)+1}catch(e){n=1}nome='proposta-r'+P.base+'-'+this.admId().replace(/\W/g,'')+'-'+n+'.json'}
+   let x;try{x=await MD.enviar(nome,JSON.stringify(P))}catch(e){x={ok:false,erro:e.message}}
+   if(!x||!x.ok)return{ok:false,erro:(x&amp;&amp;x.erro)||'sem resposta'};
+   if(n)try{localStorage.setItem('linha.modelos.envios',String(n))}catch(e){}
+   const r=this.ler();if(r.mudancas.length&amp;&amp;this.pid(r)===P.id){r.enviada={id:P.id,em:new Date().toISOString(),nome};this.gravar(r)}
+   return{ok:true,nome}},
+  /* oficial nova: se ela já aprovou a proposta enviada (e o rascunho não mudou desde o envio), o rascunho se limpa sozinho; se mudou, só esquece o envio */
+  conciliar(){if(!MD||!MD.ehAdm())return false;const P=MD.oficial(),r=this.ler();if(!P||!r.enviada||!Array.isArray(P.aprovadas)||!P.aprovadas.includes(r.enviada.id))return false;
+   if(r.mudancas.length&amp;&amp;this.pid(r)===r.enviada.id){try{localStorage.removeItem(RK)}catch(e){}return true}
+   delete r.enviada;this.gravar(r);return false},
+  /* mudança em algo que a oficial mais nova também alterou depois da base do rascunho: pode conflitar (a plataforma decide ao aprovar) */
+  conflitos(){const P=MD&amp;&amp;MD.oficial(),r=this.ler(),S=new Set();if(!P||!(P.rev>r.base))return S;
+   r.mudancas.forEach((m,i)=>{if(m.tipo==='novo'||!ALVOS[m.alvo])return;const cur=this.atual(P,m.alvo,m.ref);if(cur&amp;&amp;cur.atualizadoEm&amp;&amp;r.baseEm&amp;&amp;String(cur.atualizadoEm)>String(r.baseEm))S.add(i)});return S},
   limpar(){this.guarda();try{localStorage.removeItem(RK)}catch(e){}}};
  window.VAC_RASCUNHO=RASC;
 
@@ -59998,11 +60015,27 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   const ac=m.tipo==='novo'?'Novo':m.tipo==='ativar'?'Reativar':m.tipo==='desativar'?'Desativar':'Alterar';
   const det=m.tipo==='ativar'||m.tipo==='desativar'?'':Object.entries(m.campos||{}).map(([k,[de,para]])=>m.tipo==='novo'?(k==='cat'||k==='ativo'?'':rotulo(m,k)+': '+mostra(para)):rotulo(m,k)+': '+mostra(de)+' → '+mostra(para)).filter(Boolean).join(' · ');
   return{ac:ac+' · '+NOMES[m.alvo],tit:(m.tipo==='novo'?'':m.ref+' · ')+tit,det}}
- function telaRasc(P){const r=RASC.ler(),n=r.mudancas.length;
-  const o=camada('ckRascTela',`<h2>Rascunho (${n})</h2><p class="rod">Sobre a versão ${esc(r.base)} · ${NADA}</p>`+(n?r.mudancas.map((m,i)=>{const d=descMud(m,P);return`<div class="it" data-rmud="${i}"><b>${esc(d.tit)}</b><span class="n">${esc(d.ac)}</span><em>${esc(d.det||'—')}</em><button type="button" class="bt" data-rdes="${i}">Desfazer</button></div>`}).join('')+`<button type="button" class="bt" id="rLimpar">Descartar tudo</button>`:'<div class="vazio" id="rVazio">Nenhuma mudança ainda. Edite uma pergunta, um parâmetro ou um modelo.</div>'));
+ function telaRasc(P){const r=RASC.ler(),n=r.mudancas.length,cf=RASC.conflitos(),novaV=P.rev>r.base;
+  const env=r.enviada?`<div class="aviso" id="rEnv">Enviada ao Drive em ${esc(dh(r.enviada.em))} (${esc(r.enviada.nome)}) · aguardando a aprovação na plataforma.</div>`:'';
+  const o=camada('ckRascTela',`<h2>Rascunho (${n})</h2><p class="rod">Sobre a versão ${esc(r.base)} · ${NADA}</p>`+(novaV&amp;&amp;n?`<div class="aviso" id="rNova">A plataforma já tem a versão ${esc(P.rev)}. Suas mudanças continuam aqui; as marcadas "pode conflitar" mexem em algo que mudou depois.</div>`:'')+env+(n?r.mudancas.map((m,i)=>{const d=descMud(m,P);return`<div class="it" data-rmud="${i}"><b>${esc(d.tit)}</b><span class="n">${esc(d.ac)}</span><em>${esc(d.det||'—')}${cf.has(i)?' · <span class="tag" data-rconf>pode conflitar</span>':''}</em><button type="button" class="bt" data-rdes="${i}">Desfazer</button></div>`}).join('')
+   +`<div class="acoes"><button type="button" class="bt pri" id="rEnviar">Enviar ao Drive</button><button type="button" class="bt" id="rQr">Gerar QR</button></div><button type="button" class="bt" id="rArq">Baixar arquivo</button><div class="msg" id="rSt" role="status"></div><div id="rQrBox"></div><button type="button" class="bt" id="rLimpar">Descartar tudo</button>`
+   :'<div class="vazio" id="rVazio">Nenhuma mudança ainda. Edite uma pergunta, um parâmetro ou um modelo.</div>'));
+  const st=(t,erro)=>{const x=o.querySelector('#rSt');if(x){x.textContent=t;x.className='msg'+(erro?' erro':'')}};
   o.querySelectorAll('[data-rdes]').forEach(b=>b.onclick=()=>{try{RASC.desfazer(+b.dataset.rdes)}catch(e){alert(e.message);return}o.remove();tela();telaRasc(P)});
-  const l=o.querySelector('#rLimpar');if(l)l.onclick=()=>{if(!confirm('Descartar todas as mudanças do rascunho?'))return;RASC.limpar();fechaTudo();tela()}}
+  const l=o.querySelector('#rLimpar');if(l)l.onclick=()=>{if(!confirm('Descartar todas as mudanças do rascunho?'))return;RASC.limpar();fechaTudo();tela()};
+  const ev=o.querySelector('#rEnviar');if(ev)ev.onclick=async()=>{ev.disabled=true;st('Enviando…');let x;try{x=await RASC.enviar()}catch(e){x={ok:false,erro:e.message}}
+   if(!o.isConnected)return;ev.disabled=false;if(x.ok){st('Enviado: '+x.nome+'. Na plataforma: Linha 360° › Configuração › Propostas na caixa.');tela();const e0=RASC.ler().enviada;if(e0&amp;&amp;!o.querySelector('#rEnv')){const d=document.createElement('div');d.className='aviso';d.id='rEnv';d.textContent='Enviada ao Drive em '+dh(e0.em)+' ('+e0.nome+') · aguardando a aprovação na plataforma.';o.querySelector('.sh').insertBefore(d,o.querySelector('[data-rmud]'))}}
+   else st('Não enviou, tente de novo.'+(x.erro?' ('+x.erro+')':''),true)};
+  const ar=o.querySelector('#rArq');if(ar)ar.onclick=async()=>{try{const m=await window.VAC_LINHA_ENV.compartilhar(RASC.proposta(),'proposta-modelos.json');if(m)st(m)}catch(e){st(e.message,true)}};
+  const qr=o.querySelector('#rQr');if(qr)qr.onclick=async()=>{const box=o.querySelector('#rQrBox');try{const pr=RASC.proposta(),E=window.VAC_LINHA_ENV,parts=await E.partesQR(pr);RASC.partesQR=parts;let k=0,auto=null;
+    box.innerHTML='<div class="qrbox"><div class="qr" id="rQrImg"></div><b id="rQrK" role="status"></b><div class="g3"><button type="button" class="bt" id="rQrA" aria-label="Parte anterior">‹</button><button type="button" class="bt" id="rQrP">Pausar</button><button type="button" class="bt" id="rQrN" aria-label="Próxima parte">›</button></div><p class="rod">No computador: Linha 360° › Configuração › Propostas na caixa › ler QR.</p></div>';
+    const mostra=()=>{const q=box.querySelector('#rQrImg');if(!q||!o.isConnected){clearInterval(auto);return}q.innerHTML=E.qrSvg(parts[k]);box.querySelector('#rQrK').textContent=parts.length>1?`Parte ${k+1} de ${parts.length}`:'Parte única'};
+    const passo=d=>{k=(k+d+parts.length)%parts.length;mostra()},liga=()=>{auto=setInterval(()=>passo(1),1400)};mostra();const bp=box.querySelector('#rQrP');
+    if(parts.length>1)liga();else for(const id of['#rQrA','#rQrP','#rQrN'])box.querySelector(id).disabled=true;
+    box.querySelector('#rQrA').onclick=()=>passo(-1);box.querySelector('#rQrN').onclick=()=>passo(1);bp.onclick=()=>{if(auto){clearInterval(auto);auto=null;bp.textContent='Continuar'}else{liga();bp.textContent='Pausar'}}
+   }catch(e){st('Não consegui montar o QR ('+e.message+'). Use o arquivo.',true)}}}
  function tela(){
+  try{RASC.conciliar()}catch(e){}
   const P=MD.oficial(),erro=MD.erro&amp;&amp;MD.erro();vista=sig(P);
   if(!P){el.innerHTML=`<header class="cab"><h1>Checklist e formulários</h1><p>Modelos oficiais da plataforma</p></header>${erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':''}
    <div class="vazio" id="ckVazio"><b>Receba os modelos da plataforma</b>Na Linha 360° › Configuração, use "Enviar modelos ao celular" e leia o QR em Dados e envio. No celular ADM o Drive traz sozinho.</div>
@@ -60685,7 +60718,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     via celular. Cada turno e atendimento vai no mesmo formato do envio do próprio módulo (pacote 'meu-turno' e 'manutencao', com os códigos
     do cadastro). Só marca como enviado quando a pessoa confirma que a plataforma leu tudo. Turno aberto não vai. */
  const ENVP={todos:false,fora:new Set(),so:null};   /* 2.26.0 · so: Set de IDs de atendimento escolhidos na Manutenção (seleção em lote) */
- window.VAC_LINHA_ENV={partesQR};   /* o teste confere que o QR leva o mesmo pacote do arquivo */
+ window.VAC_LINHA_ENV={partesQR,qrSvg,compartilhar};   /* o teste confere que o QR leva o mesmo pacote do arquivo */
  /* Operação 1.4: turno enviado e depois reaberto/corrigido volta a ser enviado (alt); turno enviado e apagado vai em `alteracoes` (aviso para conferir na plataforma) */
  const altDepois=T=>!!(T.enviadoEm&amp;&amp;T.alteradoEm&amp;&amp;T.alteradoEm>T.enviadoEm);
  const pacMT=(T,C)=>{const cM=n=>(C.motivosCod||{})[n]||'',cQ=n=>(C.maqsCod||{})[n]||'',S=Array.isArray(T.slots)?T.slots:[],g=T.gel||{};
