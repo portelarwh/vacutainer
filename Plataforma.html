@@ -5872,6 +5872,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.115',d:'2026-12-18',itens:[
+  ['melhoria','Linha 2.39.0 · Operação e Manutenção: o Início ficou igual nos dois apps, com ◐ e ⚙ no topo e a barra de baixo com 4 abas.'],
+  ['novo','Linha 2.39.0 · Manutenção: barra de baixo com Início, Atender, Histórico e Ajustes, e a nova tela Ajustes.'],
+  ['melhoria','Linha 2.39.0 · O cartão de backup virou uma linha discreta no Início (enviado hoje, Ligar ou Enviar agora). Os botões e o estado completo ficam no ⚙.']]},
  {v:'3.2.114',d:'2026-12-18',itens:[
   ['melhoria','Linha 2.38.0 · Operação: o Meu turno agora é por etapas (Turno, Horas, Paradas, Scrap, Gel e Mais), cada uma com ✓ ou ! e contagem. No topo ficam o produzido contra o plano e os minutos parados.'],
   ['melhoria','Linha 2.38.0 · Operação: a barra de baixo mostra o que falta para fechar (operador, lote, horas, scrap, gel) e atualiza enquanto você digita. Novo botão Salvar rascunho. Fechar turno continua só avisando.'],
@@ -52796,6 +52800,9 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .bksh{display:grid;gap:12px;text-align:center}.bksh h2{margin:0;font-size:20px}.bksh p{margin:0}.bkic{font-size:44px;font-weight:800;line-height:1}.bkf{display:grid;gap:5px;text-align:left;font-size:13px;color:var(--mut);font-weight:600}
 .bkspin{width:44px;height:44px;border-radius:50%;border:4px solid var(--ln);border-top-color:var(--ac);margin:4px auto;animation:bkg .9s linear infinite}@keyframes bkg{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bkspin{animation-duration:3s}}
 .bkcard{display:grid;gap:10px}.bkcard h2,.bkcard p{margin:0}
+.bkbadge{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 4px}.bkbadge .btn{min-height:48px;padding:0 14px}.bkdot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.bkdot.ok{background:var(--ok)}.bkdot.pend{background:var(--warn)}.bkt{flex:1;min-width:0;min-height:48px;text-align:left;background:none;border:0;padding:0;color:var(--mut);font:inherit;font-size:13px;font-weight:600}
+/* 2.39.0 · com a barra de baixo (abas) à vista, a barra de ações sobe acima dela e a página ganha folga */
+body:has(nav.tabs:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom))}body:has(nav.tabs:not([hidden])) .bar{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:10px}body:has(nav.tabs:not([hidden])):has(.selbar){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -55121,7 +55128,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.38.0';
+const VERSAO='2.39.0';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -55320,11 +55327,10 @@ function cartaoTurno(a,t,ab){
   <div class="fim"><span class="tn">${r.pm} min parado</span><span class="tn">${T.slots.filter(s=>s.real!=null).length} de ${T.slots.length} horas lançadas</span></div>
   <button class="go" id="lancar">${h?'Lançar '+h:ab?'Continuar meu turno':'Lançar meu turno'}</button></section>`}
 function vInicio(){const a=turnoAgora(),t=jornada(a.data).find(x=>x.c===a.t),ab=abertoHoje(),ult=TURNOS.filter(x=>x.fechado).sort((x,y)=>(y.data+y.turno).localeCompare(x.data+x.turno))[0];
- return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main><section class="hero">${cartaoTurno(a,t,ab)}</section>
+ return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}</section>
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2"><button class="tile" id="hist"><i>☰</i><div><b>Histórico</b><span>Por turno ou período</span></div></button>
   <button class="tile" id="gel"><i>⚗</i><div><b>Gel na ordem</b><span>Quanto gel apontar</span></div></button>${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i>⇄</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
-  ${bkCard()}
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
   <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.geradoEm?` · cadastro de ${esc(br(String(CFG.fonte.geradoEm).slice(0,10)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
 function itemTurno(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':'crit'})"></span>
@@ -55819,7 +55825,7 @@ function ligGel(){comum();const re=()=>{const y=scrollY,a=document.activeElement
  $$('[data-un]').forEach(b=>b.onclick=()=>{G.un=b.dataset.un;re()});$('#gp').oninput=e=>{G.perda=e.target.value;re()};$('#gj').oninput=e=>{G.ja=e.target.value;re()}}
 
 /* ============================ configuração ============================ */
-function vCfg(){return topo('Configuração','Cadastro inicial da linha','<a class="ib" href="#inicio" style="text-decoration:none">‹</a>')+`<main>
+function vCfg(){return topo('Configuração','Cadastro inicial da linha','<a class="ib" href="#inicio" style="text-decoration:none">‹</a>')+`<main>${bkCard()}
  <div class="card" style="display:grid;gap:10px"><h2>Linha</h2><label class="f">Nome<input class="in" id="cl" value="${esc(CFG.linha)}"></label></div>
  <div class="card" style="display:grid;gap:8px"><h2>Turnos</h2>${CFG.turnos.map((t,i)=>`<div style="display:grid;grid-template-columns:1fr 92px 92px;gap:6px"><input class="in" data-tn="${i}" value="${esc(t.n)}"><input class="in tn" data-ti="${i}" type="time" value="${t.i}"><input class="in tn" data-tf="${i}" type="time" value="${t.f}"></div>`).join('')}<label class="f">Juntar a sobra final de até (min)<input class="in tn" id="cj" inputmode="numeric" value="${CFG.junta}"></label><div class="small muted">Intervalos de hora cheia; a sobra no fim do turno até esse tempo junta à hora anterior (ex.: 21:00–22:45).</div></div>
  <div class="card" style="display:grid;gap:8px"><h2>Catálogos <span class="sp"></span><button class="btn sm" id="cn">+ catálogo</button></h2>${CFG.cats.map((c,i)=>`<div style="display:grid;grid-template-columns:96px 1fr;gap:6px;border-bottom:1px solid var(--ln);padding-bottom:8px"><input class="in tn" data-cc="${i}" value="${esc(c.c)}" placeholder="código"><input class="in" data-cnm="${i}" value="${esc(c.n)}" placeholder="descrição">
@@ -55828,7 +55834,7 @@ function vCfg(){return topo('Configuração','Cadastro inicial da linha','<a cla
  <button class="btn pri blk" id="csv">Salvar configuração</button>
  <div class="g2"><button class="btn sm" id="cex">Compartilhar configuração</button><label class="btn sm">Receber configuração<input type="file" accept="application/json" id="cim" hidden></label></div>
  <p class="small muted">O supervisor monta a configuração uma vez e envia o arquivo pelo WhatsApp; cada operador abre "Receber configuração".</p></main>`}
-function ligCfg(){comum();$('#cn').onclick=()=>{CFG.cats.push({c:'',n:'',meta:56,gel:0});render()};
+function ligCfg(){comum();bkLigar();$('#cn').onclick=()=>{CFG.cats.push({c:'',n:'',meta:56,gel:0});render()};
  $('#csv').onclick=()=>{CFG.linha=$('#cl').value.trim()||CFG.linha;CFG.junta=Math.max(0,Math.min(59,+$('#cj').value||0));$$('[data-tn]').forEach(e=>CFG.turnos[e.dataset.tn].n=e.value);$$('[data-ti]').forEach(e=>CFG.turnos[e.dataset.ti].i=e.value);$$('[data-tf]').forEach(e=>CFG.turnos[e.dataset.tf].f=e.value);
   $$('[data-cc]').forEach(e=>CFG.cats[e.dataset.cc].c=e.value.trim());$$('[data-cnm]').forEach(e=>CFG.cats[e.dataset.cnm].n=e.value.trim());$$('[data-cm]').forEach(e=>CFG.cats[e.dataset.cm].meta=+e.value.replace(',','.')||0);$$('[data-cg]').forEach(e=>CFG.cats[e.dataset.cg].gel=+e.value.replace(',','.')||0);
   CFG.cats=CFG.cats.filter(c=>c.c);CFG.maqs=$('#cmq').value.split('\n').map(s=>s.trim()).filter(Boolean);CFG.motivos=$('#cmo').value.split('\n').map(s=>s.trim()).filter(Boolean);CFG.rev=Date.now();LS.set('cfg',CFG);toast('Configuração salva')};
@@ -55878,7 +55884,7 @@ async function bkEnviar(){
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
-const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus()};
+const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();const b=document.getElementById('bkBadge');if(b){b.innerHTML=bkBadgeInner();bkLigar()}};
 function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
  m.innerHTML=`<div class="sheet bksh">${h}</div>`;const b=m.querySelector('button');if(b)b.focus();return m}
 const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
@@ -55931,8 +55937,13 @@ function bkConfig(motivo){
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
   catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
 /* cartão da tela inicial */
+const bkCurto=()=>{if(!bkAtivo())return{t:'Backup desligado',a:'Ligar',id:'bkLigar',k:'off'};const s=bkEstado();if(s.ok===bkHoje())return{t:'Backup enviado hoje'+(s.hm?' às '+s.hm:''),a:'',id:'',k:'ok'};return{t:s.ok?'Backup: hoje ainda não enviado':'Backup ainda não enviado',a:'Enviar agora',id:'bkAgora',k:'pend'}};
+const bkBadgeInner=()=>{const c=bkCurto();return`<span class="bkdot ${c.k}" aria-hidden="true"></span><button class="bkt" id="bkIr" aria-label="${esc(c.t)}. Abrir os detalhes do backup">${esc(c.t)}</button>${c.a?`<button class="btn sm" id="${c.id}">${c.a}</button>`:''}`};
+/* 2.39.0 · Início igual nos dois apps: o cartão grande de backup virou uma linha de estado; os botões e o texto completo ficam no ⚙ */
+const bkBadge=()=>window.VAC_LINHA?'':`<div class="bkbadge" id="bkBadge">${bkBadgeInner()}</div>`;
 const bkCard=()=>window.VAC_LINHA?'':`<div class="card bkcard"><h2>Backup para a plataforma</h2><p class="small muted" id="bkst" role="status">${esc(bkTextoStatus())}</p><div class="g3"><button class="btn pri" id="bkEnv" title="Envia os últimos 7 dias">Enviar backup</button><button class="btn" id="bkTudo" title="Envia todo o histórico deste celular">Histórico</button><button class="btn" id="bkCfg">Configurar</button></div></div>`;
-function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$('#bkTudo');if(bt)bt.onclick=()=>bkIniciar(true);const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
+const AJ_ROTA='config';
+function bkLigar(){const ir1=$('#bkIr');if(ir1)ir1.onclick=()=>ir(AJ_ROTA);const ag=$('#bkAgora');if(ag)ag.onclick=()=>bkIniciar();const lg=$('#bkLigar');if(lg)lg.onclick=()=>bkConfig();const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$('#bkTudo');if(bt)bt.onclick=()=>bkIniciar(true);const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
 
 /* ============================ partida ============================ */
 document.documentElement.dataset.tema=LS.get('tema','');
@@ -56008,7 +56019,7 @@ body:has(.selbar){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sf);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
 .bar .k{flex:1;display:grid;font-size:12.5px;color:var(--mut)}.bar .k b{font-size:18px;color:var(--ink)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sf);border-top:1px solid var(--ln);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-items:center;align-content:center;gap:2px;text-decoration:none;color:var(--mut);font-size:11.5px;font-weight:650}nav.tabs a i{font-style:normal;font-size:21px}nav.tabs a.on{color:var(--ac)}
+nav.tabs[hidden]{display:none}nav.tabs a,nav.tabs button{min-height:62px;background:none;border:0;font-family:inherit;display:grid;place-items:center;align-content:center;gap:2px;text-decoration:none;color:var(--mut);font-size:11.5px;font-weight:650}nav.tabs a i,nav.tabs button i{font-style:normal;font-size:21px}nav.tabs .on{color:var(--ac)}
 .kp{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.kp div{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}.kp small{display:block;color:var(--mut);font-size:12px;font-weight:650}.kp b{font-size:22px}
 .list{display:grid;gap:10px}.it{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:13px;padding:12px;text-align:left;width:100%}
 .dot{width:12px;height:12px;border-radius:50%}
@@ -56083,6 +56094,9 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .bksh{display:grid;gap:12px;text-align:center}.bksh h2{margin:0;font-size:20px}.bksh p{margin:0}.bkic{font-size:44px;font-weight:800;line-height:1}.bkf{display:grid;gap:5px;text-align:left;font-size:13px;color:var(--mut);font-weight:600}
 .bkspin{width:44px;height:44px;border-radius:50%;border:4px solid var(--ln);border-top-color:var(--ac);margin:4px auto;animation:bkg .9s linear infinite}@keyframes bkg{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bkspin{animation-duration:3s}}
 .bkcard{display:grid;gap:10px}.bkcard h2,.bkcard p{margin:0}
+.bkbadge{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 4px}.bkbadge .btn{min-height:48px;padding:0 14px}.bkdot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.bkdot.ok{background:var(--ok)}.bkdot.pend{background:var(--warn)}.bkt{flex:1;min-width:0;min-height:48px;text-align:left;background:none;border:0;padding:0;color:var(--mut);font:inherit;font-size:13px;font-weight:600}
+/* 2.39.0 · com a barra de baixo (abas) à vista, a barra de ações sobe acima dela e a página ganha folga */
+body:has(nav.tabs:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom))}body:has(nav.tabs:not([hidden])) .bar{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:10px}body:has(nav.tabs:not([hidden])):has(.selbar){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
 .rdia{display:flex;align-items:center;justify-content:space-between;padding:8px 10px}.rdia b{font-size:17px}.rdia .ib:disabled{opacity:.35}
 .rtipos{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rt{min-height:62px;border-radius:12px;border:2px solid var(--ln);background:var(--sf2);font-weight:700;font-size:12.5px;display:grid;place-items:center;gap:2px;padding:6px 2px;color:var(--ink)}.rt span{font-size:20px;line-height:1}
 .rt.on.t-emergencia,.rdot.t-emergencia,.rbar .t-emergencia{background:#c93c3c;border-color:#c93c3c;color:#fff}.rt.on.t-corretiva,.rdot.t-corretiva,.rbar .t-corretiva{background:#d9822b;border-color:#d9822b;color:#fff}.rt.on.t-preventiva,.rdot.t-preventiva,.rbar .t-preventiva{background:#2f6fd6;border-color:#2f6fd6;color:#fff}.rt.on.t-melhoria,.rdot.t-melhoria,.rbar .t-melhoria{background:#2f9e6e;border-color:#2f9e6e;color:#fff}.rt.on.t-outros,.rdot.t-outros,.rbar .t-outros{background:#7b8794;border-color:#7b8794;color:#fff}
@@ -56154,6 +56168,7 @@ textarea.wat{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:300
 </head>
 <body>
 <div id="app"></div>
+<nav class="tabs" id="tabs" hidden></nav>
 <script>
 /* qrcode-generator 1.4.4 · Copyright (c) 2009 Kazuhiko Arase · licença MIT (texto completo no início do código abaixo) */
 //---------------------------------------------------------------------
@@ -58463,7 +58478,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.38.0';
+const VERSAO='2.39.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59155,12 +59170,17 @@ function folhaAt(a){const d=document.createElement('div');d.className='modal';d.
  document.body.appendChild(d);const fecha=()=>d.remove();d.onclick=e=>{if(e.target===d)fecha()};$('#fFecha',d).onclick=fecha;
  $('#fAbrir',d).onclick=()=>{fecha();ir('at/'+a.id)};$('#fEnviar',d).onclick=()=>{fecha();abrirEnviar([a.id],'inicio')};$('#fApagar',d).onclick=()=>{fecha();apagarAt(a,()=>{if(location.hash!=='#inicio')ir('inicio');else render()})}}
 /* ---------- telas ---------- */
-const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button></header>`;
+const topo=(t,sub,dir='')=>`<header class="top">${dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema">◐</button><a class="ib" href="#ajustes" aria-label="Ajustes" style="text-decoration:none">⚙</a></header>`;
 function comum(){const t=$('#tema');if(t)t.onclick=()=>{const c=document.documentElement.dataset.tema==='claro'?'':'claro';document.documentElement.dataset.tema=c;LS.set('tema',c)}}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
-function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');pararMic();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe}[rota]||ligInicio)(arg);scrollTo(0,0)}
+const ROTAS=[['inicio','Início','⌂'],['atender','Atender','🔧'],['hist','Histórico','☰'],['ajustes','Ajustes','⚙']];
+/* 2.39.0 · barra de baixo igual à da Operação: aparece nas telas principais e some dentro do atendimento, da rotina e do envio; Atender abre o atendimento novo (igual ao botão grande) */
+function tabs(rota){const t=$('#tabs');if(!t)return;const atual=rota==='hist'?'hist':rota==='ajustes'?'ajustes':(rota===''||rota==='inicio')?'inicio':'';t.hidden=!['','inicio','hist','equipe','ajustes'].includes(rota);
+ t.innerHTML=ROTAS.map(([k,n,i])=>k==='atender'?`<button type="button" data-tab="atender"><i>${i}</i>${n}</button>`:`<a href="#${k}" data-tab="${k}" class="${atual===k?'on':''}"${atual===k?' aria-current="page"':''}><i>${i}</i>${n}</a>`).join('');
+ const b=$('[data-tab="atender"]',t);if(b)b.onclick=atenderNovo}
+function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');tabs(rota);pararMic();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():rota==='ajustes'?vAjustes():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe,ajustes:ligAjustes}[rota]||ligInicio)(arg);scrollTo(0,0)}
 /* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
    Para o dia corrido: o técnico não abre uma OS por item. A Rotina é o resumo macro do turno: cada linha é ONDE atuou (equipamento), o TIPO (os da OSM +
    Outros) e QUANTO TEMPO. Sem foto, sem peça, sem causa. Uma rotina por técnico e por dia (guardada em mm.rotinas). Vai para a plataforma no backup e no
@@ -59330,15 +59350,14 @@ function ligHist(){comum();const rr=()=>{const y=scrollY;render();scrollTo(0,y)}
  const a=$('#hmAnt');if(a)a.onclick=()=>mv(-1);const p=$('#hmProx');if(p)p.onclick=()=>{if((HIST.mes||h.slice(0,7))<h.slice(0,7))mv(1)}}
 let PEND_OPEN=false,VER_TODOS=false;
 function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
- return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden>${(()=>{const D=diaItens(hojeIso()),t=diaTotal(D);return`<button class="card rotcard" id="rotCard" aria-label="Rotina do dia: ${rotHm(t)} de 8h"><span class="rc1"><b class="t">ROTINA DO DIA</b><span class="v tn">${rotHm(t)}</span><span class="small muted">de 8h</span></span>${barraDia(D,22)}${legDia(D)}</button>`})()}<div class="g2"><button class="btn pri" id="novo">🔧 Atendimento na máquina</button><button class="btn" id="novoFora">🧰 Atividade fora da máquina</button></div>${window.VAC_GESTAO?'<div class="g2"><button class="btn" id="eqBt">👥 Equipe</button><button class="btn" id="histBt">📊 Histórico</button></div>':'<button class="btn blk" id="histBt">📊 Histórico e calendário</button>'}
+ return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden>${bkBadge()}${(()=>{const D=diaItens(hojeIso()),t=diaTotal(D);return`<button class="card rotcard" id="rotCard" aria-label="Rotina do dia: ${rotHm(t)} de 8h"><span class="rc1"><b class="t">ROTINA DO DIA</b><span class="v tn">${rotHm(t)}</span><span class="small muted">de 8h</span></span>${barraDia(D,22)}${legDia(D)}</button>`})()}<div class="g2"><button class="btn pri" id="novo">🔧 Atendimento na máquina</button><button class="btn" id="novoFora">🧰 Atividade fora da máquina</button></div>${window.VAC_GESTAO?'<div class="g2"><button class="btn" id="eqBt">👥 Equipe</button><button class="btn" id="histBt">📊 Histórico</button></div>':'<button class="btn blk" id="histBt">📊 Histórico e calendário</button>'}
   ${(()=>{const P=pendencias();if(P.length&amp;&amp;!PEND_OPEN)return`<button class="btn blk pdlinha" id="pendsTg" aria-expanded="false">⏳ ${P.length} pendência${P.length>1?'s':''} para retomar ›</button>`;return P.length?`<div class="card pdcard" id="pends"><h2>⏳ Pendências (${P.length})<span class="sp"></span><button class="lk" id="pendsTg" aria-expanded="true">Recolher</button></h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=idadeAb(x)?`<span class="pdage${x.k==='pt'||atrasoAb(x)?'':' ok'}">${idadeAb(x)}</span>`:'';
    if(x.k==='an'){const f=MM.faltas(a);return`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>Em andamento${f.length?' · falta: '+esc(f.slice(0,2).join(', ')):''}${a.osId?' · OS '+esc(a.osId):''}</span></div><button class="pdret" data-ret="${a.id}">Completar</button></div>`}
    return x.k==='at'?`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${a.osId?' · OS '+esc(a.osId):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">Retomar</button></div>`
    :`<div class="pdl"><div><b>🆕 ${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))} · ${a.osId?'gerado da OS '+esc(a.osId):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?'Retomar':'Abrir'}</button></div>`}).join('')}</div>`:''})()}
   <div class="card"><h2>Atendimentos<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?(VER_TODOS?L:L.slice(0,3)).map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?ti[2]+' ':''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)} · ${a.porte==='rapido'?'⚡ rápido · ':esc((modo(a.mf)||{}).n||a.mfTxt||'—')+' · '}${a.sit==='concluida'?'concluído':'pendente'}${cEmo(condDe(a))?' · '+cEmo(condDe(a)):''}${a.osm&amp;&amp;a.osmNum?' · OSM '+esc(a.osmNum):''}${a.enviado?' · enviado':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join('')+(L.length>3?`<button class="lk blk" id="verTodos" style="text-align:center;padding:10px">${VER_TODOS?'Mostrar só os 3 últimos':'Ver todos ('+L.length+')'}</button>`:''):'<p class="small muted">Nenhum atendimento ainda.</p>'}</div>
   ${window.VAC_GESTAO?`<div class="card ptcard${PT_REC?' rec':''}" id="ttAnt" aria-live="polite">${ptCab('👥 Últimos atendimentos da equipe')}<p class="small muted">Carregando…</p></div>`:''}
-  ${bkCard()}
-  <p class="small muted" style="text-align:center">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo. · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?(SEL.size?barraSel():`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · hoje (${doDia().length})</button></div>`):''}`}
+  <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?(SEL.size?barraSel():`<div class="bar"><button class="btn wa blk" id="bRes">📤 Resumo WhatsApp · hoje (${doDia().length})</button></div>`):''}`}
 /* 2.26.0 · seleção em lote (pedido do responsável, 15/12/2026): com atendimentos marcados, a barra vira Enviar (WhatsApp, PDF, PNG),
    Plataforma (o Enviar do Linha só com os marcados; incompleto aparece com o que falta) e Apagar (só deste celular, com Desfazer). */
 function barraSel(){const n=SEL.size;return`<div class="bar selbar" id="barSel"><div class="selk"><b class="tn">${n} ${n===1?'selecionado':'selecionados'}</b><button class="lk" id="selLimpa">✕ Limpar</button></div>
@@ -59351,8 +59370,11 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
  SEL.clear();const u={its,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;render();
  toast(its.length+(its.length===1?' atendimento apagado':' atendimentos apagados'),{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
-function ligInicio(){comum();ptCarregar();{const nf=$('#novoFora');if(nf)nf.onclick=()=>{ROTD='';ROTSEL.modo='fora';ir('rot');setTimeout(()=>{const g=$('#rReg');if(g)g.scrollIntoView({block:'start'})},60)}}{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});bkLigar();$('#novo').onclick=async()=>{if(NOVOEM)return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
-  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}};mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function vAjustes(){return topo('Ajustes',CFG.linha,'<a class="ib" href="#inicio" style="text-decoration:none" aria-label="Voltar">‹</a>')+`<main>${window.VAC_LINHA?'<div class="card"><h2>Backup para a plataforma</h2><p class="small muted">Dentro do Linha, o backup e o envio ficam em Dados e envio.</p></div>':bkCard()}<div class="card"><h2>Sobre este celular</h2><p class="small muted">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo.</p><p class="small muted">Versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></div></main>`}
+function ligAjustes(){comum();bkLigar()}
+async function atenderNovo(){if(NOVOEM)return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
+  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}}
+function ligInicio(){comum();ptCarregar();{const nf=$('#novoFora');if(nf)nf.onclick=()=>{ROTD='';ROTSEL.modo='fora';ir('rot');setTimeout(()=>{const g=$('#rReg');if(g)g.scrollIntoView({block:'start'})},60)}}{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});bkLigar();$('#novo').onclick=atenderNovo;mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -59586,7 +59608,7 @@ async function bkEnviar(){
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
-const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus()};
+const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();const b=document.getElementById('bkBadge');if(b){b.innerHTML=bkBadgeInner();bkLigar()}};
 function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
  m.innerHTML=`<div class="sheet bksh">${h}</div>`;const b=m.querySelector('button');if(b)b.focus();return m}
 const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
@@ -59639,8 +59661,13 @@ function bkConfig(motivo){
   try{const r=await fetch(url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();msg(j&amp;&amp;j.ok===true?'O receptor respondeu. O token é conferido no primeiro envio.':'O link respondeu, mas não parece o receptor do backup.')}
   catch(e){msg('Sem resposta do receptor. Confira o link, o sinal e se ele está publicado para "Qualquer pessoa".')}finally{clearTimeout(t)}}}
 /* cartão da tela inicial */
+const bkCurto=()=>{if(!bkAtivo())return{t:'Backup desligado',a:'Ligar',id:'bkLigar',k:'off'};const s=bkEstado();if(s.ok===bkHoje())return{t:'Backup enviado hoje'+(s.hm?' às '+s.hm:''),a:'',id:'',k:'ok'};return{t:s.ok?'Backup: hoje ainda não enviado':'Backup ainda não enviado',a:'Enviar agora',id:'bkAgora',k:'pend'}};
+const bkBadgeInner=()=>{const c=bkCurto();return`<span class="bkdot ${c.k}" aria-hidden="true"></span><button class="bkt" id="bkIr" aria-label="${esc(c.t)}. Abrir os detalhes do backup">${esc(c.t)}</button>${c.a?`<button class="btn sm" id="${c.id}">${c.a}</button>`:''}`};
+/* 2.39.0 · Início igual nos dois apps: o cartão grande de backup virou uma linha de estado; os botões e o texto completo ficam no ⚙ */
+const bkBadge=()=>window.VAC_LINHA?'':`<div class="bkbadge" id="bkBadge">${bkBadgeInner()}</div>`;
 const bkCard=()=>window.VAC_LINHA?'':`<div class="card bkcard"><h2>Backup para a plataforma</h2><p class="small muted" id="bkst" role="status">${esc(bkTextoStatus())}</p><div class="g3"><button class="btn pri" id="bkEnv" title="Envia os últimos 7 dias">Enviar backup</button><button class="btn" id="bkTudo" title="Envia todo o histórico deste celular">Histórico</button><button class="btn" id="bkCfg">Configurar</button></div></div>`;
-function bkLigar(){const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$('#bkTudo');if(bt)bt.onclick=()=>bkIniciar(true);const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
+const AJ_ROTA='ajustes';
+function bkLigar(){const ir1=$('#bkIr');if(ir1)ir1.onclick=()=>ir(AJ_ROTA);const ag=$('#bkAgora');if(ag)ag.onclick=()=>bkIniciar();const lg=$('#bkLigar');if(lg)lg.onclick=()=>bkConfig();const e=$('#bkEnv');if(e)e.onclick=()=>bkIniciar();const bt=$('#bkTudo');if(bt)bt.onclick=()=>bkIniciar(true);const g=$('#bkCfg');if(g)g.onclick=()=>bkConfig()}
 
 if(LS.get('tema',''))document.documentElement.dataset.tema=LS.get('tema','');
 limparFotosOrfas();
@@ -59723,7 +59750,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.38.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.39.0',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59978,7 +60005,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="c"></main>
 <script>
 (function(){
- const VERSAO='2.38.0',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='2.39.0',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -60346,7 +60373,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.38.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.39.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -64293,14 +64320,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "bf3e26787c4c5b3b4a8637957bef663726d4f4e801ceaaa1119415353d636aa6",
-      "bytes": 1557999
+      "sha256": "9aaad4139f470b8709bba99db059a16ef6a69e87de490e4d8da34b2a4063e536",
+      "bytes": 1558489
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "176c2418ca37a5fbd8c79ed185245085f3354a5331d1ff2b6f1dce9f59eff16e",
+  "enginesSha256": "4e5ca9b983fae46d7841a4aa22346534139a08b583bd58dc2dca353c18bbe69b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64973,7 +65000,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.114";
+const VERSION = "3.2.115";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

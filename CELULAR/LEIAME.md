@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-16
+Estado vigente · atualizado em 2026-12-18
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -481,6 +481,16 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 2. **Compartilhar configuração**: gera `configuracao-linha.json`; cada operador abre ⚙ › Receber configuração uma vez.
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
+
+## Início igual nos dois apps (Linha 2.39.0 · plataforma 3.2.115, 18/12/2026)
+
+Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o backup envia o mesmo que antes.
+
+- **Cabeçalho:** ◐ (tema) e ⚙ nos dois apps. O ⚙ da Operação abre Configuração (`#config`); o da Manutenção abre Ajustes (`#ajustes`, tela nova).
+- **Barra de baixo com 4 abas:** Operação (Início, Meu turno, Histórico, Gel na ordem) e Manutenção (Início, Atender, Histórico, Ajustes). **Atender** cria o atendimento como o botão grande. A barra some dentro do atendimento, da rotina e do envio; a barra de ações (Resumo WhatsApp) sobe acima das abas.
+- **Backup:** o cartão grande saiu do Início. Fica uma linha de estado no topo (`#bkBadge`): "Backup desligado" + **Ligar**, "Backup: hoje ainda não enviado" + **Enviar agora**, ou "Backup enviado hoje às HH:MM". Os botões Enviar backup, Histórico e Configurar e o texto completo (`#bkEnv`, `#bkTudo`, `#bkCfg`, `#bkst`) ficam no ⚙. Dentro do lançador Linha nada mudou: o backup continua em Dados e envio.
+- **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
+- Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
 ## Operação · Lançar por etapas (Linha 2.38.0 · plataforma 3.2.114, 18/12/2026)
 

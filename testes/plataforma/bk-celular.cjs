@@ -40,7 +40,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
       return r.fulfill({ status: 200, contentType: j ? 'application/json' : 'text/html', body: j ? JSON.stringify(j) : '<html>Entrar</html>' });
     });
     await ctx.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
-    const abrir = async (rota, ini) => { const p = await ctx.newPage(); await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); p.on('pageerror', e => erros.push(rota + ': ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(base + rota); if (ini) await p.evaluate(ini); return p; };
+    const abrir = async (rota, ini) => { const p = await ctx.newPage(); await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); p.on('pageerror', e => erros.push(rota + ': ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(base + rota + (rota === '/' ? '#config' : rota === '/man' ? '#ajustes' : '')); if (ini) await p.evaluate(ini); return p; };
     const popup = p => p.locator('#bkm');
 
     // ---------- Operação ----------
@@ -107,7 +107,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     const pm = await ctx.newPage(); pm.on('pageerror', e => erros.push('man: ' + e.message)); pm.on('dialog', d => d.accept());
     await pm.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await pm.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); } }, [CFG_MAN, mm]);
-    await pm.goto(base + '/man'); await pm.waitForSelector('#bkEnv');   // o link e o token são do aparelho (linha.backup): já valem na Manutenção
+    await pm.goto(base + '/man#ajustes'); await pm.waitForSelector('#bkEnv');   // o link e o token são do aparelho (linha.backup): já valem na Manutenção
     pedidos.length = 0; await pm.reload(); await popup(pm).waitFor(); assert.match(await popup(pm).innerText(), /2 atendimentos dos últimos 7 dias.*1 item/s);
     await pm.click('#bkSim'); await pm.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText)); const cm = JSON.parse(pedidos[0].corpo), Pm = JSON.parse(cm.conteudo);
     assert.equal(cm.nome, 'backup-manutencao-Linha-Ficticia-3-Celular-1-2026-12-11.json'); assert.deepEqual(Pm.mm.map(x => x.id).sort(), ['m-ante', 'm-hoje'], 'só atendimentos completos dos últimos 7 dias');
