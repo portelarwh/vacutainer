@@ -59998,6 +59998,20 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  };
  /* Drive (receptor v3): o celular ADM (backup com token de gravação + "Agregador da Gestão") junta os backups de todos da raiz e publica
     Gestao/AAAA-MM-DD.json e Gestao/indice.json; todo Linha com link e token (leitura ou gravação) baixa só os dias novos ou mudados. */
+/* Checklist e formulários (fase 1) · modelos oficiais da plataforma (pacote linha-modelos: perguntas da Limpeza em 3 níveis, categorias, Center Line e modelos de formulário).
+   Guardado em linha.modelos; vale o mais novo (rev, depois geradoEm); pacote inválido, mais antigo ou corrompido nunca troca nem apaga o guardado. O ADM publica em
+   Gestao/modelos.json (hash md.h no índice); todo celular com leitura baixa. */
+ const MD={K:'linha.modelos',erro:'',
+  oficial(){const o=lerLS('linha.modelos',null);return o&amp;&amp;o.a==='linha-modelos'&amp;&amp;o.cil&amp;&amp;Array.isArray(o.cil.itens)?o:null},
+  normalizar(o){const bad=m=>{throw Error('Modelos inválidos: '+m)};if(!o||o.a!=='linha-modelos')bad('não é o pacote de modelos');
+   if(!o.id)bad('sem identificação');if(!Number.isInteger(o.rev)||o.rev<0)bad('versão (rev) inválida');if(!o.geradoEm||!isFinite(Date.parse(o.geradoEm)))bad('sem data válida');
+   const c=o.cil;if(!c||!Array.isArray(c.itens)||!c.itens.length)bad('sem perguntas');if(c.itens.some(i=>!i||!/^[\w.-]{2,40}$/.test(String(i.id||''))||!i.cat||typeof i.o!=='string'))bad('pergunta sem código, categoria ou texto');
+   if(!Array.isArray(c.categorias)||c.categorias.some(k=>!k||!k.id||!k.nome))bad('categorias');if(!Array.isArray(c.centerline)||c.centerline.some(k=>!k||!k.id))bad('Center Line');
+   const m=o.form&amp;&amp;o.form.modelos;if(m!=null&amp;&amp;(!Array.isArray(m)||m.some(x=>!x||!x.id)))bad('modelos de formulário');
+   return{a:'linha-modelos',v:1,id:String(o.id),rev:o.rev,geradoEm:String(o.geradoEm),semente:String(o.semente||''),aprovadas:(Array.isArray(o.aprovadas)?o.aprovadas:[]).filter(x=>typeof x==='string'),cil:{categorias:c.categorias,itens:c.itens,centerline:c.centerline},form:{modelos:m||[]}}},
+  /* o pacote n é mais novo que o guardado a? maior rev; na mesma rev, geradoEm mais recente */
+  maisNovo(n,a){if(!a)return true;return n.rev!==a.rev?n.rev>a.rev:Date.parse(n.geradoEm)>Date.parse(a.geradoEm||'')},
+  igual(n,a){return!!a&amp;&amp;n.rev===a.rev&amp;&amp;n.id===a.id&amp;&amp;n.geradoEm===a.geradoEm}};
  const GD={rodando:null,
   cfg(){const g=lerLS('linha.gestao.cfg',null)||{},b=bkLocal()||{},bu=String(b.url||'').trim(),url=String(g.url||bu||'').trim();
    const tok=String(g.leitura||'').trim()||(url===bu?String(b.token||'').trim()||String(b.leitura||'').trim():'');return{url,tok,ok:!!(url&amp;&amp;tok&amp;&amp;bkUrlOk(url))}},
@@ -60053,8 +60067,10 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    {const a=AJ.ler();if(a.pend){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([a.equip,a.cor]));await this.post({nome:'ajustes.json',conteudo:JSON.stringify({a:'linha-gestao-ajustes',v:1,geradoEm:new Date().toISOString(),por:{id:ls.get('linha.gestao.admId')||''},equip:a.equip,cor:a.cor}),tipo:'application/json',sub:'Gestao'},b.token);const d=AJ.ler();d.pend=false;AJ.gravar(d);ls.set('linha.gestao.ajh',h);n++}}
    /* 2.30.0 · mapa da planta: o ADM que carregou o mapa publica mapa.json; o hash vai no índice (mp) e quem lê só baixa quando muda */
    {const mp=lerLS('linha.mapa',null);if(mp&amp;&amp;ls.get('linha.gestao.mpPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([mp.id,mp.geradoEm]));await this.post({nome:'mapa.json',conteudo:JSON.stringify(mp),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mpPend','');ls.set('linha.gestao.mph',h);n++}}
-   const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'';
-   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+   /* Checklist e formulários: o ADM que recebeu os modelos publica modelos.json; o hash vai no índice (md) */
+   {const md=MD.oficial();if(md&amp;&amp;ls.get('linha.gestao.mdPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([md.id,md.rev,md.geradoEm]));await this.post({nome:'modelos.json',conteudo:JSON.stringify(md),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mdPend','');ls.set('linha.gestao.mdh',h);n++}}
+   const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'',mdh=ls.get('linha.gestao.mdh')||'';
+   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),...(mdh?{md:{h:mdh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
@@ -60066,6 +60082,10 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
    if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
     if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);if(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||'')))try{localStorage.setItem('linha.mapa',JSON.stringify(R))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
+   /* Checklist e formulários: baixa só quando o hash md do índice muda; vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais antigo adota o do Drive (e não publica por cima),
+      com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro) */
+   if(I.md&amp;&amp;I.md.h&amp;&amp;I.md.h!==ls.get('linha.gestao.mdh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'modelos.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
+    try{if(R){const nv=MD.normalizar(R),a=MD.oficial();if(!a||MD.maisNovo(nv,a)){localStorage.setItem(MD.K,JSON.stringify(nv));ls.set('linha.gestao.mdPend','');ls.set('linha.gestao.mdh',I.md.h)}else if(ls.get('linha.gestao.mdPend')!=='1')ls.set('linha.gestao.mdh',I.md.h);MD.erro=''}}catch(e){MD.erro=e.message}}
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
@@ -60205,6 +60225,12 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     localStorage.setItem('linha.mapa',JSON.stringify({a:'linha-mapa',v:1,id:String(o.id),geradoEm:String(o.geradoEm||''),vb:[vb[0],vb[1]],pontos:pts}));
     if(GD.adm())ls.set('linha.gestao.mpPend','1');
     return['Mapa da planta ('+pts.length+' pontos)']}
+   /* Checklist e formulários (fase 1): pacote oficial da plataforma; o ADM publica em Gestao/modelos.json e os outros baixam */
+   if(o&amp;&amp;o.a==='linha-modelos'){const n=MD.normalizar(o),atual=lerLS(MD.K,null);
+    if(MD.igual(n,atual))return['Modelos v'+n.rev+': já estavam no aparelho'];
+    if(atual&amp;&amp;!MD.maisNovo(n,atual))throw Error('Estes modelos são anteriores aos que já estão no aparelho (versão '+atual.rev+'). Nada foi trocado.');
+    localStorage.setItem(MD.K,JSON.stringify(n));if(GD.adm())ls.set('linha.gestao.mdPend','1');
+    return['Modelos v'+n.rev+': '+n.cil.itens.length+' perguntas']}
    /* 0.15 · MAN-FOTOS-B: lista das OS abertas que Equipamentos manda; a Manutenção lê dela o aviso "Já existe OS aberta" e o vínculo por osId */
    if(o&amp;&amp;(o.a==='linha-os'||o.a==='linha-dia')){
     if(o.a==='linha-os')if(!Array.isArray(o.os))throw new Error('Lista de OS inválida: não veio a lista de OS.');
@@ -60222,6 +60248,10 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));return ok}
  };
  window.VAC_LINHA_QR=QR;
+ /* Checklist e formulários: o módulo lê os modelos oficiais, sabe se é ADM e manda a proposta ao Drive (Checklist/, token de gravação) */
+ window.VAC_LINHA_MODELOS={oficial:()=>MD.oficial(),ehAdm:()=>GD.adm(),erro:()=>MD.erro,
+  async enviar(nome,conteudo){if(!GD.adm())return{ok:false,erro:'Só o ADM envia propostas de modelos.'};if(!/^[\w.-]{3,80}\.json$/.test(String(nome||'')))return{ok:false,erro:'Nome de arquivo inválido.'};
+   try{await GD.post({nome,conteudo:typeof conteudo==='string'?conteudo:JSON.stringify(conteudo),tipo:'application/json',sub:'Checklist'},bkCfg().token);return{ok:true}}catch(e){return{ok:false,erro:e.message||String(e)}}}};
  function feito(ok,meta){const el=document.getElementById('vl');
   const dia=/^Dia /.test(ok[0]||''),osl=/^OS abertas/.test(ok[0]||''),ges=/^Indicadores: /.test(ok[0]||'');
   el.innerHTML=(ges?`<header><h1>Indicadores recebidos</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Abra os Indicadores para ver os números. Os dias ficam neste celular e funcionam sem sinal.</div>`:osl?`<header><h1>Lista de OS recebida</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Na Manutenção, ao escolher o equipamento, o app avisa se já existe OS aberta nele. A lista fica neste celular e funciona sem sinal.</div>`:dia?`<header><h1>Dia recebido</h1><p class="sub">${esc(ok[0])}</p></header><div class="aviso" style="border-color:var(--ac)">Pronto. Veja em "Dia de hoje"; as ordens e lotes aparecem na lista do lote na Operação.</div>`
