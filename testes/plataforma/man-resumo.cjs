@@ -39,6 +39,7 @@ const ATS = [
       await ctx.addInitScript(voz => { const C = voz ? class { start() { setTimeout(() => { this.onresult({ results: [[{ transcript: 'ruído no cabeçote' }]] }); this.onend(); }, 20); } stop() {} } : undefined; for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { value: C, configurable: true, writable: true }); }, !!op.voz);
       await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); } }, [CFG, op.vazio ? [] : (op.ats || ATS)]);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
+      await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await p.goto(base + '/');
       return { ctx, p };
     };
