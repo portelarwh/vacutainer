@@ -131,6 +131,12 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(cadastrado.nome, 'Equipamento fictício');
     assert.deepEqual(await f.evaluate(id => eqDoPonto(P(id)).lista, eqPonto.id), [eqCodigo]);
     console.log('ok menu da planta cria e reabre os registros nos seus editores e edita a área selecionada');
+    /* 3.2.110: depois de salvar a ficha criada pelo botão direito, volta ao mapa (Linha 360° › Configuração), não fica em Equipamentos */
+    await page.waitForFunction(() => /#\/linha/.test(location.hash), null, { timeout: 30000 });
+    await f.waitForSelector('#cv');
+    assert.equal(await f.evaluate(() => App.tab), 'config', 'volta para Configuração');
+    assert.equal(await f.locator('#cv').isVisible(), true, 'o mapa da Configuração está visível');
+    console.log('ok salvar a ficha do equipamento criado pelo mapa volta para o mapa em Configuração');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
