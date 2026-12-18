@@ -7128,7 +7128,7 @@ const MT_APP={
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)}};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)}};
   /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto */
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
@@ -59771,6 +59771,110 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 </body>
 </html>
 </textarea>
+<textarea data-vac-source="celular/checklist" spellcheck="false"><!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060A3D">
+<title>Checklist e formulários · Linha no celular</title>
+<!--
+  Checklist e formulários 2.36.0 (18/12/2026; docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md): 4º módulo do Linha. Fase 1: consulta dos modelos
+  oficiais recebidos da plataforma (QR) ou do Drive (window.VAC_LINHA_MODELOS, guardados em linha.modelos): perguntas por categoria, Center Line e modelos de
+  formulário, com todos os campos. Nada é calculado aqui; campo vazio é "—", nunca zero. Funciona sem internet. O editor do ADM entra nas próximas tarefas.
+-->
+<style>
+:root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--ck:#0B7285;--ruim:#C62828;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--f)}
+main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:12px}
+.cab{background:linear-gradient(120deg,#060A3D,#0B7285);color:#fff;border-bottom:3px solid #FF6E00;margin:0 calc(-1 * max(14px,env(safe-area-inset-left)));padding:calc(16px + env(safe-area-inset-top)) 16px 14px;display:grid;gap:2px}
+.cab h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.02em;overflow-wrap:anywhere}.cab p{margin:0;font-size:13.5px;opacity:.92}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
+.seg button{min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--ck);color:#fff}
+.bt{min-height:48px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0 14px}
+.msg{font-size:14px;color:var(--mut);text-align:center}.msg.erro{color:var(--ruim);font-weight:700}
+.vazio{padding:16px;border-radius:var(--r);border:1px dashed #9db3ca;background:var(--sf);text-align:center;color:var(--mut)}
+.vazio b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.eq{display:grid;gap:8px}.eq h2{margin:6px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.it{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px;min-height:56px}
+.it b{font-weight:700}.it em{font-style:normal;color:var(--mut);font-size:13px;grid-column:1/-1}.it .n{font-weight:800;text-align:right;color:var(--ck)}
+button.it{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;padding-right:30px}
+button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:var(--mut)}
+.it.off{opacity:.62;border-style:dashed}.it .tag{color:var(--ruim);font-weight:800;font-size:12.5px;text-transform:uppercase}
+.it.n1{border-left:5px solid #197A4A}.it.n2{border-left:5px solid #FF6E00}.it.n3{border-left:5px solid #C62828}
+.busca{min-height:48px;width:100%;border-radius:12px;border:1px solid var(--ln);padding:0 14px;font:inherit;color:var(--ink);background:var(--sf)}
+.ck{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;min-height:44px}.ck input{width:22px;height:22px;flex:none}
+.ov{position:fixed;inset:0;z-index:20;display:grid;align-items:end;background:#000a}
+.sh{width:100%;max-width:560px;margin:0 auto;background:var(--sf);border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:90dvh;overflow-y:auto}
+.sh h2{margin:0;font-size:19px;overflow-wrap:anywhere}
+.sh h3{margin:6px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}.sh .tx{margin:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0;font-size:15px}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.sh ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px}
+.rod{text-align:center;color:var(--mut);font-size:12.5px}
+</style>
+</head>
+<body>
+<main id="c"></main>
+<script>
+(function(){
+ const VERSAO='2.36.0',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
+ const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
+ const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+ const TIPOS={checklist:'Checklist',limpeza:'Limpeza',processo:'Confirmação de processo',manutencao:'Manutenção',am:'AM · Manutenção autônoma','5s':'5S'},FREQ={turno:'A cada turno',dia:'Diária',semana:'Semanal',mes:'Mensal'};
+ const lista=v=>Array.isArray(v)&amp;&amp;v.length?v.map(esc).join(', '):'—';
+ let aba='perg',off=false,busca='',vista='';
+ const sig=P=>P?P.id+'|'+P.rev+'|'+P.geradoEm:'';
+ function camada(id,h){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" id="${id}" role="dialog" aria-modal="true">${h}<button class="bt" id="ckFecha">Fechar</button></div>`;
+  document.body.appendChild(o);o.querySelector('#ckFecha').onclick=()=>o.remove();o.onclick=e=>{if(e.target===o)o.remove()};return o}
+ const kv=L=>'<dl class="kv">'+L.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+v+'</dd>').join('')+'</dl>';
+ function fichaPerg(P,i){const c=(P.cil.categorias||[]).find(x=>x.id===i.cat),r=i.req||{};
+  camada('ckFicha',`<h2>${esc(i.o)}</h2>`+kv([['Código',esc(i.id)],['Categoria',esc(c?c.nome:i.cat)],['Situação',i.ativo===false?'Desativada':'Ativa'],['Nível','N'+vz(i.nivel)],
+   ['Tempo',i.min!=null&amp;&amp;i.min!==''?esc(i.min)+' min':'—'],['Responsável',vz(i.resp)],['GMP',i.gmp?'Sim':'Não'],
+   ['Frequência',i.vezes?esc(i.vezes)+'× por '+esc(i.periodo||'dia'):vz(i.freqTxt)],['Equipamento',vz(i.equip)],
+   ['Criticidade',vz(i.criticidade)],['Efetividade',vz(i.efetividade)],['Pessoas',vz(i.pessoas)]])+
+   `<h3>Como fazer</h3><p class="tx">${esc(i.como||'—')}</p><h3>Critério</h3><p class="tx">${esc(i.crit||'—')}</p>`+
+   `<h3>Antes de começar</h3>`+kv([['Bloqueio',lista(r.bloqueio)],['Ferramentas',lista(r.ferramentas)],['Autorização',lista(r.autorizacao)]]))}
+ function fichaCL(c){camada('ckFicha',`<h2>${esc(c.parametro)}</h2>`+kv([['Código',esc(c.id)],['Nível','N'+vz(c.nivel)],['Unidade',vz(c.unidade)],['Nominal',vz(c.nominal)],['Mínimo',vz(c.min)],['Máximo',vz(c.max)],['Situação',c.ativo===false?'Desativado':'Ativo']]))}
+ function fichaForm(m){const T=Array.isArray(m.tarefas)?m.tarefas:[];
+  camada('ckFicha',`<h2>${esc(m.nome)}</h2>`+kv([['Código',esc(m.id)],['Tipo',esc(TIPOS[m.tipo]||m.tipo||'—')],['Frequência',esc(FREQ[m.freq]||m.freq||'—')],['Prazo',m.prazoDias!=null&amp;&amp;m.prazoDias!==''?esc(m.prazoDias)+' dias':'—'],
+   ['Equipamento',vz(m.equipCod)],['Situação',m.ativo===false?'Desativado':'Ativo']])+`<h3>Tarefas (${T.length})</h3>`+(T.length?'<ol>'+T.map(t=>'<li>'+esc(t.txt)+(t.foto?' · <b>foto</b>':'')+'</li>').join('')+'</ol>':'<p class="tx">—</p>'))}
+ function tela(){
+  const P=MD.oficial(),erro=MD.erro&amp;&amp;MD.erro();vista=sig(P);
+  if(!P){el.innerHTML=`<header class="cab"><h1>Checklist e formulários</h1><p>Modelos oficiais da plataforma</p></header>${erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':''}
+   <div class="vazio" id="ckVazio"><b>Receba os modelos da plataforma</b>Na Linha 360° › Configuração, use "Enviar modelos ao celular" e leia o QR em Dados e envio. No celular ADM o Drive traz sozinho.</div>
+   <button class="bt" id="ckTroca">Trocar de módulo</button>`;el.querySelector('#ckTroca').onclick=()=>window.VAC_LINHA&amp;&amp;window.VAC_LINHA.trocar();return}
+  const itens=P.cil.itens,at=itens.filter(i=>i.ativo!==false).length,des=itens.length-at;
+  const cab=`<header class="cab" id="ckCab"><h1>Checklist e formulários</h1><p>Versão ${esc(P.rev)} · gerada ${dh(P.geradoEm)} · ${at} pergunta${at===1?'':'s'}${des?' ('+des+' desativada'+(des>1?'s':'')+')':''}</p></header>`;
+  const seg=`<div class="seg" role="tablist"><button data-ckaba="perg" class="${aba==='perg'?'on':''}">Perguntas</button><button data-ckaba="cl" class="${aba==='cl'?'on':''}">Center Line</button><button data-ckaba="form" class="${aba==='form'?'on':''}">Formulários</button></div>`;
+  let corpo='';
+  if(aba==='perg'){
+   const q=busca.trim().toLowerCase(),cats=[...P.cil.categorias].sort((a,b)=>(a.ordem??99)-(b.ordem??99));
+   corpo=`<input class="busca" id="ckBusca" type="search" placeholder="Buscar pergunta ou código" value="${esc(busca)}" autocomplete="off"><label class="ck"><input type="checkbox" id="ckOff"${off?' checked':''}> Mostrar desativadas</label><div class="eq" id="ckPerg">`+
+    cats.map(c=>{const L=itens.filter(i=>i.cat===c.id&amp;&amp;(off||i.ativo!==false)&amp;&amp;(!q||(i.o+' '+i.id).toLowerCase().includes(q)));if(!L.length)return'';
+     const n=L.filter(i=>i.ativo!==false).length;
+     return`<h2>${esc(c.nome)} · ${n}</h2>`+L.map(i=>`<button class="it n${esc(i.nivel)}${i.ativo===false?' off':''}" data-ckit="${esc(i.id)}"><b>${esc(i.o)}</b><span class="n">N${vz(i.nivel)}</span><em>${esc(i.id)}${i.min!=null&amp;&amp;i.min!==''?' · '+esc(i.min)+' min':''}${i.gmp?' · GMP':''}${i.ativo===false?' · <span class="tag">Desativada</span>':''}</em></button>`).join('')}).join('')+'</div>';
+   if(!corpo.includes('data-ckit'))corpo+='<div class="vazio">Nenhuma pergunta encontrada.</div>'}
+  else if(aba==='cl'){const L=P.cil.centerline;corpo=`<div class="eq" id="ckCL">`+(L.length?L.map(c=>`<button class="it n${esc(c.nivel)}${c.ativo===false?' off':''}" data-ckcl="${esc(c.id)}"><b>${esc(c.parametro)}</b><span class="n">${c.nominal!=null&amp;&amp;c.nominal!==''?esc(c.nominal)+(c.unidade?' '+esc(c.unidade):''):'—'}</span><em>${esc(c.id)} · N${vz(c.nivel)}${c.ativo===false?' · <span class="tag">Desativado</span>':''}</em></button>`).join(''):'<div class="vazio">Nenhum parâmetro.</div>')+'</div>'}
+  else{const L=(P.form&amp;&amp;P.form.modelos)||[];corpo=`<div class="eq" id="ckFm">`+(L.length?L.map(m=>`<button class="it${m.ativo===false?' off':''}" data-ckform="${esc(m.id)}"><b>${esc(m.nome)}</b><span class="n">${(m.tarefas||[]).length}</span><em>${esc(TIPOS[m.tipo]||m.tipo||'')} · ${esc(FREQ[m.freq]||m.freq||'')}${m.ativo===false?' · <span class="tag">Desativado</span>':''}</em></button>`).join(''):'<div class="vazio" id="ckFmVazio">Nenhum modelo de formulário criado ainda.</div>')+'</div>'}
+  el.innerHTML=cab+(erro?'<div class="msg erro" id="ckErro">'+esc(erro)+'</div>':'')+seg+corpo+`<button class="bt" id="ckTroca">Trocar de módulo</button><p class="rod">Checklist e formulários ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
+  el.querySelectorAll('[data-ckaba]').forEach(b=>b.onclick=()=>{aba=b.dataset.ckaba;tela()});
+  el.querySelector('#ckTroca').onclick=()=>window.VAC_LINHA&amp;&amp;window.VAC_LINHA.trocar();
+  const bo=el.querySelector('#ckOff');if(bo)bo.onchange=()=>{off=bo.checked;tela()};
+  const bb=el.querySelector('#ckBusca');if(bb)bb.oninput=()=>{busca=bb.value;const f=bb.selectionStart;tela();const n=el.querySelector('#ckBusca');n.focus();try{n.setSelectionRange(f,f)}catch(e){}};
+  el.querySelectorAll('[data-ckit]').forEach(b=>b.onclick=()=>fichaPerg(P,itens.find(i=>i.id===b.dataset.ckit)));
+  el.querySelectorAll('[data-ckcl]').forEach(b=>b.onclick=()=>fichaCL(P.cil.centerline.find(c=>c.id===b.dataset.ckcl)));
+  el.querySelectorAll('[data-ckform]').forEach(b=>b.onclick=()=>fichaForm(P.form.modelos.find(m=>m.id===b.dataset.ckform)))}
+ /* pacote novo (QR ou Drive) com a tela aberta: repinta, mas nunca por cima de uma ficha aberta nem de quem está digitando */
+ const t=setInterval(()=>{if(!el.isConnected){clearInterval(t);return}if(sig(MD.oficial())!==vista&amp;&amp;!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;document.activeElement.id==='ckBusca'))tela()},5e3);
+ tela();
+})();
+</script>
+</body>
+</html>
+</textarea>
 <!-- celular/linha -->
 <textarea data-vac-source="celular/linha" spellcheck="false"><!doctype html>
 <html lang="pt-BR">
@@ -59833,7 +59937,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .mod.op i{background:var(--ac)}.mod.man i{background:var(--man)}
 .mod b{display:block;font-size:20px}.mod span{display:block;color:var(--mut);font-size:14px;margin-top:2px}
 /* 2.17.0 · menu B ajustada: um módulo por linha, faixa de cor à esquerda, seta à direita */
-.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
+.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod.chk{border-left-color:#0B7285}.mod.chk i{background:#0B7285;color:#fff}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
 .mods2 .mod::after,#dia::after,#dados::after{content:"›";font-size:26px;color:var(--mut);padding-left:4px}#vl #dia,#vl #dados{grid-template-columns:44px 1fr auto}.mod:disabled::after{content:""}
 .mod svg.kpi{width:38px;height:38px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 2px -6px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--ln)}
@@ -59931,7 +60035,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    const bar=document.createElement('div');bar.id='vacBar';bar.innerHTML='<button type="button" id="vacVoltar" aria-label="Voltar uma tela"><span aria-hidden="true">‹</span> Voltar</button><button type="button" id="vacHome" aria-label="Home: voltar ao menu do Linha"><span aria-hidden="true">⌂</span> Home</button><b>'+esc(nome)+'</b>';
    const st=document.createElement('style');st.textContent='#vacBar{position:fixed;top:0;left:0;right:0;z-index:15;box-sizing:border-box;height:calc(59px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#060A3D;color:#fff;border-bottom:3px solid #FF6E00;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}#vacBar b{font-size:15px;color:#E0E5FF;font-weight:700;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vacVoltar{min-height:44px;min-width:104px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#044ED7;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#vacVoltar span{font-size:24px;line-height:0;vertical-align:-2px;margin-right:2px}#vacHome{min-height:44px;padding:0 12px;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer;white-space:nowrap}#vacHome span{font-size:20px;line-height:0;vertical-align:-1px;margin-right:3px}#vacVoltar:focus-visible,#vacHome:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}body{padding-top:calc(59px + env(safe-area-inset-top))!important}';
    document.head.appendChild(st);document.body.prepend(bar);bar.querySelector('#vacVoltar').onclick=()=>this.voltar();bar.querySelector('#vacHome').onclick=()=>this.menu()}};
- const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores'};
+ const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
  function abrir(id){const h=M[id];if(!h)return;if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
   document.open();document.write(h);document.close();NAV.ligar(NOMES[id]||'');bkAutoLigar()}
@@ -60919,6 +61023,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  /* ícone do app: número com o total para fechar (Android e iPhone com o app instalado); some quando zera. Só atualiza quando o lançador aparece. */
  const selo=()=>{try{const t=abertoTurno(),n=abertoMM().n+(t?1:0);if(n&amp;&amp;navigator.setAppBadge)navigator.setAppBadge(n);else if(!n&amp;&amp;navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}};
  /* 2.15.0 · Gestão: sempre ligada (não depende do cadastro); mostra quando chegou a última atualização */
+ const stChk=()=>{const P=MD.oficial();return P?'Modelos v'+P.rev+' · '+P.cil.itens.filter(i=>i.ativo!==false).length+' perguntas':''};
  const stGes=()=>{const a=lerLS('linha.gestao.at',null);return a&amp;&amp;a.em?'Atualizado '+br(a.em).slice(0,5)+' · '+(a.origem==='drive'?'Drive':'QR'):''};
  /* 2.17.0 · ícone da Gestão: barras e seta de KPI subindo (SVG na cor do ícone) */
  const KPI='<svg class="kpi" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 27h22"/><rect x="7" y="19" width="4" height="8" rx="1" fill="currentColor" stroke="none" opacity=".55"/><rect x="14" y="15" width="4" height="12" rx="1" fill="currentColor" stroke="none" opacity=".75"/><rect x="21" y="10" width="4" height="17" rx="1" fill="currentColor" stroke="none"/><path d="M6 15l7-5 5 3 9-8"/><path d="M21 5h6v6"/></svg>';
@@ -60929,7 +61034,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
    <div class="mods2">${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span'+(stMan()?' class="px"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
-   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}</div>
+   ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}
+   ${M.chk?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
    ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e resumo de ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:var(--ok)">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
@@ -63837,14 +63943,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "73bb53f9b0e99085a4f9cd15d62b63d098533f1e9c6ee538aa93e14ac87d3dca",
-      "bytes": 1552742
+      "sha256": "2bbf6e8a23b1f1a207f735462c1b0dab2e8b8daf4fe5f4bf7f8fc2aaf7bb707c",
+      "bytes": 1552777
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "05d46a169c58e01c42aafc02b577a9cc0d4d2ec15b9775b27e96ce90e3b7e102",
+  "enginesSha256": "4e0529d0e80f70829c3c3a0afc65dfb104bfe311f6363a440bd96556cd40f32f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
