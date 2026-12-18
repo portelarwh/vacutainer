@@ -39843,6 +39843,29 @@ const MapaEnv={
   bg.querySelector('#mapaArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   bg.querySelector('#mapaFecha').onclick=fecha;bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()})}
 };
+/* Checklist e formulários (fase 1) · pacote oficial `linha-modelos` para o celular ADM: o catálogo COMPLETO e já resolvido (semente + edições + criadas, com os
+   desativados marcados), categorias, Center Line e modelos de formulário. rev = versão do catálogo (sobe a cada proposta aprovada); aprovadas = ids das propostas já
+   aprovadas (o celular limpa o rascunho quando a dele está aqui). Mesmo QR em partes MT1 e mesmo arquivo do mapa; gerar não grava nada. */
+const MOD_CAMPOS_ITEM=['id','cat','o','como','crit','resp','min','nivel','gmp','ativo','equip','equipCod','sub','area','freq','vezes','periodo','freqTxt','diaSemana','evento','criticidade','efetividade','pessoas','req','parada','essencial','criado','chave','atualizadoEm'];
+const ModelosEnv={
+ pacote(D){D=D||Store.data;const C=cilBloco(D),pick=(o,K)=>{const r={};for(const k of K)if(o[k]!==undefined)r[k]=clone(o[k]);return r};
+  return{a:'linha-modelos',v:1,id:Math.random().toString(36).slice(2,8),rev:Math.max(0,Math.round(+C.rev||0)),geradoEm:new Date().toISOString(),semente:CIL_SEMENTE.versao,
+   aprovadas:(C.propostas||[]).filter(x=>typeof x==='string'),
+   cil:{categorias:cilCats(D).map(c=>({id:c.id,nome:c.nome,ordem:c.ordem,ativo:c.ativo!==false})),itens:cilItens(D,true).map(i=>({...pick(i,MOD_CAMPOS_ITEM),ativo:i.ativo!==false,gmp:!!i.gmp})),centerline:cilCL(D,true).map(c=>clone(c))},
+   form:{modelos:modelosFormLista(D).map(m=>clone(m))}}},
+ partes:(obj,tam)=>MapaEnv.partes(obj,tam),qrSvg:txt=>MapaEnv.qrSvg(txt),
+ async abrir(){const P=this.pacote();let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar modelos ao celular"><h3>Enviar modelos ao celular</h3>
+   <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica os modelos no Drive e os outros celulares recebem em Atualizar.</p>
+   <div id="modelosQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="modelosSt" style="text-align:center"></p>
+   <div class="row" style="justify-content:center"><button class="b" id="modelosPausa" type="button">Pausar</button><button class="b" id="modelosArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="modelosFecha" type="button">Fechar</button></div>
+   <p class="small muted">Versão ${P.rev} · ${P.cil.itens.length} pergunta(s) · ${P.form.modelos.length} modelo(s) de formulário · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div>`;document.body.appendChild(bg);l3Visivel(bg);
+  let k=0,tm=0;const box=bg.querySelector('#modelosQr'),st=bg.querySelector('#modelosSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);bg.remove()};
+  mostra();if(svgs.length>1)tm=setInterval(passo,900);
+  bg.querySelector('#modelosPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
+  bg.querySelector('#modelosArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='modelos-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  bg.querySelector('#modelosFecha').onclick=fecha;bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()})}
+};
 const pontos=()=>junta(Store.data.pontos,PONTOS_PADRAO).sort((a,b)=>(+numeroPonto(a)||999)-(+numeroPonto(b)||999)||String(a.id).localeCompare(String(b.id)));
 const areas=()=>junta(Store.data.areas,AREAS_PADRAO);
 const postos=()=>junta(Store.data.postos,POSTOS_PADRAO).sort((a,b)=>a.id.localeCompare(b.id));
@@ -41855,6 +41878,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
  <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
+ <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><span class="small muted">Perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
  <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome" maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
@@ -41929,6 +41953,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
  $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;for(const id of ids){const v=R[id];Store.commit({k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo,equipamentos:v.equipamentos}},{silencio:true})}App.ptRasc={};render();toast(`${ids.length} ponto(s) salvo(s)`)});
  {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
+ {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir()}
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
@@ -63661,8 +63686,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.8.0",
-      "sha256": "ccc300ffb27e6e0f5d79ca0daf7b5a63d71ccd2f7a32566f51473bd682e9ab98",
-      "bytes": 1298113
+      "sha256": "a33530c7ba1ff8567e5c46568e0ff2e7ef4aab819f386b4c79e4a6089b6ba8fb",
+      "bytes": 1302295
     },
     {
       "id": "projetos",
@@ -63682,7 +63707,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e7fdcefd3f2291d98d0d06ed10e32a277fc5b85bf789c1c5b319440e6dd57419",
+  "enginesSha256": "67c30c402a859b8bfc97b2b47b0a377b8db8a9e746a74dbb17a449d976a632b5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
