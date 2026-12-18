@@ -22,6 +22,7 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ1', mf: 'M1', mfTxt
     await ctx.clock.install({ time: new Date('2026-12-08T16:00:00-03:00') });
     await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); localStorage.setItem('mm.tec', JSON.stringify('João')); } }, [CFG, [at('a1')]]);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); let dlg = null; p.on('dialog', async d => { dlg = d.message(); await (global.__aceita === false ? d.dismiss() : d.accept()); });
+    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
     await p.goto(base + '/');
     const linhas = () => p.evaluate(() => (rotAchar(hojeIso()) || { linhas: [] }).linhas);
 

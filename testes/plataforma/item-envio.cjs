@@ -32,6 +32,7 @@ const ok = m => console.log('ok ' + m);
       'mt.operador': 'Operador Fictício', 'mt.operadorId': '9001', 'mm.tec': 'Técnico Fictício', 'mm.tecId': '9002', 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'cel-1', auto: true, arq: true } };
     await ctx.addInitScript(s => { if (!localStorage.getItem('it.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('it.semente', '1'); } }, semente);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
     const ate = async (fn, rot, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return; await p.waitForTimeout(100); } assert.fail('não aconteceu: ' + rot); };
     const itensMm = () => corpos.filter(o => o.item && o.item.k === 'mm' && !o.item.apagado);
     const resumo = () => R.json('Gestao/equipe/' + HOJE + '.json') || { mm: [], mt: [], rt: [] };

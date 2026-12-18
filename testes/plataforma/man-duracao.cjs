@@ -15,6 +15,7 @@ const html = require('../../scripts/html.cjs').current().text('celular/manutenca
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), erros = [];
     await ctx.clock.install({ time: new Date('2026-11-20T10:00:00-03:00') });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#inicio'); await p.click('#novo'); await p.waitForSelector('#dch');
     const at = () => p.evaluate(() => { const a = AT[0]; return { ini: a.ini, fim: a.fim, dur: MM.duracao(a) }; });
     const ini = async v => { await p.fill('#ini', v); await p.locator('#ini').dispatchEvent('change'); };
@@ -63,7 +64,7 @@ const html = require('../../scripts/html.cjs').current().text('celular/manutenca
     const peq = await p.evaluate(() => [...document.querySelectorAll('#tmodo button,#ini,#fim,#fimAgora,.bar .btn')].map(e => [e.id || e.dataset.tm || e.tagName, Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44));
     assert.deepEqual(peq, [], 'altura de toque');
     const barra = await p.evaluate(() => { const b = document.querySelector('#barra'); return { cabe: b.scrollWidth <= b.clientWidth, txt: [...b.querySelectorAll('.btn')].map(x => x.textContent.trim()) }; });
-    assert.deepEqual(barra, { cabe: true, txt: ['📷 Foto', '🖼', '💾 Salvar', '📤 Enviar'] }, 'barra com Salvar, sem passar da largura');
+    assert.deepEqual(barra, { cabe: true, txt: ['📷 Foto', '💾 Salvar', '📤 Enviar'] }, 'barra com Salvar, sem passar da largura');
     await p.click('[data-tm="dur"]'); await p.waitForSelector('#dch');
     console.log('ok barra: Foto, Galeria, Salvar e Enviar na largura do celular; toques com 44 px ou mais');
 

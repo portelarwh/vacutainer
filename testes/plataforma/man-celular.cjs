@@ -34,6 +34,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.clock.install({ time: new Date('2026-11-20T09:40:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
     await m.goto(base + '/Manutencao.html'); await m.click('#novo'); await m.waitForSelector('#eq');
     const tec = cfg.pessoas[0], eq = cfg.maqs[2];
     await m.selectOption('#tec', tec.id); await m.selectOption('#eq', eq.c);
