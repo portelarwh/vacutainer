@@ -1450,6 +1450,8 @@ function vacPortalHref(h) { const port = (typeof systems === 'function' ? system
 function vacImportacaoHref(sec) { return vacPortalHref('importacao' + (sec ? '/' + sec : '')); }
 /* 1.8.46 · CFG-ADM (pedido do responsável, 22/11/2026): abre uma seção da Administração. Dentro da plataforma quem navega é a casca
    (vacDemo.ir passa para ela); fora dela, troca a página. */
+/* 3.2.110 · voltar para a Linha 360° (o Portal devolve ao mapa quem abriu a ficha do equipamento pelo botão direito) */
+function vacIrLinha(h) { const s = (typeof systems === 'function' ? systems() : []).find(x => x.id === 'linha') || { id: 'linha', html: 'Linha-360.html' }, u = typeof sysHref === 'function' ? sysHref(s, h) : 'Linha-360.html#' + h; if (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ir) vacDemo.ir(u); else location.href = u; }
 function vacIrPortal(h) { const u = vacPortalHref(h); if (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ir) vacDemo.ir(u); else location.href = u; }
 function vacIrImportacao(sec) { const h = vacImportacaoHref(sec); if (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo &amp;&amp; vacDemo.ir) vacDemo.ir(h); else location.href = h; }
 /* 1.8.50 · MAN-01: leitor de QR comum dos apps de celular (Meu Turno e Manutenção). Partes "MT1:id:k/n:dados"; dados 'Z' = deflate-raw
@@ -4746,7 +4748,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.13',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.14',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5870,6 +5872,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.110',d:'2026-12-18',itens:[
+  ['correcao','Linha 360° 3.10.1 · Configuração: ao criar um equipamento pelo botão direito do mapa, depois de salvar (ou cancelar) a ficha você volta para o mapa, em Configuração, para continuar no mesmo ponto. Antes ficava na lista de Equipamentos da Administração.'],
+ ]},
  {v:'3.2.109',d:'2026-12-18',itens:[
   ['novo','Linha 2.36.0 · Novo botão Checklist e formulários no Linha: todos os celulares consultam as perguntas da Limpeza em 3 níveis, o Center Line e os modelos de formulário, sem internet. O celular ADM edita, cria perguntas e categorias e envia uma proposta.'],
   ['novo','Linha 360° 3.10.0 · A plataforma recebe a proposta do celular ADM (Importações via celular), mostra o que muda, pede escolha onde houve conflito e aprova. A versão oficial dos modelos vai ao celular ADM por QR ou arquivo e ao resto da equipe pelo Drive.'],
@@ -7023,17 +7028,18 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
  if(sec==='equipamentos'&amp;&amp;p[1]==='planta'&amp;&amp;/^pt[a-z0-9]{8,30}$/.test(p[2]||'')){
   if(!Cad.D){toast('Carregue o cadastro para abrir a ficha do equipamento.',5000,true);return true}
   const existente=Cad.D.equipamentos.find(e=>e.pontoLinha360===p[2]);
-  if(existente)Ficha.abrir(sec,existente.codigo);
+  /* 3.2.110 · pedido vindo da Linha 360° (botão direito no mapa): depois de salvar ou fechar a ficha, volta para o mapa */
+  let pedido;try{pedido=JSON.parse(localStorage.getItem('linha.criarEquipamento'));if(pedido?.ponto===p[2])localStorage.removeItem('linha.criarEquipamento')}catch(e){}
+  const voltar=pedido?.ponto===p[2]&amp;&amp;pedido.usuario===localStorage.getItem('vac.userId')&amp;&amp;Date.now()-pedido.em>=0&amp;&amp;Date.now()-pedido.em<60000&amp;&amp;/^aba=[a-z]+$/.test(pedido.voltar||'')?pedido.voltar:null;
+  if(existente)Ficha.abrir(sec,existente.codigo,{voltar});
   else{
    const preset={codigo:EqMes.proximo(Cad.D,[]),nome:String(p[3]||'Equipamento').slice(0,60),pontoLinha360:p[2]};
-   let pedido;
-   try{pedido=JSON.parse(localStorage.getItem('linha.criarEquipamento'));if(pedido?.ponto===p[2])localStorage.removeItem('linha.criarEquipamento')}catch(e){}
    const criar=pedido?.ponto===p[2]&amp;&amp;pedido.usuario===localStorage.getItem('vac.userId')&amp;&amp;Date.now()-pedido.em>=0&amp;&amp;Date.now()-pedido.em<60000;
    const item=Object.assign(cadModelo(sec),preset);
    if(criar&amp;&amp;vacPodeAqui('configurar')&amp;&amp;Cad.podeEditarAssunto(admAssuntoDe(sec),true)&amp;&amp;!cadValidarItem(sec,item,Cad.D,{novo:true}).length){
     Cad.op({acao:'criação',tipo:sec,codigo:item.codigo,item,origem:'Linha 360°',motivo:null});
-    Ficha.abrir(sec,item.codigo);
-   }else Ficha.abrir(sec,null,{novo:true,preset});
+    Ficha.abrir(sec,item.codigo,{voltar});
+   }else Ficha.abrir(sec,null,{novo:true,preset,voltar});
   }
   return true;
  }
@@ -7683,14 +7689,19 @@ const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'
 const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
- abrir(t,cod,{novo=false,preset=null,dupDe=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;
+ abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
   const it=novo?null:cadItem(t,cod);if(!novo&amp;&amp;!it)return toast('Não encontrei '+cod+' em '+CAD_T[t].nome+'.',4000,true);
   this.t=t;this.novo=novo;this.cod=novo?null:String(cod);this.orig=it?clone(it):null;this.W=novo?Object.assign(cadModelo(t),preset||{}):clone(it);if(novo&amp;&amp;Array.isArray(this.W.vigencias))this.W.vigencias.forEach(v=>{v._nova=true;v.criadoPor=user()||null;v.criadoEm=isoLocal();v.origem=v.origem||'cadastro manual'});this.prep();this.dirty=false;
   if(Cad.ui.sec!==t){Cad.ui.sec=t;App.render()}this.mostrar()},
  prep(){if(this.t==='perfis'&amp;&amp;!this.novo&amp;&amp;!(this.W.assuntos&amp;&amp;typeof this.W.assuntos==='object'))this.W.assuntos=Object.fromEntries(ADM_ASSUNTOS.map(a=>[a.id,Cad.nivelAssunto(this.W,a.id)]));
   if(this.t==='equipamentos'){this.W._dados=Object.entries(this.W.dados||{}).map(([k,v])=>({k,v:v==null?'':String(v)}))}},
  mostrar(){this.edit=Ficha.pode(true);Modal.open('<div class="form" id="fBox"></div>');Modal.owner='ficha';
-  Modal.guard=()=>!this.dirty||confirm('Descartar as alterações desta ficha?');Modal.onClose=()=>{this.t=null;this.dirty=false;cadHash()};cadHash(this.novo?null:this.cod);this.draw()},
+  Modal.guard=()=>!this.dirty||confirm('Descartar as alterações desta ficha?');Modal.onClose=()=>{this.t=null;this.dirty=false;cadHash();this.irVoltar()};cadHash(this.novo?null:this.cod);this.draw()},
+ /* 3.2.110 · volta para a página de origem (Linha 360° › Configuração) só depois de gravar: trocar de página no meio da gravação perderia a fila */
+ async irVoltar(){const v=this.voltar;this.voltar=null;if(!v)return;const t0=Date.now();
+  while((Cad.gravando||Cad.fila.length)&amp;&amp;Cad.status!=='conflito'&amp;&amp;Date.now()-t0<20000)await sleep(150);
+  if(Cad.status==='conflito'||Cad.fila.length)return toast('Há alteração do cadastro ainda sem gravar: resolva aqui antes de voltar ao mapa.',7000,true);
+  vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
  draw(){const box=$('#fBox');if(!box||!this.t)return;box.innerHTML=this.html();this.wire(box)},
@@ -7902,10 +7913,12 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    emp=EqOrd.empurrar(Cad.D,this.novo?null:this.cod,+W.posicao,W.linha);
    /* 1.9.52: sem confirmação; quem estava na posição e os seguintes andam +1 */}
   const extra=EqOrd.ops(emp,`posição ${W.posicao} dada a ${String(W[k])}`);
-  if(this.novo){this.cod=String(W[k]);this.novo=false;Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
-  else{const mud=cadDiff(this.orig,W);if(!Object.keys(mud).length){this.dirty=false;return toast('Nada mudou.')}
+  let ok;
+  if(this.novo){this.cod=String(W[k]);this.novo=false;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
+  else{const mud=cadDiff(this.orig,W);if(!Object.keys(mud).length){this.dirty=false;if(this.voltar)return Modal.close(true);return toast('Nada mudou.')}
    if(cadMudaPassado(t,this.orig,W)&amp;&amp;!mot){this.erro('Informe o <b>motivo</b>: a alteração muda uma vigência que já valeu (antes de hoje).');$('#fMot').focus();return}
-   Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
+   ok=Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
+  if(this.voltar&amp;&amp;ok!==false){this.dirty=false;toast('Equipamento salvo. Voltando ao mapa…');return Modal.close(true)}
   this.recarregar();toast('Alteração registrada.'+(emp.length?` ${emp.length} equipamento(s) andaram +1 na posição.`:''))},
  inativar(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> para inativar.');$('#fMot').focus();return}
   if(this.dirty&amp;&amp;!confirm('As outras alterações desta ficha (não salvas) serão descartadas. Continuar?'))return;
@@ -39592,7 +39605,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.10.0",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.10.1",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -41879,7 +41892,7 @@ function criarLocal(tipo,xy,area,alvo){
 }
 function abrirEquipamento(p){
  // Pedido explícito, na mesma pasta e sessão. Um endereço salvo apenas abre a ficha.
- try{localStorage.setItem('linha.criarEquipamento',JSON.stringify({ponto:p.id,usuario:localStorage.getItem('vac.userId'),em:Date.now()}))}catch(e){}
+ try{localStorage.setItem('linha.criarEquipamento',JSON.stringify({ponto:p.id,usuario:localStorage.getItem('vac.userId'),em:Date.now(),voltar:'aba=config'}))}catch(e){}
  vacIrPortal('cadastros/equipamentos/planta/'+encodeURIComponent(p.id)+'/'+encodeURIComponent(p.nome));
 }
 document.addEventListener('pointerdown',e=>{const menu=$('#cfMenu');if(menu&amp;&amp;!menu.contains(e.target))menu.remove()});
@@ -64110,70 +64123,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "419cb4e82b7575487b7f8366884cccd406c7e886995dc510ff3b91fac7f68527",
-      "bytes": 2610038
+      "sha256": "0dec38cc165f4c95b3a7dd7b63a3de77987bab53e66863497e4c33307a5093b7",
+      "bytes": 2610484
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "fbecda30c9d2bec0c4d2bf8b3577c023289b9405e32d28e2038d857c36b05012",
-      "bytes": 1096977
+      "sha256": "b90dfa87153cb7f480c8f6e07a440213d0a8c6d219bb8fcc27c27166014bfcfc",
+      "bytes": 1097423
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "17983b38bd90bdf5ab21e80c0402c4e63208be07f3f25246bc49ff9c2e71753f",
-      "bytes": 1663898
+      "sha256": "f518aa0731a2012daac190b6eea69702e3f2a2f6419559594c6e7a6318ac273b",
+      "bytes": 1664344
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "73cdfa88a81c9551955b776e0da21b72977c42dd234ce44b23b922bbc4e3b7ca",
-      "bytes": 981734
+      "sha256": "84a49ae37c48eb56928eb5a7d8e2372a36c590aa05480e2694c626c797532a49",
+      "bytes": 982180
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "4af4d57bf68415bba91ffd38baf469904412f95a4e8ee379b027cb0f43b6282f",
-      "bytes": 870877
+      "sha256": "b30cf3c346e5e2a3ce1f6252ab00c2c5a8c9e397247bd556b9750a25e06792ce",
+      "bytes": 871323
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "79c3f800a87678662ff5633e56d651a278b2f136de366782001e9dafe35fd04a",
-      "bytes": 855959
+      "sha256": "c923bacb5dadf1377903db0bdb59a7766f5a9f24c9ab3903d1c9d0005ee0029f",
+      "bytes": 856405
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.10.0",
-      "sha256": "f98e5decca2637dfc791a6e0dea10dd822fb76244471ce1d01640819c6498ecd",
-      "bytes": 1322775
+      "version": "3.10.1",
+      "sha256": "b078327408b7186c1e4756a2592f486e461c903189fcdde32e401d2ed35e9b3c",
+      "bytes": 1323241
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b8f63f0ffb7d688c874388b156a344217cad7b4bf9b4bc2167be95680e2a5115",
-      "bytes": 703158
+      "sha256": "5de177591fa0bfc5efb34f0f8922ca96616c0e5a0c71db8ddc962a459e6a5f13",
+      "bytes": 703604
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.13",
-      "sha256": "1091143451e97acb972cd869a6fd256f78b153f849fa6359e7bfdd5ffe2099d5",
-      "bytes": 1554021
+      "version": "3.0.14",
+      "sha256": "62a5ae898afb93ecb82225040cbc8ddb9463bd8fc5fb562817513be8d9fbacda",
+      "bytes": 1556051
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "34474befdc0a6b194a0ae89872c178ab31e4e2d484a1badffe0cb31b98b13b1b",
+  "enginesSha256": "0363d6012c357894a6cc28640bdad35bac0303dd52cc05f636ee4ff8e6332149",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64244,7 +64257,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.10.0","projetos":"3.0.0","portal":"3.0.13"};
+const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.10.1","projetos":"3.0.0","portal":"3.0.14"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -64846,7 +64859,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.109";
+const VERSION = "3.2.110";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
