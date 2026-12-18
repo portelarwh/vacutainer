@@ -44,10 +44,22 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     });
     await m.evaluate(() => VAC_LINHA.trocar()); await m.click('[data-m="man"]'); await m.locator('#ttAnt [data-pt]').first().waitFor();
     const t = await m.locator('#ttAnt').innerText();
-    for (const r of [/Passagem de turno/i, /T3 · Bia/, /85/, /15 min/, /Rotuladora/, /Caio/, /pendente/i, /Montadora/, /120 min|2h/, /Só leitura/, /Drive/]) assert.match(t, r);
+    for (const r of [/Últimos atendimentos da equipe/i, /T3 · Bia/, /85/, /15 min/, /Rotuladora/, /Caio/, /pendente/i, /Montadora/, /120 min|2h/, /Só leitura/, /Drive/]) assert.match(t, r);
     assert.doesNotMatch(t, /Envasadora/, 'o meu atendimento fica de fora (pelo ID)'); assert.doesNotMatch(t, /Velha/, 'mais de 24 h fica de fora');
     assert.doesNotMatch(t, /NaN|undefined|null/);
     const ordem = await m.locator('#ttAnt [data-pt^="mm:"]').evaluateAll(b => b.map(x => x.dataset.pt)); assert.deepEqual(ordem, ['mm:a1', 'mm:a3'], 'pendente primeiro');
+    // Linha 2.35.0: Equipe e Histórico lado a lado; a equipe vem DEPOIS dos meus atendimentos; título recolhe; pendência em vermelho leve; sem Rotina do dia nem Trocar de módulo
+    const lay = await m.evaluate(() => { const r = id => document.querySelector(id).getBoundingClientRect(), e = r('#eqBt'), h = r('#histBt'), cards = [...document.querySelectorAll('main .card')], at = cards.findIndex(c => /^\s*Atendimentos/.test((c.querySelector('h2') || {}).textContent || '')), tt = cards.findIndex(c => c.id === 'ttAnt');
+      const x = document.createElement('button'); x.className = 'btn blk pdlinha'; document.body.appendChild(x); const cor = getComputedStyle(x).borderTopColor; x.remove();
+      return { mesmaLinha: Math.abs(e.top - h.top) < 4, ladoALado: e.right <= h.left, at, tt, cor, rotina: document.querySelectorAll('#rotina').length, troca: document.querySelectorAll('#trocaMod').length }; });
+    assert.ok(lay.mesmaLinha && lay.ladoALado, 'Equipe e Histórico lado a lado'); assert.ok(lay.at >= 0 && lay.tt > lay.at, 'Últimos atendimentos da equipe vem depois dos meus atendimentos: ' + JSON.stringify(lay));
+    assert.equal(lay.cor, 'rgb(229, 83, 75)', 'pendência em vermelho'); assert.equal(lay.rotina + lay.troca, 0, 'sem botão Rotina do dia nem Trocar de módulo');
+    assert.ok(await m.locator('#ttAnt [data-pt]').first().isVisible()); await m.click('#ttAnt .ptcab');
+    assert.ok(await m.locator('#ttAnt.rec').count() === 1 && !(await m.locator('#ttAnt [data-pt]').first().isVisible()) && await m.locator('#ttAnt .ptcab').isVisible(), 'tocar no título recolhe o card e deixa só o título');
+    assert.equal(await m.evaluate(() => localStorage.getItem('mm.ptRec')), 'true', 'o estado recolhido fica neste celular');
+    await m.evaluate(() => VAC_LINHA.trocar()); await m.click('[data-m="man"]'); await m.locator('#ttAnt.rec .ptcab').waitFor(); assert.ok(!(await m.locator('#ttAnt [data-pt]').first().isVisible()), 'continua recolhido depois de reabrir');
+    await m.click('#ttAnt .ptcab'); await m.locator('#ttAnt [data-pt]').first().waitFor(); assert.equal(await m.locator('#ttAnt.rec').count(), 0, 'tocar de novo abre');
+    console.log('ok Linha 2.35.0: Equipe e Histórico lado a lado, equipe abaixo dos meus atendimentos, título recolhe e lembra, pendência em vermelho');
     await m.screenshot({ path: path.join(SAIDA, 'man-passagem.png'), fullPage: true });
     console.log('ok passagem: turno da Operação (produção, paradas), atendimentos e rotina dos colegas; pendente primeiro; o meu e o antigo ficam de fora');
 

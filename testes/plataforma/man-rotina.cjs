@@ -24,12 +24,12 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ2', mf: 'M1', mfTxt
     await ctx.clock.install({ time: new Date('2026-12-08T16:00:00-03:00') });
     await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); localStorage.setItem('mm.tec', JSON.stringify('João')); localStorage.setItem('linha.backup', JSON.stringify({ url: '', token: '', ap: '' })); } }, [CFG, [at('a1')]]);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); const dialogos = []; p.on('dialog', d => { dialogos.push(d.message()); d.accept('20'); });
-    await p.goto(base + '/'); await p.waitForSelector('#rotina');
+    await p.goto(base + '/'); await p.waitForSelector('#rotCard');
     const tela = async () => (await p.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas') || '[]')));
     const rr = () => p.evaluate(() => JSON.parse(localStorage.getItem('mm.rotinas')).find(x => x.data === '2026-12-08'));
 
     // R1
-    await p.click('#rotina'); await p.click('#rModoMaq'); await p.waitForSelector('#rtipos'); assert.match(await p.textContent('h1'), /Rotina do dia/);
+    await p.click('#rotCard'); await p.click('#rModoMaq'); await p.waitForSelector('#rtipos'); assert.match(await p.textContent('h1'), /Rotina do dia/);
     await p.click('[data-rm="30"]'); assert.match(await p.locator('.toast').first().innerText(), /tipo/); assert.equal((await tela()).length, 0, 'sem tipo não cria');
     await p.click('[data-rt="corretiva"]'); await p.click('[data-rm="30"]'); assert.match(await p.locator('.toast').last().innerText(), /equipamento/); assert.equal((await tela()).length, 0, 'sem equipamento não cria');
     await p.click('[data-re="_g"]'); await p.click('[data-rm="90"]');

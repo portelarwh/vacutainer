@@ -52,15 +52,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     await m.click('#trocaMod'); await m.locator('[data-m="man"]').waitFor();
     await m.click('[data-m="man"]'); await m.locator('#novo').waitFor();
-    assert.equal(await m.locator('#trocaMod').count(), 1, 'Manutenção mostra Trocar de módulo');
+    assert.equal(await m.locator('#trocaMod').count(), 0, 'Manutenção não tem mais Trocar de módulo (2.35.0)'); assert.equal(await m.locator('#rotina').count(), 0, 'sem o botão Rotina do dia: o card já abre a mesma tela'); assert.equal(await m.locator('#vacHome').count(), 1, 'barra do Linha com Home ao lado do Voltar');
+    { const b = await m.evaluate(() => { const v = document.querySelector('#vacVoltar').getBoundingClientRect(), h = document.querySelector('#vacHome').getBoundingClientRect(); return { vr: Math.round(v.right), hl: Math.round(h.left), hy: Math.round(h.top), vy: Math.round(v.top) }; }); assert.ok(b.hl >= b.vr && Math.abs(b.hy - b.vy) < 6, 'Home logo à direita do Voltar: ' + JSON.stringify(b)); }
     await m.click('#novo'); await m.waitForFunction(() => /^#at\//.test(location.hash));
     await m.evaluate(() => { location.hash = '#inicio'; }); await m.locator('[data-at]').first().waitFor();
-    console.log('ok Trocar de módulo volta à escolha; Manutenção abre e registra um atendimento');
+    console.log('ok Trocar de módulo volta à escolha (Operação); Manutenção abre com Home, sem Trocar de módulo, e registra um atendimento');
 
     // os dados de cada módulo ficam separados e continuam
     const dados = await m.evaluate(() => Object.keys(localStorage).filter(k => /^(mt|mm)\./.test(k)).map(k => k.split('.')[0]));
     assert.ok(dados.includes('mt') && dados.includes('mm'), 'dados da Operação (mt.) e da Manutenção (mm.) no mesmo celular');
-    await m.click('#trocaMod'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
+    await m.click('#vacHome'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
     assert.match(await m.locator('#lancar').innerText(), /Lançar \d\d:\d\d|Continuar meu turno/);
     console.log('ok dados separados por módulo (mt. e mm.) e preservados ao trocar');
 

@@ -171,7 +171,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     await L.click('[data-m="man"]'); await L.waitForSelector('#novo');
     assert.equal(await L.locator('[data-at]').count(), 3, 'só os 3 últimos atendimentos na tela inicial'); await L.click('#verTodos'); assert.ok(await L.locator('[data-at]').count() > 3, 'Ver todos mostra a lista inteira');
     await L.click('#verTodos'); assert.equal(await L.locator('[data-at]').count(), 3);
-    await L.click('#trocaMod'); await L.waitForSelector('[data-m="op"]');
+    await L.click('#vacHome'); await L.waitForSelector('[data-m="op"]');
     ok('Linha: menu e folha Dados e envio cabem em 360×640 sem rolagem; Manutenção mostra os 3 últimos atendimentos e Ver todos');
     // módulo dentro do Linha: quieto
     await L.click('[data-m="op"]'); await L.waitForSelector('#lancar'); assert.equal(await L.locator('#bkEnv').count(), 0, 'dentro do Linha, a Operação não mostra o backup'); assert.equal(await popup(L).count(), 0);
