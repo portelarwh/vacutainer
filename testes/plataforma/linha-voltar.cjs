@@ -25,7 +25,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
     await m.goto(base + '/Linha.html'); await m.locator('[data-m="op"]').waitFor();
     const voltar = async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); };
-    const noMenu = async () => { await m.locator('[data-m="op"]').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 3, 'menu com os 3 módulos'); };
+    const noMenu = async () => { await m.locator('[data-m="op"]').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 4, 'menu com os 4 módulos'); };
 
     // Operação: Voltar do celular na tela inicial do módulo volta ao menu (não sai do app)
     await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
