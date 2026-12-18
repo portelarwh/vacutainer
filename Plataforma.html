@@ -59827,6 +59827,71 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const lista=v=>Array.isArray(v)&amp;&amp;v.length?v.map(esc).join(', '):'—';
  let aba='perg',off=false,busca='',vista='';
  const sig=P=>P?P.id+'|'+P.rev+'|'+P.geradoEm:'';
+ /* ---- Rascunho do ADM (fase 1, Task 8): só a DIFERENÇA sobre a versão oficial recebida, em localStorage['linha.modelos.rascunho'] = {base, baseEm, mudancas}.
+    Cada mudança: {alvo:'cil.item'|'cil.cl'|'cil.cat'|'form.modelo', ref, tipo:'novo'|'item'|'ativar'|'desativar', chave?, campos:{campo:[de,para]}, em}. Nada se apaga: desativa.
+    A plataforma é quem dá o código da pergunta nova (por chave) e confere tudo de novo ao aprovar. */
+ const RK='linha.modelos.rascunho',cmp=v=>v&amp;&amp;typeof v==='object'?JSON.stringify(v):String(v??''),clone=v=>JSON.parse(JSON.stringify(v));
+ const C_ITEM=['o','como','crit','resp','min','nivel','gmp','equip','equipCod','sub','area','freq','vezes','periodo','freqTxt','diaSemana','evento','criticidade','efetividade','pessoas','req','parada','essencial'],
+  C_CL=['parametro','unidade','nominal','min','max','nivel'],C_MOD=['nome','tipo','freq','prazoDias','equipCod','pontoId','tarefas'];
+ const ALVOS={'cil.item':{lista:P=>P.cil.itens,nome:'Pergunta'},'cil.cl':{lista:P=>P.cil.centerline,nome:'Parâmetro'},'cil.cat':{lista:P=>P.cil.categorias,nome:'Categoria'},'form.modelo':{lista:P=>(P.form&amp;&amp;P.form.modelos)||[],nome:'Modelo'}};
+ const RASC={
+  guarda(){if(!MD||!MD.ehAdm())throw Error('Só o ADM edita');const P=MD.oficial();if(!P)throw Error('Receba os modelos da plataforma');return P},
+  admId(){return String(MD.admId()||'')},
+  ler(){const P=MD&amp;&amp;MD.oficial();let r=null;try{r=JSON.parse(localStorage.getItem(RK)||'null')}catch(e){try{localStorage.setItem(RK+'.defeito',localStorage.getItem(RK))}catch(x){}}
+   if(r&amp;&amp;Array.isArray(r.mudancas)&amp;&amp;r.mudancas.length)return{base:r.base,baseEm:r.baseEm||'',mudancas:r.mudancas};
+   return{base:P?P.rev:null,baseEm:P?P.geradoEm:'',mudancas:[]}},
+  gravar(r){try{if(r.mudancas.length)localStorage.setItem(RK,JSON.stringify({base:r.base,baseEm:r.baseEm,mudancas:r.mudancas}));else localStorage.removeItem(RK)}catch(e){throw Error('Não foi possível guardar o rascunho neste celular')}return r},
+  /* tira a mudança (se existir) e devolve o que sobrou; o chamador põe a nova no fim, então a última mexida é a que o Desfazer tira */
+  acha(r,alvo,ref,tipos){return r.mudancas.findIndex(m=>m.alvo===alvo&amp;&amp;m.ref===ref&amp;&amp;tipos.includes(m.tipo))},
+  atual(P,alvo,ref){return ALVOS[alvo].lista(P).find(x=>x&amp;&amp;x.id===ref)||null},
+  /* edita campos de algo que já existe na oficial (ou que ainda é novo no rascunho): colapsa por alvo+ref, `de` é sempre o valor oficial */
+  editar(alvo,ref,campos,permitidos){const P=this.guarda(),A=ALVOS[alvo],r=this.ler();
+   const ks=Object.keys(campos||{});if(!ks.length)throw Error('Nada para mudar');
+   for(const k of ks){if(k==='id'||(k==='cat'&amp;&amp;alvo==='cil.item'))throw Error(alvo==='cil.item'?'Código e categoria da pergunta não mudam':'O código não pode mudar');if(!permitidos.includes(k))throw Error('Campo '+k+' não pode mudar'+(k==='ativo'?' aqui: use Ativar/Desativar':''))}
+   const iN=r.mudancas.findIndex(m=>m.alvo===alvo&amp;&amp;m.tipo==='novo'&amp;&amp;(m.chave===ref||m.ref===ref));
+   if(iN>=0){const m=r.mudancas[iN],nv={...m.campos};for(const k of ks)nv[k]=['',campos[k]];this.valida(alvo,Object.fromEntries(Object.entries(nv).map(([k,v])=>[k,v[1]])),true);
+    m.campos=nv;m.em=new Date().toISOString();r.mudancas.splice(iN,1);r.mudancas.push(m);return this.gravar(r)}
+   const cur=this.atual(P,alvo,ref);if(!cur)throw Error(A.nome+' não encontrad'+(alvo==='cil.item'||alvo==='cil.cat'?'a':'o'));
+   const iE=this.acha(r,alvo,ref,['item']),m=iE>=0?r.mudancas.splice(iE,1)[0]:{alvo,ref,tipo:'item',campos:{}};
+   for(const k of ks){const de=cur[k]??'';if(cmp(campos[k])===cmp(de))delete m.campos[k];else m.campos[k]=[clone(de),clone(campos[k])]}
+   this.valida(alvo,{...cur,...Object.fromEntries(Object.entries(m.campos).map(([k,v])=>[k,v[1]]))},false);
+   if(Object.keys(m.campos).length){m.em=new Date().toISOString();r.mudancas.push(m)}return this.gravar(r)},
+  valida(alvo,x,novo){
+   if(alvo==='cil.item'){if(novo||x.o!==undefined){if(String(x.o||'').trim().length<3)throw Error('Descreva a atividade (o que fazer)')}}
+   else if(alvo==='cil.cl'){if(novo||x.parametro!==undefined){if(!String(x.parametro||'').trim())throw Error('Informe o parâmetro')}if((novo||x.nivel!==undefined)&amp;&amp;![1,2,3].includes(+x.nivel))throw Error('Nível: 1, 2 ou 3')}
+   else if(alvo==='form.modelo'){if(novo||x.nome!==undefined){if(!String(x.nome||'').trim())throw Error('Informe o nome do modelo')}
+    if((novo||x.tipo!==undefined)&amp;&amp;!Object.keys(TIPOS).includes(x.tipo))throw Error('Tipo de formulário inválido');if(x.freq!==undefined&amp;&amp;x.freq!==''&amp;&amp;!Object.keys(FREQ).includes(x.freq))throw Error('Frequência inválida');
+    if(novo||x.tarefas!==undefined){if(!Array.isArray(x.tarefas)||!x.tarefas.length)throw Error('Inclua ao menos uma tarefa');if(x.tarefas.some(t=>!t||!/^[\w.-]{1,40}$/.test(String(t.id||''))||typeof(t.txt??'')!=='string'))throw Error('Tarefa sem código ou texto')}}},
+  editarItem(id,campos){return this.editar('cil.item',id,campos,C_ITEM)},
+  editarCL(id,campos){if(id!=null)return this.editar('cil.cl',id,campos,C_CL);return this.novo('cil.cl','Center Line',campos,C_CL)},
+  editarModelo(id,campos){if(id!=null)return this.editar('form.modelo',id,campos,C_MOD);return this.novo('form.modelo','Modelo',campos,C_MOD)},
+  novoItem(cat,campos){const P=this.guarda(),r=this.ler();if(!(P.cil.categorias||[]).some(c=>c.id===cat)&amp;&amp;!r.mudancas.some(m=>m.alvo==='cil.cat'&amp;&amp;m.tipo==='novo'&amp;&amp;m.ref===cat))throw Error('Categoria não encontrada');
+   return this.novo('cil.item','Pergunta',{...campos},C_ITEM,cat)},
+  /* novo: a chave estável é do rascunho (vai na proposta); o código/id oficial é dado pela plataforma ao aprovar, exceto modelo de formulário, que leva o id único já aqui */
+  novo(alvo,pref,campos,permitidos,cat){this.guarda();const r=this.ler();
+   for(const k of Object.keys(campos||{}))if(k==='id'||!permitidos.includes(k))throw Error('Campo '+k+' não pode mudar');
+   this.valida(alvo,campos||{},true);
+   const chave='c'+this.admId().replace(/\W/g,'')+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ref=alvo==='form.modelo'?('M'+this.admId().replace(/\W/g,'')+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).slice(0,40):chave;
+   const cp={};if(cat)cp.cat=['',cat];for(const k of Object.keys(campos))cp[k]=['',clone(campos[k])];
+   r.mudancas.push({alvo,ref,tipo:'novo',...(alvo==='form.modelo'?{}:{chave}),campos:cp,em:new Date().toISOString()});this.gravar(r);return ref},
+  ativar(alvo,ref,ligado){const P=this.guarda();if(!ALVOS[alvo])throw Error('Alvo inválido');const r=this.ler();
+   const iN=r.mudancas.findIndex(m=>m.alvo===alvo&amp;&amp;m.tipo==='novo'&amp;&amp;(m.chave===ref||m.ref===ref));
+   if(iN>=0){const m=r.mudancas.splice(iN,1)[0];m.campos.ativo=['',!!ligado];m.em=new Date().toISOString();r.mudancas.push(m);return this.gravar(r)}
+   const cur=this.atual(P,alvo,ref);if(!cur)throw Error(ALVOS[alvo].nome+' não encontrad'+(alvo==='cil.item'||alvo==='cil.cat'?'a':'o'));
+   const i=this.acha(r,alvo,ref,['ativar','desativar']);if(i>=0)r.mudancas.splice(i,1);
+   if(!!ligado!==(cur.ativo!==false))r.mudancas.push({alvo,ref,tipo:ligado?'ativar':'desativar',campos:{ativo:[cur.ativo!==false,!!ligado]},em:new Date().toISOString()});return this.gravar(r)},
+  novaCategoria(c){const P=this.guarda(),r=this.ler(),id=String((c&amp;&amp;c.id)||''),nome=String((c&amp;&amp;c.nome)||'').trim();
+   if(!/^[A-Z]{2,4}$/.test(id))throw Error('Código da categoria: 2 a 4 letras maiúsculas');if(!nome)throw Error('Informe o nome da categoria');
+   if((P.cil.categorias||[]).some(x=>x.id===id)||r.mudancas.some(m=>m.alvo==='cil.cat'&amp;&amp;m.ref===id))throw Error('Essa categoria já existe');
+   r.mudancas.push({alvo:'cil.cat',ref:id,tipo:'novo',campos:{nome:['',nome]},em:new Date().toISOString()});this.gravar(r);return id},
+  desfazer(){this.guarda();const r=this.ler();if(!r.mudancas.length)return null;const m=r.mudancas.pop();this.gravar(r);return m},
+  proposta(){this.guarda();const r=this.ler();if(!r.mudancas.length)throw Error('Nenhuma mudança no rascunho');
+   /* o id sai do conteúdo: o mesmo rascunho reenviado é a mesma proposta (a plataforma ignora a repetida); mudou o conteúdo, é outra */
+   const s=JSON.stringify(r.mudancas);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+   return{a:'linha-modelos-proposta',v:1,id:'p'+r.base+'-'+h.toString(36),base:r.base,baseEm:r.baseEm,geradoEm:new Date().toISOString(),porId:this.admId(),mudancas:clone(r.mudancas)}},
+  limpar(){this.guarda();try{localStorage.removeItem(RK)}catch(e){}}};
+ window.VAC_RASCUNHO=RASC;
+
  function camada(id,h){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" id="${id}" role="dialog" aria-modal="true">${h}<button class="bt" id="ckFecha">Fechar</button></div>`;
   document.body.appendChild(o);o.querySelector('#ckFecha').onclick=()=>o.remove();o.onclick=e=>{if(e.target===o)o.remove()};return o}
  const kv=L=>'<dl class="kv">'+L.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+v+'</dd>').join('')+'</dl>';
@@ -60353,7 +60418,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  };
  window.VAC_LINHA_QR=QR;
  /* Checklist e formulários: o módulo lê os modelos oficiais, sabe se é ADM e manda a proposta ao Drive (Checklist/, token de gravação) */
- window.VAC_LINHA_MODELOS={oficial:()=>MD.oficial(),ehAdm:()=>GD.adm(),erro:()=>MD.erro,
+ window.VAC_LINHA_MODELOS={oficial:()=>MD.oficial(),ehAdm:()=>GD.adm(),admId:()=>GD.adm()?String(ls.get('linha.gestao.admId')||''):'',erro:()=>MD.erro,
   async enviar(nome,conteudo){if(!GD.adm())return{ok:false,erro:'Só o ADM envia propostas de modelos.'};if(!/^[\w.-]{3,80}\.json$/.test(String(nome||'')))return{ok:false,erro:'Nome de arquivo inválido.'};
    try{await GD.post({nome,conteudo:typeof conteudo==='string'?conteudo:JSON.stringify(conteudo),tipo:'application/json',sub:'Checklist'},bkCfg().token);return{ok:true}}catch(e){return{ok:false,erro:e.message||String(e)}}}};
  function feito(ok,meta){const el=document.getElementById('vl');
