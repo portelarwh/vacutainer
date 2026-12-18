@@ -349,7 +349,7 @@ Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência 
 - **Plano e folha:** resumo "n a vencer hoje · m atrasadas · k ficam para depois" na tela e no cabeçalho A4; o motivo diz "alvo de hoje (faltam N na semana/mês)", "alvo em dd/mm" ou "cota do período cumprida". O nível (N1/N2/N3) segue como filtro de visão, não decide a folha.
 - **Agenda:** nova sub-aba com a semana ou o mês por dia útil (`cilAgenda`).
 - **Cumprimento:** `cilCumprimento` fecha 4 semanas e 3 meses; exports `atrasadas` e `cumprimento`; pendência sev 2 `cilAtrasada`.
-- **`cilVencemHoje(ref, D)`:** lista do que vence hoje, pronta para os Formulários reaproveitarem (adoção fica para depois).
+- **`cilVencemHoje(ref, D)`:** lista do que vence em `ref`, sem corte por tempo ou pessoas, na ordem do plano. Usada pelos Formulários A4 (abaixo); os Checklists do ponto ainda não a usam.
 - **Não muda:** OEE, paradas, fórmulas e cadastros. Bloco aditivo `cil` da base: itens antigos sem `periodo` são lidos pela `freq` (`cilDef`); nada é apagado.
 - **Testes:** `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
 
@@ -563,6 +563,7 @@ Pedido do responsável: formulário de tarefas (checklist, limpeza, confirmaçã
 - **Impressão:** "Imprimir / PDF" imprime só as folhas (página nomeada A4, sem margem do navegador); para PDF, "Salvar como PDF".
 - **Limites desta versão:** duas estações editando o mesmo formulário ao mesmo tempo ficam com a última gravação de cada campo; o formulário recorrente não gera as próximas emissões sozinho (usa "Nova emissão"); a estimativa de altura da paginação é conservadora (texto muito longo num item pode ser cortado na folha; a tela mostra tudo).
 - **Teste**: `testes/plataforma/formularios.cjs`.
+- **Trazer o que vence hoje (3.2.108, Linha 360° 3.9.0, 18/12/2026):** em *Atividades complementares*, o botão **+ Trazer o que vence hoje (Limpeza e organização)** põe no formulário, como tarefas, o que `cilVencemHoje` devolve para a **data de abertura** (essenciais, diárias, cota da semana/mês, atrasadas, intervalo, dia fixo e troca), no formato "CÓDIGO · o que fazer — critério" (até 200 caracteres). Cada tarefa guarda o código em `cil` (campo aditivo da tarefa; `schemaVersion` não muda), então tocar de novo não repete e remover (✕) e tocar devolve só a removida. Só copia texto: não grava na Limpeza e organização, o "Feito" de lá não muda, e executar o formulário não marca o CIL. Exige a permissão **configurar** e formulário aberto. **Nova emissão:** as tarefas com `cil` são trocadas pelas que vencem na data da nova emissão (hoje), no lugar da primeira delas; as digitadas ficam; se a Limpeza e organização não puder ser lida, a lista antiga é mantida e o aviso diz isso. Teste: `form-cil-hoje`.
 
 ## SRV-DIA · aviso de produção do servidor em dia sem lançamento · Produção 2.6.17, plataforma 1.8.24 (19/11/2026)
 
@@ -841,7 +842,7 @@ Plano, decisões e fases: [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md).
 - **1.8.120 · fase 5:** decisões registradas no projeto (quem decidiu pelo ID) e entregas com métrica (antes, depois, unidade, fonte; operação `pjItem`), portfólio de entregas em Projetos com diferença depois − antes e totais por unidade (sem unidade não soma; número inválido recusado), decisões e entregas no relatório do projeto; diário de trabalho (Minha área › Diário) e nota privada na ação no bloco pessoal (decisão 2: filtro por pessoa, sem cifra), fora de relatórios, busca e exports. Teste `meu-espaco-f5`.
 - **1.8.121 · fase 6:** evidência como arquivo na pasta da rede (`Iniciativas/Anexos/<ação>/`, sem sobrescrever: nome_2), a base guarda só a referência (caminho, nome, tamanho, tipo); prévia só de PDF, imagem e texto com o tipo fixado (C24), o resto é baixado; arquivo que sumiu avisa; limite de 20 MB; sem pasta (consulta ou demonstração) o botão fica desligado. Teste `meu-espaco-f6`. Com isso as fases 0 a 6 do plano estão feitas; seguem para a homologação com dados reais (H03).
 
-## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.9.0, plataforma 3.2.108, Linha 2.36.0 (18/12/2026)
+## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.9.0, plataforma 3.2.109, Linha 2.36.0 (18/12/2026)
 
 Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o ADM edita os modelos no celular, a plataforma aprova, e a versão oficial chega a todos os celulares. Execução, foto, marcação e carimbo ficam na fase 2 ([PENDENCIAS](../PENDENCIAS.md)). Fluxo e quem vê o quê: [CELULAR/LEIAME.md › Checklist e formulários](../CELULAR/LEIAME.md).
 

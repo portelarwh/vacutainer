@@ -482,7 +482,7 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
-## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.108, 18/12/2026)
+## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
 
 4º botão do Linha, bloco `celular/checklist`. **Fase 1: o editor dos modelos e a sincronização.** Execução no celular (plano do dia, OK/NOK/N/A, foto antes/depois, carimbo de assinatura) é a fase 2.
 Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](../docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md). Detalhe das funções: [docs/FUNCIONALIDADES.md › MOD-01](../docs/FUNCIONALIDADES.md).
