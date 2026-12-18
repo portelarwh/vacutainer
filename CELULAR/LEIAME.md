@@ -482,6 +482,16 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
+## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.112, 18/12/2026)
+
+Completa a proposta aprovada. Só layout, no modo passo a passo; "Ver tudo numa tela" continua como era.
+
+- **Modo de falha:** todos os modos viram botões (os mais usados primeiro, depois "＋ Outro (escrever)"). A lista (`#mf`) segue na página, escondida, e guarda o valor.
+- **Peças:** botão "Houve troca", um botão por peça pronta (descrição · quantidade) e "+ Peça". Só a peça em edição mostra código, descrição e quantidade; tocar no botão reabre.
+- **Resumo escuro** no fim do passo 3 (equipamento, tipo, condição, início → fim, duração, peças), atualizado ao vivo; o que falta aparece como "—" ou "sem fim", nunca como zero.
+- **Barra do passo 3:** 📷, Salvar e "Salvar e enviar" (verde, salva e abre o envio). **‹ Voltar: Tipo e tempo** com texto fica abaixo do Resumo.
+- Teste: `man-passos` (cobre os itens acima).
+
 ## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.111, 18/12/2026)
 
 Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo de `MM.faltas`.
