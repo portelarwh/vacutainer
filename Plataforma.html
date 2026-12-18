@@ -4748,7 +4748,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.14',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.15',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5872,10 +5872,13 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.112',d:'2026-12-18',itens:[
+ {v:'3.2.113',d:'2026-12-18',itens:[
   ['melhoria','Linha 2.37.1 · Manutenção, passo 3: Resumo do atendimento no fim da tela (equipamento, tipo, horário, duração e peças), que se atualiza enquanto você digita.'],
   ['melhoria','Linha 2.37.1 · Manutenção: todos os modos de falha viram botões (os mais usados primeiro) e as peças trocadas viram botões; só a peça em edição mostra os campos.'],
   ['melhoria','Linha 2.37.1 · Manutenção: a barra do último passo tem Salvar e "Salvar e enviar" (verde), e o botão Voltar com texto fica abaixo do Resumo.'],
+ ]},
+ {v:'3.2.112',d:'2026-12-18',itens:[
+  ['melhoria','Linha 360° 3.10.2 · Configuração: ao voltar da ficha do equipamento criado pelo botão direito, o ponto continua selecionado no mapa.'],
  ]},
  {v:'3.2.111',d:'2026-12-18',itens:[
   ['melhoria','Linha 2.37.0 · Manutenção: o atendimento agora tem 3 passos (Quem e onde, Tipo e tempo, O que houve). Em cada passo a barra de baixo mostra o que ainda falta. "Ver tudo numa tela" mostra o formulário inteiro e a escolha fica lembrada.'],
@@ -7039,7 +7042,7 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
   const existente=Cad.D.equipamentos.find(e=>e.pontoLinha360===p[2]);
   /* 3.2.110 · pedido vindo da Linha 360° (botão direito no mapa): depois de salvar ou fechar a ficha, volta para o mapa */
   let pedido;try{pedido=JSON.parse(localStorage.getItem('linha.criarEquipamento'));if(pedido?.ponto===p[2])localStorage.removeItem('linha.criarEquipamento')}catch(e){}
-  const voltar=pedido?.ponto===p[2]&amp;&amp;pedido.usuario===localStorage.getItem('vac.userId')&amp;&amp;Date.now()-pedido.em>=0&amp;&amp;Date.now()-pedido.em<60000&amp;&amp;/^aba=[a-z]+$/.test(pedido.voltar||'')?pedido.voltar:null;
+  const voltar=pedido?.ponto===p[2]&amp;&amp;pedido.usuario===localStorage.getItem('vac.userId')&amp;&amp;Date.now()-pedido.em>=0&amp;&amp;Date.now()-pedido.em<60000&amp;&amp;/^aba=[a-z]+$/.test(pedido.voltar||'')?pedido.voltar+'&amp;ponto='+p[2]:null;
   if(existente)Ficha.abrir(sec,existente.codigo,{voltar});
   else{
    const preset={codigo:EqMes.proximo(Cad.D,[]),nome:String(p[3]||'Equipamento').slice(0,60),pontoLinha360:p[2]};
@@ -39614,7 +39617,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.10.1",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
+const PAGE={id:"linha",titulo:"Linha 360° · Planta interativa da linha",tituloCurto:"Linha 360°",subtitulo:"Planta interativa: paradas, pessoas e ações em cada ponto da linha",versao:"3.10.2",baseFile:"linha360-base.json",backupDir:"00. Backups/Linha360",estado:"atualizacao",estadoNota:"Primeira versão: planta, pontos, áreas, postos e checklists. MES por equipamento chega depois."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -42128,7 +42131,8 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
- if(k==='teste')return enterTest();if(k==='aba'&amp;&amp;abaOk(v)){App.tab=v;return render()}
+ if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'';   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
+  if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0])}return render()}}
  if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
@@ -42145,7 +42149,7 @@ function vacGuiaAba(){return App.tab}
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
- if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;!/^#aba=/.test(h0))rota()})();
+ if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;ponto=/.test(h0)))rota()})();
 
 </script>
 <script>
@@ -64228,9 +64232,9 @@ body.vac-porta{overflow:hidden}
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
-      "version": "3.10.1",
-      "sha256": "b078327408b7186c1e4756a2592f486e461c903189fcdde32e401d2ed35e9b3c",
-      "bytes": 1323241
+      "version": "3.10.2",
+      "sha256": "b6cf34dc0c751cf08b3caaae5e4400147b8bb616363cf84a68269d50f86669db",
+      "bytes": 1323567
     },
     {
       "id": "projetos",
@@ -64242,15 +64246,15 @@ body.vac-porta{overflow:hidden}
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.14",
-      "sha256": "32c250a9c964411b2ad6cd1f9cb23253610eb685bbb356db2480240814f18e3a",
-      "bytes": 1557159
+      "version": "3.0.15",
+      "sha256": "2fca4d889b9ad962ec14a1704c4dc0114c26239c72fbfd1146be3f7392b9d35b",
+      "bytes": 1557372
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "beffecd26930460942daa49a933d055af855c218c845460fd3451dd4645115ff",
+  "enginesSha256": "aebbf72ae4c07cdffc11ec97d6912d4f768a650670f6880e8f200e3735dcbf7a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64321,7 +64325,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.10.1","projetos":"3.0.0","portal":"3.0.14"};
+const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.10.2","projetos":"3.0.0","portal":"3.0.15"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
@@ -64923,7 +64927,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.112";
+const VERSION = "3.2.113";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

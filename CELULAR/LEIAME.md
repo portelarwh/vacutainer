@@ -482,7 +482,7 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
-## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.112, 18/12/2026)
+## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.113, 18/12/2026)
 
 Completa a proposta aprovada. Só layout, no modo passo a passo; "Ver tudo numa tela" continua como era.
 
