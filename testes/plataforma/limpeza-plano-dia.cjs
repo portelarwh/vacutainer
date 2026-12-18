@@ -29,15 +29,15 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await f.waitForSelector('#ficha');
     await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
-    // 1) semente v1.3 e tempo pela equipe
-    assert.equal(fonte.versao, '1.3'); assert.equal(fonte.itens.length, 91);
+    // 1) semente v1.4 e tempo pela equipe
+    assert.equal(fonte.versao, '1.4'); assert.equal(fonte.itens.length, 91);
     const t = await f.evaluate(() => ({ v: CIL_SEMENTE.versao, n: cilItens().length, qua: cilItens().filter(i => i.cat === 'QUA').map(i => i.id), cats: CIL_SEMENTE.categorias.map(c => c.id),
       som: [1, 2, 3].map(n => cilPrevisto(n)), cnt: [1, 2, 3].map(n => cilDoNivel(cilItens(), n).length), esf: [1, 2, 3].map(n => cilEsforco(cilDoNivel(cilItens(), n))),
       t3: [1, 2, 3].map(n => Math.round(cilTempoNivel(n, 3))), t2: [1, 2, 3].map(n => Math.round(cilTempoNivel(n, 2))), hm: [1, 2, 3].map(n => cilHm(cilTempoNivel(n, 3))),
       jan3: [1, 2, 3].map(n => cilJanela(n, cilTempoNivel(n, 3))[1]), jan2: cilJanela(3, cilTempoNivel(3, 2))[1], eqRef: CIL_SEMENTE.equipeReferencia,
       maxDur: cilTempoEq([{ min: 30, pessoas: 1 }, { min: 5, pessoas: 1 }], 4), campos: (({ equip, freq, diaSemana, evento, criticidade, efetividade, pessoas, req, parada, est }) => ({ equip, freq, diaSemana, evento, criticidade, efetividade, pessoas, bl: req.bloqueio.length, parada, est: est.length > 0 }))(cilItens().find(i => i.id === 'SIL-02')),
       base: 'cil' in Store.data }));
-    assert.equal(t.v, '1.3'); assert.equal(t.n, 91); assert.deepEqual(t.qua, ['QUA-01', 'QUA-02', 'QUA-03', 'QUA-04']);
+    assert.equal(t.v, '1.4'); assert.equal(t.n, 91); assert.deepEqual(t.qua, ['QUA-01', 'QUA-02', 'QUA-03', 'QUA-04']);
     assert.deepEqual(t.cats, ['SEG', 'LIM', 'INS', 'LUB', 'CL', 'QUA', 'GMP', 'REG']);
     assert.deepEqual(t.som, [375, 595, 1130], 'soma das durações'); assert.deepEqual(t.cnt, [42, 65, 91]); assert.deepEqual(t.esf, [375, 595, 1345], 'esforço (min × pessoas)');
     assert.deepEqual(t.t3, [125, 198, 448]); assert.deepEqual(t.hm, ['2h05', '3h18', '7h28'], 'com 3 pessoas'); assert.deepEqual(t.t2, [188, 298, 673]);
@@ -80,8 +80,8 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
       return { pesos: C, ess, essSeg: seg.ess.map(i => i.id), usEss: seg.usEss, cap: seg.cap,
         segunda: ['GEL-D2', 'PKT-01', 'SIL-02', 'EDT-02'].map(id => ids(seg).includes(id)), segEv: ['GEL-D5', 'EDT-05'].map(id => ids(seg).includes(id)),
         domingo: ['LUR-03', 'GEL-D2'].map(id => ids(dom).includes(id)), troca: ['GEL-D5', 'EDT-05', 'SIL-02', 'MET-06'].map(id => ids(tro).includes(id)), trocaTag: tro.esc.concat(tro.fora).find(c => c.i.id === 'GEL-D5').tag,
-        gelTag: gel.tag, gelScore: Math.round(gel.score * 1000) / 1000, ordem: seg.esc.every((c, k, A) => !k || A[k - 1].score >= c.score),
-        nunca: seg.esc.concat(seg.fora).filter(c => c.u == null && !c.i.evento && c.i.diaSemana == null).every(c => c.atraso === 3 && c.venc) };
+        gelTag: gel.tag, gelScore: Math.round(gel.score * 1000) / 1000, ordem: seg.esc.every((c, k, A) => !k || (!!A[k - 1].forca !== !!c.forca ? !!A[k - 1].forca : A[k - 1].score >= c.score)),
+        nunca: seg.esc.concat(seg.fora).filter(c => c.u == null && !c.i.evento && c.i.diaSemana == null && ['dia', 'dias'].includes(c.i.periodo)).every(c => c.atraso === 3 && c.venc) };
     });
     assert.deepEqual(pl.pesos, { atraso: 0.4, criticidade: 0.3, efetividade: 0.3 });
     assert.deepEqual(pl.essSeg, pl.ess); assert.equal(pl.ess.length, fonte.itens.filter(i => i.essencial).length); assert.ok(pl.ess.includes('QUA-01') && pl.ess.includes('SEG-02'), 'desafios e segurança são essenciais');
@@ -91,7 +91,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(pl.troca, [true, true, true, true], 'troca de catálogo puxa os setups e as trocas de componentes'); assert.equal(pl.trocaTag, 'troca de catálogo/setup hoje');
     assert.equal(pl.gelTag, 'programada para hoje (segunda-feira)');
     assert.equal(pl.gelScore, Math.round((0.4 * 3 / 3 + 0.3 * 3 / 3 + 0.3 * 3 / 3) * 1000) / 1000, 'nunca registrada, dia fixo hoje: atraso 3');
-    assert.ok(pl.ordem && pl.nunca, 'ordem por pontuação; nunca registrada = atraso 3 e vencida');
+    assert.ok(pl.ordem && pl.nunca, 'ordem por pontuação (obrigatórias e atrasadas primeiro); diária e a cada X dias nunca registrada = atraso 3 e vencida (as por cota, CIL-03, se espalham pelos dias úteis)');
     console.log(`ok Plano do dia: ${pl.ess.length} essenciais sempre; segunda-feira (GEL-D2, PKT-01, SIL-02, EDT-02), domingo (LUR-03), troca de catálogo (setups); pesos 0,40/0,30/0,30`);
 
     // não cabe por pessoas e por tempo; essenciais acima da capacidade
@@ -131,8 +131,8 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     const fe = await f.evaluate(() => ({ r: Store.data.cil.feitos.map(x => [x.id, x.item, x.dia, x.turno, x.feito, !!x.porId]), venc: cilPlanejar({ data: '2026-12-07', turno: 'T3', tempo: 600, pessoas: 3 }).esc.concat(cilPlanejar({ data: '2026-12-07', turno: 'T3', tempo: 600, pessoas: 3 }).fora).some(c => c.i.id === 'LIM-08'),
       tag: cilMotivo(cilPlanejar({ data: '2026-12-14', turno: 'T3', tempo: 600, pessoas: 3 }).esc.concat(cilPlanejar({ data: '2026-12-14', turno: 'T3', tempo: 600, pessoas: 3 }).fora).find(c => c.i.id === 'LIM-08'))[0] }));
     assert.deepEqual(fe.r, [['LIM-08|2026-12-06|T3', 'LIM-08', '2026-12-06', 'T3', true, true]], 'Feito gravado na data de início do turno, com quem pelo ID');
-    assert.equal(fe.venc, false, 'feita ontem (semanal): não vence hoje'); assert.equal(fe.tag, 'vencida: feita há 8 d (freq. 7 d)');
-    assert.equal(await f.locator('[data-cilfeito="LIM-08"]').count(), 0, 'feita hoje: sai da lista (em dia)');
+    assert.equal(fe.venc, false, 'feita ontem (semanal): não vence hoje'); assert.equal(fe.tag, 'atrasada (semana de 07/12)', 'CIL-03: semanal por cota; a semana de 07/12 fechou sem ela');
+    assert.equal(await f.locator('[data-cilfeito="LIM-08"]:checked').count(), 1, 'CIL-03: feita hoje continua na lista, marcada');
     await f.click('#cilPlEmDia'); await f.waitForSelector('[data-cilfeito="LIM-08"]:checked');
     await f.click('[data-cilfeito="LIM-08"]'); await page.waitForTimeout(150);
     assert.deepEqual(await f.evaluate(() => Store.data.cil.feitos.map(x => [x.id, x.feito])), [['LIM-08|2026-12-06|T3', false]], 'desmarcar grava feito:false (nada se apaga)');
