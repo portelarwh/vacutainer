@@ -482,6 +482,25 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
+## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
+
+4º botão do Linha, bloco `celular/checklist`. **Fase 1: o editor dos modelos e a sincronização.** Execução no celular (plano do dia, OK/NOK/N/A, foto antes/depois, carimbo de assinatura) é a fase 2.
+Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](../docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md). Detalhe das funções: [docs/FUNCIONALIDADES.md › MOD-01](../docs/FUNCIONALIDADES.md).
+
+**Decisões do responsável (18/12/2026).** Só o celular ADM edita (ID em `meta.adms` + token de gravação). A edição só vale depois de **proposta e aprovação na plataforma**. A assinatura da fase 2 será só o carimbo (ID do cadastro + data/hora + código do conteúdo). Liberados: pergunta da semente editável em tudo menos código e categoria; o ADM cria categorias e parâmetros de Center Line; Formulários ganham o conceito de **modelo**. Nada é apagado: pergunta antiga é desativada.
+
+**Fluxo.**
+1. Linha 360° › Configuração › **Enviar modelos ao celular** (QR em partes `MT1` ou `modelos-linha.json`) → celular ADM: Dados e envio › Atualizar cadastro ou dia. O pacote oficial é `linha-modelos` (perguntas, categorias, Center Line, modelos de formulário, `rev`, `aprovadas`); fica em `linha.modelos`. Pacote mais antigo ou corrompido é recusado e o guardado fica intacto.
+2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Receptor do Drive continua **v5**.
+3. O ADM edita em **Checklist e formulários**: tudo vai para o **Rascunho** (só a diferença sobre a oficial, em `linha.modelos.rascunho`, sobrevive sem sinal e a fechar o app). Chip "Rascunho (n)", desfazer por linha, descartar tudo.
+4. **Enviar ao Drive** grava `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (mesmo rascunho reenviado reusa o arquivo). Plano B: **Gerar QR** (partes `MT1`, lidas em qualquer ordem) e **Baixar arquivo** (`proposta-modelos.json`).
+5. Na plataforma (que não lê o Drive): Importações › Importação via celular recebe a proposta, pelo arquivo `Checklist/proposta-….json` baixado do Drive, pelo `proposta-modelos.json` ou pelo QR; Linha 360° › Configuração › **Propostas na caixa** mostra o que muda, pede escolha onde a plataforma mudou depois da base e **aprova** (sobe `cil.rev`, dá o código `<CAT>-1xx` à pergunta nova, registra o histórico). Aprovar duas vezes a mesma proposta não duplica.
+6. A nova oficial volta pelo passo 1. Quando ela traz o id da proposta enviada em `aprovadas`, o rascunho se limpa sozinho; oficial nova sem aprovação mantém o rascunho e marca "pode conflitar" onde a plataforma mexeu depois.
+
+**Quem vê o quê.** Todos os celulares: perguntas por categoria (busca, desativadas à parte), Center Line e modelos de formulário, com a ficha completa. Só o celular ADM: botões Editar, Desativar/Reativar, + Pergunta, + Categoria, + Parâmetro, + Modelo e Rascunho; as funções de escrita (`VAC_RASCUNHO`) também recusam fora do ADM.
+
+Testes: `modelos-consulta`, `modelos-rascunho`, `modelos-editor`, `modelos-envio`, `modelos-drive`, `modelos-ponta-a-ponta` (e `modelos-catalogo`, `modelos-form`, `modelos-pacote`, `modelos-aprovar`, `modelos-caixa` na plataforma).
+
 ## Dados e limites
 
 - Os dados ficam só no celular: turnos no armazenamento do navegador e fotos no IndexedDB. Limpar os dados do navegador apaga o histórico; use "Exportar histórico" como cópia.

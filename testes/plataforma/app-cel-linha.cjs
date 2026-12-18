@@ -33,7 +33,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
     await m.goto(base + '/Linha.html');
-    await m.locator('[data-m="op"]').waitFor(); assert.equal(await m.locator('[data-m]').count(), 3, 'escolha entre Operação, Manutenção e Gestão'); assert.ok(!(await m.locator('[data-m="ges"]').isDisabled()), 'Gestão sempre ligada');
+    await m.locator('[data-m="op"]').waitFor(); assert.equal(await m.locator('[data-m]').count(), 4, 'escolha entre Operação, Manutenção, Gestão e Checklist e formulários (4º botão, 18/12/2026)'); assert.ok(!(await m.locator('[data-m="ges"]').isDisabled()), 'Gestão sempre ligada');
     assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
     // 2.17.0 · menu B ajustada (14/12/2026): lista grande, um módulo por linha com faixa de cor da paleta BD; Gestão com ícone de KPI subindo; separador "Dia e dados" antes de Dados e envio
     const L = await m.evaluate(() => { const c = s => getComputedStyle(document.querySelector(s)), bs = [...document.querySelectorAll('.mods2 [data-m]')].map(b => b.getBoundingClientRect()), sep = document.querySelector('.sep'), dd = document.getElementById('dados');
