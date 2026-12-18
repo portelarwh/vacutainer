@@ -32,12 +32,13 @@ const ok = m => console.log('ok ' + m);
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (!localStorage.getItem('ma.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('ma.semente', '1'); } }, semente);
     const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
+    await cel.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await cel.clock.setFixedTime(hoje); await cel.goto(base);
     const semToast = () => cel.evaluate(() => document.querySelectorAll('.toast').forEach(e => e.remove()));
     const lista = () => cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).map(t => t.id));
     const abreHist = async () => { await cel.evaluate(() => { location.hash = '#historico'; }); await cel.waitForSelector('#hde'); await cel.fill('#hde', '2026-12-01'); await cel.locator('#hde').dispatchEvent('change'); await cel.waitForSelector('[data-rel="tenv2"]'); };
     await cel.click('[data-m="op"]'); await cel.waitForSelector('#lancar');
-    assert.match(await cel.textContent('body'), /versão 2\.37\.1/); await abreHist();
+    assert.match(await cel.textContent('body'), /versão 2\.38\.0/); await abreHist();
 
     // ---------- 1) ⋮ e segurar ----------
     assert.equal(await cel.locator('[data-mais]').count(), 3, 'um ⋮ em cada turno fechado');

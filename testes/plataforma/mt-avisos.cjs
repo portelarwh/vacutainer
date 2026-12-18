@@ -38,6 +38,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await cel.clock.install({ time: new Date('2026-11-20T17:20:00-03:00') });
     const p = await cel.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
+    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.goto(base + '/op#inicio'); await p.click('#lancar'); await p.waitForSelector('[data-real]');
     const plano = i => p.evaluate(k => { const T = atual(); return planoSlot(T, T.slots[k]); }, i);
     const av = i => p.evaluate(k => { const e = document.querySelector(`[data-avh="${k}"]`); return e && !e.hidden ? e.textContent : ''; }, i);
@@ -70,6 +71,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     assert.match(pend, new RegExp(`Acima de 150% do plano: [^.]*\\(${alto}\\)`)); assert.match(pend, /Scrap \d+,\d\d% acima de 2,5%/); assert.doesNotMatch(pend, /Hora zerada/);
     await p.click('#fno');
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular gerado: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/MeuTurno.html#inicio'); await m.click('#lancar'); await m.waitForSelector('[data-real]');
     await m.selectOption('#op', cfg.pessoas[0].id); await m.fill('#lote', '6275199');
     const q0 = await m.evaluate(() => { const T = atual(); return planoSlot(T, T.slots[0]); }), v0 = Math.floor(q0 * 1.3);

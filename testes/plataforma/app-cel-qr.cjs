@@ -48,6 +48,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/Linha.html'); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();
     await m.click('#lancar'); await m.waitForSelector('[data-real]'); await m.fill('[data-real="0"]', '50'); await m.locator('[data-real="0"]').dispatchEvent('change');
     await m.goto(base + '/Linha.html'); await m.click('#dados'); await m.click('#atu');
@@ -75,6 +76,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 2b. 0.11 · leitura ao vivo do quadrado do visor: câmera simulada em paisagem 1280×720 mostrando as partes do QR no centro, uma de cada vez
     const m2 = await cel.newPage(); m2.on('pageerror', e => erros.push('celular (ao vivo): ' + e.message));
+    await m2.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m2.addInitScript(svgs => { navigator.mediaDevices.getUserMedia = async () => {
       const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const g = cv.getContext('2d');
       const imgs = await Promise.all(svgs.map(async s => { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await i.decode(); return i; }));
