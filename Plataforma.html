@@ -1493,6 +1493,8 @@ const vacCelCaixa = {
     if (P.a === 'linha-plataforma') { if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.'); return [...P.mt, ...P.mm, ...(Array.isArray(P.rt) ? P.rt : [])].filter(x => x &amp;&amp; x.id &amp;&amp; (x.a === 'meu-turno' || x.a === 'manutencao' || (x.a === 'rotina' &amp;&amp; Array.isArray(x.l)))); }
     if ((P.a === 'meu-turno' || P.a === 'manutencao') &amp;&amp; P.id) return [P];
     if (P.a === 'rotina' &amp;&amp; P.id &amp;&amp; Array.isArray(P.l)) return [P];
+    if (P.a === 'linha-modelos-proposta') { if (!P.id || !Number.isInteger(P.base) || !Array.isArray(P.mudancas)) throw new Error('A proposta de modelos veio incompleta. Envie de novo do celular.'); return [P]; }
+    if (P.a === 'linha-modelos') throw new Error('Este QR é o pacote oficial de modelos que vai da plataforma para o celular, não a proposta do celular.');
     if (P.a === 'linha-dados') throw new Error('Este QR é a Transmissão entre celulares. No celular, use o menu › Enviar para a plataforma.');
     if (P.a === 'linha-cadastro' || P.a === 'linha-dia') throw new Error('Este QR é o cadastro (ou o dia) que vai da plataforma para o celular, não o envio do celular.');
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
@@ -1503,9 +1505,9 @@ const vacCelCaixa = {
     return JSON.stringify(dados,(_,v)=>v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
   },
   receber(P) {
-    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
+    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
     for (const x of L) {
-      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : 'mm', quem = tp === 'mt' ? x.op : x.tec; r[tp]++;
+      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : 'mm', quem = tp === 'mt' ? x.op : tp === 'md' ? x.porId : x.tec; r[tp]++;
       if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente' }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
       else {
@@ -1563,6 +1565,7 @@ const vacCelCaixa = {
   /* resumo curto de um item, para as listas */
   resumo(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
     if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
+    if (i.tipo === 'md') { const M = Array.isArray(P.mudancas) ? P.mudancas : [], nm = typeof vacPessoa !== 'undefined' &amp;&amp; P.porId ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · modelos', oque: M.length + ' mudança(s) · feita sobre a versão ' + P.base, quem: nm || P.porId || '—' }; }
     if (i.tipo === 'rt') { const L = (P.l || []).filter(x => x &amp;&amp; x.min > 0), t = L.reduce((s, x) => s + (+x.min || 0), 0), hm = Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); return { quando: br(P.d) + ' · rotina', oque: L.length + ' ação(ões) · ' + hm + (P.fechada ? '' : ' · dia aberto'), quem: P.tec || '—' }; }
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + (P.osm ? ' · OSM ' + P.osm : '') + ' · ' + (P.porte === 'rapido' ? '⚡ rápido' + (P.acao ? ' · ' + P.acao : '') : (P.mfn || 'sem modo de falha')) + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
   ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
@@ -5385,7 +5388,7 @@ function impCelValidar(k){const C=vacCelCaixa,it=C.lista('mm').find(i=>i.k===k);
     if(Cad.ops([{acao:'edição',tipo:'equipamentos',codigo:q.codigo,origem:'validação de importação do celular',motivo:'Nome informado pelo técnico no app Manutenção',mudancas:{apelidos:{antes:q.apelidos??null,depois:ap(q).concat([nomeEq]).join('; ')}}}])===false)return}}
   if(precisaMf){const cod=$('#vlMf',mb).value;if(cod){const q=cadItem('modosFalha',cod);if(q){v.mf=String(q.codigo);v.mfn=q.nome||P.mfn}}else{v.mf='';v.mfn=P.mfn}}
   C.validar(k,v);Modal.close();toast('Atendimento validado. Agora grave em Equipamentos.');App.render()}}
-function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
+function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pd=C.pendentes('md').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
  const st=i=>`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
  const vai=(sis,n,rot)=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa=celular'}))}" data-impir="cel-${sis}">${rot} (${n}) ↗</a>`;
  m.innerHTML=`<div class="card" id="impCel"><p class="small" style="margin:0 0 6px"><a href="#importacao" id="icVolta">‹ Todas as importações</a></p>
@@ -5401,12 +5404,13 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   <div class="row" style="gap:12px;flex-wrap:wrap">
    <div class="note" style="flex:1;min-width:260px"><b>Operação › Produção</b><br><span class="small">${pm} turno(s) pendente(s). Grava hora a hora, paradas, scrap e operador no Lançamento.</span><p style="margin:8px 0 0">${vai('oee',pm,'Gravar na Produção')}</p></div>
    <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s)${pv?`, <b>${pv} a validar</b>`:''}. Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela. Atendimento ⚡ rápido não vira OS: grava em Equipamentos › Rotinas do dia. Equipamento ou modo de falha fora do cadastro só vira OS (ou rápido) depois da sua validação.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div>
-   <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div></div>
+   <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div>
+   <div class="note" style="flex:1;min-width:260px" id="icModelos"><b>Checklist e formulários › Linha 360°</b><br><span class="small">${pd} proposta(s) de modelos pendente(s). O ADM do celular edita perguntas, categorias, Center Line e modelos de formulário; a aprovação é na Linha 360° (cada mudança é revisada; nada sobrescreve o que mudou aqui).</span><p style="margin:8px 0 0">${vai('linha',pd,'Aprovar na Linha 360°')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
- const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
+ const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
   const caixa=C.ler(),limite=Date.now()-30*864e5;
   const itens=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
@@ -5433,10 +5437,10 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  /* 3.2.47 · vários arquivos de uma vez (os .json que chegam pelo WhatsApp): cada um entra na caixa; os que falham ficam listados com o nome do arquivo, sem perder os que deram certo */
  $('#icArq').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;
   if(F.length===1){try{receber(JSON.parse(await F[0].text()))}catch(x){mostra('Arquivo inválido: '+esc(x.message||x),' w')}return}
-  const T={mt:0,mm:0,rt:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
+  const T={mt:0,mm:0,rt:0,md:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
   for(const f of F){try{const r=C.receber(JSON.parse(await f.text()));n++;for(const k in T)T[k]+=(+r[k]||0)}catch(x){bad.push(f.name+': '+(x.message||x))}}
   if(n)ImpCel.parar();
-  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.rt?`, ${T.rt} rotina(s)`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
+  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $$('[data-icrem]').forEach(b=>b.onclick=()=>{C.remover(b.dataset.icrem);App.render()});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
@@ -41399,6 +41403,42 @@ const ModProp={
   Store.commit({k:'cil',t:'aprov',it:{id:P.id},h:{id:uid('ch'),em:c.em,porId:c.porId,por:c.por,tipo:'modelo',alvo:P.id,propostoPorId:pp,n:ap,mudou:{}}},{silencio:true});
   return{rev:Math.round(+cilBloco(Store.data).rev)||0,aplicadas:ap,recusadas:rc,repetida:false}}
 };
+/* tela de aprovação (Linha 360° › Configuração › Propostas na caixa; chega também por Importações › 07 › "Aprovar na Linha 360°", endereço #caixa=celular) */
+Object.assign(ModProp,{
+ txt(v){if(v==null||v==='')return'—';if(typeof v==='boolean')return v?'sim':'não';if(typeof v==='object')return Array.isArray(v)&amp;&amp;v.every(x=>x&amp;&amp;x.txt!=null)?v.length+' tarefa(s)':JSON.stringify(v).slice(0,60);return String(v).slice(0,70)},
+ camposTxt(m){return Object.entries(m.campos||{}).filter(([k,v])=>Array.isArray(v)).map(([k,v])=>`${k}: ${this.txt(v[0])} → ${this.txt(v[1])}`).join(' · ')},
+ rotulo(m){if(!m||typeof m!=='object')return'Mudança inválida';const c=k=>m.campos&amp;&amp;Array.isArray(m.campos[k])?m.campos[k][1]:'',ac=m.tipo==='desativar'?'Desativar ':m.tipo==='ativar'?'Reativar ':'';
+  if(m.alvo==='cil.item')return m.tipo==='novo'?`Pergunta nova · ${cilCatNome(c('cat'))} · ${c('o')}`:ac?`${ac}pergunta ${m.ref}`:`Pergunta ${m.ref} · ${this.camposTxt(m)}`;
+  if(m.alvo==='cil.cat')return m.tipo==='novo'?`Categoria nova ${m.ref} · ${c('nome')}`:ac?`${ac}categoria ${m.ref}`:`Categoria ${m.ref} · ${this.camposTxt(m)}`;
+  if(m.alvo==='cil.cl')return m.tipo==='novo'?`Center Line novo · ${c('parametro')} (N${c('nivel')})`:ac?`${ac}Center Line ${m.ref}`:`Center Line ${m.ref} · ${this.camposTxt(m)}`;
+  if(m.alvo==='form.modelo')return m.tipo==='novo'?`Modelo de formulário novo · ${c('nome')}`:ac?`${ac}modelo ${m.ref}`:`Modelo ${m.ref} · ${this.camposTxt(m)}`;return'Mudança desconhecida'},
+ abrir(k){const C=vacCelCaixa,bg=document.getElementById('mdCaixa')||document.createElement('div'),H=esc;bg.id='mdCaixa';bg.className='l3-mapaenv';
+  const fecha=()=>{bg.remove();render()},pinta=h=>{bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Propostas de modelos" style="max-width:780px;width:96vw;max-height:90vh;overflow:auto">${h}</div>`;
+   if(!bg.isConnected){document.body.appendChild(bg);l3Visivel(bg)}bg.querySelectorAll('[data-mdfecha]').forEach(b=>b.onclick=fecha);bg.onkeydown=e=>{if(e.key==='Escape')fecha()}};
+  const lista=()=>{const L=C.pendentes('md');pinta(`<h3>Propostas de modelos</h3>${L.length?`<p class="small muted">Enviadas pelo celular ADM (Importações › 07). Revise cada mudança antes de aprovar.</p>
+    <table class="t" id="mdTab"><tr><th>Recebida</th><th>Quem propôs</th><th>Mudanças</th><th></th></tr>${L.map(i=>{const r=C.resumo(i);return`<tr data-mdk="${H(i.k)}"><td class="small">${H(cilHora(i.recebidoEm))}</td><td>${H(r.quem)}</td><td class="small">${H(r.oque)}</td><td><button class="b sm p" data-mdrev="${H(i.k)}">Revisar</button></td></tr>`}).join('')}</table>`
+    :'<p class="small muted" id="mdVazia">Nenhuma proposta na caixa. No celular ADM: Checklist e formulários › Enviar proposta; na plataforma: Importações › 07.</p>'}
+    <div class="row" style="justify-content:flex-end"><button class="b" type="button" data-mdfecha>Fechar</button></div>`);
+   bg.querySelectorAll('[data-mdrev]').forEach(b=>b.onclick=()=>rev(b.dataset.mdrev))};
+  const rev=kk=>{const it=C.pendentes('md').find(i=>i.k===kk);if(!it)return lista();const P=it.p;let A;
+   try{A=this.analisar(P)}catch(e){return pinta(`<h3>Proposta ${H(P.id)}</h3><div class="note w" id="mdErro">${H(e.message||String(e))}</div><div class="row" style="justify-content:flex-end"><button class="b" type="button" id="mdVolta">Voltar</button></div>`),bg.querySelector('#mdVolta').onclick=lista}
+   const PL={ok:['ok','Pode aplicar'],conflito:['warn','Mudou aqui depois'],repetida:['none','Já está aplicada'],ausente:['crit','Não existe mais'],invalida:['crit','Inválida']},
+    nome=P.porId?vacPessoa.nome(P.porId,''):'';
+   pinta(`<h3>Proposta ${H(P.id)}</h3><p class="small muted">De <b>${H(nome||P.porId||'—')}</b> · gerada em ${H(cilHora(P.geradoEm))} · feita sobre a versão ${A.base} dos modelos (a desta plataforma é a ${A.rev}).</p>
+    <table class="t" id="mdLinhas"><tr><th>Mudança</th><th>Situação</th><th>Escolha</th></tr>${A.linhas.map(l=>`<tr data-mdl="${l.i}"><td class="small">${H(this.rotulo(l.m))}</td><td><span class="pill ${PL[l.estado][0]}">${PL[l.estado][1]}</span>${l.motivo?`<br><span class="small">${H(l.motivo)}</span>`:''}</td>
+     <td class="small">${l.estado==='conflito'?`Aqui hoje: ${H(Object.entries(l.atual||{}).map(([a,b])=>a+': '+this.txt(b)).join(' · '))}<br><select data-mdesc="${l.i}" aria-label="Escolha"><option value="recusar">Manter o da plataforma</option><option value="aceitar">Aplicar o do celular</option></select>`:l.estado==='ok'?'Entra':'Fica de fora'}</td></tr>`).join('')}</table>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span><button class="b" type="button" id="mdVolta">Voltar</button> <button class="b" type="button" id="mdDescartar">Descartar proposta</button></span><button class="b p" type="button" id="mdAprovar"${A.repetida?' disabled':''}>Aprovar${A.repetida?' (já aprovada)':''}</button></div>`);
+   bg.querySelector('#mdVolta').onclick=lista;bg.querySelector('#mdDescartar').onclick=()=>{if(confirm('Descartar esta proposta? Ela sai da caixa e nada é aplicado.')){C.remover(kk);lista()}};
+   bg.querySelector('#mdAprovar').onclick=()=>{const esc={};bg.querySelectorAll('[data-mdesc]').forEach(s=>{esc[+s.dataset.mdesc]=s.value});const r=this.aplicar(P,esc);if(r===false)return;
+    if(r.repetida){C.gravado(kk,0,null,'Versão '+r.rev+' (já aprovada)');return lista()}
+    if(!r.aplicadas){toast('Nada foi aplicado: veja a situação de cada mudança.',1);return}
+    C.gravado(kk,r.aplicadas,null,'Versão '+r.rev);toast('Proposta aprovada');
+    pinta(`<h3>Proposta aprovada</h3><div class="note" id="mdOk" style="border-color:var(--ok)"><b class="good">${r.aplicadas} mudança(s) aplicada(s)</b>${r.recusadas?`, ${r.recusadas} de fora`:''}. Versão dos modelos: <b>${r.rev}</b>.</div>
+     <p class="small muted">Para os celulares receberem, envie os modelos ao celular ADM (QR ou arquivo); ele publica no Drive.</p>
+     <div class="row" style="justify-content:flex-end"><button class="b" type="button" data-mdfecha>Fechar</button><button class="b p" type="button" id="mdEnviar">Enviar modelos ao celular</button></div>`);
+    bg.querySelector('#mdEnviar').onclick=()=>{bg.remove();render();ModelosEnv.abrir()}}};
+  if(k&amp;&amp;C.pendentes('md').some(i=>i.k===k))rev(k);else{const L=C.pendentes('md');if(L.length===1)rev(L[0].k);else lista()}}
+});
 const cilHistV=v=>v===''||v==null?'—':v===true?'sim':v===false?'não':typeof v==='object'?(cilReqTxt({req:v})||'—'):v;
 const CIL_GRUPOS_FREQ=['Diárias','Semanais','Mensais','A cada X dias','Por evento / dia fixo'];
 const cilGrupoFreq=i=>i.evento||i.diaSemana!=null?CIL_GRUPOS_FREQ[4]:CIL_GRUPOS_FREQ[{dia:0,semana:1,mes:2,dias:3}[i.periodo]??3];
@@ -41943,7 +41983,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
  <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
- <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><span class="small muted">Perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
+ <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><button class="b${vacCelCaixa.pendentes('md').length?' p':''}" type="button" id="modelosProp">Propostas na caixa (${vacCelCaixa.pendentes('md').length})</button><span class="small muted">Versão ${Math.round(+cilBloco(Store.data).rev)||0} dos modelos · perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
  <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome" maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
@@ -42018,7 +42058,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
  $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;for(const id of ids){const v=R[id];Store.commit({k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo,equipamentos:v.equipamentos}},{silencio:true})}App.ptRasc={};render();toast(`${ids.length} ponto(s) salvo(s)`)});
  {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
- {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir()}
+ {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir();const mp=document.getElementById('modelosProp');if(mp)mp.onclick=()=>ModProp.abrir()}
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
@@ -42040,6 +42080,7 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
  if(k==='teste')return enterTest();if(k==='aba'&amp;&amp;abaOk(v)){App.tab=v;return render()}
+ if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
  if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
@@ -63709,70 +63750,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "6443aef9a5415bd7f9aec9e26ed2dd8d04b45fcf31f49b8fd9df901d1ae580f8",
-      "bytes": 2609276
+      "sha256": "419cb4e82b7575487b7f8366884cccd406c7e886995dc510ff3b91fac7f68527",
+      "bytes": 2610038
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "ab8414fc55e79c01bbd16fd2777976b425429baa7c2726f3983e3422ff0e0715",
-      "bytes": 1096215
+      "sha256": "fbecda30c9d2bec0c4d2bf8b3577c023289b9405e32d28e2038d857c36b05012",
+      "bytes": 1096977
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "ce048b4bc559179892b8f293d0ec00cfa00126b409e17bbf0ff812b6a70b394e",
-      "bytes": 1663136
+      "sha256": "17983b38bd90bdf5ab21e80c0402c4e63208be07f3f25246bc49ff9c2e71753f",
+      "bytes": 1663898
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "bfe604df2865ab4edeb8e343594d13d7cfab5caf676fa7d3360caff51e0a9142",
-      "bytes": 980972
+      "sha256": "73cdfa88a81c9551955b776e0da21b72977c42dd234ce44b23b922bbc4e3b7ca",
+      "bytes": 981734
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "d4f0c87fd83575f889801910e71d44dd8d519be04ba42cb22d4c1b80d73cc9cb",
-      "bytes": 870115
+      "sha256": "4af4d57bf68415bba91ffd38baf469904412f95a4e8ee379b027cb0f43b6282f",
+      "bytes": 870877
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "543186870e93f0778dbe8b891edb08d1cc830f636204e101b56dff11d8c2f439",
-      "bytes": 855197
+      "sha256": "79c3f800a87678662ff5633e56d651a278b2f136de366782001e9dafe35fd04a",
+      "bytes": 855959
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.8.0",
-      "sha256": "9515a1e5b0890f5b06833904fc2cf17e503410994bf814eacd905d5ccf416fd2",
-      "bytes": 1312084
+      "sha256": "6ea302d63233eb58e2af038bbb6dec2c84c8dea0bdfe0a425e594705ba4d25a8",
+      "bytes": 1319808
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "5281c39879e225dc9c28efceac5f48d0b19b02d3664cb284005270066e565675",
-      "bytes": 702396
+      "sha256": "b8f63f0ffb7d688c874388b156a344217cad7b4bf9b4bc2167be95680e2a5115",
+      "bytes": 703158
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "e63b981faeb64ac51d343315aa70cc361ac58eec68f9e18e7c0bd76d9228c956",
-      "bytes": 1551375
+      "sha256": "73bb53f9b0e99085a4f9cd15d62b63d098533f1e9c6ee538aa93e14ac87d3dca",
+      "bytes": 1552742
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8d620c9690d95a6f607f66d6935ce8bf6b03cbfe54c735d52642124601db6b78",
+  "enginesSha256": "b39eb872bee42421bfe7644eac95791774a30e80cc3b73b13d15cf7223167b3a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
