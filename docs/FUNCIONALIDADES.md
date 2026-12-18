@@ -338,6 +338,21 @@ Pedido do responsável: gerar um checklist para cada pessoa do turno (3 pessoas 
 - **Arquivos:** folha A4 por pessoa ("Checklist k de N", quem faz, tempo estimado, início/fim/assinatura, seções por grupo); CSV com Categoria, Grupo de equipamentos e, dividido, Checklist e Quem faz (ID e nome); JSON com `organizar` e `porPessoa` (`checklist`, `pessoaId`, `pessoa`, `tempoMin`, `atividades`).
 - **Teste:** `testes/plataforma/limpeza-por-pessoa.cjs`.
 
+## CIL-03 · Rotina por período: o checklist do dia traz só o que vence · Linha 360° 3.8.0, plataforma 3.2.106 (17/12/2026)
+
+Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência (diária, semanal, mensal, a cada X dias, "2× por semana"), e a folha do dia sair só com o que vence hoje, sem 50 atividades para a equipe procurar.
+- **Cadastro:** campos `vezes` (1–31) e `periodo` (`dia`, `semana`, `mes`, `dias`) em cada atividade; `freq` (dias) continua derivada (`cilFreq`). Semente v1.4 (`docs/checklist-3-niveis/itens.json`): 42 diárias, 38 semanais, 9 mensais, 1 a cada N dias, LUR-02 2× por semana. Formulário e lista (agrupar por frequência), CSV com colunas Vezes e Por. Atividade com dia fixo ou gatilho de troca não entra na cota.
+- **Dias úteis:** turnos do dia (`vacTurnosEm`) e calendário do cadastro (sem produção / dia extra); sem calendário, segunda a sexta. Semana vai de segunda a domingo; mês é o calendário.
+- **Cota (`cilCota`):** determinística e sem estado novo. Cada atividade tem dia-alvo dentro do período (nivelado por esforço, espaçado em ⌊dias úteis ÷ vezes⌋). Quando faltam tantas execuções quanto dias úteis restantes, vira obrigatória no dia (`forca`) e passa por cima só da checagem de capacidade.
+- **Estável no dia:** a cota parte do estado do início do dia (histórico só até ontem); "Feito" hoje é marca por cima. Marcar Feito não faz item entrar nem sair da lista, então a folha impressa de manhã vale o dia todo (teste na seção 8 de `limpeza-cota`).
+- **Atrasada:** período anterior não cumprido, com histórico antes dele e nada feito no período atual. Vem primeiro no dia seguinte e o histórico registra "não cumprida no prazo". Atividade nunca feita não vira atrasada (evita enxurrada no primeiro uso).
+- **Plano e folha:** resumo "n a vencer hoje · m atrasadas · k ficam para depois" na tela e no cabeçalho A4; o motivo diz "alvo de hoje (faltam N na semana/mês)", "alvo em dd/mm" ou "cota do período cumprida". O nível (N1/N2/N3) segue como filtro de visão, não decide a folha.
+- **Agenda:** nova sub-aba com a semana ou o mês por dia útil (`cilAgenda`).
+- **Cumprimento:** `cilCumprimento` fecha 4 semanas e 3 meses; exports `atrasadas` e `cumprimento`; pendência sev 2 `cilAtrasada`.
+- **`cilVencemHoje(ref, D)`:** lista do que vence hoje, pronta para os Formulários reaproveitarem (adoção fica para depois).
+- **Não muda:** OEE, paradas, fórmulas e cadastros. Bloco aditivo `cil` da base: itens antigos sem `periodo` são lidos pela `freq` (`cilDef`); nada é apagado.
+- **Testes:** `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
+
 ## MENU-REC · Menu lateral recolhível · plataforma 3.2.62 (11/12/2026)
 
 - **Onde:** casca (`modulo/App`, `css/style`). Botão redondo na borda do menu (desktop, > 760 px): recolhe para 64 px só com ícones (nome no `title`), o conteúdo acompanha; selo de ações da Iniciativas vira distintivo no ícone.
