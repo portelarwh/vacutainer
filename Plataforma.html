@@ -5872,6 +5872,11 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.113',d:'2026-12-18',itens:[
+  ['melhoria','Linha 2.37.1 · Manutenção, passo 3: Resumo do atendimento no fim da tela (equipamento, tipo, horário, duração e peças), que se atualiza enquanto você digita.'],
+  ['melhoria','Linha 2.37.1 · Manutenção: todos os modos de falha viram botões (os mais usados primeiro) e as peças trocadas viram botões; só a peça em edição mostra os campos.'],
+  ['melhoria','Linha 2.37.1 · Manutenção: a barra do último passo tem Salvar e "Salvar e enviar" (verde), e o botão Voltar com texto fica abaixo do Resumo.'],
+ ]},
  {v:'3.2.112',d:'2026-12-18',itens:[
   ['melhoria','Linha 360° 3.10.2 · Configuração: ao voltar da ficha do equipamento criado pelo botão direito, o ponto continua selecionado no mapa.'],
  ]},
@@ -55100,7 +55105,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.37.0';
+const VERSAO='2.37.1';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -56071,6 +56076,14 @@ main[data-passos]{display:flex;flex-direction:column}main[data-passos] .cporte{o
 .ptog{border:0;background:none;color:var(--mut);font-weight:650;font-size:14px;min-height:48px;text-align:left;padding:0;text-decoration:underline}
 .bar2{flex-wrap:wrap;row-gap:6px}.bar2 .falta{flex:0 0 100%;color:var(--crit);font-size:13.5px;font-weight:650;line-height:1.25}.bar2 .btn{flex:1}.bar2 .btn.bfoto{flex:0 0 auto;min-width:92px}.bar2 .btn{font-size:16px;padding:0 6px}.bar2 .btn.bic{flex:0 0 48px;padding:0;font-size:22px}
 .recs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.recs small{color:var(--mut);font-size:13px;font-weight:650;flex:0 0 100%}.recs .chip{min-height:44px}
+/* 2.37.1 · passo 3 fechado como na proposta aprovada: modos de falha e peças em botões, Resumo escuro e barra com "Salvar e enviar" */
+label.f[hidden]{display:none}
+.mfc .chip{min-height:48px}
+.pchips .chip.pl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pchips{margin-bottom:10px}.pchips+.peca{margin-top:2px}
+.resumo{background:#0f2b3f;border:1px solid rgba(255,255,255,.16);color:#eaf1f6;border-radius:var(--r);padding:14px;display:grid;gap:4px}
+.resumo b{font-size:16px;color:#fff}.resumo p{margin:0;font-size:14.5px;line-height:1.4;color:#c9d6e0}
+.bar2 .btn.bsv{flex:1 1 0}.bar2 .btn.wa{flex:1.7 1 0}
 </style>
 <style>.it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:8px}.it div{flex:1;display:grid}.it span{font-size:13px;color:var(--mut)}.it i{font-style:normal;color:var(--mut);font-size:20px}
 /* 0.7 · resumo WhatsApp: seleção na lista, texto editável e ditado por voz */
@@ -58404,7 +58417,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.37.0';
+const VERSAO='2.37.1';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -58566,14 +58579,32 @@ const PASSOS_NOMES=['Quem e onde','Tipo e tempo','O que houve'];
 const passoDe=t=>/tipo do atendimento|durante o serviço|início|fim do atend|fim depois/.test(t)?2:/equipamento|técnico|OSM|modo de falha|tipo de melhoria/.test(t)?1:3;
 const faltasPasso=a=>{let f=[];try{f=MM.faltas(a)}catch(e){}return f.map(t=>[passoDe(t),t])};
 const passosHtml=a=>{const F=faltasPasso(a);return`<div class="steps" id="steps" role="group" aria-label="Passos do atendimento">${PASSOS_NOMES.map((n,i)=>{const k=i+1,ok=!F.some(x=>x[0]===k);return`<button type="button" data-passoir="${k}" class="${k===PASSO?'on':ok?'ok':''}"${k===PASSO?' aria-current="step"':''}><i></i>${k} · ${n}</button>`}).join('')}</div><button type="button" class="ptog" id="passosTog">Ver tudo numa tela</button>`};
-const barraPassos=a=>{const F=faltasPasso(a).filter(x=>PASSO===3||x[0]===PASSO).map(x=>x[1]);return`<div class="bar bar2" id="barra">${F.length?`<div class="falta" id="falta">Falta: ${esc(F.join(', '))}</div>`:''}${PASSO<3?'<button class="btn bfoto" id="bFoto">📷 Foto</button>':'<button class="btn bic" id="bFoto" aria-label="Tirar foto">📷</button>'}${PASSO===2?'<button class="btn" id="bVolta">‹ Voltar</button>':PASSO===3?'<button class="btn bic" id="bVolta" aria-label="Voltar ao passo anterior">‹</button>':''}${PASSO<3?'<button class="btn pri" id="bProx">Continuar ›</button>':'<button class="btn" id="bSalvar">💾 Salvar</button><button class="btn wa" id="bEnviar">📤 Enviar</button>'}</div>`};
+const barraPassos=a=>{const F=faltasPasso(a).filter(x=>PASSO===3||x[0]===PASSO).map(x=>x[1]);return`<div class="bar bar2" id="barra">${F.length?`<div class="falta" id="falta">Falta: ${esc(F.join(', '))}</div>`:''}${PASSO<3?'<button class="btn bfoto" id="bFoto">📷 Foto</button>':'<button class="btn bic" id="bFoto" aria-label="Tirar foto">📷</button>'}${PASSO===2?'<button class="btn" id="bVolta">‹ Voltar</button>':''}${PASSO<3?'<button class="btn pri" id="bProx">Continuar ›</button>':'<button class="btn bsv" id="bSalvar">Salvar</button><button class="btn wa" id="bEnviar">Salvar e enviar</button>'}</div>`};
 /* 2.37.0 · enquanto o técnico digita, o "Falta" e os passos do topo se atualizam sem redesenhar a tela (o teclado não fecha) */
-function passosAtualiza(a){if(!$('#steps'))return;const F=faltasPasso(a);$$('#steps [data-passoir]').forEach(b=>{const k=+b.dataset.passoir;b.classList.toggle('ok',k!==PASSO&amp;&amp;!F.some(x=>x[0]===k))});
+function passosAtualiza(a){if(!$('#steps'))return;{const R=$('#resumo');if(R)R.innerHTML=resumoInner(a)}const F=faltasPasso(a);$$('#steps [data-passoir]').forEach(b=>{const k=+b.dataset.passoir;b.classList.toggle('ok',k!==PASSO&amp;&amp;!F.some(x=>x[0]===k))});
  const t=F.filter(x=>PASSO===3||x[0]===PASSO).map(x=>x[1]);let e=$('#falta');if(!t.length){if(e)e.parentNode.removeChild(e);return}if(!e){e=document.createElement('div');e.id='falta';e.className='falta';$('#barra').prepend(e)}e.textContent='Falta: '+t.join(', ')}
 /* 2.37.0 · recentes: os últimos equipamentos e os modos de falha mais usados neste celular viram botões (sai do próprio histórico de atendimentos, sem guardar nada novo) */
 function recentes(a,k){const ok=new Set((k==='eq'?CFG.maqs:CFG.modos||[]).map(x=>x.c)),cont=new Map();for(const x of [...AT].sort((p,q)=>String(q.ini||'').localeCompare(String(p.ini||'')))){if(x.id===a.id)continue;const c=x[k];if(!c||!ok.has(c))continue;cont.set(c,(cont.get(c)||0)+1)}
  const L=[...cont.keys()];return(k==='eq'?L:L.sort((p,q)=>cont.get(q)-cont.get(p))).slice(0,k==='eq'?3:4)}
 const recHtml=(a,k)=>{const L=recentes(a,k);if(!L.length)return'';const nome=c=>((k==='eq'?CFG.maqs:CFG.modos).find(x=>x.c===c)||{}).n||c,at=k==='eq'?a.eq:a.mf;return`<div class="recs" id="${k}Rec"><small>${k==='eq'?'Recentes':'Mais usados'}</small>${L.map(c=>`<button type="button" class="chip${at===c?' on':''}" data-${k}rec="${esc(c)}">${esc(k==='eq'?c+' · '+nome(c):nome(c))}</button>`).join('')}</div>`};
+/* 2.37.1 · Resumo do passo 3 (só leitura do que já está no atendimento; ausência aparece como "—", nunca como zero) */
+const lpz=v=>String(v??'').trim();
+const resumoInner=a=>{const mq=maq(a.eq),ti=TIPOS.find(x=>x[0]===a.tipo),cd=CONDS.find(x=>x[0]===condDe(a)),m=durMin(a),np=a.troca?(a.pecasT||[]).filter(p=>lpz(p.cod)||lpz(p.desc)).length:0;
+ const l1=[a.eq?(mq?mq.n:(a.eqNovo&amp;&amp;a.eqTxt?a.eqTxt:a.eq)):'',ti?ti[1]:'',cd?cd[1]:''].filter(Boolean).join(' · ')||'Equipamento e tipo ainda não escolhidos (passos 1 e 2)';
+ const l2=[hmIso(a.ini)+' → '+(a.fim?hmIso(a.fim):'sem fim'),m!=null&amp;&amp;m>=0?fmtDur(m):'',np?np+(np>1?' peças':' peça'):''].filter(Boolean).join(' · ');
+ return`<b>Resumo</b><p>${esc(l1)}</p><p>${esc(l2)}</p>`};
+const resumoHtml=a=>`<section class="resumo" id="resumo" data-p="3" aria-label="Resumo do atendimento">${resumoInner(a)}</section>`;
+/* 2.37.1 · modo de falha: todos os modos viram botões (os mais usados primeiro); a lista continua na página, escondida, e guarda o valor */
+const mfChips=a=>{const nm=a.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha',cont=new Map();for(const x of AT){if(x.id===a.id||!x.mf)continue;cont.set(x.mf,(cont.get(x.mf)||0)+1)}
+ const L=(CFG.modos||[]).map((m,i)=>({m,i,n:cont.get(m.c)||0})).sort((p,q)=>q.n-p.n||p.i-q.i);
+ return`<div class="fl sc">${nm}<div class="chips mfc" id="mfChips" role="group" aria-label="${nm}">${L.map(({m})=>`<button type="button" class="chip${a.mf===m.c?' on':''}" data-mfrec="${esc(m.c)}" aria-pressed="${a.mf===m.c}">${esc(m.n)}</button>`).join('')}<button type="button" class="chip${a.mf==='_'?' on':''}" data-mfrec="_" aria-pressed="${a.mf==='_'}">＋ Outro (escrever)</button></div></div>`};
+/* 2.37.1 · peças: "Houve troca", uma etiqueta por peça pronta e "+ Peça"; só a peça em edição mostra os campos */
+let PECA_ED=-1;
+const pecaRow=(p,i)=>`<div class="peca" data-pi="${i}"><div class="pc"><input class="in" data-pf="cod" aria-label="Código da peça" placeholder="Código da peça" autocomplete="off" autocapitalize="characters" value="${esc(p.cod)}"><input class="in" data-pf="desc" aria-label="Descrição da peça" placeholder="Descrição" autocomplete="off" value="${esc(p.desc)}"></div><div class="pq"><input class="in" data-pf="qtd" type="number" min="1" inputmode="numeric" aria-label="Quantidade" value="${esc(p.qtd??'')}" style="text-align:center"><button type="button" class="ic" data-pdel="${i}" aria-label="Remover peça">🗑</button></div><div class="pr"><span class="small muted">Código da peça</span><button type="button" class="ic" data-pler="${i}">📷 Ler</button>${SRV?`<button type="button" class="ic" data-pmic="${i}" aria-label="Ditar a descrição">🎤</button>`:''}</div></div>`;
+
+const pecaTxt=p=>esc((lpz(p.desc)||lpz(p.cod))+(p.qtd!==''&amp;&amp;p.qtd!=null?' · '+p.qtd:''));
+const pecasCard=a=>{const P=a.pecasT||[],ed=i=>i===PECA_ED||(!lpz(P[i].cod)&amp;&amp;!lpz(P[i].desc));
+ return`<div class="card sc" data-p="3"><h2>Peças</h2><div class="chips pchips" id="pchips"><button type="button" class="chip${a.troca?' on':''}" data-troca="${a.troca?0:1}" aria-pressed="${!!a.troca}">Houve troca</button>${a.troca?P.map((p,i)=>ed(i)?'':`<button type="button" class="chip pl" data-pedit="${i}" aria-label="Editar peça ${i+1}">${pecaTxt(p)}</button>`).join('')+'<button type="button" class="chip" id="pAdd">+ Peça</button>':''}</div>${a.troca?P.map((p,i)=>ed(i)?pecaRow(p,i):'').join(''):''}</div>`};
 function fecharViewer(){const d=$('#vw');if(!d)return;const im=$('img',d);if(im&amp;&amp;im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);d.remove()}
 function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return;const d=document.createElement('div');d.id='vw';d.className='vw';
  d.innerHTML=`<div class="vwt"><button class="ib" id="vFecha" aria-label="Fechar">✕</button><b>Foto ${i+1} de ${F.length}</b><button class="ib" id="vAnt" aria-label="Anterior"${i?'':' disabled'}>‹</button><button class="ib" id="vProx" aria-label="Próxima"${i<F.length-1?'':' disabled'}>›</button></div>
@@ -59359,7 +59390,7 @@ function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);le
    lista, digita o nome (fica sem ID e a plataforma não liga a ninguém pelo nome). */
 const todosP=()=>Array.isArray(CFG.todos)&amp;&amp;CFG.todos.length?CFG.todos:[],acharP=id=>(CFG.pessoas||[]).find(y=>String(y.id)===String(id))||todosP().find(y=>String(y.id)===String(id));
 let TECLISTA='';
-function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+'<main><div class="card">Não encontrado.</div></main>';migraPecas(a);if(PASSO_ID!==id){PASSO_ID=id;PASSO=1}const PAS=passosOn();const dePonto=!!MM.origem(a,AT),P0=CFG.pessoas||[],fora=a.tecId&amp;&amp;!P0.some(y=>String(y.id)===String(a.tecId)),
+function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+'<main><div class="card">Não encontrado.</div></main>';migraPecas(a);if(PASSO_ID!==id){PASSO_ID=id;PASSO=1;PECA_ED=-1}const PAS=passosOn();const dePonto=!!MM.origem(a,AT),P0=CFG.pessoas||[],fora=a.tecId&amp;&amp;!P0.some(y=>String(y.id)===String(a.tecId)),
   modo=TECLISTA||(fora&amp;&amp;todosP().length?'todos':!a.tecId&amp;&amp;a.tec&amp;&amp;P0.length?'txt':''),P=modo==='todos'?todosP():modo==='txt'?[]:P0;
  return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main class="${a.porte==='rapido'?'rap':''}"${PAS?` data-passos="1" data-passo="${PASSO}"`:''}>${PAS?passosHtml(a):'<button type="button" class="ptog" id="passosTog">Ver passo a passo</button>'}<div class="pw" data-p="1">${vinculoHtml(a)}${fotosHtml(a)}</div>
  ${dePonto?'':`<div class="card cporte" data-p="1"><h2>Porte do atendimento</h2><div class="seg porte" id="porte" role="group" aria-label="Porte"><button type="button" data-porte="rapido" class="${a.porte==='rapido'?'on':''}">⚡ Rápido<small>poucos minutos: reset, ajuste, orientação</small></button><button type="button" data-porte="" class="${a.porte==='rapido'?'':'on'}">🛠 Com intervenção<small>máquina parada, corretiva, OS</small></button></div></div>`}
@@ -59371,7 +59402,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>${dePonto?'':recHtml(a,'eq')}
   ${a.eqNovo&amp;&amp;!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
   <label class="f sc">${dePonto?'OS vinculada pelo ponto a corrigir':'Número da OS (opcional)'}<input class="in" id="osId"${dePonto?' disabled':''} inputmode="numeric" autocomplete="off" placeholder="Se já existe uma OS" value="${esc(a.osId||'')}"></label>
-  <label class="f sc">${a.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha'}<select class="in" id="mf"><option value="">— escolha —</option>${(CFG.modos||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.mf?' selected':''}>${esc(m.n)}</option>`).join('')}<option value="_"${a.mf==='_'?' selected':''}>＋ Não está na lista (escrever)</option></select></label>${recHtml(a,'mf')}
+  ${PAS?mfChips(a):''}<label class="f sc"${PAS?' hidden':''}>${a.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha'}<select class="in" id="mf"><option value="">— escolha —</option>${(CFG.modos||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.mf?' selected':''}>${esc(m.n)}</option>`).join('')}<option value="_"${a.mf==='_'?' selected':''}>＋ Não está na lista (escrever)</option></select></label>${PAS?'':recHtml(a,'mf')}
   ${a.mf==='_'?`<label class="f sc">Nome do novo ${a.tipo==='melhoria'?'tipo de melhoria':'modo de falha'}<input class="in" id="mfTxt" autocomplete="off" placeholder="Escreva em poucas palavras" value="${esc(a.mfTxt)}"></label>`:''}
   </div></div>
  <div class="card" data-p="2"><h2>Tipo e tempo</h2><div style="display:grid;gap:10px">
@@ -59384,15 +59415,15 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <label class="f"><span class="lh">Causa${micBtn('causa')}</span><textarea class="in" id="causa" rows="2">${esc(a.causa)}&lt;/textarea></label>
   <label class="f"><span class="lh">Ação feita${micBtn('acao')}</span><textarea class="in" id="acao" rows="3">${esc(a.acao)}&lt;/textarea></label>
   <label class="f"><span class="lh">Observação${micBtn('obs')}</span><textarea class="in" id="obs" rows="2">${esc(a.obs)}&lt;/textarea></label></div></div>
- <div class="card sc" data-p="3"><h2>Troca de peça</h2><div class="seg" id="troca"><button type="button" data-troca="0" class="${a.troca?'':'on'}">Não houve</button><button type="button" data-troca="1" class="${a.troca?'on':''}">Houve troca</button></div>
-  ${a.troca?`${(a.pecasT||[]).map((p,i)=>`<div class="peca" data-pi="${i}"><div class="pc"><input class="in" data-pf="cod" aria-label="Código da peça" placeholder="Código da peça" autocomplete="off" autocapitalize="characters" value="${esc(p.cod)}"><input class="in" data-pf="desc" aria-label="Descrição da peça" placeholder="Descrição" autocomplete="off" value="${esc(p.desc)}"></div><div class="pq"><input class="in" data-pf="qtd" type="number" min="1" inputmode="numeric" aria-label="Quantidade" value="${esc(p.qtd??'')}" style="text-align:center"><button type="button" class="ic" data-pdel="${i}" aria-label="Remover peça">🗑</button></div><div class="pr"><span class="small muted">Código da peça</span><button type="button" class="ic" data-pler="${i}">📷 Ler</button>${SRV?`<button type="button" class="ic" data-pmic="${i}" aria-label="Ditar a descrição">🎤</button>`:''}</div></div>`).join('')}<button type="button" class="btn blk" id="pAdd" style="margin-top:10px">+ ${(a.pecasT||[]).length?'Outra peça':'Adicionar peça'}</button>`:''}</div>
+ ${PAS?pecasCard(a):`<div class="card sc" data-p="3"><h2>Troca de peça</h2><div class="seg" id="troca"><button type="button" data-troca="0" class="${a.troca?'':'on'}">Não houve</button><button type="button" data-troca="1" class="${a.troca?'on':''}">Houve troca</button></div>
+  ${a.troca?`${(a.pecasT||[]).map(pecaRow).join('')}<button type="button" class="btn blk" id="pAdd" style="margin-top:10px">+ ${(a.pecasT||[]).length?'Outra peça':'Adicionar peça'}</button>`:''}</div>`}
  <div class="card sc" data-p="3"><h2>Situação ao salvar</h2><div class="s3" id="sit3">
   <button type="button" data-s3="pend" class="${a.sit==='pendente'?'on o':''}">⏳ Pendente<small>Não terminei esta ordem. Ela continua aberta.</small></button>
   <button type="button" data-s3="conc" class="${a.sit==='concluida'&amp;&amp;!a.comPend?'on':''}">✅ Concluída · sem pendência<small>100% finalizada, nada mais a fazer.</small></button>
   <button type="button" data-s3="cpend" class="${a.sit==='concluida'&amp;&amp;a.comPend?'on g':''}">✅ Concluída · com pendência<small>Fiz a ordem, mas vi outro ponto. Gera uma nova ordem.</small></button></div>
   ${a.sit==='pendente'?`<div class="fl" style="margin-top:12px">Por que ficou pendente?<div class="chips" id="motivo" style="margin-top:6px">${MOTIVOS.map(m=>`<button type="button" class="chip${a.motivoPend===m[0]?' on':''}" data-mot="${m[0]}">${m[1]}</button>`).join('')}</div></div>`:''}
   ${a.sit==='concluida'&amp;&amp;a.comPend?`<div class="fl" style="margin-top:12px">Pontos a corrigir${(a.pontos||[]).map((x,i)=>{const mq=maq(x.eq),ti=TIPOS.find(t=>t[0]===x.tipo);return`<div class="ptl"><div><b>${ti?ti[2]+' ':''}${esc(mq?mq.n:x.eq)}</b><span>${esc(x.desc)}${pontoAtendido(atendimentoPonto(a,x))?' · já atendido':''}</span></div><button type="button" class="ic" data-ptedit="${i}" aria-label="Editar ponto">✎</button><button type="button" class="ic" data-ptdel="${i}" aria-label="Apagar ponto">🗑</button></div>`}).join('')}<button type="button" class="btn blk" id="ptAdd" style="margin-top:8px">+ Novo ponto a corrigir</button></div>`:''}</div>
- <button class="btn blk" id="del" data-p="3" style="color:var(--crit)">Apagar este atendimento</button></main>${PAS?barraPassos(a):barraHtml()}`}
+ ${PAS?resumoHtml(a)+'<button type="button" class="btn blk" id="bVolta3" data-p="3">‹ Voltar: Tipo e tempo</button>':''}<button class="btn blk" id="del" data-p="3" style="color:var(--crit)">Apagar este atendimento</button></main>${PAS?barraPassos(a):barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>{const ok=salvar();passosAtualiza(a);return ok},rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LS.set('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LS.set('tec',a.tec);LS.set('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LS.set('tec',a.tec);LS.set('tecId','');sv()};
@@ -59429,14 +59460,14 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  /* 0.9 · troca de peça */
  $$('[data-troca]').forEach(b=>b.onclick=()=>{a.troca=b.dataset.troca==='1';if(a.troca&amp;&amp;!(a.pecasT||[]).length)a.pecasT=[{cod:'',desc:'',qtd:1}];sincPecas(a);rr()});
  $$('[data-pi]').forEach(row=>{const i=+row.dataset.pi,p=a.pecasT[i];$$('[data-pf]',row).forEach(inp=>inp.oninput=()=>{const k=inp.dataset.pf;p[k]=k==='qtd'&amp;&amp;inp.value!==''?Number(inp.value):inp.value;sincPecas(a);sv()})});
- $$('[data-pdel]').forEach(b=>b.onclick=()=>{a.pecasT.splice(+b.dataset.pdel,1);sincPecas(a);rr()});
- const pd=$('#pAdd');if(pd)pd.onclick=()=>{a.pecasT.push({cod:'',desc:'',qtd:1});sincPecas(a);rr();setTimeout(()=>{const L=$$('[data-pf=cod]');if(L.length)L[L.length-1].focus()},0)};
- $$('[data-pler]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pler;lerCodigo(cod=>{a.pecasT[i].cod=cod;sincPecas(a);rr();toast('Código lido: '+cod)})});
+ $$('[data-pdel]').forEach(b=>b.onclick=()=>{a.pecasT.splice(+b.dataset.pdel,1);PECA_ED=-1;sincPecas(a);rr()});$$('[data-pedit]').forEach(b=>b.onclick=()=>{PECA_ED=+b.dataset.pedit;rr()});
+ const pd=$('#pAdd');if(pd)pd.onclick=()=>{a.pecasT.push({cod:'',desc:'',qtd:1});PECA_ED=a.pecasT.length-1;sincPecas(a);rr();setTimeout(()=>{const L=$$('[data-pf=cod]');if(L.length)L[L.length-1].focus()},0)};
+ $$('[data-pler]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pler;lerCodigo(cod=>{a.pecasT[i].cod=cod;PECA_ED=i;sincPecas(a);rr();toast('Código lido: '+cod)})});
  $$('[data-pmic]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pmic,el=$('[data-pi="'+i+'"] [data-pf=desc]');ditarEl(el,b,v=>{a.pecasT[i].desc=v;sincPecas(a);sv()})});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
  const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};
  cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();const be=$('#bEnviar');if(be)be.onclick=()=>{if(!salvar())return;abrirEnviar([a.id],'at/'+a.id)};
- $$('[data-passoir]').forEach(b=>b.onclick=()=>{PASSO=+b.dataset.passoir;render()});const bp=$('#bProx');if(bp)bp.onclick=()=>{PASSO=Math.min(3,PASSO+1);render()};const bv=$('#bVolta');if(bv)bv.onclick=()=>{PASSO=Math.max(1,PASSO-1);render()};
+ $$('[data-passoir]').forEach(b=>b.onclick=()=>{PASSO=+b.dataset.passoir;render()});const bp=$('#bProx');if(bp)bp.onclick=()=>{PASSO=Math.min(3,PASSO+1);render()};const bv=$('#bVolta');if(bv)bv.onclick=()=>{PASSO=Math.max(1,PASSO-1);render()};const bv3=$('#bVolta3');if(bv3)bv3.onclick=()=>{PASSO=2;render()};
  const pt=$('#passosTog');if(pt)pt.onclick=()=>{LS.set('passos',!passosOn());PASSO=1;render()};
  $$('[data-eqrec]').forEach(b=>b.onclick=()=>{const q=$('#eq');q.value=b.dataset.eqrec;q.onchange({target:q})});$$('[data-mfrec]').forEach(b=>b.onclick=()=>{a.mf=b.dataset.mfrec;rr()});const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
  $$('.fth').forEach(t=>{const f=a.fotos[+t.dataset.i];t.onclick=()=>abrirViewer(a,+t.dataset.i);FotoDB.ler(f.id).then(b=>{if(b){const u=URL.createObjectURL(b);THURLS.push(u);$('img',t).src=u}})});
@@ -59646,7 +59677,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.37.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.37.1',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -59901,7 +59932,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="c"></main>
 <script>
 (function(){
- const VERSAO='2.37.0',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='2.37.1',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -60269,7 +60300,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.37.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.37.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -64216,14 +64247,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "522a4267cbb802a724ecd60765a89f1dcca6c9c4b0df6fde082889f2a880a2ac",
-      "bytes": 1556792
+      "sha256": "2fca4d889b9ad962ec14a1704c4dc0114c26239c72fbfd1146be3f7392b9d35b",
+      "bytes": 1557372
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c41859fe04b8895658ba3775d38d3902db20e9f2109c3a62c20f316374757ba5",
+  "enginesSha256": "aebbf72ae4c07cdffc11ec97d6912d4f768a650670f6880e8f200e3735dcbf7a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64896,7 +64927,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.112";
+const VERSION = "3.2.113";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
