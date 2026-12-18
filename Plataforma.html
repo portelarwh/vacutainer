@@ -5867,7 +5867,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.108',d:'2026-12-18',itens:[
-  ['novo','Linha 360° 3.9.0 · Formulários: o botão "+ Trazer o que vence hoje (Limpeza e organização)" põe no formulário A4, como tarefas, as atividades que vencem na data de abertura (essenciais, diárias, cota da semana ou do mês e atrasadas). Não repete as que já estão na lista; o que não serve se remove com ✕.'],
+  ['novo','Linha 360° 3.9.0 · Formulários: o botão "+ Trazer o que vence hoje (Limpeza e organização)" põe no formulário A4, como tarefas, as atividades que vencem na data de abertura (essenciais, diárias, cota da semana ou do mês e atrasadas). Não repete as que já estão na lista; o que não serve se remove com ✕. Na Nova emissão, essas tarefas são renovadas para a data de hoje.'],
  ]},
  {v:'3.2.107',d:'2026-12-17',itens:[
   ['melhoria','Linha 2.35.0 · Barra do Linha com botão Home ao lado do Voltar: volta ao menu dos módulos de qualquer tela. Na Manutenção saíram o botão Trocar de módulo e o botão Rotina do dia (o card Rotina do dia já abre a mesma tela).'],
@@ -40517,12 +40517,13 @@ function fmSemPerm(fn){toast(`Seu perfil não permite ${(typeof VAC_PODE_TXT!=='
    (cilVencemHoje: essenciais, diárias, cota da semana/mês, atrasadas, intervalo, dia fixo e troca). Só copia o texto para a lista do formulário: nada é lido
    de outro motor, nada é gravado na Limpeza e organização e o "Feito" de lá não muda. A tarefa guarda o código em `cil` (campo aditivo) para não repetir
    a atividade se o botão for tocado de novo. O que não serve a este formulário se remove na lista (✕), como qualquer tarefa. */
+const fmTarCil=i=>({id:uid('tf'),txt:(i.id+' · '+i.o+(i.crit?' — '+i.crit:'')).slice(0,200),cil:i.id});
 function fmCilHoje(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLerCampos();const d=App.fm.d;if(d.status!=='aberto')return;
  const ref=/^\d{4}-\d{2}-\d{2}$/.test(d.emissao||'')?d.emissao:hoje();let L;try{L=cilVencemHoje(ref,Store.data)}catch(e){return toast('Não foi possível ler a Limpeza e organização: '+(e&amp;&amp;e.message||e))}
  if(!L.length)return toast('Nenhuma atividade da Limpeza e organização vence em '+fmData(ref)+'.');
  const ja=new Set((d.tarefas||[]).map(t=>t.cil).filter(Boolean)),novas=L.filter(i=>!ja.has(i.id));
  if(!novas.length)return toast('As '+L.length+' atividades que vencem em '+fmData(ref)+' já estão na lista.');
- d.tarefas=[...(d.tarefas||[]),...novas.map(i=>({id:uid('tf'),txt:(i.id+' · '+i.o+(i.crit?' — '+i.crit:'')).slice(0,200),cil:i.id}))];
+ d.tarefas=[...(d.tarefas||[]),...novas.map(fmTarCil)];
  App.fm.sujo=true;render();toast(novas.length+' atividade(s) que vencem em '+fmData(ref)+' entraram como tarefas'+(ja.size?' ('+(L.length-novas.length)+' já estavam)':'')+'. Remova (✕) o que não vale para este formulário.')}
 function fmGravar(it,msg){Store.commit({k:'form',it:clone(it)});if(msg)toast(msg);return true}
 function fmSalvar(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLerCampos();fmLerExec();const d=App.fm.d;if(!d.titulo)return toast('Dê um título ao formulário',1),$('#fmTitulo')?.focus();
@@ -40532,7 +40533,12 @@ function fmSalvar(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLe
 function fmDuplicar(){if(!fmPode('configurar'))return fmSemPerm('configurar');const o=App.fm.d,eu=vacPessoa.eu(),h=hoje(),f=FM_FREQ.find(x=>x[0]===o.freq),dias=o.rec==='recorrente'&amp;&amp;f?f[2]:(o.prazo&amp;&amp;o.emissao?Math.max(0,Math.round((new Date(o.prazo)-new Date(o.emissao))/864e5)):0);
  const d=clone(o);Object.assign(d,{id:fmCodigo(),emissorId:eu.id||'',emissor:eu.nome||user()||'',emissao:h,prazo:o.prazo||o.rec==='recorrente'?addDias(h,dias):'',status:'aberto',novo:true,origem:o.id,
   exec:null,desvio:null,confComentario:'',devolucoes:[],concluidoEm:null,concluidoPor:'',concluidoPorId:'',confirmadoEm:null,confirmadoPor:'',confirmadoPorId:'',canceladoEm:null,canceladoPor:'',canceladoPorId:'',criadoEm:null});
- d.fotos=d.fotos.map(x=>({...x,marcas:x.marcas.map(m=>({...m}))}));App.fm.d=d;App.fm.sujo=true;render();toast('Nova emissão criada a partir de '+o.id+': revise e salve')}
+ d.fotos=d.fotos.map(x=>({...x,marcas:x.marcas.map(m=>({...m}))}));
+ /* 3.2.108 · as tarefas que vieram do CIL ("+ Trazer o que vence hoje") são renovadas: saem as da emissão antiga e entram as que vencem em hoje, no mesmo lugar da lista.
+    As digitadas ficam. Se a Limpeza e organização não puder ser lida, a lista antiga é mantida e o aviso diz isso. */
+ let renov='';if((d.tarefas||[]).some(t=>t.cil)){try{const novas=cilVencemHoje(h,Store.data).map(fmTarCil),i0=d.tarefas.findIndex(t=>t.cil),antes=d.tarefas.slice(0,i0).filter(t=>!t.cil),depois=d.tarefas.slice(i0).filter(t=>!t.cil);
+   d.tarefas=[...antes,...novas,...depois];if(d.tarefas[0])d.tarefas[0].sub=false;renov=' · '+novas.length+' tarefa(s) da Limpeza e organização renovada(s) para hoje'}catch(e){renov=' · não foi possível renovar as tarefas da Limpeza e organização: a lista antiga foi mantida'}}
+ App.fm.d=d;App.fm.sujo=true;render();toast('Nova emissão criada a partir de '+o.id+renov+': revise e salve')}
 /* 3.1.0 · impressão das folhas A4 (Formulários e Limpeza em 3 níveis): só as folhas (#fmPrint, página nomeada A4); o nome sugerido do PDF vem do título da página */
 function imprimirFolhas(html,nome,preparar){let pr=$('#fmPrint');if(!pr){pr=document.createElement('div');pr.id='fmPrint';document.body.appendChild(pr)}pr.innerHTML=html;nome=String(nome||'').replace(/[\\/:*?"<>|]+/g,' ');
  const t0=document.title,tp=(()=>{try{return parent!==window?parent.document.title:null}catch(e){return null}})();
@@ -63652,8 +63658,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.9.0",
-      "sha256": "183381446d59fd1402ea6ed1f89f3228bf4c08a2c02ade9308830cce80266deb",
-      "bytes": 1296921
+      "sha256": "4b295d83a9127d0efbbc7aec5532b6909854baa3abedcb9ac38a237c8c27f99c",
+      "bytes": 1297769
     },
     {
       "id": "projetos",
@@ -63666,14 +63672,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.13",
-      "sha256": "1d2d59d2089111bf33a054539017910fad1373c46ab9dea6e1bb03a7740fcdaf",
-      "bytes": 1551751
+      "sha256": "f4707789c8f2afb05b36df004aa17a83353ca555acfe05cc21065edb076795b5",
+      "bytes": 1551819
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1912d6473051b8609e17afe57201452aea6fd7d82930e1efaeed24b71289187d",
+  "enginesSha256": "6b07fc3945b4da6ae55d616ddd7d0bc3a0cf443fc55c8e21c765b84a51b6dddf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

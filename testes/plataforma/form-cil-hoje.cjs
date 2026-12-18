@@ -70,6 +70,19 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(cilDepois, cilAntes, 'bloco cil intacto');
     console.log('ok a Limpeza e organização não foi alterada');
 
+    // 6b) Nova emissão renova as tarefas do CIL para hoje e mantém as digitadas
+    await f.evaluate(() => { const d = App.fm.d; d.tarefas = d.tarefas.filter(t => t.cil); d.tarefas.splice(2, 0, { id: 'tf-manual', txt: 'Tarefa digitada (teste)' }); d.tarefas.push({ id: 'tf-velha', txt: 'ZZZ-99 · atividade velha', cil: 'ZZZ-99' }); d.status = 'aberto'; });
+    await f.click('#fmSalvar'); await page.waitForTimeout(300);
+    await f.click('#fmDup');
+    const nv = await f.evaluate(() => ({ hoje: hoje(), esp: cilVencemHoje(hoje(), Store.data).map(i => i.id), t: App.fm.d.tarefas.map(t => t.cil || t.txt), dup: App.fm.d.novo }));
+    assert.equal(nv.dup, true);
+    assert.ok(!nv.t.includes('ZZZ-99'), 'tarefa CIL antiga que não vence mais sai');
+    assert.deepEqual(nv.t.filter(x => x !== 'Tarefa digitada (teste)'), nv.esp, 'entram as que vencem hoje');
+    assert.equal(nv.t.filter(x => x === 'Tarefa digitada (teste)').length, 1, 'a digitada fica');
+    assert.equal(await f.evaluate(() => App.fm.d.tarefas[0].sub === true), false);
+    console.log('ok Nova emissão renova as tarefas do CIL para hoje e mantém as digitadas');
+    await f.evaluate(() => fmAbrir(Store.data.formularios[0].id));
+
     // 7) formulário executado: sem o botão
     await f.evaluate(() => { App.fm.d.status = 'concluido'; render(); });
     assert.equal(await f.locator('fieldset[disabled] #fmCilHoje').count(), 1, 'botão travado (fieldset desabilitado) com o formulário fechado');
