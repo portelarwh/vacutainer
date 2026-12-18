@@ -482,7 +482,7 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
-## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.110, 18/12/2026)
+## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.111, 18/12/2026)
 
 Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo de `MM.faltas`.
 
