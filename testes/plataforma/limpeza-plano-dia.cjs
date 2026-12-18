@@ -158,7 +158,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     // seletor: vínculo explícito gravado na base da Linha 360° (não no cadastro), com histórico
     await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilCat'); await f.evaluate(() => { document.querySelector('#cilCat').open = true; App.cil.catAberto = true; });
     await f.click('[data-cilited="TUL-01"]'); await f.waitForSelector('#cilNfCad');
-    assert.equal(await f.isDisabled('#cilNfO'), true, 'item da semente mantém o texto do itens.json');
+    assert.equal(await f.isDisabled('#cilNfO'), false, 'item da semente: texto liberado para edição (decisão do responsável, 18/12/2026; código e categoria seguem fixos)');
     await f.selectOption('#cilNfCad', 'EQ01'); await f.fill('#cilNfPes', '3'); await f.click('#cilItemSalvar'); await page.waitForTimeout(150);
     const sel = await f.evaluate(() => { const i = cilItens().find(x => x.id === 'TUL-01'), h = Store.data.cil.historico.slice(-1)[0], c = cilEquipCad(i); return { cod: i.equipCod, pes: i.pessoas, est: i.est.includes('pessoas'), c: [c.codigo, c.auto], h: Object.keys(h.mudou).sort(), cad: (vacCad().equipamentos.find(e => e.codigo === 'EQ01') || {}).nome, txt: document.querySelector('[data-cileqc="TUL-01"]').textContent }; });
     assert.deepEqual(sel, { cod: 'EQ01', pes: 3, est: false, c: ['EQ01', false], h: ['equipCod', 'pessoas'], cad: 'Tullip A', txt: 'TULLIP › Herma EQ01' });
