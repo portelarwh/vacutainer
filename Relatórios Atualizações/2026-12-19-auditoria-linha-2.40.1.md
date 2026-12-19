@@ -80,3 +80,41 @@ Varredura visual: 14 telas × 5 larguras (320, 360, 375, 390, 412) × 2 temas, s
 7. **Decidir a regra de milhares** com o responsável: inteiro (quadro) ou 1 casa decimal; aplicar igual em todos os campos.
 8. **Segurança:** retirar o token de gravação da página pública, trocar o `TOKEN` no Apps Script e distribuir só por QR privado; considerar domínio próprio para isolar a origem.
 9. **Visual:** barra única no topo, KPIs em 1 linha, tema escuro no menu, corrigir o passo da Manutenção, alvos ≥ 44 px no calendário.
+
+## Correções aplicadas (19/12/2026 · Linha 2.40.2 a 2.40.6 · plataforma 3.2.118 a 3.2.122)
+
+Regra decidida pelo responsável: produção, scrap, turnos anteriores e minutos de parada **só inteiros**. Gel com vírgula decimal.
+Método: teste primeiro (vermelho), correção, teste verde, regressão do Linha (até 79 suítes) e build.
+
+| Item | Situação | Versão | Prova |
+|---|---|---|---|
+| A1 | Corrigido. "Juntar com a outra aba" soma as duas pela base (por hora/campo; mesma hora nos dois lados: a pessoa escolhe). Importar cópia com o mesmo turno pergunta "Substituir?". | 2.40.2 | `linha-protecao` |
+| A2 | Corrigido. Arquivo inválido é recusado inteiro ("Nada foi importado"); o app segue abrindo. | 2.40.2 | `linha-protecao` |
+| A3 | Corrigido. Scrap só dígitos ("1.000", "2,000", "-3", "1e3" recusados). Gel recusa ponto com 3 dígitos. | 2.40.2 | `linha-protecao` |
+| A4 | Corrigido. Atendimentos e rotinas gravam conferindo a versão; aviso com Juntar. | 2.40.3 | `linha-abas-turnos` |
+| A5 | Corrigido no código. A página pública leva só link e token de leitura; token adotado da página antiga sai do celular. **Falta o responsável trocar `TOKEN` no Apps Script** e reenviar o QR privado. | 2.40.4 | `app-cel-padrao` |
+| M1 | Corrigido. Aba "Meu turno" pergunta qual turno quando o aberto não é o de agora. | 2.40.3 | `linha-abas-turnos` |
+| M2 | Corrigido. Início e menu listam todos os turnos abertos ("2 turnos abertos · 1 de ontem"). | 2.40.3 | `linha-abas-turnos` |
+| M3 | Corrigido. "Lançar outro turno": hoje (só os já começados), ontem e anteontem; dia sem jornada = turno extra com confirmação. | 2.40.5 | `linha-turno-extra` |
+| M4 | Corrigido. Turnos anteriores só inteiros; "-5" e "abc" recusados com aviso, sem virar 0 ou vazio. | 2.40.2 | `linha-protecao` |
+| M5 | Corrigido. Dados ilegíveis: baixa a cópia bruta e só então remove o que não foi lido. | 2.40.2 | `linha-protecao` |
+| M6 | Corrigido para `mt.turnos` e `mt.alteracoes` (versão + evento `storage`: aba parada acompanha, aba com mudança avisa na hora). `mt.cfg` e preferências seguem sem versão (o cadastro mais novo substitui o inteiro; risco baixo). | 2.40.3 | `linha-abas-turnos` |
+| B1 | Corrigido. Menu segue o tema. | 2.40.5 | `linha-visual` |
+| B2 | Resolvido pelo foco na hora atual: 5 horas visíveis a 320×740 ao Lançar (antes 1). KPIs em 1 linha não feito. | — | captura |
+| B3 | Corrigido. Um Voltar só dentro do Linha; Início sem Histórico e Gel repetidos. | 2.40.5 | `linha-visual` |
+| B4 | Parcial. Dias com 36–38 px de largura e 50 px de altura a 320 px; 44 px de largura não cabe em 7 colunas nessa tela. | 2.40.5 | `linha-visual` |
+| B5 | Corrigido. Barras dos passos alinhadas. | 2.40.5 | `linha-visual` |
+| B6 | Corrigido. Ícone desenhado com título. | 2.40.5 | `linha-visual` |
+| B7 | Corrigido. Etapa não troca com campo inválido. | 2.40.2 | `linha-protecao` |
+| B8 | Corrigido. Receber por QR mantém o módulo lembrado. | 2.40.5 | `linha-visual` |
+| B9 | Corrigido. `imp-celular` espera o estado da navegação (3 de 3 execuções OK). | 2.40.2 | `imp-celular` |
+| Rec. 4 | Feito. Gel aceito volta ao campo com vírgula ("12.5" aparece "12,5"). | 2.40.6 | `linha-protecao` |
+
+**Ainda aberto**
+- Trocar `TOKEN` (gravação) no Apps Script e reenviar o QR privado (passo do responsável; ver CELULAR/LEIAME.md).
+- Turno extra só importa se o dia tiver esse turno na plataforma (a plataforma não foi alterada; contrato 7).
+- Domínio próprio para isolar a origem do github.io: decisão de infraestrutura.
+- Não validado: aparelho físico, iPhone/Safari, câmera e Drive reais, memória cheia real.
+
+**Nota revisada: 8,5 / 10.** Pode ampliar o uso depois da troca do `TOKEN`. Manter o primeiro mês com conferência do scrap e dos turnos extra na plataforma.
+

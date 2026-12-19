@@ -89,6 +89,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal((await turnos(a))[0].gel.aplicadoKg, null, 'gel "1.250" ambíguo recusado');
     await a.fill('#gA', '1,25'); await a.locator('#gA').blur(); await a.waitForFunction(() => JSON.parse(localStorage.getItem('mt.turnos'))[0].gel.aplicadoKg === 1.25);
     await a.fill('#gA', '12.5'); await a.locator('#gA').blur(); await a.waitForFunction(() => JSON.parse(localStorage.getItem('mt.turnos'))[0].gel.aplicadoKg === 12.5);
+    assert.equal(await a.inputValue('#gA'), '12,5', 'o peso aceito volta ao campo com vírgula (eco do valor lido)');
     console.log('ok A3/B7: scrap inteiro sem separador, gel sem milhar ambíguo, etapa não troca com valor inválido');
 
     // parada: minutos só inteiros
