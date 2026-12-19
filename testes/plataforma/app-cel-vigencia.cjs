@@ -39,6 +39,7 @@ const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno')
     await ctx.clock.install({ time: new Date('2026-12-12T15:00:00-03:00') });
     await ctx.addInitScript(cad => { if (!localStorage.getItem('mt.cfg')) localStorage.setItem('mt.cfg', JSON.stringify({ ...cad, rev: 9e15 })); }, r.cad);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.goto('http://127.0.0.1:' + srv.address().port + '/mt#inicio'); await p.waitForSelector('#lancar');
     assert.deepEqual(await p.evaluate(() => CFG.turnos.map(t => t.c + ' ' + t.i + '-' + t.f)), ['T1 06:00-14:30', 'T2 14:30-22:45', 'T3 22:45-06:00'], 'antes do dia 14: horários antigos');
     await p.click('#lancar'); await p.waitForSelector('[data-real]');

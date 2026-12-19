@@ -15,6 +15,7 @@ const arq = { '/op': require('../../scripts/html.cjs').current().text('celular/m
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), erros = [];
     await ctx.clock.install({ time: new Date('2026-11-20T17:20:00-03:00') });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
     const base = 'http://127.0.0.1:' + srv.address().port;
     await p.goto(base + '/op#inicio'); await p.click('#lancar'); await p.waitForSelector('[data-real]');

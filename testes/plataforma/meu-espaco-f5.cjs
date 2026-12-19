@@ -25,6 +25,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     }); await topo();
 
     // 1. decisão
+    /* a primeira montagem da página pode voltar para Ações depois do ir('proj') (mesmo caso do meu-espaco-f2/f4): insiste até o projeto aparecer */
+    await f.waitForFunction(() => { if (document.querySelector('#pjDec')) return true; App.projSel = 'PJ-T1'; if (App.tab !== 'proj') ir('proj'); else render(); return false; }, null, { timeout: 30000, polling: 300 });
     await f.fill('#pjDec', 'Trocar o fornecedor da ferramenta (fictício)'); await f.press('#pjDec', 'Enter');
     await f.waitForFunction(() => (Store.data.projetos.find(p => p.id === 'PJ-T1').decisoes || []).length === 1);
     const dec = await f.evaluate(() => Store.data.projetos.find(p => p.id === 'PJ-T1').decisoes[0]);

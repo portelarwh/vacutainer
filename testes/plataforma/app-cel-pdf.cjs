@@ -26,6 +26,7 @@ const temImagem = f => { try { return /jpeg|image/.test(execFileSync('pdfimages'
     await ctx.addInitScript(() => { window.__share = null; window.__print = 0; window.print = () => { window.__print++; };
       navigator.canShare = d => !!(d && d.files && d.files.length); navigator.share = async d => { window.__share = { nomes: d.files.map(f => f.name + ':' + f.type), text: d.text || '' }; }; });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#inicio'); await p.click('#lancar'); await p.waitForSelector('[data-real]');
     const id = await p.evaluate(async () => { const T = atual(); T.operador = 'Ana Líder'; T.lote = '6264985'; T.op = '19457510'; T.obs = 'Atenção: sensor do cap 02 trocado (ação concluída).';
       T.slots.forEach((s, i) => { s.real = i === 1 ? null : 50 + i; });

@@ -27,6 +27,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
 
     // A22 (1): cache de outro app na mesma origem, criado antes do service worker deste
     await m.goto(base + 'versao.json'); await m.evaluate(async () => { const c = await caches.open('outro-app-v1'); await c.put('/outro.txt', new Response('outro app')); });
@@ -72,6 +73,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 
     // A20 e A21 · Meu Turno
     const t = await cel.newPage(); t.on('pageerror', e => erros.push('meu turno: ' + e.message)); t.on('dialog', d => d.accept());
+    await t.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await t.clock.setFixedTime(new Date('2026-11-28T15:00:00-03:00'));
     await t.goto(base + 'meu-turno.html');
     await t.waitForFunction(() => typeof resumo === 'function' && typeof TURNOS !== 'undefined');
