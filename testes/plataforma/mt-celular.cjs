@@ -21,6 +21,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, permissions: ['camera'] }), externos = [], erros = [];
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const page = await ctx.newPage(); page.on('pageerror', e => erros.push('plataforma: ' + e.message));
+    await page.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await (await page.locator(`iframe[title="Módulo ${nome}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
 
@@ -42,6 +43,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
+    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/MeuTurno.html#inicio'); await m.click('#lancar'); await m.waitForSelector('[data-real]');
     const pes = cfg.pessoas[0], mot = cfg.motivos[0], maq = cfg.maqs[1];
     await m.selectOption('#op', pes.id); await m.selectOption('#cat', cfg.cats[0].c); await m.fill('#lote', '6275199');

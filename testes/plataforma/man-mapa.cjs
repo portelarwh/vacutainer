@@ -105,10 +105,9 @@ const CFG = { linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Tullip A' }, { c
 
     // ---------- P7 · sem mapa ou sem planta nada bloqueia ----------
     const s1 = await novoCel({ mapa: false }); await s1.p.click('#novo'); await s1.p.waitForSelector('#eq');
-    assert.equal(await s1.p.locator('#mp').count(), 0); assert.equal(await s1.p.locator('#mpBt').isDisabled(), false, 'o botão não fica mudo: explica o motivo');
-    assert.match(await s1.p.locator('#mpBt').innerText(), /Mapa indisponível/);
-    await s1.p.click('#mpBt'); await s1.p.waitForSelector('.toast'); assert.match(await s1.p.locator('.toast').first().innerText(), /pontos do mapa ainda não chegaram/);
-    assert.equal(await s1.p.locator('#mp').count(), 0);
+    assert.equal(await s1.p.locator('#mp').count(), 0); assert.equal(await s1.p.locator('#mpBt').isVisible(), false, 'sem mapa o campo não aparece (sem aviso de erro em cada atendimento)');
+    assert.doesNotMatch(await s1.p.locator('body').innerText(), /Mapa indispon/);
+    await s1.p.evaluate(() => { location.hash = '#ajustes'; }); await s1.p.waitForSelector('#mapaSt'); assert.match(await s1.p.locator('#mapaSt').innerText(), /pontos do mapa ainda não chegaram/, 'o motivo fica em Ajustes');
     await s1.ctx.close();
     const s3 = await novoCel({ planta: false, estado: { s: 'token', txt: 'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão.' } }); await s3.p.click('#novo'); await s3.p.waitForSelector('#eq');
     assert.equal(await s3.p.locator('#mp').count(), 0, 'sem planta o mapa não abre e o atendimento segue');

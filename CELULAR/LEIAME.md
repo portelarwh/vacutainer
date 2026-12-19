@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-16
+Estado vigente · atualizado em 2026-12-18
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -481,6 +481,36 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 2. **Compartilhar configuração**: gera `configuracao-linha.json`; cada operador abre ⚙ › Receber configuração uma vez.
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
+
+## Legibilidade e tema (Linha 2.40.0 · plataforma 3.2.116, 18/12/2026)
+
+Etapa 4 da proposta aprovada. Só layout e aparência: nenhum número, fórmula, meta ou regra mudou.
+
+- **Letras:** nenhum texto abaixo de 12 px; os textos comuns (subtítulo, abas, avisos, selos, legendas) têm 13 px ou mais. Só rótulos de gráfico e calendário ficam em 12 px.
+- **Contraste (4,5:1, ou 3:1 no texto grande):** no tema claro o azul, o verde, o âmbar e o vermelho de texto ficaram mais escuros; no escuro o vermelho ficou um pouco mais claro. Texto escuro sobre o laranja, o verde e o cinza dos tipos (Corretiva, Melhoria, Outros, "Equip. parado", "Tudo rodando"), e o verde do WhatsApp ficou mais escuro. As cores dos tipos nos gráficos e nas marcas não mudaram.
+- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica em `tema` neste celular (`mm.tema` e `mt.tema`) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
+- **Manutenção:** "É uma OSM?" tem uma explicação curta; a caixa de seleção da lista ficou com 28 px (toque de 52 px); sem mapa o campo "Local no mapa" some do atendimento e o motivo fica em Ajustes › Mapa.
+- Teste: `cel-legibilidade` (fonte e contraste nas telas principais nos dois temas, tema, OSM, mapa e 360×640).
+
+## Início igual nos dois apps (Linha 2.39.0 · plataforma 3.2.115, 18/12/2026)
+
+Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o backup envia o mesmo que antes.
+
+- **Cabeçalho:** ◐ (tema) e ⚙ nos dois apps. O ⚙ da Operação abre Configuração (`#config`); o da Manutenção abre Ajustes (`#ajustes`, tela nova).
+- **Barra de baixo com 4 abas:** Operação (Início, Meu turno, Histórico, Gel na ordem) e Manutenção (Início, Atender, Histórico, Ajustes). **Atender** cria o atendimento como o botão grande. A barra some dentro do atendimento, da rotina e do envio; a barra de ações (Resumo WhatsApp) sobe acima das abas.
+- **Backup:** o cartão grande saiu do Início. Fica uma linha de estado no topo (`#bkBadge`): "Backup desligado" + **Ligar**, "Backup: hoje ainda não enviado" + **Enviar agora**, ou "Backup enviado hoje às HH:MM". Os botões Enviar backup, Histórico e Configurar e o texto completo (`#bkEnv`, `#bkTudo`, `#bkCfg`, `#bkst`) ficam no ⚙. Dentro do lançador Linha nada mudou: o backup continua em Dados e envio.
+- **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
+- Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
+
+## Operação · Lançar por etapas (Linha 2.38.0 · plataforma 3.2.114, 18/12/2026)
+
+Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o turno fecha do mesmo jeito.
+
+- **Topo:** produzido ÷ plano (com a aderência) e minutos parados, atualizados ao digitar.
+- **Etapas:** Turno (operador, catálogo, lote), Horas (n/N), Paradas (lista do turno e botão por hora), Scrap, Gel (só catálogo com gel) e Mais (dia até agora, foto, observações, descartar). Cada uma mostra ✓ ou ! e a contagem. Os campos das outras etapas ficam na página, escondidos.
+- **Barra:** "Falta para fechar: operador, lote, 6 horas, scrap, gel" (mesma lista das pendências ao fechar) e dois botões: **Salvar rascunho** (guarda e volta ao início, turno segue aberto) e **Fechar turno** (continua só avisando; fica neutro enquanto falta algo).
+- **Ver tudo numa tela** (link no topo) mostra a página inteira como antes; a escolha fica em `mt.etapas` neste celular.
+- Teste: `mt-etapas`; os testes antigos da Operação rodam em "Ver tudo numa tela".
 
 ## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.113, 18/12/2026)
 

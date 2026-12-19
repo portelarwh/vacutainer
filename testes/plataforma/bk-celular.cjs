@@ -40,7 +40,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
       return r.fulfill({ status: 200, contentType: j ? 'application/json' : 'text/html', body: j ? JSON.stringify(j) : '<html>Entrar</html>' });
     });
     await ctx.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
-    const abrir = async (rota, ini) => { const p = await ctx.newPage(); p.on('pageerror', e => erros.push(rota + ': ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(base + rota); if (ini) await p.evaluate(ini); return p; };
+    const abrir = async (rota, ini) => { const p = await ctx.newPage(); await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); p.on('pageerror', e => erros.push(rota + ': ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(base + rota + (rota === '/' ? '#config' : rota === '/man' ? '#ajustes' : '')); if (ini) await p.evaluate(ini); return p; };
     const popup = p => p.locator('#bkm');
 
     // ---------- Operação ----------
@@ -105,8 +105,9 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     // ---------- Manutenção ----------
     const mm = [at('m-hoje'), at('m-ante', { ini: '2026-12-09T08:00', fim: '2026-12-09T08:30', criadoEm: '2026-12-09T08:00:00Z' }), at('m-velho', { ini: '2026-12-03T08:00', fim: '2026-12-03T08:30', criadoEm: '2026-12-03T08:00:00Z' }), at('m-incompleto', { tec: '' })];
     const pm = await ctx.newPage(); pm.on('pageerror', e => erros.push('man: ' + e.message)); pm.on('dialog', d => d.accept());
+    await pm.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await pm.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); } }, [CFG_MAN, mm]);
-    await pm.goto(base + '/man'); await pm.waitForSelector('#bkEnv');   // o link e o token são do aparelho (linha.backup): já valem na Manutenção
+    await pm.goto(base + '/man#ajustes'); await pm.waitForSelector('#bkEnv');   // o link e o token são do aparelho (linha.backup): já valem na Manutenção
     pedidos.length = 0; await pm.reload(); await popup(pm).waitFor(); assert.match(await popup(pm).innerText(), /2 atendimentos dos últimos 7 dias.*1 item/s);
     await pm.click('#bkSim'); await pm.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText)); const cm = JSON.parse(pedidos[0].corpo), Pm = JSON.parse(cm.conteudo);
     assert.equal(cm.nome, 'backup-manutencao-Linha-Ficticia-3-Celular-1-2026-12-11.json'); assert.deepEqual(Pm.mm.map(x => x.id).sort(), ['m-ante', 'm-hoje'], 'só atendimentos completos dos últimos 7 dias');
@@ -131,6 +132,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
       'mt.turnos': [tn('l-hoje', HOJE, true), tn('l-ontem', '2026-12-10', true), tn('l-velho', '2026-12-03', true), tn('l-aberto', HOJE, false)], 'mm.atend': [am('l-at'), am('l-inc', { tec: '' })], 'mm.rotinas': [{ id: 'l-rot', data: HOJE, tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'a', eq: 'EQ01', tipo: 'corretiva', min: 45 }, { id: 'b', eq: '', eqn: 'Geral', tipo: 'outros', min: 30 }], fechada: true, enviado: false }, { id: 'l-rot2', data: '2026-12-10', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'c', eq: 'EQ01', tipo: 'preventiva', min: 60 }], fechada: false, enviado: false }, { id: 'l-rot-velha', data: '2026-12-03', tec: 'Técnico Fictício', tecId: '', linhas: [{ id: 'd', eq: 'EQ01', tipo: 'melhoria', min: 20 }], fechada: true, enviado: false }], 'linha.backup': { url: URL_RX, token: TOKEN, ap: 'linha-1', auto: false, arq: false } };
     await ctx2.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, semente);
     const L = await ctx2.newPage(); L.on('pageerror', e => erros.push('linha: ' + e.message)); L.on('dialog', d => d.accept());
+    await L.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     pedidos.length = 0; await L.goto(base + '/linha/'); await popup(L).waitFor();
     assert.match(await popup(L).innerText(), /Enviar backup para a plataforma\?\s*2 turnos, 1 atendimento e 2 rotinas dos últimos 7 dias, de todos os módulos.*2 itens ainda abertos ou incompletos ficaram de fora/s, 'o popup está na home e conta os dois módulos');
     await L.click('#bkSim'); await L.waitForFunction(() => /sucesso/.test(document.getElementById('bkm').innerText)); assert.match(await popup(L).innerText(), /2 turnos, 1 atendimento e 2 rotinas/);
