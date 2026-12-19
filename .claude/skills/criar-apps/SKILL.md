@@ -92,6 +92,10 @@ Depois olhe a tela renderizada em **360, 390 e 1280 px** (Playwright já está i
 
 `molde/molde-app.html` é um app completo e funcionando: tokens, abas, KPI, lista, folha de lançamento, validação, Desfazer, exportação CSV/JSON, 4 estados, tema claro/escuro, perfil pessoal/industrial. Copie, troque o contrato `APP` e as telas, mantenha os tokens e a camada `Store`. `molde/schema-pessoal.sql` e `schema-industrial.sql` foram executados em Postgres 16 (rodada dupla e testes de RLS).
 
+## Exemplo resolvido
+
+`exemplos/apontamento-paradas/` é a skill aplicada de ponta a ponta num app industrial (tablet fixo, luva, Wi-Fi instável): [FICHA](exemplos/apontamento-paradas/FICHA.md) (passos 1–2), `index.html`, `regras.test.mjs` (13 testes das regras puras, `node --test`), `e2e.cjs` (54 checks no navegador: offline, reenvio sem duplicar, backup, base corrompida, XSS, cota cheia, alvos, responsivo) e [MANUAL](exemplos/apontamento-paradas/MANUAL.md). Copie o padrão: regras num bloco `<script id="regras">` carregável pelo teste; eventos append-only; estado derivado.
+
 ## Depois de pronto
 
 Mudança = mesma arquitetura, edição mínima, verificador de novo. Mudou tabela: migração incremental (`add column if not exists`). Nunca apague dado ou tabela sem pedido explícito.

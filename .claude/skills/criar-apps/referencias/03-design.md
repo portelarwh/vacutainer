@@ -126,7 +126,7 @@ Sem rolagem. Sem animação. Atualiza sozinho e mostra "atualizado há N s"; se 
 
 1. **KPI**: rótulo curto (12 px caixa alta) · valor + unidade · meta/comparação · selo de estado.
 2. **Lista de itens** em vez de tabela no celular; tabela só para comparar colunas.
-3. **Abas** (2–4) para trocar de visão; **segmentado** para escolher 1 entre poucos; **chip** para filtro.
+3. **Selo** (`.tag`, informativo, não clicável, sem altura de alvo) é diferente de **chip** (`.chip`, controle, com `--alvo`). Não deixe um selo parecer botão nem o contrário. **Abas** (2–4) para trocar de visão; **segmentado** para escolher 1 entre poucos; **chip** para filtro.
 4. **Folha de baixo** para lançar; **modal** só para o que exige decisão imediata e protegida (ação irreversível sem Desfazer).
 5. **Toast** com Desfazer para confirmar; erro que exige ação fica **na tela**, não some.
 6. **Zona de risco** separada para excluir/reabrir/zerar, com borda de alerta e texto claro.

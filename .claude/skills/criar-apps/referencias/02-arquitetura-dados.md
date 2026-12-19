@@ -49,6 +49,10 @@ Pessoal: N1 basta na maioria; offline vem de graça.
 | **Unidade explícita** | caixa × peça × kg | guarde a unidade ou fixe uma por campo e documente |
 | **Rastreabilidade sem presumir unicidade** | ordem/lote repetem entre plantas/linhas | chave composta (linha+ordem+lote); não atribua agregado a uma ordem sem evidência |
 
+## Padrão de eventos (apontamento append-only)
+
+Em vez de gravar "a parada" e editá-la, grave **eventos** e derive o estado: `inicio`, `fim`, `corrige`, `reabre`, `anula`, todos com `parada_id`, `em`, `por`, `origem`, `linha`, `turno`, `diaTurno`. Uma função pura `montarParadas(eventos)` ordena por `em` e aplica os eventos. Ganhos: Desfazer é um evento (`anula`, `reabre`), correção deixa rastro, a fila offline pode chegar fora de ordem, e o servidor deduplica por `id`. Regras: `fim` antes do `inicio` e evento sem parada são ignorados; `fim` duplicado não vale; anulada não conta nos números. O campo local `sync` (pendente/enviado) é a única coisa que muda num evento, e não é dado de negócio. Implementação e testes: `exemplos/apontamento-paradas/`.
+
 ## Versão e evolução do formato
 
 - Todo documento/banco local tem `schemaVersion`.

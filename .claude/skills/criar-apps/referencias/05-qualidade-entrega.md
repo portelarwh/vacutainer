@@ -30,7 +30,9 @@ const { chromium } = require('playwright');
 })();
 ```
 
-Olhe cada print e responda: (a) onde bate o olho primeiro? é o número certo? (b) o botão principal é óbvio? (c) o espaço agrupa ou só espalha? (d) algo corta, encosta ou quebra a 360 px? (e) está legível a 1 m do aparelho? Tire print dos **estados** (vazio, erro, foco, folha aberta) e do tema escuro. Para TV: 1920×1080 e leia de longe.
+Olhe cada print e responda: (a) onde bate o olho primeiro? é o número certo? (b) o botão principal é óbvio? (c) o espaço agrupa ou só espalha? (d) algo corta, encosta ou quebra a 360 px? (e) está legível a 1 m do aparelho? O verificador **não vê** estes defeitos reais (achados ao testar o exemplo `apontamento-paradas`); procure-os nos prints: (f) texto longo em número-herói estourando o cartão (use tamanho menor para KPI de texto); (g) aviso/toast cobrindo um botão da folha aberta (feche o aviso ao abrir a folha); (h) buraco na grade quando o nº de cartões não divide as colunas; (i) regra de media query perdendo para regra geral escrita depois (ordem da cascata).
+Teste automático que pega (g): para cada botão da folha, `document.elementFromPoint(centro)` tem de estar dentro do botão. Para (f): `elemento.scrollWidth <= elemento.clientWidth`.
+Tire print dos **estados** (vazio, erro, foco, folha aberta) e do tema escuro. Para TV: 1920×1080 e leia de longe.
 
 ## 3. Checklist de acessibilidade
 
@@ -49,7 +51,7 @@ Olhe cada print e responda: (a) onde bate o olho primeiro? é o número certo? (
 - [ ] Base com `schemaVersion` diferente: abre só para consulta, com mensagem.
 - [ ] Exportar JSON → apagar → importar/restaurar: tudo volta (**teste de restauração**).
 - [ ] Duplo toque em Salvar não duplica (`cliente_id`/desabilitar enquanto grava).
-- [ ] Offline: gravar, recarregar, voltar a rede, subir sem duplicar.
+- [ ] Offline: gravar, recarregar, voltar a rede, subir sem duplicar. **No Playwright, `context.setOffline` não derruba rota simulada com `page.route`** (a rota responde mesmo assim): simule a queda dentro da rota (`route.abort('internetdisconnected')`) e simule também "servidor recebeu, mas a resposta falhou" para provar que reenviar não duplica. Veja `exemplos/apontamento-paradas/e2e.cjs`.
 - [ ] Texto malicioso (`<img onerror=...>`) vira texto na tela.
 - [ ] Número inválido, vazio, negativo, vírgula decimal, valor enorme: tratados.
 - [ ] Data/hora: virada de dia, de turno e de horário de verão conferidas.
