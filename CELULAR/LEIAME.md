@@ -78,7 +78,18 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
 
+## Drive padrão só de leitura (Linha 2.40.4 · plataforma 3.2.120, 19/12/2026; auditoria A5)
+
+- **A página publicada não leva mais o token de gravação.** Só o link do receptor e o token de leitura (Indicadores, Equipe, Passagem de turno).
+- **Backup e envio na hora:** só com o token de gravação recebido pelo **QR privado** (código do Drive) ou digitado em Dados e envio › Configurar backup.
+- **Celular que adotou o token da página antiga:** o token sai do aparelho ao abrir a 2.40.4; link e leitura ficam. O backup mostra "Backup desligado" até o QR privado. Nada se perde: os itens ficam no celular e saem quando o token voltar.
+- **Celular novo:** lê os Indicadores pelo padrão (`linha.gestao.cfg`, `origem:'pagina'`), sem ligar backup. Com o QR privado, o backup manda.
+- **Segredos do repositório:** `LINHA_DRIVE_URL` e `LINHA_DRIVE_TOKEN_LEITURA` vão juntos (só um deles: o build falha). `LINHA_DRIVE_TOKEN` não é mais usado; se vier, é ignorado e o log avisa. Pode apagar esse segredo.
+- **Passo do responsável (obrigatório):** o token antigo ficou público. No Apps Script, troque `TOKEN` (gravação), implante nova versão e reenvie o QR privado aos celulares que fazem backup. `TOKEN_LEITURA` continua na página; troque também se quiser tirar a leitura de quem já teve o link.
+
 ## Drive automático e Indicadores (Linha 2.27.0 · plataforma 3.2.90, 15/12/2026)
+
+> Substituído em parte pela 2.40.4 (acima): a página não traz mais o token de gravação.
 
 - **Sem configuração inicial:** a página publicada (`github.io`) já traz o link do receptor, o token de gravação e o de leitura. O celular que abre o app sem Drive configurado adota esse padrão sozinho: backup automático e PDFs ligados. Vale para Android e iPhone.
 - **De onde vem:** 3 segredos do repositório (GitHub › Settings › Secrets and variables › Actions › New repository secret): `LINHA_DRIVE_URL`, `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA`, com os mesmos valores do Apps Script. O workflow `app-linha.yml` repassa ao `scripts/celular-site.mjs`. Sem os 3, a página sai sem padrão; com só 1 ou 2, o build falha. O token nunca entra no Git, mas fica visível na página publicada (uso interno nesta rodada).
