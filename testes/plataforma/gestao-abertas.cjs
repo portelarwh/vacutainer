@@ -24,7 +24,7 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     const base = 'http://127.0.0.1:' + srv.address().port + '/Linha.html', erros = [], externos = [];
     const novo = async (R, corpos, ini, arg, relogio) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
-      if (relogio) await ctx.clock.install({ time: new Date() });
+      if (relogio) await ctx.clock.install({ time: relogio === true ? new Date() : relogio });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { if (r.request().url().startsWith(URL_RX)) return r.fallback(); externos.push(r.request().url()); return r.abort(); });
       await ctx.route(URL_RX + '*', r => { const q = r.request(); let j; if (q.method() === 'GET') j = R.get(); else { const o = JSON.parse(q.postData()); corpos.push(o); j = R.post(o); }
         return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
@@ -38,7 +38,9 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     const U = { url: URL_RX, le: LE, grava: GRAVA };
 
     const R = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' });
-    const agora = new Date(), loc = d => d.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16);
+    /* o relógio é fixo (15 h em São Paulo, hoje): "2 h atrás" tem de cair no mesmo dia e "13 h atrás" passar de 12 h em qualquer hora em que a CI rode. Com o relógio real, de 0 h às 2 h
+       em São Paulo as 2 h atrás viram "de um dia para o outro" e o teste contava 4 atrasados em vez de 3. O app e as fichas plantadas usam este mesmo instante. */
+    const agora = new Date(HOJE + 'T15:00:00-03:00'), loc = d => d.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16);
     const horas = h => loc(new Date(agora.getTime() - h * 36e5)), dia = h => horas(h).slice(0, 10);
     const hojeSP = loc(agora).slice(0, 10);
     const mm = (id, h, extra) => atend(id, dia(h), agora.toISOString(), { ini: horas(h), fim: undefined, ...extra });
@@ -50,7 +52,7 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     for (const x of [abertaOntem, aberta13, aberta2]) assert.equal(envia(x, false).ok, true);
     assert.equal(envia(pend3, true).ok, true); assert.equal(envia(fechada, true).ok, true);
     const cB = [];
-    const adm = await novo(R, cB, admIni, U);
+    const adm = await novo(R, cB, admIni, U, agora);
     await adm.click('[data-m="ges"]'); await adm.click('#gesAtu'); await adm.locator('[data-card="abertas"]').waitFor({ timeout: 10000 });
     const c = (await adm.locator('[data-card="abertas"]').innerText()).replace(/\s+/g, ' ');
     assert.match(c, /\b4\b/); assert.match(c, /3 atrasados/);
