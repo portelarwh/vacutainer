@@ -156,7 +156,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await cel.selectOption('select#op', '__'); await cel.waitForFunction(() => document.querySelectorAll('select#op option').length === 4);
     assert.deepEqual(await cel.locator('select#op option').allInnerTexts(), ['— escolha seu nome —', 'Ana Fictícia', 'Bia Fictícia · T1', '‹ Voltar à lista da produção']);
     await cel.selectOption('select#op', '2'); assert.deepEqual(await cel.evaluate(() => [atual().operador, atual().operadorId]), ['Ana Fictícia', '2'], 'quem não é da produção entra com o ID do cadastro');
-    await cel.evaluate(() => { location.hash = 'inicio'; }); await cel.evaluate(() => { location.hash = 'turno'; }); await cel.waitForSelector('select#op');
+    await cel.evaluate(() => { location.hash = 'inicio'; }); await cel.waitForSelector('#lancar'); await cel.waitForFunction(() => history.state && history.state.vacD === 0); /* o Voltar do Linha (history.go) termina antes da próxima troca */ await cel.evaluate(() => { location.hash = 'turno'; }); await cel.waitForSelector('select#op');
     assert.equal(await cel.locator('select#op').inputValue(), '2', 'a escolha fica ao voltar à tela');
     await cel.evaluate(() => window.VAC_LINHA.trocar()); await cel.waitForSelector('[data-m="man"]'); await cel.click('[data-m="man"]'); await cel.click('#novo'); await cel.waitForSelector('input#tec'); await cel.click('#tecvolta'); await cel.waitForSelector('select#tec');
     await cel.selectOption('select#tec', '__'); await cel.waitForFunction(() => document.querySelectorAll('select#tec option').length === 4);
