@@ -20,9 +20,10 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
 
     // 1. criar projeto
     await f.evaluate(() => { vacPessoa.eu = () => ({ id: '9001', nome: vacPessoa.nome('9001', '') }); ir('proj'); });
-    /* a primeira montagem da página pode voltar para Ações depois do ir('proj') (mesmo caso do meu-espaco-f2; reprovou na CI do PR 296): reabre até o botão aparecer */
-    await f.waitForFunction(() => { if (document.querySelector('#pjNovo')) return true; if (App.tab !== 'proj') ir('proj'); return false; }, null, { timeout: 30000, polling: 300 }); await topo();
-    await f.click('#pjNovo'); await f.fill('#pjN', 'Reduzir setup da linha (fictício)'); await f.fill('#pjO', 'Setup de 48 para 30 min (fictício)'); await f.fill('#pjZ', '2027-03-31');
+    /* a primeira montagem da página pode voltar para Ações depois do ir('proj') (mesmo caso do meu-espaco-f2; reprovou na CI dos PRs 296 e 335): o teste insiste até o formulário abrir,
+       com a checagem e o clique no mesmo passo (se a página voltar para Ações entre uma coisa e outra, tenta de novo em vez de esperar 30 s por um botão que sumiu) */
+    await f.waitForFunction(() => { if (document.querySelector('#pjN')) return true; const b = document.querySelector('#pjNovo'); if (b) { b.click(); return false; } if (App.tab !== 'proj') ir('proj'); return false; }, null, { timeout: 30000, polling: 300 }); await topo();
+    await f.fill('#pjN', 'Reduzir setup da linha (fictício)'); await f.fill('#pjO', 'Setup de 48 para 30 min (fictício)'); await f.fill('#pjZ', '2027-03-31');
     await ok('.mod-bg [data-ok]');
     await f.waitForFunction(() => (Store.data.projetos || []).length === 1);
     const pj = await f.evaluate(() => Store.data.projetos[0]);
@@ -30,7 +31,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     console.log('ok projeto criado com o dono pelo ID');
 
     // ligar ações
-    await f.click('[data-pjac]'); await f.fill('#aT', 'Padronizar ferramentas do setup (fictício)');
+    /* mesma causa: a tela pode voltar para Ações logo depois de criar o projeto; checa e clica no mesmo passo e, se o botão não está, reabre a ficha do projeto */
+    await f.waitForFunction(id => { const b = document.querySelector('[data-pjac]'); if (b) { b.click(); return true; } App.projSel = id; if (App.tab !== 'proj') ir('proj'); else render(); return false; }, pj.id, { timeout: 30000, polling: 300 });
+    await f.fill('#aT', 'Padronizar ferramentas do setup (fictício)');
     assert.equal(await f.inputValue('#aPj'), pj.id, '+ Ação do projeto já vem com o projeto');
     await ok('.mod-bg [data-ok]');
     await f.waitForFunction(id => Store.data.acoes.some(a => a.projeto === id), pj.id);

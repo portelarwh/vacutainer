@@ -94,6 +94,9 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     ok('R5 leitura automática ao abrir e a cada 15 min, não antes');
 
     // R6 · dias que já não estão no aparelho saem do controle de revisões (eqrev)
+    /* a leitura automática dos 15 min do R5 ainda pode estar a caminho (já leu o índice, ainda não podou o eqrev). atualizar() devolve a rodada em andamento, que começou antes de estas
+       chaves existirem, e o teste reprovava de vez em quando na CI (PRs 330, 334). Primeiro termina essa rodada (se não houver, é só uma atualização a mais); depois planta as chaves. */
+    await B5.evaluate(() => VAC_GESTAO.atualizar());
     await B5.evaluate(() => { const r = JSON.parse(localStorage.getItem('linha.gestao.eqrev') || '{}'); r['2026-12-01'] = 3; r['2026-11-30'] = 7; localStorage.setItem('linha.gestao.eqrev', JSON.stringify(r)); });
     const r6 = await B5.evaluate(async () => { await VAC_GESTAO.atualizar(); const r = JSON.parse(localStorage.getItem('linha.gestao.eqrev') || '{}'), have = (await VAC_GESTAO.dias()).map(d => d.dia); return { chaves: Object.keys(r), have }; });
     assert.ok(!r6.chaves.includes('2026-12-01') && !r6.chaves.includes('2026-11-30'), 'dias que não existem mais saem de eqrev: ' + JSON.stringify(r6));
