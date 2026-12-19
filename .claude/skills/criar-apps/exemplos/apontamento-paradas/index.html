@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro" data-perfil="industrial">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F4F6">
+<title>Paradas de linha</title>
+<style id="tokens">
+/* TOKENS (do molde da skill criar-apps). Mude aqui, nunca valor solto no CSS. */
+:root{
+ --sp-4:4px;--sp-8:8px;--sp-12:12px;--sp-16:16px;--sp-24:24px;--sp-32:32px;
+ --r-sm:8px;--r-md:12px;--r-pill:999px;
+ --fs-12:.75rem;--fs-14:.875rem;--fs-16:1rem;--fs-18:1.125rem;--fs-22:1.375rem;--fs-kpi:clamp(2.25rem,9vw,3rem);--fs-estado:clamp(2rem,7vw,3rem);
+ --f-body:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+ --alvo:48px;--alvo-critico:56px;--gap-alvo:12px;
+ --mov:.18s cubic-bezier(.22,1,.36,1);
+}
+:root[data-perfil=industrial]{--alvo:56px;--alvo-critico:72px;--gap-alvo:16px}
+:root[data-tema=claro]{color-scheme:light;
+ --bg:#F3F4F6;--surf:#FFFFFF;--ink:#111827;--ink-2:#4B5563;--line:#D1D5DB;--acc:#1D4ED8;--acc-ink:#FFFFFF;
+ --ok:#15803D;--ok-bg:#DCFCE7;--warn:#92400E;--warn-bg:#FEF3C7;--crit:#B91C1C;--crit-bg:#FEE2E2;--foco:#1D4ED8}
+:root[data-tema=escuro]{color-scheme:dark;
+ --bg:#0B0F14;--surf:#131A22;--ink:#F3F4F6;--ink-2:#A8B3C2;--line:#263241;--acc:#7DB0FF;--acc-ink:#0B0F14;
+ --ok:#4ADE80;--ok-bg:#12301F;--warn:#FBBF24;--warn-bg:#3A2A08;--crit:#FF8A8A;--crit-bg:#3A1414;--foco:#7DB0FF}
+</style>
+<style id="base">
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:var(--fs-16)/1.5 var(--f-body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.app{max-width:1100px;margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--sp-16)) var(--sp-16) calc(var(--alvo-critico) + var(--sp-32) + env(safe-area-inset-bottom))}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-12);margin-bottom:var(--sp-24);flex-wrap:wrap}
+.topo h1{margin:0;font-size:var(--fs-22);line-height:1.2;font-weight:700}
+.topo p{margin:var(--sp-4) 0 0;color:var(--ink-2);font-size:var(--fs-14)}
+.chips{display:flex;gap:var(--sp-8);flex-wrap:wrap;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-12);border-radius:var(--r-pill);border:1px solid var(--line);background:var(--surf);font-size:var(--fs-14);font-weight:600}
+.tag[data-s=pend]{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.tag[data-s=erro]{color:var(--crit);background:var(--crit-bg);border-color:transparent}
+.chip{display:inline-flex;align-items:center;gap:var(--sp-8);min-height:var(--alvo);padding:0 var(--sp-16);border-radius:var(--r-pill);border:1px solid var(--line);background:var(--surf);font-size:var(--fs-14);font-weight:600}
+
+h2{margin:var(--sp-32) 0 var(--sp-12);font-size:var(--fs-18);line-height:1.3}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-16)}
+.painel{display:grid;gap:var(--sp-16)}
+@media (min-width:900px){.painel{grid-template-columns:3fr 2fr}}
+.estado{display:flex;flex-direction:column;justify-content:center;gap:var(--sp-8);min-height:240px;padding:var(--sp-24);border-radius:var(--r-md);border:2px solid transparent}
+.estado[data-e=rodando]{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.estado[data-e=parada]{background:var(--crit-bg);color:var(--crit);border-color:var(--crit)}
+.estado[data-e=sem]{background:var(--surf);color:var(--ink-2);border-color:var(--line)}
+.estado .em{display:flex;align-items:center;gap:var(--sp-12);margin:0;font-size:var(--fs-estado);line-height:1.1;font-weight:800}
+.estado .em .i{width:40px;height:40px}
+.estado .det{margin:0;font-size:var(--fs-18);font-weight:600}
+.estado .cron{margin:0;font-size:var(--fs-kpi);font-weight:800;line-height:1.1}
+.kpis{display:grid;gap:var(--sp-12);grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-content:start}
+@media (min-width:900px){.kpis{grid-template-columns:1fr}}
+.kpi .rot{margin:0;color:var(--ink-2);font-size:var(--fs-12);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{margin:var(--sp-4) 0 0;font-size:var(--fs-kpi);line-height:1.1;font-weight:700}
+.kpi .val.txt{font-size:var(--fs-22);line-height:1.25;overflow-wrap:anywhere}
+.kpi .un{font-size:var(--fs-16);font-weight:600;color:var(--ink-2)}
+.kpi .meta{margin:var(--sp-8) 0 0;font-size:var(--fs-14);color:var(--ink-2)}
+.selo{display:inline-flex;align-items:center;gap:var(--sp-4);margin-top:var(--sp-8);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);font-size:var(--fs-14);font-weight:700}
+.selo[data-r=ok]{color:var(--ok);background:var(--ok-bg)}
+.selo[data-r=atencao]{color:var(--warn);background:var(--warn-bg)}
+.selo[data-r=critico]{color:var(--crit);background:var(--crit-bg)}
+.selo[data-r=sem]{color:var(--ink-2);background:var(--bg)}
+
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-8)}
+.item{display:flex;align-items:center;gap:var(--sp-12);min-height:var(--alvo);padding:var(--sp-8) var(--sp-16);background:var(--surf);border:1px solid var(--line);border-radius:var(--r-md)}
+.item .t{flex:1}
+.item .t b{display:block}
+.item .t span{color:var(--ink-2);font-size:var(--fs-14)}
+.item .q{font-weight:700}
+.item[data-anulada=true]{opacity:.6}
+.item[data-anulada=true] .t b{text-decoration:line-through}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-8);min-height:var(--alvo);padding:0 var(--sp-24);border-radius:var(--r-md);border:1px solid var(--line);background:var(--surf);font-weight:600;transition:transform var(--mov)}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.lg{min-height:var(--alvo-critico);width:100%;font-size:var(--fs-18)}
+.btn.link{border-color:transparent;background:none;color:var(--acc);padding:0 var(--sp-12)}
+.btn.perigo{border-color:var(--crit);color:var(--crit)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.barra{position:fixed;left:0;right:0;bottom:0;padding:var(--sp-12) var(--sp-16) calc(var(--sp-12) + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.barra .in{max-width:1100px;margin:0 auto}
+
+.abas{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-16)}
+.aba{flex:1;min-height:var(--alvo);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surf);font-weight:600}
+.aba[aria-selected=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+
+.vazio,.erro{padding:var(--sp-32) var(--sp-16);text-align:center;color:var(--ink-2)}
+.erro{color:var(--crit);background:var(--crit-bg);border-radius:var(--r-md)}
+.esq{height:var(--alvo);border-radius:var(--r-md);background:linear-gradient(90deg,var(--line),var(--surf),var(--line));background-size:200% 100%;animation:brilho 1.2s linear infinite}
+@keyframes brilho{to{background-position:-200% 0}}
+
+.vel{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.folha{width:100%;max-width:900px;max-height:92dvh;overflow:auto;background:var(--surf);border-radius:var(--r-md) var(--r-md) 0 0;padding:var(--sp-24) var(--sp-16) calc(var(--sp-24) + env(safe-area-inset-bottom))}
+.folha h2{margin-top:0}
+.camp{display:grid;gap:var(--sp-8);margin-bottom:var(--sp-16)}
+.camp label{font-weight:600}
+.camp input,.camp textarea{min-height:var(--alvo);padding:var(--sp-8) var(--sp-12);border:1px solid var(--ink-2);border-radius:var(--r-sm);background:var(--bg)}
+.camp .ajuda{color:var(--ink-2);font-size:var(--fs-14)}
+.camp .msg{color:var(--crit);font-size:var(--fs-14);font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--gap-alvo)}
+.seg button{min-height:var(--alvo-critico);border:2px solid var(--line);border-radius:var(--r-md);background:var(--surf);font-weight:700;padding:0 var(--sp-12)}
+.seg button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--acc-ink)}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap-alvo);margin-top:var(--sp-24)}
+.zona{border:1px solid var(--crit);border-radius:var(--r-md);padding:var(--sp-16);margin-top:var(--sp-24)}
+.zona h3{margin:0 0 var(--sp-8);color:var(--crit);font-size:var(--fs-16)}
+
+.toast{position:fixed;left:var(--sp-16);right:var(--sp-16);bottom:calc(var(--alvo-critico) + var(--sp-32) + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-12);padding:var(--sp-12) var(--sp-16);border-radius:var(--r-md);background:var(--ink);color:var(--bg);font-weight:600}
+.toast .btn{min-height:var(--alvo);color:var(--bg);text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+ <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+ <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+ <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></symbol>
+</svg>
+
+<main class="app" id="app">
+ <header class="topo">
+  <div><h1 id="h1">Paradas de linha</h1><p id="sub"></p></div>
+  <div class="chips">
+   <button class="chip num" id="ident" aria-label="Trocar matrícula"></button>
+   <span class="tag num" id="sync" data-s="ok" role="status"></span>
+  </div>
+ </header>
+
+ <div class="abas" role="tablist" aria-label="Seções">
+  <button class="aba" role="tab" id="t-linha" aria-selected="true" data-aba="linha">Linha</button>
+  <button class="aba" role="tab" id="t-hist" aria-selected="false" data-aba="hist">Histórico</button>
+  <button class="aba" role="tab" id="t-ajus" aria-selected="false" data-aba="ajus">Ajustes</button>
+ </div>
+
+ <section id="p-linha" role="tabpanel" aria-labelledby="t-linha"></section>
+ <section id="p-hist" role="tabpanel" aria-labelledby="t-hist" hidden></section>
+ <section id="p-ajus" role="tabpanel" aria-labelledby="t-ajus" hidden></section>
+</main>
+
+<div class="barra"><div class="in"><button class="btn pri lg" id="acao" disabled></button></div></div>
+<div id="camada"></div>
+<div id="aviso" aria-live="polite"></div>
+<input type="file" id="arq" accept="application/json,.json" hidden>
+
+<!-- REGRAS DE NEGÓCIO: funções puras, sem DOM. O teste (regras.test.mjs) carrega este bloco. -->
+<script id="regras">
+'use strict';
+/* Turno e dia de turno. Madrugada pertence ao turno que começou antes da meia-noite. */
+function dataLocal(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function turnoDe(d,turnos){
+ const min=d.getHours()*60+d.getMinutes();
+ const m=h=>{const[a,b]=h.split(':').map(Number);return a*60+b};
+ for(const t of turnos){
+  const ini=m(t.ini),fim=m(t.fim),vira=ini>=fim;
+  const dentro=vira?(min>=ini||min<fim):(min>=ini&&min<fim);
+  if(!dentro)continue;
+  const dia=new Date(d.getTime());
+  if(vira&&min<fim)dia.setDate(dia.getDate()-1);
+  return{turno:t.id,diaTurno:dataLocal(dia)};
+ }
+ return{turno:null,diaTurno:dataLocal(d)};
+}
+/* Estado derivado dos eventos. Nada é editado: inicio, fim, corrige, reabre, anula. */
+function montarParadas(evs){
+ const mapa=new Map(),ordem=[];
+ const s=evs.slice().sort((a,b)=>a.em<b.em?-1:a.em>b.em?1:0);
+ for(const e of s){
+  const p=mapa.get(e.parada_id);
+  if(e.tipo==='inicio'){
+   if(!p){const n={id:e.parada_id,motivo:e.motivo,obs:e.obs||'',inicio:e.em,fim:null,anulada:false,corrigida:false,linha:e.linha,turno:e.turno,diaTurno:e.diaTurno,por:e.por};mapa.set(e.parada_id,n);ordem.push(n)}
+  }else if(!p){continue}
+  else if(e.tipo==='fim'){if(!p.anulada&&!p.fim&&e.em>=p.inicio)p.fim=e.em}
+  else if(e.tipo==='reabre'){if(!p.anulada)p.fim=null}
+  else if(e.tipo==='corrige'){if(!p.anulada){if(e.motivo)p.motivo=e.motivo;if(e.obs!=null)p.obs=e.obs;p.corrigida=true}}
+  else if(e.tipo==='anula'){p.anulada=true}
+ }
+ return ordem;
+}
+function minutos(p,agora){const f=p.fim?new Date(p.fim):agora;return Math.max(0,(f-new Date(p.inicio))/60000)}
+/* Sem registro NÃO é zero: totalMin fica null. */
+function resumo(paradas,f,agora){
+ const l=paradas.filter(p=>!p.anulada&&p.linha===f.linha&&p.diaTurno===f.diaTurno&&p.turno===f.turno);
+ if(!l.length)return{temRegistro:false,totalMin:null,n:0,maior:null};
+ const por={};let total=0;
+ for(const p of l){const m=minutos(p,agora);total+=m;por[p.motivo]=(por[p.motivo]||0)+m}
+ const maior=Object.entries(por).sort((a,b)=>b[1]-a[1])[0];
+ return{temRegistro:true,totalMin:total,n:l.length,maior:{motivo:maior[0],min:maior[1]}};
+}
+/* Menos é melhor. Meta é exemplo; em produção vem do cadastro com vigência. */
+function semaforoParada(min,meta){
+ if(min==null)return{r:'sem',txt:'Sem dado',ic:'alerta'};
+ if(min<=meta)return{r:'ok',txt:'Dentro da meta',ic:'ok'};
+ if(min<=meta*1.2)return{r:'atencao',txt:'Atenção',ic:'alerta'};
+ return{r:'critico',txt:'Acima da meta',ic:'alerta'};
+}
+/* Mais usados primeiro; "Outros" sempre por último. */
+function ordenarMotivos(base,paradas){
+ const c={};paradas.filter(p=>!p.anulada).forEach(p=>{c[p.motivo]=(c[p.motivo]||0)+1});
+ const fixo='Outros';
+ const idx=m=>base.indexOf(m);
+ return base.filter(m=>m!==fixo).sort((a,b)=>(c[b]||0)-(c[a]||0)||idx(a)-idx(b)).concat(base.includes(fixo)?[fixo]:[]);
+}
+function fmtDur(min){
+ if(min==null)return '—';
+ const t=Math.floor(min);if(t<1)return '<1 min';
+ const h=Math.floor(t/60),m=t%60;
+ return h?`${h} h ${String(m).padStart(2,'0')} min`:`${t} min`;
+}
+</script>
+
+<script>
+'use strict';
+/* ---------- contrato do app ---------- */
+const APP={chave:'paradas-linha',versao:'0.1.0',schemaVersion:1,
+ linhas:['Linha 1','Linha 2','Linha 3'],
+ turnos:[{id:'T1',ini:'06:00',fim:'14:00'},{id:'T2',ini:'14:00',fim:'22:00'},{id:'T3',ini:'22:00',fim:'06:00'}],
+ motivos:['Falha de equipamento','Troca de produto','Falta de material','Aguardando qualidade','Manutenção planejada','Pausa programada','Outros'], /* EXEMPLO: a classificação oficial da planta vence */
+ metaMinTurno:45 /* EXEMPLO: em produção, meta por linha com vigência */};
+
+/* ---------- utilitários ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const hhmm=iso=>new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const dmy=s=>s.split('-').reverse().join('/');
+const novoId=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
+const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s).padStart(2,'0')};
+
+/* ---------- persistência ---------- */
+const K='app:'+APP.chave;
+const Store={
+ ler(){
+  let bruto;
+  try{bruto=localStorage.getItem(K)}catch(e){return{estado:'erro',msg:'Armazenamento do navegador indisponível neste aparelho.'}}
+  const novo=()=>({schemaVersion:APP.schemaVersion,eventos:[],config:{tema:'claro',perfil:'industrial',linha:APP.linhas[0],por:'',endpoint:''}});
+  if(!bruto)return{estado:'ok',db:novo()};
+  try{
+   const db=JSON.parse(bruto);
+   if(db.schemaVersion!==APP.schemaVersion)return{estado:'versao',msg:'Base de versão diferente. Abre só para consulta: exporte o backup e comece uma base nova.',db};
+   db.config={...novo().config,...(db.config||{})};
+   return{estado:'ok',db};
+  }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado. Restaure um backup em Ajustes.'}}
+ },
+ gravar(db){try{localStorage.setItem(K,JSON.stringify(db));return true}catch(e){return false}}
+};
+
+/* ---------- estado ---------- */
+let S={estado:'carregando',db:null,msg:'',aba:'linha',falhaGravar:0,enviando:false,erroEnvio:false};
+const agora=()=>new Date();
+const paradas=()=>montarParadas(S.db.eventos);
+const daLinha=()=>paradas().filter(p=>p.linha===S.db.config.linha);
+const aberta=()=>daLinha().find(p=>!p.anulada&&!p.fim)||null;
+const pendentes=()=>S.db.eventos.filter(e=>e.sync==='pendente').length;
+function aplicarConfig(){const c=S.db?.config;document.documentElement.dataset.tema=c?.tema||'claro';document.documentElement.dataset.perfil=c?.perfil||'industrial'}
+
+function salvar(db,msgOk){
+ if(S.estado!=='ok'){aviso('Somente consulta: a base não aceita gravação.');return false}
+ if(!Store.gravar(db)){S.falhaGravar++;aviso('Não gravou neste aparelho. Exporte o backup e chame o responsável.',null,true);desenhar();return false}
+ S.db=db;S.falhaGravar=0;if(msgOk)aviso(msgOk);desenhar();enviar();return true;
+}
+
+/* ---------- eventos (append-only) ---------- */
+function evento(tipo,parada_id,extra){
+ const t=turnoDe(agora(),APP.turnos);
+ return{id:novoId(),tipo,parada_id,em:agora().toISOString(),linha:S.db.config.linha,turno:t.turno,diaTurno:t.diaTurno,por:S.db.config.por,origem:'manual',sync:'pendente',...extra};
+}
+function anexar(evs,msgOk,desfazer){const db=structuredClone(S.db);evs.forEach(e=>db.eventos.push(e));return salvar(db,desfazer?null:msgOk)&&(desfazer&&aviso(msgOk,desfazer),true)}
+
+function iniciar(motivo,obs){
+ if(aberta()){aviso('Já existe uma parada aberta nesta linha.',null,true);return false}
+ const pid=novoId();
+ return anexar([evento('inicio',pid,{motivo,obs:obs||''})],`Parada registrada: ${motivo}.`,()=>anexar([evento('anula',pid)],'Parada desfeita.'));
+}
+function retomar(){
+ const p=aberta();if(!p)return;
+ anexar([evento('fim',p.id)],'Produção retomada.',()=>anexar([evento('reabre',p.id)],'Retomada desfeita: a parada continua aberta.'));
+}
+const corrigir=(pid,motivo,obs)=>anexar([evento('corrige',pid,{motivo,obs:obs||''})],'Correção registrada.');
+const anular=pid=>anexar([evento('anula',pid)],'Parada anulada. O registro original fica guardado.');
+
+/* ---------- envio (fila de saída, idempotente por id) ---------- */
+let tEnvio;
+async function enviar(){
+ const url=(S.db?.config.endpoint||'').trim();
+ if(!url||S.enviando||S.estado!=='ok')return;
+ const lote=S.db.eventos.filter(e=>e.sync==='pendente');
+ if(!lote.length)return;
+ S.enviando=true;
+ try{
+  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:APP.chave,schemaVersion:APP.schemaVersion,eventos:lote}),signal:ctl.signal});
+  clearTimeout(to);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const ids=new Set(lote.map(e=>e.id));
+  const db=structuredClone(S.db);db.eventos.forEach(e=>{if(ids.has(e.id))e.sync='enviado'});
+  if(Store.gravar(db))S.db=db;
+  S.erroEnvio=false;
+ }catch(e){S.erroEnvio=true;clearTimeout(tEnvio);tEnvio=setTimeout(enviar,15000)}
+ finally{S.enviando=false;desenhar()}
+}
+addEventListener('online',enviar);
+
+/* ---------- telas ---------- */
+function kpi(rot,val,un,extra,texto){return `<article class="card kpi"><p class="rot">${esc(rot)}</p><p class="val num${texto?' txt':''}">${val}${un?` <span class="un">${esc(un)}</span>`:''}</p>${extra||''}</article>`}
+function telaLinha(){
+ const c=S.db.config,t=turnoDe(agora(),APP.turnos),p=aberta();
+ const r=resumo(paradas(),{linha:c.linha,diaTurno:t.diaTurno,turno:t.turno},agora());
+ let estado;
+ if(p)estado=`<div class="estado" data-e="parada"><p class="em">${ico('pausa')}PARADA</p><p class="det">${esc(p.motivo)} · desde ${hhmm(p.inicio)}</p><p class="cron num" id="cron">${mmss(agora()-new Date(p.inicio))}</p></div>`;
+ else estado=`<div class="estado" data-e="rodando"><p class="em">${ico('ok')}EM PRODUÇÃO</p><p class="det">${r.temRegistro?'Última parada já encerrada neste turno.':'Sem paradas registradas neste turno.'}</p></div>`;
+ const sem=semaforoParada(r.totalMin,APP.metaMinTurno);
+ const k=kpi('Tempo parado no turno',r.temRegistro?String(Math.floor(r.totalMin)):'—',r.temRegistro?'min':'',`<p class="meta">Meta ${APP.metaMinTurno} min por turno</p><span class="selo" data-r="${sem.r}">${ico(sem.ic)}${sem.txt}</span>`)
+  +kpi('Paradas no turno',r.temRegistro?String(r.n):'—','',r.temRegistro?'':'<p class="meta">Sem paradas registradas</p>')
+  +kpi('Maior perda',r.maior?esc(r.maior.motivo):'—','',r.maior?`<p class="meta num">${fmtDur(r.maior.min)}</p>`:'<p class="meta">Sem dado</p>',!!r.maior);
+ const ult=daLinha().filter(x=>!x.anulada).slice(-3).reverse();
+ const lista=ult.length?`<ul class="lista">${ult.map(linhaParada).join('')}</ul>`:`<div class="vazio card"><p><b>Nenhuma parada nesta linha ainda.</b></p></div>`;
+ return `<div class="painel">${estado}<div class="kpis">${k}</div></div><h2>Últimas paradas</h2>${lista}`;
+}
+function linhaParada(p,comAcao){
+ const dur=p.fim?fmtDur(minutos(p,agora())):'aberta';
+ return `<li class="item" data-anulada="${p.anulada}"><div class="t"><b>${esc(p.motivo)}</b><span class="num">${hhmm(p.inicio)}${p.fim?'–'+hhmm(p.fim):' → em andamento'}${p.obs?' · '+esc(p.obs):''}${p.corrigida?' · corrigida':''}${p.anulada?' · anulada':''}</span></div>
+  <span class="q num">${dur}</span>${comAcao&&!p.anulada?`<button class="btn link" data-cor="${esc(p.id)}" aria-label="Corrigir parada de ${esc(p.motivo)} às ${hhmm(p.inicio)}">Corrigir</button>`:''}</li>`;
+}
+function telaHist(){
+ const l=daLinha();
+ if(!l.length)return `<div class="vazio card"><p><b>Sem histórico ainda.</b></p></div>`;
+ const g={};l.forEach(p=>{(g[`${p.diaTurno}|${p.turno}`]??=[]).push(p)});
+ return Object.keys(g).sort().reverse().map(k=>{const[d,t]=k.split('|');return `<h2>${dmy(d)} · turno ${esc(t)}</h2><ul class="lista">${g[k].slice().reverse().map(p=>linhaParada(p,true)).join('')}</ul>`}).join('');
+}
+function telaAjustes(){
+ const c=S.db.config;
+ const seg=(k,vals,rot)=>`<div class="camp"><label id="l-${k}">${rot}</label><div class="seg" role="group" aria-labelledby="l-${k}">${vals.map(([v,n])=>`<button data-cfg="${k}:${esc(v)}" aria-pressed="${c[k]===v}">${esc(n)}</button>`).join('')}</div></div>`;
+ return `<div class="card">${seg('linha',APP.linhas.map(x=>[x,x]),'Linha deste tablet')}${seg('tema',[['claro','Claro'],['escuro','Escuro']],'Tema')}${seg('perfil',[['industrial','Industrial (luva)'],['pessoal','Pessoal']],'Tamanho dos botões')}</div>
+ <h2>Envio</h2><div class="card"><div class="camp"><label for="end">Endereço do servidor (opcional)</label><input id="end" inputmode="url" autocomplete="off" value="${esc(c.endpoint)}"><span class="ajuda">Vazio = os dados ficam só neste aparelho. Os registros pendentes sobem sozinhos quando houver rede.</span></div>
+ <div class="seg"><button class="btn" id="env-salvar">Salvar endereço</button><button class="btn" id="env-agora">${ico('subir')}Enviar agora</button></div></div>
+ <h2>Seus dados</h2><div class="card"><div class="seg"><button class="btn" id="exp-csv">${ico('baixar')}Exportar CSV</button><button class="btn" id="exp-json">${ico('baixar')}Backup (JSON)</button><button class="btn" id="imp">${ico('subir')}Restaurar backup</button></div></div>
+ <p class="num" style="color:var(--ink-2);font-size:var(--fs-14)">Versão ${esc(APP.versao)} · formato de dados ${APP.schemaVersion} · hora do aparelho ${agora().toLocaleString('pt-BR')}</p>`;
+}
+function desenhar(){
+ aplicarConfig();
+ const c=S.db?.config;
+ const sy=$('#sync');
+ if(S.db){
+  const n=pendentes();
+  const semServidor=!(c.endpoint||'').trim();
+  sy.dataset.s=S.falhaGravar?'erro':(n&&!semServidor?'pend':'ok');
+  sy.innerHTML=S.falhaGravar?`${ico('alerta')}Não gravou`:semServidor?`${ico('ok')}Só neste aparelho`:n?`${ico('alerta')}${n} a enviar`:`${ico('ok')}Tudo enviado`;
+  $('#ident').innerHTML=c.por?`Matrícula ${esc(c.por)}`:'Informar matrícula';
+  const t=turnoDe(agora(),APP.turnos);
+  $('#h1').textContent=`Paradas · ${c.linha}`;
+  $('#sub').textContent=`Turno ${t.turno??'fora de turno'} · ${agora().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})} · ${agora().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;
+ }
+ const pL=$('#p-linha'),pH=$('#p-hist'),pA=$('#p-ajus'),ac=$('#acao');
+ if(S.estado==='carregando'){pL.innerHTML='<div class="esq"></div>';return}
+ if(S.estado==='erro'){pL.innerHTML=`<div class="erro" role="alert"><p><b>Não foi possível abrir os dados.</b></p><p>${esc(S.msg)}</p></div>`;ac.disabled=true;ac.textContent='Indisponível';return}
+ const ab=aberta();
+ ac.disabled=S.estado!=='ok';
+ ac.id='acao';ac.dataset.modo=ab?'retomar':'parar';
+ ac.innerHTML=ab?`${ico('play')}Retomar produção`:`${ico('pausa')}Registrar parada`;
+ pL.innerHTML=(S.estado==='versao'?`<div class="erro" role="alert">${esc(S.msg)}</div>`:'')+telaLinha();
+ pH.innerHTML=telaHist();pA.innerHTML=telaAjustes();
+ document.querySelectorAll('.aba').forEach(b=>b.setAttribute('aria-selected',b.dataset.aba===S.aba));
+ pL.hidden=S.aba!=='linha';pH.hidden=S.aba!=='hist';pA.hidden=S.aba!=='ajus';
+}
+
+/* ---------- folhas ---------- */
+let voltarFoco=null;
+function folha(html){
+ clearTimeout(tAviso);$('#aviso').innerHTML='';
+ voltarFoco=document.activeElement;
+ $('#camada').innerHTML=`<div class="vel" id="vel"><div class="folha" role="dialog" aria-modal="true">${html}</div></div>`;
+ const f=$('.folha');
+ $('#vel').addEventListener('click',e=>{if(e.target.id==='vel')fechar()});
+ f.addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
+ return f;
+}
+function fechar(){$('#camada').innerHTML='';(voltarFoco&&voltarFoco.focus)&&voltarFoco.focus()}
+
+function pedirMatricula(depois){
+ const f=folha(`<form novalidate><h2 id="ft">Quem está operando?</h2><div class="camp"><label for="mat">Matrícula</label><input id="mat" inputmode="numeric" autocomplete="off" aria-describedby="ma"><span class="ajuda" id="ma">Só números. Fica salva neste aparelho e vai em cada registro.</span><span class="msg" id="mm" role="alert"></span></div>
+ <div class="acoes"><button type="button" class="btn lg" id="cancela">Cancelar</button><button type="submit" class="btn pri lg">Confirmar</button></div></form>`);
+ const q=$('#mat');q.value=S.db.config.por;q.focus();
+ $('#cancela').onclick=fechar;
+ f.querySelector('form').addEventListener('submit',e=>{
+  e.preventDefault();const v=q.value.trim();
+  if(!/^\d{3,10}$/.test(v)){$('#mm').textContent='Informe a matrícula: de 3 a 10 números.';q.focus();return}
+  const db=structuredClone(S.db);db.config.por=v;fechar();
+  if(salvar(db)&&depois)depois();
+ });
+}
+/* grade de motivos: 1 toque escolhe (exceto "Outros", que pede observação) */
+function escolherMotivo({titulo,atual,extra,aoEscolher}){
+ const lista=ordenarMotivos(APP.motivos,paradas());
+ const f=folha(`<h2 id="ft">${esc(titulo)}</h2><div class="seg" role="group" aria-label="Motivo">${lista.map(m=>`<button data-m="${esc(m)}" aria-pressed="${m===atual}">${esc(m)}</button>`).join('')}</div>
+  <div id="outros" hidden><div class="camp" style="margin-top:var(--sp-16)"><label for="obs">Descreva o motivo</label><input id="obs" maxlength="120" autocomplete="off"><span class="msg" id="om" role="alert"></span></div><button class="btn pri lg" id="ok-outros">Confirmar</button></div>
+  ${extra||''}<div class="acoes"><button type="button" class="btn lg" id="cancela">Cancelar</button></div>`);
+ $('#cancela').onclick=fechar;
+ f.addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');if(!b)return;
+  const m=b.dataset.m;
+  if(m==='Outros'){$('#outros').hidden=false;$('#obs').focus();$('#ok-outros').onclick=()=>{const o=$('#obs').value.trim();if(o.length<3){$('#om').textContent='Descreva em poucas palavras (mínimo 3 letras).';$('#obs').focus();return}fechar();aoEscolher(m,o)};return}
+  fechar();aoEscolher(m,'');
+ });
+ return f;
+}
+function abrirCorrecao(pid){
+ const p=paradas().find(x=>x.id===pid);if(!p)return;
+ const f=escolherMotivo({titulo:'Corrigir motivo',atual:p.motivo,aoEscolher:(m,o)=>corrigir(pid,m,o),
+  extra:`<div class="zona"><h3>Zona de risco</h3><p>Anular marca a parada como inválida. O registro original continua guardado, mas ela deixa de contar nos números.</p><button class="btn perigo" id="anula1">Anular esta parada</button><div id="anula2" hidden style="margin-top:var(--sp-12)"><button class="btn perigo" id="anula-ok">Confirmar anulação</button></div></div>`});
+ $('#anula1').onclick=()=>{$('#anula2').hidden=false;$('#anula-ok').focus()};
+ $('#anula-ok').onclick=()=>{fechar();anular(pid)};
+}
+
+/* ---------- aviso ---------- */
+let tAviso;
+function aviso(txt,desfazer,erro){
+ clearTimeout(tAviso);
+ $('#aviso').innerHTML=`<div class="toast" ${erro?'role="alert"':''}><span>${esc(txt)}</span>${desfazer?'<button class="btn link" id="desf">Desfazer</button>':''}</div>`;
+ if(desfazer)$('#desf').onclick=()=>{$('#aviso').innerHTML='';desfazer()};
+ tAviso=setTimeout(()=>{$('#aviso').innerHTML=''},erro?10000:6000);
+}
+
+/* ---------- exportar / restaurar ---------- */
+function baixar(nome,tipo,texto){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const csvCel=v=>{const s=String(v??'');return /[";\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s}
+function csv(){
+ const cab=['parada_id','linha','dia_turno','turno','inicio','fim','minutos','motivo','observacao','registrado_por','corrigida','anulada'];
+ const l=paradas().map(p=>[p.id,p.linha,p.diaTurno,p.turno,p.inicio,p.fim||'',p.fim?minutos(p,agora()).toFixed(1).replace('.',','):'',p.motivo,p.obs,p.por,p.corrigida?'sim':'não',p.anulada?'sim':'não'].map(csvCel).join(';'));
+ return '\ufeff'+[cab.join(';')].concat(l).join('\n');
+}
+function restaurar(texto){
+ let j;try{j=JSON.parse(texto)}catch(e){aviso('Arquivo inválido: não é um backup JSON.',null,true);return}
+ if(j?.schemaVersion!==APP.schemaVersion||!Array.isArray(j.eventos)){aviso('Backup de outra versão ou de outro app. Nada foi alterado.',null,true);return}
+ const ok=j.eventos.filter(e=>e&&e.id&&e.tipo&&e.parada_id&&e.em&&typeof e.em==='string'&&!isNaN(Date.parse(e.em)));
+ const tem=new Set(S.db.eventos.map(e=>e.id));
+ const novos=ok.filter(e=>!tem.has(e.id));
+ const db=structuredClone(S.db);novos.forEach(e=>db.eventos.push({...e,sync:e.sync||'pendente'}));
+ if(salvar(db))aviso(`Restaurado: ${novos.length} registro(s) novo(s), ${ok.length-novos.length} já existiam, ${j.eventos.length-ok.length} ignorado(s) por estarem incompletos.`);
+}
+
+/* ---------- eventos da tela ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.aba){S.aba=t.dataset.aba;desenhar()}
+ else if(t.id==='acao'){
+  if(t.dataset.modo==='retomar'){retomar();return}
+  const abrir=()=>escolherMotivo({titulo:'Qual o motivo da parada?',aoEscolher:(m,o)=>iniciar(m,o)});
+  if(!S.db.config.por)pedirMatricula(abrir);else abrir();
+ }
+ else if(t.id==='ident')pedirMatricula();
+ else if(t.dataset.cor)abrirCorrecao(t.dataset.cor);
+ else if(t.dataset.cfg){const i=t.dataset.cfg.indexOf(':');const db=structuredClone(S.db);db.config[t.dataset.cfg.slice(0,i)]=t.dataset.cfg.slice(i+1);salvar(db)}
+ else if(t.id==='env-salvar'){const db=structuredClone(S.db);db.config.endpoint=$('#end').value.trim();if(salvar(db,'Endereço salvo.'))enviar()}
+ else if(t.id==='env-agora'){S.erroEnvio=false;enviar().then(()=>aviso(S.erroEnvio?'Sem conexão com o servidor. Os registros continuam no aparelho.':pendentes()?'Configure o endereço do servidor para enviar.':'Tudo enviado.',null,S.erroEnvio))}
+ else if(t.id==='exp-csv')baixar(`paradas-${APP.versao}.csv`,'text/csv;charset=utf-8',csv());
+ else if(t.id==='exp-json')baixar(`paradas-backup.json`,'application/json',JSON.stringify(S.db,null,2));
+ else if(t.id==='imp')$('#arq').click();
+});
+$('#arq').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(restaurar).catch(()=>aviso('Não foi possível ler o arquivo.',null,true));e.target.value=''});
+
+/* ---------- início ---------- */
+(function iniciarApp(){
+ desenhar();
+ const r=Store.ler();
+ S.estado=r.estado;S.msg=r.msg||'';S.db=r.db||null;
+ desenhar();
+ enviar();
+ setInterval(()=>{const p=S.db&&aberta();const el=$('#cron');if(p&&el)el.textContent=mmss(agora()-new Date(p.inicio))},500);
+ setInterval(()=>{if(S.db&&!$('#camada').children.length){desenhar();enviar()}},30000);
+})();
+</script>
+</body>
+</html>
