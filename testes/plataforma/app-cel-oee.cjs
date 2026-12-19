@@ -65,6 +65,13 @@ const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno')
     await m.evaluate(() => { location.hash = 'turno'; }); await m.waitForSelector('[data-ant="T1"]');
     await m.fill('[data-ant="T1"]', '490'); await m.locator('[data-ant="T1"]').dispatchEvent('change');
     await m.waitForFunction(() => (atual().ant || {}).T1 && atual().ant.T1.boa === 490);
+    // Linha 2.40.2 · auditoria M4: turno anterior só inteiro; inválido não vira 0 nem vazio
+    for (const ruim of ['-5', 'abc', '4,5', '4.5']) {
+      await m.fill('[data-ant="T1"]', ruim); await m.locator('[data-ant="T1"]').dispatchEvent('change');
+      assert.equal(await m.evaluate(() => atual().ant.T1.boa), 490, 'turno anterior inválido (' + ruim + ') mantém o valor');
+      assert.equal(await m.$eval('[data-ant="T1"]', e => e.validity.valid), false, 'campo marcado como inválido (' + ruim + ')');
+    }
+    await m.fill('[data-ant="T1"]', '490'); await m.locator('[data-ant="T1"]').dispatchEvent('change');
     assert.match(await m.locator('.card', { hasText: 'Dia até agora' }).innerText(), /OEE do dia:\s*[\d,]+%/);
     console.log('ok tela: o cartão "Dia até agora" recebe a produção boa do 1º turno e mostra o OEE do dia');
     console.log((await m.evaluate(() => txtWA(atual()))).split('\n').slice(10, 30).join('\n'));
