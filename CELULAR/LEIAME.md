@@ -78,6 +78,16 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
 
+## Outro turno e ajustes visuais (Linha 2.40.5 · plataforma 3.2.121, 19/12/2026; auditoria M3, B1–B8)
+
+- **Lançar outro turno** (Início e tela "Qual turno?"): hoje (só os turnos que já começaram), ontem e anteontem. Aberto: continua. Fechado: abre a folha (Reabrir para corrigir). Sem duplicar.
+- **Turno extra:** dia sem jornada (domingo, feriado) oferece os turnos do cadastro, com confirmação. O turno sai marcado `extra:true`, com só o próprio horário (não pede produção de outros turnos do dia). Na plataforma, o dia precisa ter esse turno para importar.
+- **Menu do Linha** segue o tema do Operação (Automático, Claro, Escuro).
+- **Um Voltar só:** dentro do Linha, o "‹" do cabeçalho dos módulos sai (fica o Voltar da barra do Linha). Início do Operação sem Histórico e Gel repetidos (estão na barra de baixo).
+- **Calendário do Histórico** mais largo a 320 px; **passos da Manutenção** alinhados; **botão de tema** com ícone desenhado.
+- **Receber por QR** (Indicadores, Checklist) não apaga o módulo lembrado.
+- Testes `linha-turno-extra` e `linha-visual`.
+
 ## Drive padrão só de leitura (Linha 2.40.4 · plataforma 3.2.120, 19/12/2026; auditoria A5)
 
 - **A página publicada não leva mais o token de gravação.** Só o link do receptor e o token de leitura (Indicadores, Equipe, Passagem de turno).

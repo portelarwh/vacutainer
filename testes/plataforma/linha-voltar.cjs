@@ -34,7 +34,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok Operação: Voltar do celular na tela inicial do módulo volta ao menu');
 
     // Operação: uma tela por vez (Histórico → início → menu)
-    await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.click('#hist'); await m.waitForFunction(() => /historico/.test(location.hash));
+    await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.click('#tabs a[href="#historico"]'); await m.waitForFunction(() => /historico/.test(location.hash));
     await voltar(); await m.locator('#lancar').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 0, 'ainda no módulo');
     await voltar(); await noMenu();
     console.log('ok Operação: Histórico → Voltar → início do módulo → Voltar → menu');
@@ -52,7 +52,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok Manutenção: Voltar fecha a folha ⋯ do atendimento antes de sair da tela');
 
     // ir ao início pelo próprio módulo não deixa tela velha para trás
-    await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.click('#hist'); await m.waitForFunction(() => /historico/.test(location.hash));
+    await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.click('#tabs a[href="#historico"]'); await m.waitForFunction(() => /historico/.test(location.hash));
     await m.evaluate(() => { location.hash = '#inicio'; }); await m.locator('#lancar').waitFor();
     await voltar(); await noMenu();
     console.log('ok voltar ao início pelo módulo zera o caminho: o próximo Voltar vai ao menu');
@@ -62,7 +62,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       await m.click(`[data-m="${mod}"]`); await m.locator(sel).waitFor();
       const b = m.locator('#vacVoltar'); assert.ok(await b.isVisible(), 'botão Voltar visível em ' + mod);
       const r = await b.boundingBox(); assert.ok(r.y < 80 && r.height >= 44, 'Voltar no topo e com área de toque: ' + JSON.stringify(r));
-      if (mod === 'op') { await m.click('#hist'); await m.waitForFunction(() => /historico/.test(location.hash)); await b.click(); await m.locator('#lancar').waitFor(); }
+      if (mod === 'op') { await m.click('#tabs a[href="#historico"]'); await m.waitForFunction(() => /historico/.test(location.hash)); await b.click(); await m.locator('#lancar').waitFor(); }
       await b.click(); await noMenu();
     }
     console.log('ok botão Voltar no topo de Operação, Manutenção e Gestão: uma tela por vez até o menu');

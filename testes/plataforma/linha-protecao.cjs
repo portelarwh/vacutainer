@@ -56,7 +56,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const [cp] = await Promise.all([b.waitForEvent('download'), b.evaluate(() => exportarTurnos())]);
     const copia = JSON.parse(fs.readFileSync(await cp.path(), 'utf8')); copia.turnos[0].slots[6].real = 66;
     const arqCopia = path.join(tmp, 'copia.json'); fs.writeFileSync(arqCopia, JSON.stringify(copia));
-    await b.click('#vacHome'); await b.click('[data-m="op"]'); await b.click('#hist'); await b.waitForSelector('#imp', { state: 'attached' });
+    await b.click('#vacHome'); await b.click('[data-m="op"]'); await b.click('#tabs a[href="#historico"]'); await b.waitForSelector('#imp', { state: 'attached' });
     dialogos.length = 0; await b.setInputFiles('#imp', arqCopia);
     await b.waitForFunction(() => JSON.parse(localStorage.getItem('mt.turnos'))[0].slots[6].real === 66);
     assert.ok(dialogos.some(m => /Substituir/.test(m)), 'confirma antes de substituir');
