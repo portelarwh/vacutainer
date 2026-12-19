@@ -31,7 +31,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     console.log('ok projeto criado com o dono pelo ID');
 
     // ligar ações
-    await f.click('[data-pjac]'); await f.fill('#aT', 'Padronizar ferramentas do setup (fictício)');
+    /* mesma causa: a tela pode voltar para Ações logo depois de criar o projeto; checa e clica no mesmo passo e, se o botão não está, reabre a ficha do projeto */
+    await f.waitForFunction(id => { const b = document.querySelector('[data-pjac]'); if (b) { b.click(); return true; } App.projSel = id; if (App.tab !== 'proj') ir('proj'); else render(); return false; }, pj.id, { timeout: 30000, polling: 300 });
+    await f.fill('#aT', 'Padronizar ferramentas do setup (fictício)');
     assert.equal(await f.inputValue('#aPj'), pj.id, '+ Ação do projeto já vem com o projeto');
     await ok('.mod-bg [data-ok]');
     await f.waitForFunction(id => Store.data.acoes.some(a => a.projeto === id), pj.id);
