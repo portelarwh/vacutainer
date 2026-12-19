@@ -50,10 +50,10 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     const ordem = await m.locator('#ttAnt [data-pt^="mm:"]').evaluateAll(b => b.map(x => x.dataset.pt)); assert.deepEqual(ordem, ['mm:a1', 'mm:a3'], 'pendente primeiro');
     // Linha 2.35.0: Equipe e Histórico lado a lado; a equipe vem DEPOIS dos meus atendimentos; título recolhe; pendência em vermelho leve; sem Rotina do dia nem Trocar de módulo
     const lay = await m.evaluate(() => { const r = id => document.querySelector(id).getBoundingClientRect(), e = r('#eqBt'), h = r('#histBt'), cards = [...document.querySelectorAll('main .card')], at = cards.findIndex(c => /^\s*Atendimentos/.test((c.querySelector('h2') || {}).textContent || '')), tt = cards.findIndex(c => c.id === 'ttAnt');
-      const x = document.createElement('button'); x.className = 'btn blk pdlinha'; document.body.appendChild(x); const cor = getComputedStyle(x).borderTopColor; x.remove();
-      return { mesmaLinha: Math.abs(e.top - h.top) < 4, ladoALado: e.right <= h.left, at, tt, cor, rotina: document.querySelectorAll('#rotina').length, troca: document.querySelectorAll('#trocaMod').length }; });
+      const x = document.createElement('button'); x.className = 'btn blk pdlinha'; document.body.appendChild(x); const cor = getComputedStyle(x).borderTopColor; x.remove(); const y = document.createElement('i'); y.style.color = 'var(--crit)'; document.body.appendChild(y); const ref = getComputedStyle(y).color; y.remove();
+      return { mesmaLinha: Math.abs(e.top - h.top) < 4, ladoALado: e.right <= h.left, at, tt, cor, ref, rotina: document.querySelectorAll('#rotina').length, troca: document.querySelectorAll('#trocaMod').length }; });
     assert.ok(lay.mesmaLinha && lay.ladoALado, 'Equipe e Histórico lado a lado'); assert.ok(lay.at >= 0 && lay.tt > lay.at, 'Últimos atendimentos da equipe vem depois dos meus atendimentos: ' + JSON.stringify(lay));
-    assert.equal(lay.cor, 'rgb(229, 83, 75)', 'pendência em vermelho'); assert.equal(lay.rotina + lay.troca, 0, 'sem botão Rotina do dia nem Trocar de módulo');
+    assert.equal(lay.cor, lay.ref, 'pendência em vermelho (a cor de crítico do tema, hoje ' + lay.ref + ')'); assert.equal(lay.rotina + lay.troca, 0, 'sem botão Rotina do dia nem Trocar de módulo');
     assert.ok(await m.locator('#ttAnt [data-pt]').first().isVisible()); await m.click('#ttAnt .ptcab');
     assert.ok(await m.locator('#ttAnt.rec').count() === 1 && !(await m.locator('#ttAnt [data-pt]').first().isVisible()) && await m.locator('#ttAnt .ptcab').isVisible(), 'tocar no título recolhe o card e deixa só o título');
     assert.equal(await m.evaluate(() => localStorage.getItem('mm.ptRec')), 'true', 'o estado recolhido fica neste celular');

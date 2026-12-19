@@ -482,6 +482,16 @@ O repositório é público e só tem dados fictícios; o cadastro real nunca ent
 
 Para mudar um catálogo, meta ou turno depois, repita: salve, gere o app de novo e reenvie.
 
+## Legibilidade e tema (Linha 2.40.0 · plataforma 3.2.116, 18/12/2026)
+
+Etapa 4 da proposta aprovada. Só layout e aparência: nenhum número, fórmula, meta ou regra mudou.
+
+- **Letras:** nenhum texto abaixo de 12 px; os textos comuns (subtítulo, abas, avisos, selos, legendas) têm 13 px ou mais. Só rótulos de gráfico e calendário ficam em 12 px.
+- **Contraste (4,5:1, ou 3:1 no texto grande):** no tema claro o azul, o verde, o âmbar e o vermelho de texto ficaram mais escuros; no escuro o vermelho ficou um pouco mais claro. Texto escuro sobre o laranja, o verde e o cinza dos tipos (Corretiva, Melhoria, Outros, "Equip. parado", "Tudo rodando"), e o verde do WhatsApp ficou mais escuro. As cores dos tipos nos gráficos e nas marcas não mudaram.
+- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica em `tema` neste celular (`mm.tema` e `mt.tema`) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
+- **Manutenção:** "É uma OSM?" tem uma explicação curta; a caixa de seleção da lista ficou com 28 px (toque de 52 px); sem mapa o campo "Local no mapa" some do atendimento e o motivo fica em Ajustes › Mapa.
+- Teste: `cel-legibilidade` (fonte e contraste nas telas principais nos dois temas, tema, OSM, mapa e 360×640).
+
 ## Início igual nos dois apps (Linha 2.39.0 · plataforma 3.2.115, 18/12/2026)
 
 Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o backup envia o mesmo que antes.
