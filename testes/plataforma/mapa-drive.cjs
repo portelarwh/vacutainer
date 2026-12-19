@@ -107,7 +107,7 @@ const svg = cor => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 50
     let m7 = await msgBk(); assert.match(m7, /✅ Receptor v\d+ respondeu/); assert.match(m7, /✅ Token de gravação aceito/); assert.match(m7, /✅ Planta: planta_baixa\.svg encontrada/); assert.match(m7, /✅ Pontos do mapa: 1/);
     await A.p.fill('#bkT', 'token-errado'); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /NÃO aceitou/.test(document.querySelector('#bkMsg').textContent));
     m7 = await msgBk(); assert.match(m7, /✅ Receptor/); assert.match(m7, /❌ O receptor NÃO aceitou este token/); assert.doesNotMatch(m7, /Planta:/, 'token recusado: não adianta conferir a planta');
-    await A.p.fill('#bkT', LE); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /LEITURA/.test(document.querySelector('#bkMsg').textContent));
+    await A.p.fill('#bkT', LE); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /Pontos do mapa/.test(document.querySelector('#bkMsg').textContent));
     m7 = await msgBk(); assert.match(m7, /token de LEITURA/); assert.match(m7, /✅ Planta/);
     ok('A7 Testar conexão: receptor, token (gravação, só leitura ou recusado), planta e pontos do mapa, uma linha para cada');
 
