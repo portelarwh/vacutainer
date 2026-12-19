@@ -52,6 +52,8 @@ Tire print dos **estados** (vazio, erro, foco, folha aberta) e do tema escuro. P
 - [ ] Exportar JSON → apagar → importar/restaurar: tudo volta (**teste de restauração**).
 - [ ] Duplo toque em Salvar não duplica (`cliente_id`/desabilitar enquanto grava).
 - [ ] Offline: gravar, recarregar, voltar a rede, subir sem duplicar. **No Playwright, `context.setOffline` não derruba rota simulada com `page.route`** (a rota responde mesmo assim): simule a queda dentro da rota (`route.abort('internetdisconnected')`) e simule também "servidor recebeu, mas a resposta falhou" para provar que reenviar não duplica. Veja `exemplos/apontamento-paradas/e2e.cjs`.
+- [ ] **Base corrompida** (grave lixo na chave do `localStorage` e recarregue): o app mostra erro, **preserva a chave original** (ou copia para `<chave>.corrompida`) e oferece restaurar backup. Nunca `catch{ removeItem }`: erro não é base vazia.
+- [ ] **Estado vazio sem número falso**: sem amostra, estatística mostra `—`, não `0`, `0.00s` nem `100%` (média, mínimo, estabilidade, capacidade). Mínimo verde e máximo vermelho sem dado também enganam.
 - [ ] Texto malicioso (`<img onerror=...>`) vira texto na tela.
 - [ ] Número inválido, vazio, negativo, vírgula decimal, valor enorme: tratados.
 - [ ] Data/hora: virada de dia, de turno e de horário de verão conferidas.
@@ -76,6 +78,8 @@ Tire print dos **estados** (vazio, erro, foco, folha aberta) e do tema escuro. P
 ## 7. Revisão por outro agente (Claude ⇄ Codex)
 
 Vale o mesmo roteiro nos dois. Para revisar um app existente com esta skill: rode §1 e §2, depois leia o código na ordem de `02-arquitetura-dados.md` (APP → utilitários → Store → regras → telas → ações). Ache primeiro o que **perde dado, mostra número errado ou trava o operador**; depois o que é feio.
+
+Em projeto com vários arquivos (`index.html` + `styles.css` + `app.js`), o verificador segue `<link>` e `<script src>` locais (ignora bibliotecas de terceiros).. Lição do teste real (app de cronoanálise em JS puro): o que o verificador não pega e a revisão manual pegou foi **catch que apaga a base** e **estatística zerada tratada como resultado**.
 
 Prioridade dos achados:
 1. Perde ou corrompe dado; segredo exposto; RLS ausente.

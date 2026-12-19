@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Verificador estático de um app HTML de arquivo único. Sem dependências.
 // Uso: node verificar-app.mjs <arquivo.html> [--industrial] [--json]
+// Segue também CSS e JS locais ligados por <link rel=stylesheet href> e <script src> (relativos, sem http).
 // Saída: lista de achados (erro | aviso). Código de saída 1 se houver erro.
 // Não substitui olhar a tela renderizada em 360/390 px e no tamanho de uso real.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const arquivo = args.find(a => !a.startsWith('--'));
@@ -19,10 +21,24 @@ const achados = [];
 const add = (nivel, regra, msg) => achados.push({ nivel, regra, msg });
 
 // ---- partes do documento ----
-const estilos = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
+const raiz = dirname(resolve(arquivo));
+const local = ref => {
+  if (!ref || /^(https?:)?\/\//i.test(ref) || ref.startsWith('data:')) return null;
+  const f = resolve(raiz, ref.split(/[?#]/)[0]);
+  return existsSync(f) ? f : null;
+};
+const lidos = [], ausentes = [];
+const ler = ref => { const f = local(ref); if (!f) { if (ref && !/^(https?:)?\/\//i.test(ref) && !ref.startsWith('data:')) ausentes.push(ref); return ''; } lidos.push(ref); return readFileSync(f, 'utf8'); };
+const estilosLigados = [...html.matchAll(/<link\b[^>]*rel\s*=\s*["']?stylesheet[^>]*>/gi)].map(m => (m[0].match(/href\s*=\s*["']([^"']+)["']/i) || [])[1]).map(ler);
+const estilos = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).concat(estilosLigados).join('\n');
+const ehBiblioteca = ref => /(\.min\.js|\/lib\/|vendor|node_modules)/i.test(ref || '');
 const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
-  .filter(m => !/\bsrc\s*=/.test(m[1]) && !/type\s*=\s*["']?(application\/json|importmap|text\/template)/i.test(m[1]))
-  .map(m => ({ modulo: /type\s*=\s*["']?module/i.test(m[1]), codigo: m[2] }));
+  .filter(m => !/type\s*=\s*["']?(application\/json|importmap|text\/template)/i.test(m[1]))
+  .map(m => {
+    const src = (m[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (src && ehBiblioteca(src)) return null; // biblioteca de terceiros: não auditar
+    return { modulo: /type\s*=\s*["']?module/i.test(m[1]), codigo: src ? ler(src) : m[2], origem: src || 'inline' };
+  }).filter(x => x && x.codigo);
 const js = scripts.map(s => s.codigo).join('\n');
 const semComentarioCss = estilos.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -39,10 +55,13 @@ if (scripts.length) {
     const f = join(dir, `s${i}.${s.modulo ? 'mjs' : 'js'}`);
     writeFileSync(f, s.codigo);
     const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
-    if (r.status !== 0) add('erro', 'sintaxe', `JavaScript do bloco ${i + 1} não compila: ${(r.stderr || '').split('\n').find(l => /Error/.test(l)) || 'erro de sintaxe'}`);
+    if (r.status !== 0) add('erro', 'sintaxe', `JavaScript de ${s.origem} não compila: ${(r.stderr || '').split('\n').find(l => /Error/.test(l)) || 'erro de sintaxe'}`);
   });
   rmSync(dir, { recursive: true, force: true });
 }
+
+if (ausentes.length) add('aviso', 'arquivo-ausente', `Arquivo local citado e não encontrado: ${ausentes.slice(0, 4).join(', ')}.`);
+if (lidos.length && !saidaJson) console.log(`(seguiu ${lidos.length} arquivo(s) local(is): ${lidos.slice(0, 6).join(', ')}${lidos.length > 6 ? '…' : ''})`);
 
 // ---- 3. segredos e dependências externas ----
 const segredos = [
