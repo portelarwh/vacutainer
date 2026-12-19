@@ -24,7 +24,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       SetupV.de = U.addDays(day.date, -30); SetupV.ate = day.date; go('setup'); return { date: day.date };
     });
     assert.ok(!dia.semTRC, 'o cadastro fictício tem TRC');
-    await f.waitForSelector('#suLanc');
+    /* a página pode voltar para outra aba depois do go('setup') (mesmo caso do meu-espaco-f2/f4): insiste até a tabela de lançamentos aparecer */
+    await f.waitForFunction(() => { if (document.querySelector('#suLanc')) return true; if (App.route !== 'setup') go('setup'); return false; }, null, { timeout: 30000, polling: 300 });
     const linha = await f.evaluate(() => [...document.querySelectorAll('#suLanc tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())).find(r => /360056 → 360060/.test(r[3])));
     assert.ok(linha && linha[5] === '45 min' && linha[6] === '270 min' && linha[7] === '-225 min', 'troca lançada com real, padrão e diferença: ' + JSON.stringify(linha));
     console.log('ok troca lançada: EDTA → SST com 45 min, padrão 270 min (Administração), diferença -225 min');
