@@ -62,10 +62,12 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     await m.screenshot({ path: path.join(SAIDA, 'gestao-equipe.png'), fullPage: true });
     console.log('ok detalhe por turno; ◀ ▶ trocam o dia; dia só com equipe: cartões "—" sem cor; Equipe mostra turnos e atendimentos');
 
-    // sem Drive configurado: nenhum pedido; Atualizar agora avisa
-    await m.click('#gesTabResumo'); await m.click('#gesAtu'); await m.locator('#gesMsg', { hasText: /Drive não configurado/ }).waitFor();
+    // sem Drive configurado, oferecer configuração e QR sem tentar sincronizar
+    await m.click('#gesTabResumo'); assert.equal(await m.locator('#gesAtu').count(), 0);
+    assert.equal(await m.innerText('#gesQr'), 'Receber por QR');
+    await m.click('#gesCfg'); await m.waitForSelector('#gcUrl');
     assert.deepEqual(externos, [], 'sem pedido à internet');
-    console.log('ok sem Drive: Atualizar agora avisa e não pede nada à internet');
+    console.log('ok sem Drive: configuração e QR sem pedir nada à internet');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); fs.rmSync(site, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
