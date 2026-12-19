@@ -5872,6 +5872,11 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.118',d:'2026-12-19',itens:[
+  ['correcao','Linha 2.40.2 · Operação: duas abas abertas não perdem mais o que foi digitado. O botão Juntar grava as mudanças das duas.'],
+  ['correcao','Importar cópia confere o arquivo inteiro antes de gravar e pergunta antes de substituir um turno. Turno ilegível não trava mais o app.'],
+  ['correcao','Scrap, produção e minutos de parada só aceitam números inteiros: 1.000 não vira mais 1. No gel, use vírgula para decimal.']
+ ]},
  {v:'3.2.117',d:'2026-12-19',itens:[
   ['correcao','Linha 2.40.1 · Lançar abre o turno indicado, inclusive depois de corrigir outro turno. A madrugada mostra as datas de início e fim.'],
   ['correcao','Operação avisa quando outra aba já gravou mudanças e preserva o valor anterior se a quantidade digitada for inválida.'],
@@ -55159,7 +55164,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.40.1';
+const VERSAO='2.40.2';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -55230,24 +55235,81 @@ function svStatus(ok){const e=document.getElementById('svst');if(!e)return;
 /* ao sair do app (trocar de app, bloquear a tela, fechar), o que estiver digitado é gravado na hora */
 addEventListener('pagehide',()=>{try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});
 /* A lista inteira é gravada de uma vez. Nunca substituir uma versão mais recente de outra aba. */
-let baseTurnos=null,TURNOS=[],conflitoTurnos=false;
+/* 2.40.2 · auditoria 19/12/2026 (A1, A2, M5): turno com formato inválido (falta o que a tela lê: id, data, turno, horas e gel) não entra (importação) nem trava a tela (partida);
+   a aba desatualizada junta as mudanças das duas abas pela versão que leu (base), sem recarregar nem perder o que digitou. */
+const ehDataISO=v=>typeof v==='string'&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(v),ehHM=v=>typeof v==='string'&amp;&amp;/^\d{2}:\d{2}$/.test(v);
+const ehObj=v=>!!v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v);
+function turnoValido(t){
+ if(!ehObj(t)||typeof t.id!=='string'||!t.id||!ehDataISO(t.data)||typeof t.turno!=='string'||!t.turno)return false;
+ if(!Array.isArray(t.slots)||!t.slots.length||!ehObj(t.gel))return false;
+ return t.slots.every(s=>ehObj(s)&amp;&amp;ehHM(s.de)&amp;&amp;ehHM(s.ate)&amp;&amp;(s.min==null||Number.isFinite(s.min))&amp;&amp;(s.real==null||(Number.isFinite(s.real)&amp;&amp;s.real>=0))&amp;&amp;
+  Array.isArray(s.par)&amp;&amp;s.par.every(x=>ehObj(x)&amp;&amp;Number.isFinite(+x.min)))
+}
+let baseTurnos=null,TURNOS=[],conflitoTurnos=false,ilegiveis=null;
 try{
  baseTurnos=localStorage.getItem('mt.turnos');
  const dados=JSON.parse(baseTurnos||'[]');
  if(!Array.isArray(dados))throw Error();
- TURNOS=dados
-}catch(e){conflitoTurnos=true}
-function exportarTurnos(){
- const b=new Blob([JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1)],{type:'application/json'}),a=document.createElement('a');
- a.href=URL.createObjectURL(b);a.download=`meu-turno-${hojeISO()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+ TURNOS=dados.filter(turnoValido);
+ if(TURNOS.length!==dados.length){ilegiveis={bruto:baseTurnos,n:dados.length-TURNOS.length};conflitoTurnos=true}
+}catch(e){ilegiveis={bruto:baseTurnos,n:null};TURNOS=[];conflitoTurnos=true}
+function baixar(texto,nome){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+function exportarTurnos(){baixar(JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1),`meu-turno-${hojeISO()}.json`)}
+/* junção de três versões: base (o que esta aba leu), local (esta aba) e outra (o que está gravado agora).
+   Só o que mudou de um lado entra; o que mudou dos dois lados vai para `conf` e vale o lado `pref`. Listas com id juntam por id. */
+const estavel=v=>JSON.stringify(v,(k,x)=>ehObj(x)?Object.fromEntries(Object.keys(x).sort().map(y=>[y,x[y]])):x),igualJ=(a,b)=>estavel(a)===estavel(b);
+function juntar3(b,l,o,pref,conf,cam){
+ if(igualJ(l,b))return o;if(igualJ(o,b))return l;if(igualJ(l,o))return l;
+ if(ehObj(l)&amp;&amp;ehObj(o)&amp;&amp;(b===undefined||ehObj(b))){const B=b||{},r={};
+  for(const k of new Set([...Object.keys(o),...Object.keys(l)])){const v=juntar3(B[k],l[k],o[k],pref,conf,cam.concat(k));if(v!==undefined)r[k]=v}return r}
+ const comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObj(y)&amp;&amp;typeof y.id==='string'&amp;&amp;y.id);
+ if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b))){const B=new Map((b||[]).map(y=>[y.id,y])),Lm=new Map(l.map(y=>[y.id,y])),Om=new Map(o.map(y=>[y.id,y])),r=[];
+  for(const id of [...o.map(y=>y.id),...l.map(y=>y.id).filter(id=>!Om.has(id))]){const v=juntar3(B.get(id),Lm.get(id),Om.get(id),pref,conf,cam.concat(id));if(v!==undefined)r.push(v)}return r}
+ if(Array.isArray(l)&amp;&amp;Array.isArray(o)&amp;&amp;Array.isArray(b)&amp;&amp;l.length===o.length&amp;&amp;o.length===b.length)return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam.concat(i)));
+ conf.push({cam,l,o});return pref==='l'?l:o
+}
+const semEnvio=t=>{const{enviadoEm,alteradoEm,...r}=t||{};return estavel(r)};
+function juntarAbas(){
+ let txt,outra,base;
+ try{txt=localStorage.getItem('mt.turnos');outra=JSON.parse(txt||'[]');base=JSON.parse(baseTurnos||'[]')}catch(e){outra=null}
+ if(!Array.isArray(outra)||!Array.isArray(base)||!outra.every(turnoValido))return toast('Não consegui ler os dados da outra aba. Baixe a cópia desta aba.');
+ const conf=[];let r=juntar3(base,TURNOS,outra,'l',conf,[]);
+ if(conf.length){
+  const nome=c=>{const t=TURNOS.find(x=>x.id===c.cam[0])||outra.find(x=>x.id===c.cam[0]);const s=t&amp;&amp;c.cam[1]==='slots'?t.slots[c.cam[2]]:null;return t?br(t.data)+' '+t.turno+(s?' · '+s.de:''):'turno'};
+  const ok=confirm(`${conf.length} item(ns) mudaram nas duas abas (${[...new Set(conf.map(nome))].slice(0,3).join('; ')}).\n\nOK: manter os desta aba.\nCancelar: manter os da outra aba.`);
+  if(!ok){conf.length=0;r=juntar3(base,TURNOS,outra,'o',conf,[])}
+ }
+ if(!r.every(turnoValido))return toast('A junção gerou um turno inválido. Baixe a cópia desta aba.');
+ /* turno já enviado que muda na junção volta marcado como alterado (a plataforma avisa para conferir) */
+ const agora=new Date().toISOString();
+ for(const t of r){const o=outra.find(x=>x.id===t.id);if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
+ if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
+ const antes=TURNOS;TURNOS=r;
+ if(!LS.set('turnos',TURNOS)){TURNOS=antes;return}
+ baseTurnos=JSON.stringify(TURNOS);conflitoTurnos=SVERR=false;ULTSV=new Date();
+ const av=$('#conflitoTurnos');if(av)av.remove();
+ toast('Abas juntadas. Nada se perdeu.');render();pdfAutoAgendar();bkItens()
 }
 function conflito(){
  conflitoTurnos=SVERR=true;svStatus(false);
  if(!$('#conflitoTurnos')){
   const aviso=document.createElement('div');aviso.id='conflitoTurnos';aviso.className='warnbox';aviso.setAttribute('role','alert');
-  aviso.innerHTML='<b>Gravação bloqueada</b> Os dados mudaram em outra aba ou não puderam ser lidos. Baixe uma cópia desta aba antes de recarregar. Ao recarregar, as edições desta aba serão descartadas.<button class="btn" id="copiarTurnos">Baixar cópia</button><button class="btn" id="relerTurnos">Recarregar dados</button>';
-  document.body.appendChild(aviso);$('#copiarTurnos').onclick=exportarTurnos;
-  $('#relerTurnos').onclick=()=>location.reload()
+  if(ilegiveis){
+   aviso.innerHTML=`<b>Dados ilegíveis neste celular</b> ${ilegiveis.n==null?'A lista de turnos não pôde ser lida.':ilegiveis.n+' turno(s) com formato inválido foram deixados de lado.'} Baixe a cópia completa antes de continuar.<button class="btn pri" id="copiarTurnos">Baixar cópia completa</button><button class="btn" id="limparIlegiveis" disabled>${ilegiveis.n==null?'Começar lista nova':'Remover ilegíveis e continuar'}</button>`;
+   document.body.appendChild(aviso);
+   $('#copiarTurnos').onclick=()=>{baixar(ilegiveis.bruto||'',`meu-turno-bruto-${hojeISO()}.json`);$('#limparIlegiveis').disabled=false};
+   $('#limparIlegiveis').onclick=()=>{
+    if(localStorage.getItem('mt.turnos')!==baseTurnos){toast('Os dados mudaram. Recarregue o app.');return}
+    if(!confirm('Remover do celular o que não pôde ser lido? A cópia baixada guarda tudo.'))return;
+    if(!LS.set('turnos',TURNOS))return;
+    baseTurnos=JSON.stringify(TURNOS);ilegiveis=null;conflitoTurnos=SVERR=false;aviso.remove();toast('Pronto. Os turnos legíveis continuam.');render()};
+   return false
+  }
+  aviso.innerHTML='<b>Gravação bloqueada</b> Outra aba gravou mudanças. Toque em Juntar para gravar as duas, sem perder nada.<button class="btn pri" id="juntarTurnos">Juntar com a outra aba</button><button class="btn" id="copiarTurnos">Baixar cópia desta aba</button><button class="btn" id="relerTurnos">Descartar o desta aba</button>';
+  document.body.appendChild(aviso);$('#juntarTurnos').onclick=()=>{FLUSH&amp;&amp;FLUSH(false);juntarAbas()};$('#copiarTurnos').onclick=exportarTurnos;
+  $('#relerTurnos').onclick=()=>{if(confirm('Descartar as mudanças desta aba e recarregar?'))location.reload()}
  }
  return false
 }
@@ -55549,7 +55611,7 @@ function resumoTurnoB(T,r,c){const np=T.slots.reduce((a,s)=>a+s.par.length,0),L=
 function cartaoDia(T){const D=diaDe(T),pc=v=>v==null?'—':nf(v*100,1)+'%';
  return `<div class="card"><h2>Dia até agora <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">do quadro</span></h2><div style="display:grid;gap:10px">
   <p class="small muted" style="margin:0">Digite a produção boa dos turnos anteriores de hoje (${CFG.unidade} tubos), como está no quadro. A capacidade vem do cadastro.</p>
-  ${D.L.filter(x=>x.ant).map(x=>{const a=(T.ant||{})[x.c]||{};return`<div class="g2"><label class="f">${esc(x.n)} · produção boa<input class="in" data-ant="${esc(x.c)}" inputmode="decimal" value="${a.boa==null?'':esc(String(a.boa))}" placeholder="${CFG.unidade}"></label><label class="f">Catálogo<select class="in" data-antcat="${esc(x.c)}">${CFG.cats.map(c=>`<option value="${esc(c.c)}"${c.c===(a.cat||T.cat)?' selected':''}>${esc(c.c)}</option>`).join('')}</select></label></div>
+  ${D.L.filter(x=>x.ant).map(x=>{const a=(T.ant||{})[x.c]||{};return`<div class="g2"><label class="f">${esc(x.n)} · produção boa<input class="in" data-ant="${esc(x.c)}" inputmode="numeric" pattern="[0-9]*" value="${a.boa==null?'':esc(String(a.boa))}" placeholder="${CFG.unidade}"></label><label class="f">Catálogo<select class="in" data-antcat="${esc(x.c)}">${CFG.cats.map(c=>`<option value="${esc(c.c)}"${c.c===(a.cat||T.cat)?' selected':''}>${esc(c.c)}</option>`).join('')}</select></label></div>
   <div class="small muted" style="margin-top:-4px">Capacidade ${nf(x.cap)} ${CFG.unidade} · OEE ${pc(x.oee)}</div>`}).join('')}
   <div class="small"><b>OEE do dia:</b> ${D.oee==null?'— <span class="muted">(falta '+esc(D.faltam.join(', '))+')</span>':pc(D.oee)}${D.meta!=null?' · meta '+pc(D.meta):''}</div></div></div>`}
 function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT();etLive(T,resumo(T))},rr=()=>{salvarT();const y=scrollY;render();scrollTo(0,y)};
@@ -55559,7 +55621,10 @@ function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary
  const opv=$('#opvolta');if(opv)opv.onclick=()=>{OPLISTA='';T.operador='';T.operadorId='';rr()};$('#lote').oninput=e=>{T.lote=e.target.value.trim();const o=ordensDia(T.data).find(x=>x.lote===T.lote);if(o&amp;&amp;o.ordem&amp;&amp;!T.op){T.op=o.ordem;const n=$('#opn');if(n)n.value=o.ordem}sv()};$('#opn').oninput=e=>{T.op=e.target.value.trim();sv()};
  $('#cat').onchange=e=>{T.cat=e.target.value;T.catSnap=fotoCat(cat(T.cat));rr()};
  const fixa=(k,o)=>{const a={...(T.ant[k]||{}),...o},c0=a.cat||T.cat;a.cat=c0;a.snap=a.snap&amp;&amp;a.snap.c===c0?a.snap:fotoCat(cat(c0));a.t=a.t||turnoSnap(seqDe(T).find(x=>x.c===k));T.ant[k]=a};
- $$('[data-ant]').forEach(i=>i.onchange=()=>{const k=i.dataset.ant,v=i.value.trim().replace(',','.');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Math.max(0,+v)});rr()});
+ $$('[data-ant]').forEach(i=>{i.oninput=()=>i.setCustomValidity('');i.onchange=()=>{const k=i.dataset.ant,v=i.value.trim();
+  /* 2.40.2 · M4: inteiro (milhares, como no quadro); inválido não vira zero nem vazio */
+  if(v&amp;&amp;!(/^\d+$/.test(v)&amp;&amp;Number.isSafeInteger(Number(v)))){i.setCustomValidity('Digite só números inteiros, sem sinal.');i.reportValidity();return}
+  i.setCustomValidity('');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Number(v)});rr()}});
  $$('[data-antcat]').forEach(s=>s.onchange=()=>{const k=s.dataset.antcat;T.ant=T.ant||{};fixa(k,{cat:s.value,snap:null});rr()});
  /* 1.1 · Opção A (escolha do responsável, 07/12/2026): Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado;
     tocar em outra hora também grava e mantém o foco nela. A parada fica para depois, no ⏱ da linha. */
@@ -55603,8 +55668,10 @@ function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary
  $$('[data-sm]').forEach(b=>b.onclick=()=>{T.scrapModo=b.dataset.sm;rr()});
  const numero=(el,inteiro,grava)=>{if(!el)return;el.onchange=()=>{
   const txt=el.value.trim(),v=txt===''?null:Number(txt.replace(',','.'));
-  if(txt&amp;&amp;(!/^\d+(?:[.,]\d+)?$/.test(txt)||!Number.isFinite(v)||(inteiro&amp;&amp;!Number.isSafeInteger(v)))){
-   el.setCustomValidity(inteiro?'Informe tubos inteiros, sem sinal.':'Informe um peso positivo ou zero.');el.reportValidity();return
+  /* 2.40.2 · A3: scrap só dígitos ("1.000" não vira 1); no peso, ponto seguido de 3 dígitos parece milhar e é recusado */
+  const milhar=!inteiro&amp;&amp;/^\d{1,3}\.\d{3}$/.test(txt);
+  if(txt&amp;&amp;(!(inteiro?/^\d+$/:/^\d+(?:[.,]\d+)?$/).test(txt)||milhar||!Number.isFinite(v)||(inteiro&amp;&amp;!Number.isSafeInteger(v)))){
+   el.setCustomValidity(inteiro?'Informe tubos inteiros, só números (sem ponto, vírgula ou sinal).':milhar?'Use vírgula para decimal (ex.: 1,25). Ponto com 3 dígitos parece milhar.':'Informe um peso positivo ou zero.');el.reportValidity();return
   }
   el.setCustomValidity('');grava(v);rr()
  };el.oninput=()=>el.setCustomValidity('')};
@@ -55616,9 +55683,9 @@ function ligTurno(){const T=atual();comum();if(!T)return;$$('details.rec>summary
  const f=$('#foto');f.onchange=async()=>{if(!f.files[0])return;try{const b=await reduzir(f.files[0]);const id='f'+T.id;await FotoDB.por(id,b);T.foto=id;rr();toast('Foto do quadro anexada')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
  if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v)v.src=URL.createObjectURL(b)});
  $$('[data-rtb]').forEach(b=>b.onclick=()=>{const k=b.dataset.rtb,e=k==='par'?($('.pars')||$('.hh')):$('#'+k);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})});
- const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('[data-real]:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
- const eg=$('#etTog');if(eg)eg.onclick=()=>{FLUSH&amp;&amp;FLUSH(true);LS.set('etapas',!etapasOn());render();scrollTo(0,0)};
- const brs=$('#bRasc');if(brs)brs.onclick=()=>{const invalido=$('[data-real]:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);if(salvarT()){toast('Rascunho salvo neste celular');ir('inicio')}};
+ const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
+ const eg=$('#etTog');if(eg)eg.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);LS.set('etapas',!etapasOn());render();scrollTo(0,0)};
+ const brs=$('#bRasc');if(brs)brs.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);if(salvarT()){toast('Rascunho salvo neste celular');ir('inicio')}};
  $('#fechar').onclick=()=>fecharTurno(T);$('#descartar').onclick=()=>apagarTurno(T,()=>ir('inicio'));
  const ag=$('.slot.agora');if(ag&amp;&amp;!sessionStorage.mtRolou){sessionStorage.mtRolou=1;setTimeout(()=>ag.scrollIntoView({block:'center'}),60)}}
 function folha(html,lig){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()};lig(m,()=>m.remove());return m}
@@ -55630,7 +55697,7 @@ function gruposMot(){const G=new Map();for(const x of CFG.motivos){const c=catMo
  if(G.has('Outras')){const o=G.get('Outras');G.delete('Outras');G.set('Outras',o)}return G}
 function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.de}–${s.ate}</h3>
  <div class="f small muted" style="font-weight:600">Minutos parados</div><div class="chips">${[5,10,15,20,30,40,60].map(v=>`<button class="chip" data-mn="${v}">${v}'</button>`).join('')}</div>
- <input class="in tn" id="pmin" inputmode="numeric" placeholder="ou digite os minutos">
+ <input class="in tn" id="pmin" inputmode="numeric" pattern="[0-9]*" placeholder="ou digite os minutos">
  <div class="f"><span class="small muted" style="font-weight:600">Motivo</span><div id="pmot"></div></div>
  <label class="f">Máquina<select class="in" id="pmaq"><option value="">— linha toda / não sei —</option>${CFG.maqs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>
  <label class="f">O que aconteceu (curto)<input class="in" id="pobs" maxlength="80" placeholder="Ex.: sensor do cap 02"></label>
@@ -55645,7 +55712,7 @@ function parada(T,i,rr){const s=T.slots[i];let mn=null;folha(`<h3>Parada · ${s.
    const v=$('[data-pvolta]',w);if(v)v.onclick=()=>{grp=null;pinta()};
    $$('[data-mot]',w).forEach(b=>b.onclick=()=>{mot=b.dataset.mot;$$('[data-mot]',w).forEach(x=>x.classList.toggle('on',x===b))})};
   pinta();
-  $('#pok',m).onclick=()=>{const v=+$('#pmin',m).value;if(!(v>0))return toast('Informe os minutos');if(v+s.par.reduce((a,p)=>a+Number(p.min),0)>s.min)return toast(`As paradas ultrapassam os ${s.min} min do intervalo`);if(!mot)return toast('Escolha o motivo');
+  $('#pok',m).onclick=()=>{const tv=$('#pmin',m).value.trim(),v=/^\d+$/.test(tv)?Number(tv):NaN;if(!(v>0))return toast('Informe os minutos (número inteiro)');if(v+s.par.reduce((a,p)=>a+Number(p.min),0)>s.min)return toast(`As paradas ultrapassam os ${s.min} min do intervalo`);if(!mot)return toast('Escolha o motivo');
    const mq=$('#pmaq',m).value;s.par.push({id:uid(),min:v,mot,motc:codMot(mot),maq:mq,maqc:codMaq(mq),obs:$('#pobs',m).value.trim()});fim();rr()}})}
 /* 2.13.0 · Fase 2: lista do que falta antes de fechar. Só aviso: o turno fecha do mesmo jeito (operador e lote continuam obrigatórios, como antes). */
 function pendencias(T,r,vaz){const L=[],w=(t)=>L.push(['w',t]),k=t=>L.push(['k',t]),c=catDo(T)||{};
@@ -55938,7 +56005,20 @@ function ligHist(){comum();
  $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
  const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),nomePdfPadrao(`periodo-${H.de}-a-${H.ate}`),()=>imprimirPeriodo());
  $('#exp').onclick=exportarTurnos;
- $('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());const ids=new Set(TURNOS.map(t=>t.id));const n=(j.turnos||[]).filter(t=>!ids.has(t.id));TURNOS.push(...n);if(!salvarT()){TURNOS.splice(TURNOS.length-n.length,n.length);return}toast(n.length+' turno(s) importado(s)');render()}catch(er){toast('Arquivo inválido')}}}
+ $('#imp').onchange=async e=>{const arq=e.target.files[0];e.target.value='';if(!arq)return;let j;
+  try{j=JSON.parse(await arq.text())}catch(er){return toast('Arquivo inválido. Nada foi importado.')}
+  /* 2.40.2 · A1/A2: o arquivo inteiro é conferido antes de gravar; turno que já existe e veio diferente só é substituído com confirmação */
+  const L=j&amp;&amp;Array.isArray(j.turnos)?j.turnos:null,ids=L?L.map(t=>t&amp;&amp;t.id):[];
+  if(!L||!L.length||!L.every(turnoValido)||new Set(ids).size!==ids.length)return toast('Arquivo inválido: '+(L?L.filter(t=>!turnoValido(t)).length+' turno(s) com formato errado':'não é uma cópia do Meu Turno')+'. Nada foi importado.');
+  if(!versaoAtual())return;
+  const novos=[],trocas=[];
+  for(const t of L){const i=TURNOS.findIndex(x=>x.id===t.id);if(i<0){novos.push(t);continue}const atual=TURNOS[i];if(semEnvio(atual)===semEnvio(t))continue;
+   const tt=turnoDoT(t)||{n:t.turno};
+   if(confirm(`Substituir ${br(t.data)} · ${tt.n}${atual.fechado?' (fechado)':' (aberto)'} pela versão da cópia?`)){const n={...t};if(atual.enviadoEm){n.enviadoEm=atual.enviadoEm;n.alteradoEm=new Date().toISOString()}trocas.push([i,n])}}
+  if(!novos.length&amp;&amp;!trocas.length)return toast('Nada novo na cópia.');
+  const antes=TURNOS.slice();for(const[i,n]of trocas)TURNOS[i]=n;TURNOS.push(...novos);
+  if(!salvarT()){TURNOS=antes;return}
+  toast(novos.length+' turno(s) importado(s)'+(trocas.length?' · '+trocas.length+' substituído(s)':''));render()}}
 function imprimirPeriodo(){const L=TURNOS.filter(x=>x.fechado&amp;&amp;x.data>=H.de&amp;&amp;x.data<=H.ate&amp;&amp;(!H.tc||x.turno===H.tc)).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno)),R=L.map(resumo),pl=R.reduce((a,r)=>a+r.pl,0),re=R.reduce((a,r)=>a+r.re,0),pm=R.reduce((a,r)=>a+r.pm,0),mot={};R.forEach(r=>r.mot.forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
  $('#print').innerHTML=`<div class="rp"><div class="cab"><div><div style="color:#1f4fb0;font-weight:700;font-size:8.5pt">${esc(CFG.linha.toUpperCase())} · RELATÓRIO DO PERÍODO</div><h1>${br(H.de)} a ${br(H.ate)}${H.tc?' · '+esc(turnoDe(H.tc).n):''}</h1></div><div style="font-size:9pt">${L.length} turno(s)</div></div>
  <div class="kpi"><div><small>Produzido</small><b>${nf(re)} ${CFG.unidade}</b></div><div><small>Plano</small><b>${nf(pl)} ${CFG.unidade}</b></div><div><small>Aderência</small><b class="${re>=pl?'pos':'neg'}">${pl?nf(re/pl*100)+'%':'—'}</b></div><div><small>Paradas</small><b>${nf(pm)} min</b></div></div>
@@ -58624,7 +58704,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.40.1';
+const VERSAO='2.40.2';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59905,7 +59985,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.40.1',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.40.2',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -60164,7 +60244,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="c"></main>
 <script>
 (function(){
- const VERSAO='2.40.1',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='2.40.2',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -60533,7 +60613,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.40.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.40.2',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  try{const t=localStorage.getItem('mt.tema');if(t)document.documentElement.dataset.tema=JSON.parse(t)}catch(e){}
@@ -64494,14 +64574,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "875fcfe4c4c770955a9c30bb5638510ab47a03f4ad7681ed830dac3c0d8c1d9f",
-      "bytes": 1559507
+      "sha256": "ea4b73f65881d2a5295baa50dad48497f86d4d1e87a6e3c5e1bc50c3f2b8203a",
+      "bytes": 1559996
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "673b8a5f771c17c7a70aee75ee4c5d639d8b55bdff87f49dca30fd7eda44050d",
+  "enginesSha256": "a5f955eda8fa36da6c0668e28ff38b9b67da2ce9b16eb205da9d935e61fa4ff3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65174,7 +65254,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.117";
+const VERSION = "3.2.118";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
