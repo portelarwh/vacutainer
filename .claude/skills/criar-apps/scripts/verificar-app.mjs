@@ -73,7 +73,11 @@ const segredos = [
   [/(api[_-]?key|secret|senha|password|token)\s*[:=]\s*["'][A-Za-z0-9_\-./+=]{16,}["']/i, 'possível segredo literal'],
 ];
 for (const [re, nome] of segredos) if (re.test(html)) add('erro', 'segredo', `Possível segredo no código: ${nome}. Só chave pública (anon/publishable) pode ir ao navegador.`);
-const externos = [...html.matchAll(/(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/gi)].map(m => m[1]).filter(u => !/^https?:\/\/(www\.)?w3\.org/.test(u));
+// Dependência = o que o navegador baixa para funcionar (script, CSS, imagem, fonte...). Link de navegação <a href> não conta.
+const externos = [...html.matchAll(/<(script|img|iframe|video|audio|source|link|embed|object)\b[^>]*>/gi)]
+  .filter(m => m[1].toLowerCase() !== 'link' || /\brel\s*=\s*["']?(stylesheet|preload|modulepreload|icon|shortcut icon|apple-touch-icon|manifest)/i.test(m[0]))
+  .map(m => (m[0].match(/\b(?:src|href|data)\s*=\s*["'](https?:\/\/[^"']+)["']/i) || [])[1])
+  .filter(u => u && !/^https?:\/\/(www\.)?w3\.org/.test(u));
 if (externos.length) add(industrial ? 'erro' : 'aviso', 'externo', `Dependência externa (${externos.slice(0, 3).join(', ')}${externos.length > 3 ? '…' : ''}). Chão de fábrica pode estar sem internet: embuta ou use fallback local.`);
 if (/\bimport\s*\(?\s*["']https?:/.test(js)) add(industrial ? 'erro' : 'aviso', 'externo', 'import de URL externa no JavaScript.');
 
