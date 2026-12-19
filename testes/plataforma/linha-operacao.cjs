@@ -47,6 +47,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.querySelectorAll('#otabs, #otabs button, [data-real="4"]')].every(e => e.scrollWidth <= e.clientWidth)), 'grade e etapas em ' + width);
     }
+    await p.setViewportSize({ width: 320, height: 568 });
+    const posicao = await p.evaluate(() => {
+      document.querySelector('[data-real="4"]').scrollIntoView({ block: 'center' });
+      return ['#vacBar', '.hh', '[data-real="4"]', '#barra'].map(seletor => {
+        const { top, bottom } = document.querySelector(seletor).getBoundingClientRect();
+        return { top, bottom };
+      });
+    });
+    const [topo, titulos, entrada, acoes] = posicao;
+    assert.ok(titulos.top >= topo.bottom && titulos.bottom <= entrada.top && entrada.bottom <= acoes.top, 'títulos e campo à vista');
     for (const v of ['-5', '1e3', '1,5']) {
       const i = p.locator('[data-real="4"]');
       await i.fill(v); await i.press('Enter');
