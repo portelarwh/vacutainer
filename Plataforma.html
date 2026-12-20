@@ -4812,7 +4812,7 @@ function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,
 const exAtual=(ex,id,nome)=>vacExportsOk(ex,1,nome||(sysOf(id)||{}).nome||id).ok;
 const sevDoModulo=s=>+s===1?1:2;
 /* aPartirDe (opcional): a pendência só vale a partir desse dia (ex.: ação do Waste que vence sem nova gravação lá) */
-const pendDoModulo=(ex,mod)=>{const hoje=todayISO();return(ex&amp;&amp;Array.isArray(ex.pendencias)?ex.pendencias:[]).filter(p=>p&amp;&amp;p.txt&amp;&amp;(!p.aPartirDe||p.aPartirDe<=hoje)).map(p=>({sev:sevDoModulo(p.sev),mod,txt:String(p.txt),link:p.link||'',quando:p.quando||'',tipo:p.tipo||'',responsavel:p.responsavel||'',apoios:Array.isArray(p.apoios)?p.apoios:[],prazo:p.prazo||null,id:p.id||null}))};
+const pendDoModulo=(ex,mod)=>{const hoje=todayISO();return(ex&amp;&amp;Array.isArray(ex.pendencias)?ex.pendencias:[]).filter(p=>p&amp;&amp;p.txt&amp;&amp;(!p.aPartirDe||p.aPartirDe<=hoje)).map(p=>({sev:sevDoModulo(p.sev),mod,txt:String(p.txt),link:p.link||'',quando:p.quando||'',tipo:p.tipo||'',responsavel:p.responsavel||'',apoios:Array.isArray(p.apoios)?p.apoios:[],prazo:p.prazo||null,id:p.id||null,responsavelId:p.responsavelId||'',apoiosIds:Array.isArray(p.apoiosIds)?p.apoiosIds:[]}))};   /* MOT-05 (consultoria QA): a fila "Minhas" compara pelo ID (contrato 8) */
 
 /* ----- OEE: números, pendências e série vêm do exports do OEE (o motor dele); sem exports soma a produção lançada (dados brutos) ----- */
 function adaptOEE(d){const ex=d.exports;
@@ -4946,13 +4946,15 @@ function oeeCobertura(medidos,dias){
  return medidos<dias?medidos+' de '+dias+' dias lançados com capacidade':'';
 }
 const ocorrenciasPublicadas=e=>+e.ocorrencias||1;
+/* MOT-02 (consultoria QA, 20/12/2026): minutos de parada = perdas, como no próprio Paradas (NAO_PERDA). Utilização fica fora do OEE, velocidade é calculada e Qualidade guarda peças em "minutos". */
+const PARADA_NAO_PERDA=new Set(['utilizacao','velocidade','qualidade']),paradaPerda=e=>!PARADA_NAO_PERDA.has(e&amp;&amp;e.classe);
 function paradasPeriodo(ex,a,b,turno=null){
  if(!Array.isArray(ex?.eventos))return null;
  const c=ex.eventosCobertura||{};
  const fora=!!((c.de&amp;&amp;b<c.de)||(c.ate&amp;&amp;a>c.ate));
  const parcial=!!((c.de&amp;&amp;a<c.de)||(c.ate&amp;&amp;b>c.ate));
  const nota=parcial&amp;&amp;c.de?'o Paradas publica os eventos de '+fmtD(c.de)+(c.ate?' a '+fmtD(c.ate):''):'';
- const eventos=ex.eventos.filter(e=>e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!c.de||e.dia>=c.de)&amp;&amp;(!c.ate||e.dia<=c.ate)&amp;&amp;(turno===null||String(e.turno||'')===turno));
+ const eventos=ex.eventos.filter(e=>paradaPerda(e)&amp;&amp;e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!c.de||e.dia>=c.de)&amp;&amp;(!c.ate||e.dia<=c.ate)&amp;&amp;(turno===null||String(e.turno||'')===turno));
  const q=eventos.filter(e=>e.classe==='quebra');
  const quebras=q.reduce((n,e)=>n+ocorrenciasPublicadas(e),0);
  return{eventos,fora,nota,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
@@ -9110,7 +9112,7 @@ const Reu={dia:null,rec:'dia'};
 function reuTurnos(dia){let T=[];try{T=(typeof vacTurnosEm==='function'?vacTurnosEm(dia):[]).map(t=>t.codigo).filter(Boolean)}catch(e){}return T.length?T:['T1','T2','T3']}
 function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;!x.erro&amp;&amp;x.ex?x.ex:null},o=ex('oee'),p=ex('paradas'),g=ex('gel'),w=ex('perdas'),i=ex('inic'),tu=rec==='dia'?null:rec,h=todayISO();
  let oee=null;if(o){if(tu){const t=(o.porDiaTurno||[]).find(x=>x.dia===dia&amp;&amp;x.turno===tu);oee=t?{oee:t.oee,boa:t.boa,scrap:t.scrap}:null}else{const d=(o.porDia||[]).find(x=>x.dia===dia);oee=d?{oee:d.oee,meta:d.oeeMeta,boa:d.boa,metaOp:d.metaOp,scrap:d.scrap}:null}}
- let par=null;if(p&amp;&amp;Array.isArray(p.eventos)){const E=p.eventos.filter(e=>e.dia===dia&amp;&amp;(!tu||e.turno===tu)),A=new Map();
+ let par=null;if(p&amp;&amp;Array.isArray(p.eventos)){const E=p.eventos.filter(e=>paradaPerda(e)&amp;&amp;e.dia===dia&amp;&amp;(!tu||e.turno===tu)),A=new Map();
   for(const e of E){const k=(e.equipamento||'?')+'|'+(e.codigo||'?');const x=A.get(k)||{eq:e.equipamento||'',cod:e.codigo||'',min:0,n:0,ordens:new Set()};if(e.ordem)x.ordens.add(String(e.ordem));x.min+=+e.minutos||0;x.n+=e.ocorrencias||1;A.set(k,x)}
   /* AT-06 · sem dado não é zero: fora da cobertura publicada pelo Paradas (eventosCobertura; exports antigo: 90 dias) não há número */
   const cb=p.eventosCobertura&amp;&amp;p.eventosCobertura.de?p.eventosCobertura:null,fora=cb?(dia<cb.de||dia>cb.ate):dia<addDays(h,-90);
@@ -37698,7 +37700,9 @@ function acoesDoEq(e){const I=Ext.ini,hd=`<div class="row"><h3 class="ttl2">Aç�
  if(!I)return`<div class="card">${hd}<p class="small muted">${esc(Ext.iniErr||'Sem o resumo de Iniciativas nesta pasta.')}</p></div>`;
  const L=(I.acoes||[]).filter(a=>!['concluída','cancelada'].includes(a.status)&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
  return`<div class="card">${hd}${L.length?`<div class="tw"><table class="t"><tr><th>Ação</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr>${L.map(a=>`<tr><td><a href="${esc(sysHrefDe('inic','acao='+a.id))}">${esc(a.titulo)}</a></td><td>${esc(a.responsavel||'sem responsável')}</td><td>${a.prazo?esc(String(a.prazo).split('-').reverse().join('/')):'—'}${a.atrasada?' <b style="color:var(--crit)">atrasada</b>':''}</td><td>${esc(a.status)}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma ação aberta ligada a este equipamento.</p>'}</div>`}
-function falhas(eq){const P=Ext.par;if(!P)return null;const[de,ate]=spJanela(),L=(P.eventos||[]).filter(e=>e.equipamento===eq),per=()=>L.filter(e=>e.dia>=de&amp;&amp;e.dia<=ate);   /* 3.6.0 · mesmo período do resto da página */
+/* MOT-02 (consultoria QA, 20/12/2026): minutos de parada = perdas, como no Paradas (utilização, velocidade e qualidade em peças ficam fora) */
+const parPerda=e=>!['utilizacao','velocidade','qualidade'].includes(e&amp;&amp;e.classe);
+function falhas(eq){const P=Ext.par;if(!P)return null;const[de,ate]=spJanela(),L=(P.eventos||[]).filter(e=>parPerda(e)&amp;&amp;e.equipamento===eq),per=()=>L.filter(e=>e.dia>=de&amp;&amp;e.dia<=ate);   /* 3.6.0 · mesmo período do resto da página */
  const rot=de===ate?br(de):br(de)+' a '+br(ate);
  const lin=()=>{const X=per(),c=new Map();for(const e of X){const k=e.codigo||'?';c.set(k,(c.get(k)||0)+(+e.minutos||0))}const top=[...c.entries()].sort((a,b)=>b[1]-a[1])[0];return[rot,X.reduce((s,e)=>s+(e.ocorrencias||1),0),X.reduce((s,e)=>s+(+e.minutos||0),0),top?top[0]:'—']};
  const mes=(P.porEquipamentoMes||[]).filter(x=>x.equipamento===eq).sort((a,b)=>String(b.mes).localeCompare(String(a.mes))).slice(0,6);
@@ -37733,7 +37737,7 @@ function estEq(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!ex||!A
  const g=L.filter(([c,o])=>o.ativo>=ATIVO_MIN&amp;&amp;o.itp!=null).sort((a,b)=>(a[1].itp-b[1].itp)||(b[1].D-a[1].D))[0],l=L.filter(([c,o])=>o.L>0).sort((a,b)=>b[1].L-a[1].L)[0];
  return{R,ge:g?g[0]:null,le:l?l[0]:null,de,ate,dias:+ex.dias||14}}
 function saudeEq(e,est,h0,j0){const c=est&amp;&amp;est.R[e.codigo],[de,ate]=j0||spJanela(),h=h0||hoje(),m=[];let nv='ok';
- const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(x=>x.equipamento===e.codigo&amp;&amp;x.dia>=de&amp;&amp;x.dia<=ate),nP=ev.reduce((t,x)=>t+(+x.ocorrencias||1),0),minP=ev.reduce((t,x)=>t+(+x.minutos||0),0);
+ const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(x=>parPerda(x)&amp;&amp;x.equipamento===e.codigo&amp;&amp;x.dia>=de&amp;&amp;x.dia<=ate),nP=ev.reduce((t,x)=>t+(+x.ocorrencias||1),0),minP=ev.reduce((t,x)=>t+(+x.minutos||0),0);
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)),osAtr=os.filter(o=>osAtrasadaEm(o,h)).length;
  const ac=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)),acAtr=ac.filter(a=>a.atrasada||(a.prazo&amp;&amp;a.prazo<h)).length;
  if(c&amp;&amp;c.itp!=null){if(c.itp<ITP_CRIT){nv='crit';m.push('ITP '+pctF(c.itp)+', meta '+Math.round(ITP_META*100)+'%')}else if(c.itp<ITP_META){nv='warn';m.push('ITP '+pctF(c.itp)+', meta '+Math.round(ITP_META*100)+'%')}}
@@ -37764,7 +37768,7 @@ function gaveta(est,L){const x=L.find(y=>y.e.codigo===App.gav);if(!x)return'';co
  const linha=(rot,v,cls,sub)=>`<div class="gv-l"><span class="gv-r">${rot}${sub?`<small class="muted">${sub}</small>`:''}</span><span class="gv-b"><i class="${cls}" style="width:${c&amp;&amp;c.tot?Math.max(v/c.tot*100,v?1.5:0):0}%"></i></span><span class="gv-v">${durM(v)} · ${pctF(c&amp;&amp;c.tot?v/c.tot:null)}</span></div>`;
  const cas=c?`<div class="gv-cas">${linha('Tempo total',c.tot,'t','100% do período')}${linha('Ociosa',c.O,'eO','sai, fora do índice')}${linha('Bloqueada',c.B,'eB','sai, fora do índice')}${linha('Tempo ativo',c.P+c.D,'a','produzindo + parada')}${linha('Parada',c.D,'eD','entra no índice')}${linha('Produzindo',c.P,'eP','')}</div>
   <p class="gv-itp">Índice de tempo produtivo <b>${pctF(c.itp)}</b> = ${durM(c.P)} produzindo ÷ ${durM(c.P+c.D)} (produzindo + parada). Utilização <b>${pctF(c.util)}</b> = ${durM(c.P)} ÷ ${durM(c.tot)} de tempo total.</p>${c.L>0?`<p class="gv-lim">Nas paradas dela, as outras máquinas esperaram <b>${durM(c.L)}</b> somadas, bloqueadas ou ociosas.</p>`:''}`:'<p class="small muted">Sem tempo por estado no período.</p>';
- const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(v=>v.equipamento===e.codigo&amp;&amp;v.dia>=de&amp;&amp;v.dia<=ate),g={};ev.forEach(v=>{const k=v.descricao||v.codigo||'Sem descrição',o=g[k]||(g[k]={m:0,n:0});o.m+=+v.minutos||0;o.n+=+v.ocorrencias||1});
+ const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(v=>parPerda(v)&amp;&amp;v.equipamento===e.codigo&amp;&amp;v.dia>=de&amp;&amp;v.dia<=ate),g={};ev.forEach(v=>{const k=v.descricao||v.codigo||'Sem descrição',o=g[k]||(g[k]={m:0,n:0});o.m+=+v.minutos||0;o.n+=+v.ocorrencias||1});
  const gl=Object.entries(g).sort((a,b)=>b[1].m-a[1].m).slice(0,5),mx=gl.length?gl[0][1].m||1:1;
  const par=gl.length?gl.map(([k,o])=>`<li><span class="gv-pt"><span>${esc(k)}</span><b>${durM(o.m)}</b></span><span class="gv-b"><i class="eD" style="width:${Math.max(o.m/mx*100,2)}%"></i></span><small class="muted">${o.n} ${o.n>1?'ocorrências':'ocorrência'}</small></li>`).join(''):'<li class="muted">Sem paradas no período.</li>';
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)).sort((a,b)=>(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999')).slice(0,4),
@@ -38648,7 +38652,7 @@ function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).
  const pend=[];const P=(sev,tipo,a,txt,x={})=>pend.push({sev,tipo,id:a.id,txt,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),prazo:a.prazo||null,origem:(a.origem||{}).tipo||'manual',link:'acao='+a.id,...x});
  for(const a of ab){if(!contaPrazo(a)){}else if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo)P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});
   if(!a.responsavel)P(2,'semResponsavel',a,`Ação sem responsável: ${a.titulo}`)}
- const mes=h.slice(0,7),concl=A.filter(a=>a.status==='concluída'&amp;&amp;String(a.concluidaEm||'').slice(0,7)===mes).length,atr=ab.filter(atrasada).length,sem=ab.filter(a=>!a.responsavel).length;
+ const mes=h.slice(0,7),concl=A.filter(a=>a.status==='concluída'&amp;&amp;diaDe(a.concluidaEm).slice(0,7)===mes).length   /* MOT-10 (consultoria QA): mês pelo dia local, não pelo UTC de concluidaEm */,atr=ab.filter(atrasada).length,sem=ab.filter(a=>!a.responsavel).length;
  const sete=ab.filter(a=>contaPrazo(a)&amp;&amp;a.prazo&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=addDias(h,7)).length;
  return{exportsVersion:1,geradoEm:new Date().toISOString(),modulo:'inic',appVersion:APP_VERSION,
   acoes:A.filter(a=>aberta(a)||String(a.atualizadaEm||a.criadaEm||'').slice(0,10)>=fim).map(a=>({id:a.id,titulo:a.titulo,status:a.status,prioridade:a.prioridade||null,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),
@@ -38944,7 +38948,8 @@ const ordemChave=c=>{const t=String(c??'').trim();return/^\d+$/.test(t)?(t.repla
 function filtradas(){const f=App.f,q=norm(f.q);return Store.data.acoes.filter(visivel).filter(a=>{
  if(!f.fechadas&amp;&amp;!aberta(a)&amp;&amp;App.vis!=='quadro')return false;
  if(f.origem&amp;&amp;((a.origem||{}).tipo||'manual')!==f.origem)return false;
- if(f.resp==='(sem)'&amp;&amp;a.responsavel)return false;if(f.resp&amp;&amp;f.resp!=='(sem)'&amp;&amp;!doUsuario(a,f.resp))return false;
+ /* MOT-04 (consultoria QA, 20/12/2026): o filtro compara pelo ID do cadastro (contrato 8); "(sem)" mostra também o registro com nome e sem ID */
+ if(f.resp==='(sem)'&amp;&amp;vacPessoa.id(a.responsavel,a.responsavelId))return false;if(f.resp&amp;&amp;f.resp!=='(sem)'&amp;&amp;!doUsuario(a,f.resp,vacPessoa.deTexto(f.resp).id))return false;
  if(f.equip&amp;&amp;!(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===f.equip))return false;
  if(f.ordem&amp;&amp;!(a.vinculos||[]).some(v=>v.tipo==='ordem'&amp;&amp;ordemChave(v.cod)===ordemChave(f.ordem)))return false;
  if(q&amp;&amp;!norm([a.id,a.titulo,a.descricao,a.responsavel,(a.apoios||[]).join(' '),(a.vinculos||[]).map(v=>v.cod).join(' '),(a.origem||{}).resumo].join(' ')).includes(q))return false;
@@ -39083,7 +39088,7 @@ const ImpAcoes={
    acao:bg=>{const x=bg._prev();if(!x)return false;const nov=x.R.filter(r=>!r.ja&amp;&amp;!r.erro);if(!nov.length){toast('Nada novo para importar.',1);return false}
     const em=new Date().toISOString(),impId='IMP-'+em.slice(0,10).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
     nov.forEach((r,i)=>{const id=`AC-${em.slice(0,10).replace(/-/g,'')}-${Math.random().toString(36).slice(2,6).toUpperCase()}${i}`;
-     Store.commit({k:'nova',a:{id,titulo:r.titulo,descricao:r.descricao,status:r.status,prioridade:r.prioridade,responsavel:r.responsavel,responsavelId:vacPessoa.id(r.responsavel),apoios:[],prazo:r.prazo||null,prazoOriginal:r.prazo||null,criadaEm:em,criadaPor:user()||'',concluidaEm:r.status==='concluída'?em:null,
+     Store.commit({k:'nova',a:{id,titulo:r.titulo,descricao:r.descricao,status:r.status,prioridade:r.prioridade,...(p=>({responsavel:p.nome||r.responsavel,responsavelId:p.id}))(vacPessoa.deTexto(r.responsavel)),   /* MOT-08 (consultoria QA): ID ou nome único ligam a pessoa; ambíguo fica sem ID (contrato 8) */apoios:[],prazo:r.prazo||null,prazoOriginal:r.prazo||null,criadaEm:em,criadaPor:user()||'',concluidaEm:r.status==='concluída'?em:null,
       origem:{tipo,ref:r.ref,resumo:'Importada em '+brh(em)+' ('+impId+')'},vinculos:[],checklist:[],comentarios:[],evidencias:[]}})});
     Store.commit({k:'imp',it:{id:impId,em,por:user()||'',programa:tipo,nome,linhas:nov.length}});toast(`${nov.length} ação(ões) importada(s) em ${nome}.`);render()}})}};
 /* KAS (E8): kaizen com problema, proposta, linha de base, ações ligadas e resultado */
@@ -64742,15 +64747,15 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "b30cf3c346e5e2a3ce1f6252ab00c2c5a8c9e397247bd556b9750a25e06792ce",
-      "bytes": 871323
+      "sha256": "6aa5a2ae2dab1aeebcf6d7cf3ed20085b9a25c42a5fc23e25e1abc3972ce2c8b",
+      "bytes": 871591
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "c923bacb5dadf1377903db0bdb59a7766f5a9f24c9ab3903d1c9d0005ee0029f",
-      "bytes": 856405
+      "sha256": "43561a279cf1416e9fc130d233fe3e4618b996d1d68dff8dbecf20c507b92a22",
+      "bytes": 856821
     },
     {
       "id": "linha",
@@ -64770,14 +64775,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "e14fdd761d4a18351c1981c434cd67eab40e5b3969266c67f4d24b67062addea",
-      "bytes": 1562702
+      "sha256": "fae7d8b19971e17be626db9aab689baeaad2bfe9648d9305d47e2d89cb5719b6",
+      "bytes": 1563225
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cbc5cdf85dc54065b2b28fbe6c6c3806cf01e963fa5d8bd986086d41803e7922",
+  "enginesSha256": "d78722b6f04f9fff54ebda9a6b91fd9653696e4330052c41879972a615e15003",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67148,7 +67153,8 @@ function executiveView(sources, from, to, turno, cad) {
   const chartRows = from === to &amp;&amp; !turno ? (production?.porDiaTurno || []).filter(r => r.dia === from) : prod.rows;
   const coverage = stops?.eventosCobertura;
   const covered = !!(valid &amp;&amp; coverage &amp;&amp; from >= coverage.de &amp;&amp; to <= coverage.ate &amp;&amp; Array.isArray(stops.eventos));
-  const events = covered ? stops.eventos.filter(r => r &amp;&amp; r.dia >= from &amp;&amp; r.dia <= to &amp;&amp; (!turno || r.turno === turno)) : [];
+  // MOT-02 (consultoria QA, 20/12/2026): só perdas, como o Paradas (utilização, velocidade e qualidade em peças ficam fora)
+  const events = covered ? stops.eventos.filter(r => r &amp;&amp; !['utilizacao','velocidade','qualidade'].includes(r.classe) &amp;&amp; r.dia >= from &amp;&amp; r.dia <= to &amp;&amp; (!turno || r.turno === turno)) : [];
   const stopValid = covered &amp;&amp; events.every(r => finite(r.minutos) &amp;&amp; r.minutos >= 0);
   const byEquipment = new Map();
   if (stopValid) for (const e of events) {
