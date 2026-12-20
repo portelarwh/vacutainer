@@ -211,10 +211,10 @@ A sessão foi interrompida uma vez pelo limite de uso; as auditorias em andament
 | FER-01 | P2 | Saúde dos dados › Verificar pasta | base com formato 1 (Produção exige 2) ou 99 dava "OK" | confere versão esperada por base | `6bd79e4` |
 | FER-02 | P3 | Verificar pasta | Ordens sem versão "OK"; backups das Ordens não conferidos | Ordens conferidas | `6bd79e4` |
 | FER-03 | P2 | Verificar pasta | pasta de backup só com o registro da falha dava "OK" | só `.json` conta como backup | `6bd79e4` |
-| FER-04 | P2 | Comparar importação | nomes fora da tabela e células `*` iam sem troca para o texto de colar fora; conferência verde | nomes trocados; conferência acusa o que sobrou, sem acusar linha Ordem e descrição mantida (ressalva da revisão) | `6bd79e4`, `R2-REV` |
+| FER-04 | P2 | Comparar importação | nomes fora da tabela e células `*` iam sem troca para o texto de colar fora; conferência verde | nomes trocados; conferência acusa o que sobrou, sem acusar linha Ordem e descrição mantida (ressalva da revisão) | `6bd79e4`, `25cfd7d` |
 | ADM-01 | P2 | Reunião diária → Iniciativas | ação sem ID do responsável (fora de "Minhas") | grava e publica o ID (contrato 8) | `6bd79e4` |
 | NAV-01 | P2 | Casca | página nova abria na rolagem da anterior (ex.: Paradas em 841 px) | página nova no topo | `6bd79e4` |
-| NAV-03 | P2 | Casca | "Explorar dados" trocava a aba e deixava a janela no fim; pulo 0,7 s depois | o `scrollTo(0,0)` do módulo agora sobe a janela da casca até a barra de abas (1ª versão devolvida na revisão: saltava no zoom da Linha do tempo) | `6bd79e4`, `R2-REV` |
+| NAV-03 | P2 | Casca | "Explorar dados" trocava a aba e deixava a janela no fim; pulo 0,7 s depois | o `scrollTo(0,0)` do módulo agora sobe a janela da casca até a barra de abas (1ª versão devolvida na revisão: saltava no zoom da Linha do tempo) | `6bd79e4`, `25cfd7d` |
 | NAV-05 | P2 | Produção, Paradas | link com aba inexistente: "Erro ao montar a tela" / tela em branco | mantém a aba atual | `6bd79e4` |
 | REP-03 | P2 | Testes | `app-cel-vigencia` comparava um valor com ele mesmo | asserção real | `ee86096` |
 | REP-04 | P2 | CI | `test:celular` nunca rodava no CI | incluído no `test:plataforma` | `ee86096` |
