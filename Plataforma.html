@@ -14817,7 +14817,9 @@ const CelImp = {
       if (faltaMaq) av.push(`Parada das ${de}: a máquina "${maq || maqc}" não está no cadastro. Escolha na prévia a máquina ou "gravar sem máquina".`);
       const dup = day &amp;&amp; code &amp;&amp; iv ? (day.events || []).some(e => !e.deleted &amp;&amp; e.turnoCel === String(P.id) &amp;&amp; e.intervalId === iv.id &amp;&amp; e.codeId === code.id &amp;&amp; e.equipmentId === (eq?.id||null) &amp;&amp; +e.minutes === +min) : false;
       return { i, chave, de, min, mot, motc, maq, maqc, obs, code, eq, iv, dup, achada: !!achada, semMaq, faltaMaq, escolha: esc0 }; });
-    const scrap = P.sm === 'maq' ? (P.sq || []).reduce((a, x) => a + (+x[2] || 0), 0) : (P.st == null ? null : +P.st);
+    /* CEL-03 (consultoria QA, 20/12/2026): "Por máquina" sem nenhum valor = scrap não informado (contrato 1), como o Total vazio */
+    const sqV = (Array.isArray(P.sq) ? P.sq : []).filter(x => x &amp;&amp; x[2] !== '' &amp;&amp; x[2] != null &amp;&amp; Number.isFinite(+x[2]));
+    const scrap = P.sm === 'maq' ? (sqV.length ? sqV.reduce((a, x) => a + (+x[2] || 0), 0) : null) : (P.st == null ? null : +P.st);
     const pessoa = P.opId &amp;&amp; typeof vacPessoa !== 'undefined' ? vacPessoa.achar(P.opId) : null;
     if (P.opId &amp;&amp; !pessoa) av.push(`O ID ${P.opId} do operador não está no cadastro: o turno fica em Sem responsável até confirmar.`);
     const jaTem = horas.filter(h => h.real != null &amp;&amp; h.antes != null &amp;&amp; h.antes !== h.good).length;
@@ -55518,7 +55520,8 @@ function avisoHora(T,s){if(!s||s.real==null||Number.isNaN(+s.real))return'';cons
 function avisoScrap(r){const L=ALERTA().scrapPct;return r&amp;&amp;r.scrapPct!=null&amp;&amp;r.scrapPct*100>L?`Scrap ${nf(r.scrapPct*100,2)}% acima de ${nf(L,1)}%. Confira a contagem.`:''}
 function resumo(T){const c=catDo(T)||{},pl=T.slots.reduce((a,s)=>a+planoSlot(T,s),0),inf=T.slots.filter(s=>s.real!=null),re=inf.reduce((a,s)=>a+(+s.real||0),0);
  const par=T.slots.flatMap(s=>s.par.map(p=>({...p,de:s.de,ate:s.ate}))),pm=par.reduce((a,p)=>a+(+p.min||0),0);
- const scrap=T.scrapModo==='maq'?Object.values(T.scrapMaq).reduce((a,v)=>a+(+v||0),0):(T.scrapTotal==null?null:+T.scrapTotal);
+ /* CEL-03 (consultoria QA, 20/12/2026): "Por máquina" sem nenhum valor digitado é scrap não informado, como no Total vazio (contrato 1) */
+ const scrapVs=Object.values(T.scrapMaq||{}).filter(v=>v!==''&amp;&amp;v!=null&amp;&amp;Number.isFinite(+v)),scrap=T.scrapModo==='maq'?(scrapVs.length?scrapVs.reduce((a,v)=>a+(+v||0),0):null):(T.scrapTotal==null?null:+T.scrapTotal);
  const gT=c.gel?re*1000*c.gel/1000:null /* re (mil tubos) × 1000 × g/tubo ÷ 1000 = kg */, gR=T.gel.aplicadoKg==null?null:+T.gel.aplicadoKg, gS=Object.values(T.gel.itens||{}).reduce((a,v)=>a+(+v||0),0);
  const mot={};for(const p of par)mot[p.mot]=(mot[p.mot]||0)+(+p.min||0);
  const algum=inf.length>0,capT=capDe(turnoDoT(T),c&amp;&amp;c.pph?c:null,T.data),tMin=tempoTurno(turnoDoT(T),T.data);
@@ -56072,7 +56075,7 @@ async function imprimir(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno};let foto
 function pacote(T){return{a:'meu-turno',v:1,id:T.id,editadoEm:T.fechadoEm||T.alteradoEm||'',d:T.data,t:T.turno,c:T.cat,l:T.lote||'',o:T.op||'',op:T.operador||'',opId:T.operadorId||'',u:CFG.unidade,
  s:T.slots.map(s=>[s.de,s.ate,s.real==null?null:+s.real]),
  p:T.slots.flatMap(s=>s.par.map(x=>[s.de,+x.min||0,x.motc||codMot(x.mot),x.mot||'',x.maqc||codMaq(x.maq),x.maq||'',x.obs||'',...(x.id?[x.id]:[])])),
- sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>+v>0).map(([m,v])=>[codMaq(m),m,+v]),
+ sm:T.scrapModo,st:T.scrapTotal==null?null:+T.scrapTotal,sq:Object.entries(T.scrapMaq||{}).filter(([,v])=>v!==''&amp;&amp;v!=null&amp;&amp;Number.isFinite(+v)&amp;&amp;+v>=0).map(([m,v])=>[codMaq(m),m,+v]),
  g:{a:T.gel.aplicadoKg??null,i:T.gel.itens||{}},n:T.obs||'',f:!!T.fechado,cr:CFG.rev||0,cadRev:(CFG.fonte||{}).cadRev||null,...(alteradoDepois(T)?{alt:{tipo:'reaberto',em:T.alteradoEm,enviadoEm:T.enviadoEm}}:{})}}
 async function qrPartes(obj,tam=450){   /* partes pequenas: QR menos denso, mais fácil para a webcam */const js=JSON.stringify(obj);let b64;
  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
@@ -59144,7 +59147,7 @@ function abrirMapa(o){mapaFechar();const{mapa,svg}=o.pronto,W=mapa.vb[0],HH=mapa
  MP={o,mapa,S:{k:1,tx:0,ty:0},loc:o.local?{...o.local}:null,eq:'',eqManual:false,url:URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))};
  const ult=o.ult&amp;&amp;o.ult.mapaRev===mapa.id?o.ult:null,d=document.createElement('div');d.id='mp';d.className='mp';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Mapa da linha');
  d.innerHTML=`<div class="mpt"><button class="ib" id="mpX" aria-label="Fechar o mapa">✕</button><b>${esc(o.titulo||'Onde você está?')}</b></div>
- <div class="mpv" id="mpV"><div class="mpc" id="mpC"><img id="mpImg" alt="Planta da linha" draggable="false" src="${MP.url}"><div id="mpPts">${mapa.pontos.map(p=>`<span class="mpp" data-mpp="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%">${esc(p.n)}</span>`).join('')}</div><span class="mpm" id="mpMk" hidden>📍</span></div></div>
+ <div class="mpv" id="mpV"><div class="mpc" id="mpC"><img id="mpImg" alt="Planta da linha" draggable="false" src="${MP.url}"><div id="mpPts">${mapa.pontos.map(p=>`<span class="mpp" data-mpp="${esc(p.id)}" style="left:${Math.max(0,Math.min(100,+p.x||0))}%;top:${Math.max(0,Math.min(100,+p.y||0))}%">${esc(p.n)}</span>`).join('')}</div><span class="mpm" id="mpMk" hidden>📍</span></div></div>
  <div class="mpb"><div id="mpInfo" class="mpi"></div><div class="mpq" id="mpEq"></div>${o.mostraTxt?`<label class="f">O que você fez aqui (opcional)<input class="in" id="mpTxt" maxlength="120" autocomplete="off" value="${esc(o.txt||'')}"></label>`:''}
  <div class="mpa"><button class="btn pri" id="mpOk" disabled>Confirmar</button>${ult?'<button class="btn" id="mpUlt">Mesmo local de antes</button>':''}<button class="btn" id="mpPular">${o.local?'Tirar o local':'Pular'}</button></div></div>`;
  document.body.appendChild(d);
@@ -61040,7 +61043,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
    if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
-    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);if(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||'')))try{localStorage.setItem('linha.mapa',JSON.stringify(R))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
+    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
    /* Checklist e formulários: baixa só quando o hash md do índice muda; vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais antigo adota o do Drive (e não publica por cima),
       com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro) */
    if(I.md&amp;&amp;I.md.h&amp;&amp;I.md.h!==ls.get('linha.gestao.mdh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'modelos.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
@@ -61177,7 +61180,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(o&amp;&amp;o.a==='linha-gestao')return GES.receber(o);
    /* 2.30.0 · MAPA-01: pontos da planta e equipamentos de cada um (Linha 360°); o ADM publica em Gestao/mapa.json e os outros baixam */
    if(o&amp;&amp;o.a==='linha-mapa'){
-    const vb=Array.isArray(o.vb)?o.vb.map(Number):[],pts=(Array.isArray(o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30)}));
+    const{vb,pontos:pts}=mapaLimpo(o);
     if(!pts.length||!(vb[0]>0&amp;&amp;vb[1]>0)||!o.id)throw Error('Mapa inválido: sem pontos com posição ou sem a medida da planta.');
     const atual=lerLS('linha.mapa',null);
     if(atual?.geradoEm&amp;&amp;!(Date.parse(o.geradoEm)>=Date.parse(atual.geradoEm)))throw Error('Este mapa é anterior ao que já está no aparelho ou não tem data válida. Nada foi trocado.');
@@ -61272,6 +61275,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     ou por arquivo .json. Vão só os turnos FECHADOS (um turno aberto do colega não vira "Continuar meu turno" aqui) e os atendimentos do
     período; as fotos ficam no celular de origem. Quem recebe junta pelo ID, sem duplicar. Nada sai do celular sozinho. */
  const lerLS=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+ /* CEL-01 (consultoria QA, 20/12/2026): o mapa da planta passa pela mesma limpeza venha do QR ou do Drive (x e y números de 0 a 100, textos cortados) */
+ function mapaLimpo(o){const vb=Array.isArray(o&amp;&amp;o.vb)?o.vb.map(Number):[],pontos=(Array.isArray(o&amp;&amp;o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30)}));
+  return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos}}
  const p2=n=>String(n).padStart(2,'0'),hojeISO=(d=new Date())=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
  const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
  const diaAt=a=>String(a.ini||a.criadoEm||'').slice(0,10);
@@ -61737,18 +61743,20 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     dia (Gestao/equipe). Substitui o ordem-*.json (os antigos ficam no Drive). Sem sinal nada é marcado: sai quando o sinal volta. */
  const BKI={t:0,outra:false};
  function bkItemSub(k,p){const n=k==='mt'?p.op:p.tec,i=k==='mt'?p.opId:p.tecId,quem=(i?bkArqNome(String(i),20)+' ':'')+(bkPessoa(n)||(k==='mt'?'Sem operador':'Sem tecnico'));return(k==='mt'?'Operação/':'Técnicos/')+quem}
- function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,
-   T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),R0=lerLS('mm.rotinas',[]),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[];
+ /* CEL-02 (consultoria QA, 20/12/2026): lista local ilegível (JSON inválido ou que não é lista) não vira "apagado" no Drive; ausência continua sendo lista vazia */
+ function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,ruins=new Set(),
+   lista=(k,tipo)=>{let v=null;try{const t=localStorage.getItem(k);if(t==null)return[];v=JSON.parse(t)}catch(e){ruins.add(tipo);return[]}if(!Array.isArray(v)){ruins.add(tipo);return[]}return v},
+   T0=lista('mt.turnos','mt'),A0=lista('mm.atend','mm'),R0=lista('mm.rotinas','rt'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[];
   for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{L.push({k:'mm',id:String(a.id),dia:d,completo:!envIncompleto(a),p:MM.pacote(a,Cq,A)})}catch(e){}}
   for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{L.push({k:'rt',id:String(r.id),dia:r.data,completo:!!MM.rotPronta(r,h),p:MM.pacoteRotina(r,Cq)})}catch(e){}}
   for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push({k:'mt',id:String(t.id),dia:t.data,completo:!!t.fechado,p:pacMT(t,Cm)})}catch(e){}}
-  return{L,ids}}
+  return{L,ids,ruins}}
  async function bkItens(){const c=bkCfg();if(!bkAtivo()||!c.arq||navigator.onLine===false)return;if(BKO.ocupado){BKI.outra=true;return}
-  const mapa=lerLS('linha.bk.itens',null)||{},{L,ids}=bkItensLista(),pend=[],grava=()=>{try{localStorage.setItem('linha.bk.itens',JSON.stringify(mapa))}catch(e){}};
+  const mapa=lerLS('linha.bk.itens',null)||{},{L,ids,ruins}=bkItensLista(),pend=[],grava=()=>{try{localStorage.setItem('linha.bk.itens',JSON.stringify(mapa))}catch(e){}};
   for(const x of L){const ch=x.k+':'+x.id,nome=bkArqNome('item-'+x.k+'-'+(bkSlug(x.id,40)||'sem-id'),120)+'.json',sub=bkItemSub(x.k,x.p),ed=String(x.p.editadoEm||''),
     h=bkHash(c.url+JSON.stringify([x.k,x.dia,x.completo,{...x.p,cr:0,cadRev:0},sub,nome]));
    if(!mapa[ch]||mapa[ch].h!==h)pend.push({x,ch,nome,sub,ed,h})}
-  const apag=Object.keys(mapa).filter(ch=>!ids.has(ch));
+  const apag=Object.keys(mapa).filter(ch=>!ids.has(ch)&amp;&amp;!ruins.has(ch.slice(0,ch.indexOf(':'))));
   if(!pend.length&amp;&amp;!apag.length){BKO.erro='';return}
   BKO.ocupado=true;let n=0,q=40;
   try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}if(!cap.sub)return;BKO.erro='';
@@ -64765,8 +64773,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "a4d09790eda2e8766973bd607991d5c9f5ebd5cd786d838954dc36d61a083ed4",
-      "bytes": 2615138
+      "sha256": "c913cf210156a3a00ac78644512e37db368d89f60cc39076729e2c57d2f4ea97",
+      "bytes": 2615409
     },
     {
       "id": "perdas",
@@ -64828,7 +64836,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "eb937a8995f5e3d48b8d4f6f691d3a850b77c8f0ece3e2a6ebc5ff27a014744e",
+  "enginesSha256": "3980c8bbc89c802bbafd1becdf41c58f9b252c42d153faaa3e87d794281a05a1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
