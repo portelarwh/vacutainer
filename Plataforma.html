@@ -10288,8 +10288,8 @@ const Engine = (() => {
 
   /* ---------- agregados ---------- */
   const AGG_KEYS = ['grossMin', 'deductMin', 'netMin', 'aMin', 'pMin', 'infoMin', 'cap', 'metaDec', 'metaOp', 'metaOrigDec', 'good', 'scrap', 'goodMin', 'scrapMin', 'extraMin', 'events', 'intervals', 'goodMissing'];
-  const emptyAgg = () => { const a = {}; AGG_KEYS.forEach(k => a[k] = 0); a.scrapKnown = true; a.shifts = 0; a.days = 0; return a; };
-  function addAgg(a, b) { AGG_KEYS.forEach(k => a[k] += b[k] || 0); a.scrapKnown = a.scrapKnown &amp;&amp; b.scrapKnown; a.shifts += b.shifts || 0; a.days += b.days || 0; return a; }
+  const emptyAgg = () => { const a = {}; AGG_KEYS.forEach(k => a[k] = 0); a.scrapKnown = true; a.scrapAny = false; a.shifts = 0; a.days = 0; return a; };
+  function addAgg(a, b) { AGG_KEYS.forEach(k => a[k] += b[k] || 0); a.scrapKnown = a.scrapKnown &amp;&amp; b.scrapKnown; a.scrapAny = !!(a.scrapAny || b.scrapAny); a.shifts += b.shifts || 0; a.days += b.days || 0; return a; }
   const subAgg = (a, b) => { AGG_KEYS.forEach(k => a[k] -= b[k] || 0); return a; };
   /* 2.6.21 · TUR-07 (decisão do responsável, 20/11/2026; dias desde 01/11/2026, a mesma data da regra da meia-noite): turno produtivo que
      passa da meia-noite (ex.: 3º turno habilitado) continua um só no lançamento, com o OEE do turno inteiro; no TOTAL DO DIA, a parte depois
@@ -10329,8 +10329,10 @@ const Engine = (() => {
     r.oeeRatio = (r.oee != null &amp;&amp; r.oeeTarget) ? r.oee / r.oeeTarget : null;
     r.availMin = a.netMin - a.aMin;
     r.D = a.netMin > 0 ? r.availMin / a.netMin : null;
-    r.Q = r.processed > 0 ? a.good / r.processed : null;
-    r.scrapPct = r.processed > 0 ? a.scrap / r.processed : null;
+    /* OEE-01 (consultoria QA, 20/12/2026): sem nenhum scrap informado no recorte, Q e scrap% ficam ausentes (contrato 1), não 100% e 0%. O OEE não muda. Com parte informada continua como antes. */
+    r.scrapAusente = a.scrapKnown === false &amp;&amp; !a.scrapAny &amp;&amp; !(a.scrap > 0);
+    r.Q = r.processed > 0 &amp;&amp; !r.scrapAusente ? a.good / r.processed : null;
+    r.scrapPct = r.processed > 0 &amp;&amp; !r.scrapAusente ? a.scrap / r.processed : null;
     r.P = (r.oee != null &amp;&amp; r.D &amp;&amp; r.Q) ? r.oee / (r.D * r.Q) : null;
     r.oeeCascade = (r.D != null &amp;&amp; r.P != null &amp;&amp; r.Q != null) ? r.D * r.P * r.Q : null;
     r.identityErr = (r.oeeCascade != null &amp;&amp; r.oee != null) ? r.oeeCascade - r.oee : null;
@@ -10415,8 +10417,9 @@ const Engine = (() => {
   let cfgRev = 0;
   const bumpConfig = () => { cfgRev++; };
   /* TUR-07: o dia anterior da mesma linha (a parte depois de 00:00 do turno dele entra aqui) */
-  const diaAnterior = (db, day) => (db.productionDays || []).find(d => !d.deleted &amp;&amp; d.lineId === day.lineId &amp;&amp; d.date === U.addDays(day.date, -1)) || null;
-  const diaSeguinte = (db, day) => (db.productionDays || []).find(d => !d.deleted &amp;&amp; d.lineId === day.lineId &amp;&amp; d.date === U.addDays(day.date, 1)) || null;
+  /* OEE-03 (consultoria QA, 20/12/2026): dia marcado "sem produção" não recebe a madrugada (TUR-07). Antes o turno entregava a parte depois de 00:00 a esse dia, que as visões excluem: a produção sumia dos totais. Doador e recebedor usam o mesmo critério. */
+  const diaAnterior = (db, day) => (db.productionDays || []).find(d => !d.deleted &amp;&amp; d.lineId === day.lineId &amp;&amp; d.date === U.addDays(day.date, -1) &amp;&amp; !isOffDay(db, d)) || null;
+  const diaSeguinte = (db, day) => (db.productionDays || []).find(d => !d.deleted &amp;&amp; d.lineId === day.lineId &amp;&amp; d.date === U.addDays(day.date, 1) &amp;&amp; !isOffDay(db, d)) || null;
   function computeDay(db, day) {
     const c = cache.get(day), ant = diaAnterior(db, day), antRev = ant ? ant.id + ':' + ant._rev : '', seg = diaSeguinte(db, day), segId = seg ? seg.id : '';
     if (c &amp;&amp; c.rev === day._rev &amp;&amp; c.cfg === cfgRev &amp;&amp; c.db === db &amp;&amp; c.ant === antRev &amp;&amp; c.seg === segId) return c.res;
@@ -10519,6 +10522,8 @@ const Engine = (() => {
         else if (!catalogValid(c, day.date)) f.errs.push(`O catálogo ${c.code} não está vigente em ${U.brDate(day.date)}.`);
         rt = frozen ? { target: byId(db.targets, frozen.targetId) || { id: frozen.targetId }, level: frozen.level, pph: frozen.pph, oee: frozen.oee, frozen: true, board: frozen.board } : resolveTarget(db, day.date, f.cat, day.machineId, day.lineId);
         if (!rt &amp;&amp; c) f.errs.push(`Não foi encontrada uma meta vigente para o catálogo ${c.code} em ${U.brDate(day.date)}.`);
+        /* OEE-09 (consultoria QA, 20/12/2026): meta/catálogo sem PPH dava capacidade 0 com produção somando (OEE acima de 100%), só com alerta */
+        else if (rt &amp;&amp; !(+rt.pph > 0) &amp;&amp; (iv.good || 0) > 0) f.errs.push(`O catálogo ${c ? c.code : ''} não tem PPH (velocidade nominal) vigente em ${U.brDate(day.date)}: a produção fica sem capacidade. Corrija o cadastro.`);
       } else if ((iv.good || 0) > 0) f.errs.push('Produção registrada sem catálogo.');
       f.rt = rt;
       f.net = Math.max(0, f.min - f.deduct);
@@ -10614,12 +10619,16 @@ const Engine = (() => {
         }
       }
       // paradas sem horário lançadas no turno (ex.: importadas da aba PARADAS)
-      const sm = shiftManual[ps.id]; a.deductMin += sm.deduct; a.netMin -= sm.deduct; a.aMin += sm.a; a.pMin += sm.p; a.infoMin += sm.info;
-      if (sm.deduct &amp;&amp; a.cap > 0 &amp;&amp; a.netMin + sm.deduct > 0) { const k = a.netMin / (a.netMin + sm.deduct); a.cap *= k; a.metaDec *= k; a.metaOp *= k; }
+      /* OEE-08 (consultoria QA, 20/12/2026): desconto sem horário maior que o tempo do turno era aceito e deixava tempo, capacidade e OEE negativos. Agora é erro (impede o fechamento) e o tempo não fica abaixo de zero. */
+      const sm = shiftManual[ps.id], dedOk = Math.min(sm.deduct, Math.max(0, a.netMin));
+      if (sm.deduct > a.netMin + 0.01) M('erro', `${ps.snap.name}: os minutos descontados sem horário (${U.fmt(sm.deduct)} min) superam o tempo do turno (${U.fmt(Math.max(0, a.netMin))} min).`, { ps: ps.id });
+      a.deductMin += sm.deduct; a.netMin -= dedOk; a.aMin += sm.a; a.pMin += sm.p; a.infoMin += sm.info;
+      if (dedOk &amp;&amp; a.cap > 0 &amp;&amp; a.netMin + dedOk > 0) { const k = a.netMin / (a.netMin + dedOk); a.cap *= k; a.metaDec *= k; a.metaOp *= k; }
       a.events = Object.values(evRes).filter(er => er.shiftIds.has(ps.id)).length;
       if (day.scrapMode === 'day') { a.scrap = 0; a.scrapKnown = false; }
       else if (ps.summary &amp;&amp; !fs.length) { a.scrap = sum(ps.summary.segments, s => s.scrap || 0); a.scrapKnown = true; }
       else { const gp = scrapGelPecas(ps, day.date); a.scrap = (+ps.scrap || 0) + gp; a.scrapKnown = ps.scrap != null || gp > 0; }
+      a.scrapAny = a.scrapKnown;   /* OEE-01: algum turno com scrap informado */
       a.scrapMin = a.cap > 0 ? a.scrap * a.netMin / a.cap : 0;
       shiftRes.push({ ps, agg: a, off: !!ps.off &amp;&amp; !npOff(ps), npOff: npOff(ps) });
       addAgg(dayAgg, a);
@@ -10642,7 +10651,7 @@ const Engine = (() => {
     if (!opts.semVizinho) { const ant = diaAnterior(db, day);
       if (ant &amp;&amp; ForaTurno.relogio(db, ant.date)) { let ra = null; try { ra = computeDayRaw(db, ant, { semVizinho: true }); } catch (e) { console.warn('TUR-07', e); }
         if (ra &amp;&amp; ra.virada) { vem = { ...ra.virada, de: ant.date }; addAgg(dayAgg, vem.agg); M('info', `Inclui ${U.fmt(vem.agg.good)} produzido(s) depois de 00:00 pelo ${vem.turnos.join(', ')} de ${U.brDate(ant.date)} (parte do turno que passou da meia-noite).`); } } }
-    if (day.scrapMode === 'day') { dayAgg.scrap = (+day.scrapDay || 0) + (vem ? vem.agg.scrap || 0 : 0); dayAgg.scrapKnown = day.scrapDay != null; dayAgg.scrapMin = dayAgg.cap > 0 ? dayAgg.scrap * dayAgg.netMin / dayAgg.cap : 0; }   /* TUR-07: + scrap que veio do turno do dia anterior */
+    if (day.scrapMode === 'day') { dayAgg.scrap = (+day.scrapDay || 0) + (vem ? vem.agg.scrap || 0 : 0); dayAgg.scrapKnown = day.scrapDay != null; dayAgg.scrapAny = dayAgg.scrapKnown || dayAgg.scrap > 0; dayAgg.scrapMin = dayAgg.cap > 0 ? dayAgg.scrap * dayAgg.netMin / dayAgg.cap : 0; }   /* TUR-07: + scrap que veio do turno do dia anterior */
     if (dayManual.n) {
       dayAgg.aMin += dayManual.a; dayAgg.pMin += dayManual.p; dayAgg.infoMin += dayManual.info;
       if (dayManual.deduct &amp;&amp; dayAgg.netMin > 0) { const k = Math.max(0, dayAgg.netMin - dayManual.deduct) / dayAgg.netMin; dayAgg.cap *= k; dayAgg.metaDec *= k; dayAgg.metaOp *= k; dayAgg.netMin -= dayManual.deduct; dayAgg.deductMin += dayManual.deduct; }
@@ -13832,7 +13841,7 @@ const Exports = (() => {
       const m = shiftMonth(today, -k), first = m + '-01', last = U.monthEnd(first);
       const ds = days.filter(d => d.date >= first &amp;&amp; d.date <= last &amp;&amp; !semLancDe(Engine.computeDay(db, d))); if (!ds.length) continue;   /* 2.6.51 · A03: dia sem lançamento fica fora do mês (ausência, não zero) */
       const r = Engine.periodResult(db, ds);
-      porMes.push({ mes: m, dias: ds.length, oee: r4(r.oee), oeeMeta: r4(r.oeeTarget), D: r4(r.D), P: r4(r.P), Q: r4(r.Q), boa: n0(r.good), scrap: n0(r.scrap), scrapPct: r4(r.scrapPct), metaOp: n0(r.metaOp), atendimento: r4(r.metaOp ? r.good / r.metaOp : null), perdaMin: n0(r.lossTotalMin != null ? r.lossTotalMin : r.aMin + r.pMin) });
+      porMes.push({ mes: m, dias: ds.length, oee: r4(r.oee), oeeMeta: r4(r.oeeTarget), D: r4(r.D), P: r4(r.P), Q: r4(r.Q), boa: n0(r.good), scrap: r.scrapAusente ? null : n0(r.scrap), scrapPct: r4(r.scrapPct), metaOp: n0(r.metaOp), atendimento: r4(r.metaOp ? r.good / r.metaOp : null), perdaMin: n0(r.lossTotalMin != null ? r.lossTotalMin : r.aMin + r.pMin) });
     }
     // 120 dias e 60 dias por turno; calendário (sem produção / extra) para quem não lê o plano
     const porDia = [], porDiaTurno = [], porDiaCatalogo = [], tempoProgramadoTurnos = [], d120 = U.addDays(today, -119), d60 = U.addDays(today, -59);
@@ -13843,7 +13852,7 @@ const Exports = (() => {
          dia parcial segue com o lançado e informa quantos intervalos faltam em `ausentes`. */
       const semLanc = semLancDe(res), faltam = res.agg ? res.agg.goodMissing || 0 : 0;
       porDia.push({ dia: d.date, ...(res.modoDia ? { lancadoPorDia: true } : {}), ...(semLanc ? { semLancamento: true } : {}), ...(!semLanc &amp;&amp; faltam > 0 ? { ausentes: faltam } : {}),
-        oee: semLanc ? null : r4(r.oee), oeeMeta: r4(r.oeeTarget), boa: semLanc ? null : n0(r.good), scrap: n0(r.scrap), metaOp: semLanc ? null : n0(r.metaOp), cap: semLanc ? null : n0(r.cap), metaDec: semLanc ? null : n0(r.metaDec), status: d.status || 'não iniciado', origem: d.origin === 'importação' ? 'importado' : 'lançado' });
+        oee: semLanc ? null : r4(r.oee), oeeMeta: r4(r.oeeTarget), boa: semLanc ? null : n0(r.good), scrap: r.scrapAusente ? null : n0(r.scrap), metaOp: semLanc ? null : n0(r.metaOp), cap: semLanc ? null : n0(r.cap), metaDec: semLanc ? null : n0(r.metaDec), status: d.status || 'não iniciado', origem: d.origin === 'importação' ? 'importado' : 'lançado' });
       for (const sr of res.shifts) tempoProgramadoTurnos.push({
         dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name,
         minutosProgramados: r4(Math.max(0, (sr.porDia ? sr.aggTempo : sr.r).netMin)),   /* LANC-03 · no modo Dia o tempo do turno continua conhecido */
@@ -13864,7 +13873,7 @@ const Exports = (() => {
           /* 2.6.51 · A03 (revisão do PR 206): turno sem nenhum intervalo lançado continua publicado (gel, hora extra e "sem produção" do
              turno são lidos pela Gestão de Gel), mas sem produção, OEE, capacidade e metas (ausência, não zero) */
           const ivT = res.flat.filter(f => f.ps.id === sr.ps.id), semT = !sr.ps.off &amp;&amp; ivT.length > 0 &amp;&amp; ivT.every(f => f.good == null) &amp;&amp; !(sr.r.good > 0);
-          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: n0(sr.r.scrap), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined, scrapCat: sr.ps.scrapCat || undefined, scrapDesc: sr.ps.scrapDesc || undefined }); }
+          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: sr.r.scrapAusente ? null : n0(sr.r.scrap), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined, scrapCat: sr.ps.scrapCat || undefined, scrapDesc: sr.ps.scrapDesc || undefined }); }
       }
     }
     const paradas = {}, d90 = U.addDays(today, -89);
@@ -64719,8 +64728,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "0dec38cc165f4c95b3a7dd7b63a3de77987bab53e66863497e4c33307a5093b7",
-      "bytes": 2610484
+      "sha256": "116181cff606df1681af30b8c415a34d5f7df90192d4cd344ebcf9eee150e5ac",
+      "bytes": 2612242
     },
     {
       "id": "perdas",
@@ -64782,7 +64791,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d78722b6f04f9fff54ebda9a6b91fd9653696e4330052c41879972a615e15003",
+  "enginesSha256": "f7bf5c16946241394ee2ebc5b9c7869938f2facf78fb17191ad0677da939ce6b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
