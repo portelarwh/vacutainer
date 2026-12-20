@@ -41,7 +41,7 @@ Sem pasta SMB real, sem duas estações físicas, sem Edge corporativo. Concorr�
 `linha-pontos.cjs` (arrasto na planta) falhou 1 vez sob carga de CPU e passou nas 2 repetições: instabilidade de tempo do teste, não do produto.
 `node scripts/cenario-demo.cjs` (sem gravar): nenhum export mudou de formato; o Linha já mostrava 3.7.3 → 3.10.2 antes desta rodada (cenário não regravado).
 
-## Rodada 2 (pedida em 20/12/2026)
+## Rodada 2 (pedida em 20/12/2026, concluída em 20/12/2026)
 
 Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícones nas páginas, transição e posição da janela ao trocar de página. A sessão parou uma vez pelo limite de uso e foi retomada sem repetir trabalho.
 
@@ -54,10 +54,10 @@ Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícone
 | Testes de regressão da rodada (`consultoria-qa-r2.cjs`) | 13 casos + 2 da revisão; falham na base, passam agora |
 | Revisão independente (outro modelo) | feita; NAV-03 devolvido e refeito; FER-04 ressalva tratada |
 | Anexos e atendimentos da manutenção (pedido em 20/12/2026, durante a rodada) | auditado; ANX-01 (P1) e ANX-02/03/04 corrigidos com teste (`consultoria-qa-anexos.cjs`); ANX-05..15 no backlog |
-| Regressão completa em 3.2.127 | em andamento |
+| Regressão completa em 3.2.127 | aprovada: 69/69, 126/126, 295/295 navegador, reprodutibilidade |
 
 Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
 
 ## Próxima ação
 
-Responsável: decidir os itens da tabela "Decisões pendentes" do relatório e rodar o roteiro mínimo de homologação.
+Responsável: decidir os itens das tabelas "Decisões pendentes" do relatório (rodada 1 e rodada 2: TLV-01, CIL, receptor REP-09/11, ANX-09/10) e rodar os roteiros mínimos de homologação (rodada 1 e rodada 2). Revisar e decidir o merge do PR #342.

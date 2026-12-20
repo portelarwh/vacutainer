@@ -13,16 +13,18 @@ Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi envi
 - Ficam em aberto: 2 riscos de concorrência entre estações (PER-02, PER-03) e 10 itens que mudam fórmula ou critério e precisam de decisão do responsável.
 - Liberação para produção: depende do roteiro mínimo no fim (pasta de rede real, duas estações).
 
+**Rodada 2** (repositório inteiro, app Linha do celular, navegação, anexos da Manutenção; 3.2.126 → 3.2.127): **aprovado com ressalvas**. 21 defeitos corrigidos com teste (3 P1: fotos de atendimento trocadas no Drive, marcação injetada pelo mapa do Drive, lista ilegível apagando no Drive; 16 P2; 2 P3), mais licença e documentação, revisão independente com 2 devoluções tratadas, regressão completa sem falha. Detalhe na seção Rodada 2.
+
 ## Como foi feito
 
-| Etapa | Quem | Modelo / esforço |
+| Etapa | Quem | Modelo |
 |---|---|---|
-| Inventário, linha de base, correções, testes | agente principal | Opus 5.5 |
-| Auditoria de persistência e concorrência | subagente | Opus |
-| Auditoria de Produção/OEE | subagente | Opus |
-| Auditoria de Waste, Gel, Paradas, Equipamentos, Iniciativas | subagente | Opus |
-| Casca, segurança, desempenho, telas | subagente | Sonnet |
-| Revisão independente das correções | subagente | Sonnet (outro modelo) |
+| Inventário, linha de base, correções, testes | agente principal | mais forte |
+| Auditoria de persistência e concorrência | subagente | mais forte |
+| Auditoria de Produção/OEE | subagente | mais forte |
+| Auditoria de Waste, Gel, Paradas, Equipamentos, Iniciativas | subagente | mais forte |
+| Casca, segurança, desempenho, telas | subagente | econômico |
+| Revisão independente das correções | subagente | outro modelo |
 
 Tokens e custo: não medidos pelo ambiente.
 
@@ -187,13 +189,13 @@ Pedido do cliente: auditar todo o repositório, inclusive o app Linha do celular
 
 | Frente | Quem | Modelo |
 |---|---|---|
-| App Linha do celular (5 módulos, receptor v5), Pixel 7 e iPhone 13 emulados | subagente | Opus |
-| Navegação, ícones, transição, posição da janela (75 páginas e abas, 4 tamanhos, CPU 4× lenta) | subagente | Opus |
-| Linha 360° (planta, fotos, Formulários, CIL, Modelos), Linha do tempo, ferramentas, Administração, Projetos | subagente | Opus |
-| Scripts, CI, testes, receptor, documentação | subagente | Sonnet |
-| Correções | agente principal | Opus |
-| Testes de regressão da rodada | subagente | Sonnet |
-| Revisão independente | subagente | Sonnet (outro modelo) |
+| App Linha do celular (5 módulos, receptor v5), Pixel 7 e iPhone 13 emulados | subagente | mais forte |
+| Navegação, ícones, transição, posição da janela (75 páginas e abas, 4 tamanhos, CPU 4× lenta) | subagente | mais forte |
+| Linha 360° (planta, fotos, Formulários, CIL, Modelos), Linha do tempo, ferramentas, Administração, Projetos | subagente | mais forte |
+| Scripts, CI, testes, receptor, documentação | subagente | econômico |
+| Correções | agente principal | mais forte |
+| Testes de regressão da rodada | subagente | econômico |
+| Revisão independente | subagente | outro modelo |
 
 A sessão foi interrompida uma vez pelo limite de uso; as auditorias em andamento foram retomadas de onde pararam, sem repetir trabalho.
 
@@ -292,3 +294,28 @@ Revisão independente dos anexos (outro modelo): ANX-02 e ANX-04 aprovados. ANX-
 O que está bom: orientação EXIF, redução e peso (12 fotos = PDF A4 de 170 KB), proporção sem distorção, recusa de arquivo ruim, `<script>` escapado em todos os documentos, duração atravessando a madrugada, "—" para campo vazio (contrato 1), Formulários A4 (marca, página, "Emitido em").
 
 Não testado: Drive e receptor reais (envio simulado), compressão do WhatsApp no PNG alto, HEIC no Safari/iOS, impressora real.
+
+## Verificação final da rodada 2
+
+| Verificação | Versão | Resultado |
+|---|---|---|
+| `npm run build` | `efd66b0` | aprovado |
+| `testes/tudo.js` (69 suítes) | `a02e12b`* | 69/69 |
+| `npm run test:unit` | `efd66b0` | 126/126 |
+| `npm run test:reprodutibilidade` | `efd66b0` | aprovado |
+| `test:plataforma` completo (295 testes de navegador, inclusive `consultoria-qa`, `consultoria-qa-r2`, `consultoria-qa-anexos`) | `efd66b0` | 295/295, 0 falha |
+| `test:celular` e suítes da Manutenção (fotos, marcas, PNG, PDF, Drive, Gestão) | `efd66b0` | aprovadas |
+
+\* depois de `a02e12b` só mudaram o bloco `celular/manutencao`, a lista de Novidades e testes; as suítes do celular foram rodadas de novo.
+
+## Como desfazer (rodada 2)
+
+Cada correção está num commit: `ee86096` (testes, CI, docs), `2c622e8` (Linha 360°, Linha do tempo), `26dbb21` (celular), `6bd79e4` (ferramentas, Reunião diária, navegação, 3.2.127), `25cfd7d` (testes e retorno da revisão), `fcaa9f8` e `efd66b0` (anexos). `git revert <commit>` e `npm run atualizar:metadados`.
+
+## Homologação mínima da rodada 2 (celular e navegação)
+
+1. Celular A (técnico): atendimento com 2 fotos e uma seta marcada; conferir no Drive o PDF com as fotos e a seta; "WhatsApp · imagens + texto" com a seta.
+2. Transmitir o atendimento ao celular B; abrir a Manutenção no B e esperar 1 min: o PDF do Drive continua com as fotos; no B o PDF mostra "Foto não encontrada neste celular".
+3. Sintoma com "≥ 5 mm/s → Ω": no PDF sai ">= 5 mm/s -> ohm".
+4. Plataforma: rolar até o fim da Visão geral da Produção, clicar "Paradas" em Explorar dados: barra de abas visível. Abrir a Linha do tempo, rolar até o gráfico e clicar no zoom: a janela não se move. Trocar de página pelo menu: nova página no topo.
+5. Linha 360° às 02:30: marcar Feito num checklist do 3º turno e conferir dia e turno gravados.
