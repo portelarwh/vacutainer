@@ -17082,7 +17082,7 @@ const Timeline = (() => {
   }
   /* estrutura comum dos eventos: {id, src, machineId, state, code, reason, category, a, b, open, note, by, createdAt, updatedBy, updatedAt, validated, rank, ...} */
   function coletar(db, a, b, lineId, agora) {
-    const T = store(db), res = resolvedor(db), linha = [], porMaq = new Map(), semHorario = [], semMapa = new Map();
+    const T = store(db), res = resolvedor(db), linha = [], porMaq = new Map(), semHorario = [], semMapa = new Map(), foraCad = new Map();
     const push = (mid, ev) => { if (!porMaq.has(mid)) porMaq.set(mid, []); porMaq.get(mid).push(ev); };
     const d0 = diaDe(a - 1440), d1 = diaDe(b), maq = new Map((db.machines || []).map(m => [m.id, m])), cods = new Map((db.downtimeCodes || []).map(c => [c.id, c]));
     // 1) operador (e paradas que a própria Produção gerou a partir do servidor): day.events com horário
@@ -17119,9 +17119,11 @@ const Timeline = (() => {
       const ev = { id: g.id, src: 'tag', machineId: g.m || null, state: mp ? mp.state : 'parada', code: norm(g.t), reason: mp ? mp.description || norm(g.t) : 'Tag sem classificação', category: mp ? mp.category || '' : '', a: x, b: y, open: aberto,
         note: cm ? cm.text : g.c || '', by: g.by || '', createdAt: g.at || '', updatedBy: cm ? cm.by : g.uby || g.by || '', updatedAt: cm ? cm.at : g.uat || g.at || '', validated: false, semClasse: !mp, comentavel: true, mapId: mp &amp;&amp; mp.id || null, mapPadrao: !!(mp &amp;&amp; mp.padrao),
         rank: RANK.tag + Math.max(0, Math.min(9, +(mp &amp;&amp; mp.priority) || 0)) / 10 };
+      /* TLV-02 (consultoria QA, 20/12/2026): tag de máquina que não está no cadastro não muda o estado da linha ("Tag de uma máquina não muda o estado da linha"); fica fora, com aviso */
+      if (g.m &amp;&amp; !m) { foraCad.set(String(g.m), (foraCad.get(String(g.m)) || 0) + 1); continue; }
       if (!m || m.role === 'oee') linha.push(ev); else push(m.id, ev);
     }
-    return { linha, porMaq, semHorario, semMapa, mesAte };
+    return { linha, porMaq, semHorario, semMapa, foraCad, mesAte };
   }
   /* varredura: em cada instante vale o evento de maior prioridade (empate: o que começou depois); onde não há evento, o estado padrão */
   function consolidar(evs, wins, a, b) {
@@ -17164,7 +17166,7 @@ const Timeline = (() => {
     const top = [...perda.entries()].sort((x, y) => y[1] - x[1])[0] || null;
     const abertos = evL.concat(...rows.map(r => r.evs)).filter(e => e.open).length;
     return { a: f.a, b: f.b, agora, linha, rows, janelas: J, total, t, util: total ? t.prod / total : 0, soma: t.prod + t.parada + t.bloq + t.ociosa, nOcorr: ids.size,
-      maiorPerda: top ? { m: (db.machines || []).find(x => x.id === top[0]), min: top[1] } : null, semHorario: C.semHorario, semMapa: C.semMapa, mesAte: C.mesAte, abertos,
+      maiorPerda: top ? { m: (db.machines || []).find(x => x.id === top[0]), min: top[1] } : null, semHorario: C.semHorario, semMapa: C.semMapa, foraCad: C.foraCad, mesAte: C.mesAte, abertos,
       nEventos: C.linha.length + [...C.porMaq.values()].reduce((s, l) => s + l.length, 0) };
   }
   /* registros que perderam a prioridade num bloco (o dado original continua na base; aqui só se mostra quem não prevaleceu) */
@@ -17307,6 +17309,7 @@ const TLV = (() => {
     if (S.status === 'erro' || S.conflict) h.push(`<div class="banner crit" data-tlav="falha"><b>Falha na leitura da base.</b> A linha do tempo mostra a última cópia lida; recarregue os dados antes de confiar nos números.</div>`);
     if (M.mesAte != null &amp;&amp; M.mesAte < Math.min(M.b, M.agora) - 30 &amp;&amp; M.mesAte > M.a - 1440 * 40) h.push(`<div class="banner warn" data-tlav="parcial"><b>Dados parcialmente atualizados:</b> o MES foi importado até ${esc(dh(M.mesAte))}. Depois disso a linha do tempo usa só operador, tags e o estado padrão do turno.</div>`);
     if (M.abertos) h.push(`<div class="banner info" data-tlav="aberto"><b>${M.abertos} evento(s) em aberto:</b> mostrados até agora (${esc(hora(M.agora))}); o término não é gravado até a tag fechar.</div>`);
+    if (M.foraCad &amp;&amp; M.foraCad.size) h.push(`<div class="banner pend" data-tlav="foracad"><b>Tag de máquina fora do cadastro:</b> ${[...M.foraCad.entries()].map(([k, n]) => esc(k) + ' (' + n + ')').join(', ')}. Não entram na linha do tempo; confira o cadastro de equipamentos na Administração.</div>`);
     if (M.semMapa.size) h.push(`<div class="banner pend" data-tlav="semclasse"><b>Tag sem classificação:</b> ${[...M.semMapa.entries()].map(([k, n]) => esc(k) + ' (' + n + ')').join(', ')}. Entram como Parada, hachuradas, até serem incluídas no <a href="#" data-tlmapa="1">Mapa de tags</a>.</div>`);
     if (M.semHorario.length) h.push(`<div class="banner warn" data-tlav="semhora"><b>${M.semHorario.length} parada(s) sem horário</b> (${dur(U.sum(M.semHorario, x => x.minutos))}) não cabem na linha do tempo: foram lançadas só com a duração. Informe início e fim no Lançamento para que apareçam.</div>`);
     if (!M.nEventos &amp;&amp; !M.janelas.prod.some(w => w.b > M.a &amp;&amp; w.a < M.b)) h.push(`<div class="banner info" data-tlav="vazio"><b>Sem dados no período:</b> não há turno produtivo, parada, MES ou tag neste intervalo. Todo o tempo aparece como Ociosa.</div>`);
@@ -40316,7 +40319,9 @@ const chkAtivos=()=>Store.data.checklists.filter(c=>c.ativo!==false);
 const semanaDe=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return x.toISOString().slice(0,10)};
 function chkFeito(c,dia,turno){return Store.data.feitos.find(f=>!f.anulado&amp;&amp;f.checklist===c.id&amp;&amp;(c.frequencia==='semana'?semanaDe(f.dia)===semanaDe(dia):f.dia===dia)&amp;&amp;(c.frequencia!=='turno'||f.turno===turno))}
 function chkPendentes(dia,turno){return chkAtivos().filter(c=>!chkFeito(c,dia,turno))}
-function turnoAgora(){try{if(typeof vacTurnosEm==='function'){const L=vacTurnosEm(hoje())||[],hm=new Date().toTimeString().slice(0,5);const t=L.find(t=>t.inicio&amp;&amp;t.fim&amp;&amp;(t.inicio<=t.fim?hm>=t.inicio&amp;&amp;hm<t.fim:hm>=t.inicio||hm<t.fim));if(t)return String(t.codigo)}}catch(e){}return turnos()[0].codigo}
+/* L36-01 (consultoria QA, 20/12/2026): turno e dia dos Checklists pela hora da planta e pelo dia em que o turno começou (como o CIL e o Lançamento): o 3º turno da madrugada é do dia anterior. Antes: hora do navegador e T1 do dia seguinte. */
+function turnoAgora(){try{const t=turnoEm(agoraLocal());if(t)return t.turno}catch(e){}return turnos()[0].codigo}
+function chkDia(tn){try{const t=turnoEm(agoraLocal(),tn);if(t)return t.dia}catch(e){}return hoje()}
 
 /* ---------- exports (Portal: cartão, pendências; outras páginas: ponto de cada equipamento) ---------- */
 function calcExports(D){const s0=Store.data;Store.data=D;try{const h=hoje(),pend=[];
@@ -40830,7 +40835,7 @@ const cilCmp=v=>v&amp;&amp;typeof v==='object'?JSON.stringify(v):String(v??'');
 function cilProxId(C,cat){let mx=Math.max(CIL_NOVO_BASE,+((C.seq||{})[cat])||0);const re=new RegExp('^'+cat+'-(\\d+)$');
  for(const x of[...CIL_SEMENTE.itens,...(C.itens||[])]){const m=x&amp;&amp;re.exec(String(x.id||''));if(m)mx=Math.max(mx,+m[1])}return cat+'-'+(mx+1)}
 /* valida um item novo ou editado; volta o texto do erro ou '' */
-function cilItemValidar(x){if(!x||cilOrd()[x.cat]==null)return'Escolha a categoria';if(String(x.o||'').trim().length<3)return'Descreva a atividade (o que fazer)';
+function cilItemValidar(x,catNovas){if(!x||(cilOrd()[x.cat]==null&amp;&amp;!(catNovas&amp;&amp;catNovas.has(x.cat))))return'Escolha a categoria';if(String(x.o||'').trim().length<3)return'Descreva a atividade (o que fazer)';
  if(String(x.o).length>200||String(x.como||'').length>600||String(x.crit||'').length>300||String(x.resp||'').length>60)return'Texto longo demais (atividade até 200, como fazer até 600, critério até 300, responsável até 60 caracteres)';
  if(!Number.isInteger(x.min)||x.min<0||x.min>600)return'Tempo previsto: número inteiro de 0 a 600 min';if(![1,2,3].includes(x.nivel))return'Nível mínimo: 1, 2 ou 3';
  if(x.freq!=null&amp;&amp;(!Number.isInteger(x.freq)||x.freq<1||x.freq>365))return'Frequência: número inteiro de 1 a 365 dias';
@@ -40891,7 +40896,7 @@ const agoraLocal=()=>{const a=typeof vacAgora==='function'?vacAgora():new Date()
 /* turno de um instante 'AAAA-MM-DDTHH:MM' (hora da planta) pelos turnos vigentes do cadastro (vacTurnosEm; fim em 24 h+, ex.: "30:00"),
    como a sessão (fimSessao) e o Lançamento da Produção fazem: o turno que passa da meia-noite pertence ao dia em que COMEÇOU (o 3º turno
    de 02/12 vai até 06:00 de 03/12 e é do dia 02/12). Com tc, só aquele turno. Volta {dia, turno} ou null quando nenhum turno cobre o instante.
-   turnoAgora() (Checklists) continua como estava. */
+   turnoAgora() e chkDia() (Checklists) usam esta mesma regra (L36-01). */
 function turnoEm(ini,tc){const s=String(ini||''),d=s.slice(0,10),r=/^(\d{1,2}):(\d{2})/.exec(s.slice(11,16));if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!r)return null;
  const nm=+r[1]*60+ +r[2],m=x=>{const q=/^(\d{1,2}):(\d{2})/.exec(String(x||''));return q?+q[1]*60+ +q[2]:null};
  for(const[dia,off]of[[d,0],[addDias(d,-1),1440]]){let T=[];try{T=typeof vacTurnosEm==='function'?vacTurnosEm(dia)||[]:[]}catch(e){}
@@ -41033,7 +41038,8 @@ function cilCota(ref,itens,H,util){util=util||cilDiaUtil;const out=new Map(),G={
    const gap=Math.max(1,Math.floor(U.length/a.q.vezes)),ult=a.feitas.length?a.feitas[a.feitas.length-1]:null;let prev=-1;U.forEach((d,k)=>{if(ult&amp;&amp;d<=ult)prev=k});
    let ini=ult?Math.max(i0,prev+gap):i0;for(let k=0;k<a.restante;k++){ini=Math.min(ini,U.length-1);const fim=Math.max(ini,U.length-1-(a.restante-1-k)*gap);let m=ini;for(let j=ini;j<=fim;j++)if(carga[j]<carga[m])m=j;
     a.alvos.push(U[m]);carga[m]+=esf(a.i);ini=m+gap}}
-  for(const a of A){const forca=a.forcada&amp;&amp;!a.feitoHoje,venc=a.feitoHoje||(i0>=0&amp;&amp;a.alvos[0]===ref),atraso=a.atrasada?CIL_ATRASO_MAX:livres?Math.min(CIL_ATRASO_MAX,a.restante/livres):0;
+  /* L36-03 (consultoria QA, 20/12/2026): a obrigatória do início do dia continua obrigatória depois de feita (só ganha a marca "feita hoje"): marcar Feito não tira item da lista nem põe outro (CIL-03, estável no dia) */
+  for(const a of A){const forca=a.forcada,venc=a.feitoHoje||(i0>=0&amp;&amp;a.alvos[0]===ref),atraso=a.atrasada?CIL_ATRASO_MAX:livres?Math.min(CIL_ATRASO_MAX,a.restante/livres):0;
    const tag=a.feitoHoje?'feita hoje':a.atrasada?'atrasada ('+(per==='semana'?'semana de '+ant.de.slice(8)+'/'+ant.de.slice(5,7):'mês de '+ant.de.slice(5,7)+'/'+ant.de.slice(0,4))+')':a.forcada?'obrigatória hoje':'';
    out.set(a.i.id,{venc,forca,atrasada:a.atrasada&amp;&amp;!a.feitoHoje,atraso,tag,feitoHoje:a.feitoHoje,restante:a.restante,feitas:a.feitoHoje?[...a.feitas,ref]:a.feitas,alvos:a.alvos})}}
  return out}
@@ -41520,12 +41526,14 @@ const ModProp={
   if(m.alvo==='cil.cat')return cilCats(D).find(c=>c.id===m.ref)||null;return modelosFormLista(D).find(x=>x.id===m.ref)||null},
  analisar(P,D){D=D||Store.data;this.valida(P);const C=cilBloco(D),rev=Math.round(+C.rev)||0;
   if(P.base>rev)throw new Error(`Proposta feita sobre uma versão mais nova (${P.base}) que a desta plataforma (${rev}). Atualize a plataforma e envie os modelos de novo.`);
+  /* L36-02 (consultoria QA, 20/12/2026): pergunta nova numa categoria nova da MESMA proposta vale (o rascunho do celular ADM permite); aplicar grava as categorias antes */
+  const catNovas=new Set(P.mudancas.filter(m=>m&amp;&amp;m.alvo==='cil.cat'&amp;&amp;m.tipo==='novo'&amp;&amp;/^[A-Z]{2,4}$/.test(String(m.ref||''))&amp;&amp;!CIL_SEMENTE.categorias.some(c=>c.id===m.ref)&amp;&amp;m.campos&amp;&amp;Array.isArray(m.campos.nome)&amp;&amp;String(m.campos.nome[1]||'').trim()).map(m=>m.ref));
   const R=(i,m,estado,x)=>({i,m,estado,...(x||{})}),linhas=P.mudancas.map((m,i)=>{
    if(!m||typeof m!=='object'||!MOD_ALVOS.includes(m.alvo)||!MOD_TIPOS.includes(m.tipo)||!m.campos||typeof m.campos!=='object'||Array.isArray(m.campos))return R(i,m,'invalida',{motivo:'Mudança desconhecida'});
    const para={};for(const k of Object.keys(m.campos)){const v=m.campos[k];if(!Array.isArray(v)||v.length!==2)return R(i,m,'invalida',{motivo:'Campo '+k+' malformado'});para[k]=v[1]}
    if(m.tipo==='desativar'||m.tipo==='ativar')para.ativo=m.tipo==='ativar';
    if(m.tipo==='novo'){
-    if(m.alvo==='cil.item'){if(!m.chave)return R(i,m,'invalida',{motivo:'Pergunta nova sem chave'});if((C.itens||[]).some(x=>x&amp;&amp;x.chave===m.chave))return R(i,m,'repetida');const er=cilItemValidar(para);return er?R(i,m,'invalida',{motivo:er}):R(i,m,'ok')}
+    if(m.alvo==='cil.item'){if(!m.chave)return R(i,m,'invalida',{motivo:'Pergunta nova sem chave'});if((C.itens||[]).some(x=>x&amp;&amp;x.chave===m.chave))return R(i,m,'repetida');const er=cilItemValidar(para,catNovas);return er?R(i,m,'invalida',{motivo:er}):R(i,m,'ok')}
     if(m.alvo==='cil.cl'){if(!m.chave)return R(i,m,'invalida',{motivo:'Parâmetro novo sem chave'});if((C.centerline||[]).some(x=>x&amp;&amp;x.chave===m.chave))return R(i,m,'repetida');const er=cilClErro(para);return er?R(i,m,'invalida',{motivo:er}):R(i,m,'ok')}
     if(m.alvo==='cil.cat'){if(!/^[A-Z]{2,4}$/.test(String(m.ref||'')))return R(i,m,'invalida',{motivo:'Código da categoria: 2 a 4 letras maiúsculas'});if(CIL_SEMENTE.categorias.some(c=>c.id===m.ref))return R(i,m,'invalida',{motivo:'Categoria da semente não se recria'});
      if((C.categorias||[]).some(x=>x&amp;&amp;x.id===m.ref))return R(i,m,'repetida');return String(para.nome||'').trim()?R(i,m,'ok'):R(i,m,'invalida',{motivo:'Categoria sem nome'})}
@@ -41555,7 +41563,7 @@ const ModProp={
  aplicar(P,esc){if(!cilPode('configurar'))return fmSemPerm('configurar');const A=this.analisar(P),rev0=Math.round(+cilBloco(Store.data).rev)||0;
   if(A.repetida)return{rev:rev0,aplicadas:0,recusadas:0,repetida:true};
   const eu=vacPessoa.eu(),pp=String(P.porId||''),c={em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||user()||'',pp,ppN:pp?vacPessoa.nome(pp,''):''};let ap=0,rc=0;
-  for(const l of A.linhas){if(l.estado==='repetida')continue;if(l.estado==='ok'||(l.estado==='conflito'&amp;&amp;esc&amp;&amp;esc[l.i]==='aceitar')){if(this.um(l,P,c))ap++;else rc++}else rc++}
+  for(const l of A.linhas.slice().sort((a,b)=>(a.m&amp;&amp;a.m.alvo==='cil.cat'?0:1)-(b.m&amp;&amp;b.m.alvo==='cil.cat'?0:1))){if(l.estado==='repetida')continue;if(l.estado==='ok'||(l.estado==='conflito'&amp;&amp;esc&amp;&amp;esc[l.i]==='aceitar')){if(this.um(l,P,c))ap++;else rc++}else rc++}
   if(!ap)return{rev:rev0,aplicadas:0,recusadas:rc,repetida:false};
   Store.commit({k:'cil',t:'aprov',it:{id:P.id},h:{id:uid('ch'),em:c.em,porId:c.porId,por:c.por,tipo:'modelo',alvo:P.id,propostoPorId:pp,n:ap,mudou:{}}},{silencio:true});
   return{rev:Math.round(+cilBloco(Store.data).rev)||0,aplicadas:ap,recusadas:rc,repetida:false}}
@@ -41745,7 +41753,7 @@ const ABAS=[['mapa','Visão da linha'],['pessoas','Pessoas e postos'],['checklis
 const ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
 /* 1.3.0 · o Piloto de consulta (1.2.0) foi incorporado à ficha do ponto da Visão da linha e retirado; o link antigo (#aba=piloto) abre a Visão da linha */
 const abaOk=t=>ABAS.some(a=>a[0]===t);
-function navHtml(){const n=chkPendentes(hoje(),turnoAgora()).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
+function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
 function ir(tab){if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
@@ -41845,7 +41853,7 @@ const FONTES_FI=[['par','Paradas'],['equip','Equipamentos'],['inic','Iniciativas
 function fontesHtml(){return`${secRc('Fontes','de onde vem cada número')}<ul class="l3-li" id="fFontes">${FONTES_FI.map(([k,n])=>{const x=Ext[k];return`<li data-fonte="${k}"><span>${esc(n)}</span><span class="sp"></span>${x?`<span class="small muted">resumo gerado em ${esc(brh(x.geradoEm))}</span>`:`<span class="pill warn" title="${esc(Ext.erros[k]||'A página de origem não foi lida')}">sem dados</span>`}</li>`}).join('')}
   <li><span>Linha 360° · checklists e postos</span><span class="sp"></span><span class="small muted">${Store.test?'dados de demonstração':Store.dir&amp;&amp;Store.perm?'base rev '+(Store.data.rev||0):'só neste navegador'}</span></li></ul>${Ext.em?`<p class="small muted">Outras páginas lidas às ${esc(brh(Ext.em.toISOString()))}. Para reler, use Sincronizar no cabeçalho.</p>`:''}`}
 function fichaPonto(N){const p=P(App.sel)||pontos()[0];if(!p)return'';const r=N.R[p.id],E=eqDoPonto(p),m=mapaEq(),[de,ate]=periodo();
- const T=turnos(),tn=turnoAgora(),hj=hoje(),nomeT=c=>(T.find(t=>t.codigo===c)||{}).nome||c,cks=chkAtivos().filter(c=>c.ponto===p.id),ps=postos().filter(x=>x.ponto===p.id),f=App.f;
+ const T=turnos(),tn=turnoAgora(),hj=chkDia(tn),nomeT=c=>(T.find(t=>t.codigo===c)||{}).nome||c,cks=chkAtivos().filter(c=>c.ponto===p.id),ps=postos().filter(x=>x.ponto===p.id),f=App.f;
  const rcPer='no período · '+br(de)+(de!==ate?' a '+br(ate):'')+(f.turno?' · '+nomeT(f.turno):'')+(f.ordem?' · ordem '+f.ordem:'');
  const evs=eventos().filter(e=>m[String(e.equipamento)]===p.id).sort((a,b)=>(b.dia+(b.inicio||'')).localeCompare(a.dia+(a.inicio||''))).slice(0,6);
  const oss=((Ext.equip&amp;&amp;Ext.equip.os)||[]).filter(o=>!/conclu|cancel/i.test(o.status||'')&amp;&amp;m[String(o.equipamento)]===p.id).slice(0,5);
@@ -41955,7 +41963,7 @@ function vPessoas(){const p=postos().find(x=>x.id===App.posto)||postos()[0],T=tu
  ${vacLayout.sec('02','Quadro de postos','Todos os postos, por turno')}
  <div class="tw"><table class="t"><caption class="small muted" style="text-align:left;padding:6px 8px">Posto, área e pessoa em cada turno</caption><thead><tr><th scope="col">Posto</th><th scope="col">Área / atividade</th><th scope="col">Ponto</th>${T.map(t=>`<th scope="col">${esc(t.nome)}</th>`).join('')}</tr></thead><tbody>${postos().map(x=>`<tr class="clk${App.posto===x.id?' on':''}" data-posto="${esc(x.id)}"><td class="code">${esc(x.id)}</td><td>${esc(x.area||'')}</td><td>${x.ponto&amp;&amp;P(x.ponto)?esc(x.ponto+' · '+P(x.ponto).nome):'—'}</td>${T.map(t=>`<td>${esc(pesNome(x,t.codigo))||'<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 
-function vChecklists(){const h=hoje(),tn=App.chkTurno||turnoAgora(),L=chkAtivos(),pen=chkPendentes(h,tn);
+function vChecklists(){const tn=App.chkTurno||turnoAgora(),h=chkDia(tn),L=chkAtivos(),pen=chkPendentes(h,tn);
  return`<div class="vk-hd"><div><h2>Checklists</h2><p>Verificações de rotina ligadas a um ponto da planta. Marque o que foi feito no turno.</p></div><span class="sp"></span><label class="small">Turno <select id="ckTurno">${turnos().map(t=>`<option value="${esc(t.codigo)}"${tn===t.codigo?' selected':''}>${esc(t.nome)}</option>`).join('')}</select></label></div>${semPasta()}
  <div class="l3-top"><div class="l3-k ${pen.length?'warn':'ok'}"><span class="l">${ic('inic','sm')} Pendentes agora</span><span class="v">${pen.length}</span><span class="s">de ${L.length} checklist(s) · ${br(h)} · ${esc((turnos().find(t=>t.codigo===tn)||{}).nome||tn)}</span></div></div>
  ${vacLayout.sec('01','Hoje','O que falta e o que já foi feito')}
@@ -42188,7 +42196,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
    const P=v&amp;&amp;v===pesNome(p,t.codigo)?{nome:v,id:vacPessoa.id(n0,i0)}:vacPessoa.deTexto(v);pes[t.codigo]=P.nome;ids[t.codigo]=P.id}
   Store.commit({k:'posto',it:{id:p.id,pessoas:pes,pessoasIds:ids,area:String(f.get('area')||'').trim(),ponto:String(f.get('ponto')||'')||null,nota:String(f.get('nota')||'').trim()}});toast('Posto salvo')};
  on('#ckTurno','onchange',e=>{App.chkTurno=e.target.value;render()});
- $$('[data-feito]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.feito),h=hoje(),tn=App.chkTurno||turnoAgora();Store.commit({k:'feito',it:{id:c.id+'|'+(c.frequencia==='semana'?semanaDe(h):h)+'|'+(c.frequencia==='turno'?tn:''),checklist:c.id,dia:h,turno:tn,por:user()||'',porId:vacPessoa.eu().id,em:new Date().toISOString()}})});
+ $$('[data-feito]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.feito),tn=App.chkTurno||turnoAgora(),h=chkDia(tn);Store.commit({k:'feito',it:{id:c.id+'|'+(c.frequencia==='semana'?semanaDe(h):h)+'|'+(c.frequencia==='turno'?tn:''),checklist:c.id,dia:h,turno:tn,por:user()||'',porId:vacPessoa.eu().id,em:new Date().toISOString()}})});
  $$('[data-desf]').forEach(b=>b.onclick=()=>{if(confirm('Desfazer a marcação deste checklist?'))Store.commit({k:'desfeito',alvo:b.dataset.desf})});
  const fc=$('#fChk');if(fc){fc.onsubmit=e=>{e.preventDefault();const f=new FormData(fc),id=String(f.get('id')||'')||uid('CK');Store.commit({k:'chk',it:{id,titulo:String(f.get('titulo')).trim(),ponto:String(f.get('ponto')||'')||null,posto:String(f.get('posto')||'')||null,frequencia:String(f.get('frequencia')||'turno'),ativo:true}});toast('Checklist salvo')};
   $$('[data-chked]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.chked);if(!c)return;fc.id.value=c.id;fc.titulo.value=c.titulo;fc.ponto.value=c.ponto||'';fc.posto.value=c.posto||'';fc.frequencia.value=c.frequencia||'turno';$('#chkSalvar').textContent='Salvar alteração';$('#chkDesativar').hidden=false;fc.scrollIntoView({block:'center'});fc.titulo.focus()});
@@ -64757,8 +64765,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "fa9b84a1ad99c5039622a64bcb9f2aad5e77f1a9734baf966f3c8d425e3fcf98",
-      "bytes": 2614489
+      "sha256": "a4d09790eda2e8766973bd607991d5c9f5ebd5cd786d838954dc36d61a083ed4",
+      "bytes": 2615138
     },
     {
       "id": "perdas",
@@ -64799,8 +64807,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "ed4211a677cf250e06ce8c73af9f2d13e4870fbe98c47a6dcb78300c0612ce8e",
-      "bytes": 1324058
+      "sha256": "b6d861bb371cae8767fc6c9d438334883a948587b47d8932144ead99c237bfa1",
+      "bytes": 1325052
     },
     {
       "id": "projetos",
@@ -64820,7 +64828,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e22d907a760606eb45f35cca8ddd5e2e68d19e3022822df657dc4b52c3fccf03",
+  "enginesSha256": "eb937a8995f5e3d48b8d4f6f691d3a850b77c8f0ece3e2a6ebc5ff27a014744e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
