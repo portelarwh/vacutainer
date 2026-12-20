@@ -217,6 +217,18 @@ const CASOS = {
     assert.notEqual(r['releitura-falhou'].status, 'conflito'); assert.notEqual(r['versao-mais-nova'].status, 'conflito');
     assert.deepEqual(erros, []); await p.context().close();
   },
+  // LIN-01: "ordem atual" do Linha 360° pela hora da planta (antes UTC: 3 h adiantado em São Paulo)
+  async 'LIN-01 ordem atual hora local'(b, porta) {
+    const page = await b.newPage({ timezoneId: 'America/Sao_Paulo' }), erros = []; page.on('pageerror', e => erros.push(e.message));
+    await page.clock.setFixedTime(new Date('2026-11-27T10:00:00Z'));   // 07:00 em São Paulo
+    await page.goto('http://127.0.0.1:' + porta + '/Plataforma.html?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
+    await page.evaluate(() => { location.hash = '#/linha'; });
+    const el = await page.locator('iframe[title^="Módulo Linha"]').first().elementHandle({ timeout: 60000 }), f = await el.contentFrame();
+    await f.waitForFunction(() => typeof ordemAtual === 'function' && typeof Ext !== 'undefined', null, { timeout: 60000 });
+    const r = await f.evaluate(() => { const salva = Ext.oee; Ext.oee = { ordens: [{ ordem: 'A', inicioReal: '2026-11-27T06:00' }, { ordem: 'B', inicioReal: '2026-11-27T09:00' }] }; const o = ordemAtual(); Ext.oee = salva; return o && o.ordem; });
+    assert.equal(r, 'A', 'às 07:00 a ordem que começa às 09:00 ainda não é a atual');
+    assert.deepEqual(erros, []); await page.close();
+  },
 };
 
 (async () => {

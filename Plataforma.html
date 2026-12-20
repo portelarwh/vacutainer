@@ -5874,6 +5874,20 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.126',d:'2026-12-20',itens:[
+  ['correção','Produção: o turno da madrugada não some mais quando o dia seguinte está marcado sem produção.'],
+  ['correção','Produção: reimportar o RELATÓRIO com só alguns turnos de um dia mantém os outros turnos, com aviso na prévia.'],
+  ['correção','Produção: scrap não informado aparece em branco, não como 0 nem Qualidade 100%.'],
+  ['correção','Produção: desconto maior que o turno e catálogo sem PPH passam a ser erro e impedem fechar o dia.'],
+  ['correção','Produção: depois de uma falha de rede ao conferir a gravação, a alteração não é gravada duas vezes.'],
+  ['correção','Paradas: MTBF e disponibilidade do mês corrente contam só os dias até hoje.'],
+  ['correção','Paradas: duas paradas iguais no mesmo turno, em horários diferentes, são importadas como duas.'],
+  ['correção','Paradas: restaurar um backup não é mais desfeito na próxima abertura; a base nunca é gravada numa subpasta.'],
+  ['correção','Visão da linha, Administração e Equipamentos: minutos de parada contam só as perdas, como no Paradas.'],
+  ['correção','Iniciativas: filtro por responsável funciona; importar ações liga a pessoa do cadastro; concluídas no mês pelo dia local.'],
+  ['correção','Fila Minhas: OS atrasada aparece para o responsável.'],
+  ['correção','Linha 360°: a ordem atual usa a hora da planta.']
+ ]},
  {v:'3.2.125',d:'2026-12-20',itens:[
   ['melhoria','Linha 2.40.9: no celular pequeno (abaixo de 360 px), o Histórico mostra a semana com dias maiores; Ver o mês inteiro continua a um toque.'],
   ['melhoria','Linha 2.40.9: sem turno fechado no período, o Histórico diz o que fazer e leva ao Meu turno.'],
@@ -40291,7 +40305,7 @@ function estadosNum(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!e
 const fmtCam=(k,v)=>k==='min'?nf(v)+' min':nf(v);
 /* intensidade relativa ao maior ponto do período: baixa, média, alta (texto + cor; nunca só a cor) */
 function nivel(v,max){if(!v)return['none','sem registro'];const r=v/(max||1);return r>=.66?['crit','alta']:r>=.33?['warn','média']:['ok','baixa']}
-function ordemAtual(){const L=((Ext.oee&amp;&amp;(Ext.oee.ordens||Ext.oee.porOrdem))||[]).filter(o=>o.ordem);if(!L.length)return null;const k=o=>String(o.inicioReal||o.inicio||'');const ag=new Date().toISOString().slice(0,16);
+function ordemAtual(){const L=((Ext.oee&amp;&amp;(Ext.oee.ordens||Ext.oee.porOrdem))||[]).filter(o=>o.ordem);if(!L.length)return null;const k=o=>String(o.inicioReal||o.inicio||'');const ag=(a=>{const z=n=>String(n).padStart(2,'0');return a.getFullYear()+'-'+z(a.getMonth()+1)+'-'+z(a.getDate())+'T'+z(a.getHours())+':'+z(a.getMinutes())})(typeof vacAgora==='function'?vacAgora():new Date());   /* LIN-01 (consultoria QA, 20/12/2026): hora da planta, como inicioReal; antes UTC (3 h adiantado em São Paulo) */
  const ini=L.filter(o=>k(o)&amp;&amp;k(o)<=ag).sort((a,b)=>k(b).localeCompare(k(a)));return ini[0]||L.slice().sort((a,b)=>k(b).localeCompare(k(a)))[0]}
 function ordensPeriodo(){const[de,ate]=periodo(),S=new Map();for(const e of((Ext.par&amp;&amp;Ext.par.eventos)||[]))if(e.ordem&amp;&amp;e.dia>=de&amp;&amp;e.dia<=ate)S.set(String(e.ordem),1);
  const lote={};for(const o of((Ext.oee&amp;&amp;(Ext.oee.ordens||Ext.oee.porOrdem))||[]))if(o.ordem)lote[String(o.ordem)]=o.lote||'';return[...S.keys()].sort().map(o=>({ordem:o,lote:lote[o]||''}))}
@@ -64785,8 +64799,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "b6cf34dc0c751cf08b3caaae5e4400147b8bb616363cf84a68269d50f86669db",
-      "bytes": 1323567
+      "sha256": "47ee74336b3b3fa12b86fbf4415d6807f2903670a56a989f740a935d116a93a3",
+      "bytes": 1323850
     },
     {
       "id": "projetos",
@@ -64799,14 +64813,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "fae7d8b19971e17be626db9aab689baeaad2bfe9648d9305d47e2d89cb5719b6",
-      "bytes": 1563225
+      "sha256": "cb33de88bb2b8a6b725355606eeaefbe7c01485ed03f7aed4d2a76b6f3afc165",
+      "bytes": 1564639
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ce7eab323282032115303634df3d04ac719128a24c73d80d5328dbfaec2074ed",
+  "enginesSha256": "01be36f8b691989fc8a8fd2ca403c68209ed2a6f5d61f3f1dfa3bd405ffa8185",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65479,7 +65493,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.125";
+const VERSION = "3.2.126";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
