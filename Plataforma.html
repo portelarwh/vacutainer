@@ -5872,6 +5872,11 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.123',d:'2026-12-20',itens:[
+  ['melhoria','Linha 2.40.7: no Meu turno, uma barra só no topo (Voltar, ⌂, nome da tela e ⚙); o tema fica na Configuração.'],
+  ['melhoria','Linha 2.40.7: grade hora a hora mais compacta no celular: cabem 7 horas sem rolar (eram 5).'],
+  ['melhoria','Linha 2.40.7: o acumulado fica numa linha fixa no topo da grade, com a cor do plano.']
+ ]},
  {v:'3.2.122',d:'2026-12-19',itens:[
   ['melhoria','Linha 2.40.6: o peso do gel aceito volta ao campo com vírgula (ex.: 12.5 aparece 12,5), para conferir o que foi lido.']
  ]},
@@ -52773,16 +52778,18 @@ body:has(#vacBar){overflow-x:clip}
 .grade-horas input{scroll-margin-top:96px;scroll-margin-bottom:128px}
 @media(max-width:399px){
  .grade-horas.card{padding:10px 6px}
- .grade-horas .slot.hl,.grade-horas .hh{grid-template-columns:52px 40px minmax(0,1fr) 48px}
- .grade-horas .slot.hl .acc{grid-row:2;grid-column:2/5;display:block;text-align:right}
- .grade-horas .slot.hl .acc:before{content:"Acumulado ";color:var(--mut)}
+ .grade-horas .slot.hl,.grade-horas .hh{grid-template-columns:50px 34px minmax(0,1fr) 46px}
+ .grade-horas .slot.hl{padding:4px 6px}.grade-horas .slot.hl .in{min-height:46px}.grade-horas .slot.hl .pb{height:46px}
+ .grade-horas .slot.hl .acc{display:none}
+ .grade-horas .hh .hac{display:block}
+ .grade-horas input{scroll-margin-top:124px}
  .grade-horas .hh span:nth-child(n+4){display:none}
 }
 @media(max-height:430px){
  .bar3.bar{padding:4px 8px}.bar3 .falta{display:none}
  .grade-horas .slot.hl .in{scroll-margin-block:64px}
 }
-.hh{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.04em;padding:0 7px}.hh span:nth-child(2),.hh span:nth-child(4){text-align:right}.hh span:nth-child(3){text-align:center}
+.hh{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.04em;padding:0 7px}.hh .hac{display:none;grid-column:1/-1;grid-row:1;font-size:14px;font-weight:700;color:var(--ink);letter-spacing:0;padding-bottom:2px}.hh .hac b{font-size:15px}.hh .hac b.muted{color:var(--mut)}.hh span:nth-child(2),.hh span:nth-child(4){text-align:right}.hh span:nth-child(3){text-align:center}
 .slot.hl{padding:6px 7px;border-radius:11px}.slot.hl .lh{display:grid;line-height:1.1}.slot.hl .lh b{font-size:15px}.slot.hl .ag{font-size:12px;color:var(--ac);font-weight:750}
 .slot.hl .pl{font-size:14px;color:var(--mut);text-align:right}.slot.hl .in{min-height:48px;padding:4px 6px;font-size:20px;font-weight:750;text-align:center}
 .slot.hl .in::placeholder{color:var(--mut);font-weight:500;font-size:15px}.slot.hl .acc{font-size:13px;text-align:right;line-height:1.2}.slot.hl .acc b{font-size:14px}
@@ -55181,7 +55188,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.40.6';
+const VERSAO='2.40.7';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -55474,7 +55481,7 @@ function tabs(rota){$('#tabs').innerHTML=ROTAS.map(([k,t,i])=>`<a href="#${k}" c
 function render(){if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
  ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);scrollTo(0,0)}
-const topo=(t,sub,dir='')=>`<header class="top">${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none">⚙</a></header>`;
+const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
 
 /* ============================ início ============================ */
 function abertoHoje(){const a=turnoAgora();return TURNOS.find(x=>!x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)}
@@ -55608,6 +55615,9 @@ const barraEt=T=>{const F=faltasT(T);return`<div class="bar bar3" id="barra">${F
 function etLive(T,r){const o=$('#otabs');if(!o)return;o.innerHTML=etabsInner(T);const k=$('#kTot'),p=$('#kPct'),q=$('#kPar');if(k)k.textContent=kTotTxt(r);if(p)p.textContent=kPctTxt(r);if(q)q.textContent=kParTxt(r);
  const F=faltasT(T),b=$('#fechar');if(b){b.classList.toggle('pend',!!F.length);b.classList.toggle('ok',!F.length)}let e=$('#falta');if(!F.length){if(e)e.parentNode.removeChild(e);return}
  if(!e){e=document.createElement('div');e.id='falta';e.className='falta';$('#barra').prepend(e)}e.textContent='Falta para fechar: '+F.map(x=>x[1]).join(', ')}
+/* 2.40.7 · acumulado numa linha só no topo da grade (celular estreito): o mesmo número que o "Acumulado" da última hora lançada mostrava */
+const hacTxt=(T,ov)=>{let aP=0,aR=0,uP=null,uR=0;T.slots.forEach((s,j)=>{aP+=planoSlot(T,s);const real=ov&amp;&amp;ov.i===j?ov.v:s.real;if(real!=null&amp;&amp;!Number.isNaN(real)){aR+=+real;uP=aP;uR=aR}});
+ return uP==null?'Acumulado <b class="muted">—</b>':`Acumulado <b class="${ov?'':corAder(uR/uP)}">${nf(uR)}</b> de ${nf(uP)} ${esc(CFG.unidade)}`};
 const paradasCard=(T,r)=>{const L=[];T.slots.forEach((s,i)=>s.par.forEach((x,k)=>L.push([i,k,s,x])));
  return W('par',`<div class="card" id="cPar"><h2>Paradas do turno<span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${nf(r.pm)} min</span></h2><div style="display:grid;gap:10px">
   ${L.length?`<div class="pars">${L.map(([i,k,s,x])=>`<div class="par"><span class="m tn">${x.min}'</span><span>${s.de} · ${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:'<div class="small muted">Nenhuma parada neste turno.</div>'}
@@ -55624,8 +55634,8 @@ function vTurno(){const T=atual();if(!T){const L=abertosT(),lt=rotuloLancar();re
   ${rec('lote','Lote e ordem',T.lote?esc('lote '+T.lote+(T.op?' · OP '+T.op:'')):'falta informar',!T.lote,`<div class="g2"><label class="f">Lote<input class="in" id="lote" inputmode="numeric" value="${esc(T.lote)}" placeholder="Ex.: 6275187"${ordensDia(T.data).length?' list="lotesDia"':''}></label>${ordensDia(T.data).length?`<datalist id="lotesDia">${ordensDia(T.data).map(o=>`<option value="${esc(o.lote)}">OP ${esc(o.ordem)} · catálogo ${esc(o.catalogo)}</option>`).join('')}</datalist>`:''}<label class="f">Ordem (OP)<input class="in" id="opn" inputmode="numeric" value="${esc(T.op)}" placeholder="opcional"></label></div>`)}
   <div class="small muted">Meta ${nf(c.meta)} ${CFG.unidade}/h${c.gel?` · gel ${nf(c.gel,3)} g/tubo`:''}</div></div></div>`)}
  ${W('horas',`<div class="card grade-horas"><h2>Hora a hora <span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${CFG.unidade} tubos</span></h2><div style="display:grid;gap:6px">
-  <div class="hdica">Digite: grava sozinho. <b>Próx.</b> (Enter) vai para a próxima hora. Paradas depois, no ⏱.</div>
-  <div class="hh"><span>Hora</span><span>Plano</span><span>Produção</span><span>ACUM.</span><span></span></div>
+  <div class="hdica"><b>Próx.</b> (Enter) vai para a próxima hora. Paradas no ⏱.</div>
+  <div class="hh"><span>Hora</span><span>Plano</span><span>Produção</span><span>ACUM.</span><span></span><b class="hac tn" data-hac>${hacTxt(T)}</b></div>
   ${T.slots.map((s,i)=>{const p=planoSlot(T,s);acP+=p;if(s.real!=null)acR+=+s.real;const pm=s.par.reduce((a,x)=>a+(+x.min||0),0);
    return`<div class="slot hl${i===ag?' agora':''}" data-i="${i}"><div class="lh"><b class="tn">${s.de}</b>${i===ag?'<span class="ag">agora</span>':''}<span class="sst" data-sst="${i}" aria-live="polite"></span></div><span class="pl tn">${nf(p)}</span>
    <input class="in tn${s.real==null?'':+s.real>=p?' hok':' hbad'}" data-real="${i}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${i===T.slots.length-1?'done':'next'}" placeholder="—" value="${s.real??''}" aria-label="Produzido ${s.de} a ${s.ate}">
@@ -55705,7 +55715,7 @@ function ligTurno(){const T=atual();comum();if(!T){ligAbertos();const el=$('#esc
   }
   return ok
  };
- const pinta=ov=>{let aP=0,aR=0;T.slots.forEach((s,j)=>{aP+=planoSlot(T,s);const real=ov&amp;&amp;ov.i===j?ov.v:s.real,tem=real!=null&amp;&amp;!Number.isNaN(real);if(tem)aR+=+real;{const hi=$(`[data-real="${j}"]`),pj=planoSlot(T,s);if(hi){hi.classList.toggle('hok',tem&amp;&amp;+real>=pj);hi.classList.toggle('hbad',tem&amp;&amp;+real<pj)}}const el=$(`[data-acc="${j}"]`);if(!el)return;const pv=!!ov&amp;&amp;j>=ov.i&amp;&amp;tem;el.classList.toggle('pv',pv);el.innerHTML=`<b class="${!tem?'muted':pv?'':corAder(aR/aP)}">${tem?nf(aR):'—'}</b>/${nf(aP)}`})};
+ const pinta=ov=>{let aP=0,aR=0;T.slots.forEach((s,j)=>{aP+=planoSlot(T,s);const real=ov&amp;&amp;ov.i===j?ov.v:s.real,tem=real!=null&amp;&amp;!Number.isNaN(real);if(tem)aR+=+real;{const hi=$(`[data-real="${j}"]`),pj=planoSlot(T,s);if(hi){hi.classList.toggle('hok',tem&amp;&amp;+real>=pj);hi.classList.toggle('hbad',tem&amp;&amp;+real<pj)}}const el=$(`[data-acc="${j}"]`);if(!el)return;const pv=!!ov&amp;&amp;j>=ov.i&amp;&amp;tem;el.classList.toggle('pv',pv);el.innerHTML=`<b class="${!tem?'muted':pv?'':corAder(aR/aP)}">${tem?nf(aR):'—'}</b>/${nf(aP)}`});const hc=$('[data-hac]');if(hc)hc.innerHTML=hacTxt(T,ov)};
  const barra=()=>{const r=resumo(T),b=$('#barTot'),u=$('#barSub');if(b)b.innerHTML=barTot(r);if(u)u.textContent=barSub(r);etLive(T,r)};
  const marca=(i,st)=>{const row=i.closest('.slot'),e=$(`[data-sst="${i.dataset.real}"]`);if(row)row.classList.toggle('ed',st==='ed'||st==='bad');if(e){e.className='sst'+(st?' '+st:'');e.textContent=st==='ed'?'editando':st==='bad'?'confira':st==='ok'?'✓ salvo':''}};
  const parar=i=>{clearTimeout(PEND.get(i));PEND.delete(i)};
@@ -58772,7 +58782,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.40.6';
+const VERSAO='2.40.7';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -60100,7 +60110,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.40.6',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.40.7',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -60359,7 +60369,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="c"></main>
 <script>
 (function(){
- const VERSAO='2.40.6',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='2.40.7',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -60729,7 +60739,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.40.6',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.40.7',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
  /* 2.40.5 · auditoria B1: o menu segue o tema do Operação (mt.tema; senão mm.tema): Automático segue o celular, '' antigo = Escuro */
@@ -60769,9 +60779,16 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    addEventListener('hashchange',()=>{const s=history.state;if(s&amp;&amp;s.vacD!=null){this.d=s.vacD;return}if(s&amp;&amp;s.vacBase)return;
     if(this.casa(location.hash)&amp;&amp;this.d>=0){const n=this.d+1;this.d=0;history.go(-n);return}
     this.d+=1;try{history.replaceState({vacD:this.d},'',location.href)}catch(x){}});
-   const bar=document.createElement('div');bar.id='vacBar';bar.innerHTML='<button type="button" id="vacVoltar" aria-label="Voltar uma tela"><span aria-hidden="true">‹</span> Voltar</button><button type="button" id="vacHome" aria-label="Home: voltar ao menu do Linha"><span aria-hidden="true">⌂</span> Home</button><b>'+esc(nome)+'</b>';
-   const st=document.createElement('style');st.textContent='#vacBar{position:fixed;top:0;left:0;right:0;z-index:15;box-sizing:border-box;height:calc(59px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#060A3D;color:#fff;border-bottom:3px solid #FF6E00;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}#vacBar b{font-size:15px;color:#E0E5FF;font-weight:700;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vacVoltar{min-height:44px;min-width:104px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#044ED7;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#vacVoltar span{font-size:24px;line-height:0;vertical-align:-2px;margin-right:2px}#vacHome{min-height:44px;padding:0 12px;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer;white-space:nowrap}#vacHome span{font-size:20px;line-height:0;vertical-align:-1px;margin-right:3px}#vacVoltar:focus-visible,#vacHome:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}body{padding-top:calc(59px + env(safe-area-inset-top))!important}#vacBar b{white-space:normal;line-height:1.15}#vacBar~#app .top{position:static}#vacBar~#app .top h1{white-space:normal;overflow-wrap:anywhere}@media(max-width:420px){#vacBar{gap:8px;padding-inline:8px}#vacBar b{font-size:13px}#vacVoltar,#vacHome{min-width:0;padding-inline:8px;flex-shrink:0;font-size:15px}#vacBar~#app .top{padding:8px;gap:6px}#vacBar~#app .top h1{font-size:16px}}';
-   document.head.appendChild(st);document.body.prepend(bar);bar.querySelector('#vacVoltar').onclick=()=>this.voltar();bar.querySelector('#vacHome').onclick=()=>this.menu()}};
+   const bar=document.createElement('div');bar.id='vacBar';bar.innerHTML='<button type="button" id="vacVoltar" aria-label="Voltar uma tela"><span aria-hidden="true">‹</span> Voltar</button><button type="button" id="vacHome" aria-label="Home: voltar ao menu do Linha"><span aria-hidden="true">⌂</span><em class="t"> Home</em></button><b>'+esc(nome)+'</b><span class="tt"><strong role="heading" aria-level="1"></strong><small></small></span><a class="cfg" href="#" aria-label="Configuração">⚙</a>';
+   const st=document.createElement('style');st.textContent='#vacBar{position:fixed;top:0;left:0;right:0;z-index:15;box-sizing:border-box;height:calc(59px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#060A3D;color:#fff;border-bottom:3px solid #FF6E00;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}#vacBar b{font-size:15px;color:#E0E5FF;font-weight:700;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vacVoltar{min-height:44px;min-width:104px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#044ED7;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#vacVoltar span{font-size:24px;line-height:0;vertical-align:-2px;margin-right:2px}#vacHome{min-height:44px;padding:0 12px;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer;white-space:nowrap}#vacHome span{font-size:20px;line-height:0;vertical-align:-1px;margin-right:3px}#vacVoltar:focus-visible,#vacHome:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}body{padding-top:calc(59px + env(safe-area-inset-top))!important}#vacBar b{white-space:normal;line-height:1.15}#vacBar~#app .top{position:static}#vacBar~#app .top h1{white-space:normal;overflow-wrap:anywhere}@media(max-width:420px){#vacBar{gap:8px;padding-inline:8px}#vacBar b{font-size:13px}#vacVoltar,#vacHome{min-width:0;padding-inline:8px;flex-shrink:0;font-size:15px}#vacBar~#app .top{padding:8px;gap:6px}#vacBar~#app .top h1{font-size:16px}}#vacBar .tt,#vacBar .cfg{display:none}#vacBar.unida>b{display:none}#vacBar.unida #vacHome{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:0}#vacBar.unida #vacHome span{margin:0}#vacBar #vacHome .t{font-style:normal}#vacBar.unida #vacHome .t{display:none}#vacBar.unida .tt{display:grid;flex:1;min-width:0;line-height:1.15}#vacBar .tt strong{font-size:16px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vacBar .tt small{font-size:13px;font-weight:600;color:#C9D1FF;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}#vacBar .tt small:empty{display:none}#vacBar.unida .cfg{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;box-sizing:border-box;border:2px solid #fff;border-radius:12px;color:#fff;text-decoration:none;font-size:20px}#vacBar.unida .cfg[hidden]{display:none}#vacBar .cfg:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}#vacBar.unida~#app>header.top[data-barra]{display:none}@media(max-width:359px){#vacBar .tt small{font-size:12px;line-height:1.1}}';
+   document.head.appendChild(st);document.body.prepend(bar);bar.querySelector('#vacVoltar').onclick=()=>this.voltar();bar.querySelector('#vacHome').onclick=()=>this.menu();
+   /* 2.40.7 · barra única: o módulo que marca o cabeçalho com data-barra (hoje a Operação) tem título, subtítulo e ⚙ aqui na barra do Linha e o cabeçalho dele some;
+      só copia texto e href, sem tocar no conteúdo do módulo. Sem cabeçalho marcado a barra continua como antes (nome do módulo à direita). */
+   const tt=bar.querySelector('.tt'),cf=bar.querySelector('.cfg'),pon=(e,v)=>{if(e.textContent!==v)e.textContent=v},
+    sinc=()=>{const h=document.querySelector('#app>header.top[data-barra]');bar.classList.toggle('unida',!!h);if(!h)return;const h1=h.querySelector('h1'),sb=h1&amp;&amp;h1.querySelector('.sub'),a=h.querySelector('[data-barra-cfg]');
+     pon(tt.firstChild,h1?[...h1.childNodes].filter(n=>n!==sb).map(n=>n.textContent).join('').trim():'');pon(tt.lastChild,sb?sb.textContent.trim():'');
+     cf.hidden=!a;if(a&amp;&amp;cf.getAttribute('href')!==a.getAttribute('href'))cf.setAttribute('href',a.getAttribute('href'))};
+   const app=document.getElementById('app');if(app)new MutationObserver(sinc).observe(app,{childList:true});sinc()}};
  const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
  function abrir(id){const h=M[id];if(!h)return;if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
@@ -64702,14 +64719,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "69ec5dd182378fce4d63888a31b80c2e34886e3077500c2d58a9c8e276d0c515",
-      "bytes": 1561446
+      "sha256": "196fd69ea35cae56ec5f50a56ebc3f5bd1878399f8a815e76f994493f6aff1bb",
+      "bytes": 1561834
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d9801fdcb4aa5fa7d1f1c2e707f7079e8ba116af946d9f395646d8ea314fae89",
+  "enginesSha256": "f13bac4f4fc3506a2398a7e51f902b2572283bfe2160ee0aeac69f06572c2a74",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65382,7 +65399,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.122";
+const VERSION = "3.2.123";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
