@@ -78,6 +78,13 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
 
+## Toque e orientação (Linha 2.40.9 · plataforma 3.2.125, 20/12/2026)
+
+- **Histórico abaixo de 360 px:** o Meu mês mostra a semana (domingo a sábado). Os dias passam de 50 para 64 px de altura; a largura continua a das 7 colunas. ‹ › andam por semana; **Ver o mês inteiro** troca para o mês e **Ver só a semana** volta. De 360 px para cima, nada muda.
+- **Vazio que orienta:** sem turno fechado na semana ou no mês, aparece "Feche o turno em Meu turno e ele aparece aqui", com o botão **Ir para Meu turno**.
+- **Campos de 56 px** no Operação e na Manutenção (eram 48). A grade hora a hora mantém a altura compacta.
+- Números do calendário alinhados (tabular). Teste `linha-toque`.
+
 ## Cor e estado (Linha 2.40.8 · plataforma 3.2.124, 20/12/2026)
 
 - **Menu:** o estado pendente de cada módulo vem com ponto e cor. Âmbar = pendente (turno aberto, atendimentos para fechar); vermelho = atrasado ou de ontem ("feche"); verde = Indicadores e Checklist com dados. Sem pendência, fica a descrição do módulo.
