@@ -35978,9 +35978,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   return{obj:JSON.parse(t),file:f}}catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e}},
  async writeJSON(name,obj,dir){const h=await this.fh(name,true,dir);const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  async exists(name,dir){try{await this.fh(name,false,dir);return true}catch(e){return false}},
- /* procura a base na raiz; por um tempo, também em subpasta de 1 nível (local antigo) */
+ /* procura a base só na pasta das bases */
  async findBase(){const fmt=x=>{const m=typeof vacFormatoBase==='function'?vacFormatoBase(x.obj,'vac-paradas',1):'';if(m)throw new Error(PAGE.baseFile+': '+m);return x};let r=await this.readJSON(PAGE.baseFile);if(r){this.legacy=false;this.baseDir=this.dir;return fmt(r)}
-  for await(const[n,h]of this.dir.entries()){if(h.kind!=='directory'||/^00\.|^lib$|^Equipamentos$/i.test(n))continue;const x=await this.readJSON(PAGE.baseFile,h).catch(()=>null);if(x){this.legacy=n;this.baseDir=h;return fmt(x)}}
+  /* PER-05 (consultoria QA, 20/12/2026): sem busca em subpasta ("local antigo"). Uma cópia esquecida numa subpasta era lida e gravada no lugar da base, contornando o aviso AT-02 (contrato 10: sem local antigo). */
   this.legacy=false;this.baseDir=this.dir;return null},
  async reload(){if(this.test||!this.dir||!this.perm)return;
   /* 1.0.9 · bases em 00. Bases: o Paradas move a dele (paradas-base), uma vez por sessão; lê/grava por vacRaiz */
@@ -36029,7 +36029,11 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const fmB=typeof vacFormatoBase==='function'?vacFormatoBase(obj,'vac-paradas',1):'';if(fmB)return toast('Backup de versão anterior ou sem versão: '+fmB,1);
   if((this.queue||[]).length)return toast('Há '+this.queue.length+' alteração(ões) ainda não gravada(s) na pasta. Grave a fila (ou espere a pasta responder) antes de restaurar um backup.',1);
   const cur=await this.findBase();if(cur){const d=await this.sub(PAGE.backupDir,true);await this.writeJSON(bkNome('antes'),cur.obj,d)}
-  const D=completar(obj);D.rev=(cur?.obj.rev||0)+1;D.revBy=user();D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
+  const D=completar(obj);D.rev=(cur?.obj.rev||0)+1;D.revBy=user();D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
+  /* PER-01 (consultoria QA, 20/12/2026): a restauração guarda a trilha de auditoria atual (como a Produção) e esquece as operações já confirmadas desta estação. Antes, na releitura seguinte, o R-01 (perdidas) achava essas operações fora da auditoria do backup e as gravava de novo, desfazendo a restauração. */
+  {const vistos=new Set(D.auditoria.map(a=>JSON.stringify(a)));for(const a of(cur?.obj.auditoria||[]))if(!vistos.has(JSON.stringify(a)))D.auditoria.push(a);D.auditoria.sort((a,b)=>String(a.em||'').localeCompare(String(b.em||'')));if(D.auditoria.length>5000)D.auditoria.splice(0,D.auditoria.length-5000)}
+  if(this.fila){try{const C=await this.fila.confirmadas(864e5);if(C.length)await this.fila.esquecer(C.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
+  D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
   await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);this.queue=[];this.data=D;this.cache();App.render();toast('Restaurado: '+bk.nome)}};
 const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),h=new Date().toTimeString().slice(0,5).replace(':','h');
  return tipo==='diario'?`${b}_${d}.json`:tipo==='antes'?`${b}_antes-restaurar_${d}_${h}.json`:`${b}_${d}_${h}.json`};
@@ -36288,6 +36292,8 @@ function montarImport(rows,fonte){const H=rows.length?Object.keys(rows[0]):[];co
    equipamento:mq.eq||'X:?',maquinaOrig:mq.nome,codigo,codigoOrig,grupoImport:sug?codigoOrig+'→'+sug.codigo:null,regra:sug?.regra||null,trocouPeca:tp,
    descricao:String(g('descricao')||'').trim(),obs:String(g('obs')||'').trim(),peca:String(g('peca')||'').trim(),tecnicoForms:String(g('tecnico')||'').trim(),ordem:g('ordem')!=null?String(g('ordem')).trim():'',lote:g('lote')!=null?String(g('lote')).trim().replace(/\.0+$/,''):'',
    por:String(g('nome')||g('email')||'').trim(),registradoEm:g('fim_form')instanceof Date?g('fim_form').toISOString():g('fim_form')?String(g('fim_form')):null,modificadoEm:g('modif')?String(g('modif')):null})});
+ /* MOT-03 (consultoria QA, 20/12/2026): sem coluna ID, duas paradas iguais (dia, turno, máquina, minutos, descrição) em horários diferentes geravam o mesmo id e só uma era gravada. A repetição no mesmo arquivo ganha sufixo -2, -3… pela ordem do início; a 1ª mantém o id de sempre (reimportar continua idempotente). */
+ {const vis=new Map();for(const e of ev.slice().sort((a,b)=>String(a.inicio||'').localeCompare(String(b.inicio||'')))){if(!/-h[0-9a-z]+$/.test(e.id))continue;const n=(vis.get(e.id)||0)+1;vis.set(e.id,n);if(n>1)e.id+='-'+n}}
  return{ev,erros,layout,C}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
 
@@ -36295,6 +36301,8 @@ function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i)
 function agg(L,kf,vf=e=>e.minutos){const m=new Map();for(const e of L){const ks=[].concat(kf(e));for(const k of ks){if(k==null)continue;const o=m.get(k)||{k,min:0,n:0,ev:[]};o.min+=vf(e)||0;o.n+=e.ocorrencias||1;o.ev.push(e);m.set(k,o)}}return[...m.values()]}
 const NAO_PERDA=new Set(['utilizacao','velocidade','qualidade']);
 const fimMes=mes=>addDays(addDays(mes+'-28',5).slice(0,7)+'-01',-1);
+/* MOT-01 (consultoria QA, 20/12/2026): no mês corrente o período vai até hoje; dias que ainda não aconteceram não entram no tempo programado (MTBF, MTBS, disponibilidade). */
+const fimMesAteHoje=mes=>{const f=fimMes(mes),h=todayISO();return f>h&amp;&amp;mes+'-01'<=h?h:f};
 function turnoMin(v,dia){
  const hm=x=>/^\d{1,2}:\d{2}$/.test(x||'')?x.split(':').reduce((h,m)=>h*60+Number(m)):null;
  const i=hm(v?.inicio),f=hm(v?.fim),wd=new Date(dia+'T12:00:00').getDay();
@@ -36499,7 +36507,7 @@ function pendencias(){const P=[];const D=Store.data;const all=eventosTodos();con
 function calcExports(D){const old=Store.data;Store.data=D;try{
  const all=eventosTodos();const ate=all.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();const de13=addDays(ate.slice(0,7)+'-01',-365).slice(0,7);
  const porEq=[];const meses=[...new Set(all.map(e=>e.dia.slice(0,7)))].filter(m=>m>=de13).sort();
- for(const m of meses){const L=all.filter(e=>e.dia.slice(0,7)===m);for(const s of statsEquip(L,m+'-01',fimMes(m)))porEq.push({mes:m,equipamento:s.eq,equipamentoNome:s.nome,minutos:s.min,ocorrencias:s.n,quebras:s.nQ,minQuebra:s.mQ,minOperacional:s.mOp,micro:s.nMicro,mtbfH:s.mtbf,mttrMin:s.mttr,esperaMediaMin:s.espera.media,reparoMedioMin:s.reparo.media,quebrasComEspera:s.espera.n,quebrasComReparo:s.reparo.n,disponibilidade:s.disp,fonteTempo:s.fonte})}
+ for(const m of meses){const L=all.filter(e=>e.dia.slice(0,7)===m);for(const s of statsEquip(L,m+'-01',fimMesAteHoje(m)))porEq.push({mes:m,equipamento:s.eq,equipamentoNome:s.nome,minutos:s.min,ocorrencias:s.n,quebras:s.nQ,minQuebra:s.mQ,minOperacional:s.mOp,micro:s.nMicro,mtbfH:s.mtbf,mttrMin:s.mttr,esperaMediaMin:s.espera.media,reparoMedioMin:s.reparo.media,quebrasComEspera:s.espera.n,quebrasComReparo:s.reparo.n,disponibilidade:s.disp,fonteTempo:s.fonte})}
  const ult90=all.filter(e=>e.dia>=addDays(ate,-90)).sort((a,b)=>a.dia<b.dia?-1:a.dia>b.dia?1:0);   // AT-06 · em ordem de dia: o corte de 3000 fica com os mais recentes
  const porComp=agg(ult90.filter(e=>classe(e)==='quebra'),e=>{const t=D.tecnico[e.id]||{};return e.equipamento+'|'+(t.componente||e.peca||'(sem componente)')+'|'+(t.modo||'')}).map(o=>{const[eq,c,mo]=o.k.split('|');return{equipamento:eq,componente:c,modo:mo,ocorrencias:o.n,minutos:o.min,ultima:o.ev.reduce((m,e)=>e.dia>m?e.dia:m,'')}}).sort((a,b)=>b.minutos-a.minutos).slice(0,300);
  const cortado=ult90.length>3000,eventosCobertura={de:cortado?addDays(ult90[ult90.length-3000].dia,1):addDays(ate,-90),ate,cortado};   // AT-06 · o Portal mostra "sem dado" fora disto
@@ -36509,7 +36517,7 @@ function calcExports(D){const old=Store.data;Store.data=D;try{
  const rec=recorrencias(all,ate).slice(0,100).map(r=>({chave:r.k,equipamento:r.eq,codigo:r.cod,componente:r.comp,ocorrencias30d:r.n30,minutos30d:r.min30,mesesSeguidos:r.meses,ultima:r.ult,acao:r.acao?.id||null}));
  const recl=filaTecnica(ult90).filter(f=>f.tipo==='reclass').map(f=>({idEvento:f.e.id,dia:f.e.dia,equipamento:f.e.equipamento,de:codigoEf(f.e),para:f.sug,motivo:trocou(f.e)?'trocou peça':'sem troca de peça',status:'sugerida'}));
  const vali=Object.entries(D.tecnico).filter(([id,t])=>t.codigoValidado).map(([id,t])=>({idEvento:id,para:t.codigoValidado,por:t.por||'',em:t.em||''}));
- const mesA=ate.slice(0,7),Lm=all.filter(e=>e.dia.slice(0,7)===mesA);const sM=statsEquip(Lm,mesA+'-01',fimMes(mesA));const nQ=sM.reduce((s,x)=>s+x.nQ,0),mQ=sM.reduce((s,x)=>s+x.mQ,0);
+ const mesA=ate.slice(0,7),Lm=all.filter(e=>e.dia.slice(0,7)===mesA);const sM=statsEquip(Lm,mesA+'-01',fimMesAteHoje(mesA));const nQ=sM.reduce((s,x)=>s+x.nQ,0),mQ=sM.reduce((s,x)=>s+x.mQ,0);
  const perda=Lm.filter(e=>!NAO_PERDA.has(classe(e))).reduce((s,e)=>s+e.minutos,0);const pend=pendencias();
  return{exportsVersion:1,geradoEm:new Date().toISOString(),modulo:'paradas',appVersion:APP_VERSION,limiteMicroMin:Cad.limite,
   /* 1.0.25 · IMP-04: importações do Forms com os dias cobertos, para o Portal › Importação */
@@ -36690,7 +36698,7 @@ function abrirAcao(id,pre={}){const a=id?Store.data.acoes.find(x=>x.id===id):{id
 /* ---------- equipamento (detalhe) ---------- */
 function abrirEquip(eq){const all=eventosTodos().filter(e=>e.equipamento===eq);const ate=all.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();const meses=[...new Set(all.map(e=>e.dia.slice(0,7)))].sort().slice(-13);
  const linha=eq==='LINHA'?[]:eventosTodos().filter(e=>e.equipamento==='LINHA');
- const S=meses.map(m=>statsEquip(all.filter(e=>e.dia.slice(0,7)===m),m+'-01',fimMes(m),'',all.concat(linha).filter(e=>e.dia.slice(0,7)===m))[0]||{});const L=F.apply(all,{eq:1}),codigos=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min);
+ const S=meses.map(m=>statsEquip(all.filter(e=>e.dia.slice(0,7)===m),m+'-01',fimMesAteHoje(m),'',all.concat(linha).filter(e=>e.dia.slice(0,7)===m))[0]||{});const L=F.apply(all,{eq:1}),codigos=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min);
  const cls=['quebra','operacional','micro','setup','consumivel','organizacao','planejada','partida','outros'];
  const body=`<div class="grid g2"><div class="card"><b>Tempo de parada por mês e classe</b>${vbars(meses.map(m=>({k:m,label:brM(m)})),cls.map(c=>({nome:CLASSE[c][0],cor:CLASSE[c][1],v:meses.map(m=>all.filter(e=>e.dia.slice(0,7)===m&amp;&amp;classe(e)===c).reduce((s,e)=>s+e.minutos,0))})),{fmt:fmtMin})}</div>
  <div class="card"><b>MTBF (h) e MTTR histórico (min) por mês</b>${tabela([{h:'Mês',f:(r,i)=>brM(r.m)},{h:'Quebras',n:1,f:r=>n0(r.s.nQ)},{h:'MTBF h',n:1,f:r=>n1(r.s.mtbf)},{h:'MTTR min',n:1,f:r=>n0(r.s.mttr)},{h:'Parada',n:1,f:r=>fmtMin(r.s.min)}],meses.map((m,i)=>({m,s:S[i]})).reverse())}</div>
@@ -64727,8 +64735,8 @@ body.vac-porta{overflow:hidden}
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "84a49ae37c48eb56928eb5a7d8e2372a36c590aa05480e2694c626c797532a49",
-      "bytes": 982180
+      "sha256": "fcbdee145b0160ddb5bf750e1f7086f15aa13d90343021e3c83750895d4c6358",
+      "bytes": 983766
     },
     {
       "id": "equip",
@@ -64769,7 +64777,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4572fe4eb034ff70f42991d5f4c4b1fc7a120d26988f3d66ebc24a25a56250b9",
+  "enginesSha256": "cbc5cdf85dc54065b2b28fbe6c6c3806cf01e963fa5d8bd986086d41803e7922",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
