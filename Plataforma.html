@@ -11437,7 +11437,7 @@ const Store = (() => {
     } catch (e) { S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; aplicarCadastro(); emit('status'); return null; }
   }
   async function connect(backend, opts = {}) {
-    S.backend = backend; S.mode = 'pasta';
+    S.backend = backend; S.mode = 'pasta'; S.ultimaEscrita = null;   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
     S.access = await backend.permission(opts.ask);
     if (S.access === 'none') { S.mode = 'local'; setStatus('reconectar'); emit('need-permission'); return 'permission'; }
     const ext = await readExternal();
@@ -36072,7 +36072,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const D=completar(obj);D.rev=(cur?.obj.rev||0)+1;D.revBy=user();D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
   /* PER-01 (consultoria QA, 20/12/2026): a restauração guarda a trilha de auditoria atual (como a Produção) e esquece as operações já confirmadas desta estação. Antes, na releitura seguinte, o R-01 (perdidas) achava essas operações fora da auditoria do backup e as gravava de novo, desfazendo a restauração. */
   {const vistos=new Set(D.auditoria.map(a=>JSON.stringify(a)));for(const a of(cur?.obj.auditoria||[]))if(!vistos.has(JSON.stringify(a)))D.auditoria.push(a);D.auditoria.sort((a,b)=>String(a.em||'').localeCompare(String(b.em||'')));if(D.auditoria.length>5000)D.auditoria.splice(0,D.auditoria.length-5000)}
-  if(this.fila){try{const C=await this.fila.confirmadas(864e5);if(C.length)await this.fila.esquecer(C.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
+  if(this.fila){try{const C=await this.fila.confirmadas(864e5);const M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
   D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
   await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);this.queue=[];this.data=D;this.cache();App.render();toast('Restaurado: '+bk.nome)}};
 const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),h=new Date().toTimeString().slice(0,5).replace(':','h');
@@ -36333,7 +36333,7 @@ function montarImport(rows,fonte){const H=rows.length?Object.keys(rows[0]):[];co
    descricao:String(g('descricao')||'').trim(),obs:String(g('obs')||'').trim(),peca:String(g('peca')||'').trim(),tecnicoForms:String(g('tecnico')||'').trim(),ordem:g('ordem')!=null?String(g('ordem')).trim():'',lote:g('lote')!=null?String(g('lote')).trim().replace(/\.0+$/,''):'',
    por:String(g('nome')||g('email')||'').trim(),registradoEm:g('fim_form')instanceof Date?g('fim_form').toISOString():g('fim_form')?String(g('fim_form')):null,modificadoEm:g('modif')?String(g('modif')):null})});
  /* MOT-03 (consultoria QA, 20/12/2026): sem coluna ID, duas paradas iguais (dia, turno, máquina, minutos, descrição) em horários diferentes geravam o mesmo id e só uma era gravada. A repetição no mesmo arquivo ganha sufixo -2, -3… pela ordem do início; a 1ª mantém o id de sempre (reimportar continua idempotente). */
- {const vis=new Map();for(const e of ev.slice().sort((a,b)=>String(a.inicio||'').localeCompare(String(b.inicio||'')))){if(!/-h[0-9a-z]+$/.test(e.id))continue;const n=(vis.get(e.id)||0)+1;vis.set(e.id,n);if(n>1)e.id+='-'+n}}
+ {const vis=new Map();for(const e of ev.slice().sort((a,b)=>String(a.inicio||'').localeCompare(String(b.inicio||'')))){if(!/-h[0-9a-z]+$/.test(e.id))continue;const g=vis.get(e.id)||new Map(),k=(e.inicio||'')+'|'+(e.registradoEm||'');vis.set(e.id,g);if(!g.has(k))g.set(k,g.size+1);const n=g.get(k);if(n>1)e.id+='-'+n}}   /* mesma linha reenviada (mesmo início e mesmo registro do Forms) continua sendo uma só */
  return{ev,erros,layout,C}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
 
@@ -36566,7 +36566,7 @@ function calcExports(D){const old=Store.data;Store.data=D;try{
    ['Máquina crítica',sM[0]?.nome||'—',sM[0]?fmtMin(sM[0].min):'',''],['Pendências',n0(pend.length),pend.filter(p=>p.sev===1).length+' críticas',pend.some(p=>p.sev===1)?'bad':'']],
   pendencias:pend.map(p=>({sev:p.sev,txt:p.txt,link:p.link})),
   /* E4 · resumo por ordem (todos os eventos com ordem), para a ficha da ordem e as outras páginas */
-   porOrdem:(()=>{const m=new Map();for(const e of all){const o=String(Origem.de(e).ordem||'').trim().replace(/^0+(?=\d)/,'');if(!o)continue;let x=m.get(o);if(!x)m.set(o,x={ordem:o,eventos:0,minutos:0,equipamentos:[],de:e.dia,ate:e.dia});x.eventos+=e.ocorrencias||1;x.minutos+=+e.minutos||0;if(e.equipamento&amp;&amp;!x.equipamentos.includes(e.equipamento))x.equipamentos.push(e.equipamento);if(e.dia<x.de)x.de=e.dia;if(e.dia>x.ate)x.ate=e.dia}return[...m.values()].map(x=>({...x,minutos:Math.round(x.minutos*10)/10}))})(),
+   porOrdem:(()=>{const m=new Map();for(const e of all){const o=String(Origem.de(e).ordem||'').trim().replace(/^0+(?=\d)/,'');if(!o)continue;let x=m.get(o);if(!x)m.set(o,x={ordem:o,eventos:0,minutos:0,equipamentos:[],de:e.dia,ate:e.dia});x.eventos+=e.ocorrencias||1;x.minutos+=NAO_PERDA.has(classe(e))?0:(+e.minutos||0);   /* MOT-02: minutos só de perdas */if(e.equipamento&amp;&amp;!x.equipamentos.includes(e.equipamento))x.equipamentos.push(e.equipamento);if(e.dia<x.de)x.de=e.dia;if(e.dia>x.ate)x.ate=e.dia}return[...m.values()].map(x=>({...x,minutos:Math.round(x.minutos*10)/10}))})(),
   serie:{rotulo:'Minutos de parada por mês',pontos:meses.map(m=>({x:m,y:all.filter(e=>e.dia.slice(0,7)===m&amp;&amp;!NAO_PERDA.has(classe(e))).reduce((s,e)=>s+e.minutos,0)}))},
   porEquipamentoMes:porEq,porComponente:porComp,eventos,eventosCobertura,recorrentes:rec,reclassificacoes:recl,classificacoesValidadas:vali,cadastros:cadastrosProposta()}}finally{Store.data=old}}
 
@@ -36789,7 +36789,7 @@ VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio()
  ${vacLayout.grupo('paradas','D','Mapa de calor','Em que hora, dia e equipamento a linha mais para?',`<div class="card" id="cardCalorDia">${secH('clock','Dia da semana × hora','minutos de parada pelo início · mesmos filtros da tela')}${mapaCalor(perda,'dia')}</div><div class="card" id="cardCalorEq">${secH('machine','Equipamento × hora','os 10 equipamentos com mais tempo · minutos pelo início')}${mapaCalor(perda,'eq')}</div>`)}
  <section class="vk-card pux-explorar"><b>Explorar dados</b><div class="row" style="gap:8px;flex-wrap:wrap">${[['eventos','Eventos'],['pareto','Pareto'],['equip','Equipamentos'],['recor','Recorrência'],['fila','Fila técnica'],['valid','Validação'],['acoes','Ações']].map(([t,n])=>`<button type="button" class="b" data-vk-go="${t}">${n}</button>`).join('')}</div></section></div>`},
  wire(){$$('[data-go]').forEach(b=>b.onclick=()=>App.go(b.dataset.go));vacLayout.ligar($('#main'),'paradas');$$('#main [data-vk-go]').forEach(b=>b.onclick=()=>App.go(b.dataset.vkGo));
-  $$('#main [data-vk-f]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.vkF.split('|');if(k==='mes'){F.de=v+'-01';F.ate=fimMes(v)}else F[k]=F[k]===v?'':v;App.render()});const vt=$('#verTodas');if(vt)vt.onclick=e=>{e.preventDefault();verPendencias()};
+  $$('#main [data-vk-f]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.vkF.split('|');if(k==='mes'){F.de=v+'-01';F.ate=fimMesAteHoje(v)}else F[k]=F[k]===v?'':v;App.render()});const vt=$('#verTodas');if(vt)vt.onclick=e=>{e.preventDefault();verPendencias()};
   bindChart($('#chEq'),k=>{F.eq=F.eq===k?'':k;App.render()});bindChart($('#chCl'),k=>{F.cls=F.cls===k?'':k;App.render()});bindChart($('#chTu'),k=>{F.turno=F.turno===k?'':k;App.render()});
   bindChart($('#chMes'),k=>{if(F.de===k+'-01'){F.init()}else{F.de=k+'-01';F.ate=k+'-31'}App.render()});wireAtivos();wireInicio()}};
 /* 1.2.8 · Fase 6 · mapa de calor (13/11/2026): minutos de parada (classes de perda, mesmos filtros) por hora de início × dia da semana ou × equipamento.
@@ -40273,7 +40273,8 @@ async function lerExt(){if(Store.test||!Store.dir||!Store.perm)return;for(const[
 /* ---------- números do período (nenhum cálculo novo: só somas do que as páginas publicam) ---------- */
 const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null};
 function periodo(){const h=hoje(),f=App.f;if(f.per==='p'&amp;&amp;f.de&amp;&amp;f.ate)return[f.de<=f.ate?f.de:f.ate,f.de<=f.ate?f.ate:f.de];if(f.per==='0')return[h,h];if(f.per==='1')return[addDias(h,-1),addDias(h,-1)];if(f.per==='m')return[h.slice(0,8)+'01',h];return[addDias(h,-(+f.per||7)+1),h]}
-function eventos(){const[de,ate]=periodo(),f=App.f;return((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(e=>e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(!f.turno||e.turno===f.turno)&amp;&amp;(!f.ordem||String(e.ordem||'')===f.ordem))}
+/* MOT-02 (consultoria QA, 20/12/2026): minutos de parada = perdas, como no Paradas (utilização, velocidade e qualidade em peças ficam fora) */
+function eventos(){const[de,ate]=periodo(),f=App.f;return((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(e=>!['utilizacao','velocidade','qualidade'].includes(e.classe)&amp;&amp;e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(!f.turno||e.turno===f.turno)&amp;&amp;(!f.ordem||String(e.ordem||'')===f.ordem))}
 const acAberta=a=>!/conclu|cancel/i.test(a.status||'');
 function numeros(){const m=mapaEq(),R={},z=()=>({min:0,oc:0,queb:0,os:0,osAtr:0,ac:0,acAtr:0});for(const p of pontos())R[p.id]=z();const fora=z();fora.eq=new Set();
  for(const e of eventos()){const k=m[String(e.equipamento)],r=k?R[k]:fora;if(!k)fora.eq.add(String(e.equipamento||'(sem equipamento)'));r.min+=+e.minutos||0;r.oc+=+e.ocorrencias||1;if(e.classe==='quebra')r.queb+=+e.ocorrencias||1}
@@ -64757,8 +64758,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "42b3ccb8e4c33d73b611ca2d3fe49f1deda7d8d9f7e9b10a8d734f9e056741af",
-      "bytes": 2614537
+      "sha256": "df96f819c6b70e53b668144730e4d0d20d40119ee08af16d8dd3f72ad631e395",
+      "bytes": 2614641
     },
     {
       "id": "perdas",
@@ -64778,8 +64779,8 @@ body.vac-porta{overflow:hidden}
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "fcbdee145b0160ddb5bf750e1f7086f15aa13d90343021e3c83750895d4c6358",
-      "bytes": 983766
+      "sha256": "d3fad05f0bbed9cb466711cde61ccdf86226683ef1dd607bbaabb29aec2c98a3",
+      "bytes": 984083
     },
     {
       "id": "equip",
@@ -64799,8 +64800,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "47ee74336b3b3fa12b86fbf4415d6807f2903670a56a989f740a935d116a93a3",
-      "bytes": 1323850
+      "sha256": "ed4211a677cf250e06ce8c73af9f2d13e4870fbe98c47a6dcb78300c0612ce8e",
+      "bytes": 1324058
     },
     {
       "id": "projetos",
@@ -64820,7 +64821,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "01be36f8b691989fc8a8fd2ca403c68209ed2a6f5d61f3f1dfa3bd405ffa8185",
+  "enginesSha256": "7ff9bf22479abb710caf8d5b9ee37f0b03adf075d2033d1b4e1078b24d562576",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

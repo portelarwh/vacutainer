@@ -50,11 +50,13 @@ const CASOS = {
       const D = JSON.parse(JSON.stringify(Store.data)), n0 = D.eventos.length;
       aplicarImportacao(D, { lote: { id: 'I-T' }, itens: M.ev.map(e => ({ evento: e, esperada: null })) });
       const id = x => Object.fromEntries(x.ev.map(e => [e.inicio, e.id]));
-      return { gravadas: D.eventos.length - n0, a: id(M), b: id(M2) };
+      const R = montarImport([row('08:00'), row('08:00')], 'xlsx').ev.map(e => e.id);   // a mesma linha enviada duas vezes
+      return { gravadas: D.eventos.length - n0, a: id(M), b: id(M2), reenvio: R };
     });
     assert.equal(r.gravadas, 2, 'as duas paradas gravadas');
     assert.deepEqual(r.a, r.b, 'ids estáveis: reimportar o mesmo arquivo não duplica');
     assert.ok(!/-2$/.test(r.a['08:00']) && /-2$/.test(r.a['13:00']), 'a primeira pelo início mantém o id de sempre');
+    assert.equal(r.reenvio.length, 2); assert.equal(r.reenvio[0], r.reenvio[1], 'linha reenviada idêntica continua sendo uma parada só');
     assert.deepEqual(erros, []); await page.close();
   },
   // PER-01: restaurar um backup não é desfeito pela recuperação R-01 da própria estação
@@ -104,6 +106,28 @@ const CASOS = {
       return { min: p.eventos.reduce((s, e) => s + e.minutos, 0), quebras: p.quebras };
     });
     assert.equal(r.min, 10, 'só a quebra entra nos minutos'); assert.equal(r.quebras, 1);
+    assert.deepEqual(erros, []); await page.close();
+  },
+  // MOT-02: o Linha 360° e o porOrdem do Paradas também contam só minutos de perda
+  async 'MOT-02 linha 360 e porOrdem só perdas'(b, porta) {
+    const { page, f, erros } = await casca(b, porta, '#/paradas', 'Módulo Paradas');
+    const po = await f.evaluate(() => {
+      const D = JSON.parse(JSON.stringify(Store.data)), base = D.eventos.find(e => classe(e) === 'quebra'), cq = Cad.codes.find(c => c.classe === 'emPecas' || c.classe === 'calculada'), np = base && cq && { ...base, codigo: cq.codigo };
+      if (!base || !np) return { pulou: true };
+      D.eventos.push({ ...base, id: 'QA-P1', ordem: '7770001', minutos: 12 }, { ...np, id: 'QA-P2', ordem: '7770001', minutos: 600 });
+      const o = calcExports(D).porOrdem.find(x => x.ordem === '7770001'); return { min: o && o.minutos, ev: o && o.eventos, cls: classe(np) };
+    });
+    assert.ok(!po.pulou, 'cenário tem quebra e evento sem perda'); { assert.equal(po.min, 12, 'porOrdem: só a quebra soma minutos'); assert.equal(po.ev, 2, 'porOrdem: ocorrências continuam todas'); }
+    await page.evaluate(() => { location.hash = '#/linha'; });
+    const lf = await (await page.locator('iframe[title^="Módulo Linha"]').first().elementHandle({ timeout: 60000 })).contentFrame();
+    await lf.waitForFunction(() => typeof eventos === 'function' && typeof Ext !== 'undefined' && typeof App !== 'undefined' && App.f, null, { timeout: 60000 });
+    const r = await lf.evaluate(() => {
+      const salva = Ext.par, sf = { ...App.f }, d = hoje();
+      Ext.par = { eventos: [{ dia: d, turno: 'T1', classe: 'quebra', minutos: 10, ocorrencias: 1, equipamento: 'EQ03' }, { dia: d, turno: 'T1', classe: 'utilizacao', minutos: 480, equipamento: 'LINHA' }, { dia: d, turno: 'T1', classe: 'qualidade', minutos: 1500, equipamento: 'EQ03' }, { dia: d, turno: 'T1', classe: 'velocidade', minutos: 30, equipamento: 'EQ03' }] };
+      App.f = { ...sf, per: '0', turno: '', ordem: '' }; const L = eventos(); Ext.par = salva; App.f = sf;
+      return L.map(e => e.classe);
+    });
+    assert.deepEqual(r, ['quebra'], 'Linha 360°: só perdas entram nos minutos');
     assert.deepEqual(erros, []); await page.close();
   },
   // MOT-05: pendência do módulo leva o ID do responsável até a fila "Minhas"
