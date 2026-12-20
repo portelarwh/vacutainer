@@ -193,7 +193,7 @@ const CASOS = {
       const dbx = mk(B, []), c2 = dbx.catalogs.find(c => c.id === 'cat_360056_2026-10-19'); c2.pph = null; dbx.targets.forEach(t => { if (t.familyId === c2.familyId) t.pph = null; });
       const D9 = day('2026-11-24', [{ code: 'T1', shiftId: 'sh_t1', start: '06:00', end: '14:30', ivs: [[360, 600, 230400, 'cat_360060_2025-01-19'], [600, 870, 300000, 'cat_360056_2026-10-19']], scrap: 0 }]);
       dbx.productionDays = [D9]; R.o9 = Engine.computeDayRaw(dbx, D9).msgs.filter(m => m.level === 'erro').map(m => m.msg).join(' | ');
-      // OEE-05 e OEE-06: reimportação parcial do RELATÓRIO; planilha sem scrap
+      // OEE-05 (só aviso na prévia; regra mantida) e OEE-06: reimportação parcial do RELATÓRIO; planilha sem scrap
       const dbr = mk(B, []), row = (line, shift, good, scrap) => ({ line, date: '2026-11-20', dateRaw: '20/11/2026', shift, machine: 'SST', catalog: '360060', good, scrap, pphTarget: 72000, oeeTarget: 0.775, plannedMin: 510, extra: 0, abono: 0 });
       const o = { lineId: 'line_vac', machineId: 'mac_line', by: 'x' };
       const p1 = Importers.planRelatorio(dbr, { rows: [row(2, '1', 400000, 1000), row(3, '2', 380000, 900)] }, { ...o, importId: 'i1' }); for (const d of p1.days) dbr.productionDays.push(d);
@@ -213,7 +213,7 @@ const CASOS = {
     assert.equal(R.o3, 7000, 'OEE-03: a madrugada fica no período');
     assert.equal(R.o1.Q, null, 'OEE-01: Q ausente'); assert.equal(R.o1.porMesQ, null); assert.equal(R.o1.porMesScrap, null); assert.deepEqual(R.o1.porDia, [null]);
     assert.match(R.o9, /não tem PPH/, 'OEE-09: erro do intervalo');
-    assert.equal(R.o5.boa, 410000 + 380000, 'OEE-05: o 2º turno fica'); assert.equal(R.o5.aviso, true);
+    assert.equal(R.o5.boa, 410000, 'OEE-05: regra atual mantida (o dia passa a ter só os turnos do arquivo)'); assert.equal(R.o5.aviso, true, 'OEE-05: a prévia avisa o turno que sai');
     assert.equal(R.o6, null, 'OEE-06: planilha sem scrap não vira Q 100%');
     assert.ok(R.o8.net >= 0 && (R.o8.oee == null || R.o8.oee >= 0), 'OEE-08: sem tempo/OEE negativo · ' + JSON.stringify(R.o8)); assert.equal(R.o8.erro, true, 'OEE-08: erro');
     assert.deepEqual(erros, []); await page.close();

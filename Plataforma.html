@@ -5876,7 +5876,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.126',d:'2026-12-20',itens:[
   ['correção','Produção: o turno da madrugada não some mais quando o dia seguinte está marcado sem produção.'],
-  ['correção','Produção: reimportar o RELATÓRIO com só alguns turnos de um dia mantém os outros turnos, com aviso na prévia.'],
+  ['melhoria','Produção: reimportar o RELATÓRIO com só alguns turnos de um dia avisa na prévia quais turnos saem do dia.'],
   ['correção','Produção: scrap não informado aparece em branco, não como 0 nem Qualidade 100%.'],
   ['correção','Produção: desconto maior que o turno e catálogo sem PPH passam a ser erro e impedem fechar o dia.'],
   ['correção','Produção: depois de uma falha de rede ao conferir a gravação, a alteração não é gravada duas vezes.'],
@@ -13066,10 +13066,9 @@ const Importers = (() => {
       SQDCPModelo.preservarImportacao(existing, day);
       if (existing) {
         if (existing.origin !== 'importação') { out.dup.push({ date, reason: 'já existe um lançamento manual neste dia; a linha da planilha não substitui o lançamento' }); continue; }
-        /* OEE-05 (consultoria QA, 20/12/2026): reimportar o RELATÓRIO com só parte dos turnos de um dia já importado apagava os outros turnos sem aviso. O turno que não veio na planilha fica como estava, e a prévia avisa. */
-        { const vieram = new Set(day.shifts.map(x => x.shiftId)), mantidos = (existing.shifts || []).filter(x => !vieram.has(x.shiftId));
-          if (mantidos.length) { day.shifts.push(...mantidos.map(x => JSON.parse(JSON.stringify(x)))); day.shifts.sort((a, b) => String((a.snap || {}).code || '').localeCompare(String((b.snap || {}).code || '')));
-            out.issues.push({ line: '—', date, msg: `${mantidos.map(x => (x.snap || {}).name || x.shiftId).join(', ')}: não veio na planilha e ficou como estava` }); } }
+        /* OEE-05 (consultoria QA, 20/12/2026): reimportar o RELATÓRIO com só parte dos turnos de um dia já importado troca o dia pelos turnos do arquivo (regra atual, testada em tsqdcp; mudar fica para decisão do responsável). A prévia passa a avisar quais turnos saem. */
+        { const vieram = new Set(day.shifts.map(x => x.shiftId)), saem = (existing.shifts || []).filter(x => !vieram.has(x.shiftId));
+          if (saem.length) out.issues.push({ line: '—', date, msg: `${saem.map(x => (x.snap || {}).name || x.shiftId).join(', ')}: não veio na planilha e sai deste dia ao importar` }); }
         const a = JSON.stringify(existing.shifts.map(s => s.summary)), b = JSON.stringify(day.shifts.map(s => s.summary));
         if (a === b) { out.unchanged.push(date); continue; }
         out.updated.push(date);
@@ -64758,8 +64757,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "df96f819c6b70e53b668144730e4d0d20d40119ee08af16d8dd3f72ad631e395",
-      "bytes": 2614641
+      "sha256": "fa9b84a1ad99c5039622a64bcb9f2aad5e77f1a9734baf966f3c8d425e3fcf98",
+      "bytes": 2614489
     },
     {
       "id": "perdas",
@@ -64814,14 +64813,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "0c695dfcf5882f22b068fc15be4527a4889854152b93cfad6f8f280fcae78a8f",
-      "bytes": 1564652
+      "sha256": "fe878ed2aa94971a4071b717123559648a557ee61ea3655578f65bbd7df8273b",
+      "bytes": 1564645
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3cb451a9644065978d26b568c8e05d45241a8194e168ad594b22418dbf6d80f4",
+  "enginesSha256": "e22d907a760606eb45f35cca8ddd5e2e68d19e3022822df657dc4b52c3fccf03",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
