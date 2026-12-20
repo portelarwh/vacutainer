@@ -270,10 +270,10 @@ Achado central: a plataforma não tem relatório próprio de OS/atendimento; o d
 
 | ID | Prior. | Defeito (antes) | Correção | Commit |
 |---|---|---|---|---|
-| ANX-01 | **P1** | atendimento recebido de colega chega sem as fotos; o PDF automático do celular que recebeu saía com o mesmo nome e pasta e o receptor trocava o PDF original (3 fotos, 48 KB) por um sem fotos (6,6 KB) | PDF de atendimento com foto ausente neste aparelho não é gerado no automático nem enviado ao Drive no manual (aviso na tela) | `ANX-COMMIT` |
-| ANX-02 | P2 | PNG do relatório ("WhatsApp · imagens + texto", "Salvar PNG") saía sem as marcas da foto | PNG usa a foto com marcas, como o PDF | `ANX-COMMIT` |
-| ANX-03 | P2 | símbolo fora da fonte do PDF virava outro: `Ω`→`©`, `≥`→`"e`, `→`→`!’`, emoji → lixo | troca por equivalente (`ohm`, `>=`, `->`, `OK`), emoji sai, resto `?`; vale para atendimento e Rotina | `ANX-COMMIT` |
-| ANX-04 | P2 | foto ausente saía como quadro vazio com legenda, sem aviso | quadro com "Foto não encontrada neste celular" no PDF e no PNG | `ANX-COMMIT` |
+| ANX-01 | **P1** | atendimento recebido de colega chega sem as fotos; o PDF automático do celular que recebeu saía com o mesmo nome e pasta e o receptor trocava o PDF original (3 fotos, 48 KB) por um sem fotos (6,6 KB) | PDF de atendimento com foto ausente neste aparelho não é gerado no automático nem enviado ao Drive no manual (aviso na tela) | `fcaa9f8` |
+| ANX-02 | P2 | PNG do relatório ("WhatsApp · imagens + texto", "Salvar PNG") saía sem as marcas da foto | PNG usa a foto com marcas, como o PDF | `fcaa9f8` |
+| ANX-03 | P2 | símbolo fora da fonte do PDF virava outro: `Ω`→`©`, `≥`→`"e`, `→`→`!’`, emoji → lixo | troca por equivalente (`ohm`, `>=`, `->`, `OK`), emoji sai, resto `?`; vale para atendimento e Rotina | `fcaa9f8` |
+| ANX-04 | P2 | foto ausente saía como quadro vazio com legenda, sem aviso | quadro com "Foto não encontrada neste celular" no PDF e no PNG | `fcaa9f8` |
 
 ### Backlog (não corrigido)
 
