@@ -41,6 +41,19 @@ Sem pasta SMB real, sem duas estações físicas, sem Edge corporativo. Concorr�
 `linha-pontos.cjs` (arrasto na planta) falhou 1 vez sob carga de CPU e passou nas 2 repetições: instabilidade de tempo do teste, não do produto.
 `node scripts/cenario-demo.cjs` (sem gravar): nenhum export mudou de formato; o Linha já mostrava 3.7.3 → 3.10.2 antes desta rodada (cenário não regravado).
 
+## Rodada 2 (pedida em 20/12/2026, em andamento)
+
+Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícones nas páginas, transição e posição da janela ao trocar de página.
+
+| Frente | Situação |
+|---|---|
+| App Linha do celular (lançador, Operação, Manutenção, Gestão, Checklist, receptor .gs) | auditoria em andamento |
+| Navegação: ícones, transição, posição da janela, deep link, teclado | auditoria em andamento |
+| Linha 360° (planta, fotos, Formulários, CIL, Modelos), Linha do tempo, ferramentas, cadastros da Administração, Projetos | auditoria em andamento |
+| Scripts, CI, testes órfãos, receptor, documentação | auditoria em andamento |
+
+Achados vão para o RELATORIO_CONSULTORIA.md (seção Rodada 2) com os mesmos critérios: correção com teste; regra ambígua só documentada.
+
 ## Próxima ação
 
 Responsável: decidir os itens da tabela "Decisões pendentes" do relatório e rodar o roteiro mínimo de homologação.

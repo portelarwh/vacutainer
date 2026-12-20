@@ -1,5 +1,5 @@
 /**
- * Receptor Backup Plataforma · versão 3 (14/12/2026)
+ * Receptor Backup Plataforma · versão 5 (17/12/2026; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.

@@ -17,16 +17,17 @@ const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno')
     const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof MT_APP === 'object', null, { timeout: 60000 });
     const r = await f.evaluate(() => {
-      const D = JSON.parse(JSON.stringify(Cad.D)); const antes = JSON.stringify(D.turnos);
+      const D = JSON.parse(JSON.stringify(Cad.D));
       D.turnos = [
         { codigo: 'T1', nome: '1º Turno', ativo: true, vigencias: [{ de: '2026-01-01', ate: '2026-12-13', inicio: '06:00', fim: '14:30', pausas: [] }, { de: '2026-12-14', ate: null, inicio: '07:00', fim: '16:00', pausas: [] }] },
         { codigo: 'T2', nome: '2º Turno', ativo: true, vigencias: [{ de: '2026-01-01', ate: '2026-12-13', inicio: '14:30', fim: '22:45', pausas: [] }, { de: '2026-12-14', ate: null, inicio: '16:00', fim: '01:00', pausas: [] }] },
         { codigo: 'T3', nome: '3º Turno', ativo: true, vigencias: [{ de: '2026-01-01', ate: '2026-12-13', inicio: '22:45', fim: '06:00', pausas: [] }] }];
-      const c = MT_APP.cfg(D).c, ok = JSON.stringify(D.turnos) === JSON.stringify(D.turnos);
+      const turnos = JSON.stringify(D.turnos), c = MT_APP.cfg(D).c, ok = JSON.stringify(D.turnos) === turnos;   // ler a configuração não altera os turnos do cadastro
       D.paradas = [{ codigo: '101', numero: 101, nome: 'Setup A', ativo: true, categoria: '' }, { codigo: '205', numero: 205, nome: 'Falha B', ativo: true, categoria: 'Minha categoria' }];
       const m = MT_APP.cfg(D).c;
-      return { hoje: c.turnos.map(t => t.c + ' ' + t.i + '-' + t.f), vig: c.turnosVig, cats: m.motivosCat, fam: typeof ParMatriz !== 'undefined' ? [1, 2].map(i => ParMatriz.FAM[i]) : null, cad: c };
+      return { ok, hoje: c.turnos.map(t => t.c + ' ' + t.i + '-' + t.f), vig: c.turnosVig, cats: m.motivosCat, fam: typeof ParMatriz !== 'undefined' ? [1, 2].map(i => ParMatriz.FAM[i]) : null, cad: c };
     });
+    assert.ok(r.ok, 'MT_APP.cfg não altera D.turnos');
     assert.deepEqual(r.hoje, ['T1 06:00-14:30', 'T2 14:30-22:45', 'T3 22:45-06:00'], 'hoje vale o horário antigo');
     assert.equal(r.vig.length, 1, 'uma vigência futura'); assert.equal(r.vig[0].de, '2026-12-14');
     assert.deepEqual(r.vig[0].turnos.map(t => t.c + ' ' + t.i + '-' + t.f), ['T1 07:00-16:00', 'T2 16:00-01:00'], 'em 14/12 só T1 e T2, com os horários novos');
