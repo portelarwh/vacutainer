@@ -16,6 +16,8 @@ Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sa
 
 Local único para acompanhar o que está em andamento. Atualizado em 17/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
+**Consultoria de QA (20/12/2026):** 17 correções na branch `claude/tender-bell-wsz7d6` (plataforma 3.2.126). Decisões pendentes (OEE-02, OEE-04, OEE-07, OEE-01b, OEE-06b, MOT-06, MOT-07, MOT-11) e riscos (PER-02, PER-03, UI-01) em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md); retomada em [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
+
 **PRs abertos**
 
 Nenhum PR aberto. Último mesclado em 17/12/2026: #321 (Linha 2.34.0 · plataforma 3.2.103), depois do #320 (2.30.4 · 3.2.99).

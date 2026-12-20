@@ -1,0 +1,140 @@
+# Relatório da consultoria de QA · 20/12/2026
+
+Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126. Branch `claude/tender-bell-wsz7d6`.
+Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi enviado a terceiros.
+
+## Parecer
+
+**Aprovado com ressalvas** para merge (detalhe na seção Parecer final, depois da revisão independente).
+
+- 17 defeitos corrigidos, cada um com teste que falha na 3.2.125 e passa na 3.2.126.
+- Ficam em aberto: 2 riscos de concorrência entre estações (PER-02, PER-03) e 7 itens que mudam fórmula ou critério e precisam de decisão do responsável.
+- Liberação para produção: depende do roteiro mínimo no fim (pasta de rede real, duas estações).
+
+## Como foi feito
+
+| Etapa | Quem | Modelo / esforço |
+|---|---|---|
+| Inventário, linha de base, correções, testes | agente principal | Opus 5.5 |
+| Auditoria de persistência e concorrência | subagente | Opus |
+| Auditoria de Produção/OEE | subagente | Opus |
+| Auditoria de Waste, Gel, Paradas, Equipamentos, Iniciativas | subagente | Opus |
+| Casca, segurança, desempenho, telas | subagente | Sonnet |
+| Revisão independente das correções | subagente | Sonnet (outro modelo) |
+
+Tokens e custo: não medidos pelo ambiente.
+
+## Linha de base (3.2.125)
+
+- `npm run build`: aprovado.
+- `node testes/tudo.js` (2 partes): **69/69 suítes aprovadas**.
+- `npm run test:unit`: **126/126**.
+- `npm run lint`: 82 erros, todos em `scripts/desempenho` e `testes/` (globais de navegador dentro de `page.evaluate`, variáveis sem uso). Nenhum no produto. CI não roda lint. Não alterado.
+
+Teste verde não provou ausência de erro: os 17 defeitos abaixo passavam em todas as suítes.
+
+## Achados corrigidos
+
+Evidência: [E] reproduzido em Chromium com dados fictícios. Todos têm caso em `testes/plataforma/consultoria-qa.cjs` (incluído em `npm run test:plataforma`).
+
+| ID | Prior. | Módulo | Defeito (antes) | Correção | Commit |
+|---|---|---|---|---|---|
+| MOT-01 | P1 | Paradas | MTBF/disponibilidade do mês corrente contavam dias futuros (MTBF 118,77 h em vez de 109,17 h; ~10× no dia 3) | período vai até hoje | `057885d` |
+| MOT-03 | P1 | Paradas | Sem coluna ID, 2 paradas iguais no turno em horários diferentes viravam 1 (prévia dizia 2) | repetição no arquivo ganha `-2`, `-3`; a 1ª mantém o id | `057885d` |
+| PER-01 | P1 | Paradas | Restaurar backup era desfeito na releitura seguinte pela recuperação R-01 da própria estação | restauração junta a auditoria atual e esquece as confirmadas | `057885d` |
+| PER-05 | P1 | Paradas | Base ausente em `00. Bases` era lida e gravada numa subpasta qualquer (cópia antiga) | sem busca em subpasta; aviso AT-02 | `057885d` |
+| MOT-02 | P1 | Portal, Visão da linha, Equipamentos | "Paradas" somava utilização, velocidade e qualidade (em peças): 2.349 min em vez de 369 | só perdas, como o Paradas | `839e25f` |
+| MOT-04 | P2 | Iniciativas | Filtro Responsável sempre 0 ações; "(sem)" escondia nome sem ID | compara pelo ID | `839e25f` |
+| MOT-05 | P2 | Portal | OS atrasada nunca aparecia em "Minhas" (ID descartado) | pendência leva `responsavelId` | `839e25f` |
+| MOT-08 | P2 | Iniciativas | Importar ações nunca ligava a pessoa (até "1001" virava nome) | `vacPessoa.deTexto` | `839e25f` |
+| MOT-10 | P3 | Iniciativas | Concluída às 21:30 de 30/11 contava em dezembro (UTC) | dia local | `839e25f` |
+| OEE-03 | P1 | Produção | Madrugada com dia seguinte "sem produção": 7.000 viravam 1.000 nos totais | dia sem produção não recebe a madrugada | `b1296f9` |
+| OEE-01 | P1 | Produção | Scrap não informado virava 0: Q 100%, scrap 0 em porMes/porDia/porDiaTurno/Portal | sem nenhum scrap informado, Q e scrap ficam ausentes; OEE igual | `b1296f9` |
+| OEE-08 | P2 | Produção | Desconto sem horário maior que o turno: OEE −277%, sem erro | erro que impede fechar; tempo não negativo | `b1296f9` |
+| OEE-09 | P1 | Produção | Catálogo sem PPH com produção: OEE 184%, só alerta | erro do intervalo, impede fechar | `b1296f9` |
+| OEE-05 | P1 | Produção | Reimportar RELATÓRIO com parte dos turnos apagava os outros (780.000 → 400.000) | turno ausente fica como estava, com aviso | `a11f050` |
+| OEE-06 | P2 | Produção | Planilha sem scrap gravava scrap conhecido 0 (Q 100%) | scrap conhecido só se veio | `a11f050` |
+| PER-04 | P1 | Produção | Escrita feita + conferência falha ⇒ mesma alteração reaplicada (item duplicado ou falso conflito) | gravação já confirmada sai da fila | `a11f050` |
+| LIN-01 | P3 | Linha 360° | "Ordem atual" comparava UTC com hora local (3 h adiantado) | hora da planta (`vacAgora`) | `26e7439` |
+
+Mais `26e7439`: plataforma 3.2.126 e entrada em Administração › Novidades.
+
+## Comparação antes × depois (mesmo cenário fictício)
+
+| Medida | 3.2.125 | 3.2.126 |
+|---|---|---|
+| MTBF EQ03 nov/26 (hoje 27/11) | 118,77 h | 109,17 h |
+| Paradas no Portal, nov/26 + 1 utilização 480 min + 1 qualidade 1.500 pç | 2.349 min | 369 min (= Paradas) |
+| Import com 2 paradas iguais 08:00 e 13:00 | 1 gravada | 2 gravadas |
+| Produção do período com madrugada e domingo "sem produção" | 1.000 | 7.000 |
+| Reimportação só do T1 de um dia com T1+T2 | 400.000 | 790.000 (T2 mantido) |
+| Q com scrap não informado | 100% | ausente |
+| OEE com desconto de 600 min num turno de 510 | −277,78%, sem erro | erro, sem valor negativo |
+| Item criado após conferência falha | 2 cópias | 1 |
+
+## Controles do roteiro (seção 6)
+
+- Qualidade consolidada 90/100 + 400/500 = 490/600 = **81,67%**: aprovado em turno, dia, período, porMes, Portal e Excel. Nenhuma média simples de taxas.
+- Paradas sobrepostas 10:00–10:20 e 10:10–10:30: o OEE usa a união (30 min), entre categorias e máquinas. Pareto, Excel e Portal mostram minutos por evento (40), por desenho.
+- Fuso: data e turno sugerido seguem Brasília com relógio em UTC, inclusive 29/02/2028.
+
+## Decisões pendentes do responsável (sem alteração de código)
+
+Regra mantida em todos. Cada item muda número publicado ou critério.
+
+| ID | Exemplo | Opções e impacto |
+|---|---|---|
+| OEE-02 | Hoje 07:00, só 06–07 lançada a 80%; 16 horas em branco. OEE do dia 4,71%; mês 54,9% (dias anteriores 80%) | (a) manter: hora em branco conta capacidade; (b) só horas lançadas ou já decorridas; (c) porMes/Portal ignoram o dia aberto com horas faltando |
+| OEE-07 | Dia criado sem nenhum intervalo lançado: Portal 80%, telas da Produção 53,3% | alinhar as telas à regra escrita (FUNCIONALIDADES: "quem consolida ignora o dia") muda o número da Produção |
+| OEE-04 | Madrugada de 30/11 → 01/12: Plano do mês conta 7.000 em nov; porMes conta 1.000 | contar o Plano pela data do turno (hoje) ou pelo corte de 00:00 (TUR-07) |
+| OEE-01b | Dia com T1 sem scrap e T2 com scrap: Q = 490/590 (T1 entra como 0) | Q só dos turnos informados ou marcar "parcial" |
+| OEE-06b | Linha do RELATÓRIO sem OEE meta grava meta 0 | segmento sem meta fora da meta do dia |
+| MOT-06 | Out e nov com MUV −64 cada, meta só em nov: "dentro (−R$ 1.128)" | comparar só meses com meta, ou não mostrar semáforo com cobertura parcial |
+| MOT-07 | Componente cT 100 / cR 130 e entrega cT −1000 / cR −1005: painel 30, exports e fechamento 25 | aplicar o critério do W-10 também a exports e fechamento (muda fórmula) |
+| MOT-11 | EQ03 parado 08–09 e LINHA 08:30–09:30: MTBF 22,0 h; com união 22,5 h | estender a união do P-01 entre LINHA e equipamento (muda fórmula) |
+
+## Riscos residuais
+
+| ID | Prior. | Risco | Mitigação atual |
+|---|---|---|---|
+| PER-02 | P1 | Gravação de outra estação que cai entre a releitura final e a escrita (janela inclui backup e limpeza do registro) é perdida sem aviso em Waste, Administração, Produção, Cadastro, Ordens e Gel | Paradas, Equipamentos, Iniciativas e Linha 360° recuperam em 24 h (R-01). Correção exige mudar a ordem backup → releitura → escrita e tirar a limpeza do caminho (contrato 9 hoje manda aguardar o registro). Sem servidor, só reduz a janela |
+| PER-03 | P1 | Waste, Administração e Produção identificam versão só pelo número; duas gravações com a mesma rev não são percebidas | Acrescentar `revId`/`saveId` na comparação (campo aditivo nas bases). Precisa de aval |
+| PER-06/07/08 | P2 | Restaurar no Waste/Administração apaga auditoria posterior; nome de backup com precisão de minuto; edição concorrente no Paradas troca o registro inteiro | — |
+| UI-01 | P2 | 1ª abertura de módulo: 0,5–0,9 s em CPU normal; **2,6–3,0 s** com CPU 4× mais lenta (Produção, Waste, Gel). 60–70% é o navegador compilando o módulo (1–2,8 MB) | pré-carregar módulos ocultos quando o navegador está ocioso; carregar SheetJS/jsPDF do Gel só na exportação |
+| UI-07 | P3 | Permissões por botão desabilitado; Equipamentos, Gel e Waste sem checagem na função | o próprio código declara "identifica, não é cofre" |
+| MOT-12/13/14 | P3 | Gel: ausência vira zero em parte do export; pendência de ação não vence sem nova gravação; código morto | — |
+| OEE-10/11/12, UI-02..06, UI-08/09 | P3–P4 | vigência de meta já usada pode ser corrigida; meta do recorte some com um dia sem lançamento; telas sem indicador de carregamento, foco em modal, menu abaixo da dobra a 1366×768 | backlog |
+
+Tempos de abertura (demonstração, 3 execuções, mediana em ms; CPU normal → CPU 4× lenta): Produção 654 → 2.611; Waste 883 → 2.986; Gel 793 → 2.581; Paradas 552 → 1.921; Linha 360° 595 → 1.765; Administração 553 → 1.893. Segunda abertura: 71–403 ms (normal).
+
+## O que foi inspecionado, simulado e executado
+
+- **Executado** em Chromium (Playwright 1.63, Linux) com `?demo=1` e OPFS: todos os 17 cenários corrigidos, as 69 suítes, 126 unitários, varredura de 70 abas em 4 resoluções, injeção de XSS em todos os campos de texto da demonstração (0 execuções), 9 módulos por `file://`.
+- **Simulado:** segunda estação (escrita no arquivo no ponto exato da janela), rede instável (falha de leitura forçada).
+- **Só inspecionado:** nomes de arquivo e células de planilha importados (XSS), app do celular (auditado em 19/12 e corrigido no #339).
+- **Não executado:** pasta SMB real, duas estações físicas, Edge/Chrome corporativo, Outlook, celular físico.
+
+## Verificação final
+
+Ver seção "Parecer final" abaixo (preenchida após a revisão independente e a regressão completa no commit final).
+
+## Como reverter
+
+- Código: `git revert <commit>` de cada ID na tabela acima, do mais novo ao mais antigo (`26e7439`, `a11f050`, `b1296f9`, `839e25f`, `057885d`), seguido de `npm run build`.
+- Dados: reverter commit **não** desfaz dado gravado. O que a 3.2.126 grava diferente:
+  - Paradas: eventos importados repetidos ganham id com `-2`; uma restauração passa a guardar a auditoria atual.
+  - Produção: dia reimportado mantém turnos que não vieram; nenhum campo novo é gravado na base (`scrapAusente` e `scrapAny` só existem em memória).
+  - Iniciativas: ações importadas passam a ter `responsavelId` quando a pessoa é única.
+  - Para voltar um dado, use o backup diário em `00. Backups/<módulo>/` do dia anterior.
+
+## Roteiro mínimo de homologação (ambiente corporativo)
+
+| # | Passo | Esperado | Reprova se |
+|---|---|---|---|
+| 1 | Abrir Plataforma.html 3.2.126 da pasta de rede em Chrome/Edge | rodapé "Plataforma 3.2.126"; Novidades com a entrada nova | erro ao abrir ou versão antiga |
+| 2 | Paradas › importar um Forms sem coluna ID com 2 linhas iguais em horários diferentes | prévia e gravação com 2 eventos | grava 1 |
+| 3 | Paradas › Configuração › Backups: criar backup, alterar algo, restaurar, fechar e reabrir | base igual ao backup | a alteração volta |
+| 4 | Produção › importar RELATÓRIO de um dia com T1 e T2; reimportar só T1 | T2 continua; prévia avisa | T2 some |
+| 5 | Produção › turno com produção e scrap em branco | Q e scrap em branco no painel e na Visão da linha | Q 100% ou scrap 0 |
+| 6 | Visão da linha › minutos de parada do mês = "Parada no mês" do Paradas | mesmos números | diferença |
+| 7 | Duas estações: A e B abrem o Waste; A grava, B grava logo depois, ambas reabrem | as duas alterações presentes | uma some (PER-02/03: risco conhecido; registrar frequência) |
