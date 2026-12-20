@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-18
+Estado vigente · atualizado em 2026-12-20
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -77,6 +77,14 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **ADM:** com o resumo, não junta mais os backups (ficam como recuperação) e publica os dias só com os números da plataforma. Arquivo para a plataforma: só os completos; os em andamento ficam de fora e aparecem contados.
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
+
+## Barra única e grade compacta (Linha 2.40.7 · plataforma 3.2.123, 20/12/2026)
+
+- **Uma barra só no Operação:** dentro do Linha, a barra azul leva Voltar, ⌂ (Home, só ícone), o nome da tela com o subtítulo (ex.: Meu turno / 1º Turno · 18/12/2026) e o ⚙. O cabeçalho do módulo some. O tema fica em ⚙ › Configuração › Aparência.
+- Como funciona: o módulo marca o cabeçalho com `data-barra` e o ⚙ com `data-barra-cfg`; o lançador copia título, subtítulo e link para a barra. Módulo sem a marca (Manutenção, Indicadores, Checklist) fica como antes.
+- **Grade hora a hora compacta** abaixo de 400 px: cada hora com cerca de 56 px (eram 83). Cabem 7 horas inteiras a 320, 360 e 412 × 740 (eram 5).
+- **Acumulado numa linha fixa** no topo da grade, abaixo de 400 px: o mesmo número e a mesma cor do acumulado da última hora lançada, e acompanha a digitação. De 400 px para cima continua a coluna ACUM.
+- Só visual: números, gravação e cálculo não mudam. Teste `linha-barra-unica`.
 
 ## Outro turno e ajustes visuais (Linha 2.40.5 · plataforma 3.2.121, 19/12/2026; auditoria M3, B1–B8)
 
