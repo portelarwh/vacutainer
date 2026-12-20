@@ -78,6 +78,13 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
 
+## Cor e estado (Linha 2.40.8 · plataforma 3.2.124, 20/12/2026)
+
+- **Menu:** o estado pendente de cada módulo vem com ponto e cor. Âmbar = pendente (turno aberto, atendimentos para fechar); vermelho = atrasado ou de ontem ("feche"); verde = Indicadores e Checklist com dados. Sem pendência, fica a descrição do módulo.
+- **Manutenção:** botão principal azul, como no Operação. O âmbar (`--man`, igual a `--warn`) fica para atenção e para a faixa do módulo. Botões do início sem emoji. "Nenhum atendimento ainda" diz o que tocar. Sem Drive, "Últimos atendimentos da equipe" tem **Abrir Indicadores** (`VAC_LINHA.ir('ges')`).
+- **Indicadores e Checklist** seguem o tema do Linha (Automático, Claro, Escuro; a mesma escolha do Operação). Sai o "Trocar de módulo": o ⌂ da barra faz isso.
+- Só visual: números e gravação não mudam. Teste `linha-cor-estado`.
+
 ## Barra única e grade compacta (Linha 2.40.7 · plataforma 3.2.123, 20/12/2026)
 
 - **Uma barra só no Operação:** dentro do Linha, a barra azul leva Voltar, ⌂ (Home, só ícone), o nome da tela com o subtítulo (ex.: Meu turno / 1º Turno · 18/12/2026) e o ⚙. O cabeçalho do módulo some. O tema fica em ⚙ › Configuração › Aparência.

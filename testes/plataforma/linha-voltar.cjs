@@ -58,7 +58,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok voltar ao início pelo módulo zera o caminho: o próximo Voltar vai ao menu');
 
     // botão Voltar no topo de cada módulo faz o mesmo
-    for (const [mod, sel] of [['op', '#lancar'], ['man', '#novo'], ['ges', '#gesTroca']]) {
+    for (const [mod, sel] of [['op', '#lancar'], ['man', '#novo'], ['ges', '#gesCfg']]) {
       await m.click(`[data-m="${mod}"]`); await m.locator(sel).waitFor();
       const b = m.locator('#vacVoltar'); assert.ok(await b.isVisible(), 'botão Voltar visível em ' + mod);
       const r = await b.boundingBox(); assert.ok(r.y < 80 && r.height >= 44, 'Voltar no topo e com área de toque: ' + JSON.stringify(r));
@@ -68,9 +68,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     console.log('ok botão Voltar no topo de Operação, Manutenção e Gestão: uma tela por vez até o menu');
 
     // Gestão: Voltar do celular volta ao menu
-    await m.click('[data-m="ges"]'); await m.locator('#gesTroca').waitFor();
+    await m.click('[data-m="ges"]'); await m.locator('#gesCfg').waitFor();
     await m.click('#gesCfg'); await m.locator('[aria-modal="true"]').waitFor(); await voltar();
-    assert.equal(await m.locator('[aria-modal="true"]').count(), 0, 'Voltar fecha a folha aberta primeiro'); assert.ok(await m.locator('#gesTroca').isVisible(), 'continua na Gestão');
+    assert.equal(await m.locator('[aria-modal="true"]').count(), 0, 'Voltar fecha a folha aberta primeiro'); assert.ok(await m.locator('#gesCfg').isVisible(), 'continua na Gestão');
     await voltar(); await noMenu();
     console.log('ok Gestão: Voltar do celular fecha a folha aberta e, depois, volta ao menu');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
