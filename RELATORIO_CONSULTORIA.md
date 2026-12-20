@@ -259,3 +259,34 @@ Contrato 7: nenhuma correção muda fórmula, turnos ou classificação de parad
 ## Testes da rodada 2
 
 `testes/plataforma/consultoria-qa-r2.cjs` (no `test:plataforma`): 13 casos, todos falham em `ee86096` e passam na versão corrigida; os 2 casos da revisão falham em `6bd79e4` e passam agora.
+
+## Anexos e atendimentos da manutenção (pedido em 20/12/2026, durante a rodada 2)
+
+Auditados: atendimento no celular › Manutenção (fotos, marcas, PDF, PNG, impressão, envio ao Drive), chegada na plataforma (Equipamentos/OS), Gestão; evidências das Iniciativas; fotos da Linha 360°; Formulários A4. PDFs e imagens reais gerados com dados fictícios (texto de 2 000 caracteres, 12 fotos, foto 4000×3000 com EXIF 6, PNG transparente, HEIC, `<script>`).
+
+Achado central: a plataforma não tem relatório próprio de OS/atendimento; o documento do atendimento é o PDF do celular, e a única cópia das fotos fora do aparelho é esse PDF no Drive.
+
+### Corrigidos
+
+| ID | Prior. | Defeito (antes) | Correção | Commit |
+|---|---|---|---|---|
+| ANX-01 | **P1** | atendimento recebido de colega chega sem as fotos; o PDF automático do celular que recebeu saía com o mesmo nome e pasta e o receptor trocava o PDF original (3 fotos, 48 KB) por um sem fotos (6,6 KB) | PDF de atendimento com foto ausente neste aparelho não é gerado no automático nem enviado ao Drive no manual (aviso na tela) | `ANX-COMMIT` |
+| ANX-02 | P2 | PNG do relatório ("WhatsApp · imagens + texto", "Salvar PNG") saía sem as marcas da foto | PNG usa a foto com marcas, como o PDF | `ANX-COMMIT` |
+| ANX-03 | P2 | símbolo fora da fonte do PDF virava outro: `Ω`→`©`, `≥`→`"e`, `→`→`!’`, emoji → lixo | troca por equivalente (`ohm`, `>=`, `->`, `OK`), emoji sai, resto `?`; vale para atendimento e Rotina | `ANX-COMMIT` |
+| ANX-04 | P2 | foto ausente saía como quadro vazio com legenda, sem aviso | quadro com "Foto não encontrada neste celular" no PDF e no PNG | `ANX-COMMIT` |
+
+### Backlog (não corrigido)
+
+| ID | Prior. | Assunto |
+|---|---|---|
+| ANX-05 | P3 | OS nova vinda do celular não mostra que houve fotos; apontamento diz "(no PDF)" sem nome nem pasta |
+| ANX-06 | P3 | editar equipamento, data ou OS muda o nome do PDF e o antigo fica no Drive; PDF de vários atendimentos vai para pasta do técnico sem o ID (contrato 8) |
+| ANX-07 | P3 | palavra longa sem espaço corta texto e fotos na prévia/impressão (4 de 12 fotos); fotos recortadas a 96 px; quebras de linha somem |
+| ANX-08 | P3 | PNG transparente fica com fundo preto (Formulários A4 já pintam de branco) |
+| ANX-09 | P3 | três modelos de relatório; PDF da Manutenção sem marca nem "Gerado em"; duração "135 min" na ficha e "2h15" no resumo. Assinatura/aceite da produção: decisão do responsável |
+| ANX-10 | P3 | evidência e comentário das Iniciativas gravam só o nome, sem ID (contrato 8); retirar evidência anexada por engano: decisão do responsável |
+| ANX-11..15 | P4 | "Fotos (n)" sozinho no fim da página; "-30 min" com fim antes do início; nome "OS-OS-…" e OS cortada do nome com equipamento longo; aviso de HEIC sem nome do arquivo; LEIAME com nome de PDF consolidado antigo |
+
+O que está bom: orientação EXIF, redução e peso (12 fotos = PDF A4 de 170 KB), proporção sem distorção, recusa de arquivo ruim, `<script>` escapado em todos os documentos, duração atravessando a madrugada, "—" para campo vazio (contrato 1), Formulários A4 (marca, página, "Emitido em").
+
+Não testado: Drive e receptor reais (envio simulado), compressão do WhatsApp no PNG alto, HEIC no Safari/iOS, impressora real.

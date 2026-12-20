@@ -5890,6 +5890,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.127',d:'2026-12-20',itens:[
+  ['correção','Manutenção no celular: atendimento sem as fotos neste aparelho (recebido de colega) não gera nem envia PDF ao Drive, que trocaria o original com fotos; foto ausente aparece como "Foto não encontrada neste celular".'],
+  ['correção','Manutenção no celular: a imagem PNG do relatório sai com as marcas da foto (seta e número), como o PDF; símbolos como ≥, → e Ω saem legíveis no PDF (>=, ->, ohm).'],
   ['correção','Linha no celular: mapa da planta vindo do Drive é conferido antes de usar; lista ilegível no celular não apaga mais o que já está no Drive.'],
   ['correção','Linha no celular e Produção: scrap "Por máquina" sem nenhum valor aparece como não informado, não como 0.'],
   ['correção','Linha 360°: checklist feito na madrugada vale para o 3º turno do dia anterior; proposta do celular com categoria nova e pergunta nela é aprovada inteira; marcar Feito no Plano do dia não troca a lista.'],
@@ -59282,12 +59284,21 @@ const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF()
 const ocupado=async(b,fn)=>{b.disabled=true;const t=b.textContent;b.textContent='Gerando…';try{await fn()}catch(e){toast('Não consegui gerar ('+((e&amp;&amp;e.message)||e)+')')}finally{b.disabled=false;b.textContent=t}};
 const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
 /* foto de saída (PDF e impressão): com marcas e o bloco comum/marcas, vai composta; sem um dos dois, a imagem original. Erro ao compor cai na original. */
+/* ANX-03 (consultoria QA, 20/12/2026) · o PDF usa a fonte padrão (WinAnsi): símbolo fora dela virava outro caractere (Ω→©, ≥→"e). pdfTxt troca os comuns
+   por equivalentes em texto e o resto por "?"; pdfSeguro aplica em todo texto escrito no documento (inclusive tabelas). Só apresentação. */
+const PDF_TROCA={'→':'->','←':'<-','⇒':'=>','≥':'>=','≤':'<=','≠':'<>','≈':'~','±':'+/-','✓':'OK','✔':'OK','✗':'X','✘':'X','Ω':'ohm','µ':'u','Δ':'delta','°':'°','×':'x','−':'-'};
+const PDF_WIN='€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+const pdfTxt=t=>{let o='';for(const ch of String(t==null?'':t)){const c=ch.codePointAt(0);o+=c<256||PDF_WIN.includes(ch)?ch:PDF_TROCA[ch]!=null?PDF_TROCA[ch]:/\p{Extended_Pictographic}|[\uFE0F\u200D]/u.test(ch)?'':'?'}return o};
+const pdfSeguro=doc=>{const tx=doc.text.bind(doc),sp=doc.splitTextToSize.bind(doc),gw=doc.getTextWidth?doc.getTextWidth.bind(doc):null,lim=v=>Array.isArray(v)?v.map(lim):typeof v==='string'?pdfTxt(v):v;
+ doc.text=(t,...r)=>tx(lim(t),...r);doc.splitTextToSize=(t,...r)=>sp(lim(t),...r);if(gw)doc.getTextWidth=t=>gw(lim(t));return doc};
+/* ANX-01/04 (consultoria QA) · foto que não está neste celular (atendimento recebido de colega, dado limpo): o PDF não pode ir ao Drive no lugar do original com fotos */
+const fotosFaltam=async a=>{for(const f of (a&amp;&amp;a.fotos)||[]){try{if(!(await FotoDB.ler(f.id)))return true}catch(e){return true}}return false};
 const fotoSaida=async(f,b)=>{if(b&amp;&amp;f.marcas&amp;&amp;f.marcas.length&amp;&amp;window.VAC_MARCAS){try{return await window.VAC_MARCAS.compor(b,f)}catch(e){}}return b};
 const cNomePdf=c=>({linha:'Linha parada',equip:'Equipamento parado',roda:'Rodando'}[c]||'');
 async function gerarPdf(a){return gerarPdfLista([a])}
 /* 0.7 · PDF de um ou mais atendimentos. Com mais de um, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova;
    com um só, sai igual ao relatório de sempre. */
-async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;const Rs=L.map(relModelo),doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=L.length===1?Rs[0].arq:nomeResumoPdf(L);let y=M;
+async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;const Rs=L.map(relModelo),doc=pdfSeguro(new J({unit:'mm',format:'a4'})),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=L.length===1?Rs[0].arq:nomeResumoPdf(L);let y=M;
  const nova=()=>{doc.addPage();y=M};
  const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
   for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
@@ -59310,7 +59321,7 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  if(R.fotos.length){H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;
   for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3);doc.setFont('helvetica','normal');doc.setFontSize(8);
    const caps=row.map(f=>doc.splitTextToSize(f.etq+(f.leg?' · '+f.leg:''),cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*3.4+2;if(y+ch+capH>H-M-6)nova();
-   for(let j=0;j<row.length;j++){const f=row[j],b=await fotoSaida(f,await FotoDB.ler(f.id)),x0=M+j*(cw+gap);if(b){const k=Math.min(cw/f.w,ch/f.h),w=f.w*k,h=f.h*k;doc.addImage(await dataUrl(b),'JPEG',x0+(cw-w)/2,y+(ch-h)/2,w,h)}
+   for(let j=0;j<row.length;j++){const f=row[j],b=await fotoSaida(f,await FotoDB.ler(f.id)),x0=M+j*(cw+gap);if(b){const k=Math.min(cw/f.w,ch/f.h),w=f.w*k,h=f.h*k;doc.addImage(await dataUrl(b),'JPEG',x0+(cw-w)/2,y+(ch-h)/2,w,h)}else{doc.setFillColor(241,244,247);doc.rect(x0,y,cw,ch,'F');doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(['Foto não encontrada','neste celular'],x0+cw/2,y+ch/2-1.5,{align:'center'})}
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60,72,84);doc.text(caps[j],x0,y+ch+3.2)}
    y+=ch+capH+3}}};
  if(L.length>1)capa();
@@ -59322,11 +59333,12 @@ function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa,pessoaId)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||'',pessoaId}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
-async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});bkPdf(f,f.name,tecDaLista(L),L.length===1?L[0].tecId:null);return f}
+async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
+ if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else bkPdf(f,f.name,tecDaLista(L),L.length===1?L[0].tecId:null);return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
 /* 2.9.0 · PDF da Rotina do dia (pedido do responsável, 12/12/2026): uma página A4 com o total, o tempo por tipo, por equipamento e as linhas do dia. Mesmo nome padrão: 2026-12-11_ROTINA.pdf */
 const nomeRotinaPdf=r=>nomePdfPadrao('Rotina_'+(r.data||hojeIso()));
-async function gerarPdfRotina(r){const J=jsPdf();if(!J)return null;const doc=new J({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=nomeRotinaPdf(r),L=(r.linhas||[]).filter(l=>+l.min>0),tot=MM.rotTotal({linhas:L});let y=M;
+async function gerarPdfRotina(r){const J=jsPdf();if(!J)return null;const doc=pdfSeguro(new J({unit:'mm',format:'a4'})),W=210,H=297,M=14,CW=W-2*M,PT=0.3528,arq=nomeRotinaPdf(r),L=(r.linhas||[]).filter(l=>+l.min>0),tot=MM.rotTotal({linhas:L});let y=M;
  const nova=()=>{doc.addPage();y=M};
  const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
   for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
@@ -59356,7 +59368,7 @@ async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocu
  for(const r of ROT){if(!r||!r.id||String(r.data||'')<lim||!MM.rotPronta(r,hojeIso()))continue;const{enviado,atualizadoEm,criadoEm,...d}=r,h=hsPdf(destino+JSON.stringify(d));if(mapa['rot:'+r.id]!==h)fila.push({r,h})}
  if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
  try{for(const x of fila){if(n>=3){mais=true;break}
-   const rot=!!x.r,b=rot?await gerarPdfRotina(x.r):await gerarPdfLista([x.a]);if(!b)break;const nm=rot?nomeRotinaPdf(x.r):nomeRelatorio(x.a),f=new File([b],nm,{type:'application/pdf'}),r=await k.pdf(f,nm,{app:BK_APP,pessoa:rot?x.r.tec:x.a.tec,pessoaId:rot?x.r.tecId:x.a.tecId}),chv=rot?'rot:'+x.r.id:x.a.id;
+   const rot=!!x.r;if(!rot&amp;&amp;await fotosFaltam(x.a)){mapa[x.a.id]=x.h;LS.set('pdfauto',mapa);continue}const b=rot?await gerarPdfRotina(x.r):await gerarPdfLista([x.a]);if(!b)break;const nm=rot?nomeRotinaPdf(x.r):nomeRelatorio(x.a),f=new File([b],nm,{type:'application/pdf'}),r=await k.pdf(f,nm,{app:BK_APP,pessoa:rot?x.r.tec:x.a.tec,pessoaId:rot?x.r.tecId:x.a.tecId}),chv=rot?'rot:'+x.r.id:x.a.id;
    if(!r||r.skip)break;if(!r.ok&amp;&amp;r.fila===undefined&amp;&amp;r.msg)toast(r.msg);if(r.ok||r.fila!==undefined){mapa[chv]=x.h;LS.set('pdfauto',mapa);n++}else break}}
  catch(e){}finally{PA.ocupado=false}
  if(n&amp;&amp;mais)pdfAutoAgendar(3000)}
@@ -59365,8 +59377,8 @@ const baixarArq=(f,quieto)=>{const l=document.createElement('a');l.href=URL.crea
    (sem biblioteca). "WhatsApp · imagens + texto" compartilha todas de uma vez (o texto vai como legenda onde o WhatsApp aceitar e fica copiado);
    "Salvar PNG" baixa as imagens. Nada muda no pacote nem na plataforma. */
 const nomePng=a=>nomeBaseAt(a).replace(/\.pdf$/,'.png');
-async function fotoBmp(id){try{const b=await FotoDB.ler(id);if(!b)return null;if(window.createImageBitmap)return await createImageBitmap(b);return await new Promise(ok=>{const u=URL.createObjectURL(b),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u})}catch(e){return null}}
-async function pngRelatorio(a){const R=relModelo(a),W=1080,M=48,CW=W-2*M,FN='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',bmps=await Promise.all(R.fotos.map(f=>fotoBmp(f.id))),mc=document.createElement('canvas').getContext('2d');let dc=null;
+async function fotoBmp(f){try{const b=await fotoSaida(f,await FotoDB.ler(f.id));if(!b)return null;if(window.createImageBitmap)return await createImageBitmap(b);return await new Promise(ok=>{const u=URL.createObjectURL(b),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u})}catch(e){return null}}
+async function pngRelatorio(a){const R=relModelo(a),W=1080,M=48,CW=W-2*M,FN='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',bmps=await Promise.all(R.fotos.map(f=>fotoBmp(f))),mc=document.createElement('canvas').getContext('2d');let dc=null;
  const quebra=(t,tam,neg,larg)=>{mc.font=(neg?'700 ':'400 ')+tam+'px '+FN;const out=[];for(const par of String(t).split('\n')){let l='';for(let w of par.split(' ')){
    while(mc.measureText(w).width>larg){let k=w.length;while(k>1&amp;&amp;mc.measureText(w.slice(0,k)).width>larg)k--;if(l){out.push(l);l=''}out.push(w.slice(0,k));w=w.slice(k)}
    const t2=l?l+' '+w:w;if(l&amp;&amp;mc.measureText(t2).width>larg){out.push(l);l=w}else l=t2}out.push(l)}return out};
@@ -59380,7 +59392,7 @@ async function pngRelatorio(a){const R=relModelo(a),W=1080,M=48,CW=W-2*M,FN='sys
   HR();H2('Sintoma');T(R.sint,30,false,'#14202b');H2('Causa');T(R.causa,30,false,'#14202b');H2('Atividade executada');T(R.acao,30,false,'#14202b');H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—',30,false,'#14202b');if(R.obs){H2('Observação');T(R.obs,30,false,'#14202b')}
   if(R.fotos.length){HR();H2('Fotos ('+R.fotos.length+')');const gap=20,cw=Math.floor((CW-2*gap)/3),ch=300;
    for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3),caps=row.map(f=>quebra(f.etq+(f.leg?' · '+f.leg:''),22,false,cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*30+8;
-    if(D)row.forEach((f,j)=>{const x0=M+j*(cw+gap),bm=bmps[i+j];dc.fillStyle='#f1f4f7';dc.fillRect(x0,y,cw,ch);if(bm){const bw=bm.naturalWidth||bm.width,bh=bm.naturalHeight||bm.height,k=Math.min(cw/bw,ch/bh);dc.drawImage(bm,x0+(cw-bw*k)/2,y+(ch-bh*k)/2,bw*k,bh*k)}
+    if(D)row.forEach((f,j)=>{const x0=M+j*(cw+gap),bm=bmps[i+j];dc.fillStyle='#f1f4f7';dc.fillRect(x0,y,cw,ch);if(bm){const bw=bm.naturalWidth||bm.width,bh=bm.naturalHeight||bm.height,k=Math.min(cw/bw,ch/bh);dc.drawImage(bm,x0+(cw-bw*k)/2,y+(ch-bh*k)/2,bw*k,bh*k)}else{dc.fillStyle='#78848f';dc.font='400 24px '+FN;dc.textAlign='center';dc.fillText('Foto não encontrada',x0+cw/2,y+ch/2-6);dc.fillText('neste celular',x0+cw/2,y+ch/2+24);dc.textAlign='left'}
      dc.font='400 22px '+FN;dc.fillStyle='#3c4854';dc.textBaseline='top';caps[j].forEach((l,n)=>dc.fillText(l,x0,y+ch+8+n*30))});
     y+=ch+capH+14}}
   y+=10;T(R.arq.replace(/\.pdf$/,'.png'),20,false,'#788490');return y+M};
@@ -64852,14 +64864,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "d6d8e9fb1ada7f5a137e4ea99944a3faaba3b0949606c9a111ddbc465a1bab45",
-      "bytes": 1567338
+      "sha256": "69694126b0f2b4e2d3e316fcb0bc1a8abe7eab71dd24e89caf98df2f78c2b07f",
+      "bytes": 1567771
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1172a1108014de2f352afe1c00f424783d672a14dd72b6d2d6a7358440468b01",
+  "enginesSha256": "62093ba035a76d2538e520fb95a93dc3ef6fcbbc20ced665258950d71e76a269",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

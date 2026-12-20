@@ -53,7 +53,7 @@ Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícone
 | Scripts, CI, testes, receptor, documentação | auditado; REP-03/04, licença jsQR, mapa de blocos (`ee86096`) |
 | Testes de regressão da rodada (`consultoria-qa-r2.cjs`) | 13 casos + 2 da revisão; falham na base, passam agora |
 | Revisão independente (outro modelo) | feita; NAV-03 devolvido e refeito; FER-04 ressalva tratada |
-| Anexos e atendimentos da manutenção (pedido em 20/12/2026, durante a rodada) | auditoria em andamento |
+| Anexos e atendimentos da manutenção (pedido em 20/12/2026, durante a rodada) | auditado; ANX-01 (P1) e ANX-02/03/04 corrigidos com teste (`consultoria-qa-anexos.cjs`); ANX-05..15 no backlog |
 | Regressão completa em 3.2.127 | em andamento |
 
 Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
