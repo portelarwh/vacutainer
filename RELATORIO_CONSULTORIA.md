@@ -5,12 +5,12 @@ Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi envi
 
 ## Parecer
 
-**Aprovado com ressalvas** para merge (detalhe na seção Parecer final, depois da revisão independente).
+**Aprovado com ressalvas** para merge (detalhe na seção Parecer final).
 
 - 16 defeitos corrigidos, cada um com teste que falha na 3.2.125 e passa na 3.2.126.
 - 1 item (OEE-05) virou só aviso na prévia: a regra atual está codificada em teste (`tsqdcp`) e fica para decisão do responsável.
 - Revisão independente (outro modelo): 16 aprovados, 1 devolvido (MOT-02 incompleto) e 5 ressalvas; todos tratados em `0afd089`.
-- Ficam em aberto: 2 riscos de concorrência entre estações (PER-02, PER-03) e 7 itens que mudam fórmula ou critério e precisam de decisão do responsável.
+- Ficam em aberto: 2 riscos de concorrência entre estações (PER-02, PER-03) e 10 itens que mudam fórmula ou critério e precisam de decisão do responsável.
 - Liberação para produção: depende do roteiro mínimo no fim (pasta de rede real, duas estações).
 
 ## Como foi feito
@@ -120,11 +120,45 @@ Tempos de abertura (demonstração, 3 execuções, mediana em ms; CPU normal →
 
 ## Verificação final
 
-Ver seção "Parecer final" abaixo (preenchida após a revisão independente e a regressão completa no commit final).
+Commit verificado: ver tabela (`c8d1077` para a regressão; `68af6a6` só ajusta a comparação do `prod-numeros`).
+
+| Verificação | Resultado |
+|---|---|
+| `npm run build` | aprovado |
+| `node testes/tudo.js` (2 partes) | **69/69** (1ª rodada final pegou `tsqdcp` × OEE-05; OEE-05 voltou à regra atual e passou) |
+| `npm run test:unit` | **126/126** |
+| `npm run test:reprodutibilidade` | aprovado; `Plataforma.html` sem diferença após os testes |
+| `npm run test:plataforma` | **aprovado**: testes `.test.mjs`, contrato/abas/pasta/integração/permissões/conta, tlogin/tpermissoes/tsqdcp_layout e os 282 testes de navegador (a rodada parou em `prod-numeros`, ajustado em `68af6a6`; o restante rodou um a um no mesmo commit, 0 falhas) |
+| `prod-numeros` (números da Produção × referência congelada) | iguais; só os marcadores em memória `scrapAny`/`scrapAusente` saem da comparação |
+| `consultoria-qa.cjs` | 12/12 no final; cada caso falha na 3.2.125 |
+| Instabilidade observada | `linha-pontos` (arrasto) falhou 1× sob carga e passou 2× em seguida |
+
+Revisão independente (outro modelo, sem acesso ao raciocínio do desenvolvimento):
+
+| Item | Veredito | Tratamento |
+|---|---|---|
+| MOT-01, MOT-04, MOT-05, MOT-08, MOT-10, OEE-01, OEE-03, OEE-06, OEE-08, OEE-09, PER-05, LIN-01 | aprovado | — |
+| OEE-05 | aprovado | a regressão completa mostrou a regra atual codificada em `tsqdcp`: voltou à regra, só aviso na prévia (`c8d1077`) |
+| MOT-02 | **devolvido**: Linha 360° e `porOrdem` ainda somavam tudo | corrigido em `0afd089`, com caso de teste |
+| MOT-03 | ressalva: linha reenviada idêntica viraria duas | mesma linha (início + registro) mantém um id; caso de teste |
+| PER-01 | ressalva: esquecer só operações desta pasta | filtrado por `_pasta` |
+| PER-04 | ressalva: pendência ao trocar de pasta; 3 estações | zerada em `connect()`; 3 estações em risco residual (PER-04b) |
+| MOT-01 | ressalva: clique no mês divergia do export | clique usa até hoje |
+| OEE-03 | ressalva: madrugada fica no mês anterior se o dia seguinte é sem produção | documentado (OEE-03b) |
+
+## Parecer final
+
+**Aprovado com ressalvas para merge** na `main`, depois de o responsável ler a tabela de decisões pendentes. Motivos:
+
+- 16 defeitos confirmados e corrigidos com teste; regressão completa verde; números da Produção no cenário de referência idênticos.
+- Nenhuma mudança de formato de base, de fórmula autorizada, de layout ou de distribuição.
+- Ressalvas: PER-02/PER-03 continuam (concorrência entre estações); 10 itens de regra aguardam decisão.
+
+**Liberação em produção:** só depois do roteiro mínimo abaixo numa pasta de rede real, com duas estações.
 
 ## Como reverter
 
-- Código: `git revert <commit>` de cada ID na tabela acima, do mais novo ao mais antigo (`b94943c`, `0afd089`, `26e7439`, `a11f050`, `b1296f9`, `839e25f`, `057885d`), seguido de `npm run build`.
+- Código: `git revert <commit>` de cada ID na tabela acima, do mais novo ao mais antigo (`68af6a6`, `c8d1077`, `b94943c`, `0afd089`, `26e7439`, `a11f050`, `b1296f9`, `839e25f`, `057885d`), seguido de `npm run build`.
 - Dados: reverter commit **não** desfaz dado gravado. O que a 3.2.126 grava diferente:
   - Paradas: eventos importados repetidos ganham id com `-2`; uma restauração passa a guardar a auditoria atual.
   - Produção: nenhum campo novo é gravado na base (`scrapAusente` e `scrapAny` só existem em memória).

@@ -7,7 +7,7 @@ Rodada: QA e melhorias, 20/12/2026. Relatório: [RELATORIO_CONSULTORIA](RELATORI
 - Repositório: `portelarwh/vacutainer`.
 - Branch: `claude/tender-bell-wsz7d6` (branch dedicada definida pelo ambiente da sessão; substitui o nome `consultoria/qa-e-melhorias-20261220` sugerido no roteiro).
 - Base: `main` em `42743d9` (plataforma 3.2.125). Entrega: plataforma 3.2.126.
-- Commits técnicos: `057885d`, `839e25f`, `b1296f9`, `a11f050`, `26e7439`, `0afd089` (ajustes da revisão independente), `b94943c` (+ documentação).
+- Commits técnicos: `057885d`, `839e25f`, `b1296f9`, `a11f050`, `26e7439`, `0afd089`, `c8d1077`, `68af6a6` (+ documentação).
 - Revisão independente: concluída; devolução (MOT-02) e ressalvas tratadas em `0afd089`.
 - Remoto: publicado em `origin/claude/tender-bell-wsz7d6`; PR em rascunho.
 
