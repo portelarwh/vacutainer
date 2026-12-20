@@ -41,8 +41,8 @@ const ok = m => console.log('ok ' + m);
       localStorage.setItem('linha.gestao.at', JSON.stringify({ em: new Date(HOJE + 'T10:45:00-03:00').toISOString(), origem: 'drive' }));
     }, { HOJE, ONTEM });
     await p.click('[data-m="man"]'); await p.waitForSelector('#novo');
-    assert.match(await p.locator('#eqBt').innerText(), /👥 Equipe/);
-    ok('Q1 botão 👥 Equipe na tela inicial da Manutenção, só dentro do Linha');
+    assert.match(await p.locator('#eqBt').innerText(), /^Equipe$/);
+    ok('Q1 botão Equipe (sem emoji desde 2.40.8) na tela inicial da Manutenção, só dentro do Linha');
 
     // Q2
     await p.click('#eqBt'); await p.locator('#eqLista [data-pt]').first().waitFor();

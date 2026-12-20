@@ -1,6 +1,6 @@
 // man-fluxo — Linha 2.33.0 (pedido do responsável, 17/12/2026): fluxo claro para o técnico. Dois botões na tela inicial: Atendimento na máquina
 // (⚡ Rápido ou 🛠 Com intervenção) e Atividade fora da máquina (categoria + horário + minutos). O horário é obrigatório e conflito de horário é avisado.
-//  F1. tela inicial: 🔧 Atendimento na máquina e 🧰 Atividade fora da máquina; o segundo abre a Rotina já no modo "fora da máquina" (categorias, sem tipo/equipamento);
+//  F1. tela inicial: Atendimento na máquina e Atividade fora da máquina; o segundo abre a Rotina já no modo "fora da máquina" (categorias, sem tipo/equipamento);
 //  F2. fora da máquina: sem categoria ou sem hora não cria; com os dois vira linha (cat, ini, min, sem equipamento) e entra na barra do dia como "Fora";
 //  F3. conflito: atividade que bate com um atendimento do dia pergunta antes; cancelar não cria, aceitar cria;
 //  F4. atendimento ⚡ Rápido: esconde modo de falha, causa, peças e situação; só equipamento, início, duração em minutos, parada e "o que foi feito"; fica completo;

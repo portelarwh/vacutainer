@@ -28,7 +28,7 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
 
     // sem dados da Gestão: diz como ligar
     await m.click('[data-m="man"]'); await m.locator('#novo').waitFor(); await m.locator('#ttAnt').waitFor();
-    assert.match(await m.locator('#ttAnt').innerText(), /Drive dos Indicadores/);
+    assert.match(await m.locator('#ttAnt').innerText(), /ligue o Drive nos Indicadores/);
     console.log('ok sem dados: o cartão diz como ver o outro turno');
 
     await m.evaluate(async () => {
