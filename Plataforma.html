@@ -10626,9 +10626,9 @@ const Engine = (() => {
       if (dedOk &amp;&amp; a.cap > 0 &amp;&amp; a.netMin + dedOk > 0) { const k = a.netMin / (a.netMin + dedOk); a.cap *= k; a.metaDec *= k; a.metaOp *= k; }
       a.events = Object.values(evRes).filter(er => er.shiftIds.has(ps.id)).length;
       if (day.scrapMode === 'day') { a.scrap = 0; a.scrapKnown = false; }
-      else if (ps.summary &amp;&amp; !fs.length) { a.scrap = sum(ps.summary.segments, s => s.scrap || 0); a.scrapKnown = true; }
+      else if (ps.summary &amp;&amp; !fs.length) { a.scrap = sum(ps.summary.segments, s => s.scrap || 0); a.scrapKnown = ps.summary.segments.every(s => s.scrap != null); }   /* OEE-06: planilha sem scrap não é scrap 0 */
       else { const gp = scrapGelPecas(ps, day.date); a.scrap = (+ps.scrap || 0) + gp; a.scrapKnown = ps.scrap != null || gp > 0; }
-      a.scrapAny = a.scrapKnown;   /* OEE-01: algum turno com scrap informado */
+      a.scrapAny = a.scrapKnown || (day.scrapMode !== 'day' &amp;&amp; !!ps.summary &amp;&amp; !fs.length &amp;&amp; ps.summary.segments.some(s => s.scrap != null));   /* OEE-01: algum scrap informado */
       a.scrapMin = a.cap > 0 ? a.scrap * a.netMin / a.cap : 0;
       shiftRes.push({ ps, agg: a, off: !!ps.off &amp;&amp; !npOff(ps), npOff: npOff(ps) });
       addAgg(dayAgg, a);
@@ -11312,6 +11312,14 @@ const Store = (() => {
       try {
         const ext = await readExternal();
         const extV = ext ? ext.db.databaseVersion : null;
+        /* PER-04 (consultoria QA, 20/12/2026): a escrita anterior deu certo, mas a releitura de conferência falhou ou já viu uma versão mais nova
+           (outra estação gravou por cima da nossa). Antes, as mesmas alterações eram reaplicadas: item criado duas vezes ou falso conflito.
+           Se a base externa é a nossa gravação (saveId) ou foi construída sobre ela (versão maior), as alterações já gravadas saem da fila. */
+        const ue = S.ultimaEscrita;
+        if (ext &amp;&amp; ue &amp;&amp; S.baseVersion < ue.version &amp;&amp; (ext.db.saveId === ue.saveId || extV > ue.version)) {
+          S.baseVersion = ue.version; S.ops = S.ops.filter(o => o.rev > ue.rev0); S.ultimaEscrita = null;
+          if (S.rev === ue.rev0) { S.db.databaseVersion = ue.version; S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true; await saveCache(); await IDB.del('pending'); setStatus('salvo'); emit('saved'); return; }
+        }
         if (ext &amp;&amp; extV !== S.baseVersion) {
           // outra pessoa gravou antes: reaplica as alterações desta sessão sobre a versão nova (padrão comum do Portal)
           if (!reapply(ext)) {
@@ -11338,13 +11346,16 @@ const Store = (() => {
         next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
         const text = serialize(next);
         await S.backend.write(text);
+        S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0 };   /* PER-04 */
         const check = await readExternal();
-        if (!check || check.db.databaseVersion !== next.databaseVersion) throw new Error('A gravação não foi confirmada na releitura do arquivo.');
-        if (check.db.saveId !== next.saveId) {   // outra pessoa gravou a mesma versão ao mesmo tempo: continua pendente e reaplica sobre a versão dela
+        const sobreANossa = !!(check &amp;&amp; check.db.databaseVersion > next.databaseVersion);   /* PER-04: outra estação já gravou sobre a nossa versão */
+        if (!check || (check.db.databaseVersion !== next.databaseVersion &amp;&amp; !sobreANossa)) throw new Error('A gravação não foi confirmada na releitura do arquivo.');
+        if (!sobreANossa &amp;&amp; check.db.saveId !== next.saveId) {   /* mesma versão, outra gravação: a nossa não ficou */
+          S.ultimaEscrita = null;   // outra pessoa gravou a mesma versão ao mesmo tempo: continua pendente e reaplica sobre a versão dela
           await savePending(); setStatus('pendente', 'Outra pessoa gravou ao mesmo tempo: suas alterações serão reaplicadas sobre a versão dela.'); flushSoon(); return;
         }
         S.db.databaseVersion = next.databaseVersion; S.db.lastModifiedAt = next.lastModifiedAt; S.db.lastModifiedBy = next.lastModifiedBy;
-        S.baseVersion = next.databaseVersion; S._needBackup = [];
+        S.baseVersion = next.databaseVersion; S._needBackup = []; S.ultimaEscrita = null;
         S.lastSavedAt = U.nowIso(); S.lastReadAt = S.lastSavedAt;
         S.ops = S.ops.filter(o => o.rev > rev0);
         if (S.rev === rev0) {
@@ -13041,6 +13052,10 @@ const Importers = (() => {
       SQDCPModelo.preservarImportacao(existing, day);
       if (existing) {
         if (existing.origin !== 'importação') { out.dup.push({ date, reason: 'já existe um lançamento manual neste dia; a linha da planilha não substitui o lançamento' }); continue; }
+        /* OEE-05 (consultoria QA, 20/12/2026): reimportar o RELATÓRIO com só parte dos turnos de um dia já importado apagava os outros turnos sem aviso. O turno que não veio na planilha fica como estava, e a prévia avisa. */
+        { const vieram = new Set(day.shifts.map(x => x.shiftId)), mantidos = (existing.shifts || []).filter(x => !vieram.has(x.shiftId));
+          if (mantidos.length) { day.shifts.push(...mantidos.map(x => JSON.parse(JSON.stringify(x)))); day.shifts.sort((a, b) => String((a.snap || {}).code || '').localeCompare(String((b.snap || {}).code || '')));
+            out.issues.push({ line: '—', date, msg: `${mantidos.map(x => (x.snap || {}).name || x.shiftId).join(', ')}: não veio na planilha e ficou como estava` }); } }
         const a = JSON.stringify(existing.shifts.map(s => s.summary)), b = JSON.stringify(day.shifts.map(s => s.summary));
         if (a === b) { out.unchanged.push(date); continue; }
         out.updated.push(date);
@@ -64728,8 +64743,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "116181cff606df1681af30b8c415a34d5f7df90192d4cd344ebcf9eee150e5ac",
-      "bytes": 2612242
+      "sha256": "42b3ccb8e4c33d73b611ca2d3fe49f1deda7d8d9f7e9b10a8d734f9e056741af",
+      "bytes": 2614537
     },
     {
       "id": "perdas",
@@ -64791,7 +64806,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f7bf5c16946241394ee2ebc5b9c7869938f2facf78fb17191ad0677da939ce6b",
+  "enginesSha256": "ce7eab323282032115303634df3d04ac719128a24c73d80d5328dbfaec2074ed",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -147,6 +147,76 @@ const CASOS = {
     assert.deepEqual(m['QA desconhecido'], ['Fulano Sem Cadastro', ''], 'não cadastrado fica sem ID');
     assert.deepEqual(erros, []); await page.close();
   },
+  // OEE-01, OEE-03, OEE-05, OEE-06, OEE-08, OEE-09: Produção (cenários montados em memória sobre a base da demonstração)
+  async 'OEE produção'(b, porta) {
+    const { page, f, erros } = await casca(b, porta, '#/oee', 'Módulo Produção', '2026-11-27T15:00:00Z', null, () => typeof Store !== 'undefined' && Store.S && Store.S.db && Store.S.db.productionDays && Store.S.db.productionDays.length > 0);
+    const R = await f.evaluate(() => {
+      const mk = (base, days) => { const d = JSON.parse(JSON.stringify(base)); d.productionDays = days; d.monthPlans = []; d.calendar = []; d.server = { segments: [], gaps: [], mes: [], lotClass: {}, dayLot: {}, imports: [] }; return d; };
+      let n = 0; const id = p => p + '_qa' + (n++);
+      const day = (date, shifts, events = []) => ({ id: id('day'), date, lineId: 'line_vac', machineId: 'mac_line', status: 'em lançamento', scrapMode: 'shift', scrapDay: null, _rev: 1,
+        shifts: shifts.map(s => ({ id: id('ps'), shiftId: s.shiftId || ('sh_' + s.code.toLowerCase()), snap: { code: s.code, name: s.code, start: s.start, end: s.end }, initialCatalogId: 'cat_360060_2025-01-19', status: 'em lançamento', scrap: s.scrap === undefined ? 0 : s.scrap, off: false, intervals: (s.ivs || []).map(v => ({ id: id('iv'), start: v[0], end: v[1], good: v[2], catalogId: v[3] || null, kind: 'padrão' })), summary: null })), events });
+      const B = Store.S.db, R = {};
+      // OEE-03: madrugada com o dia seguinte "sem produção"
+      const T3 = { code: 'T3', shiftId: 'sh_t3', start: '23:00', end: '30:00', ivs: [[1380, 1440, 1000], [1440, 1500, 1000], [1500, 1560, 1000], [1560, 1620, 1000], [1620, 1680, 1000], [1680, 1740, 1000], [1740, 1800, 1000]], scrap: 70 };
+      const db2 = mk(B, [day('2026-11-28', [T3]), day('2026-11-29', [{ code: 'T1', shiftId: 'sh_t1', start: '06:00', end: '14:30', ivs: [] }])]);
+      db2.calendar = [{ id: 'cal1', date: '2026-11-29', lineId: 'line_vac', kind: 'off', reason: 'domingo' }];
+      R.o3 = Engine.periodResult(db2, Engine.daysIn(db2, { lineId: 'line_vac' })).good;
+      // OEE-01: nenhum scrap informado → Q e scrap ausentes
+      const db4 = mk(B, [day('2026-11-24', [{ code: 'T1', start: '06:00', end: '14:30', ivs: [[360, 870, 400]], scrap: null }])]);
+      const ex4 = Exports.build(db4, '2026-11-27'), m4 = ex4.porMes.find(x => x.mes === '2026-11');
+      R.o1 = { Q: Engine.computeDayRaw(db4, db4.productionDays[0]).r.Q, porMesQ: m4.Q, porMesScrap: m4.scrap, porDia: ex4.porDia.map(x => x.scrap) };
+      // OEE-09: catálogo sem PPH com produção → erro do intervalo
+      const dbx = mk(B, []), c2 = dbx.catalogs.find(c => c.id === 'cat_360056_2026-10-19'); c2.pph = null; dbx.targets.forEach(t => { if (t.familyId === c2.familyId) t.pph = null; });
+      const D9 = day('2026-11-24', [{ code: 'T1', shiftId: 'sh_t1', start: '06:00', end: '14:30', ivs: [[360, 600, 230400, 'cat_360060_2025-01-19'], [600, 870, 300000, 'cat_360056_2026-10-19']], scrap: 0 }]);
+      dbx.productionDays = [D9]; R.o9 = Engine.computeDayRaw(dbx, D9).msgs.filter(m => m.level === 'erro').map(m => m.msg).join(' | ');
+      // OEE-05 e OEE-06: reimportação parcial do RELATÓRIO; planilha sem scrap
+      const dbr = mk(B, []), row = (line, shift, good, scrap) => ({ line, date: '2026-11-20', dateRaw: '20/11/2026', shift, machine: 'SST', catalog: '360060', good, scrap, pphTarget: 72000, oeeTarget: 0.775, plannedMin: 510, extra: 0, abono: 0 });
+      const o = { lineId: 'line_vac', machineId: 'mac_line', by: 'x' };
+      const p1 = Importers.planRelatorio(dbr, { rows: [row(2, '1', 400000, 1000), row(3, '2', 380000, 900)] }, { ...o, importId: 'i1' }); for (const d of p1.days) dbr.productionDays.push(d);
+      const p2 = Importers.planRelatorio(dbr, { rows: [row(2, '1', 410000, 1000)] }, { ...o, importId: 'i2' });
+      if (p2.days.length) dbr.productionDays[0] = p2.days[0];
+      R.o5 = { boa: Engine.computeDayRaw(dbr, dbr.productionDays[0]).r.good, aviso: p2.issues.some(i => /não veio na planilha/.test(i.msg)) };
+      const dby = mk(B, []), p3 = Importers.planRelatorio(dby, { rows: [row(2, '1', 400000, null)] }, { ...o, importId: 'i3' }); dby.productionDays.push(p3.days[0]);
+      R.o6 = Engine.computeDayRaw(dby, p3.days[0]).r.Q;
+      // OEE-08: parada sem horário que desconta mais que o turno resumido
+      const D8 = day('2026-11-24', [{ code: 'T1', shiftId: 'sh_t1', start: '06:00', end: '14:30', ivs: [] }]);
+      D8.shifts[0].summary = { segments: [{ grossMin: 510, deductMin: 0, pph: 72000, oee: 0.775, good: 300000, catalogId: 'cat_360060_2025-01-19' }] };
+      D8.events = [{ id: 'ev_qa8', codeId: 'dc_rtb', start: null, end: null, minutes: 600, productionShiftId: D8.shifts[0].id }];
+      const dbz = mk(B, [D8]);
+      const c8 = Engine.computeDayRaw(dbz, D8); R.o8 = { oee: c8.r.oee, net: c8.r.netMin, erro: c8.msgs.some(m => m.level === 'erro' && /descontados sem horário/.test(m.msg)) };
+      return R;
+    });
+    assert.equal(R.o3, 7000, 'OEE-03: a madrugada fica no período');
+    assert.equal(R.o1.Q, null, 'OEE-01: Q ausente'); assert.equal(R.o1.porMesQ, null); assert.equal(R.o1.porMesScrap, null); assert.deepEqual(R.o1.porDia, [null]);
+    assert.match(R.o9, /não tem PPH/, 'OEE-09: erro do intervalo');
+    assert.equal(R.o5.boa, 410000 + 380000, 'OEE-05: o 2º turno fica'); assert.equal(R.o5.aviso, true);
+    assert.equal(R.o6, null, 'OEE-06: planilha sem scrap não vira Q 100%');
+    assert.ok(R.o8.net >= 0 && (R.o8.oee == null || R.o8.oee >= 0), 'OEE-08: sem tempo/OEE negativo · ' + JSON.stringify(R.o8)); assert.equal(R.o8.erro, true, 'OEE-08: erro');
+    assert.deepEqual(erros, []); await page.close();
+  },
+  // PER-04: escrita feita, conferência falhou ou viu versão mais nova → a mesma alteração não é reaplicada
+  async 'PER-04 produção sem reaplicar'(b, porta) {
+    const { p, erros } = await moduloSolto(b, porta, 'OEE-Vacutainer.html', () => typeof Store !== 'undefined' && Store.S && Store.S.db && typeof MemoryBackend === 'function');
+    const r = await p.evaluate(async () => {
+      const out = {};
+      for (const caso of ['releitura-falhou', 'versao-mais-nova']) {
+        const b0 = Model.emptyBase('teste'); b0.databaseVersion = 40; const be = MemoryBackend(JSON.stringify(b0)); await Store.connect(be); Store.S.lastDailyBackup = Store.S.db.baseId + '|' + U.today();
+        const rd = be.read.bind(be), wr = be.write.bind(be); let armar = true;
+        be.write = async t => { await wr(t); if (armar) { armar = false;
+          if (caso === 'releitura-falhou') be.read = async () => { be.read = rd; throw new DOMException('rede instável (simulada)', 'NetworkError'); };
+          else { const d = JSON.parse(be.files.base); d.databaseVersion++; d.saveId = 'svB'; d.settings.marcaB = 'B'; be.files.base = JSON.stringify(d); } } };
+        Store.mutate(db => { db.settings.lista = (db.settings.lista || []).concat([{ id: U.uid('ev'), minutos: 15 }]); });
+        try { await Store.flush(); } catch (e) {}
+        Store.mutate(db => { db.settings.outra = 'x'; }); try { await Store.flush(); } catch (e) {}
+        const f = JSON.parse(be.files.base); out[caso] = { itens: (f.settings.lista || []).length, outra: f.settings.outra || null, marcaB: f.settings.marcaB || null, status: Store.S.status };
+      }
+      return out;
+    });
+    assert.equal(r['releitura-falhou'].itens, 1, 'releitura falhou: item uma vez só'); assert.equal(r['releitura-falhou'].outra, 'x');
+    assert.equal(r['versao-mais-nova'].itens, 1, 'versão mais nova: item uma vez só'); assert.equal(r['versao-mais-nova'].outra, 'x'); assert.equal(r['versao-mais-nova'].marcaB, 'B', 'a gravação da outra estação fica');
+    assert.notEqual(r['releitura-falhou'].status, 'conflito'); assert.notEqual(r['versao-mais-nova'].status, 'conflito');
+    assert.deepEqual(erros, []); await p.context().close();
+  },
 };
 
 (async () => {
