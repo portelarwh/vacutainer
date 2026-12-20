@@ -90,7 +90,9 @@ async function capturar() {
     const antes = JSON.parse(fs.readFileSync(referencia, 'utf8'));
     // as contagens de cadastro podem mudar com a troca de origem; os números calculados não
     const { listas: _a, ...sem } = numeros, { listas: _b, ...semAntes } = antes;
-    assert.deepEqual(sem, semAntes);
+    // scrapAny e scrapAusente (consultoria QA, OEE-01, 20/12/2026) são marcadores em memória de "scrap informado", não números
+    const semMarcas = v => Array.isArray(v) ? v.map(semMarcas) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'scrapAny' && k !== 'scrapAusente').map(([k, x]) => [k, semMarcas(x)])) : v;
+    assert.deepEqual(semMarcas(sem), semAntes);
     console.log('ok Produção: OEE, A, P, Q, paradas, hora a hora e agregados do mês iguais à referência');
   }
 })().catch(erro => { console.error(erro); process.exitCode = 1; });
