@@ -176,3 +176,86 @@ Revisão independente (outro modelo, sem acesso ao raciocínio do desenvolviment
 | 5 | Produção › turno com produção e scrap em branco | Q e scrap em branco no painel e na Visão da linha | Q 100% ou scrap 0 |
 | 6 | Visão da linha › minutos de parada do mês = "Parada no mês" do Paradas | mesmos números | diferença |
 | 7 | Duas estações: A e B abrem o Waste; A grava, B grava logo depois, ambas reabrem | as duas alterações presentes | uma some (PER-02/03: risco conhecido; registrar frequência) |
+
+---
+
+# Rodada 2 · repositório inteiro, app Linha do celular e navegação (20/12/2026)
+
+Pedido do cliente: auditar todo o repositório, inclusive o app Linha do celular, ícones nas páginas, transição e posição da janela ao trocar de página. Plataforma 3.2.126 → **3.2.127**. Base da rodada: `ee86096`.
+
+## Como foi feito (rodada 2)
+
+| Frente | Quem | Modelo |
+|---|---|---|
+| App Linha do celular (5 módulos, receptor v5), Pixel 7 e iPhone 13 emulados | subagente | Opus |
+| Navegação, ícones, transição, posição da janela (75 páginas e abas, 4 tamanhos, CPU 4× lenta) | subagente | Opus |
+| Linha 360° (planta, fotos, Formulários, CIL, Modelos), Linha do tempo, ferramentas, Administração, Projetos | subagente | Opus |
+| Scripts, CI, testes, receptor, documentação | subagente | Sonnet |
+| Correções | agente principal | Opus |
+| Testes de regressão da rodada | subagente | Sonnet |
+| Revisão independente | subagente | Sonnet (outro modelo) |
+
+A sessão foi interrompida uma vez pelo limite de uso; as auditorias em andamento foram retomadas de onde pararam, sem repetir trabalho.
+
+## Achados corrigidos (rodada 2)
+
+| ID | Prior. | Módulo | Defeito (antes) | Correção | Commit |
+|---|---|---|---|---|---|
+| CEL-01 | P1 | Celular › Manutenção | `Gestao/mapa.json` do Drive gravado sem limpeza; `style="left:${p.x}%"` sem escape: marcação injetada executava | mesma limpeza do QR (x/y números 0–100); style numérico | `26dbb21` |
+| CEL-02 | P1 | Celular › envio ao Drive | lista local ilegível virava lista vazia e mandava "apagado" ao receptor (arquivo ia ao lixo) | lista ilegível não gera apagar | `26dbb21` |
+| CEL-03 | P2 | Celular e Produção | scrap "Por máquina" sem valor = 0 (Q 100%); zero digitado não ia no pacote | sem valor = não informado; zero digitado vai | `26dbb21` |
+| L36-01 | P2 | Linha 360° › Checklists | 02:30 gravava T1 do dia seguinte (hora do navegador, texto) | turno e dia pela hora da planta e início do turno | `2c622e8` |
+| L36-02 | P2 | Linha 360° › Modelos (MOD-01) | proposta com categoria nova + pergunta nela: pergunta recusada e não reenviável | aceita; categorias gravadas antes | `2c622e8` |
+| L36-03 | P2 | Linha 360° › Plano do dia (CIL-03) | marcar Feito numa obrigatória tirava ela e punha outras 4 | obrigatória feita continua; lista estável no dia | `2c622e8` |
+| TLV-02 | P3 | Produção › Linha do tempo | tag de máquina fora do cadastro parava a linha (40 min) | ignorada, com aviso | `2c622e8` |
+| FER-01 | P2 | Saúde dos dados › Verificar pasta | base com formato 1 (Produção exige 2) ou 99 dava "OK" | confere versão esperada por base | `6bd79e4` |
+| FER-02 | P3 | Verificar pasta | Ordens sem versão "OK"; backups das Ordens não conferidos | Ordens conferidas | `6bd79e4` |
+| FER-03 | P2 | Verificar pasta | pasta de backup só com o registro da falha dava "OK" | só `.json` conta como backup | `6bd79e4` |
+| FER-04 | P2 | Comparar importação | nomes fora da tabela e células `*` iam sem troca para o texto de colar fora; conferência verde | nomes trocados; conferência acusa o que sobrou, sem acusar linha Ordem e descrição mantida (ressalva da revisão) | `6bd79e4`, `R2-REV` |
+| ADM-01 | P2 | Reunião diária → Iniciativas | ação sem ID do responsável (fora de "Minhas") | grava e publica o ID (contrato 8) | `6bd79e4` |
+| NAV-01 | P2 | Casca | página nova abria na rolagem da anterior (ex.: Paradas em 841 px) | página nova no topo | `6bd79e4` |
+| NAV-03 | P2 | Casca | "Explorar dados" trocava a aba e deixava a janela no fim; pulo 0,7 s depois | o `scrollTo(0,0)` do módulo agora sobe a janela da casca até a barra de abas (1ª versão devolvida na revisão: saltava no zoom da Linha do tempo) | `6bd79e4`, `R2-REV` |
+| NAV-05 | P2 | Produção, Paradas | link com aba inexistente: "Erro ao montar a tela" / tela em branco | mantém a aba atual | `6bd79e4` |
+| REP-03 | P2 | Testes | `app-cel-vigencia` comparava um valor com ele mesmo | asserção real | `ee86096` |
+| REP-04 | P2 | CI | `test:celular` nunca rodava no CI | incluído no `test:plataforma` | `ee86096` |
+| DOC-01/02, REP-12, REP-16, DOC-06, PRJ-01 | P2–P4 | Docs | licença do jsQR ausente, mapa de blocos incompleto, versões e contagens erradas, comentário que manda recriar gerador proibido | corrigidos | `ee86096`, `6bd79e4` |
+
+Pergunta do cliente sobre a navegação: a causa é que só a janela da plataforma rola (o quadro de cada módulo cresce com o conteúdo) e ela nunca voltava ao topo nem acompanhava a troca de aba feita pelo módulo. Transição: segunda visita a um módulo em 8–24 ms, sem tela branca e sem dupla barra de rolagem. App do celular: troca de módulo em 36–303 ms (CPU 4× lenta), Voltar restaura a rolagem.
+
+## Decisões pendentes da rodada 2 (regra mantida)
+
+| ID | Exemplo | Opções |
+|---|---|---|
+| TLV-01 | Às 10:00, "% de produção útil" 68,7% conta 780 min ainda não decorridos como Produzindo; dia sem registro mostra 100% | (a) futuro fora do denominador; (b) dia sem registro sem número; ou manter o "estado padrão" documentado |
+| CIL-obs | Atividade-alvo não feita hoje não ganha marca amanhã (só vira "atrasada" no período seguinte); autoclave reprovada não gera pendência (só vencida) | manter (desenho do CIL-03/CIL-01) ou criar o selo/pendência |
+| REP-09/10/11 | Qualquer celular com o QR pode sobrescrever `Gestao/modelos.json`; texto "último vence"; token de leitura na página pública (decisão A5) | segundo token só da plataforma; recusar `modelos.json` sem `item`; entregar a leitura só pelo QR privado |
+
+## Riscos residuais e backlog da rodada 2
+
+| ID | Prior. | Assunto |
+|---|---|---|
+| NAV-02, NAV-04 | P3 | Voltar/Avançar não restaura a posição de cada página; Gel e Waste não informam a aba atual (destaque e endereço não acompanham) |
+| NAV-06..10 | P3 | 1ª abertura sem indicador; barra de abas chega tarde (CLS 0,03–0,08); CLS 0,49 em Iniciativas; texto invisível enquanto a fonte da marca carrega; Produção mostra "Hoje" e troca para "Mês" |
+| NAV-11..14 | P3–P4 | título da aba do navegador fixo; foco perdido após cartão; barra de abas não fixa; `#/oee?tab=equip` não corrige o endereço |
+| ICO-01..07 | P3–P4 | 4 conjuntos de ícones; Exportar com 4 desenhos, Imprimir com 4; botões sem ícone; Backup = Conectar pasta; Produção = Linha 360° no menu; símbolos trocados tarde (pisca no Gel); `Logo.png` 404 oculto |
+| CEL-04..10 | P3 | transmissão aceita dado malformado; app não confere relógio/fuso do aparelho; Indicadores sem data do pacote; teclado cobre campos; Voltar do Android fecha o app com folha aberta; ícones com significados trocados (⌂ ⚙ ⇄); Operação não pede armazenamento persistente |
+| CEL-11..15 | P4 | datas em UTC cortado; splash escuro; textos a 320 px; tema separado; receptor diz "token" sem PASTA_ID |
+| REP-01, REP-02, REP-05..08, REP-13..15, REP-17 | P2–P4 | CI sem lint/lint:regras/auditar:docs (lint com 82 erros de estilo); 12 suítes quase sem asserção; `t18b` órfã; scripts de auditoria com caminho fixo; publicação do app sem depender dos testes; runner para na 1ª falha |
+| DOC-03..05, DOC-07 | P3–P4 | comandos e versões citados à mão em vários .md; AGENTS.md sem Gestão e Checklist |
+
+## Revisão independente (rodada 2)
+
+Outro modelo, sem acesso às decisões do agente principal. Rodou build, `test:unit` (126/126) e as suítes ligadas.
+
+| Item | Veredito | Tratamento |
+|---|---|---|
+| L36-01/02/03, TLV-02, CEL-01/02/03, FER-01/02/03, ADM-01, NAV-01, NAV-05, PRJ-01 | aprovado | — |
+| NAV-03 | **devolvido**: `timeline.cjs` falhava; clicar no zoom da Linha do tempo levava a janela de 789 para 161 px | causa: a aba informada pelo módulo chega com atraso e o efeito confundia atraso com troca. Troca: o sinal passou a ser o `scrollTo(0,0)` do próprio módulo (comum/interface). `timeline.cjs` passa; caso novo no teste falha em `6bd79e4` e passa agora |
+| FER-04 | ressalva: "Ordem 1000 Tubo Vacutainer" e "Denominação: Tubo Vacutainer" acusados como nome sobrando | conferência ignora as linhas que a troca mantém de propósito; caso novo no teste |
+| Ressalvas menores | turno escolhido à mão usa a data do navegador (L36-01); pacote antigo com scrap "por máquina" vazio vira "não informado" (CEL-03) | registradas; comportamento esperado |
+
+Contrato 7: nenhuma correção muda fórmula, turnos ou classificação de paradas (confirmado pelo revisor).
+
+## Testes da rodada 2
+
+`testes/plataforma/consultoria-qa-r2.cjs` (no `test:plataforma`): 13 casos, todos falham em `ee86096` e passam na versão corrigida; os 2 casos da revisão falham em `6bd79e4` e passam agora.

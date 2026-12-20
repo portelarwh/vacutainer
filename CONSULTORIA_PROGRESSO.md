@@ -41,18 +41,22 @@ Sem pasta SMB real, sem duas estações físicas, sem Edge corporativo. Concorr�
 `linha-pontos.cjs` (arrasto na planta) falhou 1 vez sob carga de CPU e passou nas 2 repetições: instabilidade de tempo do teste, não do produto.
 `node scripts/cenario-demo.cjs` (sem gravar): nenhum export mudou de formato; o Linha já mostrava 3.7.3 → 3.10.2 antes desta rodada (cenário não regravado).
 
-## Rodada 2 (pedida em 20/12/2026, em andamento)
+## Rodada 2 (pedida em 20/12/2026)
 
-Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícones nas páginas, transição e posição da janela ao trocar de página.
+Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícones nas páginas, transição e posição da janela ao trocar de página. A sessão parou uma vez pelo limite de uso e foi retomada sem repetir trabalho.
 
 | Frente | Situação |
 |---|---|
-| App Linha do celular (lançador, Operação, Manutenção, Gestão, Checklist, receptor .gs) | auditoria em andamento |
-| Navegação: ícones, transição, posição da janela, deep link, teclado | auditoria em andamento |
-| Linha 360° (planta, fotos, Formulários, CIL, Modelos), Linha do tempo, ferramentas, cadastros da Administração, Projetos | auditoria em andamento |
-| Scripts, CI, testes órfãos, receptor, documentação | auditoria em andamento |
+| App Linha do celular (lançador, Operação, Manutenção, Gestão, Checklist, receptor .gs) | auditado; CEL-01/02/03 corrigidos (`26dbb21`) |
+| Navegação: ícones, transição, posição da janela, deep link, teclado | auditado; NAV-01/03/05 corrigidos (`6bd79e4`); ícones e demais no backlog |
+| Linha 360°, Linha do tempo, ferramentas, Administração, Projetos | auditado; L36-01/02/03, TLV-02 (`2c622e8`), FER-01..04, ADM-01, PRJ-01 (`6bd79e4`) |
+| Scripts, CI, testes, receptor, documentação | auditado; REP-03/04, licença jsQR, mapa de blocos (`ee86096`) |
+| Testes de regressão da rodada (`consultoria-qa-r2.cjs`) | 13 casos + 2 da revisão; falham na base, passam agora |
+| Revisão independente (outro modelo) | feita; NAV-03 devolvido e refeito; FER-04 ressalva tratada |
+| Anexos e atendimentos da manutenção (pedido em 20/12/2026, durante a rodada) | auditoria em andamento |
+| Regressão completa em 3.2.127 | em andamento |
 
-Achados vão para o RELATORIO_CONSULTORIA.md (seção Rodada 2) com os mesmos critérios: correção com teste; regra ambígua só documentada.
+Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
 
 ## Próxima ação
 

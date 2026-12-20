@@ -2923,6 +2923,21 @@ window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: 
   porta: on => { const r = document.documentElement; if (!document.getElementById('vacPortaCss')) { const st = document.createElement('style'); st.id = 'vacPortaCss'; st.textContent = 'html.vac-porta,html.vac-porta body{background:transparent!important}html.vac-porta body>*:not(.vlog){visibility:hidden!important}html.vac-porta .vlog{background:transparent!important;backdrop-filter:none!important;place-items:center!important}'; document.head.appendChild(st); }
     r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir(); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
 
+/* NAV-03 (consultoria QA, 20/12/2026) · dentro da plataforma o quadro do módulo cresce com o conteúdo e quem rola é a janela da casca;
+   o scrollTo(0, 0) que o módulo faz ao trocar de tela (ex.: Explorar dados) não alcançava essa janela. Agora, ao pedir o topo,
+   a casca sobe até a barra de abas (só se ela estiver acima da tela). Só posição da janela; nenhum dado, evento ou rota muda. */
+(() => {
+  let pai; try { pai = window.frameElement &amp;&amp; window.parent !== window ? window.parent : null; if (pai) pai.document; } catch (e) { pai = null; }
+  if (!pai) return;
+  const orig = window.scrollTo.bind(window);
+  window.scrollTo = function (x, y) {
+    orig.apply(window, arguments);
+    const topo = x &amp;&amp; typeof x === 'object' ? !(+x.top) : !(+y);
+    if (!topo) return;
+    try { const t = pai.document.querySelector('.module-toolbar'); if (!t) return; const r = t.getBoundingClientRect().top; if (r < 0) pai.scrollTo(0, Math.max(0, pai.scrollY + r - 60)); } catch (e) { }
+  };
+})();
+
 /* PR76 · fronteira pública dos motores. A casca não conhece Store, App ou nomes de funções locais.
    Adaptadores ficam junto ao kit aplicado pelos builds; nenhuma fórmula é duplicada. */
 window.vacPagina = (() => {
@@ -64781,70 +64796,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "9fee44ffffc644678b2f5c520d2e3f26ec0e071059b474220a971144365ab34c",
-      "bytes": 2615701
+      "sha256": "2da9d002938d395dac306f776b55bd6e538058c851d067961619ae5dc9d3507b",
+      "bytes": 2616703
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "7e8e5e7de2a0d6becd70957e67cd5ea5115d7323bd6a651bb17cf02155906377",
-      "bytes": 1097715
+      "sha256": "f8e872aaeda8fbd4ba0742581abeabdb22a23e567010622c0f106d33e8850bca",
+      "bytes": 1098717
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "bef03aa07ee5b48aac3e6dd4fb226abadddc1fb7dacb7cb553501f76229ac5ba",
-      "bytes": 1664636
+      "sha256": "94968f37dcfa97e7cd3a0419ffa145c8df27cc0d033acf3cc7ac9f33946ab449",
+      "bytes": 1665638
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "2c81db67ebccfe403ecc693392c7853a053f10b2a5674156d2347484049780fb",
-      "bytes": 984375
+      "sha256": "84a64c2f2d9b85aaaa8b0fc52ecf045c6bdfd8d55a70d4e8dee5041efedb4a81",
+      "bytes": 985377
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "736ab061c264ae83b02a972d45b1997faadaee7d339af8e8e3a6f8fe16401a1e",
-      "bytes": 871883
+      "sha256": "c6401a8ae11026849c825d9d2f23850251a0da490d6b7e3060dff778073ed982",
+      "bytes": 872885
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "48e273c0c9f3a7f8ffa92741f0ed45c11044e59a0d8264704bd0df9c6cfd4bb1",
-      "bytes": 857113
+      "sha256": "72dd66d39d17a781478d4545520e4637937f3aad1e8f536561ee9aec14ff1083",
+      "bytes": 858115
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "b466847049ac09d52127bb6cc9f492cc97f2853c9591da9f71b5cb6c81427c38",
-      "bytes": 1325344
+      "sha256": "c2e773c82c2b75d5d35f8ab4cb25c5a32e6de8cb0f6b652b011397ead4ad37fd",
+      "bytes": 1326346
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2672198e7af2e5b4cd3b96d6eff9815acb46aed9222b678064d5ac538c5af66d",
-      "bytes": 703755
+      "sha256": "41520158a8219ff4283320a783e0ebc55de82dcdee09cbe21e400b38e74e8024",
+      "bytes": 704757
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "51aa4f2a3f09680d0d1ff1adaf2d041356d9b428878eaf5b01634f9a643cb90d",
-      "bytes": 1566336
+      "sha256": "d6d8e9fb1ada7f5a137e4ea99944a3faaba3b0949606c9a111ddbc465a1bab45",
+      "bytes": 1567338
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ec279f0dad75515967c0e36ff783b59208199ffcf15f8532cb72c9561248ddde",
+  "enginesSha256": "1172a1108014de2f352afe1c00f424783d672a14dd72b6d2d6a7358440468b01",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65459,8 +65474,9 @@ function analisar() {
  /* A07: a conferência também procura os textos de pessoa e de coluna desconhecida que deveriam ter sido trocados */
  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&amp;');
  for (const c of colunas) if (['pessoa', 'textolivre', 'email'].includes(c.t) || (!c.col &amp;&amp; c.t === 'texto' &amp;&amp; !manter)) for (const v of new Set(c.vals)) { const s = String(v).trim(); if (s.length >= 3 &amp;&amp; !sobra.includes(s) &amp;&amp; new RegExp('(^|[^\\p{L}])' + escRe(s) + '($|[^\\p{L}])', 'u').test(amTxt)) sobra.push(s); }
- /* FER-04: nomes (2+ palavras com inicial maiúscula) do original que ainda aparecem na amostra */
- { const soltas = L.filter((l, i) => l.trim() &amp;&amp; i !== iCab &amp;&amp; ((iCab >= 0 &amp;&amp; i < iCab) || (D.sep === '|' &amp;&amp; !/^\s*\|/.test(l)))).join('\n'), cabTxt = iCab >= 0 ? L[iCab] : '';
+ /* FER-04: nomes (2+ palavras com inicial maiúscula) do original que ainda aparecem na amostra; não confere as linhas que a troca mantém de propósito (resto da linha Ordem/Order; descrições com "manter descrições") */
+ { const mantida = l => /^\s*(?:Ordem|Order)\s+\S/.test(l) || (manter &amp;&amp; /^\s*(?:Material|Denomina[cç][aã]o|Texto breve)\b/i.test(l));
+   const soltas = L.filter((l, i) => l.trim() &amp;&amp; i !== iCab &amp;&amp; !mantida(l) &amp;&amp; ((iCab >= 0 &amp;&amp; i < iCab) || (D.sep === '|' &amp;&amp; !/^\s*\|/.test(l)))).join('\n'), cabTxt = iCab >= 0 ? L[iCab] : '';
    for (const nm of new Set(soltas.match(RE_NOME) || [])) if (!sobra.includes(nm) &amp;&amp; !cabTxt.includes(nm) &amp;&amp; amTxt.includes(nm)) sobra.push(nm); }
  const totDados = dados.length;
  /* tela */
@@ -65690,7 +65706,7 @@ function App() {
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
   useEffect(() => { setAbaSeguida(null); }, [route.page, route.tab]);
-  useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); if (abaMod) requestAnimationFrame(subirAteAbas); }, [abaMod]);   /* NAV-03: atalho interno do módulo (ex.: Explorar dados) também sobe até as abas */   /* chegou na aba pedida: o destaque volta a ser o da casca */
+  useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod]);   /* chegou na aba pedida: o destaque volta a ser o da casca. NAV-03: a subida até as abas no atalho interno do módulo vem do scrollTo(0, 0) do próprio módulo (comum/interface), não deste efeito: a aba informada pelo módulo chega com atraso e confundiria atraso com troca */
   const navigate = useCallback((page, tab = "", hash = "") => {
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
     const q = new URLSearchParams();
