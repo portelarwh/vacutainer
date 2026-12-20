@@ -48,16 +48,20 @@ const CASOS = {
     assert.equal(ctl.auto, 1, 'controle: com as fotos no aparelho, o PDF automático é enviado'); assert.equal(ctl.manual, 1, 'controle: o PDF manual também');
     const C2 = await abrir(b, srv);
     const r = await C2.p.evaluate(async src => {
-      const a = await (0, eval)(src)(3); const ids = a.fotos.map(f => f.id); for (const id of ids) await FotoDB.apagar(id);
+      const a = await (0, eval)(src)(3); const ids = a.fotos.map(f => f.id), guard = []; for (const id of ids) { guard.push(await FotoDB.ler(id)); await FotoDB.apagar(id); }
       const noAparelho = (await Promise.all(a.fotos.map(f => FotoDB.ler(f.id)))).filter(Boolean).length, falta = typeof fotosFaltam === 'function' ? await fotosFaltam(a) : null;
       await pdfAutoVarrer(); const auto = window.__pdfs.length;
       const f = await arquivoPdfLista([a]); await new Promise(r => setTimeout(r, 400));
-      return { fotos: a.fotos.length, noAparelho, falta, auto, manual: window.__pdfs.length, gerou: !!f, toast: (document.querySelector('.toast,#toast')||{}).textContent || document.body.innerText };
+      const manual = window.__pdfs.length, toast = (document.querySelector('.toast,#toast')||{}).textContent || document.body.innerText;
+      /* revisão: a foto que chega depois não fica bloqueada; a varredura seguinte envia */
+      for (let i = 0; i < ids.length; i++) await FotoDB.por(ids[i], guard[i]); window.__pdfs.length = 0; await pdfAutoVarrer();
+      return { fotos: a.fotos.length, noAparelho, falta, auto, manual, gerou: !!f, toast, depois: window.__pdfs.length };
     }, NOVO);
     assert.equal(r.fotos, 3, '3 fotos no registro'); assert.equal(r.noAparelho, 0, '0 fotos no aparelho');
     assert.equal(r.auto, 0, 'PDF automático não envia nada ao Drive · enviados: ' + r.auto);
     assert.equal(r.manual, 0, 'arquivoPdfLista não chama k.pdf · enviados: ' + r.manual); assert.ok(r.gerou, 'o PDF ainda é gerado para o técnico'); assert.equal(r.falta, true, 'fotosFaltam acusa a foto que falta');
     assert.match(r.toast, /não está neste celular/, 'toast avisa que o PDF não vai ao Drive');
+    assert.equal(r.depois, 1, 'com as fotos de volta, a varredura seguinte envia o PDF · enviados: ' + r.depois);
     assert.deepEqual(semRuido(C.erros.concat(C2.erros)), []); assert.deepEqual(C.externos.concat(C2.externos), []);
     await C.ctx.close(); await C2.ctx.close();
   },

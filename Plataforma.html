@@ -59286,12 +59286,12 @@ const dataUrl=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>
 /* foto de saída (PDF e impressão): com marcas e o bloco comum/marcas, vai composta; sem um dos dois, a imagem original. Erro ao compor cai na original. */
 /* ANX-03 (consultoria QA, 20/12/2026) · o PDF usa a fonte padrão (WinAnsi): símbolo fora dela virava outro caractere (Ω→©, ≥→"e). pdfTxt troca os comuns
    por equivalentes em texto e o resto por "?"; pdfSeguro aplica em todo texto escrito no documento (inclusive tabelas). Só apresentação. */
-const PDF_TROCA={'→':'->','←':'<-','⇒':'=>','≥':'>=','≤':'<=','≠':'<>','≈':'~','±':'+/-','✓':'OK','✔':'OK','✗':'X','✘':'X','Ω':'ohm','µ':'u','Δ':'delta','°':'°','×':'x','−':'-'};
+const PDF_TROCA={'→':'->','←':'<-','⇒':'=>','≥':'>=','≤':'<=','≠':'<>','≈':'~','±':'+/-','✓':'OK','✔':'OK','✗':'X','✘':'X','Ω':'ohm','\u2126':'ohm','\u03bc':'u','\u2011':'-','\u2010':'-','\u2212':'-','\u200b':'','\u2060':'','Δ':'delta','°':'°','×':'x','−':'-'};
 const PDF_WIN='€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
-const pdfTxt=t=>{let o='';for(const ch of String(t==null?'':t)){const c=ch.codePointAt(0);o+=c<256||PDF_WIN.includes(ch)?ch:PDF_TROCA[ch]!=null?PDF_TROCA[ch]:/\p{Extended_Pictographic}|[\uFE0F\u200D]/u.test(ch)?'':'?'}return o};
+const pdfTxt=t=>{let o='';for(const ch of String(t==null?'':t).normalize('NFC')){const c=ch.codePointAt(0);o+=(c<256&amp;&amp;!(c>=128&amp;&amp;c<160))||PDF_WIN.includes(ch)?ch:PDF_TROCA[ch]!=null?PDF_TROCA[ch]:/\p{Extended_Pictographic}|[\uFE0F\u200D]/u.test(ch)?'':'?'}return o};
 const pdfSeguro=doc=>{const tx=doc.text.bind(doc),sp=doc.splitTextToSize.bind(doc),gw=doc.getTextWidth?doc.getTextWidth.bind(doc):null,lim=v=>Array.isArray(v)?v.map(lim):typeof v==='string'?pdfTxt(v):v;
  doc.text=(t,...r)=>tx(lim(t),...r);doc.splitTextToSize=(t,...r)=>sp(lim(t),...r);if(gw)doc.getTextWidth=t=>gw(lim(t));return doc};
-/* ANX-01/04 (consultoria QA) · foto que não está neste celular (atendimento recebido de colega, dado limpo): o PDF não pode ir ao Drive no lugar do original com fotos */
+/* ANX-01/04 (consultoria QA) · foto que não está neste celular (o automático só pula, sem marcar como feito: se a foto aparecer, envia na varredura seguinte) (atendimento recebido de colega, dado limpo): o PDF não pode ir ao Drive no lugar do original com fotos */
 const fotosFaltam=async a=>{for(const f of (a&amp;&amp;a.fotos)||[]){try{if(!(await FotoDB.ler(f.id)))return true}catch(e){return true}}return false};
 const fotoSaida=async(f,b)=>{if(b&amp;&amp;f.marcas&amp;&amp;f.marcas.length&amp;&amp;window.VAC_MARCAS){try{return await window.VAC_MARCAS.compor(b,f)}catch(e){}}return b};
 const cNomePdf=c=>({linha:'Linha parada',equip:'Equipamento parado',roda:'Rodando'}[c]||'');
@@ -59368,7 +59368,7 @@ async function pdfAutoVarrer(){const k=window.VAC_LINHA_BK;if(!k||!k.pdf||PA.ocu
  for(const r of ROT){if(!r||!r.id||String(r.data||'')<lim||!MM.rotPronta(r,hojeIso()))continue;const{enviado,atualizadoEm,criadoEm,...d}=r,h=hsPdf(destino+JSON.stringify(d));if(mapa['rot:'+r.id]!==h)fila.push({r,h})}
  if(!fila.length)return;PA.ocupado=true;let n=0,mais=false;
  try{for(const x of fila){if(n>=3){mais=true;break}
-   const rot=!!x.r;if(!rot&amp;&amp;await fotosFaltam(x.a)){mapa[x.a.id]=x.h;LS.set('pdfauto',mapa);continue}const b=rot?await gerarPdfRotina(x.r):await gerarPdfLista([x.a]);if(!b)break;const nm=rot?nomeRotinaPdf(x.r):nomeRelatorio(x.a),f=new File([b],nm,{type:'application/pdf'}),r=await k.pdf(f,nm,{app:BK_APP,pessoa:rot?x.r.tec:x.a.tec,pessoaId:rot?x.r.tecId:x.a.tecId}),chv=rot?'rot:'+x.r.id:x.a.id;
+   const rot=!!x.r;if(!rot&amp;&amp;await fotosFaltam(x.a))continue;const b=rot?await gerarPdfRotina(x.r):await gerarPdfLista([x.a]);if(!b)break;const nm=rot?nomeRotinaPdf(x.r):nomeRelatorio(x.a),f=new File([b],nm,{type:'application/pdf'}),r=await k.pdf(f,nm,{app:BK_APP,pessoa:rot?x.r.tec:x.a.tec,pessoaId:rot?x.r.tecId:x.a.tecId}),chv=rot?'rot:'+x.r.id:x.a.id;
    if(!r||r.skip)break;if(!r.ok&amp;&amp;r.fila===undefined&amp;&amp;r.msg)toast(r.msg);if(r.ok||r.fila!==undefined){mapa[chv]=x.h;LS.set('pdfauto',mapa);n++}else break}}
  catch(e){}finally{PA.ocupado=false}
  if(n&amp;&amp;mais)pdfAutoAgendar(3000)}

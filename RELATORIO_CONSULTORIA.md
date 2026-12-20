@@ -287,6 +287,8 @@ Achado central: a plataforma não tem relatório próprio de OS/atendimento; o d
 | ANX-10 | P3 | evidência e comentário das Iniciativas gravam só o nome, sem ID (contrato 8); retirar evidência anexada por engano: decisão do responsável |
 | ANX-11..15 | P4 | "Fotos (n)" sozinho no fim da página; "-30 min" com fim antes do início; nome "OS-OS-…" e OS cortada do nome com equipamento longo; aviso de HEIC sem nome do arquivo; LEIAME com nome de PDF consolidado antigo |
 
+Revisão independente dos anexos (outro modelo): ANX-02 e ANX-04 aprovados. ANX-01 com ressalva tratada: a 1ª versão marcava o atendimento como "feito" ao pular, e a foto que chegasse depois não era mais enviada; agora só pula e envia na varredura seguinte (caso novo no teste, falha na 1ª versão). ANX-03 com ressalvas menores tratadas: texto normalizado (acento decomposto), Ω e µ nas duas grafias, hífen não separável e espaço invisível.
+
 O que está bom: orientação EXIF, redução e peso (12 fotos = PDF A4 de 170 KB), proporção sem distorção, recusa de arquivo ruim, `<script>` escapado em todos os documentos, duração atravessando a madrugada, "—" para campo vazio (contrato 1), Formulários A4 (marca, página, "Emitido em").
 
 Não testado: Drive e receptor reais (envio simulado), compressão do WhatsApp no PNG alto, HEIC no Safari/iOS, impressora real.
