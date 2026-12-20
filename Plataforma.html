@@ -3003,7 +3003,7 @@ window.vacPagina = (() => {
       case 'oee':
         if (aba === 'importar-producao') { App.cfgSec = 'importacao'; App.route = 'config'; }
         else if (aba === 'importar-ordens') { Ord.sub = 'mb51'; App.route = 'ordens'; }
-        else App.route = aba;
+        else if (typeof ROUTES === 'undefined' || ROUTES.some(r => r[0] === aba)) App.route = aba;   /* NAV-05 (consultoria QA, 20/12/2026): aba que não existe (link antigo) mantém a aba atual em vez de tela em branco */
         if (contexto) { Object.assign(App.filters, { from: contexto.from, to: contexto.to }); App.filters.shiftId = (db().shifts.find(s => s.code === contexto.turno) || {}).id || ''; if (['launch','hourly'].includes(aba)) App.sel.date = contexto.to; }
         renderNow(); break;
       case 'portal': {
@@ -3012,7 +3012,7 @@ window.vacPagina = (() => {
       }
       case 'perdas': showTab(aba); break;
       case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render({ aba: true }); } break;
-      case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { App.tab = aba; App.render(); } break;
+      case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { if (typeof VIEWS === 'undefined' || VIEWS[aba]) App.tab = aba; App.render(); } break;   /* NAV-05: aba inexistente não quebra a tela */
       case 'projetos': show(aba); break;
       default: ir(aba);
     }
@@ -5874,6 +5874,15 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.127',d:'2026-12-20',itens:[
+  ['correção','Linha no celular: mapa da planta vindo do Drive é conferido antes de usar; lista ilegível no celular não apaga mais o que já está no Drive.'],
+  ['correção','Linha no celular e Produção: scrap "Por máquina" sem nenhum valor aparece como não informado, não como 0.'],
+  ['correção','Linha 360°: checklist feito na madrugada vale para o 3º turno do dia anterior; proposta do celular com categoria nova e pergunta nela é aprovada inteira; marcar Feito no Plano do dia não troca a lista.'],
+  ['correção','Linha do tempo: tag de máquina fora do cadastro não muda o estado da linha e aparece em aviso.'],
+  ['correção','Saúde dos dados: Verificar pasta acusa base com formato diferente do da plataforma e não dá OK a pasta de backup só com o registro; Comparar importação troca nomes fora da tabela.'],
+  ['correção','Reunião diária: ação criada leva o ID do responsável para Iniciativas (fila Minhas).'],
+  ['melhoria','Navegação: página nova abre no topo; atalhos que trocam de aba sobem até as abas; link com aba que não existe abre a aba inicial.']
+ ]},
  {v:'3.2.126',d:'2026-12-20',itens:[
   ['correção','Produção: o turno da madrugada não some mais quando o dia seguinte está marcado sem produção.'],
   ['melhoria','Produção: reimportar o RELATÓRIO com só alguns turnos de um dia avisa na prévia quais turnos saem do dia.'],
@@ -9141,7 +9150,7 @@ const reuChave=(dia,rec)=>dia+'|'+rec;
    O Portal publica exports.acoesReuniao; Iniciativas cria as ações ao abrir (id AC-R-<id>, sem duplicar) e a reunião mostra a situação lida do exports de Iniciativas. */
 const reuRefAc=(k,itId,acId)=>'reuniao|'+k+'|'+itId+'|'+acId;
 function reuAcoesExport(b){const L=[],lim=addDays(todayISO(),-180);for(const[k,R]of Object.entries((b&amp;&amp;b.reunioes)||{})){const[dia,rec]=k.split('|');if(!dia||dia<lim)continue;
-  for(const it of(R&amp;&amp;R.itens)||[])for(const a of it.acoes||[])L.push({id:a.id,ref:reuRefAc(k,it.id,a.id),titulo:a.oque,responsavel:a.resp||'',prazo:a.prazo||null,por:a.por||'',em:a.em||null,
+  for(const it of(R&amp;&amp;R.itens)||[])for(const a of it.acoes||[])L.push({id:a.id,ref:reuRefAc(k,it.id,a.id),titulo:a.oque,responsavel:a.resp||'',responsavelId:a.respId||'',prazo:a.prazo||null,por:a.por||'',em:a.em||null,
    descricao:'Item de pauta: '+it.txt+(it.decisao?'\nDecisão: '+it.decisao:''),resumo:'Reunião diária de '+fmtD(dia)+' ('+(rec==='dia'?'dia':'turno '+rec)+')',
    link:typeof vacAquiHref==='function'?vacAquiHref('reuniao='+encodeURIComponent(k)):''})}return L}
 function reuAcSit(i,k,itId,a){const L=i&amp;&amp;Array.isArray(i.acoes)?i.acoes:null;if(!L)return{t:'sem dado de Iniciativas',c:''};const ref=reuRefAc(k,itId,a.id),x=L.find(y=>y.id==='AC-R-'+a.id||(y.origem||{}).ref===ref);
@@ -9179,7 +9188,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  $$('[data-dec]').forEach(b=>b.onclick=()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();reuGravar('Reunião: decisão',R=>{const x=R.itens.find(y=>y.id===id);if(x){x.decisao=v;x.decEm=nowISO();x.decPor=user()}}).then(()=>{toast('Decisão gravada.');App.render()})});
  $$('[data-nac]').forEach(b=>b.onclick=()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
-  const a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:rs.slice(0,80),prazo:pz,por:user(),em:nowISO()};
+  const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
   reuGravar('Reunião: ação',R=>{const x=R.itens.find(y=>y.id===id);if(x){x.acoes=x.acoes||[];x.acoes.push(a)}}).then(()=>{toast('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})});
  $('#rFoto').onclick=()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{toast('Números fotografados com a pauta.');App.render()})};
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
@@ -42302,8 +42311,7 @@ window.VAC_GUIA.linha = {
 <title>Projetos · Linha Vacutainer</title>
 <!--
   PROJETOS · PROJETOS DE MELHORIA E INVESTIMENTOS · Sistemas da Linha Vacutainer · PÁGINA EM CONSTRUÇÃO
-  Arquivo gerado por fontes/modelo/gerar_paginas.py a partir de fontes/modelo/pagina-em-construcao.html.
-  NÃO editar este HTML: editar o modelo ou a lista de páginas do gerador e rodar o gerador (ele roda o aplicar_kit21.py em seguida).
+  Bloco motor/projetos do Plataforma.html (fonte única; não há gerador). Editar com scripts/bloco.mjs (extrair e gravar de volta).
   Não grava nada (sem pasta, sem base, sem backup).
 -->
 @@vac:comum/formularios-css@@
@@ -42365,7 +42373,7 @@ window.addEventListener('storage',e=>{if(['vac.user','vac.userId','vac.cadastros
 <script>
 /* =====================================================================================
    Página em construção (página em construção)
-   Gerada por fontes/modelo/gerar_paginas.py: NÃO editar o HTML gerado; editar o modelo ou a lista do gerador.
+   Fonte única no Plataforma.html: editar este bloco com scripts/bloco.mjs.
    Não grava nada: sem pasta, sem base, sem backup, sem exports. Lê só a cópia do cadastro (vac.cadastros).
    ===================================================================================== */
 const PLANO=JSON.parse(document.getElementById('vac-planejado').textContent);
@@ -64773,70 +64781,70 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "c913cf210156a3a00ac78644512e37db368d89f60cc39076729e2c57d2f4ea97",
-      "bytes": 2615409
+      "sha256": "9fee44ffffc644678b2f5c520d2e3f26ec0e071059b474220a971144365ab34c",
+      "bytes": 2615701
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "b90dfa87153cb7f480c8f6e07a440213d0a8c6d219bb8fcc27c27166014bfcfc",
-      "bytes": 1097423
+      "sha256": "7e8e5e7de2a0d6becd70957e67cd5ea5115d7323bd6a651bb17cf02155906377",
+      "bytes": 1097715
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "f518aa0731a2012daac190b6eea69702e3f2a2f6419559594c6e7a6318ac273b",
-      "bytes": 1664344
+      "sha256": "bef03aa07ee5b48aac3e6dd4fb226abadddc1fb7dacb7cb553501f76229ac5ba",
+      "bytes": 1664636
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "d3fad05f0bbed9cb466711cde61ccdf86226683ef1dd607bbaabb29aec2c98a3",
-      "bytes": 984083
+      "sha256": "2c81db67ebccfe403ecc693392c7853a053f10b2a5674156d2347484049780fb",
+      "bytes": 984375
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "6aa5a2ae2dab1aeebcf6d7cf3ed20085b9a25c42a5fc23e25e1abc3972ce2c8b",
-      "bytes": 871591
+      "sha256": "736ab061c264ae83b02a972d45b1997faadaee7d339af8e8e3a6f8fe16401a1e",
+      "bytes": 871883
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "43561a279cf1416e9fc130d233fe3e4618b996d1d68dff8dbecf20c507b92a22",
-      "bytes": 856821
+      "sha256": "48e273c0c9f3a7f8ffa92741f0ed45c11044e59a0d8264704bd0df9c6cfd4bb1",
+      "bytes": 857113
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "b6d861bb371cae8767fc6c9d438334883a948587b47d8932144ead99c237bfa1",
-      "bytes": 1325052
+      "sha256": "b466847049ac09d52127bb6cc9f492cc97f2853c9591da9f71b5cb6c81427c38",
+      "bytes": 1325344
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "5de177591fa0bfc5efb34f0f8922ca96616c0e5a0c71db8ddc962a459e6a5f13",
-      "bytes": 703604
+      "sha256": "2672198e7af2e5b4cd3b96d6eff9815acb46aed9222b678064d5ac538c5af66d",
+      "bytes": 703755
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "fe878ed2aa94971a4071b717123559648a557ee61ea3655578f65bbd7df8273b",
-      "bytes": 1564645
+      "sha256": "51aa4f2a3f09680d0d1ff1adaf2d041356d9b428878eaf5b01634f9a643cb90d",
+      "bytes": 1566336
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3980c8bbc89c802bbafd1becdf41c58f9b252c42d153faaa3e87d794281a05a1",
+  "enginesSha256": "ec279f0dad75515967c0e36ff783b59208199ffcf15f8532cb72c9561248ddde",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -64910,15 +64918,15 @@ const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json 
 const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.1","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.10.2","projetos":"3.0.0","portal":"3.0.15"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
- { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal' },
- { arq: 'oee-vacutainer-base.json', mod: 'oee', nome: 'Produção', obrig: true, bk: 'OEE' },
- { arq: 'ordens-base.json', mod: 'oee', nome: 'Ordens SAP (Produção)', obrig: false, semExports: true },
- { arq: 'perdas-base.json', mod: 'perdas', nome: 'Waste', obrig: true, bk: 'Perdas' },
- { arq: 'fifo-base.json', mod: 'gel', nome: 'Gestão de Gel', obrig: true, bk: 'Gel' },
- { arq: 'paradas-base.json', mod: 'paradas', nome: 'Paradas', obrig: true, bk: 'Paradas' },
- { arq: 'equipamentos-base.json', mod: 'equip', nome: 'Equipamentos', obrig: false, bk: 'Equipamentos' },
- { arq: 'iniciativas-base.json', mod: 'inic', nome: 'Iniciativas / Ações', obrig: false, bk: 'Iniciativas' },
- { arq: 'linha360-base.json', mod: 'linha', nome: 'Linha 360°', obrig: false, bk: 'Linha360' }
+ { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
+ { arq: 'oee-vacutainer-base.json', mod: 'oee', nome: 'Produção', obrig: true, bk: 'OEE', fmt: 2 },
+ { arq: 'ordens-base.json', mod: 'oee', nome: 'Ordens SAP (Produção)', obrig: false, semExports: true, bk: 'Ordens', fmt: 1 },
+ { arq: 'perdas-base.json', mod: 'perdas', nome: 'Waste', obrig: true, bk: 'Perdas', fmt: 1 },
+ { arq: 'fifo-base.json', mod: 'gel', nome: 'Gestão de Gel', obrig: true, bk: 'Gel', fmt: 1 },
+ { arq: 'paradas-base.json', mod: 'paradas', nome: 'Paradas', obrig: true, bk: 'Paradas', fmt: 1 },
+ { arq: 'equipamentos-base.json', mod: 'equip', nome: 'Equipamentos', obrig: false, bk: 'Equipamentos', fmt: 1 },
+ { arq: 'iniciativas-base.json', mod: 'inic', nome: 'Iniciativas / Ações', obrig: false, bk: 'Iniciativas', fmt: 1 },
+ { arq: 'linha360-base.json', mod: 'linha', nome: 'Linha 360°', obrig: false, bk: 'Linha360', fmt: 1 }
 ];
 const PAGINAS_ANTIGAS = ['Portal.html', 'OEE-Vacutainer.html', 'Perdas-Ordem.html', 'Gestão-Gel-Vacutainer.html', 'Paradas.html', 'Equipamentos.html', 'Iniciativas.html', 'Linha-360.html', 'Projetos.html', 'Demonstracao.html'];
 const DIAS_BACKUP = 7;
@@ -65020,8 +65028,11 @@ async function conferir({ nome, mapa, cortado }) {
    if (!j.exports) { st = 'aviso'; obs.push('sem bloco exports: o Portal e a plataforma não mostram os números dela'); }
    else if (j.exports.exportsVersion != null &amp;&amp; j.exports.exportsVersion !== 1) { st = 'erro'; obs.push('exportsVersion ' + j.exports.exportsVersion + ' (esperado 1)'); }
    if (j.rev != null) obs.push('rev ' + j.rev);
-   /* A18 · base limpa (contrato 10): base sem schemaVersion é de versão anterior e abre só para consulta */
+  }
+  /* A18 · base limpa (contrato 10): base sem schemaVersion ou com versão diferente da do motor não grava. FER-01/FER-02 (consultoria QA, 20/12/2026): confere a versão esperada (fmt) e também nas Ordens */
+  if (!def.cadastro) {
    if (j.schemaVersion == null) { st = 'erro'; obs.push('sem versão de formato (schemaVersion): base de versão anterior, abre só para consulta; comece uma base nova'); }
+   else if (def.fmt != null &amp;&amp; +j.schemaVersion !== def.fmt) { st = 'erro'; obs.push('formato ' + j.schemaVersion + ' (esperado ' + def.fmt + '): ' + (+j.schemaVersion < def.fmt ? 'versão anterior, abre só para consulta; comece uma base nova' : 'mais nova que esta plataforma, abre só leitura')); }
   }
   if (v &amp;&amp; esperada &amp;&amp; /^\d+(\.\d+)*$/.test(v)) {
    const c = compara(v, esperada);
@@ -65049,7 +65060,8 @@ async function conferir({ nome, mapa, cortado }) {
  const k = sec('Backups (00. Backups)', ['Situação', 'Pasta', 'Arquivos', 'Mais recente', 'Observação']);
  const pastasBk = [...new Set(BASES.filter(x => x.bk).map(x => x.bk))];
  for (const bk of pastasBk) {
-  const fs = arquivos.filter(p => p.startsWith('00. Backups/' + bk + '/') &amp;&amp; mapa.get(p));
+  /* FER-03 (consultoria QA, 20/12/2026): só cópia .json conta como backup; o registro-backup-*.log (que pode registrar falha) não */
+  const fs = arquivos.filter(p => p.startsWith('00. Backups/' + bk + '/') &amp;&amp; /\.json$/i.test(p) &amp;&amp; mapa.get(p));
   const def = BASES.find(x => x.bk === bk), usada = mapa.has('00. Bases/' + def.arq);
   if (!fs.length) { k(usada ? 'aviso' : 'info', bk, 0, '—', usada ? 'Base em uso e nenhum backup aqui.' : 'Sem backups (base ainda não usada).'); continue; }
   const ult = Math.max(...fs.map(p => mapa.get(p).lastModified)), idade = dias(ult);
@@ -65402,6 +65414,7 @@ function tipoPorConteudo(vals) {
  return 'livre';
 }
 /* linhas fora da tabela (cabeçalho das listas do SAP) */
+const RE_NOME = /(?<![\p{L}\d])\p{Lu}[\p{Ll}\p{M}]+(?:\s+(?:(?:d[aeo]s?|e)\s+)?\p{Lu}[\p{Ll}\p{M}]+)+(?![\p{L}\d])/gu;
 function trocaLinhaSolta(l, manter) {
  let m;
  if ((m = l.match(/^(\s*(?:Ordem|Order)\s+)(\S+)(\s+)(\S+)?(.*)$/))) return m[1] + trocaCodigo(m[2]) + m[3] + (m[4] ? trocaCodigo(m[4]) : '') + (m[5] || '');
@@ -65409,8 +65422,8 @@ function trocaLinhaSolta(l, manter) {
  if ((m = l.match(/^(\s*(?:Denomina[cç][aã]o|Texto breve)\s*:?\s+)(.+)$/i))) return m[1] + trocaTexto(m[2], manter);
  if ((m = l.match(/^(\s*(?:Quantidade planejada|Quantidade real|Planned quantity|Actual quantity|Target quantity|Qtd\.?\s*base[^:]*:?|Qtd\.?\s*requer[^:]*:?)\s+)([\d.,]+-?)(.*)$/i))) return m[1] + trocaNumero(m[2], FATOR_QTD) + m[3];
  if ((m = l.match(/^(\s*(?:Usu[aá]rio|User|Nome|Name|Criado por|Created by)\s*:?\s+)(.+)$/i))) return m[1] + trocaPessoa(m[2]);
- /* demais: números longos viram outros (mesmo formato) */
- return l.replace(/\b(?=[A-Z0-9]*\d)[A-Z0-9]{5,}\b/g, d => /^\d{1,2}$/.test(d) ? d : trocaCodigo(d));
+ /* demais: números longos viram outros (mesmo formato); FER-04 (consultoria QA, 20/12/2026): sequência de 2+ palavras com inicial maiúscula (jeito de nome de pessoa) também é trocada */
+ return l.replace(/\b(?=[A-Z0-9]*\d)[A-Z0-9]{5,}\b/g, d => /^\d{1,2}$/.test(d) ? d : trocaCodigo(d)).replace(RE_NOME, n => trocaPessoa(n));
 }
 
 /* ===================== análise e prompt ===================== */
@@ -65437,7 +65450,7 @@ function analisar() {
   if (!ehTab) { if (nDados < nAm) am.push(trocaLinhaSolta(l, manter)); return; }
   if (/^[-=|+_\s]+$/.test(l.trim())) { if (nDados < nAm) am.push(l); return; }
   if (nDados >= nAm) return; nDados++;
-  const c = celulas(l, D.sep), novo = c.map((v, j) => /^\s*\*/.test(v) ? v : trocaCelula(v, (colunas[j] || {}).t || tipoPorConteudo([v]), manter));
+  const c = celulas(l, D.sep), novo = c.map((v, j) => /^\s*\*[\s\d.,-]*$/.test(v) ? v : trocaCelula(v, (colunas[j] || {}).t || tipoPorConteudo([v]), manter));
   am.push(D.sep === '|' ? '|' + novo.join('|') + '|' : novo.join(D.sep));
  });
  while (am.length &amp;&amp; am[am.length - 1] === '') am.pop();
@@ -65446,6 +65459,9 @@ function analisar() {
  /* A07: a conferência também procura os textos de pessoa e de coluna desconhecida que deveriam ter sido trocados */
  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&amp;');
  for (const c of colunas) if (['pessoa', 'textolivre', 'email'].includes(c.t) || (!c.col &amp;&amp; c.t === 'texto' &amp;&amp; !manter)) for (const v of new Set(c.vals)) { const s = String(v).trim(); if (s.length >= 3 &amp;&amp; !sobra.includes(s) &amp;&amp; new RegExp('(^|[^\\p{L}])' + escRe(s) + '($|[^\\p{L}])', 'u').test(amTxt)) sobra.push(s); }
+ /* FER-04: nomes (2+ palavras com inicial maiúscula) do original que ainda aparecem na amostra */
+ { const soltas = L.filter((l, i) => l.trim() &amp;&amp; i !== iCab &amp;&amp; ((iCab >= 0 &amp;&amp; i < iCab) || (D.sep === '|' &amp;&amp; !/^\s*\|/.test(l)))).join('\n'), cabTxt = iCab >= 0 ? L[iCab] : '';
+   for (const nm of new Set(soltas.match(RE_NOME) || [])) if (!sobra.includes(nm) &amp;&amp; !cabTxt.includes(nm) &amp;&amp; amTxt.includes(nm)) sobra.push(nm); }
  const totDados = dados.length;
  /* tela */
  const pill = (t, k) => `<span class="pill ${k || ''}">${esc(t)}</span>`;
@@ -65509,7 +65525,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.126";
+const VERSION = "3.2.127";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -65569,6 +65585,8 @@ function corDestaque(cad, mod, label) {
   const d = destaques(cad).find((x) => alvo.includes(x.pg) &amp;&amp; x.txt === m);
   return d ? " dest-" + d.cor : "";
 }
+/* NAV-01/NAV-03 (consultoria QA, 20/12/2026): só a janela da casca rola (o quadro do módulo cresce com o conteúdo); trocar de aba, pela casca ou pelo próprio módulo, sobe até a barra de abas quando ela ficou acima da tela */
+function subirAteAbas() { const t = document.querySelector(".module-toolbar"); if (!t) return; const y = t.getBoundingClientRect().top; if (y < 0) window.scrollTo(0, Math.max(0, window.scrollY + y - 60)); }
 function normalizeRoute(r) {
   /* Produção › Equipamentos (em construção): o cadastro de equipamentos é a página Equipamentos */
   if (r.page === "oee" &amp;&amp; r.tab === "equip") return { page: "equip", tab: "equip", hash: "#aba=equip" };   /* a aba inicial do Equipamentos passou a ser o Quadro de saúde: este atalho continua levando à lista de equipamentos */
@@ -65672,16 +65690,17 @@ function App() {
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
   useEffect(() => { setAbaSeguida(null); }, [route.page, route.tab]);
-  useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod]);   /* chegou na aba pedida: o destaque volta a ser o da casca */
+  useEffect(() => { setAbaSeguida(abaMod &amp;&amp; abaMod !== currentTab &amp;&amp; currentTabs.some((t) => t.id === abaMod) ? abaMod : null); if (abaMod) requestAnimationFrame(subirAteAbas); }, [abaMod]);   /* NAV-03: atalho interno do módulo (ex.: Explorar dados) também sobe até as abas */   /* chegou na aba pedida: o destaque volta a ser o da casca */
   const navigate = useCallback((page, tab = "", hash = "") => {
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
     const q = new URLSearchParams();
     if (tab) q.set("tab", tab);
     if (hash) q.set("rota", hash);
-    const target = "#/" + page + (q.size ? "?" + q.toString() : "");
+    const target = "#/" + page + (q.size ? "?" + q.toString() : ""), antes = routeFromHash().page;
     history.pushState(null, "", target);
     setRoute({ page, tab, hash });
     setNavOpen(false);
+    requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
   }, []);
   const leituraN = useRef(0), pastaAgora = useRef(null);
   pastaAgora.current = folder;
