@@ -95,6 +95,14 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
   6. Base nova ou restaurada com versão (rev) do catálogo menor que a publicada: o receptor recusa "mais antigo que o publicado". Apague `Gestao/modelos.json` no Drive e publique de novo.
 - **Limites:** a chave fica no `vacutainer-cadastros.json`, legível por quem abre a pasta da plataforma. O receptor confere a origem, não a aprovação: um pacote antigo assinado só não passa se a rev for menor que a publicada. Qualquer usuário da plataforma com acesso à Linha 360° gera o pacote assinado. O celular refaz o pacote por lista de campos (`normalizar`): campo novo no pacote da plataforma precisa entrar nessa lista, senão a assinatura deixa de conferir. Testes: `receptor-drive.test` (v6) e `modelos-assinatura`.
 
+## Consultoria de QA e decisões de 21/12 (Linha 2.41.0 · plataforma 3.2.128, 21/12/2026)
+
+- **Drive (rodada 2):** mapa do Drive conferido antes de usar (CEL-01); lista ilegível não apaga nada no Drive (CEL-02); scrap "Por máquina" vazio = não informado (CEL-03).
+- **Anexos da Manutenção:** atendimento sem as fotos neste aparelho não gera nem envia PDF (ANX-01); PNG com as marcas (ANX-02); símbolos legíveis no PDF (ANX-03); "Foto não encontrada neste celular" (ANX-04).
+- **PDF da Manutenção (ANX-09):** marca, "Gerado em", duração num formato só e campo de aceite. **Fotos na OS (ANX-05):** o pacote leva o nome do PDF (`arq`).
+- **Modelos assinados:** o celular guarda e repassa a assinatura da plataforma; pacote recusado pelo receptor v6 sai da fila (ver Modelos assinados pela plataforma).
+- Atualize o Linha.html de todos os celulares, **primeiro o do ADM**. O rodapé mostra "Linha no celular 2.41.0".
+
 ## Toque e orientação (Linha 2.40.9 · plataforma 3.2.125, 20/12/2026)
 
 - **Histórico abaixo de 360 px:** o Meu mês mostra a semana (domingo a sábado). Os dias passam de 50 para 64 px de altura; a largura continua a das 7 colunas. ‹ › andam por semana; **Ver o mês inteiro** troca para o mês e **Ver só a semana** volta. De 360 px para cima, nada muda.

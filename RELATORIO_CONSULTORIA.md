@@ -345,7 +345,7 @@ Contrato 7: nenhuma fórmula de OEE, turno ou classificação de parada mudou. A
 
 ### Implantação do receptor v6 (passo do responsável, nesta ordem)
 
-1. Atualize o Linha.html do celular ADM (Administração › Gerar Linha.html).
+1. Atualize o Linha.html do celular ADM (Administração › Gerar Linha.html). O rodapé deve mostrar "Linha no celular 2.41.0".
 2. Administração › Parâmetros › Chave dos modelos › **Gerar chave**. Copie o valor e salve. Depois de salva, a chave não aparece mais.
 3. Linha 360° › Enviar modelos ao celular. Confira "Assinado". O ADM recebe e publica.
 4. Apps Script: cole `CELULAR/receptor-drive.gs` (v6), crie uma Nova versão da mesma implantação (o link não muda) e crie a propriedade `MODELOS_CHAVE` com o mesmo valor. "Testar conexão" deve mostrar "Receptor v6".
