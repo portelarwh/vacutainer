@@ -6927,14 +6927,21 @@ function cadValida(d){const e=[];if(!d||typeof d!=='object'||Array.isArray(d))re
 function eqPaiOpcoes(cod,D){const fora=new Set(cod==null?[]:[String(cod),...vacArvore(D.equipamentos).descendentes(cod)]);
  return(D.equipamentos||[]).filter(q=>q.ativo!==false&amp;&amp;!EqOrd.ehLinha(q)&amp;&amp;!fora.has(String(q.codigo))).map(q=>({codigo:q.codigo,nome:q.nome}))}
 /* pai que não existe já é acusado pela regra geral de referência; "desativado" só ao definir ou trocar o pai (o já gravado não trava a ficha do filho) */
-function eqPaiErros(it,D,novo){const cod=String(it.codigo??''),pc=String(it.pai),L=D.equipamentos||[];
+function eqPaiErros(it,D,novo,gravado){const cod=String(it.codigo??''),pc=String(it.pai),L=D.equipamentos||[];
  if(EqOrd.ehLinha(it))return['a linha não tem pai'];
  if(pc===cod)return['o equipamento não pode ser pai de si mesmo'];
- const p=L.find(x=>String(x.codigo)===pc),old=L.find(x=>String(x.codigo)===cod),e=[];if(!p)return e;
+ const p=L.find(x=>String(x.codigo)===pc),old=gravado||L.find(x=>String(x.codigo)===cod),e=[];if(!p)return e;
  if(EqOrd.ehLinha(p))return['a linha não pode ser pai'];
  if(vacArvore([...L.filter(x=>String(x.codigo)!==cod),it]).aviso(cod)==='ciclo no cadastro')e.push('o pai escolhido forma um ciclo (ele está abaixo deste equipamento)');
  if(p.ativo===false&amp;&amp;(novo||!old||String(old.pai??'')!==pc))e.push(`o pai "${pc}" está desativado`);
  return e}
+/* carga por tabela: pai conferido no estado resultante (gravado + linhas dadas) → linha → erros. Recusa primeiro quem muda pai ou tipo. */
+function eqPaiConf(D,rows){const fin=new Map((D.equipamentos||[]).map(e=>[String(e.codigo),e]));
+ for(const x of rows)fin.set(String(x.cod),x.novo?x.item:{...fin.get(String(x.cod)),...Object.fromEntries(Object.entries(x.mud).map(([k,m])=>[k,m.depois]))});
+ const S={...D,equipamentos:[...fin.values()]},r=new Map();
+ for(const x of rows){const it=fin.get(String(x.cod));if(it.pai==null||it.pai==='')continue;
+  const es=eqPaiErros(it,S,x.novo,(D.equipamentos||[]).find(q=>String(q.codigo)===String(x.cod)));if(es.length)r.set(x,es)}
+ const muda=[...r].filter(([x])=>x.novo||x.mud.pai||x.mud.tipo);return muda.length?new Map(muda):r}
 /* validação de um item (contrato § 4: código único, vigências sem sobreposição, referências existentes, cor válida) */
 function cadValidarItem(t,it,D,{novo=false}={}){const T=CAD_T[t],k=kOf(t),e=[];const cod=String(it[k]??'');
  if(!cod.trim())e.push('informe o '+T.campos[0][1].replace(/ \(.*/,'').toLowerCase());
@@ -7988,12 +7995,13 @@ const CargaTab={
    for(const c of C)if(!c.v&amp;&amp;c.o2&amp;&amp;c.o2.trava&amp;&amp;mud[c.k])erros.push(`${c.l}: não muda depois de gravado (o histórico usa o valor gravado); cadastre outro item`);
    if(Object.keys(mud).length){const m2=clone(cur);for(const[k,x]of Object.entries(mud))m2[k]=x.depois;cadFinal(t,m2);erros.push(...cadValidarItem(t,m2,D))}
    L.push({lin,cod:cur.codigo,mud,erros:[...new Set(erros)],avisos,marcado:!erros.length&amp;&amp;Object.keys(mud).length>0,igual:!Object.keys(mud).length})}
-  if(t==='equipamentos'){   /* código MES conferido contra o ESTADO RESULTANTE do lote; a cada linha recusada o resultado é refeito, até estabilizar */
-   const dupMes=e=>/^o código MES .* já é de outro equipamento$/.test(e);
-   for(const x of L)x.erros=x.erros.filter(e=>!dupMes(e));
+  if(t==='equipamentos'){   /* código MES e pai conferidos contra o ESTADO RESULTANTE do lote; a cada linha recusada o resultado é refeito, até estabilizar */
+   const doLote=e=>/^o código MES .* já é de outro equipamento$/.test(e)||/^(a linha não (tem pai|pode ser pai)|o equipamento não pode ser pai de si mesmo|o pai escolhido forma um ciclo.*|o pai ".*" está desativado)$/.test(e);
+   for(const x of L)x.erros=x.erros.filter(e=>!doLote(e));
    let ativas=L.filter(x=>!x.erros.length);
-   for(;;){const r=this.mesConf(D,ativas);if(!r.size)break;
-    for(const[x,c]of r){x.erros.push(`o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')})`);x.marcado=false}
+   for(;;){let r=new Map([...this.mesConf(D,ativas)].map(([x,c])=>[x,[`o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')})`]]));
+    if(!r.size)r=eqPaiConf(D,ativas);if(!r.size)break;
+    for(const[x,es]of r){x.erros.push(...es);x.marcado=false}
     ativas=ativas.filter(x=>!r.has(x))}
    for(const x of L)if(!x.erros.length)x.marcado=!!x.novo||!x.igual}
   return{t,arq,L,C}},
@@ -8016,7 +8024,8 @@ const CargaTab={
    const tt=box.querySelector('#cgTodos');tt.onchange=()=>{P.L.forEach(x=>{if(!x.erros.length&amp;&amp;!x.igual)x.marcado=tt.checked});draw()};
    box.querySelector('#cgCanc').onclick=()=>Modal.close(true);
    box.querySelector('#cgOk').onclick=()=>{if(!Cad.podeEditarAssunto(admAssuntoDe(P.t)))return;const ops=this.ops(P);if(!ops.length)return;
-    if(P.t==='equipamentos'){const rc=this.mesConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rc.size){const [c]=[...rc.values()];return toast(`Com as linhas marcadas, o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')}). Marque também a linha que o libera ou desmarque a que o recebe.`,8000,true)}}
+    if(P.t==='equipamentos'){const rc=this.mesConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rc.size){const [c]=[...rc.values()];return toast(`Com as linhas marcadas, o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')}). Marque também a linha que o libera ou desmarque a que o recebe.`,8000,true)}
+     const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}}
     Modal.close(true);Cad.ops(ops);toast(`${ops.length} item(ns) de ${T.nome.toLowerCase()} importado(s); gravando…`);if(depois)depois()}};
   draw()}};
 function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);const q=norm(Cad.ui.q),sit=Cad.ui.sit||'ativos';
@@ -65396,14 +65405,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "059f6c10d7b0ec57b7576513da835be78de7dfc517ce12953f275bc424ca1a5e",
-      "bytes": 1607858
+      "sha256": "5ac097d01f948574a82477423e7632f19c4e64afd2a2d8a6414f2cdc66b9f341",
+      "bytes": 1609099
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1ccd936d063ca1387302f4840d9a44e6273e8d12e22c896a35b2886ba442da02",
+  "enginesSha256": "f75e53220a91c30243e2eca7a3eea7f7f16200d631072aa7b261ad5e96457877",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

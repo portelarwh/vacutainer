@@ -69,6 +69,32 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.ok(S.cods.includes('EQ01') && !S.cods.includes('EQ02') && !S.cods.includes(R.lin), 'opções da ficha: ' + S.cods);
     console.log('ok ficha: Equipamento pai lista as opções válidas e mantém o atual desativado');
 
+    // C) importar planilha: o pai é conferido contra o estado resultante do lote (gravado + linhas válidas)
+    const I = await f.evaluate(() => {
+      const D = JSON.parse(JSON.stringify(Cad.D)), q = c => D.equipamentos.find(x => x.codigo === c);
+      const plano = linhas => { const P = CargaTab.plano('equipamentos', D, [['codigo', 'nome', 'pai', 'tipo']].concat(linhas), 'pai.xlsx');
+        return { r: Object.fromEntries(P.L.map(x => [x.cod, x.erros.join(' · ') || 'ok'])), ops: CargaTab.ops(P).map(o => o.codigo), conf: P.L }; };
+      const res = (l) => { const { r, ops } = plano(l); return { r, ops }; };
+      const ciclo = res([['EQ01', '', 'EQ02', ''], ['EQ02', '', 'EQ01', ''], ['EQ04', '', 'EQ05', '']]);
+      const linha = res([['EQ01', '', '', 'linha'], ['EQ02', '', 'EQ01', ''], ['EQ04', '', 'EQ05', '']]);
+      const novo = res([['EQ01', '', '', 'linha'], ['EQ98', 'Novo sob a linha', 'EQ01', '']]);
+      q('EQ02').pai = 'EQ01';
+      const soUm = res([['EQ01', '', 'EQ02', ''], ['EQ02', 'Nome novo', 'EQ01', '']]);
+      const inversao = plano([['EQ01', '', 'EQ02', ''], ['EQ02', '', 'EQ03', '']]);
+      const metade = eqPaiConf(D, inversao.conf.filter(x => x.cod === 'EQ01')).size;
+      return { ciclo, linha, novo, soUm, inversao: { r: inversao.r, ops: inversao.ops }, metade };
+    });
+    for (const c of ['EQ01', 'EQ02']) assert.match(I.ciclo.r[c], /o pai escolhido forma um ciclo/, 'ciclo na planilha: ' + JSON.stringify(I.ciclo.r));
+    assert.equal(I.ciclo.r.EQ04, 'ok'); assert.deepEqual(I.ciclo.ops, ['EQ04']);
+    console.log('ok planilha: duas linhas em ciclo são recusadas; a linha válida passa');
+    assert.match(I.linha.r.EQ02, /a linha não pode ser pai/, JSON.stringify(I.linha.r)); assert.deepEqual(I.linha.ops, ['EQ01', 'EQ04']);
+    assert.match(I.novo.r.EQ98, /a linha não pode ser pai/, JSON.stringify(I.novo.r)); assert.deepEqual(I.novo.ops, ['EQ01']);
+    console.log('ok planilha: pai que vira linha no mesmo lote é recusado (item existente e novo)');
+    assert.match(I.soUm.r.EQ01, /ciclo/); assert.equal(I.soUm.r.EQ02, 'ok', 'quem não muda o pai não é recusado junto');
+    assert.deepEqual(I.inversao.r, { EQ01: 'ok', EQ02: 'ok' }, 'inversão de pai e filho no mesmo lote é aceita');
+    assert.equal(I.metade, 1, 'gravar só metade da inversão é barrado');
+    console.log('ok planilha: inversão pai/filho no lote é aceita; só metade dela não');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok árvore de equipamentos: sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
