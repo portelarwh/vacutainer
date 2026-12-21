@@ -63,7 +63,7 @@ Os rótulos ficam padronizados ("Visão geral", não "Visão Geral"; "Config." s
 2. **Turno · Linha · Máquina · Catálogo · Status** e o link **Limpar filtros**.
 3. O resumo do filtro: "21/11/2026 · Todos os turnos · Vacutainer · Todas as máquinas" (com Catálogo e Status quando escolhidos).
 
-Personalizar, Imprimir, Exportar e Apresentar ficam à direita do título "Visão geral da operação". Os campos, os nomes e os eventos do filtro são os mesmos (contrato 6). Isso revê a decisão D9 (Hoje · Ontem · Semana · Mês) só na Visão geral. **Entregue na plataforma 1.8.32** (teste `lancamento-topo`, `tperiodo`).
+Personalizar, Imprimir, Exportar e Apresentar ficam à direita do título "Visão geral da operação". Os campos, os nomes e os eventos do filtro são os mesmos (contrato 6). Isso revê a decisão D9 (Hoje · Ontem · Semana · Mês) só na Visão geral. **Entregue na versão 1.8.32** (teste `lancamento-topo`, `tperiodo`).
 
 **Teste:** a ordem das abas, os rótulos, o chip de situação nos três estados, Trocar pasta (pasta × sem pasta × Demonstração) e a barra de ações à esquerda e à direita.
 

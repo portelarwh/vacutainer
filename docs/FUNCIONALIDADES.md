@@ -504,7 +504,7 @@ Plataforma 1.5.0, Produção 2.4.82, Administração 1.9.44.
 
 Aba Linha do tempo da Produção (`docs/timeline-operacional.md`). Só leitura de `day.events` e `db.server`; não altera OEE, metas, classificação de paradas, turnos nem exports. Bloco **aditivo** na base da Produção, autorizado pela especificação: `db.timeline = { tagMap[], tagEvents[], comments{}, imports[] }` (base sem o bloco continua válida; `Model.ensure` completa). Vigência do mapa de tags segue o contrato 2 (encerra e cria outra). Comentário, importação de tags e mapa passam por `Store.mutate` (releitura, backup, fila, auditoria). Testes: `testes/ttimeline.js` e `testes/plataforma/timeline.cjs`.
 
-## TUR-05 e PAR-BUSCA · dia em aberto no horário vigente do turno e busca do tipo de parada · Produção 2.6.16, Paradas 1.2.18, plataforma 1.8.21 (19/11/2026)
+## TUR-05 e PAR-BUSCA · dia em aberto no horário vigente do turno e busca do tipo de parada · Produção 2.6.16, Paradas 1.2.18, entregue na versão 1.8.21 (19/11/2026)
 
 Pedidos do responsável: (1) com a vigência nova do turno (sábado 06:00–13:30), o lançamento de um sábado mostrava 14:30 e dava ao 1º turno mais produção do que devia; (2) escolher o tipo da parada digitando (ex.: "setup").
 - **Causa (1):** a Produção aplica o cadastro da Administração quando a revisão muda, mas o dia que já existia (criado antes de ler a vigência nova) mantinha o horário do momento da criação. O assistente que oferece o horário novo aos dias em aberto só rodava quando o turno era editado na própria Produção.

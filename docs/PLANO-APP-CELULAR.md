@@ -17,7 +17,7 @@ Pedido do responsável (27/11/2026): um app só com os módulos Operação e Man
 - Em aberto: se há iPhone entre os operadores (o app aberto como arquivo no iPhone precisa do Safari; a página publicada resolve isso).
 
 ## Fases
-1. **Mensagem do WhatsApp editável.** Feito (plataforma 1.8.101). Administração › Apps de celular › Modelo da mensagem, com marcadores. Detalhes e teste em [CELULAR/LEIAME](../CELULAR/LEIAME.md).
+1. **Mensagem do WhatsApp editável.** Feito (entregue na versão 1.8.101). Administração › Apps de celular › Modelo da mensagem, com marcadores. Detalhes e teste em [CELULAR/LEIAME](../CELULAR/LEIAME.md).
 2. **Um app só com dois módulos.** Feito (plataforma 1.8.102). Lançador (bloco `celular/linha`) com Operação e Manutenção, dados separados por módulo. Detalhes e teste em [CELULAR/LEIAME](../CELULAR/LEIAME.md).
 3. **Plataforma → celular por QR.** Feito (plataformas 1.8.103 e 1.8.104): enviar e atualizar o cadastro por QR ou arquivo, e pacote do dia. Detalhes e teste em [CELULAR/LEIAME](../CELULAR/LEIAME.md).
 4. **Base sempre atualizada. Feito na plataforma 1.8.105 (Linha no celular 0.4):** `scripts/celular-site.mjs` e o workflow `.github/workflows/app-linha.yml` (publica no GitHub Pages quando o responsável ligar: Source = GitHub Actions e a variável `PUBLICAR_APP_LINHA` = `sim`, ou Run workflow); ver CELULAR/LEIAME, teste `app-cel-site`. Com o aceite da TI: o **código** publicado como página (ex.: GitHub Pages) e instalável no celular (funciona sem internet e se atualiza sozinho); os **dados** nunca vão para a página: entram pelo QR da fase 3 (ou arquivo). Como os aparelhos são pessoais, o app guarda só o necessário (cadastro do dia, turnos do próprio operador) e oferece "Apagar meus dados".
