@@ -48,3 +48,23 @@ test('lista vazia e sem pai = lista plana', () => {
   assert.deepEqual(l(a.raizes()), ['A', 'B']);
   assert.deepEqual(l(a.filhos('A')), []);
 });
+
+test('casos extremos', () => {
+  const arvore = api();
+  const c = arvore([{codigo: 'EQ60', pai: 'EQ61'}, {codigo: 'EQ61', pai: 'EQ60'}, {codigo: 'EQ62', pai: 'EQ60'}]);
+  assert.equal(c.pai('EQ62'), 'EQ60');
+  assert.equal(c.aviso('EQ62'), null);
+  assert.deepEqual(l(c.caminho('EQ62')), ['EQ60', 'EQ62']);
+
+  const a = arvore([{codigo: 'LINHA', tipo: 'linha', pai: 'EQ10'}, {codigo: 'EQ10'}, {codigo: 'EQ20', pai: 'LINHA'}]);
+  assert.equal(a.pai('LINHA'), null);
+  assert.ok(a.raizes().includes('LINHA') && a.raizes().includes('EQ20'));
+  assert.equal(a.aviso('EQ20'), 'pai não encontrado');
+  assert.deepEqual(l(a.filhos('LINHA')), []);
+
+  const n = arvore([{codigo: 10}, {codigo: 11, pai: 10}, {codigo: 'A', pai: 'A'}]);
+  assert.deepEqual(l(n.filhos('10')), ['11']);
+  assert.deepEqual(l(n.caminho('11')), ['10', '11']);
+  assert.equal(n.pai('A'), null);
+  assert.equal(n.aviso('A'), 'ciclo no cadastro');
+});
