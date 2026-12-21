@@ -68,6 +68,14 @@ Transmissão: o responsável escolheu "ligado, sem gravar", em vez de "fechado" 
 
 Roteiro: o responsável escolheu HTML por versão em `homologacao/` (a plataforma não sabe quais celulares existem).
 
+## Cadastro do celular simulado (decisão do responsável, 21/12/2026)
+
+Duas opções na tela:
+- **Cadastro de hoje:** o Linha idêntico ao de "Gerar Linha.html" (`MT_APP.gerarLinha(D)` com o cadastro real), vazio, sem dados de demonstração. É nele que vale o teste "igual ao Gerar Linha.html".
+- **Demonstração:** o Linha montado pela mesma função com o cadastro fictício da plataforma (o cenário de `dados/cenario`), já preenchido com os dados de demonstração. Pessoas, máquinas e IDs são todos fictícios.
+
+Trocar de opção zera o celular simulado, depois de confirmar, para não misturar os dois cadastros.
+
 ## Decisões tomadas na revisão (chamadas do Claude, a conferir)
 
 - **Caixa separada para o fictício:** o envio do simulador vai para uma caixa própria (ex.: `vac.celCaixa.demo`), que só a tela Importação via celular mostra, com o selo "Simulador · fictício".
