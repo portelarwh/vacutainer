@@ -5850,6 +5850,7 @@ const AJUDA_CAMPO={
  'computador.qtd':'Como esta pessoa vê as quantidades nas páginas, neste computador. Não muda a base. Ex.: "61 mil" ou "61.000".',
  'parametros.unidade':'Unidade fabril que aparece nos relatórios. Ex.: BD Curitiba.','parametros.setor':'Setor que aparece nos relatórios. Ex.: Vacutainer.',
  'parametros.destaques':'Botões que ganham cor na barra de comandos de cada página. Uma linha por botão: página · texto do botão · cor (laranja, azul, verde ou vermelho). Ex.: Produção · Lançar meu turno · laranja. Sem nada escrito vale esse exemplo; escreva "nenhum" para não destacar nenhum.',
+ 'parametros.chaveModelos':'Senha que assina o pacote oficial de modelos (Linha 360° › Enviar modelos ao celular). Coloque o MESMO valor na propriedade MODELOS_CHAVE do receptor do Drive (v6): ele passa a recusar o Gestao/modelos.json que não veio da plataforma. Nunca vai ao celular nem à auditoria. Vazio = pacote sem assinatura (receptor com chave recusa). Mínimo 16 caracteres.',
  'parametros.backupDias':'Por quantos dias guardar os backups de cada página em 00. Backups/<página>/. Depois de cada backup diário que deu certo, a página apaga os mais velhos que isso. Os 10 mais recentes ficam sempre; vazio = guarda tudo (como antes). Mínimo 7. Ex.: 180.',
  'parametros.paradaLongaMin':'A partir de quantos minutos uma parada é "longa" e pede análise: a Produção lista à parte (Paradas acima do limite) e a Paradas coloca na fila técnica pedindo ação (paradas operacionais). Ex.: 30.',
  'parametros.semaforoVerdePct':'Verde quando o resultado atinge esta % da meta. Ex.: 100 (bateu a meta).','parametros.semaforoAmareloPct':'Amarelo da % até o verde; abaixo dela, vermelho. Ex.: 90 (até 10 % abaixo da meta é atenção).',
@@ -5894,6 +5895,7 @@ const NOVIDADES=[
   ['novo','Linha 360° › Limpeza: atividade-alvo que ficou sem fazer aparece com o selo "ficou de ontem"; autoclave reprovada gera pendência até um ciclo aprovado.'],
   ['melhoria','Manutenção no celular: PDF do atendimento com marca, "Gerado em" no rodapé, duração num formato só e campo de aceite do técnico e da produção.'],
   ['melhoria','Equipamentos: a OS vinda do celular mostra quantas fotos houve, o nome do PDF e a pasta do técnico no Drive.'],
+  ['novo','Administração › Parâmetros: chave dos modelos. O pacote de checklists e formulários sai assinado, e o receptor do Drive v6 recusa modelos.json sem a assinatura da plataforma.'],
  ]},
  {v:'3.2.127',d:'2026-12-20',itens:[
   ['correção','Manutenção no celular: atendimento sem as fotos neste aparelho (recebido de colega) não gera nem envia PDF ao Drive, que trocaria o original com fotos; foto ausente aparece como "Foto não encontrada neste celular".'],
@@ -6916,7 +6918,7 @@ function cadMudaPassado(t,a,b){if(!CAD_T[t].vig||!a)return false;const h=todayIS
 
 /* ---------- aplicar uma operação (na fila local e, ao gravar, sobre a versão mais nova da pasta) ---------- */
 function aplicarOp(D,o,aud){
- const oculto=c=>(o.tipo==='seguranca'&amp;&amp;/senha|salt/i.test(c||''))||(o.tipo==='usuarios'&amp;&amp;c==='senha');
+ const oculto=c=>(o.tipo==='seguranca'&amp;&amp;/senha|salt/i.test(c||''))||(o.tipo==='usuarios'&amp;&amp;c==='senha')||(o.tipo==='parametros'&amp;&amp;c==='chaveModelos');   /* REP-09: a chave dos modelos não vai para a auditoria */
  const L=(campo,antes,depois,acao=o.acao,tipo=o.tipo,codigo=o.codigo)=>{if(!aud)return;const a={em:o.em,por:o.por,acao,tipo,codigo:codigo??null,campo:campo??null,antes:oculto(campo)?'(oculto)':antes??null,depois:oculto(campo)?'(oculto)':depois??null,motivo:o.motivo||null};if(o.origem)a.origem=o.origem;aud.push(a)};
  if(o.acao==='desbloqueio'){L(null,null,null);return{ok:true}}
  if(o.acao==='restauração'){if(D.rev!==o.baseRev)return{ok:false,tipo:'restauracao',motivo:`o cadastro mudou (agora rev ${D.rev}) depois que a restauração foi pedida sobre a rev ${o.baseRev}`};
@@ -8784,6 +8786,7 @@ function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros|
  el.innerHTML=`<div class="row"><div class="card form" id="parGer">${parHd('Parâmetros gerais','','sGerOk','Salvar parâmetros gerais',pe)}<div class="fg">${[['fusoHorario','Fuso horário'],['unidade','Unidade'],['setor','Setor'],['plantaSap','Planta no SAP (centro, ex.: 4017)']].map(([k,l])=>`<label>${l} ${ib(l,AJUDA_CAMPO['parametros.'+k]||'')}<input data-par="${k}" value="${esc(P[k]||'')}"${dis}></label>`).join('')}
   <label>Parada longa a partir de (min) ${ib('Parada longa',AJUDA_CAMPO['parametros.paradaLongaMin'])}<input type="number" step="1" min="1" data-par="paradaLongaMin" data-num="1" value="${P.paradaLongaMin??30}"${dis}></label>
   <label>Guardar backups por (dias) ${ib('Guardar backups por',AJUDA_CAMPO['parametros.backupDias'])}<input type="number" step="1" min="7" data-par="backupDias" data-num="1" placeholder="vazio = guarda tudo" value="${P.backupDias??''}"${dis}></label>
+  <label>Chave dos modelos ${ib('Chave dos modelos',AJUDA_CAMPO['parametros.chaveModelos'])}<input type="password" autocomplete="new-password" spellcheck="false" data-par="chaveModelos" placeholder="vazio = pacote sem assinatura" value="${esc(P.chaveModelos||'')}"${dis}></label>
   <label>Limite da microparada (min) ${ib('Limite da microparada','Paradas mais curtas que isto contam como microparada (código porDuracao, sem troca de peça). O Paradas propôs 10 min; o Performance Code de 2023 diz 5. Confirme no documento vigente antes de mudar: muda a classificação dos eventos daqui para a frente.')}<input type="number" step="1" min="1" data-par="limiteMicroMin" data-num="1" value="${P.limiteMicroMin??''}"${dis}></label>
   ${[['motivosAbono','Motivos de abono'],['motivosSemProducaoProg','Motivos de "sem produção" programado'],['motivosSemProducaoNP','Motivos de "sem produção" não programado']].map(([k,l])=>`<label class="w2">${esc(l)} ${ib(l,AJUDA_CAMPO['parametros.'+k])}<textarea data-par="${k}" data-lista="1" rows="4" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P[k]||[]).join('\n'))}&lt;/textarea></label>`).join('')}
   <label class="w2">Botões em destaque ${ib('Botões em destaque',AJUDA_CAMPO['parametros.destaques'])}<textarea data-par="destaques" data-lista="1" rows="3" placeholder="Produção · Lançar meu turno · laranja" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P.destaques||[]).join('\n'))}&lt;/textarea></label>
@@ -8801,6 +8804,7 @@ function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros|
  prev();$$('#parSem input').forEach(i=>i.addEventListener('input',prev));
  const og=$('#sGerOk');if(og)og.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const mud=parColeta('#parGer',P);
   {const bd=mud.backupDias?mud.backupDias.depois:P.backupDias;if(bd!=null&amp;&amp;(bd<7||bd!==Math.round(bd)))return parAviso('sGerOk','Guardar backups: use um número inteiro de pelo menos 7 dias (ou deixe vazio para guardar tudo).',true)}
+  {const ch=mud.chaveModelos?mud.chaveModelos.depois:null;if(ch!=null&amp;&amp;(ch.length<16||/\s/.test(ch)))return parAviso('sGerOk','Chave dos modelos: use pelo menos 16 caracteres, sem espaço (ou deixe vazio para enviar sem assinatura).',true)}
   if(!Object.keys(mud).length)return parAviso('sGerOk','Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null});parAviso('sGerOk','Parâmetros gerais salvos.')};
  const os=$('#sSemOk');if(os)os.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const mud=parColeta('#parSem',P),nv=k=>mud[k]?mud[k].depois:P[k];
   if(mud.semaforoAmarelo&amp;&amp;mud.semaforoAmarelo.antes==null&amp;&amp;mud.semaforoAmarelo.depois===true)delete mud.semaforoAmarelo;
@@ -40061,15 +40065,29 @@ const MapaEnv={
    desativados marcados), categorias, Center Line e modelos de formulário. rev = versão do catálogo (sobe a cada proposta aprovada); aprovadas = ids das propostas já
    aprovadas (o celular limpa o rascunho quando a dele está aqui). Mesmo QR em partes MT1 e mesmo arquivo do mapa; gerar não grava nada. */
 const MOD_CAMPOS_ITEM=['id','cat','o','como','crit','resp','min','nivel','gmp','ativo','equip','equipCod','sub','area','freq','vezes','periodo','freqTxt','diaSemana','evento','criticidade','efetividade','pessoas','req','parada','essencial','criado','chave','atualizadoEm'];
+/* REP-09 (21/12/2026, decisão do responsável "Token só da plataforma") · assinatura do pacote oficial: HMAC-SHA256 (hex) com a "Chave dos modelos"
+   (Administração › Parâmetros, parametros.chaveModelos do cadastro; nunca vai ao celular) sobre o JSON canônico do pacote sem o campo assinatura (chaves em
+   ordem, sem espaços). O receptor do Drive v6 com MODELOS_CHAVE confere o mesmo texto antes de gravar Gestao/modelos.json; sem chave, o pacote sai como antes. */
+const MOD_ASSINA={
+ chave(){let c=null;try{c=typeof vacCad==='function'?vacCad():null}catch(e){}return String(((c&amp;&amp;c.parametros)||{}).chaveModelos||'').trim()},
+ canon(v){if(Array.isArray(v))return'['+v.map(x=>x===undefined?'null':MOD_ASSINA.canon(x)).join(',')+']';
+  if(v&amp;&amp;typeof v==='object')return'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+MOD_ASSINA.canon(v[k])).join(',')+'}';return JSON.stringify(v===undefined?null:v)},
+ async hmac(txt,chave){if(!(globalThis.crypto&amp;&amp;crypto.subtle))throw new Error('Este navegador não assina os modelos (sem crypto.subtle). Abra no Chrome ou Edge.');
+  const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(chave),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return[...new Uint8Array(await crypto.subtle.sign('HMAC',k,e.encode(txt)))].map(b=>b.toString(16).padStart(2,'0')).join('')},
+ async assinar(P,chave){const{assinatura,...corpo}=P;return{...P,assinatura:await this.hmac(this.canon(JSON.parse(JSON.stringify(corpo))),chave)}}};
 const ModelosEnv={
+ /* pacote assinado quando há chave; sem chave, igual a pacote() */
+ async assinado(D){const P=this.pacote(D),k=MOD_ASSINA.chave();return k?MOD_ASSINA.assinar(P,k):P},
  pacote(D){D=D||Store.data;const C=cilBloco(D),pick=(o,K)=>{const r={};for(const k of K)if(o[k]!==undefined)r[k]=clone(o[k]);return r};
   return{a:'linha-modelos',v:1,id:Math.random().toString(36).slice(2,8),rev:Math.max(0,Math.round(+C.rev||0)),geradoEm:new Date().toISOString(),semente:CIL_SEMENTE.versao,
    aprovadas:(C.propostas||[]).filter(x=>typeof x==='string'),
    cil:{categorias:cilCats(D).map(c=>({id:c.id,nome:c.nome,ordem:c.ordem,ativo:c.ativo!==false})),itens:cilItens(D,true).map(i=>({...pick(i,MOD_CAMPOS_ITEM),ativo:i.ativo!==false,gmp:!!i.gmp})),centerline:cilCL(D,true).map(c=>clone(c))},
    form:{modelos:modelosFormLista(D).map(m=>clone(m))}}},
  partes:(obj,tam)=>MapaEnv.partes(obj,tam),qrSvg:txt=>MapaEnv.qrSvg(txt),
- async abrir(){const P=this.pacote();let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+ async abrir(){let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
   const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar modelos ao celular"><h3>Enviar modelos ao celular</h3>
+   ${P.assinatura?'<p class="small muted" id="modelosAssin">Assinado com a chave dos modelos: o receptor do Drive aceita este pacote.</p>':'<p class="note w small" id="modelosAssin">Sem chave dos modelos: o receptor v6 com chave recusará este pacote. Configure em Administração › Parâmetros › Chave dos modelos.</p>'}
    <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica os modelos no Drive e os outros celulares recebem em Atualizar.</p>
    <div id="modelosQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="modelosSt" style="text-align:center"></p>
    <div class="row" style="justify-content:center"><button class="b" id="modelosPausa" type="button">Pausar</button><button class="b" id="modelosArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="modelosFecha" type="button">Fechar</button></div>
@@ -61075,7 +61093,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    const c=o.cil;if(!c||!Array.isArray(c.itens)||!c.itens.length)bad('sem perguntas');if(c.itens.some(i=>!i||!/^[\w.-]{2,40}$/.test(String(i.id||''))||!i.cat||typeof i.o!=='string'))bad('pergunta sem código, categoria ou texto');
    if(!Array.isArray(c.categorias)||c.categorias.some(k=>!k||!k.id||!k.nome))bad('categorias');if(!Array.isArray(c.centerline)||c.centerline.some(k=>!k||!k.id))bad('Center Line');
    const m=o.form&amp;&amp;o.form.modelos;if(m!=null&amp;&amp;(!Array.isArray(m)||m.some(x=>!x||!x.id)))bad('modelos de formulário');
-   return{a:'linha-modelos',v:1,id:String(o.id),rev:o.rev,geradoEm:String(o.geradoEm),semente:String(o.semente||''),aprovadas:(Array.isArray(o.aprovadas)?o.aprovadas:[]).filter(x=>typeof x==='string'),cil:{categorias:c.categorias,itens:c.itens,centerline:c.centerline},form:{modelos:m||[]}}},
+   return{a:'linha-modelos',v:1,id:String(o.id),rev:o.rev,geradoEm:String(o.geradoEm),semente:String(o.semente||''),aprovadas:(Array.isArray(o.aprovadas)?o.aprovadas:[]).filter(x=>typeof x==='string'),cil:{categorias:c.categorias,itens:c.itens,centerline:c.centerline},form:{modelos:m||[]},
+    /* REP-09 · a assinatura da plataforma (HMAC hex) segue junto, sem mudar; o celular não tem a chave e não confere: quem confere é o receptor v6 */
+    ...(typeof o.assinatura==='string'&amp;&amp;/^[0-9a-f]{64}$/i.test(o.assinatura)?{assinatura:o.assinatura}:{})}},
   /* o pacote n é mais novo que o guardado a? maior rev; na mesma rev, geradoEm mais recente */
   maisNovo(n,a){if(!a)return true;return n.rev!==a.rev?n.rev>a.rev:Date.parse(n.geradoEm)>Date.parse(a.geradoEm||'')},
   igual(n,a){return!!a&amp;&amp;n.rev===a.rev&amp;&amp;n.id===a.id&amp;&amp;n.geradoEm===a.geradoEm}};
@@ -61136,7 +61156,14 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    /* 2.30.0 · mapa da planta: o ADM que carregou o mapa publica mapa.json; o hash vai no índice (mp) e quem lê só baixa quando muda */
    {const mp=lerLS('linha.mapa',null);if(mp&amp;&amp;ls.get('linha.gestao.mpPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([mp.id,mp.geradoEm]));await this.post({nome:'mapa.json',conteudo:JSON.stringify(mp),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mpPend','');ls.set('linha.gestao.mph',h);n++}}
    /* Checklist e formulários: o ADM que recebeu os modelos publica modelos.json; o hash vai no índice (md) */
-   {const md=MD.oficial();if(md&amp;&amp;ls.get('linha.gestao.mdPend')==='1'){if(!n)ls.set('linha.gestao.idxPend','1');const h=bkHash(JSON.stringify([md.id,md.rev,md.geradoEm]));await this.post({nome:'modelos.json',conteudo:JSON.stringify(md),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.mdPend','');ls.set('linha.gestao.mdh',h);n++}}
+   /* REP-09 · receptor v6 com MODELOS_CHAVE recusa pacote sem a assinatura da plataforma (ou mais antigo que o publicado): o recusado sai da fila (o mesmo
+      pacote nunca passará), o motivo fica em linha.modelos.recusa e o resto (dias, índice) continua sendo publicado */
+   this.mdRecusou=false;
+   {const md=MD.oficial();if(md&amp;&amp;ls.get('linha.gestao.mdPend')==='1'){const h=bkHash(JSON.stringify([md.id,md.rev,md.geradoEm]));
+    try{await this.post({nome:'modelos.json',conteudo:JSON.stringify(md),tipo:'application/json',sub:'Gestao'},b.token);if(!n)ls.set('linha.gestao.idxPend','1');ls.set('linha.gestao.mdh',h);ls.set('linha.modelos.recusa','');n++}
+    catch(e){const m=String(e&amp;&amp;e.message||e);if(!/assinatura|mais antigo que o publicado|modelos\.json (só como|inválido)/.test(m))throw e;
+     this.mdRecusou=true;ls.set('linha.modelos.recusa','O Drive recusou os modelos v'+md.rev+' ('+m.replace(/^Drive: o receptor recusou \(|\)$/g,'')+'). Receba da plataforma um pacote novo, gerado com a chave dos modelos.')}
+    ls.set('linha.gestao.mdPend','')}}
    const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'',mdh=ls.get('linha.gestao.mdh')||'';
    if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),...(mdh?{md:{h:mdh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
@@ -61204,7 +61231,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    return{existe:true,novos:n}},
   async atualizar(){if(this.rodando)return this.rodando;
    this.rodando=(async()=>{const c=this.cfg(),adm=this.adm();if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
-    try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar()}
+    try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar();if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
      else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos+await this.baixar()}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
     catch(e){r={...r,ok:false,erro:e.message||String(e)}}
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
@@ -61297,7 +61324,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(o&amp;&amp;o.a==='linha-modelos'){const n=MD.normalizar(o),atual=lerLS(MD.K,null);
     if(MD.igual(n,atual))return['Modelos v'+n.rev+': já estavam no aparelho'];
     if(atual&amp;&amp;!MD.maisNovo(n,atual))throw Error('Estes modelos são anteriores aos que já estão no aparelho (versão '+atual.rev+'). Nada foi trocado.');
-    localStorage.setItem(MD.K,JSON.stringify(n));if(GD.adm())ls.set('linha.gestao.mdPend','1');
+    localStorage.setItem(MD.K,JSON.stringify(n));if(GD.adm())ls.set('linha.gestao.mdPend','1');ls.set('linha.modelos.recusa','');
     return['Modelos v'+n.rev+': '+n.cil.itens.length+' perguntas']}
    /* 0.15 · MAN-FOTOS-B: lista das OS abertas que Equipamentos manda; a Manutenção lê dela o aviso "Já existe OS aberta" e o vínculo por osId */
    if(o&amp;&amp;(o.a==='linha-os'||o.a==='linha-dia')){
@@ -61317,7 +61344,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  };
  window.VAC_LINHA_QR=QR;
  /* Checklist e formulários: o módulo lê os modelos oficiais, sabe se é ADM e manda a proposta ao Drive (Checklist/, token de gravação) */
- window.VAC_LINHA_MODELOS={oficial:()=>MD.oficial(),ehAdm:()=>GD.adm(),admId:()=>GD.adm()?String(ls.get('linha.gestao.admId')||''):'',erro:()=>MD.erro,
+ window.VAC_LINHA_MODELOS={oficial:()=>MD.oficial(),ehAdm:()=>GD.adm(),admId:()=>GD.adm()?String(ls.get('linha.gestao.admId')||''):'',erro:()=>MD.erro||ls.get('linha.modelos.recusa'),
   async enviar(nome,conteudo){if(!GD.adm())return{ok:false,erro:'Só o ADM envia propostas de modelos.'};if(!/^[\w.-]{3,80}\.json$/.test(String(nome||'')))return{ok:false,erro:'Nome de arquivo inválido.'};
    try{await GD.post({nome,conteudo:typeof conteudo==='string'?conteudo:JSON.stringify(conteudo),tipo:'application/json',sub:'Checklist'},bkCfg().token);return{ok:true}}catch(e){return{ok:false,erro:e.message||String(e)}}}};
  function feito(ok,meta){const el=document.getElementById('vl');
@@ -64921,8 +64948,8 @@ body.vac-porta{overflow:hidden}
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "0c83471d51f3389a064cc5096176481e77ba3e0f432926a47dd29635de2b9b4b",
-      "bytes": 1327729
+      "sha256": "e8f7ec30ee4aaf7030593a608d670b12766474f0d1525490e904e11c536d8355",
+      "bytes": 1329745
     },
     {
       "id": "projetos",
@@ -64935,14 +64962,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "bc225a46d6abbad3300f84b794abdf465f164a9497a2485d4c8cda6b42fdbc1b",
-      "bytes": 1568463
+      "sha256": "fcddc279cb5f489c40b883683ce39d933d765644a7cf1c04216a6238dddbbadf",
+      "bytes": 1569676
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "82d1af72aa8a796064c4a342457d6960e9554aa235932ee31f601d84214a0c31",
+  "enginesSha256": "6a7731109ac8fcf5a510a2fd887e4a3370f65d72732650f9b79a20ffb5f57179",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

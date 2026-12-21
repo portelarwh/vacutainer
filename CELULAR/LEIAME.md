@@ -15,6 +15,7 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 | **Pontos** (`Gestao/mapa.json`) | cada ponto da planta (x, y, nome) e os equipamentos dele | Linha 360° › Configuração › Enviar mapa ao celular → QR ou arquivo → **celular ADM** (Atualizar cadastro ou dia) → **Atualizar** publica no Drive | ADM |
 | **Planta** (`Gestao/planta_baixa.svg`) | só o desenho | colocado à mão na subpasta `Gestao` da pasta do receptor; o app baixa sozinho e guarda | responsável |
 | **Token** | a senha do receptor do Drive | `TOKEN` (gravação: backup, PDFs, Indicadores) e `TOKEN_LEITURA` (só vê Indicadores), nas Propriedades do script | responsável |
+| **Chave dos modelos** | assina o `Gestao/modelos.json` oficial; **nunca vai ao celular** | Administração › Parâmetros e `MODELOS_CHAVE` do receptor v6 (mesmo valor) | responsável |
 
 **Por que passa pelo celular ADM:** a plataforma não escreve no Drive; só o celular ADM, pelo receptor. Mesmo caminho do cadastro.
 
@@ -77,6 +78,21 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **ADM:** com o resumo, não junta mais os backups (ficam como recuperação) e publica os dias só com os números da plataforma. Arquivo para a plataforma: só os completos; os em andamento ficam de fora e aparecem contados.
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
+
+## Modelos assinados pela plataforma (receptor v6, 21/12/2026; REP-09)
+
+Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com o token de gravação podia gravar um `Gestao/modelos.json` falso (o checklist oficial que todos baixam).
+- **Como funciona:** a plataforma assina o pacote `linha-modelos` (campo `assinatura`: HMAC-SHA256 em hexadecimal, com a **Chave dos modelos**, sobre o JSON canônico do pacote sem esse campo: chaves em ordem, sem espaços). O celular ADM guarda e repassa a assinatura junto do `modelos.json`, sem conhecer a chave. O receptor v6 com `MODELOS_CHAVE` confere antes de gravar.
+- **Receptor v6 recusa** (com `MODELOS_CHAVE`): sem assinatura ("modelos.json sem assinatura da plataforma"), assinatura que não confere ou conteúdo alterado ("assinatura dos modelos não confere"), rev mais antiga que a publicada, PDF e apagar. Sem `MODELOS_CHAVE`, grava como a v5. Os outros arquivos (backup, itens, PDFs, índice, propostas em `Checklist/`) não mudam. O GET anuncia `mdAssinado: true` e `mdChave` (se há chave; o valor nunca sai).
+- **No celular ADM:** pacote recusado sai da fila (não tenta de novo), o resto da publicação continua e Checklist e formulários mostra "O Drive recusou os modelos v<n> (…)". Resolve com um pacote novo da plataforma, gerado com a chave.
+- **Na plataforma:** Linha 360° › Enviar modelos ao celular diz "Assinado com a chave dos modelos" ou avisa "Sem chave dos modelos: o receptor v6 com chave recusará este pacote". A chave fica em `parametros.chaveModelos` do cadastro (campo de senha; a auditoria registra "(oculto)").
+- **Passo do responsável (nesta ordem):**
+  1. Escolha uma chave longa (16 caracteres ou mais, sem espaço) e guarde fora do celular.
+  2. Plataforma: Administração › Parâmetros › Parâmetros gerais › **Chave dos modelos** › Salvar parâmetros gerais.
+  3. Linha 360° › Configuração › **Enviar modelos ao celular** e confira "Assinado"; o celular ADM recebe (Atualizar cadastro ou dia) e publica em Atualizar.
+  4. Apps Script: cole `receptor-drive.gs` (v6) e edite a implantação **existente** (Nova versão; o link não muda). Em Propriedades do script, crie `MODELOS_CHAVE` com o **mesmo** valor. Testar conexão no celular deve mostrar o receptor v6.
+  5. Trocar a chave: troque nos dois lugares e reenvie os modelos. Pacote assinado com a chave antiga passa a ser recusado.
+- **Limites:** a chave fica no `vacutainer-cadastros.json`, legível por quem abre a pasta da plataforma. O receptor confere a origem, não a aprovação: um pacote antigo assinado só não passa se a rev for menor que a publicada. Testes: `receptor-drive.test` (v6) e `modelos-assinatura`.
 
 ## Toque e orientação (Linha 2.40.9 · plataforma 3.2.125, 20/12/2026)
 
@@ -585,7 +601,7 @@ Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](.
 
 **Fluxo.**
 1. Linha 360° › Configuração › **Enviar modelos ao celular** (QR em partes `MT1` ou `modelos-linha.json`) → celular ADM: Dados e envio › Atualizar cadastro ou dia. O pacote oficial é `linha-modelos` (perguntas, categorias, Center Line, modelos de formulário, `rev`, `aprovadas`); fica em `linha.modelos`. Pacote mais antigo ou corrompido é recusado e o guardado fica intacto.
-2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Receptor do Drive continua **v5**.
+2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
 3. O ADM edita em **Checklist e formulários**: tudo vai para o **Rascunho** (só a diferença sobre a oficial, em `linha.modelos.rascunho`, sobrevive sem sinal e a fechar o app). Chip "Rascunho (n)", desfazer por linha, descartar tudo.
 4. **Enviar ao Drive** grava `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (mesmo rascunho reenviado reusa o arquivo). Plano B: **Gerar QR** (partes `MT1`, lidas em qualquer ordem) e **Baixar arquivo** (`proposta-modelos.json`).
 5. Na plataforma (que não lê o Drive): Importações › Importação via celular recebe a proposta, pelo arquivo `Checklist/proposta-….json` baixado do Drive, pelo `proposta-modelos.json` ou pelo QR; Linha 360° › Configuração › **Propostas na caixa** mostra o que muda, pede escolha onde a plataforma mudou depois da base e **aprova** (sobe `cil.rev`, dá o código `<CAT>-1xx` à pergunta nova, registra o histórico). Aprovar duas vezes a mesma proposta não duplica.

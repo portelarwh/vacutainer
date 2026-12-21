@@ -1,4 +1,4 @@
-// Checklist e formulários · fase 1 · Task 11: ponta a ponta, só com a interface e o Drive simulado (receptor v5 em Node), dados fictícios.
+// Checklist e formulários · fase 1 · Task 11: ponta a ponta, só com a interface e o Drive simulado (receptor v6 sem MODELOS_CHAVE, em Node), dados fictícios.
 // Plataforma gera o pacote oficial → celular ADM aplica e publica → celular leitor baixa → ADM edita uma pergunta, cria outra e envia a proposta ao Drive →
 // a plataforma recebe a proposta (Importações via celular) e a aprova na Linha 360° → novo pacote oficial (rev 1, `aprovadas`) → ADM aplica, o rascunho se limpa →
 // o leitor baixa a versão 1 com as duas perguntas, a nova com o código dado pela plataforma.

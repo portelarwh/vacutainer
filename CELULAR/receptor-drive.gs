@@ -1,8 +1,10 @@
 /**
- * Receptor Backup Plataforma · versão 5 (17/12/2026; histórico das versões abaixo)
+ * Receptor Backup Plataforma · versão 6 (21/12/2026; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.
+ * Para aceitar só os modelos (Gestao/modelos.json) assinados pela plataforma, crie MODELOS_CHAVE com a mesma "Chave dos modelos"
+ * da Administração › Parâmetros (versão 6, abaixo).
  * Use a pasta atual e um novo token privado. Atualize a implantação e arquive as antigas.
  * Transmita a nova credencial aos aparelhos pelo QR privado ou por configuração manual.
  *
@@ -31,18 +33,27 @@
  *  - TOKEN_LEITURA lista e lê também os PDFs de Técnicos/<pessoa> (só arquivo .pdf, só dentro de uma pasta de pessoa);
  *    não lista a pasta Técnicos, não lê JSON de item nem outras pastas (Operação, raiz) e continua sem gravar;
  *  - o GET anuncia pdfLer: true.
+ *
+ * Versão 6 (21/12/2026 · REP-09, modelos assinados pela plataforma):
+ *  - propriedade opcional MODELOS_CHAVE (a mesma "Chave dos modelos" da Administração › Parâmetros da plataforma; nunca vai ao celular);
+ *  - com MODELOS_CHAVE, gravar Gestao/modelos.json exige o campo "assinatura" dentro do conteúdo: HMAC-SHA256 (hex) com a chave sobre o
+ *    JSON canônico do conteúdo sem esse campo (chaves em ordem, sem espaços; função canon abaixo, igual à da plataforma);
+ *    sem assinatura, assinatura que não confere, PDF, apagar ou rev mais antiga que a publicada são recusados com erro claro;
+ *  - sem MODELOS_CHAVE, grava como a versão 5; os outros arquivos (backup, itens, PDFs, índice, propostas) não mudam;
+ *  - o GET anuncia mdAssinado: true e mdChave (se a chave está configurada; o valor nunca sai).
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 5;
+const VERSAO = 6;
 const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true });
+  const chave = PropertiesService.getScriptProperties().getProperty('MODELOS_CHAVE');
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()) });
 }
 
 function doPost(e) {
@@ -62,6 +73,8 @@ function doPost(e) {
     }
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
+    const recusaMd = modelosRecusa(props.getProperty('MODELOS_CHAVE'), nome, d);
+    if (recusaMd) return saida({ ok: false, erro: recusaMd, v: VERSAO });
     const it = d.item == null ? null : itemOk(d.item);
     if (it === false) return saida({ ok: false, erro: 'item' });
     if (it && it.apagado) {
@@ -108,6 +121,45 @@ function doPost(e) {
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
+}
+
+// v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
+function modelosRecusa(chave, nome, d) {
+  if (!chave || !chave.trim()) return '';
+  if (partes(d.sub).join('/').toLowerCase() !== PASTA_LEITURA.toLowerCase() || String(nome).toLowerCase() !== 'modelos.json') return '';
+  if (d.b64 === true || (d.item && d.item.apagado === true)) return 'modelos.json só como texto assinado pela plataforma';
+  let pac = null;
+  try { pac = JSON.parse(d.conteudo); } catch (x) { pac = null; }
+  if (!pac || typeof pac !== 'object' || Array.isArray(pac)) return 'modelos.json inválido';
+  const sig = String(pac.assinatura || '').trim().toLowerCase();
+  if (!sig) return 'modelos.json sem assinatura da plataforma';
+  const corpo = {};
+  Object.keys(pac).forEach(function (k) { if (k !== 'assinatura') corpo[k] = pac[k]; });
+  if (!igualSeguro(hmacHex(canon(corpo), chave.trim()), sig)) return 'assinatura dos modelos não confere';
+  const atual = lerJson(subpasta(DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('PASTA_ID')), PASTA_LEITURA), 'modelos.json');
+  if (atual && Number.isInteger(atual.rev) && Number.isInteger(pac.rev) &&
+      (pac.rev < atual.rev || (pac.rev === atual.rev && Date.parse(pac.geradoEm || '') < Date.parse(atual.geradoEm || '')))) return 'modelos.json mais antigo que o publicado';
+  return '';
+}
+
+// JSON canônico: chaves dos objetos em ordem, sem espaços (o mesmo texto que a plataforma assina)
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(function (x) { return x === undefined ? 'null' : canon(x); }).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined; }).sort()
+    .map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+
+function hmacHex(texto, chave) {
+  return Utilities.computeHmacSha256Signature(texto, chave, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+}
+
+function igualSeguro(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
 }
 
 // nome de arquivo ou de pasta: letras (com acento), números, espaço, ponto, hífen e sublinhado
