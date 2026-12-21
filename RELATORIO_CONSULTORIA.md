@@ -364,6 +364,7 @@ Até o passo 4, nada é bloqueado: sem `MODELOS_CHAVE`, o receptor v6 se comport
 | Fuso do navegador diferente do da planta | P3 (backlog, anterior às decisões) | A data inicial da Linha do tempo pode cair no dia seguinte (`S.date = App.sel.date \|\| U.today()`). |
 | `scrap-lado.cjs` intermitente no CI | observar | Uma vez, em `6aa6b9c`, falhou com "element is outside of the viewport" ao clicar em `#scOk`. Passou 3 de 3 vezes no local e na única nova execução permitida. Causa não achada. Se repetir, investigar a rolagem do diálogo. |
 | `meu-espaco-f5.cjs` intermitente no CI | observar | Uma vez, em `1dcebb7`, esperou 30 s por `#pjDec` (ficha do projeto nas Iniciativas) e falhou. O commit não mexe em Iniciativas. Aqui passou 12 de 12 vezes, com 6 execuções em paralelo. O próprio teste já trata uma corrida conhecida da primeira montagem (a página volta para Ações). Se repetir, investigar essa corrida em motor/inic. |
+| Duração do job `plataforma` no CI | P3 | Com os testes novos, a bateria passou de 45 min: em `b7800b1` e `e98662f` o job foi cancelado pelo limite, com todos os testes aprovados até o último (`modelos-assinatura`). Limite subiu para 60 min. A solução de fundo é dividir o job em fatias (REP-17: o runner também para na 1ª falha). |
 
 ### Verificação final (3.2.128, `1dcebb7`)
 
