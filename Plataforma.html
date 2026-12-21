@@ -38657,8 +38657,10 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
                              urgente/importante; v null volta ao automático), filtro add/del; 1.6.0: preset add/del, rel add (histórico de
                              relatórios emitidos, os 30 mais recentes). Só a própria pessoa vê; fora dos exports e da busca.
    Campos diferentes mudados em duas estações ao mesmo tempo ficam os dois; o mesmo campo fica com a última gravação, e as duas ficam no histórico. */
+/* ANX-10 (consultoria QA r3, 21/12/2026 · contrato 8): comentário, evidência, etapa marcada, evento do histórico e auditoria guardam porId ao lado do nome
+   (campo aditivo); a tela mostra o nome atual pelo ID. Registro antigo sem ID mostra o nome guardado e não é ligado a ninguém. */
 function applyOp(D,op){
- const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...x})};
+ const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),...x})};
  if(op.k==='nova'){if(!A.some(a=>a.id===op.a.id)){A.push(clone(op.a));ev({acao:op.a.id,tipo:'criação',para:op.a.status,resp:op.a.responsavel||''})}}
  else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;for(const[k,v]of Object.entries(op.f))a[k]=v;a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
@@ -38730,7 +38732,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async perdidas(base){if(!base||!this.fila)return 0;const todas=await this.fila.confirmadas(864e5);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=op.id||uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=op.id||uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -38742,7 +38744,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -39117,9 +39119,9 @@ function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>
  <div class="sec2"><h4>Checklist ${help('Peso (opcional): quanto cada etapa vale no progresso. Sem peso, as etapas valem igual; com peso em alguma, a etapa sem peso vale 0.')}${(a.checklist||[]).length?` <span class="small muted">progresso ${progCk(a.checklist)}%</span>`:''}</h4><div class="ck">${(a.checklist||[]).map(i=>`<div class="row" style="gap:6px;align-items:center"><label style="flex:1"><input type="checkbox" data-ck="${esc(i.id)}"${i.feito?' checked':''}> ${esc(i.txt)}</label><input type="number" min="0" step="1" data-ckpeso="${esc(i.id)}" value="${temPeso(i)?esc(i.peso):''}" placeholder="peso" aria-label="Peso de ${esc(i.txt)}" style="width:70px"></div>`).join('')}</div><div class="row"><input id="ckNovo" placeholder="Novo item" style="flex:1"><button class="b sm" id="ckAdd">+</button></div></div>
  <div class="sec2"><h4>Tempo (dias corridos) ${help('Calculado pelo histórico: quanto tempo a ação ficou em cada situação e com cada responsável (só enquanto aberta). Dias corridos, sem desconto de fim de semana; dias úteis e prazos por prioridade ficam para depois.')}</h4><div class="small">${T.porRs.length?T.porRs.map(([r,d])=>`com ${esc(r)} ${dias(d)}`).join(' → '):'—'}<br>${Object.entries(T.porSt).filter(([s])=>ABERTOS.includes(s)).map(([s,d])=>`${esc(stNome(s))} ${dias(d)}`).join(' · ')}${T.aberto!=null?` · aberta no total ${dias(T.aberto)}`:''}</div></div>
  ${euId()?`<div class="sec2"><h4>Nota privada ${help('Só você vê. Não sai em relatório, busca, ficha nem exportação. Use os comentários para o que a equipe deve ler.')}</h4><textarea id="notaTxt" rows="2" style="width:100%" maxlength="2000">${esc(((pesDe().notas||{})[a.id]||{}).txt||'')}&lt;/textarea><div class="row"><button class="b sm" id="notaGrava">Gravar nota</button></div></div>`:''}
- <div class="sec2"><h4>Comentários</h4>${(a.comentarios||[]).map(c=>`<div class="small"><span class="muted">${brh(c.em)} ${esc(c.por||'')}</span> ${esc(c.txt)}</div>`).join('')}<div class="row"><input id="coNovo" placeholder="Comentar" style="flex:1"><button class="b sm" id="coAdd">Enviar</button></div></div>
- <div class="sec2"><h4>Evidências ${help('Link para a foto, o documento ou a pasta onde está a evidência, ou um arquivo anexado: o arquivo fica na pasta da rede (Iniciativas/Anexos) e a base guarda só a referência.')}</h4>${(a.evidencias||[]).map(x=>`<div class="small">${x.arquivo?`<a href="#" data-evarq="${esc(x.arquivo)}" title="${esc(x.arquivo)}">📎 ${esc(x.txt||String(x.arquivo).split('/').pop())}</a>${x.tam?` <span class="muted">${Math.max(1,Math.round(x.tam/1024))} KB</span>`:''}`:vacLinkSeguro(x.url)?`<a href="${esc(vacLinkSeguro(x.url))}" target="_blank" rel="noopener">${esc(x.txt||x.url)}</a>`:esc(x.txt||x.url)} <span class="muted">${brh(x.em)} ${esc(x.por||'')}</span></div>`).join('')}<div class="row"><input id="evUrl" placeholder="Link ou caminho" style="flex:1"><input id="evTxt" placeholder="Descrição" style="flex:1"><button class="b sm" id="evAdd">+</button></div><div class="row"><button class="b sm" id="evArqBt"${AnexoAc.pronto()?'':' disabled title="Conecte a pasta da rede (com permissão de escrita) para anexar arquivos"'}>📎 Anexar arquivo</button><input type="file" id="evArq" hidden></div></div>
- <div class="sec2"><h4>Histórico</h4><div class="hist">${ev.map(e=>`<div><span class="muted">${brh(e.em)}</span><span>${evTxt(e)}${e.por?` · <span class="muted">${esc(e.por)}</span>`:''}${e.motivo?` <i>(“${esc(e.motivo)}”)</i>`:''}</span></div>`).join('')||'<div class="muted">—</div>'}</div></div>`}
+ <div class="sec2"><h4>Comentários</h4>${(a.comentarios||[]).map(c=>`<div class="small"><span class="muted">${brh(c.em)} ${esc(vacPessoa.nome(c.porId,c.por)||'')}</span> ${esc(c.txt)}</div>`).join('')}<div class="row"><input id="coNovo" placeholder="Comentar" style="flex:1"><button class="b sm" id="coAdd">Enviar</button></div></div>
+ <div class="sec2"><h4>Evidências ${help('Link para a foto, o documento ou a pasta onde está a evidência, ou um arquivo anexado: o arquivo fica na pasta da rede (Iniciativas/Anexos) e a base guarda só a referência.')}</h4>${(a.evidencias||[]).map(x=>`<div class="small">${x.arquivo?`<a href="#" data-evarq="${esc(x.arquivo)}" title="${esc(x.arquivo)}">📎 ${esc(x.txt||String(x.arquivo).split('/').pop())}</a>${x.tam?` <span class="muted">${Math.max(1,Math.round(x.tam/1024))} KB</span>`:''}`:vacLinkSeguro(x.url)?`<a href="${esc(vacLinkSeguro(x.url))}" target="_blank" rel="noopener">${esc(x.txt||x.url)}</a>`:esc(x.txt||x.url)} <span class="muted">${brh(x.em)} ${esc(vacPessoa.nome(x.porId,x.por)||'')}</span></div>`).join('')}<div class="row"><input id="evUrl" placeholder="Link ou caminho" style="flex:1"><input id="evTxt" placeholder="Descrição" style="flex:1"><button class="b sm" id="evAdd">+</button></div><div class="row"><button class="b sm" id="evArqBt"${AnexoAc.pronto()?'':' disabled title="Conecte a pasta da rede (com permissão de escrita) para anexar arquivos"'}>📎 Anexar arquivo</button><input type="file" id="evArq" hidden></div></div>
+ <div class="sec2"><h4>Histórico</h4><div class="hist">${ev.map(e=>`<div><span class="muted">${brh(e.em)}</span><span>${evTxt(e)}${e.por||e.porId?` · <span class="muted">${esc(vacPessoa.nome(e.porId,e.por))}</span>`:''}${e.motivo?` <i>(“${esc(e.motivo)}”)</i>`:''}</span></div>`).join('')||'<div class="muted">—</div>'}</div></div>`}
 
 /* mudanças na ação (sempre por operação) */
 function mudaStatus(a,para,motivo){if(a.status===para)return;const f={status:para};if(para==='concluída')f.concluidaEm=new Date().toISOString();if(ABERTOS.includes(para))f.concluidaEm=null;
@@ -39352,16 +39354,16 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  $$('.ac[draggable]').forEach(x=>x.ondragstart=e=>e.dataTransfer.setData('text/plain',x.dataset.ac));
  const a=App.sel&amp;&amp;$('#det')&amp;&amp;A(App.sel);if(a){$$('#det [data-st]').forEach(b=>b.onclick=()=>mudaStatus(a,b.dataset.st));const q=s=>$('#det '+s);
   q('[data-fx]').onclick=()=>{App.sel=null;render()};const tr=q('[data-tr]');if(tr)tr.onclick=()=>transferir(a);const pz=q('[data-pz]');if(pz)pz.onclick=()=>adiar(a);q('[data-ed]').onclick=()=>formAcao(a);
-  $$('#det [data-ck]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ck);Store.commit({k:'item',ac:a.id,lista:'checklist',it:{...it,feito:c.checked,por:user(),em:new Date().toISOString()}})});
+  $$('#det [data-ck]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ck);Store.commit({k:'item',ac:a.id,lista:'checklist',it:{...it,feito:c.checked,por:user(),porId:euId()||'',em:new Date().toISOString()}})});
   $$('#det [data-ckpeso]').forEach(c=>c.onchange=()=>{const it=(a.checklist||[]).find(i=>i.id===c.dataset.ckpeso);if(!it)return;const v=c.value===''?null:Math.max(0,+c.value);if(v!==null&amp;&amp;!isFinite(v))return;if((temPeso(it)?+it.peso:null)===v)return;Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:it.id,peso:v}})});
   const ad=()=>{const i=$('#ckNovo'),t=i.value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'checklist',it:{id:uid('c'),txt:t,feito:false}})};q('#ckAdd').onclick=ad;$('#ckNovo').onkeydown=e=>{if(e.key==='Enter')ad()};
-  const co=()=>{const t=$('#coNovo').value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'comentarios',it:{id:uid('m'),txt:t,em:new Date().toISOString(),por:user()||''}})};q('#coAdd').onclick=co;$('#coNovo').onkeydown=e=>{if(e.key==='Enter')co()};
+  const co=()=>{const t=$('#coNovo').value.trim();if(t)Store.commit({k:'item',ac:a.id,lista:'comentarios',it:{id:uid('m'),txt:t,em:new Date().toISOString(),por:user()||'',porId:euId()||''}})};q('#coAdd').onclick=co;$('#coNovo').onkeydown=e=>{if(e.key==='Enter')co()};
   const ng=q('#notaGrava');if(ng)ng.onclick=()=>{const x=$('#notaTxt').value.trim(),ant=((pesDe().notas||{})[a.id]||{}).txt||'';if(x===ant)return;Store.commit({k:'pes',pid:euId(),nota:a.id,txt:x});toast(x?'Nota privada gravada.':'Nota privada apagada.')};
   $$('#det [data-evarq]').forEach(x=>x.onclick=e=>{e.preventDefault();AnexoAc.abrir(x.dataset.evarq)});
   const eab=q('#evArqBt'),eaf=q('#evArq');if(eab&amp;&amp;eaf){eab.onclick=()=>eaf.click();eaf.onchange=async()=>{const fl=eaf.files&amp;&amp;eaf.files[0];if(!fl)return;if(!podeLancar()){eaf.value='';return}
-   try{const caminho=await AnexoAc.salvar(a.id,fl);Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),arquivo:caminho,txt:fl.name,tam:fl.size,tipo:fl.type||'',em:new Date().toISOString(),por:user()||''}});toast('Arquivo anexado: '+caminho)}
+   try{const caminho=await AnexoAc.salvar(a.id,fl);Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),arquivo:caminho,txt:fl.name,tam:fl.size,tipo:fl.type||'',em:new Date().toISOString(),por:user()||'',porId:euId()||''}});toast('Arquivo anexado: '+caminho)}
    catch(e){toast('Não consegui anexar: '+(e.message||e),1)}finally{eaf.value=''}}}
-  q('#evAdd').onclick=()=>{const u=$('#evUrl').value.trim(),t=$('#evTxt').value.trim();if(u||t)Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),url:u,txt:t,em:new Date().toISOString(),por:user()||''}})}}
+  q('#evAdd').onclick=()=>{const u=$('#evUrl').value.trim(),t=$('#evTxt').value.trim();if(u||t)Store.commit({k:'item',ac:a.id,lista:'evidencias',it:{id:uid('e'),url:u,txt:t,em:new Date().toISOString(),por:user()||'',porId:euId()||''}})}}
  $$('[data-pjvis]').forEach(b=>b.onclick=()=>{App.pjVis=b.dataset.pjvis;render()});
  $$('[data-pj]').forEach(el=>el.onclick=()=>{App.projSel=App.projSel===el.dataset.pj?null:el.dataset.pj;render()});
  {const pn=$('#pjNovo');if(pn)pn.onclick=()=>formProj();const P=App.projSel&amp;&amp;projDe(App.projSel);
@@ -64948,8 +64950,8 @@ body.vac-porta{overflow:hidden}
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "72dd66d39d17a781478d4545520e4637937f3aad1e8f536561ee9aec14ff1083",
-      "bytes": 858115
+      "sha256": "0ae21bf3a0d33df769f962f348d82a9a940c8c39a8089b1e5b98a3501b256e62",
+      "bytes": 858657
     },
     {
       "id": "linha",
@@ -64976,7 +64978,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "195171ffd38df3e2a92cc75c930265f27c4c5312e4ef98b3c467467d7f60cb42",
+  "enginesSha256": "7c7b79e71c4bbea3bd1ec2fa8a5de8486307788707eb7c3c2eb029556232a2ee",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

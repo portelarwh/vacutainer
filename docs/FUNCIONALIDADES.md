@@ -488,6 +488,8 @@ Atalhos e impressão continuam usando as rotas e permissões existentes. O paine
 
 Extensão autorizada de R02-B, mantendo schemaVersion 1: Paradas acrescenta `tecnicoId` e `porId` na parte técnica e publica técnico/nome atual e ID nos eventos; Waste guarda `userId`, `alteradoPorId`, `excluidoPorId` e o ID do autor de cada versão no histórico do comentário; Linha 360° guarda `pessoasIds[turno]` ao lado de `pessoas[turno]`, publica os dois e registra `porId` na conclusão do checklist. Campos são opcionais e aditivos. Não há migração em lote de bases reais. Texto livre e homônimos sem ID continuam sem associação automática. Editar outro campo preserva o ID escolhido mesmo com nomes iguais.
 
+Iniciativas (consultoria QA r3, 21/12/2026, ANX-10): comentário, evidência, etapa marcada, evento do histórico e auditoria guardam `porId` ao lado do nome. A tela mostra o nome atual pelo ID; registro antigo sem ID mostra o nome guardado.
+
 O Status usa `info()` para estado corrente e `diagnostico()` para consultar registros existentes do próprio módulo. Revisão/publicação das demais bases vêm dos resumos já lidos pela casca. Publicação não comprova importação completa; um log de sucesso não substitui verificar a cópia física. A operação não concede permissão, não calcula indicadores e não grava bases. A nomenclatura visual preserva IDs internos como portal e valores canônicos como paginaInicial=Portal.
 
 ## Usabilidade 1.5.0 (17/11/2026)
