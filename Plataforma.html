@@ -11161,8 +11161,10 @@ function MemoryBackend(initial) {
 
 /* backups por módulo (kit vac-cabecalho v2 § 5): 00. Backups/OEE, nomes padrão */
 const MODULE_BK = 'OEE';
+/* PER-07 (consultoria QA r3, 21/12/2026): a cópia _antes-restaurar_ tinha nome por minuto e a gravação trunca o arquivo: duas restaurações no mesmo
+   minuto trocavam a cópia do estado original pela do 1º backup. Agora leva segundos e um sufixo, como as Ordens; diário e por hora não mudam. */
 const bkNome = (tipo) => { const b = BASE_FILE.replace(/\.json$/i, ''), d = U.today(), h = new Date().toTimeString().slice(0, 5).replace(':', 'h');
-  return tipo === 'diario' ? `${b}_${d}.json` : tipo === 'antes' ? `${b}_antes-restaurar_${d}_${h}.json` : `${b}_${d}_${h}.json`; };
+  return tipo === 'diario' ? `${b}_${d}.json` : tipo === 'antes' ? `${b}_antes-restaurar_${d}_${h}m${new Date().toTimeString().slice(6, 8)}s_${Math.random().toString(36).slice(2, 5)}.json` : `${b}_${d}_${h}.json`; };
 /* Bloco 3 · ProdCad: monta, só na memória, as tabelas de cadastro que o motor lê (linhas, equipamentos, famílias, catálogos, turnos, metas e
    códigos de parada), as marcas de calendário e os parâmetros derivados, a partir do cadastro da Administração. Função pura: não grava nada.
    Os ids derivam do código (e da vigência): nenhum índice é guardado. Substituiu a antiga sincronização do cadastro com a base. */
@@ -36028,7 +36030,8 @@ function vazio(){return{schema:'vac-paradas',schemaVersion:1,rev:0,revBy:'',revA
  config:{limiteMicroMin:null,filaMin:30,horasDia:17,deparaMaquina:{},deparaTipo:{},matriz:null,logo:null,ignorarAntesDe:null},
  auditoria:[],exports:null}}
 /* operação (sempre idempotente; é reaplicada sobre a versão mais nova da base):
-   {k:'list',c,items}        inclui/substitui por id numa lista (eventos, acoes, importacoes)
+   {k:'list',c,items,ed}     inclui/substitui por id numa lista (eventos, acoes, importacoes); ed = ids que já existiam quando a estação editou:
+                             se outra estação os excluiu antes da gravação, a edição não os recria (PER-08, consultoria QA r3, 21/12/2026)
    {k:'del',c,ids}           tira itens de uma lista
    {k:'mapf',c,id,f}         junta campos num mapa (tecnico, validacao); f[campo]=null apaga o campo
    {k:'mapdel',c,ids}        apaga chaves de um mapa
@@ -36038,7 +36041,7 @@ function vazio(){return{schema:'vac-paradas',schemaVersion:1,rev:0,revBy:'',revA
 function applyOp(D,op){
  if(op.k==='importar') aplicarImportacao(D,op);
  else if(op.k==='desfazerImportacao') desfazerImportacao(D,op.id);
- else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i]));for(const it of op.items){if(ix.has(it.id))L[ix.get(it.id)]=it;else{ix.set(it.id,L.length);L.push(it)}}}
+ else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){if(ix.has(it.id))L[ix.get(it.id)]=it;else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
  else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).filter(x=>!s.has(x.id))}
  else if(op.k==='mapf'){const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
  else if(op.k==='mapdel'){const M=D[op.c]||{};for(const id of op.ids)delete M[id]}
@@ -36127,7 +36130,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async perdidas(base){if(!base||!this.fila)return 0;const todas=await this.fila.confirmadas(864e5);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id).filter(Boolean));
   const L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.qid));
   this.queue=L.filter(o=>!naFila.has(o.qid)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op){op._pasta=this.origem||'';op.qid=op.qid||uid('q');op.em=new Date().toISOString();op.por=user();this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
+ commit(op){op._pasta=this.origem||'';op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
+ op.em=new Date().toISOString();op.por=user();this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
  async save(){if(this.test){this.queue=[];renderTop();return}
   if(!this.dir||!this.perm){renderTop();return}
   if(this.saving){this.again=true;return}this.saving=true;renderTop();
@@ -36166,8 +36170,10 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   if(this.fila){try{const C=await this.fila.confirmadas(864e5);const M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
   D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
   await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);this.queue=[];this.data=D;this.cache();App.render();toast('Restaurado: '+bk.nome)}};
-const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),h=new Date().toTimeString().slice(0,5).replace(':','h');
- return tipo==='diario'?`${b}_${d}.json`:tipo==='antes'?`${b}_antes-restaurar_${d}_${h}.json`:`${b}_${d}_${h}.json`};
+/* PER-07 (consultoria QA r3, 21/12/2026): a cópia _antes-restaurar_ tinha nome por minuto e a gravação trunca o arquivo: duas restaurações no mesmo
+   minuto trocavam a cópia do estado original pela do 1º backup. Agora leva segundos e um sufixo, como as Ordens; diário e botão não mudam. */
+const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),h=new Date().toTimeString().slice(0,5).replace(':','h'),hs=h+'m'+new Date().toTimeString().slice(6,8)+'s_'+Math.random().toString(36).slice(2,5);
+ return tipo==='diario'?`${b}_${d}.json`:tipo==='antes'?`${b}_antes-restaurar_${d}_${hs}.json`:`${b}_${d}_${h}.json`};
 
 /* ---------------- Dados das outras páginas (só leitura) ---------------- */
 const Ext={cad:null,cadFonte:'nenhum',cadRev:null,cadAt:null,oee:null,oeeOk:false,logoUrl:null,inic:null,
@@ -64931,8 +64937,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "a987b0b833a0ea966bc5c2e1039b09ef00e6cb72e20683f9dec9314a51904d68",
-      "bytes": 2622457
+      "sha256": "324cfa2eb5cfb32ab66de0e8ff724fd44d33499c9597e7858ac37252c128bd26",
+      "bytes": 2622845
     },
     {
       "id": "perdas",
@@ -64952,8 +64958,8 @@ body.vac-porta{overflow:hidden}
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "84a64c2f2d9b85aaaa8b0fc52ecf045c6bdfd8d55a70d4e8dee5041efedb4a81",
-      "bytes": 985377
+      "sha256": "751852d05d2c39a25693d105374408f2673a70ac3be708aa125f995f5cc34b3e",
+      "bytes": 986297
     },
     {
       "id": "equip",
@@ -64994,7 +65000,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "50d0cafde8c090711ff037ee478f9fdbf563d0abf596437281f64854efe950e5",
+  "enginesSha256": "2212fadf62217142db35a1989faf24f03221e44d783d03ad6135cf63fe67d274",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
