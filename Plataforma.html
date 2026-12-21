@@ -7418,6 +7418,33 @@ const MT_APP={
    só dele: localStorage, sessionStorage, IndexedDB e Cache Storage com o prefixo vac.sim.linha.<modo>. (mesma técnica do vacDemo).
    Nada fora desse prefixo é lido ou gravado; Zerar apaga só o prefixo. modo: 'hoje' (cadastro de hoje), 'demo' (demonstração) ou
    'pasta' (Linha.html da pasta conectada). */
+/* Histórico do celular simulado, só em memória dentro do quadro (revisão de 21/12/2026).
+   O Linha usa pushState, back e links "#tela"; num quadro srcdoc isso caía no histórico do navegador da plataforma
+   (Voltar do Linha mexia na plataforma, e um voltar atrasado fechava a tela aberta) e "#tela" saía do quadro.
+   Aqui o celular tem a própria pilha: nada entra no histórico da plataforma. Recarregar o Linha (Home, Receber)
+   vira recarregar o quadro. Vai para o quadro como texto (toString): sem fechamento de nada daqui. */
+function simHistorico(){
+ const H=history,rep=H.replaceState.bind(H),base=String(document.baseURI||'').split('#')[0];
+ const url=u=>{const x=String(u),i=x.indexOf('#');return'about:srcdoc'+(i<0?'':x.slice(i))};
+ const cp=v=>{try{return v==null?v:structuredClone(v)}catch(e){return v}};
+ let S=[{state:cp(H.state),url:url(location.href)}],i=0;
+ const fixa=()=>{try{rep(S[i].state,'',S[i].url)}catch(e){}};
+ const novo=(state,u)=>{S=S.slice(0,i+1);S.push({state:cp(state),url:u});i=S.length-1;fixa()};
+ const hash=(de,para)=>{if(de.split('#')[1]!==para.split('#')[1])setTimeout(()=>dispatchEvent(new HashChangeEvent('hashchange',{oldURL:de,newURL:para})),0)};
+ Object.defineProperty(H,'state',{configurable:true,get:()=>S[i].state});
+ Object.defineProperty(H,'length',{configurable:true,get:()=>S.length});
+ H.pushState=(st,t,u)=>novo(st,u==null?S[i].url:url(u));
+ H.replaceState=(st,t,u)=>{S[i]={state:cp(st),url:u==null?S[i].url:url(u)};fixa()};
+ const ir=n=>{n=Math.trunc(+n||0);const j=i+n;if(!n||j<0||j>=S.length)return;
+  setTimeout(()=>{const de=location.href;i=j;fixa();dispatchEvent(new PopStateEvent('popstate',{state:S[i].state}));hash(de,S[i].url)},0)};
+ H.back=()=>ir(-1);H.forward=()=>ir(1);H.go=n=>ir(n);
+ if(!window.navigation)return;
+ navigation.addEventListener('navigate',e=>{if(e.downloadRequest!==null||e.navigationType==='traverse'||!e.cancelable)return;
+  let d;try{d=new URL(e.destination.url)}catch(x){return}
+  const para=d.hash?url(d.hash):null,doQuadro=d.protocol==='about:'||d.href.split('#')[0]===base;
+  if(para&amp;&amp;doQuadro&amp;&amp;(e.hashChange||d.protocol!=='about:')){e.preventDefault();const de=location.href;   /* "#tela": uma tela nova na pilha do celular */
+   if(e.navigationType==='replace'){S[i]={state:null,url:para};fixa()}else novo(null,para);hash(de,para);return}
+  if(d.protocol!=='about:'&amp;&amp;d.pathname.endsWith('/srcdoc')){e.preventDefault();setTimeout(()=>location.reload(),0)}})}
 const SimLinha={
  PREFIXO:'vac.sim.linha.',
  MODOS:['hoje','demo','pasta'],
@@ -7437,9 +7464,7 @@ const SimLinha={
   +'const C=window.caches;if(C){const co=C.open.bind(C),cd=C.delete.bind(C),ch=C.has.bind(C),ck=C.keys.bind(C);'
   +'C.open=n=>co(P+n);C.delete=n=>cd(P+n);C.has=n=>ch(P+n);C.keys=async()=>(await ck()).filter(n=>n.startsWith(P)).map(n=>n.slice(P.length));'
   +'C.match=async(q,op)=>{if(op&amp;&amp;op.cacheName)return(await co(P+op.cacheName)).match(q,op);for(const n of await C.keys()){const x=await(await co(P+n)).match(q,op);if(x)return x}return undefined}}'
-  +'/* Home, Voltar e Receber do Linha usam location.pathname, que no quadro é "srcdoc": o histórico fica em about:srcdoc e recarregar o Linha recarrega o quadro */'
-  +'for(const n of ["pushState","replaceState"]){const f=history[n].bind(history);history[n]=(s,t,u)=>{if(u==null)return f(s,t,u);const x=String(u),i=x.indexOf("#");return f(s,t,"about:srcdoc"+(i<0?"":x.slice(i)))}}'
-  +'if(window.navigation)navigation.addEventListener("navigate",e=>{if(e.hashChange||e.downloadRequest!==null||e.navigationType==="traverse"||!e.cancelable)return;let u;try{u=new URL(e.destination.url)}catch(x){return}if(u.protocol==="about:"||!u.pathname.endsWith("/srcdoc"))return;e.preventDefault();setTimeout(()=>location.reload(),0)});'
+  +'('+simHistorico.toString()+')();'
   +'window.VAC_SIM_LINHA={prefixo:P};})();<\/script>'},
  html(D,modo){return this.injetar(MT_APP.gerarLinha(D),modo)},
  injetar(h,modo){const m=/<head[^>]*>/i.exec(h);if(!m)throw new Error('Linha sem <head>: não dá para simular.');const j=m.index+m[0].length;return h.slice(0,j)+this.prelude(modo)+h.slice(j)},
@@ -65339,14 +65364,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "e1bfc9fa0b6c70832b95c920efa2f8965d3bbcf1ef8b991e2eb7a2e7c00431fc",
-      "bytes": 1603131
+      "sha256": "5dc094a705700e491af5f2c0de6b8754e838d5cae68817a09faf607dd86c5370",
+      "bytes": 1604901
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "051c4282a4553ebd6ac661840347ec5ee1c36c12560ae87c4a714d2bcc592c5e",
+  "enginesSha256": "4bdc093f14b039c82cd01545d846f001cc7ac76dc556dc9f0bd4de5a5b633b79",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

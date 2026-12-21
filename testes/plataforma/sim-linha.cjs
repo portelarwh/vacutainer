@@ -148,9 +148,15 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await adm2.evaluate(async () => { await SimLinha.montar(); await SimLinha.pronto; }); await vivo();
     lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); await lt.click('[data-m="op"]'); await lt.waitForSelector('#vacHome', { timeout: 15000 });
     await lt.evaluate(() => { window.__velho = 1; }); await lt.click('#vacHome'); await vivo();
+    const histTopo = await page.evaluate(() => history.length);
     lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); await lt.click('[data-m="op"]'); await lt.waitForSelector('#vacVoltar', { timeout: 15000 });
+    // tela por hash (⚙ da Operação): Voltar volta uma tela, sem recarregar o Linha
+    await lt.evaluate(() => { window.__fica = 1; }); await lt.locator('a[href="#config"]:visible').first().click(); await lt.waitForFunction(() => location.hash === '#config');
+    await lt.click('#vacVoltar'); await lt.waitForFunction(() => location.hash !== '#config');
+    assert.equal(await lt.evaluate(() => window.__fica), 1, 'Voltar numa tela do módulo não recarrega o Linha');
     await lt.evaluate(() => { window.__velho = 1; }); await lt.click('#vacVoltar'); await vivo();
     assert.equal(await page.evaluate(() => location.hash), hashPlat, 'Voltar do Linha não muda a página da plataforma');
+    assert.equal(await page.evaluate(() => history.length), histTopo, 'as telas do celular simulado não entram no histórico do navegador da plataforma');
     assert.ok(await adm2.locator('#simLinhaFrame').isVisible(), 'a Administração continua aberta');
     const envia = async () => { const n0 = await adm2.evaluate(() => vacCelCaixa.sim.lista().length); const f = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
       await f.click('#dados'); await f.click('#envp'); await f.click('#envQR'); await f.waitForSelector('#txArq'); await f.click('#txArq');
