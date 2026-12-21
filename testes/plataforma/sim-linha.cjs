@@ -58,12 +58,12 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // armazenamento real (sem o proxy da demonstração): um quadro about:blank da mesma origem
     const realLS = () => adm2.evaluate(() => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; fr.hidden = true; document.body.appendChild(fr); const ls = fr.contentWindow.localStorage, o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); o[k] = ls.getItem(k); } fr.remove(); return o; });
     const quieto = async (...F) => { for (const f of F) await f.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };   // 2 quadros antes de agir: no CI o clique logo depois de abrir a folha se perdia
-    // Clique no celular simulado. No CI o mouse às vezes não chega ao quadro aninhado e escalado (#envp: alvo certo em elementFromPoint, nenhum evento no documento).
-    // Se não chegar, registra o que está em cada camada no ponto do clique (página, Administração, celular) e a escala da moldura, e clica pelo DOM.
-    // Mais de 1 clique pelo DOM reprova: um elemento por cima ou a moldura desalinhando o ponto seria defeito do simulador.
-    let pelaDom = 0;
+    // Clique no celular simulado, com o mouse, conferindo cada camada no ponto do clique (página, Administração, celular).
+    // Causa provada no CI (e80038f): a página da plataforma rola e o #envp ficava sob o cabeçalho fixo dela (elementFromPoint da página = svg do cabeçalho).
+    // O Playwright confere o alvo só dentro do quadro do celular e não vê o que cobre o quadro na página de fora; o clique ia para o cabeçalho.
+    // Um operador rolaria a página: aqui, se algo cobre o botão, rola a página até o botão ficar no meio da tela. Sem clique pelo DOM.
     const camadas = async (adm, f, sel) => { const b = await f.locator(sel).boundingBox(); if (!b) return { sel, caixa: null }; const x = b.x + b.width / 2, y = b.y + b.height / 2;
-      const quem = el => el ? (el.id ? '#' + el.id : el.tagName) + (el.title ? '[' + el.title + ']' : '') : null;
+      const quem = el => el ? (el.id ? '#' + el.id : el.tagName) + (el.title ? '[' + el.title + ']' : '') + (!el.id && el.closest && el.closest('[id]') ? ' em #' + el.closest('[id]').id : '') : null;
       const topo = await page.evaluate(([x, y, q]) => { const fn = new Function('return ' + q)(), el = document.elementFromPoint(x, y), fr = document.querySelector('iframe[title="Módulo Administração"]'), r = fr.getBoundingClientRect();
         return { el: fn(el), fr: [r.left + fr.clientLeft, r.top + fr.clientTop], scrollY, ih: innerHeight }; }, [x, y, quem.toString()]);
       const ax = x - topo.fr[0], ay = y - topo.fr[1];
@@ -72,13 +72,13 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       const k = meio.fr[2] / meio.fr[3], fx = (ax - meio.fr[0]) / k - meio.fr[4], fy = (ay - meio.fr[1]) / k - meio.fr[5];
       const dentro = await f.evaluate(([x, y, s, q]) => { const fn = new Function('return ' + q)(), el = document.elementFromPoint(x, y), alvo = document.querySelector(s); return { el: fn(el), contem: !!(el && alvo && (alvo === el || alvo.contains(el))), pe: alvo && getComputedStyle(alvo).pointerEvents, ih: innerHeight, foco: document.hasFocus() }; }, [fx, fy, sel, quem.toString()]);
       return { sel, ponto: [Math.round(x), Math.round(y)], topo, adm: [Math.round(ax), Math.round(ay)], meio, cel: [Math.round(fx), Math.round(fy)], dentro }; };
+    const livre = c => !!(c.topo && /^IFRAME\[Módulo Administração\]/.test(c.topo.el) && c.meio && /^#simLinhaFrame/.test(c.meio.el) && c.dentro && c.dentro.contem);
     const toque = async (adm, f, sel) => { await quieto(adm, f); await f.evaluate(s => { window.__toque = 0; document.querySelector(s).addEventListener('click', () => { window.__toque = 1; }, { once: true, capture: true }); }, sel);
-      const antes = await camadas(adm, f, sel).catch(e => ({ erro: e.message }));
-      await f.click(sel); if (await f.evaluate(() => window.__toque).catch(() => 1)) return;
-      await new Promise(r => setTimeout(r, 300)); if (await f.evaluate(() => window.__toque).catch(() => 1)) return;
-      pelaDom++; console.warn('aviso: clique do mouse em ' + sel + ' não chegou ao celular simulado; clique pelo DOM (' + pelaDom + ')\n  antes: ' + JSON.stringify(antes) + '\n  depois: ' + JSON.stringify(await camadas(adm, f, sel).catch(e => ({ erro: e.message }))));
-      assert.ok(pelaDom <= 1, 'o clique do mouse não chegou ao celular simulado mais de 1 vez: ver as camadas no aviso');
-      await f.locator(sel).dispatchEvent('click'); };
+      await f.locator(sel).scrollIntoViewIfNeeded(); let c = await camadas(adm, f, sel);
+      if (!livre(c)) { await page.evaluate(([y, ih]) => scrollBy(0, y - ih / 2), [c.ponto[1], c.topo.ih]); await quieto(adm, f); c = await camadas(adm, f, sel); }
+      assert.ok(livre(c), sel + ' coberto no ponto do clique: ' + JSON.stringify(c));
+      await f.click(sel); for (let t = 0; t < 10 && !(await f.evaluate(() => window.__toque).catch(() => 1)); t++) await new Promise(r => setTimeout(r, 100));
+      assert.ok(await f.evaluate(() => window.__toque).catch(() => 1), 'o clique do mouse em ' + sel + ' não chegou ao celular simulado: ' + JSON.stringify({ antes: c, depois: await camadas(adm, f, sel).catch(e => ({ erro: e.message })) })); };
     const realIDB = () => adm2.evaluate(async () => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; fr.hidden = true; document.body.appendChild(fr); const L = (await fr.contentWindow.indexedDB.databases()).map(d => d.name); fr.remove(); return L; });
     await adm2.evaluate(() => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; document.body.appendChild(fr); fr.contentWindow.localStorage.setItem('linha.dia', 'REAL'); fr.remove(); });
     const fora = o => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('vac.sim.') && !k.startsWith('vac.demo.')).sort()));
