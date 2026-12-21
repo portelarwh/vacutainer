@@ -60,6 +60,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await f.locator('[data-simmes]').count(), 6, 'faixa com 6 meses');
     await f.selectOption('#simAdd', '360060'); await f.waitForSelector('[data-simq]'); await f.locator('[data-simq]').last().fill('5400000'); await f.locator('[data-simq]').last().dispatchEvent('change');
     await f.waitForSelector('#simCal .sim-d .catpill');
+    // render() só agenda o redesenho (requestAnimationFrame) e .catpill já existia antes da mudança: sem esperar o quadro pendente, o
+    // redesenho caía no meio do preenchimento da parada e trocava os campos (a quantidade digitada se perdia). Falha intermitente no CI.
+    await f.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     const oc1 = await f.locator('#simRes').innerText(); assert.match(oc1, /ocupação/); assert.doesNotMatch(oc1, /Sem as paradas simuladas/);
     await f.fill('#simParMot', 'Preventiva (fictícia)'); await f.fill('#simParData', '2026-12-01'); await f.fill('#simParQtd', '2'); await f.selectOption('#simParUn', 'd'); await f.click('#simParAdd');
     await f.waitForSelector('.sim-par'); const oc2 = await f.locator('#simRes').innerText(); assert.match(oc2, /Sem as paradas simuladas/);
