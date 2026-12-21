@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia de prompts · Vacutainer</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f4f6;--card:#fff;--ink:#0b0d0f;--mut:#4b5560;--ln:#c9d0d6;--acc:#e8251a;--ok:#11703a;--chip:#e6eaee;--ph:#fff2c2;--phk:#6b4b00}
+@media (prefers-color-scheme:dark){:root{--bg:#16191c;--card:#20252a;--ink:#eef1f3;--mut:#a7b1ba;--ln:#343b42;--ok:#5fd08b;--chip:#2b3137;--ph:#4a3a10;--phk:#ffd97a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--card);border-bottom:3px solid var(--acc);padding:16px}
+h1{margin:0;font-size:1.3rem}
+header p{margin:6px 0 0;color:var(--mut);font-size:.92rem}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--ln)}
+nav a{flex:0 0 auto;padding:8px 12px;border-radius:999px;background:var(--chip);color:var(--ink);text-decoration:none;font-size:.85rem;font-weight:600}
+main{max-width:860px;margin:0 auto;padding:12px}
+.regras{background:var(--card);border:1px solid var(--ln);border-left:4px solid var(--acc);border-radius:10px;padding:12px 14px;margin:8px 0 18px}
+.regras ul{margin:6px 0 0;padding-left:20px}
+.regras li{margin:3px 0}
+section{margin:22px 0}
+h2{font-size:1.1rem;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-size:.9rem}
+.sub{color:var(--mut);margin:0 0 10px;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;margin:10px 0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.card h3{margin:0;font-size:1rem}
+.onde{display:inline-block;margin-top:4px;font-size:.78rem;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--chip);color:var(--mut)}
+.quando{color:var(--mut);font-size:.88rem;margin:6px 0 8px}
+pre{margin:0;white-space:pre-wrap;word-wrap:break-word;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px;font:14px/1.5 ui-monospace,Consolas,monospace;user-select:all;-webkit-user-select:all}
+pre mark{background:var(--ph);color:var(--phk);border-radius:3px;padding:0 2px}
+button{flex:0 0 auto;min-width:96px;min-height:44px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;font-size:.9rem;cursor:pointer}
+button.ok{background:var(--ok);color:#fff}
+footer{color:var(--mut);font-size:.8rem;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Guia de prompts · Vacutainer</h1>
+  <p>Do pedido simples à auditoria mega completa. Toque em <b>Copiar</b>, cole no chat certo e troque o que está <mark style="background:var(--ph);color:var(--phk)">[entre colchetes]</mark>.</p>
+</header>
+<nav id="nav"></nav>
+<main>
+  <div class="regras">
+    <b>Regras para não dar conflito</b>
+    <ul>
+      <li><b>1 chat = 1 assunto.</b> Versão nova e simulador → chat <b>Simulador</b>. Auditoria e simulação de campo → chat <b>Auditoria</b>.</li>
+      <li>Duas frentes ao mesmo tempo? Antes, rode o prompt do <b>juiz</b> (nível J).</li>
+      <li>Auditoria grande só começa com a versão já na main.</li>
+      <li>Fórmula, turno, paradas e bases só mudam com a <b>sua</b> decisão.</li>
+    </ul>
+  </div>
+  <div id="conteudo"></div>
+</main>
+<footer>Guia de uso · 21/12/2026</footer>
+
+<script>
+const NIVEIS = [
+ {id:"n0", n:"0", t:"Consulta rápida", s:"Saber onde as coisas estão. Não muda nada.", itens:[
+  {t:"Status do chat", o:"Qualquer chat", q:"No meio do trabalho, para saber onde está.",
+   p:"Status em 5 linhas: o que fez, o que falta, PRs abertos, CI e bloqueios."},
+  {t:"O que está na main", o:"Qualquer chat", q:"Antes de pedir algo novo.",
+   p:"Qual é a versão da plataforma e do Linha na main agora? Liste os 5 últimos PRs que entraram, com uma linha cada."},
+  {t:"Pendências", o:"Qualquer chat", q:"Para decidir a próxima tarefa.",
+   p:"Leia o PENDENCIAS.md e me dê as 5 pendências mais importantes, em ordem, com o esforço de cada uma (P/M/G)."},
+  {t:"Explicar uma regra", o:"Qualquer chat", q:"Dúvida sobre um número ou indicador.",
+   p:"Como a plataforma calcula [indicador / tela] hoje? Mostre o trecho do código e um exemplo numérico. Não altere nada."}
+ ]},
+ {id:"n1", n:"1", t:"Tarefa simples", s:"Uma correção ou um ajuste. PR pequeno.", itens:[
+  {t:"Corrigir um bug", o:"Chat do assunto", q:"Algo errado em uma tela ou fluxo.",
+   p:"Corrija: [o que acontece, em qual tela, passo a passo para repetir].\nReproduza primeiro, escreva o teste que falha, corrija e rode a regressão do módulo. Abra um PR rascunho. Sem mudar fórmula."},
+  {t:"Ajuste visual", o:"Chat do assunto", q:"Texto, botão ou layout.",
+   p:"Na aba [Módulo › aba], troque [o que está] por [o que quero]. Só visual: nada de número, filtro ou fórmula. Use a skill padrao-visual e rode a varredura-visual dessa aba em 1280 e 390 px."},
+  {t:"Melhoria pequena", o:"Chat do assunto", q:"Algo que facilita o dia a dia.",
+   p:"Quero [melhoria] na [tela], para [quem] conseguir [resultado]. Me mostre a proposta em 5 linhas antes de codar. Depois de eu aprovar: teste, código, Novidades e PR rascunho."}
+ ]},
+ {id:"n2", n:"2", t:"Verificação", s:"Conferir antes de confiar.", itens:[
+  {t:"Rodar todos os testes", o:"Qualquer chat", q:"Depois de uma mudança ou antes de uma versão.",
+   p:"Rode npm run build, test:unit, test, test:plataforma e test:celular. Me diga só o que falhou, com a causa provável e se é teste instável ou falha real."},
+  {t:"Revisar um PR", o:"Chat dono do PR", q:"Antes de fazer o merge.",
+   p:"Revise o PR #[número]: bugs, contratos do CLAUDE.md, testes faltando e ausência virando zero. Não altere nada. Liste os achados por gravidade, com arquivo e linha."},
+  {t:"Checklist de homologação", o:"Chat da versão", q:"Para você testar clicando item a item.",
+   p:"Gere o checklist de homologação da versão [3.2.xxx] em homologacao/, com os itens novos de Novidades e PENDENCIAS. Me mande o caminho do HTML."},
+  {t:"Finalizar PR", o:"Chat dono do PR", q:"Quando estiver pronto.",
+   p:"Finalize o PR #[número]: CI verde, tire do rascunho e faça o merge travado no commit testado. Se um teste instável falhar, use uma reexecução e me avise."}
+ ]},
+ {id:"n3", n:"3", t:"Auditoria focada", s:"Um módulo de cada vez. Só leitura.", itens:[
+  {t:"Um motor", o:"Auditoria", q:"Desconfia de um cálculo.",
+   p:"Use a skill auditoria-motores só no motor [Produção/OEE | Waste | Gel | Paradas | Equipamentos | Iniciativas | Portal]. Só leitura. Para cada achado: arquivo, linha, exemplo numérico e gravidade. Crítica só com prova."},
+  {t:"Um módulo do Linha", o:"Auditoria", q:"Testar o app do celular.",
+   p:"Audite o módulo [Operação | Manutenção | Gestão | Checklist] do Linha no simulador da Administração, com o perfil [Operador | Técnico | ADM], em 360 e 320 px, online e offline. Liste bugs, lacunas e dificuldades de uso. Não corrija ainda."},
+  {t:"Visual de um módulo", o:"Chat do assunto", q:"Página fora do padrão.",
+   p:"Use a skill padrao-visual no módulo [Módulo]. Rode a varredura-visual em todas as abas, em 1280 e 390 px. Corrija só o visual, num PR rascunho com antes e depois."},
+  {t:"Documentação", o:"Qualquer chat", q:"Docs desatualizadas ou em conflito.",
+   p:"Use a skill revisar-docs. Ache conflitos e trechos desatualizados entre CLAUDE.md, AGENTS.md, docs/, PENDENCIAS.md e CELULAR/LEIAME.md. Só liste, com a correção sugerida."}
+ ]},
+ {id:"n4", n:"4", t:"Simulação curta", s:"Valida o simulador antes da rodada grande.", itens:[
+  {t:"Simulação com 10 pessoas", o:"Auditoria", q:"Primeira vez ou depois de mudar o harness.",
+   p:"A [3.2.xxx] está na main. Rode o roteiro docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md com 10 pessoas e a semente fixa, só para validar o harness. Relatório curto. Não corrija nada."},
+  {t:"Só Indicadores do Linha", o:"Auditoria", q:"Foco na Gestão.",
+   p:"Rode só a seção 5 do roteiro (Indicadores do Linha): o número do celular tem que ser igual ao da plataforma, e ausência não pode virar zero. Entregue o relatório de achados."},
+  {t:"Só um perfil", o:"Auditoria", q:"Foco numa função.",
+   p:"Rode o roteiro só com o perfil [Técnico | Operador | Rotina | Líder | ADM | Analista], todos os meios e jeitos de lançar dele. Relatório de achados."}
+ ]},
+ {id:"n5", n:"5", t:"Simulação completa", s:"Roteiro inteiro: 50 pessoas.", itens:[
+  {t:"Simulação de campo completa", o:"Auditoria", q:"Com a versão nova já na main.",
+   p:"A [3.2.xxx] está na main. Execute o roteiro docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md completo: 50 pessoas, todos os meios e jeitos, mais a frente de Indicadores do Linha. Use o simulador do Linha da plataforma.\nEntregue as 4 entregas da seção 9. Corrija os bugs com prova, um teste por bug, num PR novo. O que mudar regra ou fórmula vira pergunta para mim e não vai para o código."},
+  {t:"Simulação completa sem correção", o:"Auditoria", q:"Quer só o diagnóstico.",
+   p:"A [3.2.xxx] está na main. Execute o roteiro docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md completo (50 pessoas e Indicadores). Só diagnóstico: relatório .md e .csv e a lista de perguntas para mim. Não corrija nada nesta rodada."}
+ ]},
+ {id:"n6", n:"6", t:"Auditoria completa", s:"Plataforma inteira. Só leitura.", itens:[
+  {t:"Auditoria completa dos motores", o:"Auditoria", q:"Antes de uma versão importante.",
+   p:"Auditoria completa, só leitura: skill auditoria-motores em todos os motores e exports. Procure cálculo errado, valor duplicado, valor que apaga outro, ausência virando zero e divergência entre telas e relatórios.\nEntregue Relatórios Atualizações/[data]-auditoria-motores.md, com achados por gravidade, cada um com prova (arquivo, linha e exemplo numérico)."},
+  {t:"Contratos do CLAUDE.md", o:"Auditoria", q:"Garantir que nada quebrou regra.",
+   p:"Confira os 10 contratos do CLAUDE.md, um por um, no código atual. Para cada um: ok, risco ou quebrado, com prova. Só leitura."}
+ ]},
+ {id:"n7", n:"7", t:"Auditoria mega completa", s:"Tudo, em fases. Rodada longa.", itens:[
+  {t:"Mega completa (um chat, em fases)", o:"Auditoria", q:"Antes de levar ao chão de fábrica.",
+   p:"Auditoria mega completa da plataforma [3.2.xxx] e do Linha [2.xx.x]. Faça em fases e só passe para a próxima com a anterior entregue:\n1. Base: build, test:unit, test, test:plataforma e test:celular. Registre falhas e testes instáveis.\n2. Motores: skill auditoria-motores em todos os motores e exports.\n3. Contratos: os 10 do CLAUDE.md, um por um, com prova.\n4. Linha: Operação, Manutenção, Gestão e Checklist no simulador, com 3 perfis, em 360 e 320 px, online e offline.\n5. Simulação de campo: roteiro completo com 50 pessoas.\n6. Visual: varredura-visual em todos os módulos, em 1280 e 390 px.\n7. Docs: skill revisar-docs.\nEntregas: um relatório único (.md e .csv) com Tipo, Gravidade, Persona e meio, prova e sugestão; a lista de perguntas para mim; e o plano de correção em lotes (crítico → baixo).\nNão corrija nada nesta rodada. Fórmula e regra só com a minha decisão. Me mande um status curto no fim de cada fase."},
+  {t:"Mega completa em paralelo (mais rápido, mais caro)", o:"Auditoria", q:"Quando o prazo aperta. Usa vários agentes ao mesmo tempo.",
+   p:"Use a workflow: auditoria mega completa da plataforma [3.2.xxx] e do Linha [2.xx.x], com agentes em paralelo, um por frente: motores, contratos do CLAUDE.md, Linha (4 módulos, 3 perfis), simulação de campo (roteiro de 50 pessoas), visual e docs. Um verificador confere cada achado antes de entrar no relatório.\nEntregas: relatório único (.md e .csv), lista de perguntas para mim e plano de correção em lotes. Só leitura. Antes de começar, me diga o custo estimado."}
+ ]},
+ {id:"pos", n:"✓", t:"Depois da auditoria", s:"Do relatório à correção e ao merge.", itens:[
+  {t:"Responder as perguntas", o:"Auditoria", q:"Depois de ler a lista de perguntas.",
+   p:"Minhas respostas:\n1) [resposta]\n2) [resposta]\nAplique só o que eu aprovei. O que eu não respondi fica como pendência."},
+  {t:"Corrigir um lote", o:"Auditoria", q:"Um lote por vez.",
+   p:"Corrija o lote [1 = críticos] do relatório [arquivo]. Um teste por bug, que falha antes e passa depois. PR rascunho, Novidades e checklist de homologação no fim."},
+  {t:"Corrigir achados escolhidos", o:"Auditoria", q:"Só alguns itens.",
+   p:"Corrija os achados [números] do relatório [arquivo]. Um teste por bug. Os outros ficam para depois."},
+  {t:"Fechar a rodada", o:"Chat dono do PR", q:"Tudo corrigido.",
+   p:"CI verde, tire do rascunho e faça o merge travado no commit testado. Atualize o PENDENCIAS.md e me mande o checklist de homologação."}
+ ]},
+ {id:"j", n:"J", t:"Juiz entre chats", s:"Duas ou mais frentes ao mesmo tempo.", itens:[
+  {t:"Gerenciar chats", o:"Chat novo", q:"Quando há mais de um chat ativo.",
+   p:"Gerencie os chats ativos para que as atividades não entrem em conflito. Seja o juiz e o decisor: defina o dono de cada PR, arquivo, versão e teste, e mande as regras para cada chat."},
+  {t:"Checar antes de começar", o:"Qualquer chat", q:"No início de uma tarefa grande.",
+   p:"Antes de começar, confira se outro chat está mexendo nos mesmos arquivos, PR ou versão. Se estiver, pare e me avise, com a sugestão de divisão."},
+  {t:"Definir escopo de um chat", o:"Qualquer chat", q:"Para manter um chat no seu assunto.",
+   p:"Este chat cuida só de [escopo]. Não mexa em [arquivos / PR / versão]. Se precisar, me pergunte antes."}
+ ]}
+];
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const marca = s => esc(s).replace(/\[[^\]]+\]/g, m => "<mark>" + m + "</mark>");
+
+document.getElementById("nav").innerHTML = NIVEIS.map(n => `<a href="#${n.id}">${n.n} · ${n.t}</a>`).join("");
+document.getElementById("conteudo").innerHTML = NIVEIS.map(n => `
+  <section id="${n.id}">
+    <h2><span class="n">${n.n}</span>${n.t}</h2>
+    <p class="sub">${n.s}</p>
+    ${n.itens.map((it, i) => `
+      <div class="card">
+        <div class="top">
+          <div><h3>${esc(it.t)}</h3><span class="onde">Onde: ${esc(it.o)}</span></div>
+          <button data-k="${n.id}-${i}">Copiar</button>
+        </div>
+        <p class="quando">${esc(it.q)}</p>
+        <pre>${marca(it.p)}</pre>
+      </div>`).join("")}
+  </section>`).join("");
+
+const TEXTO = {};
+NIVEIS.forEach(n => n.itens.forEach((it, i) => TEXTO[n.id + "-" + i] = it.p));
+
+async function copiar(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
+  const t = document.createElement("textarea");
+  t.value = txt; t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  t.remove(); return ok;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  const ok = await copiar(TEXTO[b.dataset.k]);
+  b.textContent = ok ? "Copiado ✓" : "Toque no texto";
+  b.classList.toggle("ok", ok);
+  setTimeout(() => { b.textContent = "Copiar"; b.classList.remove("ok"); }, 1800);
+});
+</script>
+</body>
+</html>
