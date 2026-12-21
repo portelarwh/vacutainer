@@ -1,6 +1,6 @@
 # Relatório da consultoria de QA · 20/12/2026
 
-Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126 (rodada 1) → 3.2.127 (rodada 2) → 3.2.128 (decisões de 21/12). Branch `claude/tender-bell-wsz7d6`.
+Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126 (rodada 1) → 3.2.127 (rodada 2) → 3.2.128 (decisões de 21/12) → 3.2.129 (rodada 3 e Linha 2.42.0). Branch `claude/tender-bell-wsz7d6`.
 Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi enviado a terceiros.
 
 ## Parecer
@@ -16,6 +16,8 @@ Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi envi
 **Rodada 2** (repositório inteiro, app Linha do celular, navegação, anexos da Manutenção; 3.2.126 → 3.2.127): **aprovado com ressalvas**. 21 defeitos corrigidos com teste (3 P1: fotos de atendimento trocadas no Drive, marcação injetada pelo mapa do Drive, lista ilegível apagando no Drive; 16 P2; 2 P3), mais licença e documentação, revisão independente com 2 devoluções tratadas, regressão completa sem falha. Detalhe na seção Rodada 2.
 
 **Decisões do responsável de 21/12/2026** (3.2.127 → 3.2.128): as 5 decisões foram implementadas com teste (Linha do tempo sem futuro, selo e pendência da Limpeza, PDF da Manutenção com marca e aceite, fotos na OS, receptor v6 com modelos assinados). A revisão independente devolveu 5 pontos, 2 deles de segurança no receptor. Todos foram tratados. A regressão completa passou. O receptor v6 depende de implantação pelo responsável. Ver a seção Decisões do responsável.
+
+**Rodada 3 e Linha 2.42.0** (3.2.128 → 3.2.129): **aprovado com ressalvas**. Cinco frentes (CI, motores, celular, navegação e os 8 pedidos do responsável para o Linha), cada correção com teste que falha antes e passa depois. Duas revisões independentes: as ressalvas foram tratadas ou registradas. O CI ficou 3 a 4 vezes mais rápido (4 fatias). Ver a seção Rodada 3.
 
 ## Como foi feito
 
@@ -422,3 +424,49 @@ Escopo: 3.2.128 (`442450c`) → 3.2.129, Linha 2.41.0 → 2.42.0. Cinco frentes 
 | NAV-08, ICO-06, ICO-07 | Saltos de layout e emojis dentro dos motores (Iniciativas, Paradas, Gel, Linha 360°, Equipamentos). Visual, sem efeito em número. |
 | Menu do Linha (`celular/linha`) | Os ícones do menu e do diagnóstico ficaram. O pedido do responsável foi aplicado na Manutenção, na Operação e nos Indicadores. |
 | Lint de estilo | 82 avisos de estilo fora do CI. Só `lint:regras` (regras do projeto) roda no CI. |
+
+## Revisões independentes (rodada 3)
+
+| Revisão | Parecer | Tratamento |
+|---|---|---|
+| Rodada 3 inteira (motores, celular, navegação, CI) | Ressalva, sem P0 a P2 | Ouvintes de rolagem presos quando a restauração da posição era substituída (P4): corrigido, com teste que achava 6 presos antes. A restauração desistia em 1,5 s com o módulo ainda abrindo (P4): passa a esperar até 15 s, com relógio monotônico. Edição de parada excluída noutra estação descartada sem aviso (P3): registrado em PER-08. Ordem das checagens do receptor (P4): registrado. |
+| Linha 2.42.0 | Ressalva, sem P0 e P1 | O roxo "fora da máquina" com texto branco tinha contraste 4,27:1: escurecido para 5,7:1. "Começou às" obrigatório na Rotina (apontado como P2): já era obrigatório fora da máquina, e agora a Rotina só registra fora da máquina. O formato do pacote não mudou (`pacoteRotina` igual; `man-dia` e `man-rotina` conferem). A marca de teste `VAC_TUDO` é só lida, nunca gravada: risco aceito. |
+
+## Falhas achadas durante a integração (rodada 3)
+
+- **Destaque da aba no CI** (fatia 3 de `378362a`): um atalho do Gel clicado antes do 2º aviso de aba do módulo deixava o destaque na aba de antes. É falha real, não do teste. Agora o módulo avisa a aba 120 ms depois de a casca posicioná-lo (`cd611af`). O teste novo, com CPU 4×, falhava 1 vez em 3 antes da correção e passou 8 de 8 depois.
+- **Lista do runner cortada**: dentro de `test:unit`, `--listar` saía com 171 de 304 passos, porque `process.exit` logo após `console.log` cortava a saída por pipe. Agora a lista vai numa escrita só (`2864267`).
+- **`desempenho-abas`**: com 4 testes em paralelo na mesma máquina, a 1ª visita ao Waste marcou 474 ms, acima do limite de 450 ms. Sozinho, o teste passa. Ele já oscilava na base (Gel com 468 ms). Fica em observação.
+
+## Verificação final (3.2.129)
+
+| Verificação | Resultado |
+|---|---|
+| CI em `aef36bf` (4 fatias da plataforma e 4 de regras) | 8/8 verdes |
+| `testes/tudo.js` | 69/69 |
+| `npm run test:unit` | 141/141 (depois de `2864267`) |
+| `npm run test:celular`, `test:reprodutibilidade`, `build` | aprovados |
+| Testes novos da rodada (`consultoria-qa-r3-mot`, `-cel`, `-nav`, `linha-ux-242`) | aprovados; falham na versão anterior |
+| Suítes do celular (113) e de navegação (24) | aprovadas |
+
+## Homologação mínima (rodada 3)
+
+1. Celular do ADM, Linha 2.42.0:
+   - Abra um atendimento: ele começa no passo 1 com o Porte primeiro.
+   - Escolha "Corretiva": as outras opções ficam apagadas.
+   - Na Rotina, registre uma atividade fora da máquina. O atalho "Foi na máquina?" abre um atendimento novo.
+2. Android: no menu do Linha, o Voltar fecha a folha e não sai do app.
+3. Plataforma:
+   - Role a Produção, vá para Paradas e volte: a Produção fica na mesma posição.
+   - Em telas largas, a barra de abas fica fixa.
+4. No Gel, clique em "Explorar dados › Consumo": o destaque da aba e o endereço mostram Consumo. Recarregue: abre em Consumo.
+5. Imprima o SQDCP: continua A4 paisagem, sem a barra fixa.
+
+## Como desfazer (rodada 3)
+
+- **Linha 2.42.0:** `git revert 93d52c1 aef36bf`.
+- **Navegação:** `git revert cd611af 2337a82 378362a`.
+- **Celular:** `git revert fff4bce ac106bb`.
+- **Motores:** `git revert 420ece4 67046b6 880ad5d 8b3ab1c`.
+- **CI:** `git revert 2864267 6c9b8d8`.
+- Depois de cada revert, rode `npm run atualizar:metadados`.

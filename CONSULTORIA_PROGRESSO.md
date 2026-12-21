@@ -71,6 +71,19 @@ Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
 
 Detalhes: RELATORIO_CONSULTORIA.md › Decisões do responsável.
 
+## Rodada 3 e Linha 2.42.0 (21/12/2026, 3.2.129)
+
+| Frente | Situação |
+|---|---|
+| CI e repositório (4 fatias, portão do Linha, scripts, docs) | feito (`6c9b8d8`..`b9e2fac`, `2864267`) |
+| Motores (ANX-10, TLV-03, PER-07, PER-08 parte) | feito com teste (`consultoria-qa-r3-mot`) |
+| Celular (CEL-04..15, ANX-06..15) | feito com teste (`consultoria-qa-r3-cel`); CEL-05 fuso e ANX-06 Drive ficam pendentes |
+| Navegação e ícones (NAV-02/04/06/07/09..14, ICO-01..05) | feito com teste (`consultoria-qa-r3-nav`); NAV-08, ICO-06/07 nos motores ficam no backlog |
+| Linha 2.42.0 (8 pedidos do responsável) | feito com teste (`linha-ux-242`) |
+| Revisões independentes (rodada 3 e Linha 2.42.0) | feitas; ressalvas tratadas (ouvintes da restauração, contraste do roxo) ou registradas (PER-08 por campo) |
+
+Detalhes: RELATORIO_CONSULTORIA.md › Rodada 3.
+
 ## Próxima ação
 
-Responsável: implantar o receptor v6 (passos no relatório), rodar as homologações mínimas (rodada 1, rodada 2 e decisões) e decidir o merge do PR #342. Itens ainda sem decisão: tabelas "Decisões pendentes" da rodada 1 e REP-10/ANX-10 da rodada 2.
+Responsável: implantar o receptor v6 (passos no relatório), rodar as homologações mínimas (rodada 1, rodada 2, decisões e rodada 3), atualizar o Linha.html dos celulares para a 2.42.0 (primeiro o do ADM) e decidir o merge do PR #342. Itens ainda sem decisão: tabelas "Decisões pendentes" da rodada 1 e REP-10/ANX-10 da rodada 2.
