@@ -55454,6 +55454,8 @@ addEventListener('pagehide',()=>{try{FLUSH&amp;&amp;FLUSH(true)}catch(e){}});doc
 /* A lista inteira é gravada de uma vez. Nunca substituir uma versão mais recente de outra aba. */
 /* 2.40.2 · auditoria 19/12/2026 (A1, A2, M5): turno com formato inválido (falta o que a tela lê: id, data, turno, horas e gel) não entra (importação) nem trava a tela (partida);
    a aba desatualizada junta as mudanças das duas abas pela versão que leu (base), sem recarregar nem perder o que digitou. */
+/* TURNO_VALIDO · CEL-04 (QA 21/12/2026): o lançador lê este trecho para conferir os turnos recebidos de um colega (a mesma regra da importação) */
+/* TURNO_VALIDO */
 const ehDataISO=v=>typeof v==='string'&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(v),ehHM=v=>typeof v==='string'&amp;&amp;/^\d{2}:\d{2}$/.test(v);
 const ehObj=v=>!!v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v);
 function turnoValido(t){
@@ -55462,6 +55464,7 @@ function turnoValido(t){
  return t.slots.every(s=>ehObj(s)&amp;&amp;ehHM(s.de)&amp;&amp;ehHM(s.ate)&amp;&amp;(s.min==null||Number.isFinite(s.min))&amp;&amp;(s.real==null||(Number.isFinite(s.real)&amp;&amp;s.real>=0))&amp;&amp;
   Array.isArray(s.par)&amp;&amp;s.par.every(x=>ehObj(x)&amp;&amp;Number.isFinite(+x.min)))
 }
+/* TURNO_VALIDO */
 let baseTurnos=null,TURNOS=[],conflitoTurnos=false,ilegiveis=null;
 try{
  baseTurnos=localStorage.getItem('mt.turnos');
@@ -55535,11 +55538,13 @@ function versaoAtual(){
  try{if(localStorage.getItem('mt.turnos')===baseTurnos)return true}catch(e){}
  return conflito()
 }
+/* CEL-10 (QA 21/12/2026): no primeiro turno gravado pede armazenamento persistente (uma vez), como a Manutenção faz com as fotos */
+const pedirPersistir=()=>{if(LS.get('persist',0))return;try{if(navigator.storage&amp;&amp;navigator.storage.persist){LS.set('persist',1);navigator.storage.persist().catch(()=>{})}}catch(e){}};
 const salvarT=()=>{
  if(!versaoAtual())return false;
  const ok=LS.set('turnos',TURNOS);
  SVERR=!ok;
- if(ok){baseTurnos=JSON.stringify(TURNOS);ULTSV=new Date();pdfAutoAgendar();bkItens()}
+ if(ok){baseTurnos=JSON.stringify(TURNOS);ULTSV=new Date();pdfAutoAgendar();bkItens();pedirPersistir()}
  svStatus(ok);return ok
 };
 /* 1.4 · apagar turno, reabrir em qualquer dia e registro do que mudou depois do envio (pedido do responsável, 08/12/2026).
@@ -55657,7 +55662,9 @@ function reduzir(file,max=1600){return new Promise((ok,ko)=>{const u=URL.createO
  c.toBlob(b=>b&amp;&amp;b.type==='image/webp'?ok(b):c.toBlob(ok,'image/jpeg',.82),'image/webp',.8)};im.onerror=()=>ko(new Error('não é imagem'));im.src=u})}
 
 /* ============================ navegação ============================ */
-const ROTAS=[['inicio','Início','⌂'],['turno','Meu turno','✎'],['historico','Histórico','☰'],['gel','Gel na ordem','⚗']];
+/* CEL-09 (QA 21/12/2026): um símbolo por significado. ⌂ é só o menu do Linha (barra de cima); o Início do módulo tem ícone próprio; ⚙ é só ajuste; desenho de linha (SVG na cor do texto) em vez de emoji */
+const ICO_INICIO='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>';
+const ROTAS=[['inicio','Início',ICO_INICIO],['turno','Meu turno','✎'],['historico','Histórico','☰'],['gel','Gel na ordem','⚗']];
 function ir(r){location.hash=r}
 /* O teclado virtual pode reduzir a área visível depois do foco automático. */
 function manterHoraVisivel(){
@@ -55697,13 +55704,19 @@ function cartaoTurno(a,t,ab){
   <div class="barra" role="img" aria-label="Produzido ${nf(r.re)} de ${nf(r.pl)} ${CFG.unidade}"><i class="${cor}" style="width:${pct}%"></i>${mk!=null?`<u style="left:calc(${mk}% - 1px)"></u>`:''}</div>
   <div class="fim"><span class="tn">${r.pm} min parado</span><span class="tn">${T.slots.filter(s=>s.real!=null).length} de ${T.slots.length} horas lançadas</span></div>
   <button class="go" id="lancar">${T.fechado?'Consultar turno fechado':h?'Lançar '+h:ab?'Continuar meu turno':'Lançar meu turno'}</button></section>`}
+/* CEL-11 (QA 21/12/2026): data local do instante (carimbo UTC …Z cortado mostrava o dia seguinte depois das 21h) */
+const diaDoInstante=v=>{const d=new Date(v);return isNaN(d)?String(v||'').slice(0,10):hojeISO(d)};
+/* CEL-05 (QA 21/12/2026): relógio do celular antes do cadastro recebido = data ou hora erradas no aparelho; o turno sairia com outra data. Só avisa, não bloqueia. */
+function relogioAtrasado(){const g=Date.parse(CFG.fonte&amp;&amp;CFG.fonte.geradoEm||'');if(!Number.isFinite(g)||Date.now()>=g-15*6e4)return'';
+ return`<div class="warnbox" id="relogioAviso" role="alert"><b>Confira a data e a hora do celular.</b> O relógio marca ${esc(br(hojeISO()))} ${esc(min2hm(new Date().getHours()*60+new Date().getMinutes()))}, antes do cadastro recebido (${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}). Acerte em Configurações › Data e hora (automática) antes de lançar.</div>`}
 function vInicio(){const a=turnoAgora(),t=jornada(a.data).find(x=>x.c===a.t),ab=abertoHoje()||TURNOS.find(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t),ult=TURNOS.filter(x=>x.fechado).sort((x,y)=>(y.data+y.turno).localeCompare(x.data+x.turno))[0];
  return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}<button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
   ${(()=>{const L=abertosT().filter(x=>x!==ab);return L.length?`<div class="warnbox" id="abertosOutros"><b>${L.length===1?'Turno aberto':L.length+' turnos abertos'} · feche para enviar à plataforma</b><div style="display:grid;gap:6px;margin-top:8px">${L.map(linhaAberto).join('')}</div></div>`:''})()}
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
-  <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i>⇄</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
+  <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i aria-hidden="true">⌂</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
+  ${relogioAtrasado()}
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
-  <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.geradoEm?` · cadastro de ${esc(br(String(CFG.fonte.geradoEm).slice(0,10)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
+  <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.geradoEm?` · cadastro de ${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
 function itemTurno(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':'crit'})"></span>
  <div><b>${br(T.data)} · ${esc(t.n)}</b>${alteradoDepois(T)?'<span class="pill-alt">⚠ alterado após envio</span>':''}<div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}${T.extra?' · turno extra':''}${T.enviadoEm?' · enviado':''}</div></div>
  <div style="text-align:right"><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b><div class="small muted tn">${nf(r.re)} / ${nf(r.pl)}</div></div></button><button class="mais" data-mais="${T.id}" aria-label="Mais ações do turno">⋮</button></div>`}
@@ -55767,13 +55780,15 @@ function ligInicio(){ligAbertos();
   lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
 /* 2.40.0 · tema Automático, Claro ou Escuro, lembrado neste celular (tema: auto | claro | escuro). Sem escolha: segue o aparelho; o antigo vazio vale Escuro. */
 const TEMAS=[['auto','Automático'],['claro','Claro'],['escuro','Escuro']];
-const temaModo=()=>{const v=LS.get('tema',null);return v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto')};
+/* CEL-14 (QA 21/12/2026): um tema só para o Linha inteiro (linha.tema); a escolha antiga do Operação ou da Manutenção vale até a primeira troca */
+const temaLer=()=>{for(const k of['linha.tema','mt.tema','mm.tema']){try{const t=localStorage.getItem(k);if(t!=null)return JSON.parse(t)}catch(e){}}return null},temaGrava=v=>{try{localStorage.setItem('linha.tema',JSON.stringify(v))}catch(e){}};
+const temaModo=()=>{const v=temaLer();return v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto')};
 const temaNome=m=>(TEMAS.find(t=>t[0]===m)||TEMAS[0])[1];
 function temaAplica(){const m=temaModo();let claro=m==='claro';if(m==='auto'){try{claro=!!(window.matchMedia&amp;&amp;matchMedia('(prefers-color-scheme: light)').matches)}catch(e){claro=false}}
  document.documentElement.dataset.tema=claro?'claro':'';document.documentElement.dataset.temaModo=m;const b=document.getElementById('tema');if(b)b.setAttribute('aria-label','Tema: '+temaNome(m)+'. Toque para trocar')}
-function temaCicla(){const i=TEMAS.findIndex(t=>t[0]===temaModo()),n=TEMAS[(i+1)%TEMAS.length][0];LS.set('tema',n);temaAplica();toast('Tema: '+temaNome(n));const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.classList.toggle('on',b.dataset.tm===n))}
+function temaCicla(){const i=TEMAS.findIndex(t=>t[0]===temaModo()),n=TEMAS[(i+1)%TEMAS.length][0];temaGrava(n);temaAplica();toast('Tema: '+temaNome(n));const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.classList.toggle('on',b.dataset.tm===n))}
 const temaCard=()=>`<div class="card"><h2>Aparência</h2><div class="seg" id="temaSeg" role="group" aria-label="Tema">${TEMAS.map(([k,n])=>`<button type="button" data-tm="${k}" class="${temaModo()===k?'on':''}">${n}</button>`).join('')}</div><p class="small muted">Automático segue o claro ou escuro do celular. A escolha fica salva neste celular.</p></div>`;
-function temaLiga(){const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{LS.set('tema',b.dataset.tm);temaAplica();s.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b))})}
+function temaLiga(){const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{temaGrava(b.dataset.tm);temaAplica();s.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b))})}
 function comum(){const t=$('#tema');if(t)t.onclick=temaCicla;$$('[data-rel]').forEach(b=>{b.onclick=()=>ir('rel/'+b.dataset.rel);pressLongo(b,()=>{const T=TURNOS.find(x=>x.id===b.dataset.rel);if(T)folhaTurno(T)})});$$('[data-mais]').forEach(b=>b.onclick=()=>{const T=TURNOS.find(x=>x.id===b.dataset.mais);if(T)folhaTurno(T)})}
 
 /* ============================ meu turno ============================ */
@@ -56372,7 +56387,7 @@ async function bkEnviar(){
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
- return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+ return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
@@ -56559,10 +56574,12 @@ nav.tabs[hidden]{display:none}nav.tabs a,nav.tabs button{min-height:62px;backgro
 /* 2.40.8 · botão principal azul, como no Operação: o âmbar (--man = --warn) fica só para atenção e para a faixa do módulo */
 .btn.pri,.pdret{background:var(--ac2);border-color:var(--ac2);color:#fff}.top{box-shadow:inset 0 3px 0 var(--man)}
 .itw{display:grid;grid-template-columns:1fr 56px;gap:8px}.cam{border-radius:13px;border:1px solid var(--ln);background:var(--sf2);font-size:22px;min-height:56px}
-.rl{background:#fff;color:#14202b;border-radius:10px;padding:16px;font-size:13px;line-height:1.4;position:relative;overflow:hidden;display:grid;gap:8px}
+.rl{background:#fff;color:#14202b;border-radius:10px;padding:16px;font-size:13px;line-height:1.4;position:relative;overflow:hidden;display:grid;gap:8px;overflow-wrap:anywhere}
+/* ANX-07 (QA 21/12/2026): palavra longa quebra em vez de alargar a prévia; foto inteira (contain), sem cortar o topo e a base; quebras de linha do texto ficam */
+.rl>*,.rl .kv>*,.rl .ph3>*{min-width:0}.rl .pre{white-space:pre-line}
 .rl h3{margin:0;font-size:18px}.rl .rs{color:#5b6b78;font-size:13px}.rl hr{border:0;border-top:1px solid #d5dce2;margin:2px 0;width:100%}
 .rl .kv{display:grid;grid-template-columns:92px 1fr;gap:3px 8px}.rl .kv span{color:#5b6b78}.rl .tt{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
-.rl .ed{font-size:13px;color:#2f6fe0;font-weight:700;text-decoration:none}.rl .ph3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rl .ph3 img{width:100%;height:96px;object-fit:cover;border-radius:6px;background:#e8edf1}.rl .ph3 small{display:block;font-size:12px;margin-top:2px}
+.rl .ed{font-size:13px;color:#2f6fe0;font-weight:700;text-decoration:none}.rl .ph3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rl .ph3 img{width:100%;height:96px;object-fit:contain;border-radius:6px;background:#f1f4f7}.rl .ph3 small{display:block;font-size:12px;margin-top:2px}
 .rl .band{position:absolute;top:14px;right:-34px;background:#e0a43a;color:#2a1d00;font-weight:800;font-size:12px;padding:3px 40px;transform:rotate(35deg)}
 .vw{position:fixed;inset:0;z-index:25;background:#000;display:flex;flex-direction:column;color:#fff}
 .vwt{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}.vwt b{flex:1}.vwt .ib:disabled{opacity:.35}
@@ -56595,7 +56612,7 @@ nav.tabs[hidden]{display:none}nav.tabs a,nav.tabs button{min-height:62px;backgro
 pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;padding:12px;font:14px/1.45 var(--f);margin:0;border:1px solid #1f2c33}
 /* relatório A4 (PDF pelo "Salvar como PDF" do navegador) */
 #print{display:none}
-@media print{@page{size:A4;margin:12mm}body{background:#fff;color:#111;padding:0}body>*:not(#print){display:none!important}#print{display:block}}
+@media print{@page{size:A4;margin:12mm}body{background:#fff;color:#111;padding:0}body>*:not(#print){display:none!important}#print{display:block}.rl .ph3 img{height:45mm}.rl .ph3>div{break-inside:avoid}}
 .rp{font:10pt/1.35 Arial,sans-serif;color:#111}.rp h1{font-size:16pt;margin:0}.rp .cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f4fb0;padding-bottom:6px;margin-bottom:8px}
 .rp .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.rp .kpi div{border:1px solid #ccd;border-radius:6px;padding:5px 8px}.rp .kpi small{display:block;font-size:7.5pt;color:#556;text-transform:uppercase;font-weight:700}.rp .kpi b{font-size:13pt}
 .rp table{width:100%;border-collapse:collapse;margin:6px 0}.rp th,.rp td{border:1px solid #ccd;padding:3px 5px;text-align:left;font-size:9pt}.rp th{background:#eef2f8;font-size:8pt;text-transform:uppercase}.rp td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -59159,13 +59176,17 @@ const FotoDB={db:null,abrir(){if(this.db)return this.db;return this.db=new Promi
  async ler(id){const d=await this.abrir();return new Promise(ok=>{const q=d.transaction('fotos').objectStore('fotos').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})},
  async apagar(id){const d=await this.abrir();return new Promise(ok=>{const t=d.transaction('fotos','readwrite');t.objectStore('fotos').delete(id);t.oncomplete=()=>ok();t.onerror=()=>ok();t.onabort=()=>ok()})},
  async ids(){const d=await this.abrir();return new Promise(ok=>{const q=d.transaction('fotos').objectStore('fotos').getAllKeys();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}};
-/* reduz a foto (lado maior 1280, JPEG 70%); desenhar no canvas já tira o EXIF. Devolve o arquivo e o tamanho final. */
+/* reduz a foto (lado maior 1280, JPEG 70%); desenhar no canvas já tira o EXIF. Devolve o arquivo e o tamanho final.
+   ANX-08 (QA 21/12/2026): fundo branco antes de desenhar, como os Formulários A4: PNG transparente não fica preto no JPEG. */
 function reduzirFoto(file,max=1280,q=.7){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+ im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
   c.toBlob(b=>b?ok({blob:b,w:c.width,h:c.height}):ko(new Error('sem imagem')),'image/jpeg',q)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('não é imagem'))};im.src=u})}
+/* ANX-14 (QA 21/12/2026): diz qual arquivo não abriu e o motivo provável (HEIC não abre no Chrome do Android) */
+const fotoIlegivel=f=>{const n=String(f&amp;&amp;f.name||'').slice(0,60),heic=/\.(heic|heif)$/i.test(n)||/hei[cf]/i.test(String(f&amp;&amp;f.type||''));
+ return'Não consegui ler esta foto'+(n?' ("'+n+'")':'')+(heic?': formato HEIC não suportado. Na câmera, escolha JPG (Mais compatível).':': arquivo danificado ou formato não suportado. Use JPG ou PNG.')};
 const pedirPersistir=()=>{if(LS.get('persist',0))return;LS.set('persist',1);try{if(navigator.storage&amp;&amp;navigator.storage.persist)navigator.storage.persist()}catch(e){}};
 async function anexarFotos(a,files){const L=[...(files||[])],novas=[];let falhas=0;if(!L.length)return{ok:0,falhas:0};pedirPersistir();a.fotos=a.fotos||[];
- for(const f of L){let r;try{r=await reduzirFoto(f)}catch(e){falhas++;toast('Não consegui ler esta foto');continue}
+ for(const f of L){let r;try{r=await reduzirFoto(f)}catch(e){falhas++;toast(fotoIlegivel(f));continue}
   const id='f'+uid();try{await FotoDB.por(id,r.blob)}catch(e){falhas++;toast('Não guardei a foto ('+((e&amp;&amp;e.message)||e)+')');continue}
   const x={id,etq:a.fotos.length?'Outro':'Antes',leg:'',w:r.w,h:r.h,auto:true};a.fotos.push(x);novas.push(x)}
  if(novas.length&amp;&amp;!salvar()){for(const x of novas){a.fotos.splice(a.fotos.indexOf(x),1);FotoDB.apagar(x.id)}falhas+=novas.length;novas.length=0}   /* localStorage cheio: desfaz, o atendimento fica como estava */
@@ -59360,13 +59381,16 @@ function nomePdfPadrao(nome){let b=String(nome||'relatorio').replace(/\.(pdf|png
  let p=b.split('_').map(x=>x.replace(/^[-_ ]+|[-_ ]+$/g,'').replace(/-{2,}/g,'-')).filter(Boolean);
  if(p.length>1&amp;&amp;/^(OS|CHAMADO)-/i.test(p[0]))p=p.slice(1).concat(p[0]);
  return([d].concat(p).filter(Boolean).join('_').toLocaleUpperCase('pt-BR')||'RELATORIO').replace(/[^\p{L}\p{N}_.\-]+/gu,'-').slice(0,110)+'.pdf'}
-function nomeBaseAt(a){const eq=asc(eqNome(a))||'sem-equipamento',dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10);return nomePdfPadrao((a.osId?'OS-'+(asc(a.osId)||'sem-numero'):'Chamado-'+idCurto(a))+'_'+eq+'_'+dia)}
+/* ANX-13 (QA 21/12/2026): a OS da plataforma já começa com "OS-" (sem OS-OS-); o equipamento longo é cortado antes, nunca o número da OS. reserva = o que vem depois (AT-…) */
+const osNum=id=>String(id||'').trim().replace(/^OS(?:[-\s]+|(?=\d))/i,''),osTxt=id=>{const t=String(id||'').trim();return/^OS[-\s]?\d|^OS-/i.test(t)?t:'OS '+t};
+function nomeBaseAt(a,reserva=0){const dia=(a.ini||'').slice(0,10)||agoraLocal().slice(0,10),os=a.osId?'OS-'+(asc(osNum(a.osId))||'sem-numero'):'Chamado-'+idCurto(a);
+ const cabe=Math.max(8,110-reserva-dia.length-os.length-2),eq=(asc(eqNome(a))||'sem-equipamento').slice(0,cabe).replace(/-+$/,'');return nomePdfPadrao(os+'_'+eq+'_'+dia)}
 // Identificação estável por atendimento, reservada antes de limitar o nome aceito pelo Drive.
 function nomeRelatorio(a){
- const nome=nomeBaseAt(a);if(!a.osId||!a.id)return nome;
+ if(!a.osId||!a.id)return nomeBaseAt(a);
  const id=String(a.id),cod=Array.from(id,c=>c.codePointAt(0).toString(16).padStart(2,'0')).join('').toUpperCase();
  const sufixo='_AT-'+(cod.length<=72?cod:cod.slice(-50)+'-'+hsPdf(id).replace(':','-').toUpperCase());
- return nome.slice(0,-4).slice(0,110-sufixo.length)+sufixo+'.pdf'
+ return nomeBaseAt(a,sufixo.length).slice(0,-4).slice(0,110-sufixo.length)+sufixo+'.pdf'
 }
 const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},condNome=a=>({linha:'Linha parada',equip:'Só o equipamento parado',roda:'Tudo rodando'}[condDe(a)]||'—');
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
@@ -59415,7 +59439,7 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
  const nova=()=>{doc.addPage();y=M};
  const T=(t,tam=10,neg=false,cor=[20,32,43],x=M,larg=CW)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(tam);doc.setTextColor(cor[0],cor[1],cor[2]);const lh=tam*PT*1.3;
   for(const l of doc.splitTextToSize(String(t),larg)){if(y+lh>H-M-6)nova();doc.text(l,x,y+tam*PT);y+=lh}};
- const H2=t=>{y+=2.5;T(t,11,true,[47,111,224])},KV=(k,v)=>{doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(91,107,120);doc.text(k,M,y+9*PT);T(v,10,true,[20,32,43],M+32,CW-32)};
+ const H2=t=>{y+=2.5;T(t,11,true,[47,111,224])},KV=(k,v)=>{if(y+10*PT*1.3>H-M-6)nova();doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(91,107,120);doc.text(k,M,y+9*PT);T(v,10,true,[20,32,43],M+32,CW-32)};   /* ANX-11: rótulo e 1ª linha do valor na mesma página */
  const capa=()=>{const D=resumoDados(L);T(PDF_MARCA,8.5,true,[47,111,224]);T('Resumo de manutenção',17,true);T(D.dataTxt+' · '+L.length+' atendimentos',12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);T('Tec: '+D.tecTxt,10,true);
   y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
   const X=[M,M+36,M+60,M+93,M+96,M+118,M+142],lin=(c,neg,cor)=>{doc.setFont('helvetica',neg?'bold':'normal');doc.setFontSize(8.5);doc.setTextColor(cor[0],cor[1],cor[2]);const eq=doc.splitTextToSize(String(c[0]),33),lh=8.5*PT*1.4*Math.max(1,eq.length);if(y+lh>H-M-6)nova();
@@ -59426,12 +59450,12 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
   T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);{const cs=D.cond.filter(c=>c[1]>0).map(c=>cNomePdf(c[0])+': '+fmtDur(c[1]));if(D.condSem>0)cs.push('Sem condição: '+fmtDur(D.condSem));if(cs.length)T(cs.join(' · '),10);const tg=D.grupos.filter(g=>g.min!=null).map(g=>g.n+': '+fmtDur(g.min));if(tg.length)T(tg.join(' · '),10);if(D.plan!=null)T('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%',10)}
   T('Concluídos: '+D.nConc+' · Pendentes: '+D.nPend,10)};
  const corpo=async R=>{
- T(PDF_MARCA,8.5,true,[47,111,224]);T(R.titulo,17,true);T((R.osId?'OS '+R.osId:R.chamado)+(R.osm?' · OSM '+R.osm:''),12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
+ T(PDF_MARCA,8.5,true,[47,111,224]);T(R.titulo,17,true);T((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''),12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
  if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
  KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Tipo',R.tipo);KV('Durante o serviço',R.cond);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
  H2('Sintoma');T(R.sint);H2('Causa');T(R.causa);H2('Atividade executada');T(R.acao);H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—');if(R.obs){H2('Observação');T(R.obs)}
- if(R.fotos.length){H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;
+ if(R.fotos.length){if(y+2.5+11*PT*1.3+50+9>H-M-6)nova();H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;   /* ANX-11: o título vai junto com a 1ª linha de fotos */
   for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3);doc.setFont('helvetica','normal');doc.setFontSize(8);
    const caps=row.map(f=>doc.splitTextToSize(f.etq+(f.leg?' · '+f.leg:''),cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*3.4+2;if(y+ch+capH>H-M-6)nova();
    for(let j=0;j<row.length;j++){const f=row[j],b=await fotoSaida(f,await FotoDB.ler(f.id)),x0=M+j*(cw+gap);if(b){const k=Math.min(cw/f.w,ch/f.h),w=f.w*k,h=f.h*k;doc.addImage(await dataUrl(b),'JPEG',x0+(cw-w)/2,y+(ch-h)/2,w,h)}else{doc.setFillColor(241,244,247);doc.rect(x0,y,cw,ch,'F');doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,132,144);doc.text(['Foto não encontrada','neste celular'],x0+cw/2,y+ch/2-1.5,{align:'center'})}
@@ -59447,8 +59471,11 @@ function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa,pessoaId)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||'',pessoaId}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
 const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
+/* ANX-06 (QA 21/12/2026): pessoa = ID (contrato 8). Todos com o mesmo ID: a pasta Técnicos/<ID> <nome>, a mesma do PDF de um atendimento; técnicos diferentes: a de quem gerou (este celular); sem ID: só o nome, como antes */
+const pessoaDaLista=L=>{const ids=[...new Set(L.map(a=>String(a.tecId||'').trim()))];if(ids.length===1&amp;&amp;ids[0]){const a=L.find(x=>String(x.tec||'').trim())||L[0];return{n:String(a.tec||'').trim()||LS.get('tec',''),id:ids[0]}}
+ const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];if(s.length===1&amp;&amp;!ids.some(Boolean))return{n:s[0],id:null};return{n:LS.get('tec',''),id:String(LS.get('tecId','')||'').trim()||null}};
 async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
- if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else bkPdf(f,f.name,tecDaLista(L),L.length===1?L[0].tecId:null);return f}
+ if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else{const p=L.length===1?{n:tecDaLista(L),id:L[0].tecId}:pessoaDaLista(L);bkPdf(f,f.name,p.n,p.id)}return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
 /* 2.9.0 · PDF da Rotina do dia (pedido do responsável, 12/12/2026): uma página A4 com o total, o tempo por tipo, por equipamento e as linhas do dia. Mesmo nome padrão: 2026-12-11_ROTINA.pdf */
 const nomeRotinaPdf=r=>nomePdfPadrao('Rotina_'+(r.data||hojeIso()));
@@ -59499,7 +59526,7 @@ async function pngRelatorio(a){const R=relModelo(a),W=1080,M=48,CW=W-2*M,FN='sys
  const passo=()=>{let y=M;const D=!!dc;
   const T=(t,tam,neg,cor,x=M,larg=CW)=>{const L=quebra(t,tam,neg,larg),lh=Math.round(tam*1.35);if(D){dc.font=(neg?'700 ':'400 ')+tam+'px '+FN;dc.fillStyle=cor;dc.textBaseline='top';L.forEach((l,i)=>dc.fillText(l,x,y+i*lh))}y+=L.length*lh};
   const HR=()=>{y+=14;if(D){dc.fillStyle='#d5dce2';dc.fillRect(M,y,CW,2)}y+=18},H2=t=>{y+=10;T(t,32,true,'#2f6fe0')};
-  T(PDF_MARCA,24,true,'#2f6fe0');T(R.titulo,48,true,'#14202b');T((R.osId?'OS '+R.osId:R.chamado)+(R.osm?' · OSM '+R.osm:''),34,true,'#2f6fe0');T(CFG.linha||'Linha',26,false,'#5b6b78');
+  T(PDF_MARCA,24,true,'#2f6fe0');T(R.titulo,48,true,'#14202b');T((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''),34,true,'#2f6fe0');T(CFG.linha||'Linha',26,false,'#5b6b78');
   if(R.parcial&amp;&amp;D){dc.fillStyle='#e0a43a';dc.fillRect(W-M-180,M,180,50);dc.fillStyle='#2a1d00';dc.font='700 30px '+FN;dc.textBaseline='middle';dc.textAlign='center';dc.fillText('PARCIAL',W-M-90,M+26);dc.textAlign='left'}
   HR();
   for(const [k,v] of [['Equipamento',R.eqn],['Técnico',R.tec],['Horários',R.quando],['Situação',R.situacao],['Tipo',R.tipo],['Durante o serviço',R.cond],['Modo de falha',R.modo+(R.parou?' · parou a linha':'')]]){const y0=y;T(k,26,false,'#5b6b78',M,270);const y1=y;y=y0;T(v,30,true,'#14202b',M+290,CW-290);y=Math.max(y,y1)+6}
@@ -59521,10 +59548,10 @@ async function compartilharPdf(a){const f=await arquivoPdf(a);if(!f)return impri
 async function baixarPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel(a);baixarArq(f)}
 /* o mesmo desenho da prévia (.rl); na prévia as fotos entram depois, pelo id; na impressão vão como data URL */
 const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)}">✎ Editar</a>`:'',img=(f,i)=>`<div><img ${urls[i]?`src="${urls[i]}"`:`data-f="${esc(f.id)}"`} alt="${esc(f.etq)}"><small><b>${esc(f.etq)}</b>${f.leg?' · '+esc(f.leg):''}</small></div>`;
- return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><div class="rs" style="font-weight:800;color:#2f6fe0;letter-spacing:.04em;font-size:11px">${esc(PDF_MARCA)}</div><h3>${esc(R.titulo)}</h3><div class="rs">${esc((R.osId?'OS '+R.osId:R.chamado)+(R.osm?' · OSM '+R.osm:''))} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
+ return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><div class="rs" style="font-weight:800;color:#2f6fe0;letter-spacing:.04em;font-size:11px">${esc(PDF_MARCA)}</div><h3>${esc(R.titulo)}</h3><div class="rs">${esc((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''))} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
  <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Tipo</span><b>${esc(R.tipo)}</b><span>Durante o serviço</span><b>${esc(R.cond)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
- <div class="tt">Atividade executada${E()}</div><div><b>Sintoma:</b> ${esc(R.sint)}<br><b>Causa:</b> ${esc(R.causa)}<br><b>Ação:</b> ${esc(R.acao)}</div>
- <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
+ <div class="tt">Atividade executada${E()}</div><div class="pre"><b>Sintoma:</b> ${esc(R.sint)}</div><div class="pre"><b>Causa:</b> ${esc(R.causa)}</div><div class="pre"><b>Ação:</b> ${esc(R.acao)}</div>
+ <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div class="pre"><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
  ${R.fotos.length?`<hr><div class="tt">Fotos (${R.fotos.length})${E()}</div><div class="ph3">${R.fotos.map(img).join('')}</div>`:''}
  <div style="break-inside:avoid;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:6px"><div class="tt" style="grid-column:1/3;color:#2f6fe0">Aceite do atendimento</div>
   <div style="border-top:1px solid #5b6b78;padding-top:3px;margin-top:26px"><div class="rs">Técnico</div><b>${esc(R.tec)}</b><div class="rs">Data: ____/____/______</div></div>
@@ -59577,7 +59604,7 @@ function waGrade(C,R,foot){const tx=v=>v==null||v===''?'-':String(v),H=C.map(c=>
 function waFalha(r,n,fmt,multi,pt){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),emo=cEmo(r.cond),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
  if(fmt!=='completo'){const sint=wa1(a.sint);if(pt)return'• *'+eq+'* · '+f+(emo?' '+emo:'')+(sint?'\n'+cut(sint):'');
   const info=[r.t!=='sem'?tInfo(r.t)[1]:'',cTxt(r.cond)].filter(Boolean).join(' · ');return n+') '+tInfo(r.t)[2]+' *'+eq+'* · '+f+(emo?' '+emo:'')+(info?'\n'+info:'')+(sint?'\n'+cut(sint):'')}
- const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · OS '+wa1(a.osId):'')+(a.osm&amp;&amp;String(a.osmNum||'').trim()?' · OSM '+wa1(String(a.osmNum).trim()):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
+ const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · '+wa1(osTxt(a.osId)):'')+(a.osm&amp;&amp;String(a.osmNum||'').trim()?' · OSM '+wa1(String(a.osmNum).trim()):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
  if(tp)L.push('*Tipo:* '+tp);
  for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
  const pts=MM.pontos(a).map(x=>wa1(x.desc)).filter(Boolean);if(pts.length)L.push('*A corrigir:* '+pts.join('; '));L.push(a.sit==='concluida'?'✅ Concluído'+(a.comPend?' · 🆕 com pendência':''):'⏳ Pendente'+(a.motivoPend?' · '+motivoNome(a.motivoPend).toLowerCase():''));return L.join('\n')}
@@ -59765,17 +59792,30 @@ function folhaAt(a){const d=document.createElement('div');d.className='modal';d.
 const topo=(t,sub,dir='')=>`<header class="top">${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#ajustes" aria-label="Ajustes" style="text-decoration:none">⚙</a></header>`;
 /* 2.40.0 · tema Automático, Claro ou Escuro, lembrado neste celular (tema: auto | claro | escuro). Sem escolha: segue o aparelho; o antigo vazio vale Escuro. */
 const TEMAS=[['auto','Automático'],['claro','Claro'],['escuro','Escuro']];
-const temaModo=()=>{const v=LS.get('tema',null);return v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto')};
+/* CEL-14 (QA 21/12/2026): um tema só para o Linha inteiro (linha.tema); a escolha antiga do Operação ou da Manutenção vale até a primeira troca */
+const temaLer=()=>{for(const k of['linha.tema','mt.tema','mm.tema']){try{const t=localStorage.getItem(k);if(t!=null)return JSON.parse(t)}catch(e){}}return null},temaGrava=v=>{try{localStorage.setItem('linha.tema',JSON.stringify(v))}catch(e){}};
+const temaModo=()=>{const v=temaLer();return v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto')};
 const temaNome=m=>(TEMAS.find(t=>t[0]===m)||TEMAS[0])[1];
 function temaAplica(){const m=temaModo();let claro=m==='claro';if(m==='auto'){try{claro=!!(window.matchMedia&amp;&amp;matchMedia('(prefers-color-scheme: light)').matches)}catch(e){claro=false}}
  document.documentElement.dataset.tema=claro?'claro':'';document.documentElement.dataset.temaModo=m;const b=document.getElementById('tema');if(b)b.setAttribute('aria-label','Tema: '+temaNome(m)+'. Toque para trocar')}
-function temaCicla(){const i=TEMAS.findIndex(t=>t[0]===temaModo()),n=TEMAS[(i+1)%TEMAS.length][0];LS.set('tema',n);temaAplica();toast('Tema: '+temaNome(n));const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.classList.toggle('on',b.dataset.tm===n))}
+function temaCicla(){const i=TEMAS.findIndex(t=>t[0]===temaModo()),n=TEMAS[(i+1)%TEMAS.length][0];temaGrava(n);temaAplica();toast('Tema: '+temaNome(n));const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.classList.toggle('on',b.dataset.tm===n))}
 const temaCard=()=>`<div class="card"><h2>Aparência</h2><div class="seg" id="temaSeg" role="group" aria-label="Tema">${TEMAS.map(([k,n])=>`<button type="button" data-tm="${k}" class="${temaModo()===k?'on':''}">${n}</button>`).join('')}</div><p class="small muted">Automático segue o claro ou escuro do celular. A escolha fica salva neste celular.</p></div>`;
-function temaLiga(){const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{LS.set('tema',b.dataset.tm);temaAplica();s.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b))})}
+function temaLiga(){const s=document.getElementById('temaSeg');if(s)s.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{temaGrava(b.dataset.tm);temaAplica();s.querySelectorAll('[data-tm]').forEach(x=>x.classList.toggle('on',x===b))})}
 function comum(){const t=$('#tema');if(t)t.onclick=temaCicla}
 function ir(r){location.hash=r}
 window.addEventListener('hashchange',render);
-const ROTAS=[['inicio','Início','⌂'],['atender','Atender','🔧'],['hist','Histórico','☰'],['ajustes','Ajustes','⚙']];
+/* CEL-07 (QA 21/12/2026): com o teclado aberto, o campo em foco fica entre a barra do Linha (topo) e a barra fixa de baixo (Foto/Salvar/Enviar ou abas),
+   como o Operação faz com a hora. Campo mais alto que o espaço: o começo dele fica à vista. */
+function campoVisivel(){const c=document.activeElement;if(!c||!c.matches('#app input:not([type=checkbox]):not([type=radio]):not([type=file]),#app textarea,#app select')||c.closest('.modal,.sheet'))return;
+ const j=window.visualViewport,topo=j?j.offsetTop:0,alt=j?j.height:innerHeight,vis=e=>e&amp;&amp;e.getClientRects().length>0&amp;&amp;getComputedStyle(e).position==='fixed';
+ const baixo=[...document.querySelectorAll('.bar,nav.tabs')].filter(vis).reduce((m,e)=>Math.max(m,innerHeight-e.getBoundingClientRect().top),0);
+ const ini=topo+(document.getElementById('vacBar')?.offsetHeight||0)+6,fim=Math.min(topo+alt,innerHeight-baixo)-6,r=c.getBoundingClientRect();
+ if(fim-ini<40)return;if(r.top<ini)scrollBy(0,r.top-ini);else if(r.bottom>fim)scrollBy(0,Math.min(r.bottom-fim,r.top-ini))}
+document.addEventListener('focusin',()=>setTimeout(campoVisivel,60));
+(window.visualViewport||window).addEventListener('resize',()=>requestAnimationFrame(campoVisivel));
+/* CEL-09 (QA 21/12/2026): um símbolo por significado. ⌂ é só o menu do Linha (barra de cima); o Início do módulo tem ícone próprio; ⚙ é só ajuste; desenho de linha (SVG na cor do texto) em vez de emoji */
+const ICO_INICIO='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',ICO_CHAVE='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7.5a4.5 4.5 0 0 1-6 4.2L7.2 18.5a1.8 1.8 0 0 1-2.6-2.6l6.8-6.8A4.5 4.5 0 0 1 16.5 3l-2.5 2.5.5 3 3 .5z"/></svg>';
+const ROTAS=[['inicio','Início',ICO_INICIO],['atender','Atender',ICO_CHAVE],['hist','Histórico','☰'],['ajustes','Ajustes','⚙']];
 /* 2.39.0 · barra de baixo igual à da Operação: aparece nas telas principais e some dentro do atendimento, da rotina e do envio; Atender abre o atendimento novo (igual ao botão grande) */
 function tabs(rota){const t=$('#tabs');if(!t)return;const atual=rota==='hist'?'hist':rota==='ajustes'?'ajustes':(rota===''||rota==='inicio')?'inicio':'';t.hidden=!['','inicio','hist','equipe','ajustes'].includes(rota);
  t.innerHTML=ROTAS.map(([k,n,i])=>k==='atender'?`<button type="button" data-tab="atender"><i>${i}</i>${n}</button>`:`<a href="#${k}" data-tab="${k}" class="${atual===k?'on':''}"${atual===k?' aria-current="page"':''}><i>${i}</i>${n}</a>`).join('');
@@ -60208,7 +60248,7 @@ async function bkEnviar(){
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
- return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+ return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
@@ -60335,6 +60375,7 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.fd b{color:var(--ink);font-size:15px}.fd input[type=url],.fd input[type=password],.fd input[type=text]{min-height:46px;border-radius:10px;border:1px solid var(--ln);padding:0 12px;font:inherit;color:var(--ink)}
 .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600}.ck input{width:22px;height:22px;flex:none}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
+.velho{padding:10px 12px;border-radius:12px;border:1px solid #E0A43A;background:#FFF4DF;color:#5A3D00;font-size:14px}:root[data-tema="escuro"] .velho{background:#3a2c10;color:#FFD99A;border-color:#8a6420}
 /* 2.20.0 · consulta: todo item abre a ficha; faixa de cor por tipo (Operação azul, Manutenção laranja, Rotina verde) */
 button.it{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;padding-right:30px}
 button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:var(--mut)}
@@ -60352,7 +60393,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 :root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;--ruim:#FF8A80;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .card{box-shadow:none}:root[data-tema="escuro"] .ov{background:#000c}:root[data-tema="escuro"]{--ac:#4c8bf5;--bom:#5CC98F}:root[data-tema="escuro"] .spark i{background:#3a4c5e}:root[data-tema="escuro"] .spark i.at{background:var(--ac)}
 </style>
 <script>/* 2.40.8 · segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
-(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
+(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
  const m=v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto');let es=m==='escuro';if(m==='auto'){try{es=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}}
  document.documentElement.dataset.tema=es?'escuro':'claro'};ap();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',ap)}catch(e){}})();</script>
 </head>
@@ -60367,6 +60408,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const pct=v=>num(v)?(+v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
  const brl=v=>num(v)?'R$ '+(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
  const br=d=>d?String(d).slice(0,10).split('-').reverse().slice(0,2).join('/'):'';
+ const brA=d=>{const x=String(d||'').slice(0,10);return x.slice(0,4)===String(new Date().getFullYear())?br(x):x.split('-').reverse().join('/')};   /* ano só quando não é o atual */
  const SEM=['dom','seg','ter','qua','qui','sex','sáb'],sem=d=>SEM[new Date(d+'T12:00:00').getDay()];
  const hora=iso=>{const t=Date.parse(iso);return t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''):''};
  /* verde/vermelho só com meta: maior é melhor (OEE, produção) ou menor é melhor (Waste) */
@@ -60401,22 +60443,28 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    ${card('acoes','Ações abertas',ac?int(ac.abertas):'—',ac?int(ac.atrasadas)+(ac.atrasadas===1?' atrasada':' atrasadas'):'sem dado','')}
    ${(()=>{const A=abertos(),n=A.length,at=A.filter(x=>x.atras).length;return card('abertas','Atendimentos abertos',int(n),n?(at?at+(at===1?' atrasado':' atrasados'):'todos em dia'):'nenhum aberto',at?'ruim':'')})()}
    ${card('plano','Plano do mês',pl?int(pl.realizado):'—',pl?'de '+int(pl.atual)+' · ritmo '+pct(pl.ritmo):'sem dado','','')}
-  </div>${E?'':'<p class="msg">OS, ações, Waste e plano: só no último dia recebido da plataforma.</p>'}`}
+  </div>${E?(D.estadoEm?'<p class="msg" id="gesEstadoEm">OS, ações, Waste e plano: situação em '+esc(hora(D.estadoEm))+'</p>':''):'<p class="msg">OS, ações, Waste e plano: só no último dia recebido da plataforma.</p>'}`}
  /* 2.20.0 · itens da equipe: um botão por lançamento; data-ficha="tipo:id" abre a ficha completa */
  const tem=a=>(a||[]).some(x=>num(x&amp;&amp;x[2])),soma=a=>(a||[]).reduce((s,x)=>s+(num(x&amp;&amp;x[2])?+x[2]:0),0),minPar=x=>(x.p||[]).reduce((s,p)=>s+(+p[1]||0),0);
  const hm=iso=>String(iso||'').slice(11,16);
  /* 2.22.0 · ajustes do ADM: a correção fica por cima do original (que não muda); eq corrigido mostra o nome do cadastro ou do provisório */
  const AJU=()=>G&amp;&amp;G.ajustes?G.ajustes():{equip:[],cor:{}},eqNome=c=>{const m=(G&amp;&amp;G.maqs?G.maqs():[]).find(x=>x.c===c);if(m)return m.n;const p=AJU().equip.find(x=>x.c===c);return p?p.n+' (provisório)':c};
  function vis(k,x){const r=AJU().cor[k+':'+x.id];if(!r||!r.c)return x;const c=r.c,y={...x,_cor:r,_orig:x};for(const f of Object.keys(c))y[f]=c[f];if(c.eq!=null)y.eqn=eqNome(c.eq);return y}
- function item(k,x0){const x=vis(k,x0),a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
-  if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x._andamento?'em andamento':x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
-  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${x.porte==='rapido'?'⚡ rápido':esc(x.tipo||'')}${x._andamento?' · em andamento':x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
-  return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · em andamento':x.fechada?' · fechada':''}</em></button>`}
+ function item(k,x0,desde){const x=vis(k,x0),ds=desde?' desde '+esc(desde):'',a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
+  if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x._andamento?'em andamento'+ds:x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
+  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${x.porte==='rapido'?'⚡ rápido':esc(x.tipo||'')}${x._andamento?' · em andamento'+ds:x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
+  return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · em andamento'+ds:x.fechada?' · fechada':''}</em></button>`}
  const eqD=D=>{const Q=D&amp;&amp;D.equipe||{};return{mt:(Q.mt||[]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t))),mm:(Q.mm||[]).slice().sort((a,b)=>(!!b._andamento-!!a._andamento)||String(a.ini).localeCompare(String(b.ini))),rt:Q.rt||[]}};
- function equipe(D){const Q=eqD(D);
-  if(!Q.mt.length&amp;&amp;!Q.mm.length&amp;&amp;!Q.rt.length)return'<div class="vazio" id="gesEquipe">Nenhum apontamento da equipe neste dia.</div>';
+ /* Observação QA 21/12/2026: no dia de hoje, o que começou ontem e ainda está em andamento (ex.: atendimento das 23:31 à 01:31) aparece também, marcado
+    "em andamento desde dd/mm hh:mm". Continua no dia em que começou (regra de dia/madrugada) e não entra em nenhuma contagem: só a lista mostra. */
+ const ontemDe=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-1);return isoLocal(x)};
+ function vindosDeOntem(D){if(D.dia!==isoLocal(new Date()))return[];const O=DIAS.find(d=>d.dia===ontemDe(D.dia));if(!O)return[];const Q=eqD(O);
+  return['mt','mm','rt'].flatMap(k=>Q[k].filter(x=>vis(k,x)._andamento).map(x=>{const t=iniMs(k,x,O);
+   return item(k,x,t==null?br(O.dia):k==='rt'?br(O.dia):new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''))}))}
+ function equipe(D){const Q=eqD(D),V=vindosDeOntem(D);
+  if(!Q.mt.length&amp;&amp;!Q.mm.length&amp;&amp;!Q.rt.length&amp;&amp;!V.length)return'<div class="vazio" id="gesEquipe">Nenhum apontamento da equipe neste dia.</div>';
   const L=k=>Q[k].map(x=>item(k,x)).join('');
-  return`<div class="eq" id="gesEquipe">${Q.mt.length?'<h2>Turnos</h2>'+L('mt'):''}${Q.mm.length?'<h2>Atendimentos</h2>'+L('mm'):''}${Q.rt.length?'<h2>Rotinas</h2>'+L('rt'):''}</div>`}
+  return`<div class="eq" id="gesEquipe">${V.length?'<h2 id="gesDeOntem">Em andamento desde ontem</h2>'+V.join(''):''}${Q.mt.length?'<h2>Turnos</h2>'+L('mt'):''}${Q.mm.length?'<h2>Atendimentos</h2>'+L('mm'):''}${Q.rt.length?'<h2>Rotinas</h2>'+L('rt'):''}</div>`}
  /* Histórico: últimos 7/30/90 dias guardados, por tipo e busca livre (pessoa, ID, máquina, motivo, OSM, turno), agrupado por dia */
  const sa=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
  const texto=(k,x)=>sa([x.t,x.op,x.opId,x.o,x.l,x.tec,x.tecId,x.eq,x.eqn,x.osm,x.mfn,x.tipo,x.sit,x.n,x.obs,x.causa,x.acao,x.sint,x._ap,...(x.p||[]).flatMap(p=>[p[2],p[3],p[4],p[5],p[6]]),...(Array.isArray(x.l)?x.l:[]).flatMap(l=>[l&amp;&amp;l.eq,l&amp;&amp;l.eqn,l&amp;&amp;l.tipo])].filter(v=>v!=null&amp;&amp;v!=='').join(' '));
@@ -60431,7 +60479,9 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    <input class="busca" id="gesBusca" type="search" placeholder="Buscar pessoa, ID, máquina, motivo, OSM…" value="${esc(hBusca)}" autocomplete="off">
    <div class="hist" id="gesHist">${histLista()}</div>`}
  function render(){const linha=G?G.linha():'',D=dia(),ate=DIAS.find(d=>d.plataforma),at=G&amp;&amp;G.atualizadoEm(),org=G&amp;&amp;G.origem();
-  const cab=`<header class="cab"><h1>GESTÃO${linha?' · '+esc(linha):''}</h1><p>${ate?'dados até '+esc(br(ate.dia)):'sem dados da plataforma'}${at?' · Atualizado '+esc(hora(at))+' · '+(org==='drive'?'Drive':'QR'):''}</p></header>`;
+  /* CEL-06 (QA 21/12/2026): a data é a do pacote da plataforma (geradoEm), não a do recebimento; dados de mais de 2 dias ganham faixa âmbar */
+  const ger=ate&amp;&amp;ate.plataformaEm,dd=ate?Math.round((Date.parse(isoLocal(new Date())+'T12:00:00')-Date.parse(ate.dia+'T12:00:00'))/864e5):0;
+  const cab=`<header class="cab"><h1>GESTÃO${linha?' · '+esc(linha):''}</h1><p>${ate?'dados até '+esc(brA(ate.dia)):'sem dados da plataforma'}${ger?' · gerado '+esc(hora(ger)):''}</p>${at?`<p>Atualizado ${esc(hora(at))} · ${org==='drive'?'Drive':'QR'}</p>`:''}</header>${ate&amp;&amp;dd>2?`<div class="velho" id="gesVelho" role="status"><b>Dados de ${dd} dias atrás.</b> ${G&amp;&amp;G.drive().ok?'Toque em Atualizar agora':'Receba o QR do dia na plataforma'} para ver os números atuais.</div>`:''}`;
   const conectado=G&amp;&amp;G.drive().ok;
   const acoes=conectado
    ?'<button class="bt pri" id="gesAtu">Atualizar agora</button><button class="bt" id="gesCfg">Drive</button>'
@@ -60617,7 +60667,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 :root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;--ruim:#FF8A80;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .card{box-shadow:none}:root[data-tema="escuro"] .ov{background:#000c}:root[data-tema="escuro"] .ro{background:#1d252c}:root[data-tema="escuro"] .aviso{background:#12343a}:root[data-tema="escuro"] .it .n,:root[data-tema="escuro"] .tag.r{color:#4FC3D4}
 </style>
 <script>/* 2.40.8 · segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
-(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
+(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
  const m=v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto');let es=m==='escuro';if(m==='auto'){try{es=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}}
  document.documentElement.dataset.tema=es?'escuro':'claro'};ap();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',ap)}catch(e){}})();</script>
 </head>
@@ -60939,7 +60989,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .mod svg.kpi{width:38px;height:38px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 2px -6px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--ln)}
 /* tela baixa (ex.: 360×640): o menu inteiro cabe sem rolagem */
-@media (max-height:720px){main{gap:10px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.mods2{gap:6px}.mods2 .mod{min-height:56px;padding:5px 14px;gap:12px;grid-template-columns:44px 1fr auto}.mods2 .mod i{width:44px;height:44px;font-size:24px;border-radius:12px}.mods2 .mod svg.kpi{width:28px;height:28px}.mods2 .mod b{font-size:18px}.mods2 .mod>div,#dados>div{min-width:0}.mods2 .mod span,#dados span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mod.c{min-height:52px;padding:6px 14px}main .lembra{min-height:40px}.cab{padding-bottom:12px}.sep{margin:0 2px -4px}}
+@media (max-height:720px){main{gap:10px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.mods2{gap:6px}.mods2 .mod{min-height:56px;padding:5px 14px;gap:12px;grid-template-columns:44px 1fr auto}.mods2 .mod i{width:44px;height:44px;font-size:24px;border-radius:12px}.mods2 .mod svg.kpi{width:28px;height:28px}.mods2 .mod b{font-size:18px}.mods2 .mod>div,#dados>div{min-width:0}.mods2 .mod span,#dados span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mods2 .mod span:not(.px){white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}.mod.c{min-height:52px;padding:6px 14px}main .lembra{min-height:44px}.cab{padding-bottom:12px}.sep{margin:0 2px -4px}}
 .mod.c{min-height:60px;padding:10px 14px;grid-template-columns:44px 1fr;gap:12px}.mod.c i{width:44px;height:44px;font-size:22px;border-radius:12px}.mod.c b{font-size:17px}.mod.c span{font-size:13px;margin-top:1px}
 .mod .dbad{display:inline-block;min-width:22px;padding:1px 7px;margin:0 0 0 8px;border-radius:99px;background:var(--man);color:#111;font-size:13px;font-weight:800;text-align:center;vertical-align:1px}
 .dsh{display:grid;gap:8px}.dsh h2{text-align:left}.dsh .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dsh .g2 .bt{min-height:48px;font-size:14px}
@@ -60995,9 +61045,11 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
  const VERSAO='2.41.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
- const br=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'';
+ /* CEL-11 (QA 21/12/2026): carimbo com fuso (…Z) vira a data do relógio local antes de cortar; data pura e hora local continuam como vieram */
+ const diaLocal=v=>{const t=String(v||'');if(/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(t)){const d=new Date(t);if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}return t.slice(0,10)};
+ const br=iso=>iso?diaLocal(iso).split('-').reverse().join('/'):'';
  /* 2.40.5 · auditoria B1: o menu segue o tema do Operação (mt.tema; senão mm.tema): Automático segue o celular, '' antigo = Escuro */
- const temaMenu=()=>{let v=null;try{const t=localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
+ const temaMenu=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
   const m=v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto');let es=m==='escuro';
   if(m==='auto'){try{es=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}}document.documentElement.dataset.tema=es?'escuro':'claro'};
  temaMenu();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',temaMenu)}catch(e){}
@@ -61009,6 +61061,13 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  /* O contrato vem do HTML de Manutenção embutido no Linha, junto com o módulo. */
  const fonteMM=M.man?.split('/* MANUTENCAO_CONTRATO */')[1];
  const MM=fonteMM?new Function(fonteMM+'\nreturn contratoManutencao()')():null;
+ /* CEL-04 (QA 21/12/2026): a regra do turno válido vem do HTML da Operação (trecho TURNO_VALIDO), a mesma da importação; sem ele, o mínimo que a tela lê */
+ const fonteTV=M.op?.split('/* TURNO_VALIDO */')[1];
+ const turnoOk=(fonteTV?new Function(fonteTV+'\nreturn turnoValido')():null)||(t=>!!t&amp;&amp;typeof t==='object'&amp;&amp;typeof t.id==='string'&amp;&amp;!!t.id&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(String(t.data))&amp;&amp;!!t.turno&amp;&amp;Array.isArray(t.slots)&amp;&amp;t.slots.length>0);
+ /* atendimento: tipos mínimos que a Manutenção lê sem quebrar (texto onde é texto, lista onde é lista) */
+ const atOk=a=>{const tx=v=>v==null||typeof v==='string'||typeof v==='number',dt=v=>v==null||v===''||typeof v==='string'&amp;&amp;Number.isFinite(Date.parse(v)),ls=v=>v==null||Array.isArray(v)&amp;&amp;v.every(x=>!!x&amp;&amp;typeof x==='object'&amp;&amp;!Array.isArray(x));
+  return!!a&amp;&amp;typeof a==='object'&amp;&amp;!Array.isArray(a)&amp;&amp;typeof a.id==='string'&amp;&amp;!!a.id&amp;&amp;dt(a.ini)&amp;&amp;dt(a.fim)&amp;&amp;
+   ['eq','tec','tecId','sit','tipo','sint','causa','acao','obs','osId'].every(k=>tx(a[k]))&amp;&amp;ls(a.fotos)&amp;&amp;(a.fotos||[]).every(f=>typeof f.id==='string'&amp;&amp;!!f.id)&amp;&amp;ls(a.pontos)&amp;&amp;ls(a.pecasT)};
  const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
@@ -61143,14 +61202,15 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
    catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
    if(j&amp;&amp;j.ok===true)return j;if(j&amp;&amp;j.erro==='ausente')return null;
-   throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
+   throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'Drive: o receptor está sem a pasta configurada (PASTA_ID)':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
   /* 2.31.0 · PDF do atendimento/rotina na ficha da Equipe: o celular do técnico já manda o PDF para Técnicos/<ID> <nome> (receptor v5 deixa o token de leitura listar e ler só .pdf ali).
      Atendimento com OS: o nome leva AT-<id em hexa>; chamado: CHAMADO-<6 últimos do id>; rotina: DATA_ROTINA.pdf. Devolve {blob,nome}, ou null se o PDF ainda não chegou ao Drive. */
   async pdf(k,x){const c=this.cfg();if(!c.ok)throw Error('Configure o Drive (botão Drive) para abrir o PDF');
    const sub='Técnicos/'+(x.tecId?bkArqNome(String(x.tecId),28)+' ':'')+(bkPessoa(x.tec)||'Sem técnico').slice(0,30),d=String(k==='rt'?x.d||'':x.ini||'').slice(0,10),id=String(x.id||'');
    const velho=Error('O receptor do Drive precisa ser atualizado para a versão 5 (ou o token está errado) para abrir o PDF');
    let L;try{L=await this.post({acao:'listar',sub},c.tok)}catch(e){throw/token/.test(e.message)?velho:e}
-   const nomes=((L&amp;&amp;L.arquivos)||[]).map(f=>f.nome).filter(n=>/\.pdf$/i.test(n));let nm=null;
+   /* ANX-06 (QA 21/12/2026): editar equipamento, data ou OS depois do envio gera outro nome e o antigo fica no Drive; vale o mais recente (em) */
+   const nomes=((L&amp;&amp;L.arquivos)||[]).filter(f=>f&amp;&amp;/\.pdf$/i.test(f.nome)).sort((x,y)=>String(y.em||'').localeCompare(String(x.em||''))).map(f=>f.nome);let nm=null;
    if(k==='rt')nm=nomes.find(n=>n===d+'_ROTINA.pdf');
    else{const cod=Array.from(id,ch=>ch.codePointAt(0).toString(16).padStart(2,'0')).join('').toUpperCase(),ch=cod.length<=72?'AT-'+cod:'AT-'+cod.slice(-50)+'-',curto='CHAMADO-'+id.replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
     nm=nomes.find(n=>n.toUpperCase().includes(ch))||nomes.find(n=>n.startsWith(d)&amp;&amp;n.toUpperCase().includes(curto))}
@@ -61235,7 +61295,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    return{s:'ok',t:x.conteudo,novo:true}},
   plantaMarca(s,m){try{ls.set('linha.mapa.est',JSON.stringify({s,m:String(m||'').slice(0,80),em:new Date().toISOString()}))}catch(e){}},
   plantaEst(){const e=lerLS('linha.mapa.est',null)||{},T={config:'este celular não tem o link e o token do Drive. Abra Dados e envio › Configurar backup.',offline:'sem internet. Abra o Linha com sinal e tente de novo.',
-    rede:'sem conexão com o receptor do Drive. Confira o sinal e tente de novo.',token:'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão.',
+    rede:'sem conexão com o receptor do Drive. Confira o sinal e tente de novo.',token:'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão. Se o token estiver certo, o receptor pode estar sem a pasta configurada (PASTA_ID).',
     receptor:'o receptor recusou o pedido'+(e.m?' ('+e.m+')':'')+'.','sem-arquivo':'o arquivo planta_baixa.svg não está na pasta Gestao do Drive (dentro da pasta do receptor).',invalido:'o planta_baixa.svg do Drive não é um SVG válido.'};
    return{s:e.s||'nunca',txt:T[e.s]||'a planta ainda não foi baixada. Abra o Linha com internet e tente de novo.'}},
   async planta(forcar,so){const CH='linha-planta',KEY='/planta_baixa.svg',abre=async()=>{try{return await caches.open(CH)}catch(e){return null}};
@@ -61444,7 +61504,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos}}
  const p2=n=>String(n).padStart(2,'0'),hojeISO=(d=new Date())=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
  const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
- const diaAt=a=>String(a.ini||a.criadoEm||'').slice(0,10);
+ const diaAt=a=>diaLocal(a.ini||a.criadoEm||'');
  const TX={
   /* último dia = hoje e ontem (o 3º turno começa num dia e termina no outro); última semana = os 7 dias até hoje */
   periodo(p){const ate=hojeISO();return{de:addDias(ate,p==='semana'?-6:-1),ate}},
@@ -61457,6 +61517,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;return o},
   mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm)||(o.rt!=null&amp;&amp;!Array.isArray(o.rt)))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
+   {const bt=o.mt.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;!turnoOk(t)).length,ba=o.mm.filter(a=>a&amp;&amp;a.id&amp;&amp;!atOk(a)).length;
+    if(bt||ba)throw new Error('Os dados do colega vieram com formato inválido ('+[bt?bt+' turno(s)':'',ba?ba+' atendimento(s)':''].filter(Boolean).join(' e ')+'). Nada foi recebido. Atualize o Linha dos dois celulares e transmita de novo.')}
    const rec={de:(o.origem||{}).n||'',deId:(o.origem||{}).id||'',em:new Date().toISOString()};
    const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],r={dados:true,tn:0,ta:0,tj:0,an:0,aa:0,aj:0};
    const R=lerLS('mm.rotinas',[]);r.rn=0;r.ra=0;r.rj=0;
@@ -61756,7 +61818,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
   let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
   if(j&amp;&amp;j.ok===true)return{ok:true,nome,destino:c.url,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
-  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  const bkHM=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getHours())+':'+p2(d.getMinutes())};
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
   const falha=BKO.erro?' Falha no envio dos itens: '+BKO.erro+'.':'';
@@ -61817,7 +61879,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,...o}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
   catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':j===null&amp;&amp;r?'resposta inválida do receptor':'sem conexão com o receptor'}}finally{clearTimeout(t)}
   if(j&amp;&amp;j.ok===true)return{ok:true,nome:j.nome};
-  return{ok:false,token:!!(j&amp;&amp;j.erro==='token'),erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+  return{ok:false,token:!!(j&amp;&amp;j.erro==='token'),erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  /* o que o receptor sabe fazer: GET responde {ok,v,pdf,sub}; v1 não tem v. Guardado por 6 h (20 min enquanto não sabe PDF, para notar a atualização logo) */
  async function bkCap(force){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},idade=Date.now()-(Date.parse(s.em||'')||0);
   if(!force&amp;&amp;s.url===c.url&amp;&amp;s.ok!==undefined&amp;&amp;idade<(s.sub?6*3600e3:20*60e3))return s;
@@ -62059,10 +62121,13 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  /* 2.32.0 · o que ficou ABERTO neste celular para fechar: atendimento pendente ou em andamento (começou e não tem fim) e turno de Operação aberto. Atrasado = de um dia para o outro ou há mais de 12 h. */
  const hojeL=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const abertoMM=()=>{const A=lerLS('mm.atend',[]),hoje=hojeL(),agora=Date.now();let n=0,at=0;
-  for(const x of Array.isArray(A)?A:[]){if(!x||!(x.sit==='pendente'||(x.ini&amp;&amp;!x.fim)))continue;n++;const t=Date.parse(x.ini);if(String(x.ini||x.criadoEm||'').slice(0,10)<hoje||(Number.isFinite(t)&amp;&amp;agora-t>12*36e5))at++}
+  for(const x of Array.isArray(A)?A:[]){if(!x||!(x.sit==='pendente'||(x.ini&amp;&amp;!x.fim)))continue;n++;const t=Date.parse(x.ini);if(diaLocal(x.ini||x.criadoEm||'')<hoje||(Number.isFinite(t)&amp;&amp;agora-t>12*36e5))at++}
   return{n,at}};
  const abertosTurnos=()=>{const T=lerLS('mt.turnos',[]);return(Array.isArray(T)?T:[]).filter(x=>x&amp;&amp;!x.fechado&amp;&amp;Array.isArray(x.slots))},abertoTurno=()=>abertosTurnos().slice(-1)[0]||null;
  const stMan=()=>{const o=abertoMM();return o.n?o.n+' para fechar'+(o.at?' · '+o.at+(o.at>1?' atrasados':' atrasado'):''):''};
+ /* CEL-10 (QA 21/12/2026): com dado guardado em qualquer módulo, pede ao navegador armazenamento persistente (uma vez): com pouco espaço, o Android não apaga turnos e fotos */
+ const persistir=()=>{try{if(ls.get('linha.persist')==='1'||!navigator.storage||!navigator.storage.persist)return;
+  if(!['mt.turnos','mm.atend','mm.rotinas'].some(k=>{const v=lerLS(k,[]);return Array.isArray(v)&amp;&amp;v.length}))return;ls.set('linha.persist','1');navigator.storage.persist().catch(()=>{})}catch(e){}};
  /* ícone do app: número com o total para fechar (Android e iPhone com o app instalado); some quando zera. Só atualiza quando o lançador aparece. */
  const selo=()=>{try{const n=abertoMM().n+abertosTurnos().length;if(n&amp;&amp;navigator.setAppBadge)navigator.setAppBadge(n);else if(!n&amp;&amp;navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}};
  /* 2.15.0 · Gestão: sempre ligada (não depende do cadastro); mostra quando chegou a última atualização */
@@ -62070,6 +62135,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const stCor=t=>/feche|atrasad/.test(t)?'c':'w';
  const stChk=()=>{const P=MD.oficial();return P?'Modelos v'+P.rev+' · '+P.cil.itens.filter(i=>i.ativo!==false).length+' perguntas':''};
  const stGes=()=>{const a=lerLS('linha.gestao.at',null);return a&amp;&amp;a.em?'Atualizado '+br(a.em).slice(0,5)+' · '+(a.origem==='drive'?'Drive':'QR'):''};
+ /* CEL-09 (QA 21/12/2026): Manutenção com chave de boca (SVG na cor do ícone); ⚙ fica só para ajustes */
+ const CHAVE='<svg viewBox="0 0 24 24" class="kpi" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7.5a4.5 4.5 0 0 1-6 4.2L7.2 18.5a1.8 1.8 0 0 1-2.6-2.6l6.8-6.8A4.5 4.5 0 0 1 16.5 3l-2.5 2.5.5 3 3 .5z"/></svg>';
  /* 2.17.0 · ícone da Gestão: barras e seta de KPI subindo (SVG na cor do ícone) */
  const KPI='<svg class="kpi" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 27h22"/><rect x="7" y="19" width="4" height="8" rx="1" fill="currentColor" stroke="none" opacity=".55"/><rect x="14" y="15" width="4" height="12" rx="1" fill="currentColor" stroke="none" opacity=".75"/><rect x="21" y="10" width="4" height="17" rx="1" fill="currentColor" stroke="none"/><path d="M6 15l7-5 5 3 9-8"/><path d="M21 5h6v6"/></svg>';
  function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad(),pend=ok?dadosPend():0;
@@ -62078,7 +62145,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Para começar, receba o cadastro da linha: na plataforma, Administração › Apps de celular › Enviar cadastro ao celular; aqui, Atualizar cadastro ou dia.</div>':''}
    <div class="mods2">${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
-   ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>⚙</i><div><b>Manutenção</b><span'+(stMan()?' class="px '+stCor(stMan())+'"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
+   ${M.man?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>'+CHAVE+'</i><div><b>Manutenção</b><span'+(stMan()?' class="px '+stCor(stMan())+'"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
    ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px k"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}
    ${M.chk?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px k"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
@@ -62090,8 +62157,22 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ls.set(K,b.dataset.m);abrir(b.dataset.m)});
   const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;const dx=document.getElementById('dados');if(dx)dx.onclick=dadosEnvio;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'');
-  selo();
+  selo();persistir();
   const fa=document.getElementById('filaAlerta');if(fa)filaAlerta().then(t=>{if(t){fa.textContent=t;fa.hidden=false}}).catch(()=>{})}
+ /* CEL-08 (QA 21/12/2026): no menu, a folha (Dados e envio, backup) e as telas de dentro (Receber, Transmissão, Enviar, Dia) ganham uma entrada no histórico.
+    O Voltar do Android fecha a de cima pelo botão dela (Cancelar ou Voltar, que também desliga a câmera) em vez de sair do app. Dentro de um módulo vale o NAV. */
+ const CAMADA={pulo:false,minha:false,   /* minha: a entrada vacCam de cima foi posta por esta página (depois de recarregar, a que sobrou só é limpa) */
+  aberta(){if(window.VAC_LINHA)return false;const vl=document.getElementById('vl');return!!document.getElementById('bkm')||!!(vl&amp;&amp;vl.firstElementChild&amp;&amp;!vl.querySelector('.mods2'))},
+  sinc(){if(window.VAC_LINHA)return;const ab=this.aberta(),st=!!(history.state&amp;&amp;history.state.vacCam);
+   try{if(ab&amp;&amp;!st){history.pushState({vacCam:1},'',location.href);this.minha=true}else if(!ab&amp;&amp;st){if(this.minha){this.minha=false;this.pulo=true;history.back()}else history.replaceState(null,'',location.href)}}catch(e){}},
+  botao(r){const B=[...r.querySelectorAll('button')];return r.querySelector('#canc,#volta,#arqVoltar,#dFecha,#bkDepois,#bkOk')||B.find(x=>/^\s*(Cancelar|Voltar|Fechar|Depois|Agora não)\b/i.test(x.textContent||''))},
+  fechar(){const m=document.getElementById('bkm'),vl=document.getElementById('vl');
+   if(m){const b=this.botao(m);if(b)b.click();else if(m.querySelector('button'))bkFecha()}   /* "Enviando…" (sem botão) não fecha: o envio continua */
+   else if(vl){const b=this.botao(vl);if(b)b.click();else menu()}
+   setTimeout(()=>this.sinc(),0)}};
+ addEventListener('popstate',()=>{if(window.VAC_LINHA)return;CAMADA.minha=false;if(CAMADA.pulo){CAMADA.pulo=false;return}if(CAMADA.aberta())CAMADA.fechar()});
+ try{if(history.state&amp;&amp;history.state.vacCam)history.replaceState(null,'',location.href)}catch(e){}
+ try{const ob=new MutationObserver(()=>CAMADA.sinc());ob.observe(document.body,{childList:true});const vl=document.getElementById('vl');if(vl)ob.observe(vl,{childList:true})}catch(e){}
  bkPreparar();
  /* 2.26.0 · seleção em lote da Manutenção: "☁ Plataforma" volta ao menu e abre o Enviar só com os atendimentos escolhidos */
  let envSo=null;try{envSo=JSON.parse(sessionStorage.getItem('linha.envp.so')||'null');sessionStorage.removeItem('linha.envp.so')}catch(e){}

@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-20
+Estado vigente · atualizado em 2026-12-21
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -94,6 +94,24 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
   5. Trocar a chave: troque nos dois lugares e reenvie os modelos. Pacote assinado com a chave antiga passa a ser recusado.
   6. Base nova ou restaurada com versão (rev) do catálogo menor que a publicada: o receptor recusa "mais antigo que o publicado". Apague `Gestao/modelos.json` no Drive e publique de novo.
 - **Limites:** a chave fica no `vacutainer-cadastros.json`, legível por quem abre a pasta da plataforma. O receptor confere a origem, não a aprovação: um pacote antigo assinado só não passa se a rev for menor que a publicada. Qualquer usuário da plataforma com acesso à Linha 360° gera o pacote assinado. O celular refaz o pacote por lista de campos (`normalizar`): campo novo no pacote da plataforma precisa entrar nessa lista, senão a assinatura deixa de conferir. Testes: `receptor-drive.test` (v6) e `modelos-assinatura`.
+
+## Consultoria de QA, rodada 3 (21/12/2026)
+
+- **Transmissão (CEL-04):** pacote de colega com turno ou atendimento fora do formato é recusado inteiro ("Nada foi recebido"). A regra do turno é a da importação do Operação (trecho `TURNO_VALIDO`).
+- **Relógio (CEL-05):** com a data do celular antes da data do cadastro recebido, o início do Operação avisa para conferir data e hora. Não bloqueia. O fuso do aparelho ainda não é conferido (o cadastro não leva o fuso ao celular).
+- **Indicadores (CEL-06):** o cabeçalho mostra "gerado dd/mm hh:mm" (data do pacote da plataforma) e "Atualizado" (recebimento). Dados de mais de 2 dias ganham faixa âmbar. OS, ações, Waste e plano dizem a data da situação.
+- **Equipe:** no dia de hoje, o que começou ontem e ainda está em andamento aparece também, em "Em andamento desde ontem" ("em andamento desde dd/mm hh:mm"). Continua no dia em que começou e não entra em contagem.
+- **Teclado (CEL-07):** na Manutenção, o campo em foco fica entre a barra do Linha e a barra de baixo.
+- **Voltar (CEL-08):** no menu, o Voltar do Android fecha Dados e envio, o backup e as telas de Receber, Transmissão, Enviar e Dia (desliga a câmera) em vez de sair do app.
+- **Armazenamento (CEL-10):** o primeiro turno gravado e o menu com dados pedem armazenamento persistente ao navegador (uma vez).
+- **Datas (CEL-11):** carimbos UTC aparecem na data local (às 22:30 não vira o dia seguinte).
+- **Ícones (CEL-09):** ⌂ só leva ao menu do Linha (o "Trocar de módulo" do Operação também usa ⌂); o Início dos módulos tem ícone próprio; Manutenção e Atender com chave de boca desenhada; ⚙ só para ajustes; ⇄ só Transmissão.
+- **Tema (CEL-14):** uma escolha só para o Linha inteiro (`linha.tema`). A escolha antiga (`mt.tema`, depois `mm.tema`) vale até a primeira troca.
+- **Receptor (CEL-15):** a recusa por token também lembra o receptor sem pasta configurada (PASTA_ID). Se o receptor passar a responder `erro:'config'`, o app já mostra "sem a pasta configurada".
+- **PDF da Manutenção:** OS da plataforma sem "OS-OS-" no nome nem "OS OS-" no texto; equipamento longo é cortado antes do nº da OS (ANX-13). PDF de vários atendimentos do mesmo técnico vai para `Técnicos/<ID> <nome>`; técnicos diferentes, para a pasta de quem gerou (ANX-06). Na ficha da Equipe abre o PDF mais recente do atendimento (ANX-06). Título "Fotos" sempre junto da 1ª linha de fotos (ANX-11).
+- **Prévia e impressão (ANX-07):** palavra longa quebra; foto inteira (sem corte); quebras de linha de Sintoma, Causa, Ação e Observação ficam; na impressão, 3 fotos por linha (45 mm).
+- **Fotos (ANX-08, ANX-14):** PNG transparente fica com fundo branco. Foto que não abre mostra o nome do arquivo e o motivo (HEIC: escolher JPG na câmera).
+- Teste: `testes/plataforma/consultoria-qa-r3-cel.cjs`.
 
 ## Consultoria de QA e decisões de 21/12 (Linha 2.41.0 · plataforma 3.2.128, 21/12/2026)
 
@@ -254,7 +272,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 ## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
 
 - **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.
-- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS_AT-ID.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123_AT-4131.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
+- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS_AT-ID.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123_AT-4131.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<ID> <nome>` (Manutenção; sem ID, `Técnicos/<nome>`) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
 - **Ordens:** cada atendimento completo vira `ordem-<Técnico>-<dia>-<equip>-<id>.json` (pasta `Técnicos/<nome>`), uma vez e de novo só se o conteúdo mudar (hash em `linha.bk.ordens`).
 - Chaves: `linha.backup` (`auto`, `arq`), `linha.bk.auto`, `linha.bk.cap`, `linha.bk.ordens`, `linha.bk.arq`. Teste: `bk-auto`.
 
@@ -556,7 +574,7 @@ Etapa 4 da proposta aprovada. Só layout e aparência: nenhum número, fórmula,
 
 - **Letras:** nenhum texto abaixo de 12 px; os textos comuns (subtítulo, abas, avisos, selos, legendas) têm 13 px ou mais. Só rótulos de gráfico e calendário ficam em 12 px.
 - **Contraste (4,5:1, ou 3:1 no texto grande):** no tema claro o azul, o verde, o âmbar e o vermelho de texto ficaram mais escuros; no escuro o vermelho ficou um pouco mais claro. Texto escuro sobre o laranja, o verde e o cinza dos tipos (Corretiva, Melhoria, Outros, "Equip. parado", "Tudo rodando"), e o verde do WhatsApp ficou mais escuro. As cores dos tipos nos gráficos e nas marcas não mudaram.
-- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica em `tema` neste celular (`mm.tema` e `mt.tema`) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
+- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica neste celular (`linha.tema`, uma para o Linha inteiro desde a rodada 3 de QA) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
 - **Manutenção:** "É uma OSM?" tem uma explicação curta; a caixa de seleção da lista ficou com 28 px (toque de 52 px); sem mapa o campo "Local no mapa" some do atendimento e o motivo fica em Ajustes › Mapa.
 - Teste: `cel-legibilidade` (fonte e contraste nas telas principais nos dois temas, tema, OSM, mapa e 360×640).
 
