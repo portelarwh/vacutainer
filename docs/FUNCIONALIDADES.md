@@ -1,8 +1,22 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-07
+Estado: vigente · atualizado 2026-12-21
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## SIM-LIN-01 · Simulador do Linha na Administração · plataforma 3.2.130, Linha 2.42.0 (21/12/2026)
+
+Testar o Linha no computador, sem celular e sem gravar nas bases.
+
+- **Onde:** Administração › Apps de celular › Abrir o simulador. Só é montado ao abrir; a Administração não fica mais lenta.
+- **Aparelho:** Android (360×800), iPhone (390×844) ou Tablet (800×1280); Girar; Tamanho real ou ajustado à tela.
+- **Qual Linha:** o da plataforma (`MT_APP.gerarLinha`, o mesmo de Gerar Linha.html) ou, se a pasta tiver `Linha.html`, o da pasta, para comparar. Linha antigo sem `VAC_LINHA_ENV`/`VAC_LINHA_QR` abre, mas a transmissão fica desabilitada com o motivo.
+- **Cadastro:** "Cadastro de hoje" (cadastro lido da pasta) ou "Demonstração" (cenário fictício: 3 turnos, 6 atendimentos, 2 rotinas, 3 OS e o dia). Sem cadastro, só a demonstração. Trocar pede confirmação e zera o celular simulado.
+- **Isolamento:** um prelúdio prefixa `localStorage`, `sessionStorage`, IndexedDB e Cache Storage com `vac.sim.linha.<modo>.`. Zerar apaga só esse prefixo; um Linha real no mesmo navegador não muda.
+- **Celular → plataforma:** Enviar para a plataforma › Compartilhar arquivo cai em `vacCelCaixa.sim` (`vac.celCaixa.sim`), mostrada em Importações › Importação via celular no cartão "Simulador · fictício". Nunca entra na caixa real, nos contadores, em `CelImp`, `EqImp` nem nas propostas da Linha 360°. Limpar da caixa real não apaga a do simulador, e vice-versa.
+- **Plataforma → celular, sem QR:** Enviar o dia de hoje (demonstração: dia fictício), Abrir arquivo (mapa, modelos, OS, cadastro) e Mostrar QR do último envio. Entram pelo `VAC_LINHA_QR.aplicar` do Linha simulado.
+- **Perfil:** Operador e Técnico. ADM precisa do Drive: fora do simulador nesta versão.
+- **Testes:** `sim-linha` (montagem, tela, transmissão e Linha.html da pasta).
 
 ## MAPA-02 · Camada Atendimentos na Linha 360° · Equipamentos 3.8.2, Linha 360° 3.7.3, plataforma 3.2.94 (16/12/2026)
 
