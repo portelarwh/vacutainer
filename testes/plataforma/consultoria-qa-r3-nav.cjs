@@ -93,6 +93,17 @@ const CASOS = {
       assert.deepEqual(semRuido(erros), []); await ctx.close();
     }
   },
+  // NAV-04 (CI 21/12): atalho clicado logo que o módulo fica pronto, com CPU lenta: o destaque acompanha (antes ficava na aba de antes,
+  // porque o 1º aviso de aba do módulo chegava antes de a casca posicioná-lo e o seguinte só depois do clique)
+  async 'NAV-04 atalho logo na abertura'(b, porta) {
+    const { page, erros, ctx } = await abrir(b, porta, '#/gel?tab=painel', 'Gestão de Gel', { cpu: 4, espera: 0 });
+    const f = await quadro(page, 'Gestão de Gel');
+    await f.click('#panel [data-vk-go="cons"]');
+    await page.waitForFunction(() => document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId === 'cons', null, { timeout: 10000 }).catch(() => {});
+    const r = await page.evaluate(() => ({ destaque: document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId, hash: location.hash }));
+    assert.deepEqual(r, { destaque: 'cons', hash: '#/gel?tab=cons' }, 'destaque e endereço na aba do atalho');
+    assert.deepEqual(semRuido(erros), []); await ctx.close();
+  },
   // NAV-04 (revisão): depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (antes não fazia nada)
   async 'NAV-04 volta à aba da rota depois do atalho'(b, porta) {
     const { page, erros, ctx } = await abrir(b, porta, '#/oee?tab=overview', 'Produção', { espera: 2500 });
