@@ -48,6 +48,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
   // C11 · Administração: pendência não sobrescreve base de outro schema · C12 · releitura antes de gravar · C17 · ID na trilha
   await abrir('portal', 'Módulo Administração', async f => {
     await f.waitForFunction(() => Store.mode === 'pasta', null, { timeout: 30000 });
+    await f.waitForFunction(() => Vers.dados && !Vers._p, null, { timeout: 30000 });   // ao conectar, a Administração confere as versões e grava 'Versões das páginas' sozinha: o teste só mexe no arquivo depois dela
     const r = await f.evaluate(async () => {
       const arq = async () => JSON.parse(await (await (await parent.fixtureDir.getFileHandle('portal-base.json')).getFile()).text()), esc = async o => { const w = await (await parent.fixtureDir.getFileHandle('portal-base.json')).createWritable(); await w.write(JSON.stringify(o)); await w.close(); };
       const a = await arq(), out = {};

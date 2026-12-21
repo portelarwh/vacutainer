@@ -21,7 +21,7 @@ Achado do modo A vira entrada do modo D. Os dois não rodam juntos no mesmo cicl
 | Aparência | skill [padrao-visual](../../.claude/skills/padrao-visual/SKILL.md) |
 | Comandos de teste | [COMECE-AQUI](../COMECE-AQUI.md) |
 
-**Gerador de pessoas e gabarito: ainda não existe.** É a primeira entrega de quem executar este roteiro. Validar com 10 pessoas antes de usar 50.
+**Gerador de pessoas, gabarito e robô:** [testes/simulacao](../../testes/simulacao/LEIAME.md), com 10 pessoas no Linha (Operação e Manutenção). O LEIAME lista o que ainda não cobre. Validar com 10 pessoas antes de usar 50.
 
 **Simulador do Linha** (Administração › Cadastros › Apps de celular): serve para tela, navegação e envio até a caixa da Importação. Ele recusa gravar nas bases, de propósito. Gravação e consolidação se testam com a pasta fictícia (`testes/plataforma/pasta-ficticia.cjs`).
 
