@@ -8148,7 +8148,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  draw(){const box=$('#fBox');if(!box||!this.t)return;box.innerHTML=this.html();this.wire(box)},
  html(){const t=this.t,T=CAD_T[t],W=this.W,D=Cad.D,at=this.novo||cadAtivo(t,W,D),e=this.edit;
   const nome=t==='bom'?((cadItem('catalogos',W.catalogo)||{}).nome||''):W.nome||'';
-  let h=`<h2 style="text-transform:none;font-size:22px">${esc(this.novo?(t==='bom'?'Nova BOM':'Novo '+T.um):cap1(T.um)+' '+this.cod)}</h2><div class="muted" style="margin:2px 0 8px">${esc(nome)}</div>
+  let h=`<h2 style="text-transform:none;font-size:22px">${esc(this.novo?(t==='bom'?'Nova BOM':'Novo '+T.um):cap1(T.um)+' '+this.cod)}</h2><div class="muted" style="margin:2px 0 8px">${esc(nome)}</div>${t==='equipamentos'?this.arvore():''}
   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${this.novo?'':at?'<span class="pill ok">ativo</span>':`<span class="pill">inativo${W.inativadoEm?' desde '+fmtD(W.inativadoEm):''}</span>`}
    ${W.substituidoPor?`<span class="pill warn">substituído por&amp;nbsp;<a href="#cadastros/${t}/${encodeURIComponent(W.substituidoPor)}">${esc(W.substituidoPor)}</a></span>`:''}${W.substitui?`<span class="pill">substitui&amp;nbsp;<a href="#cadastros/${t}/${encodeURIComponent(W.substitui)}">${esc(W.substitui)}</a></span>`:''}
    <span style="flex:1"></span>${!this.novo&amp;&amp;t==='equipamentos'?formBtn(this.cod):''}${e&amp;&amp;!this.novo&amp;&amp;t==='paradas'?'<button class="b sm" id="fDup" title="Abre um código novo com os mesmos dados deste. Troque o código e o nº (e o que mais for diferente) e clique em Criar.">Duplicar</button>':''}${this.novo?'':'<button class="b sm" id="fLink">Copiar link</button>'}${e&amp;&amp;!this.novo&amp;&amp;t!=='bom'?(at?'<button class="b sm" id="fSubst">Substituir código…</button><button class="b sm d" id="fInat">Inativar…</button>':'<button class="b sm" id="fReat">Reativar</button>'):''}</div>`;
@@ -8172,6 +8172,11 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(!this.novo)h+=this.audit();
   if(t==='bom')h+=`<datalist id="cadMats">${D.materiais.filter(m=>m.ativo!==false).map(m=>`<option value="${esc(m.codigo)}">${esc(m.nome||'')}</option>`).join('')}</datalist>`;
   return h},
+ /* árvore de equipamentos (vacArvore): onde este equipamento está e o que está logo abaixo dele, pelo que está gravado */
+ arvore(){if(this.novo)return'';const A=vacArvore(Cad.D.equipamentos),it=c=>cadItem('equipamentos',c),lk=(c,txt)=>`<a href="#cadastros/equipamentos/${encodeURIComponent(c)}">${esc(txt)}</a>`;
+  const C=A.caminho(this.cod),F=A.filhos(this.cod).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  return(C.length>1?`<div id="eqCaminho" class="small" style="margin-bottom:8px">${C.map((c,i)=>i<C.length-1?lk(c,it(c).nome||c):esc(it(c).nome||c)).join(' › ')}</div>`:'')
+   +(F.length?`<div id="eqFilhos" class="small" style="margin-bottom:8px">Filhos: ${F.map(c=>lk(c,c+' · '+(it(c).nome||''))+(cadAtivo('equipamentos',it(c),Cad.D)?'':' (inativo)')).join(' · ')}</div>`:'')},
  /* 3.1.8 · PAR-MATRIZ: ficha do código de parada em passos; a família vem do nº, o tipo de perda só mostra o que a família aceita e as
     regras dependentes ficam travadas com o motivo; o painel "Como este código conta" acompanha o que se preenche */
  parHtml(){const T=CAD_T.paradas,W=this.W,C=k=>T.campos.find(c=>c[0]===k),cs=ks=>ks.map(k=>this.parCampo(C(k))).join(''),er=ParMatriz.erros(W);
@@ -8365,6 +8370,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  inativar(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> para inativar.');$('#fMot').focus();return}
   if(this.dirty&amp;&amp;!confirm('As outras alterações desta ficha (não salvas) serão descartadas. Continuar?'))return;
   const it=cadItem(this.t,this.cod),U=cadUsos(this.t,this.cod).filter(u=>u.ativo);if(U.length&amp;&amp;!confirm(`Ainda usado por ${U.length} item(ns) ativo(s): ${U.slice(0,6).map(u=>u.cod).join(', ')}${U.length>6?'…':''}. Inativar mesmo assim?`))return;
+  if(this.t==='equipamentos'){const F=vacArvore(Cad.D.equipamentos).filhos(this.cod).map(c=>cadItem(this.t,c)).filter(x=>cadAtivo(this.t,x,Cad.D));
+   if(F.length&amp;&amp;!confirm(`Este equipamento é pai de: ${F.map(x=>x.codigo+' · '+(x.nome||'')).join(', ')}. Eles continuam ativos e passam a mostrar "pai desativado". Desativar mesmo assim?`))return}
   Cad.op({acao:'inativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:false},inativadoEm:{antes:it.inativadoEm??null,depois:todayISO()}},motivo:mot});this.recarregar()},
  reativar(){if(!Ficha.pode())return;const it=cadItem(this.t,this.cod);Cad.op({acao:'reativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:true},inativadoEm:{antes:it.inativadoEm??null,depois:null}},motivo:this.mot()||null});this.recarregar()},
  substituir(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> da troca de código.');$('#fMot').focus();return}
@@ -65436,14 +65443,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "31d5b663ff056ff1486d0343e37b4a8d82d828f22e6c2acb5b7e3b82f131b540",
-      "bytes": 1613521
+      "sha256": "b030bfe5a465161eafcfd2ab24edac857986d244d2ce69c05778d8233ed32efe",
+      "bytes": 1614716
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d5dd29192079e20f46f0730d9b383de40d8345a6c08977328b738918321e6870",
+  "enginesSha256": "35ba6b8372489e4f247c6321566b471475f89dbf50722e5596540188e7d5ee9d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

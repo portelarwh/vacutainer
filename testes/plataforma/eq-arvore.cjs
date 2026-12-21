@@ -1,6 +1,7 @@
 // Árvore de equipamentos (entrega 1): campo Equipamento pai na Administração, com dados fictícios da demonstração.
 // - validação: ciclo, o próprio como pai, pai inexistente, pai desativado (só ao definir ou trocar), LINHA sem pai e nunca pai;
-// - opções de pai: ativos, sem a LINHA, sem o próprio e sem os descendentes; a ficha mantém o valor atual desativado.
+// - opções de pai: ativos, sem a LINHA, sem o próprio e sem os descendentes; a ficha mantém o valor atual desativado;
+// - ficha: caminho e filhos; inativar um pai pede confirmação (cancelar não grava; os filhos não são reescritos).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -143,6 +144,53 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await no('EQ02').waitFor(); assert.equal(await f.locator('[data-arv-filho], [data-arv-comp]').count(), 0, 'sem permissão não há + filho / + componente');
     await vista('Lista'); await f.locator('tr[data-cod="EQ02"]').waitFor(); assert.equal(await f.locator('[data-arv-no]').count(), 0);
     console.log('ok árvore: somente leitura sem botões de criar; Lista volta à tabela');
+
+    // E) ficha com caminho e filhos; inativar um pai avisa (página nova: demonstração limpa)
+    const p2 = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); p2.on('pageerror', e => erros.push(e.message));
+    const dialogos = []; let aceitaPai = false;
+    p2.on('dialog', d => { dialogos.push(d.message()); return d.message().includes('é pai de') && !aceitaPai ? d.dismiss() : d.accept(); });
+    await p2.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
+    await p2.getByRole('heading', { name: 'Visão da linha' }).waitFor();
+    await p2.evaluate(() => { location.hash = '#/portal'; });
+    const el2 = p2.locator('iframe[title="Módulo Administração"]'); await el2.waitFor();
+    const g = await (await el2.elementHandle()).contentFrame(); await g.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D);
+    const nomes = await g.evaluate(async () => { location.hash = '#cadastros/equipamentos';
+      await Cad.ops(['EQ02', 'EQ03'].map(c => ({ acao: 'edição', tipo: 'equipamentos', codigo: c, mudancas: { pai: { antes: null, depois: 'EQ01' } } })));
+      return Object.fromEntries(['EQ01', 'EQ02', 'EQ03'].map(c => [c, cadItem('equipamentos', c).nome])); });
+    const fichaDe = c => g.waitForFunction(c => Ficha.aberta() && Ficha.cod === c, c);
+    await g.evaluate(() => Ficha.abrir('equipamentos', 'EQ02'));
+    assert.equal(await g.locator('#eqCaminho').textContent({ timeout: 5000 }), `${nomes.EQ01} › ${nomes.EQ02}`);
+    assert.equal(await g.locator('#eqCaminho a').count(), 1, 'só o ancestral é link');
+    assert.equal(await g.locator('#eqFilhos').count(), 0, 'sem filhos não há lista');
+    await g.locator('#eqCaminho a').click(); await fichaDe('EQ01');
+    assert.equal(await g.locator('#eqCaminho').count(), 0, 'a raiz não tem caminho');
+    assert.deepEqual(await g.locator('#eqFilhos a').allTextContents(), ['EQ02', 'EQ03'].map(c => `${c} · ${nomes[c]}`));
+    await g.locator('#eqFilhos a', { hasText: 'EQ03' }).click(); await fichaDe('EQ03');
+    console.log('ok ficha: caminho e filhos com link');
+
+    const estado = () => g.evaluate(() => ({ itens: ['EQ01', 'EQ02', 'EQ03'].map(c => { const x = cadItem('equipamentos', c); return [x.ativo !== false, x.pai ?? null]; }), audit: Cad.D.auditoria.length, fila: Cad.fila.length }));
+    await g.evaluate(() => Ficha.abrir('equipamentos', 'EQ01')); await fichaDe('EQ01');
+    const antes = await estado(), doPai = () => dialogos.filter(m => m.includes('é pai de'));
+    await g.locator('#fMot').fill('teste árvore'); await g.locator('#fInat').click();
+    assert.equal(doPai().length, 1, 'confirmação: ' + dialogos);
+    assert.equal(doPai()[0], `Este equipamento é pai de: EQ02 · ${nomes.EQ02}, EQ03 · ${nomes.EQ03}. Eles continuam ativos e passam a mostrar "pai desativado". Desativar mesmo assim?`);
+    assert.deepEqual(await estado(), antes, 'cancelar não grava');
+    console.log('ok inativar pai: cancelar não grava');
+    aceitaPai = true; await g.locator('#fInat').click();
+    await g.waitForFunction(() => cadItem('equipamentos', 'EQ01').ativo === false);
+    assert.equal(doPai().length, 2);
+    assert.deepEqual((await estado()).itens, [[false, null], [true, 'EQ01'], [true, 'EQ01']], 'os filhos não são reescritos');
+    await g.evaluate(() => Modal.close(true));
+    await g.locator('#cadVista button', { hasText: 'Árvore' }).click();
+    for (const c of ['EQ02', 'EQ03']) await g.locator(`[data-arv-no="${c}"]`).filter({ hasText: 'pai desativado' }).waitFor();
+    console.log('ok inativar pai: filhos continuam ativos e mostram "pai desativado"');
+
+    // o pai é desativado com a ficha "+ filho" já aberta
+    await g.locator('[data-arv-filho="EQ03"]').click(); await g.locator('#fBox').waitFor();
+    await g.evaluate(() => Cad.ops([{ acao: 'inativação', tipo: 'equipamentos', codigo: 'EQ03', mudancas: { ativo: { antes: true, depois: false } }, motivo: 'teste' }]));
+    await g.locator('#fSalvar').click();
+    assert.match(await g.locator('#fErr').textContent(), /o pai "EQ03" está desativado/);
+    console.log('ok + filho: pai desativado durante o preenchimento é recusado ao criar');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok árvore de equipamentos: sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
