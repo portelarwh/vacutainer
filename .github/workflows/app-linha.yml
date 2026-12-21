@@ -23,9 +23,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      # Portão rápido (sem navegador): não publica se a fonte ou os testes unitários estiverem quebrados. A suíte completa roda no workflow Testes.
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:unit
       - name: Montar a página (só o código, sem cadastro)
         run: node scripts/celular-site.mjs _site
-        env:   # Linha 2.40.4 · Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
+        env:   # Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
           LINHA_DRIVE_URL: ${{ secrets.LINHA_DRIVE_URL }}
           LINHA_DRIVE_TOKEN_LEITURA: ${{ secrets.LINHA_DRIVE_TOKEN_LEITURA }}
       - uses: actions/upload-pages-artifact@v3
@@ -53,7 +58,7 @@ jobs:
         with:
           node-version: 22
       - name: Montar a página e gravar na branch app-celular
-        env:   # Linha 2.40.4 · Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
+        env:   # Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
           LINHA_DRIVE_URL: ${{ secrets.LINHA_DRIVE_URL }}
           LINHA_DRIVE_TOKEN_LEITURA: ${{ secrets.LINHA_DRIVE_TOKEN_LEITURA }}
         run: |
