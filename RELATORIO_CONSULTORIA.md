@@ -1,6 +1,6 @@
 # Relatório da consultoria de QA · 20/12/2026
 
-Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126. Branch `claude/tender-bell-wsz7d6`.
+Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126 (rodada 1) → 3.2.127 (rodada 2) → 3.2.128 (decisões de 21/12). Branch `claude/tender-bell-wsz7d6`.
 Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi enviado a terceiros.
 
 ## Parecer
@@ -14,6 +14,8 @@ Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi envi
 - Liberação para produção: depende do roteiro mínimo no fim (pasta de rede real, duas estações).
 
 **Rodada 2** (repositório inteiro, app Linha do celular, navegação, anexos da Manutenção; 3.2.126 → 3.2.127): **aprovado com ressalvas**. 21 defeitos corrigidos com teste (3 P1: fotos de atendimento trocadas no Drive, marcação injetada pelo mapa do Drive, lista ilegível apagando no Drive; 16 P2; 2 P3), mais licença e documentação, revisão independente com 2 devoluções tratadas, regressão completa sem falha. Detalhe na seção Rodada 2.
+
+**Decisões do responsável de 21/12/2026** (3.2.127 → 3.2.128): as 5 decisões foram implementadas com teste (Linha do tempo sem futuro, selo e pendência da Limpeza, PDF da Manutenção com marca e aceite, fotos na OS, receptor v6 com modelos assinados). A revisão independente devolveu 5 pontos, 2 deles de segurança no receptor. Todos foram tratados. A regressão completa passou. O receptor v6 depende de implantação pelo responsável. Ver a seção Decisões do responsável.
 
 ## Como foi feito
 
@@ -228,9 +230,9 @@ Pergunta do cliente sobre a navegação: a causa é que só a janela da platafor
 
 | ID | Exemplo | Opções |
 |---|---|---|
-| TLV-01 | Às 10:00, "% de produção útil" 68,7% conta 780 min ainda não decorridos como Produzindo; dia sem registro mostra 100% | (a) futuro fora do denominador; (b) dia sem registro sem número; ou manter o "estado padrão" documentado |
-| CIL-obs | Atividade-alvo não feita hoje não ganha marca amanhã (só vira "atrasada" no período seguinte); autoclave reprovada não gera pendência (só vencida) | manter (desenho do CIL-03/CIL-01) ou criar o selo/pendência |
-| REP-09/10/11 | Qualquer celular com o QR pode sobrescrever `Gestao/modelos.json`; texto "último vence"; token de leitura na página pública (decisão A5) | segundo token só da plataforma; recusar `modelos.json` sem `item`; entregar a leitura só pelo QR privado |
+| ~~TLV-01~~ decidido 21/12 | Às 10:00, "% de produção útil" 68,7% conta 780 min ainda não decorridos como Produzindo; dia sem registro mostra 100% | (a) futuro fora do denominador; (b) dia sem registro sem número; ou manter o "estado padrão" documentado |
+| ~~CIL-obs~~ decidido 21/12 | Atividade-alvo não feita hoje não ganha marca amanhã (só vira "atrasada" no período seguinte); autoclave reprovada não gera pendência (só vencida) | manter (desenho do CIL-03/CIL-01) ou criar o selo/pendência |
+| ~~REP-09/11~~ decidido 21/12; REP-10 segue | Qualquer celular com o QR pode sobrescrever `Gestao/modelos.json`; texto "último vence"; token de leitura na página pública (decisão A5) | segundo token só da plataforma; recusar `modelos.json` sem `item`; entregar a leitura só pelo QR privado |
 
 ## Riscos residuais e backlog da rodada 2
 
@@ -281,11 +283,11 @@ Achado central: a plataforma não tem relatório próprio de OS/atendimento; o d
 
 | ID | Prior. | Assunto |
 |---|---|---|
-| ANX-05 | P3 | OS nova vinda do celular não mostra que houve fotos; apontamento diz "(no PDF)" sem nome nem pasta |
+| ~~ANX-05~~ feito 21/12 | P3 | OS nova vinda do celular não mostra que houve fotos; apontamento diz "(no PDF)" sem nome nem pasta |
 | ANX-06 | P3 | editar equipamento, data ou OS muda o nome do PDF e o antigo fica no Drive; PDF de vários atendimentos vai para pasta do técnico sem o ID (contrato 8) |
 | ANX-07 | P3 | palavra longa sem espaço corta texto e fotos na prévia/impressão (4 de 12 fotos); fotos recortadas a 96 px; quebras de linha somem |
 | ANX-08 | P3 | PNG transparente fica com fundo preto (Formulários A4 já pintam de branco) |
-| ANX-09 | P3 | três modelos de relatório; PDF da Manutenção sem marca nem "Gerado em"; duração "135 min" na ficha e "2h15" no resumo. Assinatura/aceite da produção: decisão do responsável |
+| ~~ANX-09~~ feito 21/12 (PDF da Manutenção) | P3 | três modelos de relatório; PDF da Manutenção sem marca nem "Gerado em"; duração "135 min" na ficha e "2h15" no resumo. Assinatura/aceite da produção: decisão do responsável |
 | ANX-10 | P3 | evidência e comentário das Iniciativas gravam só o nome, sem ID (contrato 8); retirar evidência anexada por engano: decisão do responsável |
 | ANX-11..15 | P4 | "Fotos (n)" sozinho no fim da página; "-30 min" com fim antes do início; nome "OS-OS-…" e OS cortada do nome com equipamento longo; aviso de HEIC sem nome do arquivo; LEIAME com nome de PDF consolidado antigo |
 
@@ -320,12 +322,69 @@ Cada correção está num commit: `ee86096` (testes, CI, docs), `2c622e8` (Linha
 4. Plataforma: rolar até o fim da Visão geral da Produção, clicar "Paradas" em Explorar dados: barra de abas visível. Abrir a Linha do tempo, rolar até o gráfico e clicar no zoom: a janela não se move. Trocar de página pelo menu: nova página no topo.
 5. Linha 360° às 02:30: marcar Feito num checklist do 3º turno e conferir dia e turno gravados.
 
-## Decisões do responsável (21/12/2026) · em implementação
+## Decisões do responsável (21/12/2026) · implementadas na 3.2.128
 
-| Item | Decisão |
+| Item | Decisão | O que mudou | Teste (falha antes, passa depois) | Commit |
+|---|---|---|---|---|
+| TLV-01 | Tirar o futuro | Linha do tempo: minutos ainda não decorridos saem do cálculo e aparecem como "ainda não decorrido". Dia ou turno sem nenhum registro mostra "—". | `timeline-futuro.cjs`, `timeline.cjs`, `ttimeline` | `4c8b2f4`, `c0d97b8` |
+| CIL | Selo amanhã + pendência na reprovada | Atividade-alvo não feita ganha o selo "ficou de ontem" no dia útil seguinte. Autoclave reprovada vira pendência sev 2 ("Limpeza e organização · Autoclave reprovada (ciclo X, dd/mm)"). | `limpeza-selo-reprovada.cjs` | `4c8b2f4` |
+| ANX-09 | Marca, "Gerado em" e aceite | PDF da Manutenção: sobretítulo "LINHA VACUTAINER · MANUTENÇÃO", rodapé "Gerado em", duração num formato só (2h15), "—" quando o fim é antes do início, bloco "Aceite do atendimento" (técnico e produção). O PNG ganha sobretítulo e "Gerado em". | `man-pdf-aceite.cjs` | `4c8b2f4`, `c0d97b8` |
+| ANX-05 | Fotos na OS | OS vinda do celular mostra "N foto(s) · PDF <arquivo> em Técnicos/<ID> <nome>". OS nova já nasce com o apontamento inicial. O atendimento rápido não leva PDF. | `os-fotos-pdf.cjs`, `man-fotos.cjs` | `4c8b2f4`, `c0d97b8` |
+| REP-09/11 | Token só da plataforma | A plataforma assina o pacote oficial de modelos com a "Chave dos modelos" (Administração › Parâmetros). O celular só repassa a assinatura. O receptor v6 com `MODELOS_CHAVE` recusa `Gestao/modelos.json` falso, adulterado ou mais antigo. | `modelos-assinatura.cjs` (S1–S6), `receptor-drive.test` (27) | `f3e4d5c`, `1dcebb7` |
+
+Contrato 7: nenhuma fórmula de OEE, turno ou classificação de parada mudou. A Linha do tempo mudou só o denominador do "% de produção útil", e isso foi decisão do responsável.
+
+### Revisão independente (outro modelo)
+
+| Frente | Veredito | Tratamento |
+|---|---|---|
+| CIL, ANX-09 | aprovado | — |
+| TLV-01 | ressalva: no modo Dia e com resumo do turno, o dia contava como "sem registro" | `temRegistro` passou a olhar a quantidade do dia e o resumo dos segmentos (caso novo em `timeline-futuro`) |
+| ANX-05 | ressalva: o campo `arq` contava como mudança na revisão da OS; o atendimento rápido recebia nome de PDF | `arq` saiu da comparação; o rápido ficou sem `arq` (casos novos em `os-fotos-pdf` e `man-pdf-aceite`) |
+| Receptor v6 | ressalva com 2 furos médios, sem bypass da regra principal | **A:** uma chave `__proto__` ficava fora do texto assinado e o pacote era aceito. Agora o texto é montado direto das chaves lidas. **B:** um `modelos.json` antigo ou forjado com rev 999999 travava a plataforma. Agora só se compara com um publicado que também confere. Também: o conteúdo precisa ser texto, chave com menos de 16 caracteres é recusada no receptor, a chave não volta para a tela (Gerar chave, vazio = manter, remover), e o LEIAME ganhou a ordem de implantação. 3 casos novos no receptor (falham antes) e S2 ampliado. |
+
+### Implantação do receptor v6 (passo do responsável, nesta ordem)
+
+1. Atualize o Linha.html do celular ADM (Administração › Gerar Linha.html).
+2. Administração › Parâmetros › Chave dos modelos › **Gerar chave**. Copie o valor e salve. Depois de salva, a chave não aparece mais.
+3. Linha 360° › Enviar modelos ao celular. Confira "Assinado". O ADM recebe e publica.
+4. Apps Script: cole `CELULAR/receptor-drive.gs` (v6), crie uma Nova versão da mesma implantação (o link não muda) e crie a propriedade `MODELOS_CHAVE` com o mesmo valor. "Testar conexão" deve mostrar "Receptor v6".
+5. Para trocar a chave: troque nos dois lugares e reenvie. Se uma base nova tiver rev menor que a publicada: apague `Gestao/modelos.json` no Drive e publique de novo.
+
+Até o passo 4, nada é bloqueado: sem `MODELOS_CHAVE`, o receptor v6 se comporta como a v5.
+
+### Riscos residuais das decisões
+
+| Risco | Prior. | Observação |
+|---|---|---|
+| Chave legível no `vacutainer-cadastros.json`, nos backups do cadastro e no armazenamento do navegador | P3 | Quem abre a pasta da plataforma lê a chave. Está nos Limites do LEIAME. |
+| O receptor confere a origem, não a aprovação | P3 | Qualquer usuário com acesso à Linha 360° gera o pacote assinado. Um pacote antigo assinado só é barrado se a rev for menor. |
+| HMAC não testado no Apps Script real | P2 | A canonização foi conferida em Node e no Chromium (acentos, emoji, U+2028, números). No Apps Script, só a função `computeHmacSha256Signature` foi simulada. Conferir no passo 4 da homologação. |
+| Celular ADM com o Linha anterior e receptor com chave | P3 | Repete o erro a cada Atualizar. Por isso o passo 1 vem antes. |
+| Fuso do navegador diferente do da planta | P3 (backlog, anterior às decisões) | A data inicial da Linha do tempo pode cair no dia seguinte (`S.date = App.sel.date \|\| U.today()`). |
+| `scrap-lado.cjs` intermitente no CI | observar | Uma vez, em `6aa6b9c`, falhou com "element is outside of the viewport" ao clicar em `#scOk`. Passou 3 de 3 vezes no local e na única nova execução permitida. Causa não achada. Se repetir, investigar a rolagem do diálogo. |
+
+### Verificação final (3.2.128, `1dcebb7`)
+
+| Verificação | Resultado |
 |---|---|
-| TLV-01 | Minutos ainda não decorridos saem do cálculo da Linha do tempo; período sem registro mostra "—" |
-| REP-09/11 | "Token só da plataforma": o pacote oficial de modelos sai assinado pela plataforma (chave só na Administração e no receptor); receptor v6 recusa `modelos.json` sem assinatura válida |
-| CIL | Atividade-alvo não feita ganha selo "ficou de ontem" no dia seguinte; autoclave reprovada gera pendência |
-| ANX-09 | PDF da Manutenção com marca, "Gerado em", duração num formato só e campo de aceite (técnico e produção) |
-| ANX-05 | OS na plataforma mostra fotos, nome do PDF e pasta do técnico |
+| `npm run build` | aprovado |
+| `testes/tudo.js` | 69/69 |
+| `npm run test:unit` | 137/137 |
+| `npm run test:reprodutibilidade` | aprovado |
+| `test:plataforma` completo (300 testes de navegador, inclusive os 5 novos) | 299/300. A falha foi `gestao-andamento`, que dependia da hora: à 01:31, o atendimento de "2 h atrás" caía em ontem. Ela também falha em `fb7c784`. O teste ganhou relógio fixo e passa (`b2b0a9e`). |
+| `test:celular`, `receptor-drive.test` (27), suítes de modelos e Gestão | aprovadas |
+
+Observação (P3, a verificar com o responsável): um atendimento aberto às 23:31 e ainda em andamento à 01:31 não aparece na aba Equipe "de hoje" do celular ADM, só no dia anterior. A regra de dia e madrugada não foi mudada (contrato 7).
+
+### Homologação mínima das decisões
+
+1. Linha do tempo às 10:00 de hoje: o "% de produção útil" usa só os minutos até agora, e o resto aparece como "ainda não decorrido". Um dia sem registro mostra "—".
+2. Limpeza: deixe uma atividade-alvo sem fazer hoje. Amanhã ela aparece com o selo "ficou de ontem". Registre uma autoclave reprovada e confira a pendência sev 2 na Visão da linha.
+3. Celular › Manutenção: atendimento com 2 fotos. O PDF traz "LINHA VACUTAINER · MANUTENÇÃO", "Gerado em", a duração em "2h15" e o bloco de aceite.
+4. Plataforma › Equipamentos: a OS do atendimento mostra "2 foto(s) · PDF … em Técnicos/<ID> <nome>".
+5. Receptor v6: siga a implantação acima. Depois, de um celular com o QR, tente publicar um `modelos.json` editado à mão: o Drive recusa e o oficial fica.
+
+### Como desfazer (decisões)
+
+`git revert 1dcebb7 f3e4d5c` (receptor), `git revert c0d97b8 4c8b2f4` (demais decisões), depois `npm run atualizar:metadados`. No Apps Script, volte à implantação anterior (v5) ou apague `MODELOS_CHAVE`.

@@ -58,10 +58,19 @@ Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícone
 
 Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
 
-## Decisões de 21/12/2026 (em implementação)
+## Decisões de 21/12/2026 (concluídas, 3.2.128)
 
-TLV-01, receptor v6 com assinatura dos modelos, selo e pendência do CIL, PDF da Manutenção (marca, gerado em, aceite) e fotos na OS. Quatro frentes paralelas; junção, testes, revisão independente e publicação em seguida.
+| Frente | Situação |
+|---|---|
+| TLV-01 (Linha do tempo sem futuro) | feito com teste (`4c8b2f4`, `c0d97b8`) |
+| CIL (selo "ficou de ontem", pendência da autoclave reprovada) | feito com teste (`4c8b2f4`) |
+| ANX-09 (PDF da Manutenção com marca, Gerado em e aceite) e ANX-05 (fotos na OS) | feito com teste (`4c8b2f4`, `c0d97b8`) |
+| REP-09/11 (receptor v6, modelos assinados pela plataforma) | feito com teste (`f3e4d5c`, `1dcebb7`) |
+| Revisão independente (outro modelo) | feita; 5 ressalvas (2 de segurança no receptor) tratadas |
+| Regressão completa em 3.2.128 | aprovada: 69/69, 137/137, 299/300 navegador (a falha era o teste `gestao-andamento` dependente da hora, corrigido), reprodutibilidade |
+
+Detalhes: RELATORIO_CONSULTORIA.md › Decisões do responsável.
 
 ## Próxima ação
 
-Responsável: decidir os itens das tabelas "Decisões pendentes" do relatório (rodada 1 e rodada 2: TLV-01, CIL, receptor REP-09/11, ANX-09/10) e rodar os roteiros mínimos de homologação (rodada 1 e rodada 2). Revisar e decidir o merge do PR #342.
+Responsável: implantar o receptor v6 (passos no relatório), rodar as homologações mínimas (rodada 1, rodada 2 e decisões) e decidir o merge do PR #342. Itens ainda sem decisão: tabelas "Decisões pendentes" da rodada 1 e REP-10/ANX-10 da rodada 2.
