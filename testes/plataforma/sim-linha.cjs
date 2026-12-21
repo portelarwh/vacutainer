@@ -123,9 +123,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await adm2.locator('#simTx').innerText(), /Celular → plataforma/);
     const realAntes = await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista()));
     let lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
+    await lt.evaluate(() => { window.__doc = 1; window.__log = []; const t0 = performance.now(), vl = document.getElementById('vl');   // diagnóstico: cada troca de tela, com o tempo
+      new MutationObserver(() => window.__log.push([Math.round(performance.now() - t0), vl.querySelector('.mods2') ? 'menu' : ((vl.querySelector('h1') || {}).textContent || vl.textContent.slice(0, 30)), !!document.getElementById('bkm')])).observe(document.body, { childList: true, subtree: true }); });
     await lt.click('#dados'); await lt.click('#envp');
     await lt.waitForSelector('#envQR', { timeout: 30000 }).catch(async e => {   // diagnóstico: o que o celular simulado mostra quando o QR não aparece
-      const d = await lt.evaluate(() => ({ url: location.href, vl: (document.getElementById('vl') || {}).innerText?.slice(0, 300), turnos: (JSON.parse(localStorage.getItem('mt.turnos') || '[]')).map(t => [t.id, !!t.fechado, t.enviadoEm || '']) })).catch(x => 'quadro: ' + x.message);
+      const d = await lt.evaluate(() => ({ mesmoDoc: window.__doc === 1, log: (window.__log || []).slice(0, 40), url: location.href, vl: (document.getElementById('vl') || {}).innerText?.slice(0, 300), turnos: (JSON.parse(localStorage.getItem('mt.turnos') || '[]')).map(t => [t.id, !!t.fechado, t.enviadoEm || '']) })).catch(x => 'quadro: ' + x.message);
       console.error('diagnóstico #envQR:', JSON.stringify(d), JSON.stringify(await adm2.evaluate(() => ({ modo: SimLinha.estado.modo, msg: document.getElementById('simMsg').innerText })))); throw e; });
     await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await lt.click('#txArq');
     await adm2.waitForFunction(() => vacCelCaixa.sim.lista().length > 0, null, { timeout: 15000 });
