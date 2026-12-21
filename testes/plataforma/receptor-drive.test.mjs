@@ -237,3 +237,27 @@ test('v6: com a chave, os outros arquivos não mudam (backup, índice, propostas
   assert.equal(json('Checklist/modelos.json').x, 1); assert.equal(json('Gestao/equipe/' + D + '.json').mm.length, 1);
   assert.equal(post({ token: 'le', nome: 'modelos.json', sub: 'Gestao', conteudo: JSON.stringify(assinar(mod(1), CHAVE)) }).erro, 'token', 'leitura continua sem gravar');
 });
+
+test('v6 (revisão): chave "__proto__" fora da assinatura é recusada; conteúdo que não é texto é recusado', () => {
+  const { post, json } = receptor(PK);
+  const s = assinar(mod(1), CHAVE);
+  const txt = JSON.stringify(s).replace(/^\{/, '{"__proto__":{"cil":{"itens":[]}},');
+  assert.equal(gravaMd(post, txt).erro, 'assinatura dos modelos não confere');
+  assert.match(post({ token: 'grava', nome: 'modelos.json', sub: 'Gestao', conteudo: [JSON.stringify(s)] }).erro, /texto assinado/);
+  assert.equal(json('Gestao/modelos.json'), null);
+});
+
+test('v6 (revisão): modelos.json publicado sem assinatura válida (rev 999999) não trava o pacote assinado; o assinado continua valendo', () => {
+  const props = { ...P }, { post, json } = receptor(props);
+  assert.equal(gravaMd(post, mod(999999)).ok, true, 'gravado antes de ligar a chave');
+  props.MODELOS_CHAVE = CHAVE;
+  assert.equal(gravaMd(post, { ...mod(1000000), assinatura: 'ab'.repeat(32) }).erro, 'assinatura dos modelos não confere');
+  const r = gravaMd(post, assinar(mod(3), CHAVE)); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(json('Gestao/modelos.json').rev, 3);
+  assert.equal(gravaMd(post, assinar(mod(2), CHAVE)).erro, 'modelos.json mais antigo que o publicado', 'o publicado assinado continua valendo');
+});
+
+test('v6 (revisão): MODELOS_CHAVE com menos de 16 caracteres recusa modelos.json', () => {
+  const { post, json } = receptor({ ...PK, MODELOS_CHAVE: 'curta' });
+  assert.equal(gravaMd(post, assinar(mod(1), 'curta')).erro, 'MODELOS_CHAVE curta: use pelo menos 16 caracteres');
+  assert.equal(json('Gestao/modelos.json'), null);
+});

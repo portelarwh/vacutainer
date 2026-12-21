@@ -67,13 +67,18 @@ const pac = (id, rev, em, texto) => ({ a: 'linha-modelos', v: 1, id, rev, gerado
     const adm = async () => { await pg.evaluate(() => { location.hash = '#/portal'; }); const f = await (await pg.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
       await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D); await f.evaluate(() => { location.hash = '#cadastros/parametros'; }); await f.waitForSelector('#sGerOk'); return f; };
     let f = await adm();
-    assert.equal(await f.getAttribute('[data-par="chaveModelos"]', 'type'), 'password', 'campo de senha');
-    await f.fill('[data-par="chaveModelos"]', 'curta'); await f.click('#sGerOk'); assert.match(await f.locator('#sGerOkMsg').innerText(), /pelo menos 16/);
+    assert.equal(await f.getAttribute('#sChave', 'type'), 'password', 'campo de senha');
+    await f.fill('#sChave', 'curta'); await f.click('#sGerOk'); assert.match(await f.locator('#sGerOkMsg').innerText(), /pelo menos 16/);
     assert.equal(await f.evaluate(() => Cad.D.parametros.chaveModelos ?? null), null, 'chave curta não grava');
-    await f.fill('[data-par="chaveModelos"]', CHAVE); await f.click('#sGerOk'); await f.waitForFunction(k => Cad.D.parametros.chaveModelos === k, CHAVE);
+    await f.click('#sChaveGera'); assert.match(await f.inputValue('#sChave'), /^[0-9a-f]{32}$/, 'Gerar chave: 32 caracteres aleatórios');
+    await f.fill('#sChave', CHAVE); await f.click('#sGerOk'); await f.waitForFunction(k => Cad.D.parametros.chaveModelos === k, CHAVE);
+    f = await adm(); assert.equal(await f.inputValue('#sChave'), '', 'a chave salva não volta para a tela');
+    assert.ok(!(await f.content()).includes(CHAVE), 'a chave não fica no DOM da página');
+    assert.match(await f.getAttribute('#sChave', 'placeholder'), /definida/);
+    await f.click('#sGerOk'); await f.waitForTimeout(200); assert.equal(await f.evaluate(() => Cad.D.parametros.chaveModelos), CHAVE, 'campo vazio mantém a chave');
     const aud = await f.evaluate(() => JSON.stringify((Cad.D.auditoria || []).filter(a => a.campo === 'chaveModelos')));
     assert.ok(aud.includes('(oculto)') && !aud.includes('chave-ficticia'), 'a auditoria não guarda a chave: ' + aud);
-    ok('S2 Administração › Parâmetros grava a Chave dos modelos (curta recusada) e a auditoria mostra "(oculto)"');
+    ok('S2 Administração › Parâmetros grava a Chave dos modelos (curta recusada, Gerar chave, não volta para a tela, vazio mantém) e a auditoria mostra "(oculto)"');
 
     // S3 · Linha 360° assina
     const linha = async () => { await pg.evaluate(() => { location.hash = '#/linha'; }); const l = await (await pg.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
@@ -102,7 +107,7 @@ const pac = (id, rev, em, texto) => ({ a: 'linha-modelos', v: 1, id, rev, gerado
     }
 
     // S5 · sem chave na plataforma
-    f = await adm(); await f.fill('[data-par="chaveModelos"]', ''); await f.click('#sGerOk'); await f.waitForFunction(() => !Cad.D.parametros.chaveModelos);
+    f = await adm(); await f.check('#sChaveTira'); await f.click('#sGerOk'); await f.waitForFunction(() => !Cad.D.parametros.chaveModelos);
     lin = await linha(); const pk0 = await lin.evaluate(async () => JSON.parse(JSON.stringify(await ModelosEnv.assinado())));
     assert.equal(pk0.assinatura, undefined, 'sem chave: pacote sem assinatura');
     await lin.evaluate(() => ModelosEnv.abrir()); await lin.waitForSelector('#modelosAssin'); assert.match(await lin.locator('#modelosAssin').innerText(), /Sem chave dos modelos: o receptor v6 com chave recusará este pacote/); await lin.click('#modelosFecha');

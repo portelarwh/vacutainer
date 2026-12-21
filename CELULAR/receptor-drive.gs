@@ -127,19 +127,29 @@ function doPost(e) {
 function modelosRecusa(chave, nome, d) {
   if (!chave || !chave.trim()) return '';
   if (partes(d.sub).join('/').toLowerCase() !== PASTA_LEITURA.toLowerCase() || String(nome).toLowerCase() !== 'modelos.json') return '';
-  if (d.b64 === true || (d.item && d.item.apagado === true)) return 'modelos.json só como texto assinado pela plataforma';
+  if (d.b64 === true || (d.item && d.item.apagado === true) || typeof d.conteudo !== 'string') return 'modelos.json só como texto assinado pela plataforma';
+  if (chave.trim().length < 16) return 'MODELOS_CHAVE curta: use pelo menos 16 caracteres';
   let pac = null;
   try { pac = JSON.parse(d.conteudo); } catch (x) { pac = null; }
   if (!pac || typeof pac !== 'object' || Array.isArray(pac)) return 'modelos.json inválido';
-  const sig = String(pac.assinatura || '').trim().toLowerCase();
-  if (!sig) return 'modelos.json sem assinatura da plataforma';
-  const corpo = {};
-  Object.keys(pac).forEach(function (k) { if (k !== 'assinatura') corpo[k] = pac[k]; });
-  if (!igualSeguro(hmacHex(canon(corpo), chave.trim()), sig)) return 'assinatura dos modelos não confere';
+  if (!String(pac.assinatura || '').trim()) return 'modelos.json sem assinatura da plataforma';
+  if (!assinaturaOk(pac, chave)) return 'assinatura dos modelos não confere';
+  // só o publicado que também confere com a chave serve de comparação: um modelos.json antigo, sem assinatura ou forjado, não trava a plataforma
   const atual = lerJson(subpasta(DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('PASTA_ID')), PASTA_LEITURA), 'modelos.json');
-  if (atual && Number.isInteger(atual.rev) && Number.isInteger(pac.rev) &&
+  if (atual && assinaturaOk(atual, chave) && Number.isInteger(atual.rev) && Number.isInteger(pac.rev) &&
       (pac.rev < atual.rev || (pac.rev === atual.rev && Date.parse(pac.geradoEm || '') < Date.parse(atual.geradoEm || '')))) return 'modelos.json mais antigo que o publicado';
   return '';
+}
+
+// confere a assinatura sobre o pacote sem o campo assinatura; o texto é montado direto das chaves do objeto lido (copiar para outro objeto
+// faria uma chave "__proto__" sumir do texto assinado)
+function assinaturaOk(pac, chave) {
+  if (!pac || typeof pac !== 'object' || Array.isArray(pac)) return false;
+  const sig = String(pac.assinatura || '').trim().toLowerCase();
+  if (!sig) return false;
+  const texto = '{' + Object.keys(pac).filter(function (k) { return k !== 'assinatura' && pac[k] !== undefined; }).sort()
+    .map(function (k) { return JSON.stringify(k) + ':' + canon(pac[k]); }).join(',') + '}';
+  return igualSeguro(hmacHex(texto, chave.trim()), sig);
 }
 
 // JSON canônico: chaves dos objetos em ordem, sem espaços (o mesmo texto que a plataforma assina)

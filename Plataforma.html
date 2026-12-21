@@ -5850,7 +5850,7 @@ const AJUDA_CAMPO={
  'computador.qtd':'Como esta pessoa vê as quantidades nas páginas, neste computador. Não muda a base. Ex.: "61 mil" ou "61.000".',
  'parametros.unidade':'Unidade fabril que aparece nos relatórios. Ex.: BD Curitiba.','parametros.setor':'Setor que aparece nos relatórios. Ex.: Vacutainer.',
  'parametros.destaques':'Botões que ganham cor na barra de comandos de cada página. Uma linha por botão: página · texto do botão · cor (laranja, azul, verde ou vermelho). Ex.: Produção · Lançar meu turno · laranja. Sem nada escrito vale esse exemplo; escreva "nenhum" para não destacar nenhum.',
- 'parametros.chaveModelos':'Senha que assina o pacote oficial de modelos (Linha 360° › Enviar modelos ao celular). Coloque o MESMO valor na propriedade MODELOS_CHAVE do receptor do Drive (v6): ele passa a recusar o Gestao/modelos.json que não veio da plataforma. Nunca vai ao celular nem à auditoria. Vazio = pacote sem assinatura (receptor com chave recusa). Mínimo 16 caracteres.',
+ 'parametros.chaveModelos':'Senha que assina o pacote oficial de modelos (Linha 360° › Enviar modelos ao celular). Coloque o MESMO valor na propriedade MODELOS_CHAVE do receptor do Drive (v6): ele passa a recusar o Gestao/modelos.json que não veio da plataforma. Nunca vai ao celular nem à auditoria, e depois de salva não aparece mais nesta tela (campo vazio = manter; "remover a chave" apaga). Use Gerar chave (32 caracteres aleatórios) ou pelo menos 16 caracteres. Sem chave, o pacote sai sem assinatura (receptor com chave recusa).',
  'parametros.backupDias':'Por quantos dias guardar os backups de cada página em 00. Backups/<página>/. Depois de cada backup diário que deu certo, a página apaga os mais velhos que isso. Os 10 mais recentes ficam sempre; vazio = guarda tudo (como antes). Mínimo 7. Ex.: 180.',
  'parametros.paradaLongaMin':'A partir de quantos minutos uma parada é "longa" e pede análise: a Produção lista à parte (Paradas acima do limite) e a Paradas coloca na fila técnica pedindo ação (paradas operacionais). Ex.: 30.',
  'parametros.semaforoVerdePct':'Verde quando o resultado atinge esta % da meta. Ex.: 100 (bateu a meta).','parametros.semaforoAmareloPct':'Amarelo da % até o verde; abaixo dela, vermelho. Ex.: 90 (até 10 % abaixo da meta é atenção).',
@@ -8786,7 +8786,7 @@ function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros|
  el.innerHTML=`<div class="row"><div class="card form" id="parGer">${parHd('Parâmetros gerais','','sGerOk','Salvar parâmetros gerais',pe)}<div class="fg">${[['fusoHorario','Fuso horário'],['unidade','Unidade'],['setor','Setor'],['plantaSap','Planta no SAP (centro, ex.: 4017)']].map(([k,l])=>`<label>${l} ${ib(l,AJUDA_CAMPO['parametros.'+k]||'')}<input data-par="${k}" value="${esc(P[k]||'')}"${dis}></label>`).join('')}
   <label>Parada longa a partir de (min) ${ib('Parada longa',AJUDA_CAMPO['parametros.paradaLongaMin'])}<input type="number" step="1" min="1" data-par="paradaLongaMin" data-num="1" value="${P.paradaLongaMin??30}"${dis}></label>
   <label>Guardar backups por (dias) ${ib('Guardar backups por',AJUDA_CAMPO['parametros.backupDias'])}<input type="number" step="1" min="7" data-par="backupDias" data-num="1" placeholder="vazio = guarda tudo" value="${P.backupDias??''}"${dis}></label>
-  <label>Chave dos modelos ${ib('Chave dos modelos',AJUDA_CAMPO['parametros.chaveModelos'])}<input type="password" autocomplete="new-password" spellcheck="false" data-par="chaveModelos" placeholder="vazio = pacote sem assinatura" value="${esc(P.chaveModelos||'')}"${dis}></label>
+  <label>Chave dos modelos ${ib('Chave dos modelos',AJUDA_CAMPO['parametros.chaveModelos'])}<input type="password" autocomplete="new-password" spellcheck="false" id="sChave" placeholder="${P.chaveModelos?'definida · vazio = manter':'vazio = pacote sem assinatura'}" value=""${dis}>${pe?`<span class="row" style="gap:6px;margin-top:4px"><button class="b" type="button" id="sChaveGera">Gerar chave</button>${P.chaveModelos?'<label class="kvrow"><input type="checkbox" id="sChaveTira"> remover a chave</label>':''}</span>`:''}</label>
   <label>Limite da microparada (min) ${ib('Limite da microparada','Paradas mais curtas que isto contam como microparada (código porDuracao, sem troca de peça). O Paradas propôs 10 min; o Performance Code de 2023 diz 5. Confirme no documento vigente antes de mudar: muda a classificação dos eventos daqui para a frente.')}<input type="number" step="1" min="1" data-par="limiteMicroMin" data-num="1" value="${P.limiteMicroMin??''}"${dis}></label>
   ${[['motivosAbono','Motivos de abono'],['motivosSemProducaoProg','Motivos de "sem produção" programado'],['motivosSemProducaoNP','Motivos de "sem produção" não programado']].map(([k,l])=>`<label class="w2">${esc(l)} ${ib(l,AJUDA_CAMPO['parametros.'+k])}<textarea data-par="${k}" data-lista="1" rows="4" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P[k]||[]).join('\n'))}&lt;/textarea></label>`).join('')}
   <label class="w2">Botões em destaque ${ib('Botões em destaque',AJUDA_CAMPO['parametros.destaques'])}<textarea data-par="destaques" data-lista="1" rows="3" placeholder="Produção · Lançar meu turno · laranja" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P.destaques||[]).join('\n'))}&lt;/textarea></label>
@@ -8802,9 +8802,14 @@ function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros|
  const prev=()=>{const usa=$('#sUsaAm')?$('#sUsaAm').checked:usaAm,V=parseFloat(($('[data-par="semaforoVerdePct"]')||{}).value)||100,A=parseFloat(($('[data-par="semaforoAmareloPct"]')||{}).value)||90,lab=$('#sAmLab');if(lab)lab.style.display=usa?'':'none';
   const b=$('#sPrev');if(b)b.innerHTML=usa?`<span class="pill ok">verde ≥ ${fmtN(V,1)}%</span><span class="pill warn">amarelo ${fmtN(A,1)}% a ${fmtN(V,1)}%</span><span class="pill crit">vermelho &amp;lt; ${fmtN(A,1)}%</span><span class="pill none">cinza · sem meta ou sem dado</span>`:`<span class="pill ok">verde ≥ ${fmtN(V,1)}%</span><span class="pill crit">vermelho &amp;lt; ${fmtN(V,1)}%</span><span class="pill none">cinza · sem meta ou sem dado</span><span class="small muted" style="align-self:center">sem amarelo</span>`};
  prev();$$('#parSem input').forEach(i=>i.addEventListener('input',prev));
+ {const g=$('#sChaveGera'),ci=$('#sChave');if(g&amp;&amp;ci)g.onclick=()=>{const b=new Uint8Array(16);crypto.getRandomValues(b);ci.type='text';ci.value=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');ci.select();
+  parAviso('sGerOk','Chave gerada: copie para a propriedade MODELOS_CHAVE do receptor do Drive e clique em Salvar parâmetros gerais. Depois de salva, ela não aparece mais aqui.')}}
  const og=$('#sGerOk');if(og)og.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const mud=parColeta('#parGer',P);
   {const bd=mud.backupDias?mud.backupDias.depois:P.backupDias;if(bd!=null&amp;&amp;(bd<7||bd!==Math.round(bd)))return parAviso('sGerOk','Guardar backups: use um número inteiro de pelo menos 7 dias (ou deixe vazio para guardar tudo).',true)}
-  {const ch=mud.chaveModelos?mud.chaveModelos.depois:null;if(ch!=null&amp;&amp;(ch.length<16||/\s/.test(ch)))return parAviso('sGerOk','Chave dos modelos: use pelo menos 16 caracteres, sem espaço (ou deixe vazio para enviar sem assinatura).',true)}
+  /* REP-09 (revisão) · a chave não volta para a tela: campo vazio = manter; "remover a chave" apaga; texto novo troca */
+  {const ci=$('#sChave'),tira=$('#sChaveTira'),ch=ci?ci.value.trim():'';
+   if(tira&amp;&amp;tira.checked){if(P.chaveModelos)mud.chaveModelos={antes:P.chaveModelos,depois:null}}
+   else if(ch){if(ch.length<16||/\s/.test(ch))return parAviso('sGerOk','Chave dos modelos: use pelo menos 16 caracteres, sem espaço (ou use Gerar chave).',true);if(ch!==P.chaveModelos)mud.chaveModelos={antes:P.chaveModelos??null,depois:ch}}}
   if(!Object.keys(mud).length)return parAviso('sGerOk','Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null});parAviso('sGerOk','Parâmetros gerais salvos.')};
  const os=$('#sSemOk');if(os)os.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const mud=parColeta('#parSem',P),nv=k=>mud[k]?mud[k].depois:P[k];
   if(mud.semaforoAmarelo&amp;&amp;mud.semaforoAmarelo.antes==null&amp;&amp;mud.semaforoAmarelo.depois===true)delete mud.semaforoAmarelo;
@@ -61094,7 +61099,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!Array.isArray(c.categorias)||c.categorias.some(k=>!k||!k.id||!k.nome))bad('categorias');if(!Array.isArray(c.centerline)||c.centerline.some(k=>!k||!k.id))bad('Center Line');
    const m=o.form&amp;&amp;o.form.modelos;if(m!=null&amp;&amp;(!Array.isArray(m)||m.some(x=>!x||!x.id)))bad('modelos de formulário');
    return{a:'linha-modelos',v:1,id:String(o.id),rev:o.rev,geradoEm:String(o.geradoEm),semente:String(o.semente||''),aprovadas:(Array.isArray(o.aprovadas)?o.aprovadas:[]).filter(x=>typeof x==='string'),cil:{categorias:c.categorias,itens:c.itens,centerline:c.centerline},form:{modelos:m||[]},
-    /* REP-09 · a assinatura da plataforma (HMAC hex) segue junto, sem mudar; o celular não tem a chave e não confere: quem confere é o receptor v6 */
+    /* REP-09 · a assinatura da plataforma (HMAC hex) segue junto, sem mudar; o celular não tem a chave e não confere: quem confere é o receptor v6.
+       Atenção: o pacote é refeito por esta lista de campos; campo novo que a plataforma puser no pacote assinado precisa entrar aqui, senão a assinatura não confere. */
     ...(typeof o.assinatura==='string'&amp;&amp;/^[0-9a-f]{64}$/i.test(o.assinatura)?{assinatura:o.assinatura}:{})}},
   /* o pacote n é mais novo que o guardado a? maior rev; na mesma rev, geradoEm mais recente */
   maisNovo(n,a){if(!a)return true;return n.rev!==a.rev?n.rev>a.rev:Date.parse(n.geradoEm)>Date.parse(a.geradoEm||'')},
@@ -64962,14 +64968,14 @@ body.vac-porta{overflow:hidden}
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "fcddc279cb5f489c40b883683ce39d933d765644a7cf1c04216a6238dddbbadf",
-      "bytes": 1569676
+      "sha256": "ac1fa2f9368ad3311930c3f8a17a2f0831d777a607d91786eac69054a4c90b91",
+      "bytes": 1570776
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6a7731109ac8fcf5a510a2fd887e4a3370f65d72732650f9b79a20ffb5f57179",
+  "enginesSha256": "b9a310acb1ecd1834a60ac950b9a1b03412f5038c6fd5ef076eed51a439e388e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
