@@ -29,7 +29,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
   if(!m||+m[1]<1||+m[1]>+m[2]){console.error('--fatia espera N/M, com 1<=N<=M');process.exit(2);}
   todos=todos.filter(p=>p.i%+m[2]===+m[1]-1);
  }
- if(args.includes('--listar')){for(const p of todos)console.log(p.nome);process.exit(0);}
+ if(args.includes('--listar')){process.stdout.write(todos.map(p=>p.nome).join('\n')+'\n');}   // uma escrita só, sem process.exit: saída por pipe não é cortada
+ else{
  run('scripts/preparar-testes.mjs');
  const falhas=[];
  for(const p of todos){
@@ -37,4 +38,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
  }
  console.log('\n'+(todos.length-falhas.length)+'/'+todos.length+' passos ok'+(f?' (fatia '+f+')':''));
  if(falhas.length){console.error('Falharam '+falhas.length+':\n - '+falhas.join('\n - '));process.exit(1);}
+ }
 }
