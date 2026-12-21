@@ -65869,14 +65869,17 @@ const estadoHist = () => history.state &amp;&amp; typeof history.state === "obje
 function marcarEntrada() { try { if (!estadoHist().vacK) history.replaceState({ ...estadoHist(), vacK: novaChave() }, ""); chaveAtual = estadoHist().vacK || ""; } catch (e) { } }
 function guardarPosicao() { if (!chaveAtual) return; const y = Math.round(window.scrollY); posicoes.set(chaveAtual, y); try { if (estadoHist().vacK === chaveAtual) history.replaceState({ ...estadoHist(), vacY: y }, ""); } catch (e) { } }
 function restaurarPosicao(y) {
-  const n = ++restaurando, inicio = Date.now(), alvo = Math.max(0, +y || 0);
-  const parar = () => { if (n !== restaurando) return; restaurando = 0; for (const t of ["wheel", "touchstart", "keydown", "mousedown"]) window.removeEventListener(t, parar, true); if (chaveAtual) posicoes.set(chaveAtual, Math.round(window.scrollY)); };
+  const n = ++restaurando, inicio = performance.now(), alvo = Math.max(0, +y || 0);
+  const tira = () => { for (const t of ["wheel", "touchstart", "keydown", "mousedown"]) window.removeEventListener(t, parar, true); };
+  const parar = () => { tira(); if (n !== restaurando) return; restaurando = 0; if (chaveAtual) posicoes.set(chaveAtual, Math.round(window.scrollY)); };
   for (const t of ["wheel", "touchstart", "keydown", "mousedown"]) window.addEventListener(t, parar, { capture: true, passive: true });
   const passo = () => {
-    if (n !== restaurando) return;
+    if (n !== restaurando) return tira();
     if (Math.abs(window.scrollY - alvo) > 1) window.scrollTo(0, alvo);
-    const t = Date.now() - inicio;
-    if (t > 1500 || (t > 500 &amp;&amp; Math.abs(window.scrollY - alvo) <= 1)) return parar();
+    const t = performance.now() - inicio;   // relógio monotônico: não para com troca de hora do sistema
+    // Enquanto a página ainda não tem altura para chegar ao alvo (módulo abrindo), espera até 15 s.
+    const curta = document.documentElement.scrollHeight - window.innerHeight < alvo - 1;
+    if (t > (curta ? 15000 : 1500) || (t > 500 &amp;&amp; Math.abs(window.scrollY - alvo) <= 1)) return parar();
     setTimeout(passo, 50);
   };
   requestAnimationFrame(passo);

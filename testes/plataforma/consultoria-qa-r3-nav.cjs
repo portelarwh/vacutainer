@@ -47,6 +47,29 @@ const CASOS = {
     assert.equal(await y(page), 0, 'página nova abre no topo');
     assert.deepEqual(semRuido(erros), []); await ctx.close();
   },
+  // NAV-02 (revisão): restauração substituída por navegação rápida não deixa ouvintes de rolagem presos na janela
+  async 'NAV-02 restauração interrompida não vaza ouvintes'(b, porta) {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: TZ });
+    await ctx.addInitScript(() => {
+      if (window !== window.top) return;
+      const vivos = new Set(), add = window.addEventListener, rem = window.removeEventListener;
+      window.__ouvintesWheel = () => vivos.size;
+      window.addEventListener = function (t, f, o) { if (t === 'wheel' && o && (o === true || o.capture)) vivos.add(f); return add.call(this, t, f, o); };
+      window.removeEventListener = function (t, f, o) { if (t === 'wheel' && o && (o === true || o.capture)) vivos.delete(f); return rem.call(this, t, f, o); };
+    });
+    const page = await ctx.newPage(), erros = []; page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+    await page.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));
+    await page.goto('http://127.0.0.1:' + porta + '/Plataforma.html?demo=1#/oee'); await page.waitForSelector('.app-shell', { timeout: 60000 }); await pronto(page, 'Produção'); await espera(1500);
+    await page.evaluate(() => scrollTo(0, 600)); await espera(300);
+    await menu(page, 'Paradas'); await pronto(page, 'Paradas'); await espera(1500);
+    await page.evaluate(() => scrollTo(0, 300)); await espera(300);
+    const base = await page.evaluate(() => window.__ouvintesWheel());
+    for (let i = 0; i < 3; i++) { await page.goBack(); await espera(80); await page.goForward(); await espera(80); }   // sem clique nem tecla: uma restauração substitui a outra
+    await espera(3000);   // a última restauração termina (relógio fixo do teste não pode prendê-la)
+    const fim = await page.evaluate(() => window.__ouvintesWheel());
+    assert.ok(fim <= base, 'ouvintes de rolagem presos: antes ' + base + ', depois ' + fim);
+    assert.deepEqual(semRuido(erros), []); await ctx.close();
+  },
   // NAV-04: Gel e Waste informam a aba aberta por atalho interno: o destaque da casca e o endereço acompanham
   async 'NAV-04 gel e waste informam a aba'(b, porta) {
     for (const [hash, titulo, de, para, clique] of [
