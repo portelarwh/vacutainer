@@ -53,7 +53,7 @@ Os rótulos ficam padronizados ("Visão geral", não "Visão Geral"; "Config." s
 
 **Barra de ações**, no mesmo cartão das abas, abaixo da divisória:
 - À esquerda: **← Voltar** (secundário) e **+ Lançar meu turno** (laranja, principal da operação).
-- À direita: **↻ Sincronizar**, **Backup** (ícone de pasta) e **Modo TV** (ícone de monitor; hoje o rótulo é só "TV").
+- À direita: **Sincronizar** (pasta com setas), **Backup** (disquete, como dentro da página; a pasta é o ícone de Conectar pasta, 21/12/2026) e **Modo TV** (ícone de monitor; hoje o rótulo é só "TV").
 - Botões com ícone e altura iguais. No celular, a barra quebra em duas linhas e mantém Lançar meu turno primeiro.
 
 **Seletor do dia:** a barra Data / Linha / "Ver o dia inteiro (24 h)" fica logo abaixo, sem mudança, e o cabeçalho do dia (item 1) vem depois dela.
