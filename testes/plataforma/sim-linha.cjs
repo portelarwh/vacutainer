@@ -5,6 +5,9 @@
 //         real não apaga a do simulador.
 //  montagem: o Linha do simulador é o mesmo de "Gerar Linha.html" mais um prelúdio que prefixa localStorage, sessionStorage, IndexedDB e
 //         Cache Storage com vac.sim.linha.<modo>.; nada fora desse prefixo muda; Zerar apaga só o prefixo.
+//  tela: o cartão fica fechado até abrir (nada montado antes); Android/iPhone/tablet e girar; a moldura cabe na tela; Demonstração
+//         monta o Linha com o cadastro fictício já preenchido (turnos, atendimentos, rotinas, dia, OS); trocar de modo pede confirmação
+//         (aceitar zera, cancelar mantém); sem cadastro só a Demonstração; ADM fora nesta versão.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -12,10 +15,10 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
   let browser;
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
-    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [];
+    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = []; let dlg = 'accept';
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
-    page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+    page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => dlg === 'dismiss' ? d.dismiss() : d.accept());
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     await page.goto(base + 'plataforma?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
 
@@ -75,6 +78,41 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(lsZ['linha.dia'], 'REAL', 'a chave real continua'); assert.equal(fora(lsZ), lsAntes, 'Zerar não mexe fora do prefixo');
     assert.deepEqual(await adm2.evaluate(async () => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; fr.hidden = true; document.body.appendChild(fr); const k = (await fr.contentWindow.caches.keys()).filter(n => n.startsWith('vac.sim.linha.hoje.')); fr.remove(); return k; }), [], 'Zerar apaga o Cache Storage do prefixo');
     console.log('ok montagem: mesmo Linha de Gerar Linha.html; localStorage, sessionStorage, IndexedDB e Cache Storage com prefixo; Zerar só no prefixo');
+
+    // ---------- tela ----------
+    await adm2.evaluate(() => App.show('cad')); await adm2.waitForSelector('#simLinha');
+    assert.equal(await adm2.locator('#simLinha iframe').count(), 0, 'nada montado antes de abrir o simulador');
+    await adm2.click('#simAbrir'); await adm2.waitForSelector('#simLinhaFrame'); await adm2.evaluate(() => SimLinha.pronto);
+    const tam = () => adm2.evaluate(() => { const f = document.getElementById('simLinhaFrame'); return { w: f.offsetWidth, h: f.offsetHeight, s: SimLinha.escala }; });
+    for (const [ap, w, h] of [['android', 360, 800], ['iphone', 390, 844], ['tablet', 800, 1280]]) {
+      await adm2.click('[data-simap="' + ap + '"]'); await adm2.evaluate(() => SimLinha.pronto);
+      const t = await tam(); assert.deepEqual([t.w, t.h], [w, h], ap + ': tela ' + w + '×' + h + ' (veio ' + t.w + '×' + t.h + ')'); assert.ok(t.s > 0 && t.s <= 1, ap + ': escala até 1');
+      const bb = await adm2.locator('#simLinhaFrame').boundingBox(); assert.ok(bb.height <= 900 && bb.width <= 1440, ap + ': a moldura cabe em 1440×900 (' + Math.round(bb.width) + '×' + Math.round(bb.height) + ')');
+    }
+    await adm2.click('#simGirar'); await adm2.evaluate(() => SimLinha.pronto); assert.deepEqual(Object.values(await tam()).slice(0, 2), [1280, 800], 'girar troca largura e altura');
+    await adm2.click('#simGirar'); await adm2.click('[data-simap="android"]'); await adm2.evaluate(() => SimLinha.pronto);
+    assert.match(await adm2.locator('#simLinha').innerText(), /ADM precisa do Drive configurado: fora do simulador nesta versão/); assert.ok(await adm2.locator('[data-simperfil="adm"]').isDisabled(), 'ADM desabilitado');
+    // Demonstração: cadastro fictício já preenchido
+    assert.equal(await adm2.evaluate(() => SimLinha.estado.modo), 'hoje', 'abre com o cadastro de hoje');
+    await adm2.click('[data-simmodo="demo"]'); await adm2.waitForFunction(() => SimLinha.estado.modo === 'demo'); await adm2.evaluate(() => SimLinha.pronto);
+    const dm = await adm2.evaluate(() => SimLinha.ultimoDemo);
+    assert.ok(dm && dm.turnos >= 3 && dm.atend >= 6 && dm.rotinas >= 2, 'dados de demonstração: ' + JSON.stringify(dm));
+    let lin2 = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); await lin2.waitForSelector('[data-m="op"]');
+    const guard = await lin2.evaluate(() => { const j = k => JSON.parse(localStorage.getItem(k) || '[]'); return { T: j('mt.turnos').map(t => !!t.fechado), A: [...new Set(j('mm.atend').map(a => a.sit))], R: j('mm.rotinas').length, os: (JSON.parse(localStorage.getItem('linha.os') || '{}').os || []).length, pre: VAC_SIM_LINHA.prefixo }; });
+    assert.ok(guard.T.includes(true) && guard.T.includes(false), 'turno fechado e aberto'); assert.ok(guard.A.length >= 2, 'atendimentos em 2 situações: ' + guard.A); assert.ok(guard.R >= 2); assert.ok(guard.os >= 3, 'OS abertas'); assert.equal(guard.pre, 'vac.sim.linha.demo.');
+    assert.match(await lin2.evaluate(() => { document.getElementById('dia').click(); return document.getElementById('vl').innerText; }), /Dia \d\d\/\d\d\/\d{4}/, 'o dia chegou ao celular simulado');
+    // trocar de modo: cancelar mantém, aceitar zera
+    dlg = 'dismiss'; await adm2.click('[data-simmodo="hoje"]'); await adm2.waitForTimeout(300);
+    assert.equal(await adm2.evaluate(() => SimLinha.estado.modo), 'demo', 'cancelar mantém o modo');
+    assert.ok((await realLS())['vac.sim.linha.demo.mt.turnos'], 'cancelar mantém os dados');
+    dlg = 'accept'; await adm2.click('[data-simmodo="hoje"]'); await adm2.waitForFunction(() => SimLinha.estado.modo === 'hoje'); await adm2.evaluate(() => SimLinha.pronto);
+    assert.deepEqual(Object.keys(await realLS()).filter(k => k.startsWith('vac.sim.linha.demo.')), [], 'aceitar zera o celular simulado');
+    // sem cadastro: só a Demonstração
+    await adm2.evaluate(() => { window.__D = Cad.D; Cad.D = { ...Cad.D, turnos: [], equipamentos: [] }; App.show('cad'); }); await adm2.waitForSelector('#simLinha');
+    assert.ok(await adm2.locator('[data-simmodo="hoje"]').isDisabled(), 'sem cadastro: Cadastro de hoje desabilitado');
+    assert.match(await adm2.locator('#simLinha').innerText(), /Sem cadastro: use a demonstração/);
+    await adm2.evaluate(async () => { Cad.D = window.__D; App.show('cad'); await SimLinha.pronto; await SimLinha.fechar(); await SimLinha.zerar('hoje'); await SimLinha.zerar('demo'); });
+    console.log('ok tela: fechado até abrir; Android, iPhone, tablet e girar cabem na tela; demonstração preenchida; troca de modo confirma; sem cadastro só demonstração');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     console.log('ok sem erro de JavaScript nem pedido externo');

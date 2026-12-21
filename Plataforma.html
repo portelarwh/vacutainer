@@ -633,7 +633,7 @@ const vacDemo = (() => {
     }
   }
   document.addEventListener('DOMContentLoaded',montar);
-  return {ativo,id,prefixo,pasta,paginas,ordem:cenario.ordem,lote:cenario.lote,lp:cenario.lp,ler,salvar,exports:exportsDe,href,ir,atualHref,entrar,sair,reiniciar,registrar,publicar,get indisponivel(){return indisponivel}};
+  return {ativo,id,prefixo,pasta,paginas,ordem:cenario.ordem,lote:cenario.lote,lp:cenario.lp,ler,salvar,exports:exportsDe,cadastro:()=>{const d=ler('cad');return d?clone(d):null},href,ir,atualHref,entrar,sair,reiniciar,registrar,publicar,get indisponivel(){return indisponivel}};
 })();
 
 /* ===== vac-bases · bases .json na subpasta "00. Bases" da pasta principal (igual em todas as páginas; não editar só numa) =====
@@ -7355,7 +7355,7 @@ const MT_APP={
    waste:wm?{per:wm.per,valor:wm.semCambio?null:nn(pe.oficial==='muv'?wm.muv:wm.liquido),meta:nn(wm.meta),tipo:pe.oficial==='muv'?'muv':'liquido'}:null};
   const at=(Cad.D&amp;&amp;(Cad.D.linhas||[]).find(x=>x&amp;&amp;x.ativo!==false))||{};
   return{a:'linha-gestao',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),linha:at.nome||'Linha',geradoEm:new Date().toISOString(),ate:ontem,dias,estado}},
- pacoteDia(){const hoje=todayISO(),o=(MOD.data.oee||{}).ex||null,ini=(MOD.data.inic||{}).ex||null;
+ pacoteDia(src){const hoje=todayISO(),o=src?src.oee||null:(MOD.data.oee||{}).ex||null,ini=src?src.inic||null:(MOD.data.inic||{}).ex||null;   /* src: exports fictícios do simulador (3.2.130) */
   if(!o)throw new Error('A Produção ainda não publicou os dados do dia nesta pasta: abra a Produção uma vez e tente de novo.');
   const ontem=(()=>{const d=new Date(hoje+'T12:00:00');d.setDate(d.getDate()-1);return d.toISOString().slice(0,10)})();
   const ordens=(o.ordens||[]).filter(x=>x&amp;&amp;(!x.fimReal||String(x.fimReal).slice(0,10)>=ontem)).slice(-40).map(x=>({ordem:String(x.ordem||''),lote:String(x.lote||''),catalogo:String(x.catalogo||''),qtd:x.qtd??null,produzido:x.produzido??null}));
@@ -7445,12 +7445,106 @@ const SimLinha={
    if(w.caches)for(const n of await w.caches.keys())if(n.startsWith(P))await w.caches.delete(n);
   })}
 };
+/* tela do simulador (Administração › Cadastros › Apps de celular): só monta o Linha quando a pessoa abre a seção */
+Object.assign(SimLinha,{
+ APARELHOS:{android:{n:'Android',w:360,h:800},iphone:{n:'iPhone',w:390,h:844},tablet:{n:'Tablet',w:800,h:1280}},
+ aberto:false,escala:1,pronto:Promise.resolve(),ultimoDemo:null,
+ estado:(()=>{let e={};try{e=JSON.parse(localStorage.getItem('vac.sim.estado')||'{}')||{}}catch(x){}
+  return{modo:['hoje','demo'].includes(e.modo)?e.modo:'hoje',aparelho:['android','iphone','tablet'].includes(e.aparelho)?e.aparelho:'android',deitado:!!e.deitado,perfil:['op','tec'].includes(e.perfil)?e.perfil:''}})(),
+ guardar(){try{localStorage.setItem('vac.sim.estado',JSON.stringify(this.estado))}catch(e){}},
+ temCad(D){try{const c=MT_APP.cfg(D).c;return!!(D&amp;&amp;((c.turnos.length&amp;&amp;c.cats.length)||MT_APP.cfgMan(D).maqs.length))}catch(e){return false}},
+ cad(modo){return modo==='demo'?vacDemo.cadastro():Cad.D},
+ css(){if(document.getElementById('simLinhaCss'))return;const st=document.createElement('style');st.id='simLinhaCss';st.textContent=
+  '#simLinha .sim-g{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:18px;margin-top:10px;align-items:start}'
+  +'@media(max-width:900px){#simLinha .sim-g{grid-template-columns:minmax(0,1fr)}}'
+  +'#simLinha h4{margin:14px 0 6px;font-size:14px}#simLinha .sim-seg{display:flex;flex-wrap:wrap;gap:6px}#simLinha .sim-seg .b{min-height:44px}'
+  +'#simLinha .sim-st{display:flex;flex-direction:column;align-items:center;min-width:0}#simLinha .sim-cx{position:relative;margin:0 auto}'
+  +'#simLinha .sim-mol{position:absolute;top:0;left:0;transform-origin:0 0;background:#111418;border-radius:34px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}'
+  +'#simLinha .sim-mol.sim-tab{border-radius:24px}#simLinhaFrame{display:block;border:0;border-radius:22px;background:#fff;max-width:none;max-height:none;min-width:0;flex:none}'
+  +'#simLinha .sim-seg .b[aria-pressed="true"]{background:#0b0d0f;color:#fff;border-color:#0b0d0f}'
+  +'#simLinha .sim-seg .b:disabled{opacity:.5;cursor:not-allowed}';document.head.appendChild(st)},
+ cartao(){const E=this.estado;
+  if(!this.aberto)return`<div class="note" id="simLinha" style="margin:10px 0"><b>Simulador do Linha</b> · teste o app no computador, num celular desenhado na tela. Nada vai para as bases.
+   <div class="row" style="margin-top:8px"><button class="b" id="simAbrir">Abrir o simulador</button></div></div>`;
+  const tc=this.temCad(Cad.D),A=this.APARELHOS[E.aparelho],w=E.deitado?A.h:A.w,h=E.deitado?A.w:A.h,on=(x,y)=>x===y?' pri" aria-pressed="true':'" aria-pressed="false';
+  return`<div class="note" id="simLinha" style="margin:10px 0"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>Simulador do Linha</b><span class="small muted">o Linha desta plataforma, igual ao Gerar Linha.html · só neste computador, nada vai para as bases</span><span style="flex:1"></span><button class="b sm" id="simFechar">Fechar o simulador</button></div>
+   <div class="sim-g"><div>
+    <h4>1 · Aparelho</h4><div class="sim-seg">${Object.entries(this.APARELHOS).map(([k,a])=>`<button type="button" class="b${on(k,E.aparelho)}" data-simap="${k}">${a.n}</button>`).join('')}<button type="button" class="b" id="simGirar" title="Deitar ou levantar o aparelho">Girar</button></div>
+    <p class="small muted" id="simTam">${w}×${h} · escala ${Math.round(this.escala*100)}%</p>
+    <h4>2 · Cadastro</h4><div class="sim-seg"><button type="button" class="b${on('hoje',E.modo)}" data-simmodo="hoje"${tc?'':' disabled'}>Cadastro de hoje</button><button type="button" class="b${on('demo',E.modo)}" data-simmodo="demo">Demonstração</button></div>
+    ${tc?'':'<p class="small" id="simSemCad"><b>Sem cadastro: use a demonstração.</b></p>'}
+    <p class="small muted">${E.modo==='demo'?'Cadastro fictício, já com turnos, atendimentos, rotinas, o dia e OS abertas. Pessoas e máquinas fictícias.':'O mesmo Linha do Gerar Linha.html, vazio.'}</p>
+    <div class="sim-seg">${E.modo==='demo'?'<button type="button" class="b" id="simDemo">Gerar dados de demonstração de novo</button>':''}<button type="button" class="b" id="simZerar">Zerar o celular simulado</button></div>
+    <h4>3 · Perfil</h4><div class="sim-seg"><button type="button" class="b${on('op',E.perfil)}" data-simperfil="op">Operador</button><button type="button" class="b${on('tec',E.perfil)}" data-simperfil="tec">Técnico</button><button type="button" class="b" data-simperfil="adm" disabled>ADM</button></div>
+    <p class="small muted">Operador abre na Operação, Técnico na Manutenção. ADM precisa do Drive configurado: fora do simulador nesta versão.</p>
+    <div id="simTx"></div>
+    <h4>Já existe hoje</h4><ul class="small" style="margin:0;padding-left:18px"><li>Gerar Linha.html (acima)</li><li>Enviar o dia, a gestão e o cadastro ao celular (QR)</li><li>QR privado com cadastro e Drive</li><li>Importações › 07 Importação via celular</li></ul>
+   </div><div class="sim-st" id="simPalco"><div class="sim-cx" id="simCaixa"><div class="sim-mol${E.aparelho==='tablet'?' sim-tab':''}" id="simMoldura"><iframe id="simLinhaFrame" title="Linha no celular simulado" style="width:${w}px;height:${h}px"></iframe></div></div>
+    <p class="small muted" id="simMsg" role="status" style="margin-top:8px">Clique e digite como no celular. Câmera e microfone pedem permissão ao navegador.</p></div></div></div>`},
+ desenhar(){const box=document.getElementById('simLinha');if(!box)return;box.outerHTML=this.cartao();this.ligar()},
+ ajustar(){const fr=document.getElementById('simLinhaFrame'),cx=document.getElementById('simCaixa'),mol=document.getElementById('simMoldura'),pal=document.getElementById('simPalco');if(!fr||!cx||!mol)return;
+  const W=fr.offsetWidth+24,H=fr.offsetHeight+24;let alto=innerHeight;try{if(window.top&amp;&amp;window.top.innerHeight)alto=Math.min(alto,window.top.innerHeight)}catch(e){}
+  const largo=Math.max(200,(pal&amp;&amp;pal.clientWidth)||W);this.escala=Math.max(.2,Math.min(1,(alto-130)/H,largo/W));
+  mol.style.transform='scale('+this.escala+')';cx.style.width=Math.ceil(W*this.escala)+'px';cx.style.height=Math.ceil(H*this.escala)+'px';
+  const t=document.getElementById('simTam');if(t)t.textContent=fr.offsetWidth+'×'+fr.offsetHeight+' · escala '+Math.round(this.escala*100)+'%'},
+ msg(t,ruim){const m=document.getElementById('simMsg');if(m){m.textContent=t;m.style.color=ruim?'var(--crit,#e8251a)':''}},
+ carregar(fr,html){return new Promise(ok=>{fr.onload=()=>ok();fr.srcdoc=html})},
+ async descarregar(){const fr=document.getElementById('simLinhaFrame');if(fr)await this.carregar(fr,'<!doctype html><title>vazio</title>')},
+ temDados(win){try{return!!win.localStorage.getItem('mt.turnos')}catch(e){return false}},
+ montar(){const fr=document.getElementById('simLinhaFrame');if(!fr)return this.pronto=Promise.resolve();const modo=this.estado.modo;
+  this.pronto=(async()=>{const D=this.cad(modo),html=this.html(D,modo);await this.carregar(fr,html);
+   if(modo==='demo'&amp;&amp;!this.temDados(fr.contentWindow)){this.ultimoDemo=await this.demo(fr.contentWindow,D);await this.carregar(fr,html)}
+   this.perfil(fr.contentWindow)})().catch(e=>this.msg('Não deu para montar o Linha: '+(e.message||e),true));
+  return this.pronto},
+ perfil(win){const m={op:'op',tec:'man'}[this.estado.perfil];if(!m||!win)return;const b=win.document.querySelector('[data-m="'+m+'"]');if(b&amp;&amp;!b.disabled)b.click()},
+ async trocarModo(novo){const E=this.estado;if(novo===E.modo)return;
+  if(!confirm('Trocar para "'+(novo==='demo'?'Demonstração':'Cadastro de hoje')+'" zera o celular simulado. Continuar?'))return;
+  const velho=E.modo;await this.pronto;await this.descarregar();await this.zerar(velho);E.modo=novo;this.ultimoDemo=null;this.guardar();this.desenhar()},
+ async fechar(){await this.pronto;await this.descarregar();this.aberto=false;this.desenhar()},
+ ligar(){const box=document.getElementById('simLinha');if(!box)return;this.css();const q=s=>box.querySelector(s),E=this.estado;
+  const ab=q('#simAbrir');if(ab)ab.onclick=()=>{this.aberto=true;if(E.modo==='hoje'&amp;&amp;!this.temCad(Cad.D))E.modo='demo';this.desenhar()};
+  if(!this.aberto)return;
+  if(E.modo==='hoje'&amp;&amp;!this.temCad(Cad.D)){E.modo='demo';return this.desenhar()}
+  q('#simFechar').onclick=()=>this.fechar();
+  box.querySelectorAll('[data-simap]').forEach(b=>b.onclick=()=>{E.aparelho=b.dataset.simap;this.guardar();this.tamanho()});
+  q('#simGirar').onclick=()=>{E.deitado=!E.deitado;this.guardar();this.tamanho()};
+  box.querySelectorAll('[data-simmodo]').forEach(b=>b.onclick=()=>this.trocarModo(b.dataset.simmodo));
+  box.querySelectorAll('[data-simperfil]').forEach(b=>b.onclick=()=>{if(b.disabled)return;E.perfil=E.perfil===b.dataset.simperfil?'':b.dataset.simperfil;this.guardar();
+   box.querySelectorAll('[data-simperfil]').forEach(x=>{const s=x.dataset.simperfil===E.perfil;x.classList.toggle('pri',s);x.setAttribute('aria-pressed',String(s))});
+   const fr=document.getElementById('simLinhaFrame');this.pronto=this.pronto.then(()=>{if(fr&amp;&amp;fr.contentWindow){fr.contentWindow.location.reload();return new Promise(ok=>{fr.onload=()=>{this.perfil(fr.contentWindow);ok()}})}})});
+  const z=q('#simZerar');if(z)z.onclick=async()=>{if(!confirm('Zerar o celular simulado? Apaga só os dados do simulador.'))return;await this.pronto;await this.descarregar();await this.zerar(E.modo);this.ultimoDemo=null;this.msg('Celular simulado zerado.');this.montar()};
+  const dm=q('#simDemo');if(dm)dm.onclick=async()=>{await this.pronto;await this.descarregar();await this.zerar('demo');this.ultimoDemo=null;this.montar().then(()=>this.msg('Dados de demonstração gerados de novo.'))};
+  if(!this._rs){this._rs=true;addEventListener('resize',()=>this.ajustar())}
+  this.ajustar();this.montar()},
+ tamanho(){const E=this.estado,A=this.APARELHOS[E.aparelho],fr=document.getElementById('simLinhaFrame'),mol=document.getElementById('simMoldura');if(!fr)return;
+  fr.style.width=(E.deitado?A.h:A.w)+'px';fr.style.height=(E.deitado?A.w:A.h)+'px';if(mol)mol.classList.toggle('sim-tab',E.aparelho==='tablet');
+  document.querySelectorAll('#simLinha [data-simap]').forEach(x=>{const s=x.dataset.simap===E.aparelho;x.classList.toggle('pri',s);x.setAttribute('aria-pressed',String(s))});this.ajustar()},
+ /* dados de demonstração no celular simulado (modo 'demo'): pessoas e máquinas do cadastro fictício; o dia sai dos exports fictícios */
+ async demo(win,D){const c=MT_APP.cfg(D).c,m=MT_APP.cfgMan(D),hoje=todayISO(),ontem=addDays(hoje,-1),ls=win.localStorage;
+  const us=(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;u.codigo!=null),p1=us[0]||{codigo:'',nome:'Operador (fictício)'},p2=us[1]||p1;
+  const T=c.turnos.length?c.turnos:[{c:'T1',i:'06:00',f:'14:00'}],cat=(c.cats[0]||{}).c||'',mot=(c.motivos||[])[0]||'',maq=(c.maqs||[])[0]||'';
+  const hm=(t,n)=>{const[a,b]=String(t||'06:00').split(':').map(Number),x=((a*60+b+n*60)%1440+1440)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+  const slots=t=>[{de:hm(t.i,0),ate:hm(t.i,1),real:41,par:mot&amp;&amp;maq?[{min:12,mot,maq,obs:'demonstração'}]:[]},{de:hm(t.i,1),ate:hm(t.i,2),real:38,par:[]}];
+  const turno=(n,data,t,fechado)=>({id:'sim-t'+n,data,turno:t.c,operador:p1.nome,operadorId:String(p1.codigo),cat,lote:'DEMO'+n,op:'9100000'+n,fechado,fechadoEm:fechado?data+'T17:00:00.000Z':null,slots:slots(t),scrapModo:'total',scrapTotal:fechado?120:null,scrapMaq:{},gel:{aplicadoKg:null,itens:{}},obs:'Turno de demonstração (fictício)'});
+  const eqs=m.maqs.length?m.maqs:[{c:'',n:'Máquina (fictícia)'}],mf=((m.modos||[])[0]||{}).c||'';
+  const at=(n,sit,tipo,dia,h)=>{const e=eqs[n%eqs.length];return{id:'sim-a'+n,tec:p2.nome,tecId:String(p2.codigo),eq:e.c,mf,mfTxt:'',parou:n%2===0,tipo,cond:'linha',ini:dia+'T'+h,fim:sit==='concluida'?dia+'T'+hm(h,1):'',sint:'Sintoma de demonstração',causa:sit==='concluida'?'Causa de demonstração':'',acao:sit==='concluida'?'Ajuste de demonstração':'',pecas:'',sit,obs:'Fictício',fotos:[],criadoEm:dia+'T'+h+':00.000Z',enviado:false}};
+  const TT=[turno(1,ontem,T[0],true),turno(2,ontem,T[1]||T[0],true),turno(3,hoje,T[0],false)];
+  const AT=[at(0,'concluida','corretiva',ontem,'08:00'),at(1,'concluida','preventiva',ontem,'10:00'),at(2,'concluida','melhoria',ontem,'15:00'),at(3,'concluida','corretiva',hoje,'07:30'),at(4,'pendente','corretiva',hoje,'09:00'),at(5,'pendente','preventiva',hoje,'10:30')];
+  const RT=[{id:'sim-r1',data:ontem,tec:p2.nome,tecId:String(p2.codigo),linhas:[{id:'l1',eq:eqs[0].c,tipo:'corretiva',min:45},{id:'l2',eq:'',eqn:'Geral',tipo:'outros',min:30}],fechada:true,enviado:false},
+   {id:'sim-r2',data:hoje,tec:p2.nome,tecId:String(p2.codigo),linhas:[{id:'l3',eq:eqs[1%eqs.length].c,tipo:'preventiva',min:60}],fechada:false,enviado:false}];
+  ls.setItem('mt.turnos',JSON.stringify(TT));ls.setItem('mm.atend',JSON.stringify(AT));ls.setItem('mm.rotinas',JSON.stringify(RT));ls.setItem('mt.operador',JSON.stringify(p1.nome));ls.setItem('mm.tec',JSON.stringify(p2.nome));
+  let dia=false;const Q=win.VAC_LINHA_QR;
+  if(Q){try{Q.aplicar(MT_APP.pacoteDia({oee:vacDemo.exports('oee'),inic:vacDemo.exports('inic')}));dia=true}catch(e){}
+   try{Q.aplicar({a:'linha-os',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),geradoEm:new Date().toISOString(),os:[0,1,2].map(i=>{const e=eqs[i%eqs.length];return{id:'OS-DEMO-'+(i+1),eq:String(e.c),sint:['Vazamento','Ruído na guia','Sensor sujo'][i]+' (demonstração)',status:'aberta',ab:ontem,resp:p2.nome}})})}catch(e){}}
+  return{turnos:TT.length,atend:AT.length,rotinas:RT.length,dia,os:3}}
+});
 function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&amp;&amp;c.cats.length;
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
  el.innerHTML=`<div class="card"><h3>Apps de celular ${ib('Apps de celular','Gera o app com o cadastro de hoje embutido. Envie o arquivo aos celulares (WhatsApp, Teams ou cabo) e abra no Chrome. Quando o cadastro mudar, gere de novo e reenvie com o mesmo nome: o histórico de cada celular continua.')}</h3>
   <p class="sub">O app usa os mesmos códigos do cadastro. O turno volta para a plataforma por QR (webcam) ou arquivo em Produção › Lançamento › Importar do celular.</p>
   <div class="note" style="margin:10px 0"><b>App da linha (Operação + Manutenção)</b> · um arquivo só: o celular abre e a pessoa escolhe o módulo. ${ib('App da linha','Gera o Linha.html com os dois módulos configurados com o cadastro de hoje. Cada módulo guarda os próprios dados no celular. É o único app enviado aos celulares: Operação e Manutenção não são distribuídos separados.')}
    <div class="row" style="margin-top:8px"><button class="b pri" id="linhaGerar" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'}>Gerar Linha.html</button><button class="b" id="linhaDia" title="Ordens e lotes, plano e meta, ações abertas e o resumo de ontem, para o Linha.html do celular">Enviar o dia ao celular (QR)</button><button class="b" id="linhaGestao" title="Produção, OEE, paradas, Waste, OS, ações e plano dos últimos 7 dias, para a Gestão no Linha">Enviar a gestão ao celular (QR)</button><button class="b" id="linhaQR" ${ok||MT_APP.cfgMan(D).maqs.length?'':'disabled'} title="Atualiza o cadastro no Linha.html do celular sem reenviar o arquivo">Enviar cadastro ao celular (QR)</button></div></div>
+  ${SimLinha.cartao()}
   ${(()=>{const b=MT_APP.bkLer(),on=!!MT_APP.bkMeta().bk;return`<div class="note" id="bkAdm" style="margin:10px 0"><b>Backup diário para o Drive</b> · <b>${on?'ligado neste navegador':'desligado'}</b> ${ib('Backup diário','O link e o token ficam neste navegador. Use o QR privado para enviar cadastro e Drive com um código separado. Os arquivos e o QR comum ficam sem a credencial.')}
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px">
     <label style="display:grid;gap:4px">Link do receptor<input id="bkAdmU" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(b.url)}"></label>
@@ -7505,6 +7599,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    try{localStorage.setItem('vac.celBackup',JSON.stringify({url,token:tok,...(lei?{leitura:lei}:{})}))}catch(e){return msg('Este navegador não deixou gravar (memória cheia ou bloqueada).')}
    cadApps(el);parAviso('bkAdmOk','Salvo neste navegador. Mostre o QR privado ao responsável pelo aparelho.')};
   const lp=$('#bkAdmLimpa');if(lp)lp.onclick=()=>{if(!confirm('Apagar o link e o token do backup deste navegador? Os celulares que já os receberam continuam com eles.'))return;try{localStorage.removeItem('vac.celBackup')}catch(e){}cadApps(el);parAviso('bkAdmOk','Apagado deste navegador. Novos arquivos e cadastros saem sem backup.')}}
+ SimLinha.ligar();
  const lge=$('#linhaGestao');if(lge)lge.onclick=()=>{try{MT_APP.enviarQR(D,MT_APP.pacoteGestao(),'Enviar a gestão ao celular').catch(e=>toast(e.message||String(e),6000,true))}catch(e){toast(e.message||String(e),6000,true)}};
  const ldi=$('#linhaDia');if(ldi)ldi.onclick=()=>{try{MT_APP.enviarQR(D,MT_APP.pacoteDia(),'Enviar o dia ao celular').catch(e=>toast(e.message||String(e),6000,true))}catch(e){toast(e.message||String(e),6000,true)}};
  const priv=$('#bkPrivado');if(priv)priv.onclick=()=>MT_APP.enviarQR(D,null,'QR privado · cadastro e Drive',true).catch(e=>toast(e.message||String(e),6000,true));
@@ -65146,70 +65241,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "12dfcec9fb340dca73005e7d95604db836f5840da99516be376e19ab979f2c35",
-      "bytes": 2626210
+      "sha256": "acd26631e1954e640ed99a35c9a691bdacee0835dac821cda9c899c4743b52ab",
+      "bytes": 2626267
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "39ba9f96ba41732a32bd5b8cf2af3e6cd2b6e6169996deba6652416831316b3a",
-      "bytes": 1102082
+      "sha256": "63fd1d0cc54d89bec346c33e475dd1cdc02fb819c6de7612d32d2256f744ab78",
+      "bytes": 1102139
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "81fea041d99f2211b50dfa71d508649c49dd959ed152fe11492ccd7ec7a359f1",
-      "bytes": 1669003
+      "sha256": "b7abb4ebd965320591486f7a90f4e520666c6315955eb5d29408e246dc368846",
+      "bytes": 1669060
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "0fd9fc3e5939abafd75c4bf110ab721d9ece9cc06f8f19c5f0c98d2681802965",
-      "bytes": 989662
+      "sha256": "cf49bf645b4bb4d32c52a983c2a49500dfcad2fcc6435d88e5a66d5c4e6cd9e6",
+      "bytes": 989719
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "73c06b92d45d0d7a3dd52bc741065cfaaff734932802a2fbd83c7c6970d34e75",
-      "bytes": 877696
+      "sha256": "ae7eff2074d54f8b09f5741cb5e23c5af2c8c50fd62e9792def08ab8804b4553",
+      "bytes": 877753
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "a44de4eed7d4e73b3ae6aded3b3b138cf216746c7df9823670e44a0715e201d1",
-      "bytes": 862022
+      "sha256": "c80de3259de42bcb3c4aab4e62b00ffef95446f94ff49ceea40e93024040200c",
+      "bytes": 862079
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "1e84941b4407e63eed2e99353ec53ec9cc5f617f4095a482cbb5ed68cf19bfe6",
-      "bytes": 1333110
+      "sha256": "ebbe309317354123f2a63af62018195ce3ff33d049ac84100be90adebf1e148e",
+      "bytes": 1333167
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "561a1f9462d07f4e7e6ca2146d087697b38d620c954db8daf6701ada48e44aee",
-      "bytes": 708122
+      "sha256": "c8c766ff60a58d7b102a530d44f6232cb4d5073f5777053413a024a46b4b99e3",
+      "bytes": 708179
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "21d8a17496253d7dd2edc62e857157ae4247bb475d8fff3b64f36908d757585c",
-      "bytes": 1581773
+      "sha256": "917a3e047ee87714d9344aea0b480296bcd6f55a03b51c5a49575e530e8d707b",
+      "bytes": 1595554
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a4c13f95c58d6dcb6419056a18b3e24c91ced4025fccab1ac132b58dd752f9e8",
+  "enginesSha256": "c3bd3a2574b36408931b30477f0634f2fe373b81d8909f3058aba1c7f331d2ef",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
