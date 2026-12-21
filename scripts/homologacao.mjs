@@ -248,6 +248,7 @@ function relatorio(){
  L.push('---','Checklist de homologação '+DOC.versao+' ('+DOC.data+'). '+todos.length+' itens em '+G.length+' grupos.');
  return L.join('\n');
 }
+$('bBaixar').hidden=window.top!==window.self; // dentro de outro quadro o download é bloqueado: fica o Copiar
 $('bRel').onclick=()=>{$('rel').value=relatorio();$('msg').textContent='';$('dlg').classList.add('on');$('bCopiar').focus()};
 $('bFechar').onclick=()=>$('dlg').classList.remove('on');
 $('bCopiar').onclick=async()=>{try{await navigator.clipboard.writeText($('rel').value);$('msg').textContent='Copiado.'}catch(e){$('rel').select();$('msg').textContent='Selecionado: use Ctrl+C.'}};
