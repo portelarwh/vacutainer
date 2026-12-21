@@ -1,6 +1,6 @@
 # Comece aqui · plataforma única
 
-Estado: vigente · atualizado 2026-12-05
+Estado: vigente · atualizado 2026-12-21
 
 15/11/2026. O aplicativo inteiro está em **Plataforma.html, na raiz**, incluindo código editável, componentes, estilos, motores, bibliotecas e ferramentas. Nenhum build procura paginas/, fontes/ ou outro projeto. O arquivo pode ser copiado sozinho para usar o sistema; bases e backups são dados externos obrigatórios para o uso real, não código.
 
@@ -39,6 +39,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
 | Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
+| Agentes simulados (auditar e desenvolver) | [ROTEIRO-AGENTES](auditoria/ROTEIRO-AGENTES.md), [ROTEIRO-SIMULACAO-CAMPO](auditoria/ROTEIRO-SIMULACAO-CAMPO.md) |
 | Licenças de terceiros | [LEIA-ME](licencas/LEIA-ME.md) |
 
 Instrução explícita do responsável prevalece. Marca corporativa vigente no Maxwell tem precedência sobre a adaptação do PPTX; diretriz visual não altera classificação ou fórmula. Requisitos desejados não autorizam inventar regras técnicas.
