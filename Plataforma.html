@@ -8367,18 +8367,20 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    ok=Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
   if(this.voltar&amp;&amp;ok!==false){this.dirty=false;toast('Equipamento salvo. Voltando ao mapa…');return Modal.close(true)}
   this.recarregar();toast('Alteração registrada.'+(emp.length?` ${emp.length} equipamento(s) andaram +1 na posição.`:''))},
+ /* filhos ativos, em texto, para avisar antes de inativar o pai (Inativar e Substituir código) */
+ filhosAtivos(){return this.t!=='equipamentos'?'':vacArvore(Cad.D.equipamentos).filhos(this.cod).map(c=>cadItem(this.t,c)).filter(x=>cadAtivo(this.t,x,Cad.D)).map(x=>x.codigo+' · '+(x.nome||'')).join(', ')},
  inativar(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> para inativar.');$('#fMot').focus();return}
   if(this.dirty&amp;&amp;!confirm('As outras alterações desta ficha (não salvas) serão descartadas. Continuar?'))return;
   const it=cadItem(this.t,this.cod),U=cadUsos(this.t,this.cod).filter(u=>u.ativo);if(U.length&amp;&amp;!confirm(`Ainda usado por ${U.length} item(ns) ativo(s): ${U.slice(0,6).map(u=>u.cod).join(', ')}${U.length>6?'…':''}. Inativar mesmo assim?`))return;
-  if(this.t==='equipamentos'){const F=vacArvore(Cad.D.equipamentos).filhos(this.cod).map(c=>cadItem(this.t,c)).filter(x=>cadAtivo(this.t,x,Cad.D));
-   if(F.length&amp;&amp;!confirm(`Este equipamento é pai de: ${F.map(x=>x.codigo+' · '+(x.nome||'')).join(', ')}. Eles continuam ativos e passam a mostrar "pai desativado". Desativar mesmo assim?`))return}
+  const F=this.filhosAtivos();if(F&amp;&amp;!confirm(`Este equipamento é pai de: ${F}. Eles continuam ativos e passam a mostrar "pai desativado". Desativar mesmo assim?`))return;
   Cad.op({acao:'inativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:false},inativadoEm:{antes:it.inativadoEm??null,depois:todayISO()}},motivo:mot});this.recarregar()},
  reativar(){if(!Ficha.pode())return;const it=cadItem(this.t,this.cod);Cad.op({acao:'reativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:true},inativadoEm:{antes:it.inativadoEm??null,depois:null}},motivo:this.mot()||null});this.recarregar()},
  substituir(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> da troca de código.');$('#fMot').focus();return}
   const novo=(prompt(`O código é imutável: trocar = inativar ${this.cod} e criar o novo com os mesmos dados.\nNovo código:`)||'').trim();if(!novo)return;
   const it=cadItem(this.t,this.cod),n=clone(it);n[kOf(this.t)]=novo;n.ativo=true;delete n.inativadoEm;delete n.substituidoPor;n.substitui=this.cod;
   const es=cadValidarItem(this.t,n,Cad.D,{novo:true});if(es.length)return alert(es.join('\n'));
-  if(!confirm(`Criar ${novo} com os dados de ${this.cod} e inativar ${this.cod} (substituído por ${novo})?${this.t==='catalogos'?'\nA BOM do catálogo antigo não é copiada: importe a do novo.':''}${this.t==='materiais'?'\nAs BOMs continuam apontando para o código antigo até serem importadas de novo.':''}`))return;
+  const F=this.filhosAtivos();
+  if(!confirm(`Criar ${novo} com os dados de ${this.cod} e inativar ${this.cod} (substituído por ${novo})?${this.t==='catalogos'?'\nA BOM do catálogo antigo não é copiada: importe a do novo.':''}${this.t==='materiais'?'\nAs BOMs continuam apontando para o código antigo até serem importadas de novo.':''}${F?`\n${this.cod} é pai de: ${F}. Eles continuam apontando para ${this.cod} e passam a mostrar "pai desativado".`:''}`))return;
   Cad.ops([{acao:'criação',tipo:this.t,codigo:novo,item:n,motivo:mot},{acao:'inativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:false},inativadoEm:{antes:it.inativadoEm??null,depois:todayISO()},substituidoPor:{antes:it.substituidoPor??null,depois:novo}},motivo:mot}]);
   this.dirty=false;this.cod=novo;this.recarregar()},
  /* 1.9.50 · TUR-04: mais uma linha no período novo do turno, com os dias que sobraram (ex.: Sáb) e o mesmo horário para ajustar */
@@ -65443,14 +65445,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "b030bfe5a465161eafcfd2ab24edac857986d244d2ce69c05778d8233ed32efe",
-      "bytes": 1614716
+      "sha256": "4e8031d7ffeff0c8fcdba6957247116138bffcf7491fefee5173b57315ff53d9",
+      "bytes": 1614999
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "35ba6b8372489e4f247c6321566b471475f89dbf50722e5596540188e7d5ee9d",
+  "enginesSha256": "179e8696c2c6c34bc7f456b4d2cbaf0b58e5e7bc5c25cbd99fbb4be4379ac248",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

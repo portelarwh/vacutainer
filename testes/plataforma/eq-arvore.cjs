@@ -192,6 +192,27 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(await g.locator('#fErr').textContent(), /o pai "EQ03" está desativado/);
     console.log('ok + filho: pai desativado durante o preenchimento é recusado ao criar');
 
+    // F) "Substituir código…" também inativa o pai: a mesma confirmação lista os filhos ativos
+    const p3 = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); p3.on('pageerror', e => erros.push(e.message));
+    const pedidos = [];
+    p3.on('dialog', d => { pedidos.push(d.message()); return d.type() === 'prompt' ? d.accept('EQ90') : d.message().startsWith('Criar EQ90') ? d.dismiss() : d.accept(); });
+    await p3.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
+    await p3.getByRole('heading', { name: 'Visão da linha' }).waitFor();
+    await p3.evaluate(() => { location.hash = '#/portal'; });
+    const el3 = p3.locator('iframe[title="Módulo Administração"]'); await el3.waitFor();
+    const h = await (await el3.elementHandle()).contentFrame(); await h.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D);
+    await h.evaluate(async () => { location.hash = '#cadastros/equipamentos';
+      await Cad.ops(['EQ02', 'EQ03'].map(c => ({ acao: 'edição', tipo: 'equipamentos', codigo: c, mudancas: { pai: { antes: null, depois: 'EQ01' } } }))); });
+    const foto = () => h.evaluate(() => ({ eq: JSON.stringify(Cad.D.equipamentos), audit: Cad.D.auditoria.length, fila: Cad.fila.length }));
+    await h.evaluate(() => Ficha.abrir('equipamentos', 'EQ01')); await h.waitForFunction(() => Ficha.aberta() && Ficha.cod === 'EQ01');
+    const gravado = await foto();
+    await h.locator('#fMot').fill('teste árvore'); await h.locator('#fSubst').click();
+    const conf = pedidos.find(m => m.startsWith('Criar EQ90'));
+    assert.ok(conf, 'confirmação da troca: ' + pedidos);
+    assert.ok(conf.endsWith(`\nEQ01 é pai de: EQ02 · ${nomes.EQ02}, EQ03 · ${nomes.EQ03}. Eles continuam apontando para EQ01 e passam a mostrar "pai desativado".`), conf);
+    assert.deepEqual(await foto(), gravado, 'cancelar não grava');
+    console.log('ok substituir código do pai: a confirmação lista os filhos; cancelar não grava');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok árvore de equipamentos: sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
