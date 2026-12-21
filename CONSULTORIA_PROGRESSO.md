@@ -58,6 +58,10 @@ Pedido: auditar o repositório inteiro, inclusive o app Linha do celular, ícone
 
 Detalhes: RELATORIO_CONSULTORIA.md › Rodada 2.
 
+## Decisões de 21/12/2026 (em implementação)
+
+TLV-01, receptor v6 com assinatura dos modelos, selo e pendência do CIL, PDF da Manutenção (marca, gerado em, aceite) e fotos na OS. Quatro frentes paralelas; junção, testes, revisão independente e publicação em seguida.
+
 ## Próxima ação
 
 Responsável: decidir os itens das tabelas "Decisões pendentes" do relatório (rodada 1 e rodada 2: TLV-01, CIL, receptor REP-09/11, ANX-09/10) e rodar os roteiros mínimos de homologação (rodada 1 e rodada 2). Revisar e decidir o merge do PR #342.

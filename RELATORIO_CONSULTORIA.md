@@ -319,3 +319,13 @@ Cada correção está num commit: `ee86096` (testes, CI, docs), `2c622e8` (Linha
 3. Sintoma com "≥ 5 mm/s → Ω": no PDF sai ">= 5 mm/s -> ohm".
 4. Plataforma: rolar até o fim da Visão geral da Produção, clicar "Paradas" em Explorar dados: barra de abas visível. Abrir a Linha do tempo, rolar até o gráfico e clicar no zoom: a janela não se move. Trocar de página pelo menu: nova página no topo.
 5. Linha 360° às 02:30: marcar Feito num checklist do 3º turno e conferir dia e turno gravados.
+
+## Decisões do responsável (21/12/2026) · em implementação
+
+| Item | Decisão |
+|---|---|
+| TLV-01 | Minutos ainda não decorridos saem do cálculo da Linha do tempo; período sem registro mostra "—" |
+| REP-09/11 | "Token só da plataforma": o pacote oficial de modelos sai assinado pela plataforma (chave só na Administração e no receptor); receptor v6 recusa `modelos.json` sem assinatura válida |
+| CIL | Atividade-alvo não feita ganha selo "ficou de ontem" no dia seguinte; autoclave reprovada gera pendência |
+| ANX-09 | PDF da Manutenção com marca, "Gerado em", duração num formato só e campo de aceite (técnico e produção) |
+| ANX-05 | OS na plataforma mostra fotos, nome do PDF e pasta do técnico |
