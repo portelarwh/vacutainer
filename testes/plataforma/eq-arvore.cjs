@@ -1,0 +1,74 @@
+// Árvore de equipamentos (entrega 1): campo Equipamento pai na Administração, com dados fictícios da demonstração.
+// - validação: ciclo, o próprio como pai, pai inexistente, pai desativado (só ao definir ou trocar), LINHA sem pai e nunca pai;
+// - opções de pai: ativos, sem a LINHA, sem o próprio e sem os descendentes; a ficha mantém o valor atual desativado.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+(async () => {
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  let browser;
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    browser = await chromium.launch(require('./chromium.cjs')());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), erros = [];
+    page.on('pageerror', e => erros.push(e.message));
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
+    await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
+    await page.evaluate(() => { location.hash = '#/portal'; });
+    const el = page.locator('iframe[title="Módulo Administração"]'); await el.waitFor();
+    const f = await (await el.elementHandle()).contentFrame(); await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D);
+
+    // A) validação sobre uma cópia do cadastro: EQ01 pai de EQ02, EQ03 desativado
+    const R = await f.evaluate(() => {
+      const D = JSON.parse(JSON.stringify(Cad.D)), q = c => D.equipamentos.find(x => x.codigo === c);
+      q('EQ02').pai = 'EQ01'; q('EQ03').ativo = false;
+      // a demonstração não traz o item da linha: acrescenta um na cópia
+      const lin = { codigo: 'LINHA', nome: 'Linha inteira', linha: q('EQ01').linha, posicao: 0, tipo: 'linha', ativo: true }; D.equipamentos.push(lin);
+      const v = (c, mud, novo = false) => cadValidarItem('equipamentos', { ...q(c), ...mud }, D, { novo });
+      const r = { lin: lin.codigo, ok: v('EQ02', { pai: 'EQ01' }), ciclo: v('EQ01', { pai: 'EQ02' }), si: v('EQ02', { pai: 'EQ02' }),
+        nao: v('EQ02', { pai: 'NAOEXISTE' }), inativo: v('EQ02', { pai: 'EQ03' }),
+        novoInativo: cadValidarItem('equipamentos', { ...q('EQ02'), codigo: 'EQ99', codigoMes: null, pai: 'EQ03' }, D, { novo: true }),
+        linhaFilha: v(lin.codigo, { pai: 'EQ01' }), linhaPai: v('EQ02', { pai: lin.codigo }),
+        opcoes: eqPaiOpcoes('EQ01', D).map(o => o.codigo), novas: eqPaiOpcoes(null, D).map(o => o.codigo), um: eqPaiOpcoes(null, D)[0] };
+      q('EQ02').pai = 'EQ03';
+      r.mantido = v('EQ02', { pai: 'EQ03', nome: 'x' });
+      q('EQ01').pai = 'EQ02'; q('EQ02').pai = 'EQ01';
+      r.gravado = [v('EQ01', {}), v('EQ02', {})];
+      return r;
+    });
+    const tem = (es, t) => es.some(e => e.includes(t));
+    assert.ok(!R.ok.some(e => /pai|ciclo/.test(e)), 'EQ01 como pai de EQ02 é aceito: ' + R.ok);
+    assert.ok(tem(R.ciclo, 'o pai escolhido forma um ciclo (ele está abaixo deste equipamento)'), 'ciclo: ' + R.ciclo);
+    assert.ok(tem(R.si, 'o equipamento não pode ser pai de si mesmo'), 'si mesmo: ' + R.si);
+    assert.ok(!tem(R.si, 'ciclo'), 'si mesmo não repete como ciclo');
+    assert.ok(tem(R.nao, 'não existe em Equipamentos'), 'inexistente: ' + R.nao);
+    assert.ok(R.gravado.every(es => tem(es, 'forma um ciclo')), 'ciclo já gravado exige corrigir os dois: ' + JSON.stringify(R.gravado));
+    console.log('ok pai: aceito, ciclo, próprio e inexistente');
+    assert.ok(tem(R.inativo, 'o pai "EQ03" está desativado'), 'trocar para pai desativado: ' + R.inativo);
+    assert.ok(tem(R.novoInativo, 'o pai "EQ03" está desativado'), 'novo com pai desativado: ' + R.novoInativo);
+    assert.ok(!tem(R.mantido, 'está desativado'), 'manter o pai já gravado salva normal: ' + R.mantido);
+    console.log('ok pai desativado: recusado ao definir ou trocar; o já gravado não bloqueia');
+    assert.ok(tem(R.linhaFilha, 'a linha não tem pai'), 'linha com pai: ' + R.linhaFilha);
+    assert.ok(tem(R.linhaPai, 'a linha não pode ser pai'), 'linha como pai: ' + R.linhaPai);
+    console.log('ok LINHA não tem pai nem é pai');
+    for (const c of ['EQ01', 'EQ02', 'EQ03', R.lin]) assert.ok(!R.opcoes.includes(c), c + ' fora das opções de EQ01');
+    assert.ok(R.opcoes.length > 0); assert.ok(R.novas.includes('EQ01') && R.novas.includes('EQ02') && !R.novas.includes('EQ03') && !R.novas.includes(R.lin));
+    assert.deepEqual(Object.keys(R.um), ['codigo', 'nome']);
+    console.log('ok opções de pai: ativos, sem a linha, sem o próprio e sem descendentes');
+
+    // B) ficha: o select usa as opções e mantém o pai atual mesmo desativado
+    const S = await f.evaluate(async () => {
+      const D = Cad.D, q = c => D.equipamentos.find(x => x.codigo === c), antes = [q('EQ02').pai, q('EQ03').ativo];
+      q('EQ02').pai = 'EQ03'; q('EQ03').ativo = false;
+      Ficha.abrir('equipamentos', 'EQ02'); await new Promise(r => setTimeout(r, 300));
+      const s = document.querySelector('#fBox select[data-p="pai"]');
+      const r = { valor: s.value, texto: s.selectedOptions[0].textContent, cods: [...s.options].map(o => o.value) };
+      q('EQ02').pai = antes[0]; q('EQ03').ativo = antes[1];
+      return r;
+    });
+    assert.equal(S.valor, 'EQ03'); assert.ok(!S.texto.includes('fora do cadastro'), S.texto);
+    assert.ok(S.cods.includes('EQ01') && !S.cods.includes('EQ02') && !S.cods.includes(R.lin), 'opções da ficha: ' + S.cods);
+    console.log('ok ficha: Equipamento pai lista as opções válidas e mantém o atual desativado');
+
+    assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok árvore de equipamentos: sem erro de JavaScript');
+  } finally { if (browser) await browser.close(); srv.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

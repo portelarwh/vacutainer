@@ -5711,7 +5711,7 @@ const CAD_T={
   vcampos:[['pphNominal','PPH nominal (peças/h)','int'],['tubosPorCaixa','Tubos por caixa','int'],['caixasPorLote','Caixas por lote','int'],['caixasLoteMin','Caixas por lote (mínimo)','int']]},
  materiais:{nome:'Materiais',um:'material',campos:[['codigo','Código SAP','cod'],['nome','Descrição','txt',null,{w:2}],['unidade','Unidade','sel',UNIDS],['tipo','Tipo','sel',['gel','rolha','tubo','etiqueta','caixa','aditivo','outro']],['tipoSAP','Tipo SAP (ROH, HALB…)','txt']]},
  bom:{nome:'BOM',um:'BOM',key:'catalogo',vig:true,campos:[['catalogo','Catálogo','refcod','catalogos']]},
- equipamentos:{nome:'Equipamentos',um:'equipamento',campos:[['codigo','Código','cod'],['nome','Nome','txt'],['linha','Linha','ref','linhas'],['posicao','Posição na linha','int'],['tipo','Tipo','sel',['equipamento','linha'],{up:1}],['papel','Papel','sel',['oee','equipamento'],{up:1}],['fabricante','Fabricante','txt'],['modelo','Modelo','txt'],['numeroSerie','Nº de série','txt'],['ano','Ano','int'],['apelidos','Outros nomes (de-para)','txt',null,{w:2}],['codigoMes','Código MES','txt'],['departamento','Departamento','txt'],['centroTrabalho','Centro de trabalho (Work Center)','txt'],['categoria','Categoria','sel',['linha','gel'],{lab:{linha:'Equipamento da linha',gel:'Equipamento – Gel'},redraw:1}]]},
+ equipamentos:{nome:'Equipamentos',um:'equipamento',campos:[['codigo','Código','cod'],['nome','Nome','txt'],['linha','Linha','ref','linhas'],['posicao','Posição na linha','int'],['pai','Equipamento pai','ref','equipamentos'],['tipo','Tipo','sel',['equipamento','linha'],{up:1}],['papel','Papel','sel',['oee','equipamento'],{up:1}],['fabricante','Fabricante','txt'],['modelo','Modelo','txt'],['numeroSerie','Nº de série','txt'],['ano','Ano','int'],['apelidos','Outros nomes (de-para)','txt',null,{w:2}],['codigoMes','Código MES','txt'],['departamento','Departamento','txt'],['centroTrabalho','Centro de trabalho (Work Center)','txt'],['categoria','Categoria','sel',['linha','gel'],{lab:{linha:'Equipamento da linha',gel:'Equipamento – Gel'},redraw:1}]]},
  turnos:{nome:'Turnos',um:'turno',vig:true,campos:[['codigo','Código','cod'],['nome','Nome','txt'],['linha','Linha','ref','linhas'],['cor','Cor','cor']],
   vcampos:[['inicio','Início (HH:MM)','hora'],['fim','Fim (24 h+, ex.: 30:00)','hora'],['dias','Dias','dias'],['ativo','Turno ativo nesta vigência','bool'],['naoProdutivo','Turno não produtivo','bool'],['regraPedacoFinal','Somar pedaço final de até (min)','int']]},
  paradas:{nome:'Códigos de parada',um:'código de parada',campos:[['codigo','Código','cod'],['numero','Nº (3 dígitos)','num3'],['nome','Nome','txt',null,{w:2}],['descricao','Descrição','txt',null,{w:2}],['vigenciaDe','Vigência inicial (vazio = desde o início)','date'],['vigenciaAte','Vigência final (vazio = sem fim)','date'],['categoria','Categoria','txt'],['subcategoria','Subcategoria','txt'],['cor','Cor','cor'],
@@ -5802,6 +5802,7 @@ const AJUDA_CAMPO={
  'bom.origem':'De onde veio esta vigência da BOM (arquivo/colagem da CS12, data e quem importou).',
  'equipamentos.codigo':'Código do equipamento (EQ01, EQ02…; LINHA para a linha inteira). Usado no Paradas, na Matriz e nos formulários.',
  'equipamentos.posicao':'Ordem na linha, do início ao fim (0 = linha inteira). Base para o mapa da linha e para Equipamentos.',
+ 'equipamentos.pai':'Equipamento de que este faz parte (ex.: Elevador › pai Trayloader). Vazio = equipamento principal. Monta a árvore da linha e a área no mapa.',
  'equipamentos.tipo':'EQUIPAMENTO = máquina da linha (tem formulário de paradas e coluna na Matriz). LINHA = a linha inteira (código LINHA, posição 0): recebe paradas que não são de uma máquina (troca de lote, falta de material, reunião). Será trocado por "Tipo do ativo" na fase Equipamentos.',
  'equipamentos.papel':'OEE = ponto onde a produção é contada e o OEE de reporte é calculado (hoje a LINHA, normalmente a última máquina). EQUIPAMENTO = só recebe paradas. Será trocado por "Participação no OEE" na fase Equipamentos, quando cada máquina tiver OEE próprio.',
  'equipamentos.fabricante':'Fabricante do equipamento.','equipamentos.modelo':'Modelo do fabricante.','equipamentos.numeroSerie':'Número de série (placa do equipamento).','equipamentos.ano':'Ano de fabricação.',
@@ -6922,6 +6923,18 @@ function cadValida(d){const e=[];if(!d||typeof d!=='object'||Array.isArray(d))re
   for(const it of d[t]||[]){if(!it||typeof it!=='object'||it[kOf(t)]==null||it[kOf(t)]===''){e.push(t+': item sem '+kOf(t));break}if(it.vigencias!=null&amp;&amp;!Array.isArray(it.vigencias)){e.push(t+' '+it[kOf(t)]+': vigencias não é lista');break}}}
  if(d.auditoria!=null&amp;&amp;!Array.isArray(d.auditoria))e.push('auditoria não é lista');return e}
 
+/* opções de Equipamento pai: ativos, sem a linha, sem o próprio e sem os descendentes (vacArvore) */
+function eqPaiOpcoes(cod,D){const fora=new Set(cod==null?[]:[String(cod),...vacArvore(D.equipamentos).descendentes(cod)]);
+ return(D.equipamentos||[]).filter(q=>q.ativo!==false&amp;&amp;!EqOrd.ehLinha(q)&amp;&amp;!fora.has(String(q.codigo))).map(q=>({codigo:q.codigo,nome:q.nome}))}
+/* pai que não existe já é acusado pela regra geral de referência; "desativado" só ao definir ou trocar o pai (o já gravado não trava a ficha do filho) */
+function eqPaiErros(it,D,novo){const cod=String(it.codigo??''),pc=String(it.pai),L=D.equipamentos||[];
+ if(EqOrd.ehLinha(it))return['a linha não tem pai'];
+ if(pc===cod)return['o equipamento não pode ser pai de si mesmo'];
+ const p=L.find(x=>String(x.codigo)===pc),old=L.find(x=>String(x.codigo)===cod),e=[];if(!p)return e;
+ if(EqOrd.ehLinha(p))return['a linha não pode ser pai'];
+ if(vacArvore([...L.filter(x=>String(x.codigo)!==cod),it]).aviso(cod)==='ciclo no cadastro')e.push('o pai escolhido forma um ciclo (ele está abaixo deste equipamento)');
+ if(p.ativo===false&amp;&amp;(novo||!old||String(old.pai??'')!==pc))e.push(`o pai "${pc}" está desativado`);
+ return e}
 /* validação de um item (contrato § 4: código único, vigências sem sobreposição, referências existentes, cor válida) */
 function cadValidarItem(t,it,D,{novo=false}={}){const T=CAD_T[t],k=kOf(t),e=[];const cod=String(it[k]??'');
  if(!cod.trim())e.push('informe o '+T.campos[0][1].replace(/ \(.*/,'').toLowerCase());
@@ -6960,6 +6973,7 @@ function cadValidarItem(t,it,D,{novo=false}={}){const T=CAD_T[t],k=kOf(t),e=[];c
     for(const i of v.itens||[])if(i.alternativoDe&amp;&amp;!mats.has(i.alternativoDe))e.push(`${i.material}: alternativo de ${i.alternativoDe}, que não está nesta lista`+q)}}}
  if(t==='equipamentos'&amp;&amp;it.codigoMes&amp;&amp;(D.equipamentos||[]).some(x=>String(x.codigo)!==cod&amp;&amp;String(x.codigoMes||'').trim().toUpperCase()===String(it.codigoMes).trim().toUpperCase()))e.push(`o código MES ${it.codigoMes} já é de outro equipamento`);
  if(t==='equipamentos'&amp;&amp;it.posicao!=null&amp;&amp;!(Number.isInteger(+it.posicao)&amp;&amp;+it.posicao>=0))e.push('posição deve ser um número inteiro (0 = linha inteira)');
+ if(t==='equipamentos'&amp;&amp;it.pai!=null&amp;&amp;it.pai!=='')e.push(...eqPaiErros(it,D,novo));
  if(t==='paradas'){for(const[f,lab]of [['vigenciaDe','vigência inicial'],['vigenciaAte','vigência final']])if(it[f]&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(String(it[f]))||(it[f]&amp;&amp;isNaN(new Date(it[f]+'T12:00:00'))))e.push(lab+': use uma data válida');
   if(it.vigenciaDe&amp;&amp;it.vigenciaAte&amp;&amp;it.vigenciaAte<it.vigenciaDe)e.push('a vigência final é antes da inicial');
   if(it.numero!=null&amp;&amp;it.numero!==''){if(!/^\d{3}$/.test(String(it.numero)))e.push('nº deve ter 3 dígitos (ex.: 801)');else if((D.paradas||[]).some(x=>(novo||String(x.codigo)!==cod)&amp;&amp;String(x.numero||'')===String(it.numero)))e.push(`o nº ${it.numero} já é de outro código`)}
@@ -8145,6 +8159,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(ty==='sel'&amp;&amp;o&amp;&amp;(o.up||o.lab)){const tx=x=>o.lab?(o.lab[x]||x):String(x).toUpperCase();c=`<select data-p="${p}" data-k="txt"${dis}${o.redraw?' data-redraw="1"':''}><option value=""></option>${arg.map(x=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(tx(x))}</option>`).join('')}${v&amp;&amp;!arg.includes(v)?`<option selected value="${esc(v)}">${esc(tx(v))}</option>`:''}</select>`}
   else if(ty==='sel')c=selRaw(p,arg,v,!dis);
   else if(ty==='ref'||ty==='refcod'){let L=(Cad.D[arg]||[]).filter(x=>x.ativo!==false||String(x.codigo)===String(v));if(ty==='refcod'&amp;&amp;this.novo)L=L.filter(x=>!cadItem(this.t,x.codigo));
+   if(this.t==='equipamentos'&amp;&amp;f==='pai'){const atual=v&amp;&amp;cadItem(this.t,v);L=eqPaiOpcoes(this.novo?null:this.cod,Cad.D);if(atual&amp;&amp;!L.some(x=>String(x.codigo)===String(v)))L.push(atual)}
    c=`<select data-p="${p}" data-k="txt"${dis}${ty==='refcod'?' data-redraw="1"':''}><option value="">–</option>${L.map(x=>`<option value="${esc(x.codigo)}" ${String(x.codigo)===String(v)?'selected':''}>${esc(x.codigo)} · ${esc(x.nome||'')}</option>`).join('')}${v&amp;&amp;!L.some(x=>String(x.codigo)===String(v))?`<option selected value="${esc(v)}">${esc(v)} (fora do cadastro)</option>`:''}</select>`}
   else if(ty==='cor')c=`<span style="display:flex;gap:6px"><input type="color" data-p="${p}" data-k="txt" value="${/^#[0-9a-f]{6}$/i.test(v||'')?v:'#888888'}"${dis} style="width:44px;padding:1px;flex:none"><input data-p="${p}" data-k="txt" data-cor="1" value="${esc(v||'')}"${dis} placeholder="#RRGGBB"></span>`;
   else if(ty==='num'||ty==='int')c=`<input type="number" step="${ty==='int'?1:'any'}" data-p="${p}" data-k="${ty}" value="${v??''}"${dis}>`;
@@ -65381,14 +65396,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "684f96660c9bf2f7a1db4ed0f1824fef00beab654863c1b91773b88669a933b6",
-      "bytes": 1606171
+      "sha256": "059f6c10d7b0ec57b7576513da835be78de7dfc517ce12953f275bc424ca1a5e",
+      "bytes": 1607858
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "eca2954d7988d878e448bee47c72ced3084f5acd7692eac08cd4c64e2915612c",
+  "enginesSha256": "1ccd936d063ca1387302f4840d9a44e6273e8d12e22c896a35b2886ba442da02",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
