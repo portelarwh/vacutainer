@@ -1572,6 +1572,24 @@ const vacCelCaixa = {
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + (P.osm ? ' · OSM ' + P.osm : '') + ' · ' + (P.porte === 'rapido' ? '⚡ rápido' + (P.acao ? ' · ' + P.acao : '') : (P.mfn || 'sem modo de falha')) + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
   ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
 };
+/* 3.2.130 · SIM-LIN-01: caixa do simulador do Linha (Administração › Apps de celular). O que o celular simulado manda fica aqui, separado da
+   caixa real: nunca entra em vacCelCaixa.lista(), nos contadores, no arquivo da caixa nem nos caminhos de gravação (Produção, Equipamentos,
+   Linha 360°). Só a tela Importação via celular mostra, com o selo "Simulador · fictício" e sem botão de gravar. Valida o pacote igual à real. */
+vacCelCaixa.sim = {
+  K: 'vac.celCaixa.sim',
+  ler() { try { const c = JSON.parse(localStorage.getItem(this.K) || 'null'); return c &amp;&amp; Array.isArray(c.itens) ? c : { v: 1, itens: [] }; } catch (e) { return { v: 1, itens: [] }; } },
+  receber(P) {
+    const L = vacCelCaixa.itens(P), c = this.ler(), agora = new Date().toISOString();
+    for (const x of L) {
+      const k = x.a + ':' + x.id, tipo = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : 'mm', item = { k, tipo, p: x, recebidoEm: agora, ficticio: true };
+      const i = c.itens.findIndex(y => y.k === k); if (i < 0) c.itens.push(item); else c.itens[i] = item;
+    }
+    try { localStorage.setItem(this.K, JSON.stringify(c)); } catch (e) { throw new Error('Não consegui guardar na caixa do simulador (memória cheia?).'); }
+    return { n: L.length };
+  },
+  lista() { return this.ler().itens.sort((a, b) => String(b.recebidoEm || '').localeCompare(String(a.recebidoEm || ''))); },
+  limpar() { try { localStorage.removeItem(this.K); } catch (e) { } }
+};
 /* 1.8.48 · CAD-CONS (pedido do responsável, 22/11/2026): "Consulta de cadastros". Cada página mostra, só para consulta, os cadastros da
    Administração que usa; o clique num item abre a ficha lateral (vacFicha, tipo 'cad'), a mesma da ordem: fecha ao clicar fora, no Esc ou
    no Voltar, e a página continua onde estava. A ficha tem "Editar na Administração ›". Mostra só o cadastro já lido pela página
@@ -5443,7 +5461,10 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
    <div class="note" style="flex:1;min-width:260px" id="icModelos"><b>Checklist e formulários › Linha 360°</b><br><span class="small">${pd} proposta(s) de modelos pendente(s). O ADM do celular edita perguntas, categorias, Center Line e modelos de formulário; a aprovação é na Linha 360° (cada mudança é revisada; nada sobrescreve o que mudou aqui).</span><p style="margin:8px 0 0">${vai('linha',pd,'Aprovar na Linha 360°')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
    ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
-   :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>`;
+   :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>${(()=>{const SL=C.sim.lista();if(!SL.length)return'';   /* 3.2.130 · SIM-LIN-01: itens do simulador do Linha, sem gravar */
+   return`<div class="card" id="icSim"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Simulador · fictício</h3><span class="pill none">${SL.length} item(ns)</span><span style="flex:1"></span><button class="b sm" id="icSimLimpar">Limpar simulador</button></div>
+   <p class="small muted">Itens do simulador. Não gravam nas bases. Vêm do celular simulado em Administração › Apps de celular.</p>
+   <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
  const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
@@ -5466,6 +5487,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   }
  };
  $('#icVolta').onclick=e=>{e.preventDefault();Imp.sec=null;ImpCel.msg='';ImpCel.parar();App.render()};
+ const isl=$('#icSimLimpar');if(isl)isl.onclick=()=>{C.sim.limpar();App.render()};
  $('#icLer').onclick=()=>{ImpCel.parar();const box=$('#icCam');box.hidden=false;const p=vacQR.camera($('#icV'),{status:t=>{const s=$('#icSt');if(s)s.textContent=t},pacote:receber});
   const obs=new MutationObserver(()=>{if(!document.body.contains(box)){p();obs.disconnect()}});obs.observe(document.body,{childList:true,subtree:true});ImpCel.parar=()=>{p();obs.disconnect();ImpCel.parar=()=>{}}};
  $('#icPara').onclick=()=>{ImpCel.parar();$('#icCam').hidden=true};
@@ -65088,70 +65110,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "ceab78f0312cc16e2547c3f8d7e578df2358826f616f3422d220b282e8ccfb4a",
-      "bytes": 2624699
+      "sha256": "12dfcec9fb340dca73005e7d95604db836f5840da99516be376e19ab979f2c35",
+      "bytes": 2626210
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "5ba83fa7cb76ea83d3cfd1810516799c6a58ce6739bea04ce94e81b57850ea1a",
-      "bytes": 1100571
+      "sha256": "39ba9f96ba41732a32bd5b8cf2af3e6cd2b6e6169996deba6652416831316b3a",
+      "bytes": 1102082
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "7f310eaab593b0fa826556fbb6b64988713b30b458a8ee71a1334d441dda0091",
-      "bytes": 1667492
+      "sha256": "81fea041d99f2211b50dfa71d508649c49dd959ed152fe11492ccd7ec7a359f1",
+      "bytes": 1669003
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "98eac660471b0b050c792b6b50b82d2360b5bdc318157a8f8414c02fd87b4900",
-      "bytes": 988151
+      "sha256": "0fd9fc3e5939abafd75c4bf110ab721d9ece9cc06f8f19c5f0c98d2681802965",
+      "bytes": 989662
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "76c8ef493c10acc60bd74beb6833b202c09b1482b3111f910eae40aa5b284166",
-      "bytes": 876185
+      "sha256": "73c06b92d45d0d7a3dd52bc741065cfaaff734932802a2fbd83c7c6970d34e75",
+      "bytes": 877696
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "d93fdf91063863052ecc8005ff069207355404822793d5b8f56d4c39df179b8f",
-      "bytes": 860511
+      "sha256": "a44de4eed7d4e73b3ae6aded3b3b138cf216746c7df9823670e44a0715e201d1",
+      "bytes": 862022
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "2f71c6830593be57660f296ee66dc506cdc342dd7af77cfb0fc627c42645fe5d",
-      "bytes": 1331599
+      "sha256": "1e84941b4407e63eed2e99353ec53ec9cc5f617f4095a482cbb5ed68cf19bfe6",
+      "bytes": 1333110
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "32ad7e1b0839705aae662120153c153a3ecd160c13e263ab81f94e8f8bfb8b13",
-      "bytes": 706611
+      "sha256": "561a1f9462d07f4e7e6ca2146d087697b38d620c954db8daf6701ada48e44aee",
+      "bytes": 708122
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "ee12166aaeed13f63b045019e80b626b4bed49552fcf120de15015e760eba7fc",
-      "bytes": 1575065
+      "sha256": "7c5f601f610eaf05d197e608f537b3d7569e8084651766fd739843cff92f9dbc",
+      "bytes": 1577704
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "52669899560ec185a31640fc5068503779d845cec62fa614624c8bb050ebbc10",
+  "enginesSha256": "10e085286ddc4bde79d8ca41f646614f767e252a50ac4a7b85d33d80b49ca030",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
