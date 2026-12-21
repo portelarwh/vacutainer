@@ -390,3 +390,35 @@ Observação (P3, a verificar com o responsável): um atendimento aberto às 23:
 ### Como desfazer (decisões)
 
 `git revert 1dcebb7 f3e4d5c` (receptor), `git revert c0d97b8 4c8b2f4` (demais decisões), depois `npm run atualizar:metadados`. No Apps Script, volte à implantação anterior (v5) ou apague `MODELOS_CHAVE`.
+
+# Rodada 3 · celular, motores, navegação, CI e Linha 2.42.0 (21/12/2026)
+
+Escopo: 3.2.128 (`442450c`) → 3.2.129, Linha 2.41.0 → 2.42.0. Cinco frentes em paralelo, cada uma num worktree próprio, integradas bloco a bloco (os blocos de cada frente não se cruzam). Cada correção tem caso de teste que falha na versão anterior e passa na nova.
+
+## Achados corrigidos (rodada 3)
+
+| Frente | Itens | Commit |
+|---|---|---|
+| CI e repositório | `test:plataforma` em 4 fatias paralelas (de mais de 45 para cerca de 13 min), sem parar na 1ª falha; `lint:regras` e `auditar:docs` no CI (REP-01, REP-15, REP-17). Portão de build antes de publicar o Linha (REP-07). Scripts sem caminho fixo (REP-06, REP-08, REP-13). Sonda sem asserção marcada (REP-02, REP-05). Docs (DOC-03..05, DOC-07) | `6c9b8d8`..`b9e2fac` |
+| Receptor | Falta de PASTA_ID responde `config`, não `token` (CEL-15) | `bb6076d` |
+| Motores | Iniciativas guardam o ID de quem comenta, anexa e marca etapa (ANX-10). Produção abre no dia da planta com o computador noutro fuso (TLV-03). Cópia "antes de restaurar" não é sobrescrita (PER-07). Parada excluída noutra estação não volta (PER-08, parte) | `8b3ab1c`..`420ece4` |
+| Teste da Linha do tempo | Falhava no CI: media o gráfico antes de a casca terminar de ajustar a altura. Agora mede estável e espera a dica | `1e4ce00` |
+| Celular | Transmissão recusa pacote de colega fora do formato (CEL-04); aviso de relógio atrasado (CEL-05); idade dos dados nos Indicadores (CEL-06); campo não fica atrás da barra (CEL-07); Voltar do Android fecha folha e câmera (CEL-08); ícones com um sentido só (CEL-09); armazenamento persistente (CEL-10); datas locais (CEL-11); textos sem corte (CEL-13); tema único (CEL-14); PDF e PNG da Manutenção (ANX-06 parte, 07, 08, 11, 13, 14, 15); Equipe mostra atendimento de ontem em andamento | `ac106bb` |
+| Página do Linha | Abre sem clarão escuro e com os 4 ícones no pré-cache (CEL-12) | `fff4bce` |
+| Navegação e ícones | Voltar/Avançar devolvem a posição de cada página (NAV-02); destaque e endereço seguem os atalhos do Gel e do Waste (NAV-04); 1ª abertura já no período, sem salto (NAV-06, NAV-07, NAV-10); fonte sem texto sumido (NAV-09); título da aba, foco e endereço (NAV-11, 12, 14); barra de abas fixa (NAV-13); ícones iguais para a mesma ação (ICO-01..05) | `378362a` |
+| Revisão e CI da navegação | Restauração da posição sem ouvintes presos, com espera do módulo e relógio monotônico; o módulo avisa a aba logo depois de posicionado (falha real vista no CI, fatia 3 de `378362a`) | `2337a82`, `cd611af` |
+| Linha 2.42.0 (pedidos do responsável) | Passo a passo sempre; escolha em destaque; menos ícones; letras 14/16/18/22; Rotina só fora da máquina com atalho para o atendimento; Porte primeiro; "Salvar e enviar" principal; sem "OS OS-"; título Indicadores | `aef36bf` |
+
+## Não feitos (rodada 3)
+
+| Item | Motivo |
+|---|---|
+| PER-08 (edição por campo) | Precisa de decisão e desenho: muda a forma da fila de Paradas. Hoje, quando duas estações editam a mesma parada, fica a última gravação. A edição de uma parada excluída noutra estação é descartada sem aviso (revisão independente, P3). |
+| PER-02, PER-03 | Risco alto de mexer na ordem backup → releitura → escrita (contrato 3). Seguem como risco residual. |
+| MOT-13 | A pendência "a vencer" só vira "vencida" quando há uma nova gravação. Corrigir pede mudança no Portal, que hoje geraria duas pendências para a mesma ação. |
+| UI-07, OEE-10..12 | Fora das frentes ou com risco de barrar entradas automáticas. |
+| CEL-05 (fuso do celular) | O pacote do cadastro não leva `parametros.fusoHorario`. Fica o aviso de relógio atrasado. |
+| ANX-06 (PDF antigo no Drive) | Apagar ou renomear o PDF antigo pede uma ação nova no receptor e decisão do responsável. |
+| NAV-08, ICO-06, ICO-07 | Saltos de layout e emojis dentro dos motores (Iniciativas, Paradas, Gel, Linha 360°, Equipamentos). Visual, sem efeito em número. |
+| Menu do Linha (`celular/linha`) | Os ícones do menu e do diagnóstico ficaram. O pedido do responsável foi aplicado na Manutenção, na Operação e nos Indicadores. |
+| Lint de estilo | 82 avisos de estilo fora do CI. Só `lint:regras` (regras do projeto) roda no CI. |
