@@ -14,20 +14,37 @@ Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sa
 
 ## Painel de gestão (PRs, sessões e decisões)
 
-Local único para acompanhar o que está em andamento. Atualizado em 17/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
+Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Consultoria de QA (20/12/2026):** 16 correções e 1 aviso (OEE-05) na branch `claude/tender-bell-wsz7d6` (plataforma 3.2.126). Decisões pendentes (OEE-02, OEE-03b, OEE-04, OEE-05, OEE-07, OEE-01b, OEE-06b, MOT-06, MOT-07, MOT-11) e riscos (PER-02, PER-03, UI-01) em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md); retomada em [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
+**Versão atual (main):** plataforma 3.2.129 e Linha 2.42.0, mescladas no #342 em 21/12/2026.
+
+**Consultoria de QA (20 e 21/12/2026), concluída no #342:**
+- Rodadas 1, 2 e 3, decisões de 21/12 e os 8 ajustes do Linha 2.42.0 pedidos pelo responsável. Cada correção tem teste.
+- Detalhes em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md) e [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
+- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.0 (primeiro o do ADM), republicar a página do Linha e rodar a homologação mínima.
+- **Decisões da consultoria que esperam o responsável** (regra atual mantida até lá):
+  - **OEE e Produção:** OEE-02, OEE-07, OEE-05, OEE-03b, OEE-04, OEE-01b, OEE-06b.
+  - **Waste, Paradas e Equipamentos:** MOT-06, MOT-07, MOT-11.
+  - **Concorrência:** PER-08 (edição por campo; hoje vale a última gravação).
+  - **Linha:** ANX-06 (PDF antigo no Drive), REP-10 (token de leitura na página), CEL-05 (fuso da planta no celular).
+- **Backlog técnico da consultoria (sem decisão):**
+  - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
+  - **Regras e persistência:** MOT-13 (pendência "a vencer" só vira "vencida" com nova gravação), UI-07, OEE-10 a 12.
+  - **Riscos de concorrência:** PER-02 e PER-03.
+  - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
+
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Abra no Chrome ou Edge. São 157 itens: liberação, Linha 2.42.0, pedidos novos, navegação, roteiros, prontos para conferir, decisões, material e prioridades. No fim gera o relatório técnico em Markdown. Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **PRs abertos**
 
-Nenhum PR aberto. Último mesclado em 17/12/2026: #321 (Linha 2.34.0 · plataforma 3.2.103), depois do #320 (2.30.4 · 3.2.99).
+Nenhum PR aberto. Último mesclado em 21/12/2026: #342 (consultoria de QA e Linha 2.42.0 · plataforma 3.2.129).
 
 **Branches sem PR**
 
 | Branch | O que é | Próxima ação | Quem |
 |---|---|---|---|
 | `ReuniãoOEE` | Roteiro, slides, apresentação interativa e folha de apoio da reunião de OEE (só docs) | Atualizar o HTML; depois decidir se abre PR (o .pptx de 3,2 MB fica no histórico do Git) | Responsável |
-| `app-celular` | Página publicada do app da linha (plataforma 3.2.38, Linha 0.12, publicada em 07/12/2026; a main já está na 3.2.43, Linha 0.15 e Operação 1.3, **desatualizada**); não se mescla | **Agora:** Actions › App da linha (página) › Run workflow (e depois de cada mesclagem), ou criar a variável `PUBLICAR_APP_RAMO = sim` para publicar sozinho | Responsável |
+| `app-celular` | Página publicada do app da linha (plataforma 3.2.38, Linha 0.12, publicada em 07/12/2026); a main está na 3.2.129 e Linha 2.42.0, **muito desatualizada**; não se mescla | **Agora:** Actions › App da linha (página) › Run workflow, depois conferir os celulares (BK-QR) | Responsável |
 | `ccr-1e58e615-tzdwxy`, `claude/zealous-babbage-ic647b` | Já mescladas (#275 e #274) | Apagar no GitHub (o agente não consegue: o proxy bloqueia) | Responsável |
 
 **Sessões com ação pendente**
