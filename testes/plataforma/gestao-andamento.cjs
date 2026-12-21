@@ -24,7 +24,7 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     const base = 'http://127.0.0.1:' + srv.address().port + '/Linha.html', erros = [], externos = [];
     const novo = async (R, corpos, ini, arg, relogio) => {
       const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
-      if (relogio) await ctx.clock.install({ time: new Date() });
+      if (relogio) await ctx.clock.install({ time: relogio });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { if (r.request().url().startsWith(URL_RX)) return r.fallback(); externos.push(r.request().url()); return r.abort(); });
       await ctx.route(URL_RX + '*', r => { const q = r.request(); let j; if (q.method() === 'GET') j = R.get(); else { const o = JSON.parse(q.postData()); corpos.push(o); j = R.post(o); }
         return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
@@ -37,7 +37,8 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
       localStorage.setItem('linha.gestao.adm', '1'); localStorage.setItem('linha.gestao.admId', '7001'); localStorage.setItem('linha.meta', JSON.stringify({ linha: 'Linha Fictícia', geradoEm: '2026-12-14T00:00:00Z', adms: ['7001'] })); };
     const U = { url: URL_RX, le: LE, grava: GRAVA };
     const R = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' });
-    const agora = new Date(), loc = d => d.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16);
+    /* relógio fixo ao meio-dia de hoje (São Paulo): perto da meia-noite "2 h atrás" caía em ontem e o atendimento sumia da aba Equipe de hoje */
+    const agora = new Date(HOJE + 'T12:00:00-03:00'), loc = d => d.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16);
     const horas = h => loc(new Date(agora.getTime() - h * 36e5)), hojeSP = loc(agora).slice(0, 10);
     const mm = (id, h, extra) => atend(id, hojeSP, agora.toISOString(), { ini: horas(h), ...extra });
     const envia = (x, completo) => R.post(item(x, x.ini.slice(0, 10), completo));
@@ -45,7 +46,7 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     const feita = mm('fe1', 1, { eqn: 'Tullip A', fim: horas(0.5), sit: 'concluida' });
     const pend = mm('pe1', 3, { eqn: 'Seladora Norte', fim: undefined, sit: 'pendente' });
     assert.equal(envia(andando, false).ok, true); assert.equal(envia(feita, true).ok, true); assert.equal(envia(pend, false).ok, true);
-    const adm = await novo(R, [], admIni, U);
+    const adm = await novo(R, [], admIni, U, agora);
     await adm.click('[data-m="ges"]'); await adm.click('#gesAtu'); await adm.click('#gesTabEquipe');
     const sit = async id => { await adm.click('[data-ficha="mm:' + id + '"]'); await adm.locator('#gesFicha').waitFor(); const t = (await adm.locator('#gesFicha').innerText()).replace(/\s+/g, ' '); await adm.click('#gesFichaFecha'); return t; };
 
