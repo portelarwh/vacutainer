@@ -654,6 +654,23 @@ const vacNaoAchou = e => !!e &amp;&amp; (e.name === 'NotFoundError' || e.name ==
 // Documento do cadastro: Cad.D na Administração, senão a cópia vac.cadastros, senão null. Único lugar.
 /* Apelidos do equipamento: o cadastro grava texto separado por ponto e vírgula; aceita também lista. Sempre devolve lista de textos. */
 function vacApelidos(e){const a=e&amp;&amp;e.apelidos;return(Array.isArray(a)?a:String(a==null?'':a).split(';')).map(x=>String(x).trim()).filter(Boolean)}
+/* Árvore de equipamentos (21/12/2026): único lugar que navega pai/filhos; o nível é calculado, nunca gravado. Pai inativo continua pai (só avisa); pai ausente, a linha ou membro de ciclo deixam o nó como raiz. */
+function vacArvore(equipamentos){
+  const M=new Map((equipamentos||[]).map(e=>[String(e.codigo),e])),P=new Map(),F=new Map(),A=new Map();
+  const bruto=c=>{const e=M.get(c);return!e||e.tipo==='linha'||e.pai==null?'':String(e.pai)};
+  for(const c of M.keys()){
+    const p=bruto(c);if(!p)continue;
+    const visto=new Set();let x=p;while(x&amp;&amp;x!==c&amp;&amp;!visto.has(x)){visto.add(x);x=bruto(x)}
+    if(x===c){A.set(c,'ciclo no cadastro');continue}
+    const e=M.get(p);if(!e||e.tipo==='linha'){A.set(c,'pai não encontrado');continue}
+    if(e.ativo===false)A.set(c,'pai desativado');
+    P.set(c,p);if(!F.has(p))F.set(p,[]);F.get(p).push(c);
+  }
+  const filhos=c=>[...(F.get(String(c))||[])],pai=c=>P.get(String(c))??null;
+  const caminho=c=>{const r=[];for(let x=M.has(String(c))?String(c):null;x!=null;x=pai(x))r.unshift(x);return r};
+  const descendentes=c=>filhos(c).flatMap(x=>[x,...descendentes(x)]);
+  return{raizes:()=>[...M.keys()].filter(c=>!P.has(c)),filhos,pai,caminho,nivel:c=>caminho(c).length,descendentes,aviso:c=>A.get(String(c))??null};
+}
 /* Desempenho: o texto do cadastro no navegador só é lido de novo (JSON.parse) quando muda; antes cada chamada relia o cadastro inteiro. */
 function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D)return Cad.D;try{const t=localStorage.getItem('vac.cadastros')||'null',c=vacCad.c;if(!c||c.t!==t)vacCad.c={t,v:JSON.parse(t)};return vacCad.c.v}catch(e){return null}}
 /* H01 etapa 1 (27/11/2026) · nomes do sistema e pessoa/perfil atuais: antes copiados, iguais, nos nove motores */
@@ -65308,70 +65325,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "acd26631e1954e640ed99a35c9a691bdacee0835dac821cda9c899c4743b52ab",
-      "bytes": 2626267
+      "sha256": "c31d57e849d6385d79d9a7b9c3757327c9cd02e4c9a2c19370791947312b1b56",
+      "bytes": 2627537
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "63fd1d0cc54d89bec346c33e475dd1cdc02fb819c6de7612d32d2256f744ab78",
-      "bytes": 1102139
+      "sha256": "9e62780e9f48ae485da94c7b0e9e2ef79c0e3d020d752db798381ed566d6a71c",
+      "bytes": 1103409
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "b7abb4ebd965320591486f7a90f4e520666c6315955eb5d29408e246dc368846",
-      "bytes": 1669060
+      "sha256": "3ca6466697f63742e0f65fdf6a5958ba2dbb8f80d6909a1917797b472fc35c98",
+      "bytes": 1670330
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "cf49bf645b4bb4d32c52a983c2a49500dfcad2fcc6435d88e5a66d5c4e6cd9e6",
-      "bytes": 989719
+      "sha256": "7319e313661c0ddea7bb90eba69a1954b6123e83ad4e7267c0d961594c84f7d1",
+      "bytes": 990989
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "ae7eff2074d54f8b09f5741cb5e23c5af2c8c50fd62e9792def08ab8804b4553",
-      "bytes": 877753
+      "sha256": "c0977177ca699bd5efae316227d0a496d4d2b15a4f8164d362e919f1e81612e4",
+      "bytes": 879023
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "c80de3259de42bcb3c4aab4e62b00ffef95446f94ff49ceea40e93024040200c",
-      "bytes": 862079
+      "sha256": "097b0f6efd84a9716a0f5dcac3cbbfcc4140de8b07f367b229e47009b71bac81",
+      "bytes": 863349
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "ebbe309317354123f2a63af62018195ce3ff33d049ac84100be90adebf1e148e",
-      "bytes": 1333167
+      "sha256": "fe58c26ec74d2798a7d2dfd055cccbfe5efc3da45bef5dfb81fdbfd0f14472bc",
+      "bytes": 1334437
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "c8c766ff60a58d7b102a530d44f6232cb4d5073f5777053413a024a46b4b99e3",
-      "bytes": 708179
+      "sha256": "b3a4ec03f3cb1101cd91dc2032a8788010722f7573bfc035c81ff0a4ce4b4670",
+      "bytes": 709449
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "5dc094a705700e491af5f2c0de6b8754e838d5cae68817a09faf607dd86c5370",
-      "bytes": 1604901
+      "sha256": "684f96660c9bf2f7a1db4ed0f1824fef00beab654863c1b91773b88669a933b6",
+      "bytes": 1606171
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4bdc093f14b039c82cd01545d846f001cc7ac76dc556dc9f0bd4de5a5b633b79",
+  "enginesSha256": "eca2954d7988d878e448bee47c72ced3084f5acd7692eac08cd4c64e2915612c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
