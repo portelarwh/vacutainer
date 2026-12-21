@@ -3,6 +3,7 @@
 // O gabarito sai da agenda (tarefasEquipamentos), nunca da tela. Demonstração, dados fictícios, relógio fixo, sem internet.
 //   node testes/simulacao/fluxo-equipamentos.cjs [--pessoas 10] [--semente 20261221] [--saida arquivo.json]
 //   PLATAFORMA_HTML=/tmp/antes.html node testes/simulacao/fluxo-equipamentos.cjs --antes   # versão sem árvore (ou SIM_ANTES=1)
+// Depende de gerador.cjs e plataforma.cjs, que vêm do PR #350: sem ele, não roda neste ramo.
 // Sai com 1 se houver diferença do gabarito, tarefa que falhou, "não existe" fora do modo antes, erro de JavaScript ou pedido à internet.
 // Limite: só o ADM grava cadastro, então cada pessoa age com a sessão da demonstração (ADM), numa tela de computador.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');

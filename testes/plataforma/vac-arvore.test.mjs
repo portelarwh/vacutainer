@@ -68,3 +68,10 @@ test('casos extremos', () => {
   assert.equal(n.pai('A'), null);
   assert.equal(n.aviso('A'), 'ciclo no cadastro');
 });
+
+test('código LINHA conta como linha, mesmo sem o tipo', () => {
+  const a = api()([{codigo: 'LINHA', pai: 'EQ10'}, {codigo: 'EQ10'}, {codigo: 'EQ20', pai: 'LINHA'}]);
+  assert.equal(a.pai('LINHA'), null);
+  assert.equal(a.pai('EQ20'), null);
+  assert.equal(a.aviso('EQ20'), 'pai não encontrado');
+});
