@@ -123,7 +123,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await adm2.locator('#simTx').innerText(), /Celular → plataforma/);
     const realAntes = await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista()));
     let lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
-    await lt.click('#dados'); await lt.click('#envp'); await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await lt.click('#txArq');
+    await lt.click('#dados'); await lt.click('#envp');
+    await lt.waitForSelector('#envQR', { timeout: 30000 }).catch(async e => {   // diagnóstico: o que o celular simulado mostra quando o QR não aparece
+      const d = await lt.evaluate(() => ({ url: location.href, vl: (document.getElementById('vl') || {}).innerText?.slice(0, 300), turnos: (JSON.parse(localStorage.getItem('mt.turnos') || '[]')).map(t => [t.id, !!t.fechado, t.enviadoEm || '']) })).catch(x => 'quadro: ' + x.message);
+      console.error('diagnóstico #envQR:', JSON.stringify(d), JSON.stringify(await adm2.evaluate(() => ({ modo: SimLinha.estado.modo, msg: document.getElementById('simMsg').innerText })))); throw e; });
+    await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await lt.click('#txArq');
     await adm2.waitForFunction(() => vacCelCaixa.sim.lista().length > 0, null, { timeout: 15000 });
     assert.equal(await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista())), realAntes, 'o envio do simulador não entra na caixa real');
     assert.ok(await adm2.evaluate(() => vacCelCaixa.sim.lista().every(i => i.ficticio)), 'itens fictícios');
@@ -160,7 +164,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista())), realAntes, 'a caixa real continua igual');
     // Zerar limpa também a caixa do simulador
     assert.ok(await adm2.evaluate(() => vacCelCaixa.sim.lista().length > 0));
-    await adm2.click('#simZerar'); await adm2.evaluate(() => SimLinha.pronto);
+    await adm2.click('#simZerar'); await adm2.waitForFunction(() => /zerados/.test(document.getElementById('simMsg').innerText), null, { timeout: 15000 }); await adm2.evaluate(() => SimLinha.pronto);   // o clique é assíncrono: espera o aviso, não a montagem anterior
     assert.equal(await adm2.evaluate(() => vacCelCaixa.sim.lista().length), 0, 'Zerar limpa a caixa do simulador');
     console.log('ok navegação: Home e Voltar do Linha ficam no celular simulado; envio na caixa do simulador depois de recarregar e de trocar o Perfil; Zerar limpa a caixa');
     // Linha.html da pasta: antigo (sem os ganchos) abre para comparar, transmissão desabilitada, sem erro
