@@ -1,5 +1,10 @@
 import fs from 'node:fs';
-const dir = '/tmp/claude-0/auditoria/blocos/', out = '/tmp/claude-0/auditoria/js/';
+import { fileURLToPath } from 'node:url';
+import nodePath from 'node:path';
+import nodeOs from 'node:os';
+const OUT = process.env.VAC_AUDITORIA || nodePath.join(nodeOs.tmpdir(), 'auditoria');
+const dir = OUT + '/blocos/', out = OUT + '/js/';
+fs.mkdirSync(out, { recursive: true });
 const alvo = fs.readdirSync(dir).filter(f => /^(motor__|comum__interface|comum__bases|modulo__App|ferramenta__)/.test(f));
 for (const f of alvo) {
   const t = fs.readFileSync(dir + f, 'utf8'); let js = '', n = 0;

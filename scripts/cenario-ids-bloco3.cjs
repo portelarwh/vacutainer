@@ -42,5 +42,5 @@ const cen = JSON.parse(cp.execFileSync('node', ['scripts/bloco.mjs', 'dados/cena
   const sem = {}; for (const [k, v] of Object.entries(o)) if (!['lines', 'machines', 'families', 'catalogs', 'shifts', 'targets', 'downtimeCodes', 'exports'].includes(k)) sem[k] = troca(v, {});
   sem.schemaVersion = 2;
   console.log(JSON.stringify({ trocas, orfaos: [...orfaos], tabelasRemovidas: 7, exportsDescartados: !!o.exports }));
-  if (process.argv.includes('--gravar')) { cen.bases.oee = sem; fs.writeFileSync('/tmp/cenario-novo.json', JSON.stringify(cen)); cp.execFileSync('node', ['scripts/bloco.mjs', 'dados/cenario', '/tmp/cenario-novo.json'], { cwd: RAIZ, stdio: 'inherit' }); }
+  if (process.argv.includes('--gravar')) { cen.bases.oee = sem; const tmp = require('path').join(fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'cenario-')), 'cenario-novo.json'); fs.writeFileSync(tmp, JSON.stringify(cen)); cp.execFileSync(process.execPath, ['scripts/bloco.mjs', 'dados/cenario', tmp], { cwd: RAIZ, stdio: 'inherit' }); }
 })().catch(e => { console.error(e); process.exit(1); });

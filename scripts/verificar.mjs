@@ -42,7 +42,7 @@ export function verify(app=load()) {
     app.assemble(id);
     if (/^(modulo|recurso|vendor)\//.test(id)) {
       try {execFileSync(process.execPath,['--check','--input-type=module'],{input:code,stdio:['pipe','pipe','pipe']});}
-      catch {throw new Error('JavaScript inválido: '+id);}
+      catch (e) {throw new Error('JavaScript inválido: '+id+'\n'+String((e&&e.stderr)||e&&e.message||'').split('\n').slice(0,8).join('\n'));}
       for (const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*)(['"])([^'"]+)\1/g)) {
         if (!match[2].startsWith('vac:') || !app.sources.has(match[2].slice(4))) throw new Error(id+': dependência externa/ausente: '+match[2]);
       }
