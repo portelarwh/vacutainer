@@ -41,6 +41,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026.
 **Árvore de equipamentos (plataforma 3.2.131, branch `claude/upbeat-cray-90dztv`):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
 - **Pendentes:** entrega 2 (mapa único e por nível), 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha).
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. A da 3.2.129 continua em [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

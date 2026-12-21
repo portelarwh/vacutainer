@@ -105,11 +105,11 @@ Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamento
 | ID | Entrega | Estado | Onde / teste |
 |---|---|---|---|
 | AR-01 | Árvore no cadastro: Equipamento pai, vista em árvore, + filho, + componente, caminho e filhos na ficha | Entregue (3.2.131) | `motor/portal`, `vacArvore`; `vac-arvore`, `eq-arvore` |
-| AR-02 | Mapa único e por nível | Planejado | |
-| AR-03 | Fotos ligadas ao equipamento | Planejado | |
-| AR-04 | Ficha do equipamento › Mapa | Planejado | |
-| AR-05 | Celular: cadastro de campo | Planejado | |
-| AR-06 | Análise por área | Planejado | |
+| AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Pendente | |
+| AR-03 | Fotos ligadas ao equipamento | Pendente | |
+| AR-04 | Ficha do equipamento › Mapa | Pendente | |
+| AR-05 | Celular: cadastro de campo | Pendente | |
+| AR-06 | Análise por área | Pendente | |
 
 ## Rota de implementação (ordem)
 
