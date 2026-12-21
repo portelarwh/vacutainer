@@ -7409,6 +7409,42 @@ const MT_APP={
   const M='/*CFG*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app sem o marcador de configuração.');const c=app==='manutencao'?this.cfgMan(D):this.cfg(D).c;
   return t.slice(0,i+M.length)+JSON.stringify(c).replace(/</g,'\\u003c')+t.slice(i+M.length+4)}
 };
+/* 3.2.130 · SIM-LIN-01 (pedido do responsável, 21/12/2026): simulador do Linha na Administração › Apps de celular. O Linha é o MESMO de
+   "Gerar Linha.html" (MT_APP.gerarLinha), com um prelúdio logo depois de <head> que põe tudo o que o celular simulado guarda num espaço
+   só dele: localStorage, sessionStorage, IndexedDB e Cache Storage com o prefixo vac.sim.linha.<modo>. (mesma técnica do vacDemo).
+   Nada fora desse prefixo é lido ou gravado; Zerar apaga só o prefixo. modo: 'hoje' (cadastro de hoje), 'demo' (demonstração) ou
+   'pasta' (Linha.html da pasta conectada). */
+const SimLinha={
+ PREFIXO:'vac.sim.linha.',
+ MODOS:['hoje','demo','pasta'],
+ pre(modo){if(!this.MODOS.includes(modo))throw new Error('Modo do simulador inválido: '+modo);return this.PREFIXO+modo+'.'},
+ prelude(modo){const P=JSON.stringify(this.pre(modo));
+  return '<script>/* simulador do Linha (plataforma): armazenamento próprio */(()=>{const P='+P+';'
+  +'const loja=real=>{const ks=()=>{const L=[];for(let i=0;i<real.length;i++){const k=real.key(i);if(k&amp;&amp;k.startsWith(P))L.push(k.slice(P.length))}return L};'
+  +'const m={getItem:k=>real.getItem(P+k),setItem:(k,v)=>real.setItem(P+k,String(v)),removeItem:k=>real.removeItem(P+k),clear:()=>ks().forEach(k=>real.removeItem(P+k)),key:i=>ks()[i]??null};'
+  +'return new Proxy({},{get:(_,k)=>typeof k!=="string"?undefined:k==="length"?ks().length:m[k]?m[k]:(real.getItem(P+k)??undefined),'
+  +'set:(_,k,v)=>{real.setItem(P+String(k),String(v));return true},deleteProperty:(_,k)=>{real.removeItem(P+String(k));return true},'
+  +'has:(_,k)=>typeof k==="string"&amp;&amp;real.getItem(P+k)!==null,ownKeys:()=>ks(),'
+  +'getOwnPropertyDescriptor:(_,k)=>{const v=typeof k==="string"?real.getItem(P+k):null;return v===null?undefined:{enumerable:true,configurable:true,writable:true,value:v}}})};'
+  +'for(const n of ["localStorage","sessionStorage"]){let r=null;try{r=window[n]}catch(e){}if(r){const x=loja(r);Object.defineProperty(window,n,{configurable:true,get:()=>x})}}'
+  +'const I=window.indexedDB;if(I){const o=I.open.bind(I),d=I.deleteDatabase.bind(I),l=I.databases?I.databases.bind(I):null;'
+  +'I.open=(n,v)=>v===undefined?o(P+n):o(P+n,v);I.deleteDatabase=n=>d(P+n);'
+  +'if(l)I.databases=async()=>(await l()).filter(x=>x.name&amp;&amp;x.name.startsWith(P)).map(x=>({...x,name:x.name.slice(P.length)}))}'
+  +'const C=window.caches;if(C){const co=C.open.bind(C),cd=C.delete.bind(C),ch=C.has.bind(C),ck=C.keys.bind(C);'
+  +'C.open=n=>co(P+n);C.delete=n=>cd(P+n);C.has=n=>ch(P+n);C.keys=async()=>(await ck()).filter(n=>n.startsWith(P)).map(n=>n.slice(P.length));'
+  +'C.match=async(q,op)=>{if(op&amp;&amp;op.cacheName)return(await co(P+op.cacheName)).match(q,op);for(const n of await C.keys()){const x=await(await co(P+n)).match(q,op);if(x)return x}return undefined}}'
+  +'window.VAC_SIM_LINHA={prefixo:P};})();<\/script>'},
+ html(D,modo){return this.injetar(MT_APP.gerarLinha(D),modo)},
+ injetar(h,modo){const m=/<head[^>]*>/i.exec(h);if(!m)throw new Error('Linha sem <head>: não dá para simular.');const j=m.index+m[0].length;return h.slice(0,j)+this.prelude(modo)+h.slice(j)},
+ /* o armazenamento real da origem, fora do proxy da demonstração: um quadro about:blank da mesma origem */
+ async real(fn){const fr=document.createElement('iframe');fr.src='about:blank';fr.hidden=true;fr.setAttribute('aria-hidden','true');document.body.appendChild(fr);try{return await fn(fr.contentWindow)}finally{fr.remove()}},
+ async zerar(modo){const P=this.pre(modo);
+  await this.real(async w=>{
+   for(const n of ['localStorage','sessionStorage']){let s=null;try{s=w[n]}catch(e){}if(!s)continue;const K=[];for(let i=0;i<s.length;i++){const k=s.key(i);if(k&amp;&amp;k.startsWith(P))K.push(k)}K.forEach(k=>s.removeItem(k))}
+   if(w.indexedDB&amp;&amp;w.indexedDB.databases)for(const d of await w.indexedDB.databases())if(d.name&amp;&amp;d.name.startsWith(P))await new Promise(ok=>{const r=w.indexedDB.deleteDatabase(d.name);r.onsuccess=r.onerror=r.onblocked=()=>ok()});
+   if(w.caches)for(const n of await w.caches.keys())if(n.startsWith(P))await w.caches.delete(n);
+  })}
+};
 function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&amp;&amp;c.cats.length;
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
  el.innerHTML=`<div class="card"><h3>Apps de celular ${ib('Apps de celular','Gera o app com o cadastro de hoje embutido. Envie o arquivo aos celulares (WhatsApp, Teams ou cabo) e abra no Chrome. Quando o cadastro mudar, gere de novo e reenvie com o mesmo nome: o histórico de cada celular continua.')}</h3>
@@ -65166,14 +65202,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "7c5f601f610eaf05d197e608f537b3d7569e8084651766fd739843cff92f9dbc",
-      "bytes": 1577704
+      "sha256": "21d8a17496253d7dd2edc62e857157ae4247bb475d8fff3b64f36908d757585c",
+      "bytes": 1581773
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "10e085286ddc4bde79d8ca41f646614f767e252a50ac4a7b85d33d80b49ca030",
+  "enginesSha256": "a4c13f95c58d6dcb6419056a18b3e24c91ced4025fccab1ac132b58dd752f9e8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
