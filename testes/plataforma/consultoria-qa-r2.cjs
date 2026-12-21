@@ -143,7 +143,7 @@ const CASOS = {
     const { base, srv } = await appCelular(b);
     try {
       const posts = [];
-      const { m, ctx, erros } = await celular(b, base, () => { localStorage.setItem('mt.etapas', 'false'); if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/FICTICIO/exec', token: 'token-ficticio', auto: false, arq: true })); });
+      const { m, ctx, erros } = await celular(b, base, () => { (window.VAC_TUDO = true); if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/FICTICIO/exec', token: 'token-ficticio', auto: false, arq: true })); });
       await ctx.route(URL_R + '*', async r => { const q = r.request(); if (q.method() === 'GET') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, v: 5, pdf: true, sub: true, ler: true, equipe: true }) });
         const p = JSON.parse(q.postData() || '{}'); posts.push({ nome: p.nome, sub: p.sub, item: p.item }); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, nome: p.nome, v: 5 }) }); });
       await m.click('[data-m="op"]'); await m.click('#lancar'); await m.waitForSelector('[data-real]');
@@ -164,7 +164,7 @@ const CASOS = {
   async 'CEL-03 scrap por máquina vazio'(b, porta) {
     const { base, srv } = await appCelular(b);
     try {
-      const { m, ctx, erros } = await celular(b, base, () => localStorage.setItem('mt.etapas', 'false'));
+      const { m, ctx, erros } = await celular(b, base, () => (window.VAC_TUDO = true));
       await m.click('[data-m="op"]'); await m.click('#lancar'); await m.waitForSelector('[data-real]');
       await m.fill('[data-real="0"]', '50'); await m.locator('[data-real="0"]').dispatchEvent('change');
       await m.click('[data-sm="maq"]'); await m.waitForTimeout(300);

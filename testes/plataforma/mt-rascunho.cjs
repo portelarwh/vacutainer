@@ -15,8 +15,8 @@ const arq = { '/op': require('../../scripts/html.cjs').current().text('celular/m
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), erros = [];
     await ctx.clock.install({ time: new Date('2026-11-20T17:20:00-03:00') });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
-    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
-    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
     const base = 'http://127.0.0.1:' + srv.address().port;
     await p.goto(base + '/op#inicio'); await p.click('#lancar'); await p.waitForSelector('[data-real]');
     const reais = () => p.evaluate(() => atual().slots.map(s => s.real));
@@ -68,8 +68,8 @@ const arq = { '/op': require('../../scripts/html.cjs').current().text('celular/m
     await p.goto(base + '/man#inicio'); await p.click('#novo'); await p.waitForSelector('#sint');
     const MAN = '#app button,#app input:not([type=checkbox]):not([type=radio]):not([type=file]),#app select,#app .chip,#app .lk';
     assert.deepEqual(await pequenos(MAN), [], 'Atendimento: tudo com 48 px ou mais');
-    await p.evaluate(() => { localStorage.setItem('mm.tec', JSON.stringify('Técnico (TESTE)')); ROTSEL.modo = 'maq'; location.hash = 'rot'; }); await p.waitForSelector('[data-rt]');
-    await p.click('[data-rt="corretiva"]'); await p.click('[data-re="_g"]'); await p.click('[data-rm="30"]'); await p.waitForSelector('.rrow.rlin');
+    await p.evaluate(() => { localStorage.setItem('mm.tec', JSON.stringify('Técnico (TESTE)')); location.hash = 'rot'; }); await p.waitForSelector('[data-rcat]');
+    await p.click('[data-rcat="oficina"]'); await p.fill('#rIni', '06:00'); await p.click('[data-rm="30"]'); await p.waitForSelector('.rrow.rlin');
     assert.deepEqual(await pequenos(MAN), [], 'Rotina: tudo com 48 px ou mais');
     const lin = await p.evaluate(() => { const r = document.querySelector('.rrow.rlin'), n = r.querySelector('.rnm').getBoundingClientRect(); return { nome: Math.round(n.width), cabe: r.scrollWidth <= r.clientWidth }; });
     assert.ok(lin.nome >= 120 && lin.cabe, 'linha da rotina: nome com espaço e nada passa da largura ' + JSON.stringify(lin));

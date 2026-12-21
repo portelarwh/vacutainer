@@ -96,7 +96,9 @@ const medir = () => {
     {
       const c = await novoCtx('light', 'claro'); const p = await pagina(c);
       await p.goto(base + '/man#inicio'); await p.waitForSelector('#novo'); await p.click('#novo'); await p.waitForSelector('#steps');
-      assert.ok(await p.locator('#osmAj').isVisible(), '"É uma OSM?" tem explicação à vista'); assert.match(await p.locator('#osmAj').innerText(), /ordem de serviço de manutenção/);
+      // 2.42.0 (pedido do responsável): a explicação fica recolhida num "O que é OSM?" que abre com um toque
+      assert.ok(!(await p.locator('#osmAj').isVisible()), 'explicação recolhida'); await p.click('details.oq summary');
+      assert.ok(await p.locator('#osmAj').isVisible(), '"O que é OSM?" abre a explicação'); assert.match(await p.locator('#osmAj').innerText(), /ordem de serviço de manutenção/);
       assert.equal(await p.locator('#mpBt').isVisible(), false, 'sem mapa o campo some do atendimento'); assert.doesNotMatch(await p.locator('body').innerText(), /Mapa indispon/);
       await p.goto(base + '/man#ajustes'); await p.waitForSelector('#mapaSt'); assert.match(await p.locator('#mapaSt').innerText(), /pontos do mapa ainda não chegaram/);
       await c.close(); ok('"É uma OSM?" explicada; sem mapa o campo some e o motivo fica em Ajustes › Mapa');

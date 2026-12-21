@@ -27,7 +27,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await ctx.addInitScript(MK);
       if (op.jspdf) await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}');
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
-      await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await p.goto(base + '/'); await p.click('#novo'); await p.waitForSelector('#eq');
       return { ctx, p };
     };
@@ -223,7 +223,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await ctx.addInitScript(() => { try { if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', '{"url":"","token":"","ap":""}'); } catch (e) {} }); /* backup do Drive vem ligado de fábrica; aqui só o PDF local é testado (sem isso o envio da fila podia sair antes de fechar o contexto) */
       if (!comCadastro) await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'M1', n: 'Máquina 1' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });   // a página publicada não traz cadastro: ele chega por QR ou arquivo
       const pg = await ctx.newPage(); pg.on('pageerror', e => erros.push(nome + ': ' + e.message)); pg.on('dialog', d => d.accept());
-      await pg.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await pg.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await pg.goto('http://127.0.0.1:' + s2.address().port + '/'); await pg.click('[data-m="man"]'); await pg.locator('#novo').waitFor(); await pg.click('#novo'); await pg.waitForSelector('#eq');
       await pg.evaluate(async () => { await anexarFotos(AT[0], [await __mk(1600, 1000, '#a33')]); AT[0].acao = 'Troca do selo'; salvar(); abrirEnviar([AT[0].id], 'inicio'); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); }); await pg.waitForSelector('#rPdf');
       assert.equal(await pg.evaluate(() => typeof window.jspdf), 'undefined', 'o jsPDF só carrega no primeiro relatório');

@@ -37,7 +37,7 @@ async function celular(browser, o = {}) {
   if (o.receptor) await ctx.route(URL_R + '*', o.receptor);
   await ctx.clock.install({ time: new Date(o.hora || '2026-12-18T10:20:00-03:00') });
   const m = await ctx.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
-  await m.addInitScript(() => { localStorage.setItem('linha.instalado', '1'); if (localStorage.getItem('mt.etapas') == null) localStorage.setItem('mt.etapas', 'false'); });
+  await m.addInitScript(() => { localStorage.setItem('linha.instalado', '1'); window.VAC_TUDO = true; });
   if (o.init) await m.addInitScript(o.init, o.arg);
   if (o.antes) await m.goto(base() + '/vazio');
   await m.goto(base() + '/Linha.html'); await m.locator('#vl .mods2').waitFor();
@@ -55,7 +55,7 @@ async function manutencao(browser) {
   await ctx.addInitScript(GERADOR); await ctx.addInitScript(MARCAS);
   await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}');
   const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
-  await p.addInitScript(() => { localStorage.setItem('mm.passos', 'false'); localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Seladora Fictícia' }, { c: 'EQL', n: 'Equipamento de nome muito comprido para testar o limite do nome do arquivo do relatório em PDF da Manutenção' }], modos: [{ c: 'MF01', n: 'Desgaste' }], pessoas: [], rev: 1 })); });
+  await p.addInitScript(() => { (window.VAC_TUDO = true); localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha Fictícia', maqs: [{ c: 'EQ01', n: 'Seladora Fictícia' }, { c: 'EQL', n: 'Equipamento de nome muito comprido para testar o limite do nome do arquivo do relatório em PDF da Manutenção' }], modos: [{ c: 'MF01', n: 'Desgaste' }], pessoas: [], rev: 1 })); });
   await p.goto(base() + '/man'); await p.waitForFunction(() => typeof AT !== 'undefined');
   return { p, ctx, erros, externos };
 }

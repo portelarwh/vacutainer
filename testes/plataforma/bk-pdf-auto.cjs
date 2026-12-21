@@ -35,7 +35,7 @@ const ok = m => console.log('ok ' + m);
     let sem = semente({});
     await ctx.addInitScript(([s, f]) => { if (!localStorage.getItem('bk.semente' + f)) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente' + f, '1'); } }, [sem, 'A']);
     const L = await ctx.newPage(); L.on('pageerror', e => erros.push(e.message)); L.on('dialog', d => d.accept());
-    await L.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await L.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     const ate = async (fn, rot, ms) => { for (let i = 0; i < (ms || 200); i++) { if (fn()) return; await L.waitForTimeout(100); } assert.fail('não aconteceu: ' + rot); };
 
     // P1: Manutenção
@@ -73,7 +73,7 @@ const ok = m => console.log('ok ' + m);
     await ctx2.clock.setFixedTime(new Date(HOJE + 'T09:00:00-03:00'));
     await ctx2.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, semente({ arq: false }));
     const M = await ctx2.newPage(); M.on('pageerror', e => erros.push(e.message)); const antes = pedidos.length;
-    await M.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await M.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await M.goto(base + '/linha/'); await M.click('[data-m="man"]'); await M.waitForSelector('#novo'); await M.waitForTimeout(9000);
     assert.equal(pedidos.slice(antes).filter(p => p.x === 2 && p.m === 'POST' && JSON.parse(p.corpo).b64).length, 0, 'com "Salvar na pasta" desmarcado nenhum PDF é enviado');
     ok('com "Salvar na pasta do Drive" desmarcado nenhum PDF é gerado nem enviado');
@@ -85,7 +85,7 @@ const ok = m => console.log('ok ' + m);
     const sn = semente({}); delete sn['linha.backup'];
     await ctx3.addInitScript(s => { if (!localStorage.getItem('bk.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('bk.semente', '1'); } }, sn);
     const N = await ctx3.newPage(); N.on('pageerror', e => erros.push(e.message)); await N.goto(base + '/linha/'); await N.waitForSelector('#dados');
-    await N.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await N.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     assert.equal(await N.locator('#bkm').count(),0);await N.click('[data-m="man"]');await N.waitForSelector('#novo');
     await N.waitForTimeout(4500);assert.equal(ped3.length,0);
     ok('celular novo não envia PDFs ou dados sem credencial');

@@ -39,7 +39,7 @@ const ATS = [
       await ctx.addInitScript(voz => { const C = voz ? class { start() { setTimeout(() => { this.onresult({ results: [[{ transcript: 'ruído no cabeçote' }]] }); this.onend(); }, 20); } stop() {} } : undefined; for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { value: C, configurable: true, writable: true }); }, !!op.voz);
       await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); } }, [CFG, op.vazio ? [] : (op.ats || ATS)]);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
-      await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await p.goto(base + '/');
       return { ctx, p };
     };
@@ -48,7 +48,7 @@ const ATS = [
     // ---------- R1 · lista ----------
     const { p } = await novoCel();
     assert.match(await p.textContent('#bRes'), /Resumo WhatsApp · hoje \(5\)/, 'sem seleção, o botão fixo pega os de hoje');
-    await p.check('[data-sel="a1"]'); assert.equal(await p.textContent('#barSel .selk b'), '1 selecionado'); assert.equal((await p.textContent('#bRes')).trim(), '📤 Enviar');
+    await p.check('[data-sel="a1"]'); assert.equal(await p.textContent('#barSel .selk b'), '1 selecionado'); assert.equal((await p.textContent('#bRes')).trim(), 'Enviar');
     await p.click('#selTodos'); assert.equal(await p.textContent('#barSel .selk b'), '5 selecionados');
     await p.click('#selTodos'); assert.match(await p.textContent('#bRes'), /hoje \(5\)/, 'Limpar seleção volta ao padrão');
     ok('lista: botão fixo "Resumo WhatsApp" (hoje), barra de seleção (2.26.0), Selecionar todos e limpar');
@@ -123,7 +123,7 @@ const ATS = [
     await v.click('[data-mic=obs]'); await v.waitForFunction(() => document.querySelector('#obs').value); await v.click('[data-mic=obs]'); await v.waitForFunction(() => document.querySelector('#obs').value.includes('ruído'));
     assert.equal(await v.inputValue('#obs'), 'Ruído no cabeçote ruído no cabeçote', 'Observação: falas em sequência'); assert.equal(await v.evaluate(() => AT[0].sint), 'Ruído no cabeçote');
     const { p: sem } = await novoCel({ vazio: true }); await sem.click('#novo'); await sem.waitForSelector('#sint'); assert.equal(await sem.locator('[data-mic]').count(), 0, 'sem suporte do navegador, sem botão');
-    assert.ok(app.toString().includes('@supports (-webkit-touch-callout:none){input[type=datetime-local].in'), 'ajuste de data e hora só para iPhone'); assert.equal(await sem.evaluate(() => getComputedStyle(document.querySelector('#ini')).fontSize), '17px', 'Android/Chrome: campo de data e hora como estava');
+    assert.ok(app.toString().includes('@supports (-webkit-touch-callout:none){input[type=datetime-local].in'), 'ajuste de data e hora só para iPhone'); assert.equal(await sem.evaluate(() => getComputedStyle(document.querySelector('#ini')).fontSize), '18px', 'Android/Chrome: campo de data e hora como os outros campos (escala de fontes 2.42.0: 18 px)');
     ok('ditado por voz nos 4 campos de texto (sem suporte, sem botão); ajuste de data e hora só dentro de @supports do iPhone, Android igual');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem internet');

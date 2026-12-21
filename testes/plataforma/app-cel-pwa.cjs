@@ -15,7 +15,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [];
     const celular = async (disp, ini) => { const ctx = await browser.newContext({ ...devices[disp], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); }); if (ini) await ctx.addInitScript(ini);
-      const p = await ctx.newPage(); await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); p.on('pageerror', e => erros.push(disp + ': ' + e.message)); await p.goto(base); await p.locator('#vl .cab').waitFor(); return { ctx, p }; };
+      const p = await ctx.newPage(); await p.addInitScript(() => (window.VAC_TUDO = true)); p.on('pageerror', e => erros.push(disp + ': ' + e.message)); await p.goto(base); await p.locator('#vl .cab').waitFor(); return { ctx, p }; };
     // aviso do navegador simulado: o Chrome entrega um evento com prompt() e userChoice
     const aviso = (resultado) => () => { window.__prompts = 0; const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.__prompts++; }; e.userChoice = Promise.resolve({ outcome: window.__resultado || 'accepted' }); window.dispatchEvent(e); return e; };
 

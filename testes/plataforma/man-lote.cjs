@@ -1,9 +1,9 @@
 // Linha 2.26.0 · pedido do responsável (15/12/2026): seleção em lote na lista de atendimentos da Manutenção. Linha montado (celular-site),
 // celular simulado (Pixel 7), dados fictícios, sem internet. Prova:
 //  L1. sem marcar nada, a barra é a de hoje ("Resumo WhatsApp · hoje (N)");
-//  L2. com marcados: "N selecionados", ✕ Limpar, 📤 Enviar (abre a tela Enviar com os marcados), ☁ Plataforma e 🗑, na largura do celular;
+//  L2. com marcados: "N selecionados", ✕ Limpar, Enviar (abre a tela Enviar com os marcados), Plataforma e 🗑, na largura do celular (2.42.0: sem emoji decorativo);
 //  L3. 🗑 apaga só os marcados, avisa os já enviados à plataforma e Desfazer devolve os dois na mesma ordem;
-//  L4. ☁ Plataforma volta ao menu e abre o Enviar só com os marcados (incompleto aparece com o que falta e fica fora do QR); trocar de aba volta ao normal;
+//  L4. Plataforma volta ao menu e abre o Enviar só com os marcados (incompleto aparece com o que falta e fica fora do QR); trocar de aba volta ao normal;
 //  L5. nenhum erro de JavaScript.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const HOJE = '2026-12-11', ok = m => console.log('ok ' + m);
@@ -33,7 +33,7 @@ const HOJE = '2026-12-11', ok = m => console.log('ok ' + m);
     // L2
     await p.click('#verTodos'); await p.check('[data-sel="a2"]'); await p.check('[data-sel="a4"]');
     const bar = await p.evaluate(() => { const b = document.querySelector('#barSel'); return { txt: b.querySelector('.selk b').textContent, bts: [...b.querySelectorAll('.selb .btn')].map(x => x.textContent.trim()), cabe: b.scrollWidth <= b.clientWidth, alt: Math.min(...[...b.querySelectorAll('.btn')].map(x => x.getBoundingClientRect().height)) }; });
-    assert.deepEqual({ ...bar, alt: bar.alt >= 48 }, { txt: '2 selecionados', bts: ['📤 Enviar', '☁ Plataforma', '🗑'], cabe: true, alt: true });
+    assert.deepEqual({ ...bar, alt: bar.alt >= 48 }, { txt: '2 selecionados', bts: ['Enviar', 'Plataforma', '🗑'], cabe: true, alt: true });
     await p.screenshot({ path: path.resolve(__dirname, '../saida/man-lote-barra.png') });
     await p.click('#selLimpa'); assert.equal(await p.locator('#barSel').count(), 0, 'Limpar volta à barra normal');
     await p.check('[data-sel="a2"]'); await p.check('[data-sel="a4"]');

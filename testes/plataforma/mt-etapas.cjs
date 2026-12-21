@@ -3,7 +3,7 @@
 //  2. as etapas mostram ✓/! e contagem (Horas n/N, Paradas n); "Falta para fechar" fica na barra e se atualiza enquanto se digita;
 //  3. lote e operador na etapa Turno, paradas listadas (e removidas) na etapa Paradas, scrap na etapa Scrap; nada se perde ao trocar de etapa;
 //  4. Fechar turno continua só avisando (a lista de pendências abre igual); Salvar rascunho guarda e volta ao início sem fechar;
-//  5. "Ver tudo numa tela" mostra a página inteira como antes (barra com Produzido/plano), é lembrado e "Ver por etapas" volta;
+//  5. "Ver tudo numa tela" mostra a página inteira como antes (barra com Produzido/plano); vale só para a tela aberta: não é lembrado ao abrir outro (2.42.0); "Ver por etapas" volta;
 //  6. 360×640: etapas e botões da barra com 48 px ou mais, sem sobreposição e sem rolagem lateral; nenhum erro de JavaScript.
 const { chromium, devices } = require('playwright'), http = require('http'), assert = require('assert/strict');
 const html = require('../../scripts/html.cjs').current().text('celular/meu-turno');
@@ -67,9 +67,13 @@ const html = require('../../scripts/html.cjs').current().text('celular/meu-turno
     await p.click('#lancar'); await p.waitForSelector('#otabs'); await p.click('#etTog'); await p.waitForSelector('#barTot');
     for (const s of ['#cat', '[data-real="0"]', '#scT', '#descartar', '#barTot', '#fechar']) assert.ok(await vis(s), s + ' à vista em "Ver tudo"');
     assert.ok(!(await vis('#otabs')) && !(await vis('#bRasc')), 'sem etapas e sem Salvar rascunho em "Ver tudo"');
-    await p.reload(); await p.waitForSelector('[data-real]'); assert.ok(await vis('#cat') && !(await vis('#otabs')), 'a escolha fica lembrada neste celular');
     await p.click('#etTog'); await p.waitForSelector('#otabs'); assert.equal(await p.getAttribute('main', 'data-etapa'), 'horas', 'voltar às etapas recomeça em Horas');
-    console.log('ok "Ver tudo numa tela" lembrado; "Ver por etapas" volta');
+    await p.click('#etTog'); await p.waitForSelector('#barTot'); assert.ok(!(await vis('#otabs')));
+    await p.evaluate(() => { location.hash = 'inicio'; }); await p.waitForSelector('#lancar'); await p.click('#lancar'); await p.waitForSelector('#otabs');
+    assert.equal(await p.getAttribute('main', 'data-etapa'), 'horas', 'não é lembrado ao abrir outro: o turno volta a abrir por etapas, em Horas');
+    await p.reload(); await p.waitForSelector('[data-real]'); assert.ok(await vis('#otabs') && !(await vis('#barTot')), 'nem ao recarregar');
+    assert.equal(await p.evaluate(() => localStorage.getItem('mt.etapas')), null, 'nada guardado no celular');
+    console.log('ok "Ver tudo numa tela" só nesta tela (não é lembrado ao abrir outro); "Ver por etapas" volta');
 
     // 6) 360×640
     await p.setViewportSize({ width: 360, height: 640 });

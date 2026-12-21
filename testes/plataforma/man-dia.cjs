@@ -1,6 +1,7 @@
 // Manutenção 2.14.0 (plataforma 3.2.76) · Tempo do dia, agenda e histórico (pedido do responsável, 14/12/2026). Dados fictícios. Prova:
 //  D1. tempo do dia = linhas da Rotina + atendimentos do dia deste técnico; atendimento ligado à Rotina conta uma vez; cartão no Início;
-//  D2. Rotina: "Começou às" sugere o fim do último bloco e grava `ini`; vazio hoje = agora menos o tempo; o pacote para a plataforma não leva `ini`;
+//  D2. Rotina: "Começou às" sugere o fim do último bloco e grava `ini`; 2.42.0: a Rotina registra só fora da máquina, com hora obrigatória (sem hora não cria);
+//      o pacote para a plataforma não leva `ini` nas linhas na máquina e leva nas de fora da máquina, como antes;
 //  D3. agenda em ordem com "Livre" entre blocos; tocar no livre sugere início e minutos;
 //  D4. Histórico › Resumo: atendimentos, horas e pendentes do período; yamazumi por dia;
 //  D5. Histórico › Calendário: filtro por tipo deixa em cinza o dia trabalhado sem aquele tipo; tocar no dia mostra o que foi feito e o total.
@@ -36,23 +37,25 @@ const ROT = [{ id: 'r8', data: '2026-12-08', tec: 'João', tecId: '', linhas: [{
     ok('D1 tempo do dia soma rotina + atendimentos do técnico, sem contar duas vezes; cartão no Início');
 
     // D2
-    await p.click('#rotCard'); await p.click('#rModoMaq'); await p.waitForSelector('#rIni');
+    await p.click('#rotCard'); await p.waitForSelector('#rIni');
     assert.equal(await p.inputValue('#rIni'), '14:00', 'sugere o fim do último bloco (a2 até 14:00)');
-    await p.click('[data-rt="melhoria"]'); await p.click('[data-re="_g"]'); await p.click('[data-rm="30"]');
+    await p.click('[data-rcat="limpeza"]'); await p.click('[data-rm="30"]');
     let r = await rr(); assert.equal(r.linhas[2].ini, '14:00'); assert.equal(r.linhas[2].min, 30);
     assert.equal(await p.inputValue('#rIni'), '14:30', 'a próxima sugestão é o fim do bloco novo');
-    await p.click('[data-rt="outros"]'); await p.click('[data-re="_g"]'); await p.fill('#rIni', ''); await p.click('[data-rm="45"]');
-    r = await rr(); assert.equal(r.linhas[3].ini, '15:15', 'vazio hoje = agora (16:00) menos 45 min');
+    await p.click('[data-rcat="treino"]'); await p.fill('#rIni', ''); await p.click('[data-rm="45"]');
+    assert.match(await p.locator('.toast').last().innerText(), /hora/); assert.equal((await rr()).linhas.length, 3, 'sem hora não cria');
+    await p.fill('#rIni', '15:15'); await p.click('[data-rm="45"]');
+    r = await rr(); assert.equal(r.linhas[3].ini, '15:15');
     const pk = await p.evaluate(() => MM.pacoteRotina(ROT.find(x => x.id === 'r8'), CFG));
-    assert.ok(pk.l.every(l => !('ini' in l)), 'o pacote para a plataforma não muda'); assert.equal(pk.tot, 175);
-    ok('D2 Começou às sugere o fim do último bloco e grava ini; vazio = agora menos o tempo; pacote sem ini');
+    assert.ok(pk.l.filter(l => !l.cat).every(l => !('ini' in l)) && pk.l.filter(l => l.cat).every(l => l.ini), 'o pacote para a plataforma não muda'); assert.equal(pk.tot, 175);
+    ok('D2 Começou às sugere o fim do último bloco e grava ini; sem hora não cria; pacote como antes');
 
     // D3
     const ag = await p.locator('#ragenda .agl .h').allInnerTexts();
     assert.deepEqual(ag, ['06:10', '06:50', '07:00', '08:00', '13:00', '14:00', '14:30', '15:15'], 'blocos e livres em ordem');
     assert.match(await p.locator('[data-glv="480:300"]').innerText(), /Livre · 5h/);
     await p.click('[data-glv="410:10"]'); assert.equal(await p.inputValue('#rIni'), '06:50'); assert.equal(await p.locator('[data-rm="10"].on').count(), 1, 'sugere os minutos do livre');
-    await p.click('[data-rt="corretiva"]'); await p.click('[data-re="_g"]'); await p.click('[data-rm="10"]');
+    await p.click('[data-rcat="almox"]'); await p.click('[data-rm="10"]');
     r = await rr(); assert.deepEqual([r.linhas[4].ini, r.linhas[4].min], ['06:50', 10]); assert.equal(await p.locator('[data-glv^="410:"]').count(), 0, 'o livre some depois de preenchido');
     assert.match(await p.locator('.rtot').innerText(), /4h05 registrados de 8h/);
     ok('D3 agenda em ordem com Livre entre blocos; tocar no livre sugere início e minutos');

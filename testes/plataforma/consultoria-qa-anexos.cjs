@@ -25,7 +25,7 @@ async function abrir(browser, srv) {
   await ctx.addInitScript(GERADOR); await ctx.addInitScript(BK); await ctx.addInitScript(MARCAS);
   await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}');
   const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
-  await p.addInitScript(() => localStorage.setItem('mm.passos', 'false'));
+  await p.addInitScript(() => (window.VAC_TUDO = true));
   await p.goto('http://127.0.0.1:' + srv.address().port + '/'); await p.waitForFunction(() => typeof AT !== 'undefined');
   return { p, ctx, erros, externos };
 }

@@ -4,7 +4,7 @@
 //  F2. fora da máquina: sem categoria ou sem hora não cria; com os dois vira linha (cat, ini, min, sem equipamento) e entra na barra do dia como "Fora";
 //  F3. conflito: atividade que bate com um atendimento do dia pergunta antes; cancelar não cria, aceitar cria;
 //  F4. atendimento ⚡ Rápido: esconde modo de falha, causa, peças e situação; só equipamento, início, duração em minutos, parada e "o que foi feito"; fica completo;
-//  F5. rápido que bate com outra atividade: aviso de conflito ao salvar; F6. rápido vai à plataforma (porte 'rapido', sem OS); F7. a Rotina antiga ainda existe (Na máquina).
+//  F5. rápido que bate com outra atividade: aviso de conflito ao salvar; F6. rápido vai à plataforma (porte 'rapido', sem OS); F7. 2.42.0: a Rotina só registra fora da máquina; "Foi na máquina?" abre um atendimento.
 const { chromium, devices } = require('playwright'), http = require('http'), assert = require('assert/strict');
 const app = require('../../scripts/html.cjs').current().text('celular/manutencao');
 const ok = m => console.log('ok ' + m);
@@ -22,7 +22,7 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ1', mf: 'M1', mfTxt
     await ctx.clock.install({ time: new Date('2026-12-08T16:00:00-03:00') });
     await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); localStorage.setItem('mm.tec', JSON.stringify('João')); } }, [CFG, [at('a1')]]);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); let dlg = null; p.on('dialog', async d => { dlg = d.message(); await (global.__aceita === false ? d.dismiss() : d.accept()); });
-    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
     await p.goto(base + '/');
     const linhas = () => p.evaluate(() => (rotAchar(hojeIso()) || { linhas: [] }).linhas);
 
@@ -69,9 +69,12 @@ const at = (id, o) => ({ id, tec: 'João', tecId: '', eq: 'EQ1', mf: 'M1', mfTxt
     await p.evaluate(id => { location.hash = 'env/' + id; }, idRap); await p.locator('#qr svg').waitFor({ timeout: 15000 }); assert.doesNotMatch(await p.locator('body').innerText(), /fica só no Linha/);
     ok('F6 o rápido vai à plataforma (arquivo, backup e QR) com porte rapido, sem OS nem modo de falha; o atendimento com intervenção segue igual');
 
-    // F7 · Rotina antiga
-    await p.evaluate(() => { ROTSEL.modo = 'fora'; ir('rot'); }); await p.click('#rModoMaq'); await p.locator('#rtipos').waitFor(); assert.match(await p.textContent('#rReg'), /Foi um atendimento na máquina/);
-    ok('F7 a Rotina antiga continua disponível em "Na máquina", com o aviso para usar Atendimento');
+    // F7 · Rotina só fora da máquina
+    // 2.42.0 (pedido do responsável, 21/12/2026): a Rotina registra só fora da máquina; "Foi na máquina?" abre um atendimento novo
+    await p.evaluate(() => { ir('rot'); }); await p.locator('#rNaMaq').waitFor(); assert.equal(await p.locator('#rModoMaq').count(), 0, 'sem o alternador Na máquina'); assert.equal(await p.locator('#rtipos').count(), 0);
+    const nAt = await p.evaluate(() => AT.length); await p.click('#rNaMaq'); await p.waitForFunction(() => location.hash.startsWith('#at/')); await p.locator('#tec').waitFor();
+    assert.equal(await p.evaluate(() => AT.length), nAt + 1, 'abre um atendimento novo na máquina');
+    ok('F7 a Rotina não registra na máquina; "Foi na máquina? Abrir atendimento na máquina" abre um atendimento novo');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet'); ok('sem erro de JavaScript e sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

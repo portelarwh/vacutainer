@@ -25,7 +25,7 @@ const CFG = { linha: 'Linha 3', maqs: [{ c: 'EQ1', n: 'Seladora 2' }], modos: [{
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.addInitScript(cfg => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', '[]'); } }, CFG);
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
-    await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
     await p.goto('http://127.0.0.1:' + srvApp.address().port + '/');
     await p.click('#novo'); await p.waitForSelector('#eq');
     assert.deepEqual(await p.locator('#eq option').allTextContents(), ['— escolha —', 'EQ1 · Seladora 2', '＋ Não está na lista (escrever)'], 'a lista traz a opção de escrever');

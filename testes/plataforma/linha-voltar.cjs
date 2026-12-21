@@ -23,7 +23,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
-    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await m.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/Linha.html'); await m.locator('[data-m="op"]').waitFor();
     const voltar = async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); };
     const noMenu = async () => { await m.locator('[data-m="op"]').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 4, 'menu com os 4 módulos'); };

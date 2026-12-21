@@ -28,7 +28,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await cel.addInitScript(() => { try { localStorage.setItem('linha.instalado', '1'); } catch (e) {} });   // sem o popup de instalação (Linha 0.10), que cobre a tela
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
-    await m.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await m.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base+'Linha.html'); await m.locator('#semcad').waitFor();
     assert.equal(await m.locator('link[rel="manifest"]').count(),0);
     assert.ok(await m.locator('[data-m="op"]').isDisabled() && await m.locator('[data-m="man"]').isDisabled());

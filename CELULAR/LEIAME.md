@@ -51,7 +51,7 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **Tela inicial:** 🔧 Atendimento na máquina e 🧰 Atividade fora da máquina; 📋 Rotina do dia continua como resumo do dia.
 - **Atendimento › Porte:** ⚡ **Rápido** (reset, ajuste, orientação; minutos): pede só equipamento, início, duração (chips de 1 a 30 min ou digitar, mínimo 1 min), parada e "o que foi feito"; fica completo sem modo de falha, causa, peças e situação (sempre concluído). 🛠 **Com intervenção:** o formulário de sempre. "Virou intervenção" = tocar de volta no porte.
 - **Rápido vai à plataforma, sem OS** (Linha 2.34.0 · plataforma 3.2.103, decisão do responsável, 17/12/2026): segue no arquivo, no QR e no backup como `manutencao` com `porte:'rapido'` (sem modo de falha, causa, peças nem OSM); não gera PDF. Em Equipamentos › Caixa do celular a seção **Atendimentos rápidos** grava em `rapidos` (bloco aditivo da base; `schemaVersion` não muda); não cria OS e não entra no OEE; regravar o mesmo id troca o registro; equipamento fora do cadastro espera a validação do ADM. Aba Rotinas do dia: cartão com visitas e minutos por equipamento e técnico. Teste: `equip-rapido`.
-- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). A Rotina antiga continua em "Na máquina".
+- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). Desde a 2.42.0 a Rotina registra só fora da máquina (ver abaixo).
 - **Conflito de horário:** atividade nova pergunta antes se a janela bate com atendimento ou outra atividade do dia; atendimento salvo avisa. O tempo do dia mostra 🧰 Fora na barra e na legenda. Teste: `man-fluxo`.
 
 ## Ordens abertas (Linha 2.32.0 · plataforma 3.2.101, 17/12/2026)
@@ -588,6 +588,20 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.42.0 · menos cliques e menos ruído (pedidos do responsável, 21/12/2026)
+
+Só layout e fluxo de tela: nenhum número, fórmula, campo obrigatório ou formato de pacote mudou.
+
+- **Passo a passo sempre:** todo atendimento (novo ou aberto) e todo turno abrem passo a passo. "Ver tudo numa tela" fica no fim da página e vale só para a tela aberta; some ao sair ou abrir outro. Nada é gravado no celular (`mm.passos` e `mt.etapas` antigos são ignorados). Os testes que rodam "numa tela só" usam `window.VAC_TUDO`, que o app nunca grava.
+- **Ícones:** só os essenciais (📷, 🎤, ✓, !, ‹ ›, ⏱ da grade hora a hora, ícones da barra de baixo, do cabeçalho e do menu). Saíram as bolinhas dos tipos (a cor do botão já diz; nas listas virou um ponto de cor), ⚡/🛠 do porte, os emojis das categorias de fora da máquina e ⏳ ✅ 📊 🖼 💾 📤 ☁ 🧪 ⚗ 🔧 📋 🏭 dos botões e títulos. O texto do WhatsApp e do PDF continua com os emojis (é saída, não tela).
+- **Seleção em destaque:** num grupo de escolha (`data-esc`) com algo escolhido, os outros perdem a cor (texto com 4,5:1) e o escolhido fica com ✓ e borda forte; tocar num apagado troca. Passos e etapas não entram.
+- **Fontes:** 14 / 16 / 18 / 22+ px, pesos 400 / 600 / 700, rótulos de campo 16 px peso 600; a legenda da barra de baixo fica com 13 px. Subtítulo do cabeçalho quebra em vez de cortar a 320 px; o número do passo foi para a linha da barra (1 ━━) e o nome cabe numa linha.
+- **Rotina do dia só fora da máquina:** sem o alternador Fora/Na máquina. "Foi na máquina? Abrir atendimento na máquina" abre um atendimento novo. Linhas "na máquina" já gravadas continuam na lista, editáveis e apagáveis, e vão à plataforma no mesmo formato. "+ Rotina" dos atendimentos continua manual.
+- **Passo 1:** Porte primeiro; Equipamento antes de "É uma OSM?"; a explicação da OSM abre em "O que é OSM?".
+- **Passo 3:** "Salvar e enviar" principal; "Só salvar" secundário. Operação: a dica diz "Próx. no teclado vai para a próxima hora".
+- **Textos:** "OS-…" sem prefixo duplicado nas telas internas (vínculo, pendências, ponto a corrigir); título do módulo Indicadores é INDICADORES.
+- Teste: `linha-ux-242`.
+
 ## Operação · Lançar por etapas (Linha 2.38.0 · plataforma 3.2.114, 18/12/2026)
 
 Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o turno fecha do mesmo jeito.
@@ -595,7 +609,7 @@ Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; 
 - **Topo:** produzido ÷ plano (com a aderência) e minutos parados, atualizados ao digitar.
 - **Etapas:** Turno (operador, catálogo, lote), Horas (n/N), Paradas (lista do turno e botão por hora), Scrap, Gel (só catálogo com gel) e Mais (dia até agora, foto, observações, descartar). Cada uma mostra ✓ ou ! e a contagem. Os campos das outras etapas ficam na página, escondidos.
 - **Barra:** "Falta para fechar: operador, lote, 6 horas, scrap, gel" (mesma lista das pendências ao fechar) e dois botões: **Salvar rascunho** (guarda e volta ao início, turno segue aberto) e **Fechar turno** (continua só avisando; fica neutro enquanto falta algo).
-- **Ver tudo numa tela** (link no topo) mostra a página inteira como antes; a escolha fica em `mt.etapas` neste celular.
+- **Ver tudo numa tela** mostra a página inteira como antes. Desde a 2.42.0 fica no fim da página e vale só para a tela aberta (ver abaixo).
 - Teste: `mt-etapas`; os testes antigos da Operação rodam em "Ver tudo numa tela".
 
 ## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.113, 18/12/2026)
@@ -605,7 +619,7 @@ Completa a proposta aprovada. Só layout, no modo passo a passo; "Ver tudo numa 
 - **Modo de falha:** todos os modos viram botões (os mais usados primeiro, depois "＋ Outro (escrever)"). A lista (`#mf`) segue na página, escondida, e guarda o valor.
 - **Peças:** botão "Houve troca", um botão por peça pronta (descrição · quantidade) e "+ Peça". Só a peça em edição mostra código, descrição e quantidade; tocar no botão reabre.
 - **Resumo escuro** no fim do passo 3 (equipamento, tipo, condição, início → fim, duração, peças), atualizado ao vivo; o que falta aparece como "—" ou "sem fim", nunca como zero.
-- **Barra do passo 3:** 📷, Salvar e "Salvar e enviar" (verde, salva e abre o envio). **‹ Voltar: Tipo e tempo** com texto fica abaixo do Resumo.
+- **Barra do passo 3:** 📷, Só salvar (secundário, desde a 2.42.0) e "Salvar e enviar" (verde, principal: salva e abre o envio). **‹ Voltar: Tipo e tempo** com texto fica abaixo do Resumo.
 - Teste: `man-passos` (cobre os itens acima).
 
 ## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.111, 18/12/2026)
@@ -614,9 +628,9 @@ Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo d
 
 - **Novo atendimento em 3 passos:** Quem e onde (técnico, OSM, local, equipamento, modo de falha, porte, fotos) → Tipo e tempo → O que houve. Os campos dos outros passos ficam na página, escondidos, então voltar nunca perde nada.
 - **Falta ao vivo:** a barra de baixo mostra "Falta: …" do passo atual e some quando completo. No último passo mostra tudo o que falta; Salvar e Enviar só aparecem lá.
-- **Ver tudo numa tela** (link no topo) volta ao formulário antigo; a escolha fica em `mm.passos` neste celular.
+- **Ver tudo numa tela** volta ao formulário antigo. Desde a 2.42.0 fica no fim da página e vale só para a tela aberta (ver abaixo).
 - **Recentes e Mais usados:** até 3 equipamentos recentes e 4 modos de falha mais frequentes, calculados dos atendimentos já salvos (nada novo é gravado).
-- **Barra com nomes:** 📷 Foto, 💾 Salvar, 📤 Enviar; a galeria virou "🖼 Escolher da galeria" dentro do cartão de fotos.
+- **Barra com nomes:** 📷 Foto, Só salvar e Salvar e enviar (2.42.0); a galeria é "Escolher da galeria" dentro do cartão de fotos.
 - Teste: `man-passos`; os testes antigos do formulário rodam em "Ver tudo numa tela".
 
 ## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
@@ -654,6 +668,6 @@ Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registr
 
 **Tempo do atendimento e Salvar (Linha 2.25.0 · plataforma 3.2.88):** "Começou às" fica sempre à vista (linha do tempo do técnico). O tempo fecha por **Duração** (15 min a 4h ou outro tempo; fim = início + duração) ou por **Hora do fim** (duração = fim − início, botão Agora); cada técnico escolhe e o celular lembra (`mm.tempoModo`). Fim depois de agora gera aviso. O pacote segue com `ini`, `fim` e `dur`. **💾 Salvar** na barra grava no celular, volta à lista e diz o que falta (Completar) ou "Completo"; não envia. Teste: `man-duracao`.
 
-**Seleção em lote (Linha 2.26.0 · entregue na versão 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **📤 Enviar** (WhatsApp, PDF e PNG dos marcados), **☁ Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
+**Seleção em lote (Linha 2.26.0 · entregue na versão 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **Enviar** (WhatsApp, PDF e PNG dos marcados), **Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
 Teste: `man-celular`.
 - **Home, Equipe ao lado do Histórico e card recolhível (Linha 2.35.0, 17/12/2026):** a barra do Linha ganha o botão **Home** ao lado do Voltar (volta ao menu dos módulos de qualquer tela); a Manutenção perde o botão Trocar de módulo e o botão Rotina do dia (o card Rotina do dia abre a mesma tela; Atividade fora da máquina continua, pois já abre a Rotina em modo fora). Equipe e Histórico ficam lado a lado, as pendências em vermelho leve e a Passagem de turno passa a **Últimos atendimentos da equipe**, abaixo dos atendimentos do técnico, recolhível pelo título (estado em `mm.ptRec`). Testes: `man-passagem`, `app-cel-linha`, `man-rotina`.

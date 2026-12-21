@@ -38,7 +38,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       'mm.atend': [at('anovo', { osId: 'OS-DE-TESTE', fotos: [{ etq: 'Antes', leg: 'Folga' }] }), at('ajafoi', { enviado: true }), at('aincompleto', { tec: '' })] };
     await ctx.addInitScript(s => { try { delete Navigator.prototype.canShare; } catch (e) {} if (!localStorage.getItem('ic.semente')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, k === 'linha.instalado' ? v : JSON.stringify(v)); localStorage.setItem('ic.semente', '1'); } }, semente);
     const cel = await ctx.newPage(); cel.on('pageerror', e => erros.push('celular: ' + e.message)); cel.on('dialog', d => d.accept());
-    await cel.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await cel.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await cel.clock.setFixedTime(hoje); await cel.goto(base);
     await cel.click('#dados'); assert.match(await cel.locator('#envp').innerText(), /2 novo\(s\)/, 'o menu conta o que ainda não foi enviado (sem o incompleto)');
     await cel.click('#envp');
