@@ -62,7 +62,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     const props = PropertiesService.getScriptProperties();
     const TOKEN = props.getProperty('TOKEN'), LEITURA = props.getProperty('TOKEN_LEITURA'), PASTA_ID = props.getProperty('PASTA_ID');
-    if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'token' });
+    if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'config' });   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {

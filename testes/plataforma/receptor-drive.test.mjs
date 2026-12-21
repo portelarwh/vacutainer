@@ -261,3 +261,11 @@ test('v6 (revisão): MODELOS_CHAVE com menos de 16 caracteres recusa modelos.jso
   assert.equal(gravaMd(post, assinar(mod(1), 'curta')).erro, 'MODELOS_CHAVE curta: use pelo menos 16 caracteres');
   assert.equal(json('Gestao/modelos.json'), null);
 });
+
+test('sem PASTA_ID o receptor recusa com "config", não com "token" (CEL-15)', () => {
+  const { post } = receptor({ TOKEN: 'grava', TOKEN_LEITURA: 'le' });
+  assert.equal(post({ token: 'grava', nome: 'a.json', conteudo: '{}' }).erro, 'config');
+  assert.equal(post({ token: 'le', acao: 'listar', sub: 'Gestao' }).erro, 'config');
+  assert.equal(post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'config');
+  assert.equal(receptor({ TOKEN: 'grava', PASTA_ID: 'x' }).post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'token');
+});
