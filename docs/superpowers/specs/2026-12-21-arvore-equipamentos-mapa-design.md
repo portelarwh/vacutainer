@@ -1,6 +1,6 @@
 # Árvore de equipamentos, mapa único e cadastro de campo
 
-Estado: desenho para aprovação · 21/12/2026 · pedido do responsável (conversa de 21/12/2026)
+Estado: aprovado pelo responsável · 21/12/2026 · pedido do responsável (conversa de 21/12/2026)
 
 ## Intenção
 
