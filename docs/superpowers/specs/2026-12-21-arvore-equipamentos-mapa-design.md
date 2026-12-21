@@ -19,6 +19,7 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 | O que se arrasta | o **ponto inteiro**, com opção de **separar** um equipamento num ponto próprio |
 | Hierarquia | subsistemas são **equipamentos com pai** (podem receber OS própria); o nível de cima tem o nome da área (ex.: "Área Trayloader"); depois subitens e componentes ("árvore da linha") |
 | Autorização | **total** para o campo novo de equipamento pai no cadastro (regra 7 do CLAUDE.md) |
+| Nível de cima | **agrupador**: a "Área Trayloader" sai das listas de operação (parada, Produção, OEE), mas recebe OS e aparece na árvore e no mapa |
 | Dono da foto | **a pasta define, o mapa corrige** |
 | Celular | **módulo novo dentro do Linha** ("Cadastro de campo"), não um HTML novo (mantém a decisão de 07/12/2026) |
 | Ordem | 5 entregas: árvore › mapa › fotos › ficha › celular |
@@ -39,7 +40,7 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 
 ## Fora do escopo
 
-- Componentes **no mapa** (o componente fecha a árvore no cadastro; desenhá-lo no mapa fica para depois).
+- Componentes **no mapa** e propostos **pelo celular** (o componente fecha a árvore no cadastro; desenhá-lo no mapa fica para depois).
 - Somar OS, paradas, OEE ou ITP do filho no pai. Nenhuma fórmula muda; a árvore é só cadastro e visão.
 - Sincronização com SAP (o pai é interno; SAP continua como está).
 - Mudar a classificação de paradas, OSM/MES/AM/TPM.
@@ -87,12 +88,17 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 ### Entrega 1 · Árvore no cadastro (motor/portal)
 
 - Campo novo em `CAD_T.equipamentos`: `['pai','Equipamento pai','ref','equipamentos']`. Opções excluem o próprio item e todos os seus descendentes.
+- Campo novo `['agrupador','Agrupador (área)','sel',['sim','não']]` (ou booleano equivalente do motor de cadastro). Agrupador:
+  - **sai** das listas de escolha da operação: apontamento de parada (Paradas e Meu Turno), Produção/OEE (`ProdCad`, matriz, papel OEE), de-para MES, rankings e quadro de saúde do Equipamentos (gargalo, limitante, ITP);
+  - **continua** recebendo OS (Equipamentos e Manutenção do celular), na árvore, no mapa, na ficha e nos filtros de consulta;
+  - não pode ter `papel:'oee'` nem `tipo:'linha'`;
+  - nenhuma conta muda: agrupador não tem tempo por estado nem produção próprios.
 - Validação em `cadValidarItem`: `pai` existe e está ativo; **sem ciclo**; equipamento `tipo:'linha'` não tem pai e não é pai de ninguém. Vale também no caminho de criação automática (rota `planta/`).
 - Desativar um pai com filhos ativos: pede confirmação e lista os filhos; os filhos ficam ativos e sem pai visível como "pai desativado" (não se reescreve o `pai` gravado; vigência e histórico preservados).
 - **Nível** = profundidade (1 = sem pai). Calculado, não gravado.
 - Cadastros › Equipamentos ganha seletor **Lista | Árvore** (preferência do navegador). Árvore: abre e fecha nós, mostra código, nome, nº de filhos e o local na planta (lido do export da Linha 360°: "Ponto 7" ou "sem local"); cada nó tem **+ filho** (abre a ficha nova com `pai` preenchido) e **Ver no mapa**.
 - Ficha do equipamento (Portal) mostra o caminho (`Área Trayloader › Elevador`) e a lista de filhos com link.
-- Componentes (`CAD_T.componentes`) continuam como estão e aparecem na árvore como folhas do equipamento dono (só leitura ali).
+- Componentes (`CAD_T.componentes`) continuam como estão e aparecem na árvore como folhas do equipamento dono, com **+ componente** em cada equipamento (abre a ficha nova de componente com o equipamento preenchido). Pelo celular, componentes ficam para depois.
 - Export do cadastro já entrega `equipamentos`; os leitores passam a usar `pai` quando existir.
 - Sem `pai` tudo continua como hoje (lista plana = árvore de um nível).
 
@@ -174,7 +180,7 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 
 ## Testes (por entrega)
 
-- 1: `pai` válido, ciclo recusado, linha sem pai, árvore e "+ filho", desativar pai com filhos.
+- 1: agrupador fora das listas de operação e com OS, `pai` válido, ciclo recusado, linha sem pai, árvore e "+ filho", desativar pai com filhos.
 - 2: vínculo único (vincular move), separar, visibilidade por zoom e nível, contorno enquadra, hover, busca, `#foco=`, menu com vincular/criar, export aditivo, pendência `equipamentoSemLocal`.
 - 3: dono pela pasta (vários nomes), correção pelo mapa vence, filtro, export de fotos.
 - 4: sobreposição abre e fecha sem perder a ficha, arrastar grava na Linha 360°, sem permissão não arrasta, galeria.
@@ -183,6 +189,7 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 
 ## Calls do construtor (decisões minhas, para conferir)
 
+- Componentes: "+ componente" na árvore agora, pelo celular depois (minha recomendação; a pergunta ficou sem resposta explícita).
 - Nome do campo `pai` e limites de zoom (150 / 300 / 500%).
 - Um equipamento em no máximo um ponto.
 - `pontoLinha360` deixa de ser lido pela Linha 360°; no Portal fica só como atalho da rota `planta/` (base limpa: sem migração).
