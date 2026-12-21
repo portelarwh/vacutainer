@@ -19,10 +19,11 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 | O que se arrasta | o **ponto inteiro**, com opção de **separar** um equipamento num ponto próprio |
 | Hierarquia | subsistemas são **equipamentos com pai** (podem receber OS própria); o nível de cima tem o nome da área (ex.: "Área Trayloader"); depois subitens e componentes ("árvore da linha") |
 | Autorização | **total** para o campo novo de equipamento pai no cadastro (regra 7 do CLAUDE.md) |
-| Nível de cima | **agrupador**: a "Área Trayloader" sai das listas de operação (parada, Produção, OEE), mas recebe OS e aparece na árvore e no mapa |
+| Nível de cima | a Trayloader **é um equipamento de verdade** (o principal da área) e é o **pai**; o mapa a mostra como "Área Trayloader". Sem "agrupador": nada sai das listas de operação |
+| Análise por área | **A · área = máquina principal**: ITP e estados da área = os do pai; paradas da área = as do pai **e** dos filhos, com Pareto por subsistema; gargalo e limitante da linha comparam só as máquinas principais (sem pai). Sem fórmula nova |
+| Ordem | 6 entregas: árvore › mapa › fotos › ficha › celular › análise por área |
 | Dono da foto | **a pasta define, o mapa corrige** |
 | Celular | **módulo novo dentro do Linha** ("Cadastro de campo"), não um HTML novo (mantém a decisão de 07/12/2026) |
-| Ordem | 5 entregas: árvore › mapa › fotos › ficha › celular |
 | Onde fica a posição | só na Linha 360° (hierarquia só no cadastro) |
 | Mapa na ficha | **a Linha 360° abre sobre a ficha** (abordagem A abaixo) |
 | Execução | usar agentes para acelerar e validar |
@@ -37,11 +38,13 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 6. Fotos ligadas ao equipamento pela pasta, com correção no mapa; galeria na ficha.
 7. Ficha do equipamento › **Mapa**: Linha 360° por cima da ficha, focada no equipamento, com arrastar (quem tem permissão) e fotos.
 8. Celular ADM: navega a árvore, arrasta o ponto, propõe filhos, tira fotos com marcas e nome automático, envia a proposta; a plataforma importa, aprova e devolve o mapa novo.
+9. Análise por área (Entrega 6): ITP/estados do pai, paradas do pai e dos filhos com Pareto por subsistema, OS e ações da área.
 
 ## Fora do escopo
 
 - Componentes **no mapa** e propostos **pelo celular** (o componente fecha a árvore no cadastro; desenhá-lo no mapa fica para depois).
-- Somar OS, paradas, OEE ou ITP do filho no pai. Nenhuma fórmula muda; a árvore é só cadastro e visão.
+- OEE completo (disponibilidade × performance × qualidade) por área: não há contagem de produção por área. A área usa ITP, estados, paradas e OS (Entrega 6).
+- Fórmula nova de ITP ou união de tempos entre equipamentos (abordagem B, descartada).
 - Sincronização com SAP (o pai é interno; SAP continua como está).
 - Mudar a classificação de paradas, OSM/MES/AM/TPM.
 - Mudar o receptor do Drive (gravar em `Cadastro/` já é aceito pelo v6).
@@ -88,11 +91,6 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 ### Entrega 1 · Árvore no cadastro (motor/portal)
 
 - Campo novo em `CAD_T.equipamentos`: `['pai','Equipamento pai','ref','equipamentos']`. Opções excluem o próprio item e todos os seus descendentes.
-- Campo novo `['agrupador','Agrupador (área)','sel',['sim','não']]` (ou booleano equivalente do motor de cadastro). Agrupador:
-  - **sai** das listas de escolha da operação: apontamento de parada (Paradas e Meu Turno), Produção/OEE (`ProdCad`, matriz, papel OEE), de-para MES, rankings e quadro de saúde do Equipamentos (gargalo, limitante, ITP);
-  - **continua** recebendo OS (Equipamentos e Manutenção do celular), na árvore, no mapa, na ficha e nos filtros de consulta;
-  - não pode ter `papel:'oee'` nem `tipo:'linha'`;
-  - nenhuma conta muda: agrupador não tem tempo por estado nem produção próprios.
 - Validação em `cadValidarItem`: `pai` existe e está ativo; **sem ciclo**; equipamento `tipo:'linha'` não tem pai e não é pai de ninguém. Vale também no caminho de criação automática (rota `planta/`).
 - Desativar um pai com filhos ativos: pede confirmação e lista os filhos; os filhos ficam ativos e sem pai visível como "pai desativado" (não se reescreve o `pai` gravado; vigência e histórico preservados).
 - **Nível** = profundidade (1 = sem pai). Calculado, não gravado.
@@ -178,12 +176,30 @@ O técnico precisa **achar o equipamento rápido** e chegar ao detalhe dele (OS,
 - Aprovar de novo a mesma proposta não duplica.
 - **Volta:** Linha 360° › Enviar mapa ao celular leva `aprovadas` (ids); o celular ADM limpa o rascunho e publica `Gestao/mapa.json`; os técnicos baixam como hoje.
 
+### Entrega 6 · Análise por área (motor/equip, motor/paradas, motor/oee só leitura, relatórios)
+
+**Regra (abordagem A, decidida em 21/12/2026):**
+- Área = um equipamento **pai** e todos os seus descendentes. Equipamento sem filhos não é área.
+- **ITP, utilização e estados da área = os do pai**, exatamente como já calculados (`estadosEquipamento`). Nada é somado nem recalculado.
+- **Paradas da área** = eventos apontados no pai **e** em qualquer descendente; Pareto por **subsistema** (filho direto que contém o equipamento apontado; o próprio pai aparece como "Trayloader (própria)") e por motivo. Minutos somados como minutos-máquina, sempre rotulados assim (não são tempo de linha).
+- **OS e ações da área** = as do pai e dos descendentes.
+- **Gargalo, limitante e "perdendo por espera"** da linha passam a comparar só equipamentos **sem pai** (com a árvore vazia, nada muda).
+- Filho com tempo por estado aparece no detalhe da área com o ITP dele, só como informação.
+
+**Onde aparece:**
+- Filtro **Área** (lista dos pais) no Paradas, no Equipamentos (Quadro, Linha do tempo, Falhas) e na Linha do tempo da Produção: filtra para a subárvore.
+- **Quadro de saúde**: o pai vira uma peça de área (ITP do pai + "n subsistemas", paradas da área) que abre nos filhos.
+- **Ficha do pai**: seção "Área" com Pareto por subsistema, OS e ações da área.
+- **Relatórios**: assunto "Paradas por área" no relatório de paradas e na Newsletter (opção).
+- Export do Equipamentos (aditivo): `areas: [{pai, filhos:[códigos], paradasMin, paradasN, porSubsistema:[{cod, min, n}]}]` por período pedido.
+
 ## Testes (por entrega)
 
-- 1: agrupador fora das listas de operação e com OS, `pai` válido, ciclo recusado, linha sem pai, árvore e "+ filho", desativar pai com filhos.
+- 1: `pai` válido, ciclo recusado, linha sem pai, árvore e "+ filho", desativar pai com filhos.
 - 2: vínculo único (vincular move), separar, visibilidade por zoom e nível, contorno enquadra, hover, busca, `#foco=`, menu com vincular/criar, export aditivo, pendência `equipamentoSemLocal`.
 - 3: dono pela pasta (vários nomes), correção pelo mapa vence, filtro, export de fotos.
 - 4: sobreposição abre e fecha sem perder a ficha, arrastar grava na Linha 360°, sem permissão não arrasta, galeria.
+- 6: paradas do filho entram na área do pai e no Pareto do subsistema certo; ITP da área = ITP do pai; gargalo ignora filhos; árvore vazia = números de hoje idênticos (teste de regressão com o cenário); filtro Área nas três páginas.
 - 5: pacote `arv` aditivo (app antigo ignora), arrastar no celular, nome das fotos, envio para `Cadastro/`, importação, aprovação em dois passos, idempotência, conflito, `aprovadas` limpa o rascunho.
 - Em todas: suites existentes (`npm test`, `test:plataforma`, `test:celular`), `base-limpa`, `novidades`, homologação da versão.
 
