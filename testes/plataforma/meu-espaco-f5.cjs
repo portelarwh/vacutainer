@@ -13,7 +13,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/inic');
     const f = await (await p.locator('iframe[title="Módulo Iniciativas / Ações"]').elementHandle({ timeout: 60000 })).contentFrame();
-    await f.waitForFunction(() => window.vacPagina && vacPagina.pronto(), null, { timeout: 60000 });
+    await f.waitForFunction(() => window.vacPagina && vacPagina.pronto() && location.hash.startsWith('#aba='), null, { timeout: 60000 });   // '#aba=' só aparece depois que a casca abre a aba inicial; antes disso ela desfaz o ir('proj')
     const topo = () => p.evaluate(() => scrollTo(0, 0)), ok = () => f.locator('.mod-bg [data-ok]').last().evaluate(b => b.click());
 
     await f.evaluate(() => {
