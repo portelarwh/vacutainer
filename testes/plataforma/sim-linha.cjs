@@ -57,6 +57,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(ig.pre, 'vac.sim.linha.'); assert.ok(ig.tem, 'prelúdio antes dos scripts do Linha'); assert.ok(ig.igual, 'sem o prelúdio, o Linha é o mesmo de Gerar Linha.html');
     // armazenamento real (sem o proxy da demonstração): um quadro about:blank da mesma origem
     const realLS = () => adm2.evaluate(() => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; fr.hidden = true; document.body.appendChild(fr); const ls = fr.contentWindow.localStorage, o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); o[k] = ls.getItem(k); } fr.remove(); return o; });
+    const quieto = async (...F) => { for (const f of F) await f.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };   // 2 quadros antes de agir: no CI o clique logo depois de abrir a folha se perdia
     const realIDB = () => adm2.evaluate(async () => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; fr.hidden = true; document.body.appendChild(fr); const L = (await fr.contentWindow.indexedDB.databases()).map(d => d.name); fr.remove(); return L; });
     await adm2.evaluate(() => { const fr = document.createElement('iframe'); fr.src = 'about:blank'; document.body.appendChild(fr); fr.contentWindow.localStorage.setItem('linha.dia', 'REAL'); fr.remove(); });
     const fora = o => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('vac.sim.') && !k.startsWith('vac.demo.')).sort()));
@@ -126,11 +127,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await lt.evaluate(() => { window.__doc = 1; window.__log = []; const t0 = performance.now(), vl = document.getElementById('vl');   // diagnóstico: cada troca de tela, com o tempo
       new MutationObserver(() => window.__log.push([Math.round(performance.now() - t0), vl.querySelector('.mods2') ? 'menu' : ((vl.querySelector('h1') || {}).textContent || vl.textContent.slice(0, 30)), !!document.getElementById('bkm')])).observe(document.body, { childList: true, subtree: true });
       addEventListener('click', e => window.__log.push([Math.round(performance.now() - t0), 'clique', (e.target.closest('[id]') || {}).id || e.target.tagName, e.clientX, e.clientY, e.isTrusted]), true); });
-    await lt.click('#dados'); await lt.click('#envp');
+    await quieto(adm2, lt); await lt.click('#dados'); await lt.waitForSelector('#envp'); await quieto(adm2, lt); await lt.click('#envp');
     await lt.waitForSelector('#envQR', { timeout: 30000 }).catch(async e => {   // diagnóstico: o que o celular simulado mostra quando o QR não aparece
       const d = await lt.evaluate(() => ({ envp: (b => b && [JSON.stringify(b.getBoundingClientRect()), (document.elementFromPoint(b.getBoundingClientRect().x + 20, b.getBoundingClientRect().y + 20) || {}).id, innerWidth, innerHeight])(document.getElementById('envp')), mesmoDoc: window.__doc === 1, log: (window.__log || []).slice(0, 40), url: location.href, vl: (document.getElementById('vl') || {}).innerText?.slice(0, 300), turnos: (JSON.parse(localStorage.getItem('mt.turnos') || '[]')).map(t => [t.id, !!t.fechado, t.enviadoEm || '']) })).catch(x => 'quadro: ' + x.message);
       console.error('diagnóstico #envQR:', JSON.stringify(d), JSON.stringify(await adm2.evaluate(() => ({ modo: SimLinha.estado.modo, msg: document.getElementById('simMsg').innerText })))); throw e; });
-    await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await lt.click('#txArq');
+    await quieto(adm2, lt); await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await quieto(adm2, lt); await lt.click('#txArq');
     await adm2.waitForFunction(() => vacCelCaixa.sim.lista().length > 0, null, { timeout: 15000 });
     assert.equal(await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista())), realAntes, 'o envio do simulador não entra na caixa real');
     assert.ok(await adm2.evaluate(() => vacCelCaixa.sim.lista().every(i => i.ficticio)), 'itens fictícios');
@@ -162,7 +163,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await page.evaluate(() => history.length), histTopo, 'as telas do celular simulado não entram no histórico do navegador da plataforma');
     assert.ok(await adm2.locator('#simLinhaFrame').isVisible(), 'a Administração continua aberta');
     const envia = async () => { const n0 = await adm2.evaluate(() => vacCelCaixa.sim.lista().length); const f = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
-      await f.click('#dados'); await f.click('#envp'); await f.click('#envQR'); await f.waitForSelector('#txArq'); await f.click('#txArq');
+      await quieto(adm2, f); await f.click('#dados'); await f.waitForSelector('#envp'); await quieto(adm2, f); await f.click('#envp'); await f.waitForSelector('#envQR'); await quieto(adm2, f); await f.click('#envQR'); await f.waitForSelector('#txArq'); await quieto(adm2, f); await f.click('#txArq');
       await adm2.waitForFunction(n => vacCelCaixa.sim.lista().length > n || /caixa do simulador/i.test(document.getElementById('simMsg').innerText), n0, { timeout: 15000 }); return n0; };
     await adm2.evaluate(() => { document.getElementById('simMsg').textContent = ''; }); await envia();
     assert.match(await adm2.locator('#simMsg').innerText(), /caixa do simulador/i, 'depois do Home o envio vai para a caixa do simulador');
