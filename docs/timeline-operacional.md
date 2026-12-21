@@ -1,6 +1,6 @@
 # Timeline Operacional
 
-Estado: vigente · atualizado 2026-11-28
+Estado: vigente · atualizado 2026-12-21
 
 Status: Approved
 
@@ -293,7 +293,13 @@ Bloco novo na base da Produção, **aditivo** (base antiga continua válida): `d
 - Tipo de parada do operador: desconta do tempo planejado (refeição, sem programação, retrabalho) = **Ociosa**; logística / falta de material = **Bloqueada**; os demais = **Parada**.
 - Tags: Configurações › **Mapa de tags** (código, descrição, máquina, estado macro, categoria, prioridade 0–9, ativa, vigência). Alterar uma linha encerra a vigência e cria outra; o evento usa a linha vigente na data dele. Sem linha própria vale o mapeamento inicial (RUN, STOP, FAULT, ALARM, BLOCKED, STARVED, IDLE, STANDBY e os nomes em português).
 - Tag sem mapeamento: entra como Parada, com contorno tracejado e aviso no alto, até ser classificada.
-- **Estado padrão** (onde não há registro): dentro de turno produtivo = Produzindo; fora = Ociosa. É mostrado mais claro e identificado como "Estado padrão" no tooltip e nos detalhes.
+- **Estado padrão** (onde não há registro): dentro de turno produtivo = Produzindo; fora = Ociosa. Só no tempo já decorrido (ver Tempo considerado). É mostrado mais claro e identificado como "Estado padrão" no tooltip e nos detalhes.
+
+### Tempo considerado (TLV-01, 21/12/2026)
+
+Decisão do responsável (consultoria QA). Só o tempo já decorrido entra: o modelo calcula até `ate` = menor entre o fim do período e agora (hora da planta, `U.agora`/fuso do cadastro). Às 10:00, o dia de produção de 06:00 conta 240 min, não 1440; antes, os 20 h futuros entravam como Produzindo (estado padrão) e a % de produção útil do demo dava 68,7% (agora 87,4%). Depois de agora, nada entra no total nem em estado nenhum; o gráfico mostra a faixa neutra "ainda não decorrido", e os KPIs e o título dizem "conta até HH:MM". Período que ainda não começou: total 0 e "—".
+
+Período sem nenhum registro que alimente a linha (parada do operador, MES, tag da linha ou hora de produção apontada no Lançamento) fica com as porcentagens em "—" (`util` = null), nunca 100% nem 0%: ausência não vira número. Período inteiramente passado não muda. O export `estadosEquipamento` já cortava em agora e não muda. Teste: `testes/plataforma/timeline-futuro.cjs`.
 
 ### Sobreposições
 

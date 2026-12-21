@@ -42,6 +42,7 @@ Pedido do responsável: marcar a foto no celular como se faz na plataforma, e a 
 ## MAN-FOTOS · Fotos da atividade e relatório PDF na Manutenção (celular) · Manutenção 0.5, Linha 0.14, plataforma 3.2.41 (07/12/2026)
 
 - **Atendimento:** fotos (câmera ou galeria) com etiqueta e legenda, salvas no celular (IndexedDB), sem sinal; relatório em PDF (PARCIAL enquanto em andamento), compartilhado pelo menu do celular.
+- **ANX-05/09 (21/12/2026):** o PDF leva marca, "Gerado em", duração no formato do resumo e bloco de aceite (técnico e produção); a OS na plataforma mostra "N foto(s) · PDF <arquivo> em Técnicos/<ID> <nome>" (campo aditivo `arq` do pacote; sem ele, "(no PDF)"). Testes `man-pdf-aceite`, `os-fotos-pdf`.
 - **Pacote `manutencao` v1:** acrescenta `osId`, `apId` e `fotos` (só etiqueta e legenda). Plataforma 3.2.42 (MAN-FOTOS-B): Equipamentos envia a lista de OS abertas (`linha-os`) e importa o apontamento na OS existente pelo `osId`/`apId`, com bloco aditivo `cel` dentro do apontamento (regra 7 autorizada pelo responsável em 07/12/2026). Teste: `os-celular`.
 - **jsPDF no Linha:** `MT_APP.gerarLinha` e `scripts/celular-site.mjs` preenchem `/*JSPDF*/`; o módulo carrega no primeiro relatório. Sem fórmula nem base alterada.
 - Teste: `man-fotos`. Detalhe: [CELULAR/LEIAME](../CELULAR/LEIAME.md).
@@ -350,8 +351,10 @@ Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência 
 - **Agenda:** nova sub-aba com a semana ou o mês por dia útil (`cilAgenda`).
 - **Cumprimento:** `cilCumprimento` fecha 4 semanas e 3 meses; exports `atrasadas` e `cumprimento`; pendência sev 2 `cilAtrasada`.
 - **`cilVencemHoje(ref, D)`:** lista do que vence em `ref`, sem corte por tempo ou pessoas, na ordem do plano. Usada pelos Formulários A4 (abaixo); os Checklists do ponto ainda não a usam.
+- **Selo "ficou de ontem" (21/12/2026):** no Plano do dia, a atividade por cota que era alvo do dia útil anterior (`cilCota` refeita para esse dia, só com o histórico até lá), não tem "Feito" nem OK nesse dia e ainda tem cota a cumprir ganha o selo. Não aparece em atrasada nem em feita hoje. Só informativo: cota, ordem, capacidade e regra de "atrasada" não mudam (`cilFicouOntem`).
+- **Autoclave reprovada (21/12/2026):** se o último ciclo está `reprovado`, o export traz `autoclave.reprovada` e a pendência sev 2 `cilAutoclaveReprovada` ("Autoclave reprovada"), no mesmo lugar da vencida. Um ciclo aprovado posterior a remove. Sev 2, como a vencida e o desafio reprovado.
 - **Não muda:** OEE, paradas, fórmulas e cadastros. Bloco aditivo `cil` da base: itens antigos sem `periodo` são lidos pela `freq` (`cilDef`); nada é apagado.
-- **Testes:** `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
+- **Testes:** `testes/plataforma/limpeza-selo-reprovada.cjs`, `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
 
 ## MENU-REC · Menu lateral recolhível · plataforma 3.2.62 (11/12/2026)
 

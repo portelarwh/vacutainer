@@ -145,7 +145,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     for (const k of ['a', 'v', 'id', 'eq', 'eqn', 'mf', 'mfn', 'parou', 'ini', 'fim', 'dur', 'sint', 'causa', 'acao', 'pecas', 'sit', 'tec', 'tecId', 'obs', 'cr', 'cadRev']) assert.ok(k in pk.p1, 'chave antiga mantida: ' + k);
     assert.equal(pk.p1.v, 1, 'pacote continua v1'); assert.equal(pk.p0.osId, ''); assert.deepEqual(pk.p0.fotos, []); assert.equal(pk.p0.apId, pk.id);
     assert.equal(pk.p1.osId, '1234'); assert.equal(pk.p1.apId, pk.id); assert.deepEqual(pk.p1.fotos, [{ etq: 'Antes', leg: '' }, { etq: 'Peça', leg: 'selo novo' }]);
-    const { osId: o0, apId: a0, fotos: f0, ...resto0 } = pk.p0, { osId: o1, apId: a1, fotos: f1, ...resto1 } = pk.p1; assert.deepEqual(resto0, resto1, 'só as 3 chaves novas diferem');
+    const { osId: o0, apId: a0, fotos: f0, ...resto0 } = pk.p0, { osId: o1, apId: a1, fotos: f1, arq: q1, ...resto1 } = pk.p1; assert.deepEqual(resto0, resto1, 'só as 3 chaves novas diferem (e `arq`, aditivo, só com fotos: ANX-05)'); assert.ok(!('arq' in pk.p0) && /\.pdf$/.test(q1), 'arq só com fotos');
     ok('pacote: osId, apId e fotos (só etiqueta e legenda) acrescentados; todas as chaves antigas continuam, v1');
     assert.ok((await m3.evaluate(async () => (await qrPartes(pacote(Object.assign(novo(), { fotos: Array.from({ length: 10 }, (_, i) => ({ id: 'f' + i, etq: 'Outro', leg: ('Legenda de teste ' + i).padEnd(40, 'x') })) })))).length)) <= 2, 'dez fotos com legenda cabem em até 2 partes do QR');
     ok('10 fotos com legenda de 40 caracteres cabem em até 2 partes do QR');
