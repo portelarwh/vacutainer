@@ -88,7 +88,7 @@ const item = (x, dia, completo) => ({ token: GRAVA, nome: 'item-mm-' + x.id + '.
     await B.click('#gesPdfShare'); await B.waitForFunction(() => window.__share.length === 3); assert.equal((await B.evaluate(() => window.__share)).pop().nome, HOJE + '_ROTINA.pdf'); ok('F3 rotina: abre o PDF da rotina do dia'); await B.click('#gesFichaFecha');
 
     // F6 · rápido: selo e sem botão de PDF; rotina fora da máquina: horário e categoria na ficha
-    await B.click('[data-ficha="mm:rp1"]'); await B.locator('#gesFicha').waitFor(); assert.match(await B.locator('#gesFicha').innerText(), /⚡ Rápido/); assert.equal(await B.locator('#gesPdf').count(), 0, 'rápido não tem PDF'); await B.click('#gesFichaFecha');
+    await B.click('[data-ficha="mm:rp1"]'); await B.locator('#gesFicha').waitFor(); assert.match(await B.locator('#gesFicha').innerText(), /Porte\s*Rápido/); assert.equal(await B.locator('#gesPdf').count(), 0, 'rápido não tem PDF'); await B.click('#gesFichaFecha');
     await B.click('[data-ficha="rt:r1"]'); await B.locator('#gesFicha').waitFor(); const fr = (await B.locator('#gesFicha').innerText()).replace(/\s+/g, ' '); assert.match(fr, /07:00 · Limpeza e organização · fora da máquina/); assert.match(fr, /bancada/); await B.click('#gesFichaFecha');
     ok('F6 rápido mostra o selo e não tem PDF; a rotina fora da máquina mostra horário, categoria e o que fez');
 

@@ -42,6 +42,7 @@ Pedido do responsável: marcar a foto no celular como se faz na plataforma, e a 
 ## MAN-FOTOS · Fotos da atividade e relatório PDF na Manutenção (celular) · Manutenção 0.5, Linha 0.14, plataforma 3.2.41 (07/12/2026)
 
 - **Atendimento:** fotos (câmera ou galeria) com etiqueta e legenda, salvas no celular (IndexedDB), sem sinal; relatório em PDF (PARCIAL enquanto em andamento), compartilhado pelo menu do celular.
+- **ANX-05/09 (21/12/2026):** o PDF leva marca, "Gerado em", duração no formato do resumo e bloco de aceite (técnico e produção); a OS na plataforma mostra "N foto(s) · PDF <arquivo> em Técnicos/<ID> <nome>" (campo aditivo `arq` do pacote; sem ele, "(no PDF)"). Testes `man-pdf-aceite`, `os-fotos-pdf`.
 - **Pacote `manutencao` v1:** acrescenta `osId`, `apId` e `fotos` (só etiqueta e legenda). Plataforma 3.2.42 (MAN-FOTOS-B): Equipamentos envia a lista de OS abertas (`linha-os`) e importa o apontamento na OS existente pelo `osId`/`apId`, com bloco aditivo `cel` dentro do apontamento (regra 7 autorizada pelo responsável em 07/12/2026). Teste: `os-celular`.
 - **jsPDF no Linha:** `MT_APP.gerarLinha` e `scripts/celular-site.mjs` preenchem `/*JSPDF*/`; o módulo carrega no primeiro relatório. Sem fórmula nem base alterada.
 - Teste: `man-fotos`. Detalhe: [CELULAR/LEIAME](../CELULAR/LEIAME.md).
@@ -350,8 +351,10 @@ Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência 
 - **Agenda:** nova sub-aba com a semana ou o mês por dia útil (`cilAgenda`).
 - **Cumprimento:** `cilCumprimento` fecha 4 semanas e 3 meses; exports `atrasadas` e `cumprimento`; pendência sev 2 `cilAtrasada`.
 - **`cilVencemHoje(ref, D)`:** lista do que vence em `ref`, sem corte por tempo ou pessoas, na ordem do plano. Usada pelos Formulários A4 (abaixo); os Checklists do ponto ainda não a usam.
+- **Selo "ficou de ontem" (21/12/2026):** no Plano do dia, a atividade por cota que era alvo do dia útil anterior (`cilCota` refeita para esse dia, só com o histórico até lá), não tem "Feito" nem OK nesse dia e ainda tem cota a cumprir ganha o selo. Não aparece em atrasada nem em feita hoje. Só informativo: cota, ordem, capacidade e regra de "atrasada" não mudam (`cilFicouOntem`).
+- **Autoclave reprovada (21/12/2026):** se o último ciclo está `reprovado`, o export traz `autoclave.reprovada` e a pendência sev 2 `cilAutoclaveReprovada` ("Autoclave reprovada"), no mesmo lugar da vencida. Um ciclo aprovado posterior a remove. Sev 2, como a vencida e o desafio reprovado.
 - **Não muda:** OEE, paradas, fórmulas e cadastros. Bloco aditivo `cil` da base: itens antigos sem `periodo` são lidos pela `freq` (`cilDef`); nada é apagado.
-- **Testes:** `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
+- **Testes:** `testes/plataforma/limpeza-selo-reprovada.cjs`, `testes/plataforma/limpeza-cota.cjs` (e ajustes em `limpeza-plano-dia.cjs`).
 
 ## MENU-REC · Menu lateral recolhível · plataforma 3.2.62 (11/12/2026)
 
@@ -485,6 +488,8 @@ Atalhos e impressão continuam usando as rotas e permissões existentes. O paine
 
 Extensão autorizada de R02-B, mantendo schemaVersion 1: Paradas acrescenta `tecnicoId` e `porId` na parte técnica e publica técnico/nome atual e ID nos eventos; Waste guarda `userId`, `alteradoPorId`, `excluidoPorId` e o ID do autor de cada versão no histórico do comentário; Linha 360° guarda `pessoasIds[turno]` ao lado de `pessoas[turno]`, publica os dois e registra `porId` na conclusão do checklist. Campos são opcionais e aditivos. Não há migração em lote de bases reais. Texto livre e homônimos sem ID continuam sem associação automática. Editar outro campo preserva o ID escolhido mesmo com nomes iguais.
 
+Iniciativas (consultoria QA r3, 21/12/2026, ANX-10): comentário, evidência, etapa marcada, evento do histórico e auditoria guardam `porId` ao lado do nome. A tela mostra o nome atual pelo ID; registro antigo sem ID mostra o nome guardado.
+
 O Status usa `info()` para estado corrente e `diagnostico()` para consultar registros existentes do próprio módulo. Revisão/publicação das demais bases vêm dos resumos já lidos pela casca. Publicação não comprova importação completa; um log de sucesso não substitui verificar a cópia física. A operação não concede permissão, não calcula indicadores e não grava bases. A nomenclatura visual preserva IDs internos como portal e valores canônicos como paginaInicial=Portal.
 
 ## Usabilidade 1.5.0 (17/11/2026)
@@ -501,7 +506,7 @@ Plataforma 1.5.0, Produção 2.4.82, Administração 1.9.44.
 
 Aba Linha do tempo da Produção (`docs/timeline-operacional.md`). Só leitura de `day.events` e `db.server`; não altera OEE, metas, classificação de paradas, turnos nem exports. Bloco **aditivo** na base da Produção, autorizado pela especificação: `db.timeline = { tagMap[], tagEvents[], comments{}, imports[] }` (base sem o bloco continua válida; `Model.ensure` completa). Vigência do mapa de tags segue o contrato 2 (encerra e cria outra). Comentário, importação de tags e mapa passam por `Store.mutate` (releitura, backup, fila, auditoria). Testes: `testes/ttimeline.js` e `testes/plataforma/timeline.cjs`.
 
-## TUR-05 e PAR-BUSCA · dia em aberto no horário vigente do turno e busca do tipo de parada · Produção 2.6.16, Paradas 1.2.18, plataforma 1.8.21 (19/11/2026)
+## TUR-05 e PAR-BUSCA · dia em aberto no horário vigente do turno e busca do tipo de parada · Produção 2.6.16, Paradas 1.2.18, entregue na versão 1.8.21 (19/11/2026)
 
 Pedidos do responsável: (1) com a vigência nova do turno (sábado 06:00–13:30), o lançamento de um sábado mostrava 14:30 e dava ao 1º turno mais produção do que devia; (2) escolher o tipo da parada digitando (ex.: "setup").
 - **Causa (1):** a Produção aplica o cadastro da Administração quando a revisão muda, mas o dia que já existia (criado antes de ler a vigência nova) mantinha o horário do momento da criação. O assistente que oferece o horário novo aos dias em aberto só rodava quando o turno era editado na própria Produção.
@@ -852,4 +857,5 @@ Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o
 - **Proposta** `linha-modelos-proposta` v1: `{id, base, baseEm, porId, mudancas:[{alvo, ref, tipo, chave?, campos:{campo:[de,para]}}]}`. Pergunta nova e Center Line novo levam `chave` estável; o código é dado pela plataforma ao aprovar (dois ADMs não geram o mesmo código; a mesma `chave` reenviada cria uma só). Mudança em algo que a plataforma alterou depois da base fica "em conflito" e pede escolha; sem escolha, a plataforma é mantida. Proposta toda recusada não é registrada.
 - **Caixa.** A proposta entra por Importações › Importação via celular (`vacCelCaixa`, tipo `md`, sem gravar base) e é aprovada em Linha 360° › Configuração › Propostas na caixa (permissão `configurar`). Aprovar sobe `cil.rev` e oferece enviar a nova versão ao celular.
 - **Drive.** Oficial `Gestao/modelos.json` (token de leitura); proposta `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (token de gravação, só o ADM). A plataforma não grava no Drive.
-- **Testes:** `modelos-catalogo`, `modelos-form`, `modelos-pacote`, `modelos-aprovar`, `modelos-caixa`, `modelos-drive`, `modelos-consulta`, `modelos-rascunho`, `modelos-editor`, `modelos-envio`, `modelos-ponta-a-ponta`.
+- **Assinatura (REP-09, 21/12/2026).** Com a Chave dos modelos (Administração › Parâmetros, `parametros.chaveModelos`; Gerar chave; depois de salva não volta para a tela; auditoria "(oculto)"), `ModelosEnv.assinado()` acrescenta `assinatura` (HMAC-SHA256 hex sobre o JSON canônico do pacote sem esse campo, `MOD_ASSINA`). O celular guarda e repassa, sem a chave; o receptor v6 com `MODELOS_CHAVE` recusa `Gestao/modelos.json` sem assinatura válida ou de rev menor que a do publicado (só se este também conferir). Sem chave, o pacote sai sem assinatura e o diálogo avisa. Passo a passo: [CELULAR/LEIAME.md › Modelos assinados pela plataforma](../CELULAR/LEIAME.md).
+- **Testes:** `modelos-catalogo`, `modelos-form`, `modelos-pacote`, `modelos-aprovar`, `modelos-caixa`, `modelos-drive`, `modelos-consulta`, `modelos-rascunho`, `modelos-editor`, `modelos-envio`, `modelos-ponta-a-ponta`, `modelos-assinatura`.

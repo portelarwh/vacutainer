@@ -1,6 +1,10 @@
 import fs from 'node:fs';
-import * as acorn from '/home/user/vacutainer/node_modules/acorn/dist/acorn.mjs';
-const dir = '/tmp/claude-0/auditoria/js/';
+import * as acorn from 'acorn';
+import { fileURLToPath } from 'node:url';
+import nodePath from 'node:path';
+import nodeOs from 'node:os';
+const OUT = process.env.VAC_AUDITORIA || nodePath.join(nodeOs.tmpdir(), 'auditoria');
+const dir = OUT + '/js/';
 const res = {}, dupNomes = new Map(), grandes = [], vazios = {};
 for (const f of fs.readdirSync(dir)) {
   const src = fs.readFileSync(dir + f, 'utf8');

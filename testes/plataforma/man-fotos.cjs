@@ -27,7 +27,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await ctx.addInitScript(MK);
       if (op.jspdf) await ctx.addInitScript('window.VAC_LINHA_JSPDF=()=>{if(!window.jspdf)(0,eval)(' + JSON.stringify(JSPDF) + ');return window.jspdf&&window.jspdf.jsPDF}');
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
-      await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await p.goto(base + '/'); await p.click('#novo'); await p.waitForSelector('#eq');
       return { ctx, p };
     };
@@ -145,7 +145,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
     for (const k of ['a', 'v', 'id', 'eq', 'eqn', 'mf', 'mfn', 'parou', 'ini', 'fim', 'dur', 'sint', 'causa', 'acao', 'pecas', 'sit', 'tec', 'tecId', 'obs', 'cr', 'cadRev']) assert.ok(k in pk.p1, 'chave antiga mantida: ' + k);
     assert.equal(pk.p1.v, 1, 'pacote continua v1'); assert.equal(pk.p0.osId, ''); assert.deepEqual(pk.p0.fotos, []); assert.equal(pk.p0.apId, pk.id);
     assert.equal(pk.p1.osId, '1234'); assert.equal(pk.p1.apId, pk.id); assert.deepEqual(pk.p1.fotos, [{ etq: 'Antes', leg: '' }, { etq: 'Peça', leg: 'selo novo' }]);
-    const { osId: o0, apId: a0, fotos: f0, ...resto0 } = pk.p0, { osId: o1, apId: a1, fotos: f1, ...resto1 } = pk.p1; assert.deepEqual(resto0, resto1, 'só as 3 chaves novas diferem');
+    const { osId: o0, apId: a0, fotos: f0, ...resto0 } = pk.p0, { osId: o1, apId: a1, fotos: f1, arq: q1, ...resto1 } = pk.p1; assert.deepEqual(resto0, resto1, 'só as 3 chaves novas diferem (e `arq`, aditivo, só com fotos: ANX-05)'); assert.ok(!('arq' in pk.p0) && /\.pdf$/.test(q1), 'arq só com fotos');
     ok('pacote: osId, apId e fotos (só etiqueta e legenda) acrescentados; todas as chaves antigas continuam, v1');
     assert.ok((await m3.evaluate(async () => (await qrPartes(pacote(Object.assign(novo(), { fotos: Array.from({ length: 10 }, (_, i) => ({ id: 'f' + i, etq: 'Outro', leg: ('Legenda de teste ' + i).padEnd(40, 'x') })) })))).length)) <= 2, 'dez fotos com legenda cabem em até 2 partes do QR');
     ok('10 fotos com legenda de 40 caracteres cabem em até 2 partes do QR');
@@ -223,7 +223,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await ctx.addInitScript(() => { try { if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', '{"url":"","token":"","ap":""}'); } catch (e) {} }); /* backup do Drive vem ligado de fábrica; aqui só o PDF local é testado (sem isso o envio da fila podia sair antes de fechar o contexto) */
       if (!comCadastro) await ctx.addInitScript(() => { if (!localStorage.getItem('mm.cfg')) localStorage.setItem('mm.cfg', JSON.stringify({ linha: 'Linha', maqs: [{ c: 'M1', n: 'Máquina 1' }], modos: [{ c: 'F1', n: 'Desgaste' }], pessoas: [], rev: 1 })); });   // a página publicada não traz cadastro: ele chega por QR ou arquivo
       const pg = await ctx.newPage(); pg.on('pageerror', e => erros.push(nome + ': ' + e.message)); pg.on('dialog', d => d.accept());
-      await pg.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await pg.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await pg.goto('http://127.0.0.1:' + s2.address().port + '/'); await pg.click('[data-m="man"]'); await pg.locator('#novo').waitFor(); await pg.click('#novo'); await pg.waitForSelector('#eq');
       await pg.evaluate(async () => { await anexarFotos(AT[0], [await __mk(1600, 1000, '#a33')]); AT[0].acao = 'Troca do selo'; salvar(); abrirEnviar([AT[0].id], 'inicio'); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); }); await pg.waitForSelector('#rPdf');
       assert.equal(await pg.evaluate(() => typeof window.jspdf), 'undefined', 'o jsPDF só carrega no primeiro relatório');

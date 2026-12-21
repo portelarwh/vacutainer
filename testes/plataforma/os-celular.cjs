@@ -83,7 +83,7 @@ const ok = t => console.log('ok ' + t);
     await cel.click('[data-m="man"]'); await cel.locator('#novo').waitFor(); await cel.click('#novo'); await cel.waitForSelector('#eq');
     await cel.selectOption('#eq', 'EQ03'); await cel.waitForSelector('#folhaOS');
     assert.match(await cel.locator('#folhaOS').innerText(), /OS-T-0091[\s\S]*Trocar mola do batente/); assert.match(await cel.locator('#folhaOS').innerText(), /Lista de OS de/);
-    await cel.click('#osSim'); await cel.waitForSelector('#vinculo'); assert.match(await cel.locator('#vinculo').innerText(), /Vinculado à OS OS-T-0091/);
+    await cel.click('#osSim'); await cel.waitForSelector('#vinculo'); assert.match(await cel.locator("#vinculo").innerText(), /Vinculado à OS-T-0091/); assert.doesNotMatch(await cel.locator("#vinculo").innerText(), /OS OS-/, "sem prefixo duplicado (ANX-13)");
     assert.equal(await cel.evaluate(() => AT[0].osId), 'OS-T-0091'); assert.equal(await cel.evaluate(() => pacote(AT[0]).osId), 'OS-T-0091', 'o pacote enviado leva o osId');
     await cel.selectOption('#eq', 'EQ01'); await cel.waitForFunction(() => AT[0].osId === ''); ok('B3: o Linha guarda a lista; a Manutenção avisa "Já existe OS aberta", vincula o osId e solta ao trocar de equipamento');
     await ctx.close(); srv2.close(); fs.rmSync(site, { recursive: true, force: true });

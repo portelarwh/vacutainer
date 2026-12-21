@@ -17,7 +17,8 @@ npm ci
 npm run build
 npm run test:unit
 npm test
-npm run test:plataforma
+npm run test:plataforma          # tudo; em fatias: -- --fatia 2/4
+npm run test:celular
 ```
 
 Node 22 e Chromium do Playwright são necessários apenas para esses comandos. `npm run dev` abre uma prévia local com o mesmo HTML. Detalhes: [arquitetura](docs/ARQUITETURA.md), [consolidação](docs/CONSOLIDACAO.md), [plano visual](docs/PLANO-DE-MELHORIAS.md), [pendências](PENDENCIAS.md) e [homologação/corte](docs/CORTE.md).

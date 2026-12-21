@@ -1,14 +1,14 @@
-// Receptor do Drive v4 (14–15/12/2026): listar e ler (v3) e o resumo da equipe por dia em Gestao/equipe (v4), com token de gravação
+// Receptor do Drive v4–v6 (14–21/12/2026): listar e ler (v3), o resumo da equipe por dia em Gestao/equipe (v4), PDF (v5) e modelos assinados (v6), com token de gravação
 // e token de leitura (só Gestao e Gestao/equipe). Drive, propriedades e saída do Apps Script em memória (testes/receptor-sim.cjs). Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { receptor } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
-test('GET anuncia a versão 5 com leitura e leitura de PDF', () => {
+test('GET anuncia a versão 6 com leitura e leitura de PDF', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 5); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
+  assert.equal(r.v, 6); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
 });
 
 test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
@@ -18,7 +18,7 @@ test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
   const L = post({ token: 'grava', acao: 'listar' });
   assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome), ['backup-linha-a.json']);
   assert.match(L.arquivos[0].em, /^2026-12-14T/);
-  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 5 });
+  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 6 });
   assert.equal(post({ token: 'grava', acao: 'ler', nome: 'indice.json', sub: 'Gestao' }).conteudo, '{"d":2}');
 });
 
@@ -53,9 +53,9 @@ const D = '2026-12-15', SUB = 'Técnicos/9002 João';
 const pac = (id, ed, completo, extra) => JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-' + id, mt: [], rt: [], mm: [{ a: 'manutencao', id, editadoEm: ed, tec: 'João', tecId: '9002', ...(extra || {}) }], alteracoes: [], item: { k: 'mm', id, dia: D, editadoEm: ed, completo } });
 const envia = (post, id, ed, completo, dia, extra) => post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: pac(id, ed, completo, extra), tipo: 'application/json', item: { k: 'mm', id, dia: dia || D, editadoEm: ed } });
 
-test('GET anuncia a versão 5 com resumo da equipe', () => {
+test('GET anuncia a versão 6 com resumo da equipe', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 5); assert.equal(r.equipe, true);
+  assert.equal(r.v, 6); assert.equal(r.equipe, true);
 });
 
 test('item grava o arquivo e entra no resumo do dia', () => {
@@ -163,4 +163,109 @@ test('v5: ler com b64 devolve o PDF em base64; o token de leitura lê só PDF em
   assert.equal(post({ token: 'le', acao: 'listar' }).erro, 'token');
   assert.equal(post({ token: 'le', acao: 'ler', nome: 'x.pdf', sub: 'Técnicos/9002 João', b64: true }).erro, 'ausente');
   assert.equal(post({ token: 'le', nome: 'z.pdf', conteudo: PDF_B64, b64: true, sub: 'Técnicos/9002 João' }).erro, 'token', 'leitura não grava');
+});
+
+// ---- v6 · Gestao/modelos.json assinado pela plataforma (REP-09) ----
+const CHAVE = 'chave-ficticia-dos-modelos-123';
+const PK = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x', MODELOS_CHAVE: CHAVE };
+const mod = (rev, em, extra) => ({ a: 'linha-modelos', v: 1, id: 'm' + rev, rev, geradoEm: em || '2026-12-20T10:00:00.000Z', semente: '1.4', aprovadas: [],
+  cil: { categorias: [{ id: 'SEG', nome: '1 · Segurança', ordem: 1, ativo: true }], itens: [{ id: 'SEG-01', cat: 'SEG', o: 'Paramentação e EPI — ação', min: 5, ativo: true, gmp: false }], centerline: [] }, form: { modelos: [] }, ...extra });
+const gravaMd = (post, o, extra) => post({ token: 'grava', nome: 'modelos.json', sub: 'Gestao', tipo: 'application/json', conteudo: typeof o === 'string' ? o : JSON.stringify(o), ...extra });
+
+test('v6: GET anuncia mdAssinado e se a chave está configurada, sem o valor', () => {
+  const a = receptor(PK).get(), b = receptor(P).get();
+  assert.equal(a.v, 6); assert.equal(a.mdAssinado, true); assert.equal(a.mdChave, true); assert.equal(b.mdChave, false);
+  assert.ok(!JSON.stringify(a).includes(CHAVE), 'a chave nunca sai');
+});
+
+test('v6: com MODELOS_CHAVE, modelos.json sem assinatura é recusado e nada é gravado', () => {
+  const { post, json } = receptor(PK);
+  const r = gravaMd(post, mod(1));
+  assert.equal(r.ok, false); assert.equal(r.erro, 'modelos.json sem assinatura da plataforma');
+  assert.equal(json('Gestao/modelos.json'), null);
+});
+
+test('v6: assinatura errada, de outra chave ou de conteúdo adulterado é recusada', () => {
+  const { post, json } = receptor(PK);
+  assert.equal(gravaMd(post, { ...mod(1), assinatura: 'ab'.repeat(32) }).erro, 'assinatura dos modelos não confere');
+  assert.equal(gravaMd(post, assinar(mod(1), 'outra-chave')).erro, 'assinatura dos modelos não confere');
+  const adulterado = assinar(mod(1), CHAVE); adulterado.cil.itens[0].o = 'Pular a paramentação';
+  assert.equal(gravaMd(post, adulterado).erro, 'assinatura dos modelos não confere');
+  assert.equal(json('Gestao/modelos.json'), null);
+});
+
+test('v6: assinatura certa grava; a ordem das chaves no texto não importa; mesma assinatura em maiúsculas vale', () => {
+  const { post, json } = receptor(PK);
+  const s = assinar(mod(1), CHAVE);
+  const r = gravaMd(post, s); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(json('Gestao/modelos.json').assinatura, s.assinatura);
+  const invertido = JSON.stringify(Object.fromEntries(Object.entries(assinar(mod(2), CHAVE)).reverse()));
+  assert.equal(gravaMd(post, invertido).ok, true); assert.equal(json('Gestao/modelos.json').rev, 2);
+  const s3 = assinar(mod(3), CHAVE); assert.equal(gravaMd(post, { ...s3, assinatura: s3.assinatura.toUpperCase() }).ok, true);
+});
+
+test('v6: com a chave, rev mais antiga que a publicada, PDF e apagar modelos.json são recusados', () => {
+  const { post, json } = receptor(PK);
+  assert.equal(gravaMd(post, assinar(mod(5, '2026-12-20T10:00:00.000Z'), CHAVE)).ok, true);
+  assert.equal(gravaMd(post, assinar(mod(4), CHAVE)).erro, 'modelos.json mais antigo que o publicado');
+  assert.equal(gravaMd(post, assinar(mod(5, '2026-12-19T10:00:00.000Z'), CHAVE)).erro, 'modelos.json mais antigo que o publicado');
+  assert.equal(gravaMd(post, assinar(mod(5, '2026-12-20T10:00:00.000Z'), CHAVE)).ok, true, 'a mesma de novo passa');
+  assert.match(gravaMd(post, 'JVBERg==', { b64: true }).erro, /texto assinado/);
+  assert.match(post({ token: 'grava', nome: 'modelos.json', sub: 'Gestao', item: { k: 'mm', id: 'x', apagado: true } }).erro, /texto assinado/);
+  assert.equal(json('Gestao/modelos.json').rev, 5);
+});
+
+test('v6: variações do caminho (sub com espaço ou caixa diferente, nome em maiúsculas) também exigem assinatura', () => {
+  const { post } = receptor(PK);
+  for (const [sub, nome] of [[' Gestao ', 'modelos.json'], ['gestao', 'modelos.json'], ['Gestao', 'Modelos.JSON'], [['Gestao'], 'modelos.json'], ['Gestao//', 'modelos.json']])
+    assert.equal(post({ token: 'grava', nome, sub, conteudo: JSON.stringify(mod(1)) }).erro, 'modelos.json sem assinatura da plataforma', JSON.stringify([sub, nome]));
+});
+
+test('v6: sem MODELOS_CHAVE grava como a v5 (com ou sem assinatura)', () => {
+  const { post, json } = receptor(P);
+  assert.equal(gravaMd(post, mod(1)).ok, true); assert.equal(json('Gestao/modelos.json').rev, 1);
+  assert.equal(gravaMd(post, assinar(mod(0), 'qualquer')).ok, true, 'sem chave não confere nem a rev'); assert.equal(json('Gestao/modelos.json').rev, 0);
+});
+
+test('v6: com a chave, os outros arquivos não mudam (backup, índice, propostas, item, PDF, modelos.json fora de Gestao)', () => {
+  const { post, json } = receptor(PK);
+  assert.equal(post({ token: 'grava', nome: 'backup-linha-a.json', conteudo: '{"a":1}' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'indice.json', conteudo: '{"md":{"h":"x"}}', sub: 'Gestao' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'proposta-r0-7001-1.json', conteudo: '{"a":"linha-modelos-proposta"}', sub: 'Checklist' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'modelos.json', conteudo: '{"x":1}', sub: 'Checklist' }).ok, true);
+  assert.equal(post({ token: 'grava', nome: 'a.pdf', conteudo: PDF_B64, b64: true, sub: 'Técnicos/9002 João' }).ok, true);
+  assert.equal(envia(post, 'v6', '2026-12-15T10:00:00Z', true).ok, true);
+  assert.equal(json('Checklist/modelos.json').x, 1); assert.equal(json('Gestao/equipe/' + D + '.json').mm.length, 1);
+  assert.equal(post({ token: 'le', nome: 'modelos.json', sub: 'Gestao', conteudo: JSON.stringify(assinar(mod(1), CHAVE)) }).erro, 'token', 'leitura continua sem gravar');
+});
+
+test('v6 (revisão): chave "__proto__" fora da assinatura é recusada; conteúdo que não é texto é recusado', () => {
+  const { post, json } = receptor(PK);
+  const s = assinar(mod(1), CHAVE);
+  const txt = JSON.stringify(s).replace(/^\{/, '{"__proto__":{"cil":{"itens":[]}},');
+  assert.equal(gravaMd(post, txt).erro, 'assinatura dos modelos não confere');
+  assert.match(post({ token: 'grava', nome: 'modelos.json', sub: 'Gestao', conteudo: [JSON.stringify(s)] }).erro, /texto assinado/);
+  assert.equal(json('Gestao/modelos.json'), null);
+});
+
+test('v6 (revisão): modelos.json publicado sem assinatura válida (rev 999999) não trava o pacote assinado; o assinado continua valendo', () => {
+  const props = { ...P }, { post, json } = receptor(props);
+  assert.equal(gravaMd(post, mod(999999)).ok, true, 'gravado antes de ligar a chave');
+  props.MODELOS_CHAVE = CHAVE;
+  assert.equal(gravaMd(post, { ...mod(1000000), assinatura: 'ab'.repeat(32) }).erro, 'assinatura dos modelos não confere');
+  const r = gravaMd(post, assinar(mod(3), CHAVE)); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(json('Gestao/modelos.json').rev, 3);
+  assert.equal(gravaMd(post, assinar(mod(2), CHAVE)).erro, 'modelos.json mais antigo que o publicado', 'o publicado assinado continua valendo');
+});
+
+test('v6 (revisão): MODELOS_CHAVE com menos de 16 caracteres recusa modelos.json', () => {
+  const { post, json } = receptor({ ...PK, MODELOS_CHAVE: 'curta' });
+  assert.equal(gravaMd(post, assinar(mod(1), 'curta')).erro, 'MODELOS_CHAVE curta: use pelo menos 16 caracteres');
+  assert.equal(json('Gestao/modelos.json'), null);
+});
+
+test('sem PASTA_ID o receptor recusa com "config", não com "token" (CEL-15)', () => {
+  const { post } = receptor({ TOKEN: 'grava', TOKEN_LEITURA: 'le' });
+  assert.equal(post({ token: 'grava', nome: 'a.json', conteudo: '{}' }).erro, 'config');
+  assert.equal(post({ token: 'le', acao: 'listar', sub: 'Gestao' }).erro, 'config');
+  assert.equal(post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'config');
+  assert.equal(receptor({ TOKEN: 'grava', PASTA_ID: 'x' }).post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'token');
 });

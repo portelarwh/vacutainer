@@ -1,4 +1,6 @@
 name: Testes
+permissions:
+  contents: read
 on:
   pull_request:
   push:
@@ -20,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y poppler-utils
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Verificar fonte executável única
         run: npm run build
       - name: Regressão dos motores incorporados
@@ -34,8 +36,12 @@ jobs:
           path: testes/saida/
           retention-days: 7
   plataforma:
+    strategy:
+      fail-fast: false
+      matrix:
+        fatia: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,13 +52,20 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:reprodutibilidade
-      - run: npm run test:plataforma
+      - name: Regras e documentação
+        if: matrix.fatia == 1
+        run: |
+          npm run lint:regras
+          npm run auditar:docs
+      # Cada fatia roda sua parte da lista de scripts/testar-plataforma.mjs e falha no fim, listando as falhas.
+      - name: Testes da plataforma (fatia ${{ matrix.fatia }}/4)
+        run: npm run test:plataforma -- --fatia ${{ matrix.fatia }}/4
       - name: Verificação não reescreve o aplicativo
         run: git diff --exit-code -- Plataforma.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plataforma-e-evidencias
+          name: plataforma-e-evidencias-${{ matrix.fatia }}
           path: |
             Plataforma.html
             testes/saida/

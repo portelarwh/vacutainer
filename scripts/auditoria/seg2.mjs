@@ -1,6 +1,10 @@
 import fs from 'node:fs';
-import * as acorn from '/home/user/vacutainer/node_modules/acorn/dist/acorn.mjs';
-const dir = '/tmp/claude-0/auditoria/js/';
+import * as acorn from 'acorn';
+import { fileURLToPath } from 'node:url';
+import nodePath from 'node:path';
+import nodeOs from 'node:os';
+const OUT = process.env.VAC_AUDITORIA || nodePath.join(nodeOs.tmpdir(), 'auditoria');
+const dir = OUT + '/js/';
 const TEXTO = /^(nome|name|note|notes|descricao|description|desc|motivo|reason|obs|observacao|comentario|comment|titulo|title|responsavel|resp|texto|text|label|msg|message|apelido|sigla|codigo|code|cod|lote|ordem|material|equipamento|fabricante|modelo|email|area|local|setor|unidade|problema|resumo|causa|acao|tema)$/;
 const ESC = new Set(['esc', 'escape', 'h', 'safe', 'escH', 'escAttr', 'ea', 'x']);
 let total = 0; const achados = [];
@@ -22,5 +26,5 @@ for (const f of fs.readdirSync(dir)) {
 console.log('interpolações de campo de texto SEM escape dentro de innerHTML/insertAdjacentHTML:', total);
 const pb = {}; for (const a of achados) pb[a.f] = (pb[a.f] || 0) + 1; console.log(JSON.stringify(pb));
 const pp = {}; for (const a of achados) { const p = a.expr.split('.').pop(); pp[p] = (pp[p] || 0) + 1; } console.log(JSON.stringify(pp));
-fs.writeFileSync('/tmp/claude-0/auditoria/seg-ast.json', JSON.stringify(achados, null, 1));
+fs.writeFileSync(OUT + '/seg-ast.json', JSON.stringify(achados, null, 1));
 for (const a of achados.slice(0, 25)) console.log(a.f.replace('.js', '') + ':' + a.linha, a.expr, '|', a.ctx.slice(0, 110));

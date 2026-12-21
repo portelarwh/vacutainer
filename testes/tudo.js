@@ -18,6 +18,9 @@ const shard = process.env.TEST_SHARD ? process.env.TEST_SHARD.split('/').map(Num
 if(shard && !(shard.length===2 && shard.every(Number.isInteger) && shard[0]>=1 && shard[0]<=shard[1]))throw new Error('TEST_SHARD deve ser N/T, com 1 <= N <= T');
 const lista = (pedidas.length ? pedidas : SUITE).filter((_,i)=>!shard||i%shard[1]===shard[0]-1);
 const R = [];
+// REP-02: sonda sem nenhuma asserção só prova que a página não quebrou; aparece como "sem asserção" e não como cobertura.
+const SEM_ASSERCAO = /FALHA|assert|throw\b|process\.exit|exitCode|\bchk\(|\bok\(|expect/;
+const semAssercao = t => { try { return !SEM_ASSERCAO.test(fs.readFileSync(path.join(AQUI, t + '.js'), 'utf8')); } catch (e) { return false; } };
 const roda = t => { const ini = Date.now(); const r = spawnSync(process.execPath, [path.join(AQUI, t + '.js')], { cwd: path.join(AQUI, '..'), encoding: 'utf8', timeout: 15 * 60e3, maxBuffer: 64 << 20 });
   const out = (r.stdout || '') + (r.stderr || ''); const falhas = out.split('\n').filter(l => /^FALHA/.test(l)); const nv = out.split('\n').filter(l => /^NÃO VERIFICADO/.test(l));
   const okSaida = r.status === 0 && !falhas.length && !r.error; return { ok: okSaida, falhas, nv, s: ((Date.now() - ini) / 1000).toFixed(0), out, status: r.status, erro: r.error && r.error.message }; };
@@ -26,13 +29,13 @@ for (const t of lista) {
   const falta = PRECISA[t] && PRECISA[t](); if (falta) { R.push({ t, st: 'não verificado', det: falta }); console.log(`NÃO VERIF ${t}: ${falta}`); continue; }
   let x = roda(t), nota = '';
   if (!x.ok && INSTAVEL.has(t)) { const y = roda(t); nota = y.ok ? ' (passou na 2ª vez; instável conhecido)' : ''; x = y.ok ? Object.assign(y, { nota }) : y; }
-  const st = !x.ok ? 'falhou' : x.nv.length ? 'passou, com não verificado' : 'passou';
-  const det = !x.ok ? (x.falhas.slice(0, 3).join(' | ') || x.erro || ('código ' + x.status + ': ' + x.out.trim().split('\n').slice(-3).join(' | '))) : x.nv.map(l => l.replace(/^NÃO VERIFICADO /, '')).join(' | ');
+  const st = !x.ok ? 'falhou' : x.nv.length ? 'passou, com não verificado' : semAssercao(t) ? 'passou, sem asserção' : 'passou';
+  const det = !x.ok ? (x.falhas.slice(0, 3).join(' | ') || x.erro || ('código ' + x.status + ': ' + x.out.trim().split('\n').slice(-3).join(' | '))) : st === 'passou, sem asserção' ? 'sonda sem asserção: só prova que não quebrou' : x.nv.map(l => l.replace(/^NÃO VERIFICADO /, '')).join(' | ');
   R.push({ t, st, det, s: x.s }); console.log(`${st === 'falhou' ? 'FALHOU  ' : st === 'passou' ? 'passou  ' : 'passou* '} ${t} (${x.s} s)${nota}${det ? ' · ' + det : ''}`);
   if (st === 'falhou') { const f = path.join(AQUI, 'saida', 'tudo-' + t + '.txt'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x.out); }
 }
 const n = s => R.filter(r => r.st === s).length;
-console.log(`\n${R.length} suíte(s): ${n('passou')} passou · ${n('passou, com não verificado')} passou com item não verificado · ${n('não verificado')} não verificada(s) · ${n('falhou')} falhou`);
+console.log(`\n${R.length} suíte(s): ${n('passou')} passou · ${n('passou, sem asserção')} passaram sem asserção (sondas) · ${n('passou, com não verificado')} passou com item não verificado · ${n('não verificado')} não verificada(s) · ${n('falhou')} falhou`);
 for (const r of R.filter(r => r.st !== 'passou')) console.log(` - ${r.t}: ${r.st}${r.det ? ' (' + r.det + ')' : ''}`);
 if (n('falhou')) console.log('saída completa das que falharam em testes/saida/tudo-<nome>.txt');
 process.exit(n('falhou') ? 1 : 0);

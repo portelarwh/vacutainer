@@ -10,7 +10,9 @@ const D = '2031-03-10', D2 = '2031-03-11';   // segunda e terça, sem nada lanç
 (async () => {
   const b = await chromium.launch(); const pe = [];
   const novo = async (w = 1440, h = 900) => { const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage(); p.on('pageerror', e => pe.push(e.message)); p.on('dialog', d => d.accept('teste'));
-    await p.goto(PG); await p.waitForTimeout(1300); await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); Demo.enterExample(); document.querySelectorAll('.overlay').forEach(o => o.remove()); }); await p.waitForTimeout(500); return p; };
+    await p.goto(PG); await p.waitForTimeout(1300); await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); Demo.enterExample(); document.querySelectorAll('.overlay').forEach(o => o.remove()); }); await p.waitForTimeout(500);
+    /* TLV-01 (21/12/2026): só o tempo já decorrido entra na linha do tempo; o relógio vai para depois das datas de 2031 do cenário (o exemplo já foi montado) */
+    await p.clock.setFixedTime(new Date('2031-07-01T12:00:00')); return p; };
   /* cenário: um turno de 480 min (06:00–14:00) em D, com paradas do operador, um intervalo sem caixas do MES e tags */
   const CENARIO = ([D, fechado]) => Store.mutate(B => {
     /* os códigos de parada que este cenário usa (antes vinham da semente de fábrica; agora o cadastro é que os traz) */
@@ -82,7 +84,7 @@ const D = '2031-03-10', D2 = '2031-03-11';   // segunda e terça, sem nada lanç
         return { aberto: ab && ab.ev.open && ab.b - ab.a, gravado: db().timeline.tagEvents.find(x => x.id === 'tg_ab').e, abertos: m.abertos, sem: [...m.semMapa.keys()], scEstado: sc && sc.state, scFlag: sc && sc.ev.semClasse, seg: tot(4).parada, d1: tot(5), d2: r5, soma4: Object.values(tot(4)).reduce((a, x) => a + x, 0) }; }, [D, D2]);
       ok(g.aberto === 30 && g.gravado === null && g.abertos === 1, 'evento em aberto: mostrado até o horário atual, sem gravar término');
       ok(g.sem.join() === 'XYZ-99' && g.scEstado === 'parada' && g.scFlag === true, 'tag sem classificação: avisada e destacada, nunca escondida');
-      ok(Math.abs(g.seg - 0.5) < 1e-9 && Math.abs(g.soma4 - 480) < 1e-9, 'CA-14: precisão de segundos (30 s = 0,5 min) e soma exata');
+      ok(Math.abs(g.seg - 0.5) < 1e-9 && Math.abs(g.soma4 - 450) < 1e-9, 'CA-14: precisão de segundos (30 s = 0,5 min) e soma exata (TLV-01: agora = 13:30, o turno conta 450 min decorridos)');
       ok(g.d1.parada === 30 && g.d1.bloq === 0 && g.d2.bloq === 30 && g.d2.parada === 0, 'mapa de tags com vigência: o evento antigo mantém o estado que valia na data dele');
       // filtros recalculam (CA-02) e duração recalculada (CA-10)
       const f = await p.evaluate(D => { const T = Timeline, J = T.janelas(db(), 'line_vac', D, D).todas[0], M = db().machines.filter(m => !m.deleted && m.role !== 'oee'), mk = x => T.modelo(db(), { a: J.a, b: J.b, lineId: 'line_vac', agora: J.b + 600, ...x });

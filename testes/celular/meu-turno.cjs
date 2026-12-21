@@ -14,7 +14,7 @@ const html = require('../../scripts/html.cjs').current().text('celular/meu-turno
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.clock.install({ time: new Date('2026-11-20T17:20:00-03:00') });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
-    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#inicio');
 
     // 1) início: turno pela hora; lançar abre o turno do dia

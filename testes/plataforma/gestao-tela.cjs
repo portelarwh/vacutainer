@@ -39,7 +39,7 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     });
     await m.evaluate(() => VAC_LINHA.trocar()); await m.waitForFunction(() => window.VAC_GESTAO); await m.click('[data-m="ges"]'); await m.locator('[data-card="oee"]').waitFor();
     const cab = await m.locator('header').first().innerText();
-    assert.match(cab, /GESTÃO/i); assert.match(cab, /Linha Fictícia/); assert.match(cab, /dados até 13\/12/); assert.match(cab, /Atualizado .*(QR)/);
+    assert.match(cab, /INDICADORES/); assert.doesNotMatch(cab, /GESTÃO/, '2.42.0: o título fala a mesma língua do menu (Indicadores)'); assert.match(cab, /Linha Fictícia/); assert.match(cab, /dados até 13\/12/); assert.match(cab, /Atualizado .*(QR)/);
     const card = async k => ({ t: (await m.locator(`[data-card="${k}"]`).innerText()).replace(/\s+/g, ' '), c: await m.locator(`[data-card="${k}"]`).getAttribute('class') });
     const oee = await card('oee'); assert.match(oee.t, /71%/); assert.match(oee.t, /meta 75%/); assert.match(oee.c, /ruim/);
     const prod = await card('prod'); assert.match(prod.t, /1\.120\.000/); assert.match(prod.t, /1\.200\.000/); assert.match(prod.c, /ruim/);

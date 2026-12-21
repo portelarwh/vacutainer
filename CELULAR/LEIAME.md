@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção e Gestão)
 
-Estado vigente · atualizado em 2026-12-20
+Estado vigente · atualizado em 2026-12-21
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -15,6 +15,7 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 | **Pontos** (`Gestao/mapa.json`) | cada ponto da planta (x, y, nome) e os equipamentos dele | Linha 360° › Configuração › Enviar mapa ao celular → QR ou arquivo → **celular ADM** (Atualizar cadastro ou dia) → **Atualizar** publica no Drive | ADM |
 | **Planta** (`Gestao/planta_baixa.svg`) | só o desenho | colocado à mão na subpasta `Gestao` da pasta do receptor; o app baixa sozinho e guarda | responsável |
 | **Token** | a senha do receptor do Drive | `TOKEN` (gravação: backup, PDFs, Indicadores) e `TOKEN_LEITURA` (só vê Indicadores), nas Propriedades do script | responsável |
+| **Chave dos modelos** | assina o `Gestao/modelos.json` oficial; **nunca vai ao celular** | Administração › Parâmetros e `MODELOS_CHAVE` do receptor v6 (mesmo valor) | responsável |
 
 **Por que passa pelo celular ADM:** a plataforma não escreve no Drive; só o celular ADM, pelo receptor. Mesmo caminho do cadastro.
 
@@ -50,7 +51,7 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **Tela inicial:** 🔧 Atendimento na máquina e 🧰 Atividade fora da máquina; 📋 Rotina do dia continua como resumo do dia.
 - **Atendimento › Porte:** ⚡ **Rápido** (reset, ajuste, orientação; minutos): pede só equipamento, início, duração (chips de 1 a 30 min ou digitar, mínimo 1 min), parada e "o que foi feito"; fica completo sem modo de falha, causa, peças e situação (sempre concluído). 🛠 **Com intervenção:** o formulário de sempre. "Virou intervenção" = tocar de volta no porte.
 - **Rápido vai à plataforma, sem OS** (Linha 2.34.0 · plataforma 3.2.103, decisão do responsável, 17/12/2026): segue no arquivo, no QR e no backup como `manutencao` com `porte:'rapido'` (sem modo de falha, causa, peças nem OSM); não gera PDF. Em Equipamentos › Caixa do celular a seção **Atendimentos rápidos** grava em `rapidos` (bloco aditivo da base; `schemaVersion` não muda); não cria OS e não entra no OEE; regravar o mesmo id troca o registro; equipamento fora do cadastro espera a validação do ADM. Aba Rotinas do dia: cartão com visitas e minutos por equipamento e técnico. Teste: `equip-rapido`.
-- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). A Rotina antiga continua em "Na máquina".
+- **Atividade fora da máquina:** linha da Rotina sem equipamento, com categoria (`cat`: oficina, limpeza, treino, almox, suporte, outros; lista em `CFG.foraCats` quando o cadastro trouxer), **horário de início obrigatório**, minutos e texto opcional (`txt`). Na plataforma segue como tipo "outros", sem equipamento (o pacote só ganha `cat` e `ini` nessas linhas). Desde a 2.42.0 a Rotina registra só fora da máquina (ver abaixo).
 - **Conflito de horário:** atividade nova pergunta antes se a janela bate com atendimento ou outra atividade do dia; atendimento salvo avisa. O tempo do dia mostra 🧰 Fora na barra e na legenda. Teste: `man-fluxo`.
 
 ## Ordens abertas (Linha 2.32.0 · plataforma 3.2.101, 17/12/2026)
@@ -77,6 +78,48 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 - **ADM:** com o resumo, não junta mais os backups (ficam como recuperação) e publica os dias só com os números da plataforma. Arquivo para a plataforma: só os completos; os em andamento ficam de fora e aparecem contados.
 - **👥 Equipe (Manutenção):** botão na tela inicial; o dia (◀ ▶, hoje por padrão) com atendimentos dos colegas (em andamento primeiro), rotinas e turnos da Operação; os do próprio técnico ficam de fora pelo ID; toque abre a ficha só leitura.
 - **Passo do responsável:** Apps Script › colar o `CELULAR/receptor-drive.gs` v4 › Implantar › Gerenciar implantações › editar a implantação **existente** › Nova versão (o link não muda). Sem a v4, tudo funciona como na 2.27.0 (o ADM junta os backups).
+
+## Modelos assinados pela plataforma (receptor v6, 21/12/2026; REP-09)
+
+Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com o token de gravação podia gravar um `Gestao/modelos.json` falso (o checklist oficial que todos baixam).
+- **Como funciona:** a plataforma assina o pacote `linha-modelos` (campo `assinatura`: HMAC-SHA256 em hexadecimal, com a **Chave dos modelos**, sobre o JSON canônico do pacote sem esse campo: chaves em ordem, sem espaços). O celular ADM guarda e repassa a assinatura junto do `modelos.json`, sem conhecer a chave. O receptor v6 com `MODELOS_CHAVE` confere antes de gravar.
+- **Receptor v6 recusa** (com `MODELOS_CHAVE`): sem assinatura ("modelos.json sem assinatura da plataforma"), assinatura que não confere ou conteúdo alterado ("assinatura dos modelos não confere"), rev mais antiga que a publicada (só compara com um `modelos.json` publicado que também confere com a chave: arquivo antigo sem assinatura ou forjado é ignorado e sobrescrito), conteúdo que não é texto, PDF, apagar e `MODELOS_CHAVE` com menos de 16 caracteres. Sem `MODELOS_CHAVE`, grava como a v5. Os outros arquivos (backup, itens, PDFs, índice, propostas em `Checklist/`) não mudam. O GET anuncia `mdAssinado: true` e `mdChave` (se há chave; o valor nunca sai).
+- **No celular ADM:** pacote recusado sai da fila (não tenta de novo), o resto da publicação continua e Checklist e formulários mostra "O Drive recusou os modelos v<n> (…)". Resolve com um pacote novo da plataforma, gerado com a chave.
+- **Na plataforma:** Linha 360° › Enviar modelos ao celular diz "Assinado com a chave dos modelos" ou avisa "Sem chave dos modelos: o receptor v6 com chave recusará este pacote". A chave fica em `parametros.chaveModelos` do cadastro (campo de senha; depois de salva não volta para a tela: vazio = manter, "remover a chave" apaga; a auditoria registra "(oculto)").
+- **Passo do responsável (nesta ordem):**
+  1. Atualize o Linha.html do **celular ADM** (Administração › Gerar Linha.html). O Linha anterior não sabe tirar da fila o pacote recusado e repetiria o erro a cada Atualizar.
+  2. Plataforma: Administração › Parâmetros › Parâmetros gerais › **Chave dos modelos** › **Gerar chave** (ou 16 caracteres ou mais, sem espaço), copie o valor e Salvar parâmetros gerais. Guarde fora do celular: depois de salva ela não aparece mais.
+  3. Linha 360° › Configuração › **Enviar modelos ao celular** e confira "Assinado"; o celular ADM recebe (Atualizar cadastro ou dia) e publica em Atualizar.
+  4. Apps Script: cole `receptor-drive.gs` (v6) e edite a implantação **existente** (Nova versão; o link não muda). Em Propriedades do script, crie `MODELOS_CHAVE` com o **mesmo** valor. Testar conexão no celular deve mostrar o receptor v6.
+  5. Trocar a chave: troque nos dois lugares e reenvie os modelos. Pacote assinado com a chave antiga passa a ser recusado.
+  6. Base nova ou restaurada com versão (rev) do catálogo menor que a publicada: o receptor recusa "mais antigo que o publicado". Apague `Gestao/modelos.json` no Drive e publique de novo.
+- **Limites:** a chave fica no `vacutainer-cadastros.json`, legível por quem abre a pasta da plataforma. O receptor confere a origem, não a aprovação: um pacote antigo assinado só não passa se a rev for menor que a publicada. Qualquer usuário da plataforma com acesso à Linha 360° gera o pacote assinado. O celular refaz o pacote por lista de campos (`normalizar`): campo novo no pacote da plataforma precisa entrar nessa lista, senão a assinatura deixa de conferir. Testes: `receptor-drive.test` (v6) e `modelos-assinatura`.
+
+## Consultoria de QA, rodada 3 (21/12/2026)
+
+- **Transmissão (CEL-04):** pacote de colega com turno ou atendimento fora do formato é recusado inteiro ("Nada foi recebido"). A regra do turno é a da importação do Operação (trecho `TURNO_VALIDO`).
+- **Relógio (CEL-05):** com a data do celular antes da data do cadastro recebido, o início do Operação avisa para conferir data e hora. Não bloqueia. O fuso do aparelho ainda não é conferido (o cadastro não leva o fuso ao celular).
+- **Indicadores (CEL-06):** o cabeçalho mostra "gerado dd/mm hh:mm" (data do pacote da plataforma) e "Atualizado" (recebimento). Dados de mais de 2 dias ganham faixa âmbar. OS, ações, Waste e plano dizem a data da situação.
+- **Equipe:** no dia de hoje, o que começou ontem e ainda está em andamento aparece também, em "Em andamento desde ontem" ("em andamento desde dd/mm hh:mm"). Continua no dia em que começou e não entra em contagem.
+- **Teclado (CEL-07):** na Manutenção, o campo em foco fica entre a barra do Linha e a barra de baixo.
+- **Voltar (CEL-08):** no menu, o Voltar do Android fecha Dados e envio, o backup e as telas de Receber, Transmissão, Enviar e Dia (desliga a câmera) em vez de sair do app.
+- **Armazenamento (CEL-10):** o primeiro turno gravado e o menu com dados pedem armazenamento persistente ao navegador (uma vez).
+- **Datas (CEL-11):** carimbos UTC aparecem na data local (às 22:30 não vira o dia seguinte).
+- **Ícones (CEL-09):** ⌂ só leva ao menu do Linha (o "Trocar de módulo" do Operação também usa ⌂); o Início dos módulos tem ícone próprio; Manutenção e Atender com chave de boca desenhada; ⚙ só para ajustes; ⇄ só Transmissão.
+- **Tema (CEL-14):** uma escolha só para o Linha inteiro (`linha.tema`). A escolha antiga (`mt.tema`, depois `mm.tema`) vale até a primeira troca.
+- **Receptor (CEL-15):** a recusa por token também lembra o receptor sem pasta configurada (PASTA_ID). Se o receptor passar a responder `erro:'config'`, o app já mostra "sem a pasta configurada".
+- **PDF da Manutenção:** OS da plataforma sem "OS-OS-" no nome nem "OS OS-" no texto; equipamento longo é cortado antes do nº da OS (ANX-13). PDF de vários atendimentos do mesmo técnico vai para `Técnicos/<ID> <nome>`; técnicos diferentes, para a pasta de quem gerou (ANX-06). Na ficha da Equipe abre o PDF mais recente do atendimento (ANX-06). Título "Fotos" sempre junto da 1ª linha de fotos (ANX-11).
+- **Prévia e impressão (ANX-07):** palavra longa quebra; foto inteira (sem corte); quebras de linha de Sintoma, Causa, Ação e Observação ficam; na impressão, 3 fotos por linha (45 mm).
+- **Fotos (ANX-08, ANX-14):** PNG transparente fica com fundo branco. Foto que não abre mostra o nome do arquivo e o motivo (HEIC: escolher JPG na câmera).
+- Teste: `testes/plataforma/consultoria-qa-r3-cel.cjs`.
+
+## Consultoria de QA e decisões de 21/12 (Linha 2.41.0 · plataforma 3.2.128, 21/12/2026)
+
+- **Drive (rodada 2):** mapa do Drive conferido antes de usar (CEL-01); lista ilegível não apaga nada no Drive (CEL-02); scrap "Por máquina" vazio = não informado (CEL-03).
+- **Anexos da Manutenção:** atendimento sem as fotos neste aparelho não gera nem envia PDF (ANX-01); PNG com as marcas (ANX-02); símbolos legíveis no PDF (ANX-03); "Foto não encontrada neste celular" (ANX-04).
+- **PDF da Manutenção (ANX-09):** marca, "Gerado em", duração num formato só e campo de aceite. **Fotos na OS (ANX-05):** o pacote leva o nome do PDF (`arq`).
+- **Modelos assinados:** o celular guarda e repassa a assinatura da plataforma; pacote recusado pelo receptor v6 sai da fila (ver Modelos assinados pela plataforma).
+- Atualize o Linha.html de todos os celulares, **primeiro o do ADM**. O rodapé mostra "Linha no celular 2.41.0".
 
 ## Toque e orientação (Linha 2.40.9 · plataforma 3.2.125, 20/12/2026)
 
@@ -229,7 +272,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 ## Backup automático, PDFs e ordens no Drive (Linha, Operação e Manutenção 2.8.0 · plataforma 3.2.67, 11/12/2026)
 
 - **Automático (padrão):** o Linha manda o backup (mesmo pacote de 7 dias) sozinho quando passaram **6 h** do último envio. Confere ao abrir, ao voltar para o app, ao voltar o sinal e a cada 10 min com o app aberto. Sem popup: só um aviso de 4 s. Falha: aviso (no máximo 1 por hora) e nova tentativa depois de 15 min. Desmarcar **Backup automático** em Configurar volta o popup do dia. O botão manual e o histórico completo seguem iguais.
-- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS_AT-ID.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123_AT-4131.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<nome>` (Manutenção) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
+- **PDF:** todo PDF gerado nos módulos (turno, período, OS, resumo de rotina) também vai ao Drive: `DATA_EQUIPAMENTO_OS_AT-ID.pdf` em maiúsculo (ex. `2026-12-11_TULLIP-A_OS-123_AT-4131.pdf`; turno: `2026-12-11_TURNO-T1.pdf`; o mesmo nome vale para o arquivo baixado/compartilhado no celular e para a imagem PNG, função `nomePdfPadrao`) em `Técnicos/<ID> <nome>` (Manutenção; sem ID, `Técnicos/<nome>`) ou `Operação/<nome>`. Fila no aparelho (IndexedDB `linha-bk`, lotes de até 25); sem sinal sai quando voltar. Só funciona dentro do Linha (`window.VAC_LINHA_BK.pdf`).
 - **Ordens:** cada atendimento completo vira `ordem-<Técnico>-<dia>-<equip>-<id>.json` (pasta `Técnicos/<nome>`), uma vez e de novo só se o conteúdo mudar (hash em `linha.bk.ordens`).
 - Chaves: `linha.backup` (`auto`, `arq`), `linha.bk.auto`, `linha.bk.cap`, `linha.bk.ordens`, `linha.bk.arq`. Teste: `bk-auto`.
 
@@ -329,7 +372,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 - **Lista de atendimentos:** caixa de seleção em cada um e **Selecionar todos**. Com seleção, a barra de baixo mostra **📤 Resumo WhatsApp (n)**.
 - **Texto (editável):** `🔧 MANUTENÇÃO · linha`, data, `Tec:` (técnicos distintos), tabela em monoespaçado (até 25 colunas: equipamento e minutos, total), falhas com horário (`06h10 às 06h55`, 🛑 se parou a linha) e o sintoma, totais (tempo, tempo com a linha parada, concluídos e pendentes). Atendimento sem fim aparece como "em andamento", com `-` na tabela e **fora do total** (ausência não é zero). **Resumo / Completo:** o Completo traz OS, falha, sintoma, causa, ação, peças e observação. Trocar o formato ou **↺ Refazer** apaga as edições (pede confirmação). Texto acima de 3.500 caracteres é cortado com "(continua no PDF)".
 - **Envio:** **WhatsApp · PDF + texto** (compartilhar com o arquivo; sem compartilhar de arquivos, salva o PDF e abre o `wa.me`), **WhatsApp · só texto** (tira a linha "PDF em anexo") e **PDF dos selecionados**.
-- **PDF consolidado:** `gerarPdfLista`. Com mais de um atendimento, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova, com fotos; arquivo `Manutencao_<linha>_<dia>_<n>-atendimentos.pdf`. Um atendimento sai igual ao relatório de antes. Sem jsPDF (app avulso), cai na impressão.
+- **PDF consolidado:** `gerarPdfLista`. Com mais de um atendimento, a primeira página é o resumo (tabela e totais) e cada atendimento começa em página nova, com fotos; arquivo `<início>_a_<fim>_<linha>_<n> ATEND.pdf` (ex.: `2026-12-14_a_2026-12-15_MANUT. TESTE_3 ATEND.pdf`; `nomeResumoPdf`). Um atendimento sai com o nome de `nomeRelatorio`. **Padrão do PDF (ANX-09, 21/12/2026):** sobretítulo "LINHA VACUTAINER · MANUTENÇÃO" no topo da capa e de cada atendimento (e da Rotina); rodapé com nome do arquivo (cortado com reticências se não couber), "página x de y" e "Gerado em dd/mm/aaaa hh:mm" (hora do aparelho); duração no mesmo formato do resumo (2h15) também na ficha, e fim antes do início sai "—"; no fim de cada atendimento, bloco "Aceite do atendimento" com as linhas Técnico (nome impresso) e Produção (nome e assinatura) e "Data: ____/____/______", sempre inteiro na mesma página. A prévia/impressão HTML (`relHtml`) espelha o PDF; o PNG leva só o sobretítulo e o "Gerado em" (sem aceite). **Fotos na OS (ANX-05):** o pacote do atendimento com fotos leva `arq` (campo aditivo, = nome do PDF) e a plataforma mostra "N foto(s) · PDF <arq> em Técnicos/<ID> <nome>" na OS nova e no apontamento em OS existente; sem `arq` (pacote antigo ou enviado pelo lançador Linha), só "N foto(s) (no PDF)". Sem jsPDF (app avulso), cai na impressão.
 - **Voz:** botão 🎤 em Sintoma, Causa, Ação, Peças e Observação (reconhecimento de voz do navegador, pt-BR, precisa de internet); sem suporte do navegador o botão não aparece e vale o microfone do teclado. Peças: cada fala vira uma linha.
 - Teste: [testes/plataforma/man-resumo.cjs](../testes/plataforma/man-resumo.cjs).
 
@@ -531,7 +574,7 @@ Etapa 4 da proposta aprovada. Só layout e aparência: nenhum número, fórmula,
 
 - **Letras:** nenhum texto abaixo de 12 px; os textos comuns (subtítulo, abas, avisos, selos, legendas) têm 13 px ou mais. Só rótulos de gráfico e calendário ficam em 12 px.
 - **Contraste (4,5:1, ou 3:1 no texto grande):** no tema claro o azul, o verde, o âmbar e o vermelho de texto ficaram mais escuros; no escuro o vermelho ficou um pouco mais claro. Texto escuro sobre o laranja, o verde e o cinza dos tipos (Corretiva, Melhoria, Outros, "Equip. parado", "Tudo rodando"), e o verde do WhatsApp ficou mais escuro. As cores dos tipos nos gráficos e nas marcas não mudaram.
-- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica em `tema` neste celular (`mm.tema` e `mt.tema`) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
+- **Tema:** Automático (segue o claro ou escuro do aparelho, ao vivo), Claro ou Escuro. O ◐ gira entre os três e mostra um aviso; a escolha fica neste celular (`linha.tema`, uma para o Linha inteiro desde a rodada 3 de QA) e aparece em Ajustes (Manutenção) e Configuração (Operação). Sem escolha antes: Automático; o valor antigo vazio continua Escuro e "claro" continua Claro.
 - **Manutenção:** "É uma OSM?" tem uma explicação curta; a caixa de seleção da lista ficou com 28 px (toque de 52 px); sem mapa o campo "Local no mapa" some do atendimento e o motivo fica em Ajustes › Mapa.
 - Teste: `cel-legibilidade` (fonte e contraste nas telas principais nos dois temas, tema, OSM, mapa e 360×640).
 
@@ -545,6 +588,20 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.42.0 · menos cliques e menos ruído (pedidos do responsável, 21/12/2026)
+
+Só layout e fluxo de tela: nenhum número, fórmula, campo obrigatório ou formato de pacote mudou.
+
+- **Passo a passo sempre:** todo atendimento (novo ou aberto) e todo turno abrem passo a passo. "Ver tudo numa tela" fica no fim da página e vale só para a tela aberta; some ao sair ou abrir outro. Nada é gravado no celular (`mm.passos` e `mt.etapas` antigos são ignorados). Os testes que rodam "numa tela só" usam `window.VAC_TUDO`, que o app nunca grava.
+- **Ícones:** só os essenciais (📷, 🎤, ✓, !, ‹ ›, ⏱ da grade hora a hora, ícones da barra de baixo, do cabeçalho e do menu). Saíram as bolinhas dos tipos (a cor do botão já diz; nas listas virou um ponto de cor), ⚡/🛠 do porte, os emojis das categorias de fora da máquina e ⏳ ✅ 📊 🖼 💾 📤 ☁ 🧪 ⚗ 🔧 📋 🏭 dos botões e títulos. O texto do WhatsApp e do PDF continua com os emojis (é saída, não tela).
+- **Seleção em destaque:** num grupo de escolha (`data-esc`) com algo escolhido, os outros perdem a cor (texto com 4,5:1) e o escolhido fica com ✓ e borda forte; tocar num apagado troca. Passos e etapas não entram.
+- **Fontes:** 14 / 16 / 18 / 22+ px, pesos 400 / 600 / 700, rótulos de campo 16 px peso 600; a legenda da barra de baixo fica com 13 px. Subtítulo do cabeçalho quebra em vez de cortar a 320 px; o número do passo foi para a linha da barra (1 ━━) e o nome cabe numa linha.
+- **Rotina do dia só fora da máquina:** sem o alternador Fora/Na máquina. "Foi na máquina? Abrir atendimento na máquina" abre um atendimento novo. Linhas "na máquina" já gravadas continuam na lista, editáveis e apagáveis, e vão à plataforma no mesmo formato. "+ Rotina" dos atendimentos continua manual.
+- **Passo 1:** Porte primeiro; Equipamento antes de "É uma OSM?"; a explicação da OSM abre em "O que é OSM?".
+- **Passo 3:** "Salvar e enviar" principal; "Só salvar" secundário. Operação: a dica diz "Próx. no teclado vai para a próxima hora".
+- **Textos:** "OS-…" sem prefixo duplicado nas telas internas (vínculo, pendências, ponto a corrigir); título do módulo Indicadores é INDICADORES.
+- Teste: `linha-ux-242`.
+
 ## Operação · Lançar por etapas (Linha 2.38.0 · plataforma 3.2.114, 18/12/2026)
 
 Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; o turno fecha do mesmo jeito.
@@ -552,7 +609,7 @@ Proposta C aprovada. Só layout: nenhum número, fórmula, meta ou regra mudou; 
 - **Topo:** produzido ÷ plano (com a aderência) e minutos parados, atualizados ao digitar.
 - **Etapas:** Turno (operador, catálogo, lote), Horas (n/N), Paradas (lista do turno e botão por hora), Scrap, Gel (só catálogo com gel) e Mais (dia até agora, foto, observações, descartar). Cada uma mostra ✓ ou ! e a contagem. Os campos das outras etapas ficam na página, escondidos.
 - **Barra:** "Falta para fechar: operador, lote, 6 horas, scrap, gel" (mesma lista das pendências ao fechar) e dois botões: **Salvar rascunho** (guarda e volta ao início, turno segue aberto) e **Fechar turno** (continua só avisando; fica neutro enquanto falta algo).
-- **Ver tudo numa tela** (link no topo) mostra a página inteira como antes; a escolha fica em `mt.etapas` neste celular.
+- **Ver tudo numa tela** mostra a página inteira como antes. Desde a 2.42.0 fica no fim da página e vale só para a tela aberta (ver abaixo).
 - Teste: `mt-etapas`; os testes antigos da Operação rodam em "Ver tudo numa tela".
 
 ## Manutenção, passo 3 fechado (Linha 2.37.1 · plataforma 3.2.113, 18/12/2026)
@@ -562,7 +619,7 @@ Completa a proposta aprovada. Só layout, no modo passo a passo; "Ver tudo numa 
 - **Modo de falha:** todos os modos viram botões (os mais usados primeiro, depois "＋ Outro (escrever)"). A lista (`#mf`) segue na página, escondida, e guarda o valor.
 - **Peças:** botão "Houve troca", um botão por peça pronta (descrição · quantidade) e "+ Peça". Só a peça em edição mostra código, descrição e quantidade; tocar no botão reabre.
 - **Resumo escuro** no fim do passo 3 (equipamento, tipo, condição, início → fim, duração, peças), atualizado ao vivo; o que falta aparece como "—" ou "sem fim", nunca como zero.
-- **Barra do passo 3:** 📷, Salvar e "Salvar e enviar" (verde, salva e abre o envio). **‹ Voltar: Tipo e tempo** com texto fica abaixo do Resumo.
+- **Barra do passo 3:** 📷, Só salvar (secundário, desde a 2.42.0) e "Salvar e enviar" (verde, principal: salva e abre o envio). **‹ Voltar: Tipo e tempo** com texto fica abaixo do Resumo.
 - Teste: `man-passos` (cobre os itens acima).
 
 ## Manutenção em 3 passos (Linha 2.37.0 · plataforma 3.2.111, 18/12/2026)
@@ -571,9 +628,9 @@ Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo d
 
 - **Novo atendimento em 3 passos:** Quem e onde (técnico, OSM, local, equipamento, modo de falha, porte, fotos) → Tipo e tempo → O que houve. Os campos dos outros passos ficam na página, escondidos, então voltar nunca perde nada.
 - **Falta ao vivo:** a barra de baixo mostra "Falta: …" do passo atual e some quando completo. No último passo mostra tudo o que falta; Salvar e Enviar só aparecem lá.
-- **Ver tudo numa tela** (link no topo) volta ao formulário antigo; a escolha fica em `mm.passos` neste celular.
+- **Ver tudo numa tela** volta ao formulário antigo. Desde a 2.42.0 fica no fim da página e vale só para a tela aberta (ver abaixo).
 - **Recentes e Mais usados:** até 3 equipamentos recentes e 4 modos de falha mais frequentes, calculados dos atendimentos já salvos (nada novo é gravado).
-- **Barra com nomes:** 📷 Foto, 💾 Salvar, 📤 Enviar; a galeria virou "🖼 Escolher da galeria" dentro do cartão de fotos.
+- **Barra com nomes:** 📷 Foto, Só salvar e Salvar e enviar (2.42.0); a galeria é "Escolher da galeria" dentro do cartão de fotos.
 - Teste: `man-passos`; os testes antigos do formulário rodam em "Ver tudo numa tela".
 
 ## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
@@ -585,7 +642,7 @@ Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](.
 
 **Fluxo.**
 1. Linha 360° › Configuração › **Enviar modelos ao celular** (QR em partes `MT1` ou `modelos-linha.json`) → celular ADM: Dados e envio › Atualizar cadastro ou dia. O pacote oficial é `linha-modelos` (perguntas, categorias, Center Line, modelos de formulário, `rev`, `aprovadas`); fica em `linha.modelos`. Pacote mais antigo ou corrompido é recusado e o guardado fica intacto.
-2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Receptor do Drive continua **v5**.
+2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
 3. O ADM edita em **Checklist e formulários**: tudo vai para o **Rascunho** (só a diferença sobre a oficial, em `linha.modelos.rascunho`, sobrevive sem sinal e a fechar o app). Chip "Rascunho (n)", desfazer por linha, descartar tudo.
 4. **Enviar ao Drive** grava `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (mesmo rascunho reenviado reusa o arquivo). Plano B: **Gerar QR** (partes `MT1`, lidas em qualquer ordem) e **Baixar arquivo** (`proposta-modelos.json`).
 5. Na plataforma (que não lê o Drive): Importações › Importação via celular recebe a proposta, pelo arquivo `Checklist/proposta-….json` baixado do Drive, pelo `proposta-modelos.json` ou pelo QR; Linha 360° › Configuração › **Propostas na caixa** mostra o que muda, pede escolha onde a plataforma mudou depois da base e **aprova** (sobe `cil.rev`, dá o código `<CAT>-1xx` à pergunta nova, registra o histórico). Aprovar duas vezes a mesma proposta não duplica.
@@ -611,6 +668,6 @@ Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registr
 
 **Tempo do atendimento e Salvar (Linha 2.25.0 · plataforma 3.2.88):** "Começou às" fica sempre à vista (linha do tempo do técnico). O tempo fecha por **Duração** (15 min a 4h ou outro tempo; fim = início + duração) ou por **Hora do fim** (duração = fim − início, botão Agora); cada técnico escolhe e o celular lembra (`mm.tempoModo`). Fim depois de agora gera aviso. O pacote segue com `ini`, `fim` e `dur`. **💾 Salvar** na barra grava no celular, volta à lista e diz o que falta (Completar) ou "Completo"; não envia. Teste: `man-duracao`.
 
-**Seleção em lote (Linha 2.26.0 · plataforma 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **📤 Enviar** (WhatsApp, PDF e PNG dos marcados), **☁ Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
+**Seleção em lote (Linha 2.26.0 · entregue na versão 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **Enviar** (WhatsApp, PDF e PNG dos marcados), **Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
 Teste: `man-celular`.
 - **Home, Equipe ao lado do Histórico e card recolhível (Linha 2.35.0, 17/12/2026):** a barra do Linha ganha o botão **Home** ao lado do Voltar (volta ao menu dos módulos de qualquer tela); a Manutenção perde o botão Trocar de módulo e o botão Rotina do dia (o card Rotina do dia abre a mesma tela; Atividade fora da máquina continua, pois já abre a Rotina em modo fora). Equipe e Histórico ficam lado a lado, as pendências em vermelho leve e a Passagem de turno passa a **Últimos atendimentos da equipe**, abaixo dos atendimentos do técnico, recolhível pelo título (estado em `mm.ptRec`). Testes: `man-passagem`, `app-cel-linha`, `man-rotina`.

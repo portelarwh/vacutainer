@@ -1,7 +1,7 @@
 // Receptor do Drive (CELULAR/receptor-drive.gs) rodando em Node: Drive, propriedades, trava e saída do Apps Script simulados em memória.
 // Usado pelos testes de unidade do receptor e pelos testes de navegador do Linha (ctx.route → post/get). Dados fictícios.
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-drive.gs'), 'utf8');
 
 function drive() {
@@ -29,7 +29,9 @@ function receptor(props) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
-    Utilities: { newBlob: (bytes, tipo, nome) => ({ bytes, tipo, nome, getBytes: () => bytes }), base64Decode: b => [...Buffer.from(String(b), 'base64')], base64Encode: bytes => Buffer.from(bytes).toString('base64') },
+    Utilities: { newBlob: (bytes, tipo, nome) => ({ bytes, tipo, nome, getBytes: () => bytes }), base64Decode: b => [...Buffer.from(String(b), 'base64')], base64Encode: bytes => Buffer.from(bytes).toString('base64'),
+      // v6 · como no Apps Script: bytes com sinal (-128..127); o texto e a chave em UTF-8
+      Charset: { UTF_8: 'UTF-8' }, computeHmacSha256Signature: (texto, chave) => [...crypto.createHmac('sha256', Buffer.from(String(chave), 'utf8')).update(Buffer.from(String(texto), 'utf8')).digest()].map(b => (b > 127 ? b - 256 : b)) },
   };
   vm.createContext(ctx); vm.runInContext(fonte, ctx);
   const post = o => JSON.parse(JSON.stringify(ctx.doPost({ postData: { contents: JSON.stringify(o) } })));
@@ -37,4 +39,12 @@ function receptor(props) {
   return { raiz, post, get: () => JSON.parse(JSON.stringify(ctx.doGet())), json, pasta: c => pastaEm(raiz, c), arquivo: c => arquivoEm(raiz, c) };
 }
 
-module.exports = { receptor };
+// assina como a plataforma (HMAC-SHA256 hex sobre o JSON canônico sem o campo assinatura); só para os testes
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(x => (x === undefined ? 'null' : canon(x))).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+function assinar(pac, chave) { const { assinatura: _a, ...corpo } = pac; return { ...pac, assinatura: crypto.createHmac('sha256', chave).update(canon(JSON.parse(JSON.stringify(corpo)))).digest('hex') }; }
+
+module.exports = { receptor, assinar, canon };

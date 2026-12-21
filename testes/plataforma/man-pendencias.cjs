@@ -39,7 +39,7 @@ const ATS = [
       if (op.semCamera) await ctx.addInitScript(() => { delete window.BarcodeDetector; Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }); });
       await ctx.addInitScript(([cfg, ats]) => { if (!localStorage.getItem('mm.cfg')) { localStorage.setItem('mm.cfg', JSON.stringify(cfg)); localStorage.setItem('mm.atend', JSON.stringify(ats)); } }, [CFG, op.vazio ? [] : ATS]);
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message)); p.on('dialog', d => d.accept());
-      await p.addInitScript(() => localStorage.setItem('mm.passos', 'false')); // formulário numa tela só (os passos têm teste próprio: man-passos)
+      await p.addInitScript(() => (window.VAC_TUDO = true)); // formulário numa tela só (os passos têm teste próprio: man-passos)
       await p.goto(base + '/');
       return { ctx, p };
     };

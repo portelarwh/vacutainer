@@ -2,7 +2,7 @@
 //  1. Novo atendimento abre no passo 1 (Quem e onde) com os 3 passos no topo; só os campos do passo aparecem; o resto fica escondido, não apagado;
 //  2. "Falta: …" fica à vista na barra e some quando o passo está completo; Continuar e Voltar não perdem nada; os passos do topo também levam ao passo;
 //  3. o passo 3 mostra Salvar e Enviar (o atendimento só sai completo); Salvar volta à lista com "Completo";
-//  4. "Ver tudo numa tela" (lembrado neste celular) mostra tudo como antes; "Ver passo a passo" volta;
+//  4. "Ver tudo numa tela" (link no fim da página) mostra tudo como antes; vale só para a tela aberta: não é lembrado ao abrir outro (2.42.0); "Ver passo a passo" volta;
 //  5. Recentes: equipamentos e modos de falha usados antes viram botões; um toque preenche o campo;
 //  5b. passo 3 como na proposta: modos de falha em botões (lista escondida), peças em botões, Resumo escuro ao vivo, Voltar com texto, Salvar e "Salvar e enviar";
 //  6. galeria com nome (não só ícone), botões da barra com altura de toque, nada passa da largura em 360×640; nenhum erro de JavaScript.
@@ -66,7 +66,7 @@ const CFG = { rev: 1, linha: 'Linha (TESTE)', maqs: [{ c: 'EQ01', n: 'Máquina A
     const rs = await p.textContent('#resumo'); assert.match(rs, /Máquina A/); assert.match(rs, /Emergência/); assert.match(rs, /Linha parada/); assert.match(rs, /30 min/, 'duração vem do atendimento: ' + rs); assert.ok(!/peça/.test(rs), 'sem troca, sem peça no resumo');
     assert.ok(await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#resumo')).backgroundColor.match(/\d+/g).map(Number); return c[0] < 40 && c[1] < 70 && c[2] < 90; }), 'Resumo escuro');
     assert.match(await p.textContent('#bVolta3'), /Voltar/, 'Voltar com texto'); assert.ok(await vis('#bVolta3'));
-    assert.equal((await p.textContent('#bSalvar')).trim(), 'Salvar'); assert.equal((await p.textContent('#bEnviar')).trim(), 'Salvar e enviar');
+    assert.equal((await p.textContent('#bSalvar')).trim(), 'Só salvar'); assert.equal((await p.textContent('#bEnviar')).trim(), 'Salvar e enviar');
     assert.ok(!(await vis('#troca')) && await vis('#pchips [data-troca="1"]'), 'peças: botão "Houve troca" no lugar de Não houve/Houve troca');
     await p.click('#pchips [data-troca="1"]'); await p.waitForSelector('[data-pf=desc]');
     assert.match(await falta(), /peça trocada/, 'troca sem peça: falta a peça');
@@ -105,10 +105,13 @@ const CFG = { rev: 1, linha: 'Linha (TESTE)', maqs: [{ c: 'EQ01', n: 'Máquina A
     await p.click('[data-passoir="1"]'); await p.click('#passosTog'); await p.waitForSelector('#sint');
     for (const s of ['#tec', '#eq', '#tipo', '#cond', '#ini', '#sint', '#acao', '#sit3', '#bSalvar', '#bEnviar', '#bFoto']) assert.ok(await vis(s), s + ' à vista em "Ver tudo"');
     assert.ok(!(await vis('#steps')), 'sem os passos no modo "Ver tudo"');
-    await p.reload(); await p.waitForSelector('#sint');
-    assert.ok(await vis('#sint') && await vis('#bSalvar'), 'a escolha fica lembrada neste celular');
     await p.click('#passosTog'); await p.waitForSelector('#steps'); assert.equal(await passoAtual(), '1', 'voltar ao passo a passo recomeça no passo 1');
-    console.log('ok "Ver tudo numa tela" lembrado; "Ver passo a passo" volta');
+    await p.click('#passosTog'); await p.waitForSelector('#sint'); assert.ok(!(await vis('#steps')));
+    await p.goto(url); await p.click('[data-at]'); await p.waitForSelector('#steps');
+    assert.equal(await passoAtual(), '1', 'não é lembrado ao abrir outro: o atendimento volta a abrir passo a passo');
+    await p.reload(); await p.waitForSelector('#steps'); assert.ok(!(await vis('#sint')), 'nem ao recarregar');
+    assert.equal(await p.evaluate(() => localStorage.getItem('mm.passos')), null, 'nada guardado no celular');
+    console.log('ok "Ver tudo numa tela" só nesta tela (não é lembrado ao abrir outro); "Ver passo a passo" volta');
 
     assert.deepEqual(erros, [], 'nenhum erro de JavaScript');
     console.log('ok nenhum erro de JavaScript');

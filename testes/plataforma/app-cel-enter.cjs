@@ -15,7 +15,7 @@ const mt = require('../../scripts/html.cjs').current().text('celular/meu-turno')
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), erros = [];
     await ctx.clock.install({ time: new Date('2026-11-20T17:20:00-03:00') });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
-    await p.addInitScript(() => localStorage.setItem('mt.etapas', 'false')); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
+    await p.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await p.goto('http://127.0.0.1:' + srv.address().port + '/#inicio'); await p.click('#lancar'); await p.waitForSelector('[data-real]');
     const foco = () => p.evaluate(() => document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.real ?? null : null);
     const reais = () => p.evaluate(() => atual().slots.map(s => s.real));

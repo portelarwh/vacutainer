@@ -38,7 +38,7 @@ Os nomes são os do kit de marca; não renomeie. O resto da pasta `IMAGENS` (pla
 - A tela de entrada (plataforma 1.8.9) usa `Marca/login.png` ou, sem ele, `Marca/login.svg` como fundo, desfocado e escurecido para destacar o login. Sem nenhum dos dois, o fundo é o azul da marca. Foto em paisagem, de preferência 1920 × 1080 ou maior; o nome tem de ser exatamente `login.png` ou `login.svg`.
 - **Várias fotos (plataforma 1.8.22):** `login (1)`, `login (2)`, `login (3)`… (o nome que o Windows dá ao renomear várias fotos de uma vez; `login1`, `login2`… também valem) (`.jpg`, `.jpeg`, `.png`, `.webp` ou `.svg`; a plataforma 1.8.23 passou a aceitar `.webp` e `.jpeg`), em sequência e sem pular número: a busca para no primeiro número que falta (até 30). Elas trocam a cada 3 s com transição suave; com fotos numeradas, o `login.png` só aparece enquanto elas carregam. Quem usa "reduzir movimento" no sistema vê só a primeira. O desfoque passou de 12 px para 4 px.
 - **Sem a pasta** (ou sem um dos arquivos) nada quebra: o texto sai em Arial (a reserva de `--bd-font-body`) e a barra lateral mostra o símbolo "V".
-- `font-display: block`: a leitura na pasta leva milissegundos e o texto não troca de fonte depois de aparecer (sem salto de layout).
+- `font-display: fallback` (21/12/2026): o texto fica no máximo ~0,1 s sem aparecer; se a fonte chegar em até 3 s, ela entra, senão fica a Arial. Antes era `block`, que deixava o texto invisível por até 3 s numa pasta lenta ou sem `Marca/`.
 - O kit de marca não tem o peso Light: os títulos usam o Regular.
 
 ## O que não fazer
