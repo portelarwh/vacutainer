@@ -4,7 +4,7 @@ Estado: proposta · atualizado 2026-12-21
 
 Objetivo: achar o que a auditoria de código e os testes não acham. São lacunas, dificuldades de uso, bugs que só aparecem com muita gente lançando ao mesmo tempo e jeitos diferentes de lançar. Inclui uma frente própria para os **Indicadores (Gestão) do Linha**.
 
-Complementa, sem repetir: [RELATORIO_CONSULTORIA](../../RELATORIO_CONSULTORIA.md) (motores, persistência, telas), [auditoria do Linha 2.40.1](../../Relatórios%20Atualizações/2026-12-19-auditoria-linha-2.40.1.md) (1 aparelho, cenários S1–S7) e o [roteiro de 26/11](../../Relatórios%20Atualizações/2026-11-26-roteiro-auditoria.md) (formato dos achados).
+Complementa, sem repetir: [RELATORIO_CONSULTORIA](../../RELATORIO_CONSULTORIA.md) (motores, persistência, telas), auditoria do Linha 2.40.1 (`Relatórios Atualizações/2026-12-19-auditoria-linha-2.40.1.md`) (1 aparelho, cenários S1–S7) e o roteiro de 26/11 (`Relatórios Atualizações/2026-11-26-roteiro-auditoria.md`) (formato dos achados).
 
 ## 1. O que já existe e o que falta
 
