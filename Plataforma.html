@@ -7437,6 +7437,9 @@ const SimLinha={
   +'const C=window.caches;if(C){const co=C.open.bind(C),cd=C.delete.bind(C),ch=C.has.bind(C),ck=C.keys.bind(C);'
   +'C.open=n=>co(P+n);C.delete=n=>cd(P+n);C.has=n=>ch(P+n);C.keys=async()=>(await ck()).filter(n=>n.startsWith(P)).map(n=>n.slice(P.length));'
   +'C.match=async(q,op)=>{if(op&amp;&amp;op.cacheName)return(await co(P+op.cacheName)).match(q,op);for(const n of await C.keys()){const x=await(await co(P+n)).match(q,op);if(x)return x}return undefined}}'
+  +'/* Home, Voltar e Receber do Linha usam location.pathname, que no quadro é "srcdoc": o histórico fica em about:srcdoc e recarregar o Linha recarrega o quadro */'
+  +'for(const n of ["pushState","replaceState"]){const f=history[n].bind(history);history[n]=(s,t,u)=>{if(u==null)return f(s,t,u);const x=String(u),i=x.indexOf("#");return f(s,t,"about:srcdoc"+(i<0?"":x.slice(i)))}}'
+  +'if(window.navigation)navigation.addEventListener("navigate",e=>{if(e.hashChange||e.downloadRequest!==null||e.navigationType==="traverse"||!e.cancelable)return;let u;try{u=new URL(e.destination.url)}catch(x){return}if(u.protocol==="about:"||!u.pathname.endsWith("/srcdoc"))return;e.preventDefault();setTimeout(()=>location.reload(),0)});'
   +'window.VAC_SIM_LINHA={prefixo:P};})();<\/script>'},
  html(D,modo){return this.injetar(MT_APP.gerarLinha(D),modo)},
  injetar(h,modo){const m=/<head[^>]*>/i.exec(h);if(!m)throw new Error('Linha sem <head>: não dá para simular.');const j=m.index+m[0].length;return h.slice(0,j)+this.prelude(modo)+h.slice(j)},
@@ -7550,8 +7553,8 @@ Object.assign(SimLinha,{
   if(!this._pastaVista){this._pastaVista=true;this.pasta=this.daPasta().then(t=>{const mudou=!!t!==!!this.pastaTxt;this.pastaTxt=t;if(!t&amp;&amp;this.estado.qual==='pasta')this.estado.qual='plat';if(mudou&amp;&amp;this.aberto)this.desenhar();return t})}
   box.querySelectorAll('[data-simperfil]').forEach(b=>b.onclick=()=>{if(b.disabled)return;E.perfil=E.perfil===b.dataset.simperfil?'':b.dataset.simperfil;this.guardar();
    box.querySelectorAll('[data-simperfil]').forEach(x=>{const s=x.dataset.simperfil===E.perfil;x.classList.toggle('pri',s);x.setAttribute('aria-pressed',String(s))});
-   const fr=document.getElementById('simLinhaFrame');this.pronto=this.pronto.then(()=>{if(fr&amp;&amp;fr.contentWindow){fr.contentWindow.location.reload();return new Promise(ok=>{fr.onload=()=>{this.perfil(fr.contentWindow);ok()}})}})});
-  const z=q('#simZerar');if(z)z.onclick=async()=>{if(!confirm('Zerar o celular simulado? Apaga só os dados do simulador.'))return;await this.pronto;await this.descarregar();await this.zerar(this.modoAtual());this.ultimoDemo=null;this.msg('Celular simulado zerado.');this.montar()};
+   const fr=document.getElementById('simLinhaFrame');this.pronto=this.pronto.then(()=>{if(fr&amp;&amp;fr.contentWindow){fr.contentWindow.location.reload();return new Promise(ok=>{const prev=fr.onload;fr.onload=()=>{fr.onload=prev;if(prev)prev();this.perfil(fr.contentWindow);ok()}})}})});   /* o onload de carregar religa o envio a cada recarga */
+  const z=q('#simZerar');if(z)z.onclick=async()=>{if(!confirm('Zerar o celular simulado? Apaga só os dados do simulador, inclusive a caixa fictícia.'))return;await this.pronto;await this.descarregar();await this.zerar(this.modoAtual());vacCelCaixa.sim.limpar();this.ultimoDemo=null;this.msg('Celular simulado e caixa do simulador zerados.');this.montar()};
   const dm=q('#simDemo');if(dm)dm.onclick=async()=>{await this.pronto;await this.descarregar();await this.zerar('demo');this.ultimoDemo=null;this.montar().then(()=>this.msg('Dados de demonstração gerados de novo.'))};
   if(!this._rs){this._rs=true;addEventListener('resize',()=>this.ajustar())}
   this.ajustar();this.montar()},
@@ -65336,14 +65339,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "1a7c5566eaf623f177922f11771eea0a81ae3c27f072a2b975d78c4d74ca65c1",
-      "bytes": 1602218
+      "sha256": "e1bfc9fa0b6c70832b95c920efa2f8965d3bbcf1ef8b991e2eb7a2e7c00431fc",
+      "bytes": 1603131
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "591cb15dfee054013d02bfe541c2a9219e5c4d6fe807ddd6bee3deb30ae93909",
+  "enginesSha256": "051c4282a4553ebd6ac661840347ec5ee1c36c12560ae87c4a714d2bcc592c5e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

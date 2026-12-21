@@ -15,7 +15,7 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 3. Escolha o cadastro: de hoje ou demonstração.
 4. Use como no celular. O envio (Compartilhar arquivo) cai na caixa fictícia da Importação via celular e **nunca grava nas bases**.
 5. Para mandar dia, mapa, modelos ou OS ao celular simulado: seção 5 · Transmissão sem QR.
-6. **Zerar** limpa só o celular simulado.
+6. **Zerar** limpa só o celular simulado e a caixa fictícia.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 

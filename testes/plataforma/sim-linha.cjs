@@ -14,7 +14,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
-  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
+  const srv = http.createServer((q, r) => { if (!/^\/(plataforma)?(\?|$)/.test(q.url)) { r.statusCode = 404; return r.end('não existe'); } r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });   // outro caminho dá 404, como numa pasta de verdade (ex.: …/srcdoc)
   let browser;
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
@@ -138,6 +138,31 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await lt.evaluate(() => JSON.parse(localStorage.getItem('linha.mapa')).id), 'mapa-sim-1', 'o mapa chegou ao celular simulado');
     await adm2.click('#simQR'); await adm2.waitForSelector('#simQRBox svg');
     console.log('ok transmissão: envio do celular cai na caixa do simulador; dia e mapa chegam ao celular simulado; QR do último envio');
+    // Home e Voltar do próprio Linha ficam no celular simulado; o envio continua na caixa do simulador depois de recarregar e de trocar o Perfil
+    const vivo = () => adm2.waitForFunction(() => { const f = document.getElementById('simLinhaFrame'); try { return !!(f && !f.contentWindow.__velho && f.contentDocument && f.contentDocument.querySelector('[data-m="op"]')); } catch (e) { return false; } }, null, { timeout: 15000 });
+    const hashPlat = await page.evaluate(() => location.hash);
+    await adm2.evaluate(async () => { await SimLinha.montar(); await SimLinha.pronto; }); await vivo();
+    lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); await lt.click('[data-m="op"]'); await lt.waitForSelector('#vacHome', { timeout: 15000 });
+    await lt.evaluate(() => { window.__velho = 1; }); await lt.click('#vacHome'); await vivo();
+    lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); await lt.click('[data-m="op"]'); await lt.waitForSelector('#vacVoltar', { timeout: 15000 });
+    await lt.evaluate(() => { window.__velho = 1; }); await lt.click('#vacVoltar'); await vivo();
+    assert.equal(await page.evaluate(() => location.hash), hashPlat, 'Voltar do Linha não muda a página da plataforma');
+    assert.ok(await adm2.locator('#simLinhaFrame').isVisible(), 'a Administração continua aberta');
+    const envia = async () => { const n0 = await adm2.evaluate(() => vacCelCaixa.sim.lista().length); const f = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
+      await f.click('#dados'); await f.click('#envp'); await f.click('#envQR'); await f.waitForSelector('#txArq'); await f.click('#txArq');
+      await adm2.waitForFunction(n => vacCelCaixa.sim.lista().length > n || /caixa do simulador/i.test(document.getElementById('simMsg').innerText), n0, { timeout: 15000 }); return n0; };
+    await adm2.evaluate(() => { document.getElementById('simMsg').textContent = ''; }); await envia();
+    assert.match(await adm2.locator('#simMsg').innerText(), /caixa do simulador/i, 'depois do Home o envio vai para a caixa do simulador');
+    await adm2.click('[data-simperfil="op"]'); await adm2.evaluate(() => SimLinha.pronto);
+    await adm2.click('[data-simperfil="op"]'); await adm2.evaluate(() => SimLinha.pronto); await vivo();
+    await adm2.evaluate(() => { document.getElementById('simMsg').textContent = ''; }); await envia();
+    assert.match(await adm2.locator('#simMsg').innerText(), /caixa do simulador/i, 'depois de trocar o Perfil o envio vai para a caixa do simulador');
+    assert.equal(await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista())), realAntes, 'a caixa real continua igual');
+    // Zerar limpa também a caixa do simulador
+    assert.ok(await adm2.evaluate(() => vacCelCaixa.sim.lista().length > 0));
+    await adm2.click('#simZerar'); await adm2.evaluate(() => SimLinha.pronto);
+    assert.equal(await adm2.evaluate(() => vacCelCaixa.sim.lista().length), 0, 'Zerar limpa a caixa do simulador');
+    console.log('ok navegação: Home e Voltar do Linha ficam no celular simulado; envio na caixa do simulador depois de recarregar e de trocar o Perfil; Zerar limpa a caixa');
     // Linha.html da pasta: antigo (sem os ganchos) abre para comparar, transmissão desabilitada, sem erro
     const antigo = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Linha</title></head><body><div id="vl">Linha antigo · versão 2.0.0</div><script>localStorage.setItem("linha.velho","1")<\/script></body></html>';
     await adm2.evaluate(async t => { await SimLinha.fechar(); window.__dir = Store.dir; Store.dir = { kind: 'directory', name: 'Pasta fictícia', getFileHandle: async n => { if (n !== 'Linha.html') throw new DOMException('não existe', 'NotFoundError'); return { getFile: async () => new File([t], 'Linha.html', { type: 'text/html' }) }; } }; App.show('cad'); }, antigo);
