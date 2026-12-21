@@ -25,14 +25,21 @@ const HOJE_SP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo'
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), nome + ': sem rolagem lateral da página');
       assert.ok(r.alto <= h, nome + ': a linha do tempo cabe na altura da tela (rola por dentro)');
       if (w === 1920) {
-        await f.locator('#tloCv').boundingBox(); await f.locator('#tloCv').scrollIntoViewIfNeeded(); const c2 = await f.locator('#tloCv').boundingBox();
-        await p.mouse.move(c2.x + c2.width * 0.3, c2.y + 50); await p.waitForTimeout(250);
+        /* a casca ainda acomoda a altura do quadro depois de rolar: mede até duas leituras seguidas darem igual, para o mouse não cair fora do gráfico */
+        const estavel = async () => { let a = await f.locator('#tloCv').boundingBox(); for (let i = 0; i < 40; i++) { await p.waitForTimeout(100); const n = await f.locator('#tloCv').boundingBox(); if (n.x === a.x && n.y === a.y && n.width === a.width) return n; a = n; } return a; };
+        const temDica = () => f.waitForFunction(() => { const e = document.querySelector('#tloTip'); return e && !e.hidden; }, null, { timeout: 5000 });
+        await f.locator('#tloCv').scrollIntoViewIfNeeded(); const c2 = await estavel();
+        await p.mouse.move(c2.x + c2.width * 0.3, c2.y + 50); await temDica();
         const tip = await f.evaluate(() => { const e = document.querySelector('#tloTip'); return e && !e.hidden ? e.innerText : ''; });
         assert.match(tip, /Produzindo|Parada|Bloqueada|Ociosa/, 'tooltip dentro da plataforma'); assert.match(tip, /Duração/, 'tooltip com a duração');
         await f.evaluate(() => { const z = document.querySelector('[data-tlzoom="hora"]'); z.click(); const bx = document.querySelector('#tloBox'); bx.scrollLeft = 5000; bx.scrollTop = 500; }); await p.waitForTimeout(300);
         const leg = await f.evaluate(() => { const l = document.querySelector('.tlo-leg').getBoundingClientRect(), fe = frameElement.getBoundingClientRect(); return { top: fe.top + l.top, bottom: fe.top + l.bottom, vh: parent.innerHeight }; });
         assert.ok(leg.top >= 0 && leg.bottom <= leg.vh, 'legenda visível na tela enquanto a linha do tempo é rolada ' + JSON.stringify(leg));
-        await p.mouse.click(c2.x + c2.width * 0.3, c2.y + 50); await f.waitForSelector('.modal', { timeout: 5000 });
+        /* mede de novo depois do zoom e da rolagem (a página ainda pode se acomodar) e só clica quando a dica mostra uma ocorrência sob o cursor:
+           o clique usa o mesmo alvo da dica; com a medida antiga, o clique podia cair fora de uma ocorrência sob CPU lenta */
+        const c3 = await estavel(), cx = c3.x + c3.width * 0.3, cy = c3.y + 50;
+        await p.mouse.move(cx, cy); await temDica();
+        await p.mouse.click(cx, cy); await f.waitForSelector('.modal', { timeout: 5000 });
         assert.equal(await f.evaluate(() => document.querySelector('.modal h2').textContent), 'Detalhes da Ocorrência');
         for (const k of ['maquina', 'estado', 'motivo', 'inicio', 'fim', 'duracao', 'origem', 'responsavel', 'criado', 'alterado']) assert.ok(await f.locator(`.modal [data-tld="${k}"]`).count(), 'detalhes: campo ' + k);
         await f.evaluate(() => document.querySelector('.modal [data-close]').click());
