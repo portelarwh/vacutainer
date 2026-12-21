@@ -42,6 +42,15 @@ const TZ = 'America/Sao_Paulo', HOJE = '2026-12-21';
     assert.ok(v.aviso.includes('semregistro') || v.aviso.includes('vazio'), 'aviso de período sem registro ' + v.aviso);
     console.log('ok dia sem registro: "—"');
 
+    // 2a) revisão: dia lançado por dia (modo Dia, sem produção por hora) conta como registro, não vira "—"
+    const md = await f.evaluate(() => { const d = db(), M = TLV.modelo(), lin = App.tl.lineId, dia = '2026-12-18', a = Timeline.inicioDia(dia), C = Timeline.coletar(d, a, a + 1440, lin, a + 2880);
+      const antes = Timeline.temRegistro(d, C, lin, a, a + 1440);
+      d.productionDays.push({ id: 'teste-modo-dia', lineId: lin, date: dia, modoLanc: 'dia', lancDia: { good: 1200 }, shifts: [] });
+      let depois; try { depois = Timeline.temRegistro(d, C, lin, a, a + 1440); } finally { d.productionDays = d.productionDays.filter(x => x.id !== 'teste-modo-dia'); }
+      return { antes, depois }; });
+    assert.equal(md.antes, false, 'sem lançamento: sem registro'); assert.equal(md.depois, true, 'dia lançado por dia (1200 peças) conta como registro');
+    console.log('ok dia lançado por dia conta como registro');
+
     // 2b) período que ainda não começou (amanhã): nada decorrido, "—"
     const am = await vai('2026-12-22');
     assert.equal(am.total, 0, 'amanhã: nada decorrido'); assert.match(am.kUtil, /—/); assert.ok(am.aviso.includes('futuro'), 'aviso "o período ainda não começou"');

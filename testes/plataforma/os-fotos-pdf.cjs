@@ -36,6 +36,10 @@ const ok = t => console.log('ok ' + t);
     const idO = await f.evaluate(P => EqImp.aplicar(P), pac({ id: 'apO2', apId: 'apO2', osId: '', arq: undefined, fotos: [{ etq: 'A', leg: '' }, { etq: 'B', leg: '' }] }));
     t = await txtOS(idO); assert.match(t, /2 fotos \(no PDF\)/, t); assert.ok(!/em Técnicos/.test(t.split('2 fotos')[1] || ''), 'sem arq não inventa pasta'); ok('pacote antigo sem arq: "N foto(s) (no PDF)"');
 
+    // 3b · revisão: o mesmo atendimento já importado sem arq e reenviado com arq (celular atualizado) não fica "divergente"
+    const rv = await f.evaluate(([A, B]) => ({ igual: EqImp.revisao(A).conteudo === EqImp.revisao(B).conteudo }), [pac({ arq: undefined }), pac({ arq: ARQ })]);
+    assert.ok(rv.igual, 'arq não entra no conteúdo comparado da revisão'); ok('reenvio com arq não muda a revisão do atendimento');
+
     // 4 · sem fotos: a OS nova continua igual (sem apontamento extra, sem menção)
     const idS = await f.evaluate(P => EqImp.aplicar(P), pac({ id: 'apS1', apId: 'apS1', osId: '', fotos: [], arq: undefined, acao: '' }));
     assert.equal(await f.evaluate(i => Store.data.os.find(o => o.id === i).apontamentos.length, idS), 0, 'sem ação e sem foto: nenhum apontamento'); ok('sem fotos: OS nova igual à de antes');

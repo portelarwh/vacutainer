@@ -85,8 +85,8 @@ const CASOS = {
   },
   async 'ANX-05 pacote leva arq (nome do PDF) só com fotos'(b, srv) {
     const C = await abrir(b, srv);
-    const r = await C.p.evaluate(async src => { const [a1] = await (0, eval)(src)(); const sem = pacote(a1); await anexarFotos(a1, [await __img.jpeg(800, 600, '#2050c0', 'f.jpg')]); return { sem: sem.arq, com: pacote(a1).arq, nome: nomeRelatorio(a1) }; }, DOIS);
-    assert.equal(r.sem, undefined, 'sem fotos o pacote fica como antes'); assert.ok(r.nome.endsWith('.pdf')); assert.equal(r.com, r.nome, 'arq = nomeRelatorio(a)'); await C.ctx.close();
+    const r = await C.p.evaluate(async src => { const [a1] = await (0, eval)(src)(); const sem = pacote(a1); await anexarFotos(a1, [await __img.jpeg(800, 600, '#2050c0', 'f.jpg')]); const com = pacote(a1).arq; a1.porte = 'rapido'; return { sem: sem.arq, com, rapido: pacote(a1).arq, nome: nomeRelatorio(a1) }; }, DOIS);
+    assert.equal(r.sem, undefined, 'sem fotos o pacote fica como antes'); assert.ok(r.nome.endsWith('.pdf')); assert.equal(r.com, r.nome, 'arq = nomeRelatorio(a)'); assert.equal(r.rapido, undefined, 'rápido não gera PDF automático: sem arq'); await C.ctx.close();
   },
   async 'ANX-09d prévia/impressão HTML espelha o PDF'(b, srv) {
     const C = await abrir(b, srv);

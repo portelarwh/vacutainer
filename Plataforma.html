@@ -17193,6 +17193,10 @@ const Timeline = (() => {
       let res; try { res = Engine.computeDay(db, day); } catch (e) { continue; }
       const base = inicioDia(day.date);
       if ((res.flat || []).some(x => x.good != null &amp;&amp; base + x.iv.end > a &amp;&amp; base + x.iv.start < b)) return true;
+      /* revisão: dia lançado por dia (modo Dia) e turno com resumo também são produção apontada; dentro da janela pelo dia de produção */
+      const noDia = base < b &amp;&amp; base + 1440 > a;
+      if (noDia &amp;&amp; res.modoDia &amp;&amp; Engine.diaQtd(day) > 0) return true;
+      if (noDia &amp;&amp; !res.modoDia &amp;&amp; (res.shifts || []).some(sr => !sr.off &amp;&amp; sr.ps &amp;&amp; sr.ps.summary &amp;&amp; (sr.ps.summary.segments || []).some(sg => sg.good != null &amp;&amp; sg.good !== ''))) return true;
     }
     return false;
   }
@@ -38179,7 +38183,7 @@ const EqImp={
   }
   return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,propria}},
  revisao(P){
-  const {editadoEm,cr,cadRev,alt,pontos,...dados}=P;
+  const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P;   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
   return {em:editadoEm||'',conteudo:JSON.stringify(dados)};
  },
  faltaPts(X){return X.pts.filter(q=>!q.ja||q.erro||!q.ja.origem?.dados?.osOrigem)},
@@ -60093,7 +60097,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $('#del').onclick=()=>apagarAt(a,()=>ir('inicio'))}
 /* ---------- envio: mesmo formato do Meu Turno (MT1:id:k/n:dados, compactado) ---------- */
 /* ANX-05: `arq` (aditivo) leva o nome do PDF do atendimento, onde estão as fotos; a plataforma mostra "PDF <arq> em Técnicos/<ID> <nome>". Pacote antigo, sem `arq`, continua valendo. */
-const comArq=(p,a)=>(a.fotos||[]).length?{...p,arq:nomeRelatorio(a)}:p;
+const comArq=(p,a)=>(a.fotos||[]).length&amp;&amp;a.porte!=='rapido'?{...p,arq:nomeRelatorio(a)}:p;   /* rápido não gera PDF automático: sem arq, a OS mostra só as fotos */
 const pacote=a=>comArq(MM.pacote(a,CFG,AT),a);
 async function qrPartes(obj,tam=450){const js=JSON.stringify(obj);let b64;
  try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
@@ -64875,8 +64879,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "4ba411fe1f24b33c7839183ebb62d5c9efd53421b33751b80fbbeea1a3d87f09",
-      "bytes": 2620660
+      "sha256": "b63e4d564e66e83aadefc058c376a30642b643e39543434636430d4f1099f22f",
+      "bytes": 2621121
     },
     {
       "id": "perdas",
@@ -64903,8 +64907,8 @@ body.vac-porta{overflow:hidden}
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "e7e61b51e621428261432366e079b5f36ec6b573407fa84878562c6ba68809ec",
-      "bytes": 874258
+      "sha256": "8458bab9ee0b1e9f88a4cfddef79ebf80b8470bf9e7ed22fa64b0c9a77fd6df0",
+      "bytes": 874331
     },
     {
       "id": "inic",
@@ -64938,7 +64942,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "aeafe903432739fe823492125b691803ed12934cd4559faa16b611c66a2aa494",
+  "enginesSha256": "82d1af72aa8a796064c4a342457d6960e9554aa235932ee31f601d84214a0c31",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
