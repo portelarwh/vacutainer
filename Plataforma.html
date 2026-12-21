@@ -8034,16 +8034,20 @@ function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);cons
  L.sort(t==='paradas'?(a,b)=>String(a.numero||'999z').localeCompare(String(b.numero||'999z'))||String(a.codigo).localeCompare(String(b.codigo)):t==='equipamentos'?(a,b)=>(EqOrd.pos(a)??1e9)-(EqOrd.pos(b)??1e9)||String(a.codigo).localeCompare(String(b.codigo),'pt-BR',{numeric:true}):(a,b)=>String(a[k]).localeCompare(String(b[k]),'pt-BR',{numeric:true}));
  const OR=Cad.ui.ord&amp;&amp;Cad.ui.ord.t===t&amp;&amp;cols[Cad.ui.ord.c]?Cad.ui.ord:null;   /* POR-02: ordem pela coluna clicada (texto exibido; números em ordem numérica; vazios no fim) */
  if(OR){const c=cols[OR.c],key=new Map(L.map(it=>[it,htmlTxt(String(c[1](it)??''))]));L.sort((a,b)=>{const x=key.get(a),y=key.get(b);if(!x!==!y)return x?-1:1;return OR.d*x.localeCompare(y,'pt-BR',{numeric:true,sensitivity:'base'})})}
+ const arv=t==='equipamentos'&amp;&amp;eqVista()==='arvore';
  const foco=document.activeElement&amp;&amp;document.activeElement.id==='cadQ';const pe=Cad.podeEditarAssunto(admAssuntoDe(t),true);
  el.innerHTML=`<h3 style="margin:0 0 8px">${esc(T.nome)}${CAT_AJUDA[t]?' '+ib(T.nome,CAT_AJUDA[t]):''}</h3><div class="filters"><label>Buscar<input id="cadQ" value="${esc(Cad.ui.q)}" placeholder="código, nome, qualquer campo" style="min-width:220px"></label>
   <span class="seg" id="cadSit">${[['ativos','Ativos'],['inativos','Inativos'],['todos','Todos']].map(([v,l])=>`<button data-v="${v}" class="${sit===v?'on':''}">${l}</button>`).join('')}</span>
+  ${t==='equipamentos'?`<span class="seg" id="cadVista">${[['lista','Lista'],['arvore','Árvore']].map(([v,l])=>`<button data-v="${v}" class="${arv===(v==='arvore')?'on':''}">${l}</button>`).join('')}</span>`:''}
   ${FP?parFiltrosHtml(D,FP):''}<span class="small muted" style="align-self:center">${L.length} de ${(D[t]||[]).length}</span><span style="flex:1"></span>
   ${pe&amp;&amp;t==='perfis'&amp;&amp;DEFAULT_PERFIS.some(x=>!cadItem('perfis',x.codigo,D))?'<button class="b" id="cadPerfisPad">Criar os perfis padrão</button>':''}${pe?`<button class="b p" id="cadNovo">+ ${t==='bom'?'Nova BOM':'Novo '+esc(T.um)}</button>`:''}${t==='equipamentos'?formBtn(null,'Imprimir todos os formulários'):''}<button class="b" id="cadXls">⇩ Excel</button>${CARGA_T.includes(t)?`<button class="b" id="cgMod" title="Planilha com o nome técnico na 1ª linha, os cadastros atuais e a aba Campos; preencha e importe de volta">⇩ Modelo</button>${pe?'<label class="b" title="Lê a planilha do modelo (ou CSV), mostra a prévia e grava só o que for marcado">⇧ Importar planilha<input type="file" id="cgImp" accept=".xlsx,.xls,.csv" hidden></label>':''}`:''}${t==='paradas'?`<button class="b" id="parExp" title="Planilha com todos os campos de cada código, para editar e importar de volta">⇩ Exportar para editar</button>${pe?'<label class="b" title="Lê a planilha exportada (ou CSV), mostra a prévia e grava só o que for marcado">⇧ Importar planilha<input type="file" id="parImp" accept=".xlsx,.xls,.csv" hidden></label><button class="b" id="parLote" title="Um campo e um valor para vários códigos (a lista filtrada), ou o atalho Hora exata ou duração">Alterar em lote</button>':''}`:''}</div>
   ${pe?'':`<div class="note w" style="margin:8px 0">Somente leitura: ${esc(Cad.motivoEdicao()||'edição bloqueada')} ${!Lock.ok()&amp;&amp;Cad.D&amp;&amp;(Store.mode==='pasta'||Store.mode==='teste')?'<button class="b sm p" id="cadDesbl">Desbloquear edição</button>':Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste'?'<button class="b sm p" id="cadConectar">Conectar agora</button>':''}</div>`}
-  ${t==='equipamentos'?(()=>{const dnd=pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR;return`<p class="small muted" style="margin:6px 0">${dnd?'Arraste pela alça ⠿ para reorganizar (a Linha é a posição 0 e fica no topo); ou digite a posição na ficha: quem já está nela e os seguintes andam +1.':pe?'Para reorganizar arrastando, mostre os <b>ativos</b>, sem busca e sem ordenar por coluna.':''}</p>`})():''}<div class="tw"><table${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?' class="eq-dnd"':''}><tr>${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?'<th aria-label="Arrastar"></th>':''}${cols.map((c,i)=>`<th class="${c[2]||''}" data-ci="${i}" style="cursor:pointer" title="Ordenar por ${esc(c[0])}" aria-sort="${OR&amp;&amp;OR.c===i?(OR.d>0?'ascending':'descending'):'none'}">${esc(c[0])}${OR&amp;&amp;OR.c===i?(OR.d>0?' ▲':' ▼'):''}</th>`).join('')}<th aria-label="Abrir a ficha"></th></tr>${L.map(it=>`<tr class="click" data-cod="${esc(it[k])}"${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?` data-linha="${esc(it.linha||'')}"${EqOrd.ehLinha(it)?' data-fixo="1"':''}`:''}>${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?(EqOrd.ehLinha(it)?'<td class="eq-h muted" title="A Linha é sempre a posição 0">0</td>':`<td class="eq-h" data-arrasta="1" title="Arraste para mudar a posição" aria-label="Arrastar ${esc(it.codigo)}">⠿</td>`):''}${cols.map(c=>`<td class="${c[2]||''}">${c[1](it)??''}</td>`).join('')}<td class="r"><button type="button" class="b sm" data-abrir="${esc(it[k])}">${pe?'Editar':'Ver'}</button></td></tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="muted">Nenhum item${q?' para esta busca':''}.</td></tr>`}</table></div>
+  ${t==='equipamentos'&amp;&amp;!arv?(()=>{const dnd=pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR;return`<p class="small muted" style="margin:6px 0">${dnd?'Arraste pela alça ⠿ para reorganizar (a Linha é a posição 0 e fica no topo); ou digite a posição na ficha: quem já está nela e os seguintes andam +1.':pe?'Para reorganizar arrastando, mostre os <b>ativos</b>, sem busca e sem ordenar por coluna.':''}</p>`})():''}${arv?'<div class="tw" id="cadArv"></div>':`<div class="tw"><table${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?' class="eq-dnd"':''}><tr>${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?'<th aria-label="Arrastar"></th>':''}${cols.map((c,i)=>`<th class="${c[2]||''}" data-ci="${i}" style="cursor:pointer" title="Ordenar por ${esc(c[0])}" aria-sort="${OR&amp;&amp;OR.c===i?(OR.d>0?'ascending':'descending'):'none'}">${esc(c[0])}${OR&amp;&amp;OR.c===i?(OR.d>0?' ▲':' ▼'):''}</th>`).join('')}<th aria-label="Abrir a ficha"></th></tr>${L.map(it=>`<tr class="click" data-cod="${esc(it[k])}"${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?` data-linha="${esc(it.linha||'')}"${EqOrd.ehLinha(it)?' data-fixo="1"':''}`:''}>${t==='equipamentos'&amp;&amp;pe&amp;&amp;!q&amp;&amp;sit==='ativos'&amp;&amp;!OR?(EqOrd.ehLinha(it)?'<td class="eq-h muted" title="A Linha é sempre a posição 0">0</td>':`<td class="eq-h" data-arrasta="1" title="Arraste para mudar a posição" aria-label="Arrastar ${esc(it.codigo)}">⠿</td>`):''}${cols.map(c=>`<td class="${c[2]||''}">${c[1](it)??''}</td>`).join('')}<td class="r"><button type="button" class="b sm" data-abrir="${esc(it[k])}">${pe?'Editar':'Ver'}</button></td></tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="muted">Nenhum item${q?' para esta busca':''}.</td></tr>`}</table></div>`}
   ${t==='paradas'?parCoerenciaHtml(D):''}${t==='bom'?'<p class="small muted">Quantidades por 1.000 tubos. Itens = nível 1 (o que a ordem consome); estrutura = níveis 2+. Para trazer do SAP, use Importar do SAP › Lista técnica (CS12).</p>':''}`;
  const qi=$('#cadQ');let tm;qi.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{Cad.ui.q=qi.value;cadLista(el,t)},180)};if(foco){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}
  $$('#cadSit button').forEach(b=>b.onclick=()=>{Cad.ui.sit=b.dataset.v;cadLista(el,t)});
+ $$('#cadVista button').forEach(b=>b.onclick=()=>{Cad.ui.vista=b.dataset.v;try{localStorage.setItem('vac.cad.eqVista',b.dataset.v)}catch(e){}cadLista(el,t)});
+ if(arv)cadArvoreEq(el.querySelector('#cadArv'),D);
  el.querySelectorAll('th[data-ci]').forEach(h=>h.onclick=e=>{if(e.target.closest('.ib'))return;const i=+h.dataset.ci,o=Cad.ui.ord;Cad.ui.ord=!o||o.t!==t||o.c!==i?{t,c:i,d:1}:o.d>0?{t,c:i,d:-1}:null;cadLista(el,t)});
  el.querySelectorAll('[data-fp]').forEach(x=>x.onchange=()=>{FP[x.dataset.fp]=x.value;cadLista(el,t)});const fx=$('#cadFpX');if(fx)fx.onclick=()=>{Cad.ui.fp={};cadLista(el,t)};
  el.querySelectorAll('tr[data-cod]').forEach(r=>r.onclick=e=>{if(e.target.closest('.eq-h'))return;Ficha.abrir(t,r.dataset.cod)});
@@ -8060,6 +8064,33 @@ function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);cons
   const lt=$('#parLote');if(lt)lt.onclick=()=>ParLote.abrirLote(Cad.D,L,()=>App.render())}
  $('#cadXls').onclick=async()=>{try{const X=await Libs.xlsx();const rows=[cols.map(c=>c[0])].concat(L.map(it=>cols.map(c=>{const s=htmlTxt(c[1](it)??'');if(c[2]==='n'){const v=parseFloat(s.replace(/\./g,'').replace(',','.'));return isFinite(v)?v:s}return s})));
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(rows),T.nome.slice(0,30));X.writeFile(wb,`Cadastro_${t}_${todayISO()}.xlsx`)}catch(e){toast(e.message,6000,true)}}}
+
+/* vista em árvore dos equipamentos (vacArvore). Pai desativado não segura o filho: ele sobe para a raiz, com o aviso.
+   Busca e situação mantêm os ancestrais do que foi achado; na busca eles ficam abertos. */
+const eqVista=()=>{let v=Cad.ui.vista;if(!v)try{v=localStorage.getItem('vac.cad.eqVista')}catch(e){}return v==='arvore'?'arvore':'lista'};
+function cadArvoreEq(el,D){const A=vacArvore(D.equipamentos),q=norm(Cad.ui.q),sit=Cad.ui.sit||'ativos',abertos=Cad.ui.arv||(Cad.ui.arv=new Set());
+ const daSit=(t,it)=>sit==='todos'||(sit==='ativos')===cadAtivo(t,it,D);
+ const pai=c=>A.aviso(c)==='pai desativado'?null:A.pai(c),M=new Map((D.equipamentos||[]).map(e=>[String(e.codigo),e]));
+ const ver=new Set(),forcado=new Set();
+ for(const[c,it]of M){if(!daSit('equipamentos',it)||(q&amp;&amp;!cadBusca('equipamentos',it,D).includes(q)))continue;ver.add(c);
+  for(let x=pai(c);x!=null;x=pai(x)){ver.add(x);if(q)forcado.add(x)}}
+ const ordem=(a,b)=>(EqOrd.pos(M.get(a))??1e9)-(EqOrd.pos(M.get(b))??1e9)||a.localeCompare(b,'pt-BR',{numeric:true});
+ const peEq=Cad.podeEditarAssunto(admAssuntoDe('equipamentos'),true),peC=Cad.podeEditarAssunto(admAssuntoDe('componentes'),true);
+ const recuo=n=>`padding-left:${8+n*22}px`,link=(t,c,txt)=>`<a href="#cadastros/${t}/${encodeURIComponent(c)}" data-arv-ficha="${t}" data-cod="${esc(c)}">${esc(txt)}</a>`;
+ const linha=(c,n)=>{const it=M.get(c),subs=A.filhos(c).filter(x=>pai(x)===c),comps=(D.componentes||[]).filter(x=>String(x.equipamento)===c&amp;&amp;daSit('componentes',x)).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo),'pt-BR',{numeric:true}));
+  const tem=comps.length||subs.some(x=>ver.has(x)),aberto=tem&amp;&amp;(abertos.has(c)||forcado.has(c)),aviso=A.aviso(c),ativo=cadAtivo('equipamentos',it,D);
+  let h=`<tr data-arv-no="${esc(c)}" data-nivel="${n+1}"><td style="${recuo(n)}">${tem?`<button class="b sm" data-arv-abre="${esc(c)}" aria-expanded="${!!aberto}" aria-label="${aberto?'Fechar':'Abrir'} ${esc(c)}"${forcado.has(c)?' disabled':''}>${aberto?'▾':'▸'}</button> `:'<button class="b sm" style="visibility:hidden" disabled aria-hidden="true">▸</button> '}<span class="mono">${esc(c)}</span> ${link('equipamentos',c,it.nome||c)}</td>
+   <td>${subs.length?`<span class="small muted">${subs.length} subsistema${subs.length>1?'s':''}</span> `:''}${aviso?`<span class="pill warn w">${esc(aviso)}</span> `:''}${ativo?'':'<span class="pill">inativo</span>'}</td>
+   <td style="text-align:right;white-space:nowrap">${peEq&amp;&amp;ativo&amp;&amp;!EqOrd.ehLinha(it)?`<button class="b sm" data-arv-filho="${esc(c)}">+ filho</button> `:''}${peC&amp;&amp;ativo?`<button class="b sm" data-arv-comp="${esc(c)}">+ componente</button>`:''}</td></tr>`;
+  if(aberto)h+=subs.filter(x=>ver.has(x)).sort(ordem).map(x=>linha(x,n+1)).join('')+comps.map(x=>`<tr data-arv-c="${esc(x.codigo)}"><td style="${recuo(n+1)}"><span class="mono">${esc(x.codigo)}</span> ${link('componentes',x.codigo,x.nome||x.codigo)}</td><td class="small muted">componente${cadAtivo('componentes',x,D)?'':' inativo'}</td><td></td></tr>`).join('');
+  return h};
+ const raizes=[...ver].filter(c=>pai(c)==null).sort(ordem);
+ el.innerHTML=raizes.length?`<table><tr><th>Equipamento</th><th>Situação</th><th aria-label="Criar"></th></tr>${raizes.map(c=>linha(c,0)).join('')}</table>`:'<p class="muted" style="padding:8px">Nada encontrado.</p>';
+ const on=(sel,fn)=>el.querySelectorAll(sel).forEach(x=>x.onclick=e=>{e.preventDefault();fn(x)});
+ on('[data-arv-abre]',x=>{const c=x.dataset.arvAbre;if(!abertos.delete(c))abertos.add(c);cadArvoreEq(el,D)});
+ on('[data-arv-ficha]',x=>Ficha.abrir(x.dataset.arvFicha,x.dataset.cod));
+ on('[data-arv-filho]',x=>Ficha.abrir('equipamentos',null,{novo:true,preset:{pai:x.dataset.arvFilho,codigo:EqMes.proximo(Cad.D,[])}}));
+ on('[data-arv-comp]',x=>{const eq=x.dataset.arvComp;Ficha.abrir('componentes',null,{novo:true,preset:{equipamento:eq,codigo:proxComp(eq)}})})}
 
 /* ---------- ficha do item ---------- */
 function cadModelo(t){const h=todayISO(),D=Cad.D,L0=(D.linhas.find(l=>l.ativo!==false)||{}).codigo||null;
@@ -65405,14 +65436,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "5ac097d01f948574a82477423e7632f19c4e64afd2a2d8a6414f2cdc66b9f341",
-      "bytes": 1609099
+      "sha256": "31d5b663ff056ff1486d0343e37b4a8d82d828f22e6c2acb5b7e3b82f131b540",
+      "bytes": 1613521
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f75e53220a91c30243e2eca7a3eea7f7f16200d631072aa7b261ad5e96457877",
+  "enginesSha256": "d5dd29192079e20f46f0730d9b383de40d8345a6c08977328b738918321e6870",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

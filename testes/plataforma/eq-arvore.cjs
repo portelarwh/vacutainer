@@ -95,6 +95,55 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(I.metade, 1, 'gravar só metade da inversão é barrado');
     console.log('ok planilha: inversão pai/filho no lote é aceita; só metade dela não');
 
+    // D) vista em árvore (Cadastros › Equipamentos › Lista | Árvore), gravando na demonstração
+    await f.evaluate(async () => { Modal.close(true); location.hash = '#cadastros/equipamentos';
+      await Cad.ops(['EQ02', 'EQ03'].map(c => ({ acao: 'edição', tipo: 'equipamentos', codigo: c, mudancas: { pai: { antes: null, depois: 'EQ01' } } }))); });
+    const no = c => f.locator(`[data-arv-no="${c}"]`), vista = v => f.locator('#cadVista button', { hasText: v }).click();
+    await f.locator('#cadVista').waitFor(); await vista('Árvore');
+    await no('EQ01').waitFor();
+    assert.equal(await no('EQ02').count(), 0, 'fechado: filho não aparece'); assert.equal(await no('EQ03').count(), 0);
+    assert.match(await no('EQ01').textContent(), /2 subsistemas/);
+    await no('EQ01').locator('[data-arv-abre]').click(); await no('EQ02').waitFor(); await no('EQ03').waitFor();
+    assert.equal(await f.evaluate(() => localStorage.getItem('vac.cad.eqVista')), 'arvore');
+    await f.locator('#cadSit button[data-v="todos"]').click(); await f.locator('#cadSit button[data-v="ativos"]').click();
+    await no('EQ02').waitFor(); assert.equal(await f.locator('#cadVista button.on').textContent(), 'Árvore', 'a escolha persiste ao redesenhar');
+    console.log('ok árvore: seletor persiste, abre o nó e mostra os subsistemas');
+    // o cenário da demonstração não traz componentes: grava dois no EQ02
+    const comps = ['EQ02-C01', 'EQ02-C02'];
+    await f.evaluate(cs => Cad.ops(cs.map(c => ({ acao: 'criação', tipo: 'componentes', codigo: c, item: { codigo: c, equipamento: 'EQ02', nome: 'Componente ' + c, sistema: 'mecânico', criticidade: 'B', materialSAP: null, ativo: true } }))), comps);
+    await no('EQ02').locator('[data-arv-abre]').click();
+    for (const c of comps) assert.ok(await f.locator(`[data-arv-c="${c}"]`).isVisible(), 'componente ' + c);
+    console.log('ok árvore: componentes aparecem como folhas');
+    const nova = () => f.evaluate(() => ({ t: Ficha.t, novo: Ficha.novo, pai: Ficha.W.pai, eq: Ficha.W.equipamento, cod: Ficha.W.codigo }));
+    const proxEq = await f.evaluate(() => EqMes.proximo(Cad.D, []));
+    await no('EQ01').locator('[data-arv-filho="EQ01"]').click(); await f.locator('#fBox').waitFor();
+    let n = await nova(); assert.deepEqual([n.t, n.novo, n.pai, n.cod], ['equipamentos', true, 'EQ01', proxEq]);
+    assert.equal(await f.locator('#fBox select[data-p="pai"]').inputValue(), 'EQ01');
+    await f.evaluate(() => Modal.close(true));
+    console.log('ok árvore: + filho abre a ficha nova ' + proxEq + ' com o pai preenchido');
+    const proxC = await f.evaluate(() => proxComp('EQ02'));
+    await no('EQ02').locator('[data-arv-comp="EQ02"]').click(); await f.locator('#fBox').waitFor();
+    n = await nova(); assert.deepEqual([n.t, n.novo, n.eq, n.cod], ['componentes', true, 'EQ02', proxC]); assert.match(proxC, /^EQ02-C\d\d$/);
+    await f.evaluate(async () => { Modal.close(true); location.hash = '#cadastros/equipamentos'; });
+    await no('EQ01').waitFor();
+    console.log('ok árvore: + componente abre a ficha nova ' + proxC);
+    await f.evaluate(() => { Cad.ui.arv = new Set(); });
+    await f.locator('#cadQ').fill('Gel dispensor'); await no('EQ02').waitFor({ state: 'detached' }); await no('EQ03').waitFor();
+    assert.equal(await no('EQ01').count(), 1, 'o pai aparece aberto acima'); assert.equal(await no('EQ02').count(), 0);
+    await f.locator('#cadQ').fill(''); await no('EQ03').waitFor({ state: 'detached' }); await f.locator('#cadQ').blur();
+    console.log('ok árvore: a busca mostra o achado com os ancestrais abertos');
+    await f.evaluate(() => Cad.ops([{ acao: 'edição', tipo: 'equipamentos', codigo: 'EQ04', mudancas: { pai: { antes: null, depois: 'EQ99' } } }]));
+    await no('EQ04').filter({ hasText: 'pai não encontrado' }).waitFor();
+    assert.equal(await no('EQ04').getAttribute('data-nivel'), '1');
+    await f.evaluate(() => Cad.ops([{ acao: 'edição', tipo: 'equipamentos', codigo: 'EQ01', mudancas: { ativo: { antes: true, depois: false } } }]));
+    await no('EQ02').filter({ hasText: 'pai desativado' }).waitFor();
+    assert.equal(await no('EQ02').getAttribute('data-nivel'), '1'); assert.equal(await no('EQ01').count(), 0);
+    console.log('ok árvore: pai inexistente ou desativado deixa o filho como raiz, com aviso');
+    await f.evaluate(async () => { Store.mode = 'local'; App.render(); });
+    await no('EQ02').waitFor(); assert.equal(await f.locator('[data-arv-filho], [data-arv-comp]').count(), 0, 'sem permissão não há + filho / + componente');
+    await vista('Lista'); await f.locator('tr[data-cod="EQ02"]').waitFor(); assert.equal(await f.locator('[data-arv-no]').count(), 0);
+    console.log('ok árvore: somente leitura sem botões de criar; Lista volta à tabela');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok árvore de equipamentos: sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
