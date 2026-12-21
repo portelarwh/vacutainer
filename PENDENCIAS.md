@@ -33,7 +33,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
-**Checklist de homologação (21/12/2026):** página interativa com os 151 itens deste arquivo e da consultoria (liberação, Linha 2.42.0, navegação, roteiros, prontos para conferir, decisões, material e prioridades). Gera um relatório técnico em Markdown para devolver ao Claude. Fica fora do repositório, porque o produto só tem o `Plataforma.html` e o Linha como HTML.
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Abra no Chrome ou Edge. São 157 itens: liberação, Linha 2.42.0, pedidos novos, navegação, roteiros, prontos para conferir, decisões, material e prioridades. No fim gera o relatório técnico em Markdown. Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **PRs abertos**
 
