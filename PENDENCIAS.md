@@ -1,6 +1,6 @@
 # Pendências atuais · Vacutainer
 
-Estado: vigente · atualizado 2026-12-17
+Estado: vigente · atualizado 2026-12-21
 
 Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
@@ -33,11 +33,16 @@ Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
-**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Abra no Chrome ou Edge. São 157 itens: liberação, Linha 2.42.0, pedidos novos, navegação, roteiros, prontos para conferir, decisões, material e prioridades. No fim gera o relatório técnico em Markdown. Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
+**Simulador do Linha e roteiro de implantação (plataforma 3.2.130, PR #343 em rascunho):**
+- Administração › Apps de celular › Abrir o simulador: o Linha 2.42.0 num Android, iPhone ou tablet desenhado, com o cadastro de hoje ou a demonstração. Envio do celular cai numa caixa fictícia que nunca grava nas bases (SIM-LIN-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)).
+- Roteiro de implantação por aparelho junto do checklist ([homologacao/Implantacao-3.2.130.html](homologacao/Implantacao-3.2.130.html)).
+- **Fica para depois:** calculadora de OEE (adiada pelo responsável em 21/12/2026); perfil ADM no simulador (precisa do Drive).
+
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. A da 3.2.129 continua em [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **PRs abertos**
 
-Nenhum PR aberto. Último mesclado em 21/12/2026: #342 (consultoria de QA e Linha 2.42.0 · plataforma 3.2.129).
+#343 em rascunho: simulador do Linha e roteiro de implantação (plataforma 3.2.130). Último mesclado em 21/12/2026: #342 (consultoria de QA e Linha 2.42.0 · plataforma 3.2.129).
 
 **Branches sem PR**
 

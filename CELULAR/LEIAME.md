@@ -6,6 +6,19 @@ Estado vigente · atualizado em 2026-12-21
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
+## Testar no simulador (plataforma 3.2.130, 21/12/2026)
+
+Sem celular: Administração › Apps de celular › **Abrir o simulador**.
+
+1. Escolha o aparelho (Android, iPhone ou Tablet).
+2. Escolha o Linha: o da plataforma ou o `Linha.html` da pasta (para comparar com o instalado).
+3. Escolha o cadastro: de hoje ou demonstração.
+4. Use como no celular. O envio (Compartilhar arquivo) cai na caixa fictícia da Importação via celular e **nunca grava nas bases**.
+5. Para mandar dia, mapa, modelos ou OS ao celular simulado: seção 5 · Transmissão sem QR.
+6. **Zerar** limpa só o celular simulado e a caixa fictícia.
+
+ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
+
 ## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
 
 O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 📍 avisa o motivo.

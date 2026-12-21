@@ -43,3 +43,21 @@ O esqueleto já vem preenchido:
 Grupos e itens podem ser editados no `.json`. Os tipos são: `teste`, `decisao` (com `op`), `material`, `dev` e `pedido`.
 
 As versões antigas continuam na pasta. Cada uma guarda as respostas com a sua própria chave no navegador.
+
+## Roteiro de implantação
+
+Quando a versão tem passos de implantação (receptor, página, Linha nos celulares), o `.json` ganha o bloco opcional `implantacao`. O mesmo comando gera também `Implantacao-<versão>.html`. O checklist e o roteiro têm link um para o outro.
+
+```json
+"implantacao": {
+ "passos":      [{"id": "RCP", "tit": "Implantar o receptor v6", "como": "..."}],
+ "porAparelho": [{"id": "LIN", "tit": "Linha.html 2.42.0 instalado", "como": "..."}]
+}
+```
+
+- `passos`: feitos uma vez. Caixa de marcar.
+- `porAparelho`: um quadro aparelho × passo. Cada célula alterna Falta → Feito → Não se aplica.
+- IDs em maiúsculas, sem repetir; todo passo tem título.
+- A lista de aparelhos fica no navegador em `vac-implantacao-aparelhos` e vale para todas as versões. As marcações ficam em `vac-implantacao-<versão>`.
+- Filtro **Só quem falta**; relatório em Markdown, como o checklist.
+- Mesmas regras do checklist: sem bases e sem rede. O teste `homologacao` cobre o roteiro.
