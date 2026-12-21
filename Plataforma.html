@@ -14180,6 +14180,21 @@ const App = {
   prefs: { theme: 'auto', showMetaCols: false, tvTheme: 'dark' },
   views: {}, drawer: null, nextFocus: null
 };
+/* TLV-03 (consultoria QA r3, 21/12/2026): o dia, a semana, o mês e o período padrão são calculados quando o módulo carrega, antes de o cadastro (fuso da planta)
+   chegar; com o navegador noutro fuso, o dia inicial (Lançamento, Linha do tempo) podia ser o dia seguinte. No primeiro desenho com o fuso da planta
+   conhecido, o padrão que ninguém trocou passa a ser o "hoje" da planta (vacHoje). Só a data inicial; nenhum cálculo ou turno muda. */
+const HojeIni = { d: App.sel.date, ok: false, fixo: false, plano: false };
+function hojeDaPlanta() {
+  if (HojeIni.ok || typeof vacFuso !== 'function' || !vacFuso()) return; HojeIni.ok = true;
+  const h = U.today(), d0 = HojeIni.d; if (!h || h === d0) return;
+  if (!HojeIni.fixo &amp;&amp; App.sel.date === d0) App.sel.date = h;
+  const f = App.filters; if (f.to === d0 &amp;&amp; f.from === U.addDays(d0, -29)) { f.to = h; f.from = U.addDays(h, -29); }
+  if (App.tl &amp;&amp; App.tl.date === d0 &amp;&amp; !HojeIni.fixo) App.tl.date = h;
+  const m0 = U.monthKey(d0), mh = U.monthKey(h);
+  if (App.week &amp;&amp; App.week.start === U.weekStart(d0)) App.week.start = U.weekStart(h);
+  if (App.month &amp;&amp; App.month.key === m0) App.month.key = mh;
+  if (!HojeIni.plano &amp;&amp; App.planMonth === m0) App.planMonth = mh;
+}
 // abas agrupadas por jornada: Operação → Análise → Planejamento → Gestão
 const ROUTES = [['launch', 'Lançamento'], ['hourly', 'Hora a Hora'], ['pend', 'Pendências'], ['overview', 'Visão Geral'], ['stops', 'Paradas'], ['setup', 'Setup'], ['timeline', 'Linha do tempo'], ['history', 'Histórico'], ['weekly', 'Semanal'], ['monthly', 'Mensal'], ['plan', 'Plano do mês'], ['lots', 'Lotes'], ['panel', 'Painel'], ['reports', 'Relatórios'], ['sqdcp', 'SQDCP'], ['equip', 'Equipamentos'], ['config', 'Configurações']];
 const ROUTE_GROUP = { launch: 'Operação', hourly: 'Operação', pend: 'Operação', overview: 'Análise', stops: 'Análise', setup: 'Análise', timeline: 'Análise', history: 'Análise', weekly: 'Análise', monthly: 'Análise', plan: 'Planejamento', lots: 'Planejamento', panel: 'Gestão', reports: 'Gestão', sqdcp: 'Gestão', equip: 'Gestão', config: 'Gestão' };
@@ -14460,6 +14475,7 @@ let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
+  hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
@@ -14679,7 +14695,7 @@ const aggF = (days, f = App.filters) => Engine.periodResult(db(), days, { shiftI
 function applyHash() {
   const h = decodeURIComponent((location.hash || '').replace(/^#/, '')); if (!h || h === 'turno') return false;
   if (h.includes('&amp;')) { { const q0 = new URLSearchParams(h), dq = q0.get('dia'); if (dq &amp;&amp; /^\d{4}-\d{2}-\d{2}$/.test(dq) &amp;&amp; !q0.get('aba')) {   /* 2.6.13 · GEL-06 */
-      App.sel.date = dq; App.sel.lineId = 'line_vac'; App.route = 'launch'; const tc = q0.get('turno');
+      App.sel.date = dq; HojeIni.fixo = true; App.sel.lineId = 'line_vac'; App.route = 'launch'; const tc = q0.get('turno');
       if (tc) { const dd = (db().productionDays || []).find(x => !x.deleted &amp;&amp; x.date === dq &amp;&amp; x.lineId === 'line_vac'), ps = dd &amp;&amp; dd.shifts.find(p => !p.deleted &amp;&amp; (p.snap.code === tc || p.snap.name === tc || p.id === tc)); if (ps &amp;&amp; typeof TurnoResumo !== 'undefined') TurnoResumo.escolher(dd, ps.id); }
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } return true; } }
     const q = new URLSearchParams(h), ab = q.get('aba'); if (ab &amp;&amp; ROUTES.some(r => r[0] === ab)) { App.route = ab; const sb = q.get('sub'), sc = q.get('sec');
@@ -14689,14 +14705,14 @@ function applyHash() {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } return true; } }
   const [k, v] = h.split('='); if (!v) return false;
   const d = db();
-  if (k === 'dia' &amp;&amp; /^\d{4}-\d{2}-\d{2}$/.test(v)) { App.sel.date = v; App.sel.lineId = 'line_vac'; App.route = 'launch'; return true; }
-  if (k === 'plano' &amp;&amp; /^\d{4}-\d{2}$/.test(v)) { App.planMonth = v; App.route = 'plan'; return true; }
+  if (k === 'dia' &amp;&amp; /^\d{4}-\d{2}-\d{2}$/.test(v)) { App.sel.date = v; HojeIni.fixo = true; App.sel.lineId = 'line_vac'; App.route = 'launch'; return true; }
+  if (k === 'plano' &amp;&amp; /^\d{4}-\d{2}$/.test(v)) { App.planMonth = v; HojeIni.plano = true; App.route = 'plan'; return true; }
   if (k === 'caixa' &amp;&amp; v === 'celular') { App.route = 'launch'; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } setTimeout(() => CelImp.caixa(), 120); return true; }   /* 3.2.40 · IMP-CEL */
   if (k === 'aba' &amp;&amp; ROUTES.some(r => r[0] === v)) { App.route = v; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } return true; }
   if (k === 'pend') { App.route = 'pend'; App.scrollTo = v === 'servidor' ? 'pend-srv' : 'pend-top'; return true; }
   if (k === 'lote') { App.lotsF = Object.assign(App.lotsF || {}, { q: v, st: '', m: '' }); App.route = 'lots'; return true; }
   if (k === 'ordem' &amp;&amp; d) {
-    for (const p of (d.monthPlans || []).filter(x => !x.deleted).sort((a, b) => b.month.localeCompare(a.month))) { const o = (p.orders || []).find(x => String(x.order).trim() === v.trim()); if (o) { App.planMonth = p.month; App.route = 'plan'; App.scrollTo = 'ord-' + o.id; return true; } }
+    for (const p of (d.monthPlans || []).filter(x => !x.deleted).sort((a, b) => b.month.localeCompare(a.month))) { const o = (p.orders || []).find(x => String(x.order).trim() === v.trim()); if (o) { App.planMonth = p.month; HojeIni.plano = true; App.route = 'plan'; App.scrollTo = 'ord-' + o.id; return true; } }
     toast(`Ordem ${v} não está em nenhum plano do mês.`, true); return false;
   }
   return false;
@@ -64915,8 +64931,8 @@ body.vac-porta{overflow:hidden}
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "b63e4d564e66e83aadefc058c376a30642b643e39543434636430d4f1099f22f",
-      "bytes": 2621121
+      "sha256": "a987b0b833a0ea966bc5c2e1039b09ef00e6cb72e20683f9dec9314a51904d68",
+      "bytes": 2622457
     },
     {
       "id": "perdas",
@@ -64978,7 +64994,7 @@ body.vac-porta{overflow:hidden}
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7c7b79e71c4bbea3bd1ec2fa8a5de8486307788707eb7c3c2eb029556232a2ee",
+  "enginesSha256": "50d0cafde8c090711ff037ee478f9fdbf563d0abf596437281f64854efe950e5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
