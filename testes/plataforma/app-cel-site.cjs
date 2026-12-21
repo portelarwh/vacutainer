@@ -13,6 +13,9 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
   for (const f of ['manifest.webmanifest', 'sw.js', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png', 'versao.json', '.nojekyll']) assert.ok(fs.existsSync(path.join(dir, f)), f + ' na página');
   for (const w of ['Tullip', 'Kallfass', 'Cap Placer', 'Evacuator', 'Vacutainer', '100234567']) assert.ok(!idx.includes(w), 'a página não leva "' + w + '"');
   const man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8')); assert.equal(man.display, 'standalone'); assert.equal(man.start_url, './');
+  /* CEL-12 (consultoria QA r3): abertura instalada sem clarão escuro antes do menu claro; id e descrição; todos os ícones no pré-cache (abrem sem internet) */
+  assert.equal(man.background_color.toLowerCase(), '#f9f4f1', 'fundo da abertura igual ao menu claro'); assert.equal(man.id, './'); assert.ok(man.description, 'manifesto com descrição');
+  { const sw = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8'); for (const f of ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png']) assert.ok(sw.includes("'" + f + "'"), f + ' no pré-cache do service worker'); }
   console.log(`ok página montada (${Math.round(idx.length / 1024)} KB): index, manifesto, service worker e ícone; sem nomes da linha`);
   const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
   const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(dir, u === '/' ? 'index.html' : u.slice(1));

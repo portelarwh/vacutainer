@@ -65,14 +65,14 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
 const pastaIcones = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../CELULAR/icones');
 const ICONES = ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-apple-180.png'];
 for (const f of ICONES) if (!fs.existsSync(path.join(pastaIcones, f))) throw new Error('ícone ausente: CELULAR/icones/' + f + ' (rode scripts/celular-icones.py)');
-const manifesto = { name: 'Linha no celular', short_name: 'Linha', start_url: './', scope: './', display: 'standalone', background_color: '#0f1418', theme_color: '#0f1418', lang: 'pt-BR',
+const manifesto = { name: 'Linha no celular', short_name: 'Linha', start_url: './', scope: './', id: './', description: 'Apontamento da linha no celular: Operação, Manutenção, Indicadores e Checklist. Os dados ficam no aparelho.', display: 'standalone', background_color: '#F9F4F1', theme_color: '#0f1418', lang: 'pt-BR',   /* CEL-12: fundo da abertura = menu claro */
   icons: [{ src: 'icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: 'icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     { src: 'icone-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
 // rede primeiro (busca a versão nova quando há internet) e, sem rede, o que ficou guardado.
 // A22 (auditoria 28/11/2026): no GitHub Pages a origem é a mesma para todos os sites do usuário, então a ativação só apaga os caches deste app
 // (linha-*); só resposta 200 da própria origem vai para o cache (um 503 não substitui a cópia boa); a página (index.html) só responde por
 // navegação, nunca no lugar de ícone, manifesto ou outro arquivo
-const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest','icone-192.png','icone-512.png'];
+const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest',${ICONES.map(f=>"'"+f+"'").join(',')}];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^linha-/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
