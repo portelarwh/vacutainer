@@ -7448,9 +7448,12 @@ const SimLinha={
 /* tela do simulador (Administração › Cadastros › Apps de celular): só monta o Linha quando a pessoa abre a seção */
 Object.assign(SimLinha,{
  APARELHOS:{android:{n:'Android',w:360,h:800},iphone:{n:'iPhone',w:390,h:844},tablet:{n:'Tablet',w:800,h:1280}},
- aberto:false,escala:1,pronto:Promise.resolve(),ultimoDemo:null,
+ aberto:false,escala:1,pronto:Promise.resolve(),ultimoDemo:null,pastaTxt:null,pasta:Promise.resolve(null),novo:true,ultimoEnvio:null,
+ /* o Linha.html que está na raiz da pasta conectada (o que foi para os celulares), só para comparar; null se não há pasta ou arquivo */
+ async daPasta(){try{if(!Store.dir)return null;const f=await(await Store.dir.getFileHandle('Linha.html')).getFile();const t=await f.text();return/<head[^>]*>/i.test(t)?t:null}catch(e){return null}},
+ modoAtual(){return this.estado.qual==='pasta'&amp;&amp;this.pastaTxt?'pasta':this.estado.modo},
  estado:(()=>{let e={};try{e=JSON.parse(localStorage.getItem('vac.sim.estado')||'{}')||{}}catch(x){}
-  return{modo:['hoje','demo'].includes(e.modo)?e.modo:'hoje',aparelho:['android','iphone','tablet'].includes(e.aparelho)?e.aparelho:'android',deitado:!!e.deitado,perfil:['op','tec'].includes(e.perfil)?e.perfil:''}})(),
+  return{modo:['hoje','demo'].includes(e.modo)?e.modo:'hoje',qual:e.qual==='pasta'?'pasta':'plat',aparelho:['android','iphone','tablet'].includes(e.aparelho)?e.aparelho:'android',deitado:!!e.deitado,perfil:['op','tec'].includes(e.perfil)?e.perfil:''}})(),
  guardar(){try{localStorage.setItem('vac.sim.estado',JSON.stringify(this.estado))}catch(e){}},
  temCad(D){try{const c=MT_APP.cfg(D).c;return!!(D&amp;&amp;((c.turnos.length&amp;&amp;c.cats.length)||MT_APP.cfgMan(D).maqs.length))}catch(e){return false}},
  cad(modo){return modo==='demo'?vacDemo.cadastro():Cad.D},
@@ -7471,13 +7474,19 @@ Object.assign(SimLinha,{
    <div class="sim-g"><div>
     <h4>1 · Aparelho</h4><div class="sim-seg">${Object.entries(this.APARELHOS).map(([k,a])=>`<button type="button" class="b${on(k,E.aparelho)}" data-simap="${k}">${a.n}</button>`).join('')}<button type="button" class="b" id="simGirar" title="Deitar ou levantar o aparelho">Girar</button></div>
     <p class="small muted" id="simTam">${w}×${h} · escala ${Math.round(this.escala*100)}%</p>
-    <h4>2 · Cadastro</h4><div class="sim-seg"><button type="button" class="b${on('hoje',E.modo)}" data-simmodo="hoje"${tc?'':' disabled'}>Cadastro de hoje</button><button type="button" class="b${on('demo',E.modo)}" data-simmodo="demo">Demonstração</button></div>
+    <h4>2 · Qual Linha</h4><div class="sim-seg" id="simQual"><button type="button" class="b${on('plat',this.modoAtual()==='pasta'?'pasta':'plat')}" data-simqual="plat">O desta plataforma</button>${this.pastaTxt?`<button type="button" class="b${on('pasta',this.modoAtual())}" data-simqual="pasta">Linha.html da pasta</button>`:''}</div>
+    <p class="small muted">${this.modoAtual()==='pasta'?'O Linha.html que está na pasta (o que foi para os celulares), só para comparar. Ele traz o cadastro com que foi gerado.':'Sempre igual ao Gerar Linha.html.'+(this.pastaTxt?'':' Com a pasta conectada e um Linha.html nela, dá para abrir aquele também.')}</p>
+    <h4>3 · Cadastro</h4><div class="sim-seg"><button type="button" class="b${on('hoje',E.modo)}" data-simmodo="hoje"${tc?'':' disabled'}>Cadastro de hoje</button><button type="button" class="b${on('demo',E.modo)}" data-simmodo="demo">Demonstração</button></div>
     ${tc?'':'<p class="small" id="simSemCad"><b>Sem cadastro: use a demonstração.</b></p>'}
     <p class="small muted">${E.modo==='demo'?'Cadastro fictício, já com turnos, atendimentos, rotinas, o dia e OS abertas. Pessoas e máquinas fictícias.':'O mesmo Linha do Gerar Linha.html, vazio.'}</p>
     <div class="sim-seg">${E.modo==='demo'?'<button type="button" class="b" id="simDemo">Gerar dados de demonstração de novo</button>':''}<button type="button" class="b" id="simZerar">Zerar o celular simulado</button></div>
-    <h4>3 · Perfil</h4><div class="sim-seg"><button type="button" class="b${on('op',E.perfil)}" data-simperfil="op">Operador</button><button type="button" class="b${on('tec',E.perfil)}" data-simperfil="tec">Técnico</button><button type="button" class="b" data-simperfil="adm" disabled>ADM</button></div>
+    <h4>4 · Perfil</h4><div class="sim-seg"><button type="button" class="b${on('op',E.perfil)}" data-simperfil="op">Operador</button><button type="button" class="b${on('tec',E.perfil)}" data-simperfil="tec">Técnico</button><button type="button" class="b" data-simperfil="adm" disabled>ADM</button></div>
     <p class="small muted">Operador abre na Operação, Técnico na Manutenção. ADM precisa do Drive configurado: fora do simulador nesta versão.</p>
-    <div id="simTx"></div>
+    <div id="simTx"><h4>5 · Transmissão sem QR</h4>
+     <p class="small" id="simCelPlat"><b>Celular → plataforma:</b> no celular simulado, menu › Dados e envio › Enviar para a plataforma › Compartilhar arquivo. O arquivo cai na caixa do simulador (Importações › 07, "Simulador · fictício") e nunca grava nas bases.</p>
+     <p class="small"><b>Plataforma → celular:</b> o dia e os arquivos que a Linha 360° e Equipamentos exportam (mapa, modelos, OS) entram no celular simulado como pelo QR.</p>
+     <div class="sim-seg"><button type="button" class="b" id="simDia">Enviar o dia ao celular simulado</button><label class="b" style="cursor:pointer;display:inline-flex;align-items:center" id="simArqL">Abrir arquivo no celular simulado<input type="file" id="simArq" accept=".json,application/json" hidden></label><button type="button" class="b" id="simQR">Mostrar o QR do último envio</button></div>
+     <p class="small" id="simAntigo" hidden><b>Este Linha é antigo: transmissão só pelo QR real.</b></p><div id="simQRBox" style="max-width:260px;margin-top:8px"></div></div>
     <h4>Já existe hoje</h4><ul class="small" style="margin:0;padding-left:18px"><li>Gerar Linha.html (acima)</li><li>Enviar o dia, a gestão e o cadastro ao celular (QR)</li><li>QR privado com cadastro e Drive</li><li>Importações › 07 Importação via celular</li></ul>
    </div><div class="sim-st" id="simPalco"><div class="sim-cx" id="simCaixa"><div class="sim-mol${E.aparelho==='tablet'?' sim-tab':''}" id="simMoldura"><iframe id="simLinhaFrame" title="Linha no celular simulado" style="width:${w}px;height:${h}px"></iframe></div></div>
     <p class="small muted" id="simMsg" role="status" style="margin-top:8px">Clique e digite como no celular. Câmera e microfone pedem permissão ao navegador.</p></div></div></div>`},
@@ -7488,11 +7497,11 @@ Object.assign(SimLinha,{
   mol.style.transform='scale('+this.escala+')';cx.style.width=Math.ceil(W*this.escala)+'px';cx.style.height=Math.ceil(H*this.escala)+'px';
   const t=document.getElementById('simTam');if(t)t.textContent=fr.offsetWidth+'×'+fr.offsetHeight+' · escala '+Math.round(this.escala*100)+'%'},
  msg(t,ruim){const m=document.getElementById('simMsg');if(m){m.textContent=t;m.style.color=ruim?'var(--crit,#e8251a)':''}},
- carregar(fr,html){return new Promise(ok=>{fr.onload=()=>ok();fr.srcdoc=html})},
+ carregar(fr,html){return new Promise(ok=>{fr.onload=()=>{if(fr.id==='simLinhaFrame'&amp;&amp;html.length>200)this.ligarEnvio(fr.contentWindow);ok()};fr.srcdoc=html})},
  async descarregar(){const fr=document.getElementById('simLinhaFrame');if(fr)await this.carregar(fr,'<!doctype html><title>vazio</title>')},
  temDados(win){try{return!!win.localStorage.getItem('mt.turnos')}catch(e){return false}},
- montar(){const fr=document.getElementById('simLinhaFrame');if(!fr)return this.pronto=Promise.resolve();const modo=this.estado.modo;
-  this.pronto=(async()=>{const D=this.cad(modo),html=this.html(D,modo);await this.carregar(fr,html);
+ montar(){const fr=document.getElementById('simLinhaFrame');if(!fr)return this.pronto=Promise.resolve();const modo=this.modoAtual();
+  this.pronto=(async()=>{const D=modo==='pasta'?null:this.cad(modo),html=modo==='pasta'?this.injetar(this.pastaTxt,'pasta'):this.html(D,modo);await this.carregar(fr,html);
    if(modo==='demo'&amp;&amp;!this.temDados(fr.contentWindow)){this.ultimoDemo=await this.demo(fr.contentWindow,D);await this.carregar(fr,html)}
    this.perfil(fr.contentWindow)})().catch(e=>this.msg('Não deu para montar o Linha: '+(e.message||e),true));
   return this.pronto},
@@ -7500,7 +7509,28 @@ Object.assign(SimLinha,{
  async trocarModo(novo){const E=this.estado;if(novo===E.modo)return;
   if(!confirm('Trocar para "'+(novo==='demo'?'Demonstração':'Cadastro de hoje')+'" zera o celular simulado. Continuar?'))return;
   const velho=E.modo;await this.pronto;await this.descarregar();await this.zerar(velho);E.modo=novo;this.ultimoDemo=null;this.guardar();this.desenhar()},
- async fechar(){await this.pronto;await this.descarregar();this.aberto=false;this.desenhar()},
+ async fechar(){await this.pronto;await this.descarregar();this.aberto=false;this._pastaVista=false;this.desenhar()},
+ ligarQual(box){box.querySelectorAll('[data-simqual]').forEach(b=>b.onclick=async()=>{const v=b.dataset.simqual;if(v===(this.modoAtual()==='pasta'?'pasta':'plat'))return;await this.pronto;await this.descarregar();this.estado.qual=v;this.guardar();this.desenhar()})},
+ /* Celular → plataforma sem QR: o arquivo que o Linha compartilha em "Enviar para a plataforma" (o mesmo conteúdo do QR) vai para a caixa do
+    simulador. Só o arquivo .json de envio é desviado; outros downloads do Linha seguem normais. Linha sem os ganchos (antigo): false. */
+ ligarEnvio(win){let ok=false;try{ok=!!(win&amp;&amp;win.VAC_LINHA_ENV&amp;&amp;win.VAC_LINHA_QR)}catch(e){}
+  if(ok){try{Object.defineProperty(win.navigator,'canShare',{configurable:true,value:()=>false})}catch(e){}
+   const A=win.HTMLAnchorElement.prototype,orig=A.click,self=this;
+   A.click=function(){const nome=this.download||'',h=this.href||'';if(/\.json$/i.test(nome)&amp;&amp;/^blob:/.test(h)){const a=this;win.fetch(h).then(r=>r.text()).then(t=>{let o=null;try{o=JSON.parse(t)}catch(e){}if(!self.receber(o))orig.call(a)}).catch(()=>orig.call(a));return}return orig.call(this)}}
+  this.novo=ok;this.marcarTx();return ok},
+ marcarTx(){const ok=this.novo;for(const id of['simDia','simArq','simQR']){const b=document.getElementById(id);if(b)b.disabled=!ok}
+  const l=document.getElementById('simArqL');if(l){l.setAttribute('aria-disabled',String(!ok));l.style.opacity=ok?'':'.5';l.style.pointerEvents=ok?'':'none'}
+  const a=document.getElementById('simAntigo');if(a)a.hidden=ok;const c=document.getElementById('simCelPlat');if(c)c.style.opacity=ok?'':'.5'},
+ receber(o){if(!o||!['linha-plataforma','meu-turno','manutencao','rotina','linha-modelos-proposta'].includes(o.a))return false;
+  try{const r=vacCelCaixa.sim.receber(o);this.ultimoEnvio=o;this.msg('Recebido na caixa do simulador: '+r.n+' item(ns). Veja em Importações › 07 (Simulador · fictício). Nada vai para as bases.')}
+  catch(e){this.msg('A caixa do simulador recusou o arquivo do celular: '+(e.message||e),true)}return true},
+ win(){const fr=document.getElementById('simLinhaFrame');return fr&amp;&amp;fr.contentWindow},
+ aplicar(o){const w=this.win();if(!w||!w.VAC_LINHA_QR)return this.msg('Este Linha é antigo: transmissão só pelo QR real.',true);
+  try{const r=w.VAC_LINHA_QR.aplicar(o);this.msg('No celular simulado: '+[].concat(r||[]).join(', ')+'. Volte ao início do Linha para ver.')}catch(e){this.msg('O celular simulado recusou: '+(e.message||e),true)}},
+ enviarDia(){let P;try{P=this.modoAtual()==='demo'?MT_APP.pacoteDia({oee:vacDemo.exports('oee'),inic:vacDemo.exports('inic')}):MT_APP.pacoteDia()}catch(e){return this.msg(e.message||String(e),true)}this.aplicar(P)},
+ async mostrarQR(){const w=this.win(),box=document.getElementById('simQRBox');if(!w||!w.VAC_LINHA_ENV||!box)return;
+  if(!this.ultimoEnvio)return this.msg('Envie algo do celular simulado primeiro: menu › Dados e envio › Enviar para a plataforma › Compartilhar arquivo.');
+  try{const P=await w.VAC_LINHA_ENV.partesQR(this.ultimoEnvio);box.innerHTML='<p class="small muted">Parte 1 de '+P.length+' · o mesmo QR que o celular mostraria</p>'+w.VAC_LINHA_ENV.qrSvg(P[0])}catch(e){this.msg('Não consegui montar o QR: '+(e.message||e),true)}},
  ligar(){const box=document.getElementById('simLinha');if(!box)return;this.css();const q=s=>box.querySelector(s),E=this.estado;
   const ab=q('#simAbrir');if(ab)ab.onclick=()=>{this.aberto=true;if(E.modo==='hoje'&amp;&amp;!this.temCad(Cad.D))E.modo='demo';this.desenhar()};
   if(!this.aberto)return;
@@ -7509,10 +7539,15 @@ Object.assign(SimLinha,{
   box.querySelectorAll('[data-simap]').forEach(b=>b.onclick=()=>{E.aparelho=b.dataset.simap;this.guardar();this.tamanho()});
   q('#simGirar').onclick=()=>{E.deitado=!E.deitado;this.guardar();this.tamanho()};
   box.querySelectorAll('[data-simmodo]').forEach(b=>b.onclick=()=>this.trocarModo(b.dataset.simmodo));
+  this.ligarQual(box);
+  q('#simDia').onclick=()=>this.enviarDia();
+  q('#simArq').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(x){return this.msg('Arquivo inválido: '+(x.message||x),true)}this.aplicar(o)};
+  q('#simQR').onclick=()=>this.mostrarQR();
+  if(!this._pastaVista){this._pastaVista=true;this.pasta=this.daPasta().then(t=>{const mudou=!!t!==!!this.pastaTxt;this.pastaTxt=t;if(!t&amp;&amp;this.estado.qual==='pasta')this.estado.qual='plat';if(mudou&amp;&amp;this.aberto)this.desenhar();return t})}
   box.querySelectorAll('[data-simperfil]').forEach(b=>b.onclick=()=>{if(b.disabled)return;E.perfil=E.perfil===b.dataset.simperfil?'':b.dataset.simperfil;this.guardar();
    box.querySelectorAll('[data-simperfil]').forEach(x=>{const s=x.dataset.simperfil===E.perfil;x.classList.toggle('pri',s);x.setAttribute('aria-pressed',String(s))});
    const fr=document.getElementById('simLinhaFrame');this.pronto=this.pronto.then(()=>{if(fr&amp;&amp;fr.contentWindow){fr.contentWindow.location.reload();return new Promise(ok=>{fr.onload=()=>{this.perfil(fr.contentWindow);ok()}})}})});
-  const z=q('#simZerar');if(z)z.onclick=async()=>{if(!confirm('Zerar o celular simulado? Apaga só os dados do simulador.'))return;await this.pronto;await this.descarregar();await this.zerar(E.modo);this.ultimoDemo=null;this.msg('Celular simulado zerado.');this.montar()};
+  const z=q('#simZerar');if(z)z.onclick=async()=>{if(!confirm('Zerar o celular simulado? Apaga só os dados do simulador.'))return;await this.pronto;await this.descarregar();await this.zerar(this.modoAtual());this.ultimoDemo=null;this.msg('Celular simulado zerado.');this.montar()};
   const dm=q('#simDemo');if(dm)dm.onclick=async()=>{await this.pronto;await this.descarregar();await this.zerar('demo');this.ultimoDemo=null;this.montar().then(()=>this.msg('Dados de demonstração gerados de novo.'))};
   if(!this._rs){this._rs=true;addEventListener('resize',()=>this.ajustar())}
   this.ajustar();this.montar()},
@@ -65297,14 +65332,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "917a3e047ee87714d9344aea0b480296bcd6f55a03b51c5a49575e530e8d707b",
-      "bytes": 1595554
+      "sha256": "d1732e809897fbd382e65f7e0b9684f8db4b076a8a4ddda6515915fd260c47f7",
+      "bytes": 1601792
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c3bd3a2574b36408931b30477f0634f2fe373b81d8909f3058aba1c7f331d2ef",
+  "enginesSha256": "f4490fc5dda3f9441e5c214a842261c6d187d33e4713e2bb24c31dccb9138817",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

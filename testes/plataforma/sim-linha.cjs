@@ -8,6 +8,9 @@
 //  tela: o cartão fica fechado até abrir (nada montado antes); Android/iPhone/tablet e girar; a moldura cabe na tela; Demonstração
 //         monta o Linha com o cadastro fictício já preenchido (turnos, atendimentos, rotinas, dia, OS); trocar de modo pede confirmação
 //         (aceitar zera, cancelar mantém); sem cadastro só a Demonstração; ADM fora nesta versão.
+//  transmissão: o arquivo que o celular simulado compartilha em Enviar para a plataforma cai na caixa do simulador (nunca na real);
+//         o dia e um arquivo (mapa) chegam ao celular simulado pelo QR.aplicar; o QR do último envio aparece; Linha.html antigo da
+//         pasta abre para comparar, com a transmissão desabilitada e sem erro; sem Linha.html na pasta, a opção não aparece.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
@@ -113,6 +116,42 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await adm2.locator('#simLinha').innerText(), /Sem cadastro: use a demonstração/);
     await adm2.evaluate(async () => { Cad.D = window.__D; App.show('cad'); await SimLinha.pronto; await SimLinha.fechar(); await SimLinha.zerar('hoje'); await SimLinha.zerar('demo'); });
     console.log('ok tela: fechado até abrir; Android, iPhone, tablet e girar cabem na tela; demonstração preenchida; troca de modo confirma; sem cadastro só demonstração');
+
+    // ---------- transmissão ----------
+    await adm2.evaluate(() => { SimLinha.estado.modo = 'demo'; SimLinha.estado.perfil = ''; SimLinha.guardar(); App.show('cad'); }); await adm2.waitForSelector('#simAbrir');
+    await adm2.click('#simAbrir'); await adm2.waitForSelector('#simLinhaFrame'); await adm2.evaluate(() => SimLinha.pronto);
+    assert.match(await adm2.locator('#simTx').innerText(), /Celular → plataforma/);
+    const realAntes = await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista()));
+    let lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
+    await lt.click('#dados'); await lt.click('#envp'); await lt.click('#envQR'); await lt.waitForSelector('#txArq'); await lt.click('#txArq');
+    await adm2.waitForFunction(() => vacCelCaixa.sim.lista().length > 0, null, { timeout: 15000 });
+    assert.equal(await adm2.evaluate(() => JSON.stringify(vacCelCaixa.lista())), realAntes, 'o envio do simulador não entra na caixa real');
+    assert.ok(await adm2.evaluate(() => vacCelCaixa.sim.lista().every(i => i.ficticio)), 'itens fictícios');
+    assert.match(await adm2.locator('#simMsg').innerText(), /caixa do simulador/i);
+    // plataforma → celular: o dia e um arquivo
+    await adm2.click('#simDia'); await adm2.waitForFunction(() => /Dia/.test(document.getElementById('simMsg').innerText));
+    lt = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame();
+    assert.equal(await lt.evaluate(() => JSON.parse(localStorage.getItem('linha.dia')).dia), await adm2.evaluate(() => todayISO()), 'o dia chegou ao celular simulado');
+    const mapa = { a: 'linha-mapa', v: 1, id: 'mapa-sim-1', geradoEm: new Date(Date.now() + 60000).toISOString(), vb: [1000, 500], pontos: [{ id: 'p1', n: '1', nome: 'Ponto fictício', x: 20, y: 30, eqs: ['EQ01'] }] };
+    await adm2.setInputFiles('#simArq', { name: 'mapa.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mapa)) });
+    await adm2.waitForFunction(() => /Mapa da planta/.test(document.getElementById('simMsg').innerText));
+    assert.equal(await lt.evaluate(() => JSON.parse(localStorage.getItem('linha.mapa')).id), 'mapa-sim-1', 'o mapa chegou ao celular simulado');
+    await adm2.click('#simQR'); await adm2.waitForSelector('#simQRBox svg');
+    console.log('ok transmissão: envio do celular cai na caixa do simulador; dia e mapa chegam ao celular simulado; QR do último envio');
+    // Linha.html da pasta: antigo (sem os ganchos) abre para comparar, transmissão desabilitada, sem erro
+    const antigo = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Linha</title></head><body><div id="vl">Linha antigo · versão 2.0.0</div><script>localStorage.setItem("linha.velho","1")<\/script></body></html>';
+    await adm2.evaluate(async t => { await SimLinha.fechar(); window.__dir = Store.dir; Store.dir = { kind: 'directory', name: 'Pasta fictícia', getFileHandle: async n => { if (n !== 'Linha.html') throw new DOMException('não existe', 'NotFoundError'); return { getFile: async () => new File([t], 'Linha.html', { type: 'text/html' }) }; } }; App.show('cad'); }, antigo);
+    await adm2.click('#simAbrir'); await adm2.waitForSelector('[data-simqual="pasta"]', { timeout: 15000 });
+    await adm2.click('[data-simqual="pasta"]'); await adm2.evaluate(() => SimLinha.pronto);
+    const lp = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); assert.match(await lp.locator('#vl').innerText(), /Linha antigo/);
+    assert.ok(await adm2.locator('#simDia').isDisabled() && await adm2.locator('#simArq').isDisabled(), 'transmissão desabilitada no Linha antigo');
+    assert.match(await adm2.locator('#simTx').innerText(), /Este Linha é antigo: transmissão só pelo QR real/);
+    assert.equal((await realLS())['vac.sim.linha.pasta.linha.velho'], '1', 'o Linha da pasta também grava só no espaço do simulador');
+    await adm2.evaluate(async () => { await SimLinha.fechar(); await SimLinha.zerar('pasta'); Store.dir = { kind: 'directory', getFileHandle: async () => { throw new DOMException('não existe', 'NotFoundError'); } }; SimLinha.estado.qual = 'plat'; App.show('cad'); });
+    await adm2.click('#simAbrir'); await adm2.evaluate(() => SimLinha.pronto); await adm2.evaluate(() => SimLinha.pasta);
+    assert.equal(await adm2.locator('[data-simqual="pasta"]').count(), 0, 'sem Linha.html na pasta, a opção não aparece');
+    await adm2.evaluate(async () => { Store.dir = window.__dir; await SimLinha.fechar(); for (const m of ['hoje', 'demo', 'pasta']) await SimLinha.zerar(m); vacCelCaixa.sim.limpar(); });
+    console.log('ok Linha.html da pasta: antigo abre para comparar, transmissão desabilitada, sem erro; sem o arquivo, a opção não aparece');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     console.log('ok sem erro de JavaScript nem pedido externo');
