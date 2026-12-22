@@ -1076,14 +1076,17 @@ const vacBackupRegistro = (() => {
    `preparar` guarda o lote ANTES de gravar a base; `confirmar`, depois da gravação conferida, manda gravar no arquivo. O lote preparado e não
    confirmado (pasta fora do ar, releitura de confirmação que falhou, página fechada no meio) é resolvido depois pela base: a linha que já saiu
    da lista ativa vai para o arquivo; a que a base ainda tem continua guardada. Nova tentativa ao gravar, ao abrir a página e de tempos em
-   tempos enquanto houver lote. Depois de gravar, relê o arquivo e só então tira o lote. A mesma linha em dois lotes conta pela maior
-   quantidade de um lote; a que já está no arquivo não é gravada de novo. Sem espaço no navegador ou com mais de 5.000 linhas esperando,
-   avisa na tela; nada é descartado. */
+   tempos enquanto houver lote. Depois de gravar, relê o arquivo; o lote só sai do navegador numa conferência seguinte, 15 s ou mais depois,
+   que acha as linhas no arquivo (outra estação que leu o arquivo antes e gravou depois já terminou; se apagou a linha, ela é gravada de novo).
+   A mesma linha em dois lotes conta pela maior quantidade de um lote; a que já está no arquivo não é gravada de novo. Sem espaço no
+   navegador, o lote fica na memória da página e segue a mesma regra enquanto ela estiver aberta. Com mais de 5.000 linhas esperando, avisa
+   na tela; nada é descartado. */
 const vacHistoricoAuditoria = (() => {
   const RX = /^historico-auditoria_(\d{4}-\d{2})\.jsonl$/, mesDe = e => String((e &amp;&amp; (e.t || e.em)) || '').slice(0, 7) || 'sem-data';
   const PRE = 'vac.historicoAuditoria.lote.', ANTIGO = 'vac.historicoAuditoria.pend.', TETO = 5000;
   const modulo = () => (typeof PAGE !== 'undefined' &amp;&amp; PAGE &amp;&amp; PAGE.id) || '';
-  const fontes = new Map(), timers = new Map(), tentativas = new Map();
+  const fontes = new Map(), timers = new Map(), tentativas = new Map(), memoria = new Map(), marcas = new Map();   /* memoria: lotes que não couberam no navegador; marcas: quando o lote foi conferido, pelo relógio monotônico desta página */
+  const espera = () => (typeof globalThis.__vacHistEspera === 'number' ? globalThis.__vacHistEspera : 15000);   /* conferência seguinte (o teste encurta) */
   const chaveDe = nome => modulo() + '|' + nome, prefixo = chave => PRE + encodeURIComponent(chave) + '.';
   const contar = L => { const m = new Map(); for (const x of L) m.set(x, (m.get(x) || 0) + 1); return m; };
   let fila = Promise.resolve(), seq = 0;
@@ -1097,11 +1100,11 @@ const vacHistoricoAuditoria = (() => {
     const L = []; try { const n = localStorage.length; for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k) L.push(k); } } catch (e) { } return L;
   }
   const lotesDe = (chave, T) => { const p = prefixo(chave); return (T || todasChaves()).filter(k => k.startsWith(p)).sort(); };
-  function lerLote(k) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (Array.isArray(v)) return { c: true, l: v }; if (v &amp;&amp; Array.isArray(v.l)) return { c: !!v.c, l: v.l }; } catch (e) { } return null; }
+  function lerLote(k) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (Array.isArray(v)) return { c: true, l: v }; if (v &amp;&amp; Array.isArray(v.l)) return { c: !!v.c, l: v.l, v: v.v || 0 }; } catch (e) { } return null; }
   function guardar(chave, linhas, confirmado) {
     const id = prefixo(chave) + Date.now().toString(36).padStart(9, '0') + '-' + String(++seq).padStart(6, '0') + '-' + Math.random().toString(36).slice(2, 6);   /* em ordem de chegada */
     try { localStorage.setItem(id, JSON.stringify({ c: !!confirmado, l: linhas })); return id; }
-    catch (e) { avisar('Histórico da auditoria: o navegador está sem espaço para guardar ' + linhas.length + ' linha(s) enquanto grava. Se a gravação falhar, elas não ficam guardadas: libere espaço e não feche a página.'); return null; }
+    catch (e) { avisar('Histórico da auditoria: o navegador está sem espaço para guardar ' + linhas.length + ' linha(s). Elas ficam só nesta página até irem para a pasta: libere espaço e não feche a página.'); return null; }
   }
   function adotarAntigos(f, chave) {   /* lotes guardados pela 3.2.152 neste navegador (chave pelo texto da função da pasta; não é base): passam para a fonte que os reconhece (de3152), para nada se perder calado */
     try {
@@ -1114,44 +1117,64 @@ const vacHistoricoAuditoria = (() => {
       }
     } catch (e) { }
   }
-  function agendar(nome) {   /* nova tentativa enquanto houver lote: 30 s, 1, 2, 4, 8 min e depois a cada 10 min */
-    if (timers.has(nome) || !fontes.has(nome)) return;
-    const t = tentativas.get(nome) || 0; tentativas.set(nome, t + 1);
-    timers.set(nome, setTimeout(() => { timers.delete(nome); processar(nome); }, Math.min(600000, 30000 * 2 ** t)));
+  function agendar(nome, ms) {   /* nova tentativa enquanto houver lote: 30 s, 1, 2, 4, 8 min e depois a cada 10 min; conferência do gravado em ms */
+    if (!fontes.has(nome)) return;
+    const t = tentativas.get(nome) || 0, quando = ms != null ? ms : Math.min(600000, 30000 * 2 ** t), alvo = Date.now() + quando, ja = timers.get(nome);
+    if (ja) { if (ja.alvo <= alvo) return; clearTimeout(ja.id); }
+    if (ms == null) tentativas.set(nome, t + 1);
+    timers.set(nome, { alvo, id: setTimeout(() => { timers.delete(nome); processar(nome); }, quando) });
   }
-  function processar(nome, lote, mem) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
+  function processar(nome, lote) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
     const tarefa = async () => {
-      const f = fontes.get(nome), chave = chaveDe(nome), proprio = lote &amp;&amp; lote.id, M = Array.isArray(mem) ? mem : [];
+      const f = fontes.get(nome), chave = chaveDe(nome), proprio = lote &amp;&amp; lote.id, M = memoria.get(nome) || [];
       if (f &amp;&amp; !f.adotou) { f.adotou = true; adotarAntigos(f, chave); }
       if (proprio) { const v = lerLote(proprio); if (v &amp;&amp; !v.c) { try { localStorage.setItem(proprio, JSON.stringify({ c: true, l: v.l })); } catch (e) { } } }
-      const lotes = lotesDe(chave).map(k => ({ k, v: lerLote(k) })).filter(x => x.v);
-      if (!lotes.length &amp;&amp; !M.length) { tentativas.delete(nome); return true; }   /* o lote desta chamada já foi gravado por outra (fila ou outra aba) */
+      if (lote &amp;&amp; lote.m) lote.m.c = true;
+      const lotes = lotesDe(chave).map(k => ({ k, v: lerLote(k) })).filter(x => x.v).concat(M.map(m => ({ m, v: m })));
+      if (!lotes.length) { tentativas.delete(nome); return true; }   /* o lote desta chamada já foi gravado por outra (fila ou outra aba) */
       if (!f) return false;
       let ativas = null;
-      if (f.ativas &amp;&amp; lotes.some(x => !x.v.c)) { try { const A = await f.ativas(); if (Array.isArray(A)) ativas = contar(A.map(e => JSON.stringify(e))); } catch (e) { } }
+      if (f.ativas &amp;&amp; lotes.some(x => !x.v.c)) { try { const A = await f.ativas(); if (Array.isArray(A)) ativas = contar(A.map(e => JSON.stringify(e))); else console.warn('histórico da auditoria (' + nome + '): a base não trouxe a lista ativa; o lote não confirmado continua guardado'); } catch (e) { console.warn('histórico da auditoria (' + nome + '): não consegui ler a base para resolver o lote não confirmado; continua guardado', e); } }
       const usar = [];
       for (const x of lotes) {
         const S = x.v.l.map(e => JSON.stringify(e));
-        if (x.v.c) { usar.push({ k: x.k, g: S, r: [] }); continue; }
+        if (x.v.c) { usar.push({ x, g: S, r: [] }); continue; }
         if (!ativas) continue;   /* sem ler a base não dá para saber se a linha já saiu: continua guardada */
         const tem = new Map(ativas), g = [], r = [];
         for (const s of S) { const n = tem.get(s) || 0; if (n) { tem.set(s, n - 1); r.push(s); } else g.push(s); }
-        if (g.length) usar.push({ k: x.k, g, r });
+        if (g.length) usar.push({ x, g, r });
       }
       const precisa = new Map();
-      for (const L of usar.map(u => u.g).concat([M.map(e => JSON.stringify(e))])) for (const [s, n] of contar(L)) precisa.set(s, Math.max(precisa.get(s) || 0, n));
-      const ok = precisa.size ? await gravar(f.pasta, precisa) : true;
-      if (ok) for (const u of usar) { try { if (u.r.length) localStorage.setItem(u.k, JSON.stringify({ c: false, l: u.r.map(s => JSON.parse(s)) })); else localStorage.removeItem(u.k); } catch (e) { } }
-      const resto = lotesDe(chave), n = resto.reduce((s, k) => s + ((lerLote(k) || { l: [] }).l.length), 0);
-      if (!ok &amp;&amp; M.length) avisar('Histórico da auditoria: ' + M.length + ' linha(s) não foram gravadas nem guardadas no navegador (sem espaço). Não feche a página e confira a pasta.');
-      else if (n > TETO) avisar('Histórico da auditoria: ' + n + ' linhas esperando gravação na pasta. Confira a conexão com a pasta; nada foi descartado.');
-      if (resto.length) agendar(nome); else tentativas.delete(nome);
-      return ok &amp;&amp; (!proprio || !resto.includes(proprio));
+      for (const L of usar.map(u => u.g)) for (const [s, n] of contar(L)) precisa.set(s, Math.max(precisa.get(s) || 0, n));
+      const res = precisa.size ? await gravar(f.pasta, precisa) : { ok: true, escritas: new Set() }, agora = Date.now();
+      if (res.ok) for (const u of usar) {
+        /* gravado e relido. Sai do navegador só se já estava conferido há 15 s ou mais e nada dele precisou ser gravado agora */
+        const ref = u.x.m || u.x.k, escreveu = u.g.some(z => res.escritas.has(z)), pm = marcas.get(ref);
+        const idade = u.x.v.v ? Math.max(agora - u.x.v.v, pm != null ? performance.now() - pm : -1) : -1;   /* o que vencer primeiro: relógio do computador ou desta página */
+        const sai = idade >= espera() &amp;&amp; !escreveu, ficam = sai ? null : { c: true, l: u.g.map(z => JSON.parse(z)), v: u.x.v.v &amp;&amp; !escreveu ? u.x.v.v : agora };
+        marcas.delete(ref);
+        const resto = u.r.length ? { c: false, l: u.r.map(z => JSON.parse(z)) } : null;
+        const marcar = r => { if (r &amp;&amp; ficam) marcas.set(r, ficam.v === u.x.v.v &amp;&amp; pm != null ? pm : performance.now()); };
+        if (u.x.m) { const L = memoria.get(nome) || [], i = L.indexOf(u.x.m); if (i >= 0) L.splice(i, 1, ...[ficam, resto].filter(Boolean)); marcar(ficam); continue; }
+        try {
+          if (ficam &amp;&amp; resto) { localStorage.setItem(u.x.k, JSON.stringify(resto)); const k2 = guardar(chave, ficam.l, true); if (k2) { localStorage.setItem(k2, JSON.stringify(ficam)); marcar(k2); } else { (memoria.get(nome) || memoria.set(nome, []).get(nome)).push(ficam); marcar(ficam); } }
+          else if (ficam || resto) { localStorage.setItem(u.x.k, JSON.stringify(ficam || resto)); if (ficam) marcar(u.x.k); }
+          else localStorage.removeItem(u.x.k);
+        } catch (e) { }
+      }
+      const resto = lotesDe(chave).map(k => lerLote(k)).filter(Boolean).concat(memoria.get(nome) || []), n = resto.reduce((s, v) => s + v.l.length, 0);
+      if (n > TETO) avisar('Histórico da auditoria: ' + n + ' linhas esperando gravação na pasta. Confira a conexão com a pasta; nada foi descartado.');
+      if (!resto.length) tentativas.delete(nome);
+      else if (resto.every(v => v.c &amp;&amp; v.v)) { tentativas.delete(nome); agendar(nome, espera() + 500); }   /* só falta a conferência */
+      else agendar(nome);
+      const meu = proprio ? lerLote(proprio) : lote &amp;&amp; lote.m ? ((memoria.get(nome) || []).includes(lote.m) ? lote.m : null) : null;
+      return res.ok &amp;&amp; (!meu || !!(meu.c &amp;&amp; meu.v));
     };
     const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', tarefa) : tarefa()));
     fila = p.catch(() => { }); return p;
   }
   async function gravar(pasta, precisa) {   /* tudo ou nada; a linha que já está no arquivo do mês não é gravada de novo */
+    const escritas = new Set();
     try {
       const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
       const porMes = new Map(); for (const [s, n] of precisa) { let m = 'sem-data'; try { m = mesDe(JSON.parse(s)); } catch (e) { } if (!porMes.has(m)) porMes.set(m, new Map()); porMes.get(m).set(s, n); }
@@ -1159,7 +1182,7 @@ const vacHistoricoAuditoria = (() => {
         const nome = 'historico-auditoria_' + mes + '.jsonl';
         const ler = async () => { try { return await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; return ''; } };
         const atual = await ler(), tem = contar(atual.split('\n').filter(Boolean)), novas = [];
-        for (const [s, n] of P) for (let i = tem.get(s) || 0; i < n; i++) novas.push(s);
+        for (const [s, n] of P) for (let i = tem.get(s) || 0; i < n; i++) { novas.push(s); escritas.add(s); }
         if (!novas.length) continue;
         const base = atual &amp;&amp; !atual.endsWith('\n') ? atual + '\n' : atual;
         const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(base + novas.join('\n') + '\n'); await w.close();
@@ -1169,18 +1192,20 @@ const vacHistoricoAuditoria = (() => {
       }
       const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
       for await (const [n] of d.entries()) { const m = RX.exec(n); if (m &amp;&amp; m[1] < lim) { try { await d.removeEntry(n); } catch (e) { } } }
-      return true;
-    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return false; }
+      return { ok: true, escritas };
+    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return { ok: false, escritas }; }
   }
   /* fonte: nome fixo por página; pasta() dá a pasta do histórico; ativas() lê a lista ativa da base na pasta (lança ou devolve null se não der) */
   function fonte(nome, o) { fontes.set(nome, { pasta: o.pasta, ativas: o.ativas || null, de3152: o.de3152 || null }); setTimeout(() => processar(nome), 4000); }
   /* antes de gravar a base: guarda as linhas que vão sair da lista ativa */
   function preparar(nome, linhas) {
     const L = Array.isArray(linhas) ? linhas.filter(Boolean) : []; if (!L.length) return null;
-    const id = guardar(chaveDe(nome), L, false); return id ? { id } : { mem: L };
+    const id = guardar(chaveDe(nome), L, false); agendar(nome);   /* se a confirmação não vier (erro ao gravar a base), a nova tentativa resolve pela base */
+    if (id) return { id };
+    const m = { c: false, l: L }; (memoria.get(nome) || memoria.set(nome, []).get(nome)).push(m); return { m };
   }
   /* depois da gravação conferida: grava o lote (e o que tiver ficado) no arquivo do mês */
-  function confirmar(nome, lote) { return processar(nome, lote &amp;&amp; lote.id ? lote : null, lote &amp;&amp; lote.mem); }
+  function confirmar(nome, lote) { return processar(nome, lote &amp;&amp; (lote.id || lote.m) ? lote : null); }
   /* uso direto (lote já confirmado) */
   function arquivar(pasta, entradas) {
     const nome = typeof pasta === 'string' ? pasta : 'fn:' + String(pasta);
@@ -4746,7 +4771,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
   const copiaPendente=this.pending?JSON.stringify(this.B):'';
   const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=user();this.B.appVersion=PAGE.versao;
-   this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode==='pasta')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar */
+   this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
   let cortadas=[];const lotes=[];
   let before=aplicar();
@@ -27358,7 +27383,7 @@ async function commitBase(label,mut,det=''){
    else if(!mesma(r.data)){B=fixBase(r.data);ST.mod=r.mod;await Sumiu.conferir();adotou=true}}}
  const aplicar=()=>{const b0={rev:B.rev,marca:marca(B)},n0=LISTAS.map(k=>B[k].length);mut(B);wcLimpa();B.rev=(B.rev||0)+1;B.updatedAt=horaNova();B.updatedBy=user();B.appVersion=APP_VER;
   B.audit.push({t:B.updatedAt,u:user(),uid:userId(),a:label,d:det});{const k=label===RESTAURA?null:LISTAS.find((k,i)=>B[k].length===n0[i]+1);if(k)Sumiu.refs.set(JSON.stringify(B.audit.at(-1)),[k,chaveItem(k,B[k].at(-1))])}   /* o item criado também prova que a gravação continua lá */
-  cortadas=B.audit.length>3000?B.audit.splice(0,B.audit.length-3000):[];if(ST.mode==='pasta')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar */
+  cortadas=B.audit.length>3000?B.audit.splice(0,B.audit.length-3000):[];if(ST.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
   B.exports=buildExports();return b0};
  let cortadas=[];const lotes=[];
  let before=aplicar();if(adotou)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.');
@@ -27368,7 +27393,7 @@ async function commitBase(label,mut,det=''){
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000)}
  else if(ST.mode==='pasta'){try{await writeRemote();ST.err='';ST.pending=false}catch(e){console.warn(e);ST.err=String(e.message||e);if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000)}}
  else if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}
- if(ST.mode==='pasta')vacHistoricoAuditoria.confirmar('base',ST.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: arquivo histórico (12 meses); com pendência fica guardado até a linha sair da base */
+ if(ST.mode==='pasta')vacHistoricoAuditoria.confirmar('base',ST.pending||!ST.mod?null:lotes[lotes.length-1]);   /* releitura que não achou o que gravei (ST.mod 0): resolvido pela base */   /* P4 e HIST-2: arquivo histórico (12 meses); com pendência fica guardado até a linha sair da base */
  await guardarLocal();await Sumiu.conferir();
  renderAll();
  if(ST.mode==='pasta'&amp;&amp;!ST.pending&amp;&amp;!ST.mod)await syncBase(true);   /* outra estação gravou logo depois de mim: já lê a base dela */
@@ -66914,70 +66939,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "429b68f94caaa117d1a32b04a70d5fa4ac26e5af9e43a2b0fa7fed2bfb407a83",
-      "bytes": 2643610
+      "sha256": "5fa760e015c1f009efe336ff19c1892dcdbf99eb3446c2f24517947b8297d490",
+      "bytes": 2646516
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "3a10fe5352395dc8395a4007083062e4874dce3405c103d7f8901fd9d2f979d3",
-      "bytes": 1124962
+      "sha256": "4a13c107d5a97e45bb3507c5ae27d5c6253880243dfb2f7ab943510ed8b1fc15",
+      "bytes": 1128036
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "4db50bfe21424ce2dd835b2d3bc23cc754f88637239f139231398b9dabd0b3bf",
-      "bytes": 1735135
+      "sha256": "fd64dfb8fd6d2d4eb6c6dc2da0ce5393d74311f46a5b6fe81f1d7f9deb70003d",
+      "bytes": 1738041
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "5143f4fad880eb96da473a34674b6193af74ba5e109c1f078056897ee518072c",
-      "bytes": 1004310
+      "sha256": "066dc156c7b2efb3975b7685c78984931361bee8f9493560d2f1cb58340a7eb7",
+      "bytes": 1007216
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "a29b20d5ed251a0c69308a169f96e8fca84449412ec0371e40520feef898e7e5",
-      "bytes": 894061
+      "sha256": "87e5eabcd89ef8a8e899e03994bd7c8687f9b3730e26f076010ead99dc931d18",
+      "bytes": 896967
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "ce1e4bc6465a51326b3d14e14309907e0b973a9927fbf85512abd94a0a24c990",
-      "bytes": 876951
+      "sha256": "1543770986d0c8739fbd61ba78116a0555c4f5d26a9d1ac0f3459b666cb5cb16",
+      "bytes": 879857
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "2e6b97b64691a252846c219f8a827384fb4b78c50e18a4e4804f9fcf46b56dcb",
-      "bytes": 1480762
+      "sha256": "f97e8d46ea264a5339f5c1224f6162b5cb237a788d31af5e3ca216f5c509b4ca",
+      "bytes": 1483668
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8a41c3dc945843be0fcda49777234f9bb672b8db048cb58ab8f1f0fc9b2e951e",
-      "bytes": 722406
+      "sha256": "fa5e2dcdd6bd9fb5bb93f13473b655204fe3ca35da7c0005de4a48f57043f69a",
+      "bytes": 725312
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "004a225118dbef847f4d9cbd689d2bb1526059129f7a70398a86347f2431eb90",
-      "bytes": 1670012
+      "sha256": "05a227bd77f37ebb7792d94cf48c37f740ab18a54cb005b86418421a1ce9378d",
+      "bytes": 1672999
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "410ae8246dacc0c4b5d943c078d34b293a9150d95e22acdcfad20ea653d24df2",
+  "enginesSha256": "11de433d641bf58f099f620838d06cb4393747161874a11e7c1ebdd3c7230197",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

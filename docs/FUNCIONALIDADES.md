@@ -8,17 +8,18 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
 
-- **Guardada antes de gravar a base (`vacHistoricoAuditoria.preparar`):** as linhas cortadas vão para o navegador, no escopo da pasta, antes da gravação da base. O lote fica como "não confirmado".
+- **Guardada antes de gravar a base (`vacHistoricoAuditoria.preparar`):** as linhas cortadas vão para o navegador, no escopo da pasta, antes da gravação da base, também com a página sem a pasta (Waste e Administração em modo local). O lote fica como "não confirmado".
 - **Confirmada (`confirmar`):** depois do "salvo", o lote é gravado no arquivo do mês e sai do navegador.
 - **Não confirmado (pasta fora do ar, releitura que falhou, página fechada):** resolvido pela base. Linha que já não está na lista ativa vai para o histórico. Linha que continua na lista ativa fica guardada (a gravação não aconteceu). Base que não pôde ser lida mantém o lote.
-- **Nova tentativa:** ao abrir a página (4 s), depois de sincronizar uma alteração pendente (Waste e Administração) e a cada 30 s, dobrando até 10 min, enquanto houver lote guardado.
+- **Nova tentativa:** ao abrir a página (4 s), depois de sincronizar uma alteração pendente (Waste e Administração) e a cada 30 s, dobrando até 10 min, a partir do momento em que o lote é guardado.
 - **Fonte com nome fixo:** cada página registra a sua (`base`, `cadastro`, `ordens`) com a pasta de backup e a lista ativa. Os lotes guardados pela 3.2.152 são adotados ao abrir a página.
-- **Sem repetir:** grava só as cópias que faltam no arquivo do mês. A mesma linha em dois lotes (duas tentativas da mesma gravação) conta pela maior quantidade de um lote, não pela soma.
-- **Sem perder entre estações:** depois de gravar, relê o arquivo do mês. O lote só sai do navegador se as linhas estão lá.
+- **Sem repetir:** grava só as cópias que faltam no arquivo do mês. A mesma linha em dois lotes (duas tentativas da mesma gravação) conta pela maior quantidade de um lote, não pela soma. Consequência aceita: duas linhas idênticas de verdade, cortadas em gravações diferentes, entram uma vez.
+- **Duas estações no mesmo arquivo do mês:** depois de gravar, relê o arquivo. O lote só sai do navegador numa conferência seguinte, 15 s ou mais depois (pelo relógio do computador ou da página, o que vencer primeiro), que acha as linhas lá. Se outra estação leu o arquivo antes e gravou depois, apagando a linha, ela é gravada de novo. Fica só o risco de a outra estação levar mais de 15 s entre ler e gravar o arquivo.
 - **Muitos lotes:** as chaves são lidas numa passada só. 2.000 lotes são gravados sem travar a tela.
-- **Aviso:** sem espaço no navegador (a linha fica só na memória da página) ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Sem espaço no navegador:** o lote fica na memória da página, com aviso, e segue as mesmas regras enquanto ela estiver aberta. Com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Base que não pôde ser lida:** o lote não confirmado continua guardado; o motivo vai para o console.
 - **Cadastro mantido (HIST-CAD):** os 2 min contam pelo relógio que vencer primeiro, o monotônico do navegador ou o do computador. Computador suspenso não estica o prazo.
-- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; mesma linha em dois lotes; outra estação no mesmo arquivo do mês; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
+- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; Waste sem a pasta desde o começo; mesma linha em dois lotes; outra estação no mesmo arquivo do mês, antes e depois da releitura; navegador sem espaço; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
 
 ## BASE-VAZIA · Base nova da Administração com o resumo · plataforma 3.2.157 (22/12/2026)
 

@@ -10,7 +10,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
   await abrir('perdas', 'Módulo Waste', async f => {
     await f.waitForFunction(() => ST.mode === 'pasta', null, ESPERA);
     const r = await f.evaluate(`(async () => {
-      const lotes = ${lotes.toString()};
+      const lotes = ${lotes.toString()}; globalThis.__vacHistEspera = 0;   /* a conferência seguinte, sem esperar 15 s */
       B.audit = Array.from({ length: 3000 }, (_, i) => ({ t: (i < 2 ? '2026-10-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', u: 'x' + i, a: 'a', d: '' })); await writeRemote();
       const rr = readRemote; let fora = true; readRemote = async () => { if (fora) throw new DOMException('A pasta não está acessível.', 'NotFoundError'); return rr(); };
       await commit('teste G1', b => { b.zzx = 1; }); await new Promise(r => setTimeout(r, 800));
@@ -18,7 +18,15 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
       const antes = { pendente: ST.pending, hist: await ler(), lotes: lotes() };
       fora = false; readRemote = rr; await syncNow(true);
       let hist = null; for (let i = 0; i < 40; i++) { hist = await ler(); if (Array.isArray(hist)) break; await new Promise(r => setTimeout(r, 250)); }
-      return { antes, pendente: ST.pending, hist, lotes: lotes() };
+      await vacHistoricoAuditoria.retomar();   /* conferência seguinte: o lote sai do navegador */
+      const g1 = { pendente: ST.pending, hist, lotes: lotes() };
+      /* G1b (juiz): a página sem a pasta desde o começo (modo local). A sincronização grava a base cortada; a linha não se perde */
+      ST.mode = 'local'; await commit('teste G1b', b => { b.zzy = 1; }); await new Promise(r => setTimeout(r, 300));
+      const local = { modo: ST.mode, pendente: ST.pending, lotes: lotes() };
+      ST.mode = 'pasta'; await syncNow(true);
+      let h2 = null; for (let i = 0; i < 40; i++) { h2 = await ler(); if (Array.isArray(h2) && h2.length >= 2) break; await new Promise(r => setTimeout(r, 250)); }
+      await vacHistoricoAuditoria.retomar();
+      return { antes, ...g1, local, h2, lotes2: lotes() };
     })()`);
     assert.equal(r.antes.pendente, true, 'G1: com a pasta fora do ar a alteração fica pendente: ' + JSON.stringify(r));
     assert.match(String(r.antes.hist), /^ERRO/, 'G1: nada no histórico antes de a base ser gravada: ' + JSON.stringify(r));
@@ -26,13 +34,17 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     assert.equal(r.pendente, false, 'G1: a sincronização gravou: ' + JSON.stringify(r));
     assert.deepEqual(r.hist, ['x0'], 'G1: depois da sincronização a linha cortada vai para o histórico: ' + JSON.stringify(r));
     assert.deepEqual(r.lotes, [], 'G1: nada fica guardado: ' + JSON.stringify(r));
+    assert.deepEqual([r.local.modo, r.local.pendente, r.local.lotes], ['local', true, [{ c: false, l: ['x1'] }]], 'G1b: sem a pasta, a linha cortada fica guardada: ' + JSON.stringify(r));
+    assert.deepEqual([r.h2, r.lotes2], [['x0', 'x1'], []], 'G1b: depois da sincronização, x1 vai para o histórico e nada fica guardado: ' + JSON.stringify(r));
     console.log('ok G1 Waste: pasta fora ao gravar; depois da sincronização a linha cortada (x0) vai para o histórico');
+    console.log('ok G1b Waste sem a pasta desde o começo (modo local): a sincronização grava a base e a linha cortada (x1) vai para o histórico');
   });
 
   /* G2 · Iniciativas: a releitura de confirmação falha (NotReadableError), a página relê e reaplica; a linha da 1ª gravação não se perde */
   await abrir('inic', 'Módulo Iniciativas / Ações', async f => {
     await f.waitForFunction(() => typeof Store !== 'undefined' && Store.dir && !Store.test && Store.baseFound !== false, null, ESPERA);
     const r = await f.evaluate(async () => {
+      globalThis.__vacHistEspera = 0;
       const velhas = Array.from({ length: 5000 }, (_, i) => ({ em: (i < 2 ? '2026-06-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', por: 'Pessoa Fictícia', k: 'teste', acao: 'teste', id: 'v' + i, ref: 'r' + i }));
       const b = await Store.ler(); b.auditoria = velhas; await Store.escrever(b);
       while (Store.saving) await new Promise(r => setTimeout(r, 100));
@@ -43,6 +55,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
       for (let i = 0; i < 40 && Store.saving; i++) await new Promise(r => setTimeout(r, 100));
       Store.escrever = esc; Store.ler = ler;
       let L = null; for (let i = 0; i < 40; i++) { try { const d = await Store.sub(PAGE.backupDir, false); L = (await (await (await d.getFileHandle('historico-auditoria_2026-06.jsonl')).getFile()).text()).trim().split('\n').map(x => JSON.parse(x).id); if (L.length >= 2) break; } catch (e) { L = 'ERRO ' + e.message; } await new Promise(r => setTimeout(r, 250)); }
+      await vacHistoricoAuditoria.retomar();
       return { falhas, fila: Store.queue.length, hist: L, guardados: localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length };
     });
     assert.equal(r.falhas, 0, 'G2: a releitura de confirmação falhou uma vez: ' + JSON.stringify(r));
@@ -56,6 +69,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
   await abrir('portal', 'Módulo Administração', async (f, p, erros) => {
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Store.mode === 'pasta' && Cad.base && Cad.fonte === 'pasta', null, ESPERA);
     await f.evaluate(async () => {
+      globalThis.__vacHistEspera = 0;
       const h = await Store.dir.getFileHandle(CAD_FILE), doc = JSON.parse(await (await h.getFile()).text());
       doc.auditoria = Array.from({ length: CAD_AUD_MAX }, (_, i) => ({ em: (i < 2 ? '2026-08-0' + (i + 1) : '2026-11-10') + 'T10:00:00', por: 'Pessoa Fictícia', acao: 'edição', tipo: 'linhas', codigo: 'c' + i, campo: null, antes: null, depois: null, motivo: null }));
       const eu = (doc.usuarios || []).find(u => String(u.codigo) === '9099'); if (eu) eu.perfil = 'ADMIN';
@@ -76,7 +90,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     assert.equal(g3, 'salvo');
     assert.match(String(await histDe('2026-08')), /^ERRO/, 'G3: antes de abrir de novo, nada no histórico');
     assert.deepEqual(await guardados(), [{ c: false, l: ['c0'] }], 'G3: a linha cortada ficou guardada antes de gravar o cadastro');
-    await f.evaluate(() => vacHistoricoAuditoria.retomar());   /* o mesmo que roda ao abrir a página */
+    await f.evaluate(async () => { await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar(); });   /* o mesmo que roda ao abrir a página; a 2ª é a conferência */
     assert.deepEqual(await histDe('2026-08'), ['c0'], 'G3: ao abrir de novo, a linha cortada vai para o histórico');
     assert.deepEqual(await guardados(), [], 'G3: nada fica guardado');
     console.log('ok G3 Administração: página fechada entre gravar o cadastro e arquivar; ao abrir de novo, c0 vai para o histórico');
@@ -85,7 +99,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     const mx = await f.evaluate(async () => {
       const y = { em: '2026-05-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'y' }, z = { ...y, codigo: 'z' }, pre = 'vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.';
       localStorage.setItem(pre + 'a1', JSON.stringify({ c: true, l: [y, z, z] })); localStorage.setItem(pre + 'a2', JSON.stringify({ c: true, l: [y, z] }));
-      await vacHistoricoAuditoria.retomar();
+      await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar();
     });
     assert.deepEqual(await histDe('2026-05'), ['y', 'z', 'z'], 'mesma linha em dois lotes conta pela maior quantidade de um lote');
     console.log('ok a mesma linha em dois lotes entra uma vez (maior quantidade de um lote: y uma vez, z duas)');
@@ -102,19 +116,47 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
       const ok = await vacHistoricoAuditoria.arquivar('cadastro', [{ em: '2026-04-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'r2' }]);
       const g1 = localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length;
       FileSystemFileHandle.prototype.createWritable = cw;
-      await vacHistoricoAuditoria.retomar();
+      await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar();
       return { ok, g1, g2: localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length };
     });
     assert.deepEqual(r2, { ok: false, g1: 1, g2: 0 }, 'R2: o lote fica até a linha estar no arquivo: ' + JSON.stringify(r2));
     assert.deepEqual(await histDe('2026-04'), ['outra', 'r2'], 'R2: a linha de cada estação fica no arquivo');
     console.log('ok R2 outra estação grava o mesmo mês: o lote fica guardado e a linha entra na tentativa seguinte');
 
+    /* R2b (juiz): outra estação leu o arquivo antes e grava depois da minha releitura (a linha some do arquivo). O lote só sai do navegador
+       numa conferência seguinte que acha a linha; aqui ela é gravada de novo */
+    const r2b = await f.evaluate(async () => {
+      globalThis.__vacHistEspera = 400;
+      const d = await Store.sub(CAD_BKP, false), mes = 'historico-auditoria_2026-01.jsonl', n = () => localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length;
+      const ok = await vacHistoricoAuditoria.arquivar('cadastro', [{ em: '2026-01-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'r2b' }]);
+      const g1 = n(); const w = await (await d.getFileHandle(mes)).createWritable(); await w.write('{"em":"2026-01-01T10:00:00","codigo":"velha"}\n'); await w.close();   /* a gravação da outra estação, sem r2b */
+      for (let i = 0; i < 40 && n(); i++) await new Promise(r => setTimeout(r, 200));
+      globalThis.__vacHistEspera = 0;
+      return { ok, g1, g2: n() };
+    });
+    assert.deepEqual(r2b, { ok: true, g1: 1, g2: 0 }, 'R2b: o lote espera a conferência seguinte: ' + JSON.stringify(r2b));
+    assert.deepEqual(await histDe('2026-01'), ['velha', 'r2b'], 'R2b: a linha apagada pela outra estação foi gravada de novo');
+    console.log('ok R2b outra estação apaga a linha depois da releitura: a conferência seguinte grava de novo antes de tirar o lote');
+
+    /* M (juiz): navegador sem espaço. O lote fica na memória da página e segue a mesma regra: não confirmado, é resolvido pela base */
+    const m = await f.evaluate(async () => {
+      const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).includes('historicoAuditoria.lote')) throw new DOMException('cheio', 'QuotaExceededError'); return si.call(this, k, v); };
+      try {
+        const L = vacHistoricoAuditoria.preparar('cadastro', [{ em: '2026-02-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'mm' }]);
+        await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar();   /* sem confirmar (a releitura falhou): a linha não está na base */
+        return { mem: !!(L && L.m), aviso: [...document.querySelectorAll('[role=alert], #toasts *')].some(e => /sem espaço/.test(e.textContent)) };
+      } finally { Storage.prototype.setItem = si; }
+    });
+    assert.deepEqual(m, { mem: true, aviso: true }, 'M: sem espaço, o lote fica na memória, com aviso: ' + JSON.stringify(m));
+    assert.deepEqual(await histDe('2026-02'), ['mm'], 'M: o lote da memória, não confirmado, foi resolvido pela base e gravado');
+    console.log('ok M navegador sem espaço: o lote fica na memória da página, com aviso, e é gravado depois de resolvido pela base');
+
     /* R5: 2.000 lotes guardados (pasta fora do ar por muito tempo) são gravados sem travar a página */
     const r5 = await f.evaluate(async () => {
       const pre = 'vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.';
       for (let i = 0; i < 2000; i++) localStorage.setItem(pre + 'm' + String(i).padStart(5, '0'), JSON.stringify({ c: true, l: [{ em: '2026-03-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'm' + i }] }));
       let maior = 0, ult = performance.now(); const t = setInterval(() => { const a = performance.now(); maior = Math.max(maior, a - ult); ult = a; }, 10);
-      const t0 = performance.now(); await vacHistoricoAuditoria.retomar(); const ms = performance.now() - t0; clearInterval(t);
+      const t0 = performance.now(); await vacHistoricoAuditoria.retomar(); const ms = performance.now() - t0; await vacHistoricoAuditoria.retomar(); clearInterval(t);
       const d = await Store.sub(CAD_BKP, false), n = (await (await (await d.getFileHandle('historico-auditoria_2026-03.jsonl')).getFile()).text()).trim().split('\n').length;
       return { ms: Math.round(ms), maior: Math.round(maior), n, sobra: localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length };
     });
