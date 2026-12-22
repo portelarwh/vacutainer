@@ -2,7 +2,7 @@
 // 10 criar base nova não apaga a pendência de ontem (oferece); 11 digitado em modo local + conexão recusada: a pendência guarda o digitado
 // (não a base em espera) e o aviso lista data, linha e turno; 12 o período escolhido por clique continua quando a pasta volta;
 // 12b voltar do Waste aplica o período da casca; 13 contrato 10: cópia de versão anterior não vira a base criada; 14 a 19 leitor único "base já conhecida que sumiu = erro":
-// Ordens (gravar e carregar; 14b 0 byte na 1ª leitura e falha 1 vez ao gravar; 14c criar com cópia local pede confirmação), importar JSON, backup manual, restaurar, criar relê como a abertura, cadastro recusado;
+// Ordens (gravar e carregar; 14b 0 byte na 1ª leitura e falha 1 vez ao gravar; 14c criar com cópia local pede confirmação; 14d também quando o arquivo já lido sumiu), importar JSON, backup manual, restaurar, criar relê como a abertura, cadastro recusado;
 // 20 sem sessão ao criar o motivo é a sessão; 21 um diálogo só para criar; 22 duas conexões: a mais recente vence;
 // 23 duas abas; 24 pasta nova com cópia local; 25 base de versão anterior já na pasta; 26 avisos novos em 360/390 px, DejaVu, CPU 4x;
 // 27 0 byte em 3 e 6 leituras seguidas na abertura e em Conectar.
@@ -223,6 +223,17 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       r14c2 = await f.evaluate(async () => { const fim = await window.__g14c; const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); const C = JSON.parse(await (await (await bd.getFileHandle('ordens-base.json')).getFile()).text()); return { fim, c05: !!C.competencias['2026-05'] }; });
     }
     caso(dlg14c && !r14c.existe && r14c2 && r14c2.fim === 'gravou' && r14c2.c05, '14c Ordens ausentes com cópia local: pede confirmação; cancelar não cria, confirmar cria (' + JSON.stringify({ dlg14c, r14c, r14c2 }) + ')');
+
+    // 14d Ordens já lidas que somem (conferido pelo carregar) com a cópia deste navegador: recriar também pergunta; cancelar não cria
+    await f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); await Ord.carregar(true); const lida = Ord.conhecida();
+      await bd.removeEntry('ordens-base.json'); await Ord.carregar(true); window.__lida14d = { lida, sumiu: Ord.sumiu, fonte: Ord.fonte };
+      Ord.B.competencias['2026-04'] = { minha04: true }; window.__g14d = Ord.gravar(['2026-04'], 'teste').then(() => 'gravou', e => e.message); });
+    const dlg14d = await f.locator('#cOk').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (dlg14d) await f.locator('[data-close]').last().click();
+    const r14d = await f.evaluate(async () => { const fim = await window.__g14d; const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); let existe = true; try { await bd.getFileHandle('ordens-base.json'); } catch (e) { existe = false; }
+      return { ...window.__lida14d, fim, existe }; });
+    if (dlg14d) { await f.evaluate(() => { window.__g14d = Ord.gravar(['2026-04'], 'teste').then(() => 'gravou', e => e.message); }); await f.locator('#cOk').waitFor({ timeout: 8000 }); await f.locator('#cOk').click(); await f.evaluate(() => window.__g14d); }
+    caso(dlg14d && r14d.lida && r14d.sumiu && !r14d.existe, '14d Ordens já lidas que sumiram, com cópia local: recriar pergunta; cancelar não cria (' + JSON.stringify({ dlg14d, r14d }) + ')');
 
     // 19b Ordens já lidas que somem: "não consegui ler", não "ainda não existe"
     const r19o = await f.evaluate(async () => { window.__vazioOrd = 999; await Ord.carregar(true); const err = Ord.err; window.__vazioOrd = 0; await Ord.carregar(true); return err; });

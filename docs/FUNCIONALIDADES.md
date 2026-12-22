@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.171 (22/12/2026)
+## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
 
 | O quê | Como é |
 |---|---|
@@ -18,7 +18,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo, `CASOS=` roda casos soltos), `nav04b-virada-modulos` e `nav04b-virada-modulos2` (sete módulos: aba aberta por dentro e digitação na virada), `nav04b-virada-campos` (Formulários A4 da Linha 360°, Lotes (MES) e Plano), `nav04b-pasta-cai` (arquivo da base fora da pasta no meio da digitação e na abertura, com a reconexão da casca e "7 dias") e `menu-rolagem`.
 
-## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
 
