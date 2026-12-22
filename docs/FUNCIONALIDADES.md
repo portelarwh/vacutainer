@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
+
+Vale para a casca (`modulo/App`, `modulo/core/data` e `modulo/core/runtime`). Nenhuma fórmula, turno, madrugada, formato de base ou export mudou.
+
+- **Demonstração:** o cenário da casca anda no dia da planta (fuso do cadastro do cenário), como o dos módulos. Antes usava o dia do computador: em Tóquio, depois da meia-noite local, a Visão da linha abria com OEE "—".
+- **Data e hora mostradas:** `quandoPlanta` formata no fuso da planta (`parametros.fusoHorario`), o mesmo de "hoje". Sem fuso ou com fuso inválido, o do computador; a troca de pasta não herda o fuso da pasta anterior. Vale para "Publicação das fontes", o status da página, a coluna "Atualização publicada" da Saúde dos dados e o "Gerado em" do resumo exportado (impresso e HTML). Datas de calendário, como prazos, não mudam.
+- **Foco:** voltar para a janela relê as bases no máximo a cada 1,5 s. Foco dentro desse intervalo agenda uma releitura única no fim dele, para a gravação de outro computador aparecer sem esperar o intervalo de 1 min. Com o relógio do computador atrasado depois de aberto, a espera não passa de 1,5 s. O botão Atualizar e o intervalo de 1 min releem na hora. O temporizador é limpo ao desmontar.
+- **Teste:** `casca-fuso-foco` (Brasília, Los Angeles e Tóquio).
+
 ## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
 
 Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.
