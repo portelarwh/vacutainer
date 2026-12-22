@@ -143,24 +143,29 @@ const ESPERA = { timeout: 60000 };
 
     /* B. histórico: guardado no navegador antes de gravar, sai só depois de gravado; sem repetir; ao abrir a página; por pasta e página */
     const b = await f.evaluate(async () => {
-      const pasta = 'cadastro', mes = 'historico-auditoria_2026-07.jsonl';   /* a fonte registrada pela Administração */
-      const ler = async () => { try { const d = await Store.sub(CAD_BKP, false); return (await (await (await d.getFileHandle(mes)).getFile()).text()).trim().split('\n').map(x => JSON.parse(x)); } catch (e) { return 'ERRO ' + e.name; } };
+      const pasta = 'cadastro', mes = 'historico-auditoria_2026-07.jsonl', mes5 = 'historico-auditoria_2026-05.jsonl';   /* a fonte registrada pela Administração */
+      const ler = async (n = mes) => { try { const d = await Store.sub(CAD_BKP, false); return (await (await (await d.getFileHandle(n)).getFile()).text()).trim().split('\n').map(x => JSON.parse(x)); } catch (e) { return 'ERRO ' + e.name; } };
       /* HIST-2: o lote já gravado espera a conferência seguinte (v) e não conta como guardado à espera */
       const pend = () => { const L = []; for (const k of localStorage.chaves()) if (k.startsWith('vac.historicoAuditoria.lote.')) { const v = JSON.parse(localStorage.getItem(k)); if (!v.v) L.push(...(Array.isArray(v) ? v : v.l).map(x => x.codigo)); } return L.sort(); };
       const e = codigo => ({ em: '2026-07-10T10:0' + codigo.slice(-1) + ':00', por: 'Pessoa Original ' + codigo, acao: 'edição', tipo: 'linhas', codigo });
-      const cw = FileSystemFileHandle.prototype.createWritable; let modo = 'recusa', solta = null;
+      const cw = FileSystemFileHandle.prototype.createWritable; let modo = 'recusa', presas = [];
+      /* solta TODAS as gravações presas e volta ao normal antes: a retomada automática pode prender uma gravação antes da do teste, e a segunda ficava presa para sempre (CI parado 36 min, 22/12/2026) */
+      const solta = () => { modo = 'normal'; for (const s of presas.splice(0)) s(); }, prendeu = async () => { for (let i = 0; i < 1000 && !presas.length; i++) await new Promise(r => setTimeout(r, 20)); if (!presas.length) throw new Error('a gravação não chegou a começar'); };
       FileSystemFileHandle.prototype.createWritable = function (...a) {
-        if (this.name !== mes) return cw.apply(this, a);
+        if (this.name !== mes && this.name !== mes5) return cw.apply(this, a);
         if (modo === 'recusa') return Promise.reject(new DOMException('Sessão ou perfil não permite gravar.', 'NotAllowedError'));
-        if (modo === 'presa') return new Promise(r => { solta = () => r(cw.apply(this, a)); });
+        if (modo === 'presa') return new Promise(r => presas.push(() => r(cw.apply(this, a))));
         return cw.apply(this, a);
       };
       const out = {};
       out.ok1 = await vacHistoricoAuditoria.arquivar(pasta, [e('h1')]); out.arq1 = await ler(); out.pend1 = pend();
-      modo = 'presa'; const p2 = vacHistoricoAuditoria.arquivar(pasta, [e('h2')]); await new Promise(r => setTimeout(r, 300)); out.pendDurante = pend();
+      modo = 'presa'; const p2 = vacHistoricoAuditoria.arquivar(pasta, [e('h2')]); await prendeu(); out.pendDurante = pend();
       solta(); out.ok2 = await p2; out.arq2 = await ler(); out.pend2 = pend();
       localStorage.setItem('vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.zzrepetida', JSON.stringify({ c: true, l: [e('h1')] }));   /* lote que ficou de uma página fechada depois de gravar */
       modo = 'normal'; out.ok3 = await vacHistoricoAuditoria.arquivar(pasta, [e('h3')]); out.arq3 = await ler(); out.pend3 = pend();
+      /* B2b: a retomada automática começa antes, sem o lote novo, e fica presa; a gravação do lote novo vem em seguida e também termina */
+      const k = n => ({ ...e('k' + n), em: '2026-05-10T10:0' + n + ':00' }); modo = 'recusa'; await vacHistoricoAuditoria.arquivar(pasta, [k(1)]);
+      modo = 'presa'; const pr = vacHistoricoAuditoria.retomar(); await prendeu(); const pk = vacHistoricoAuditoria.arquivar(pasta, [k(2)]); out.pendK = pend(); solta(); await pr; out.okK = await pk; out.arqK = await ler(mes5); out.pendK2 = pend();
       modo = 'recusa'; out.ok4 = await vacHistoricoAuditoria.arquivar(pasta, [e('h4')]); out.pend4 = pend();
       FileSystemFileHandle.prototype.createWritable = cw;
       out.chaves = Object.keys(parent.localStorage).filter(k => k.includes('historicoAuditoria.lote.')).map(k => k.replace(/^vac\.app\.[^.]+\./, 'vac.app.<pasta>.').slice(0, 60));
@@ -176,8 +181,10 @@ const ESPERA = { timeout: 60000 };
     assert.equal(b.ok2, true); assert.deepEqual(cod(b.arq2), ['h1', 'h2'], JSON.stringify(b)); assert.deepEqual(b.pend2, [], 'B2 gravado, sai do navegador: ' + JSON.stringify(b));
     assert.deepEqual(b.arq2.map(x => [x.por, x.em]), [['Pessoa Original h1', '2026-07-10T10:01:00'], ['Pessoa Original h2', '2026-07-10T10:02:00']], 'autor e hora originais');
     assert.equal(b.ok3, true); assert.deepEqual(cod(b.arq3), ['h1', 'h2', 'h3'], 'B3 lote repetido não duplica a linha: ' + JSON.stringify(b)); assert.deepEqual(b.pend3, []);
+    assert.deepEqual([b.pendK, b.okK, cod(b.arqK), b.pendK2], [['k1', 'k2'], true, ['k1', 'k2'], []], 'B2b retomada presa antes do lote novo: os dois gravam, uma vez: ' + JSON.stringify(b));
     assert.deepEqual(b.pend4, ['h4'], JSON.stringify(b));
     assert.equal(b.cru, true, 'B4 guardado no escopo da pasta e da página (vac.app.<pasta>.…lote.portal|cadastro…): ' + JSON.stringify(b.chaves));
+    console.log('ok B2b retomada automática presa antes do lote novo: as duas gravações terminam');
     console.log('ok B1–B4 recusada fica guardada; guardada antes de gravar; sai só depois; sem repetir linha; autor e hora originais; escopo da pasta e da página');
 
     /* B5. outra aba abre a Administração na mesma pasta: o que ficou guardado (h4) é gravado ao abrir, sem esperar outra alteração */
