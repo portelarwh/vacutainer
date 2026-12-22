@@ -179,6 +179,9 @@ const ok = m => console.log('ok ' + m);
       c.equipamentos.find(e => e.codigo === 'EQ04').pontoLinha360 = '3';
       vacDemo.salvar('cad', c); delete Store.data.pontos.find(p => p.id === '3').equipamentos; render();
     });
+    /* o passo J deixa 2 alterações na fila; a gravação automática da demonstração esvazia a fila um pouco depois. Espera ela terminar,
+       senão a fila cai de 2 para 0 no meio da conferência e parece gravação deste passo */
+    await f.waitForFunction(() => !Store.queue.length && !Store.saving);
     const antesM = await rev();
     await hash('foco=EQ04');
     await painel.waitFor();
