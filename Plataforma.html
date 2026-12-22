@@ -11833,7 +11833,7 @@ const Store = (() => {
       if (choques.length) { S.db = old; Engine.bumpConfig(); return { choques }; }
       S.ops.forEach((o, i) => { o.ids = novos[i]; });
       audit(base, { action: 'conflito resolvido', entity: 'base', entityId: base.baseId, before: 'versão ' + S.baseVersion, after: `${S.ops.length} alteração(ões) reaplicada(s) sobre a versão ${base.databaseVersion} de ${base.lastModifiedBy || '?'}`, origin: 'gravação' });
-      S.baseVersion = base.databaseVersion; Engine.bumpConfig(); S.dadoExterno = true; emit('data'); emit('merged');
+      S.baseVersion = base.databaseVersion; Engine.bumpConfig(); emit('data'); emit('merged');
       return true;
     } catch (e) { S.db = old; Engine.bumpConfig(); console.warn('reaplicar falhou', e); return false; }
   }
@@ -11938,7 +11938,7 @@ const Store = (() => {
       if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
       const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
       if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
-      if (!S.dirty) { S.dadoExterno = true; S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
+      if (!S.dirty) { S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
       if (S.opsOk &amp;&amp; S.ops.length) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }
       S.conflict = { externalVersion: ext.db.databaseVersion, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion };
       setStatus('conflito'); emit('conflict'); return 'conflict';
@@ -12579,7 +12579,7 @@ const Actions = (() => {
      Campo que só a outra pessoa mudou fica como ela gravou; os dois mudaram o mesmo campo: erro com o valor dela, o modal continua aberto
      com o digitado e uma segunda gravação mantém o que foi digitado. O tempo (início, fim, minutos, intervalo) conta como um campo só. */
   const GRUPOS_EV = [['codeId'], ['start', 'end', 'minutes', 'intervalId'], ['equipmentId'], ['prevCatalogId'], ['nextCatalogId'], ['note']];
-  const ROT_EV = { codeId: 'tipo', start: 'tempo', equipmentId: 'equipamento', prevCatalogId: 'catálogo anterior', nextCatalogId: 'catálogo seguinte', note: 'observação' };
+  const ROT_EV = { codeId: 'tipo', start: 'tempo', equipmentId: 'equipamento', prevCatalogId: 'catálogo anterior', nextCatalogId: 'catálogo seguinte', note: 'observação', minutes: 'minutos' };
   /* depois de um choque: o que a tela viu passa a ser o valor atual só nos campos em choque; nos outros, o que a outra pessoa mudou continua valendo */
   const vistoAposChoque = (visto, ev, choque) => { const ag = vistoEvento(ev), out = Object.assign({}, visto); for (const g of GRUPOS_EV) if (choque.includes(g[0])) for (const k of g) out[k] = ag[k]; return out; };
   const vistoEvento = ev => { const o = {}; for (const g of GRUPOS_EV) for (const k of g) o[k] = ev[k] === undefined || ev[k] === '' ? null : ev[k]; return JSON.parse(JSON.stringify(o)); };
@@ -12602,7 +12602,7 @@ const Actions = (() => {
   const vistoReg = (tipo, ev) => { if (tipo === 'parada') return vistoEvento(ev); const o = {}; for (const g of GRUPOS_REG[tipo]) for (const k of g) o[k] = ev[k] === undefined || ev[k] === '' ? null : ev[k]; return JSON.parse(JSON.stringify(o)); };
   const vistoRegApos = (tipo, visto, ev, choque) => { const ag = vistoReg(tipo, ev), out = Object.assign({}, visto); for (const g of GRUPOS_REG[tipo]) if (choque.includes(g[0])) for (const k of g) out[k] = ag[k]; return out; };
   function mesclarReg(tipo, ev, quer0, viu) {
-    const agora = vistoReg(tipo, ev), quer = JSON.parse(JSON.stringify(quer0)), pega = (o, g) => JSON.stringify(g.map(k => o[k] ?? null)), dd = Object.assign({}, quer), choque = [];
+    const agora = vistoReg(tipo, ev), quer = JSON.parse(JSON.stringify(quer0)), pega = (o, g) => JSON.stringify(g.map(k => o[k] === '' || o[k] == null ? null : o[k])), dd = Object.assign({}, quer), choque = [];   /* vazio = sem valor */
     for (const g of GRUPOS_REG[tipo]) {
       if (pega(viu, g) === pega(agora, g)) continue;
       if (pega(quer, g) === pega(viu, g)) { for (const k of g) dd[k] = agora[k]; continue; }
@@ -12642,7 +12642,7 @@ const Actions = (() => {
     Store.mutate((db, audit) => { const d = dayById(db, dayId); assertEditable(d); const ev = d.events.find(e => e.id === evId);
       if (!ev) throw new Error(EXCLUIDO); if (ev.deleted) return;
       const t = tipo || (ev.nivel === 'dia' ? 'dia' : ev.abono ? 'abono' : 'parada'), agora = vistoReg(t, ev);
-      if (visto) { const dif = GRUPOS_REG[t].filter(g => JSON.stringify(g.map(k => visto[k] ?? null)) !== JSON.stringify(g.map(k => agora[k] ?? null))).map(g => g[0]);
+      if (visto) { const nv = (o, g) => JSON.stringify(g.map(k => o[k] === '' || o[k] == null ? null : o[k])), dif = GRUPOS_REG[t].filter(g => nv(visto, g) !== nv(agora, g)).map(g => g[0]);
         if (dif.length) { const e = new Error(`Outra pessoa mudou este registro depois que você o abriu (${dif.map(k => ROT_EV[k] || k).join(', ')}). Confira o que ela gravou antes de excluir.`); e.choque = dif; throw e; } }
       ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: t === 'abono' ? 'abono' : 'parada', entityId: ev.id, before: JSON.stringify(agora), reason }); }, { backup: true, backupReason: 'exclusão' });
   }
@@ -15031,8 +15031,10 @@ function renderNow() {
   if (!db()) return;
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
-  /* PROD-CONF: redesenho por dado de outra estação (releitura) com um campo em edição: o digitado fica no campo, não volta ao valor antigo */
-  const digitado = fk &amp;&amp; Store.S.dadoExterno &amp;&amp; 'value' in ae &amp;&amp; ae.value !== ae.defaultValue ? ae.value : null; Store.S.dadoExterno = false;
+  /* PROD-CONF: redesenho com um campo de texto em edição (digitado e ainda não confirmado): o digitado fica no campo, não volta ao valor
+     gravado (releitura de outra estação, aviso, relógio). Confirmado ou Esc: o campo já é igual ao gravado e nada muda. */
+  const texto = ae &amp;&amp; (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color)$/i.test(ae.type)));   /* lista não tem "digitado" */
+  const digitado = fk &amp;&amp; texto &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue) ? ae.value : null, origAnt = digitado != null ? ae.dataset.orig : undefined;
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -15048,9 +15050,9 @@ function renderNow() {
     else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
-  const want = App.nextFocus || fk; App.nextFocus = null;
+  const want = digitado != null ? fk : (App.nextFocus || fk); App.nextFocus = null;   /* PROD-CONF: digitando, o foco fica onde se digita (pedido de foco antigo não tira) */
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
-  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { if (digitado != null &amp;&amp; want === fk &amp;&amp; 'value' in el &amp;&amp; el.value !== digitado) el.value = digitado; el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
+  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { if (digitado != null &amp;&amp; want === fk &amp;&amp; 'value' in el &amp;&amp; el.value !== digitado) { if (origAnt != null &amp;&amp; el.dataset.orig != null &amp;&amp; el.dataset.orig !== origAnt &amp;&amp; el.dataset.good) { const iv = db().productionDays.flatMap(x => x.shifts.flatMap(s => s.intervals)).find(i => i.id === el.dataset.good); if (iv) avisoHoraFora(iv, digitado); } el.value = digitado; el.classList.add('dirty'); } el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
     const w = el.closest('.tw'); if (w &amp;&amp; w.scrollWidth > w.clientWidth + 1) { const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect(); if (r.right > wr.right) w.scrollLeft += r.right - wr.right + 8; else if (r.left < wr.left) w.scrollLeft -= wr.left - r.left + 8; } } }
   window.scrollTo(0, keepScroll);
@@ -15885,6 +15887,23 @@ function hhLinhas(day, sr, res, o) {
 }
 /* liga a grade dentro de root (a página Hora a hora ou o detalhe de um turno): Enter grava e desce, colar várias horas, catálogo,
    parada, observação, intervalo e o bloco Produção total do turno. Mesmo comportamento das versões anteriores. */
+/* PROD-CONF: a hora que a tela mostrava (orig) já não é a da base: a outra estação gravou nela enquanto se digitava. Não grava por cima;
+   o campo fica com o digitado e passa a ter o valor novo como base, e o Enter seguinte grava (consciente). Campo já fora da tela: nada
+   (o redesenho põe o digitado no campo novo). */
+function horaMudouFora(inp, dayId) {
+  const d = db().productionDays.find(x => x.id === dayId), iv = d &amp;&amp; d.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
+  if (!inp.isConnected) return true;   /* campo trocado pelo redesenho: o novo campo já tem o digitado */
+  if (!iv || inp.dataset.orig == null) return false;
+  const agora = iv.good == null ? '' : fq(iv.good).replace(/\./g, '');
+  if (agora === inp.dataset.orig) return false;
+  inp.dataset.orig = agora; avisoHoraFora(iv, inp.value);
+  return true;
+}
+let avisoHoraUlt = '';
+function avisoHoraFora(iv, digitado) {
+  const k = iv.id + ':' + iv.good; if (k === avisoHoraUlt) return; avisoHoraUlt = k;
+  toast(`Outra estação gravou ${iv.good == null ? 'vazio' : fq(iv.good)} na hora ${U.range(iv.start, iv.end)} enquanto você digitava. Seu valor (${esc(digitado)}) continua no campo: Enter grava por cima; Esc volta para o valor gravado.`, true);
+}
 function hhLigar(root, day) {
   const inputs = () => $$('input[data-good]', root).filter(i => !i.disabled);
   const commit = (inp, focusNext) => {
@@ -15892,6 +15911,7 @@ function hhLigar(root, day) {
     if (Number.isNaN(v)) { inp.classList.add('err'); toast(`Valor inválido em ${inp.getAttribute('aria-label')}. Use números (ex.: 61 ou 61,5).`, true); return false; }
     if (v != null &amp;&amp; v < 0) { inp.classList.add('err'); toast('A produção não pode ser negativa.', true); return false; }
     { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
+    if (horaMudouFora(inp, day.id)) return false;
     if (focusNext) App.nextFocus = focusNext;
     const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
     if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
@@ -17368,6 +17388,7 @@ App.views.shift = {
       const v = parseQ(inp.value);
       if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return; }
       { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return; } }
+      if (horaMudouFora(inp, day.id)) return;
       if (next) App.nextFocus = next;
       const iv = ps.intervals.find(i => i.id === inp.dataset.good);
       if ((iv.good == null ? null : iv.good) === v) { if (next) { const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
@@ -18099,7 +18120,7 @@ const TLV = (() => {
   }
   function comentar(e, texto) {
     if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite comentar ocorrências na Produção.');
-    Store.mutate((d, audit) => { const C = T.store(d).comments, antes = C[e.id] ? C[e.id].text : e.note || '', por = Store.S.user || 'Sem nome', at = U.nowIso();
+    Store.mutate((d, audit) => { const C = T.store(d).comments, antes = C[e.id] ? C[e.id].text : e.note || '', por = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || 'Sem nome', at = U.nowIso();   /* PROD-CONF: ao reaplicar, quem fez */
       C[e.id] = { text: texto, by: por, byId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, at, src: e.src };
       audit({ action: 'edição', entity: 'ocorrência da timeline', entityId: e.id, field: 'comentário', before: antes, after: texto, origin: T.FONTE[e.src] }); });
   }
@@ -20103,7 +20124,7 @@ const TurnoNP = {
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); if (!day) throw new Error('Lançamento não encontrado.');
       if (day.status === 'fechado') throw new Error('O dia está fechado. Reabra para habilitar ou desabilitar um turno.');
-      const by = Store.S.user || '—';
+      const by = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || '—';
       if (on) {
         if (day.shifts.some(p => !p.deleted &amp;&amp; p.shiftId === shiftId)) return;
         const tmp = Engine.buildDay(d, day.date, day.lineId, day.machineId, by, { only: shiftId });
@@ -20207,7 +20228,7 @@ const GelTurno = {
           !antigas.some(a => a.e === e.e &amp;&amp; a.d === e.d &amp;&amp; a.kg === e.kg &amp;&amp; a.nb === e.nb))) {
         throw new Error('Confira o cadastro do local, da composição e da embalagem em Administração › Gel.');
       }
-      const by = Store.S.user || '—', antes = ps.gelScrap ? JSON.stringify(ps.gelScrap.none ? 'sem scrap' : (ps.gelScrap.eq || []).length + ' pesagem(ns)') : null;
+      const by = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || '—', antes = ps.gelScrap ? JSON.stringify(ps.gelScrap.none ? 'sem scrap' : (ps.gelScrap.eq || []).length + ' pesagem(ns)') : null;
       const eq = gs.none ? [] : (gs.eq || []).map(e => {
         const antiga = antigas.find(a => a.e === e.e &amp;&amp; a.d === e.d);
         const local = e.local || antiga?.local || (!antiga &amp;&amp; vacGel.localGel(e.e, e.d)?.local);
@@ -22057,7 +22078,7 @@ function simCenAbrir(id) {
 function simCenSalvar(nome) {
   const id = U.uid('simc'), E = simEntradas(), resumo = (SimS.hz || []).map(h => ({ M: h.M, tem: h.tem, ocup: h.tem ? simOcc(h.X) : null }));
   Store.mutate((d, audit) => { if (!Array.isArray(d.simCenarios)) d.simCenarios = [];
-    d.simCenarios.push({ id, nome, base: SimS.base, em: U.nowIso(), por: Store.S.user || null, porId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, entradas: E, resumo });
+    d.simCenarios.push({ id, nome, base: SimS.base, em: U.nowIso(), por: ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || null, porId: Store.S.quem ? Store.S.quem.userId : ((typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null), entradas: E, resumo });
     audit({ action: 'criação', entity: 'cenário da simulação', entityId: id, after: nome }); });
   SimS.cenId = id; SimS.cmpRes = null; return id;
 }
@@ -65908,8 +65929,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "247c41cec37d7d5e77a86a7b5bb5c3999bba93ae3e904625f4cc4f06e82c9a94",
-      "bytes": 2650331
+      "sha256": "c70d660842a357c78dfa72ffde6dcf7a088ebdaa9370681e4cfaf7b136682eee",
+      "bytes": 2652742
     },
     {
       "id": "perdas",
@@ -65971,7 +65992,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c62c1c1cad87e029ac22ecd9b05175321b40d78957248f12b529f0e092dd566f",
+  "enginesSha256": "492f7fbca37754166f849f1bae23edd3e11beb8b5a23655c352fadbb58d351c0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

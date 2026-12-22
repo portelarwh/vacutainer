@@ -83,5 +83,39 @@ duas(async ({ A, B, erros, arquivo }) => {
   const f = await arquivo('oee-vacutainer-base.json'), iv = f.productionDays.flatMap(d => d.shifts.flatMap(s => s.intervals)).find(i => i.id === ids[0]);
   assert.equal(iv.good, 61000, 'o Enter grava o digitado, não o valor antigo');
   console.log('ok releitura com a hora em edição: o digitado fica e é gravado');
+
+  // (10) a mesma hora gravada pela outra estação enquanto A digita: nada por cima em silêncio; A é avisada e o Enter seguinte grava o digitado
+  const sel2 = `input[data-good="${ids[2]}"]`;
+  await A.f.click(sel2); await A.f.fill(sel2, '72');
+  await B.f.evaluate(id => Actions.setIv(curDay().id, id, 'good', 44000), ids[2]); await grava(B);
+  await A.f.evaluate(async () => { await Store.checkExternal(); renderNow(); }); await quieto(A); await A.f.waitForTimeout(600);
+  const valor = async id => (await arquivo('oee-vacutainer-base.json')).productionDays.flatMap(d => d.shifts.flatMap(s => s.intervals)).find(i => i.id === id).good;
+  assert.equal(await valor(ids[2]), 44000, 'o valor de B fica: o redesenho não grava o digitado de A por cima');
+  const av = await A.f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /enquanto você digitava/.test(t)).pop() || '');
+  assert.match(av, /44/, 'A é avisada com o valor da outra estação: ' + av);
+  assert.equal(await A.f.inputValue(sel2), '72', 'o digitado continua no campo');
+  await A.f.press(sel2, 'Enter'); await grava(A);
+  assert.equal(await valor(ids[2]), 72000, 'depois do aviso, o Enter grava o digitado');
+  console.log('ok a mesma hora mudada na outra estação durante a digitação: aviso, nada por cima em silêncio');
+
+  // (11) lista de catálogo em foco: a releitura mostra o catálogo da outra estação (lista não tem "digitado")
+  const selC = `select[data-ivcat="${ids[3]}"]`;
+  const opc = await A.f.evaluate(sel => { const s = document.querySelector(sel); return [...s.options].map(o => o.value).find(v => v && v !== s.value); }, selC);
+  assert.ok(opc, 'há outro catálogo para escolher');
+  await A.f.focus(selC);
+  await B.f.evaluate(([id, c]) => Actions.setIv(curDay().id, id, 'catalogId', c), [ids[3], opc]); await grava(B);
+  const telaC = await A.f.evaluate(async sel => { App.nextFocus = null; document.querySelector(sel).focus(); await Store.checkExternal(); renderNow(); return document.querySelector(sel).value; }, selC);
+  assert.equal(telaC, opc, 'a lista em foco mostra o catálogo gravado pela outra estação');
+  console.log('ok lista de catálogo em foco mostra o que a outra estação gravou');
+
+  // (6e) abono sem motivo: B põe o motivo; A, com a janela antiga, muda só os minutos → sem aviso falso, motivo de B fica
+  const ab2 = await B.f.evaluate(([d, ps]) => Actions.saveAbono(d, ps, { motivo: '', minutes: 10 }).id, [dia.id, dia.ps]); await grava(B); await reler(A);
+  await A.f.evaluate(id => { window.__vAb2 = Actions.vistoReg('abono', curDay().events.find(e => e.id === id)); }, ab2);
+  await B.f.evaluate(([d, ps, id]) => { const ev = curDay().events.find(e => e.id === id); Actions.saveAbono(d, ps, { id, motivo: 'motivo de B', minutes: ev.minutes, _visto: Actions.vistoReg('abono', ev) }); }, [dia.id, dia.ps, ab2]);
+  await grava(B); await reler(A);
+  const r6e = await A.f.evaluate(([d, ps, id]) => { try { Actions.saveAbono(d, ps, { id, motivo: '', minutes: 15, _visto: window.__vAb2 }); return 'gravou'; } catch (er) { return er.message; } }, [dia.id, dia.ps, ab2]);
+  assert.equal(r6e, 'gravou', 'sem aviso falso no motivo vazio'); await grava(A);
+  const e6 = await noArq(ab2); assert.deepEqual([e6.minutes, e6.note], [15, 'motivo de B'], 'abono sem motivo: minutos de A e motivo de B');
+  console.log('ok abono sem motivo com janela antiga: sem aviso falso');
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exit(1); });
