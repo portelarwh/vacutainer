@@ -116,9 +116,18 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Arrastar um pino de foto não mostra sugestão.
   - A região de aviso da sugestão pode não ser anunciada por leitor de tela.
   - O dono pela pasta ordena os códigos a cada foto (cerca de 26 ms por contagem com 1.000 fotos e 313 códigos); suficiente hoje.
-  - Foto que saiu da pasta só mantém a correção do caminho antigo; o export não marca arquivo ausente (a Entrega 4 precisa tratar).
+  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente (a Entrega 4 precisa tratar).
   - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
   - Estação que volta para versão anterior com correção de dono na fila perde essa correção sem aviso (ver o roteiro de implantação).
+  - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
+  - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
+  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
+  - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
+  - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
+  - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
+  - O foco no botão "N fotos" se perde quando o painel é redesenhado.
+  - A nota da consulta "Com um equipamento escolhido…" aparece também com "Sem equipamento" e com a pasta não lida.
+  - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

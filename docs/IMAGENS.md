@@ -29,7 +29,7 @@ Pasta da linha/
 
 ## Dono da foto
 
-Cada foto de `IMAGENS/Linha` tem um equipamento dono (Linha 360° 3.13.0). Para definir pela pasta, comece o nome dela pelo código do cadastro,
+Cada foto de `IMAGENS/Linha` pode ter um equipamento dono (Linha 360° 3.13.0). Para definir pela pasta, comece o nome dela pelo código do cadastro,
 seguido de espaço, `_`, `-` ou nada:
 
 ```text
