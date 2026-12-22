@@ -10,9 +10,12 @@ Antes, a ação só virava "vencida" quando alguém gravava em Iniciativas. Sem 
 
 - **Iniciativas:** publica junto a pendência vencida (`acaoVencida`), que passa a valer no dia seguinte ao prazo (`aPartirDe`), como Waste e Equipamentos já faziam. Sem campo novo no formato.
 - **Quem lê:** da mesma ação, a vencida substitui a "a vencer", sem contar duas vezes. Vale para Administração, casca e ferramenta de conferência.
-- **Administração (`inicNoDia`):** marca de atrasada e cartões "Ações abertas" e "Vencem em 7 dias" são calculados no dia da leitura. Visão geral, Pendências e Reunião diária contam o mesmo.
-- **Casca:** o selo de ações usa a mesma regra e nunca mostra menos atrasadas que o publicado para uma ação ainda aberta. O critério do selo foi definido pela coordenação das entregas, por delegação do responsável.
-- **Testes:** `inic-virada-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
+- **Regra única (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`):** marca de atrasada e os números "Ações abertas" e "Vencem em 7 dias" valem no dia da leitura (dia da planta). A Administração e a casca usam a mesma função: Visão geral, Pendências, Reunião diária, selo da Visão da linha e Resumo da linha (tela, CSV, HTML e PDF) contam o mesmo.
+- **Nunca menos atrasadas que o publicado** para uma ação ainda aberta. O critério foi definido pela coordenação das entregas, por delegação do responsável.
+- **Export sem a lista de ações:** na Administração os dois números de prazo ficam sem valor ("sem dado" e "—"); na casca a fonte aparece como não disponível. Nunca zero.
+- **Verificar pasta:** usa o dia da planta (`parametros.fusoHorario`); sem fuso no cadastro, o do aparelho.
+- **Limite:** export gravado por versão anterior mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em" até Iniciativas gravar de novo.
+- **Testes:** `inic-virada-prazo`, `inic-resumo-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
 
 ## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
 

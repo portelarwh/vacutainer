@@ -4882,10 +4882,8 @@ function saveSysPath(id,html){const list=systems().map(x=>x.id===id?{...x,html}:
    ("Dados de <página> em versão anterior"), nunca zero. Sem exports, os dados brutos (demonstração) continuam. */
 /* MOT-13 · "atrasada" e os dois cartões de prazo de Iniciativas são do dia em que ela gravou; aqui valem no dia da leitura, pela mesma regra de lá
    (aberta, não suspensa, prazo antes de hoje). Cartão, pendências, Reunião diária e pacotes do celular contam o mesmo. */
-function inicNoDia(ex){if(!ex||!Array.isArray(ex.acoes))return ex;const h=todayISO(),conta=a=>FILA_ABERTA.includes(a.status)&amp;&amp;filaConta(a)&amp;&amp;a.prazo,acoes=ex.acoes.map(a=>a?{...a,atrasada:!!(conta(a)&amp;&amp;a.prazo<h)}:a);
- const atr=acoes.filter(a=>a&amp;&amp;a.atrasada).length,sete=acoes.filter(a=>a&amp;&amp;conta(a)&amp;&amp;a.prazo>=h&amp;&amp;a.prazo<=addDays(h,7)).length;
- return{...ex,acoes,kpis:Array.isArray(ex.kpis)?ex.kpis.map(k=>k[0]==='Ações abertas'?[k[0],k[1],`${atr} atrasada(s)`,atr?'bad':'good']:k[0]==='Vencem em 7 dias'?[k[0],String(sete),k[2],sete?'warn':'']:k):ex.kpis}}
-function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,1,s.nome);if(!v.ok)return{sys:s,erro:v.motivo,mod};if(s.id==='inic')d={...d,exports:inicNoDia(d.exports)}}
+@@vac:modulo/core/inic-no-dia@@
+function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,1,s.nome);if(!v.ok)return{sys:s,erro:v.motivo,mod};if(s.id==='inic')d={...d,exports:vacInicNoDia(d.exports,todayISO())}}
  const f={oee:adaptOEE,gel:adaptGel,perdas:adaptPerdas,paradas:adaptParadas}[s.id]||adaptGeneric;const r=f(d,s.nome);r.ex=d.exports||null;r.sys=s;(r.pend||[]).forEach(p=>{if(!p.mod)p.mod=s.id});r.mod=mod;r.updatedAt=d.updatedAt||d.savedAt||d.lastSavedAt||d.lastModifiedAt||null;r.updatedBy=d.updatedBy||d.savedBy||d.lastModifiedBy||'';r.temExports=!!d.exports;return r}
 /* ----- severidade: no exports das páginas (exportsVersion 1) sev 1 = urgente, 2 = atenção.
    Dentro do Portal vale a mesma escala: 1 = urgente, 2 = atenção (decisão PR76). ----- */
@@ -5963,7 +5961,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.136',d:'2026-12-22',itens:[
   ['correção','Iniciativas: a ação que vence hoje aparece como vencida amanhã, mesmo sem ninguém abrir ou gravar em Iniciativas. Antes ela continuava como "a vencer".'],
-  ['correção','Visão geral, Pendências e Reunião diária contam as mesmas ações atrasadas, pela data de hoje.']]},
+  ['correção','Visão geral, Pendências, Reunião diária e o Resumo da linha em Relatórios contam as mesmas ações atrasadas, pela data de hoje.']]},
  {v:'3.2.134',d:'2026-12-22',itens:[
   ['correção','Base gravada no mesmo instante em que a plataforma a lê não aparece mais como "Erro a conferir": a plataforma lê de novo.']]},
  {v:'3.2.133',d:'2026-12-22',itens:[
@@ -65489,14 +65487,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "4470f5fbedaf0fb64fb9a84ded12389bc6856f52b7253e25d03226e89b178f92",
-      "bytes": 1624332
+      "sha256": "af0ac269d4d19ef62e41a01838b402725afbf43a5e2954ac9a41143cc2e3e29c",
+      "bytes": 1625329
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8e5e1495c6cc169d947352e11b47fbe55e65bfee277b3627662395254981f3ff",
+  "enginesSha256": "16432695f4b1560e79b0472280fb1bf7e93ac4b74d0d7521be391e78b7296a83",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -65750,8 +65748,8 @@ async function conferir({ nome, mapa, cortado }) {
  const pd = sec('Pendências publicadas pelos módulos', ['Situação', 'Módulo', 'Urgentes (sev 1)', 'Atenção (sev 2)']);
  for (const def of BASES.filter(x => !x.cadastro &amp;&amp; !x.semExports)) {
   const j = lidas[def.arq]; if (!j || !j.exports) continue;
-  /* MOT-13: dia local em texto (new Date('AAAA-MM-DD') é meia-noite UTC e adiantava 3 h); da mesma ação, só a vencida */
-  const d0 = new Date(), hj = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  /* MOT-13: dia da planta em texto (new Date('AAAA-MM-DD') é meia-noite UTC e adiantava 3 h; sem fuso no cadastro, o do aparelho); da mesma ação, só a vencida */
+  let hj; try { hj = new Intl.DateTimeFormat('en-CA', { timeZone: ((lidas['vacutainer-cadastros.json'] || {}).parametros || {}).fusoHorario || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { hj = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
   const P = (j.exports.pendencias || []).filter(x => !x.aPartirDe || String(x.aPartirDe).slice(0, 10) <= hj).filter((x, i, L) => x.tipo !== 'acaoAVencer' || !x.id || !L.some(y => y.tipo === 'acaoVencida' &amp;&amp; y.id === x.id &amp;&amp; y.prazo === x.prazo));
   const u = P.filter(x => +x.sev === 1).length;
   pd(u ? 'aviso' : P.length ? 'info' : 'ok', def.nome, u, P.length - u);
@@ -66687,7 +66685,7 @@ function App() {
     }
     return modules.filter((m) => source(m.id)?.state === "ok").flatMap((m) => {
       if (m.id === "oee") return [[m.name, "Produ\xE7\xE3o boa", fmt(prod.good), rangeLabel], [m.name, "OEE", pct(prod.rate), prod.rateNote], [m.name, "Scrap", fmt(prod.scrap), rangeLabel]];
-      return (source(m.id)?.exports?.kpis || []).map((k) => [m.name, String(k[0]), String(k[1] ?? "\u2014"), m.id === "perdas" ? "Compet\xEAncia publicada \xB7 " + (k[2] || "") : "Posi\xE7\xE3o publicada \xB7 " + (k[2] || "")]);
+      return ((m.id === "inic" ? vacInicNoDia(source(m.id)?.exports, today()) : source(m.id)?.exports)?.kpis || []).map((k) => [m.name, String(k[0]), String(k[1] ?? "\u2014"), m.id === "perdas" ? "Compet\xEAncia publicada \xB7 " + (k[2] || "") : "Posi\xE7\xE3o publicada \xB7 " + (k[2] || "")]);
     });
   }
   function downloadCsv() {
@@ -67784,6 +67782,7 @@ export {
 <!-- modulo/core/data -->
 <textarea data-vac-source="modulo/core/data" spellcheck="false">import { z } from "vac:vendor/zod";
 import { FILES } from "vac:modulo/core/modules";
+import "vac:modulo/core/inic-no-dia";   /* define vacInicNoDia (MOT-13) */
 const Exports = z.object({ exportsVersion: z.number().int().positive().optional() }).passthrough();
 function sourceFrom(id, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { id, state: "erro", message: "A base n\xE3o \xE9 um objeto JSON." };
@@ -68022,9 +68021,8 @@ function executiveView(sources, from, to, turno, cad) {
     if (!finite(quantity) || (!complete &amp;&amp; quantity === 0)) quantity = null;
     return {quantity,positive,complete,answered:answered.length,expected:shifts.length};
   }
-  const actions = source('inic')?.exports?.acoes || [];
-  const h = today();   /* MOT-13: atrasada no dia da leitura, pela regra de Iniciativas (aberta, não suspensa, prazo antes de hoje); nunca menos que o publicado para a ação ainda aberta. Só na consulta: o export não muda */
-  const open = actions.filter(a => a &amp;&amp; !['concluída','cancelada'].includes(a.status)).map(a => ({...a,atrasada:!!a.atrasada || (a.status !== 'suspensa' &amp;&amp; !!a.prazo &amp;&amp; a.prazo < h)}));
+  const actions = vacInicNoDia(source('inic')?.exports, today())?.acoes || [];   /* MOT-13: atrasada no dia da leitura, pela regra única (modulo/core/inic-no-dia) */
+  const open = actions.filter(a => a &amp;&amp; !['concluída','cancelada'].includes(a.status));
   const rank = {critica:0,crítica:0,alta:1,media:2,média:2,baixa:3};   /* 1.8.115 · ST-PRIO: crítica acima de alta */
   const ordered = [...open].sort((a,b) => Number(!!b.atrasada)-Number(!!a.atrasada) || (rank[a.prioridade] ?? 4)-(rank[b.prioridade] ?? 4) || String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')) || String(a.id).localeCompare(String(b.id)));
   return {prod,target,chartRows,byShift:from === to &amp;&amp; !turno,stopMinutes:stopValid ? events.reduce((n,r) => n+r.minutos,0) : null,equipment,stopCovered:stopValid,stopCoverage:coverage,safety:safety('acidente'),quality:safety('qn'),actions:ordered,overdue:open.filter(a => a.atrasada).length,actionsAvailable:!!source('inic')};
@@ -68998,6 +68996,22 @@ import { aplicarFavicon, aplicarMarca } from "vac:modulo/design/marca";
 aplicarMarca();
 aplicarFavicon();
 createRoot(document.getElementById("root")).render(/* @__PURE__ */ jsx(App, {}));
+</textarea>
+
+<!-- modulo/core/inic-no-dia -->
+<textarea data-vac-source="modulo/core/inic-no-dia" spellcheck="false">/* MOT-13 · regra única de "atrasada" e "vence em 7 dias" de Iniciativas no dia da leitura: aberta, não suspensa, prazo antes de hoje (ou até 7 dias).
+   Usada pela casca (import) e pela Administração (incluída no motor); por isso fica em globalThis, sem export. Só na consulta: o export gravado não muda.
+   Nunca menos que o publicado para a ação ainda aberta (critério do selo). Export sem a lista de ações: os dois números de prazo ficam sem valor, nunca zero nem o número de outro dia. */
+globalThis.vacInicNoDia = function (ex, hoje) {
+  if (!ex) return ex;
+  const tem = Array.isArray(ex.acoes), d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); const fim = d.toISOString().slice(0, 10);
+  const vale = a => !!a &amp;&amp; ['a fazer', 'em andamento', 'aguardando', 'em validação'].includes(a.status), conta = a => vale(a) &amp;&amp; !!a.prazo;
+  const acoes = tem ? ex.acoes.map(a => a ? { ...a, atrasada: (vale(a) &amp;&amp; !!a.atrasada) || (conta(a) &amp;&amp; a.prazo < hoje) } : a) : ex.acoes;
+  const atr = tem ? acoes.filter(a => a &amp;&amp; a.atrasada).length : null, sete = tem ? acoes.filter(a => conta(a) &amp;&amp; a.prazo >= hoje &amp;&amp; a.prazo <= fim).length : null;
+  const kpis = Array.isArray(ex.kpis) ? ex.kpis.map(k => k[0] === 'Ações abertas' ? [k[0], k[1], tem ? `${atr} atrasada(s)` : 'atrasadas: sem dado', tem ? atr ? 'bad' : 'good' : '']
+    : k[0] === 'Vencem em 7 dias' ? [k[0], tem ? String(sete) : '—', k[2], sete ? 'warn' : ''] : k) : ex.kpis;
+  return { ...ex, acoes, kpis };
+};
 </textarea>
 
 <!-- modulo/core/permissoes -->

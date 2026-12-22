@@ -77,6 +77,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 | Plataforma atual avaliação | Motivos de parada, SCRAP e login por crachá (desenho da tela do operador pronto) |
 | Vibe coding toolkit setup | Gerar o PDF de um formulário real da Linha 360° e informar o tamanho |
 
+**Iniciativas: prazos lidos por outras páginas (MOT-13, 22/12/2026)**
+- Export gravado por versão anterior à 3.2.136 mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em". Some quando Iniciativas gravar de novo.
+- Prazo gravado com data que não existe (ex.: 2026-13-45) faria o resumo de Iniciativas falhar. Formulários e importação já recusam. Só a ação vinda da Reunião diária confere apenas o formato, e lá o campo é de data. Sem caso conhecido; reforçar se aparecer.
+
+**Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real. Rodado logo depois da meia-noite, o cenário sai sem os estados dos equipamentos e o teste `newsletter` reprova. Até corrigir, rodar durante o dia e conferir com `newsletter`.
+
 **Decisões que esperam o responsável**
 
 - Auditoria (revisão 08afedb, [parecer](docs/auditoria/CONTRAPARTE_CLAUDE.md)): VAC-03 (perda de gravação sem trava compartilhada) como P0 condicional; só se confirma em duas estações na SMB da fábrica. VAC-06 e VAC-07 propostos para P3.

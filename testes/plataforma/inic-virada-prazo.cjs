@@ -44,6 +44,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     assert.ok(t.geral[0] > 0 && t.geral[0] === t.geral[2], 'Visão geral trata a que virou como as demais vencidas: ' + JSON.stringify(t));
     assert.deepEqual([t.pend[0], t.pend[2], t.fila, t.reuniao], [1, 1, 2, 2], 'Pendências e Reunião diária contam as mesmas 2 vencidas: ' + JSON.stringify(t));
     assert.deepEqual([t.gravado, t.cartao, t.celular], [1, ['Ações abertas|5|2 atrasada(s)|bad', 'Vencem em 7 dias|0|abertas com prazo|'], [{ abertas: 5, atrasadas: 2 }, 2]], 'cartão e pacotes do celular no dia da leitura: ' + JSON.stringify(t));
+    assert.deepEqual(await g.evaluate(e => { const { acoes, ...s } = e; void acoes; return adapt(sysOf('inic'), { exports: s, updatedAt: '2026-11-27T13:00:00Z' }, 0).kpis.slice(0, 2).map(k => k.slice(0, 3)); }, ex), [['Ações abertas', '5', 'atrasadas: sem dado'], ['Vencem em 7 dias', '—', 'abertas com prazo']], 'sem a lista de ações: sem número, nunca zero');
     console.log('ok telas: Visão geral, Pendências e Reunião diária coerentes no dia seguinte ao prazo');
     assert.deepEqual(erros, []);
   } finally { await browser?.close(); srv.close(); }
