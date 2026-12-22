@@ -4,6 +4,18 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.173, Produção 3.1.20 (22/12/2026)
+
+Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.
+
+- **Esperam a confirmação, como as horas:** scrap do Lançar meu turno (`#opScrap`), quantidade real da ordem no Plano do mês (`[data-ord]`) e observação do lote (`[data-lnote]`) entraram em `CAMPOS_LANC`. Nada é gravado no meio da digitação; Tab ou Enter grava o valor inteiro.
+- **Formulário que só grava no botão:** minutos da hora extra e Segurança e qualidade (`CAMPOS_RASCUNHO`). O redesenho espera a digitação; se a tela é refeita (troca forçada depois de 15 s), o que estava preenchido (inclusive "Sim" e a quantidade) e o foco voltam.
+- **Foco sem `data-fk`:** o campo em foco volta pelo atributo de dados ou pelo `id`.
+- **Quadro de scrap:** guarda o scrap que mostrou ao abrir. Se outra estação gravou outro scrap no turno (ou no catálogo) depois disso, Gravar avisa com os dois totais e não grava; Gravar de novo grava o que está no quadro.
+- **Chave da tela:** calculada já com a aba do grupo (Lotes abre em Ordens); antes o 1º redesenho parecia troca de tela.
+- **Fora:** sem mudança de fórmula, meta ou formato da base. Virada do dia e Observação ficaram como estavam.
+- **Testes:** `producao-redesenho-formularios` (casos 1 a 4, vermelhos em 3.2.169), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
+
 ## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.

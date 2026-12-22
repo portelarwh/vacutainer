@@ -139,7 +139,8 @@ duas(async ({ A, B, erros, arquivo }) => {
 
   // (campo que não é de lançamento) com foco e texto, a releitura redesenha na hora
   { await reler(B); await reler(A);
-    const outro = await A.f.evaluate(() => { const e = [...document.querySelectorAll('#main input')].find(i => i.offsetParent && !i.disabled && /^(text|search|)$/.test(i.getAttribute('type') || '') && !i.matches('[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]')); if (!e) return null; e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
+    const outro = await A.f.evaluate(() => { const e = [...document.querySelectorAll('#main input')].find(i => i.offsetParent && !i.disabled && (!i.checkVisibility || i.checkVisibility({ visibilityProperty: true })) && i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().height > 0 && /^(text|search|)$/.test(i.getAttribute('type') || '') && !i.matches('[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]' + (typeof CAMPOS_RASCUNHO === 'undefined' ? '' : ',' + CAMPOS_LANC + ',' + CAMPOS_RASCUNHO))); if (!e) { /* 3.2.173: os campos de formulário da tela (hora extra, segurança e qualidade) também esperam; sem outro campo visível, um campo
+      de busca simples no topo da tela faz o papel (o redesenho o recria vazio) */ const t = document.createElement('input'); t.type = 'search'; t.dataset.juiz = '1'; t.setAttribute('aria-label', 'busca'); document.getElementById('main').prepend(t); return '[data-juiz="1"]'; } e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
     assert.ok(outro, 'há um campo que não é de lançamento na tela');
     await A.f.click(outro); await A.keyboard.press('End'); await A.keyboard.type('9');
     await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 33000), [dia, ids[5]]); await grava(B); await reler(A);
