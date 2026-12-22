@@ -4,6 +4,10 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const isola = E => {
   if (window.__est) return; window.__est = E; const P = E + '::', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem, k = S.key, len = Object.getOwnPropertyDescriptor(S, 'length').get;
+  // data do arquivo no relógio fixo do teste: cada mudança de hora vira [hora real, hora do teste] e o arquivo usa a que valia quando foi gravado
+  let cru = null; try { cru = window.localStorage; } catch (e) { /* quadro sem armazenamento */ }   // o módulo troca o localStorage pelo dele: guarda o do navegador
+  const lm = Object.getOwnPropertyDescriptor(File.prototype, 'lastModified').get; Object.defineProperty(File.prototype, 'lastModified', { configurable: true, get() { const m = lm.call(this), h = JSON.parse((cru && g.call(cru, '__horas')) || '[]').filter(x => x[0] <= m).pop(); return h ? h[1] + m - h[0] : m; } });
+  window.__hora = (real, t) => { const h = JSON.parse(g.call(cru, '__horas') || '[]'); if (!h.length || h.at(-1)[1] !== t) s.call(cru, '__horas', JSON.stringify(h.concat([[real, t]]))); };
   const L = x => { const o = []; for (let i = 0; i < len.call(x); i++) { const c = k.call(x, i); if (c.startsWith(P)) o.push(c); } return o; };
   S.getItem = function (c) { return g.call(this, P + c); }; S.setItem = function (c, v) { return s.call(this, P + c, v); }; S.removeItem = function (c) { return r.call(this, P + c); };
   S.key = function (i) { const c = L(this)[i]; return c == null ? null : c.slice(P.length); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
@@ -17,7 +21,8 @@ module.exports = async function duas(rota, titulo, fn) {
   try {
     for (const nome of ['A', 'B']) {
       const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.addInitScript(isola, nome);
-      await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url);
+      const fixa = p.clock.setFixedTime.bind(p.clock); let aberta = false; p.clock.setFixedTime = async t => { await fixa(t); if (aberta) await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), +new Date(t)]); };
+      await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url); aberta = true; await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), Date.parse('2026-11-15T12:00:00Z')]);
       await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
         if (bases) for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
         window.fixtureDir = dir; window.showDirectoryPicker = async () => root; window.__ler = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); }, { bases: nome === 'A' ? bases : null, files });

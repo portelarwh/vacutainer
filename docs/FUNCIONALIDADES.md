@@ -15,8 +15,12 @@ Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra es
 - **Mesma baixa regularizada nos dois lados:** grava uma só.
 - **Rodada de auditoria:** barril no cabeçote e bloqueado por outra estação entra na rodada, porque está lá. O bloqueio continua e o aviso pede para tirar o barril da linha.
 - **Configuração, zonas e plano:** itens diferentes ficam os dois. No plano, cada dia vale inteiro. No mesmo item vale o que já estava gravado, com aviso.
-- **Revisão de 24 h:** se outra estação leu antes e gravou depois, a minha gravação confirmada volta para a fila e entra uma vez só. Backup recolocado ou base restaurada: nada volta sozinho, só aparece o aviso no topo.
-- **Como distingue os dois casos (`jPerda`):** versão da base que esta estação já conhecia é backup. Registro que ela não conhecia, feito até 2 min depois da confirmação, é gravação por cima. Mesma revisão, ou anterior, com data recente também é gravação por cima. Sem nenhum sinal, trata como backup.
+- **Revisão de 24 h:** se a minha gravação confirmada some da base, há dois caminhos.
+  - **Volta para a fila, uma vez só:** quando há prova de que outra estação leu antes e gravou por cima (`jPorCima`). As três valem juntas: o arquivo foi gravado até 2 min depois da minha confirmação, pela data do próprio arquivo; esta estação nunca viu aquela versão; e não houve restauração nem limpeza no meio.
+  - **Só avisa no topo:** em qualquer outro caso, como backup recolocado, base limpa ou restaurada. Nada é regravado.
+- **Plano, configuração, catálogos e reposição nunca voltam sozinhos:** não têm histórico, e o valor antigo pode ter sido escolha de alguém. O aviso diz qual item.
+- **Conferência rápida:** a estação relê a base 4, 15 e 45 s depois de gravar.
+- **Marca de restauração:** vai no fim do `revBy` da base (`quem~marca`) e passa de uma gravação para a outra. Sem campo novo.
 - **Limites:** em [PENDENCIAS](../PENDENCIAS.md), "Gel com duas estações".
 - **Testes:** `gel-duas-estacoes`, `gel-janelas` (32 situações por clique) e `gel-gravou-por-cima`.
 
