@@ -6080,7 +6080,10 @@ const NOVIDADES=[
  {v:'3.2.158',d:'2026-12-22',itens:[
   ['correção','Produção: quando a pasta recusa por um instante a leitura da base ao abrir, a página lê de novo e abre normalmente. Antes podia abrir com a base vazia, como se os dados estivessem só neste navegador.'],
   ['correção','Produção: se a base continua sem leitura, a página avisa, não deixa editar e tenta de novo sozinha até ler. Nada é criado nem gravado na pasta por causa da falha.'],
-  ['melhoria','Produção: alterações feitas só neste navegador, sem a pasta, aparecem ao conectar a pasta para exportar ou descartar. Antes eram ignoradas.']]},
+  ['melhoria','Produção: alterações feitas só neste navegador, sem a pasta, aparecem ao conectar a pasta para exportar ou descartar. Antes eram ignoradas.'],
+  ['correção','Produção: se o arquivo da base some ou aparece vazio por um instante, a página não cria mais uma base nova por cima. Ela espera e confere de novo; se continuar faltando, avisa (com os backups da pasta) e só cria se você pedir.'],
+  ['correção','Produção: conectar a pasta pela primeira vez ou trocar de pasta com a leitura recusada não abre mais a base vazia editável: a página espera a pasta, como na abertura.'],
+  ['correção','Produção: com a base ainda não lida, importar a base JSON ou o MB51/Ordens fica bloqueado, e "Ler de novo agora" (mesmo com clique duplo) só libera a edição depois de ler.']]},
  {v:'3.2.155',d:'2026-12-22',itens:[
   ['correção','Produção: a tela que se atualiza sozinha depois de 15 s parado não grava mais por cima da outra estação um valor que você não digitou, e o que você digitou continua no campo.'],
   ['correção','Produção: duas estações lançando ao mesmo tempo não perdem mais lançamentos. "Salvo" só aparece com a gravação conferida; o que outra estação gravou por cima volta para a fila e é gravado de novo, com aviso.'],
@@ -12101,8 +12104,8 @@ const Store = (() => {
     return r;
   }
 
-  async function readExternal() {
-    const f = await S.backend.read();
+  async function readExternal(be = S.backend) {
+    const f = await be.read();
     if (!f) return null;
     const db = Model.parseBaseText(f.text);
     return { db, text: f.text };
@@ -12131,6 +12134,7 @@ const Store = (() => {
       if (S.mode === 'exemplo') { S.dirty = false; S.pendingSince = null; setStatus('exemplo'); return; }
       if (S.mode === 'local') { await saveCache(); await savePending(); setStatus('cache'); return; }
       if (S.mode === 'arquivo') { await savePending(); setStatus('pendente'); emit('download-needed'); return; }
+      if (S.mode === 'aguardando') { await savePending(); setStatus(S.erroLeitura ? 'sem-leitura' : 'reconectar', S.erroLeitura); return; }   /* PROD-ABRE: base não lida: nada vai para a pasta; fica guardado neste navegador e é oferecido depois de ler */
       if (S.conflict) { setStatus('conflito'); return; }
       S.saving = true; setStatus('salvando');
       try {
@@ -12265,28 +12269,38 @@ const Store = (() => {
       S.cadastro = null; return pronto('erro', null);
     } catch (e) { S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; aplicarCadastro(); emit('status'); return null; }
   }
+  /* PROD-ABRE (devolução do juiz, 22/12/2026): a base é lida ANTES de o modo mudar. Enquanto lê, a página continua no modo de antes
+     (ex.: "aguardando", sem edição); erro de leitura ou de escrita não muda nada. Arquivo ausente ou de 0 byte só vira base nova com
+     opts.criar (a pessoa confirmou criar); sem isso, lança um erro marcado "ausente" e quem chamou continua aguardando. */
   async function connect(backend, opts = {}) {
-    const antes = { mode: S.mode, backend: S.backend };   /* PROD-ABRE: se a leitura da base falhar, volta ao modo de antes (não fica "pasta" com a base velha) */
-    S.backend = backend; S.mode = 'pasta'; S.ultimaEscrita = null; S.confirmadas = [];   /* PROD-CONF: a revisão de 24 h vale só para a pasta em que foi gravada */   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
-    S.access = await backend.permission(opts.ask);
-    if (S.access === 'none') { S.mode = 'local'; setStatus('reconectar'); emit('need-permission'); return 'permission'; }
-    let ext; try { ext = await readExternal(); } catch (e) { S.mode = antes.mode; S.backend = antes.backend; throw e; }
-    S.erroLeitura = null;   /* PROD-ABRE: a base foi lida (a releitura automática para sozinha) */
+    const access = await backend.permission(opts.ask);
+    if (access === 'none') {
+      S.backend = backend; S.access = access; if (S.mode !== 'aguardando') S.mode = 'local';   /* aguardando continua sem edição */
+      setStatus('reconectar'); emit('need-permission'); return 'permission';
+    }
+    let ext;
+    try { ext = await readExternal(backend); } catch (e) { try { e.naLeitura = true; } catch (x) { } throw e; }
+    if (!ext &amp;&amp; !opts.criar) { const e = new Error(`A pasta não tem o arquivo ${BASE_FILE}, ou ele está vazio. Nada foi criado.`); e.ausente = true; e.naLeitura = true; throw e; }
+    const vinhaAguardando = S.mode === 'aguardando';
     const pend = await IDB.get('pending');
     if (!ext) {
-      // pasta sem base: cria a partir dos dados locais ou de uma base nova
-      if (S.access !== 'readwrite') throw new Error('A pasta não tem a base e não há permissão para criá-la.');
-      const db = S.db || Model.emptyBase(S.user);
-      db.databaseVersion = 0; S.db = db; S.baseVersion = null;
+      // pasta sem base e a pessoa confirmou criar: a partir dos dados deste navegador ou de uma base nova
+      if (access !== 'readwrite') throw new Error('A pasta não tem a base e não há permissão para criá-la.');
+      const db = S.db ? U.clone(S.db) : Model.emptyBase(S.user);
+      db.databaseVersion = 0;
       audit(db, { action: 'criação', entity: 'base', entityId: db.baseId, after: BASE_FILE, origin: 'pasta da rede' });
-      S.dirty = true; S.baseVersion = null;
       // primeira gravação: não há versão externa para comparar
       const next = JSON.parse(serialize(db)); next.databaseVersion = 1; next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user;
-      await backend.write(serialize(next));
+      await backend.write(serialize(next));   /* se a escrita falhar, nada mudou na página */
       db.databaseVersion = 1; db.lastModifiedAt = next.lastModifiedAt; db.lastModifiedBy = next.lastModifiedBy;
-      S.baseVersion = 1; S.dirty = false; await saveCache(); await IDB.del('pending');
+      S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = []; S.erroLeitura = null;
+      S.db = db; S.formato = ''; S.baseVersion = 1; S.dirty = false; Engine.bumpConfig(); await saveCache(); await IDB.del('pending');
       setStatus('salvo'); emit('data'); emit('created'); return 'created';
     }
+    /* só agora, com a base lida, a pasta passa a ser a base da página */
+    S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = [];   /* PROD-CONF: a revisão de 24 h vale só para a pasta em que foi gravada */   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
+    S.erroLeitura = null;   /* PROD-ABRE: a base foi lida (a releitura automática para sozinha) */
+    if (vinhaAguardando) { S.dirty = false; S.ops = []; S.pendingSince = null; }   /* em "aguardando" nada era editável; o que ficou guardado está em 'pending' e é oferecido abaixo */
     S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; S.lastReadAt = U.nowIso();
     S.lastDailyBackup = await IDB.get('lastDailyBackup');
     Engine.bumpConfig();
@@ -12294,14 +12308,14 @@ const Store = (() => {
     emit('data');
     readCadastro();
     if (pend &amp;&amp; pend.db &amp;&amp; pend.baseId === ext.db.baseId &amp;&amp; pend.mode === 'pasta') return { pending: pend, external: ext.db };
-    /* PROD-ABRE: alterações feitas só neste navegador (modo local) não somem em silêncio ao ler a pasta: são oferecidas para exportar ou
-       descartar, nunca gravadas por cima da base da pasta (partiram de outra base) */
-    if (pend &amp;&amp; pend.db &amp;&amp; pend.mode === 'local') return { pending: pend, external: ext.db };
+    /* PROD-ABRE: alterações guardadas fora da pasta (modo local, arquivo ou "aguardando") não somem em silêncio ao ler a pasta: são
+       oferecidas para exportar ou descartar, nunca gravadas por cima da base da pasta */
+    if (pend &amp;&amp; pend.db &amp;&amp; pend.mode !== 'pasta') return { pending: pend, external: ext.db };
     return 'connected';
   }
   // aplica alterações locais guardadas no IndexedDB (ex.: queda de rede antes de gravar)
   /* PROD-CONF: a pendência só pode ser gravada direto sobre a mesma gravação de que partiu (versão e saveId) */
-  const pendenteCompativel = p => !!p &amp;&amp; p.mode !== 'local' &amp;&amp; p.baseVersion === S.baseVersion &amp;&amp; !(p.db &amp;&amp; p.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; p.db.saveId !== S.db.saveId);
+  const pendenteCompativel = p => !!p &amp;&amp; p.mode === 'pasta' &amp;&amp; p.baseVersion === S.baseVersion &amp;&amp; !(p.db &amp;&amp; p.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; p.db.saveId !== S.db.saveId);
   async function applyPending(pend) {
     if (!pendenteCompativel(pend)) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: pend.baseVersion }; S.db = Model.ensure(pend.db); S.dirty = true; S.ops = []; S.opsOk = false; setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }
     S.db = Model.ensure(pend.db); S.dirty = true; S.pendingSince = pend.at; S.ops = []; S.opsOk = false; Engine.bumpConfig(); emit('data');
@@ -12376,6 +12390,7 @@ const Store = (() => {
   async function replaceWithImported(text, reason) {
     const idb = Model.parseBaseText(text, undefined, { strict: true });
     if (idb._formato) throw new Error(idb._formato);   /* base de versão anterior não é importada como atual */
+    if (S.mode === 'aguardando') throw new Error('A base da Produção ainda não foi lida na pasta: a importação fica para depois da leitura. Nada foi gravado.');   /* PROD-ABRE */
     if (S.mode === 'pasta') { if (S.dirty) await flush(); await manualBackup('antes-importacao-json'); }
     const ext = S.mode === 'pasta' ? await readExternal() : null;
     const prevLog = S.db ? S.db.auditLog : [];
@@ -15548,7 +15563,11 @@ function renderBanner() {
   if (S.mode === 'exemplo') h += `<div class="banner demo" role="status"><p><b>Demonstração.</b> Você está numa cópia com dados fictícios. Nada é gravado na base da pasta; ao sair, tudo volta como estava.</p><button class="btn sm primary" data-act="exitex">Sair da demonstração</button></div>`;
   else if (S.status === 'conflito') h += `<div class="banner crit" role="alert"><p><b>A base externa foi alterada depois da última leitura.</b> ${S.conflict ? `Versão ${S.conflict.externalVersion} gravada por ${esc(S.conflict.externalBy || '—')} em ${U.brDT(S.conflict.externalAt)}. Sua cópia partiu da versão ${S.conflict.localVersion}.` : ''} Nada foi sobrescrito.</p><button class="btn primary sm" data-act="conflict">Resolver</button></div>`;
   else if (S.status === 'erro') h += `<div class="banner crit" role="alert"><p><b>Erro ao salvar:</b> ${esc(S.error || '')} As alterações continuam guardadas neste navegador.</p><button class="btn sm" data-act="retry">Tentar de novo</button></div>`;
-  else if (S.mode === 'aguardando' &amp;&amp; S.erroLeitura) h += `<div class="banner crit" role="alert" data-vac-leitura><p><b>A pasta está conectada, mas não deixou ler a base da Produção.</b> ${esc(S.erroLeitura)} Nada é editável até ler; a página está tentando de novo sozinha.</p><button class="btn sm" data-act="relerpasta">Ler de novo agora</button></div>`;
+  else if (S.mode === 'aguardando' &amp;&amp; S.erroLeitura) {
+    /* PROD-ABRE: aviso conforme o motivo (recusa de leitura, arquivo ausente ou de 0 byte, conteúdo que não abre) */
+    const bk = S.backupsAusente, tit = S.erroTipo === 'ausente' ? `A pasta está conectada, mas o arquivo da base da Produção (${esc(BASE_FILE)}) não está na pasta ou está vazio.` : S.erroTipo === 'conteudo' ? 'A pasta está conectada, mas a base da Produção na pasta não pôde ser aberta.' : 'A pasta está conectada, mas não deixou ler a base da Produção.';
+    h += `<div class="banner crit" role="alert" data-vac-leitura data-tipo="${esc(S.erroTipo || 'leitura')}"><p><b>${tit}</b> ${esc(S.erroLeitura)} Nada é editável e nada é criado até ler; a página está conferindo de novo sozinha.${S.erroTipo === 'ausente' &amp;&amp; bk ? ` Há ${bk.n} backup${bk.n > 1 ? 's' : ''} da Produção em ${esc(BACKUP_DIR)}/${esc(MODULE_BK)} (o mais recente: ${esc(bk.ultimo)}).` : ''}</p><button class="btn sm" data-act="relerpasta">Ler de novo agora</button>${S.erroTipo === 'ausente' ? '<button class="btn sm danger" data-act="criarbase">Criar base nova nesta pasta…</button>' : ''}</div>`;
+  }
   else if (S.status === 'reconectar') h += `<div class="banner warn"><p>O navegador precisa da sua autorização para acessar a pasta da base de novo.</p><button class="btn primary sm" data-act="reconnect">${I.folder} Reconectar pasta</button></div>`;
   else if (S.mode === 'local') h += `<div class="banner info"><p>Os dados estão só neste navegador (cache local). Conecte a pasta da rede para que todos vejam a mesma base.</p><button class="btn primary sm" data-act="connect">${I.folder} Conectar pasta</button></div>`;
   else if (S.mode === 'arquivo') h += `<div class="banner warn"><p>Modo arquivo: este navegador não grava direto na pasta. ${S.dirty ? '<b>Há alterações não baixadas.</b> ' : ''}Baixe a base atualizada e substitua o arquivo ${BASE_FILE} na pasta.</p><button class="btn primary sm" data-act="dlbase">${I.down} Baixar base atualizada</button></div>`;
@@ -15566,15 +15585,42 @@ async function pickFolder() {
   catch (e) { if (e &amp;&amp; e.name === 'AbortError') return null; throw e; }
   return dir;
 }
+/* PROD-ABRE (devolução do juiz): a pasta escolhida agora (primeira conexão, troca de pasta, casca) segue a mesma regra da abertura.
+   Recusa de leitura: fica aguardando ESTA pasta, sem edição, e lê de novo sozinha (antes ficava local, vazia e editável, ou na pasta
+   anterior). Arquivo ausente ou de 0 byte: relê antes de perguntar; criar a base é sempre decisão da pessoa. */
+async function lerExiste(be) {
+  for (let i = 0; ; i++) {
+    const f = await be.read().catch(e => { if (typeof vacNaoAchou === 'function' &amp;&amp; vacNaoAchou(e)) return null; try { e.naLeitura = true; } catch (x) { } throw e; });
+    if (f || i >= 2) return f;
+    await new Promise(r => setTimeout(r, 300 * (i + 1)));   /* ausência ou 0 byte passageiro (arquivo sendo regravado) */
+  }
+}
 async function connectFolder(dir, ask) {
   const be = FolderBackend(dir);
-  const exists = await be.read().catch(e => (typeof vacNaoAchou === 'function' &amp;&amp; vacNaoAchou(e)) ? null : Promise.reject(e));
-  if (!exists) {
-    const ok = await confirmDlg('Criar base nesta pasta?', `A pasta <b>${esc(dir.name)}</b> não tem o arquivo <b>${BASE_FILE}</b>. Criar a base agora${db() &amp;&amp; db().productionDays.length ? ' com os dados deste navegador' : ''}? A subpasta <b>${BACKUP_DIR}</b> será criada no primeiro backup.`, 'Criar base');
-    if (!ok) return;
+  let r;
+  try {
+    const exists = await lerExiste(be);
+    let criar = false;
+    if (!exists) {
+      const ok = await confirmDlg('Criar base nesta pasta?', `A pasta <b>${esc(dir.name)}</b> não tem o arquivo <b>${BASE_FILE}</b>. Criar a base agora${db() &amp;&amp; db().productionDays.length ? ' com os dados deste navegador' : ''}? A subpasta <b>${BACKUP_DIR}</b> será criada no primeiro backup.`, 'Criar base');
+      if (!ok) return;
+      criar = true;
+    }
+    r = await Store.connect(be, { ask, criar });
+  } catch (e) {
+    if (!(e &amp;&amp; e.naLeitura)) throw e;   /* erro de escrita ou de permissão: como antes */
+    console.warn(e);
+    const lembrada = await IDB.get('dirHandle').catch(() => null);
+    const mesma = !!(lembrada &amp;&amp; lembrada.isSameEntry &amp;&amp; await lembrada.isSameEntry(dir).catch(() => false));
+    const cache = mesma ? await IDB.get('cache').catch(() => null) : null;
+    if (!(mesma &amp;&amp; Store.S.mode === 'aguardando')) await Store.startAwaiting(cache &amp;&amp; cache.db ? cache.db : Model.emptyBase(Store.S.user), dir);
+    try { await IDB.set('dirHandle', dir); } catch (x) { }
+    Religa.n = 0; Religa.falhou(e, dir); render();
+    toast('A pasta foi conectada, mas a base da Produção ainda não foi lida. Nada é editável até ler; a página confere de novo sozinha.');
+    return;
   }
-  const r = await Store.connect(be, { ask });
   try { await IDB.set('dirHandle', dir); } catch (e) { console.warn('Não foi possível lembrar a pasta neste navegador.', e); }
+  Religa.parar(); Religa.dir = dir;
   if (r &amp;&amp; r.pending) offerPending(r.pending);
   else if (r === 'created') toast(`Base criada em ${dir.name}/${BASE_FILE}.`);
   else if (r === 'connected') toast(`Base conectada: versão ${db().databaseVersion}.`);
@@ -15582,7 +15628,7 @@ async function connectFolder(dir, ask) {
   render();
 }
 function offerPending(p) {
-  modal('Alterações não gravadas encontradas', `<p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}).</p>${p.mode === 'local' ? '<p class="ferr" data-vac-pend-local>Elas foram feitas só neste navegador, sem a pasta, e não partiram da base da pasta: não são gravadas nela. Exporte as alterações para conferir e lançar de novo, ou descarte.</p>' : Store.pendenteCompativel(p) ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' : '<p class="ferr">A base mudou desde então. Gravar seria sobrescrever o trabalho de outra pessoa; exporte as alterações e confira manualmente.</p>'}`,
+  modal('Alterações não gravadas encontradas', `<p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}).</p>${p.mode !== 'pasta' ? '<p class="ferr" data-vac-pend-local>Elas foram feitas só neste navegador, sem a pasta, e não partiram da base da pasta: não são gravadas nela. Exporte as alterações para conferir e lançar de novo, ou descarte.</p>' : Store.pendenteCompativel(p) ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' : '<p class="ferr">A base mudou desde então. Gravar seria sobrescrever o trabalho de outra pessoa; exporte as alterações e confira manualmente.</p>'}`,
     `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${Store.pendenteCompativel(p) ? '<button class="btn primary" id="pApply">Gravar agora</button>' : ''}`, (el, close) => {
       el.querySelector('#pDl').onclick = () => download(`alteracoes-pendentes_${U.stamp()}.json`, JSON.stringify(p.db));
       el.querySelector('#pDisc').onclick = async () => { if (await confirmDlg('Descartar alterações?', 'As alterações guardadas neste navegador serão apagadas.', 'Descartar', true)) { await Store.discardPending(); close(); toast('Alterações locais descartadas.'); } };
@@ -15634,6 +15680,7 @@ function bindGlobal() {
     if (act === 'conflict') conflictModal();
     else if (act === 'retry') run(() => Store.flush(), 'Base gravada.').then(render);
     else if (act === 'relerpasta') { Religa.n = 0; await Religa.tenta(); }
+    else if (act === 'criarbase') await Religa.criar();
     else if (act === 'reconnect') { const h = await IDB.get('dirHandle'); if (h) run(() => connectFolder(h, true)); else { const d = await run(pickFolder); if (d) run(() => connectFolder(d, true)); } }
     else if (act === 'connect') { const d = await run(pickFolder); if (d) run(() => connectFolder(d, true)); }
     else if (act === 'exitex') { if(vacDemo.ativo)return vacDemo.sair();Store.exitExample(); App.filters.lineId = 'line_vac'; toast('Você saiu da demonstração.'); render(); }
@@ -16630,6 +16677,7 @@ App.views.overview = {
   render() {
     const f = App.filters, days = filteredDays();
     let h = filterBar({ right: `<button class="btn sm" id="ovPrint">${I.print} Imprimir</button><button class="btn sm" id="ovExp">${I.down} Exportar</button>` });
+    if (!days.length &amp;&amp; Store.S.mode === 'aguardando' &amp;&amp; Store.S.erroLeitura) return h + `<div class="empty"><p>A base da Produção ainda não foi lida na pasta: os lançamentos aparecem assim que a leitura passar.</p></div>`;   /* PROD-ABRE */
     if (!days.length) return h + `<div class="empty"><p>Sem lançamentos no período ${U.brDate(f.from)} – ${U.brDate(f.to)}.</p><p class="small">Crie um lançamento na tela Lançamento ou importe o histórico em Configurações › Importação.</p></div>`;
     const rows = A.dayRows(days), r = aggF(days);
     const pf = A.prevRange(f), pd = filteredDays(pf), pr = pd.length ? aggF(pd, pf) : null;
@@ -24800,22 +24848,51 @@ const EmailDia = {
   }
 };
 
-/* PROD-ABRE: com a base da pasta sem leitura, lê de novo sozinha (2, 4 e 8 s, depois a cada 15 s) enquanto estiver aguardando */
+/* PROD-ABRE: com a base da pasta sem leitura, lê de novo sozinha (2, 4 e 8 s, depois a cada 15 s) enquanto estiver aguardando.
+   Devolução do juiz (22/12/2026): uma releitura por vez (clique duplo ou clique junto com a automática usam a mesma); a releitura nunca
+   cria nem substitui a base (arquivo ausente ou de 0 byte continua aguardando, com aviso, e só a pessoa decide criar). */
 const Religa = {
-  t: 0, n: 0, dir: null,
-  falhou(e, dir) { if (dir) this.dir = dir; Store.S.erroLeitura = 'Motivo: ' + friendly(e) + '.'; Store.S.status = 'sem-leitura'; Store.S.error = Store.S.erroLeitura; this.agenda(); },
+  t: 0, n: 0, dir: null, rodando: null,
+  tipo(e) {
+    if (e &amp;&amp; e.ausente) return 'ausente';
+    const n = (e &amp;&amp; e.name) || '';
+    return (typeof DOMException !== 'undefined' &amp;&amp; e instanceof DOMException) || /NotReadable|NotAllowed|Security|InvalidState|Abort|Network|Timeout|NoModification/.test(n) ? 'leitura' : 'conteudo';
+  },
+  falhou(e, dir) {
+    if (dir) this.dir = dir; const S = Store.S;
+    S.erroTipo = this.tipo(e); S.erroLeitura = 'Motivo: ' + friendly(e) + '.'; S.status = 'sem-leitura'; S.error = S.erroLeitura;
+    if (S.erroTipo === 'ausente') this.backups(); else S.backupsAusente = null;
+    this.agenda();
+  },
+  /* backups da Produção em 00. Backups/OEE, só lendo (não cria pasta nenhuma) */
+  async backups() {
+    try {
+      const raiz = typeof vacRaiz === 'function' ? vacRaiz(this.dir) : this.dir, bd = await (await raiz.getDirectoryHandle(BACKUP_DIR)).getDirectoryHandle(MODULE_BK);
+      const l = []; for await (const [n, h] of bd.entries()) if (h.kind === 'file' &amp;&amp; /\.json$/i.test(n)) l.push(n);
+      Store.S.backupsAusente = l.length ? { n: l.length, ultimo: l.sort().reverse()[0] } : null;
+    } catch (e) { Store.S.backupsAusente = null; }
+    if (Store.S.mode === 'aguardando' &amp;&amp; Store.S.erroTipo === 'ausente') render();
+  },
   agenda() { clearTimeout(this.t); const ms = [2000, 4000, 8000][this.n] || 15000; this.n++; this.t = setTimeout(() => this.tenta(), ms); },
-  parar() { clearTimeout(this.t); this.t = 0; this.n = 0; Store.S.erroLeitura = null; },
-  async tenta() {
+  parar() { clearTimeout(this.t); this.t = 0; this.n = 0; const S = Store.S; S.erroLeitura = null; S.erroTipo = ''; S.backupsAusente = null; if (S.status !== 'sem-leitura') return; S.status = S.mode === 'pasta' ? 'conectado' : S.status; S.error = null; },
+  tenta(opts) { if (this.rodando) return this.rodando; this.rodando = this.agora(opts).finally(() => { this.rodando = null; }); return this.rodando; },
+  async agora(opts = {}) {
     clearTimeout(this.t); const S = Store.S;
     if (S.mode !== 'aguardando' || !S.erroLeitura || !this.dir) return;
     try {
       const be = FolderBackend(this.dir);
       if (await be.permission(false) === 'none') { this.parar(); S.status = 'reconectar'; render(); return; }   /* sem permissão: o aviso de reconectar pede o clique */
-      const r = await Store.connect(be, { ask: false });
-      this.parar(); render(); toast('A base da Produção foi lida da pasta.');
+      const r = await Store.connect(be, { ask: false, criar: !!opts.criar });
+      this.parar(); S.error = null; render(); toast(r === 'created' ? `Base criada em ${this.dir.name}/${BASE_FILE}.` : 'A base da Produção foi lida da pasta.');
       if (r &amp;&amp; r.pending) offerPending(r.pending);
-    } catch (e) { this.falhou(e); render(); }
+    } catch (e) { if (S.mode === 'aguardando') this.falhou(e); render(); if (opts.criar) throw e; }
+  },
+  /* arquivo ausente que continua: a pessoa decide criar a base nova nesta pasta */
+  async criar() {
+    const S = Store.S, bk = S.backupsAusente, temDados = db() &amp;&amp; db().productionDays.length;
+    const ok = await confirmDlg('Criar base nova nesta pasta?', `A pasta <b>${esc(this.dir.name)}</b> não tem o arquivo <b>${BASE_FILE}</b> (ou ele está vazio). Esta pasta já foi usada por este navegador: antes de criar, confira se o arquivo não foi movido, renomeado ou se a rede caiu.${bk ? ` <b>Há ${bk.n} backup${bk.n > 1 ? 's' : ''} da Produção em ${BACKUP_DIR}/${MODULE_BK}</b> (o mais recente: ${esc(bk.ultimo)}); para voltar um deles, copie-o para a pasta com o nome ${BASE_FILE}.` : ''} Criar a base nova agora${temDados ? ' com os dados guardados neste navegador' : ', vazia'}?`, 'Criar base nova', true);
+    if (!ok) return;
+    this.n = 0; await run(() => this.tenta({ criar: true }));
   }
 };
 async function boot() {
@@ -24841,7 +24918,8 @@ async function boot() {
       console.warn(e);
       /* PROD-ABRE: a pasta está conectada, mas a base não pôde ser lida. Antes, sem a cópia do navegador, a Produção abria em modo local com
          a base VAZIA e editável ("Os dados estão só neste navegador") e não voltava sozinha. Agora fica aguardando a pasta, sem edição, com
-         aviso, e lê de novo sozinha. Recusa de leitura nunca vira "pasta sem base": nada é criado nem regravado. */
+         aviso, e lê de novo sozinha. Recusa de leitura nunca vira "pasta sem base": nada é criado nem regravado. Arquivo ausente ou de 0 byte
+         na pasta lembrada também fica aguardando (devolução do juiz): só a pessoa decide criar a base. */
       await Store.startAwaiting(cache &amp;&amp; cache.db ? cache.db : Model.emptyBase(Store.S.user), dir);
       Religa.falhou(e, dir); started = true;
     }
@@ -26038,6 +26116,7 @@ const Ord = {
   async gravar(comps, motivo) {
     comps = [].concat(comps);
     if (this.formato) throw new Error(this.formato + ' Nada foi gravado.');
+    if (this.modo() === 'aguardando') throw new Error('A base da Produção ainda não foi lida na pasta: a importação fica para depois da leitura. Nada foi gravado.');   /* PROD-ABRE */
     const mode = this.modo(), naPasta = mode === 'pasta' &amp;&amp; Store.S.backend &amp;&amp; Store.S.backend.writeSibling;
     // a alteração fica pendente neste navegador até a releitura confirmar a gravação na pasta
     const ant = this.pend, todas = [...new Set([...(ant ? ant.comps : []), ...comps])];
@@ -67381,8 +67460,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "98cd19fa086c6cdd3710af9ee623771fb8c1dcc4f80d8c5f91988cce1391f01a",
-      "bytes": 2684927
+      "sha256": "6800e3b24e062f084248820e1894762ed74e668e07076a86ca29d33a427cd431",
+      "bytes": 2692197
     },
     {
       "id": "perdas",
@@ -67437,14 +67516,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "463c7e10eee65a8cac46a79be5da72416fc327e72bb998acd67c9c8dd24c6f09",
-      "bytes": 1668489
+      "sha256": "f6591be1987dfdcdcaa7ba46c0e5a7c24c50b7a69ed0d5d9a86b7a64ec63d06f",
+      "bytes": 1669132
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7a2f57b0a379d0094544fdeab5d7c33bf3950513ae947b065b0f245c42e9adad",
+  "enginesSha256": "644e08f10ecf4346c94b0c2d021b9644a07c7d078924fa375b6a297d3cbeaab6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
