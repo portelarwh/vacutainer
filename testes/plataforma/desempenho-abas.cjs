@@ -35,18 +35,11 @@ const { gerar } = require('../../scripts/desempenho/gerar-base-grande.cjs');
       const abas = await p.$$eval('.module-tabs button[data-tab-id]', b => b.map(x => x.dataset.tabId));
       for (const id of abas) {
         if (mod === 'perdas' && id === 'importar') continue;   // abre a Central de importações (outro módulo)
-        const medir = async () => { await p.waitForTimeout(600); await zera();
-          const ms = await p.evaluate(async id => { const b = document.querySelector(`.module-tabs button[data-tab-id="${id}"]`); const s = performance.now(); b.click();
-            await new Promise(r => setTimeout(r, 0)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - s; }, id);
-          await p.waitForTimeout(500); return { ms, m: await ler() }; };
-        let { ms, m } = await medir(), nota = '';
-        /* uma medida só oscila no executor compartilhado da CI (perdas/comp: 303 ms com limite 300, 15/12/2026). Passou do limite: sai da aba, volta e mede
-           mais uma vez, com o mesmo limite. Lentidão de verdade passa nas duas; a 1ª medida fica no relatório */
-        if (ms > LIM_ABA || m.hb > LIM_ABA || m.lt > LIM_LT) {
-          const outra = abas.find(x => x !== id && !(mod === 'perdas' && x === 'importar')); await p.click(`.module-tabs button[data-tab-id="${outra}"]`);
-          nota = ` · 2ª medida; a 1ª deu ${Math.round(ms)} ms (pausa ${m.hb} ms, longtask ${m.lt} ms)`; ({ ms, m } = await medir());
-        }
-        relatorio.push(`${mod}/${id} ${Math.round(ms)} ms (pausa ${m.hb} ms, longtask ${m.lt} ms)${nota}`);
+        await p.waitForTimeout(600); await zera();
+        const ms = await p.evaluate(async id => { const b = document.querySelector(`.module-tabs button[data-tab-id="${id}"]`); const s = performance.now(); b.click();
+          await new Promise(r => setTimeout(r, 0)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - s; }, id);
+        await p.waitForTimeout(500); const m = await ler();
+        relatorio.push(`${mod}/${id} ${Math.round(ms)} ms (pausa ${m.hb} ms, longtask ${m.lt} ms)`);
         assert.ok(ms <= LIM_ABA, `${mod}/${id}: ${Math.round(ms)} ms da troca até a tela liberar (limite ${LIM_ABA})`);
         assert.ok(m.hb <= LIM_ABA, `${mod}/${id}: pausa de ${m.hb} ms no thread principal (limite ${LIM_ABA})`);
         assert.ok(m.lt <= LIM_LT, `${mod}/${id}: tarefa longa de ${m.lt} ms (limite ${LIM_LT})`);
