@@ -4,15 +4,16 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## BKP-09 e WST-05 · Backups em Versões e cores do Waste · Administração 3.0.16, Produção 3.1.16, Waste 3.1.6, plataforma 3.2.139 (22/12/2026)
+## BKP-09 e WST-05 · Backups em Versões e escala de gravidade do Waste · Administração 3.0.16, Produção 3.1.16, Waste 3.1.6, plataforma 3.2.139 (22/12/2026)
 
-Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do backup diário) e o 5 (sev 1 = urgente, sev 2 = atenção).
+Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do backup diário) e o 5 (sev 1 = urgente, sev 2 = atenção, aqui só na escala interna do Waste).
 
 - **Versões lê todas as pastas de backup:** a Linha 360° (`00. Backups/Linha360`) e as ordens da Produção (`00. Backups/Ordens`, `ordens-base.json`) entram no quadro. Falha aberta vira aviso urgente e pendência sev 1, como nos outros módulos. Erro ao ler o registro vira aviso de atenção.
-- **Ordens:** o backup diário que dá certo também vai para `vacBackupRegistro`, e fecha a falha anterior. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
-- **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir até o próximo backup que der certo.
-- **Waste › Qualidade dos dados:** urgente (sev 1) em vermelho e no topo; atenção (sev 2) em amarelo; o contador da aba conta só os urgentes. A gravidade de cada item não mudou, só o número que a representa.
+- **Ordens:** o backup diário roda ao gravar MB51 ou COOIS (`Ord.gravar`) ou ao reenviar uma pendência, não ao abrir a Produção. O que dá certo também vai para `vacBackupRegistro` e fecha a falha anterior. O aviso das ordens diz o que fazer: some na próxima importação de MB51/COOIS gravada. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
+- **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
+- **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
+
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
 Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.

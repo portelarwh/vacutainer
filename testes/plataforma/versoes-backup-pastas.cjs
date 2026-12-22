@@ -50,7 +50,7 @@ abrir('portal', 'Módulo Administração', async (f, p, erros) => {
     assert.equal(r[id].aberta, true, id + ': falha aberta lida do registro');
     assert.ok(r[id].avisos.some(a => a.startsWith('crit: backup diário falhou') && a.includes('falha fictícia de ' + id)), id + ': aviso crítico: ' + JSON.stringify(r[id].avisos));
   }
-  assert.ok(r.oee.avisos.some(a => a.startsWith('crit:') && a.includes('ordens-base.json') && a.includes('falha fictícia de ordens')), 'ordens na linha da Produção: ' + JSON.stringify(r.oee.avisos));
+  assert.ok(r.oee.avisos.some(a => a.startsWith('crit:') && a.includes('ordens-base.json') && a.includes('falha fictícia de ordens') && a.includes('MB51/COOIS gravada')), 'ordens na linha da Produção: ' + JSON.stringify(r.oee.avisos));
   console.log('ok Versões acha o backup e a falha aberta de ' + Object.keys(PASTAS).join(', ') + ' na pasta que o motor grava (Linha 360° em 00. Backups/Linha360)');
   const pend = await f.evaluate(() => Vers.pend().filter(x => /backup diário/.test(x.txt)).map(x => x.sev + ' ' + x.txt));
   assert.ok(pend.some(x => x.startsWith('1 Versões · Linha 360°: backup diário falhou')), 'pendência urgente da Linha 360°: ' + JSON.stringify(pend));
