@@ -2,7 +2,7 @@
 // própria gravação termina) e o foco volta: digitar tem de substituir o valor todo, nunca somar dígitos (2 sobre 1 virar 21 ou 281).
 // Casos na hora do Lançamento: outra estação grava um valor mais longo ou mais curto no campo marcado; a própria gravação termina
 // com a próxima hora marcada pelo Enter.
-// 4 e 5 abaixo do limite (1 → 18 e vazio → 18); 6 e 7 o primeiro dígito igual ao gravado (1-2 sobre 1). Exclusivamente dados fictícios (pasta OPFS).
+// 4 e 5 abaixo do limite (1 → 18 e vazio → 18); 6 e 7 o primeiro dígito igual ao gravado (1-2 sobre 1); 8 a 12 texto (observações): o texto da outra estação fica e o digitado acrescenta. Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
@@ -84,6 +84,25 @@ duas(async ({ A, B, arquivo }) => {
   await A.keyboard.type('2'); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
   const v7 = await val(h7), cls7 = await A.f.locator(`input[data-good="${h7}"]`).evaluate(e => e.value + (e.classList.contains('nao-gravado') ? ' (não gravado)' : ''));
   caso(m.no && [8000, 2000, 12000].includes(v7), '7 Tab marca "1", digita 1, outra estação grava 8 no mesmo campo, digita 2: nada de dígitos misturados com os da outra estação, nem 82 nem 18 (' + v7 + ', campo ' + cls7 + ')');
+  // 8 a 12 campo de TEXTO (juiz, 22/12/2026): o texto que a outra estação grava fica; o cursor vai para o fim e o digitado acrescenta.
+  //   Observação geral (com texto, vazia, marcada inteira), observação do turno no Lançamento (ps-note) e no Lançar meu turno (op-note)
+  const psId = await A.f.evaluate(() => curDay().shifts[0].id), base = async () => (await arquivo('oee-vacutainer-base.json')).productionDays.find(d => d.id === dia);
+  const texto = async ({ n, nome, sel, poeB, ler, ini, outra, marcar, digita, rota }) => {
+    await reler(B); await B.f.evaluate(([d, p, v, c]) => c === 'd' ? Actions.setDayField(d, 'note', v) : Actions.setShiftField(d, p, 'note', v), [dia, psId, ini, poeB]); await grava(B); await reler(A);
+    if (rota) await A.f.evaluate(([dd, sh]) => { App.opSel = { date: dd, shiftId: sh }; App.route = 'shift'; renderNow(); }, rota); else { await A.f.evaluate(() => { App.route = 'launch'; renderNow(); }); await abrirTurno(A, t); }
+    await A.f.waitForTimeout(400);
+    const ok0 = await A.f.evaluate(([s, m]) => { const e = document.querySelector(s); if (!e) return false; e.focus(); if (m) e.select(); else e.setSelectionRange(e.value.length, e.value.length); return true; }, [sel, marcar]);
+    await B.f.evaluate(([d, p, v, c]) => c === 'd' ? Actions.setDayField(d, 'note', v) : Actions.setShiftField(d, p, 'note', v), [dia, psId, outra, poeB]); await grava(B); await reler(A);
+    await A.keyboard.type(digita); await A.keyboard.press('Tab'); await A.f.waitForTimeout(700); await grava(A);
+    const v = await ler(); caso(ok0 && v === outra + digita, n + ' ' + nome + ': "' + ini + '", outra estação grava "' + outra + '", digitar "' + digita + '" grava "' + outra + digita + '" (' + JSON.stringify(v) + ')');
+  };
+  const notaDia = async () => (await base()).note || '', notaTurno = async () => (await base()).shifts.find(p => p.id === psId).note || '';
+  await texto({ n: 8, nome: 'Observação geral com texto', sel: '[data-dayf="note"]', poeB: 'd', ler: notaDia, ini: 'Trocou a bobina', outra: 'Trocou a bobina e ajustou o gel', digita: ' x' });
+  await texto({ n: 9, nome: 'Observação geral vazia', sel: '[data-dayf="note"]', poeB: 'd', ler: notaDia, ini: '', outra: 'Parou 10 min', digita: ' ok' });
+  await texto({ n: 10, nome: 'Observação geral marcada inteira', sel: '[data-dayf="note"]', poeB: 'd', ler: notaDia, ini: 'Linha ok', outra: 'Linha ok, sem perdas', marcar: true, digita: ' y' });
+  await texto({ n: 11, nome: 'observação do turno (ps-note)', sel: `[data-psf="${psId}|note"]`, poeB: 't', ler: notaTurno, ini: 'Troca de turno', outra: 'Troca de turno sem pendência', digita: ' z' });
+  const dd = await A.f.evaluate(() => curDay().date), sh0 = await A.f.evaluate(() => curDay().shifts[0].shiftId);
+  await texto({ n: 12, nome: 'observação do Lançar meu turno (op-note)', sel: '#opNote', poeB: 't', ler: notaTurno, ini: 'Setup feito', outra: 'Setup feito e testado', digita: ' w', rota: [dd, sh0] });
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
   console.log('ok producao-tab-marcado');
 });

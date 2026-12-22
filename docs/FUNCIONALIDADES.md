@@ -4,22 +4,23 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.167, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
+## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
 Antes, a tela era refeita quando chegava dado de outra estação ou quando a gravação própria terminava. No Simulador do Gel, o campo refeito gravava o número como estava, pela metade. No Waste, o texto sumia da tela.
 
 - **Gel, campos do Simulador:** plano em barris e em tubos, barris de gel produzidos e de REMIX por dia, parâmetros desses barris (kg, validade e atraso) e lote planejado. Nada é gravado antes de sair do campo ou de apertar Enter. Quem está digitando mantém o texto, o foco e o cursor.
-- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Enquanto espera, aparece "Há dados novos. A tela se atualiza quando você sair do campo.". Com o foco num campo sem nada digitado, a tela se atualiza na hora; o valor continua marcado, então digitar substitui. O clique em andamento não se perde.
+- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Enquanto espera, aparece "Há dados novos. A tela se atualiza quando você sair do campo.". Com o foco num campo sem nada digitado, a tela se atualiza na hora; o número continua marcado, então digitar substitui. O clique em andamento não se perde.
 - **Gel, registro de produção:** o que foi preenchido e ainda não salvo continua. Se outra estação gravou o mesmo dia, Salvar não cobre o que ela gravou.
 - **Waste:** filtros, busca, relatório por ordem e Configurações mantêm texto e foco. Vale até salvar ou trocar de aba. Cada Salvar grava os valores do momento do clique e só do seu bloco.
 - **Waste, salvar:** o botão fica travado até a gravação terminar, então o segundo clique não grava de novo. Recarregar ou fechar a página durante a gravação pede confirmação.
 - **Mesmo campo em duas estações, Gel:** no plano, nos barris por dia, nos parâmetros e no lote do Simulador, fica o que a outra estação gravou primeiro, com aviso. Digitar de novo grava o seu.
 - **Mesmo campo em duas estações, Waste › Configuração:** Salvar mostra o valor da pasta e o seu, e pergunta. OK grava o seu; Cancelar não grava nada e mantém o seu texto na tela. Campo que você não mexeu fica como está na pasta.
-- **Busca e filtros:** ir logo para outro campo não puxa mais o foco de volta.
+- **Valor que muda com o cursor no campo:** texto fica com o cursor no fim, para a primeira tecla não apagar o que a outra estação escreveu; número fica marcado e o digitado substitui. No Waste, Salvar pergunta também nesse caso.
+- **Busca e filtros:** ir logo para outro campo não puxa mais o foco de volta nem perde o que já foi digitado.
 - **Gel, Liberar barril:** sem permissão para gravar, o botão fica travado e mostra o motivo.
 - **Teste:** `gel-digitacao`, `waste-digitacao`, `waste-salvar`, `campo-preenchido` e `mesmo-campo`.
 
-## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · plataforma 3.2.167, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
+## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
 Antes, com a leitura recusada por um instante, a página seguia com a cópia do navegador, editável, e não voltava sozinha.
 
@@ -30,7 +31,21 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
 - **Teste:** `abre-recusa` e `base-ok-cria`.
 
-## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
+## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
+
+| O quê | Como é |
+|---|---|
+| Só o período mudou | A casca manda o período (`vacPagina.periodo`) e não reposiciona o módulo. A aba aberta por dentro (barra lateral da Administração, atalho da Produção) continua e é redesenhada, para o "hoje" de cada módulo virar (Gel, Equipamentos, Iniciativas, Linha 360°, Paradas, Waste, Administração). Na Produção, o período da casca também é aplicado. |
+| Aba, endereço ou pasta mudaram | A casca reposiciona o módulo na aba dela, como antes. Se a mesma aba volta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação), só o período é recebido. |
+| Campo em uso | Com o foco num campo (digitado ou não: lançamento, observação, formulário, janela aberta), o período fica pendente, sem prazo, e entra 0,4 s depois que o foco sai dos campos (as buscas com espera, como a do Plano, terminam antes do redesenho). O que se digita é gravado no dia que estava na tela. Devolução do juiz (22/12/2026): o prazo de 15 s gravava o resto do texto no dia novo. |
+| Dia aberto pelo endereço | Dia aberto por `#dia=` (gráfico da Visão da linha) não é trocado na virada. |
+| Período com a aba | Um período que chega junto com a troca de aba descarta o pendente, que é mais velho. A volta rápida ao módulo (repetição adiada de 40 ms) leva o período novo. |
+| Menus Mais e TV | Fecham na rolagem só se o botão que os abriu saiu do lugar. |
+| Limite | Dentro de um módulo, a casca vê o dia novo no próximo redesenho dela (até cerca de 1 min). Pergunta em [PENDENCIAS](../PENDENCIAS.md). |
+
+Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo, `CASOS=` roda casos soltos), `nav04b-virada-modulos` e `nav04b-virada-modulos2` (sete módulos: aba aberta por dentro e digitação na virada), `nav04b-virada-campos` (Formulários A4 da Linha 360°, Lotes (MES) e Plano), `nav04b-pasta-cai` (arquivo da base fora da pasta no meio da digitação e na abertura, com a reconexão da casca e "7 dias") e `menu-rolagem`.
+
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
 
@@ -99,7 +114,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
-## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+## CIL-08 · Calendário da limpeza · entregas A (3.2.165) e B (plataforma 3.2.168, Linha 360° 3.16.0) (22/12/2026)
 
 - **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
 - **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
@@ -111,8 +126,23 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
 - **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
 - **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
-- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
 - **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
+
+### Entrega B · "Ontem, todas foram feitas?" (22/12/2026)
+
+- **Pergunta** no alto da Limpeza, em todas as partes: "Ontem, N atividades. Todas foram feitas?". Sim, todas (e confirmar: 2 toques), Faltou alguma ou Agora não. No celular (até 600 px) aparecem só a pergunta, Sim, todas e Responder, que abre o resto. Agora não grava nada e deixa um aviso com Responder, até o dia seguinte, neste navegador.
+- **Qual dia:** hoje é a data do Plano do dia (início do turno). Às 02:00, no 3º turno, ontem é o dia anterior ao do turno. Pergunta dias úteis, ou não úteis com atividade de dia fixo ou escolhida para eles; um por vez, do mais antigo, até 7 para trás. Os anteriores são só contados. Começa no primeiro registro da limpeza; sem registro nenhum, só o último dia útil. Não diária feita num dia seguinte não é perguntada. Item criado na plataforma só entra a partir do dia (turno) em que foi criado.
+- **O que entra:** só o que não tinha registro no dia. Fica como feito naquele dia, com "Confirmada no dia seguinte por X em ...". O já registrado não muda.
+- **Selo GMP (decisão do responsável, 22/12/2026):** o Sim marca também as atividades com selo GMP (`gmp`), que ficam como confirmadas no dia seguinte. As que pedem mais de uma pessoa também entram.
+- **Registro próprio:** o Sim não marca as categorias QUA, CL e GMP (segunda pessoa); o que pede medida, valor, foto, ciclo ou assinatura; o que manda registrar (como TUL-03, GEL-D2, INS-08 e LUB-04); bloqueio de energia (SEG-02, SEG-03, SEG-04 e LIM-15); e a não conforme em aberto. A regra lê o texto do item e fica só em `CIL_UM`, sem mudar o cadastro. O bloqueio marcado apenas no campo Bloqueio do cadastro não tira do Sim. A tela diz quantas são e abre uma execução parcial com a data daquele dia (Registrar uma a uma). Dia em que só faltam estas não gera pergunta.
+- **Faltou alguma:** toque nas não feitas, com motivo (sem tempo, máquina rodando, faltou material, faltou pessoa, equipamento com defeito, outro com texto) e destino. Fazer hoje entra em Puxar o dia e não muda o plano. Escolher dia usa a janela e as regras do calendário e é do Líder, do Supervisor e de quem configura. Quem só lança deixa "Escolher dia" na resposta; o botão aparece para eles no resumo, por 7 dias. OS ou ação são links; nada é criado sozinho.
+- **Depois de responder:** o resumo fica no cartão. Corrigir resposta vale para os últimos 7 dias (as de outros dias ficam recolhidas) e só desmarca o que aquela resposta confirmou. A linha da auditoria guarda a resposta em `det` e, ao corrigir, o antes e o depois ("antes: sim, 37; depois: parcial, 36, LIM-02 não feita").
+- **Permissão:** a de lançar limpeza. Quem não lança vê os números e não responde nem corrige; Líder e Supervisor têm ali só o Escolher o dia.
+- **Base:** bloco aditivo `cil.respostas` `[{id, dia, resp, feitas, nao:[{item, motivo, txt, destino, para}], respondidaEm, por, porId, em}]`, uma por dia. O confirmado é um `cil.feitos` comum (`item|dia|`) com `confirmadaEm` igual a `em`; marcado de novo à mão, deixa de ser confirmação.
+- **Gravação:** operação `{k:'cil', t:'resposta'}`, conferida de novo na base relida. Quem chega depois não grava por cima e vê a resposta do outro. Item registrado, avaliado, não conforme ou desmarcado depois fica como estava. A confirmação nunca vence um NÃO CONFORME do mesmo dia, mesmo que ele chegue depois: o histórico e o cumprimento deixam de contar a atividade como feita naquele dia.
+- **Cumprimento** (Agenda): a conta e os exports não mudaram. A tela ganhou filtros por equipamento e nível e as colunas Na hora e Confirmadas depois, que somam as cumpridas.
+- **Por que não foi feito** (Agenda): Pareto dos motivos por semana ou mês, atual ou anterior, com os mesmos filtros. Conta a não feita no dia dela, mesmo que tenha sido feita depois.
+- **Testes:** `limpeza-ontem`, `limpeza-ontem-estacoes` e `limpeza-ontem-ajustes`.
 
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
@@ -1260,6 +1290,8 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 **Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
 
 **Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca confere na gravação do Líder e do Supervisor (`limpezaConfere`).** Só os campos conhecidos da mudança, com tamanho limitado; o dia dentro do período; a hora até 10 min à frente do relógio da estação (ou logo depois da escolha anterior). Mudança de outra pessoa só sai se estiver na fila deste navegador, igual à de lá e com o nome dela na mudança e na auditoria; `revBy` é sempre de quem está na sessão. O resumo (`exports`) nulo, com forma ou campo desconhecido é recusado; pontos, áreas e postos batem com a base e com as contagens. **Não é conferido:** atrasadas e pendências da limpeza, formulários, checklists, fotos e nomes do cadastro dentro do resumo, que dependem do cálculo da página; a próxima gravação de quem lança refaz tudo. A pessoa é conferida pelo ID: se o nome mudou no cadastro com a mudança ainda na fila, ela grava com o nome que tinha. Só é recusado o nome de outra pessoa do cadastro.
 
 **O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
 - `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
