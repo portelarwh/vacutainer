@@ -27,6 +27,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.141 | Ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (decisão do responsável, 22/12/2026: "Ação suspensa não conta como atrasada") | Em revisão |
 | 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | 3.2.148 | Waste: dois computadores gravando juntos não se apagam mais em silêncio (WASTE-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.148.html)) | Em revisão |
+| 3.2.152 | Cadastro: releitura com falha passageira não derruba a sessão de todos os módulos; histórico da auditoria não se perde (HIST-CAD em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.152.html); [#373](https://github.com/portelarwh/vacutainer/pull/373)) | Em revisão |
 | 3.2.145 | Gestão de Gel: restaurar backup mostra os bloqueios que ele libera; lista "Confira o barril" (GEL-RESTAURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.145.html)) | Em revisão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |

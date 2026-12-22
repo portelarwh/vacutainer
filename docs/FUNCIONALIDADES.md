@@ -4,6 +4,21 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
+
+Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
+
+- **Falha passageira (casca, `cadPassageiro`):** só `NotReadableError` e `TimeoutError`. Na mesma pasta e na mesma sessão, vale o último cadastro lido por até 2 min. A leitura é refeita em 2 s. Aviso na tela: "Valendo o cadastro lido às HH:MM".
+- **Como antes:** cadastro ausente, de 0 byte, JSON inválido, formato ou versão incompatível, troca de pasta, outra sessão e mais de 2 min sem leitura boa: a casca fica sem cadastro.
+- **Leitura boa:** vale na hora. Pessoa desativada ou perfil revogado noutra estação perde o acesso na primeira leitura boa.
+- **Sem mudança:** a trava do módulo dono do cadastro e a releitura antes de gravar.
+- **Histórico guardado antes de gravar (`vacHistoricoAuditoria`):** cada lote vai para o navegador antes da tentativa, um item por lote, no escopo da pasta, por página e ponto de chamada. Sai só depois de gravado no arquivo do mês.
+- **Nova tentativa:** na próxima gravação do histórico e ao abrir a página (pasta anotada para cada chave).
+- **Sem repetir:** a linha que já está no arquivo do mês não é gravada de novo. Autor e hora ficam os originais.
+- **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Limite:** duas linhas idênticas (mesmo texto JSON) contam como uma.
+- **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; histórico recusado, preso no meio, repetido e retomado noutra aba).
+
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
