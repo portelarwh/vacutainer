@@ -4,6 +4,25 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
+
+- **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
+- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que". Item desativado não mostra obrigatória nem prazo.
+- **Prazo em dia útil** (`cilPrazo`, só para a pílula). Item nunca feito não é atrasado: fica PARA HOJE quando vence.
+  - Diária: faltou no último dia útil, FICOU DE ONTEM; em dois ou mais, ATRASADA.
+  - A cada N dias: passou do vencimento, ATRASADA. Vencimento em dia não útil vai para o próximo dia útil.
+  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou. Feito adiantado conta, como no plano.
+  - Cota por semana ou mês: como no plano. O total "N atrasadas" conta só a cota, e a tela e a folha dizem isso.
+- **Mesmo texto de "Por que":** o que o plano diz "em dia" não sai ATRASADA; o que diz "vencida" não sai EM DIA. Item por troca vencido, sem troca no dia, fica sem pílula de prazo.
+- **Avaliações do mesmo dia:** o NÃO CONFORME só sai com um OK posterior: Feito marcado depois dele ou execução **começada** depois dele. A hora do NÃO CONFORME é a mais tardia entre o fim e a última gravação. Regravar uma execução não renova o OK dela. NÃO SE APLICA só aparece sem OK nem NÃO CONFORME no dia. Na dúvida, NÃO CONFORME. Início e fim são hora da planta, em qualquer fuso do computador.
+- **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
+- **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
+- **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, com texto curto que não ocupa altura (OBRIG., NC, ATRAS., ONTEM, FEITA, N/A): embaixo do código na folha da limpeza; embaixo do texto da tarefa no formulário ("OBRIG. · Situação: NC"). A tarefa avaliada no próprio formulário mostra só OBRIG., porque a caixa já diz a resposta. PARA HOJE e EM DIA são os primeiros a sair. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
+- **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
+- **Digitar no formulário:** cada tecla só guarda o texto. A prévia sai 300 ms depois da última, ou na hora ao sair do campo, trocar a versão, salvar ou imprimir. A folha é paginada uma vez por redesenho e só a tarefa que mudou é medida; trocar tema ou fonte refaz as medidas (`FmMed`).
+- **Testes:** `limpeza-pilulas` e `limpeza-pilulas-fonte2` (o mesmo, em fonte mais larga), `form-digitar` (conta paginações e medições por tecla). O primeiro compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.157); recalcule o que mudar de propósito.
+
 ## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
 
 Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
