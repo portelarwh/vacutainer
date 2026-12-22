@@ -41037,7 +41037,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 .cil-cad{display:grid;grid-template-columns:13mm minmax(0,1fr) auto auto;gap:3mm;align-items:center;border:.3mm solid var(--o);border-left-width:1.2mm;border-radius:1.6mm;padding:1.6mm 3mm;margin-bottom:4mm;font-size:8.6pt;flex:none}
 .cil-tx span{line-height:1.2}
 /* Entrega 4 · modo sobre (#foco=COD&amp;sobre=1): a faixa do equipamento e a planta; o resto da Visão da linha e as saídas ficam escondidos */
-body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre #main a[href^="#aba="],body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
+body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
 body.l3-sobre .l3-vp{max-height:calc(100vh - 24px)}body.l3-sobre #l3Sobre .b,body.l3-sobre .l3-fmodal .b{min-height:44px;min-width:44px}
 .l3-sobre-fx{display:grid;gap:var(--sp-8,8px);margin:0 0 var(--sp-12,12px);min-width:0}.l3-sobre-cab{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-start}
 .l3-sobre-id{min-width:0;flex:1 1 220px}.l3-sobre-id h3,.l3-sobre-id p{margin:2px 0;overflow-wrap:anywhere}.l3-sobre-acoes{gap:var(--sp-8,8px)}
@@ -41045,6 +41045,7 @@ body.l3-sobre .l3-vp{max-height:calc(100vh - 24px)}body.l3-sobre #l3Sobre .b,bod
 .l3-sobre-fl{list-style:none;margin:var(--sp-8,8px) 0 0;padding:0 0 4px;display:flex;gap:var(--sp-8,8px);overflow-x:auto;max-width:100%}.l3-sobre-fl li{display:grid;gap:4px;flex:0 0 132px;align-content:start}
 .l3-sobre-foto{display:grid;gap:2px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;min-height:44px;font:inherit;min-width:0}
 .l3-sobre-foto img{width:100%;height:80px;object-fit:cover;border-radius:6px;background:var(--surface-3,var(--bg))}.l3-sobre-foto span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.l3-sobre #main a[href^="#aba="]{color:inherit;text-decoration:none;pointer-events:none;font-weight:600}.l3-sobre-rot{font-weight:600}   /* redesenho parcial: o link de outra aba aparece como texto */
 #cv.l3-colocar{cursor:crosshair}#cv [data-pin].l3-mover{cursor:move;outline:3px dashed var(--accent,#1F6FE5);outline-offset:3px}
 @media print{.l3-cam,.l3-lk,.filters{display:none!important}.l3-vp{max-height:none;overflow:visible}.l3-fi{position:static;max-height:none}}
 </style>
@@ -44588,7 +44589,9 @@ function sobreHtml(){const c=App.sobre,e=eqsTodos().find(x=>x.codigo===c),ativo=
   ${aviso?`<p class="l3-av small" role="status">${ic('info','sm')} ${esc(aviso)}</p>`:''}
   ${sobreFotosHtml()}</section>`}
 /* chamada pelo render(): só no modo sobre e na Visão da linha */
-function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreFaixaLigar();sobreMapaLigar()}
+function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreSemLinks(m);sobreFaixaLigar();sobreMapaLigar()}
+/* no modo sobre as outras abas não abrem: o link #aba=… vira o próprio rótulo em texto (a frase continua inteira) */
+function sobreSemLinks(m){$$('a[href^="#aba="]',m).forEach(a=>{const t=document.createElement('b');t.className='l3-sobre-rot';t.textContent=a.textContent;a.replaceWith(t)})}
 /* só a faixa (fotos lidas, gravação confirmada, chave dos filhos): a planta e o foco ficam */
 function sobreRefazer(){const s=$('#l3Sobre');if(!App.sobre||!s)return;const a=document.activeElement,t=a&amp;&amp;s.contains(a)&amp;&amp;[...a.attributes].find(x=>x.name.startsWith('data-sobre-'));
  s.outerHTML=sobreHtml();sobreFaixaLigar();if(t)$(`[${t.name}${t.value?`="${CSS.escape(t.value)}"`:''}]`)?.focus({preventScroll:true})}
@@ -44639,10 +44642,13 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat||e.isCompo
  if(App.sobre&amp;&amp;App.sobreMov){App.sobreMov=false;render();return $('[data-sobre-mover]')?.focus({preventScroll:true})}
  H.fecharSobre()},true);
 /* no modo sobre, o link interno (#aba=…) troca o endereço sem nova entrada no histórico */
-/* só #foco= (vira foco com sobre=1); os outros (#aba=…) ficam escondidos e, se clicados, não tiram o modo sobre nem trocam a aba guardada */
-window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(!a||a.target)return;let h=a.getAttribute('href');if(h==='#')return;
- e.preventDefault();e.stopPropagation();   /* captura: o onclick do próprio link (ex.: ir('config')) não chega a rodar */
+/* só #aba= e #foco=: #foco= vira foco com sobre=1; #aba=… (mostrado como texto no modo sobre) não tira o modo sobre nem troca a aba guardada.
+   Captura: o onclick do próprio link #aba= (ex.: ir('config')) não chega a rodar. Os outros links # (Ficha do ponto, pontos da área, Conectar a pasta)
+   seguem com o onclick deles; o de baixo só impede que um # sem dono mude o endereço e tire o modo sobre. */
+window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(!a||a.target)return;let h=a.getAttribute('href');
+ if(!h.startsWith('#aba=')&amp;&amp;!h.startsWith('#foco='))return;e.preventDefault();e.stopPropagation();
  if(!h.startsWith('#foco='))return;if(!h.slice(1).split('&amp;').includes('sobre=1'))h+='&amp;sobre=1';history.replaceState(history.state,'',h);rota()},true);
+window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(a&amp;&amp;!a.target)e.preventDefault()});
 PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  for(const e of eqs()){if(E.length>=12)break;if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k))E.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(ondeEq(e.codigo,sug,pino)),go:()=>{App.tab='mapa';focarEq(e.codigo)}})}
  for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))PT.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
@@ -67480,8 +67486,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "51c6e1b101c5a4621a6733bf7811d4b84110f9e614fd9d0623845db8568e8d95",
-      "bytes": 1538461
+      "sha256": "a32ad39e958c196d7b69b33d179f8a5da8a25b07c27934dd5fa4d2b46048b839",
+      "bytes": 1539336
     },
     {
       "id": "projetos",
@@ -67501,7 +67507,7 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3abc816065b5c47a6c36e0c964d1e61b9191cbc75842f55f233af6bc4a54b7c2",
+  "enginesSha256": "0f872e64784b8e87b4043e9a6564dacd8ddf221ac5f84d23ea5d9080371e9f21",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

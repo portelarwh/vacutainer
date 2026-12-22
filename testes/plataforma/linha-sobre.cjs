@@ -135,11 +135,21 @@ async function demonstracao(browser, base) {
   await f.evaluate(() => { App.zoom = 1; App.camada = 'min'; render(); });
   await f.click(`[data-sobre-foto="${F[0]}"]`); await f.locator('#l3FotoModal [data-flocal]').click();
   assert.ok(await f.evaluate(a => !!document.querySelector(`#cv [data-foto="${CSS.escape(a)}"]`) && App.zoom >= 2, F[0]), 'Localizar na planta (janela) mostra a foto');
-  /* link interno #aba=… (ex.: "Configuração › Fotos" com a camada Fotos): escondido; clicado à força, não tira o modo sobre nem a aba guardada */
-  const links = await f.evaluate(() => [...document.querySelectorAll('#main a[href^="#aba="]')].map(a => [a.getAttribute('href'), !!a.getClientRects().length]));
-  assert.ok(links.length > 0, 'há link #aba= no painel: ' + JSON.stringify(links)); assert.ok(links.every(l => !l[1]), 'links #aba= escondidos: ' + JSON.stringify(links));
-  await f.evaluate(() => document.querySelector('#main a[href^="#aba="]').click());
+  /* link interno #aba=… (ex.: "Configuração › Fotos" com a camada Fotos): no modo sobre vira texto, e a frase fica inteira */
+  const texto = await f.evaluate(() => ({ links: document.querySelectorAll('#main a[href^="#aba="]').length, rot: [...document.querySelectorAll('#main .l3-sobre-rot')].map(x => x.textContent), main: document.querySelector('#main').innerText }));
+  assert.equal(texto.links, 0, 'sem link #aba= no modo sobre'); assert.ok(texto.rot.includes('Configuração › Fotos'), 'o rótulo fica como texto: ' + JSON.stringify(texto.rot));
+  assert.match(texto.main, /use Configuração › Fotos\./);
+  assert.doesNotMatch(texto.main, /\s(use|em|na|no|de|pela|pelo|para)\s*[.,;:]/, 'nenhuma frase cortada');
+  /* um #aba= que apareça por redesenho parcial, clicado: não tira o modo sobre nem a aba guardada */
+  await f.evaluate(() => { const a = document.createElement('a'); a.href = '#aba=config'; a.id = 'tAba'; a.textContent = 'Configuração'; a.onclick = () => ir('config'); document.querySelector('.l3-lay').appendChild(a); a.click(); a.remove(); });
   assert.deepEqual(await f.evaluate(() => [App.sobre, !!document.querySelector('#l3Sobre'), App.tab, App.sobreAntes.app.tab, location.hash.includes('sobre=1') || location.hash === '#aba=mapa']), ['EQ02', true, 'mapa', 'form', true], 'link interno não tira o modo sobre');
+  /* "Ficha do ponto" no cartão do ponto (link #ficha com onclick próprio) continua funcionando no modo sobre */
+  await f.evaluate(() => { App.camada = 'itp'; render(); });
+  await f.click('#cv [data-pin="7"]'); await f.locator('[data-fficha]').waitFor();
+  assert.equal(await f.evaluate(() => App.cart), '7', 'o cartão do ponto abriu');
+  await f.click('[data-fficha]');
+  assert.deepEqual(await f.evaluate(() => { const x = document.querySelector('#ficha'); return [App.cart, App.sobre, !!x && !!x.getClientRects().length, (x && x.textContent.match(/Ponto 7\b/i) || [''])[0].toLowerCase()]; }), [null, 'EQ02', true, 'ponto 7'], 'Ficha do ponto fecha o cartão e mostra a ficha');
+  await f.evaluate(() => { App.camada = 'fotos'; render(); });
   assert.equal(await sobrepor(page, 'foco=EQ01&sobre=1'), true); await aberta(f, 'EQ01');
   assert.deepEqual(await f.locator('[data-sobre-foto]').evaluateAll(L => L.map(b => b.dataset.sobreFoto)), [F[2]]);
   await f.click('[data-sobre-filhos]');
