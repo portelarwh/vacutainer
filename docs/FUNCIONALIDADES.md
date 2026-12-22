@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.14.0, plataforma 3.2.163 (22/12/2026)
+## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.14.0, plataforma 3.2.160 (22/12/2026)
 
 Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md). Como nomear as pastas: [IMAGENS › Dono da foto](IMAGENS.md#dono-da-foto).
 
