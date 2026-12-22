@@ -30,16 +30,28 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     assert.match(await g.evaluate(e => pendDoModulo(e, 'inic').find(x => x.id === 'AC-1').txt, ex), /vencida em 28\/11/);
     assert.deepEqual(await g.evaluate(() => pendDoModulo({ pendencias: [{ tipo: 'acaoAVencer', id: 'X', prazo: '2026-12-10', sev: 2, txt: 'a' }, { tipo: 'acaoVencida', id: 'X', prazo: '2026-11-28', sev: 1, txt: 'v' }] }, 'inic').map(x => x.tipo)), ['acaoAVencer', 'acaoVencida'], 'mesmo id com outro prazo: as duas aparecem');
     console.log('ok Administração: vira vencida na virada do dia, uma vez por ação, com o mesmo export');
-    // telas: o mesmo export nas três contagens, no dia 29
+    // telas: o mesmo export nas três contagens, no dia 29. Cada tela abre pela casca (Visão da linha › aba), como a pessoa abre: a casca
+    // reaplica a aba dela ao módulo quando o período muda (aqui, o relógio que salta de 27 para 29/11), e uma aba aberta só por dentro
+    // do módulo (App.show) era desfeita no meio da leitura (falha do CI em 22/12/2026, #367: Reunião diária lida em outra tela)
     await p.clock.setFixedTime(new Date('2026-11-29T10:00:00-03:00'));
-    const t = await g.evaluate(async e => {
-      MOD.data = { inic: adapt(sysOf('inic'), { exports: e, updatedAt: '2026-11-27T13:00:00Z' }, 0) };
-      const o = {}, tela = async a => { App.show(a); await new Promise(r => setTimeout(r, 300)); return document.querySelector('main').innerText; };
-      for (const a of ['geral', 'pend']) { const x = await tela(a); o[a] = ['Ação vencida em 28/11', 'Ação vence em 28/11', 'Ação vencida em 20/11'].map(k => x.split(k).length - 1); }
-      o.fila = allPend().filter(x => x.mod === 'inic' && x.tipo === 'acaoVencida').length; o.reuniao = +((await tela('reuniao')).match(/Ações hoje\s+(\d+) · /i) || [])[1];
+    await g.evaluate(e => { MOD.data = { inic: adapt(sysOf('inic'), { exports: e, updatedAt: '2026-11-27T13:00:00Z' }, 0) }; }, ex);
+    const tela = async (abaCasca, tab, titulo) => {
+      await p.evaluate(a => { location.hash = '#/inicio?tab=' + a; }, abaCasca);
+      try { await g.waitForFunction(([tab, titulo]) => App.tab === tab && document.querySelector('main').innerText.includes(titulo), [tab, titulo], { timeout: 30000, polling: 100 }); }
+      catch (err) { const [aberta, txt] = await g.evaluate(() => [App.tab, document.querySelector('main').innerText.slice(0, 80).replace(/\s+/g, ' ')]); throw new Error('a tela "' + titulo + '" não abriu em 30 s; aberta: ' + aberta + ' · "' + txt + '"'); }
+      return g.evaluate(() => document.querySelector('main').innerText);
+    };
+    const t = {}, conta = x => ['Ação vencida em 28/11', 'Ação vence em 28/11', 'Ação vencida em 20/11'].map(k => x.split(k).length - 1);
+    t.geral = conta(await tela('situacao', 'geral', 'Visão geral da linha'));
+    await tela('pendencias', 'fila', 'Pendências e ações'); await g.click('#flSeg button[data-fs="linha"]');   /* o recorte Linha, que a pessoa escolhe na tela */
+    await g.waitForFunction(() => document.querySelector('#flSeg button.on')?.dataset.fs === 'linha', null, { timeout: 10000 });
+    t.pend = conta(await g.evaluate(() => document.querySelector('main').innerText));
+    t.reuniao = +((await tela('reuniao', 'reuniao', 'Reunião diária')).match(/Ações hoje\s+(\d+) · /i) || [])[1];
+    Object.assign(t, await g.evaluate(e => {
+      const o = {}; o.fila = allPend().filter(x => x.mod === 'inic' && x.tipo === 'acaoVencida').length;
       const c = MOD.data.inic; o.cartao = c.kpis.slice(0, 2).map(k => k.join('|')); o.celular = [MT_APP.pacoteGestao().estado.acoes, MT_APP.pacoteDia({ oee: vacDemo.exports('oee'), inic: c.ex }).acoes.filter(x => x.atrasada).length]; o.gravado = e.acoes.filter(x => x.atrasada).length;
       return o;
-    }, ex);
+    }, ex));
     assert.equal(t.geral[1] + t.pend[1], 0, 'a "vence em" não aparece junto da vencida: ' + JSON.stringify(t));
     assert.ok(t.geral[0] > 0 && t.geral[0] === t.geral[2], 'Visão geral trata a que virou como as demais vencidas: ' + JSON.stringify(t));
     assert.deepEqual([t.pend[0], t.pend[2], t.fila, t.reuniao], [1, 1, 2, 2], 'Pendências e Reunião diária contam as mesmas 2 vencidas: ' + JSON.stringify(t));
