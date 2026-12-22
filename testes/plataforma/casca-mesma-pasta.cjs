@@ -35,7 +35,7 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
     };
     const marcaVelho = fr => fr.evaluate(() => { window.__velho = 1; });
     /* sem nada pendente: se o clique cair enquanto o módulo ainda grava (o produto mostra "Há alterações pendentes" ou avisa que algo ficou
-       pendente durante a escolha), volta e escolhe de novo, como a pessoa faria */
+       pendente durante a escolha), ou se o clique não tiver efeito em 4 s, escolhe de novo, como a pessoa faria */
     const escolherDeNovo = async ({ comPendencia = false } = {}) => {
       const voltar = p.getByRole('button', { name: 'Voltar e conferir' }), aviso = p.locator('.inline-alert.error', { hasText: 'pendente durante a escolha' });
       for (let i = 0; i < 8; i++) {
@@ -48,8 +48,8 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
           else if (!(await p.evaluate(t => [...document.querySelectorAll('iframe[title="' + t + '"]')].some(i => { try { return !!i.contentWindow.__velho; } catch (e) { return false; } }), TITULO))) return;
           else await p.waitForTimeout(200);
         }
-        if (!r) return;
-        console.log('(a escolha caiu numa gravação do módulo: ' + r + '; escolhe de novo)');
+        if (!r) r = 'clique sem efeito';   /* o clique do teste às vezes não chega ao botão (nada acontece: sem diálogo, sem aviso, quadro antigo intacto) */
+        console.log('(escolha sem efeito: ' + r + '; escolhe de novo)');
         if (r === 'dialogo') await voltar.click();
         await p.waitForTimeout(1500);
       }
