@@ -164,7 +164,7 @@ const Store={
    const db=JSON.parse(bruto);
    if(db.schemaVersion!==APP.schemaVersion)return{estado:'versao',msg:'Base de versão diferente. Abre só para consulta; exporte e comece uma base nova.',db};
    return{estado:'ok',db};
-  }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado; exporte pelo console ou restaure um backup.'}}
+  }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado; copie o conteúdo pelo console antes de recomeçar.'}}
  },
  gravar(db){try{localStorage.setItem(K,JSON.stringify(db));return true}catch(e){return false}}
 };
@@ -193,7 +193,8 @@ function resultado(valor,meta){
  if(p>=.9)return{r:'atencao',txt:'Atenção',ic:'alerta'};
  return{r:'critico',txt:'Abaixo da meta',ic:'alerta'};
 }
-const somaTipo=(lista,t)=>lista.filter(r=>r.tipo===t).reduce((a,r)=>a+r.qtd,0);
+/* presença é por tipo: só Refugo lançado não vira "0 produzido"; 0 digitado continua 0 */
+const somaTipo=(lista,t)=>{const l=lista.filter(r=>r.tipo===t);return l.length?l.reduce((a,r)=>a+r.qtd,0):null};
 
 /* ---------- telas ---------- */
 function kpi(rot,val,meta){
@@ -209,10 +210,9 @@ function linha(r){
 }
 function telaHoje(){
  const l=doDia();
- const prod=l.length?somaTipo(l,'Produzido'):null;
  const lista=l.length?`<ul class="lista">${l.slice().reverse().map(linha).join('')}</ul>`
   :`<div class="vazio card"><p><b>Nada registrado hoje.</b></p><p>Toque em “Novo registro” para começar.</p></div>`;
- return `<div class="grade">${kpi('Produzido',prod,APP.meta)}${kpi('Refugo',l.length?somaTipo(l,'Refugo'):null,null)}</div><h2>Registros de hoje</h2>${lista}`;
+ return `<div class="grade">${kpi('Produzido',somaTipo(l,'Produzido'),APP.meta)}${kpi('Refugo',somaTipo(l,'Refugo'),null)}</div><h2>Registros de hoje</h2>${lista}`;
 }
 function telaHist(){
  const l=ativos();

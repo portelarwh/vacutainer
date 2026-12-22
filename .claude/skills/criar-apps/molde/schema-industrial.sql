@@ -20,6 +20,14 @@ $$;
 revoke all on function public.ind_perfil() from public, anon;
 grant execute on function public.ind_perfil() to authenticated;
 
+-- ID de quem está logado: as políticas exigem que o registro leve este código, e não um texto livre do cliente
+create or replace function public.ind_codigo() returns text
+language sql stable security definer set search_path = '' as $$
+  select codigo from public.ind_perfis where user_id = (select auth.uid()) and ativo
+$$;
+revoke all on function public.ind_codigo() from public, anon;
+grant execute on function public.ind_codigo() to authenticated;
+
 -- cadastro com vigência: nunca UPDATE de valor já gravado; encerra (vigente_ate) e cria outro
 create table if not exists public.ind_metas (
   id uuid primary key default gen_random_uuid(),
@@ -82,17 +90,19 @@ drop policy if exists metas_ler on public.ind_metas;
 create policy metas_ler on public.ind_metas for select to authenticated using ((select public.ind_perfil()) is not null);
 drop policy if exists metas_gravar on public.ind_metas;
 create policy metas_gravar on public.ind_metas for insert to authenticated
-  with check ((select public.ind_perfil()) in ('engenharia','gerente','admin'));
+  with check ((select public.ind_perfil()) in ('engenharia','gerente','admin') and criado_por = (select public.ind_codigo()));
 -- sem policy de update/delete em metas: vigência gravada é imutável. Encerrar = função dedicada (fora deste molde).
 
 drop policy if exists apont_ler on public.ind_apontamentos;
 create policy apont_ler on public.ind_apontamentos for select to authenticated using ((select public.ind_perfil()) is not null);
 drop policy if exists apont_inserir on public.ind_apontamentos;
 create policy apont_inserir on public.ind_apontamentos for insert to authenticated
-  with check ((select public.ind_perfil()) in ('operador','lider','supervisor','engenharia','gerente','admin'));
+  with check ((select public.ind_perfil()) in ('operador','lider','supervisor','engenharia','gerente','admin')
+    and registrado_por = (select public.ind_codigo()) and origem = 'manual');
+-- importação e integração (origem 'importado'/'sistema') gravam pelo servidor, com a service role.
 -- sem policy de update/delete em apontamentos: histórico não se reescreve.
 
 drop policy if exists audit_ler on public.ind_auditoria;
 create policy audit_ler on public.ind_auditoria for select to authenticated using ((select public.ind_perfil()) in ('admin','gerente'));
 drop policy if exists audit_inserir on public.ind_auditoria;
-create policy audit_inserir on public.ind_auditoria for insert to authenticated with check ((select public.ind_perfil()) is not null);
+create policy audit_inserir on public.ind_auditoria for insert to authenticated with check (por = (select public.ind_codigo()));

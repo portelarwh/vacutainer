@@ -209,6 +209,19 @@ const lerDb = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), K)
     await p2.goto(URL);
     ok(/Base ilegível/.test(await p2.textContent('#p-linha')) && await p2.isDisabled('#acao'), 'base corrompida: tela de ERRO (não "vazio") e gravação bloqueada');
     ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido', 'base corrompida NÃO foi sobrescrita');
+    // recuperação: o backup volta por aqui, e o conteúdo ilegível fica guardado
+    const enviar = async (nome, conteudo) => { const a = path.join(OUT, nome); fs.writeFileSync(a, conteudo); await p2.setInputFiles('#arq', a); await p2.waitForTimeout(200); };
+    ok(await p2.isVisible('#imp') && await p2.isVisible('#exp-ilegivel'), 'base corrompida: "Restaurar backup" e "Baixar cópia" ficam à mão');
+    await p2.click('[data-aba="ajus"]');
+    ok(await p2.isVisible('#imp'), 'base corrompida: trocar de aba não esconde a recuperação');
+    await enviar('ruim.json', 'não é json');
+    ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido' && await p2.isDisabled('#acao'), 'arquivo inválido na recuperação não altera nada');
+    await enviar('so-incompletos.json', JSON.stringify(base({}, [{ id: 'x' }])));
+    ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido', 'backup só com registros incompletos é recusado na recuperação');
+    await enviar('bom.json', JSON.stringify(base({ linha: 'Linha 2' }, [{ id: 'e1', tipo: 'inicio', parada_id: 'p1', em: new Date().toISOString(), linha: 'Linha 2', motivo: 'Falta de material', por: '1234', sync: 'enviado' }])));
+    const dep = await lerDb(p2);
+    ok(dep.eventos.length === 1 && dep.config.linha === 'Linha 2' && !(await p2.isDisabled('#acao')), 'recuperação: backup válido reabre o app com registros e linha');
+    ok(await p2.evaluate(k => Object.keys(localStorage).filter(x => x.startsWith(k + ':ilegivel:')).map(x => localStorage.getItem(x)).join(), K) === '{corrompido', 'recuperação: conteúdo ilegível continua guardado');
     await c2.close();
   }
 
