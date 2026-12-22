@@ -31,6 +31,8 @@ const ok = m => console.log('ok ' + m);
     const painel = f.locator('#eqPainel'), item = cod => f.locator('#eqLista [data-eqfoco="' + cod + '"]');
     const fechar = () => f.evaluate(() => { App.eqPainel = false; App.eqQ = ''; App.eqf = 'todos'; App.eqDest = null; App.fluxo = ''; App.sel = '1'; App.zoom = 1; ir('mapa'); });
     const hash = h => f.evaluate(v => { location.hash = v; }, h);
+    const espera = () => f.waitForFunction(() => !App.eqTimer);
+    const toasts = () => f.locator('#toasts .toast').allInnerTexts();
     const rev = () => f.evaluate(() => [Store.data.rev || 0, Store.queue.length, JSON.stringify(Store.data.pontos)]);
 
     // A · nome no pino (Visão e Configuração), com o caminho do pai
@@ -58,6 +60,7 @@ const ok = m => console.log('ok ' + m);
     await fechar();
     await f.click('#eqPainelAbre');
     await f.locator('#eqBusca').pressSequentially('talha fict');
+    await espera();
     assert.equal(await f.evaluate(() => document.activeElement.id + '|' + document.activeElement.value), 'eqBusca|talha fict');
     assert.equal(await item('EQ02').count(), 1);
     assert.equal(await item('EQ01').count(), 0);
@@ -65,8 +68,10 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await f.evaluate(() => App.zoom), 1);
     assert.equal(await pino('7').count(), 1, 'achado visível em 100%');
     await f.fill('#eqBusca', 'guincho');
+    await espera();
     assert.equal(await item('EQ02').count(), 1);
     await f.fill('#eqBusca', '');
+    await espera();
     assert.equal(await f.evaluate(() => App.achados.size), 0);
     assert.equal(await pino('7').count(), 0);
     await f.fill('#eqBusca', 'talha');
@@ -86,6 +91,14 @@ const ok = m => console.log('ok ' + m);
       assert.match(await f.locator('#toasts .toast').last().innerText(), aviso);
       assert.equal(await f.evaluate(() => App.sel), '1', cod + ' não seleciona ponto');
     }
+    await fechar();
+    await hash('foco=EQ05');
+    await painel.waitFor();
+    assert.match(await f.locator('#eqRes').innerText(), /^EQ05 está desativado\.$/);
+    assert.equal((await toasts()).at(-1), 'EQ05 está desativado.');
+    await fechar();
+    await hash('foco=EQ04');
+    await painel.waitFor();
     assert.match(await item('EQ04').innerText(), /sem local/);
     assert.equal(await item('EQ04').getAttribute('aria-current'), 'true');
     assert.deepEqual(await rev(), antes);
@@ -115,6 +128,7 @@ const ok = m => console.log('ok ' + m);
     let cliques = 0;
     await f.click('#eqPainelAbre'); cliques++;
     await page.keyboard.type('talha'); cliques++;
+    await espera();
     await item('EQ02').click(); cliques++;
     assert.deepEqual(await f.evaluate(() => [App.sel, App.zoom >= 1.5]), ['7', true]);
     assert.equal(await pino('7').isVisible(), true);
@@ -170,6 +184,7 @@ const ok = m => console.log('ok ' + m);
     await painel.waitFor();
     assert.equal(await f.evaluate(() => App.sel), '3');
     assert.match(await item('EQ04').innerText(), /sugerido/);
+    assert.match((await toasts()).at(-1), /^EQ04: Ponto \S+ é só sugestão\. Grave o vínculo em Configuração\.$/);
     assert.deepEqual(await rev(), antesM);
     ok('M vínculo só sugerido: acha o ponto, marca "sugerido" e não grava');
 
@@ -179,6 +194,68 @@ const ok = m => console.log('ok ' + m);
     await painel.waitFor();
     assert.equal(await f.evaluate(() => App.sel), '7');
     ok('N a rota da casca #foco= chega à Linha 360°');
+
+    // O · digitar rápido desenha a tela no máximo duas vezes; com os mesmos achados, só a lista muda
+    await fechar();
+    await f.click('#eqPainelAbre');
+    const desenhos = () => f.evaluate(() => App._renders);
+    let d0 = await desenhos();
+    await f.locator('#eqBusca').pressSequentially('talha');
+    await espera();
+    const feitos = await desenhos() - d0;
+    assert.ok(feitos >= 1 && feitos <= 2, '5 teclas: ' + feitos + ' desenho(s)');
+    assert.deepEqual(await f.locator('#eqLista [data-eqfoco]').evaluateAll(L => L.map(b => b.dataset.eqfoco)), ['EQ02']);
+    d0 = await desenhos();
+    await f.locator('#eqBusca').pressSequentially(' fict');
+    await espera();
+    assert.equal(await desenhos(), d0, 'mesmos achados: a planta não é refeita');
+    assert.equal(await item('EQ02').count(), 1);
+    assert.equal(await f.evaluate(() => document.activeElement.id), 'eqBusca');
+    ok('O a busca espera a pausa e só refaz a planta quando os achados mudam');
+
+    // P · teclado e leitor de tela
+    assert.equal(await f.locator('#eqPainelAbre').getAttribute('aria-controls'), 'eqPainel');
+    assert.equal(await f.locator('#eqStatus[role="status"]').textContent(), '1 equipamento na lista.');
+    await f.evaluate(() => { window.__st = document.querySelector('#eqStatus'); });
+    await f.fill('#eqBusca', 'fict');
+    await espera();
+    assert.match(await f.locator('#eqStatus').textContent(), /^\d+ equipamentos na lista\.$/);
+    assert.equal(await f.evaluate(() => window.__st === document.querySelector('#eqStatus')), true, 'o mesmo elemento permanece');
+    await f.fill('#eqBusca', 'talha');
+    await f.press('#eqBusca', 'Enter');
+    assert.deepEqual(await f.evaluate(() => [App.sel, App.eqDest, App.eqQ]), ['7', 'EQ02', 'talha']);
+    await item('EQ02').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await f.evaluate(() => document.activeElement.dataset.eqfoco), 'EQ02');
+    await f.locator('#eqPainel [data-eqf="todos"]').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await f.evaluate(() => document.activeElement.dataset.eqf), 'todos');
+    await f.locator('#eqPainelFecha').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await painel.count(), 0);
+    assert.equal(await f.evaluate(() => document.activeElement.id), 'eqPainelAbre');
+    assert.equal(await f.locator('#eqStatus').textContent(), '');
+    ok('P Enter escolhe o primeiro, o foco não se perde e o total é anunciado');
+
+    // Q · Ctrl+K e #foco= desenham uma vez; número de ponto traz o ponto primeiro; no máximo 12 equipamentos
+    await fechar();
+    let d1 = await f.evaluate(() => { const n = App._renders; PAGE.busca('guincho')[0].go(); return App._renders - n; });
+    assert.equal(d1, 1, 'Ctrl+K: um desenho');
+    await fechar();
+    d1 = await desenhos();
+    await hash('foco=EQ02');
+    await painel.waitFor();
+    assert.equal(await desenhos() - d1, 1, '#foco=: um desenho');
+    await f.evaluate(() => {
+      const c = JSON.parse(JSON.stringify(vacCad()));
+      for (let i = 0; i < 30; i++) c.equipamentos.push({ codigo: 'X7' + i, nome: 'Peça ' + i, tipo: 'equipamento', ativo: true });
+      vacDemo.salvar('cad', c); render();
+    });
+    const R7 = await f.evaluate(() => PAGE.busca('7').map(r => [r.tipo, r.txt]));
+    assert.equal(R7[0][0], 'Ponto da linha');
+    assert.match(R7[0][1], /^7 · /);
+    assert.equal(R7.filter(r => r[0] === 'Equipamento').length, 12);
+    ok('Q um desenho por salto; o ponto pelo número vem primeiro e os equipamentos são no máximo 12');
 
     // H
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));

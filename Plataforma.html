@@ -40123,6 +40123,7 @@ img.vac-img-falta{visibility:hidden}
 @media(max-width:1250px){.l3-fi{position:static;max-height:none}}
 .l3-lado{display:grid;gap:var(--sp-12,12px);align-content:start;min-width:0}.l3-lado>.l3-fi{position:static}
 .l3-eqh{display:flex;gap:var(--sp-8,8px);align-items:center}.l3-eqh h3{flex:1}#eqPainel input{width:100%}.l3-eqf{display:flex;gap:var(--sp-4,4px);flex-wrap:wrap}
+.l3-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .l3-eqlista{position:relative;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;align-content:start}
 .l3-eqlista button{display:flex;gap:var(--sp-8,8px);align-items:center;width:100%;min-height:36px;padding:var(--sp-4,4px) var(--sp-8,8px);border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:13px var(--f-body);text-align:left;cursor:pointer}
 .l3-eqlista button:hover{background:rgba(127,127,127,.08)}.l3-eqlista button.on{background:rgba(127,127,127,.16);box-shadow:inset 3px 0 0 var(--accent)}
@@ -40729,24 +40730,35 @@ function rotuloPonto(p){const L=eqDoPonto(p).lista,base='Ponto '+numeroPonto(p);
 /* ---------- painel Equipamentos: achar e ver onde está (só consulta) ---------- */
 const EQ_FILTROS=[['todos','Todos'],['semlocal','Sem local'],['herdado','Sem pino próprio']];
 /* onde está para achar: o vínculo gravado (próprio ou do pai); sem ele, a sugestão do próprio equipamento, marcada como tal */
-function ondeEq(cod,sug=sugestoes()){const l=localDoEq(cod);if(l.ponto)return l;const s=sug.get(String(cod));return s?{ponto:s,herdado:null,sugerido:true}:l}
+function ondeEq(cod,sug=sugestoes(),pino=pontoDoEq){const l=localDoEq(cod,pino);if(l.ponto)return l;const s=sug.get(String(cod));return s?{ponto:s,herdado:null,sugerido:true}:l}
+/* os vínculos gravados num Map só, para a lista não reler os pontos a cada equipamento */
+function pinoGravado(){const m=new Map();for(const p of pontos())if(Array.isArray(p.equipamentos))for(const c of p.equipamentos)if(!m.has(String(c)))m.set(String(c),p.id);return c=>m.get(c)||null}
 /* linhas da lista, na ordem da árvore, já com a busca e o filtro */
-function eqLinhas(){const arv=arvEq(),M=new Map(eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA').map(e=>[e.codigo,e])),sug=sugestoes(),sem=new Set(semLocal()),k=norm(App.eqQ.trim()),R=[];
- const desce=c=>{const e=M.get(c);if(e&amp;&amp;(!k||norm([c,e.nome,...e.apelidos].join(' ')).includes(k))){const o=ondeEq(c,sug);
+function eqLinhas(){const arv=arvEq(),M=new Map(eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA').map(e=>[e.codigo,e])),sug=sugestoes(),pino=pinoGravado(),sem=App.eqf==='semlocal'&amp;&amp;new Set(semLocal(pino)),k=norm(App.eqQ.trim()),R=[];
+ const desce=c=>{const e=M.get(c);if(e&amp;&amp;(!k||norm([c,e.nome,...e.apelidos].join(' ')).includes(k))){const o=ondeEq(c,sug,pino);
    if(App.eqf==='todos'||(App.eqf==='semlocal'?sem.has(c):!!o.herdado))R.push({cod:c,nome:e.nome,nivel:arv.nivel(c),...o})}
   arv.filhos(c).forEach(desce)};
  arv.raizes().forEach(desce);return R}
 const ondeTxt=r=>r.herdado?'dentro de '+(eqNome(r.herdado)||r.herdado):r.ponto?'Ponto '+numeroPonto(P(r.ponto))+(r.sugerido?' · sugerido':''):'sem local';
 /* os pontos do resultado da busca aparecem em qualquer zoom; sem busca, nenhum */
-function acharEq(){App.achados=new Set(App.eqPainel&amp;&amp;App.eqQ.trim()?eqLinhas().map(r=>r.ponto).filter(Boolean):[])}
-const eqBotao=()=>`<button type="button" class="b sm" id="eqPainelAbre" aria-expanded="${App.eqPainel}">Equipamentos</button>`;
-function eqPainelHtml(){const L=eqLinhas();
+const acharEq=L=>new Set(App.eqQ.trim()?L.map(r=>r.ponto).filter(Boolean):[]);
+let eqRows=[];   /* lista do desenho atual: calculada uma vez, serve ao mapa e ao painel */
+function prepararEq(){eqRows=App.eqPainel?eqLinhas():[];App.achados=acharEq(eqRows)}
+/* desativado: a lista e o aviso dizem o mesmo */
+function eqVazio(){const k=norm(App.eqQ.trim()),e=k&amp;&amp;eqsTodos().find(x=>norm(x.codigo)===k);
+ if(e&amp;&amp;!e.ativo)return`${e.codigo} está desativado.`;return k?`"${App.eqQ}" não encontrado${App.eqf==='todos'?'':' neste filtro'}.`:'Nenhum equipamento neste filtro.'}
+function eqListaHtml(){return`<div id="eqRes">${eqRows.length?`<ul class="l3-eqlista" id="eqLista">${eqRows.map(r=>`<li><button type="button" data-eqfoco="${esc(r.cod)}"${App.eqDest===r.cod?' class="on" aria-current="true"':''} style="padding-left:${8+14*(r.nivel-1)}px"><span class="code">${esc(r.cod)}</span><span class="n">${esc(r.nome)}</span><small>${esc(ondeTxt(r))}</small></button></li>`).join('')}</ul>`:`<p class="small muted">${esc(eqVazio())}</p>`}</div>`}
+/* aviso de quantos apareceram: fica fora do #main para o leitor de tela perceber a troca do texto */
+function anunciarEq(){let s=$('#eqStatus');if(!s){s=document.createElement('p');s.id='eqStatus';s.className='l3-sr';s.setAttribute('role','status');document.body.appendChild(s)}
+ const n=eqRows.length,t=!App.eqPainel?'':n?`${n} equipamento${n>1?'s':''} na lista.`:eqVazio();if(s.textContent!==t)s.textContent=t}
+const eqBotao=()=>`<button type="button" class="b sm" id="eqPainelAbre" aria-controls="eqPainel" aria-expanded="${App.eqPainel}">Equipamentos</button>`;
+function eqPainelHtml(){
  return`<aside class="card l3-fi" id="eqPainel" aria-label="Equipamentos da linha"><div class="l3-eqh"><h3>Equipamentos</h3><button type="button" class="b sm" id="eqPainelFecha" aria-label="Fechar o painel de equipamentos">×</button></div>
   <input type="search" id="eqBusca" value="${esc(App.eqQ)}" placeholder="Código, nome ou apelido" aria-label="Buscar equipamento" autocomplete="off">
   <div class="l3-eqf" role="group" aria-label="Filtro da lista">${EQ_FILTROS.map(([k,t])=>`<button type="button" data-eqf="${k}" aria-pressed="${App.eqf===k}">${t}</button>`).join('')}</div>
-  ${L.length?`<ul class="l3-eqlista" id="eqLista">${L.map(r=>`<li><button type="button" data-eqfoco="${esc(r.cod)}"${App.eqDest===r.cod?' class="on" aria-current="true"':''} style="padding-left:${8+14*(r.nivel-1)}px"><span class="code">${esc(r.cod)}</span><span class="n">${esc(r.nome)}</span><small>${esc(ondeTxt(r))}</small></button></li>`).join('')}</ul>`:`<p class="small muted" role="status">${App.eqQ.trim()?`"${esc(App.eqQ)}" não encontrado${App.eqf==='todos'?'':' neste filtro'}.`:'Nenhum equipamento neste filtro.'}</p>`}</aside>`}
+  ${eqListaHtml()}</aside>`}
 /* leva ao equipamento; nada é gravado. clique = veio da própria lista (mantém busca e filtro) */
-function focarEq(cod,clique){const c=String(cod),e=eqsTodos().find(x=>x.codigo===c),ativo=!!e&amp;&amp;e.ativo,id=ativo?ondeEq(c).ponto:null,p=id?P(id):null;
+function focarEq(cod,clique){cancelarBusca();const c=String(cod),e=eqsTodos().find(x=>x.codigo===c),ativo=!!e&amp;&amp;e.ativo,o=ativo?ondeEq(c):{},p=o.ponto?P(o.ponto):null;
  if(App.tab!=='config'){App.tab='mapa';App.edit=false;App.desenho=null;history.replaceState(history.state,'','#aba=mapa')}
  App.eqPainel=true;App.eqDest=c;App.cart=null;
  if(!clique){App.eqQ=p?'':c;App.eqf=!p&amp;&amp;ativo&amp;&amp;semLocal().includes(c)?'semlocal':'todos'}
@@ -40754,14 +40766,22 @@ function focarEq(cod,clique){const c=String(cod),e=eqsTodos().find(x=>x.codigo==
  App.sel=p.id;const filtrado=App.tab==='mapa'&amp;&amp;App.fluxo&amp;&amp;p.fluxo!==App.fluxo;if(filtrado)App.fluxo='';
  enquadrarPonto(p.id);rolarEq(c);
  const pino=$$('#cv [data-pin]').find(b=>b.dataset.pin===p.id);if(pino)pino.scrollIntoView({block:'center',inline:'center'});
- if(filtrado)toast(`Filtro de fluxo limpo para mostrar o Ponto ${numeroPonto(p)}.`)}
+ if(filtrado)toast(`Filtro de fluxo limpo para mostrar o Ponto ${numeroPonto(p)}.`);
+ if(o.sugerido)toast(`${c}: Ponto ${numeroPonto(p)} é só sugestão. Grave o vínculo em Configuração.`)}
 function rolarEq(c){const l=$('#eqLista'),b=l&amp;&amp;$$('[data-eqfoco]',l).find(x=>x.dataset.eqfoco===c);if(b)l.scrollTop=b.parentNode.offsetTop-l.clientHeight/2+b.offsetHeight/2}
+/* digitar: o desenho espera a pausa; a planta só é refeita se mudar o que está achado */
+function cancelarBusca(){clearTimeout(App.eqTimer);App.eqTimer=null}
+function atualizarEq(){cancelarBusca();const res=$('#eqRes');if(!App.eqPainel||!res)return;const L=eqLinhas(),A=acharEq(L);
+ if(A.size!==App.achados.size||[...A].some(id=>!App.achados.has(id)))return render();
+ eqRows=L;res.outerHTML=eqListaHtml();ligarLinhasEq();anunciarEq()}
+function ligarLinhasEq(){$$('[data-eqfoco]').forEach(b=>b.onclick=()=>focarEq(b.dataset.eqfoco,true))}
 function ligarEq(){const abre=$('#eqPainelAbre');if(abre)abre.onclick=()=>{if(App.eqPainel)return fecharEq();App.eqPainel=true;render();const i=$('#eqBusca');i.focus({preventScroll:true});$('#eqPainel').scrollIntoView({block:'nearest'})};
  const x=$('#eqPainelFecha');if(x)x.onclick=fecharEq;
- const i=$('#eqBusca');if(i){const busca=e=>{if(e.isComposing)return;if(App.eqQ===i.value)return;App.eqQ=i.value;App.eqDest=null;render()};i.oninput=busca;i.addEventListener('compositionend',busca)}
- $$('[data-eqf]').forEach(b=>b.onclick=()=>{App.eqf=b.dataset.eqf;render()});
- $$('[data-eqfoco]').forEach(b=>b.onclick=()=>focarEq(b.dataset.eqfoco,true))}
-function fecharEq(){App.eqPainel=false;App.eqQ='';App.eqf='todos';App.eqDest=null;render()}
+ const i=$('#eqBusca');if(i){const busca=e=>{if(e.isComposing||App.eqQ===i.value)return;App.eqQ=i.value;App.eqDest=null;cancelarBusca();App.eqTimer=setTimeout(atualizarEq,150)};i.oninput=busca;i.addEventListener('compositionend',busca);
+  i.onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();App.eqQ=i.value;const r=App.eqQ.trim()&amp;&amp;eqLinhas()[0];if(r)focarEq(r.cod,true);else atualizarEq()}}
+ $$('[data-eqf]').forEach(b=>b.onclick=()=>{cancelarBusca();App.eqf=b.dataset.eqf;render()});
+ ligarLinhasEq()}
+function fecharEq(){cancelarBusca();App.eqPainel=false;App.eqQ='';App.eqf='todos';App.eqDest=null;render();const b=$('#eqPainelAbre');if(b)b.focus({preventScroll:true})}
 
 /* contorno do equipamento (pontos[].pol): leva o nome do equipamento de menor nível do ponto */
 function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)return'';
@@ -40853,9 +40873,9 @@ function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-
 function eqsTodos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360,pai:e.pai,tipo:e.tipo,ativo:e.ativo!==false})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqs=()=>eqsTodos().filter(e=>e.ativo);
 /* árvore do cadastro: montada uma vez por desenho da tela (e a cada export) */
-let arvCache=null;
+let arvCache=null,nomeCache=null;
 const arvEq=()=>arvCache||(arvCache=vacArvore(eqsTodos()));
-const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
+const eqNome=c=>(nomeCache||(nomeCache=new Map(eqs().map(e=>[e.codigo,e.nome])))).get(String(c))||'';
 function turnos(){const c=typeof vacCad==='function'?vacCad():null;const L=((c&amp;&amp;c.turnos)||[]).filter(t=>t.ativo!==false).map(t=>({codigo:String(t.codigo),nome:t.nome||t.codigo}));return L.length?L:[{codigo:'T1',nome:'1º turno'},{codigo:'T2',nome:'2º turno'},{codigo:'T3',nome:'3º turno'}]}
 /* equipamentos de um ponto: só o gravado em pontos[].equipamentos é vínculo. Sem ele, sugere (marcado como "sugerido") pelo
    pontoLinha360 do cadastro e pelo nome ou apelido; quem já tem vínculo gravado não é sugerido em outro ponto. */
@@ -40864,9 +40884,9 @@ function eqDoPonto(p){if(Array.isArray(p.equipamentos))return{lista:p.equipament
 function mapaEq(){const m={};for(const p of pontos())for(const c of eqDoPonto(p).lista)if(!m[c])m[c]=p.id;return m}
 const pontoDoEq=cod=>{const p=pontos().find(q=>Array.isArray(q.equipamentos)&amp;&amp;q.equipamentos.some(c=>String(c)===String(cod)));return p?p.id:null};
 /* onde está: o próprio ponto; senão, o do ancestral mais próximo com ponto gravado (herdado = código dele) */
-function localDoEq(cod){const c=String(cod),direto=pontoDoEq(c);if(direto)return{ponto:direto,herdado:null};
- for(const a of arvEq().caminho(c).slice(0,-1).reverse()){const ponto=pontoDoEq(a);if(ponto)return{ponto,herdado:a}}return{ponto:null,herdado:null}}
-const semLocal=()=>eqs().filter(e=>e.tipo==='equipamento'&amp;&amp;!localDoEq(e.codigo).ponto).map(e=>e.codigo);
+function localDoEq(cod,pino=pontoDoEq){const c=String(cod),direto=pino(c);if(direto)return{ponto:direto,herdado:null};
+ for(const a of arvEq().caminho(c).slice(0,-1).reverse()){const ponto=pino(a);if(ponto)return{ponto,herdado:a}}return{ponto:null,herdado:null}}
+const semLocal=(pino=pontoDoEq)=>eqs().filter(e=>e.tipo==='equipamento'&amp;&amp;!localDoEq(e.codigo,pino).ponto).map(e=>e.codigo);
 /* códigos sugeridos ainda sem vínculo gravado; repetido em dois pontos fica no primeiro (ordem do número) */
 function sugestoes(){const m=new Map();for(const p of pontos()){const q=eqDoPonto(p);if(q.sugerido)for(const c of q.lista)if(!m.has(c))m.set(c,p.id)}return m}
 
@@ -40899,7 +40919,7 @@ async function lerExt(){if(Store.test||!Store.dir||!Store.perm)return;for(const[
    Ext[k]=v.ok?j.exports:null;Ext.erros[k]=v.ok?'':(nome+': '+(v.motivo||'sem exports'))}catch(e){Ext[k]=null;Ext.erros[k]=nome+': '+(vacNaoAchou(e)?arq+' não está na pasta':'não consegui ler '+arq)}}Ext.em=new Date()}
 
 /* ---------- números do período (nenhum cálculo novo: só somas do que as páginas publicam) ---------- */
-const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null,eqPainel:false,eqQ:'',eqf:'todos',eqDest:null,achados:new Set()};
+const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null,eqPainel:false,eqQ:'',eqf:'todos',eqDest:null,eqTimer:null,achados:new Set(),_renders:0};   /* _renders: contador de desenhos, lido pelos testes */
 function periodo(){const h=hoje(),f=App.f;if(f.per==='p'&amp;&amp;f.de&amp;&amp;f.ate)return[f.de<=f.ate?f.de:f.ate,f.de<=f.ate?f.ate:f.de];if(f.per==='0')return[h,h];if(f.per==='1')return[addDias(h,-1),addDias(h,-1)];if(f.per==='m')return[h.slice(0,8)+'01',h];return[addDias(h,-(+f.per||7)+1),h]}
 /* MOT-02 (consultoria QA, 20/12/2026): minutos de parada = perdas, como no Paradas (utilização, velocidade e qualidade em peças ficam fora) */
 function eventos(){const[de,ate]=periodo(),f=App.f;return((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(e=>!['utilizacao','velocidade','qualidade'].includes(e.classe)&amp;&amp;e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(!f.turno||e.turno===f.turno)&amp;&amp;(!f.ordem||String(e.ordem||'')===f.ordem))}
@@ -40950,7 +40970,7 @@ function turnoAgora(){try{const t=turnoEm(agoraLocal());if(t)return t.turno}catc
 function chkDia(tn){try{const t=turnoEm(agoraLocal(),tn);if(t)return t.dia}catch(e){}return hoje()}
 
 /* ---------- exports (Portal: cartão, pendências; outras páginas: ponto de cada equipamento) ---------- */
-function calcExports(D){const s0=Store.data;Store.data=D;arvCache=null;try{const h=hoje(),pend=[],sl=semLocal();
+function calcExports(D){const s0=Store.data;Store.data=D;arvCache=nomeCache=null;try{const h=hoje(),pend=[],sl=semLocal();
   const semPessoa=postos().filter(p=>!turnos().some(t=>(pesNome(p,t.codigo)||'').trim()));
   if(semPessoa.length)pend.push({sev:2,tipo:'postoSemPessoa',txt:`${semPessoa.length} posto(s) da linha sem pessoa definida em nenhum turno`,link:'aba=pessoas'});
   const semEq=pontos().filter(p=>(!p.tipo||p.tipo==='equipamento')&amp;&amp;!eqDoPonto(p).lista.length&amp;&amp;p.id!=='18'&amp;&amp;p.id!=='5');
@@ -42806,11 +42826,11 @@ function vConfig(){const fotos=App.cfFotos&amp;&amp;!App.desenho,comLado=fotos||
   <div class="row"><button class="b" id="cConn">${S.dir&amp;&amp;!S.perm?'Reconectar a pasta':'Conectar pasta'}</button><button class="b" id="cSave">Sincronizar</button><button class="b" id="cBk">Backup agora</button>${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':'<button class="b" id="cTeste">Ver com dados de demonstração</button>'}</div>
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
-function render(){arvCache=null;acharEq();const eb=document.activeElement?.id==='eqBusca'&amp;&amp;[document.activeElement.selectionStart,document.activeElement.selectionEnd],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
+function render(){arvCache=nomeCache=null;App._renders++;prepararEq();const fa=document.activeElement,eb=fa?.id==='eqBusca'&amp;&amp;[fa.selectionStart,fa.selectionEnd],ef=['eqfoco','eqf'].find(k=>fa?.dataset?.[k]!=null),ev=ef&amp;&amp;fa.dataset[ef],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
- scrollTo(0,sy);ligar();ligarEq();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
+ scrollTo(0,sy);ligar();ligarEq();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
  if(v2){const w=v2.clientWidth;if(fotosAtivo()&amp;&amp;w&amp;&amp;Math.abs(w-(App.vpW||900))>40){App.vpW=w;return render()}App.vpW=w||App.vpW}}
 function pctDe(e){const r=$('#cv').getBoundingClientRect();return[Math.max(0,Math.min(100,+((e.clientX-r.left)/r.width*100).toFixed(2))),Math.max(0,Math.min(100,+((e.clientY-r.top)/r.height*100).toFixed(2)))]}
 function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').oncontextmenu=menuLocal;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};const av=$('#avConn');if(av)av.onclick=e=>{e.preventDefault();Store.dir?Store.reconnect():Store.pick()};
@@ -42912,8 +42932,11 @@ function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('=
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
  if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
 window.addEventListener('hashchange',rota);
-PAGE.busca=q=>{const k=norm(q),R=[],sug=sugestoes();for(const e of eqs())if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k)){const o=ondeEq(e.codigo,sug);R.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(o),go:()=>{ir('mapa');focarEq(e.codigo)}})}
- for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))R.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
+PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
+ for(const e of eqs()){if(E.length>=12)break;if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k))E.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(ondeEq(e.codigo,sug,pino)),go:()=>{App.tab='mapa';focarEq(e.codigo)}})}
+ for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))PT.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
+ /* número de ponto digitado: os pontos vêm primeiro (o exato no topo) */
+ const num=p=>norm(p.txt.split(' · ')[0])===k,R=PT.some(num)?[...PT.filter(num),...PT.filter(p=>!num(p)),...E]:[...E,...PT];
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
 function vacAoTrocarUsuario(){render()}
 function vacGuiaAba(){return App.tab}
@@ -65639,8 +65662,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "09e835bf27d483ecdda7134c05ac987f106e2727b2d414d5a15e8d6399f8aa1b",
-      "bytes": 1354564
+      "sha256": "99a23d73327591158ed256af3abce12ab999cba70722f519a09d66dbc4833fcd",
+      "bytes": 1357357
     },
     {
       "id": "projetos",
@@ -65660,7 +65683,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2b3ee2ca2e79ccdbc26f596e685779b4022160af5be8be3392795e219fa73151",
+  "enginesSha256": "a6ffdfd9ba4a2c84eff7ee1bdb9d59d557615fe46e8791c8357b159b1cbeec6e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
