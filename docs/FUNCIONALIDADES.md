@@ -33,11 +33,11 @@ Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.142, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
   1. Na versão instalada, sem abrir a Linha 360°: botão do usuário › **Sair**; feche todas as abas.
   2. Abra a 3.2.142 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
-  3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto.
+  3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto. Com **?** a fila não pôde ser lida (não é zero): repita; se continuar, ninguém com permissão entra nessa estação até o responsável decidir.
   4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando (não gravou: <erro>)" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
   5. Fale com quem fez antes de alguém com permissão entrar. A alteração é gravada quando quem pode abrir a Linha 360° nessa estação (às vezes só na abertura seguinte, depois de 1 minuto com as abas fechadas); não há botão de descartar. Se não deveria valer, corrija o ponto na tela depois.
 - **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração (vêm na Entrega 4); fotos, ficha, celular e análise por área.
-- **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`; simulação `testes/simulacao/fluxo-mapa.cjs`.
+- **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`, `linha-mapa-desenho`; simulação `testes/simulacao/fluxo-mapa.cjs`.
 
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
