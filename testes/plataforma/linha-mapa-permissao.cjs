@@ -73,7 +73,7 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       await f.evaluate(() => { document.querySelector('tr[data-pt="2"] [data-c=nome]').disabled = false; });
       await f.fill('tr[data-pt="2"] [data-c=nome]', 'Forçado');
       assert.equal(await f.evaluate(() => Object.keys(App.ptRasc).length), 1);
-      await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('[data-ptgravar]').onclick(); });
+      await f.evaluate(async () => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await document.querySelector('[data-ptgravar]').onclick(); });   /* espera a recusa terminar antes de conferir a fila (juiz da rodada 3, m2) */
       assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
       assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
       // planta: arrastar com o modo de edição já ligado, salvar e desativar a área
