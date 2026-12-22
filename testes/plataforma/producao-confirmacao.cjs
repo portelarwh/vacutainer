@@ -175,6 +175,18 @@ process.chdir(ROOT);
         Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'parada', entityId: 'evY', before: 'a', after: 'b' }); }); await Store.flush(); await espera(3000); await quieto();
         gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y'); await Store.checkExternal(); await espera(800);
         out.Y = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /gravou por cima/.test(t)).pop() || ''; }
+      if (quer('Z')) { const be = await nova(40, 0, b => { b.productionDays = [{ id: 'dZ', date: '2026-11-15', lineId: 'l1', shifts: [], events: [] }]; }); const t40 = be.files.base;   /* G: parada criada que voltou: o aviso diz a hora */
+        Store.mutate((db, audit) => { db.productionDays[0].events.push({ id: 'evZ', codeId: null, start: 420, end: 450 }); audit({ action: 'criação', entity: 'parada', entityId: 'evZ', after: 'x' }); });
+        await Store.flush(); await espera(3000); await quieto();
+        gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y'); await Store.checkExternal(); await espera(800);
+        out.Z = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /gravou por cima/.test(t)).pop() || ''; await quieto(); }
+      if (quer('ZD')) { const be = await nova(); const t40 = be.files.base;   /* D: comentário da linha do tempo volta com o nome e o ID de quem fez */
+        const u0 = Store.S.user, eu0 = vacPessoa.eu; Store.S.user = 'Ana'; vacPessoa.eu = () => ({ id: 'U_ANA', nome: 'Ana' });
+        try { TLV.comentar({ id: 'tlZ', src: 'parada', note: '' }, 'comentário de Ana'); await Store.flush(); await espera(3000); await quieto();
+          Store.S.user = 'Bia'; vacPessoa.eu = () => ({ id: 'U_BIA', nome: 'Bia' });
+          gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y'); await Store.checkExternal(); await espera(1600); await quieto(); }
+        finally { Store.S.user = u0; vacPessoa.eu = eu0; }
+        const f = arq(be), c = f.timeline && f.timeline.comments && f.timeline.comments.tlZ; out.ZD = c ? { by: c.by, byId: c.byId } : null; }
       if (quer('K')) { const be = await nova(); const t40 = be.files.base;
         muda('x', 'A1'); await Store.flush(); muda('z', 'A2'); await Store.flush();
         gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');   /* B leu a 40 antes das nossas 41 e 42 e gravou depois */
@@ -219,6 +231,8 @@ process.chdir(ROOT);
     ver('W', a => { assert.equal(a.compat, false, 'pendência de outra gravação da mesma versão não é compatível'); assert.equal(a.r, 'conflict'); assert.deepEqual([a.y, a.p], ['B', null], 'nada por cima · ' + JSON.stringify(a)); });
     ver('X', a => assert.equal(a.novas, 0, 'sem auditoria sem mudança · ' + JSON.stringify(a)));
     ver('Y', a => assert.match(a, /07:00–07:30|07:00-07:30/, 'aviso com a hora da parada: ' + a));
+    ver('Z', a => assert.match(a, /Parada 07:00–07:30|Parada 07:00-07:30/, 'parada criada que voltou: aviso com a hora: ' + a));
+    ver('ZD', a => assert.deepEqual(a, { by: 'Ana', byId: 'U_ANA' }, 'comentário reaplicado no nome e com o ID de quem fez'));
     ver('K', a => assert.deepEqual(a, { x: 'A1', z: 'A2', y: 'B1', status: 'salvo', avisoErrado: false }, 'B leu duas versões atrás e gravou por cima: as duas voltam, sem aviso de base anterior · ' + JSON.stringify(a)));
     ver('L', a => { assert.equal(a.conflito, false, 'restauração com gravação falhada não vira conflito falso na releitura · ' + JSON.stringify(a)); });
     assert.deepEqual(erros, [], 'sem erro de JavaScript');

@@ -5964,6 +5964,7 @@ const NOVIDADES=[
   ['correção','Produção: quando as duas estações mudam o mesmo campo, nada é gravado por cima em silêncio. O aviso mostra o que a outra pessoa gravou e o que você digitou continua na tela.'],
   ['correção','Produção: parada aberta com dado antigo grava só o que você mudou; o que outra pessoa mudou na mesma parada fica.'],
   ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.'],
+  ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.137',d:'2026-12-22',itens:[
   ['novo','Limpeza e organização › Montar checklist: escolha por equipamento e por nível (N1, N2, N3), ponha na ordem que quiser, salve com nome, reuse e imprima.'],
@@ -11767,8 +11768,11 @@ const Store = (() => {
     return perdidas.length;
   }
   const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável' };
-  function rotulo(db, a) {
+  function rotulo(db0, a) {
     let onde = a.entity || 'registro';
+    /* a parada criada por nós pode não estar no arquivo lido (foi gravado por cima): procura também na base desta estação */
+    const acha = fn => { for (const b of [db0, S.db]) { const r = b &amp;&amp; fn(b); if (r) return r; } return null; };
+    const db = acha(b => (b.productionDays || []).some(d => (d.events || []).some(e => e.id === a.entityId) || (d.shifts || []).some(ps => (ps.intervals || []).some(i => i.id === a.entityId))) ? b : null) || db0;
     if (a.entity === 'intervalo') for (const d of db.productionDays || []) for (const ps of d.shifts || []) { const iv = (ps.intervals || []).find(i => i.id === a.entityId); if (iv) onde = `Intervalo ${U.range(iv.start, iv.end)} de ${U.brDate(d.date)}`; }
     if (a.entity === 'parada' || a.entity === 'abono') for (const d of db.productionDays || []) { const ev = (d.events || []).find(e => e.id === a.entityId); if (ev) onde = (a.entity === 'abono' ? 'Abono ' : 'Parada ') + (ev.start != null &amp;&amp; ev.end != null ? U.range(ev.start, ev.end) + ' ' : ev.minutes != null ? ev.minutes + ' min ' : '') + 'de ' + U.brDate(d.date); }
     return onde + (a.field ? ' · ' + (CAMPO_ROT[a.field] || a.field) : '');
@@ -12140,7 +12144,23 @@ const Actions = (() => {
     audit({action:'criação',entity:'dia',entityId:day.id,after:day.date});
     return day;
   }
+  /* PROD-CONF: confirmação de um campo comparada com o que a tela mostrava (Store.S.dbTela, a base do último redesenho). Se outra estação
+     gravou outro valor nele depois disso, nada é gravado: aviso com os dois valores; confirmar de novo grava o digitado. */
+  const vz = v => v === '' || v === undefined ? null : v;
+  const fmtCampo = v => v == null || v === '' ? 'vazio' : typeof v === 'number' ? U.fmt(v, 0) : '"' + String(v) + '"';
+  function confereTela(chave, rotuloCampo, ler, novo, fmt = fmtCampo) {
+    const S = Store.S, T = S.dbTela, D = S.db; if (!T || T === D) return;
+    let tela, agora; try { tela = vz(ler(T)); agora = vz(ler(D)); } catch (e) { return; }
+    const J = JSON.stringify; if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
+    const ack = S.ackTela || (S.ackTela = new Map()); if (ack.get(chave) === J(agora)) { ack.delete(chave); return; }
+    ack.set(chave, J(agora));
+    const e = new Error(`Outra estação gravou ${fmt(agora)} em ${rotuloCampo} (a tela mostrava ${fmt(tela)}). Nada foi gravado. Confirme de novo para gravar ${fmt(vz(novo))}.`);
+    e.telaAntiga = true; throw e;
+  }
+  const ROT_DIA = { note: 'Observação geral', responsible: 'Responsável do dia', gapJustification: 'Justificativa', scrapDay: 'Scrap do dia' };
+  const ROT_TURNO = { note: 'Observação do turno', responsible: 'Responsável do turno', scrap: 'Scrap do turno', initialCatalogId: 'Catálogo inicial' };
   function setDayField(dayId, field, value) {
+    confereTela('d|' + dayId + '|' + field, ROT_DIA[field] || field, b => b.productionDays.find(x => x.id === dayId)[field], value, field === 'scrapDay' ? (v => v == null ? 'vazio' : fq(v)) : fmtCampo);
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); if (['note', 'responsible', 'gapJustification'].indexOf(field) < 0) assertEditable(d);
       if (field === 'scrapDay') conferirScrapDia(db, d, value);
@@ -12203,6 +12223,7 @@ const Actions = (() => {
   function setLancDia(dayId, field, value) {
     if (!['good', 'catalogId'].includes(field)) throw new Error('Campo inválido.');
     if (field === 'good' &amp;&amp; value != null &amp;&amp; (!isFinite(value) || value < 0)) throw new Error('Produção do dia inválida.');
+    if (field === 'good') confereTela('l|' + dayId, 'Produção do dia', b => { const d = b.productionDays.find(x => x.id === dayId); return d.lancDia ? d.lancDia.good : null; }, value, v => v == null ? 'vazio' : fq(v));
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d); d.lancDia = d.lancDia || { good: null, catalogId: null };
       const before = d.lancDia[field] ?? null; if (before === value) return;
@@ -12227,7 +12248,7 @@ const Actions = (() => {
       if (data.id) { ev = d.events.find(e => e.id === data.id &amp;&amp; e.nivel === 'dia'); if (!ev) throw new Error('Registro não encontrado.'); const b = JSON.stringify({ c: ev.codeId, m: ev.minutes, n: ev.note }); Object.assign(ev, f); touch(ev); audit({ action: 'edição', entity: data.abono ? 'abono' : 'parada', entityId: ev.id, before: b, after: JSON.stringify({ c: ev.codeId, m: ev.minutes, n: ev.note }) }); }
       else { ev = { id: uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: data.abono ? 'abono' : 'parada', entityId: ev.id, after: `dia ${d.date}: ${code.code} ${minutes} min ${f.note}` }); }
       touch(d); startEditing(d); return ev;
-    });
+    }, { mescla: !!(data0.id &amp;&amp; data0._visto) });   /* PROD-CONF: na fila, a junção por campo vale de novo */
   }
   function deleteDay(dayId, reason) {
     Store.mutate((db, audit) => { const d = dayById(db, dayId); d.deleted = true; d.status = 'excluído'; touch(d); audit({ action: 'exclusão lógica', entity: 'dia', entityId: d.id, before: d.date, reason }); }, { backup: true, backupReason: 'exclusão' });
@@ -12235,6 +12256,8 @@ const Actions = (() => {
 
   /* ---------- turno ---------- */
   function setShiftField(dayId, psId, field, value) {
+    { const ps0 = (Store.S.db.productionDays.find(x => x.id === dayId) || { shifts: [] }).shifts.find(x => x.id === psId);
+      confereTela('t|' + psId + '|' + field, (ROT_TURNO[field] || field) + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), b => b.productionDays.find(x => x.id === dayId).shifts.find(x => x.id === psId)[field], value, field === 'scrap' ? (v => v == null ? 'vazio' : fq(v)) : fmtCampo); }
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId);
       if (field !== 'note' &amp;&amp; field !== 'responsible') assertEditable(d, ps);   /* 2.4.34 · PRD-05: responsável como a observação */
@@ -12312,6 +12335,9 @@ const Actions = (() => {
     if (cap > 0 &amp;&amp; valor > LIMITE_X * cap) throw new Error(`Scrap do dia de ${U.fmt(valor)} é mais de ${LIMITE_X}x a capacidade do dia (${U.fmt(cap)}). Confira o número.`);
   }
   function setIv(dayId, ivId, field, value) {
+    if (field === 'good') { const lerIv = b => { for (const p of b.productionDays.find(x => x.id === dayId).shifts) { const i = p.intervals.find(z => z.id === ivId); if (i) return i; } throw new Error('-'); };
+      let rot = 'esta hora'; try { const i0 = lerIv(Store.S.db); rot = 'a hora ' + U.range(i0.start, i0.end); } catch (e) { }
+      confereTela('i|' + ivId, rot, b => lerIv(b).good, value, v => v == null ? 'vazio' : fq(v)); }
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const { ps, iv } = findIv(d, ivId); assertEditable(d, ps); if (field === 'good' || field === 'catalogId') assertHoras(ps);
       if (field === 'good') conferirProducao(db, d, ps, iv, value);
@@ -12610,7 +12636,10 @@ const Actions = (() => {
       if (pega(quer, g) === pega(viu, g)) { for (const k of g) dd[k] = agora[k]; continue; }
       if (pega(quer, g) !== pega(agora, g)) choque.push(g[0]);
     }
-    if (choque.length) { const e = new Error(`Outra pessoa mudou este ${tipo === 'abono' ? 'abono' : 'registro'} enquanto ele estava aberto (${choque.map(k => ROT_EV[k] || k).join(', ')}). Confira o que ela gravou e salve de novo para manter o que você digitou.`); e.choque = choque; throw e; }
+    if (choque.length) {
+      const cod = id => { const c = ((Store.S.db || {}).downtimeCodes || []).find(x => x.id === id); return c ? c.code + ' ' + c.name : 'vazio'; };
+      const agoraTxt = choque.map(k => k === 'codeId' ? 'tipo ' + cod(agora.codeId) : k === 'note' ? (tipo === 'abono' ? 'motivo ' : 'observação ') + fmtCampo(agora.note) : k === 'start' ? (agora.start != null ? U.range(agora.start, agora.end) : (agora.minutes != null ? agora.minutes + ' min' : 'sem tempo')) : k === 'minutes' ? (agora.minutes != null ? agora.minutes + ' min' : 'vazio') : k).join(' · ');
+      const e = new Error(`Outra pessoa mudou este ${tipo === 'abono' ? 'abono' : 'registro'} enquanto ele estava aberto (${choque.map(k => ROT_EV[k] || k).join(', ')}). Agora: ${agoraTxt}. Confira e salve de novo para manter o que você digitou.`); e.choque = choque; throw e; }
     return dd;
   }
   const EXCLUIDO = 'Este registro foi excluído noutra estação. Feche e confira a lista.';
@@ -12679,7 +12708,7 @@ const Actions = (() => {
       else { ev = { id: uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: 'abono', entityId: ev.id, after: `${ps.snap.name}: ${timed ? U.range(f.start, f.end) : minutes + ' min'} ${f.note}` }); }
       touch(d); startEditing(d);
       return ev;
-    });
+    }, { mescla: !!(data0.id &amp;&amp; data0._visto) });   /* PROD-CONF: na fila, a junção por campo vale de novo (sem conflito por registro inteiro) */
   }
   // turno sem produção: type 'prog' (programado: sai do planejado) ou 'np' (não programado: o tempo do turno vira parada do código escolhido)
   function setShiftOff(dayId, psId, off, reason, type, codeId) {
@@ -15027,16 +15056,28 @@ function cycleTheme() { const o = ['auto', 'light', 'dark']; App.prefs.theme = o
 function applyTheme() { try { const v = localStorage.getItem('vac.theme'); if (['auto', 'light', 'dark'].includes(v)) App.prefs.theme = v; } catch (e) { } const t = App.prefs.theme; const root = document.documentElement; if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t); }
 
 /* ---------- renderização ---------- */
+/* PROD-CONF: em edição = campo de texto do #main com foco e valor diferente do mostrado (data-orig ou o valor da tela), que não acabou de
+   ser confirmado */
+function emEdicao() {
+  const ae = document.activeElement, main = document.getElementById('main');
+  if (!ae || !main || !main.contains(ae) || ae === Store.S.focoConfirmado) return false;
+  const texto = ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color|hidden)$/i.test(ae.type));
+  return texto &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
+}
+const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) render(); }, 0);
+document.addEventListener('focusout', redesenhoAdiado, true);
+document.addEventListener('keyup', e => { if (App.renderAdiado &amp;&amp; e.key === 'Escape') redesenhoAdiado(); }, true);
+document.addEventListener('input', () => { if (App.renderAdiado) redesenhoAdiado(); }, true);
 let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
+  /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
+     Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
+  if (emEdicao()) { App.renderAdiado = true; return; }
+  App.renderAdiado = false; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
-  /* PROD-CONF: redesenho com um campo de texto em edição (digitado e ainda não confirmado): o digitado fica no campo, não volta ao valor
-     gravado (releitura de outra estação, aviso, relógio). Confirmado ou Esc: o campo já é igual ao gravado e nada muda. */
-  const texto = ae &amp;&amp; (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color)$/i.test(ae.type)));   /* lista não tem "digitado" */
-  const digitado = fk &amp;&amp; texto &amp;&amp; ae !== Store.S.focoConfirmado &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue) ? ae.value : null, origAnt = digitado != null ? ae.dataset.orig : undefined;
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -15054,7 +15095,7 @@ function renderNow() {
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk; App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
-  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { if (digitado != null &amp;&amp; want === fk &amp;&amp; 'value' in el &amp;&amp; el.value !== digitado) { if (origAnt != null &amp;&amp; el.dataset.orig != null &amp;&amp; el.dataset.orig !== origAnt &amp;&amp; el.dataset.good) { const iv = db().productionDays.flatMap(x => x.shifts.flatMap(s => s.intervals)).find(i => i.id === el.dataset.good); if (iv) avisoHoraFora(iv, digitado); } el.value = digitado; el.classList.add('dirty'); } el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
+  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
     const w = el.closest('.tw'); if (w &amp;&amp; w.scrollWidth > w.clientWidth + 1) { const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect(); if (r.right > wr.right) w.scrollLeft += r.right - wr.right + 8; else if (r.left < wr.left) w.scrollLeft -= wr.left - r.left + 8; } } }
   window.scrollTo(0, keepScroll);
@@ -15889,23 +15930,6 @@ function hhLinhas(day, sr, res, o) {
 }
 /* liga a grade dentro de root (a página Hora a hora ou o detalhe de um turno): Enter grava e desce, colar várias horas, catálogo,
    parada, observação, intervalo e o bloco Produção total do turno. Mesmo comportamento das versões anteriores. */
-/* PROD-CONF: a hora que a tela mostrava (orig) já não é a da base: a outra estação gravou nela enquanto se digitava. Não grava por cima;
-   o campo fica com o digitado e passa a ter o valor novo como base, e o Enter seguinte grava (consciente). Campo já fora da tela: nada
-   (o redesenho põe o digitado no campo novo). */
-function horaMudouFora(inp, dayId) {
-  const d = db().productionDays.find(x => x.id === dayId), iv = d &amp;&amp; d.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
-  if (!inp.isConnected) return true;   /* campo trocado pelo redesenho: o novo campo já tem o digitado */
-  if (!iv || inp.dataset.orig == null) return false;
-  const agora = iv.good == null ? '' : fq(iv.good).replace(/\./g, '');
-  if (agora === inp.dataset.orig) return false;
-  inp.dataset.orig = agora; avisoHoraFora(iv, inp.value);
-  return true;
-}
-let avisoHoraUlt = '';
-function avisoHoraFora(iv, digitado) {
-  const k = iv.id + ':' + iv.good; if (k === avisoHoraUlt) return; avisoHoraUlt = k;
-  toast(`Outra estação gravou ${iv.good == null ? 'vazio' : fq(iv.good)} na hora ${U.range(iv.start, iv.end)} enquanto você digitava. Seu valor (${esc(digitado)}) continua no campo: Enter grava por cima; Esc volta para o valor gravado.`, true);
-}
 function hhLigar(root, day) {
   const inputs = () => $$('input[data-good]', root).filter(i => !i.disabled);
   const commit = (inp, focusNext) => {
@@ -15913,11 +15937,11 @@ function hhLigar(root, day) {
     if (Number.isNaN(v)) { inp.classList.add('err'); toast(`Valor inválido em ${inp.getAttribute('aria-label')}. Use números (ex.: 61 ou 61,5).`, true); return false; }
     if (v != null &amp;&amp; v < 0) { inp.classList.add('err'); toast('A produção não pode ser negativa.', true); return false; }
     { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
-    if (horaMudouFora(inp, day.id)) return false;
     if (focusNext) App.nextFocus = focusNext;
     const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
     if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
-    run(() => { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; });   /* PROD-CONF: confirmado = não é mais "digitado"; se falhar, continua */
+    try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }   /* PROD-CONF: confirmado = não é mais "digitado" */
+    catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }   /* aviso (tela antiga ou outro erro): o foco fica no campo */
     return true;
   };
   bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
@@ -15926,7 +15950,7 @@ function hhLigar(root, day) {
     inp.addEventListener('input', () => { inp.classList.toggle('dirty', inp.value !== inp.dataset.orig); inp.classList.remove('err'); });
     inp.addEventListener('keydown', e => {
       const list = inputs(), i = list.indexOf(inp);
-      if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; commit(inp, nx ? nx.dataset.fk : inp.dataset.fk); if (!nx) inp.blur(); }
+      if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; if (commit(inp, nx ? nx.dataset.fk : inp.dataset.fk) === false) return; if (!nx) inp.blur(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); const pv = list[i - 1]; commit(inp, pv ? pv.dataset.fk : inp.dataset.fk); }
       else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.classList.remove('dirty', 'err'); }
       else if (e.altKey &amp;&amp; (e.key === 'p' || e.key === 'P')) { e.preventDefault(); eventModal(day, null, inp.dataset.good); }
@@ -17390,11 +17414,12 @@ App.views.shift = {
       const v = parseQ(inp.value);
       if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return; }
       { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return; } }
-      if (horaMudouFora(inp, day.id)) return;
       if (next) App.nextFocus = next;
       const iv = ps.intervals.find(i => i.id === inp.dataset.good);
       if ((iv.good == null ? null : iv.good) === v) { if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
-      run(() => { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; });
+      try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }
+      catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }
+      return true;
     };
     bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
     root.querySelectorAll('input[data-good]').forEach(inp => {
@@ -17402,7 +17427,7 @@ App.views.shift = {
       inp.addEventListener('input', () => { inp.classList.toggle('dirty', inp.value !== inp.dataset.orig); inp.classList.remove('err'); });
       inp.addEventListener('keydown', e => {
         const list = inputs(), i = list.indexOf(inp);
-        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; commit(inp, nx ? nx.dataset.fk : null); if (!nx) inp.blur(); }
+        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; if (commit(inp, nx ? nx.dataset.fk : null) === false) return; if (!nx) inp.blur(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); const pv = list[i - 1]; commit(inp, pv ? pv.dataset.fk : inp.dataset.fk); }
         else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.classList.remove('dirty', 'err'); }
       });
@@ -18123,7 +18148,7 @@ const TLV = (() => {
   function comentar(e, texto) {
     if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite comentar ocorrências na Produção.');
     Store.mutate((d, audit) => { const C = T.store(d).comments, antes = C[e.id] ? C[e.id].text : e.note || '', por = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || 'Sem nome', at = U.nowIso();   /* PROD-CONF: ao reaplicar, quem fez */
-      C[e.id] = { text: texto, by: por, byId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, at, src: e.src };
+      C[e.id] = { text: texto, by: por, byId: Store.S.quem ? Store.S.quem.userId : ((typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null), at, src: e.src };   /* PROD-CONF: ID de quem fez, ao reaplicar */
       audit({ action: 'edição', entity: 'ocorrência da timeline', entityId: e.id, field: 'comentário', before: antes, after: texto, origin: T.FONTE[e.src] }); });
   }
   /* ---------- importar tags e mapa de tags ---------- */
@@ -18173,7 +18198,7 @@ const TLV = (() => {
     // evento em aberto e a marca "agora" andam sozinhos: redesenha sem recarregar a página
     clearInterval(relo); relo = setInterval(() => { if ((typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route) !== 'timeline' || !box || !box.isConnected) { clearInterval(relo); return; } if (document.hidden || document.querySelector('.overlay') || (document.activeElement &amp;&amp; document.activeElement.closest &amp;&amp; document.activeElement.closest('.tlo-f'))) return; const ag = T.relogio(); if (M &amp;&amp; (M.abertos || (ag > M.a &amp;&amp; ag < M.b + 2))) render(); }, 30000);
   }
-  return { periodo, filtros, montar, ligar, desenhar, dur, dh, modelo: () => M, alvo, detalhes, importarTags, AX, MC, HH, RH, LAB };
+  return { periodo, filtros, montar, ligar, desenhar, dur, dh, modelo: () => M, alvo, detalhes, importarTags, comentar, AX, MC, HH, RH, LAB };
 })();
 App.views.timeline = {
   render() {
@@ -65931,8 +65956,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "effe56400ddec1079d262e3350ac7ae0f6a96c3d2878ab5ec99d59ed43a4734d",
-      "bytes": 2653096
+      "sha256": "eea0d4a8ab72e12eaf413a32dd81617700b953abcdfbfa2b5eff0cd2e978c5ad",
+      "bytes": 2656404
     },
     {
       "id": "perdas",
@@ -65987,14 +66012,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "72055df467d0a80aa4aa9027bb585c133027fbce4688d0b683374df69edd0933",
-      "bytes": 1625429
+      "sha256": "3138b6bac209dec2eb900e13e7bee91a0f2ab597c195d8051255d3ba8049fbf5",
+      "bytes": 1625713
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5656c418a0436ce65f4cce0ab770983c902fe6db172256cb7bf38b143d24843e",
+  "enginesSha256": "4b49de980f8feb1a0882011b6fadcefef623e560e41976459582ae4b2c001e37",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

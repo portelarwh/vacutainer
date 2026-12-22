@@ -30,8 +30,9 @@ duas(async ({ A, B, erros, arquivo }) => {
   const vA2 = await A.f.evaluate(id => (window.__vAb = Actions.vistoReg('abono', curDay().events.find(e => e.id === id))), abId);
   await B.f.evaluate(([d, ps, id]) => { const ev = curDay().events.find(e => e.id === id); Actions.saveAbono(d, ps, { id, motivo: 'B de novo', minutes: ev.minutes, _visto: Actions.vistoReg('abono', ev) }); }, [dia.id, dia.ps, abId]);
   await grava(B); await reler(A);
-  const r6b = await A.f.evaluate(([d, ps, id]) => { try { Actions.saveAbono(d, ps, { id, motivo: 'A digitou', minutes: 15, _visto: window.__vAb }); return 'gravou'; } catch (er) { return er.choque ? 'choque' : er.message; } }, [dia.id, dia.ps, abId]);
-  assert.equal(r6b, 'choque', 'abono: mesmo campo vira aviso'); e = await noArq(abId); assert.equal(e.note, 'B de novo');
+  const r6b = await A.f.evaluate(([d, ps, id]) => { try { Actions.saveAbono(d, ps, { id, motivo: 'A digitou', minutes: 15, _visto: window.__vAb }); return 'gravou'; } catch (er) { return er.choque ? 'choque: ' + er.message : er.message; } }, [dia.id, dia.ps, abId]);
+  assert.match(r6b, /^choque/, 'abono: mesmo campo vira aviso');
+  assert.match(r6b, /Agora: motivo "B de novo"/, 'o aviso mostra o valor atual, como na parada: ' + r6b);   /* E */ e = await noArq(abId); assert.equal(e.note, 'B de novo');
   // (6c) excluído na outra: aviso, nada gravado
   await reler(B); await reler(A);
   const vA3 = await A.f.evaluate(id => (window.__vAb = Actions.vistoReg('abono', curDay().events.find(e => e.id === id))), abId);
@@ -40,6 +41,25 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.match(r6c, /excluído noutra estação/, 'abono excluído na outra: ' + r6c);
   await grava(A); e = await noArq(abId); assert.ok(e.deleted && e.note !== 'na excluída', 'nada gravado no abono excluído');
   console.log('ok abono com janela antiga: junta campos diferentes, avisa no mesmo campo e no excluído');
+
+  // (F) abono na fila: B grava o motivo; A, sem reler, muda os minutos e grava → junta, sem conflito nem "Recarregar"
+  const ab3 = await B.f.evaluate(([d, ps]) => Actions.saveAbono(d, ps, { motivo: 'inicial F', minutes: 10 }).id, [dia.id, dia.ps]); await grava(B); await reler(A);
+  await A.f.evaluate(id => { window.__vF = Actions.vistoReg('abono', curDay().events.find(e => e.id === id)); }, ab3);
+  await B.f.evaluate(([d, ps, id]) => { const ev = curDay().events.find(e => e.id === id); Actions.saveAbono(d, ps, { id, motivo: 'motivo F de B', minutes: ev.minutes, _visto: Actions.vistoReg('abono', ev) }); }, [dia.id, dia.ps, ab3]);
+  await grava(B);
+  await A.f.evaluate(([d, ps, id]) => Actions.saveAbono(d, ps, { id, motivo: 'inicial F', minutes: 25, _visto: window.__vF }), [dia.id, dia.ps, ab3]);
+  await grava(A);
+  const cF = await A.f.evaluate(() => Store.S.conflict ? 'conflito' : 'ok'); assert.equal(cF, 'ok', 'na fila, campos diferentes do abono não viram conflito');
+  e = await noArq(ab3); assert.deepEqual([e.minutes, e.note], [25, 'motivo F de B'], 'abono na fila: minutos de A e motivo de B');
+  const rdF = await B.f.evaluate(d => { const c = db().downtimeCodes.find(x => x.code === 'FME'); return Actions.saveEventoDia(d, { codeId: c.id, minutes: 12, note: 'inicial F' }).id; }, dia.id); await grava(B); await reler(A);
+  await A.f.evaluate(id => { window.__vFd = Actions.vistoReg('dia', curDay().events.find(e => e.id === id)); }, rdF);
+  await B.f.evaluate(([d, id]) => { const ev = curDay().events.find(e => e.id === id); Actions.saveEventoDia(d, { id, codeId: ev.codeId, minutes: ev.minutes, note: 'obs F de B', _visto: Actions.vistoReg('dia', ev) }); }, [dia.id, rdF]);
+  await grava(B);
+  await A.f.evaluate(([d, id]) => { const ev = curDay().events.find(e => e.id === id); Actions.saveEventoDia(d, { id, codeId: ev.codeId, minutes: 30, note: 'inicial F', _visto: window.__vFd }); }, [dia.id, rdF]);
+  await grava(A);
+  assert.equal(await A.f.evaluate(() => Store.S.conflict ? 'conflito' : 'ok'), 'ok', 'na fila, campos diferentes do registro do dia não viram conflito');
+  e = await noArq(rdF); assert.deepEqual([e.minutes, e.note], [30, 'obs F de B'], 'registro do dia na fila: minutos de A e observação de B');
+  console.log('ok abono e registro do dia na fila: campos diferentes se juntam, sem conflito');
 
   // (6d) registro do dia (modo Dia): B cria; A vê; B muda a observação; A muda os minutos
   const rdId = await B.f.evaluate(d => { const c = db().downtimeCodes.find(x => x.code === 'FME'); const ev = Actions.saveEventoDia(d, { codeId: c.id, minutes: 12, note: 'inicial' }); return ev && ev.id; }, dia.id);
@@ -84,19 +104,22 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.equal(iv.good, 61000, 'o Enter grava o digitado, não o valor antigo');
   console.log('ok releitura com a hora em edição: o digitado fica e é gravado');
 
-  // (10) a mesma hora gravada pela outra estação enquanto A digita: nada por cima em silêncio; A é avisada e o Enter seguinte grava o digitado
+  // (10) a mesma hora gravada pela outra estação enquanto A digita: o redesenho espera; no Enter, aviso com os dois valores e nada por cima;
+  //      o Enter seguinte grava o digitado
   const sel2 = `input[data-good="${ids[2]}"]`;
   await A.f.click(sel2); await A.f.fill(sel2, '72');
   await B.f.evaluate(id => Actions.setIv(curDay().id, id, 'good', 44000), ids[2]); await grava(B);
   await A.f.evaluate(async () => { await Store.checkExternal(); renderNow(); }); await quieto(A); await A.f.waitForTimeout(600);
   const valor = async id => (await arquivo('oee-vacutainer-base.json')).productionDays.flatMap(d => d.shifts.flatMap(s => s.intervals)).find(i => i.id === id).good;
   assert.equal(await valor(ids[2]), 44000, 'o valor de B fica: o redesenho não grava o digitado de A por cima');
-  const av = await A.f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /enquanto você digitava/.test(t)).pop() || '');
-  assert.match(av, /44/, 'A é avisada com o valor da outra estação: ' + av);
   assert.equal(await A.f.inputValue(sel2), '72', 'o digitado continua no campo');
   await A.f.press(sel2, 'Enter'); await grava(A);
+  const av = await A.f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /Outra estação gravou/.test(t)).pop() || '');
+  assert.match(av, /44/, 'no Enter, A é avisada com o valor da outra estação: ' + av);
+  assert.equal(await valor(ids[2]), 44000, 'o 1º Enter não grava por cima');
+  await A.f.press(sel2, 'Enter'); await grava(A);
   assert.equal(await valor(ids[2]), 72000, 'depois do aviso, o Enter grava o digitado');
-  console.log('ok a mesma hora mudada na outra estação durante a digitação: aviso, nada por cima em silêncio');
+  console.log('ok a mesma hora mudada na outra estação durante a digitação: aviso no Enter, nada por cima em silêncio');
 
   // (11) lista de catálogo em foco: a releitura mostra o catálogo da outra estação (lista não tem "digitado")
   const selC = `select[data-ivcat="${ids[3]}"]`;
