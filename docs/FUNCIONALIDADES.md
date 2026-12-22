@@ -18,9 +18,10 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
 - **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
 - **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
-- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, sem o status e com OBRIG. em texto pequeno. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, com texto curto que não ocupa altura (OBRIG., NC, ATRAS., ONTEM, FEITA, N/A). PARA HOJE e EM DIA são os primeiros a sair. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
 - **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
-- **Teste:** `limpeza-pilulas`, inteiro em duas fontes. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.154); recalcule o que mudar de propósito.
+- **Digitar no formulário:** cada tecla só guarda o texto. A prévia sai 300 ms depois da última, ou na hora ao sair do campo, trocar a versão, salvar ou imprimir. A folha é paginada uma vez por redesenho e só a tarefa que mudou é medida; trocar tema ou fonte refaz as medidas (`FmMed`).
+- **Testes:** `limpeza-pilulas` e `limpeza-pilulas-fonte2` (o mesmo, em fonte mais larga), `form-digitar` (conta paginações e medições por tecla). O primeiro compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.154); recalcule o que mudar de propósito.
 
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 

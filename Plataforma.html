@@ -40887,9 +40887,13 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 .fm-campos .fm-tl li>.cil-pils{grid-column:2/-1}
 @media(max-width:600px){.cil-plt td>b:has(+.cil-pil){display:block}.cil-plt td:nth-child(3){overflow-wrap:anywhere}.cil-plt td:nth-child(3) .pill{white-space:normal}.cil-plt th,.cil-plt td{padding-left:4px;padding-right:4px}.cil-plt td:first-child{width:36px}
  .cil-mol li>div{display:contents}.cil-mol li>*{grid-row:1/3}.cil-mol .cil-mal{grid-column:1}.cil-mol li>div>b{grid-area:1/2;align-self:end}.cil-mol li>div>small{grid-area:2/2;align-self:start}.cil-mol .cil-pils{grid-area:3/2/auto/-1}.cil-mol li>div>.pill{grid-area:4/2/auto/-1;justify-self:start}}
-/* folha A4: formas mais compactas da pílula, só na linha em que ela criaria uma folha (cilPilAjusta). pil-1: nome e pílula menores; pil-2: sem o status, OBRIG. fora do fluxo (não ocupa altura); pil-0: nenhuma */
+/* folha A4: formas mais compactas da pílula, só na linha em que ela criaria uma folha (cilPilAjusta). pil-1: nome e pílula menores. pil-2: texto curto fora do fluxo, sem ocupar altura
+   (OBRIG., NC, ATRAS., ONTEM, FEITA, N/A; PARA HOJE e EM DIA saem): embaixo do código na limpeza, embaixo das caixas no formulário. pil-0: nenhuma */
 .cil-fl li.pil-1 .cil-tx>b{font-size:7.7pt;letter-spacing:-.01em}.fm-tl2 li.pil-1 .fm-tx{font-size:8.2pt}.fm-pg .pil-1 .cil-pil{font-size:5pt;padding:0 .7mm}
-.fm-pg .pil-2{position:relative}.fm-pg .pil-2 .cil-pil,.fm-pg .pil-0 .cil-pil{display:none}.fm-pg .pil-2 .cil-pil.obr{display:block;position:absolute;left:1mm;top:5.2mm;padding:0;border:0;background:none;font-size:0;line-height:0}.fm-pg .pil-2 .cil-pil.obr::after{content:'OBRIG.';font-size:5pt;line-height:1}.fm-tl2 li.pil-2 .cil-pil.obr{left:3mm;top:auto;bottom:.1mm}.fm-tl2 li.pil-2 .cil-pil.obr::after{font-size:4.4pt}
+.fm-pg .pil-0 .cil-pil,.fm-pg .pil-2 .cil-pil.hoje,.fm-pg .pil-2 .cil-pil.dia{display:none}.fm-pg .pil-2{position:relative}
+.fm-pg .pil-2 .cil-pil{position:absolute;left:1mm;top:4.9mm;padding:0;border:0;background:none;color:#1d2433;font-size:0;line-height:0}.fm-pg .pil-2 .cil-pil.obr{border:0}.fm-pg .pil-2 .cil-pil.atr{background:none;color:#000}.fm-pg .pil-2 .cil-pil.obr~.cil-pil{top:6.9mm}
+.fm-pg .pil-2 .cil-pil::after{font-size:5.6pt;line-height:1}.pil-2 .obr::after{content:'OBRIG.'}.pil-2 .nok::after{content:'NC'}.pil-2 .atr::after{content:'ATRAS.'}.pil-2 .ont::after{content:'ONTEM'}.pil-2 .ok::after{content:'FEITA'}.pil-2 .na::after{content:'N/A'}
+.fm-tl2 li.pil-2 .cil-pil,.fm-tl2 li.pil-2 .cil-pil.obr~.cil-pil{left:auto;right:3mm;top:auto;bottom:.1mm}.fm-tl2 li.pil-2 .cil-pil::after{font-size:5.2pt}.fm-tl2 li.pil-2 .cil-pil.obr:has(+.cil-pil:not(.hoje,.dia)){right:14mm}
 .fm-pg .cil-pil{margin:0;padding:0 1mm;border:.25mm solid #5B6372;background:#fff;color:#1d2433;font-size:5.6pt;line-height:1.2;letter-spacing:0}.fm-pg .cil-pil.obr{border:.35mm solid #C62828;color:#C62828}.fm-pg .cil-pil.atr{border-color:#000;background:#000;color:#fff}
 .cil-gmp{font-style:normal;font-size:6.6pt;font-weight:800;color:var(--a);border:.25mm solid var(--a);border-radius:99px;padding:0 1.4mm}
 .cil-novo{font-style:normal;font-size:6.6pt;font-weight:700;color:var(--g);border:.25mm dashed var(--g);border-radius:99px;padding:0 1.4mm}
@@ -41885,15 +41889,29 @@ function fmPilulas(d){let EP=null;const fech=d.status!=='aberto'||d.emissao!==ho
    a estimativa; com a altura medida; formas compactas linha a linha; por fim, a paginação sem pílulas, cada linha com a maior forma que cabe na altura reservada a ela ou, se
    ainda cortar, na altura exata que ela já tinha. Cada tentativa é conferida na folha montada */
 function fmPagsPil(monta,d,res){const est=t=>FM_ALT.tar(t.txt),T=fmItensTodos(d).filter(t=>t.tarefa&amp;&amp;t.cil);if(!T.length)return monta(d,est);
- const pil=fmPilulas(d),M=new Map(),pg=document.createElement('article'),modo=res?'res':'det';pg.className='fm-pg'+(res?' fm-res':'');pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
- pg.innerHTML=`<div class="fm-corpo"><ol class="fm-tl2${res?' fm-rl':''}">${T.map(t=>fmTarA4(d,t,pil)).join('')}</ol></div>`;document.body.appendChild(pg);
- try{[...pg.querySelectorAll('li')].forEach((li,k)=>{const h=cilPilMede(li);if(h)M.set(T[k].k,h)})}finally{pg.remove()}
- const base=monta(d,est),K=[...M.keys()],nivel=nv=>new Map(K.map((k,x)=>[k,nv[x]])),alt=(nv,max)=>t=>{const h=M.get(t.k);return h?Math.max(max?est(t):0,h.v[nv.get(t.k)]):est(t)},
-  corta=P=>{const x=document.createElement('div');x.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden';x.innerHTML=fmPaginasHtml(d,modo,P);document.body.appendChild(x);try{return[...x.querySelectorAll('.fm-corpo')].some(c=>c.scrollHeight>c.clientHeight+1)}finally{x.remove()}};
+ const pil=fmPilulas(d),modo=res?'res':'det',H=fmMedirTarefas(T.map(t=>fmTarA4(d,t,pil)),modo),M=new Map(T.map((t,k)=>[t.k,H[k]]).filter(x=>x[1])),pronta=P=>{P.pil=pil;return P},
+  base=pronta(monta(d,est)),K=[...M.keys()],nivel=nv=>new Map(K.map((k,x)=>[k,nv[x]])),alt=(nv,max)=>t=>{const h=M.get(t.k);return h?Math.max(max?est(t):0,h.v[nv.get(t.k)]):est(t)},
+  corta=P=>{pronta(P).corpos=fmCorpos(d,modo,P);return fmMedirCorpos(P.corpos,modo,d).some(Boolean)};
  if(!K.length)return base;
  for(const max of[1,0]){const nv=nivel(K.map(()=>0)),P=monta(d,alt(nv,max));P.nv=nv;if(P.length<=base.length&amp;&amp;!corta(P))return P}
  const A=cilPilAjusta(K.map(k=>M.get(k)),nv=>monta(d,alt(nivel(nv),0)),base.length);A.P.nv=nivel(A.nv);if(A.P.length<=base.length&amp;&amp;!corta(A.P))return A.P;
- for(const folga of[1,0]){base.nv=new Map(T.filter(t=>M.has(t.k)).map(t=>{const h=M.get(t.k),x=h.v.findIndex(v=>v<=Math.max(folga?est(t):0,h.n)+.01);return[t.k,x<0?3:x]}));if(!folga||!corta(base))return base}}
+ for(const folga of[1,0]){base.nv=new Map(T.filter(t=>M.has(t.k)).map(t=>{const h=M.get(t.k),x=h.v.findIndex(v=>v<=Math.max(folga?est(t):0,h.n)+.01);return[t.k,x<0?3:x]}));if(!corta(base)||!folga)return base}}
+/* medidas guardadas: a altura da tarefa (pelo HTML da linha: texto, número, pílulas e avaliação; mais a versão e se a linha é par, que tem borda) e se o corpo da folha corta. Só o que
+   mudou é medido, tudo de uma vez. A assinatura (tema, fonte e largura real das letras, tamanho da janela, zoom) limpa o guardado quando muda */
+const FmMed={as:'',tar:new Map(),corpo:new Map()};
+function fmMedFolha(modo){const x=document.createElement('div');x.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden';x.innerHTML=`<article class="fm-pg${modo==='res'?' fm-res':''}" style="height:auto"><div class="fm-corpo"></div></article>`;document.body.appendChild(x);
+ const c=getComputedStyle(x.firstChild),R=document.documentElement,g=(FmMed.g=FmMed.g||document.createElement('canvas').getContext('2d')),lg=w=>{g.font=`${w} 40px ${c.fontFamily}`;return g.measureText('OBRIGATÓRIA mil Wq 0123').width},
+  as=[R.getAttribute('data-theme'),R.className,c.fontFamily,c.fontSize,c.lineHeight,c.letterSpacing,lg(400),lg(700),lg(800),innerWidth,devicePixelRatio].join('|');
+ if(as!==FmMed.as||FmMed.tar.size>4000||FmMed.corpo.size>400){FmMed.as=as;FmMed.tar.clear();FmMed.corpo.clear()}return x}
+function fmMedirTarefas(L,modo){const x=fmMedFolha(modo),K=L.map((h,k)=>modo+k%2+h);
+ try{const N=[...new Set(K)].filter(k=>!FmMed.tar.has(k));if(N.length){let n=0,h='';for(const k of N){if(n%2!==+k[3]){h+='<li></li>';n++}h+=k.slice(4);n++}
+   x.querySelector('.fm-corpo').innerHTML=`<ol class="fm-tl2${modo==='res'?' fm-rl':''}">${h}</ol>`;cilPilMedeTodas([...x.querySelectorAll('li')].filter(li=>li.firstChild)).forEach((v,k)=>FmMed.tar.set(N[k],v))}
+  return K.map(k=>FmMed.tar.get(k))}finally{x.remove()}}
+function fmMedirCorpos(C,modo,d){const x=fmMedFolha(modo),K=C.map(h=>modo+(+d.porPag||2)+h);
+ try{const N=[...new Set(K)].filter(k=>!FmMed.corpo.has(k));if(N.length){x.innerHTML=N.map(k=>`<article class="fm-pg${modo==='res'?' fm-res':''}" data-pp="${+d.porPag||2}">${k.slice(String(+d.porPag||2).length+3)}</article>`).join('');
+   [...x.querySelectorAll('.fm-corpo')].map(c=>c.scrollHeight>c.clientHeight+1).forEach((v,k)=>FmMed.corpo.set(N[k],v))}
+  return K.map(k=>FmMed.corpo.get(k))}finally{x.remove()}}
+if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{FmMed.as=''});
 const fmTarA4=(d,t,pil,nv)=>{const c=[t.sub?'fm-sub':'',cilPilCls(nv&amp;&amp;nv.get(t.k))].filter(Boolean).join(' ');return`<li${c?` class="${c}"`:''}>${fmNb(t.n,t.cor)}<span class="fm-tx">${t.lc?`<b class="fm-qm">${esc(t.lc)}</b>`:''}${esc(t.txt)||'<span class="fm-vz">(sem descrição)</span>'}${pil(t)}</span>${fmCaixas(fmAval(d,t.k))}</li>`};
 const fmAval=(d,k)=>((d.exec||{}).aval||{})[k]||'';
 const fmTemNC=d=>fmItensTodos(d).some(i=>fmAval(d,i.k)==='nc');
@@ -41936,7 +41954,6 @@ function fmPaginasResDe(d,altT){const I=fmItensRes(d),T=fmItensTodos(d).filter(i
  if(I.length||T.length)poe({k:'leg'},FM_ALT.leg);
  poe({k:'fech',n:S()},FM_ALT.fech);return pags}
 const fmModo=()=>App.fm&amp;&amp;App.fm.versao==='res'?'res':'det';
-const fmNPags=d=>(fmModo()==='res'?fmPaginasRes(d):fmPaginas(d)).length;
 function fmMarca(){return`<div class="fm-marca"><img src="${esc(FM_LOGO)}" data-alt="${esc(FM_LOGO_ANTIGA)}" alt="BD" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.parentNode.classList.add('sem')"><span class="fm-marca-t">BD</span></div>`}
 function fmCabecalho(d,pg,N,modo){const fotos=(d.fotos||[]).length;
  return`<header class="fm-tt"><i class="fm-acento" aria-hidden="true"></i>${fmMarca()}<div class="fm-tit"><small>BD Vacutainer / Linha 360°</small><h1>${esc(d.titulo||'Sem título')}</h1><span>${esc(fmNomeDe(FM_TIPOS,d.tipo))} · formulário operacional${modo==='res'?' · versão resumida (sem fotos)':fotos?' com referência visual':''}</span></div>
@@ -41959,9 +41976,14 @@ function fmBlocoFoto(d,f,pp,nb,idx){const dm=fmFotoDim(f,pp),n0=nb[f.id],M=f.mar
  return`<div class="fm-fb pp${pp}">${fmFaixa(d,f)}<div class="fm-fc"><div class="fm-fi" style="width:${(pp===4?dm.larg:dm.w).toFixed(1)}mm">${fmFotoHtml(f,n0,dm.w,dm.h,'mm')}${leg}</div>${itens}</div></div>`}
 function fmCampo(r,v,cls){const pauta=!v&amp;&amp;/alto/.test(cls||'');return`<div class="fm-cp${cls?' '+cls:''}${v?'':' vazio'}"><small>${r}</small><div class="fm-cv2${pauta?' pauta':''}">${pauta?'<i></i><i></i><i></i>':v||''}</div></div>`}
 function fmSec(n,t,nota){return`<div class="fm-sec"><b>${String(n).padStart(2,'0')}</b><h2>${esc(t)}</h2>${nota?`<span>${esc(nota)}</span>`:''}</div>`}
-function fmPaginasHtml(d,modo,prontas){modo=modo||fmModo();const pags=prontas||(modo==='res'?fmPaginasRes(d):fmPaginas(d)),N=pags.length,nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),pp=+d.porPag||2,E=d.exec||{},Dv=d.desvio||{},F=d.fotos||[],pil=fmPilulas(d);
+const fmPaginasHtml=(d,modo)=>fmFolhas(d,modo).join('');
+/* uma folha por posição; pagina uma vez só */
+function fmFolhas(d,modo){modo=modo||fmModo();const pags=modo==='res'?fmPaginasRes(d):fmPaginas(d),N=pags.length,C=pags.corpos||fmCorpos(d,modo,pags);
+ return C.map((c,k)=>`<article class="fm-pg${modo==='res'?' fm-res':''}" data-pp="${+d.porPag||2}">${fmCabecalho(d,k+1,N,modo)}${k?fmCont(d):fmDados(d)}${c}
+  <footer class="fm-rod"><span>BD Vacutainer® · Linha 360° · ${esc(d.id)}</span><span>Emitido em ${fmData(d.emissao)} &amp;nbsp;|&amp;nbsp; ${k+1}/${N}</span></footer></article>`)}
+function fmCorpos(d,modo,pags){const nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),E=d.exec||{},Dv=d.desvio||{},F=d.fotos||[],pil=pags.pil||fmPilulas(d);
  const quando=iso=>iso?brh(iso).replace(' ',' · '):'';
- return pags.map((B,k)=>`<article class="fm-pg${modo==='res'?' fm-res':''}" data-pp="${pp}">${fmCabecalho(d,k+1,N,modo)}${k?fmCont(d):fmDados(d)}<div class="fm-corpo" style="height:${fmCorpoPg(k)}mm">${B.map(b=>{
+ return pags.map((B,k)=>`<div class="fm-corpo" style="height:${fmCorpoPg(k)}mm">${B.map(b=>{
   if(b.k==='orient')return`<section class="fm-orient"><small>Orientação geral</small><p>${esc(d.obs||'')||'<span class="fm-vz">—</span>'}</p></section>`;
   if(b.k==='sec')return fmSec(b.n,b.t,b.nota);
   if(b.k==='fotos')return`<section class="fm-fl pp${b.pp}">${b.L.map(f=>fmBlocoFoto(d,f,b.pp,nb,F.indexOf(f))).join('')}</section>`;
@@ -41979,8 +42001,7 @@ function fmPaginasHtml(d,modo,prontas){modo=modo||fmModo();const pags=prontas||(
   if(b.k==='conf'){const ok=d.status==='confirmado',dev=(d.devolucoes||[]).slice(-1)[0],devolvido=!ok&amp;&amp;dev&amp;&amp;d.status==='aberto';
    return fmSec(b.n,'Confirmação','Revisão dos registros e das pendências')+`<section class="fm-box g2"><div class="fm-cks w2"><span class="fm-av${ok?' on ok':''}"><i class="fm-cx">${ok?'✓':''}</i>Confirmado</span><span class="fm-av${devolvido?' on nc':''}"><i class="fm-cx">${devolvido?'✓':''}</i>Devolver para ajuste</span></div>
     ${fmCampo('Confirmado por',ok?esc(fmPes(d.confirmadoPorId,d.confirmadoPor)):devolvido?esc(fmPes(dev.porId,dev.por)):'')}${fmCampo('Data e hora',ok?quando(d.confirmadoEm):devolvido?quando(dev.em):'')}${fmCampo('Comentário da confirmação',esc(ok?d.confComentario||'':devolvido?dev.comentario||'':''),'w2')}</section>`}
-  return''}).join('')}</div>
-  <footer class="fm-rod"><span>BD Vacutainer® · Linha 360° · ${esc(d.id)}</span><span>Emitido em ${fmData(d.emissao)} &amp;nbsp;|&amp;nbsp; ${k+1}/${N}</span></footer></article>`).join('')}
+  return''}).join('')}</div>`)}
 
 /* ---------- 1.4.1 · execução item a item (OK / NC / N/A), tratativa obrigatória de NC e confirmação com devolução ----------
    Gravado no próprio formulário (operação {k:'form'}): exec {aval:{item:'ok'|'nc'|'na'}, pend, porId, por, em}, desvio {plano, acaoId,
@@ -42092,7 +42113,7 @@ function vFormEd(){const fm=App.fm,d=fm.d,ro=d.status!=='aberto',st=FM_ST[d.stat
   <div class="w2"><label class="b fm-add">+ Adicionar fotos<input type="file" id="fmArq" accept="image/*" multiple hidden></label> <button type="button" class="b" id="fmBanco" title="Fotos da pasta IMAGENS, sem precisar enviar">Escolher do banco</button> <span class="small muted">Escolha uma ou várias; o editor abre na primeira.</span></div>
   ${muitas?'<p class="l3-av small w2">Há foto com mais de 5 marcações: com 4 fotos por página a lista pode não caber; use 2 por página.</p>':''}
  </fieldset></form>${fmExecHtml(d)}</div>
- <div class="fm-prev-w"><div class="small muted fm-prev-t">Prévia da folha A4 · versão ${fmModo()==='res'?'resumida':'detalhada'} · ${fmNPags(d)} página(s)</div><div class="fm-prev" id="fmPrev">${fmPaginasHtml(d)}</div></div></div></div>`}
+ <div class="fm-prev-w"><div class="small muted fm-prev-t">Prévia da folha A4 · versão ${fmModo()==='res'?'resumida':'detalhada'} · ${(clearTimeout(fmPrevT),fmPrevT=0,fm.folhas=fmFolhas(d)).length} página(s)</div><div class="fm-prev" id="fmPrev">${fm.folhas.join('')}</div></div></div></div>`}
 
 /* ---------- editor de marcações (seta, círculo, retângulo, número) ---------- */
 function fmEditor(fid){const d=App.fm.d,f=(d.fotos||[]).find(x=>x.id===fid);if(!f)return;const ro=d.status!=='aberto';
@@ -42136,7 +42157,17 @@ function fmLerCampos(){const d=App.fm.d,v=s=>{const e=$(s);return e?e.value:null
  const pp=v('#fmPorPag');if(pp!=null)d.porPag=+pp;
  for(const[s,ki,kn]of[['#fmResp','respId','resp'],['#fmConf','confId','conf']]){const x=v(s);if(x==null)continue;const atual=fmPes(d[ki],d[kn]);if(x.trim()===atual)continue;const p=vacPessoa.deTexto(x);d[ki]=p.id;d[kn]=p.nome}
  $$('[data-tar]').forEach(i=>{const t=d.tarefas.find(x=>x.id===i.dataset.tar);if(t)t.txt=i.value});fmLerExec()}   /* a execução também: o redesenho não perde o texto digitado */
-function fmPrevAtualizar(){fmLerCampos();App.fm.sujo=true;const p=$('#fmPrev');if(p){p.innerHTML=fmPaginasHtml(App.fm.d);fmCarregarFotos(p)}const t=$('.fm-prev-t');if(t)t.textContent=`Prévia da folha A4 · versão ${fmModo()==='res'?'resumida':'detalhada'} · ${fmNPags(App.fm.d)} página(s)`}
+/* prévia da folha. A cada tecla só o texto é guardado (fmPrevAdiar); a folha é redesenhada 300 ms depois da última, ou na hora (fmPrevJa) ao sair do campo, salvar, imprimir ou esconder a
+   página. Só as folhas que mudaram são trocadas: a rolagem da prévia não se mexe */
+let fmPrevT=0;
+function fmPrevAtualizar(){fmLerCampos();App.fm.sujo=true;fmPrevDesenhar()}
+function fmPrevAdiar(){fmLerCampos();App.fm.sujo=true;clearTimeout(fmPrevT);fmPrevT=setTimeout(fmPrevDesenhar,300)}
+function fmPrevJa(){if(fmPrevT)fmPrevDesenhar()}
+function fmPrevDesenhar(){clearTimeout(fmPrevT);fmPrevT=0;const p=$('#fmPrev'),d=App.fm&amp;&amp;App.fm.d;if(!p||!d)return;const F=fmFolhas(d),A=App.fm.folhas||[],y=p.scrollTop;
+ if(A.length===F.length&amp;&amp;p.children.length===F.length)F.forEach((h,k)=>{if(h===A[k])return;const t=document.createElement('template');t.innerHTML=h;p.children[k].replaceWith(t.content.firstElementChild);fmCarregarFotos(p.children[k])});
+ else{p.innerHTML=F.join('');fmCarregarFotos(p)}
+ App.fm.folhas=F;if(p.scrollTop!==y)p.scrollTop=y;const t=$('.fm-prev-t');if(t)t.textContent=`Prévia da folha A4 · versão ${fmModo()==='res'?'resumida':'detalhada'} · ${F.length} página(s)`}
+addEventListener('beforeprint',fmPrevJa);addEventListener('pagehide',fmPrevJa);document.addEventListener('visibilitychange',fmPrevJa);
 /* permissões por ação (VAC_PODE_MAPA.linha): configurar = criar/editar/emitir; lancar = avaliar e marcar executado; fechar = confirmar, devolver, reabrir */
 const fmPode=fn=>typeof vacPodeAqui!=='function'||vacPodeAqui(fn);
 function fmSemPerm(fn){toast(`Seu perfil não permite ${(typeof VAC_PODE_TXT!=='undefined'&amp;&amp;VAC_PODE_TXT[fn])||fn} nesta página; nada foi gravado.`,1);return false}
@@ -42153,7 +42184,7 @@ function fmCilHoje(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmL
  d.tarefas=[...(d.tarefas||[]),...novas.map(fmTarCil)];
  App.fm.sujo=true;render();toast(novas.length+' atividade(s) que vencem em '+fmData(ref)+' entraram como tarefas'+(ja.size?' ('+(L.length-novas.length)+' já estavam)':'')+'. Remova (✕) o que não vale para este formulário.')}
 function fmGravar(it,msg){Store.commit({k:'form',it:clone(it)});if(msg)toast(msg);return true}
-function fmSalvar(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLerCampos();fmLerExec();const d=App.fm.d;if(!d.titulo)return toast('Dê um título ao formulário',1),$('#fmTitulo')?.focus();
+function fmSalvar(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLerCampos();fmLerExec();fmPrevJa();const d=App.fm.d;if(!d.titulo)return toast('Dê um título ao formulário',1),$('#fmTitulo')?.focus();
  if(d.prazo&amp;&amp;d.emissao&amp;&amp;d.prazo<d.emissao)return toast('A conclusão esperada é anterior à data de abertura',1);
  if(!d.ponto&amp;&amp;!d.area)return toast('Escolha o ponto/máquina ou a área do formulário',1);
  const it={...d};delete it.novo;d.novo=false;App.fm.sujo=false;it.atualizadoEm=new Date().toISOString();if(!it.criadoEm)it.criadoEm=it.atualizadoEm;fmGravar(it,'Formulário salvo');d.criadoEm=it.criadoEm}
@@ -42172,7 +42203,7 @@ function imprimirFolhas(html,nome,preparar){let pr=$('#fmPrint');if(!pr){pr=docu
  document.title=nome;try{if(tp!=null)parent.document.title=nome}catch(e){}addEventListener('afterprint',()=>{document.title=t0;try{if(tp!=null)parent.document.title=tp}catch(e){}},{once:true});setTimeout(()=>{document.title=t0;try{if(tp!=null)parent.document.title=tp}catch(e){}},60000);
  Promise.resolve(preparar?preparar(pr):0).then(()=>Promise.all([...pr.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>{document.body.classList.add('fm-imprimindo');
   const fim=()=>{document.body.classList.remove('fm-imprimindo');removeEventListener('afterprint',fim)};addEventListener('afterprint',fim);try{window.print()}finally{setTimeout(fim,1500)}})}
-function fmImprimir(){fmLerCampos();const d=App.fm.d,modo=fmModo();imprimirFolhas(fmPaginasHtml(d,modo),[d.id,d.titulo,modo==='res'?'resumido':'detalhado'].filter(Boolean).join(' - '),pr=>fmCarregarFotos(pr).then(()=>fmFotosParaPdf(pr)))}
+function fmImprimir(){fmLerCampos();fmPrevJa();const d=App.fm.d,modo=fmModo();imprimirFolhas(fmPaginasHtml(d,modo),[d.id,d.titulo,modo==='res'?'resumido':'detalhado'].filter(Boolean).join(' - '),pr=>fmCarregarFotos(pr).then(()=>fmFotosParaPdf(pr)))}
 function fmAbrir(id){const f=fmLista().find(x=>x.id===id);if(!f)return;App.fm.d=clone(f);App.fm.sujo=false;App.fm.d.novo=false;render();scrollTo(0,0)}
 function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};
  on('#fmNovo','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');fm.d=fmNovo();fm.sujo=false;render();setTimeout(()=>$('#fmTitulo')?.focus(),0)});on('#fmFiltro','onchange',e=>{fm.filtro=e.target.value;render()});
@@ -42183,7 +42214,7 @@ function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$
  $$('[data-fmver]').forEach(b=>b.onclick=()=>{fmLerCampos();App.fm.versao=b.dataset.fmver;$$('[data-fmver]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fmPrevAtualizar()});
  on('#fmCanc','onclick',()=>{if(confirm('Cancelar este formulário? Ele continua guardado, só para consulta.'))fmStatus('cancelado')});on('#fmDup','onclick',fmDuplicar);
  ligarExec();if(d.status!=='aberto')return;
- ['#fmTitulo','#fmObs','#fmResp','#fmConf','#fmEmissao','#fmPrazo'].forEach(s=>on(s,'oninput',()=>fmPrevAtualizar()));
+ ['#fmTitulo','#fmObs','#fmResp','#fmConf','#fmEmissao','#fmPrazo'].forEach(s=>{on(s,'oninput',fmPrevAdiar);on(s,'onblur',fmPrevJa)});
  ['#fmTipo','#fmEq','#fmArea','#fmTurno','#fmPorPag','#fmFreq'].forEach(s=>on(s,'onchange',()=>{fmLerCampos();fm.sujo=true;render()}));   /* pessoas: só a prévia (redesenhar ao sair do campo roubava o clique do campo seguinte) */
  ['#fmResp','#fmConf'].forEach(s=>on(s,'onchange',()=>fmPrevAtualizar()));
  on('#fmRec','onchange',()=>{fmLerCampos();fm.sujo=true;render()});
@@ -42200,7 +42231,7 @@ function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$
  $$('[data-tar]').forEach(inp=>inp.addEventListener('paste',e=>{const txt=(e.clipboardData||window.clipboardData)?.getData('text')||'';if(!/[\r\n\t]/.test(txt.replace(/\s+$/,'')))return;const L=fmParseTarefas(txt);if(L.length<2&amp;&amp;!/\t/.test(txt))return;e.preventDefault();fmLerCampos();
    const i=d.tarefas.findIndex(x=>x.id===inp.dataset.tar);if(i<0)return;const atual=d.tarefas[i],novas=L.map((x,k)=>k?{id:uid('tf'),txt:x.txt,sub:x.sub}:{...atual,txt:(atual.txt?atual.txt+' ':'')+x.txt,sub:i?x.sub:false});
    if(i===0)novas[0].sub=false;d.tarefas.splice(i,1,...novas);fm.sujo=true;render();toast(L.length+' linha(s) coladas: '+L.filter(x=>!x.sub).length+' tarefa(s) e '+L.filter(x=>x.sub).length+' subtarefa(s)')}));
- $$('[data-tar]').forEach(i=>i.oninput=()=>fmPrevAtualizar());
+ $$('[data-tar]').forEach(i=>{i.oninput=fmPrevAdiar;i.onblur=fmPrevJa});
  on('#fmCilHoje','onclick',()=>fmCilHoje());
  on('#fmTarNova','onclick',()=>{fmLerCampos();d.tarefas.push({id:uid('tf'),txt:''});fm.sujo=true;render();setTimeout(()=>{const L=$$('[data-tar]');L[L.length-1]?.focus()},0)});
  $$('[data-tardel]').forEach(b=>b.onclick=()=>{fmLerCampos();d.tarefas=d.tarefas.filter(t=>t.id!==b.dataset.tardel);fm.sujo=true;render()});
@@ -42643,15 +42674,19 @@ function cilPlanoPadrao(){const ini=agoraLocal(),t=turnoEm(ini)||{dia:ini.slice(
 /* ---------- folha A4 (mesmo mecanismo dos Formulários: .fm-pg, cabeçalho repetido, #fmPrint, @page fmA4) ---------- */
 /* paginação pela altura medida (mm) de cada bloco numa folha fora da tela, com a mesma largura e os mesmos estilos da impressão:
    título de seção nunca fica sozinho no pé; cada item é indivisível. */
-/* LIMP-PIL · a pílula nunca cria folha. cilPilMede: altura (mm, com a margem) da linha sem pílula (n) e em cada forma (v: inteira, pil-1, pil-2, pil-0). cilPilAjusta: pagina com a forma
-   inteira; se passar do total sem pílulas, compacta linha a linha até caber. Na última forma a altura é a da linha sem pílula, então o total nunca passa */
+/* LIMP-PIL · a pílula nunca cria folha. cilPilMedeTodas: altura (mm, com a margem) de cada linha sem pílula (n) e em cada forma (v: inteira, pil-1, pil-2, pil-0), em lote: aplica a forma
+   em todas, lê todas e troca. cilPilAjusta: pagina com a forma inteira; se passar do total sem pílulas, compacta linha a linha até caber, começando por PARA HOJE e EM DIA (fraca). Na
+   pil-2 a altura é a da linha sem pílula, então o total nunca passa */
 const CIL_PIL_CLS=['','pil-1','pil-2','pil-0'],cilPilCls=n=>CIL_PIL_CLS[n||0];
-function cilPilMede(li){if(!li||!li.querySelector('.cil-pil'))return null;const h=c=>{if(c)li.classList.add(c);const a=(li.getBoundingClientRect().height+(parseFloat(getComputedStyle(li).marginBottom)||0))/96*25.4;if(c)li.classList.remove(c);return a},n=h('pil-0');return{n,v:[h(''),h('pil-1'),h('pil-2'),n]}}
+function cilPilMedeTodas(L){const P=L.filter(li=>li.querySelector('.cil-pil')),h=c=>{if(c)P.forEach(li=>li.classList.add(c));const r=P.map(li=>(li.getBoundingClientRect().height+(parseFloat(getComputedStyle(li).marginBottom)||0))/96*25.4);if(c)P.forEach(li=>li.classList.remove(c));return r},
+  F=P.length?['','pil-1','pil-2','pil-0'].map(h):[],R=new Map(P.map((li,k)=>[li,{n:F[3][k],v:F.map(f=>f[k]),fraca:!!li.querySelector('.cil-pil.hoje,.cil-pil.dia')}]));return L.map(li=>R.get(li)||null)}
 function cilPilAjusta(H,monta,max){const nv=H.map(()=>0),n=max??monta(H.map(()=>3)).length;let P=monta(nv);
- for(const k of[1,2,3])for(let j=0;j<H.length&amp;&amp;P.length>n;j++)if(H[j]&amp;&amp;H[j].v[nv[j]]>H[j].n+.01&amp;&amp;H[j].v[k]<H[j].v[nv[j]]){nv[j]=k;P=monta(nv)}return{P,nv}}
+ for(const k of[1,2,3])for(const fraca of[true,false])for(let j=0;j<H.length&amp;&amp;P.length>n;j++)if(H[j]&amp;&amp;H[j].fraca===fraca&amp;&amp;H[j].v[nv[j]]>H[j].n+.01&amp;&amp;H[j].v[k]<H[j].v[nv[j]]){nv[j]=k;P=monta(nv)}return{P,nv}}
+/* linhas da folha da limpeza, medidas de uma vez, cada uma na sua lista: altura ou {n, v, fraca} */
+function cilMedirLinhas(c,L){c.innerHTML=L.join('');const li=[...c.children].map(o=>o.querySelector('li')),P=cilPilMedeTodas(li);return li.map((l,k)=>P[k]||l.getBoundingClientRect().height/96*25.4)}
 function cilMedir(e,blocos){const mm=px=>px/96*25.4,pg=document.createElement('article');pg.className='fm-pg cil-pg';pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  const c=document.createElement('div');c.className='fm-corpo';pg.appendChild(c);document.body.appendChild(pg);
- try{return blocos.map(b=>{if(b.k==='it'){c.innerHTML=cilBlocoHtml({k:'it',L:[b.i]},e);const li=c.querySelector('li');return cilPilMede(li)||mm(li.getBoundingClientRect().height)}c.innerHTML=cilBlocoHtml(b,e);return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}}
+ try{const li=cilMedirLinhas(c,blocos.filter(b=>b.k==='it').map(b=>cilBlocoHtml({k:'it',L:[b.i]},e)));return blocos.map(b=>{if(b.k==='it')return li.shift();c.innerHTML=cilBlocoHtml(b,e);return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}}
 function cilPaginas(e){const L=cilItensExec(e),mt=e.montado,cl=mt?(e.lista||L).filter(i=>i.cat==='CL').reduce((n,i)=>Math.max(n,+i.nivel),0):e.nivel,C=e.pessoaK>1||!cl?[]:cilMontada(e)?cilCLExec(e):cilDoNivel(cilCL(),cl),B=[],grp=mt?'equip':cilGrupo(),cad=mt?cilCadDe(L.filter(i=>i.id!=='SEG-02')):e.pessoaN?cilCadeado(L):null;let sec=0;if(cad)B.push({k:'cad',c:cad});
  for(const g of mt?cilMtBlocos(L):cilAgrupar(L,grp)){B.push({k:'sec',n:++sec,t:grp==='cat'?g.rot.replace(/^\d+\s*·\s*/,''):g.rot+cilParteTxt(e.partes,g.k,e.pessoaK),nota:(grp==='cat'?'':g.L.length+(g.L.length===1?' item · ':' itens · '))+g.min+' min previstos'});for(const i of g.L)B.push({k:'it',i})}
  if(C.length)B.push({k:'cl',n:++sec,L:C});B.push({k:'leg'});B.push({k:'fech',n:++sec});
@@ -42693,7 +42728,7 @@ function cilFolhas(e){e={...e,pil:cilEstExec(e)};const pags=cilPaginas(e);e.pilN
 /* 3.3.0 · folha A4 genérica (Plano do dia, validades e autoclave): blocos medidos fora da tela e paginados como a folha da execução */
 function cilPagGen(B){const mm=px=>px/96*25.4,pg=document.createElement('article');pg.className='fm-pg cil-pg';pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  const c=document.createElement('div');c.className='fm-corpo';pg.appendChild(c);document.body.appendChild(pg);let H;
- try{H=B.map(b=>{c.innerHTML=b.k==='li'?`<ol class="cil-fl">${b.h}</ol>`:b.h;const el=b.k==='li'?c.querySelector('li'):c;return b.k==='li'&amp;&amp;cilPilMede(el)||mm(el.getBoundingClientRect().height)})}finally{pg.remove()}
+ try{const li=cilMedirLinhas(c,B.filter(b=>b.k==='li').map(b=>`<ol class="cil-fl">${b.h}</ol>`));H=B.map(b=>{if(b.k==='li')return li.shift();c.innerHTML=b.h;return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}
  const A=cilPilAjusta(H.map(h=>h.v?h:null),nv=>cilPaginarGen(B,H.map((h,j)=>h.v?h.v[nv[j]]:h)));B.forEach((b,j)=>{if(A.nv[j])b.h=b.h.replace('<li>',`<li class="${cilPilCls(A.nv[j])}">`)});return A.P}
 function cilPaginarGen(B,H){const FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=false;const nova=()=>{pags.push([]);k++;livre=fmCorpoPg(k)-1;lista=false};
  for(let j=0;j<B.length;j++){const b=B[j];let h=H[j];
@@ -67083,8 +67118,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "ebed45d92340b3bbbe0fdab9edff1aa47b9c8f0bc0e48956f14adc8ff9216729",
-      "bytes": 1490487
+      "sha256": "945c6f72b3b8c7a94f5456cfbdf61ee152cba163f87c5989b769dca6186b0fcc",
+      "bytes": 1494737
     },
     {
       "id": "projetos",
@@ -67104,7 +67139,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "83f99ed02d04aecbd515adb8b8a4e5e3e954daa505f5e70e06982c1cc96b75cd",
+  "enginesSha256": "39be3e7242e0699a96ab0b19a60f0078cf3843486565570f79cc3e99ab8bfe30",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

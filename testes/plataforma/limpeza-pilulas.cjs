@@ -10,7 +10,7 @@
 const { chromium, devices } = require('playwright'), { execFileSync } = require('child_process'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), crypto = require('crypto');
 const ALVO = process.env.TESTE_PLATAFORMA || path.resolve(__dirname, '../../Plataforma.html'), html = fs.readFileSync(ALVO), DIA = '2026-12-20';
 // Muda só quando o plano, a semente ou um export mudar de propósito: confira a mudança e recalcule.
-// segunda fonte (DejaVu Sans, mais larga): o teste roda de novo inteiro com ela; onde não existir, o sistema usa a que tiver
+// segunda fonte (DejaVu Sans, mais larga): o teste roda de novo inteiro com ela em limpeza-pilulas-fonte2.cjs
 const FONTE2 = !!process.env.PILULAS_FONTE2;
 const DIGITAL = { plano: 'a2e6c7ae46e9b295', semente: '19976dd0bd2a19cd', exports: 'e1ac0c7ec0e20123' };
 const NOME = { obr: 'Obrigatória', nok: 'Não conforme', ok: 'Feita', na: 'Não se aplica', atr: 'Atrasada', ont: 'Ficou de ontem', hoje: 'Para hoje', dia: 'Em dia' };
@@ -104,9 +104,16 @@ async function plataforma(browser) {
         for (let k = 0; k < 12; k++) { const q = 3 + Math.floor(rnd() * 50), T = A.filter(() => rnd() < q / 91).map((i, j) => ({ id: 't' + j, sub: j && rnd() < .2, cil: i.id, txt: rnd() < .5 ? i.id + ' · ' + i.o : (i.id + ' · ' + i.o + ' — ' + i.crit).slice(0, 200) })), d = { id: 'F', titulo: 'T', tipo: 'limpeza', emissao: hoje(), porPag: 2, status: 'aberto', fotos: [], pontos: [], obs: k % 3 ? '' : 'linha 1\nlinha 2', tarefas: T };
           for (const m of ['det', 'res']) R.push([['formulário sorteado', c, k, m].join(), n(fmPaginasHtml({ ...d, tarefas: T.map(({ cil, ...t }) => t) }, m)), n(fmPaginasHtml(d, m))]); } }
       Store.data.cil = guarda; App.cil.plano = plano; return R; });
-    assert.deepEqual(pag.filter(p => p[2][0] > p[1][0] || p[2][1] > p[1][1]), [], 'folhas que ganharam página ou corte (folha, sem pílulas, com pílulas: [páginas, cortes, compactas, sem status])'); assert.ok(pag.length >= 96 + 16 + 64 + 192); const soma = k => pag.reduce((a, p) => a + p[2][k], 0); ok(`${pag.length} folhas sem página nem corte a mais; ${soma(2)} linhas compactas e ${soma(3)} sem o status`);
-    // último recurso forçado: OBRIG. aparece, o status não, e a linha não cresce
-    const ult = await f.evaluate(() => { const x = document.createElement('div'), i = cilItens().find(i => i.essencial); x.innerHTML = `<article class="fm-pg cil-pg"><div class="fm-corpo">${cilBlocoHtml({ k: 'it', L: [i] }, { itens: {}, pil: () => ({ obr: true, atrasada: true }) })}</div></article>`; document.body.append(x); const li = x.querySelector('li'), m = cilPilMede(li); li.classList.add('pil-2'); const v = q => li.querySelector(q).getClientRects().length, c = li.querySelector('.cil-cod'), g = document.createRange(); g.selectNodeContents(c); const o = li.querySelector('.obr').getBoundingClientRect(), r = [Math.abs(m.v[2] - m.n) < .01, v('.obr'), v('.atr'), o.top >= g.getBoundingClientRect().bottom - 1 && o.bottom <= li.getBoundingClientRect().bottom]; x.remove(); return r; }); assert.deepEqual(ult, [true, 1, 0, true]);
+    assert.deepEqual(pag.filter(p => p[2][0] > p[1][0] || p[2][1] > p[1][1]), [], 'folhas que ganharam página ou corte (folha, sem pílulas, com pílulas: [páginas, cortes, compactas, sem status])'); assert.ok(pag.length >= 96 + 16 + 64 + 192); const soma = k => pag.reduce((a, p) => a + p[2][k], 0); ok(`${pag.length} folhas sem página nem corte a mais; ${soma(2)} linhas compactas e ${soma(3)} na forma curta`);
+    // último recurso forçado, na limpeza e no formulário: OBRIG. e o status curto aparecem dentro da linha, sem se cobrir nem cobrir texto ou caixa, e a linha não cresce; PARA HOJE e EM DIA saem primeiro
+    const ult = await f.evaluate(() => { const orig = window.cilEstados, i = cilItens().find(i => i.essencial), R = [], x = document.createElement('div'); document.body.append(x);
+      for (const [st, curto] of [[{ atrasada: true }, 'ATRAS.'], [{ ontem: true }, 'ONTEM'], [{ v: 'nok' }, 'NC'], [{ v: 'ok' }, 'FEITA'], [{ v: 'na' }, 'N/A'], [{ hoje: true }, ''], [{ emDia: true }, '']]) for (const tela of ['limpeza', 'formulário curto', 'formulário longo']) { const pil = () => ({ obr: true, ...st }); window.cilEstados = () => pil;
+        x.innerHTML = tela === 'limpeza' ? `<article class="fm-pg cil-pg"><div class="fm-corpo">${cilBlocoHtml({ k: 'it', L: [i] }, { itens: {}, pil })}</div></article>` : fmPaginasHtml({ id: 'F', titulo: 'T', emissao: hoje(), status: 'aberto', fotos: [], pontos: [], tarefas: [{ id: 'a', cil: i.id, txt: i.id + (tela === 'formulário longo' ? ' palavra'.repeat(24) : '') }] }, 'det');
+        const li = x.querySelector('.cil-fl li,.fm-tl2 li'); li.className = 'pil-0'; const n = li.getBoundingClientRect().height; li.className = 'pil-2'; const r = li.getBoundingClientRect(), P = [...li.querySelectorAll('.cil-pil')].filter(e => e.getClientRects().length), Q = P.map(e => e.getBoundingClientRect()), txt = P.map(e => getComputedStyle(e, '::after').content.replace(/"/g, '')), pt = P.map(e => parseFloat(getComputedStyle(e, '::after').fontSize) * .75);
+        const outros = [...li.querySelectorAll('.cil-cod,.cil-tx>span,.fm-cx,.fm-nb')].map(e => { const g = document.createRange(); g.selectNodeContents(e); return e.matches('.cil-cod,.cil-tx>span') ? g.getBoundingClientRect() : e.getBoundingClientRect(); }), cobre = (a, b) => a.left < b.right - .5 && a.right > b.left + .5 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        if (Math.abs(r.height - n) > .01 || txt.join() !== ['OBRIG.', curto].filter(Boolean).join() || pt.some(v => v < 5.1) || Q.some(q => q.top < r.top || q.bottom > r.bottom + .5 || q.left < r.left || q.right > r.right || outros.some(o => cobre(q, o))) || Q[1] && cobre(Q[0], Q[1])) R.push([tela, curto, txt, n, r.height, pt]); }
+      window.cilEstados = orig; x.remove(); const H = [false, true, false].map(fraca => ({ n: 1, v: [3, 2, 1, 1], fraca })), t = cilPilAjusta(H, nv => Array(Math.ceil(nv.reduce((a, k, j) => a + H[j].v[k], 0))), 5).nv; return [R, t]; });
+    assert.deepEqual(ult, [[], [1, 2, 1]], 'forma curta na folha e ordem do corte');
 
     // 2) as mesmas em todas as telas
     const igual = (o, nome) => { const ids = Object.keys(o); assert.ok(ids.length > 3, nome + ': tem atividades'); for (const id of ids) assert.deepEqual(o[id], plano[id], nome + ': ' + id); };
@@ -187,7 +194,5 @@ async function celular(browser) {
   } finally { srv.close(); }
 }
 (async () => { const browser = await chromium.launch(require('./chromium.cjs')()); try { await plataforma(browser); if (!process.env.DIGITAL) await celular(browser); } finally { await browser.close(); }
-  if (process.env.DIGITAL) return; if (FONTE2) return ok('tudo de novo na segunda fonte');
-  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'fonte2-')), c = path.join(t, 'fonte.conf'); try { fs.writeFileSync(c, `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>/usr/share/fonts</dir><cachedir>${t}/cache</cachedir><match target="pattern"><edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match></fontconfig>`);
-    execFileSync(process.execPath, [__filename], { stdio: 'inherit', env: { ...process.env, FONTCONFIG_FILE: c, PILULAS_FONTE2: '1' } }); } finally { fs.rmSync(t, { recursive: true, force: true }); }
+  if (process.env.DIGITAL) return;
   console.log('OK limpeza-pilulas'); })().catch(e => { console.error(e); process.exit(1); });
