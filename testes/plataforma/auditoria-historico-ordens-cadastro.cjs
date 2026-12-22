@@ -21,6 +21,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
   await abrir('portal', 'Módulo Administração', async f => {
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Store.mode === 'pasta' && Cad.base && Cad.fonte === 'pasta', null, { timeout: 60000 });
     const r = await f.evaluate(async () => {
+      const avisos = [], cw = console.warn; console.warn = (...a) => { avisos.push(a.map(x => x && x.message || String(x)).join(' ').slice(0, 200)); cw(...a); };
       const h = await Store.dir.getFileHandle(CAD_FILE), doc = JSON.parse(await (await h.getFile()).text());
       doc.auditoria = Array.from({ length: CAD_AUD_MAX }, (_, i) => ({ em: (i < 2 ? '2026-08-0' + (i + 1) : '2026-11-10') + 'T10:00:00', por: 'Pessoa Fictícia', acao: 'edição', tipo: 'linhas', codigo: 'c' + i, campo: null, antes: null, depois: null, motivo: null }));
       const eu = (doc.usuarios || []).find(u => String(u.codigo) === '9099'); if (eu) eu.perfil = 'ADMIN'; else doc.usuarios.push({ codigo: '9099', nome: 'Pessoa Fictícia de Verificação', perfil: 'ADMIN', ativo: true });   /* quem grava no teste pode editar o cadastro */
@@ -28,10 +29,10 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
       if (!Lock.ok()) Lock.on(Cad.D.seguranca && Cad.D.seguranca.senhaHash);   /* desbloqueio da edição, como na tela (senha do cadastro fictício) */
       const L0 = Cad.D.linhas[0];
       const ret = await Cad.ops([{ acao: 'edição', tipo: 'linhas', codigo: L0.codigo, mudancas: { nome: { antes: L0.nome, depois: L0.nome + ' (teste)' } }, motivo: 'teste do histórico' }]);
-      for (let i = 0; i < 60 && Cad.status !== 'salvo'; i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1200));
-      let L = null;
-      try { const d = await Store.sub(CAD_BKP, false); L = (await (await (await d.getFileHandle('historico-auditoria_2026-08.jsonl')).getFile()).text()).trim().split('\n').map(x => JSON.parse(x).codigo); } catch (e) { L = 'ERRO ' + e.message; }
-      return { ret, m: Cad._m, formato: Cad.formato, rev: Cad.base.rev, status: Cad.status, conf: (Cad.conflitos || []).map(c => c.motivo), ativa: Cad.base.auditoria.length, hist: L };
+      for (let i = 0; i < 60 && Cad.status !== 'salvo'; i++) await new Promise(r => setTimeout(r, 250));
+      let L = null;   /* o histórico é gravado logo depois do "salvo", em segundo plano: espera o arquivo aparecer, até 15 s */
+      for (let i = 0; i < 60 && !Array.isArray(L); i++) { if (i) await new Promise(r => setTimeout(r, 250)); try { const d = await Store.sub(CAD_BKP, false); L = (await (await (await d.getFileHandle('historico-auditoria_2026-08.jsonl')).getFile()).text()).trim().split('\n').map(x => JSON.parse(x).codigo); } catch (e) { L = 'ERRO ' + e.message; } }
+      return { avisos: avisos.slice(0, 5), ret, m: Cad._m, formato: Cad.formato, rev: Cad.base.rev, status: Cad.status, conf: (Cad.conflitos || []).map(c => c.motivo), ativa: Cad.base.auditoria.length, hist: L };
     });
     assert.equal(r.status, 'salvo', JSON.stringify(r));
     assert.equal(r.ativa, 20000, 'a lista ativa do cadastro continua com 20.000: ' + JSON.stringify(r));
