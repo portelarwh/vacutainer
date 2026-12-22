@@ -6000,6 +6000,7 @@ const NOVIDADES=[
   ['correção','Gel, restaurar backup: a lista mostra também o bloqueio do SAP que sai quando o barril continua bloqueado por outro motivo, e diz como cada barril fica: liberado ou ainda bloqueado.'],
   ['novo','Gel, liberar barril: se a restauração tirou um bloqueio do SAP daquele barril, a janela avisa antes de liberar.'],
   ['melhoria','Gel com dois computadores: o bloqueio feito sem rede continua valendo mesmo que outra pessoa libere o barril no meio, porque ela não viu esse motivo. As duas pessoas são avisadas.'],
+  ['melhoria','Gel, barril que volta ao estoque bloqueado: a prévia da importação, o aviso e a ficha do barril mostram o motivo e quem bloqueou.'],
   ['correção','Gel, observações: uma observação impeditiva já liberada não bloqueia o barril de novo quando outra observação é editada ou excluída.'],
   ['correção','Gel, barril não localizado: quando a auditoria acha o barril, o bloqueio da Qualidade que ele também tinha continua.'],
   ['correção','Waste, desfazer importação que outra pessoa já desfez ou tirou da base: a tela explica que nada foi desfeito. Antes aparecia um erro técnico.'],
@@ -30422,6 +30423,11 @@ function blVigor(lp,evs){const L=(evs||S.events).filter(e=>e.lp===lp),P=new Map(
 /* há observação impeditiva em vigor? registro antigo de "não localizado" não diz se era também impeditiva: mantém o que o barril tem */
 const blObs=(lp,evs,tinha)=>blVigor(lp,evs).some(e=>e.type==='obs'&amp;&amp;(!blNl(e)||e.imp||(e.imp===undefined&amp;&amp;tinha)));
 const blVale=a=>{const x=S.lps.get(a.lp);return!!x&amp;&amp;blMan(x)&amp;&amp;blVigor(a.lp).some(e=>e.id===a.cont)};
+/* motivo do bloqueio de pessoa: os registros em vigor ou, sem registro (backup antigo), o que o barril guarda */
+const blMotivo=l=>{const v=blVigor(l.lp);return v.length?v.map(blQuem).join('; '):[l.blockReasonType||(l.blockObs&amp;&amp;'Observação impeditiva'),l.lastObs].filter((x,i,L)=>x&amp;&amp;L.indexOf(x)===i).join(': ')+' (sem registro de quem bloqueou)'};
+/* barris que voltam ao estoque neste relatório e continuam presos por pessoa */
+const voltaPresos=ch=>{const D=new Map(ch.lps.set.map(d=>[d.lp,d]));return ch.events.filter(e=>e.type==='retorno').map(e=>D.get(e.lp)).filter(d=>d&amp;&amp;blMan(d)).map(d=>`Barril ${d.lp}: ${blMotivo(d)}`)};
+const voltaAviso=L=>{if(L.length)toast(`Voltou ao estoque bloqueado. ${L[0]}.${L.length>1?` E mais ${L.length-1} barril(is).`:''} Leia o motivo antes de liberar.`,12000)};
 /* aviso de barril que continua preso: uma vez por registro */
 async function jCont(av){const V=FS.contV||(FS.contV=(await idb.get('contVistos').catch(()=>null))||[]);await null;   /* espera o resto da fila: a própria pessoa pode ter liberado ou excluído depois */
   const N=av.filter(a=>!V.includes(a.cont)&amp;&amp;(a.tarde||blVale(a)));if(!N.length)return;
@@ -30444,7 +30450,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   const poe=(o,e,d)=>{const nl=blNl(e);if(e.type==='bloqueio'||nl){if(!o.manualBlock||(!nl&amp;&amp;o.blockReasonType==='Não localizado'))o.blockReasonType=nl?'Não localizado':d.blockReasonType||null;o.manualBlock=true}if(e.type==='obs'&amp;&amp;(!nl||e.imp))o.blockObs=true};   /* o efeito de cada bloqueio, mesmo com o barril já preso por outro */
   const chegouTarde=(e,q)=>{marca(e,'tarde',true);cont.push({lp:e.lp,cont:e.id,tarde:true,motivo:`seu bloqueio (${blQuem(e)}) chegou depois de o barril ser ${q}. O consumo não mudou. Confira o que foi feito com o produto`})};
   const docs=[];for(const d of ch.lps.set){if(rej.has(d.lp))continue;const mb=ch.restaura?null:meusBl.get(d.lp);const volta=ch.closed.del.includes(d.lp),a=A.lps[d.lp],c=S.lps.get(d.lp)||(volta?S.closed.get(d.lp):null);
-    if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e)||e.type==='obs'||e.type==='remix')){const o={...S.closed.get(d.lp)};mb.forEach(e=>{chegouTarde(e,'finalizado');poe(o,e,d)});mortos.push(o);continue}   /* se voltar ao estoque, volta bloqueado, como o que já saiu bloqueado */
+    if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e)||e.type==='obs'||e.type==='remix')){const o={...S.closed.get(d.lp)};mb.forEach(e=>{chegouTarde(e,'finalizado');poe(o,e,d);o.lastObs=e.text;o.obsCount=(+o.obsCount||0)+1});mortos.push(o);continue}   /* se voltar ao estoque, volta bloqueado, como o que já saiu bloqueado */
     if(!c){if(a&amp;&amp;!ch.restaura)rej.set(d.lp,'o barril não está mais no estoque');else docs.push(d);continue}
     const nb=a&amp;&amp;jUsa(ch,A,d.lp)?jBloqNovo((A.bl||{})[d.lp],c):'';if(nb){rej.set(d.lp,nb);continue}
     const r=jBarril(a||{},c,a?d:{...c,...d},(A.bl||{})[d.lp]);if(r.motivo){rej.set(d.lp,r.motivo);continue}
@@ -31014,7 +31020,7 @@ async function fsWatch(){
     try{const buf=await best.file.arrayBuffer();const rows=/\.csv$/i.test(best.name)?parseText(decodeText(buf)):await parseWorkbookAsync(buf);
       const ch=computeImport(S,rows,isoDT(new Date(best.file.lastModified)),best.name);ch.imports[0].fileMod=best.file.lastModified;ch.imports[0].auto=true;ch.re={rows,at:isoDT(new Date(best.file.lastModified)),name:best.name};
       {const rk=importRisk(S,rows,isoDT(new Date(best.file.lastModified)),ch.imports[0]);if(rk.block.length||rk.warn.length)throw new Error('precisa de conferência antes de importar ('+stripH(rk.block.concat(rk.warn).join(' '))+')')}
-      await backend.commit(ch);fsLog('Importado sozinho: '+best.name);toast(`Relatório novo importado sozinho: ${best.name} (${ch.imports[0].rows} LPs).`);FS.newFile=null;render();if((ch.imports[0].zoneSync||{}).conf?.length&amp;&amp;!$('#modal').innerHTML)zonePrompt()}
+      const vp=voltaPresos(ch);await backend.commit(ch);fsLog('Importado sozinho: '+best.name);toast(`Relatório novo importado sozinho: ${best.name} (${ch.imports[0].rows} LPs).`);voltaAviso(vp);FS.newFile=null;render();if((ch.imports[0].zoneSync||{}).conf?.length&amp;&amp;!$('#modal').innerHTML)zonePrompt()}
     catch(e){if(e.tx){try{const T=await txImport(e.tx,best.name,best.file.lastModified);fsLog('Histórico SAP importado sozinho: '+best.name);FS.newFile=null;toast(`Histórico SAP importado: ${nf0.format(T.novos.length)} transações novas (${best.name}).`,5000);render()}catch(e2){fsLog('Histórico SAP falhou: '+(e2.message||e2))}return}
       fsLog('Importação automática falhou: '+(e.message||e));FS.newFile={name:best.name,mod:best.file.lastModified};renderMeta()}
     return}
@@ -33091,8 +33097,8 @@ function openZoneResolve(id){
 }
 async function quickRelease(lpId){
   const l=S.lps.get(lpId);if(!l||!requireWritable())return;const hp=holdPerdido(l.lp);
-  const mv=blVigor(l.lp),semReg=!mv.length&amp;&amp;blMan(l)&amp;&amp;[l.blockReasonType||(l.blockObs&amp;&amp;'Observação impeditiva'),l.lastObs].filter((x,i,L)=>x&amp;&amp;L.indexOf(x)===i).join(': ');
-  modal('Liberar barril',`${mv.length?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${mv.map(e=>esc(blQuem(e))).join('<br>')}</div>`:semReg?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${esc(semReg)} (sem registro de quem bloqueou)</div>`:''}${hp?`<div class="alert" id="rHold" role="alert"><b>O SAP tinha bloqueado este barril (${esc(hp)}).</b> A base restaurada tirou esse bloqueio. Confira no SAP ou com a Qualidade antes de liberar.</div>`:''}<p>Devolver o LP <span class="mono">${esc(l.lp)}</span> (lote ${esc(l.batch)}) para a fila FIFO.</p><label class="f"><span>Responsável *</span><input type="text" id="rR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo</span><input type="text" id="rT"></label>`,
+  const mv=blVigor(l.lp),semReg=!mv.length&amp;&amp;blMan(l)?blMotivo(l):'';
+  modal('Liberar barril',`${mv.length?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${mv.map(e=>esc(blQuem(e))).join('<br>')}</div>`:semReg?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${esc(semReg)}</div>`:''}${hp?`<div class="alert" id="rHold" role="alert"><b>O SAP tinha bloqueado este barril (${esc(hp)}).</b> A base restaurada tirou esse bloqueio. Confira no SAP ou com a Qualidade antes de liberar.</div>`:''}<p>Devolver o LP <span class="mono">${esc(l.lp)}</span> (lote ${esc(l.batch)}) para a fila FIFO.</p><label class="f"><span>Responsável *</span><input type="text" id="rR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo</span><input type="text" id="rT"></label>`,
   `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rSave">Liberar</button>`,()=>{
     $('#rSave').addEventListener('click',async()=>{const r=$('#rR').value.trim();if(!r)return;
       const doc={...l,blockObs:false,manualBlock:false,blockReasonType:null};const ch=newCh();ch.lps.set.push(doc);
@@ -33127,7 +33133,7 @@ function openDetail(lpId){
   const l=S.lps.get(lpId)||S.closed.get(lpId);if(!l)return;
   const ev=S.events.filter(e=>e.lp===lpId&amp;&amp;e.type!=='sapx').sort((a,b)=>a.at<b.at?1:-1);
   const F=[['Material',l.material+' · '+l.desc],['Lote',l.batch],['Lote restrito',l.restricted],['Validade',fmtD(l.expiry)],['Warehouse',l.warehouse],['Zona',l.zone],['Local',l.location],['MLP',l.mlp],['LP Count',l.lpCount],['Quantidade',`${kg(l.qtyKg)} kg (${esc(l.uom)})`],['Valor SAP',fmtLpValue(lpSapValue(l),nf2)],['Valor (preço vigente)',priceAt(todayISO())?moneyT(lpValue(l),valueUsdOf(l)):''],['LP Status',l.status],['Ref Comment',l.refComment],['Keyword',l.keyword],['Discard Date',fmtDT(l.discard)],['Machine',l.machine],['Tool',l.tool],['LP Created On',fmtDT(l.createdOn)],['Age (relatório)',l.ageRep?l.ageRep+' dias':''],['Last LP Update',fmtDT(l.lastUpdate)],['referenceid',l.refId],['Visto pela 1ª vez',fmtDT(l.firstSeen)],['Último relatório',fmtDT(l.lastSeen)],['Em Hold desde',l.holdSince?fmtDT(l.holdSince):''],['REMIX',isRemix(l)?'Sim':''],['Programado para',l._planDate?dayLabel(l._planDate):''],['Situação',l.state==='finalizado'?l.closeReason:(l._col?STAGE[l._col]:'')]];
-  {const c=S.lps.has(l.lp)&amp;&amp;blMan(l)?blVigor(l.lp).filter(e=>e.libSem):[];if(c.length)F.push(['Continua bloqueado',c.map(blQuem).join('; ')+' (quem liberou antes não tinha visto)'])}
+  if(S.lps.has(l.lp)&amp;&amp;blMan(l))F.push(['Bloqueado por',blMotivo(l)+(blVigor(l.lp).some(e=>e.libSem)?' (quem liberou antes não tinha visto)':'')]);
   if(l.audit)F.push(['Última auditoria',`${fmtDT(l.audit.at)} · ${l.audit.by} · ${l.audit.ok?'confere com o SAP':l.audit.diffs.map(d=>d.label+' SAP '+(d.sap||'—')+' × real '+d.real).join('; ')}${l.audit.open?' (aberta)':l.audit.closedReason?' (encerrada: '+l.audit.closedReason+')':''}`]);
   if(l._badLoc&amp;&amp;l.state!=='finalizado')F.push(['Local de alerta',l.location+' · '+(l._badLoc.msg||'')]);
   const can=l.state!=='finalizado';
@@ -33310,6 +33316,7 @@ function preview(rows,name){
    ${imp.chgLps?`<div class="info"><b>Alterações em LPs existentes:</b> ${Object.entries(imp.chgBy).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} de ${k.toLowerCase()}`).join(' · ')}${imp.critChg?` <span class="pill p-warn">${imp.critChg} com mudança de lote, validade ou material</span>`:''}. Tudo fica registrado no histórico de cada LP.</div>`:''}
    ${(()=>{const z=imp.zoneSync||{};const a=[];if(z.ren&amp;&amp;z.ren.length)a.push(`<b>Zona atualizada pelo SAP:</b> ${z.ren.slice(0,8).map(x=>`${esc(x.loc)}: ${esc(x.from)} → ${esc(x.to)}`).join(' · ')}${z.ren.length>8?` e mais ${z.ren.length-8}`:''}`);if(z.conf&amp;&amp;z.conf.length)a.push(`<b>Zona digitada difere do SAP</b> (vai pedir confirmação): ${z.conf.slice(0,8).map(x=>`${esc(x.loc)}: ${esc(x.man)} × ${esc(x.sap)}`).join(' · ')}`);return a.length?`<div class="info">${a.join('<br>')}</div>`:''})()}
 `;
+  {const v=voltaPresos(ch);if(v.length)$('#iPrev').insertAdjacentHTML('beforeend',`<div class="alert" id="iPresos" role="status"><b>${v.length} barril(is) voltam ao estoque bloqueados:</b><br>${v.slice(0,20).map(esc).join('<br>')}${v.length>20?`<br>e mais ${v.length-20}`:''}</div>`)}
   const go=$('#iGo');go.disabled=!!rk.block.length||!!rk.warn.length;
   const cf=$('#iConf');if(cf&amp;&amp;!rk.block.length)cf.addEventListener('change',()=>{go.disabled=!cf.checked});
 }
@@ -33317,8 +33324,8 @@ async function doImport(){
   if(pendingTx)return doTxImport();
   if(!pendingImport)return;
   const btn=$('#iGo');btn.disabled=true;btn.textContent='Importando…';
-  const ch=computeImport(S,pendingImport.rows,pendingImport.at,pendingImport.name);if(NEXT_FILEMOD&amp;&amp;pendingImport.name!=='colado do Excel')ch.imports[0].fileMod=NEXT_FILEMOD;NEXT_FILEMOD=null;ch.re={...pendingImport};
-  try{await backend.commit(ch);closeModal();toast(`Relatório importado: ${ch.imports[0].rows} LPs.`);ui.tab='op';render();if((ch.imports[0].zoneSync||{}).conf?.length)zonePrompt()}
+  const ch=computeImport(S,pendingImport.rows,pendingImport.at,pendingImport.name);if(NEXT_FILEMOD&amp;&amp;pendingImport.name!=='colado do Excel')ch.imports[0].fileMod=NEXT_FILEMOD;NEXT_FILEMOD=null;ch.re={...pendingImport};const vp=voltaPresos(ch);
+  try{await backend.commit(ch);closeModal();toast(`Relatório importado: ${ch.imports[0].rows} LPs.`);voltaAviso(vp);ui.tab='op';render();if((ch.imports[0].zoneSync||{}).conf?.length)zonePrompt()}
   catch(e){btn.disabled=false;btn.textContent='Confirmar importação';render()}
 }
 
@@ -66523,8 +66530,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "812726d23922b9c8feb777132b73ee4f37fb146796586282792bb02789ca1592",
-      "bytes": 1737067
+      "sha256": "0109f4596e0764710681e5586502b24a6f32ee6ad26fe8fc9ed6470ee23aa5d0",
+      "bytes": 1738113
     },
     {
       "id": "paradas",
@@ -66565,14 +66572,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "0a4b01696784538af12b6f84d31ef07935cb7c4bebeea033839bb69e7d6fc5a2",
-      "bytes": 1653921
+      "sha256": "37ab9ba39edd1c38b2144c7933ee6e55a61a089f2d9df21ae9e7f3b875b2ccb7",
+      "bytes": 1654072
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a15290b406133506f750114ef6dfed16c7ddb68d5c0d81aa66383a18acb4f0bb",
+  "enginesSha256": "dea433d36437348b98f4b99e7fa315aac812e3e77e4d8df441ae458dd8c0e8a2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

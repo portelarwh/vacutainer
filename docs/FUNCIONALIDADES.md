@@ -111,7 +111,7 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
 - **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
 - **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
-- **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado).
+- **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado). A prévia e o aviso da importação dizem o motivo; a ficha do barril mostra "Bloqueado por".
 - **Uma regra só:** está em vigor o bloqueio gravado depois da última liberação, ou que ela não viu. Liberar, editar ou excluir observação, auditar e avisar usam essa conta (`blVigor`). Observação já liberada não bloqueia de novo quando outra é editada ou excluída.
 - **"Não localizado":** sai quando a auditoria acha o barril. Se havia bloqueio da Qualidade no mesmo barril, ele fica.
 - **Observação comum que vira impeditiva:** vale a partir da mudança e mostra quem mudou.
