@@ -85,3 +85,20 @@ test('dentro e caixa não dependem de this', () => {
   assert.equal(dentro(50, 50, Q), true);
   assert.deepEqual(j(caixa(Q)), {x0: 40, y0: 40, x1: 60, y1: 60});
 });
+
+test('donoPasta: pasta mais funda que começa por código', () => {
+  const {vacMapa: m} = api(), C = ['EQ3', 'EQ31', 'EQ10'];
+  assert.equal(m.donoPasta('EQ31 Elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ31_Elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ31-Elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ31', C), 'EQ31');
+  assert.equal(m.donoPasta('eq31 elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ3 Bomba', C), 'EQ3');
+  assert.equal(m.donoPasta('EQ31x', C), '');
+  assert.equal(m.donoPasta('Antigo EQ31', C), '');
+  assert.equal(m.donoPasta('EQ99 Fora', C), '');
+  assert.equal(m.donoPasta('EQ10 Tray/EQ31 Elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ10 Tray/Detalhes', C), 'EQ10');
+  assert.equal(m.donoPasta('', C), '');
+  assert.equal(m.donoPasta('EQ10 Tray', new Set(['EQ10'])), 'EQ10');
+});
