@@ -3133,6 +3133,8 @@ window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: 
     orig.apply(window, arguments);
     const topo = x &amp;&amp; typeof x === 'object' ? !(+x.top) : !(+y);
     if (!topo) return;
+    /* Entrega 4 · quadro sobreposto (data-sobre="1") ou escondido não é a página visível: a janela da casca fica onde está */
+    try { const fe = window.frameElement; if (fe &amp;&amp; (fe.dataset.sobre === '1' || fe.closest('[hidden]'))) return; } catch (e) { return; }
     try { const t = pai.document.querySelector('.module-toolbar'); if (!t) return; const b = t.getBoundingClientRect();
       /* NAV-13 (consultoria QA r3): barra de abas fixa no topo: sobe até o começo do módulo ficar logo abaixo dela */
       if (pai.getComputedStyle(t).position === 'sticky') { const fa = pai.document.querySelector('.frames-area'), y = fa ? fa.getBoundingClientRect().top : 0; if (fa &amp;&amp; y < b.bottom - 1) pai.scrollTo(0, Math.max(0, pai.scrollY + y - b.bottom)); return; }
@@ -41035,7 +41037,7 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 .cil-cad{display:grid;grid-template-columns:13mm minmax(0,1fr) auto auto;gap:3mm;align-items:center;border:.3mm solid var(--o);border-left-width:1.2mm;border-radius:1.6mm;padding:1.6mm 3mm;margin-bottom:4mm;font-size:8.6pt;flex:none}
 .cil-tx span{line-height:1.2}
 /* Entrega 4 · modo sobre (#foco=COD&amp;sobre=1): a faixa do equipamento e a planta; o resto da Visão da linha e as saídas ficam escondidos */
-body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
+body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre #main a[href^="#aba="],body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
 body.l3-sobre .l3-vp{max-height:calc(100vh - 24px)}body.l3-sobre #l3Sobre .b,body.l3-sobre .l3-fmodal .b{min-height:44px;min-width:44px}
 .l3-sobre-fx{display:grid;gap:var(--sp-8,8px);margin:0 0 var(--sp-12,12px);min-width:0}.l3-sobre-cab{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-start}
 .l3-sobre-id{min-width:0;flex:1 1 220px}.l3-sobre-id h3,.l3-sobre-id p{margin:2px 0;overflow-wrap:anywhere}.l3-sobre-acoes{gap:var(--sp-8,8px)}
@@ -41164,6 +41166,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async reload(){if(this.test||!this.dir||!this.perm)return;
   try{await this.preparar();const r=await this.ler();this.readErr='';await this.recarga(r)}
   catch(e){this.readErr='Não consegui ler '+PAGE.baseFile+' ('+(e.message||e.name)+'). Nada será gravado até a leitura voltar; as alterações ficam pendentes neste navegador.';toast(this.readErr,1)}
+  this.lidoDir=this.dir;   /* Entrega 4 · leitura desta pasta concluída (com ou sem base): o modo sobre distingue "lendo" de "sem base" */
   await lerExt();lerPlanta();lerFotos(true)},
  async recarga(r){const k=this.conhecida();
   if(r){const n=await this.perdidas(r);if(n){toast(n+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
@@ -44545,9 +44548,7 @@ function sobreSair(){if(!App.sobre)return false;const A=App.sobreAntes||{};sobre
  App.sobre=null;App.sobreAntes=null;App.sobreMov=App.sobreCol=App.sobreFilhos=false;App.sobreVez=(App.sobreVez||0)+1;document.body.classList.remove('l3-sobre');
  if(A.app)Object.assign(App,A.app);if(A.f)App.f=A.f;if(A.fotos)Object.assign(Fotos,A.fotos);
  const h='#aba='+App.tab;if(location.hash!==h)history.replaceState(history.state,'',h);
- /* o scrollTo(0,0) do render sobe também a janela da casca (NAV-03); ao fechar, o quadro já está escondido e a janela fica onde estava */
- const pj=(()=>{try{return parent!==window?[parent,parent.scrollX,parent.scrollY]:null}catch(e){return null}})();
- render();if(pj&amp;&amp;(pj[0].scrollX!==pj[1]||pj[0].scrollY!==pj[2]))pj[0].scrollTo(pj[1],pj[2]);sobreCampos(A.campos);return true}
+ render();sobreCampos(A.campos);return true}
 /* a casca fechou a sobreposição (Fechar, Esc, Voltar, menu, troca de pasta ou sessão): a fila fica como está */
 function vacAoSairSobre(){sobreSair()}
 /* o elemento (pino ou foto) no meio da parte visível da planta; rolar = traz a planta para o alto do quadro quando ela quase não aparece */
@@ -44561,7 +44562,7 @@ function sobreMotivo(H,semPasta){if(Store.test)return'';const pol=H.policy?.('li
  if(/versão anterior/i.test(erro))return'Linha 360°: base de versão anterior. Comece uma base nova nesta pasta.';
  if(Store.sumiu)return'Linha 360°: a base sumiu da pasta. Abra a Linha 360° pelo menu para recriar.';
  if(erro)return'Linha 360°: não consegui ler a base. Abra a Linha 360° pelo menu para ver o motivo.';
- if(Store.dir&amp;&amp;Store.perm)return Store.baseFound?'':null;
+ if(Store.dir&amp;&amp;Store.perm)return Store.baseFound?'':Store.lidoDir===Store.dir?'Linha 360°: esta pasta ainda não tem a base da Linha 360°. Abra a Linha 360° pelo menu para criá-la.':null;   /* null = ainda lendo */
  return semPasta?'Linha 360°: sem a pasta conectada. Conecte a pasta para ver o mapa.':null}
 async function sobreConferir(){const H=sobreCasca();if(!H)return;const vez=App.sobreVez=(App.sobreVez||0)+1;let semPasta=false;
  if(!Store.test)try{await H.pasta()}catch(e){semPasta=true}
@@ -44604,8 +44605,10 @@ function sobreMapaLigar(){const cv=$('#cv');if(!cv)return;
  const vp=$('.l3-vp'),alt=Math.min(innerHeight,(()=>{try{return parent.innerHeight}catch(e){return innerHeight}})());if(vp)vp.style.maxHeight=Math.max(220,Math.min(alt-60,innerHeight-(vp.getBoundingClientRect().top+scrollY)-8))+'px';   /* a planta cabe no quadro abaixo da faixa: o ponto focado fica à vista */
  if(App.sobreCol){cv.classList.add('l3-colocar');cv.addEventListener('click',e=>{if(!App.sobreCol)return;e.preventDefault();e.stopPropagation();sobreColocarEm(pctDe(e),e.target.closest?.('[data-zona]')?.dataset.zona||null)},true)}
  const id=App.sobreMov&amp;&amp;sobrePonto(),pin=id&amp;&amp;pinoDoMapa(id);if(!pin)return;pin.classList.add('l3-mover');
- pin.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();pin.setPointerCapture(e.pointerId);let xy=null;pin.onpointermove=ev=>{xy=pctDe(ev);pin.style.left=xy[0]+'%';pin.style.top=xy[1]+'%'};
-  pin.onpointerup=()=>{pin.onpointermove=pin.onpointerup=null;if(!xy)return;App.sobreArr=Date.now();sobreMoverPara(id,xy)}};
+ pin.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();try{pin.setPointerCapture(e.pointerId)}catch(x){}let xy=null;const fim=()=>{pin.onpointermove=pin.onpointerup=pin.onpointercancel=null};
+  pin.onpointermove=ev=>{xy=pctDe(ev);pin.style.left=xy[0]+'%';pin.style.top=xy[1]+'%'};
+  pin.onpointerup=()=>{fim();if(!xy)return;App.sobreArr=Date.now();sobreMoverPara(id,xy)};
+  pin.onpointercancel=()=>{fim();if(xy)render()}};   /* arrasto interrompido (toque cancelado, janela do sistema): o pino volta, nada é gravado */
  const clique=pin.onclick;pin.onclick=e=>{if(Date.now()-(App.sobreArr||0)<400)return;if(clique)clique.call(pin,e)}}
 function sobreMover(){if(!App.sobre)return;if(!fmPode('configurar'))return fmSemPerm('configurar');const id=sobrePonto();if(!id)return toast(`${App.sobre} não tem ponto próprio na planta.`,1);
  App.sobreMov=!App.sobreMov;App.sobreCol=false;App.sel=id;render()}
@@ -44636,7 +44639,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat||e.isCompo
  if(App.sobre&amp;&amp;App.sobreMov){App.sobreMov=false;render();return $('[data-sobre-mover]')?.focus({preventScroll:true})}
  H.fecharSobre()},true);
 /* no modo sobre, o link interno (#aba=…) troca o endereço sem nova entrada no histórico */
-window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(!a||a.target)return;const h=a.getAttribute('href');if(h==='#')return;e.preventDefault();history.replaceState(history.state,'',h);rota()});
+/* só #foco= (vira foco com sobre=1); os outros (#aba=…) ficam escondidos e, se clicados, não tiram o modo sobre nem trocam a aba guardada */
+window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(!a||a.target)return;let h=a.getAttribute('href');if(h==='#')return;
+ e.preventDefault();e.stopPropagation();   /* captura: o onclick do próprio link (ex.: ir('config')) não chega a rodar */
+ if(!h.startsWith('#foco='))return;if(!h.slice(1).split('&amp;').includes('sobre=1'))h+='&amp;sobre=1';history.replaceState(history.state,'',h);rota()},true);
 PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  for(const e of eqs()){if(E.length>=12)break;if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k))E.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(ondeEq(e.codigo,sug,pino)),go:()=>{App.tab='mapa';focarEq(e.codigo)}})}
  for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))PT.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
@@ -67432,70 +67438,70 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "b5f4ce50955d9e76cabbcddecfc82c0c36302bda7f15e16b252658ac496377ad",
-      "bytes": 2647604
+      "sha256": "49fd08a1426f4dff608c3c8d8e0b1924cc1cdb01ad68e9a2ed4d525f98792490",
+      "bytes": 2647875
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "8e3736709eda5fbba6831cd057d8f811b013dee16b388528b9f89c569db5c2b4",
-      "bytes": 1129124
+      "sha256": "8e40bee4c9a0fcbc9e9c9d17332d7ef4834c33aab223d6c35b1804ebec867585",
+      "bytes": 1129395
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "db4a02b6d4a7f5e1de4078ba997054fc1ad0dd9a5fef078e63e294ef31fc75da",
-      "bytes": 1739129
+      "sha256": "20361e601344b85df782b3d65fb27485e58d7e530d6f436ae160cce171dd9d61",
+      "bytes": 1739400
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "8f2b34e2958340730efabd8a1a547287ec6f64d43c37842f6d3c267e2d340492",
-      "bytes": 1008304
+      "sha256": "0a902d346f7ba962b18437d410a089dafd89651b4e30d3f4e3bfc1e587a59a82",
+      "bytes": 1008575
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "b6e929192c738bddf4176710f23d9e812b6e16b33c0b0423f1db2df242cacc94",
-      "bytes": 909619
+      "sha256": "bdc041d589550fc8fbeb71fcc42242bd4aa42b04dce6c6a9eced8502e7eca2cd",
+      "bytes": 909890
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "91f4392e835ccb81260aa317212d9dcac73de9b1de267ca61b43eea805493843",
-      "bytes": 880945
+      "sha256": "5bc1a63172761bdf36c170af51be16e51a00abd0784a08e9d79bcbc8be3015bc",
+      "bytes": 881216
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "a3bacf743e7f78b913e0d7e1704d23621d097d632ec0b18dabe88083e584931d",
-      "bytes": 1537633
+      "sha256": "51c6e1b101c5a4621a6733bf7811d4b84110f9e614fd9d0623845db8568e8d95",
+      "bytes": 1538461
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "93811c5d80ed7dbc6f36c8252403d07319426b297a73b9f0a22793f2d1afa844",
-      "bytes": 726400
+      "sha256": "bdd296023c84f25bc555d258ef57682060379bfe28f600657a8572ccaba3e125",
+      "bytes": 726671
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "4353c01fd5e4284755c27d2ed9d25a0014e758c5948983f142d81ef3dbbdda96",
-      "bytes": 1676551
+      "sha256": "e9ab2303b2049dba68a87b18325f736ab9c86439718435135e117b6e19856a82",
+      "bytes": 1676822
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fee6c112a853ece23f5f36b82b6820e568b3fadb0cb99d89df0377e72cc08ac6",
+  "enginesSha256": "3abc816065b5c47a6c36e0c964d1e61b9191cbc75842f55f233af6bc4a54b7c2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

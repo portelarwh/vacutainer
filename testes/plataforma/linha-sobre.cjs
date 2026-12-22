@@ -90,11 +90,20 @@ async function demonstracao(browser, base) {
   assert.match((await toasts(f)).join(' | '), /Ponto 7 movido/);
   await arrastar(page, f, '#cv [data-pin="9"]', 40, 20);
   assert.deepEqual(await ops(), ['ponto:7:sobre'], 'os outros pinos não arrastam');
+  /* arrasto interrompido (pointercancel): o pino volta e nada é gravado */
+  const esq7 = await f.evaluate(() => document.querySelector('#cv [data-pin="7"]').style.left);
+  { const b = await f.locator('#cv [data-pin="7"]').boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 30, { steps: 5 });
+    assert.notEqual(await f.evaluate(() => document.querySelector('#cv [data-pin="7"]').style.left), esq7, 'o pino acompanha o arrasto');
+    await f.evaluate(() => document.querySelector('#cv [data-pin="7"]').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
+    await page.mouse.up(); }
+  assert.deepEqual(await ops(), ['ponto:7:sobre'], 'pointercancel não grava');
+  assert.equal(await f.evaluate(() => document.querySelector('#cv [data-pin="7"]').style.left), esq7, 'o pino volta ao lugar');
   await f.dblclick('[data-sobre-mover]');
   assert.deepEqual(await ops(), ['ponto:7:sobre'], 'clique duplo em Mover ponto não grava');
   if (await f.evaluate(() => App.sobreMov)) await f.click('[data-sobre-mover]');
   assert.equal(await f.evaluate(() => App.sobreMov), false);
-  ok('B Mover ponto arrasta só o ponto focado e grava uma op; clique duplo não duplica');
+  ok('B Mover ponto arrasta só o ponto focado e grava uma op; pointercancel não grava; clique duplo não duplica');
 
   // C · sem configurar: sem botões; arrasto e clique forçados recusados; a aplicação da fila também recusa
   await f.evaluate(() => { window.__pode = window.vacPodeAqui; window.vacPodeAqui = () => false; window.__ops = []; render(); });
@@ -126,6 +135,11 @@ async function demonstracao(browser, base) {
   await f.evaluate(() => { App.zoom = 1; App.camada = 'min'; render(); });
   await f.click(`[data-sobre-foto="${F[0]}"]`); await f.locator('#l3FotoModal [data-flocal]').click();
   assert.ok(await f.evaluate(a => !!document.querySelector(`#cv [data-foto="${CSS.escape(a)}"]`) && App.zoom >= 2, F[0]), 'Localizar na planta (janela) mostra a foto');
+  /* link interno #aba=… (ex.: "Configuração › Fotos" com a camada Fotos): escondido; clicado à força, não tira o modo sobre nem a aba guardada */
+  const links = await f.evaluate(() => [...document.querySelectorAll('#main a[href^="#aba="]')].map(a => [a.getAttribute('href'), !!a.getClientRects().length]));
+  assert.ok(links.length > 0, 'há link #aba= no painel: ' + JSON.stringify(links)); assert.ok(links.every(l => !l[1]), 'links #aba= escondidos: ' + JSON.stringify(links));
+  await f.evaluate(() => document.querySelector('#main a[href^="#aba="]').click());
+  assert.deepEqual(await f.evaluate(() => [App.sobre, !!document.querySelector('#l3Sobre'), App.tab, App.sobreAntes.app.tab, location.hash.includes('sobre=1') || location.hash === '#aba=mapa']), ['EQ02', true, 'mapa', 'form', true], 'link interno não tira o modo sobre');
   assert.equal(await sobrepor(page, 'foco=EQ01&sobre=1'), true); await aberta(f, 'EQ01');
   assert.deepEqual(await f.locator('[data-sobre-foto]').evaluateAll(L => L.map(b => b.dataset.sobreFoto)), [F[2]]);
   await f.click('[data-sobre-filhos]');
@@ -161,12 +175,16 @@ async function demonstracao(browser, base) {
   ok('E sem local: aviso e Colocar no mapa; Esc cancela; clique duplo cria um ponto só com o equipamento');
 
   // Esc com nada aberto: pede à casca para fechar, uma vez
-  /* conta pelo módulo de baixo: a casca avisa o Equipamentos uma vez por fechamento (o objeto vacAppHost pode ser refeito pela casca) */
+  /* conta as chamadas a fecharSobre: o objeto vacAppHost pode ser refeito pela casca a cada redesenho, então o embrulho e o Esc vão no mesmo passo */
   await fe.evaluate(() => { window.__fechou = []; window.__vacAoFechar = window.vacAoFecharSobre; window.vacAoFecharSobre = id => { window.__fechou.push(id); return window.__vacAoFechar?.(id); }; });
-  await f.locator('#l3Sobre h3').click(); await page.keyboard.press('Escape'); await fechada(page);
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await f.locator('#l3Sobre h3').focus();
+  const chamadas = await f.evaluate(() => { const H = parent.vacAppHost, o = H.fecharSobre, L = []; H.fecharSobre = m => { L.push(m === undefined ? '' : String(m)); return o(m); };
+    const k = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    k(); k(); H.fecharSobre = o; return L; });
+  assert.deepEqual(chamadas, [''], 'fecharSobre chamado uma vez, sem motivo (o 2º Esc já não acha a sobreposição)');
+  await fechada(page); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   assert.deepEqual(await fe.evaluate(() => { window.vacAoFecharSobre = window.__vacAoFechar; return window.__fechou; }), ['linha'], 'um fechamento');
-  ok('Esc com nada aberto fecha a sobreposição (uma chamada)');
+  ok('Esc com nada aberto fecha a sobreposição (uma chamada a fecharSobre)');
 
   // F · ao sair: aba, filtros, o digitado e o painel voltam; nada do modo sobre fica
   assert.deepEqual(await f.evaluate(() => [App.sobre, !!document.querySelector('#l3Sobre'), document.body.classList.contains('l3-sobre'), App.tab, App.f.per, Fotos.eq, App.eqPainel]), [null, false, false, 'form', '30', '', false]);
@@ -216,6 +234,39 @@ async function demonstracao(browser, base) {
 
   assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
   await ctx.close();
+}
+
+// N · Linha 360° já visitada, com o Plano do dia em preenchimento; Equipamentos rolado: abrir, mexer, fechar e redesenhar a Linha escondida
+//     não movem a janela da casca (I1); o plano volta com a aba e o digitado (condição 1)
+async function rolagemPlano(browser, base) {
+  const erros = [], ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await ctx.newPage(); page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+  await page.goto(base + '/?demo=1#/linha');
+  const f = await quadro(page, LINHA); await f.waitForSelector('#ficha');
+  await f.evaluate(() => ir('cil')); await f.waitForSelector('[data-cilsub="plano"]');
+  await f.click('[data-cilsub="plano"]'); await f.waitForSelector('#cilPlForm');
+  await f.fill('#cilPlPes', '2'); await f.dispatchEvent('#cilPlPes', 'change'); await f.waitForTimeout(300);
+  await f.fill('#cilPlTempo', '45');   /* digitado, ainda sem "change" */
+  const antes = await f.evaluate(() => [App.tab, document.querySelector('#cilPlPes').value, document.querySelector('#cilPlTempo').value]);
+  assert.deepEqual(antes, ['cil', '2', '45']);
+  await menu(page, 'Equipamentos'); await quadro(page, EQUIP);
+  await page.evaluate(() => window.scrollTo(0, 240)); await page.waitForTimeout(300);
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  assert.equal(await y(), 240, 'Equipamentos rolado');
+  assert.equal(await sobrepor(page, 'foco=EQ10&sobre=1'), true); await aberta(f, 'EQ10');
+  assert.equal(await y(), 240, 'abrir não move a janela da casca');
+  await f.evaluate(() => { focarEq('EQ10'); scrollTo(0, 0); telaRedesenhar(); });
+  await f.waitForSelector('[data-sobre-foto]'); await f.click('[data-sobre-foto]'); await f.locator('#l3FotoModal').waitFor();
+  await page.keyboard.press('Escape'); await f.evaluate(() => enquadrarPonto(App.sel));
+  assert.equal(await y(), 240, 'mexer na sobreposição não move a janela da casca');
+  await fecharBotao(page); await fechada(page); await page.waitForTimeout(300);
+  assert.equal(await y(), 240, 'fechar volta à ficha no mesmo ponto');
+  /* depois de fechada, a Linha escondida redesenha (gravação confirmada, fotos lidas, outra estação): a janela fica */
+  await f.evaluate(() => { telaRedesenhar(); render(); scrollTo(0, 0); }); await page.waitForTimeout(300);
+  assert.equal(await y(), 240, 'redesenho da Linha 360° escondida não move a janela da casca');
+  assert.deepEqual(await f.evaluate(() => [App.sobre, App.tab, !!document.querySelector('#cilPlForm'), document.querySelector('#cilPlPes').value, document.querySelector('#cilPlTempo').value]), [null, 'cil', true, '2', '45'], 'o plano volta com a aba e o digitado');
+  ok('N Linha 360° já visitada: abrir, mexer, fechar e redesenhar escondida não movem a janela (240); Plano do dia volta com o digitado');
+  assert.deepEqual(erros, []); await ctx.close();
 }
 
 // J · 360x640 com DejaVu: faixa e janela da foto cabem; botões com 44 px
@@ -332,12 +383,16 @@ async function pasta() {
 async function versao(tipo) {
   await duas('equip', EQUIP, async A => {
     await A.p.evaluate(async t => { const h = await window.fixtureDir.getFileHandle('linha360-base.json'), b = JSON.parse(await (await h.getFile()).text());
+      if (t === 'sem') return window.fixtureDir.removeEntry('linha360-base.json');
       if (t === 'nova') b.appVersion = '99.0.0'; else delete b.schemaVersion;
       const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, tipo);
+    const t0 = Date.now();
     assert.equal(await sobrepor(A.p, 'foco=EQ01&sobre=1'), true);
     await fechada(A.p);
-    assert.match(await A.p.locator('.toast').first().textContent({ timeout: 8000 }), tipo === 'nova' ? /Linha 360°: base mais nova que esta versão/ : /Linha 360°: base de versão anterior/);
-    ok('M base ' + (tipo === 'nova' ? 'mais nova que o motor' : 'de versão anterior') + ': fecha e diz o motivo');
+    assert.match(await A.p.locator('.toast').first().textContent({ timeout: 8000 }), { nova: /Linha 360°: base mais nova que esta versão/, anterior: /Linha 360°: base de versão anterior/, sem: /Linha 360°: esta pasta ainda não tem a base da Linha 360°/ }[tipo]);
+    assert.ok(Date.now() - t0 < 8000, 'fecha logo, sem esperar o tempo esgotado: ' + (Date.now() - t0) + ' ms');
+    if (tipo === 'sem') assert.equal(await A.p.evaluate(() => window.fixtureDir.getFileHandle('linha360-base.json').then(() => true, () => false)), false, 'nenhuma base criada');
+    ok('M ' + { nova: 'base mais nova que o motor', anterior: 'base de versão anterior', sem: 'pasta sem a base da Linha 360°' }[tipo] + ': fecha logo e diz o motivo');
   }, ['A']);
 }
 
@@ -348,10 +403,12 @@ async function versao(tipo) {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port;
     await demonstracao(browser, base);
+    await rolagemPlano(browser, base);
     await telaPequena(browser, base);
     await semPastaConectada(browser, base);
   } finally { if (browser) await browser.close(); srv.close(); }
   await pasta();
   await versao('nova');
   await versao('anterior');
+  await versao('sem');
 })().catch(e => { console.error(e); process.exit(1); });
