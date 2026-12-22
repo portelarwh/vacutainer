@@ -30,7 +30,7 @@ async function demonstracao() {
     await f.click('[data-mtc="metro|2"]'); assert.deepEqual(await lista(f), [...BASE.slice(0, 3), ...METRO, ...BASE.slice(3)], 'N1 e depois N2, entre a abertura e o fechamento');
     assert.equal(await txt(f, '#cilMtTot'), '2h15'); assert.equal(await txt(f, '#cilMtEq'), '45 min'); assert.equal(await txt(f, '#cilMtN'), '16'); assert.equal(await f.inputValue('#cilMtNome'), 'METRO · N1+N2', 'nome sugerido');
     for (const b of BASE) assert.equal(await f.locator(`[data-mtrm="${b}"]`).count(), 0, b + ' da base fixa não tem Retirar'); assert.equal(await f.locator('[data-mtrm]').count(), 7);
-    assert.equal(await f.locator('#cilMt button', { hasText: 'Executar' }).count(), 0, 'Executar não aparece nesta entrega');
+    assert.equal(await f.locator('#cilMt button', { hasText: 'Executar' }).count(), 1, 'Executar na montagem (limpeza-montar-executar)');
     assert.equal(await f.getAttribute('[data-mtc="metro|1"]', 'aria-pressed'), 'true'); assert.match(await txt(f, '#cilMt'), /nada/);
     assert.match(await txt(f, '[data-mtav="gerais"]'), /\d+ atividades gerais/); await f.click('[data-mtaz="gerais"]'); await f.waitForSelector('[data-mtit="LIM-01"]');
     assert.equal(await f.locator('[data-mtit="SEG-01"]').count(), 0, 'base fixa não é opção solta'); assert.equal(await f.evaluate(() => { const ids = new Set(); for (const b of document.querySelectorAll('[data-mtab]')) ids.add(b.dataset.mtab); return ids.size; }), 12, '11 equipamentos e os gerais: nada some');
