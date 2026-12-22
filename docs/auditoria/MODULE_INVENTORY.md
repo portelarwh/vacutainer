@@ -8,7 +8,7 @@ A fonte da lista de módulos, versões e tamanhos é `dados/manifesto` e o bloco
 | --- | --- | ---: | --- | --- |
 | `motor/oee` | 3.1.14 | 2,45 | Produção, ordens, plano/turnos/SAP, OEE, scrap, SQDCP, estados e relatórios | `toeereal`, `tgel`, `prod-numeros`, `turno-virada` |
 | `motor/perdas` | 3.1.4 | 0,99 | KKBC, custos, competência, MUV, Pareto, metas, comentários e ações antigas | `twaste_target`, `waste-validacao-doc`, `consolidados-auditoria` |
-| `motor/gel` | 3.0.1 | 1,57 | FIFO de LP, estoque, validade, balanço, consumo, importação SAP e scrap em kg | `tgel`, `gel-fonte-unica`, `gel-base-vazia-conectar` |
+| `motor/gel` | 3.0.2 | 1,57 | FIFO de LP, estoque, validade, balanço, consumo, importação SAP e scrap em kg | `tgel`, `gel-fonte-unica`, `gel-base-vazia-conectar` |
 | `motor/paradas` | 3.1.0 | 0,93 | Eventos, importação e deduplicação, causas, criticidade e janelas | `tparadas_confiabilidade`, `paradas-simultaneas`, `paradas-janela` |
 | `motor/equip` | 3.7.0 | 0,78 | Ficha, OS, TAGs, manutenção e leitura integrada de ITP, estados e ações | `tequip`, `equip-linha-tempo`, `eq-troca-rapida` |
 | `motor/inic` | 3.0.0 | 0,81 | Ações, Planner, OSM, KAS, 5S, Minha área e projetos em uso | `tiniciativas`, `iniciativas-auditoria`, `meu-espaco-f5` |
