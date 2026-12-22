@@ -4,6 +4,28 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
+
+Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
+
+- **Guardada antes de gravar a base (`vacHistoricoAuditoria.preparar`):** as linhas cortadas vão para o navegador, no escopo da pasta, antes da gravação da base. O lote fica como "não confirmado".
+- **Confirmada (`confirmar`):** depois do "salvo", o lote é gravado no arquivo do mês e sai do navegador.
+- **Não confirmado (pasta fora do ar, releitura que falhou, página fechada):** resolvido pela base. Linha que já não está na lista ativa vai para o histórico. Linha que continua na lista ativa fica guardada (a gravação não aconteceu). Base que não pôde ser lida mantém o lote.
+- **Nova tentativa:** ao abrir a página (4 s), depois de sincronizar uma alteração pendente (Waste e Administração) e a cada 30 s, dobrando até 10 min, enquanto houver lote guardado.
+- **Fonte com nome fixo:** cada página registra a sua (`base`, `cadastro`, `ordens`) com a pasta de backup e a lista ativa. Os lotes guardados pela 3.2.152 são adotados ao abrir a página.
+- **Sem repetir:** grava só as cópias que faltam no arquivo do mês. A mesma linha em dois lotes (duas tentativas da mesma gravação) conta pela maior quantidade de um lote, não pela soma.
+- **Sem perder entre estações:** depois de gravar, relê o arquivo do mês. O lote só sai do navegador se as linhas estão lá.
+- **Muitos lotes:** as chaves são lidas numa passada só. 2.000 lotes são gravados sem travar a tela.
+- **Aviso:** sem espaço no navegador (a linha fica só na memória da página) ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Cadastro mantido (HIST-CAD):** os 2 min contam pelo relógio que vencer primeiro, o monotônico do navegador ou o do computador. Computador suspenso não estica o prazo.
+- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; mesma linha em dois lotes; outra estação no mesmo arquivo do mês; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
+
+## BASE-VAZIA · Base nova da Administração com o resumo · plataforma 3.2.157 (22/12/2026)
+
+- A base que a Administração cria (pasta nova ou arquivo de 0 bytes) já sai com o resumo (`exports`), como em toda gravação.
+- Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
+- **Teste:** `base-vazia`.
+
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
 Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
@@ -17,7 +39,7 @@ Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca
 - **Sem repetir:** a linha reenviada que já está no arquivo do mês não é gravada de novo (na mesma quantidade; duas linhas iguais do mesmo lote ficam as duas). Autor e hora ficam os originais.
 - **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
 - **Prazo:** contado pelo relógio monotônico do navegador; relógio do computador atrasado não estica os 2 min.
-- **Ainda não vale:** pasta fora do ar ao gravar a base no Waste e na Administração, releitura de confirmação que falha (Iniciativas) e página fechada entre gravar o cadastro e arquivar: a linha cortada ainda se perde. Ver HIST-2 em [PENDENCIAS](../PENDENCIAS.md).
+- **Prazo e lotes:** a partir da 3.2.157 valem as regras da [HIST-2](#hist-2--linha-cortada-da-trilha-nunca-se-perde--plataforma-32157-22122026).
 - **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; revisão gravada neste navegador; pasta recusada; relógio atrasado; outro login; histórico recusado, preso no meio, repetido, com linhas iguais no lote e retomado noutra aba).
 ## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 
