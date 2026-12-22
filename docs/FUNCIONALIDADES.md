@@ -151,7 +151,8 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Uma regra só:** está em vigor o bloqueio gravado depois da última liberação, ou que ela não viu. Liberar, editar ou excluir observação, auditar e avisar usam essa conta (`blVigor`). Observação já liberada não bloqueia de novo quando outra é editada ou excluída.
 - **"Não localizado":** sai quando a auditoria acha o barril. Se havia bloqueio da Qualidade no mesmo barril, ele fica.
 - **Observação comum que vira impeditiva:** vale a partir da mudança e mostra quem mudou.
-- **Base:** três campos opcionais no registro, `libSem` (última liberação ou auditoria, que não viu este bloqueio), `tarde` (chegou depois da saída do barril) e `imp` ("não localizado" marcado também como impeditiva).
+- **Base gravada pela versão anterior, ou backup restaurado:** não diz tudo o que a liberação tirou. Na dúvida, o barril fica preso: editar ou excluir uma observação não solta enquanto houver outra impeditiva sem liberação comprovada. Liberar sempre solta e, depois disso, a dúvida acaba.
+- **Base:** no barril, `libOk` (a última liberação feita por esta versão). No registro, três campos opcionais, `libSem` (última liberação ou auditoria, que não viu este bloqueio), `tarde` (chegou depois da saída do barril) e `imp` ("não localizado" marcado também como impeditiva).
 - **Limite:** ver GEL-PRESO em [PENDENCIAS](../PENDENCIAS.md). `schemaVersion` igual.
 - **Computador ainda na versão anterior:** depois da primeira gravação da 3.0.4, ele só consulta ("Base mais nova que o motor") e o que registrar fica na fila dele. Não apaga os campos nem solta o barril. Ao atualizar a página, a fila entra com a regra acima. Conferido com a plataforma 3.2.145. Atualize todos os computadores no mesmo momento.
 - **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
