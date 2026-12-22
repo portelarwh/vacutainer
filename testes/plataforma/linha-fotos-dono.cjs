@@ -361,6 +361,51 @@ async function janela() {
     assert.deepEqual(await B.f.evaluate(() => (Fotos.r?.itens || []).map(i => i.caminho)), [], 'o resultado da pasta antiga não vale');
     ok('troca de pasta: a leitura antiga que chega tarde é descartada');
 
+    // 360 px com fonte larga (DejaVu): nome de arquivo sem espaço não empurra o ✕ nem rola a janela de lado; a escolha Trocar cabe na tela
+    const CAMERA = R + 'IMG_20261222_1530.png', LONGO = R + 'FotoDaInspecaoDoDispensadorDeGelDepoisDaTrocaDosBicosNoTerceiroTurnoSemEspacoNenhum.png';
+    await A.p.evaluate(async nomes => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
+      for (const cam of nomes) {
+        const p = cam.split('/'), arq = p.pop(); let d = raiz;
+        for (const n of p) d = await d.getDirectoryHandle(n, { create: true });
+        const w = await (await d.getFileHandle(arq, { create: true })).createWritable(); await w.write(Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), c => c.charCodeAt(0))); await w.close();
+      }
+    }, [CAMERA, LONGO]);
+    await A.f.evaluate(async () => { vacImagens.esquecer(); await lerFotos(true); App.tab = 'config'; render(); });
+    await A.p.setViewportSize({ width: 360, height: 640 });
+    const fonte = await A.f.addStyleTag({ content: "*{font-family:'DejaVu Sans'!important}" }), medidas = [];
+    for (const arq of [CAMERA, LONGO]) {
+      await abrir(arq); await A.f.waitForTimeout(300);
+      medidas.push(await A.f.evaluate(() => {
+        const j = document.querySelector('#l3FotoModal .l3-fver'), x = j.querySelector('.l3-fvh [data-fx]').getBoundingClientRect(), v = j.getBoundingClientRect();
+        return { sobra: j.scrollWidth - j.clientWidth, xDentro: x.left >= v.left - 1 && x.right <= v.right + 1 && x.right <= innerWidth + 1 };
+      }));
+    }
+    console.log('  janela 360 px: ' + JSON.stringify(medidas));
+    assert.ok(medidas.every(m => m.sobra <= 1 && m.xDentro), 'sem rolagem lateral e ✕ inteiro: ' + JSON.stringify(medidas));
+    ok('360 px: nome comprido quebra; sem rolagem lateral e ✕ inteiro');
+
+    for (const arq of [CAMERA, EQ10]) {
+      await A.p.evaluate(() => scrollTo(0, 0)); await A.p.waitForTimeout(200);   // casca no topo: o quadro começa perto do fim da tela
+      await abrir(arq); await A.f.waitForTimeout(300); await trocar.click(); await A.f.waitForTimeout(300);
+      const q = await (await A.f.frameElement()).boundingBox();
+      const s = await A.f.evaluate(() => {
+        const vis = el => { const r = el.getBoundingClientRect(), no = y => { const a = document.elementFromPoint(r.left + r.width / 2, y); return a === el || el.contains(a); }; return { top: r.top, bottom: r.bottom, livre: no(r.top + 2) && no(r.bottom - 2) }; };
+        const d = document.querySelector('#fotoEq'), r = d.getBoundingClientRect();
+        return { caixa: { top: r.top, bottom: r.bottom }, itens: [d.querySelector('input'), ...[...d.querySelectorAll('[data-fesc]')].slice(0, 3), d.querySelector('[data-fsem]')].map(vis) };
+      });
+      // o que a casca mostra: abaixo das barras fixas do alto e acima do fim da tela
+      const fixo = await A.p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vac-topo-fixo')) || 0);
+      const na = i => i.livre && i.top + q.y >= fixo - 1 && i.bottom + q.y <= 641;
+      const m = { topo: Math.round(s.caixa.top + q.y), fim: Math.round(s.caixa.bottom + q.y), fixo, itens: s.itens.map(na) };
+      console.log('  Trocar 360x640: ' + JSON.stringify(m));
+      assert.equal(s.itens.length, 5);
+      assert.ok(m.topo >= fixo - 1 && m.fim <= 641 && m.itens.every(Boolean), 'busca, 3 opções e "Sem equipamento" na tela: ' + JSON.stringify(m));
+      await E.locator('input').press('Escape');
+    }
+    ok('360x640: a escolha Trocar cabe na tela, com a busca e 3 opções à vista');
+    await A.f.locator('#l3FotoModal [data-fx]').first().click(); await fonte.evaluate(e => e.remove()); await A.p.setViewportSize({ width: 1440, height: 900 });
+
     // 4 · sem "configurar"
     await A.f.evaluate(() => {
       const c = JSON.parse(localStorage.getItem('vac.cadastros')); c.usuarios.push({ codigo: '9102', nome: 'Líder Fictício', perfil: 'LIDER', turno: 'T1', ativo: true });
