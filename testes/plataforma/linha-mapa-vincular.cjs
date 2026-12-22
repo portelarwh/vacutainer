@@ -39,7 +39,8 @@ const ok = m => console.log('ok ' + m);
       const r = cv.getBoundingClientRect();
       cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width * px / 100, clientY: r.top + r.height * py / 100 }));
     }, [x, y]);
-    const noPino = id => f.locator('#cv [data-pin="' + id + '"]').click({ button: 'right' });
+    // o menu é fixo no quadro, que é mais alto que a janela: parte do topo da casca, para ele não abrir sob a barra de abas
+    const noPino = async id => { await page.evaluate(() => scrollTo(0, 0)); await f.locator('#cv [data-pin="' + id + '"]').click({ button: 'right' }); };
     const acao = nome => menu.getByRole('button', { name: nome, exact: true }).click();
     const foco = () => f.evaluate(() => document.activeElement.id || document.activeElement.dataset.pin || document.activeElement.dataset.esc || document.activeElement.tagName);
 

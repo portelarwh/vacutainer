@@ -90,9 +90,10 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await f.evaluate(() => App.desenho.alvo), 'ponto');
     assert.equal(await f.locator('#cv .zona').count(), zonas, 'as áreas continuam desenhadas');
     const cantos = await f.evaluate(() => { const p = P('9'); return [[-6, -6], [6, -6], [6, 6], [-6, 6]].map(d => [p.x + d[0], p.y + d[1]]); });
-    for (const [x, y] of cantos) {
+    for (const [i, [x, y]] of cantos.entries()) {
       const t = await f.locator('#cv').boundingBox();
       await f.locator('#cv').click({ position: { x: t.width * x / 100, y: t.height * y / 100 } });
+      await f.waitForFunction(n => App.desenho.pts.length === n, i + 1);
     }
     assert.match(await f.locator('#cfDesFim').innerText(), /4 pontos/);
     await f.click('#cfDesFim');
@@ -115,7 +116,9 @@ const ok = m => console.log('ok ' + m);
 
     // F · clicar no contorno ou no pino do pai enquadra e mostra o filho
     assert.equal(await pino('7').count(), 0);
-    await cont.click({ position: { x: 4, y: 4 } });
+    // bem dentro do contorno, sem cair na borda nem no pino do pai, que fica no centro
+    const cb = await cont.boundingBox();
+    await cont.click({ position: { x: cb.width / 4, y: cb.height / 4 } });
     const depois = await f.evaluate(() => ({ z: App.zoom, sel: App.sel, esp: vacMapa.enquadrar(vacMapa.caixa(P('9').pol), zMax()).z }));
     assert.ok(depois.z > 1); assert.equal(depois.z, +depois.esp.toFixed(2)); assert.equal(depois.sel, '9');
     assert.equal(await pino('7').count(), 1);

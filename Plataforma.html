@@ -40427,9 +40427,11 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* o foco (e o botão Atualizar) relê a base; só redesenha se o que a tela mostra mudou (base, fontes, cadastro, dia, hora ou turno) */
 function telaRetrato(){const S=Store;return JSON.stringify([S.data.rev,S.data.revId,S.queue.length,S.sumiu,S.baseFound,S.readErr,S.lastErr,Ext.par,Ext.oee,Ext.equip,Ext.inic,Ext.erros,typeof vacCad==='function'?vacCad():null,hoje(),turnoAgora(),Math.floor(Date.now()/36e5)])}
 /* redesenho que não vem de um gesto da pessoa: espera o menu ou a escolha fecharem e mantém abertas as linhas da tabela */
-function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')){App.tRedesenho=setTimeout(telaRedesenhar,500);return}
+function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()){App.tRedesenho=setTimeout(telaRedesenhar,500);return}
  const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;render();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
  const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}}
+/* com um contorno em desenho, nada que mude a altura acima da planta entra na tela: espera salvar ou cancelar */
+const desenhando=()=>App.tab==='config'&amp;&amp;!!App.desenho;
 /* como achar de novo, depois do redesenho, o que estava com o foco */
 function telaSeletor(a){if(!a||a===document.body)return'';if(a.id)return'#'+CSS.escape(a.id);const q=v=>'"'+CSS.escape(v)+'"',tr=a.closest('tr[data-pt]');
  if(tr)return`tr[data-pt=${q(tr.dataset.pt)}] `+(a.dataset.c?`[data-c=${q(a.dataset.c)}]`:a.matches('[data-eq]')?`[data-eq][value=${q(a.value)}]`:'summary');
@@ -40439,11 +40441,10 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato
 
 /* o que ficou na fila sem gravar aparece na área visível do módulo (dentro da plataforma o cabeçalho com as pílulas fica oculto),
    com quem fez e o motivo; nada é apagado e a saída é a cópia de recuperação do kit */
-const FILA_CONFIGURAR=['ponto','vinculo','area','local','foto','chk'];
-function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m)return;let el=$('#l3Fila');
+function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m||desenhando())return;let el=$('#l3Fila');
  if(S.test||!erro||!S.queue.length){el?.remove();return}
  if(S.saving)return;
- const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada',FILA_CONFIGURAR.includes(op.k)&amp;&amp;!fmPode('configurar')?'sem permissão de configurar':erro]);G.set(k,(G.get(k)||0)+1)}
+ const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
  el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando: ${esc(motivo)}</p>`}).join('')+vacRecuperacaoBotao(S)}
 function topo(){cilMtAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
@@ -40950,7 +40951,11 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
 const ptMotivo=()=>esc(typeof vacTravas!=='undefined'?vacTravas.motivo('configurar'):'Seu perfil não permite configurar nesta página.');
 /* o rascunho da tabela é de quem digitou: outra pessoa não o herda nem o grava com o próprio nome */
 const ptQuem=()=>{try{return localStorage.getItem('vac.userId')||''}catch(e){return''}};
-function ptRascConferir(){const id=ptQuem();if(!id||id===App.ptRascDe||!Object.keys(App.ptRasc||{}).length)return;App.ptRasc={};toast('Alterações dos pontos não salvas por outra pessoa foram descartadas.',1)}
+function ptRascConferir(){const id=ptQuem(),de=App.quem;if(id===de)return;App.quem=id;
+ const G=App.ptGuardado||(App.ptGuardado={});
+ if(de&amp;&amp;Object.keys(App.ptRasc||{}).length){G[de]=App.ptRasc;toast('Alterações dos pontos não salvas ficaram guardadas para quem as digitou.',1)}
+ App.ptRasc=(id&amp;&amp;G[id])||{};delete G[id];
+ App.edit=false;App.desenho=null;App.fotoAlvo=null;$('#cfMenu')?.remove();fecharEscolha()}
 function ptBarra(){const n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${ptMotivo()}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
 function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n||!fmPode('configurar');b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
 function eqsTodos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360,pai:e.pai,tipo:e.tipo,ativo:e.ativo!==false})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
@@ -43207,7 +43212,9 @@ function vConfig(){const ro=fmPode('configurar')?'':` disabled title="${ptMotivo
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
 function render(){clearTimeout(App.tRedesenho);arvCache=nomeCache=null;App._renders++;prepararEq();cilRascLer();const fa=document.activeElement,eb=fa?.id==='eqBusca'&amp;&amp;[fa.selectionStart,fa.selectionEnd],ef=['eqfoco','eqf'].find(k=>fa?.dataset?.[k]!=null),ev=ef&amp;&amp;fa.dataset[ef],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
- m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
+ m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();
+ vacLayout.secoes(m);   /* o kit só faria no quadro seguinte: a planta subia ~40 px e voltava, e um clique no meio errava o canto */
+const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
  if(sy||!cilMesmaTela())scrollTo(0,sy);ligar();ligarEq();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
@@ -43267,7 +43274,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  /* 1.4.1 · pedido do responsável (22/11/2026): os pontos se editam todos e gravam de uma vez em "Salvar alterações". O que é digitado fica
     num rascunho (App.ptRasc) até gravar ou descartar, mesmo que a tela seja redesenhada (sincronização, outra gravação, troca de aba). */
  $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id),q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
-   App.ptRasc=App.ptRasc||{};if(!Object.keys(App.ptRasc).length)App.ptRascDe=ptQuem();
+   App.ptRasc=App.ptRasc||{};
    /* antes/grav = o que a pessoa tinha na tela quando começou a mexer: só a diferença vira vínculo (não desfaz o que outra estação gravou) */
    const d0=App.ptRasc[id];v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
    const caixas=new Set($$('[data-eq]',tr).map(i=>i.value));v.equipamentos=v.antes.filter(c=>!caixas.has(c)||v.equipamentos.includes(c)).concat(v.equipamentos.filter(c=>!v.antes.includes(c)));
@@ -43320,8 +43327,10 @@ PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
 /* sai do campo da tabela antes: removido no redesenho, ele dispararia o change e refaria o rascunho já descartado */
 function vacAoTrocarUsuario(){cilLer();const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();render()}
+/* o login é feito no quadro do Portal: aqui só chega o "storage" (as três chaves da sessão são gravadas em seguida, por isso o setTimeout) */
+window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario()},0)});
 function vacGuiaAba(){return App.tab}
-(async()=>{applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
+(async()=>{App.quem=ptQuem();applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
  $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();await Store.reload();await Store.save();render();toast('Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){cilLer();render()}});
@@ -66043,8 +66052,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "9840842d3d4596e1b63c42f3855c1afc2bcdbf041c70820633d92df5d411de0d",
-      "bytes": 1424848
+      "sha256": "bcfe45452a9ce8b930d2f1f92237f4fd1c1ae867134e1d5e686f55630d3cda01",
+      "bytes": 1425507
     },
     {
       "id": "projetos",
@@ -66064,7 +66073,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "955a735c503dc8f423b1faa105b56eec2bf5c1b91c4296acc0b4b8899345e99a",
+  "enginesSha256": "801913dfb06aa1ad89f759cc1b3a0f467b0b66356c9f2d19f7ec4f609d4101f4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

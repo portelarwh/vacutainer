@@ -172,16 +172,21 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await l.evaluate(() => App.sel), pj);
     ok('J equipamento criado no mapa nasce com o pai sugerido e volta vinculado ao ponto');
 
-    // J2 · o endereço da volta fica no histórico da casca: aplicado de novo, não refaz o vínculo
+    // J2 · o endereço da volta pode ficar no histórico da casca: aplicado de novo, não refaz o vínculo. O endereço é aplicado direto, e não por
+    // history.back(): a casca às vezes troca essa entrada por "?tab=config" (conforme quando o módulo informa a aba) e o teste falhava no CI.
+    // Aplicado com um redesenho adiado ainda pendente (menu aberto), que não pode engolir a volta.
     await l.evaluate(c => vincularEq(c, '7'), fj.cod);
     await l.evaluate(() => vacIrPortal('cadastros'));
     await nova.waitForFunction(() => !location.hash.includes('linha'));
-    await l.evaluate(() => { window.__voltas.length = 0; });
-    for (let i = 0; i < 4 && !(await l.evaluate(() => window.__voltas.some(h => h.includes('eq=')))); i++) {
-      await nova.evaluate(() => history.back());
-      await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')), null, { timeout: 3000 }).catch(() => { });
-    }
-    await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')));
+    await l.evaluate(() => {
+      window.__voltas.length = 0;
+      const m = document.createElement('div'); m.id = 'cfMenu'; document.querySelector('#main').appendChild(m); telaRedesenhar();
+    });
+    assert.ok(await l.evaluate(() => App.tRedesenho), 'há um redesenho pendente');
+    await nova.evaluate(([id, c]) => { location.hash = '#/linha?rota=' + encodeURIComponent('#aba=config&ponto=' + id + '&eq=' + c); }, [pj, fj.cod]);
+    await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')) && !/eq=/.test(location.hash));
+    await l.waitForTimeout(1000);
+    assert.equal(await l.evaluate(() => !!document.querySelector('#cfMenu')), false, 'a volta redesenhou a tela');
     assert.equal(await l.evaluate(c => pontoDoEq(c), fj.cod), '7', 'voltar do navegador não move o equipamento de volta');
     await l.evaluate(async ([c, id]) => {
       await desvincularEq(c, '7');

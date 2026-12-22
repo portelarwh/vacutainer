@@ -65,9 +65,10 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
         assert.equal(await botoes.nth(i).isDisabled(), true, perfil + ': "Salvar alterações" desabilitado');
         assert.match(await botoes.nth(i).getAttribute('title') || '', /não permite/, perfil + ': o botão diz por quê');
       }
-      // o clique também é recusado (permissão que caiu com a tela já desenhada: quem pode digitou, a sessão trocou sem redesenhar)
+      // o clique também é recusado (chamado direto, como se o botão tivesse ficado habilitado depois de a sessão trocar)
       await entrar(pg, quem.PROC); await f.evaluate(() => vacAoTrocarUsuario());
       await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome sem permissão'); await entrar(pg, quem[perfil]);
+      await f.waitForFunction(id => App.quem === id, quem[perfil].id);   // a troca chega sozinha, pelo "storage"
       await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('[data-ptgravar]').onclick(); });
       assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
       assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
@@ -99,7 +100,7 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       await config(pg, f);
       const nome = f.locator('tr[data-pt="1"] [data-c=nome]'), original = await nome.inputValue();
       const trocar = async p => { await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); await entrar(pg, p); await f.evaluate(() => vacAoTrocarUsuario()); };
-      const avisou = async () => (await f.locator('#toasts .toast').allInnerTexts()).some(t => /descartad/i.test(t));
+      const avisou = async () => (await f.locator('#toasts .toast').allInnerTexts()).some(t => /guardad/i.test(t));
       await nome.fill('Rascunho do processo'); await trocar(quem.PROC);
       assert.equal(await nome.inputValue(), 'Rascunho do processo', 'a mesma pessoa mantém o que digitou');
       for (const outra of [quem.PROC2, quem.LIDER]) {
@@ -107,9 +108,40 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
         assert.equal(await nome.inputValue(), original, outra.nome + ': não vê o rascunho do outro');
         assert.equal(await f.evaluate(() => Object.keys(App.ptRasc || {}).length), 0);
         assert.equal(await f.locator('[data-ptgravar]').first().isDisabled(), true);
-        assert.ok(await avisou(), outra.nome + ': aviso de rascunho descartado');
+        assert.ok(await avisou(), outra.nome + ': aviso de rascunho guardado');
       }
-      ok('o rascunho da tabela é descartado, com aviso, quando outra pessoa entra');
+      await trocar(quem.PROC);
+      assert.equal(await nome.inputValue(), 'Rascunho do processo', 'quem digitou recebe o rascunho de volta');
+      ok('o rascunho da tabela fica guardado, com aviso, para quem digitou quando outra pessoa entra');
+      await c.close();
+    }
+
+    // login de verdade: as chaves são gravadas no quadro do Portal e o Linha só recebe o evento "storage"
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      const nome = f.locator('tr[data-pt="1"] [data-c=nome]'), original = await nome.inputValue();
+      await pg.evaluate(() => { location.hash = '#/portal'; });
+      const adm = await quadro(pg, 'Módulo Administração');
+      const pelaAdm = p => adm.evaluate(([id, n]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.user', n); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [p.id, p.nome]);
+      const voltar = async () => { await pg.evaluate(() => { location.hash = '#/linha?tab=config'; }); await f.waitForFunction(() => App.tab === 'config'); await f.waitForTimeout(1000); };
+      for (const [outra, pode] of [[quem.PROC2, true], [quem.LIDER, false]]) {
+        await pelaAdm(quem.PROC); await voltar();
+        await nome.fill('Rascunho do processo');
+        await f.evaluate(() => { App.edit = true; render(); });
+        await pg.evaluate(() => { location.hash = '#/portal'; }); await pelaAdm(outra); await voltar();
+        assert.equal(await nome.inputValue(), original, outra.nome + ': não vê o rascunho do outro (login pelo Portal)');
+        assert.equal(await f.evaluate(() => App.edit), false, outra.nome + ': o modo de edição fecha na troca');
+        assert.equal(await f.locator('[data-ptgravar]').first().isDisabled(), true);
+        assert.equal(await nome.isDisabled(), !pode, outra.nome + ': a tabela segue a permissão de quem entrou');
+        if (pode) { await nome.fill('Do outro'); assert.equal(await f.locator('[data-ptgravar]').first().isDisabled(), false); await nome.fill(original); }
+      }
+      // desenho de contorno aberto também é fechado
+      await pg.evaluate(() => { location.hash = '#/portal'; }); await pelaAdm(quem.PROC); await voltar();
+      await f.evaluate(() => iniciarContorno(P('1'), false, 'ponto'));
+      await pg.evaluate(() => { location.hash = '#/portal'; }); await pelaAdm(quem.PROC2); await voltar();
+      assert.equal(await f.evaluate(() => App.desenho), null, 'o desenho fecha na troca de pessoa');
+      ok('login pelo quadro do Portal: rascunho não passa para o outro, edição fecha e Salvar segue a permissão de quem entrou');
       await c.close();
     }
 
@@ -122,7 +154,12 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       await f.waitForFunction(() => Store.lastErr && !Store.saving && Store.queue.length === 1, null, { timeout: 20000 });
       const aviso = f.locator('#l3Fila [data-fila]');
       await aviso.waitFor({ state: 'visible' });
-      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: sem permissão de configurar');
+      const erro = await f.evaluate(() => Store.lastErr);
+      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: não gravou: ' + erro);
+      // o motivo é o erro que houve, mesmo para quem vê sem poder configurar
+      await f.evaluate(() => { Store.lastErr = 'não consegui ler a base antes de gravar (disco fictício); nada foi gravado'; topo(); });
+      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: não gravou: não consegui ler a base antes de gravar (disco fictício); nada foi gravado');
+      console.log('   erro da recusa: ' + erro);
       assert.equal(await f.locator('#l3Fila [data-vac-recuperacao]').isVisible(), true, 'a cópia de recuperação continua oferecida');
       ok('alteração que ficou na fila aparece na tela com quem fez, o motivo e a cópia de recuperação');
       await c.close();
