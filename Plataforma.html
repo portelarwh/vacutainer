@@ -41769,7 +41769,7 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato
 /* o que ficou na fila sem gravar aparece na área visível do módulo (dentro da plataforma o cabeçalho com as pílulas fica oculto),
    com quem fez e o motivo; nada é apagado e a saída é a cópia de recuperação do kit */
 /* a fila é do navegador, não da pessoa: se nada nela é de quem está na sessão, os avisos dizem de quem é. null = há algo dela (ou a fila está vazia) */
-function filaDeOutro(Q){const eu=user();return Q.length&amp;&amp;eu&amp;&amp;Q.every(o=>o.por&amp;&amp;o.por!==eu)?{n:Q.length,nomes:[...new Set(Q.map(o=>o.por))].join(', ')}:null}
+function filaDeOutro(Q){const eu=user(),id=vacPessoa.eu().id;return Q.length&amp;&amp;eu&amp;&amp;Q.every(o=>o.por&amp;&amp;o.por!==eu&amp;&amp;!(id&amp;&amp;o.it&amp;&amp;String(o.it.porId||'')===String(id)))?{n:Q.length,nomes:[...new Set(Q.map(o=>o.por))].join(', ')}:null}
 function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m||desenhando())return;let el=$('#l3Fila');
  if(S.test||!erro||!S.queue.length){el?.remove();return}
  if(S.saving)return;
@@ -68195,8 +68195,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.15.0",
-      "sha256": "b139d9b0a08ce471719db136eebc685d8f8577a49035e3e1880dba3a889e38dc",
-      "bytes": 1595934
+      "sha256": "8a599dfb7cd36b61128a62956f84d0800ebf6df4f5e0f2ee8471a4d6f07e13ce",
+      "bytes": 1596005
     },
     {
       "id": "projetos",
@@ -68216,7 +68216,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7aa1095bb047f645e91913dad7f70d8393e0ad0975f7ef28f28c0061ff50c1ba",
+  "enginesSha256": "9b348fb0e9a1214aa0763cb541367250d9448ce16cd9a6b45a3a4f2fd5a76617",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -70620,6 +70620,8 @@ function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao =
   const novas = U.slice(t.length - corte);
   /* linha nova: de quem está na sessão, ou a de uma mudança que está na fila deste navegador, com o autor de lá */
   const F = (Array.isArray(fila) ? fila : []).filter((o) => o?.k === "cil" &amp;&amp; o.t === "mover" &amp;&amp; obj(o.it)), daFila = (x) => F.find((o) => o.id === x.id &amp;&amp; o.it.id === x.ref &amp;&amp; o.em === x.em &amp;&amp; o.por === x.por);
+  /* a pessoa é o ID (contrato 8): o nome da fila pode ser antigo, só não pode ser o de outra pessoa do cadastro nem o da sessão */
+  const nomeServe = (n, id) => { const P = cad?.usuarios || [], eu = String(id) === meuId; return P.some((y) => String(y.codigo) === String(id) &amp;&amp; y.nome === n) || !P.some((y) => String(y.codigo) !== String(id) &amp;&amp; y.nome === n) &amp;&amp; (eu || !meu(n)); };
   if (novas.some((x) => !obj(x) || Object.keys(x).some((k) => !AUD_CAMPOS.includes(k)) || !AUD_CAMPOS.every((k) => txt(x[k], 200)) || !eHora(x.em, ate) || !meu(x.por) &amp;&amp; !daFila(x))) return "auditoria inválida";
   if (novas.some((x) => x?.k !== "cil" || !/^[^|]+\|(semana|quinzena|mes|dias)\|[^|]+\|\d+$/.test(x.ref || ""))) return "auditoria inválida";
   if (M == null &amp;&amp; !V.length) return "";   /* tudo recusado: só a auditoria */
@@ -70632,8 +70634,8 @@ function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao =
     const v = de.get(x.id) || {}, antesEm = Date.parse(v.em) || 0;
     if (Object.keys(x).some((k) => !MOV_CAMPOS.includes(k) &amp;&amp; !(k in v &amp;&amp; igual(v[k], x[k]))) || !["id", "item", "periodo", "de", "dia", "sig", "porId", "por"].every((k) => txt(x[k], 200)) || !Number.isInteger(x.n) || x.n < 1 || x.n > 31 || x.era != null &amp;&amp; x.era !== "" &amp;&amp; !eData(x.era) || x.atrasada != null &amp;&amp; typeof x.atrasada !== "boolean") return "mudança de dia inválida";
     if (!eHora(x.em, Math.max(ate, antesEm + 1000)) || !eData(x.dia) || !limpezaPeriodo(x, agora)) return "mudança de dia fora do período ou com hora inválida";
-    const L = novas.filter((a) => a.ref === x.id);
-    if (String(x.porId) === meuId ? !meu(x.por) || !L.some((a) => meu(a.por)) : !L.some((a) => { const o = daFila(a); return o &amp;&amp; o.por === o.it.por &amp;&amp; Object.keys(o.it).every((k) => igual(o.it[k], x[k])); })) return "mudança de dia sem autor confirmado";
+    const L = novas.filter((a) => a.ref === x.id), naFila = nomeServe(x.por, x.porId) &amp;&amp; L.some((a) => { const o = daFila(a); return o &amp;&amp; nomeServe(o.por, x.porId) &amp;&amp; Object.keys(o.it).every((k) => igual(o.it[k], x[k])); });
+    if (!naFila &amp;&amp; !(String(x.porId) === meuId &amp;&amp; meu(x.por) &amp;&amp; L.some((a) => meu(a.por)))) return "mudança de dia sem autor confirmado";
     if (!autor || !vacPodeMoverLimpeza(cad, autor) || x.id !== [x.item, x.periodo, x.de, x.n].join("|") || typeof x.ativo !== "boolean") return "mudança de dia inválida";
   }
   return "";

@@ -46,6 +46,12 @@ test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpez
   assert.notEqual(vai(deOutro()), "", "sem fila"); assert.equal(vai(deOutro(), { fila: [op] }), "");
   for (const f of [[{ ...op, por: "Líder F" }], [{ ...op, t: "feito" }], [{ ...op, it: { ...it, dia: "2026-12-12" } }], [{ ...op, it: { ...it, porId: "1" } }], [{ ...op, id: "op4" }]]) assert.notEqual(vai(deOutro(), { fila: f }), "", JSON.stringify(f[0]));
   assert.notEqual(vai(deOutro({ por: "Líder F" }), { fila: [op] }), ""); assert.notEqual(vai((D) => { deOutro()(D); D.revBy = "Processo F"; }, { fila: [op] }), "");
+  // contrato 8: quem foi renomeado com a mudança na fila é conferido pelo ID; o nome antigo sai como estava na fila
+  const antigo = { ...m, por: "Líder Antigo" }, opA = { k: "cil", t: "mover", id: "op5", em: m.em, por: "Líder Antigo", it: antigo }, comNome = (D) => { D.cil.movidas[0].por = "Líder Antigo"; Object.assign(D.auditoria.at(-1), { por: "Líder Antigo", id: "op5" }); };
+  assert.equal(vai(comNome, { fila: [opA] }), "", "o próprio, renomeado"); assert.notEqual(vai(comNome), "", "nome desconhecido, sem a fila");
+  const outroA = { ...antigo, porId: "3", por: "Processo Antigo" }; assert.equal(vai((D) => { Object.assign(D.cil.movidas[0], { porId: "3", por: "Processo Antigo" }); Object.assign(D.auditoria.at(-1), { por: "Processo Antigo", id: "op6" }); }, { fila: [{ ...opA, id: "op6", por: "Processo Antigo", it: outroA }] }), "", "outro autor, renomeado");
+  assert.equal(vai((D) => { D.cil.movidas[0].por = "Líder F"; Object.assign(D.auditoria.at(-1), { por: "Líder Antigo", id: "op7" }); }, { fila: [{ ...opA, id: "op7", it: { ...m } }] }), "", "nome trocado entre a sessão e o cadastro");
+  assert.notEqual(vai((D) => { D.cil.movidas[0].por = "Processo F"; Object.assign(D.auditoria.at(-1), { por: "Processo F", id: "op8" }); }, { fila: [{ ...opA, id: "op8", por: "Processo F", it: { ...m, por: "Processo F" } }] }), "", "o nome de outra pessoa do cadastro com o meu ID");
   // recusada de quem não pode: só a linha da auditoria dela sai, com o nome dela
   const rec = (D) => { D.cil.movidas = []; Object.assign(D.auditoria.at(-1), { por: "Técnico F", id: "op9" }); };
   assert.notEqual(vai(rec), ""); assert.equal(vai(rec, { fila: [{ ...op, id: "op9", por: "Técnico F", it: { ...it, porId: "2", por: "Técnico F" } }] }), "");
