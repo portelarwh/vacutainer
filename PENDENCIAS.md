@@ -33,6 +33,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.154 | Manutenção: tempo total e tempo de conserto no atendimento, com o Linha 2.43.0 (MAN-TEMPO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.154.html) e [implantação](homologacao/Implantacao-3.2.154.html)) | Em revisão |
 | 3.2.159 | Limpeza: pílulas OBRIGATÓRIA e de situação, digitação mais rápida nos formulários, com o Linha 2.44.0 (LIMP-PIL em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.159.html)) | Pronta, em revisão |
 | 3.2.157 | Histórico da auditoria: a linha que sai da lista ativa não se perde com a pasta fora do ar, com a releitura que falha nem com a página fechada no meio; base nova da Administração já sai com o resumo (HIST-2 e BASE-VAZIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.157.html)) | Em revisão |
+| 3.2.162 | Waste, Administração e cadastro: arquivo que some ou fica com 0 bytes por um instante não é trocado pela cópia do navegador nem por base vazia (BASE-OK-CRIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.160.html)) | Em revisão |
 | 3.2.160 (provisório) | Árvore de equipamentos, entrega 3: fotos ligadas ao equipamento (EQ-ARV-03 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
 | Seguintes | Árvore, entregas 4 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
