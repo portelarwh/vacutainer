@@ -1,0 +1,23 @@
+// CIL-08, entrega B, ajustes do juiz (22/12/2026) à pergunta "Ontem, N atividades. Todas foram feitas?". Demonstração, dados fictícios. Uma seção por ajuste.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), ok = m => console.log('ok ' + m), D = '2026-12-08';
+(async () => {
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); let browser;
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')()); const erros = [];
+    async function abre(o, hora = '2026-12-09T14:00:00-03:00') { const c = await browser.newContext({ timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', viewport: { width: 1440, height: 1000 }, ...o }), page = await c.newPage(); page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+      await page.clock.setFixedTime(new Date(hora)); await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha'); const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await f.waitForSelector('#ficha');
+      await f.evaluate(() => { window.cilDiaUtil = d => ![0, 6].includes(cilDow(d)); window.T = { fe: (item, dia, x) => ({ id: item + '|' + dia + '|T1', item, dia, turno: 'T1', feito: true, porId: '9001', por: 'x', em: dia + 'T12:00:00.000Z', ...x }), eu: () => String((vacUsuario() || {}).codigo || ''),
+        ex: (dia, itens, x) => ({ id: 'E' + dia, status: 'concluida', nivel: 1, dia, turno: 'T1', linhaToda: true, inicio: dia + 'T08:00', fim: dia + 'T09:00', itens, ...x }), base: x => ({ cil: { feitos: [T.fe('SEG-01', '2026-12-07')], ...x } }),
+        resp: (dia, x, viu) => ({ k: 'cil', t: 'resposta', ...(viu ? { viu } : {}), it: { id: dia, dia, resp: 'sim', feitas: [], nao: [], respondidaEm: '2026-12-09', porId: T.eu(), por: 'Pessoa', em: '2026-12-09T15:00:00.000Z', ...x } }) }; ir('cil'); }); return { c, page, f }; }
+    const poe = (g, feitos, x) => g.evaluate(([F, x]) => { App.cil.ont = null; App.cil.ontAdia = ''; App.cil.ontMais = ''; App.cil.ontAb = null; vacLS.set('vac.linha.ontAdia', ''); Store.data.cil = { feitos: F.map(a => T.fe(...a)), ...x }; App.cil.e = null; App.cil.sub = 'exec'; ir('cil'); }, [feitos, x || {}]), espera = () => new Promise(r => setTimeout(r, 450)), toca = async (g, s) => { await espera(); await g.locator(s).first().click(); };
+    const { page, f } = await abre();
+
+    // 1) o que não entra no Sim
+    const r1 = await f.evaluate(() => { const A = new Map(cilItens(null, true).map(i => [i.id, i])), u = id => cilUmAUm(A.get(id)), q = x => !!cilUmAUm(cilDef({ id: 'X', cat: 'LIM', o: 'Limpar', como: '', crit: '', min: 1, nivel: 1, freq: 1, periodo: 'dia', vezes: 1, ...x }));
+      return { registro: ['TUL-03', 'GEL-D2', 'INS-08', 'LUB-04', 'SIL-03', 'REG-01'].filter(id => !u(id)), energia: ['SEG-02', 'SEG-03', 'SEG-04', 'LIM-15'].filter(id => !u(id)), gmp: [...A.values()].filter(i => i.gmp && i.cat !== 'GMP' && u(i.id)).map(i => i.id).sort(), sim: ['LIM-01', 'LIM-02', 'LIM-03', 'LUB-01', 'MET-02', 'INS-01', 'SEG-01'].filter(u), pessoas: q({ pessoas: 3 }), novos: [q({ como: 'Limpar e registrar.' }), q({ como: 'Bloquear a energia antes' }), q({ crit: 'Sem anomalia ou anomalia registrada' }), q({ gmp: true }), q({ req: { bloqueio: ['Elétrica'] } })], regra: [CIL_UM.seloGmp, CIL_UM.campoBloqueio] }; });
+    assert.deepEqual(r1.registro, []); assert.deepEqual(r1.energia, []); assert.deepEqual(r1.sim, [], 'selo GMP e bloqueio só no campo do cadastro entram no Sim'); assert.deepEqual(r1.gmp, ['EDT-03', 'GEL-D1', 'GEL-D2', 'LUB-04', 'MET-03', 'QUA-01', 'QUA-02', 'SIL-03', 'SIL-05'], 'com selo GMP, só pelo conteúdo'); assert.equal(r1.pessoas, false); assert.deepEqual(r1.novos, [true, true, false, false, false]); assert.deepEqual(r1.regra, [false, false]);
+    assert.deepEqual(await f.evaluate(() => { const i = cilItens().find(i => i.id === 'LIM-01'), m = cilItens().find(i => i.id === 'MET-02'); CIL_UM.seloGmp = true; const a = !!cilUmAUm(i); CIL_UM.seloGmp = false; CIL_UM.campoBloqueio = true; const b = !!cilUmAUm(m); CIL_UM.campoBloqueio = false; return [a, b, !!cilUmAUm(i), !!cilUmAUm(m)]; }), [true, true, false, false]); ok('registro e bloqueio de energia ficam fora do Sim; selo GMP e mais de uma pessoa entram; a regra muda num lugar só');
+    assert.deepEqual(erros, [], 'sem erro de JavaScript');
+  } finally { await browser?.close(); srv.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

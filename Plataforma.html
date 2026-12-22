@@ -43587,10 +43587,14 @@ const CIL_NAO=[['tempo','Sem tempo'],['rodando','Máquina rodando'],['material',
 const cilNaoTxt=n=>n.motivo==='outro'&amp;&amp;n.txt?n.txt:(CIL_NAO.find(x=>x[0]===n.motivo)||['',n.motivo||'—'])[1];
 const cilResps=D=>{const L=cilBloco(D||Store.data).respostas;return Array.isArray(L)?L.filter(r=>r&amp;&amp;cilEhDia(r.dia)):[]},cilRespDe=(dia,D)=>cilResps(D).find(r=>r.dia===dia)||null;
 const cilConfDepois=f=>!!(f&amp;&amp;f.confirmadaEm&amp;&amp;f.confirmadaEm===f.em);
-/* por que o item só se registra um a um ('' = pode ser confirmado em lote). Na dúvida, um a um */
-const CIL_UM_RE=/\bmedir|\bmedid|\bmedica|\bmedicoes|\bvalor|registrar (o )?(resultado|ciclo)|registro do (produto|lote)|\bfoto(?!c)|assina|segunda pessoa|verificador|swab|manometro|termometro|paquimetro|gabarito|balanca|instrumento/;
-function cilUmAUm(i){if(i.cat==='QUA')return'desafio da Qualidade';if(i.cat==='GMP')return'verificação de segunda pessoa (GMP)';if(i.cat==='CL')return'pede medida';
- return CIL_UM_RE.test([i.o,i.como,i.crit,i.freqTxt,...((i.req||{}).ferramentas||[])].join(' · ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())?'pede medida, foto ou registro':''}
+/* REGRA ÚNICA do que o "Sim, todas" NÃO marca (registro próprio). Para mudar, basta aqui:
+   cats: categorias inteiras; res: pelo que o item manda fazer (nome, como, critério, frequência e ferramentas), sem mudar o cadastro;
+   seloGmp e campoBloqueio (22/12/2026): false = o selo GMP e o bloqueio marcado só no campo "Bloqueio" do cadastro entram no Sim (o responsável pediu "marca ok em tudo"). Mais de uma pessoa também entra. */
+const CIL_UM={cats:{QUA:'desafio da Qualidade',GMP:'verificação de segunda pessoa (GMP)',CL:'pede medida'},seloGmp:false,campoBloqueio:false,res:[
+ ['bloqueio de energia',/\bloto\b|bloquei|\bbloque(ar|ad)|cadeado|energia zero|intertravament|paradas? de emergencia/],
+ ['pede medida, foto ou registro',/\bregistrar\b|\banotar\b|\bmedir|\bmedid|\bmedica|\bmedicoes|\bvalor|registro do (produto|lote)|\bfoto(?!c)|assina|segunda pessoa|verificador|swab|manometro|termometro|paquimetro|gabarito|balanca|instrumento/]]};
+function cilUmAUm(i){if(CIL_UM.cats[i.cat])return CIL_UM.cats[i.cat];if(CIL_UM.seloGmp&amp;&amp;i.gmp)return'selo GMP';if(CIL_UM.campoBloqueio&amp;&amp;((i.req||{}).bloqueio||[]).length)return'bloqueio de energia';
+ const t=[i.o,i.como,i.crit,i.freqTxt,...((i.req||{}).ferramentas||[])].join(' · ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return(CIL_UM.res.find(r=>r[1].test(t))||[''])[0]}
 /* não conforme em aberto até ref: o último NOK em execução, sem Feito na hora nem OK comprovadamente posterior (a confirmação do dia seguinte não resolve NOK) */
 function cilNokAberta(D,ref){const N=new Map(),B=new Map(),bom=(id,d,t)=>{const L=B.get(id)||[];B.set(id,L);L.push([d,t])};
  for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia<=ref){const fora=cilNaoConta(e),L=[cilInstante(e.fim)+59999,cilInstante(e.atualizadoEm),cilInstante(e.concluidaEm)].filter(t=>!isNaN(t)),ini=cilInstante(e.inicio),fim=L.length?Math.max(ini||0,...L):Infinity;
@@ -68181,8 +68185,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.15.0",
-      "sha256": "cf509c30f9fe943baa71f51028d3aa95a3dd110b714a8e734a65631152a801e6",
-      "bytes": 1592867
+      "sha256": "38c4429bbc92fed8d55e1fc15ff0451e35b1e2beb8195bb3d8078c336711ec75",
+      "bytes": 1593522
     },
     {
       "id": "projetos",
@@ -68202,7 +68206,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d0fa3dd5ad357cfde9476170587962a02133c49e8d3ccf627786d7a2ae4cbee1",
+  "enginesSha256": "c620ca7c6c8f1fab34b278feac3b7e1d16d8dd48aba1172d8929b3c6e68b006e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
