@@ -34,19 +34,11 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
       throw new Error('o módulo não apareceu em ' + ms + ' ms (' + n + ') · erros de JavaScript: ' + JSON.stringify(erros).slice(0, 800));
     };
     const marcaVelho = fr => fr.evaluate(() => { window.__velho = 1; });
-    /* um clique só. A casca desabilita "Trocar pasta" enquanto relê a pasta (refresh, 150 ms depois de cada gravação de um módulo; logo após a
-       conexão o módulo grava). Clique que cai nessa janela não vira click (o botão fica disabled entre o pressionar e o soltar: diagnosticado
-       com captura de eventos, 22/12/2026). Por isso o teste espera a casca quieta: módulo sem pendência e botão habilitado por 1 s seguido. */
+    /* um clique só, com o módulo sem pendência (com pendência, a casca mostra o aviso de troca, o que o caso 4 quer) */
+    const semPendencia = () => p.evaluate(t => [...document.querySelectorAll('iframe[title="' + t + '"]')].every(i => { try { return !i.contentWindow.vacPagina.pendente(); } catch (e) { return false; } }), TITULO);
     const escolherDeNovo = async ({ comPendencia = false } = {}) => {
-      const botao = p.locator('.heading-actions [data-act="connect"]');
-      const t0 = Date.now(); let desde = 0;
-      while (Date.now() - t0 < 30000) {
-        const quieto = await botao.isEnabled().catch(() => false) && (comPendencia || !(await p.evaluate(t => [...document.querySelectorAll('iframe[title="' + t + '"]')].some(i => { try { return i.contentWindow.vacPagina.pendente(); } catch (e) { return true; } }), TITULO)));
-        if (!quieto) desde = 0; else if (!desde) desde = Date.now(); else if (Date.now() - desde >= 1000) break;
-        await p.waitForTimeout(50);
-      }
-      if (!desde || Date.now() - desde < 1000) throw new Error('a casca não ficou quieta em 30 s (botão desabilitado ou módulo com pendência)');
-      await botao.click();
+      if (!comPendencia) { const t0 = Date.now(); while (!(await semPendencia())) { if (Date.now() - t0 > 30000) throw new Error('o módulo continuou com pendência por 30 s'); await p.waitForTimeout(100); } }
+      await p.locator('.heading-actions [data-act="connect"]').click();
     };
     const arquivo = () => p.evaluate(async ({ PASTA, n }) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(PASTA)).getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text()); }, { PASTA, n: files.oee });
 
@@ -60,6 +52,21 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
     await marcaVelho(f); await escolherDeNovo();
     f = await quadroNovo();
     console.log('ok mesma pasta escolhida de novo na mesma página: o módulo aparece');
+
+    // 2b botão pressionado enquanto a página relê as bases (foco da janela): soltar ainda é um clique e a escolha abre (antes, a releitura
+    //    desabilitava "Trocar pasta" entre o pressionar e o soltar e o navegador não emitia o clique)
+    { const t0 = Date.now(); while (!(await semPendencia())) { if (Date.now() - t0 > 30000) throw new Error('o módulo continuou com pendência'); await p.waitForTimeout(100); } }
+    await p.evaluate(() => { window.__leituras = 0; window.__escolhas = 0; const g = FileSystemFileHandle.prototype.getFile; if (!g.__lento) { const lento = async function () { window.__leituras++; await new Promise(r => setTimeout(r, 200)); return g.apply(this, arguments); }; lento.__lento = true; FileSystemFileHandle.prototype.getFile = lento; } const pk = window.showDirectoryPicker; window.showDirectoryPicker = async (...a) => { window.__escolhas++; return pk(...a); }; });
+    await marcaVelho(f);
+    const bx = await p.locator('.heading-actions [data-act="connect"]').boundingBox();
+    await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down();
+    await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await p.waitForFunction(() => window.__leituras > 0, null, { timeout: 10000 });   /* a releitura do foco começou */
+    await p.waitForTimeout(40); await p.mouse.up();
+    await p.waitForFunction(() => window.__escolhas > 0, null, { timeout: 5000 }).catch(() => {});
+    assert.equal(await p.evaluate(() => window.__escolhas), 1, 'soltar o botão durante a releitura ainda abre a escolha da pasta');
+    f = await quadroNovo();
+    console.log('ok botão pressionado durante a releitura das bases: o clique não se perde');
 
     // 3 página recarregada: a pasta volta sozinha (lembrada) e é escolhida de novo
     await p.reload(); await seletor();
@@ -89,6 +96,23 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
     while (Date.now() - t0 < 30000) { v = (await arquivo()).settings.testeMesmaPasta; if (v === 'x1') break; await p.waitForTimeout(500); }
     assert.equal(v, 'x1', 'a alteração pendente chega ao arquivo depois de escolher de novo a mesma pasta');
     console.log('ok alteração pendente: escolher de novo a mesma pasta não perde a alteração');
+
+    // 5 trocar para outra pasta durante uma leitura lenta da atual: a leitura atrasada da pasta anterior não volta para a tela
+    await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Outra', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
+      for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const b = JSON.parse(JSON.stringify(bases[id])); if (id === 'oee') { b.settings = b.settings || {}; b.settings.marcaPasta = 'outra'; } const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(b)); await w.close(); }
+      window.__outra = root; }, { bases: cache.bases, files });
+    { const t0 = Date.now(); while (!(await semPendencia())) { if (Date.now() - t0 > 30000) throw new Error('o módulo continuou com pendência'); await p.waitForTimeout(100); } }
+    await p.evaluate(() => { window.__leituras = 0; const g = FileSystemFileHandle.prototype.getFile; const lento = async function () { window.__leituras++; await new Promise(r => setTimeout(r, 1500)); return g.apply(this, arguments); }; FileSystemFileHandle.prototype.getFile = lento; window.__getFile = g; window.showDirectoryPicker = async () => window.__outra; });
+    await marcaVelho(f);
+    await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await p.waitForFunction(() => window.__leituras > 0, null, { timeout: 10000 });
+    await p.locator('.heading-actions [data-act="connect"]').click();
+    await p.evaluate(() => { FileSystemFileHandle.prototype.getFile = window.__getFile; });
+    f = await quadroNovo();
+    await p.waitForTimeout(4000);   /* a leitura lenta da pasta anterior termina nesse intervalo */
+    assert.match(await p.locator('.folder-info').innerText(), /Pasta-Outra/, 'a casca mostra a pasta escolhida');
+    assert.equal(await f.evaluate(() => Store.S.db.settings.marcaPasta), 'outra', 'o módulo lê a pasta escolhida');
+    console.log('ok trocar de pasta durante uma leitura lenta: fica só a pasta escolhida');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     console.log('ok casca-mesma-pasta: sem erro de JavaScript');

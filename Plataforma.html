@@ -6004,6 +6004,7 @@ const NOVIDADES=[
   ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
   ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
   ['correção','Trocar pasta escolhendo a mesma pasta volta a abrir o módulo (antes a página podia ficar vazia). O que estava guardado no navegador continua e é oferecido para gravar.'],
+  ['correção','Trocar pasta: o clique não se perde mais quando a página está relendo as bases.'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.143',d:'2026-12-22',itens:[
   ['correção','Administração: com duas estações gravando ao mesmo tempo, "salvo" só aparece se a sua alteração está mesmo no arquivo. Antes ela podia sumir depois do aviso.'],
@@ -66721,14 +66722,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.18",
-      "sha256": "bf556bd910377ea72e2eee726a8725fabea7e288c33226ecac5aa3053ff7e09d",
-      "bytes": 1652403
+      "sha256": "3a028f43edc21031c0be92f6eea15c6e3df58fd016d2d39571faa24ea984ae24",
+      "bytes": 1652506
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0c31aed2473c8848e35028e11e26f6980fe859449cc42eebaa4ee3bd2b47f13d",
+  "enginesSha256": "1497f46a9d56bc35d946d60c7351a8175c6d58def7948a11517919d157045ca2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67526,7 +67527,7 @@ function routeFromHash() {
   return normalizeRoute({ page: path || "inicio", tab: p.get("tab") || "", hash: p.get("rota") || "" });
 }
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
   const [pendDialog, setPendDialog] = useState(null), [resgate, setResgate] = useState([]), [verResgate, setVerResgate] = useState(null), [leitura, setLeitura] = useState({ falhou: false, volta: 0 });
@@ -67642,7 +67643,9 @@ function App() {
     /* 1.8.109 · A06 (auditoria 28/11/2026): só a leitura mais recente, e da pasta que continua conectada, entra na tela; uma leitura atrasada
        da pasta anterior não repõe as fontes nem o cadastro dela (o runtime combinaria a pasta nova com o cadastro antigo) */
     const n = ++leituraN.current, vale = () => n === leituraN.current &amp;&amp; pastaAgora.current === folder;
-    setBusy(true);
+    /* lendo, não busy: a releitura de fundo (foco, 1 min, aviso de gravação) não desabilita Trocar pasta; antes, começar entre o pressionar
+       e o soltar do botão fazia o navegador não emitir o clique. Trocar durante a leitura é seguro: leituraN/pastaAgora descartam a atrasada */
+    setLendo(true);
     emLeitura.current++;
     try {
       const d = await readSources(folder);
@@ -67663,7 +67666,7 @@ function App() {
     } finally {
       emLeitura.current--;
       if (n === leituraN.current) {
-        setBusy(false);
+        setLendo(false);
         if (pastaAgora.current === folder) setLidoDe(folder);
       }
     }
@@ -68043,7 +68046,7 @@ function App() {
           /* @__PURE__ */ jsx(PortaLogo, {}),   /* 1.8.43 · logo da pasta Marca (BD_2-Color_RGB.svg), sem depender da pasta conectada; sem o arquivo, o V */
           /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("b", { children: "VACUTAINER" }), /* @__PURE__ */ jsx("small", { children: "Plataforma da linha" })] })
         ] }),
-        guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
+        guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy: busy || lendo, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsx("h1", { children: "Ainda abrindo\u2026" }),
           /* @__PURE__ */ jsx("p", { className: "porta-txt", role: "status", children: (!restaurado ? "Recuperando a pasta guardada neste navegador." : "Lendo a pasta " + (folder?.name || "") + (abrindoArqs.size ? ": aguardando " + [...abrindoArqs].join(", ") : "") + ".") + " Se a pasta \xE9 de rede ou do OneDrive, confira se ela est\xE1 dispon\xEDvel. Em at\xE9 20 s a plataforma mostra o arquivo que n\xE3o respondeu." }),
           /* @__PURE__ */ jsx(Button, { primary: true, icon: "folder", onClick: () => connect(), children: "Escolher outra pasta" })
@@ -68051,7 +68054,7 @@ function App() {
           /* @__PURE__ */ jsx("h1", { children: "Cadastro n\xE3o encontrado" }),
           /* @__PURE__ */ jsx("p", { className: "porta-txt", children: "A pasta " + (folder?.name || "") + " n\xE3o tem o cadastro de usu\xE1rios (00. Bases/vacutainer-cadastros.json) ou ele n\xE3o p\xF4de ser lido. Escolha a pasta da linha." }),
           folderError &amp;&amp; /* @__PURE__ */ jsx("p", { className: "porta-erro", role: "alert", children: folderError }),
-          /* @__PURE__ */ jsx(Button, { primary: true, icon: "settings", onClick: () => criarCadastroInicial(), disabled: busy, children: "Criar o cadastro inicial (primeiro administrador)" }),
+          /* @__PURE__ */ jsx(Button, { primary: true, icon: "settings", onClick: () => criarCadastroInicial(), disabled: busy || lendo, children: "Criar o cadastro inicial (primeiro administrador)" }),
           /* @__PURE__ */ jsx(Button, { icon: "folder", onClick: () => connect(), disabled: busy, children: "Escolher outra pasta" }),
           /* @__PURE__ */ jsx(Button, { icon: "help", onClick: () => setGuia(true), children: "Primeiro acesso" })
         ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
@@ -68196,7 +68199,7 @@ function App() {
             /* @__PURE__ */ jsx(Button, { icon: "refresh", onClick: () => {
               refresh();
               if (current) refreshEngine(current.id);
-            }, disabled: busy, children: busy ? "Atualizando\u2026" : "Atualizar" }),
+            }, disabled: busy || lendo, children: busy || lendo ? "Atualizando\u2026" : "Atualizar" }),
             !demo &amp;&amp; /* @__PURE__ */ jsx(Button, { primary: true, icon: "folder", "data-act": "connect", onClick: () => connect(), disabled: busy, title: lembrada &amp;&amp; !folder ? "Reconectar a pasta " + lembrada.name + " (o navegador pede para permitir)" : folder ? "Trocar a pasta da rede usada pela plataforma" : void 0, children: folder ? "Trocar pasta" : lembrada ? "Reconectar pasta" : "Conectar pasta da rede" })
           ] })
         ] }),
