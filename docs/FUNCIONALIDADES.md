@@ -51,7 +51,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
-## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+## CIL-08 · Calendário da limpeza · entregas A (3.2.165) e B (plataforma 3.2.168, Linha 360° 3.16.0) (22/12/2026)
 
 - **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
 - **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
