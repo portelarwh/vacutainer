@@ -1,5 +1,7 @@
 # Matriz de testes e evidências
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 Base `08afedb`, Node 22.23.5, npm 11.19.1, Playwright 1.63.0, Chromium 156.0.8078.79, Debian, Poppler da imagem. Use somente dados fictícios. Os logs de auditoria estão em `/workspace/scratch/auditoria-2026-12-05`. O [CI da mesma revisão](https://github.com/portelarwh/vacutainer/actions/runs/47386688823) passou nos quatro jobs de regras e no job plataforma. Resultado local e CI são evidências distintas.
 
 ## Como repetir na nuvem

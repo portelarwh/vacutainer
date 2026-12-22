@@ -1,5 +1,7 @@
 # Inventário e dependências
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 A fonte da lista de módulos, versões e tamanhos é `dados/manifesto` e o bloco `modulo/core/modules` de `Plataforma.html`. Tamanhos abaixo são dos documentos montados, incluem fragmentos compartilhados e, portanto, não devem ser somados como tamanho de distribuição. HTML distribuído: 8.451.500 bytes. A plataforma exibe 3.2.27. `package.json` identifica o pacote de ferramentas como 1.8.51.
 
 | Motor | Versão | MiB montado | Responsabilidade e fronteira | Exercício representativo |
