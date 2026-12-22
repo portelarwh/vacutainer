@@ -4,6 +4,47 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
+
+Antes, a tela era refeita quando chegava dado de outra estação ou quando a gravação própria terminava. No Simulador do Gel, o campo refeito gravava o número como estava, pela metade. No Waste, o texto sumia da tela.
+
+- **Gel, campos do Simulador:** plano em barris e em tubos, barris de gel produzidos e de REMIX por dia, parâmetros desses barris (kg, validade e atraso) e lote planejado. Nada é gravado antes de sair do campo ou de apertar Enter. Quem está digitando mantém o texto, o foco e o cursor.
+- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Enquanto espera, aparece "Há dados novos. A tela se atualiza quando você sair do campo.". Com o foco num campo sem nada digitado, a tela se atualiza na hora; o número continua marcado, então digitar substitui. O clique em andamento não se perde.
+- **Gel, registro de produção:** o que foi preenchido e ainda não salvo continua. Se outra estação gravou o mesmo dia, Salvar não cobre o que ela gravou.
+- **Waste:** filtros, busca, relatório por ordem e Configurações mantêm texto e foco. Vale até salvar ou trocar de aba. Cada Salvar grava os valores do momento do clique e só do seu bloco.
+- **Waste, salvar:** o botão fica travado até a gravação terminar, então o segundo clique não grava de novo. Recarregar ou fechar a página durante a gravação pede confirmação.
+- **Mesmo campo em duas estações, Gel:** no plano, nos barris por dia, nos parâmetros e no lote do Simulador, fica o que a outra estação gravou primeiro, com aviso. Digitar de novo grava o seu.
+- **Mesmo campo em duas estações, Waste › Configuração:** Salvar mostra o valor da pasta e o seu, e pergunta. OK grava o seu; Cancelar não grava nada e mantém o seu texto na tela. Campo que você não mexeu fica como está na pasta.
+- **Valor que muda com o cursor no campo:** texto fica com o cursor no fim, para a primeira tecla não apagar o que a outra estação escreveu; número fica marcado e o digitado substitui. No Waste, Salvar pergunta também nesse caso.
+- **Busca e filtros:** ir logo para outro campo não puxa mais o foco de volta nem perde o que já foi digitado.
+- **Gel, Liberar barril:** sem permissão para gravar, o botão fica travado e mostra o motivo.
+- **Teste:** `gel-digitacao`, `waste-digitacao`, `waste-salvar`, `campo-preenchido` e `mesmo-campo`.
+
+## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
+
+Antes, com a leitura recusada por um instante, a página seguia com a cópia do navegador, editável, e não voltava sozinha.
+
+- **Recusa passageira:** a página tenta de novo e abre normal.
+- **Recusa que continua:** um aviso toma o lugar da edição. Nada é editável, importado ou restaurado. A página tenta sozinha e volta quando a pasta responde. "Ler de novo agora" tenta na hora.
+- **Conectar e trocar de pasta:** a base da pasta nova é lida antes da troca. Se falha, a página continua na pasta de antes. Dois cliques fazem uma leitura só. Edição durante a leitura é recusada, com aviso.
+- **Base que voltou depois do OK em "Criar a base?":** o aviso "O arquivo da base voltou" só aparece quando a leitura seguinte dá certo.
+- **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
+- **Teste:** `abre-recusa` e `base-ok-cria`.
+
+## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
+
+| O quê | Como é |
+|---|---|
+| Só o período mudou | A casca manda o período (`vacPagina.periodo`) e não reposiciona o módulo. A aba aberta por dentro (barra lateral da Administração, atalho da Produção) continua e é redesenhada, para o "hoje" de cada módulo virar (Gel, Equipamentos, Iniciativas, Linha 360°, Paradas, Waste, Administração). Na Produção, o período da casca também é aplicado. |
+| Aba, endereço ou pasta mudaram | A casca reposiciona o módulo na aba dela, como antes. Se a mesma aba volta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação), só o período é recebido. |
+| Campo em uso | Com o foco num campo (digitado ou não: lançamento, observação, formulário, janela aberta), o período fica pendente, sem prazo, e entra 0,4 s depois que o foco sai dos campos (as buscas com espera, como a do Plano, terminam antes do redesenho). O que se digita é gravado no dia que estava na tela. Devolução do juiz (22/12/2026): o prazo de 15 s gravava o resto do texto no dia novo. |
+| Dia aberto pelo endereço | Dia aberto por `#dia=` (gráfico da Visão da linha) não é trocado na virada. |
+| Período com a aba | Um período que chega junto com a troca de aba descarta o pendente, que é mais velho. A volta rápida ao módulo (repetição adiada de 40 ms) leva o período novo. |
+| Menus Mais e TV | Fecham na rolagem só se o botão que os abriu saiu do lugar. |
+| Limite | Dentro de um módulo, a casca vê o dia novo no próximo redesenho dela (até cerca de 1 min). Pergunta em [PENDENCIAS](../PENDENCIAS.md). |
+
+Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo, `CASOS=` roda casos soltos), `nav04b-virada-modulos` e `nav04b-virada-modulos2` (sete módulos: aba aberta por dentro e digitação na virada), `nav04b-virada-campos` (Formulários A4 da Linha 360°, Lotes (MES) e Plano), `nav04b-pasta-cai` (arquivo da base fora da pasta no meio da digitação e na abertura, com a reconexão da casca e "7 dias") e `menu-rolagem`.
+
 ## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
