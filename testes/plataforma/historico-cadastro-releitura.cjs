@@ -20,7 +20,7 @@ const ESPERA = { timeout: 60000 };
     /* fora do navegador de teste a casca mostra a tela de entrada quando não há sessão; aqui ela passa a valer também */
     await p.evaluate(() => {
       Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false });
-      const pn = performance.now.bind(performance); window.__pnMais = 0; performance.now = () => pn() + window.__pnMais;   /* relógio monotônico adiantável pelo teste */
+      const pn = performance.now.bind(performance); window.__pnMais = 0; performance.now = () => window.__pnFixo != null ? window.__pnFixo : pn() + window.__pnMais;   /* relógio monotônico adiantável pelo teste */
       const gd = FileSystemDirectoryHandle.prototype.getDirectoryHandle; window.__negarBases = false;
       FileSystemDirectoryHandle.prototype.getDirectoryHandle = function (n, ...a) { if (window.__negarBases && n === '00. Bases') return Promise.reject(new DOMException('Sem permissão na pasta.', 'NotAllowedError')); return gd.call(this, n, ...a); };
       window.__recusas = 0; window.__recusar = false; const g = window.__getFile = FileSystemFileHandle.prototype.getFile;
@@ -67,6 +67,16 @@ const ESPERA = { timeout: 60000 };
     const a4 = await releitura(false, () => !!vacAppHost.cadastro && !document.querySelector('.inline-alert.error'));
     assert.deepEqual([a4.escrever, a4.logado, a4.rev], [true, true, 8], 'leitura boa: volta na hora e o aviso sai: ' + JSON.stringify(a4));
     console.log('ok A4 a leitura boa seguinte devolve o cadastro e tira o aviso');
+
+    /* A11 (HIST-2). computador suspenso: o relógio monotônico para e o do computador anda 1 h; vale o que vencer primeiro: sem cadastro */
+    await p.evaluate(() => { window.__pnFixo = performance.now(); });
+    await p.clock.setFixedTime(new Date('2026-11-15T13:05:00Z'));
+    const a11 = await releitura(true, () => window.__recusas >= 4 && !vacAppHost.cadastro);
+    assert.deepEqual([a11.escrever, a11.rev], [false, null], 'relógio do computador 1 h adiante com o monotônico parado: sem cadastro: ' + JSON.stringify(a11));
+    await p.evaluate(() => { window.__pnFixo = null; });
+    await p.clock.setFixedTime(new Date('2026-11-15T12:03:30Z'));   /* volta a hora (a sessão vence pela hora do computador) */
+    await releitura(false, () => !!vacAppHost.cadastro && !document.querySelector('.inline-alert.error'));
+    console.log('ok A11 computador suspenso (monotônico parado, relógio +1 h): sem cadastro');
 
     /* A5. pessoa desativada noutra estação durante a falha: mantém só enquanto não lê; a leitura boa tira o acesso na hora */
     await releitura(true, () => window.__recusas >= 4 && /Valendo o cadastro lido/.test((document.querySelector('.inline-alert.error') || {}).textContent || ''));
@@ -133,9 +143,9 @@ const ESPERA = { timeout: 60000 };
 
     /* B. histórico: guardado no navegador antes de gravar, sai só depois de gravado; sem repetir; ao abrir a página; por pasta e página */
     const b = await f.evaluate(async () => {
-      const pasta = () => Store.sub(CAD_BKP, true), mes = 'historico-auditoria_2026-07.jsonl';
+      const pasta = 'cadastro', mes = 'historico-auditoria_2026-07.jsonl';   /* a fonte registrada pela Administração */
       const ler = async () => { try { const d = await Store.sub(CAD_BKP, false); return (await (await (await d.getFileHandle(mes)).getFile()).text()).trim().split('\n').map(x => JSON.parse(x)); } catch (e) { return 'ERRO ' + e.name; } };
-      const pend = () => { const L = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('vac.historicoAuditoria.pend.')) L.push(...JSON.parse(localStorage.getItem(k)).map(x => x.codigo)); } return L.sort(); };
+      const pend = () => { const L = []; for (const k of localStorage.chaves()) if (k.startsWith('vac.historicoAuditoria.lote.')) { const v = JSON.parse(localStorage.getItem(k)); L.push(...(Array.isArray(v) ? v : v.l).map(x => x.codigo)); } return L.sort(); };
       const e = codigo => ({ em: '2026-07-10T10:0' + codigo.slice(-1) + ':00', por: 'Pessoa Original ' + codigo, acao: 'edição', tipo: 'linhas', codigo });
       const cw = FileSystemFileHandle.prototype.createWritable; let modo = 'recusa', solta = null;
       FileSystemFileHandle.prototype.createWritable = function (...a) {
@@ -148,13 +158,15 @@ const ESPERA = { timeout: 60000 };
       out.ok1 = await vacHistoricoAuditoria.arquivar(pasta, [e('h1')]); out.arq1 = await ler(); out.pend1 = pend();
       modo = 'presa'; const p2 = vacHistoricoAuditoria.arquivar(pasta, [e('h2')]); await new Promise(r => setTimeout(r, 300)); out.pendDurante = pend();
       solta(); out.ok2 = await p2; out.arq2 = await ler(); out.pend2 = pend();
-      localStorage.setItem('vac.historicoAuditoria.pend.' + encodeURIComponent('portal|' + String(pasta)) + '.zzrepetida', JSON.stringify([e('h1')]));   /* lote que ficou de uma página fechada depois de gravar */
+      localStorage.setItem('vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.zzrepetida', JSON.stringify({ c: true, l: [e('h1')] }));   /* lote que ficou de uma página fechada depois de gravar */
       modo = 'normal'; out.ok3 = await vacHistoricoAuditoria.arquivar(pasta, [e('h3')]); out.arq3 = await ler(); out.pend3 = pend();
       modo = 'recusa'; out.ok4 = await vacHistoricoAuditoria.arquivar(pasta, [e('h4')]); out.pend4 = pend();
       FileSystemFileHandle.prototype.createWritable = cw;
-      out.chaves = Object.keys(parent.localStorage).filter(k => k.includes('historicoAuditoria.pend.')).map(k => k.replace(/^vac\.app\.[^.]+\./, 'vac.app.<pasta>.').slice(0, 60));
+      out.chaves = Object.keys(parent.localStorage).filter(k => k.includes('historicoAuditoria.lote.')).map(k => k.replace(/^vac\.app\.[^.]+\./, 'vac.app.<pasta>.').slice(0, 60));
       out.escopo = parent.vacAppHost.scope;
-      out.cru = Object.keys(parent.localStorage).some(k => k.startsWith('vac.app.' + parent.vacAppHost.scope + '.vac.historicoAuditoria.pend.' + encodeURIComponent('portal|')));
+      out.cru = Object.keys(parent.localStorage).some(k => k.startsWith('vac.app.' + parent.vacAppHost.scope + '.vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.'));
+      /* lote guardado pela 3.2.152 (chave pelo texto da função): a próxima página que abrir adota e grava */
+      localStorage.setItem('vac.historicoAuditoria.pend.' + encodeURIComponent('portal|' + String(() => Store.sub(CAD_BKP, true))) + '.x', JSON.stringify([e('h9')]));
       return out;
     });
     const cod = x => Array.isArray(x) ? x.map(y => y.codigo) : x;
@@ -164,7 +176,7 @@ const ESPERA = { timeout: 60000 };
     assert.deepEqual(b.arq2.map(x => [x.por, x.em]), [['Pessoa Original h1', '2026-07-10T10:01:00'], ['Pessoa Original h2', '2026-07-10T10:02:00']], 'autor e hora originais');
     assert.equal(b.ok3, true); assert.deepEqual(cod(b.arq3), ['h1', 'h2', 'h3'], 'B3 lote repetido não duplica a linha: ' + JSON.stringify(b)); assert.deepEqual(b.pend3, []);
     assert.deepEqual(b.pend4, ['h4'], JSON.stringify(b));
-    assert.equal(b.cru, true, 'B4 guardado no escopo da pasta e da página (vac.app.<pasta>.…pend.portal|…): ' + JSON.stringify(b.chaves));
+    assert.equal(b.cru, true, 'B4 guardado no escopo da pasta e da página (vac.app.<pasta>.…lote.portal|cadastro…): ' + JSON.stringify(b.chaves));
     console.log('ok B1–B4 recusada fica guardada; guardada antes de gravar; sai só depois; sem repetir linha; autor e hora originais; escopo da pasta e da página');
 
     /* B5. outra aba abre a Administração na mesma pasta: o que ficou guardado (h4) é gravado ao abrir, sem esperar outra alteração */
@@ -173,20 +185,20 @@ const ESPERA = { timeout: 60000 };
     await q.goto(p.url().replace(/#.*$/, '') + '#/portal');
     const g = await require('./quadro-pronto.cjs')(q, 'Módulo Administração');
     await g.waitForFunction(() => typeof Cad !== 'undefined' && Store.mode === 'pasta' && Cad.base, null, ESPERA);
-    const b5 = await g.evaluate(async () => { let L = null; for (let i = 0; i < 60; i++) { try { const d = await Store.sub(CAD_BKP, false), t = await (await (await d.getFileHandle('historico-auditoria_2026-07.jsonl')).getFile()).text(); L = t.trim().split('\n').map(x => JSON.parse(x).codigo); if (L.includes('h4')) break; } catch (e) { L = 'ERRO ' + e.message; } await new Promise(r => setTimeout(r, 500)); } return L; });
-    assert.deepEqual(b5, ['h1', 'h2', 'h3', 'h4'], 'B5 ao abrir a página, h4 é gravado uma vez: ' + JSON.stringify(b5));
-    const sobra = await g.evaluate(() => { const L = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('vac.historicoAuditoria.pend.')) L.push(k); } return L; });
+    const b5 = await g.evaluate(async () => { let L = null; for (let i = 0; i < 60; i++) { try { const d = await Store.sub(CAD_BKP, false), t = await (await (await d.getFileHandle('historico-auditoria_2026-07.jsonl')).getFile()).text(); L = t.trim().split('\n').map(x => JSON.parse(x).codigo); if (L.includes('h4') && L.includes('h9')) break; } catch (e) { L = 'ERRO ' + e.message; } await new Promise(r => setTimeout(r, 500)); } return L; });
+    assert.deepEqual(b5, ['h1', 'h2', 'h3', 'h4', 'h9'], 'B5 ao abrir a página, h4 é gravado uma vez, e o lote da 3.2.152 (h9) também: ' + JSON.stringify(b5));
+    const sobra = await g.evaluate(() => localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.')));
     assert.deepEqual(sobra, [], 'nada fica guardado');
     /* B6 (juiz). duas linhas idênticas no mesmo lote ficam as duas; a mesma linha enviada de novo não repete */
     const b6 = await g.evaluate(async () => {
-      const pasta = () => Store.sub(CAD_BKP, true), x = { em: '2026-06-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'igual' };
+      const pasta = 'cadastro', x = { em: '2026-06-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'igual' };
       const ok1 = await vacHistoricoAuditoria.arquivar(pasta, [x, x]), ok2 = await vacHistoricoAuditoria.arquivar(pasta, [x]);
       const d = await Store.sub(CAD_BKP, false), t = await (await (await d.getFileHandle('historico-auditoria_2026-06.jsonl')).getFile()).text();
       return { ok1, ok2, n: t.trim().split('\n').length };
     });
     assert.deepEqual(b6, { ok1: true, ok2: true, n: 2 }, 'B6 lote com duas linhas idênticas grava as duas; reenvio não repete: ' + JSON.stringify(b6));
     console.log('ok B6 duas linhas idênticas no mesmo lote ficam as duas');
-    console.log('ok B5 outra aba, ao abrir a Administração, grava o que ficou guardado (h4), uma vez só');
+    console.log('ok B5 outra aba, ao abrir a Administração, grava o que ficou guardado (h4) e o lote da 3.2.152 (h9), uma vez só');
     assert.deepEqual(erros, []);
     console.log('sem erro de JavaScript');
   });

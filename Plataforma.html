@@ -1071,82 +1071,124 @@ const vacBackupRegistro = (() => {
 
 /* P4 (análise comum 26/11/2026): o que sai da lista ativa da trilha de auditoria vai para um arquivo mensal (JSON por linha) em 00. Backups/<módulo>/,
    guardado por 12 meses. Falha aqui não impede a gravação da base.
-   HIST-CAD (22/12/2026): antes, o que não gravava (pasta fora, sessão recusada) só ia para o console e se perdia: a entrada já tinha saído da lista
-   ativa. Agora o lote é guardado no navegador ANTES de tentar (no escopo da pasta, por página e ponto de chamada; um item por lote, sem
-   ler-alterar-gravar entre abas) e só sai depois de gravado. O que ficou é gravado junto na próxima vez e também ao abrir a página. A linha que
-   já está no arquivo não é gravada de novo. Sem espaço no navegador ou com mais de 5.000 linhas esperando, avisa na tela; nada é descartado. */
+   HIST-CAD (3.2.152): o lote fica no navegador até ser gravado no arquivo do mês.
+   HIST-2 (22/12/2026): cada página registra as suas fontes (`fonte`, nome fixo: a pasta do histórico e a leitura da lista ativa da base).
+   `preparar` guarda o lote ANTES de gravar a base; `confirmar`, depois da gravação conferida, manda gravar no arquivo. O lote preparado e não
+   confirmado (pasta fora do ar, releitura de confirmação que falhou, página fechada no meio) é resolvido depois pela base: a linha que já saiu
+   da lista ativa vai para o arquivo; a que a base ainda tem continua guardada. Nova tentativa ao gravar, ao abrir a página e de tempos em
+   tempos enquanto houver lote. Depois de gravar, relê o arquivo e só então tira o lote. A mesma linha em dois lotes conta pela maior
+   quantidade de um lote; a que já está no arquivo não é gravada de novo. Sem espaço no navegador ou com mais de 5.000 linhas esperando,
+   avisa na tela; nada é descartado. */
 const vacHistoricoAuditoria = (() => {
   const RX = /^historico-auditoria_(\d{4}-\d{2})\.jsonl$/, mesDe = e => String((e &amp;&amp; (e.t || e.em)) || '').slice(0, 7) || 'sem-data';
-  const PRE = 'vac.historicoAuditoria.pend.', CAMINHOS = 'vac.historicoAuditoria.caminhos', TETO = 5000;
+  const PRE = 'vac.historicoAuditoria.lote.', ANTIGO = 'vac.historicoAuditoria.pend.', TETO = 5000;
   const modulo = () => (typeof PAGE !== 'undefined' &amp;&amp; PAGE &amp;&amp; PAGE.id) || '';
-  const chaveDe = pasta => modulo() + '|' + (typeof pasta === 'function' ? String(pasta) : 'pasta');
-  const prefixo = chave => PRE + encodeURIComponent(chave) + '.';
+  const fontes = new Map(), timers = new Map(), tentativas = new Map();
+  const chaveDe = nome => modulo() + '|' + nome, prefixo = chave => PRE + encodeURIComponent(chave) + '.';
+  const contar = L => { const m = new Map(); for (const x of L) m.set(x, (m.get(x) || 0) + 1); return m; };
+  let fila = Promise.resolve(), seq = 0;
   function avisar(msg) {
     console.warn(msg);
     try { if (typeof vacToast === 'function' &amp;&amp; document.querySelector('#toasts')) return vacToast(msg, true); } catch (e) { }
     try { const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.className = 'vac-hist-aviso'; d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:520px;padding:10px 14px;border-radius:8px;background:#b42318;color:#fff;font:14px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 12000); } catch (e) { }
   }
-  function chavesDe(chave) { const p = prefixo(chave), L = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k &amp;&amp; k.startsWith(p)) L.push(k); } } catch (e) { } return L.sort(); }
-  function guardar(chave, entradas) {   /* antes de tentar gravar: um item por lote */
+  function todasChaves() {   /* R5: uma leitura só das chaves (no quadro, key(i) relê todas a cada chamada) */
+    try { if (typeof localStorage.chaves === 'function') return localStorage.chaves(); } catch (e) { }
+    const L = []; try { const n = localStorage.length; for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k) L.push(k); } } catch (e) { } return L;
+  }
+  const lotesDe = (chave, T) => { const p = prefixo(chave); return (T || todasChaves()).filter(k => k.startsWith(p)).sort(); };
+  function lerLote(k) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (Array.isArray(v)) return { c: true, l: v }; if (v &amp;&amp; Array.isArray(v.l)) return { c: !!v.c, l: v.l }; } catch (e) { } return null; }
+  function guardar(chave, linhas, confirmado) {
     const id = prefixo(chave) + Date.now().toString(36).padStart(9, '0') + '-' + String(++seq).padStart(6, '0') + '-' + Math.random().toString(36).slice(2, 6);   /* em ordem de chegada */
-    try { localStorage.setItem(id, JSON.stringify(entradas)); return id; }
-    catch (e) { avisar('Histórico da auditoria: o navegador está sem espaço para guardar ' + entradas.length + ' linha(s) enquanto grava. Se a gravação falhar, elas não ficam guardadas: libere espaço e não feche a página.'); return null; }
+    try { localStorage.setItem(id, JSON.stringify({ c: !!confirmado, l: linhas })); return id; }
+    catch (e) { avisar('Histórico da auditoria: o navegador está sem espaço para guardar ' + linhas.length + ' linha(s) enquanto grava. Se a gravação falhar, elas não ficam guardadas: libere espaço e não feche a página.'); return null; }
   }
-  const caminhos = () => { try { const o = JSON.parse(localStorage.getItem(CAMINHOS) || '{}'); return o &amp;&amp; typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
-  async function anotarCaminho(chave, d) {   /* onde fica a pasta de backups desta chave, para tentar de novo ao abrir a página */
-    try { const raiz = structuredClone(await parent.vacAppHost.pasta()), cam = await raiz.resolve(d); if (!cam) return; const C = caminhos(); if (JSON.stringify(C[chave]) !== JSON.stringify(cam)) { C[chave] = cam; localStorage.setItem(CAMINHOS, JSON.stringify(C)); } } catch (e) { }
+  function adotarAntigos(f, chave) {   /* lotes guardados pela 3.2.152 neste navegador (chave pelo texto da função da pasta; não é base): passam para a fonte que os reconhece (de3152), para nada se perder calado */
+    try {
+      const pre = ANTIGO + encodeURIComponent(modulo() + '|');
+      for (const k of todasChaves().filter(k => k.startsWith(pre)).sort()) {
+        const txt = decodeURIComponent(k.slice(pre.length, k.lastIndexOf('.')));
+        if (!f.de3152 || !f.de3152.test(txt)) continue;
+        let v = null; try { v = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { }
+        if (!Array.isArray(v) || !v.length || guardar(chave, v, true)) localStorage.removeItem(k);
+      }
+    } catch (e) { }
   }
-  function processar(chave, pasta, emMemoria, proprio) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
+  function agendar(nome) {   /* nova tentativa enquanto houver lote: 30 s, 1, 2, 4, 8 min e depois a cada 10 min */
+    if (timers.has(nome) || !fontes.has(nome)) return;
+    const t = tentativas.get(nome) || 0; tentativas.set(nome, t + 1);
+    timers.set(nome, setTimeout(() => { timers.delete(nome); processar(nome); }, Math.min(600000, 30000 * 2 ** t)));
+  }
+  function processar(nome, lote, mem) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
     const tarefa = async () => {
-      const ks = chavesDe(chave), lotes = ks.map(k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
-      const todas = lotes.flat().concat(emMemoria || []);
-      if (!todas.length) return !!proprio;   /* o lote desta chamada já foi gravado por outra (fila ou outra aba) */
-      const r = await gravar(pasta, todas);
-      if (r.d) await anotarCaminho(chave, r.d);
-      if (r.ok) { for (const k of ks) { try { localStorage.removeItem(k); } catch (e) { } } return true; }
-      const n = chavesDe(chave).reduce((s, k) => { try { return s + (JSON.parse(localStorage.getItem(k) || '[]').length || 0); } catch (e) { return s; } }, 0);
-      if (emMemoria &amp;&amp; emMemoria.length) avisar('Histórico da auditoria: ' + emMemoria.length + ' linha(s) não foram gravadas nem guardadas no navegador (sem espaço). Não feche a página e confira a pasta.');
+      const f = fontes.get(nome), chave = chaveDe(nome), proprio = lote &amp;&amp; lote.id, M = Array.isArray(mem) ? mem : [];
+      if (f &amp;&amp; !f.adotou) { f.adotou = true; adotarAntigos(f, chave); }
+      if (proprio) { const v = lerLote(proprio); if (v &amp;&amp; !v.c) { try { localStorage.setItem(proprio, JSON.stringify({ c: true, l: v.l })); } catch (e) { } } }
+      const lotes = lotesDe(chave).map(k => ({ k, v: lerLote(k) })).filter(x => x.v);
+      if (!lotes.length &amp;&amp; !M.length) { tentativas.delete(nome); return true; }   /* o lote desta chamada já foi gravado por outra (fila ou outra aba) */
+      if (!f) return false;
+      let ativas = null;
+      if (f.ativas &amp;&amp; lotes.some(x => !x.v.c)) { try { const A = await f.ativas(); if (Array.isArray(A)) ativas = contar(A.map(e => JSON.stringify(e))); } catch (e) { } }
+      const usar = [];
+      for (const x of lotes) {
+        const S = x.v.l.map(e => JSON.stringify(e));
+        if (x.v.c) { usar.push({ k: x.k, g: S, r: [] }); continue; }
+        if (!ativas) continue;   /* sem ler a base não dá para saber se a linha já saiu: continua guardada */
+        const tem = new Map(ativas), g = [], r = [];
+        for (const s of S) { const n = tem.get(s) || 0; if (n) { tem.set(s, n - 1); r.push(s); } else g.push(s); }
+        if (g.length) usar.push({ k: x.k, g, r });
+      }
+      const precisa = new Map();
+      for (const L of usar.map(u => u.g).concat([M.map(e => JSON.stringify(e))])) for (const [s, n] of contar(L)) precisa.set(s, Math.max(precisa.get(s) || 0, n));
+      const ok = precisa.size ? await gravar(f.pasta, precisa) : true;
+      if (ok) for (const u of usar) { try { if (u.r.length) localStorage.setItem(u.k, JSON.stringify({ c: false, l: u.r.map(s => JSON.parse(s)) })); else localStorage.removeItem(u.k); } catch (e) { } }
+      const resto = lotesDe(chave), n = resto.reduce((s, k) => s + ((lerLote(k) || { l: [] }).l.length), 0);
+      if (!ok &amp;&amp; M.length) avisar('Histórico da auditoria: ' + M.length + ' linha(s) não foram gravadas nem guardadas no navegador (sem espaço). Não feche a página e confira a pasta.');
       else if (n > TETO) avisar('Histórico da auditoria: ' + n + ' linhas esperando gravação na pasta. Confira a conexão com a pasta; nada foi descartado.');
-      return false;
+      if (resto.length) agendar(nome); else tentativas.delete(nome);
+      return ok &amp;&amp; (!proprio || !resto.includes(proprio));
     };
     const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', tarefa) : tarefa()));
     fila = p.catch(() => { }); return p;
   }
-  let fila = Promise.resolve(), seq = 0;
-  function arquivar(pasta, entradas) {
-    const chave = chaveDe(pasta), L = Array.isArray(entradas) ? entradas : [];
-    const guardado = L.length ? guardar(chave, L) : 'nada';
-    return processar(chave, pasta, guardado ? [] : L, !!(L.length &amp;&amp; guardado));
-  }
-  async function gravar(pasta, entradas) {   /* tudo ou nada; a linha que já está no arquivo do mês não é gravada de novo */
-    let d = null;
+  async function gravar(pasta, precisa) {   /* tudo ou nada; a linha que já está no arquivo do mês não é gravada de novo */
     try {
-      d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
-      const porMes = new Map(); for (const e of entradas) { const m = mesDe(e); if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(JSON.stringify(e)); }
-      for (const [mes, L] of porMes) {
-        const nome = 'historico-auditoria_' + mes + '.jsonl'; let atual = '';
-        try { atual = await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; }
-        const tem = new Map(); for (const x of atual.split('\n')) if (x) tem.set(x, (tem.get(x) || 0) + 1);
-        const novas = L.filter(x => { const n = tem.get(x) || 0; if (n) { tem.set(x, n - 1); return false; } return true; });   /* juiz do #373: só o que já está no arquivo, na mesma quantidade; repetidas do lote ficam */
+      const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
+      const porMes = new Map(); for (const [s, n] of precisa) { let m = 'sem-data'; try { m = mesDe(JSON.parse(s)); } catch (e) { } if (!porMes.has(m)) porMes.set(m, new Map()); porMes.get(m).set(s, n); }
+      for (const [mes, P] of porMes) {
+        const nome = 'historico-auditoria_' + mes + '.jsonl';
+        const ler = async () => { try { return await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; return ''; } };
+        const atual = await ler(), tem = contar(atual.split('\n').filter(Boolean)), novas = [];
+        for (const [s, n] of P) for (let i = tem.get(s) || 0; i < n; i++) novas.push(s);
         if (!novas.length) continue;
         const base = atual &amp;&amp; !atual.endsWith('\n') ? atual + '\n' : atual;
         const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(base + novas.join('\n') + '\n'); await w.close();
+        /* R2: relê antes de tirar o lote do navegador (outra estação pode ter gravado o mesmo arquivo ao mesmo tempo) */
+        const depois = contar((await ler()).split('\n').filter(Boolean));
+        for (const [s, n] of P) if ((depois.get(s) || 0) < n) throw new Error('outra estação gravou ' + nome + ' ao mesmo tempo; nova tentativa em seguida');
       }
       const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
       for await (const [n] of d.entries()) { const m = RX.exec(n); if (m &amp;&amp; m[1] < lim) { try { await d.removeEntry(n); } catch (e) { } } }
-      return { ok: true, d };
-    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return { ok: false, d }; }
+      return true;
+    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return false; }
   }
-  async function retomar() {   /* ao abrir a página: grava o que ficou guardado, na pasta anotada para cada chave */
-    try {
-      const mod = modulo(); if (!mod || !(typeof parent !== 'undefined' &amp;&amp; parent !== window &amp;&amp; parent.vacAppHost)) return;
-      const pre = PRE + encodeURIComponent(mod + '|'), C = caminhos(), ch = new Set();
-      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k &amp;&amp; k.startsWith(pre)) ch.add(decodeURIComponent(k.slice(PRE.length, k.lastIndexOf('.')))); }
-      for (const chave of ch) { const cam = C[chave]; if (Array.isArray(cam) &amp;&amp; cam.length) await processar(chave, async () => { let d = structuredClone(await parent.vacAppHost.pasta()); for (const n of cam) d = await d.getDirectoryHandle(n); return d; }, []); }
-    } catch (e) { }
+  /* fonte: nome fixo por página; pasta() dá a pasta do histórico; ativas() lê a lista ativa da base na pasta (lança ou devolve null se não der) */
+  function fonte(nome, o) { fontes.set(nome, { pasta: o.pasta, ativas: o.ativas || null, de3152: o.de3152 || null }); setTimeout(() => processar(nome), 4000); }
+  /* antes de gravar a base: guarda as linhas que vão sair da lista ativa */
+  function preparar(nome, linhas) {
+    const L = Array.isArray(linhas) ? linhas.filter(Boolean) : []; if (!L.length) return null;
+    const id = guardar(chaveDe(nome), L, false); return id ? { id } : { mem: L };
   }
-  if (typeof window !== 'undefined') setTimeout(retomar, 4000);
-  return { arquivar, retomar, RX };
+  /* depois da gravação conferida: grava o lote (e o que tiver ficado) no arquivo do mês */
+  function confirmar(nome, lote) { return processar(nome, lote &amp;&amp; lote.id ? lote : null, lote &amp;&amp; lote.mem); }
+  /* uso direto (lote já confirmado) */
+  function arquivar(pasta, entradas) {
+    const nome = typeof pasta === 'string' ? pasta : 'fn:' + String(pasta);
+    if (!fontes.has(nome) &amp;&amp; typeof pasta === 'function') fontes.set(nome, { pasta, ativas: null, de3152: null });
+    return confirmar(nome, preparar(nome, entradas));
+  }
+  const retomar = () => Promise.all([...fontes.keys()].map(n => processar(n)));
+  return { fonte, preparar, confirmar, arquivar, retomar, RX };
 })();
 
 function vacRaiz(raiz) {
@@ -4633,6 +4675,8 @@ function makeIDB(name){let p=null;const open=()=>p||(p=new Promise(ok=>{try{cons
 /* ---------- base da página na pasta da rede ---------- */
 /* E5 · pasta conectada para a ficha comum (kit) */
 function vacPastaAtual(){return typeof Store!=='undefined'&amp;&amp;Store.mode==='pasta'?Store.dir:null}
+/* HIST-2: fontes do histórico da auditoria desta página (nome fixo; a pasta do histórico e a lista ativa da base na pasta) */
+if(typeof vacHistoricoAuditoria!=='undefined'){vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir),ativas:async()=>(await Store.readRemote()).data.audit,de3152:/PAGE\.backupDir/});vacHistoricoAuditoria.fonte('cadastro',{pasta:()=>Store.sub(CAD_BKP,true),ativas:async()=>JSON.parse(await(await(await Store.dir.getFileHandle(CAD_FILE)).getFile()).text()).auditoria,de3152:/CAD_BKP/})}
 const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',waiting:false,idb:null,
  /* base limpa (24/11/2026): portal-base sem schemaVersion ou de versão anterior abre só para consulta (texto exato de VAC_BASE_ANTERIOR),
     sem conversão; base mais nova também não grava. '' = pode gravar. */
@@ -4670,8 +4714,8 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   /* 1.8.9 · bases em 00. Bases: o Portal lê/grava as dele (portal-base e cadastros) por vacRaiz */
   this.dir=vacRaiz(dir);this.mode='pasta';
   let remote=null;try{remote=await this.readRemote()}catch(e){/* 1.8.10 · só "não encontrado" é base ausente; outro erro (rede, permissão, JSON) não oferece criar base nova por cima */if(!vacNaoAchou(e)){this.motivo='não consegui ler 00. Bases/'+PAGE.baseFile+' ('+(e.message||e.name||e)+')';toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: confira a pasta e tente de novo.',9000,true);this.dir=null;this.mode='local';return false}}
-  if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}
-    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
+  if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}
+    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas para conferência.',8000)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
@@ -4700,9 +4744,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
   const copiaPendente=this.pending?JSON.stringify(this.B):'';
   const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=user();this.B.appVersion=PAGE.versao;
-   this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];
+   this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode==='pasta')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
-  let cortadas=[];
+  let cortadas=[];const lotes=[];
   let before=aplicar();
   /* C12 (análise comum): outra estação pode gravar entre a releitura e a gravação. Relê logo antes de gravar; se a base mudou, adota a nova e reaplica esta alteração sobre ela (até 3 vezes).
      3.2.133 · também com pendência local: base de versão mais nova recusa esta alteração (a pendência continua); base de outra estação segue o caminho de conflito (cópia _NAO-GRAVADO, já com esta alteração: ela pode depender da pendência) e recebe só esta alteração */
@@ -4712,7 +4756,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    let r=await this.gravarConferido();for(let k=0;r&amp;&amp;k<5;k++){const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw new Error(fm);if(this.pending)this.conflito(r.data,r.mod);else{this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}before=aplicar();r=await this.gravarConferido()}
    if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;e.name==='VacBaseRecusada')throw e;this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
   else if(!this.pending){this.pending=true;this.pendFrom=before}
-  if(cortadas.length&amp;&amp;this.mode==='pasta'&amp;&amp;!this.pending)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir),cortadas);   /* P4: o que saiu da lista ativa fica no arquivo histórico (12 meses) */
+  if(this.mode==='pasta')vacHistoricoAuditoria.confirmar('base',this.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: com a gravação conferida, o lote vai para o arquivo histórico (12 meses); com pendência, ou do aplicar anterior, fica guardado até a linha sair da base */
   await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});await this.conferirPerdas();App.afterChange()},
  /* 1.8.3 · alteração pendente (gravação que falhou) só vai para a pasta se a base de lá não mudou desde então;
     se mudou, a cópia local é baixada (_NAO-GRAVADO) e a página passa a usar a base da pasta: nunca grava por cima de outra pessoa */
@@ -4727,9 +4771,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  async _sync1(silent){if(this.mode!=='pasta'||!this.dir)return;
   try{const fh=await this.dir.getFileHandle(PAGE.baseFile);const f=await fh.getFile();
    if(this.pending){const d=JSON.parse(await f.text());const fm=vacFormatoBase(d,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;return false}   /* C11: base de outra versão não é sobrescrita pela pendência */
-    if(this.jaGravada(d)){this.B=this.fix(d);this.mod=f.lastModified;this.pending=false;this.err='';await this.idb.set('base',this.B);await this.idb.set('pending',{p:false});toast('Alterações pendentes gravadas.');return true}   /* já estava gravada: só a conferência tinha falhado */
+    if(this.jaGravada(d)){this.B=this.fix(d);this.mod=f.lastModified;this.pending=false;this.err='';await this.idb.set('base',this.B);await this.idb.set('pending',{p:false});if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.');return true}   /* já estava gravada: só a conferência tinha falhado */
     if(!this.semMudanca(d,f.lastModified)){this.conflito(d,f.lastModified);this.err='';return true}
-    const r=await this.gravarConferido();if(r){this.conflito(r.data,r.mod);this.err='';return true}this.pending=false;this.err='';await this.idb.set('pending',{p:false});toast('Alterações pendentes gravadas.')}
+    const r=await this.gravarConferido();if(r){this.conflito(r.data,r.mod);this.err='';return true}this.pending=false;this.err='';await this.idb.set('pending',{p:false});if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}
    else if(f.lastModified!==this.mod){const d=JSON.parse(await f.text());this.mod=f.lastModified;if(!this.mesma(d)){this.B=this.fix(d);await this.idb.set('base',this.B);if(!silent)toast('Base atualizada.');return true}}
    else if(!silent)toast('A base já está atualizada.');this.err=''}catch(e){this.err=String(e.message||e)}return false},
  async backupNow(){if(this.mode!=='pasta')return toast('Conecte a pasta da rede para fazer backup.');const n=PAGE.baseFile.replace('.json','')+'_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json';
@@ -7402,7 +7446,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
   const faltam=d=>{const A=d.auditoria||[],corte=A.length>=CAD_AUD_MAX&amp;&amp;A[0]?A[0].em:'',ok=new Set(this.provadas(T,d).map(o=>o.id));return T.filter(o=>!ok.has(o.id)&amp;&amp;!(corte&amp;&amp;JSON.parse(o.prova).em<=corte))};   /* prova mais velha que o histórico ativo já foi arquivada: não é perda */
   if(!faltam(doc).length)return 0;const agora=await this.docPasta();this._refaz=!agora;if(!agora)return 0;const L=faltam(agora);if(!L.length)return 0;
   await Sumiu.junta(L.map(o=>({id:o.id,onde:'Cadastro',n:o.n,itens:o.itens,prova:o.prova,reg:{id:o.id,qid:o.qid,prova:o.prova,_pasta:o._pasta,n:o.n,itens:o.itens}})));await this.fq.esquecer(L.map(o=>o.qid));return L.length},
- arquivarCortadas(){const L=this._cortadas;this._cortadas=null;if(L&amp;&amp;L.length)vacHistoricoAuditoria.arquivar(()=>Store.sub(CAD_BKP,true),L)},
+ arquivarCortadas(){const L=this._cortadas;this._cortadas=null;if(Store.mode==='pasta')vacHistoricoAuditoria.confirmar('cadastro',L)},   /* HIST-2: o lote foi guardado antes de gravar */
  async gravar(){
   if(this.gravando){this.denovo=true;return}
   if(!this.fila.length){this.status='salvo';return}
@@ -7435,7 +7479,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
     /* 4. gravar rev + 1 */
     novo.rev=Math.max(remoto?remoto.rev||0:0,novo.rev||0)+1;novo.revBy=user();novo.revAt=isoLocal();novo.revId=uid('r');novo.appVersion='Portal '+PAGE.versao;novo.schema='vac-cadastros';novo.schemaVersion=VAC_CAD_VERSAO;
     novo.auditoria=novo.auditoria.concat(aud);const cortadas=novo.auditoria.length>CAD_AUD_MAX?novo.auditoria.splice(0,novo.auditoria.length-CAD_AUD_MAX):[];   /* P4 · histórico do cadastro: o que sai da lista ativa vai para 00. Backups/Cadastros depois da confirmação */
-    this._cortadas=cortadas;const prova=aud.length?JSON.stringify(aud[aud.length-1]):null;for(const o of lote)if(prova)o.prova=prova;else delete o.prova;await this.persistFila();
+    this._cortadas=Store.mode==='pasta'?vacHistoricoAuditoria.preparar('cadastro',cortadas):null;const prova=aud.length?JSON.stringify(aud[aud.length-1]):null;for(const o of lote)if(prova)o.prova=prova;else delete o.prova;await this.persistFila();
     await Store.writeFile(Store.dir,CAD_FILE,JSON.stringify(novo,null,1));
     /* 5. conferir relendo: só confirma com a minha gravação no arquivo; se outra estação gravou por cima, a fila continua e é reaplicada sobre a dela (até 6 voltas) */
     await sleep(600);const f2=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();const chk=JSON.parse(await f2.text());
@@ -25567,6 +25611,8 @@ const OrdensSAP = (() => {
 const ORD_FILE = 'ordens-base.json', ORD_BK = 'Ordens';   /* a planta do SAP vem de parametros.plantaSap (Administração); sem cadastro fica vazia */
 /* 2.4.11 · leitura estrita do arquivo de ordens: null só quando o arquivo não existe; qualquer outro erro sobe */
 async function ordLerPasta() { const be = Store.S.backend; return be.readSiblingStrict ? be.readSiblingStrict(ORD_FILE) : be.readSibling(ORD_FILE); }
+/* HIST-2: fonte do histórico da auditoria das ordens */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('ordens', { pasta: async () => (await Store.S.backend.backupRoot()).getDirectoryHandle(ORD_BK, { create: true }), ativas: async () => { const t = await ordLerPasta(); return t ? JSON.parse(t).auditoria : null; }, de3152: /ORD_BK/ });
 const ordMotivo = e => (e &amp;&amp; (e.message || e.name)) || String(e);
 /* junta auditoria sem repetir a mesma entrada (reenvio depois de uma gravação que chegou à pasta mas não foi confirmada) */
 const ordJuntaAud = (base, novas) => { const A = (base || []).slice(), vis = new Set(A.map(a => a.em + '|' + a.acao + '|' + a.por)); for (const a of novas || []) if (!vis.has(a.em + '|' + a.acao + '|' + a.por)) { A.push(a); vis.add(a.em + '|' + a.acao + '|' + a.por); } return A; };
@@ -25647,7 +25693,7 @@ const Ord = {
     }
     const b = this.B; b.rev = (b.rev || 0) + 1; b.revBy = this.quem(); b.revAt = new Date().toISOString(); b.revId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); b.appVersion = 'Produção ' + APP_VERSION;
     /* P4 · histórico: o que sai da lista ativa (5.000) fica guardado até a gravação ser confirmada e então vai para o arquivo mensal em 00. Backups/Ordens */
-    if (b.auditoria.length > 5000) this.audCortadas = (this.audCortadas || []).concat(b.auditoria.splice(0, b.auditoria.length - 5000));
+    if (b.auditoria.length > 5000) { const cut = b.auditoria.splice(0, b.auditoria.length - 5000); if (naPasta) (this.audLotes = this.audLotes || []).push(vacHistoricoAuditoria.preparar('ordens', cut)); else this.audCortadas = (this.audCortadas || []).concat(cut); }   /* HIST-2: na pasta, guardado antes de gravar */
     try { b.exports = this.exportsBuild(); } catch (e) { console.warn('exports ordens', e); }
     const txt = JSON.stringify(b);
     if (naPasta) {
@@ -25659,7 +25705,7 @@ const Ord = {
       if (!ok) return falha(`A gravação de ${ORD_FILE} não foi confirmada: ${why}. A alteração continua pendente neste navegador; use "Gravar de novo".`);
     }
     this.pend = null; this.audPend = []; this.err = ''; this.fonte = naPasta ? 'pasta' : this.fonte;
-    if (naPasta &amp;&amp; this.audCortadas &amp;&amp; this.audCortadas.length) { const L = this.audCortadas; this.audCortadas = []; vacHistoricoAuditoria.arquivar(async () => (await Store.S.backend.backupRoot()).getDirectoryHandle(ORD_BK, { create: true }), L); }
+    if (naPasta) { const L = (this.audLotes || []).splice(0); if (this.audCortadas &amp;&amp; this.audCortadas.length) { L.push(vacHistoricoAuditoria.preparar('ordens', this.audCortadas)); this.audCortadas = []; } for (const l of L) vacHistoricoAuditoria.confirmar('ordens', l); if (!L.length) vacHistoricoAuditoria.confirmar('ordens'); }
     if (mode !== 'exemplo') { try { await IDB.set('ordens', b); await IDB.set('ordens.pend', null); } catch (e) { } }
   },
   async reenviar() { if (!this.pend) return; await this.gravar(this.pend.comps, this.pend.motivo); },
@@ -27211,6 +27257,8 @@ async function subDir(path,create=true){let d=ST.dir;for(const p of path.split('
 /* base limpa (25/11/2026): perdas-base.json sem schemaVersion ou de versão anterior não é lida nem convertida (a página não grava por cima) */
 const fmtPerdas=d=>vacFormatoBase(d,'perdas-base',1);
 async function readRemote(){const fh=await ST.dir.getFileHandle(BASE_FN);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(BASE_FN);const data=JSON.parse(await f.text());const fm=fmtPerdas(data);if(fm)throw new Error(BASE_FN+': '+fm);return{data,mod:f.lastModified}}
+/* HIST-2: fonte do histórico da auditoria do Waste */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>subDir(PAGE.backupDir),ativas:async()=>(await readRemote()).data.audit,de3152:/PAGE\.backupDir/});
 async function writeFile(dir,name,content){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(content);await w.close()}
 /* nomes padrão de backup (kit · seção 5) */
 const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),h=new Date().toTimeString().slice(0,5).replace(':','h');
@@ -27274,7 +27322,7 @@ async function connectBase(dir,{ask=false}={}){
  ST.dir=vacRaiz(dir);ST.mode='pasta';
  let remote=null;try{remote=await readRemote()}catch(e){/* 1.8.13 · só "não encontrado" é base ausente; outro erro não oferece criar base nova por cima */if(!vacNaoAchou(e)){toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: confira a pasta e tente de novo.',9000);ST.dir=null;ST.mode='local';return false}}
  if(remote){
-   if(ST.pending&amp;&amp;semMudanca(remote.data)){await writeRemote();ST.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}
+   if(ST.pending&amp;&amp;semMudanca(remote.data)){await writeRemote();ST.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}
    else{if(ST.pending){downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas como arquivo para conferência.',8000)}
      if(ST.pending)await Sumiu.larga();B=fixBase(remote.data);ST.mod=remote.mod;ST.pending=false}
  }else{
@@ -27303,9 +27351,9 @@ async function commitBase(label,mut,det=''){
    else if(!mesma(r.data)){B=fixBase(r.data);ST.mod=r.mod;await Sumiu.conferir();adotou=true}}}
  const aplicar=()=>{const b0={rev:B.rev,marca:marca(B)},n0=LISTAS.map(k=>B[k].length);mut(B);wcLimpa();B.rev=(B.rev||0)+1;B.updatedAt=horaNova();B.updatedBy=user();B.appVersion=APP_VER;
   B.audit.push({t:B.updatedAt,u:user(),uid:userId(),a:label,d:det});{const k=label===RESTAURA?null:LISTAS.find((k,i)=>B[k].length===n0[i]+1);if(k)Sumiu.refs.set(JSON.stringify(B.audit.at(-1)),[k,chaveItem(k,B[k].at(-1))])}   /* o item criado também prova que a gravação continua lá */
-  cortadas=B.audit.length>3000?B.audit.splice(0,B.audit.length-3000):[];
+  cortadas=B.audit.length>3000?B.audit.splice(0,B.audit.length-3000):[];if(ST.mode==='pasta')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar */
   B.exports=buildExports();return b0};
- let cortadas=[];
+ let cortadas=[];const lotes=[];
  let before=aplicar();if(adotou)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.');
  /* C12 (análise comum): relê logo antes de gravar; se outra estação gravou nesse intervalo, adota a base nova e reaplica esta alteração (até 3 vezes). Sem pendência local. */
  if(ST.mode==='pasta'&amp;&amp;lida&amp;&amp;!ST.pending){for(let k=0;k<3;k++){let chk=null;try{chk=await readRemote()}catch(e){chk=null}if(!chk||(marca(chk.data)===marca(lida.data)&amp;&amp;chk.mod===lida.mod))break;lida=chk;B=fixBase(chk.data);ST.mod=chk.mod;before=aplicar()}}
@@ -27313,7 +27361,7 @@ async function commitBase(label,mut,det=''){
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000)}
  else if(ST.mode==='pasta'){try{await writeRemote();ST.err='';ST.pending=false}catch(e){console.warn(e);ST.err=String(e.message||e);if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000)}}
  else if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}
- if(cortadas.length&amp;&amp;ST.mode==='pasta'&amp;&amp;!ST.pending)vacHistoricoAuditoria.arquivar(()=>subDir(PAGE.backupDir),cortadas);   /* P4: arquivo histórico (12 meses) */
+ if(ST.mode==='pasta')vacHistoricoAuditoria.confirmar('base',ST.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: arquivo histórico (12 meses); com pendência fica guardado até a linha sair da base */
  await guardarLocal();await Sumiu.conferir();
  renderAll();
  if(ST.mode==='pasta'&amp;&amp;!ST.pending&amp;&amp;!ST.mod)await syncBase(true);   /* outra estação gravou logo depois de mim: já lê a base dela */
@@ -27324,7 +27372,7 @@ async function syncBase(silent){
  {const had=OEE.mod,hg=GEL.mod,ho=ORDX.mod;await Promise.all([loadOEE(!silent),loadGel(!silent),loadOrdens(!silent)]);if(!silent){Logo.load();scanSystems()}if((OEE.mod!==had||GEL.mod!==hg||ORDX.mod!==ho)&amp;&amp;!$('.modal.on'))renderTab(curTab())}
  try{const fh=await ST.dir.getFileHandle(BASE_FN);const f=await fh.getFile();
    if(ST.pending){try{const d=JSON.parse(await f.text());if(fmtPerdas(d)){ST.err=BASE_FN+': '+fmtPerdas(d);return renderMeta()}if(!semMudanca(d,f.lastModified)){await conflitoPendente(d,f.lastModified);ST.err='';renderAll();return renderMeta()}
-     await writeRemote();ST.pending=false;ST.err='';await IDB.set('pending',{p:false});await Sumiu.conferir();toast('Alterações pendentes gravadas.')}catch(e){}return renderMeta()}
+     await writeRemote();ST.pending=false;ST.err='';await IDB.set('pending',{p:false});await Sumiu.conferir();if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}catch(e){}return renderMeta()}
    if(f.lastModified!==ST.mod){const d=JSON.parse(await f.text());const fm=fmtPerdas(d);if(fm){ST.err=BASE_FN+': '+fm;return renderMeta()}if(!mesma(d)){B=fixBase(d);ST.mod=f.lastModified;await IDB.set('base',B);if(!$('.modal.on'))renderAll();else renderMeta();if(!silent)toast('Base atualizada.')}else ST.mod=f.lastModified}
    else if(!silent)toast('A base já está atualizada.');
    ST.err='';await Sumiu.conferir()}catch(e){ST.err=String(e.message||e)}
@@ -37059,6 +37107,8 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
  return e.slice(0,10)}
 
 /* ---------------- Store: pasta da rede + cópia local + fila ---------------- */
+/* HIST-2: fonte do histórico da auditoria desta página */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const r=await Store.findBase();return r?r.obj.auditoria:null},de3152:/PAGE\.backupDir/});
 const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,status:'',lastErr:'',test:false,
  baseFound:false,legacy:false,lastSaved:null,
  async init(){this.fila=vacFila('paradas');const c=LS.get('paradas.cache',null);if(c)this.data=completar(c);
@@ -37115,13 +37165,13 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh.obj);const n=this.queue.length;let D=completar(fresh?clone(fresh.obj):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio());const revAntes=D.rev||0;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.obj.exports&amp;&amp;fresh.obj.appVersion===APP_VERSION){this.data=D;this.baseFound=true;break}
     const ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh.obj);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e);D.exports=D.exports||null}
     await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);
     const chk=await this.findBase();if(!chk||chk.obj.revId!==D.revId){continue}/* outra pessoa gravou junto: reaplica */
-    if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
+    vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
   }catch(e){this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -38667,6 +38717,8 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  return D}
 
 /* ---------- Store: igual ao de Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
+/* HIST-2: fonte do histórico da auditoria desta página */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
 const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
  async init(){this.fila=vacFila('equip');const c=LS.get('equip.cache',null);if(c)this.data=completar(c);
   /* C1 · fila durável do kit (um registro por alteração no IndexedDB); se o IndexedDB falhar, a reserva em localStorage */
@@ -38728,14 +38780,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
     await this.escrever(D);
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
-    if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
+    vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
@@ -39693,6 +39745,8 @@ function tempos(a,D=Store.data,agora=new Date()){
  soma(+agora);return{porSt,porRs:Object.entries(porRs),aberto}}
 
 /* ---------- Store: pasta da rede + cópia local + fila ---------- */
+/* HIST-2: fonte do histórico da auditoria desta página */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
 const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
  async init(){this.fila=vacFila('inic');const c=LS.get('inic.cache',null);if(c)this.data=completar(c);
   /* C1 · fila durável do kit (um registro por alteração no IndexedDB); se o IndexedDB falhar, a reserva em localStorage */
@@ -39744,14 +39798,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
     await this.escrever(D);
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;   /* outra estação gravou junto (ou a releitura falhou): relê e reaplica */
-    if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
+    vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
@@ -40921,6 +40975,8 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
  async set(k,v){const db=await this.open();return new Promise(ok=>{const t=db.transaction('kv','readwrite').objectStore('kv').put(v,k);t.onsuccess=()=>ok();t.onerror=()=>ok()})}};
 
 /* ---------- Store: igual ao de Equipamentos e Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
+/* HIST-2: fonte do histórico da auditoria desta página */
+if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
 const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
  async init(){this.fila=vacFila('linha');const c=LS.get('linha.cache',null);if(c)this.data=completar(c);
   /* C1 · fila durável do kit (um registro por alteração no IndexedDB); se o IndexedDB falhar, a reserva em localStorage */
@@ -40972,14 +41028,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
    
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
     await this.escrever(D);
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
-    if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
+    vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);pontoConfere(recusadas,ops);
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
@@ -66851,70 +66907,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "036db589b962d473ee35de71e99b62a201f4eb409b9273a8ef341f8e87705e4c",
-      "bytes": 2639858
+      "sha256": "429b68f94caaa117d1a32b04a70d5fa4ac26e5af9e43a2b0fa7fed2bfb407a83",
+      "bytes": 2643610
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "df1d37e9905fea30fffa9dc630b940c66737995972e92ac0d793222c224cff06",
-      "bytes": 1121238
+      "sha256": "3a10fe5352395dc8395a4007083062e4874dce3405c103d7f8901fd9d2f979d3",
+      "bytes": 1124962
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "66c3c1525feff058117891f8fed40b5369b5312d47efc8124cf2d64d01e97757",
-      "bytes": 1732012
+      "sha256": "4db50bfe21424ce2dd835b2d3bc23cc754f88637239f139231398b9dabd0b3bf",
+      "bytes": 1735135
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "1a17a5fdf134279a69fb0635ddaaba0e27128bc1950c64f2f6d2f5abccd1f096",
-      "bytes": 1000823
+      "sha256": "5143f4fad880eb96da473a34674b6193af74ba5e109c1f078056897ee518072c",
+      "bytes": 1004310
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "9e6c4f7300f6e8872dd9730471965e98572ee34eefb9c7602ec803da580e586d",
-      "bytes": 890583
+      "sha256": "a29b20d5ed251a0c69308a169f96e8fca84449412ec0371e40520feef898e7e5",
+      "bytes": 894061
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "3c91ec011e5c51b65d14031fa57f5b54ac21f61f2b310a4b5c010ec044b905c1",
-      "bytes": 873473
+      "sha256": "ce1e4bc6465a51326b3d14e14309907e0b973a9927fbf85512abd94a0a24c990",
+      "bytes": 876951
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "ad95c6bbadba8b8fc46c32db362e202a7cfaccd562fdc8900dfe98f89bd5c82f",
-      "bytes": 1477284
+      "sha256": "2e6b97b64691a252846c219f8a827384fb4b78c50e18a4e4804f9fcf46b56dcb",
+      "bytes": 1480762
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2d7933118be16ec7bcea893718e80065a0d5f22b0acde78c36eabc11af601c39",
-      "bytes": 719283
+      "sha256": "8a41c3dc945843be0fcda49777234f9bb672b8db048cb58ab8f1f0fc9b2e951e",
+      "bytes": 722406
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "603520f0b852f781e42a0f865267576a90f0505e41d143cab9b61ab5f2f8a559",
-      "bytes": 1664522
+      "sha256": "5eacf831f6df2eadd38b936999c8fc6331a6fdd792efe392e8dd8ed6fc4b9688",
+      "bytes": 1668855
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "97036f579df09e6c61563303d2dfdde53be7c4a05ad352870e0dbf6df8fcbc44",
+  "enginesSha256": "acd93c6f90d3191ff48943401bc66a293b2ca0942254231b12358cd676bdd162",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67842,7 +67898,7 @@ function App() {
          por até 2 min e tenta ler de novo em 2 s; antes ficava sem cadastro, a sessão sumia para todos os módulos e a gravação seguinte (o
          histórico da auditoria, logo depois do "salvo") era recusada. Ausente, 0 byte, JSON inválido, formato ou versão incompatível e troca de
          pasta continuam como antes. A leitura boa seguinte vale na hora (perfil revogado ou pessoa desativada perde o acesso como antes). */
-      const login = loginAtual(), bom = cadBom.current, manter = !d.cad &amp;&amp; d.cadPassageiro &amp;&amp; bom &amp;&amp; bom.folder === folder &amp;&amp; bom.login === login &amp;&amp; performance.now() - bom.t <= CAD_MANTIDO_MS;   /* juiz do #373: prazo pelo relógio monotônico; relógio do Windows atrasado não estica os 2 min */
+      const login = loginAtual(), bom = cadBom.current, manter = !d.cad &amp;&amp; d.cadPassageiro &amp;&amp; bom &amp;&amp; bom.folder === folder &amp;&amp; bom.login === login &amp;&amp; Math.max(performance.now() - bom.t, Date.now() - bom.em) <= CAD_MANTIDO_MS;   /* juiz do #373 e HIST-2: vale o relógio que vencer primeiro (monotônico parado com o computador suspenso; relógio do Windows atrasado) */
       /* juiz do #373: o cadastro mantido some depois de um erro que não é passageiro (não volta numa falha passageira seguinte) */
       cadBom.current = d.cad ? { folder, login, cad: d.cad, em: Date.now(), t: performance.now() } : manter ? bom : null;
       setCad(manter ? bom.cad : d.cad);
@@ -69982,6 +70038,9 @@ function runtimePrelude(config) {
       host.storage(config.id, k, null, old);
     }, key(i) {
       return Object.keys(raw).filter((k) => k.startsWith(prefix))[i]?.slice(prefix.length) ?? null;
+    }, chaves() {
+      /* HIST-2 · R5: todas as chaves do quadro numa leitura só (key(i) relê todas a cada chamada) */
+      return Object.keys(raw).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
     } };
     Object.defineProperty(window, "localStorage", { configurable: true, get: () => new Proxy(methods, { get: (t, k) => k === "length" ? Object.keys(raw).filter((x) => x.startsWith(prefix)).length : typeof k === "string" &amp;&amp; k in t ? t[k] : methods.getItem(String(k)), set: (_, k, v) => {
       methods.setItem(String(k), v);
