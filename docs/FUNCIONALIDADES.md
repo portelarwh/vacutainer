@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.164 (22/12/2026)
+## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.169 (22/12/2026)
 
 | O quê | Como é |
 |---|---|
@@ -17,6 +17,28 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 | Limite | Dentro de um módulo, a casca vê o dia novo no próximo redesenho dela (até cerca de 1 min). Pergunta em [PENDENCIAS](../PENDENCIAS.md). |
 
 Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada do dia pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo), `nav04b-virada-modulos` (os sete módulos, aba aberta por dentro e digitação na virada) e `menu-rolagem`.
+
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
+
+Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
+
+- **Leitura firme:** a leitura da base (`oee-vacutainer-base.json`) e dos arquivos irmãos lidos com rigor (`ordens-base.json`) repete só a recusa passageira (`NotReadableError`, arquivo que mudou entre pegar e ler) até 3 vezes (150, 300 e 450 ms), como o LER-FIRME da casca (`lerFirme`).
+- **Recusa que continua:** com a pasta conectada, a Produção nunca abre a base vazia editável "só neste navegador". Fica aguardando a pasta, com a cópia do navegador se houver (senão sem dados), sem edição, com o aviso "A pasta está conectada, mas não deixou ler a base da Produção" e o botão "Ler de novo agora". Lê de novo sozinha em 2, 4 e 8 s e depois a cada 15 s. Sem permissão da pasta, mostra o aviso de reconectar.
+- **Falha não é ausência:** só "arquivo não existe" conta como pasta sem base. A recusa de leitura nunca cria nem regrava a base.
+- **Ler antes de mudar (devolução do juiz):** `Store.connect` lê a base antes de mudar o modo. Enquanto lê, a página continua no modo de antes (em "aguardando", sem edição); erro de leitura ou de escrita não muda nada. `Religa` faz uma releitura por vez: clique duplo em "Ler de novo agora" ou o clique junto com a releitura automática usam a mesma.
+- **Nunca criar sozinha:** arquivo ausente ou de 0 byte na abertura, na releitura ou na pasta lembrada não cria a base (antes a base da pasta virava vazia v1 ou era regravada com a cópia velha do navegador). A página fica aguardando, confere de novo sozinha e avisa "o arquivo da base da Produção não está na pasta ou está vazio", com os backups de `00. Backups/OEE` se houver. Só a pessoa cria: botão "Criar base nova nesta pasta…" com confirmação, ou a pasta escolhida agora sem a base (relida 3 vezes antes de perguntar, como antes).
+- **Gravar sobre a base já lida (P0):** se esta página já leu ou gravou a base e, ao salvar, o arquivo aparece ausente ou com 0 byte, `flush` relê 3 vezes (0,4 s) e, se não voltar, não grava: avisa, guarda o digitado neste navegador e tenta de novo em 15 s; quando o arquivo volta, grava sobre a versão da outra estação (`lerConhecida`; também em restaurar backup e importar a base JSON). Antes gravava a versão 1 por cima (versão 5 virava 1 e o dado da outra estação sumia). Criar a base pedida pela pessoa relê depois do OK, dentro da trava da gravação, e só cria se o arquivo continuar ausente.
+- **Leitor único (2ª devolução do juiz):** `lerConhecido` trata "arquivo já lido nesta página que aparece ausente ou com 0 byte" como falha de leitura em todos os caminhos: gravar, restaurar backup (o "antes" sai da pasta, nunca da memória), importar JSON, backup manual (recusa sem a base lida), criar (relê 3 vezes depois do OK), Ordens (`Ord.gravar` não apaga a competência da outra estação; `Ord.carregar` diz "não consegui ler" ou, depois de 3 leituras sem o arquivo, "não está na pasta ou está vazio", nunca "ainda não existe"; só depois dessa conferência a gravação volta a criar o arquivo, como já era) e o cadastro (recusa nunca vira "não encontrado").
+- **Criar a base:** um diálogo só (`confirmaCriarBase`) em Conectar pasta e no aviso de arquivo ausente, com o alerta de pasta já usada e os backups. A pendência de antes não é apagada: é oferecida depois de criar. Cópia do navegador de versão anterior não vira a base criada: nasce vazia (contrato 10). Sem sessão, o aviso continua de arquivo ausente e a mensagem diz que o motivo é a sessão.
+- **Pendência protegida:** ao ir para "aguardando", o digitado ainda não gravado é guardado com o modo de antes; em "aguardando" nada troca a pendência guardada. O aviso de alterações feitas fora da pasta lista data, linha e turno do que foi digitado.
+- **Período e conexões:** quando a pasta volta, a casca chama de novo com o mesmo contexto e o período escolhido na página (ex.: "7 dias") continua. Duas conexões ao mesmo tempo: só a mais recente muda a página e a pasta lembrada; a releitura automática nunca passa à frente de Conectar pasta (com o diálogo de criar aberto, confirmar continua criando).
+- **Conectar e trocar de pasta:** primeira conexão, troca de pasta e a pasta entregue pela casca (`connectFolder`) com a leitura recusada ficam aguardando a pasta escolhida, sem edição, e leem sozinhas, como a abertura (antes: base vazia, local e editável, ou a pasta anterior).
+- **Sem gravar nem importar sem ler:** em "aguardando", `flush` não grava na pasta (guarda neste navegador); importar a base JSON (`replaceWithImported`) e o MB51/Ordens (`Ord.gravar`) são recusados ("A base da Produção ainda não foi lida na pasta… Nada foi gravado."). O aviso diz o motivo: recusa de leitura, arquivo ausente ou conteúdo que não abre (JSON inválido, versão mais nova); a Visão geral mostra "ainda não foi lida" em vez de "Sem lançamentos no período".
+- **Alterações só deste navegador:** a pendência guardada fora da pasta (modo local, arquivo ou "aguardando") é oferecida ao ler a pasta ("Alterações não gravadas encontradas") só para exportar ou descartar, nunca para gravar por cima da base da pasta. Antes era ignorada e a edição seguinte na pasta a sobrescrevia.
+- **Testes:** `producao-abre-juiz-2.cjs` (2ª devolução: casos 10 a 26, cada um vermelho no código anterior, mais duas abas, pasta nova com cópia, base de versão anterior, 360/390 px com DejaVu e CPU 4x); `testes/plataforma/producao-abre.cjs` (recusa única, recusa que continua sem e com cópia, arquivo intacto, pendência local) e `producao-abre-juiz.cjs` (0 byte depois de 8 recusas, 0 byte na abertura, ausência que continua, clique duplo, modo sem piscar, flush em "aguardando", primeira conexão e troca de pasta, importações bloqueadas, período mantido, JSON inválido).
+- **Período ao reconectar:** só a reconexão automática (a pasta voltou) mantém o período escolhido na página; clique na aba, volta de outro módulo, troca de período e virada do dia aplicam o período da plataforma, e o Lançamento volta para o dia dela (`religou` em `routeEngine` › `vacPagina.ir`).
+- **Ordens antes de criar:** `Ord.gravar` lê o arquivo 3 vezes a mais antes de criá-lo, mesmo sem leitura boa nesta página; já lido e ausente é falha; ausente com a cópia deste navegador na tela pede confirmação (testes `producao-abre-juiz-2` 14b e 14c; `tordens` caso 9 continua: apagado de propósito e conferido, cria).
+- **Número marcado pelo Tab:** quando a tela se redesenha com o foco num campo, o valor que estava todo marcado (ou o campo vazio) volta todo marcado; o cursor no meio do que se digita volta à mesma posição, mesmo que a tela passe por um valor intermediário antes de o digitado ser gravado (`selDe`; testes `producao-tab-marcado` e `producao-redesenho-outros`: a observação do turno sai "Falta de rolha", não mais "lhaFalta de ro").
 
 ## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.162, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
 
@@ -64,6 +86,21 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
+
+## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+
+- **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
+- **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
+- **Mudar o dia:** arrastar com o mouse, ou tocar (clicar, Enter) e escolher. Semanal e dia fixo só na semana, quinzenal na quinzena, mensal no mês. "A cada N dias" muda só aquela vez, até a véspera da próxima. Diária, obrigatória e feita não mudam; a de dia fixo já feita na semana também não. Fora disso não solta e a tela diz por quê. Dia sem turno pede confirmação.
+- **O dia escolhido vence o cálculo** e não anda as outras atividades. No dia, entra no plano com prioridade. Se passar sem ser feita, fica para hoje até ser feita ou o período acabar. "Voltar ao dia calculado" desfaz. Na janela, título e botões ficam sempre à vista e os dias rolam no meio. Uma atrasada continua ATRASADA depois de mudar de dia.
+- **Puxar o dia:** leva para Montar checklist as diárias, movidas e calculadas; no dia do plano, também o que ficou de ontem. O já feito fica de fora. No formulário, "Trazer o que vence hoje" segue o dia escolhido, mas não traz a que ficou de ontem e foi recalculada para outro dia.
+- **Texto da frequência:** o da semente ("Semanal") só aparece enquanto a frequência é a dela; se mudou, aparece a atual. No calendário, texto próprio digitado vem entre parênteses, depois da frequência que conta.
+- **Quinzena (`periodo: 'quinzena'`):** 1 a 15 e 16 ao fim do mês. Grava `freq` 15, e a versão anterior lê como "a cada 15 dias". "A cada 15 dias" continua existindo.
+- **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
+- **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
+- **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
+- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
+- **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
 
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
@@ -280,16 +317,39 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Fechar mês:** se os valores mudaram na pasta depois da confirmação, nada é fechado. Causa, comentário ou ação de outra pessoa não impedem; o retrato guardado leva a causa atual.
 - **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
 - **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
+- **3.2.163 (Waste 3.1.9):** a importação aparece no aviso com o número da ordem (até 5, depois o total); desfazer importação que já saiu da base diz que nada foi desfeito; a cópia não gravada que sai da tela não apaga mais o acompanhamento de outra gravação.
 - **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
-## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
+## GEL-PRESO · Gestão de Gel: bloqueio que quem liberou não viu continua valendo · plataforma 3.2.163, Gel 3.0.4 (22/12/2026)
+
+Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, se o barril já estava bloqueado, uma pessoa sem rede bloqueava de novo e outra liberava no meio, o barril ficava livre sem ninguém saber do segundo motivo.
+
+- **Regra:** a liberação só tira os bloqueios que quem liberou tinha na tela. O que chega depois da fila vale, com motivo, autor e hora do registro.
+- **Vale para:** observação impeditiva e bloqueio de pessoa. Bloqueio do SAP não mudou.
+- **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
+- **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
+- **Liberação só na fila:** com a pasta fora do ar, a tela diz "Liberação guardada, ainda não gravada na pasta". O cartão e a ficha do barril mostram que falta gravar, até gravar.
+- **Quem pode liberar:** o aviso de barril que continua bloqueado lista os perfis do cadastro que podem gravar na Gestão de Gel (a permissão que a plataforma já exige; nada mudou nela).
+- **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
+- **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado). A prévia e o aviso da importação dizem o motivo; a ficha do barril mostra "Bloqueado por".
+- **Uma regra só:** está em vigor o bloqueio gravado depois da última liberação, ou que ela não viu. Liberar, editar ou excluir observação, auditar e avisar usam essa conta (`blVigor`). Observação já liberada não bloqueia de novo quando outra é editada ou excluída.
+- **"Não localizado":** sai quando a auditoria acha o barril. Se havia bloqueio da Qualidade no mesmo barril, ele fica. Nota de "não localizado" que virou comum e depois impeditiva conta só como impeditiva: achar o barril não a libera.
+- **Observação comum que vira impeditiva:** vale a partir da mudança e mostra quem mudou.
+- **Base gravada pela versão anterior, ou backup restaurado:** não diz tudo o que a liberação tirou. Na dúvida, o barril fica preso: editar ou excluir uma observação não solta enquanto houver outra impeditiva sem liberação comprovada. A tela diz o motivo e que Liberar barril uma vez resolve (aviso depois de editar ou excluir, e na janela de observações). Liberar sempre solta e, depois disso, a dúvida acaba.
+- **Base:** no barril, `libOk` (a última liberação feita por esta versão). Na liberação, `tirou` (notas da versão anterior que viraram impeditivas e saíram ali). No registro, três campos opcionais, `libSem` (última liberação ou auditoria, que não viu este bloqueio), `tarde` (chegou depois da saída do barril) e `imp` ("não localizado" marcado também como impeditiva).
+- **Limite:** ver GEL-PRESO em [PENDENCIAS](../PENDENCIAS.md). `schemaVersion` igual.
+- **Computador ainda na versão anterior:** a página que já estava aberta continua gravando até ser recarregada. A que abre depois da primeira gravação da 3.0.4 só consulta ("Base mais nova que o motor") e guarda a fila até atualizar. Nos dois casos o bloqueio e a liberação ficam certos: se ela gravar por cima, a liberação volta com o `libOk`; o que ela liberar ou bloquear entra pela regra da dúvida. Conferido com a página da 3.2.152 aberta na mesma pasta. O aviso de bloqueio atrasado não sai para o que ela gravar. Atualize e recarregue todos os computadores no mesmo momento.
+- **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
+
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145 e 3.2.163, Gel 3.0.4 (22/12/2026)
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
 - **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
-- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril", se o barril ficar livre de tudo. Um relatório mais novo com o barril livre tira o aviso.
-- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila. Com a pasta fora do ar, diz que ainda não entrou.
+- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril". Vale para o barril que voltou ao estoque já bloqueado (o texto do registro de retorno traz o status). Um relatório mais novo com o barril livre tira o aviso.
+- **Só um dos bloqueios sai:** a lista e o aviso dizem que o barril continua bloqueado e por quê. Quem libera o outro bloqueio vê na janela o bloqueio do SAP que se perdeu.
+- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila; a tela volta ao que era, mesmo se a pasta não responder. Com a pasta fora do ar, diz que ainda não entrou e a restauração fica na fila. Sem sessão e com a pasta fora, também fica na fila e entra depois do login.
 - **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
 - **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
 - **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
@@ -1184,6 +1244,16 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 ## Permissões da Linha 360° · plataforma 1.7.1 (17/11/2026)
 
 `VAC_PODE_MAPA.linha` (comum/interface) passa a listar os botões da própria Linha 360°; antes apontava para os de Equipamentos, que não existem na página, e nada ficava desligado na tela (a gravação já era barrada pela casca). A permissão continua sendo a do módulo `equip` (`VAC_PODE_MOD`); nenhum perfil ou ação nova no Portal. Opção A do responsável: **lançar** = marcar e desfazer checklist e salvar o posto; **configurar** = editar posições, desenhar e salvar áreas, salvar pontos e equipamentos, cadastrar, editar e desativar checklist. Sem sessão na plataforma, tudo desligado. Teste: `testes/tpermissoes.js` (telas Checklists, Pessoas e postos, Configuração e Piloto).
+
+**Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
+
+**Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
+- `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
+- em `00. Backups/Linha360/`: o backup do dia (cópia exata da base, sem trocar o que já existe), o registro de backup (uma linha nova) e o histórico da auditoria (só acréscimo).
+
+Apagar arquivo é recusado, então a retenção de backups espera quem grava a página. Se outra estação grava no meio, a página relê e aplica de novo. O conteúdo do resumo (`exports`) não é recalculado pela casca. Quem não pode gravar e não tem pendência não vê mais "Gravação pendente" ao abrir.
 
 ## Linha 360° 1.2.0 · Piloto de consulta (17/11/2026) · encerrado
 
