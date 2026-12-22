@@ -94,6 +94,21 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
       await c.close();
     }
 
+    // a mesma gravação tira o EQ90 do ponto 1 e o leva ao 17, que B desativou: ele ficou sem local por causa dela
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      await f.evaluate(async () => { Store.perm = false; await desvincularEq('EQ90', '1'); await vincularEq('EQ90', '17'); });
+      assert.equal(await f.evaluate(() => Store.queue.length), 2);
+      await desativar(pg, '17'); await limpar(pg);
+      await f.evaluate(async () => { Store.perm = true; await Store.reload(); await Store.save(); });
+      await conferir(pg, f, 'Ponto 17 desativado: EQ90 ficou sem local.');
+      assert.deepEqual(pontosDe(await arquivo(pg), 'EQ90'), []);
+      assert.ok(!(await avisos(pg)).some(t => /continua sem local/.test(t)), 'não diz "continua"');
+      ok('tirado e recusado na mesma gravação: "ficou sem local"');
+      await c.close();
+    }
+
     // caso 2: pasta normal. A abre a escolha no ponto 17, B desativa o 17, A escolhe o EQ91
     {
       const { c, pg, f } = await abrir(quem.PROC);

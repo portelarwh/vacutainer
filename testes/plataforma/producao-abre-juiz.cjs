@@ -1,7 +1,7 @@
 // PROD-ABRE, devolução do juiz da coordenação (22/12/2026). Exclusivamente dados fictícios.
 // 1 a Religa e a abertura nunca criam nem substituem a base: 8 recusas e depois 0 byte (1a), 0 byte passageiro na abertura (1b),
 //   arquivo ausente que continua (1c: aguarda, avisa com o backup e a pessoa decide criar); 2 clique duplo em "Ler de novo agora";
-// 3 o modo não pisca para "pasta" durante a releitura, flush em "aguardando" não grava e a pendência volta oferecida;
+// 3 o modo não pisca para "pasta" durante a releitura, flush em "aguardando" não grava nem troca a pendência, que volta oferecida;
 // 4 primeira conexão e troca de pasta com recusas ficam aguardando, como a abertura; 5 e 6 importar base JSON e MB51/Ordens com a base
 // não lida: bloqueados; 7 o período escolhido continua; 8 JSON inválido com aviso de conteúdo; 9 (P0) ao salvar, a base já lida aparece
 // ausente ou com 0 byte (uma vez e sem voltar): nunca grava a versão 1 por cima da outra estação; a pasta nova pedida continua criando.
@@ -144,9 +144,13 @@ const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo
       Religa.n = 0; await Religa.tenta(); await new Promise(r => setTimeout(r, 300)); clearInterval(t); return { modos: [...modos], edit, pend: !!vacPagina.pendente() }; });
     caso(!viu.modos.includes('pasta') && !viu.edit, '3 a releitura que falha não passa por "pasta" (' + viu.modos.join(',') + (viu.edit ? ', editou' : '') + ')');
     caso(!viu.pend, '3 nada fica pendente preso');
-    const fl = await f.evaluate(async () => { window.__restaOee = 0; window.__atrasoOee = 0; Store.S.dirty = true; try { await Store.flush(); } catch (e) { } return { modo: Store.S.mode, pend: await IDB.get('pending') }; });
+    /* 2ª devolução do juiz: em "aguardando" nada troca a pendência guardada (antes o flush guardava a base em espera por cima dela) */
+    const fl = await f.evaluate(async () => { window.__restaOee = 0; window.__atrasoOee = 0;
+      const pd = JSON.parse(Store.serialize(Store.S.db)); pd.settings.digitadoAntes = 'antes';
+      await IDB.set('pending', { db: pd, baseVersion: pd.databaseVersion, at: U.nowIso(), mode: 'local', baseId: pd.baseId });
+      Store.S.dirty = true; try { await Store.flush(); } catch (e) { } const pend = await IDB.get('pending'); Store.S.dirty = false; return { modo: Store.S.mode, pend }; });
     await intacto('3 flush aguardando');
-    caso(!!fl.pend && fl.pend.mode !== 'pasta', '3 flush aguardando: fica guardado só no navegador (' + (fl.pend && fl.pend.mode) + ')');
+    caso(!!fl.pend && fl.pend.mode === 'local' && fl.pend.db.settings.digitadoAntes === 'antes', '3 flush aguardando: não grava na pasta e não troca a pendência guardada (' + (fl.pend && fl.pend.mode) + ')');
     await f.evaluate(() => { Religa.n = 0; return Religa.tenta(); });
     caso(await espera(f, () => /Alterações não gravadas encontradas/.test(document.body.innerText), 20000) && !(await f.$('#pApply')) && !!(await f.$('#pDl')), '3 a pendência de "aguardando" é oferecida para exportar ou descartar, sem gravar');
     await f.evaluate(async () => { await IDB.del('pending'); Store.S.dirty = false; document.querySelectorAll('.overlay').forEach(o => o.remove()); });

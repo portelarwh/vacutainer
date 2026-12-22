@@ -188,7 +188,7 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
 
     // 19b Ordens já lidas que somem: "não consegui ler", não "ainda não existe"
     const r19o = await f.evaluate(async () => { window.__vazioOrd = 999; await Ord.carregar(true); const err = Ord.err; window.__vazioOrd = 0; await Ord.carregar(true); return err; });
-    caso(/Não consegui ler/.test(r19o) && !/ainda não existe/.test(r19o), '19 Ordens já lidas e ausentes: avisa que não conseguiu ler, não que não existe (' + r19o.slice(0, 90) + ')');
+    caso(/Não consegui ler|não está na pasta ou está vazio/.test(r19o) && !/ainda não existe/.test(r19o), '19 Ordens já lidas e ausentes: avisa que não conseguiu ler ou que sumiu, não que não existe (' + r19o.slice(0, 90) + ')');
 
     // 15 importar base JSON com 0 byte uma vez: guarda o backup da versão da outra estação e grava sobre ela
     let vOutra = await outra();
@@ -242,6 +242,15 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       await pr; return t; });
     caso(/já foi usada/.test(r21) && /Criar base nova nesta pasta/.test(r21), '21 Conectar pasta com o arquivo ausente: o mesmo diálogo, com o alerta de pasta já usada (' + r21.slice(0, 90).replace(/\s+/g, ' ') + ')');
     await restaura('20/21');
+
+    // 21b com o diálogo de criar aberto, a releitura automática roda: confirmar continua criando (a automática não passa à frente da pessoa)
+    const r21b = await f.evaluate(async aus => { const ausente = eval(aus); await ausente(Store.S.db); const dir = await IDB.get('dirHandle'); document.querySelectorAll('.overlay').forEach(o => o.remove());
+      const pr = connectFolder(dir, false).catch(e => 'erro ' + e.message); let o = null; for (let i = 0; i < 80 && !o; i++) { await new Promise(r => setTimeout(r, 100)); o = [...document.querySelectorAll('.overlay')].find(x => /Criar base/.test(x.innerText)); }
+      await Religa.tenta().catch(() => { }); clearTimeout(Religa.t);
+      if (o) o.querySelector('#cOk').click(); await pr; await new Promise(r => setTimeout(r, 300));
+      return { dialogo: !!o, modo: Store.S.mode, versao: Store.S.baseVersion }; }, ausenteJa);
+    caso(r21b.dialogo && r21b.modo === 'pasta' && r21b.versao === 1, '21b diálogo aberto e releitura automática: confirmar cria a base (' + JSON.stringify(r21b) + ')');
+    await restaura('21b');
 
     // 22 duas conexões ao mesmo tempo: a mais recente vence (pasta e pasta lembrada iguais)
     const r22 = await f.evaluate(async P2 => { const raiz = await navigator.storage.getDirectory(); const d1 = await IDB.get('dirHandle'), d2 = await raiz.getDirectoryHandle(P2);
