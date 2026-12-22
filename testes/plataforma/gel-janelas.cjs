@@ -7,6 +7,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const falhas = [], linhas = [];
     for (const x of [A, B]) {
       x.clica = async s => { await x.f.waitForSelector(s, { state: 'attached', timeout: 8000 }); await x.f.evaluate(s => document.querySelector(s).click(), s); };
+      x.f.fill = async (s, v) => { await x.f.waitForSelector(s, { state: 'attached', timeout: 8000 }); await x.f.evaluate(([s, v]) => { const e = document.querySelector(s); e.value = v; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); }, [s, v]); };   // a janela foca o 1º campo 20 ms depois de abrir: digitar pelo teclado logo antes disso cairia no campo errado
       await x.f.waitForFunction(() => S.mode === 'file' && FS.on && backend === fileBackend && !FS.busy);
       await x.f.evaluate(() => { window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
         window.__calmo = async () => { for (let i = 0; i < 60; i++) { if (!FS.busy) { await fsRefresh(); if (!FS.busy && !FS.pending.length) return; } await new Promise(r => setTimeout(r, 40)); } }; });
@@ -66,6 +67,30 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       for (const x of [A, B]) { await x.f.evaluate(([fn, lp]) => (0, eval)(fn)(fn === 'openRegularize' ? [lp] : lp), [fn, L]); await x.f.fill(campo, 'Pessoa ' + x.nome); }
       if (botao === '#sSave') await B.f.selectOption('#sM', 'Descartado');
       await B.clica(botao); await B.f.waitForFunction(() => __av.length > 0); await A.f.evaluate(() => fsRefresh()); await A.clica(botao); await A.f.waitForFunction(() => __av.length > 0); await calmo(); const d = await ler(), n = ev(d, e => ['baixa', 'resolucao'].includes(e.type)); return { ok: n === 1, txt: n + ' registro(s) na base' }; });
+    // rodada de auditoria e zonas (Configuração): as duas estações com a tela aberta
+    const rodada = linha => async () => {
+      await A.f.evaluate(async ([lp, linha]) => { const k = locKey(S.lps.get(lp).location); const ch = newCh(); ch.config = { locs: { [k]: { t: linha ? '1' : 'out' } } }; await backend.commit(ch); closeModal(); render(); }, [L, linha]); await calmo();
+      await A.f.evaluate(([lp, linha]) => { const k = locKey(S.lps.get(lp).location); __av.length = 0; ui.round = { id: 'rd-teste', mode: 'real', place: k, isLine: isLineLoc(k), scope: k, resp: 'Pessoa A', at: nowDT(), lps: [lp], items: { [lp]: { st: 'ok', head: linha ? 1 : 0 } }, extras: [] }; ui.tab = 'aud'; render(); }, [L, linha]);
+      await bloqueia(B, L); await A.f.evaluate(() => fsRefresh()); await A.clica('[data-act="roundSave"]'); await A.clica('#rsGo'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); const av = await A.f.evaluate(() => __av.join(' | ')); await calmo(); const d = await ler(), b = bar(d);
+      return { ok: !!b.manualBlock && b.blockReasonType === 'Problema de qualidade' && ev(d, e => e.type === 'audit') === 1 && d.events.some(e => e.id === 'rd-teste') && (linha ? /Pessoa B/.test(av) : true), txt: `bloqueio ${b.manualBlock ? 'continua' : 'SUMIU'}; auditoria ${ev(d, e => e.type === 'audit')}; na linha ${!!b.inUse}; aviso: ${av}` };
+    };
+    await extra('Rodada de auditoria', rodada(false)); await extra('Rodada na linha, barril no cabeçote', rodada(true));
+    await extra('Zonas: locais diferentes', async () => {
+      for (const x of [A, B]) await x.f.evaluate(() => openConfig('zonas')); const ks = await A.f.evaluate(() => [...document.querySelectorAll('[data-loct]')].map(s => s.dataset.loct)); const [k1, k2] = ks;
+      await B.f.selectOption(`[data-loct="${k1}"]`, 'out'); await A.f.selectOption(`[data-loct="${k2}"]`, 'alert'); await B.clica('#locSave'); await B.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => fsRefresh()); await A.clica('#locSave'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => closeModal()); await B.f.evaluate(() => closeModal()); await calmo();
+      const c = (await ler()).config.locs || {}; return { ok: c[k1]?.t === 'out' && c[k2]?.t === 'alert', txt: JSON.stringify([c[k1], c[k2]]) };
+    });
+    await extra('Zonas: o mesmo local', async () => {
+      for (const x of [A, B]) await x.f.evaluate(() => openConfig('zonas')); const k = await A.f.evaluate(() => document.querySelector('[data-loct]').dataset.loct);
+      await B.f.selectOption(`[data-loct="${k}"]`, 'out'); await A.f.selectOption(`[data-loct="${k}"]`, 'alert'); await B.clica('#locSave'); await B.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => fsRefresh()); await A.clica('#locSave'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); const av = await A.f.evaluate(() => __av.join(' | ')); await A.f.evaluate(() => closeModal()); await B.f.evaluate(() => closeModal()); await calmo();
+      const c = (await ler()).config.locs || {}; return { ok: c[k]?.t === 'out' && /outra estação|outra pessoa|conferi/i.test(av), txt: JSON.stringify(c[k]) + '; aviso: ' + av };
+    });
+    await extra('Justificar movimentação nos dois lados', async () => {
+      await grava(A, (ch, lp) => ch.events.push({ id: 'evZ', type: 'zona', kind: 'retorno', at: nowDT(), lp, batch: '1', from: 'A1', to: 'A2', text: 'Retorno' }), L); await calmo();
+      for (const x of [A, B]) { await x.f.evaluate(() => openZoneResolve('evZ')); await x.f.fill('#zrT', 'motivo ' + x.nome); await x.f.fill('#zrR', 'Pessoa ' + x.nome); }
+      await B.clica('#zrGo'); await B.f.waitForFunction(() => __av.length > 0); await A.f.evaluate(() => fsRefresh()); await A.clica('#zrGo'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); const av = await A.f.evaluate(() => __av.join(' | ') + ' ' + ((document.querySelector('#jChoque') || {}).innerText || '')); await A.f.evaluate(() => closeModal()); await calmo();
+      const e = (await ler()).events.filter(e => e.id === 'evZ'); return { ok: e.length === 1 && e[0].resolvedBy === 'Pessoa B' && e[0].resolution === 'motivo B' && !/^Justificativa registrada/.test(av), txt: `${e.length} registro, por ${e[0].resolvedBy}: ${e[0].resolution}; aviso: ${av}` };
+    });
     if (process.env.LISTA) console.log(linhas.join('\n'));
     assert.deepEqual([...A.erros, ...B.erros], []); assert.deepEqual(falhas, [], falhas.length + ' janela(s) com falha:\n' + falhas.join('\n'));
     console.log('ok Gel: ' + linhas.length + ' janelas com duas estações; bloqueio nunca some, retirada e entrada na linha avisam na janela');
