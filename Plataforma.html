@@ -41420,6 +41420,7 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 /* a janela cabe na parte visível: título e botões fixos, os dias rolam no meio */
 #cilMovDlg{padding-top:calc(var(--l3-topo,0px) + 16px)}#cilMovDlg .l3-mapamod{display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 32px)}#cilMovDlg .l3-mapamod>*{flex:none}#cilMovDlg .l3-mapamod>.cil-mvs{position:relative;flex:0 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:2px;grid-auto-rows:max-content}#cilMovDlg .cil-mvd{height:auto;min-height:52px;padding-block:6px;white-space:normal;align-content:center}#cilMovDlg p{margin:4px 0 8px}
 /* CIL-08 · pergunta sobre ontem */
+.cil-cfb label{display:inline-flex;align-items:center;gap:6px;font-size:13px;max-width:100%}.cil-cfb select{min-height:44px;max-width:100%;min-width:0}
 .cil-ont{margin:0 0 var(--sp-12,12px);border-left:4px solid var(--accent)}.cil-ont h3{margin:0 0 4px}.cil-ont p{margin:0 0 var(--sp-8,8px);overflow-wrap:anywhere}.cil-ont .b{min-height:44px;white-space:normal;justify-content:center}.cil-onb{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px)}.cil-onb .pri{min-width:180px}
 .cil-onu,.cil-ona{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8,8px)}.cil-onu{margin-top:var(--sp-12,12px);padding-top:var(--sp-8,8px);border-top:1px solid var(--line)}.cil-onu p,.cil-ona p{flex:1 1 240px;margin:0}.cil-ont.disc{border-left-color:var(--line);padding-block:var(--sp-8,8px)}
 .cil-onl{list-style:none;margin:var(--sp-8,8px) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:var(--sp-8,8px);align-items:start}.cil-onl li{display:grid;gap:var(--sp-8,8px);min-width:0}.cil-onl small{display:block;color:var(--muted);font-weight:400;font-size:12px}
@@ -43280,19 +43281,34 @@ function cilAgenda(ref,periodo,D){const A=cilItens(D),Q=cilCota(ref,A,cilHistAti
  for(const i of A){const q=Q.get(i.id);const pi=cilFreq(i).periodo;if(!q||pi!==periodo&amp;&amp;!(pi==='quinzena'&amp;&amp;periodo==='mes'))continue;const cel={};for(const d of q.feitas)if(dias.includes(d))cel[d]='feito';q.alvos.forEach((d,k)=>{if(dias.includes(d))cel[d]=k===0&amp;&amp;q.atrasada?'atrasada':'alvo'});
   for(const[d,v]of Object.entries(cel))carga[d]=(carga[d]||0)+(+i.min||0)*(+i.pessoas||1);linhas.push({i,cel,q})}
  return{dias,linhas,carga,cap:Math.max(0,+p.tempo||0)*Math.max(1,+p.pessoas||1)}}
+/* CIL-08 · histórico sem o que só foi confirmado no dia seguinte (informação do cumprimento; o resto usa cilHistAtiv) */
+const cilHistNaHora=D=>{D=D||Store.data;return cilHistAtiv({...D,cil:{...cilBloco(D),feitos:cilFeitos(D).filter(f=>!cilConfDepois(f))}})};
 /* CIL-03 · cumprimento: 4 semanas e 3 meses fechados antes de ref. Conta só item por cota que já tinha histórico até o fim do período (item novo, sem nenhum
    registro, não vira "não cumprido"). cumpridas = Σ min(vezes, dias feitos). Calculado do histórico, sem gravar nada. */
-function cilCumprimento(ref,D){const A=cilItens(D).filter(i=>!i.essencial&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null&amp;&amp;CIL_COTA_PER.includes(cilFreq(i).periodo)),H=cilHistAtiv(D),P=[],qz=A.some(i=>cilFreq(i).periodo==='quinzena');
- for(const[per,n]of[['semana',4],...(qz?[['quinzena',4]]:[]),['mes',3]]){let p=cilPeriodo(ref,per);for(let k=0;k<n;k++){p=cilPeriodo(cilSomaDia(p.de,-1),per);const lin=[];let pre=0,cum=0;
+function cilCumprimento(ref,D,o){const A=cilItens(D).filter(i=>(!o||!o.passa||o.passa(i))&amp;&amp;!i.essencial&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null&amp;&amp;CIL_COTA_PER.includes(cilFreq(i).periodo)),H=cilHistAtiv(D),HN=o?cilHistNaHora(D):null,P=[],qz=A.some(i=>cilFreq(i).periodo==='quinzena');
+ for(const[per,n]of[['semana',4],...(qz?[['quinzena',4]]:[]),['mes',3]]){let p=cilPeriodo(ref,per);for(let k=0;k<n;k++){p=cilPeriodo(cilSomaDia(p.de,-1),per);const lin=[];let pre=0,cum=0,nh=0;
   for(const i of A){const q=cilFreq(i);if(q.periodo!==per)continue;const dias=[...(H[i.id]||[])];if(!dias.some(d=>d<=p.ate))continue;const feitas=dias.filter(d=>d>=p.de&amp;&amp;d<=p.ate).length;
-   pre+=q.vezes;cum+=Math.min(q.vezes,feitas);if(feitas<q.vezes)lin.push({id:i.id,o:i.o,vezes:q.vezes,feitas})}
-  P.push({periodo:per,de:p.de,ate:p.ate,previstas:pre,cumpridas:cum,naoCumpridas:lin})}}
+   pre+=q.vezes;cum+=Math.min(q.vezes,feitas);if(HN)nh+=Math.min(q.vezes,[...(HN[i.id]||[])].filter(d=>d>=p.de&amp;&amp;d<=p.ate).length);if(feitas<q.vezes)lin.push({id:i.id,o:i.o,vezes:q.vezes,feitas})}
+  P.push({periodo:per,de:p.de,ate:p.ate,previstas:pre,cumpridas:cum,naoCumpridas:lin,...(HN?{naHora:nh}:{})})}}
  return{periodos:P}}
 const cilDiaTurnoAgora=()=>{const t=turnoEm(agoraLocal());return t&amp;&amp;t.dia||hoje()};
-function cilCumprHtml(ref){const C=cilCumprimento(ref),nome=p=>p.periodo==='mes'?p.de.slice(5,7)+'/'+p.de.slice(0,4):(p.periodo==='quinzena'?'Quinzena':'Semana')+' de '+p.de.slice(8)+'/'+p.de.slice(5,7);
- return`${vacLayout.sec('03','Cumprimento','Semanas e meses já fechados · só atividades por cota que já tinham registro')}
- <div class="tw"><table class="t" id="cilCumpr"><thead><tr><th scope="col">Período</th><th scope="col">Previstas</th><th scope="col">Cumpridas</th><th scope="col">%</th><th scope="col">Não cumpridas no prazo</th></tr></thead><tbody>
- ${C.periodos.map(p=>`<tr><td>${esc(nome(p))}</td><td class="num">${p.previstas}</td><td class="num">${p.cumpridas}</td><td class="num">${p.previstas?Math.round(p.cumpridas/p.previstas*100)+'%':'—'}</td><td class="small">${p.naoCumpridas.length?p.naoCumpridas.map(x=>`<span class="pill warn" title="${esc(x.o)}: ${x.feitas} de ${x.vezes}">${esc(x.id)}</span>`).join(' '):'—'}</td></tr>`).join('')}</tbody></table></div>`}
+function cilCumprHtml(ref){const cf=cilCf(),C=cilCumprimento(ref,null,{passa:cilCfPassa}),eqs=[...new Set(cilItens().map(i=>i.equip||'GERAL'))].sort(),nome=p=>p.periodo==='mes'?p.de.slice(5,7)+'/'+p.de.slice(0,4):(p.periodo==='quinzena'?'Quinzena':'Semana')+' de '+p.de.slice(8)+'/'+p.de.slice(5,7);
+ return`<div id="cilCumprSec">${vacLayout.sec('03','Cumprimento','Semanas e meses já fechados · só atividades por cota que já tinham registro')}
+ <div class="row wf cil-bar cil-cfb"><label>Equipamento<select id="cilCumprEq"><option value="">Todos</option>${eqs.map(e=>`<option${cf.eq===e?' selected':''}>${esc(e)}</option>`).join('')}</select></label><label>Nível<select id="cilCumprNiv"><option value="">Todos</option>${[1,2,3].map(n=>`<option value="${n}"${+cf.niv===n?' selected':''}>Nível ${n}</option>`).join('')}</select></label><span class="small muted">Vale também para os motivos, abaixo. Na hora + confirmadas depois = cumpridas.</span></div>
+ <div class="tw"><table class="t" id="cilCumpr"><thead><tr><th scope="col">Período</th><th scope="col">Previstas</th><th scope="col">Cumpridas</th><th scope="col">%</th><th scope="col">Na hora</th><th scope="col">Confirmadas depois</th><th scope="col">Não cumpridas no prazo</th></tr></thead><tbody>
+ ${C.periodos.map(p=>`<tr><td>${esc(nome(p))}</td><td class="num">${p.previstas}</td><td class="num">${p.cumpridas}</td><td class="num">${p.previstas?Math.round(p.cumpridas/p.previstas*100)+'%':'—'}</td><td class="num">${p.naHora}</td><td class="num">${p.cumpridas-p.naHora}</td><td class="small">${p.naoCumpridas.length?p.naoCumpridas.map(x=>`<span class="pill warn" title="${esc(x.o)}: ${x.feitas} de ${x.vezes}">${esc(x.id)}</span>`).join(' '):'—'}</td></tr>`).join('')}</tbody></table></div></div>`}
+/* CIL-08 · filtros do cumprimento e dos motivos, e o Pareto de "por que não foi feito" (cil.respostas; conta a não feita no dia dela, mesmo que tenha sido feita depois) */
+const cilCf=()=>App.cil.cumpr||(App.cil.cumpr={eq:'',niv:'',per:'mes',mot:''}),cilCfPassa=i=>{const f=cilCf();return(!f.eq||(i.equip||'GERAL')===f.eq)&amp;&amp;(!f.niv||+i.nivel===+f.niv)};
+function cilMotivosHtml(ref){const f=cilCf(),A=new Map(cilItens(null,true).map(i=>[i.id,i])),pers=[['semana','Esta semana'],['semanaant','Semana passada'],['mes','Este mês'],['mesant','Mês passado']],t=f.per.startsWith('mes')?'mes':'semana';let P=cilPeriodo(ref,t);if(f.per.endsWith('ant'))P=cilPeriodo(cilSomaDia(P.de,-1),t);
+ const R=cilResps().filter(r=>r.dia>=P.de&amp;&amp;r.dia<=P.ate),L=R.flatMap(r=>r.nao.map(n=>({...n,dia:r.dia,i:A.get(n.item)||{id:n.item,o:'',equip:''}}))).filter(n=>cilCfPassa(n.i)),K=CIL_NAO.map(([k,label])=>({k,label,v:L.filter(n=>n.motivo===k).length})).filter(x=>x.v),par=vacPareto.calc(K).itens;if(f.mot&amp;&amp;!K.some(x=>x.k===f.mot))f.mot='';
+ const T=new Map();for(const n of L)if(!f.mot||n.motivo===f.mot){const x=T.get(n.item)||{i:n.i,n:0,ult:'',M:new Map()};T.set(n.item,x);x.n++;if(n.dia>x.ult)x.ult=n.dia;const m=cilNaoTxt(n);x.M.set(m,(x.M.get(m)||0)+1)}
+ const W=[...T.values()].sort((a,b)=>b.n-a.n||b.ult.localeCompare(a.ult)||String(a.i.id).localeCompare(String(b.i.id)));
+ return`<div id="cilMotivos">${vacLayout.sec('04','Por que não foi feito','Motivos dados na resposta do dia seguinte · clique num motivo para ver as atividades')}
+ <div class="row wf cil-bar cil-cfb"><label>Período<select id="cilMotPer">${pers.map(([k,t])=>`<option value="${k}"${f.per===k?' selected':''}>${t}</option>`).join('')}</select></label>${K.length?`<label>Motivo<select id="cilMotSel"><option value="">Todos</option>${par.map(x=>`<option value="${x.k}"${f.mot===x.k?' selected':''}>${esc(x.label)} (${x.v})</option>`).join('')}</select></label>`:''}<span class="small muted">${cilDM(P.de)} a ${cilDM(P.ate)} · ${R.length?`${R.length} dia${R.length===1?' respondido':'s respondidos'} · ${L.length} não feita${L.length===1?'':'s'}`:'Nenhum dia respondido neste período'}</span></div>
+ ${R.length?`<div class="card">${vacPareto.barras(par,{pareto:true,ref80:true,onClick:true,sel:f.mot,...(innerWidth<=560?{w:Math.max(300,innerWidth-40),lw:138}:{w:640}),vazio:'Nenhuma atividade não feita nas respostas deste período.'})}</div>`:''}
+ ${W.length?`<div class="tw"><table class="t" id="cilMotTab"><thead><tr><th scope="col">Código</th><th scope="col">Atividade</th><th scope="col">Equipamento</th><th scope="col">Vezes</th><th scope="col">Última</th><th scope="col">Motivo</th></tr></thead><tbody>${W.map(x=>`<tr><td class="code">${esc(x.i.id)}</td><td>${esc(x.i.o)}</td><td class="small">${esc(x.i.equip||'GERAL')}</td><td class="num">${x.n}</td><td>${cilDM(x.ult)}</td><td class="small">${[...x.M].map(([m,n])=>esc(m)+(n>1?` (${n})`:'')).join('; ')}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}
+function cilCumprLigar(){const f=cilCf();for(const[s,k]of[['#cilCumprEq','eq'],['#cilCumprNiv','niv'],['#cilMotPer','per'],['#cilMotSel','mot']]){const e=$(s);if(e)e.onchange=()=>{f[k]=e.value;cilNoLugar(s)}}
+ $$('#cilMotivos svg g[data-k]').forEach(g=>g.onclick=()=>{const k=g.dataset.k;f.mot=f.mot===k?'':k;cilNoLugar(`#cilMotivos g[data-k="${k}"]`)})}
 /* ---------- CIL-08 · calendário (Agenda) ----------
    cilCal(ref, de, ate) monta os dias. ref = data do Plano do dia. Dia ref = o mesmo plano (cilPlanejar, sem corte por tempo). Dias seguintes: projeção, supondo o plano cumprido (nada é
    gravado). Dias anteriores: o que foi feito. L = diárias e obrigatórias (todo dia), só contadas. Chip: {i, dia, k:'feito'|'venc'|'prev', tipo, de, n, min, max, m (escolha), porque (não muda de dia)} */
@@ -43415,7 +43431,7 @@ function cilAgendaHtml(){const S=App.cil,ag=cilAg(),p=S.plano||(S.plano=cilPlano
  ${R.linhas.length?`<div class="tw"><table class="t cil-ag"><thead><tr><th scope="col">Código</th><th scope="col">Atividade</th><th scope="col">Frequência</th>${R.dias.map(d=>`<th scope="col" data-dia="${d}" class="${d===p.data?'cil-hoje':''}">${esc(CIL_DIAS[cilDow(d)].slice(0,3))}<br>${dd(d)}</th>`).join('')}</tr></thead><tbody>
  ${R.linhas.map(l=>`<tr><td class="code">${esc(l.i.id)}</td><td>${esc(l.i.o)}${cilPilulas(l.i,EP(l.i.id))}</td><td class="small">${esc(cilFreqCal(l.i))}</td>${R.dias.map(d=>{const c=l.cel[d];return`<td class="${d===p.data?'cil-hoje':''}"${c?` title="${esc(CIL_AG_SIMB[c][1])}" aria-label="${esc(CIL_AG_SIMB[c][1])}"`:''}>${c?CIL_AG_SIMB[c][0]:''}</td>`}).join('')}</tr>`).join('')}
  <tr class="cil-agc"><th scope="row" colspan="3">Carga (pessoa·min) × capacidade do plano ${cilHm(R.cap)}</th>${R.dias.map(d=>{const v=R.carga[d]||0;return`<td><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${v}"><i style="width:${Math.min(100,Math.round(v/max*100))}%"></i></div><span class="small">${cilHm(v)}</span></td>`}).join('')}</tr></tbody></table></div>`:'<div class="card"><p class="small muted">Nenhuma atividade por cota neste período.</p></div>'}
- ${cilCumprHtml(p.data)}`}
+ ${cilCumprHtml(p.data)}${cilMotivosHtml(p.data)}`}
 const cilPlanoResumo=R=>`${R.esc.length} a vencer hoje · ${R.atrasadas} atrasada${R.atrasadas===1?'':'s'} · ${R.fora.length} ficam para depois`;
 function cilMotivo(c){const m=[];if(c.ficou)m.push('ficou de ontem');const per=c.q?cilPerNome(cilFreq(c.i).periodo):'';if(c.tag)m.push(c.tag);else if(c.q)m.push(c.venc?`alvo de hoje (faltam ${c.q.restante} na ${per})`:c.q.restante?c.q.alvos[0]?`alvo em ${c.q.alvos[0].slice(8)}/${c.q.alvos[0].slice(5,7)}`:'sem dia útil até o fim do período':'cota do período cumprida');else m.push(c.u==null?'nunca registrada':c.d>=c.i.freq||(c.i.diaSemana!=null&amp;&amp;c.d>7)?`vencida: feita há ${c.d} d (freq. ${c.i.freq} d)`:`em dia (feita há ${c.d} d)`);
  if(c.i.criticidade===3)m.push('crítica');if(c.i.efetividade===3)m.push('alta efetividade');if(c.i.pessoas>1)m.push(c.i.pessoas+' pessoas');return m}
@@ -44551,7 +44567,7 @@ try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventList
 function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;cilRascPor();const on=(s,ev,f)=>{const x=$(s);if(x)x[ev]=f};
  $$('[data-cilsub]').forEach(b=>b.onclick=()=>{S.sub=b.dataset.cilsub;cilRascLer();if(S.form&amp;&amp;!S.rasc['item:'+(S.form.id||'novo')])S.form=null;render()});
  $$('[data-cilmontar]').forEach(b=>b.onclick=()=>cilMtSo(b.dataset.cilmontar,S.nivel));
- $$('[data-cilagper]').forEach(b=>b.onclick=()=>{const ag=cilAg();ag.periodo=b.dataset.cilagper;if(ag.ini&amp;&amp;ag.dia)ag.ini=ag.dia;cilNoLugar(`[data-cilagper="${ag.periodo}"]`)});cilCalLigar();cilOntLigar();
+ $$('[data-cilagper]').forEach(b=>b.onclick=()=>{const ag=cilAg();ag.periodo=b.dataset.cilagper;if(ag.ini&amp;&amp;ag.dia)ag.ini=ag.dia;cilNoLugar(`[data-cilagper="${ag.periodo}"]`)});cilCalLigar();cilOntLigar();cilCumprLigar();
  on('#cilEquipe','onchange',()=>{S.equipe=Math.max(1,+$('#cilEquipe').value||3);render()});
  /* Plano do dia */
  ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia','#cilPlOrd','#cilPlDiv'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
@@ -68028,8 +68044,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "4765c03daa0d827701e36a15a9c4881821ca750221818565cb272443a8d15671",
-      "bytes": 1585748
+      "sha256": "235b3c979d60d80e6395a041d5fe3487334b4e15254d76bbee21e1360ca27913",
+      "bytes": 1590499
     },
     {
       "id": "projetos",
@@ -68049,7 +68065,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c6d3094c02c7c194e7a8d912d83463137ff5d7d3b5b38c76703b7769cf6140b2",
+  "enginesSha256": "23baa0a870ba3e85fb3cc7beaa8cb22f5f11097a2cfe04ed6d31e58472b2e5a7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

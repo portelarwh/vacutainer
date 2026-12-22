@@ -36,7 +36,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
-## CIL-08 · Calendário da limpeza · entrega A (22/12/2026)
+## CIL-08 · Calendário da limpeza (22/12/2026)
 
 - **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
 - **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
@@ -48,8 +48,22 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
 - **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
 - **Permissão:** Líder e quem tem `configurar`; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
-- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
 - **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
+
+### Entrega B · "Ontem, todas foram feitas?" (22/12/2026)
+
+- **Pergunta** no alto da Limpeza, em todas as partes: "Ontem, N atividades. Todas foram feitas?". Sim, todas (e confirmar: 2 toques), Faltou alguma ou Agora não. Agora não grava nada e deixa um aviso com Responder, até o dia seguinte, neste navegador.
+- **Qual dia:** hoje é a data do Plano do dia (início do turno). Às 02:00, no 3º turno, ontem é o dia anterior ao do turno. Pergunta dias úteis, ou não úteis com atividade de dia fixo ou escolhida para eles; um por vez, do mais antigo, até 7 para trás. Os anteriores são só contados. Começa no primeiro registro da limpeza; sem registro nenhum, só o último dia útil. Não diária feita num dia seguinte não é perguntada.
+- **O que entra:** só o que não tinha registro no dia. Fica como feito naquele dia, com "Confirmada no dia seguinte por X em ...". O já registrado não muda.
+- **Só um a um** (`cilUmAUm`): categorias QUA, CL e GMP; texto ou ferramenta que pede medida, valor, foto, ciclo, assinatura ou segunda pessoa; e a não conforme em aberto. A tela diz quantas são e abre uma execução parcial com a data daquele dia. Dia em que só faltam estas não gera pergunta.
+- **Faltou alguma:** toque nas não feitas, com motivo (sem tempo, máquina rodando, faltou material, faltou pessoa, equipamento com defeito, outro com texto) e destino. Fazer hoje entra em Puxar o dia e não muda o plano. Escolher dia usa a janela e as regras do calendário, só para quem pode mudar o dia. OS ou ação são links; nada é criado sozinho.
+- **Depois de responder:** o resumo do dia fica no cartão, com Corrigir resposta, que só desmarca o que aquela resposta confirmou.
+- **Permissão:** a de lançar limpeza. Quem não lança, como o Líder, vê os números, sem botões.
+- **Base:** bloco aditivo `cil.respostas` `[{id, dia, resp, feitas, nao:[{item, motivo, txt, destino, para}], respondidaEm, por, porId, em}]`, uma por dia. O confirmado é um `cil.feitos` comum (`item|dia|`) com `confirmadaEm` igual a `em`; marcado de novo à mão, deixa de ser confirmação.
+- **Gravação:** operação `{k:'cil', t:'resposta'}`, conferida de novo na base relida. Quem chega depois não grava por cima e vê a resposta do outro. Item registrado, avaliado, não conforme ou desmarcado depois fica como estava. A confirmação nunca vence um NÃO CONFORME, mesmo que ele chegue depois.
+- **Cumprimento** (Agenda): a conta e os exports não mudaram. A tela ganhou filtros por equipamento e nível e as colunas Na hora e Confirmadas depois, que somam as cumpridas.
+- **Por que não foi feito** (Agenda): Pareto dos motivos por semana ou mês, atual ou anterior, com os mesmos filtros. Conta a não feita no dia dela, mesmo que tenha sido feita depois.
+- **Testes:** `limpeza-ontem` e `limpeza-ontem-estacoes`.
 
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
