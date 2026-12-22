@@ -30419,9 +30419,15 @@ const blQuem=e=>{const H=e.type==='obs'?e.history||[]:[],k=H.map(h=>!!h.blocking
 const blNl=e=>(e.type==='bloqueio'?/^Não localizado(:|$)/:/\[não localizado\]$/).test(e.text||'');
 /* bloqueios de pessoa em vigor no barril (única regra): gravados depois da última liberação, ou que ela não viu (libSem). Vale a ordem de gravação, não a hora do computador */
 function blVigor(lp,evs){const L=(evs||S.events).filter(e=>e.lp===lp),P=new Map(L.map((e,i)=>[e.id,i])),u=L.map(e=>e.type).lastIndexOf('liberacao'),ac=L.reduce((x,e,i)=>e.type==='audit'&amp;&amp;e.found&amp;&amp;!e.deleted?i:x,-1);
-  return L.filter((e,i)=>{if(e.deleted||!ehBl(e))return false;const p=Math.max(i,P.has(e.libSem)?P.get(e.libSem):-1);return p>=u&amp;&amp;!(blNl(e)&amp;&amp;!e.imp&amp;&amp;ac>p)})}
-/* há observação impeditiva em vigor? registro antigo de "não localizado" não diz se era também impeditiva: mantém o que o barril tem */
-const blObs=(lp,evs,tinha)=>blVigor(lp,evs).some(e=>e.type==='obs'&amp;&amp;(!blNl(e)||e.imp||(e.imp===undefined&amp;&amp;tinha)));
+  const D=L.map((e,i)=>e.deleted||!ehBl(e)?-1:Math.max(i,P.has(e.libSem)?P.get(e.libSem):-1)).map(p=>p>=u?p:-1),V=new Set(L.filter((e,i)=>D[i]>=0&amp;&amp;!(blNl(e)&amp;&amp;!e.imp&amp;&amp;ac>D[i])));
+  /* sem evs é a base de agora: se o barril segue preso e nada acima explica (auditoria que não viu o bloqueio, registro antigo sem imp), entra o último "não localizado" */
+  const l=!evs&amp;&amp;S.lps.get(lp);if(l){const ult=f=>L.filter((e,i)=>D[i]>=0&amp;&amp;blNl(e)&amp;&amp;f(e)).at(-1),junta=e=>e&amp;&amp;V.add(e);
+    if(l.manualBlock&amp;&amp;l.blockReasonType==='Não localizado'&amp;&amp;![...V].some(blNl))junta(ult(()=>true));if(l.blockObs&amp;&amp;![...V].some(e=>e.type==='obs'&amp;&amp;(!blNl(e)||e.imp)))junta(ult(e=>e.type==='obs'&amp;&amp;e.imp===undefined))}
+  return L.filter(e=>V.has(e))}
+/* a observação impeditiva continua depois de editar ou excluir uma observação? Se o barril estava preso por algo que os registros em vigor não explicavam (registro antigo,
+   backup restaurado), só solta quando não sobra nenhuma impeditiva: corrigir outra nota nunca libera o barril */
+const blImp=(lp,evs)=>blVigor(lp,evs).some(e=>e.type==='obs'&amp;&amp;(!blNl(e)||e.imp));
+const blObs=(lp,depois,tinha,antes)=>blImp(lp,depois)||(!!tinha&amp;&amp;!blImp(lp,antes)&amp;&amp;depois.some(e=>e.lp===lp&amp;&amp;!e.deleted&amp;&amp;e.type==='obs'&amp;&amp;e.blocking&amp;&amp;(!blNl(e)||e.imp!==false)));
 const blVale=a=>{const x=S.lps.get(a.lp);return!!x&amp;&amp;blMan(x)&amp;&amp;blVigor(a.lp).some(e=>e.id===a.cont)};
 /* motivo do bloqueio de pessoa: os registros em vigor ou, sem registro (backup antigo), o que o barril guarda */
 const blMotivo=l=>{const v=blVigor(l.lp);return v.length?v.map(blQuem).join('; '):[l.blockReasonType||(l.blockObs&amp;&amp;'Observação impeditiva'),l.lastObs].filter((x,i,L)=>x&amp;&amp;L.indexOf(x)===i).join(': ')+' (sem registro de quem bloqueou)'};
@@ -30460,7 +30466,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
         if(semVer||(lib&amp;&amp;IB.has(e.id)&amp;&amp;IB.get(e.id)<ul))marca(e,'libSem',lib.id);
         if(semVer&amp;&amp;!saiu)cont.push({lp:e.lp,cont:e.id,motivo:`continua bloqueado: ${blQuem(e)}. ${lib.resp||'Outra pessoa'} ${lib.type==='audit'?'achou o barril na auditoria':'liberou o barril'} sem ver este bloqueio`});
         if(saiu)chegouTarde(e,'retirado')}}
-    if(E&amp;&amp;!ch.restaura&amp;&amp;ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='obs'&amp;&amp;A.ev[e.id]&amp;&amp;('blocking'in A.ev[e.id]||'deleted'in A.ev[e.id])))r.doc.blockObs=blObs(d.lp,S.events.map(e=>evs.get(e.id)||e).concat(ch.events.filter(e=>!IB.has(e.id))),r.doc.blockObs);   /* observação excluída ou editada: recalcula pela base */
+    if(E&amp;&amp;!ch.restaura&amp;&amp;ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='obs'&amp;&amp;A.ev[e.id]&amp;&amp;('blocking'in A.ev[e.id]||'deleted'in A.ev[e.id])))r.doc.blockObs=blObs(d.lp,S.events.map(e=>evs.get(e.id)||e).concat(ch.events.filter(e=>!IB.has(e.id))),c.blockObs||r.doc.blockObs,S.events);   /* observação excluída ou editada: recalcula pela base */
     docs.push(r.doc)}
   const fech=mortos;for(const d of ch.closed.set){if(rej.has(d.lp))continue;const a=A.closed[d.lp],c=S.closed.get(d.lp);if(!c){if(a)rej.set(d.lp,'o barril voltou ao estoque');else fech.push(d);continue}const r=jBarril(a||{},c,a?d:{...c,...d});if(r.motivo)rej.set(d.lp,r.motivo);else fech.push(r.doc)}
   for(const q of Object.keys(A.prod||{})){const c=S.prodlog[q]||null,r=(ch.prodlog||[]).find(z=>z.date===q)||null;if(jIgual(c,r))continue;if(jIgual(A.prod[q],c)){if(r)(x.prodlog=x.prodlog||[]).push(r);else(x.prodlogDel=x.prodlogDel||[]).push(q)}else{rej.set('prod '+q,'outra estação mudou a produção de '+fmtD(q));ch.junto=true}}
@@ -33492,7 +33498,7 @@ const visibleTabs=()=>{const v=orderedTabs().filter(t=>!ui.prefs.tabs||ui.prefs.
 /* ================= observações: editar e excluir ================= */
 function obsState(lp,evs){
   const act=evs.filter(e=>e.type==='obs'&amp;&amp;e.lp===lp.lp&amp;&amp;!e.deleted).sort((a,b)=>a.at<b.at?-1:1);
-  return {obsCount:act.length,lastObs:act.length?act[act.length-1].text:(lp.manualBlock?lp.lastObs||'':''),blockObs:blObs(lp.lp,evs,lp.blockObs)};   /* só o que está em vigor: observação já liberada não bloqueia de novo */
+  return {obsCount:act.length,lastObs:act.length?act[act.length-1].text:(lp.manualBlock?lp.lastObs||'':''),blockObs:blObs(lp.lp,evs,lp.blockObs,S.events)};   /* só o que está em vigor: observação já liberada não bloqueia de novo */
 }
 function obsListHtml(lpId){
   const list=S.events.filter(e=>e.type==='obs'&amp;&amp;e.lp===lpId&amp;&amp;!e.deleted).sort((a,b)=>a.at<b.at?1:-1);
@@ -66530,8 +66536,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "0109f4596e0764710681e5586502b24a6f32ee6ad26fe8fc9ed6470ee23aa5d0",
-      "bytes": 1738113
+      "sha256": "cfc2dc5467aa0b9151b4bc4af4563a8a9c1826e936103fc131868a0e8d12fbf4",
+      "bytes": 1739001
     },
     {
       "id": "paradas",
@@ -66579,7 +66585,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "dea433d36437348b98f4b99e7fa315aac812e3e77e4d8df441ae458dd8c0e8a2",
+  "enginesSha256": "f4b2d61cbea8fdf3f68cdceca1591586259c38191245bb28ce196a46f52b17f4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
