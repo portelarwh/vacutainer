@@ -20,7 +20,7 @@ Pasta da linha/
 
 ## Como funciona
 
-- **Leitura:** `vacImagens` (no motor/linha, o único que usa) lista `IMAGENS/<subpasta>` pela pasta conectada (até 4 níveis de subpasta), com miniaturas de no
+- **Leitura:** `vacImagens` (em comum/bases desde a Entrega 4, 22/12/2026: usado pela Linha 360° e pela galeria da ficha do Equipamentos) lista `IMAGENS/<subpasta>` pela pasta conectada (até 4 níveis de subpasta), com miniaturas de no
   máximo 320 px feitas na hora e guardadas só na sessão. O navegador não lista uma pasta pelo endereço; por isso o banco precisa da pasta da linha
   conectada. Sem ela, o banco mostra o aviso; na demonstração, 8 fotos fictícias.
 - **Formatos:** JPG, JPEG, PNG, WebP, GIF, SVG, BMP e AVIF.

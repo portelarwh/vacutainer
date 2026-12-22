@@ -1252,6 +1252,110 @@ function vacRaiz(raiz) {
     isSameEntry: h => raiz.isSameEntry(h &amp;&amp; h.__vacRaiz ? h.raiz : h), resolve: h => raiz.resolve(h)
   };
 }
+/* Linha 1.5.0 (plataforma 1.8.52) · IMG-01 (pedido do responsável, 22/11/2026): banco de imagens da pasta IMAGENS, ao lado do Plataforma.html.
+   Nada é enviado: a página lê a pasta conectada a cada abertura, a cada Sincronizar e no botão Atualizar. Subpastas viram categorias
+   (IMAGENS/Linha, IMAGENS/Equipamentos…); IMAGENS/Marca (fontes e logos, docs/MARCA.md) fica de fora. Quem usa uma foto guarda só o
+   caminho (IMAGENS/Linha/x.jpg); foto renomeada ou apagada na pasta aparece como "não encontrada", sem sumir em silêncio.
+   Sem a pasta conectada não há como listar a pasta (o navegador não lista pastas por endereço); na demonstração, fotos fictícias.
+   raiz = pasta da linha conectada (ou o objeto de vacRaiz, que devolve as subpastas da raiz). */
+/* Entrega 4 (22/12/2026): saiu do motor da Linha 360° para cá, sem mudar o código, porque a galeria da ficha do Equipamentos usa o mesmo banco.
+   As URLs de imagem ficam em cache na sessão (de cada página) e são liberadas no Atualizar (esquecer). */
+function imagemTipada(f,nome){
+  return /\.webp$/i.test(nome)&amp;&amp;f.type!=='image/webp'?f.slice(0,f.size,'image/webp'):f;
+}
+const vacImagens = (() => {
+  const EXT = /\.(jpe?g|png|webp|gif|svg|bmp|avif)$/i, MINI = 320;
+  const urls = new Map(), minis = new Map(), lista = new Map();
+  const partes = c => String(c || '').split('/').filter(Boolean);
+  async function pastaDe(raiz, caminho) { let d = raiz; for (const p of partes(caminho)) d = await d.getDirectoryHandle(p, { create: false }); return d; }
+  const naoAchou = e => typeof vacNaoAchou === 'function' ? vacNaoAchou(e) : !!e &amp;&amp; e.name === 'NotFoundError';
+  /* fotos fictícias da demonstração: desenhos simples, com o nome escrito (dados exclusivamente fictícios) */
+  const CORES = ['#1F6FE5', '#14804A', '#B26F00', '#C23B3A', '#6B4FBB', '#0E7C86', '#5A6B7B', '#A3478F'];
+  const NOMES = [['EQ10 Tray Loader', 'Tray loader'], ['EQ03 Gel dispensor', 'Aplicação de gel'], ['', 'Envase'], ['', 'Tampador'], ['Inspeção', 'Câmera de nível'], ['Inspeção', 'Rejeito'], ['Saída', 'Encaixotadora'], ['Saída', 'Paletizador']];
+  function demo(sub) {
+    return NOMES.map(([pasta, nome], i) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="${CORES[i]}"/><circle cx="520" cy="110" r="60" fill="#fff" opacity=".25"/><rect x="60" y="250" width="520" height="150" rx="14" fill="#fff" opacity=".18"/><text x="40" y="90" font-family="Arial" font-size="40" font-weight="700" fill="#fff">${nome}</text><text x="40" y="140" font-family="Arial" font-size="24" fill="#fff">Foto fictícia ${i + 1} · demonstração</text></svg>`;
+      const arq = 'demo-' + String(i + 1).padStart(2, '0') + '.svg';
+      return { caminho: ['IMAGENS', ...partes(sub), pasta, arq].filter(Boolean).join('/'), nome: nome + '.svg', pasta, url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), demo: true };
+    });
+  }
+  /* lista as imagens de IMAGENS/<sub> (e das subpastas, até 4 níveis); {ok, itens, motivo, pasta, em} */
+  const vezes = new Map();
+  async function listar(raiz, sub = '', o = {}) {
+    const cam = ['IMAGENS', ...partes(sub)].join('/');
+    if (o.demo) { const r = { ok: true, itens: demo(sub), pasta: cam, em: new Date().toISOString(), demo: true }; lista.set(cam, r); return r; }
+    const vez = (vezes.get(cam) || 0) + 1; vezes.set(cam, vez);
+    if (!raiz) return { ok: false, itens: [], pasta: cam, motivo: 'Conecte a pasta da linha para ver as imagens de ' + cam + '.' };
+    let base; try { base = await pastaDe(raiz, cam); }
+    catch (e) { return { ok: false, itens: [], pasta: cam, motivo: naoAchou(e) ? 'A pasta ' + cam + ' ainda não existe na pasta da linha. Crie a pasta e coloque as fotos nela.' : 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
+    const itens = [];
+    async function anda(d, pref, nivel) {
+      for await (const [nome, h] of d.entries()) {
+        if (h.kind === 'directory') { if (!(nivel === 0 &amp;&amp; !partes(sub).length &amp;&amp; /^marca$/i.test(nome)) &amp;&amp; nivel < 4) await anda(h, pref + nome + '/', nivel + 1); }
+        else if (EXT.test(nome)) itens.push({ caminho: cam + '/' + pref + nome, nome, pasta: pref.replace(/\/$/, ''), h });
+      }
+    }
+    try { await anda(base, '', 0); } catch (e) { return { ok: false, itens, pasta: cam, motivo: 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
+    itens.sort((a, b) => a.caminho.localeCompare(b.caminho, 'pt-BR', { numeric: true }));
+    const r = { ok: true, itens, pasta: cam, em: new Date().toISOString() }; if (vezes.get(cam) === vez) lista.set(cam, r); return r;
+  }
+  const ultima = sub => lista.get(['IMAGENS', ...partes(sub)].join('/')) || null;
+  const achar = caminho => { for (const r of lista.values()) { const x = r.itens.find(i => i.caminho === caminho); if (x) return x; } return null; };
+  async function arquivo(raiz, caminho) {
+    const x = achar(caminho); if (x &amp;&amp; x.h) return x.h.getFile();
+    if (x &amp;&amp; x.url) { const b = await (await fetch(x.url)).blob(); return new File([b], x.nome, { type: b.type }); }
+    const p = partes(caminho), nm = p.pop(); return (await (await pastaDe(raiz, p.join('/'))).getFileHandle(nm)).getFile();
+  }
+  /* endereço da imagem inteira (cache da sessão; '' quando não acha) */
+  async function url(raiz, caminho) {
+    const x = achar(caminho); if (x &amp;&amp; x.url) return x.url;
+    if (urls.has(caminho)) return urls.get(caminho);
+    try { const f = await arquivo(raiz, caminho), u = URL.createObjectURL(imagemTipada(f,caminho)); urls.set(caminho, u); return u; } catch (e) { return ''; }
+  }
+  /* miniatura reduzida (máx. 320 px) para listas e pinos; SVG e falhas usam a imagem inteira */
+  /* 1.5.2 · pedido do responsável (23/11/2026, fotos .webp sem miniatura): a foto é decodificada já reduzida (resizeWidth), várias ao mesmo
+     tempo (preencher), e a miniatura pronta fica no cache para a tela redesenhada já nascer com ela (pronta). Falha fica escrita com o motivo. */
+  const erros = new Map(), emCurso = new Map();
+  const pronta = caminho => { const x = achar(caminho); return x &amp;&amp; x.url ? x.url : (minis.get(caminho) || ''); };
+  const erroDe = caminho => erros.get(caminho) || '';
+  function mini(raiz, caminho) {
+    const x = achar(caminho); if (x &amp;&amp; x.url) return Promise.resolve(x.url);
+    if (minis.has(caminho)) return Promise.resolve(minis.get(caminho));
+    if (emCurso.has(caminho)) return emCurso.get(caminho);
+    const pr = gerarMini(raiz, caminho).finally(() => emCurso.delete(caminho)); emCurso.set(caminho, pr); return pr;
+  }
+  async function gerarMini(raiz, caminho) {
+    let u = '';
+    try {
+      const f = imagemTipada(await arquivo(raiz, caminho), caminho);
+      if (/svg/i.test(f.type) || /\.svg$/i.test(caminho) || typeof createImageBitmap !== 'function') u = await url(raiz, caminho);
+      else {
+        let bm; try { bm = await createImageBitmap(f, { resizeWidth: MINI, resizeQuality: 'medium' }); } catch (e) { bm = await createImageBitmap(f); }
+        const k = Math.min(1, MINI / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close &amp;&amp; bm.close();
+        const b = await new Promise(ok => c.toBlob(ok, 'image/webp', .8)); u = b ? URL.createObjectURL(b) : await url(raiz, caminho);
+      }
+      if (!u) erros.set(caminho, 'não consegui gerar a miniatura');
+    } catch (e) { erros.set(caminho, (e &amp;&amp; (e.message || e.name)) || 'não consegui abrir o arquivo'); u = await url(raiz, caminho); }
+    if (u) { minis.set(caminho, u); erros.delete(caminho); }
+    return u;
+  }
+  /* preenche <img data-vac-img="caminho"> (miniatura) e <img data-vac-img-full="caminho"> dentro de el; sem achar, marca .vac-img-falta */
+  async function preencher(raiz, el) {
+    const fila = [...(el || document).querySelectorAll('img[data-vac-img],img[data-vac-img-full]')];
+    const um = async im => {
+      if (!im.isConnected) return;
+      const c = im.dataset.vacImg || im.dataset.vacImgFull, u = im.dataset.vacImg ? await mini(raiz, c) : await url(raiz, c);
+      if (u) { if (im.getAttribute('src') !== u) im.src = u; im.classList.remove('vac-img-falta'); im.removeAttribute('data-erro'); }
+      else { im.classList.add('vac-img-falta'); im.dataset.erro = erroDe(c) || 'imagem não encontrada'; im.title = 'Sem miniatura: ' + im.dataset.erro; }
+    };
+    const n = Math.min(4, fila.length); await Promise.all(Array.from({ length: n }, async () => { while (fila.length) await um(fila.shift()); }));
+  }
+  /* Atualizar: esquece miniaturas e endereços (uma foto trocada com o mesmo nome volta a ser lida) */
+  function esquecer() { for (const u of [...urls.values(), ...minis.values()]) if (String(u).startsWith('blob:')) URL.revokeObjectURL(u); urls.clear(); minis.clear(); erros.clear(); }
+  const nomeDe = caminho => { const p = partes(caminho); return p[p.length - 1] || ''; };
+  return { listar, ultima, achar, arquivo, url, mini, pronta, erroDe, preencher, esquecer, nomeDe, demo };
+})();
 /* ===== vac-prefs · preferências comuns em texto simples =====
    O Paradas até a 1.0.7 gravava vac.theme/vac.user/vac.logo… com aspas (JSON). Normaliza uma vez, antes de qualquer página ler,
    para todas as páginas reconhecerem o valor (ex.: "\"dark\"" → dark). */
@@ -38612,6 +38716,13 @@ table.t tr.on td{background:var(--accent-soft)}
 .ttl2{font-family:var(--f-display);font-size:17px;margin:0;letter-spacing:.03em;text-transform:uppercase}.card .row{margin-bottom:var(--sp-4,4px)}
 .vazio{border:1px dashed var(--line);border-radius:8px;padding:var(--sp-8,8px);color:var(--muted);font-size:13px}
 @media(max-width:1000px){.lay2{grid-template-columns:minmax(0,1fr)}.lista{max-height:230px;overflow:auto}}
+/* Entrega 4 · Mapa (Linha 360° por cima), caminho na árvore e galeria da ficha */
+.b.mapa,.fs-gal .b{min-height:44px}.fs-mapa{display:grid;gap:2px;margin-top:4px}.fs-mapa .fs-cam{overflow-wrap:anywhere}
+.fs-gal .row{flex-wrap:wrap;gap:var(--sp-8,8px)}.fs-gal-f{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;cursor:pointer}
+.fs-gal-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:var(--sp-8,8px);margin:var(--sp-8,8px) 0 0;padding:0}
+.fs-gal-i{display:grid;gap:4px;align-content:start;min-width:44px;min-height:44px;margin:0;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;text-align:left}
+button.fs-gal-i{cursor:pointer}button.fs-gal-i:hover{border-color:var(--muted)}.fs-gal-i img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;background:var(--surface-2)}
+.fs-gal-i img.vac-img-falta,.fs-gal-i img[data-vac-falta]{visibility:hidden}.fs-gal-i>span{overflow-wrap:anywhere}
 </style>
 @@vac:comum/visual@@
 @@vac:comum/bases@@
@@ -38947,8 +39058,16 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
-function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+/* Entrega 4 · logo depois de fechar a sobreposição, a casca pode reentregar uma rota (quando a aba mudou por dentro do módulo, o endereço da
+   entrada de volta pode estar sem a aba, e ela vem como a aba inicial): a ficha já foi atualizada por vacAoFecharSobre, e redesenhar ou
+   trocar de aba perderia a tela, o campo em edição e o foco devolvido. Vale uma vez, por 1,5 s; um clique ou uma tecla fora de campo dentro do módulo cancela (digitar num campo, não: a rota chegaria e apagaria o texto). */
+function ir(tab){const fs=App.fechouSobre;App.fechouSobre=0;if(fs&amp;&amp;Date.now()<fs)return;if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
+document.addEventListener('pointerdown',()=>{App.fechouSobre=0},true);document.addEventListener('keydown',e=>{if(!e.target.closest('input,textarea,select,[contenteditable]'))App.fechouSobre=0},true);
+/* Entrega 4 · Mapa e galeria: por delegação, para valerem também na atualização parcial (mapaAtualizar) */
+document.addEventListener('click',e=>{const m=e.target.closest('button[data-mapa]');if(m){abrirMapa(m.dataset.mapa,m.dataset.mapaFoto);return}
+ if(e.target.closest('[data-eqgal-mais]')){App.galTodas=App.eq;galAtualizar()}});
+document.addEventListener('change',e=>{if(e.target.id==='eqGalFilhos'){App.galFilhos=e.target.checked;galAtualizar();const c=$('#eqGalFilhos');if(c)c.focus({preventScroll:true})}});
 const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}${tempoLin(o)}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 /* ANX-05 (consultoria QA, 21/12/2026) · OS nova: o apontamento inicial leva `fotos` e `arq` direto (sem `cel`, que o export de atendimentos conta); apontamento em OS existente: em `cel`. Onde estão as fotos de um atendimento do celular: as fotos ficam só no PDF do técnico (Técnicos/<ID> <nome> no Drive).
@@ -39040,7 +39159,7 @@ function gaveta(est,L){const x=L.find(y=>y.e.codigo===App.gav);if(!x)return'';co
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)).sort((a,b)=>(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999')).slice(0,4),
   ac=iniDia(h).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).slice(0,4);
  return`<aside class="gav" role="dialog" aria-label="Ficha de ${esc(e.nome||e.codigo)}"><div class="gv-h"><div><span class="code">${esc(e.codigo)}</span><h3>${esc(e.nome||e.codigo)}</h3></div><span class="pill ${pc}">${x.rot}</span>${est&amp;&amp;est.ge===e.codigo?'<span class="pill crit">Gargalo</span>':''}${est&amp;&amp;est.le===e.codigo?'<span class="pill warn">Mais limitante</span>':''}<span class="sp"></span><button type="button" class="b sm" id="gvX" aria-label="Fechar a ficha">✕</button></div>
-  <div class="gv-a"><a class="b pri" href="${esc(hrefParadas(e.codigo,de,ate))}">Abrir no Paradas</a><button type="button" class="b" data-gvos="${esc(e.codigo)}">+ Abrir OS</button>${pontosDe(e.codigo).length?`<a class="b" href="${esc(hrefPlanta(App.cam,pontosDe(e.codigo)[0].id))}">Ver na planta</a>`:''}<button type="button" class="b" data-eqficha="${esc(e.codigo)}">Ficha completa</button></div>
+  <div class="gv-a"><a class="b pri" href="${esc(hrefParadas(e.codigo,de,ate))}">Abrir no Paradas</a><button type="button" class="b" data-gvos="${esc(e.codigo)}">+ Abrir OS</button>${botaoMapa(e.codigo,'gav')}<button type="button" class="b" data-eqficha="${esc(e.codigo)}">Ficha completa</button></div>
   <ul class="sq-p">${x.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
   <h4>Para onde foi o tempo <small class="muted">${br(de)}${de!==ate?' a '+br(ate):''}</small></h4>${cas}
   <h4>Paradas ${x.nP?`· ${x.nP} (${durM(x.minP)})`:''}</h4><ul class="gv-par">${par}</ul>
@@ -39095,6 +39214,44 @@ function vizTempo(est,L){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;
 const CAM_EQ=[['itp','ITP'],['util','Utilização'],['est','Estado']];
 const pontosDe=cod=>((Ext.lin&amp;&amp;Ext.lin.pontos)||[]).filter(p=>(p.equipamentos||[]).some(c=>String(c)===String(cod)));
 const hrefPlanta=(cam,pt)=>sysHrefDe('linha','camada='+cam+(pt?'&amp;ponto='+encodeURIComponent(pt):''));
+/* ---------- Entrega 4 · Ficha do equipamento › Mapa (22/12/2026) ----------
+   O botão Mapa (ficha e gaveta) abre a Linha 360° por cima do Equipamentos (casca: vacAppHost.sobrepor, rota foco=COD&amp;sobre=1); fora da casca é
+   o link para a Linha 360°. Ao fechar, a casca chama vacAoFecharSobre: relê só o export gravado da Linha 360° (nunca o que ainda está na fila
+   dela) e troca só o local e a galeria, sem redesenhar campo em edição. Caminho pelo pai do cadastro (vacArvore). Galeria = capa do cadastro
+   + fotos do export (fotos[].eq), 12 por vez, com as miniaturas lidas uma a uma pelo caminho (vacImagens, sem listar IMAGENS). Nada é gravado. */
+const casca=()=>{try{const h=parent!==window&amp;&amp;parent.vacAppHost;return h&amp;&amp;typeof h.sobrepor==='function'?h:null}catch(e){return null}};
+const sobreAberta=()=>{try{const s=casca()?.sobre?.();return!!s&amp;&amp;s.origem===PAGE.id}catch(e){return false}};
+function botaoMapa(cod,de){const a=`data-mapa="${esc(cod)}" data-mapa-de="${de}"`;
+ if(casca())return`<button type="button" class="b mapa" ${a} title="Abre a Linha 360° por cima, no ${esc(cod)}">Mapa</button>`;
+ const pt=pontosDe(cod)[0];return`<a class="b mapa" ${a} href="${esc(pt?hrefPlanta(App.cam,pt.id):sysHrefDe('linha','foco='+encodeURIComponent(cod)))}">Mapa</a>`}
+function abrirMapa(cod,foto){const h=casca();if(h&amp;&amp;cod)h.sobrepor('linha','foco='+encodeURIComponent(cod)+'&amp;sobre=1'+(foto?'&amp;foto='+encodeURIComponent(foto):''),PAGE.id)}
+let ARV={c:undefined,a:null,m:null};
+function arvEq(){const c=typeof vacCad==='function'?vacCad():null;if(ARV.a&amp;&amp;ARV.c===c)return ARV;const L=(c&amp;&amp;c.equipamentos)||[];ARV={c,a:vacArvore(L),m:new Map(L.map(e=>[String(e.codigo),e]))};return ARV}
+const nomeCad=c=>(arvEq().m.get(String(c))||{}).nome||String(c);
+/* local pelo export: ponto próprio; senão o de um ancestral ("dentro de"); senão sugestão da Linha 360°; null = mapa indisponível */
+function localEq(cod){if(!Ext.lin)return null;const pts=Ext.lin.pontos||[],de=(c,sug)=>pts.find(p=>!p.sugerido===!sug&amp;&amp;(p.equipamentos||[]).some(x=>String(x)===String(c)));
+ const nome=p=>/^\d+$/.test(String(p.id))?'Ponto '+p.id+(p.nome?' · '+p.nome:''):(p.nome||'Ponto '+p.id);
+ let p=de(cod);if(p)return nome(p);
+ for(const a of arvEq().a.caminho(cod).slice(0,-1).reverse())if(de(a))return'dentro de '+nomeCad(a);
+ p=de(cod,true);return p?nome(p)+' · sugerido':'sem local no mapa'}
+function mapaTopo(cod){const cam=arvEq().a.caminho(cod),l=localEq(cod);
+ return`<div class="fs-mapa small" data-eqmapa="topo"><span class="fs-cam" data-eqcaminho>${esc((cam.length?cam:[cod]).map(nomeCad).join(' › '))}</span><span data-eqlocal>Local: ${l==null?`<b>Mapa indisponível</b>${Ext.linErr?` <span class="muted">(${esc(Ext.linErr)})</span>`:''}`:`<b>${esc(l)}</b>`}</span></div>`}
+function mapaGal(cod){const A=arvEq(),capa=(A.m.get(String(cod))||{}).foto||'',fi=A.a.filhos(cod).length>0,cods=new Set([String(cod),...(fi&amp;&amp;App.galFilhos?A.a.descendentes(cod):[])]);
+ const L=Ext.lin&amp;&amp;Array.isArray(Ext.lin.fotos)?Ext.lin.fotos.filter(f=>f&amp;&amp;f.arq&amp;&amp;cods.has(String(f.eq))):null,todas=App.galTodas===cod,V=L?(todas?L:L.slice(0,12)):[];
+ const st=!Ext.lin?'Fotos do mapa: mapa indisponível.':!L?'Fotos do mapa: não sei (a Linha 360° desta pasta ainda não publica as fotos).':Ext.lin.fotosPasta===false?'Fotos do mapa: pasta não lida pela Linha 360°; '+(L.length?'aparecem só as que o mapa conhece.':'não sei se há fotos.'):L.length===1?'1 foto':L.length+' fotos';
+ const img=(c,alt)=>{const u=vacImagens.pronta(c),f=!u&amp;&amp;vacImagens.erroDe(c);return`<img alt="${esc(alt)}" ${f?'data-vac-falta':'data-vac-img'}="${esc(c)}"${u?` src="${esc(u)}"`:''}${f?` title="${esc('Sem miniatura: '+f)}"`:''}>`};
+ return`<div class="card fs-gal" id="eqGal"><div class="row"><h3 class="ttl2">Fotos</h3><span class="small muted" data-eqgal-n>${esc(st)}</span><span class="sp"></span>${fi?`<label class="fs-gal-f"><input type="checkbox" id="eqGalFilhos"${App.galFilhos?' checked':''}> Incluir filhos</label>`:''}</div>
+  ${capa||V.length?`<div class="fs-gal-g">${capa?`<figure class="fs-gal-i capa" data-eqgal-item data-eqcapa="${esc(capa)}">${img(capa,'Capa de '+nomeCad(cod))}<span>Capa (cadastro)</span></figure>`:''}${V.map(f=>`<button type="button" class="fs-gal-i" data-eqgal-item data-mapa="${esc(f.eq)}" data-mapa-de="foto" data-mapa-foto="${esc(f.arq)}" title="${esc('Abrir no mapa: '+f.arq)}">${img(f.arq,'')}<span><span class="code">${esc(f.eq)}</span> ${esc(vacImagens.nomeDe(f.arq))}</span></button>`).join('')}</div>`:''}
+  ${L&amp;&amp;L.length>V.length?`<p class="small"><button type="button" class="b sm" data-eqgal-mais>Mostrar todas (${L.length})</button></p>`:''}</div>`}
+/* miniaturas só das fotos desenhadas; na demonstração, as fotos fictícias do banco (sem pasta) */
+let galDemo=null;
+function galPreencher(){const g=$('#eqGal');if(!g||!g.querySelector('img[data-vac-img]:not([src])'))return;const raiz=!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm?Store.dir:null;
+ (Store.test&amp;&amp;vacDemo.ativo?galDemo||(galDemo=vacImagens.listar(null,'Linha',{demo:true})):Promise.resolve()).then(()=>vacImagens.preencher(raiz,g)).catch(e=>console.warn('galeria',e))}
+function galAtualizar(){const g=$('#eqGal');if(g&amp;&amp;App.eq){g.outerHTML=mapaGal(App.eq);galPreencher()}}
+/* ao fechar a sobreposição (casca): relê o export da Linha 360° e troca só o local e a galeria (na ficha); nas outras abas, redesenha (sem campos de texto) */
+function mapaAtualizar(){if(App.tab!=='equip')return render();const t=$('[data-eqmapa="topo"]');if(t&amp;&amp;App.eq)t.outerHTML=mapaTopo(App.eq);galAtualizar()}
+async function relerLinha(){if(Store.test){if(vacDemo.ativo){Ext.lin=vacDemo.exports('linha');Ext.linErr=''}return}await Store.lerLinha()}
+window.vacAoFecharSobre=id=>{if(id&amp;&amp;id!=='linha')return;App.fechouSobre=Date.now()+1500;return relerLinha().then(mapaAtualizar,e=>{console.warn('vacAoFecharSobre',e);mapaAtualizar()})};
 const corItp=v=>v==null?'':v>=ITP_META?'ok':v>=ITP_CRIT?'warn':'crit';
 function vizPlanta(est,L){const cam=App.cam,cn=(CAM_EQ.find(c=>c[0]===cam)||CAM_EQ[0])[1];
  if(!Ext.lin)return`<p class="sq-av">Sem os pontos da Linha 360° para mostrar a planta${Ext.linErr?': '+esc(Ext.linErr):''}.</p><div class="row barra"><a class="b pri" href="${esc(hrefPlanta(cam))}">Abrir a Linha 360°</a></div>`;
@@ -39156,10 +39313,10 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
  if(!SUBS.some(x=>x[0]===App.fsub))App.fsub='visao';
  const vazios=[...(T.length?[]:[`TAGs <button type="button" class="b sm" id="eqTag">+ TAG</button>`]),...(PD.length?[]:[`Padrões AM/TPM (<a href="#" data-ir="am">ver os padrões</a>)`])],
  cVaz=vazios.length?`<p class="small muted fs-vz">Sem conteúdo neste equipamento: ${vazios.join(' · ')}.</p>`:'';
- const CORPO={visao:cAt+cFalRes+cVaz,falhas:cFal,os:cOS,an:cAn,tag:cTag,ac:acoesDoEq(e),pad:cPad}[App.fsub];
+ const CORPO={visao:cAt+cFalRes+mapaGal(e.codigo)+cVaz,falhas:cFal,os:cOS,an:cAn,tag:cTag,ac:acoesDoEq(e),pad:cPad}[App.fsub];
  return`<div class="lay2">${lista}<div class="ficha">
- <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)} <span class="pill ${SX.nv==='crit'?'crit':SX.nv==='warn'?'warn':'ok'}">${SX.rot}</span>${est0&amp;&amp;est0.ge===e.codigo?' <span class="pill crit">Gargalo</span>':''}${est0&amp;&amp;est0.le===e.codigo?' <span class="pill warn">Mais limitante</span>':''}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div></div><span class="sp"></span><a class="b" href="${esc(hrefParadas(e.codigo,de0,ate0))}">Abrir no Paradas</a><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
- <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta ›</a></div>
+ <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)} <span class="pill ${SX.nv==='crit'?'crit':SX.nv==='warn'?'warn':'ok'}">${SX.rot}</span>${est0&amp;&amp;est0.ge===e.codigo?' <span class="pill crit">Gargalo</span>':''}${est0&amp;&amp;est0.le===e.codigo?' <span class="pill warn">Mais limitante</span>':''}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div>${mapaTopo(e.codigo)}</div><span class="sp"></span>${botaoMapa(e.codigo,'ficha')}<a class="b" href="${esc(hrefParadas(e.codigo,de0,ate0))}">Abrir no Paradas</a><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
+ <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span></div>
   ${SX.c?barraEst(SX.c):''}
   <dl class="sq-n fs-n"><div><dt>ITP</dt><dd class="g">${pctF(SX.c&amp;&amp;SX.c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(SX.c&amp;&amp;SX.c.util)}</dd></div><div><dt>Parado</dt><dd>${SX.c?durM(SX.c.D):'—'}</dd></div><div><dt>Paradas</dt><dd>${SX.nP}${SX.nP?' · '+durM(SX.minP):''}</dd></div><div class="${SX.osAtr?'atr':''}"><dt>OS abertas</dt><dd>${SX.os}${SX.osAtr?' ('+SX.osAtr+' atras.)':''}</dd></div><div class="${SX.acAtr?'atr':''}"><dt>Ações</dt><dd>${SX.ac}${SX.acAtr?' ('+SX.acAtr+' atras.)':''}</dd></div></dl>
   <ul class="sq-p">${SX.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
@@ -39258,7 +39415,7 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
 
 function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
  try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
- ligar();if(window.eqNovaOS)window.eqNovaOS()}
+ ligar();if(window.eqNovaOS)window.eqNovaOS();galPreencher()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
  bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});bg.querySelector('[data-ok]').onclick=()=>{if(acao(bg)!==false)fecha()};aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
@@ -39620,7 +39777,7 @@ function vacAoTrocarUsuario(){render()}
   if(esconde&amp;&amp;btOS.isConnected)btOS.remove();else if(!esconde&amp;&amp;!btOS.isConnected)va.appendChild(btOS)};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(ABAS.some(a=>a[0]===t))App.tab=t}else if(!h0&amp;&amp;typeof vacAbaInicial==='function'){const ai=vacAbaInicial('equip');const m=ai&amp;&amp;/^aba=(\w+)$/.exec(ai);if(m&amp;&amp;ABAS.some(a=>a[0]===m[1]))App.tab=m[1]}
- render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
+ render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';if(!sobreAberta())render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
 </script>
 <script>
 /* ===== UX-02 · guia por aba (briefing 09/11/2026): conteúdo do painel "?" do kit (vacGuia). Editar aqui quando a tela mudar. ===== */
@@ -41431,109 +41588,6 @@ const pontos=()=>junta(Store.data.pontos,PONTOS_PADRAO).sort((a,b)=>(+numeroPont
 const areas=()=>junta(Store.data.areas,AREAS_PADRAO);
 const postos=()=>junta(Store.data.postos,POSTOS_PADRAO).sort((a,b)=>a.id.localeCompare(b.id));
 const P=id=>pontos().find(p=>p.id===String(id));
-/* Linha 1.5.0 (plataforma 1.8.52) · IMG-01 (pedido do responsável, 22/11/2026): banco de imagens da pasta IMAGENS, ao lado do Plataforma.html.
-   Nada é enviado: a página lê a pasta conectada a cada abertura, a cada Sincronizar e no botão Atualizar. Subpastas viram categorias
-   (IMAGENS/Linha, IMAGENS/Equipamentos…); IMAGENS/Marca (fontes e logos, docs/MARCA.md) fica de fora. Quem usa uma foto guarda só o
-   caminho (IMAGENS/Linha/x.jpg); foto renomeada ou apagada na pasta aparece como "não encontrada", sem sumir em silêncio.
-   Sem a pasta conectada não há como listar a pasta (o navegador não lista pastas por endereço); na demonstração, fotos fictícias.
-   raiz = pasta da linha conectada (ou o objeto de vacRaiz, que devolve as subpastas da raiz). */
-/* Fica no motor da Linha 360° (único que usa); as URLs de imagem ficam em cache na sessão e são liberadas no Atualizar (esquecer). */
-function imagemTipada(f,nome){
-  return /\.webp$/i.test(nome)&amp;&amp;f.type!=='image/webp'?f.slice(0,f.size,'image/webp'):f;
-}
-const vacImagens = (() => {
-  const EXT = /\.(jpe?g|png|webp|gif|svg|bmp|avif)$/i, MINI = 320;
-  const urls = new Map(), minis = new Map(), lista = new Map();
-  const partes = c => String(c || '').split('/').filter(Boolean);
-  async function pastaDe(raiz, caminho) { let d = raiz; for (const p of partes(caminho)) d = await d.getDirectoryHandle(p, { create: false }); return d; }
-  const naoAchou = e => typeof vacNaoAchou === 'function' ? vacNaoAchou(e) : !!e &amp;&amp; e.name === 'NotFoundError';
-  /* fotos fictícias da demonstração: desenhos simples, com o nome escrito (dados exclusivamente fictícios) */
-  const CORES = ['#1F6FE5', '#14804A', '#B26F00', '#C23B3A', '#6B4FBB', '#0E7C86', '#5A6B7B', '#A3478F'];
-  const NOMES = [['EQ10 Tray Loader', 'Tray loader'], ['EQ03 Gel dispensor', 'Aplicação de gel'], ['', 'Envase'], ['', 'Tampador'], ['Inspeção', 'Câmera de nível'], ['Inspeção', 'Rejeito'], ['Saída', 'Encaixotadora'], ['Saída', 'Paletizador']];
-  function demo(sub) {
-    return NOMES.map(([pasta, nome], i) => {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="${CORES[i]}"/><circle cx="520" cy="110" r="60" fill="#fff" opacity=".25"/><rect x="60" y="250" width="520" height="150" rx="14" fill="#fff" opacity=".18"/><text x="40" y="90" font-family="Arial" font-size="40" font-weight="700" fill="#fff">${nome}</text><text x="40" y="140" font-family="Arial" font-size="24" fill="#fff">Foto fictícia ${i + 1} · demonstração</text></svg>`;
-      const arq = 'demo-' + String(i + 1).padStart(2, '0') + '.svg';
-      return { caminho: ['IMAGENS', ...partes(sub), pasta, arq].filter(Boolean).join('/'), nome: nome + '.svg', pasta, url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), demo: true };
-    });
-  }
-  /* lista as imagens de IMAGENS/<sub> (e das subpastas, até 4 níveis); {ok, itens, motivo, pasta, em} */
-  const vezes = new Map();
-  async function listar(raiz, sub = '', o = {}) {
-    const cam = ['IMAGENS', ...partes(sub)].join('/');
-    if (o.demo) { const r = { ok: true, itens: demo(sub), pasta: cam, em: new Date().toISOString(), demo: true }; lista.set(cam, r); return r; }
-    const vez = (vezes.get(cam) || 0) + 1; vezes.set(cam, vez);
-    if (!raiz) return { ok: false, itens: [], pasta: cam, motivo: 'Conecte a pasta da linha para ver as imagens de ' + cam + '.' };
-    let base; try { base = await pastaDe(raiz, cam); }
-    catch (e) { return { ok: false, itens: [], pasta: cam, motivo: naoAchou(e) ? 'A pasta ' + cam + ' ainda não existe na pasta da linha. Crie a pasta e coloque as fotos nela.' : 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
-    const itens = [];
-    async function anda(d, pref, nivel) {
-      for await (const [nome, h] of d.entries()) {
-        if (h.kind === 'directory') { if (!(nivel === 0 &amp;&amp; !partes(sub).length &amp;&amp; /^marca$/i.test(nome)) &amp;&amp; nivel < 4) await anda(h, pref + nome + '/', nivel + 1); }
-        else if (EXT.test(nome)) itens.push({ caminho: cam + '/' + pref + nome, nome, pasta: pref.replace(/\/$/, ''), h });
-      }
-    }
-    try { await anda(base, '', 0); } catch (e) { return { ok: false, itens, pasta: cam, motivo: 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
-    itens.sort((a, b) => a.caminho.localeCompare(b.caminho, 'pt-BR', { numeric: true }));
-    const r = { ok: true, itens, pasta: cam, em: new Date().toISOString() }; if (vezes.get(cam) === vez) lista.set(cam, r); return r;
-  }
-  const ultima = sub => lista.get(['IMAGENS', ...partes(sub)].join('/')) || null;
-  const achar = caminho => { for (const r of lista.values()) { const x = r.itens.find(i => i.caminho === caminho); if (x) return x; } return null; };
-  async function arquivo(raiz, caminho) {
-    const x = achar(caminho); if (x &amp;&amp; x.h) return x.h.getFile();
-    if (x &amp;&amp; x.url) { const b = await (await fetch(x.url)).blob(); return new File([b], x.nome, { type: b.type }); }
-    const p = partes(caminho), nm = p.pop(); return (await (await pastaDe(raiz, p.join('/'))).getFileHandle(nm)).getFile();
-  }
-  /* endereço da imagem inteira (cache da sessão; '' quando não acha) */
-  async function url(raiz, caminho) {
-    const x = achar(caminho); if (x &amp;&amp; x.url) return x.url;
-    if (urls.has(caminho)) return urls.get(caminho);
-    try { const f = await arquivo(raiz, caminho), u = URL.createObjectURL(imagemTipada(f,caminho)); urls.set(caminho, u); return u; } catch (e) { return ''; }
-  }
-  /* miniatura reduzida (máx. 320 px) para listas e pinos; SVG e falhas usam a imagem inteira */
-  /* 1.5.2 · pedido do responsável (23/11/2026, fotos .webp sem miniatura): a foto é decodificada já reduzida (resizeWidth), várias ao mesmo
-     tempo (preencher), e a miniatura pronta fica no cache para a tela redesenhada já nascer com ela (pronta). Falha fica escrita com o motivo. */
-  const erros = new Map(), emCurso = new Map();
-  const pronta = caminho => { const x = achar(caminho); return x &amp;&amp; x.url ? x.url : (minis.get(caminho) || ''); };
-  const erroDe = caminho => erros.get(caminho) || '';
-  function mini(raiz, caminho) {
-    const x = achar(caminho); if (x &amp;&amp; x.url) return Promise.resolve(x.url);
-    if (minis.has(caminho)) return Promise.resolve(minis.get(caminho));
-    if (emCurso.has(caminho)) return emCurso.get(caminho);
-    const pr = gerarMini(raiz, caminho).finally(() => emCurso.delete(caminho)); emCurso.set(caminho, pr); return pr;
-  }
-  async function gerarMini(raiz, caminho) {
-    let u = '';
-    try {
-      const f = imagemTipada(await arquivo(raiz, caminho), caminho);
-      if (/svg/i.test(f.type) || /\.svg$/i.test(caminho) || typeof createImageBitmap !== 'function') u = await url(raiz, caminho);
-      else {
-        let bm; try { bm = await createImageBitmap(f, { resizeWidth: MINI, resizeQuality: 'medium' }); } catch (e) { bm = await createImageBitmap(f); }
-        const k = Math.min(1, MINI / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close &amp;&amp; bm.close();
-        const b = await new Promise(ok => c.toBlob(ok, 'image/webp', .8)); u = b ? URL.createObjectURL(b) : await url(raiz, caminho);
-      }
-      if (!u) erros.set(caminho, 'não consegui gerar a miniatura');
-    } catch (e) { erros.set(caminho, (e &amp;&amp; (e.message || e.name)) || 'não consegui abrir o arquivo'); u = await url(raiz, caminho); }
-    if (u) { minis.set(caminho, u); erros.delete(caminho); }
-    return u;
-  }
-  /* preenche <img data-vac-img="caminho"> (miniatura) e <img data-vac-img-full="caminho"> dentro de el; sem achar, marca .vac-img-falta */
-  async function preencher(raiz, el) {
-    const fila = [...(el || document).querySelectorAll('img[data-vac-img],img[data-vac-img-full]')];
-    const um = async im => {
-      if (!im.isConnected) return;
-      const c = im.dataset.vacImg || im.dataset.vacImgFull, u = im.dataset.vacImg ? await mini(raiz, c) : await url(raiz, c);
-      if (u) { if (im.getAttribute('src') !== u) im.src = u; im.classList.remove('vac-img-falta'); im.removeAttribute('data-erro'); }
-      else { im.classList.add('vac-img-falta'); im.dataset.erro = erroDe(c) || 'imagem não encontrada'; im.title = 'Sem miniatura: ' + im.dataset.erro; }
-    };
-    const n = Math.min(4, fila.length); await Promise.all(Array.from({ length: n }, async () => { while (fila.length) await um(fila.shift()); }));
-  }
-  /* Atualizar: esquece miniaturas e endereços (uma foto trocada com o mesmo nome volta a ser lida) */
-  function esquecer() { for (const u of [...urls.values(), ...minis.values()]) if (String(u).startsWith('blob:')) URL.revokeObjectURL(u); urls.clear(); minis.clear(); erros.clear(); }
-  const nomeDe = caminho => { const p = partes(caminho); return p[p.length - 1] || ''; };
-  return { listar, ultima, achar, arquivo, url, mini, pronta, erroDe, preencher, esquecer, nomeDe, demo };
-})();
 /* ---------- 1.5.0 · IMG-01: planta lida da pasta IMAGENS e fotos na planta ---------- */
 /* Planta (pedido do responsável, 22/11/2026): IMAGENS/PLANTA_BAIXA.SVG, para atualizar a planta sem nova versão da plataforma. Lida pela pasta
    conectada ou pelo caminho ao lado do Plataforma.html; sem o arquivo, a planta embutida (imagem de 2000 × 1125 px). Em vetor, o zoom vai a 800%.
@@ -67444,70 +67498,70 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "49fd08a1426f4dff608c3c8d8e0b1924cc1cdb01ad68e9a2ed4d525f98792490",
-      "bytes": 2647875
+      "sha256": "5f58f483b81251566321c514a9d98054440340439391e5b7b4a1505e9f22c598",
+      "bytes": 2657086
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "8e40bee4c9a0fcbc9e9c9d17332d7ef4834c33aab223d6c35b1804ebec867585",
-      "bytes": 1129395
+      "sha256": "b0efbe50e320cf9d871cb437d0ccbffb2feac4f14835fb11f8d3b5306ecb9833",
+      "bytes": 1138606
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "20361e601344b85df782b3d65fb27485e58d7e530d6f436ae160cce171dd9d61",
-      "bytes": 1739400
+      "sha256": "4bcd87ec02825da4cdd240e7a1dc73b96e18125f4ec69f61966784194b0dfc8c",
+      "bytes": 1748611
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "0a902d346f7ba962b18437d410a089dafd89651b4e30d3f4e3bfc1e587a59a82",
-      "bytes": 1008575
+      "sha256": "5746ada5742ab29b6013137e6911aa152025f91ffe5c023ac93ef2a61862c3c5",
+      "bytes": 1017786
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "bdc041d589550fc8fbeb71fcc42242bd4aa42b04dce6c6a9eced8502e7eca2cd",
-      "bytes": 909890
+      "sha256": "b7bd32729998962f61d15b714ae09296a521d97817993e25e8c0b992e641955d",
+      "bytes": 927250
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "5bc1a63172761bdf36c170af51be16e51a00abd0784a08e9d79bcbc8be3015bc",
-      "bytes": 881216
+      "sha256": "b970e7181d608bcc059361f4be8f1ef9a67ca5bf98d21f2ca4d9e3a0aa946db7",
+      "bytes": 890427
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "a32ad39e958c196d7b69b33d179f8a5da8a25b07c27934dd5fa4d2b46048b839",
-      "bytes": 1539336
+      "sha256": "8ac0ffaa66fca681b55241a683790c115fcd63c2f11dc1effe9ec84f95f3c67f",
+      "bytes": 1539455
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "bdd296023c84f25bc555d258ef57682060379bfe28f600657a8572ccaba3e125",
-      "bytes": 726671
+      "sha256": "067078185d23792a503cf58824005c87f018be0a2de15123a8322e8b1925b567",
+      "bytes": 735882
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "e9ab2303b2049dba68a87b18325f736ab9c86439718435135e117b6e19856a82",
-      "bytes": 1676822
+      "sha256": "98746389e6e09a54cdd1247b0b18e0e54abf04f3ee95c32a8eb61542c1ecb2dc",
+      "bytes": 1686033
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0f872e64784b8e87b4043e9a6564dacd8ddf221ac5f84d23ea5d9080371e9f21",
+  "enginesSha256": "25761d63d707742934e0f7dd7caa57d9e2d8ada6119ba6d53c7f44ab0b3ed3e6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

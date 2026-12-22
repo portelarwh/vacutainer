@@ -36,9 +36,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const href = await f.locator('.pl-t tbody a').first().getAttribute('href');
     assert.match(decodeURIComponent(href), /camada=est&ponto=/, 'link com camada e ponto: ' + href);
     assert.match(decodeURIComponent(await f.locator('.pl-b > .row a.pri').getAttribute('href')), /camada=est/);
-    // a gaveta também leva à planta
+    // a gaveta leva ao mapa pelo botão Mapa (Entrega 4: "Ver na planta" saiu da gaveta e da ficha; fica no Quadro e na Planta)
     await f.locator('.pl-t tbody .sq-rn').first().click(); await page.waitForTimeout(250);
-    assert.match(await f.locator('.gav .gv-a').innerText(), /Ver na planta/);
+    assert.match(await f.locator('.gav .gv-a').innerText(), /Mapa/);
+    assert.doesNotMatch(await f.locator('.gav .gv-a').innerText(), /Ver na planta/);
     await page.keyboard.press('Escape');
     // a Linha 360° abre na camada e no ponto
     await f.click('[data-cam="itp"]'); await page.waitForTimeout(150);
