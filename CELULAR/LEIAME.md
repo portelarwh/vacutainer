@@ -1,10 +1,10 @@
-# CELULAR · Linha no celular (Operação, Manutenção e Gestão)
+# CELULAR · Linha no celular (Operação, Manutenção, Gestão e Checklist)
 
-Estado vigente · atualizado em 2026-12-21
+Estado: vigente · atualizado 2026-12-22
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 4 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção) e `celular/gestao` (Gestão). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 5 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão) e `celular/checklist` (Checklist e formulários). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Testar no simulador (plataforma 3.2.130, 21/12/2026)
 
@@ -313,7 +313,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 - **Conteúdo:** os últimos 7 dias (hoje e os 6 anteriores; até 2.5.0 eram 3): turnos **fechados** (Operação) e atendimentos **completos** (Manutenção), no pacote `linha-plataforma` de "Enviar para a plataforma", mais `backup` (app, aparelho, período). Turno aberto e atendimento incompleto ficam de fora e o popup avisa quantos. Reenviar no mesmo dia sobrescreve (o receptor já faz isso). **Não** marca nada como enviado à plataforma ("A plataforma leu tudo" continua sendo o único marcador).
 - **Receptor:** Google Apps Script publicado como app da Web ("Qualquer pessoa"), que grava o arquivo na pasta compartilhada do Drive. O app faz `POST` com `Content-Type: text/plain;charset=utf-8` (não dispara preflight de CORS) e `{token, nome, conteudo}`, seguindo o redirect para ler a resposta. O link deve começar com `https://script.google.com/`.
 - **Plataforma:** os arquivos entram por Importações › 07 (vários de uma vez; com o Drive para computador sincronizando a pasta, é só apontar para ela). Receber o mesmo backup de novo não duplica (mesmo ID e mesmo conteúdo = igual). Plataforma 3.2.57: o item **já gravado** que só trocou `cr`/`cadRev` (revisão do cadastro no celular) também conta como igual; mudança de conteúdo de verdade continua voltando a pendente.
-- Código: bloco `bk*` no Linha (todos os módulos) e repetido em `index.html` e `manutencao.html` (avulsos; muda só `bkConteudo`). Testes: `bk-celular`, `bk-adm-celular`.
+- Código: bloco `bk*` no Linha, comum a todos os módulos (muda só `bkConteudo`). Testes: `bk-celular`, `bk-adm-celular`.
 
 ## Imagens PNG e Salvar PNG (Linha, Operação e Manutenção 2.3.0 · plataforma 3.2.53, 09/12/2026)
 
@@ -467,83 +467,11 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 ## Página publicada por branch (07/12/2026)
 
 - A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
-- **Ligar (uma vez):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
+- **Caminho em uso (o único):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
 - **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_LINHA` (e `PUBLICAR_APP_RAMO`) = `nao`. À mão: Actions › App da linha (página) › Run workflow.
 - **Quem já instalou o app:** com internet, a página busca a versão nova sozinha ao abrir (service worker busca primeiro na rede); sem internet, usa a última guardada. Ninguém precisa receber o HTML de novo.
 - **O que a página não leva:** o cadastro (decisão da TI, 27/11/2026: página pública só com o código). Dados novos chegam por Administração › Apps de celular › Enviar cadastro/dia (QR ou arquivo), ou pelo `Linha.html` gerado, que é o mesmo código com o cadastro dentro.
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
-
-## Histórico (antes do contrato de 07/12/2026)
-
-App de celular para o operador lançar a produção do turno. É **independente da [Plataforma](../Plataforma.html)**: os celulares não acessam o servidor da linha, então o app não lê nem grava as bases. Ele usa a mesma lógica da plataforma e entrega o resultado por **WhatsApp**, **PDF** ou, desde a versão 0.4, **de volta para a plataforma** (QR pela webcam ou arquivo).
-
-Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, sem internet (embute a biblioteca de QR qrcode-generator, licença MIT). Teste: `npm run test:celular` ([testes/celular/meu-turno.cjs](../testes/celular/meu-turno.cjs)) e, com a plataforma, [testes/plataforma/mt-celular.cjs](../testes/plataforma/mt-celular.cjs).
-
-## Gerado pela plataforma (0.4 · MT-01, 22/11/2026)
-
-- **Administração › Apps de celular › Gerar Linha.html** embute na Operação o cadastro de hoje: linha, turnos (vigência do dia), catálogos com a meta por hora (PPH × OEE meta mais específica; sem meta de OEE, o PPH), equipamentos, tipos de parada e pessoas (só ID, nome e turno). Cada nome vai com o código do cadastro. Envie o arquivo aos celulares; quando o cadastro mudar, gere de novo e reenvie com o mesmo nome (o histórico do celular continua).
-- No app gerado, o operador escolhe o nome na lista (o turno guarda o ID) e cada parada guarda o código do tipo e da máquina.
-- **Relatório do turno › Enviar para a plataforma:** mostra o QR (partes de até 450 caracteres, compactadas, que passam sozinhas) e baixa o arquivo `.mt.json` com o mesmo conteúdo.
-- Na plataforma, **Produção › Lançamento › Importar do celular** lê os QR pela webcam (ou abre o arquivo), mostra a prévia e grava hora a hora, paradas (tipo e máquina), scrap, operador e observações pelas ações normais do Lançamento. Hora vazia no celular não muda o que está lançado; reimportar não duplica paradas. O gel do celular não é gravado (é da Gestão de Gel).
-
-## Um app só: Linha no celular (APP-CEL fase 2, 27/11/2026)
-
-- O lançador é o bloco `celular/linha`. Sem módulos embutidos, ele avisa que o arquivo é gerado pela plataforma.
-- **Administração › Apps de celular › Gerar Linha.html** junta os dois apps já configurados com o cadastro: **Operação** (Meu Turno) e **Manutenção**. No celular, a pessoa abre o arquivo e escolhe o módulo; na tela inicial de cada módulo, **Trocar de módulo** volta à escolha. Opcional: "Abrir direto no último módulo usado".
-- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os botões dos arquivos separados saíram da Administração (plataforma 3.2.77), e o "Gerar app com esta configuração" saiu da Operação (Linha 2.14.1).
-- Para quem já usa os arquivos separados: abra o `Linha.html` no Chrome, do mesmo jeito; antes, por segurança, use **Exportar histórico**. Se o celular abrir o arquivo por outro caminho (outro app de arquivos), os dados podem ficar em outro lugar: o histórico exportado volta por Importar histórico.
-- Teste: [testes/plataforma/app-cel-linha.cjs](../testes/plataforma/app-cel-linha.cjs).
-
-## OEE do turno e do dia (Meu Turno 1.0 · plataforma 1.8.112, 28/11/2026, pedido do responsável)
-
-- **OEE do turno** = produção boa ÷ capacidade; capacidade = PPH nominal do catálogo × tempo disponível do turno (o horário menos as pausas que descontam, cadastradas no turno). É a mesma conta da Produção (o teste `app-cel-oee` confere que a capacidade é igual à publicada); no celular é prévia, e o oficial é o da Produção (outras paradas que descontam, como retrabalho, só entram lá).
-- **OEE do dia** = Σ produção boa ÷ Σ capacidade dos turnos até agora (nunca média de porcentagens). No cartão **Dia até agora**, o turno seguinte digita só a **produção boa** dos turnos anteriores de hoje, como está no quadro, e confere o catálogo; a capacidade sai do cadastro. Faltando um turno, o dia fica "—".
-- **Plano** (produção ÷ meta do plano) continua separado do OEE. Na mensagem: "Plano", "OEE do turno" (com a meta) e o bloco "Dia até o Nº turno", com ✎ nos turnos informados do quadro.
-- A Administração manda no cadastro o PPH nominal, a meta de OEE de cada catálogo e as pausas que descontam de cada turno: gere o Linha.html (ou o cadastro por QR) de novo.
-
-## Mensagem do WhatsApp em blocos (Meu Turno 0.9 · plataforma 1.8.111, 28/11/2026, pedido do responsável)
-
-- Blocos curtos com o título em negrito: identificação, desempenho, paradas (por motivo; a observação de cada parada vai abaixo da tabela), scrap por estação, consumo de gel, hora a hora e observações. Blocos sem dado não aparecem.
-- Tabelas entre três crases (fonte monoespaçada no WhatsApp), alinhadas com espaços (`padStart`/`padEnd`, nunca tabulação). Desde a 1.1: até 25 colunas e colunas com ` | ` (acima). Hora como `06h` (06:00 vira link em alguns aparelhos).
-- 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, `—` (ausência não é zero). Dentro das tabelas, desde a 1.1: `OK`, `!!` e `-`.
-- A mensagem padrão é o modelo `WA_PADRAO`, o mesmo que a Administração › Apps de celular mostra. Os marcadores novos (`{titulo}`, `{catalogo_codigo}`, `{produto}`, `{nota_unidade}`, `{bloco_paradas}`, `{bloco_scrap}`, `{bloco_gel}`, `{bloco_obs}`) também servem para um modelo próprio, e `{hora_a_hora}` agora é a tabela.
-
-## Correções da auditoria de 28/11/2026 (Linha no celular 0.5, Meu Turno 0.8, Manutenção 0.3 · plataforma 1.8.110)
-
-- **Linha no celular:** cadastro mais antigo (rev menor) não substitui o deste celular; cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção); as metas de hoje aparecem mesmo sem o plano do mês; escolher o arquivo para a câmera, e o aviso de câmera indisponível não apaga o resultado.
-- **Meu Turno:** Reabrir abre o turno reaberto; as ordens do pacote do dia só aparecem no turno do mesmo dia; zero bons com descarte é 100% de scrap; se o celular não gravar (memória cheia), não diz "Turno fechado" e o turno continua aberto; foto que não grava avisa e não trava a tela. **Manutenção:** "Marcado como enviado" só depois de gravar.
-- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação. O workflow também publica quando muda `scripts/html.cjs`.
-- Teste: [testes/plataforma/celular-auditoria.cjs](../testes/plataforma/celular-auditoria.cjs). Celular físico continua na homologação.
-
-## Página publicada: o app sempre atualizado (Linha no celular 0.4 · APP-CEL fase 4, 28/11/2026)
-
-- `npm run celular:site` (scripts/celular-site.mjs) monta a pasta `_site` com o Linha (Operação + Manutenção + leitor de QR), o manifesto de instalação, o service worker e o ícone. **Só o código:** nenhum cadastro embutido, e a configuração de exemplo dos apps é trocada por uma neutra (sem nomes de máquinas nem catálogos). Decisão: a TI aceita página pública só com o código (27/11/2026).
-- Na página, sem cadastro, os módulos ficam desligados com o aviso; o cadastro entra pelo **QR** ou **arquivo** da plataforma (Atualizar cadastro ou dia). Depois de aberta uma vez, funciona sem internet; com internet, busca a versão nova sozinha.
-- **Como ligar (uma vez, pelo responsável):** no GitHub, `Settings › Pages › Build and deployment › Source = GitHub Actions`. Depois, ou rode à mão `Actions › App da linha (página) › Run workflow`, ou crie em `Settings › Secrets and variables › Actions › Variables` a variável `PUBLICAR_APP_LINHA` = `sim` para publicar sozinho a cada mudança na main. O endereço aparece no resultado do workflow (algo como `https://<usuário>.github.io/vacutainer/`). Repositório privado precisa de plano que permita Pages; a página publicada é pública.
-- No celular: abrir o endereço no Chrome › menu › **Adicionar à tela inicial** (ou Instalar app). No iPhone: Safari › Compartilhar › Adicionar à Tela de Início.
-- Teste: [testes/plataforma/app-cel-site.cjs](../testes/plataforma/app-cel-site.cjs).
-
-## Pacote do dia (Linha no celular 0.3, Meu Turno 0.7 · APP-CEL fase 3, parte 2, 28/11/2026)
-
-- Na plataforma: **Administração › Apps de celular › Enviar o dia ao celular (QR)** (ou o arquivo `dia-linha.json`). O pacote sai dos exports já publicados, sem cálculo novo: **ordens e lotes** em aberto (Produção), **plano e meta** (plano do mês e meta de hoje por turno), **ações abertas** (Iniciativas, atrasadas primeiro) e o **resumo de ontem** (OEE, produção, meta e scrap do dia e dos turnos). O que não foi publicado vai como ausente e aparece como "—", nunca como zero.
-- No celular: **Linha.html › Atualizar cadastro ou dia** recebe o pacote; o botão **Dia dd/mm** mostra os quatro blocos (só consulta). Na **Operação**, as ordens do dia viram a lista do campo **Lote**; escolher o lote preenche a OP quando ela está vazia.
-- Teste: [testes/plataforma/app-cel-dia.cjs](../testes/plataforma/app-cel-dia.cjs).
-
-## Cadastro da plataforma para o celular, sem reenviar o app (Linha no celular 0.2 · APP-CEL fase 3, 28/11/2026)
-
-- Na plataforma: **Administração › Apps de celular › Enviar cadastro ao celular (QR)** mostra o cadastro em QR (as partes se alternam na tela) e **Baixar arquivo (.json)** salva o mesmo pacote (`cadastro-linha.json`).
-- No celular: **Linha.html › Atualizar cadastro** liga a câmera e lê as partes (em qualquer ordem) ou abre o arquivo. Grava a configuração da Operação em `mt.cfg` e a da Manutenção em `mm.cfg`; os módulos abrem com o cadastro novo e os turnos e atendimentos do celular continuam. Arquivo que não é o cadastro é recusado com aviso.
-- Formato: o mesmo do celular para a plataforma (`MT1:id:k/n:` + `Z` deflate-raw em base64). O Linha.html gerado leva o leitor jsQR (biblioteca/jsqr, Apache 2.0), cerca de 270 KB; o gerador de QR da plataforma é o mesmo do app (qrcode-generator, MIT), lido do modelo do Meu Turno.
-- Ainda a testar no celular real: a câmera com o app aberto direto do arquivo no Chrome do Android. Sem câmera, o caminho é o arquivo pelo WhatsApp.
-- Teste: [testes/plataforma/app-cel-qr.cjs](../testes/plataforma/app-cel-qr.cjs).
-
-## Mensagem do WhatsApp editável (0.5 · APP-CEL fase 1, 27/11/2026)
-
-- **Administração › Apps de celular › Mensagem do WhatsApp:** modelo com marcadores entre chaves e prévia com valores fictícios. Fica em `parametros.celular.mensagemWhats` e vai embutido no app gerado (`CFG.modeloWa`). Depois de salvar, gere o `MeuTurno.html` de novo e reenvie.
-- Marcadores: `{linha}`, `{turno}`, `{data}`, `{operador}`, `{catalogo}`, `{lote}`, `{op}`, `{producao}`, `{plano}`, `{unidade}`, `{aderencia}`, `{semaforo}`, `{paradas_min}`, `{paradas_motivos}`, `{scrap}`, `{gel}`, `{hora_a_hora}`, `{obs}`. Marcador desconhecido fica como está.
-- Sem modelo (vazio), o app usa a mensagem padrão de sempre (`txtWA`).
-- O rodapé da tela inicial mostra a data e a revisão do cadastro embutido (ex.: "cadastro de 27/11/2026 (rev 8)"), para saber quando a base do celular está velha.
-- Teste: [testes/plataforma/app-cel-whats.cjs](../testes/plataforma/app-cel-whats.cjs).
 
 ## Telas
 
@@ -690,3 +618,75 @@ Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registr
 **Seleção em lote (Linha 2.26.0 · entregue na versão 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **Enviar** (WhatsApp, PDF e PNG dos marcados), **Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
 Teste: `man-celular`.
 - **Home, Equipe ao lado do Histórico e card recolhível (Linha 2.35.0, 17/12/2026):** a barra do Linha ganha o botão **Home** ao lado do Voltar (volta ao menu dos módulos de qualquer tela); a Manutenção perde o botão Trocar de módulo e o botão Rotina do dia (o card Rotina do dia abre a mesma tela; Atividade fora da máquina continua, pois já abre a Rotina em modo fora). Equipe e Histórico ficam lado a lado, as pendências em vermelho leve e a Passagem de turno passa a **Últimos atendimentos da equipe**, abaixo dos atendimentos do técnico, recolhível pelo título (estado em `mm.ptRec`). Testes: `man-passagem`, `app-cel-linha`, `man-rotina`.
+
+## Histórico (antes do contrato de 07/12/2026)
+
+App de celular para o operador lançar a produção do turno. É **independente da [Plataforma](../Plataforma.html)**: os celulares não acessam o servidor da linha, então o app não lê nem grava as bases. Ele usa a mesma lógica da plataforma e entrega o resultado por **WhatsApp**, **PDF** ou, desde a versão 0.4, **de volta para a plataforma** (QR pela webcam ou arquivo).
+
+Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, sem internet (embute a biblioteca de QR qrcode-generator, licença MIT). Teste: `npm run test:celular` ([testes/celular/meu-turno.cjs](../testes/celular/meu-turno.cjs)) e, com a plataforma, [testes/plataforma/mt-celular.cjs](../testes/plataforma/mt-celular.cjs).
+
+## Gerado pela plataforma (0.4 · MT-01, 22/11/2026)
+
+- **Administração › Apps de celular › Gerar Linha.html** embute na Operação o cadastro de hoje: linha, turnos (vigência do dia), catálogos com a meta por hora (PPH × OEE meta mais específica; sem meta de OEE, o PPH), equipamentos, tipos de parada e pessoas (só ID, nome e turno). Cada nome vai com o código do cadastro. Envie o arquivo aos celulares; quando o cadastro mudar, gere de novo e reenvie com o mesmo nome (o histórico do celular continua).
+- No app gerado, o operador escolhe o nome na lista (o turno guarda o ID) e cada parada guarda o código do tipo e da máquina.
+- **Relatório do turno › Enviar para a plataforma:** mostra o QR (partes de até 450 caracteres, compactadas, que passam sozinhas) e baixa o arquivo `.mt.json` com o mesmo conteúdo.
+- Na plataforma, **Produção › Lançamento › Importar do celular** lê os QR pela webcam (ou abre o arquivo), mostra a prévia e grava hora a hora, paradas (tipo e máquina), scrap, operador e observações pelas ações normais do Lançamento. Hora vazia no celular não muda o que está lançado; reimportar não duplica paradas. O gel do celular não é gravado (é da Gestão de Gel).
+
+## Um app só: Linha no celular (APP-CEL fase 2, 27/11/2026)
+
+- O lançador é o bloco `celular/linha`. Sem módulos embutidos, ele avisa que o arquivo é gerado pela plataforma.
+- **Administração › Apps de celular › Gerar Linha.html** junta os dois apps já configurados com o cadastro: **Operação** (Meu Turno) e **Manutenção**. No celular, a pessoa abre o arquivo e escolhe o módulo; na tela inicial de cada módulo, **Trocar de módulo** volta à escolha. Opcional: "Abrir direto no último módulo usado".
+- Cada módulo é o mesmo app de sempre e guarda os próprios dados (chaves `mt.` e `mm.`); o lançador só escolhe qual abrir (substitui a página pelo módulo; trocar recarrega). Os botões dos arquivos separados saíram da Administração (plataforma 3.2.77), e o "Gerar app com esta configuração" saiu da Operação (Linha 2.14.1).
+- Para quem já usa os arquivos separados: abra o `Linha.html` no Chrome, do mesmo jeito; antes, por segurança, use **Exportar histórico**. Se o celular abrir o arquivo por outro caminho (outro app de arquivos), os dados podem ficar em outro lugar: o histórico exportado volta por Importar histórico.
+- Teste: [testes/plataforma/app-cel-linha.cjs](../testes/plataforma/app-cel-linha.cjs).
+
+## OEE do turno e do dia (Meu Turno 1.0 · plataforma 1.8.112, 28/11/2026, pedido do responsável)
+
+- **OEE do turno** = produção boa ÷ capacidade; capacidade = PPH nominal do catálogo × tempo disponível do turno (o horário menos as pausas que descontam, cadastradas no turno). É a mesma conta da Produção (o teste `app-cel-oee` confere que a capacidade é igual à publicada); no celular é prévia, e o oficial é o da Produção (outras paradas que descontam, como retrabalho, só entram lá).
+- **OEE do dia** = Σ produção boa ÷ Σ capacidade dos turnos até agora (nunca média de porcentagens). No cartão **Dia até agora**, o turno seguinte digita só a **produção boa** dos turnos anteriores de hoje, como está no quadro, e confere o catálogo; a capacidade sai do cadastro. Faltando um turno, o dia fica "—".
+- **Plano** (produção ÷ meta do plano) continua separado do OEE. Na mensagem: "Plano", "OEE do turno" (com a meta) e o bloco "Dia até o Nº turno", com ✎ nos turnos informados do quadro.
+- A Administração manda no cadastro o PPH nominal, a meta de OEE de cada catálogo e as pausas que descontam de cada turno: gere o Linha.html (ou o cadastro por QR) de novo.
+
+## Mensagem do WhatsApp em blocos (Meu Turno 0.9 · plataforma 1.8.111, 28/11/2026, pedido do responsável)
+
+- Blocos curtos com o título em negrito: identificação, desempenho, paradas (por motivo; a observação de cada parada vai abaixo da tabela), scrap por estação, consumo de gel, hora a hora e observações. Blocos sem dado não aparecem.
+- Tabelas entre três crases (fonte monoespaçada no WhatsApp), alinhadas com espaços (`padStart`/`padEnd`, nunca tabulação). Desde a 1.1: até 25 colunas e colunas com ` | ` (acima). Hora como `06h` (06:00 vira link em alguns aparelhos).
+- 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, `—` (ausência não é zero). Dentro das tabelas, desde a 1.1: `OK`, `!!` e `-`.
+- A mensagem padrão é o modelo `WA_PADRAO`, o mesmo que a Administração › Apps de celular mostra. Os marcadores novos (`{titulo}`, `{catalogo_codigo}`, `{produto}`, `{nota_unidade}`, `{bloco_paradas}`, `{bloco_scrap}`, `{bloco_gel}`, `{bloco_obs}`) também servem para um modelo próprio, e `{hora_a_hora}` agora é a tabela.
+
+## Correções da auditoria de 28/11/2026 (Linha no celular 0.5, Meu Turno 0.8, Manutenção 0.3 · plataforma 1.8.110)
+
+- **Linha no celular:** cadastro mais antigo (rev menor) não substitui o deste celular; cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção); as metas de hoje aparecem mesmo sem o plano do mês; escolher o arquivo para a câmera, e o aviso de câmera indisponível não apaga o resultado.
+- **Meu Turno:** Reabrir abre o turno reaberto; as ordens do pacote do dia só aparecem no turno do mesmo dia; zero bons com descarte é 100% de scrap; se o celular não gravar (memória cheia), não diz "Turno fechado" e o turno continua aberto; foto que não grava avisa e não trava a tela. **Manutenção:** "Marcado como enviado" só depois de gravar.
+- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação. O workflow também publica quando muda `scripts/html.cjs`.
+- Teste: [testes/plataforma/celular-auditoria.cjs](../testes/plataforma/celular-auditoria.cjs). Celular físico continua na homologação.
+
+## Página publicada: o app sempre atualizado (Linha no celular 0.4 · APP-CEL fase 4, 28/11/2026)
+
+- `npm run celular:site` (scripts/celular-site.mjs) monta a pasta `_site` com o Linha (Operação + Manutenção + leitor de QR), o manifesto de instalação, o service worker e o ícone. **Só o código:** nenhum cadastro embutido, e a configuração de exemplo dos apps é trocada por uma neutra (sem nomes de máquinas nem catálogos). Decisão: a TI aceita página pública só com o código (27/11/2026).
+- Na página, sem cadastro, os módulos ficam desligados com o aviso; o cadastro entra pelo **QR** ou **arquivo** da plataforma (Atualizar cadastro ou dia). Depois de aberta uma vez, funciona sem internet; com internet, busca a versão nova sozinha.
+- **Substituído em 07/12/2026** pela publicação por branch (seção "Página publicada por branch"); não usar Source = GitHub Actions. Texto original: no GitHub, `Settings › Pages › Build and deployment › Source = GitHub Actions`. Depois, ou rode à mão `Actions › App da linha (página) › Run workflow`, ou crie em `Settings › Secrets and variables › Actions › Variables` a variável `PUBLICAR_APP_LINHA` = `sim` para publicar sozinho a cada mudança na main. O endereço aparece no resultado do workflow (algo como `https://<usuário>.github.io/vacutainer/`). Repositório privado precisa de plano que permita Pages; a página publicada é pública.
+- No celular: abrir o endereço no Chrome › menu › **Adicionar à tela inicial** (ou Instalar app). No iPhone: Safari › Compartilhar › Adicionar à Tela de Início.
+- Teste: [testes/plataforma/app-cel-site.cjs](../testes/plataforma/app-cel-site.cjs).
+
+## Pacote do dia (Linha no celular 0.3, Meu Turno 0.7 · APP-CEL fase 3, parte 2, 28/11/2026)
+
+- Na plataforma: **Administração › Apps de celular › Enviar o dia ao celular (QR)** (ou o arquivo `dia-linha.json`). O pacote sai dos exports já publicados, sem cálculo novo: **ordens e lotes** em aberto (Produção), **plano e meta** (plano do mês e meta de hoje por turno), **ações abertas** (Iniciativas, atrasadas primeiro) e o **resumo de ontem** (OEE, produção, meta e scrap do dia e dos turnos). O que não foi publicado vai como ausente e aparece como "—", nunca como zero.
+- No celular: **Linha.html › Atualizar cadastro ou dia** recebe o pacote; o botão **Dia dd/mm** mostra os quatro blocos (só consulta). Na **Operação**, as ordens do dia viram a lista do campo **Lote**; escolher o lote preenche a OP quando ela está vazia.
+- Teste: [testes/plataforma/app-cel-dia.cjs](../testes/plataforma/app-cel-dia.cjs).
+
+## Cadastro da plataforma para o celular, sem reenviar o app (Linha no celular 0.2 · APP-CEL fase 3, 28/11/2026)
+
+- Na plataforma: **Administração › Apps de celular › Enviar cadastro ao celular (QR)** mostra o cadastro em QR (as partes se alternam na tela) e **Baixar arquivo (.json)** salva o mesmo pacote (`cadastro-linha.json`).
+- No celular: **Linha.html › Atualizar cadastro** liga a câmera e lê as partes (em qualquer ordem) ou abre o arquivo. Grava a configuração da Operação em `mt.cfg` e a da Manutenção em `mm.cfg`; os módulos abrem com o cadastro novo e os turnos e atendimentos do celular continuam. Arquivo que não é o cadastro é recusado com aviso.
+- Formato: o mesmo do celular para a plataforma (`MT1:id:k/n:` + `Z` deflate-raw em base64). O Linha.html gerado leva o leitor jsQR (biblioteca/jsqr, Apache 2.0), cerca de 270 KB; o gerador de QR da plataforma é o mesmo do app (qrcode-generator, MIT), lido do modelo do Meu Turno.
+- Ainda a testar no celular real: a câmera com o app aberto direto do arquivo no Chrome do Android. Sem câmera, o caminho é o arquivo pelo WhatsApp.
+- Teste: [testes/plataforma/app-cel-qr.cjs](../testes/plataforma/app-cel-qr.cjs).
+
+## Mensagem do WhatsApp editável (0.5 · APP-CEL fase 1, 27/11/2026)
+
+- **Administração › Apps de celular › Mensagem do WhatsApp:** modelo com marcadores entre chaves e prévia com valores fictícios. Fica em `parametros.celular.mensagemWhats` e vai embutido no app gerado (`CFG.modeloWa`). Depois de salvar, gere o `MeuTurno.html` de novo e reenvie.
+- Marcadores: `{linha}`, `{turno}`, `{data}`, `{operador}`, `{catalogo}`, `{lote}`, `{op}`, `{producao}`, `{plano}`, `{unidade}`, `{aderencia}`, `{semaforo}`, `{paradas_min}`, `{paradas_motivos}`, `{scrap}`, `{gel}`, `{hora_a_hora}`, `{obs}`. Marcador desconhecido fica como está.
+- Sem modelo (vazio), o app usa a mensagem padrão de sempre (`txtWA`).
+- O rodapé da tela inicial mostra a data e a revisão do cadastro embutido (ex.: "cadastro de 27/11/2026 (rev 8)"), para saber quando a base do celular está velha.
+- Teste: [testes/plataforma/app-cel-whats.cjs](../testes/plataforma/app-cel-whats.cjs).

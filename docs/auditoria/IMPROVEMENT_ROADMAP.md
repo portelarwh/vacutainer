@@ -1,5 +1,7 @@
 # Roadmap de melhorias
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 O sequenciamento parte dos achados da revisão `08afedb` e complementa o [registro de pendências](../../PENDENCIAS.md). Cada fase corretiva merece PR próprio a partir da revisão aprovada. Nenhuma mudança funcional faz parte desta branch.
 
 | Ordem | Entrega | Aceite e dependência |
