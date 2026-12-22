@@ -4853,7 +4853,9 @@ async function findModule(sys){
  const achaHtml=async d=>{for(const n of nomes){try{await d.getFileHandle(n);return n}catch(e){}}try{const alvo=new Set(nomes.map(norm));for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;alvo.has(norm(n)))return n}catch(e){}return null};
  let html=null;if(Store.dir){const n=await achaHtml(Store.dir);if(n)html=n}if(!html&amp;&amp;pasta){const n=await achaHtml(dir);if(n)html=pasta+'/'+n}
  return{dir,pasta,html,antigo:!!pasta}}
-const BKP_MOD={portal:'Portal',oee:'OEE',gel:'Gel',perdas:'Perdas',paradas:'Paradas',equip:'Equipamentos',inic:'Iniciativas',maquinas:'Maquinas',manut:'Manutencao',projetos:'Projetos'};
+const BKP_MOD={portal:'Portal',oee:'OEE',gel:'Gel',perdas:'Perdas',paradas:'Paradas',equip:'Equipamentos',inic:'Iniciativas',linha:'Linha360',maquinas:'Maquinas',manut:'Manutencao',projetos:'Projetos'};
+/* contrato 9 · registro de backup que não tem linha própria em Versões: as ordens (ordens-base.json, 00. Backups/Ordens) são gravadas pela Produção e aparecem na linha dela */
+const BKP_EXTRA={oee:[{id:'ordens',pasta:'Ordens',arq:'ordens-base.json'}]};
 /* 1.8.7 · base que some (ou passa a dar erro) troca os números pelo aviso e sobe MOD.versao: a tela redesenha e não fica mostrando valores antigos.
    Esquece o arquivo lido, para a base reaparecer sempre reprocessada. */
 function modErro(s,er){if(!MOD.data[s.id]||MOD.data[s.id].erro!==er)MOD.versao=(MOD.versao||0)+1;MOD.data[s.id]={sys:s,erro:er};delete MOD.files[s.id]}
@@ -5609,9 +5611,10 @@ const Vers={dados:null,busy:false,cache:{},
  /* último backup na pasta do módulo (00. Backups/<Módulo>/) e no local antigo (00. Backups/ solto) */
  async backups(s){const pre=norm(s.base.replace(/\.json$/i,''))+'_',ult=async(d,f)=>{const L=[];try{for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;f(n))L.push([n,h])}catch(e){}L.sort((a,b)=>a[0]<b[0]?1:-1);if(!L.length)return null;try{return{arq:L[0][0],mod:(await L[0][1].getFile()).lastModified,n:L.length}}catch(e){return null}};
   let raiz=null;try{raiz=await Store.dir.getDirectoryHandle('00. Backups')}catch(e){}const pasta='00. Backups/'+(BKP_MOD[s.id]||s.nome);const reg=async d=>typeof vacBackupRegistro!=='undefined'?await vacBackupRegistro.ler(s.id,d):null;   /* 1.9.40 · registro do backup diário (falhas) */
-  if(!raiz)return{bkp:null,bkpAnt:null,bkpPasta:pasta,reg:await reg(null)};
+  const extra=async()=>{const X=[];for(const e of BKP_EXTRA[s.id]||[]){let d=null;if(raiz)try{d=await raiz.getDirectoryHandle(e.pasta)}catch(_){}X.push({...e,pasta:'00. Backups/'+e.pasta,reg:typeof vacBackupRegistro!=='undefined'?await vacBackupRegistro.ler(e.id,d):null})}return X};
+  if(!raiz)return{bkp:null,bkpAnt:null,bkpPasta:pasta,reg:await reg(null),regExtra:await extra()};
   let sub=null;try{sub=await raiz.getDirectoryHandle(BKP_MOD[s.id]||s.nome)}catch(e){}
-  return{bkp:sub?await ult(sub,n=>/\.json$/i.test(n)):null,bkpAnt:await ult(raiz,n=>norm(n).startsWith(pre)&amp;&amp;/\.json$/i.test(n)),bkpPasta:pasta,reg:await reg(sub)}},
+  return{bkp:sub?await ult(sub,n=>/\.json$/i.test(n)):null,bkpAnt:await ult(raiz,n=>norm(n).startsWith(pre)&amp;&amp;/\.json$/i.test(n)),bkpPasta:pasta,reg:await reg(sub),regExtra:await extra()}},
  /* problemas de versão de uma linha */
  avisos(r){const A=[];if(!r.html)A.push(['crit','HTML não encontrado']);else{if(r.html.loc)A.push(['warn','HTML em local antigo ('+r.html.loc+'/)']);if(!r.html.v)A.push(['warn','versão do HTML não identificada'])}
   if(r.htmls.length>1)A.push(['crit',`${r.htmls.length} cópias do HTML: ${r.htmls.map(h=>h.arq+(h.v?' (v'+h.v+')':'')).join(', ')}`]);
@@ -5628,6 +5631,8 @@ const Vers={dados:null,busy:false,cache:{},
   /* 1.9.40 · a última falha do backup diário aparece até um backup dar certo depois dela */
   if(r.reg&amp;&amp;r.reg.aberta){const f=r.reg.falha;A.push(['crit',`backup diário falhou em ${fmtDT(f.em)}${f.por?' ('+f.por+(f.porId?' · ID '+f.porId:'')+')':''}: ${f.erro}${f.soLocal||f.local&amp;&amp;!r.reg.ok?' · registrado só neste computador':''}`])}
   if(r.reg&amp;&amp;r.reg.erroLeitura)A.push(['warn',`não deu para ler os registros de backup em ${r.bkpPasta}: ${r.reg.erroLeitura}`]);
+  for(const x of r.regExtra||[]){if(x.reg&amp;&amp;x.reg.aberta){const f=x.reg.falha;A.push(['crit',`backup diário de ${x.arq} falhou em ${fmtDT(f.em)}${f.por?' ('+f.por+(f.porId?' · ID '+f.porId:'')+')':''}: ${f.erro}${f.soLocal||f.local&amp;&amp;!x.reg.ok?' · registrado só neste computador':''}`])}
+   if(x.reg&amp;&amp;x.reg.erroLeitura)A.push(['warn',`não deu para ler os registros de backup em ${x.pasta}: ${x.reg.erroLeitura}`])}
   /* C5 · saúde dos dados: resumo de outro dia, lista de eventos cortada e alterações que ainda não chegaram à pasta */
   if(r.id!=='portal'&amp;&amp;r.base&amp;&amp;r.base.exp&amp;&amp;r.base.expEm&amp;&amp;String(r.base.expEm).slice(0,10)<addDays(todayISO(),-1))A.push(['warn',`resumo (exports) de ${fmtD(String(r.base.expEm).slice(0,10))}: a Visão da linha mostra os números desse dia; abra ${r.nome} com a pasta para atualizar`]);
   if(r.base&amp;&amp;r.base.cob&amp;&amp;r.base.cob.cortado)A.push(['warn',`o Paradas publicou só os eventos desde ${fmtD(r.base.cob.de)} (lista cortada); antes disso a Visão da linha mostra "sem dado"`]);
@@ -65773,14 +65778,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "8c50e200056230e5a29bef65197b442e32eceaaf04bb2b9ad26753151b7859df",
-      "bytes": 1624396
+      "sha256": "812408fcad44cda1a820bfca5282dff9b758d797ca3ce8485e27413edff9fae5",
+      "bytes": 1625422
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b414f11dc486fc123db9a3129d5fda305bd981a0eace65d348b99019fbe25b1d",
+  "enginesSha256": "c806cbcfc175e76d0ed15e95157084d55263e1a627858b17af083fa8b9fc4535",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
