@@ -4578,27 +4578,33 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
  /* gravações em fila: uma de cada vez, nunca duas ao mesmo tempo (alteração feita durante a gravação espera a anterior terminar) */
- commit(label,mut,det=''){if(this.formato){toast(this.formato,6000,true);return Promise.reject(new Error(this.formato))}if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const run=()=>this.mode==='teste'?this._commit(label,mut,det):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
+ /* 3.2.133 · recusa por versão da base: avisa uma vez e volta um erro com nome, que não vira erro solto quando o botão não o trata */
+ recusa(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);const e=new Error(fm);e.name='VacBaseRecusada';return e},
+ /* 3.2.133 · confirma na tela só o que está na base da pasta. Falha de gravação já foi avisada por _commit; sem pasta, diz que ficou neste computador */
+ confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast('Alteração guardada neste computador. Ainda não está na pasta.',5000)},
+ commit(label,mut,det=''){if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const run=()=>this.mode==='teste'?this._commit(label,mut,det):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
  async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0}}},
  async _commit(label,mut,det=''){
   if(this.mode==='teste'){mut(this.B);this.B.rev=(this.B.rev||0)+1;vacDemo.publicar('portal');return App.afterChange()}
   /* 1.8.6 · sem conseguir ler a base da pasta antes, não grava (gravaria por cima do que outra pessoa gravou): a alteração fica pendente
      neste computador e a sincronização confere a base antes de gravar (semMudanca / conflito) */
-  let lida=null;if(this.mode==='pasta'){try{lida=await this.readRemote()}catch(e){lida=null}
-   if(lida){const r=lida;if(this.pending){if(!this.semMudanca(r.data,r.mod))this.conflito(r.data,r.mod)}
-   else if(r.data.rev!==this.B.rev){this.B=this.fix(r.data);this.mod=r.mod;toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}}}
-  if(this.formato)throw new Error(this.formato);
+  let sobreNova=false,lida=null;if(this.mode==='pasta'){try{lida=await this.readRemote()}catch(e){lida=null}
+   if(lida){const r=lida;if(this.pending){/* 3.2.133 · base de versão mais nova recusa antes do conflito: a pendência continua (como o C11) */const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw this.recusa(fm);if(!this.semMudanca(r.data,r.mod))this.conflito(r.data,r.mod)}
+   else if(r.data.rev!==this.B.rev){this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}}}
+  if(this.formato)throw this.recusa(this.formato);
   /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
-  if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);throw new Error(fm)}}
+  if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
+  const copiaPendente=this.pending?JSON.stringify(this.B):'';
   const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=user();this.B.appVersion=PAGE.versao;
    this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
   let cortadas=[];
   let before=aplicar();
-  /* C12 (análise comum): outra estação pode gravar entre a releitura e a gravação. Relê logo antes de gravar; se a base mudou, adota a nova e reaplica esta alteração sobre ela (até 3 vezes). Sem pendência local. */
-  if(this.mode==='pasta'&amp;&amp;lida&amp;&amp;!this.pending){for(let k=0;k<3;k++){let chk=null;try{chk=await this.readRemote()}catch(e){chk=null}if(!chk){lida=null;break}/* 1.9.108 · A02 (auditoria 28/11/2026): releitura final que falhou não confirma a base; a alteração fica pendente neste computador */if(chk.data.rev===lida.data.rev&amp;&amp;chk.mod===lida.mod)break;lida=chk;this.B=this.fix(chk.data);this.mod=chk.mod;before=aplicar()}}
+  /* C12 (análise comum): outra estação pode gravar entre a releitura e a gravação. Relê logo antes de gravar; se a base mudou, adota a nova e reaplica esta alteração sobre ela (até 3 vezes).
+     3.2.133 · também com pendência local: base de versão mais nova recusa esta alteração (a pendência continua); base de outra estação segue o caminho de conflito (cópia _NAO-GRAVADO, já com esta alteração: ela pode depender da pendência) e recebe só esta alteração */
+  if(this.mode==='pasta'&amp;&amp;lida){for(let k=0;k<3;k++){let chk=null;try{chk=await this.readRemote()}catch(e){chk=null}if(!chk){lida=null;break}/* 1.9.108 · A02 (auditoria 28/11/2026): releitura final que falhou não confirma a base; a alteração fica pendente neste computador */if(chk.data.rev===lida.data.rev&amp;&amp;chk.mod===lida.mod)break;const fm=vacFormatoBase(chk.data,'portal-base',1);if(fm){if(this.pending)this.B=this.fix(JSON.parse(copiaPendente));else{this.B=this.fix(chk.data);this.mod=chk.mod}throw this.recusa(fm)}lida=chk;if(this.pending)this.conflito(chk.data,chk.mod);else{this.B=this.fix(chk.data);this.mod=chk.mod}before=aplicar()}}
   if(this.mode==='pasta'&amp;&amp;!lida){this.err='Não consegui ler a base da pasta antes de gravar';if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000,true)}
-  else if(this.mode==='pasta'){try{await this.writeRemote();this.err='';this.pending=false}catch(e){this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
+  else if(this.mode==='pasta'){try{await this.writeRemote();this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
   else if(!this.pending){this.pending=true;this.pendFrom=before}
   if(cortadas.length&amp;&amp;this.mode==='pasta'&amp;&amp;!this.pending)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir),cortadas);   /* P4: o que saiu da lista ativa fica no arquivo histórico (12 meses) */
   await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,aba:vacFila('portal').aba});App.afterChange()},
@@ -4620,6 +4626,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   await this.writeFile(await this.sub(PAGE.backupDir),n,JSON.stringify(this.B));toast('Backup criado: '+PAGE.backupDir+'/'+n)},
  download(){downloadBlob(new Blob([JSON.stringify(this.B,null,1)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_copia_'+todayISO()+'.json')}};
 
+addEventListener('unhandledrejection',e=>{if(e.reason&amp;&amp;e.reason.name==='VacBaseRecusada')e.preventDefault()});   /* já avisado por Store.recusa */
 /* ---------- logo: Logo.png na pasta > imagem enviada na base > imagem enviada em outra página ---------- */
 const Logo={url:null,
  src(){return this.url||(Store.B&amp;&amp;Store.B.config&amp;&amp;Store.B.config.logo)||localStorage.getItem('vac.logo')||null},
@@ -4766,12 +4773,12 @@ function configComum(){return`<div class="card form"><h3>Pasta da rede ${ib('Pas
  <h3 style="margin-top:16px">Quem está usando</h3><p class="small">${user()?`<b>${esc(user())}</b>${uidAtual()?' · ID '+esc(uidAtual()):''}${perfilAtual()?' · perfil '+esc(perfilAtual().nome||perfilAtual().codigo):''}`:'Ninguém entrou neste navegador.'} <button type="button" class="b sm" id="cUser">${user()?'Trocar usuário':'Entrar'}</button></p></div>`}
 function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick()){await App.onConnect();toast('Pasta conectada.')}};$('#cBaixar').onclick=()=>Store.download();
  $('#cUser').onclick=()=>Entrar.abrir();
- $('#cLogo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=await Logo.toDataUrl(f);await Store.commit('Logo enviada',b=>{b.config.logo=d});localStorage.setItem('vac.logo',d);const naPasta=await Logo.gravarPasta(d);Logo.apply();toast(naPasta?'Logo salva e gravada na pasta (Logo.png): todas as páginas passam a usar esta.':'Logo salva neste navegador e na base. Conecte a pasta e envie de novo para valer em todas as páginas.',naPasta?4000:7000,!naPasta)}catch(x){alert(x.message)}};
+ $('#cLogo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=await Logo.toDataUrl(f);await Store.commit('Logo enviada',b=>{b.config.logo=d});localStorage.setItem('vac.logo',d);const naPasta=await Logo.gravarPasta(d);Logo.apply();const soAqui=Store.mode!=='teste'&amp;&amp;Store.pending;/* 3.2.133 · só diz que está na base quando está */toast(naPasta?(soAqui?'Logo.png gravada na pasta: todas as páginas passam a usar esta. A base ainda não foi gravada; a alteração ficou neste computador.':'Logo salva e gravada na pasta (Logo.png): todas as páginas passam a usar esta.'):soAqui?'Logo guardada só neste computador. Conecte a pasta e envie de novo para valer em todas as páginas.':'Logo salva neste navegador e na base. Conecte a pasta e envie de novo para valer em todas as páginas.',naPasta?4000:7000,!naPasta||soAqui)}catch(x){if(x.name!=='VacBaseRecusada')alert(x.message)}};
  $('#cLogoDel').onclick=async()=>{const daPasta=!!Logo.url;if(daPasta&amp;&amp;!confirm('Remover também o Logo.png da pasta? Todas as páginas ficam sem logo.'))return;try{await Store.commit('Logo removida',b=>{delete b.config.logo});localStorage.removeItem('vac.logo');if(daPasta)await Logo.removerPasta();Logo.apply()}catch(x){/* base recusou (formato ou trava): nada foi apagado */}};
  $('#cRest').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.schema!==PAGE.vazio().schema)throw new Error('não é uma base desta página');{const fv=vacFormatoBase(d,PAGE.vazio().schema,1);if(fv)throw new Error(fv)}if(!confirm(`Substituir a base atual (rev ${Store.B.rev}) pela cópia "${f.name}"?`))return;
   /* 1.8.13 · se a cópia da base atual falhar, avisa e só continua com decisão explícita (antes a falha era ignorada e restaurava sem cópia) */
   if(Store.mode==='pasta'){try{await Store.writeFile(await Store.sub(PAGE.backupDir),PAGE.baseFile.replace('.json','')+'_antes-restaurar_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json',JSON.stringify(Store.B))}catch(x){if(!confirm(`Não consegui salvar a cópia da base atual em ${PAGE.backupDir} antes de restaurar (${x.message||x}).\n\nSem essa cópia, a base atual (rev ${Store.B.rev}) não poderá ser recuperada. Restaurar mesmo assim?`))return}}
-  await Store.commit('Base restaurada de cópia',b=>{const n=Store.fix(d);const r=b.rev;for(const k in n)b[k]=n[k];b.rev=r},f.name)}catch(x){alert('Arquivo inválido: '+x.message)}}}
+  await Store.commit('Base restaurada de cópia',b=>{const n=Store.fix(d);const r=b.rev;for(const k in n)b[k]=n[k];b.rev=r},f.name)}catch(x){if(x.name!=='VacBaseRecusada')alert('Arquivo inválido: '+x.message)}}}
 
 /* =====================================================================
    PORTAL · Linha Vacutainer
@@ -5429,8 +5436,8 @@ function ligarImpPeriodo(){
  $$('[data-ic]').forEach(b=>b.onclick=()=>{const[id,dia]=b.dataset.ic.split('|');Imp.det=Imp.det&amp;&amp;Imp.det.id===id&amp;&amp;Imp.det.dia===dia?null:{id,dia};Imp.dia=dia;App.render()});
  const cf=$('#impCfg');if(cf)cf.ontoggle=()=>{Imp.cfgAberta=cf.open};
  const ler=()=>{const o={};$$('[data-ifq]').forEach(s=>{const id=s.dataset.ifq,p=$(`[data-ipz="${id}"]`);o[id]={freq:s.value,prazo:p&amp;&amp;p.value!==''?Math.max(0,Math.min(60,Math.round(+p.value||0))):(IMP_FREQ_PAD[id]||{}).prazo||0}});return o};
- const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditar())return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{toast('Frequências salvas.');App.render()})};
- const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditar())return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{toast('Frequências voltaram ao padrão.');App.render()})}}
+ const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditar())return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.render()})};
+ const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditar())return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.render()})}}
 /* 3.2.40 · IMP-CEL · 07 Importação via celular (pedido do responsável, 07/12/2026). No celular (app Linha): menu › Enviar para a plataforma,
    um QR só com os turnos (Operação) e os atendimentos (Manutenção) ainda não enviados. Aqui a leitura (webcam ou arquivo) põe cada item na
    caixa de entrada (vacCelCaixa, neste navegador); a gravação é de cada página dona, num clique: Produção (turnos, pelas ações do
@@ -5554,12 +5561,12 @@ function viewConfig(m){const list=systems();
  <label>Um por linha: Nome | endereço<textarea id="mLinks" rows="4" style="font-family:var(--f-mono);font-size:12px" placeholder="Forms de paradas | https://forms.office.com/…">${esc((CFGP().links||[]).map(l=>l.nome+' | '+l.url).join('\n'))}&lt;/textarea></label>
  <button class="b p" id="mLinksOk" style="margin-top:8px">Salvar links</button></div>`;
  $('#mLinksOk').onclick=()=>{const L=$('#mLinks').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf('|');return i<0?null:{nome:x.slice(0,i).trim(),url:x.slice(i+1).trim()}}).filter(l=>l&amp;&amp;l.nome&amp;&amp;/^(https?:|mailto:|[\w\-. ]+\.html)/i.test(l.url));
-  try{localStorage.setItem('vac.links',JSON.stringify(L))}catch(e){}Store.commit('Links do menu Outros',b=>{b.config.links=L}).then(()=>{renderTop();toast(L.length+' link(s) salvos.')})};
+  Store.commit('Links do menu Outros',b=>{b.config.links=L}).then(()=>{try{localStorage.setItem('vac.links',JSON.stringify(L))}catch(e){}renderTop();Store.confirmar(L.length+' link(s) salvos.')})};
  
  wireConfigComum();wireVersoes();
  $('#mSave').onclick=()=>{const l=systems().map(s=>{const h=$(`[data-html="${s.id}"]`),o=$(`[data-hide="${s.id}"]`),g=$(`[data-outros="${s.id}"]`);const x={...s,html:h?h.value.trim()||s.html:s.html,oculto:o?o.checked:s.oculto};if(g){if(g.checked)x.grupo='outros';else delete x.grupo}
-  const es=$(`[data-estado="${s.id}"]`),en=$(`[data-estnota="${s.id}"]`);if(es){x.estado=es.value||null;x.estadoNota=en&amp;&amp;en.value.trim()||null}return x});localStorage.setItem('vac.sistemas',JSON.stringify(l));
-  Store.commit('Módulos',b=>{b.config.sistemas=l;b.config.avisoDias=+$('#mDias').value||30}).then(()=>readModules(true)).then(()=>{App.render();toast('Módulos salvos.')})};
+  const es=$(`[data-estado="${s.id}"]`),en=$(`[data-estnota="${s.id}"]`);if(es){x.estado=es.value||null;x.estadoNota=en&amp;&amp;en.value.trim()||null}return x});
+  Store.commit('Módulos',b=>{b.config.sistemas=l;b.config.avisoDias=+$('#mDias').value||30}).then(()=>{localStorage.setItem('vac.sistemas',JSON.stringify(l));return readModules(true)}).then(()=>{App.render();Store.confirmar('Módulos salvos.')})};
  $('#mReread').onclick=async()=>{await readModules(true);App.render()};
  $$('[data-own]').forEach(b=>b.onclick=async()=>{try{const d=await window.showDirectoryPicker({mode:'read',id:'mod-'+b.dataset.own});await Store.idb.set('dir:'+b.dataset.own,d);await readModules(true);App.render()}catch(e){if(e.name!=='AbortError')alert(e.message)}})}
 /* pasta única: o que ainda está no local antigo e como mover */
@@ -5949,6 +5956,12 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.134',d:'2026-12-22',itens:[
+  ['correção','Base gravada no mesmo instante em que a plataforma a lê não aparece mais como "Erro a conferir": a plataforma lê de novo.']]},
+ {v:'3.2.133',d:'2026-12-22',itens:[
+  ['correção','Administração: "gravada" só aparece quando a alteração está mesmo na pasta. Sem gravar, a tela diz que ficou neste computador.'],
+  ['correção','Reunião diária: decisão ou ação de um item que saiu da base avisa que não gravou, em vez de confirmar.'],
+  ['correção','Administração: com alteração por gravar neste computador, a gravação de outra pessoa não é mais sobrescrita.']]},
  {v:'3.2.132',d:'2026-12-22',itens:[
   ['correção','Linha 2.42.1 no celular: a Rotina com atividade fora da máquina volta a ser enviada pelo menu e a entrar no backup.'],
   ['correção','Administração: não grava por cima de uma base criada por versão mais nova, mesmo com o número de revisão igual.'],
@@ -9541,7 +9554,9 @@ function reuAcSit(i,k,itId,a){const L=i&amp;&amp;Array.isArray(i.acoes)?i.acoes:
  if(!x)return{t:'aguardando Iniciativas (cria ao abrir a página)',c:'warn'};const ab=FILA_ABERTA.includes(x.status);
  return{t:x.id+' · '+x.status+(x.responsavel&amp;&amp;x.responsavel!==a.resp?' · '+x.responsavel:'')+(x.prazo?' · prazo '+fmtD(x.prazo):'')+(x.atrasada?' · atrasada':''),c:x.atrasada?'bad':ab?'':'good',href:sysHref(sysOf('inic'),'acao='+x.id)}}
 function reuPauta(){const k=reuChave(Reu.dia,Reu.rec);return((Store.B.reunioes||{})[k])||{itens:[],foto:null}}
-function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{B.reunioes=B.reunioes||{};const R=B.reunioes[k]||(B.reunioes[k]={itens:[],foto:null});fn(R)},k)}
+function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
+/* 3.2.133 · o item pode ter saído da base (outra pessoa gravou antes, ou ele só existia na alteração não gravada): recusa em vez de confirmar sem gravar */
+function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
 function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDados(Reu.dia,Reu.rec),P=reuPauta(),tu=reuTurnos(Reu.dia),gr=t=>`<span class="reu-gr">${esc(t)}</span>`,rot=Reu.rec==='dia'?'dia':'turno '+Reu.rec;
  const pct=v=>v==null?'–':fmtN(100*v,1)+'%',sd=t=>`<p class="small muted">${t}</p>`;
  const K=[
@@ -9569,12 +9584,12 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  $$('#rRec [data-rr]').forEach(b=>b.onclick=()=>{Reu.rec=b.dataset.rr;App.render()});
  const add=()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};reuGravar('Reunião: item de pauta',R=>{R.itens.push(it)}).then(()=>App.render())};
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
- $$('[data-dec]').forEach(b=>b.onclick=()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();reuGravar('Reunião: decisão',R=>{const x=R.itens.find(y=>y.id===id);if(x){x.decisao=v;x.decEm=nowISO();x.decPor=user()}}).then(()=>{toast('Decisão gravada.');App.render()})});
+ $$('[data-dec]').forEach(b=>b.onclick=()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();reuGravar('Reunião: decisão',R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})});
  $$('[data-nac]').forEach(b=>b.onclick=()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
-  reuGravar('Reunião: ação',R=>{const x=R.itens.find(y=>y.id===id);if(x){x.acoes=x.acoes||[];x.acoes.push(a)}}).then(()=>{toast('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})});
- $('#rFoto').onclick=()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{toast('Números fotografados com a pauta.');App.render()})};
+  reuGravar('Reunião: ação',R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})});
+ $('#rFoto').onclick=()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.render()})};
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
    {tipo:'tabela',titulo:'Maiores paradas',cab:['Equipamento · código','Minutos','Ocorrências'],linhas:D.par&amp;&amp;D.par.fora?[['Sem dado de paradas para esse dia ('+D.par.motivo+')','—','—']]:(D.par?D.par.top:[]).map(x=>[(x.eq||'?')+' · '+(x.cod||'sem código'),fmtN(x.min),String(x.n)])},
@@ -65742,14 +65757,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "45e74a5f510033e4c59eadc503f50c99a54dfb410158dbb46e06787d79e036aa",
-      "bytes": 1617080
+      "sha256": "4edd0eca749fad0b619744bc29c4f616a9e076c08916f93cc1186c407a3b1839",
+      "bytes": 1620121
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "223d03cfe394245123df8d21c5b183e18953f919edabce7ecaa013e7042b6dcf",
+  "enginesSha256": "5cab6cc8147f83e9123db97c4c7c57d45efb5fc16c0bfaa2bf9d1cb1d6d24e49",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66431,7 +66446,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.132";
+const VERSION = "3.2.134";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -68059,10 +68074,19 @@ function sourceFrom(id, input) {
    tela mostra o que ainda está sendo lido, com as saídas (outra pasta, consulta, demonstração). */
 const ABRIR_PRAZO_MS = 20000, abrindoArqs = new Set();
 const comPrazo = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(msg), { name: "TimeoutError" })), ms); })]).finally(() => clearTimeout(t)); };
+/* LER-FIRME (22/12/2026): o navegador recusa ler um arquivo que mudou entre pegar e ler (NotReadableError). Acontecia quando a casca lia as
+   bases no mesmo instante em que um módulo gravava (pasta nova, base criada ao abrir): o chip ficava em "Erro a conferir" sem erro nenhum na base.
+   Só esse caso lê de novo (até 3 vezes, 150, 300 e 450 ms); se continuar, é erro como antes. Arquivo ausente e conteúdo inválido não mudam. */
+async function lerTextoFirme(dir, file) {
+  for (let i = 0; ; i++) {
+    try { return await (await (await dir.getFileHandle(file)).getFile()).text(); }
+    catch (e) { if (e?.name !== "NotReadableError" || i >= 3) throw e; await new Promise((r) => setTimeout(r, 150 * (i + 1))); }
+  }
+}
 async function lerTextoComPrazo(dir, file) {
   abrindoArqs.add(file);
   try {
-    return await comPrazo((async () => (await (await dir.getFileHandle(file)).getFile()).text())(), ABRIR_PRAZO_MS, file + " n\xE3o respondeu em " + ABRIR_PRAZO_MS / 1000 + " s (pasta de rede ou OneDrive indispon\xEDvel?)");
+    return await comPrazo(lerTextoFirme(dir, file), ABRIR_PRAZO_MS, file + " n\xE3o respondeu em " + ABRIR_PRAZO_MS / 1000 + " s (pasta de rede ou OneDrive indispon\xEDvel?)");
   } finally {
     abrindoArqs.delete(file);
   }

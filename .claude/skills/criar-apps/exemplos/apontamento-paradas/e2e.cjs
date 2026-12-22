@@ -209,7 +209,79 @@ const lerDb = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), K)
     await p2.goto(URL);
     ok(/Base ilegível/.test(await p2.textContent('#p-linha')) && await p2.isDisabled('#acao'), 'base corrompida: tela de ERRO (não "vazio") e gravação bloqueada');
     ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido', 'base corrompida NÃO foi sobrescrita');
+    // recuperação: o backup volta por aqui, e o conteúdo ilegível fica guardado
+    const enviar = async (nome, conteudo) => { const a = path.join(OUT, nome); fs.writeFileSync(a, conteudo); await p2.setInputFiles('#arq', a); await p2.waitForTimeout(200); };
+    ok(await p2.isVisible('#imp') && await p2.isVisible('#exp-ilegivel'), 'base corrompida: "Restaurar backup" e "Baixar cópia" ficam à mão');
+    await p2.click('[data-aba="ajus"]');
+    ok(await p2.isVisible('#imp'), 'base corrompida: trocar de aba não esconde a recuperação');
+    await enviar('ruim.json', 'não é json');
+    ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido' && await p2.isDisabled('#acao'), 'arquivo inválido na recuperação não altera nada');
+    await enviar('so-incompletos.json', JSON.stringify(base({}, [{ id: 'x' }])));
+    ok(await p2.evaluate(k => localStorage.getItem(k), K) === '{corrompido', 'backup só com registros incompletos é recusado na recuperação');
+    await enviar('bom.json', JSON.stringify(base({ linha: 'Linha 2' }, [{ id: 'e1', tipo: 'inicio', parada_id: 'p1', em: new Date().toISOString(), linha: 'Linha 2', motivo: 'Falta de material', por: '1234', sync: 'enviado' }])));
+    const dep = await lerDb(p2);
+    ok(dep.eventos.length === 1 && dep.config.linha === 'Linha 2' && !(await p2.isDisabled('#acao')), 'recuperação: backup válido reabre o app com registros e linha');
+    ok(await p2.evaluate(k => Object.keys(localStorage).filter(x => x.startsWith(k + ':ilegivel:')).map(x => localStorage.getItem(x)).join(), K) === '{corrompido', 'recuperação: conteúdo ilegível continua guardado');
     await c2.close();
+  }
+
+  // ---- 11b. Recuperação com backup estranho, sem espaço e com outra aba ----
+  {
+    const ilegivel = async conteudo => {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const p = await c.newPage(); const erros = [];
+      p.on('pageerror', e => erros.push(e.message));
+      await p.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [K, conteudo]);
+      await p.goto(URL);
+      const enviar = async j => { const a = path.join(OUT, 'estranho.json'); fs.writeFileSync(a, JSON.stringify(j)); await p.setInputFiles('#arq', a); await p.waitForTimeout(300); };
+      return { c, p, erros, enviar };
+    };
+    const ev = (id, extra = {}) => ({ id, tipo: 'inicio', parada_id: 'p-' + id, em: new Date().toISOString(), linha: 'Linha 3', motivo: 'Falta de material', por: '1234', sync: 'enviado', ...extra });
+    {
+      const { c, p, erros, enviar } = await ilegivel('{corrompido');
+      await enviar(base({ endpoint: 123, por: { a: 1 }, linha: 'Linha inexistente', tema: 'x' }, [ev('e1')]));
+      ok(/Restaurado/.test(await p.textContent('#aviso')), 'config com tipo errado no backup: o aviso diz que restaurou');
+      await p.waitForTimeout(1000);   // em file:// o navegador grava o localStorage com atraso; recarregar antes lê o valor antigo
+      await p.reload(); await p.waitForTimeout(300);
+      const cfg = (await lerDb(p)).config;
+      ok(erros.length === 0 && !(await p.isDisabled('#acao')) && cfg.endpoint === '' && cfg.por === '' && cfg.tema === 'claro', 'config com tipo errado no backup vira padrão e o app reabre');
+      await c.close();
+    }
+    {
+      const antiga = 'Linha 3 (antiga)'; const { ctx, page } = await nova(browser, { init: base({ linha: antiga }, [ev('r', { linha: antiga })]) });
+      ok((await page.textContent('#h1')).includes(antiga) && /Retomar/.test(await page.textContent('#acao')), 'linha renomeada na lista: o tablet continua nela, com a parada aberta');
+      await page.click('#acao'); await page.waitForTimeout(200);
+      ok((await lerDb(page)).eventos.at(-1).linha === antiga, 'linha renomeada: o próximo registro não muda de linha');
+      await ctx.close();
+    }
+    for (const [nome, conteudo] of [['evento nulo', { schemaVersion: 1, eventos: [null] }], ['endereço numérico', { schemaVersion: 1, eventos: [], config: { endpoint: 1 } }]]) {
+      const { c, p, erros } = await ilegivel(JSON.stringify(conteudo));
+      ok(erros.length === 0 && (await p.isVisible('#imp') || !(await p.isDisabled('#acao'))), `base gravada com ${nome}: abre ou oferece recuperação, nunca tela vazia`);
+      await c.close();
+    }
+    {
+      const { c, p, enviar } = await ilegivel('{corrompido');
+      await p.evaluate(k => { const s = Storage.prototype.setItem; window.__volta = () => { Storage.prototype.setItem = s; }; Storage.prototype.setItem = function (n, v) { if (n === k) throw new DOMException('cheio', 'QuotaExceededError'); return s.call(this, n, v); }; }, K);
+      for (let i = 0; i < 3; i++) await enviar(base({}, [ev('e1')]));
+      const copias = () => p.evaluate(k => Object.keys(localStorage).filter(x => x.startsWith(k + ':ilegivel:')).length, K);
+      ok(await copias() === 1 && await p.evaluate(k => localStorage.getItem(k), K) === '{corrompido', 'sem espaço: 3 tentativas guardam 1 cópia só e o original fica');
+      await p.evaluate(() => window.__volta()); await enviar(base({}, [ev('e1')]));
+      ok((await lerDb(p)).eventos.length === 1 && await copias() === 1, 'com espaço de novo, a recuperação termina');
+      await c.close();
+    }
+    {
+      const { c, p, enviar } = await ilegivel('{corrompido');
+      const outra = JSON.stringify(base({}, [ev('a'), ev('b')])); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [K, outra]);
+      await enviar(base({}, [ev('a')]));
+      ok(await p.evaluate(k => localStorage.getItem(k), K) === outra, 'base já recuperada em outra aba não é sobrescrita');
+      await c.close();
+    }
+    {
+      const { ctx, page } = await nova(browser, { init: base() });
+      const a = path.join(OUT, 'xss.json'); fs.writeFileSync(a, JSON.stringify(base({}, [ev('x', { diaTurno: '"><img src=x onerror="window.__x=1">' })])));
+      await page.setInputFiles('#arq', a); await page.waitForTimeout(200); await page.click('[data-aba="hist"]'); await page.waitForTimeout(300);
+      ok(!(await page.evaluate(() => window.__x)), 'data do turno vinda de backup não executa código');
+      await ctx.close();
+    }
   }
 
   // ---- 12. Falha ao gravar (cota cheia) nunca é silenciosa ----

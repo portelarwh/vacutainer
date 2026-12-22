@@ -2,7 +2,7 @@
 
 Estado: vigente · atualizado 2026-12-22
 
-Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
+Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
 ## Como ler
 
@@ -14,52 +14,57 @@ Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sa
 
 ## Painel de gestão (PRs, sessões e decisões)
 
-Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
+Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.131 (#348) e Linha 2.42.0, em 22/12/2026. A 3.2.132 com o Linha 2.42.1 está em PR rascunho: corrige a rotina fora da máquina no envio e a versão da base na Administração ([checklist](homologacao/Homologacao-3.2.132.html), [implantação](homologacao/Implantacao-3.2.132.html)).
+**Versão atual (main):** plataforma 3.2.134 e Linha 2.42.1 ([#355](https://github.com/portelarwh/vacutainer/pull/355), 22/12/2026): fim do falso "Erro a conferir" ao ler a base durante uma gravação (LER-FIRME em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.134.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+
+**Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
+
+| Ordem | Entrega | Situação |
+|---|---|---|
+| 3.2.135 | Casca: hora da planta em qualquer fuso (VL-8) e releitura por foco limitada a 1,5 s (CTRP-05) | Código pronto; falta fechar a versão |
+| 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13) | Código pronto; falta fechar a versão |
+| 3.2.137 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
+| Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
+| Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+
+Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
 **Consultoria de QA (20 e 21/12/2026), concluída no #342:**
 - Rodadas 1, 2 e 3, decisões de 21/12 e os 8 ajustes do Linha 2.42.0 pedidos pelo responsável. Cada correção tem teste.
 - Detalhes em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md) e [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
-- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.1, depois do merge da 3.2.132 (primeiro o do ADM), republicar a página do Linha e rodar a homologação mínima.
+- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.1 (primeiro o do ADM) e rodar a homologação mínima.
 - **Decisões da consultoria que esperam o responsável** (regra atual mantida até lá):
   - **OEE e Produção:** OEE-02, OEE-07, OEE-05, OEE-03b, OEE-04, OEE-01b, OEE-06b.
   - **Waste, Paradas e Equipamentos:** MOT-06, MOT-07, MOT-11.
   - **Concorrência:** PER-08 (edição por campo; hoje vale a última gravação).
   - **Linha:** ANX-06 (PDF antigo no Drive), REP-10 (token de leitura na página), CEL-05 (fuso da planta no celular).
-- **Administração, `Store._commit` (achado do juiz da 3.2.132, sem decisão):**
-  - com pendência local, a releitura logo antes de gravar é pulada; uma base mais nova que chegue nesse instante ainda seria sobrescrita (janela muito curta, já existia);
-  - gravação recusada em "Salvar módulos" avisa na tela, mas deixa erro no console.
 - **Backlog técnico da consultoria (sem decisão):**
+  - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
-  - **Regras e persistência:** MOT-13 (pendência "a vencer" só vira "vencida" com nova gravação), UI-07, OEE-10 a 12.
+  - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
-**Simulador do Linha e roteiro de implantação (plataforma 3.2.130, PR #343 em rascunho):**
+**Simulador do Linha e roteiro de implantação (plataforma 3.2.130, mesclado no #346):**
 - Administração › Apps de celular › Abrir o simulador: o Linha 2.42.0 num Android, iPhone ou tablet desenhado, com o cadastro de hoje ou a demonstração. Envio do celular cai numa caixa fictícia que nunca grava nas bases (SIM-LIN-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)).
 - Roteiro de implantação por aparelho junto do checklist ([homologacao/Implantacao-3.2.130.html](homologacao/Implantacao-3.2.130.html)).
 - **Fica para depois:** calculadora de OEE (adiada pelo responsável em 21/12/2026); perfil ADM no simulador (precisa do Drive).
 
-**Árvore de equipamentos (plataforma 3.2.131, branch `claude/upbeat-cray-90dztv`):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
+**Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
 - **Pendentes:** entrega 2 (mapa único e por nível), 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
 - **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
-**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. A da 3.2.129 continua em [homologacao/Homologacao-3.2.129.html](homologacao/Homologacao-3.2.129.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
-
-**PRs abertos**
-
-#343 em rascunho: simulador do Linha e roteiro de implantação (plataforma 3.2.130). Último mesclado em 21/12/2026: #342 (consultoria de QA e Linha 2.42.0 · plataforma 3.2.129).
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html) e [3.2.133](homologacao/Homologacao-3.2.133.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **Branches sem PR**
 
 | Branch | O que é | Próxima ação | Quem |
 |---|---|---|---|
-| `ReuniãoOEE` | Roteiro, slides, apresentação interativa e folha de apoio da reunião de OEE (só docs) | Atualizar o HTML; depois decidir se abre PR (o .pptx de 3,2 MB fica no histórico do Git) | Responsável |
-| `app-celular` | Página publicada do app da linha (plataforma 3.2.38, Linha 0.12, publicada em 07/12/2026); a main está na 3.2.129 e Linha 2.42.0, **muito desatualizada**; não se mescla | **Agora:** Actions › App da linha (página) › Run workflow, depois conferir os celulares (BK-QR) | Responsável |
-| `ccr-1e58e615-tzdwxy`, `claude/zealous-babbage-ic647b` | Já mescladas (#275 e #274) | Apagar no GitHub (o agente não consegue: o proxy bloqueia) | Responsável |
+| `ReuniãoOEE` | Material da reunião de OEE (só docs). A branch não existe mais no GitHub em 22/12/2026 | Dizer se o material foi guardado em outro lugar | Responsável |
+| `app-celular` | Página publicada do Linha: 2.42.1, em 22/12/2026 (`2936a24`). O workflow App da linha publica sozinho a cada merge na main que muda `Plataforma.html` ou `CELULAR/`; não se mescla | Conferir os celulares (BK-QR) | Responsável |
 
 **Sessões com ação pendente**
 
