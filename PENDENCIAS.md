@@ -27,6 +27,9 @@ Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026.
   - **Waste, Paradas e Equipamentos:** MOT-06, MOT-07, MOT-11.
   - **Concorrência:** PER-08 (edição por campo; hoje vale a última gravação).
   - **Linha:** ANX-06 (PDF antigo no Drive), REP-10 (token de leitura na página), CEL-05 (fuso da planta no celular).
+- **Administração, `Store._commit` (achado do juiz da 3.2.132, sem decisão):**
+  - com pendência local, a releitura logo antes de gravar é pulada; uma base mais nova que chegue nesse instante ainda seria sobrescrita (janela muito curta, já existia);
+  - gravação recusada em "Salvar módulos" avisa na tela, mas deixa erro no console.
 - **Backlog técnico da consultoria (sem decisão):**
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **Regras e persistência:** MOT-13 (pendência "a vencer" só vira "vencida" com nova gravação), UI-07, OEE-10 a 12.
