@@ -41721,7 +41721,7 @@ function vinculoAplicar(D,op){
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;op.t==='mover')return false}
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
  return D}
@@ -43034,7 +43034,7 @@ function cilAplicar(D,op){cilEqM=null;if(!D.cil||typeof D.cil!=='object'||Array.
   if(!a){const id=cilProxId(C,it.cat);a={...clone(it),id,criado:true};C.itens.push(a);if(!C.seq||typeof C.seq!=='object'||Array.isArray(C.seq))C.seq={};C.seq[it.cat]=Math.max(+C.seq[it.cat]||0,+id.split('-').pop())}
   it.id=a.id;hist(a.id);return}
  if(op.t==='item'&amp;&amp;op.it&amp;&amp;op.it.chave){const a=C.itens.find(x=>x&amp;&amp;x.chave===op.it.chave);if(!a)return;op.it.id=a.id}
- if(op.t==='mover')return cilMoverAplicar(D,C,op);if(op.t==='mont')return cilMtAplicar(C,op);if(op.t==='exec'&amp;&amp;(op.de||op.it&amp;&amp;op.it.id!=null&amp;&amp;!op.atual&amp;&amp;op.id&amp;&amp;op.em&amp;&amp;cilExecVelha(D,C,op)))return op.de&amp;&amp;op.it&amp;&amp;op.it.id!=null?cilExecAplicar(D,C,op):undefined;
+ if(op.t==='mover')return cilMoverAplicar(D,C,op);if(op.t==='resposta')return cilRespAplicar(D,C,op);if(op.t==='mont')return cilMtAplicar(C,op);if(op.t==='exec'&amp;&amp;(op.de||op.it&amp;&amp;op.it.id!=null&amp;&amp;!op.atual&amp;&amp;op.id&amp;&amp;op.em&amp;&amp;cilExecVelha(D,C,op)))return op.de&amp;&amp;op.it&amp;&amp;op.it.id!=null?cilExecAplicar(D,C,op):undefined;
  const L={item:C.itens,cl:C.centerline,exec:C.execucoes,feito:C.feitos,val:C.validades,auto:C.autoclave}[op.t];if(!L||!op.it||op.it.id==null)return;const it=clone(op.it),i=L.findIndex(x=>x.id===it.id);if(op.t==='exec')cilExecRenum(it,C.itens);
  if(i<0)L.push(it);else{const a=L[i],n={...a,...it};if(op.t==='exec')for(const m of['itens','cl'])if(a[m]||it[m])n[m]={...(a[m]||{}),...(it[m]||{})};L[i]=n}
  hist(op.t==='item'&amp;&amp;op.it.chave?it.id:'')}
@@ -43207,8 +43207,9 @@ function cilMoverAplicar(D,C,op){const it=op.it,nao=t=>{op.motivo=t;return false
    if(L.some(x=>x&amp;&amp;x.id!==it.id&amp;&amp;x.ativo!==false&amp;&amp;x.item===it.item&amp;&amp;x.periodo===it.periodo&amp;&amp;x.de===it.de&amp;&amp;x.dia===it.dia&amp;&amp;x.sig===it.sig))return nao('ela já está nesse dia')}}
  if(a&amp;&amp;a.em!==op.viu)op.sobre={por:cilPes(a.porId,a.por)||'outra pessoa',dia:a.ativo===false?'':a.dia};
  if(k<0)L.push(clone(it));else L[k]={...a,...clone(it)};C.movidas=L}
-/* depois da gravação confirmada: o que foi recusado e o que passou por cima da escolha de outra pessoa */
-function cilMovConfere(recusadas,ops){for(const o of recusadas)if(cilOpMover(o)){(App.recusados||(App.recusados=new Set())).add(o.qid);toast(`${o.it.item} não mudou de dia: ${o.motivo||'recusada'}.`,1)}
+/* depois da gravação confirmada: resposta sobre ontem recusada, o que foi recusado e o que passou por cima da escolha de outra pessoa */
+function cilMovConfere(recusadas,ops){for(const o of recusadas)if(cilOpResp(o)){(App.recusados||(App.recusados=new Set())).add(o.qid);toast(`Resposta de ${cilDM(o.it.dia)} não gravada: ${o.motivo||'recusada'}. A tela mostra o que está na base.`,1);if(App.tab==='cil')telaRedesenhar()}
+ for(const o of recusadas)if(cilOpMover(o)){(App.recusados||(App.recusados=new Set())).add(o.qid);toast(`${o.it.item} não mudou de dia: ${o.motivo||'recusada'}.`,1)}
  for(const o of ops)if(cilOpMover(o)&amp;&amp;o.sobre&amp;&amp;!recusadas.includes(o))toast(`${o.it.item}: ${o.sobre.por} tinha ${o.sobre.dia?'escolhido '+cilDM(o.sobre.dia):'desfeito a mudança'}; agora vale ${o.it.ativo===false?'o dia calculado':cilDM(o.it.dia)}.`)}
 /* CIL-03 · "ficou de ontem": atividade por cota que era alvo do último dia útil antes de ref (cilCota reconstruída para esse dia, só com o histórico até ontem; é determinística) e não tem registro de feito nesse dia. Só informativo: não muda cota, ordem nem capacidade. */
 function cilOntemUtil(ref,util){util=util||cilDiaUtil;for(let k=1;k<=7;k++){const d=cilSomaDia(ref,-k);if(util(d))return d}return null}
@@ -43414,6 +43415,56 @@ const cilOkExecNoDia=(item,dia,D)=>cilExecs(D).find(e=>e.status!=='cancelada'&am
 function cilMarcarFeito(item,dia,turno,on){if(!cilPode('lancar'))return fmSemPerm('lancar');if(!item||!/^\d{4}-\d{2}-\d{2}$/.test(dia||''))return false;const eu=vacPessoa.eu(),em=new Date().toISOString();
  const L=on?[{id:item+'|'+dia+'|'+(turno||''),item,dia,turno:turno||''}]:cilFeitos().filter(f=>f.item===item&amp;&amp;f.dia===dia&amp;&amp;f.feito!==false);
  for(const f of L)Store.commit({k:'cil',t:'feito',it:{id:f.id,item,dia,turno:f.turno||'',feito:!!on,porId:eu.id||'',por:eu.nome||user()||'',em}},{silencio:true});return true}
+/* ---------- CIL-08 · "Ontem, todas foram feitas?" (entrega B, 22/12/2026) ----------
+   Bloco aditivo cil.respostas: [{id:dia, dia, resp:'sim'|'parcial', feitas:[itens que ela confirmou], nao:[{item, motivo, txt, destino, para}], por, porId, em}], uma por dia.
+   O que se confirma vira um cil.feitos comum (id item|dia|, turno vazio) com confirmadaEm = em: vale como feito naquele dia, e nunca passa por marcação na hora. Marcado de novo à mão,
+   o em muda e a marca deixa de valer. "Hoje" = data do Plano do dia (início do turno): às 02:00, no 3º turno, ontem é o dia anterior ao do turno. */
+const CIL_NAO=[['tempo','Sem tempo'],['rodando','Máquina rodando'],['material','Faltou material'],['pessoa','Faltou pessoa'],['defeito','Equipamento com defeito'],['outro','Outro']];
+const cilNaoTxt=n=>n.motivo==='outro'&amp;&amp;n.txt?n.txt:(CIL_NAO.find(x=>x[0]===n.motivo)||['',n.motivo||'—'])[1];
+const cilResps=D=>{const L=cilBloco(D||Store.data).respostas;return Array.isArray(L)?L.filter(r=>r&amp;&amp;cilEhDia(r.dia)):[]},cilRespDe=(dia,D)=>cilResps(D).find(r=>r.dia===dia)||null;
+const cilConfDepois=f=>!!(f&amp;&amp;f.confirmadaEm&amp;&amp;f.confirmadaEm===f.em);
+/* por que o item só se registra um a um ('' = pode ser confirmado em lote). Na dúvida, um a um */
+const CIL_UM_RE=/\bmedir|\bmedid|\bmedica|\bmedicoes|\bvalor|registrar (o )?(resultado|ciclo)|registro do (produto|lote)|\bfoto(?!c)|assina|segunda pessoa|verificador|swab|manometro|termometro|paquimetro|gabarito|balanca|instrumento/;
+function cilUmAUm(i){if(i.cat==='QUA')return'desafio da Qualidade';if(i.cat==='GMP')return'verificação de segunda pessoa (GMP)';if(i.cat==='CL')return'pede medida';
+ return CIL_UM_RE.test([i.o,i.como,i.crit,i.freqTxt,...((i.req||{}).ferramentas||[])].join(' · ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())?'pede medida, foto ou registro':''}
+/* não conforme em aberto até ref: o último NOK em execução, sem Feito na hora nem OK comprovadamente posterior (a confirmação do dia seguinte não resolve NOK) */
+function cilNokAberta(D,ref){const N=new Map(),B=new Map(),bom=(id,d,t)=>{const L=B.get(id)||[];B.set(id,L);L.push([d,t])};
+ for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia<=ref){const fora=cilNaoConta(e),L=[cilInstante(e.fim)+59999,cilInstante(e.atualizadoEm),cilInstante(e.concluidaEm)].filter(t=>!isNaN(t)),ini=cilInstante(e.inicio),fim=L.length?Math.max(ini||0,...L):Infinity;
+  for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;!fora.includes(id)){if(x.v==='ok')bom(id,e.dia,ini);else if(x.v==='nok'){const a=N.get(id);if(!a||e.dia>a[0]||e.dia===a[0]&amp;&amp;fim>a[1])N.set(id,[e.dia,fim])}}}
+ for(const f of cilFeitos(D))if(f.feito!==false&amp;&amp;f.dia<=ref&amp;&amp;!cilConfDepois(f))bom(f.item,f.dia,cilInstante(f.em));
+ return new Set([...N].filter(([id,[d,t]])=>!(B.get(id)||[]).some(b=>b[0]>d||b[0]===d&amp;&amp;b[1]>t)).map(([id])=>id))}
+/* itens avaliados (OK, NA ou NOK) em execução do dia */
+function cilAvalNoDia(dia,D){const S=new Set();for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia===dia){const fora=cilNaoConta(e);for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;x.v&amp;&amp;!fora.includes(id))S.add(id)}return S}
+const cilTodoDia=i=>i.essencial||cilFreq(i).periodo==='dia'&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null;
+/* um dia: n = o que era dele; feitas; pend (podem ser confirmadas em lote); um [{i,porque}] (registro um a um); depois (não diária feita num dia seguinte: já está registrada no dia certo) */
+function cilOntDia(dia,D,o){D=D||Store.data;o=o||{};const ref=o.ref||cilDiaTurnoAgora(),H=o.H||cilHistAtiv(D),nok=o.nok||cilNokAberta(D,ref),av=cilAvalNoDia(dia,D),X={dia,feitas:[],pend:[],um:[],depois:[]},vistos=new Set();
+ let V=cilVencemHoje(dia,D);if(!cilDiaUtil(dia)){const mv=new Set([...cilMovs(D).values()].filter(m=>m.dia===dia).map(m=>m.item)),dw=cilDow(dia);V=V.filter(i=>!cilTodoDia(i)&amp;&amp;(i.diaSemana===dw||mv.has(i.id)))}
+ for(const i of V){vistos.add(i.id);const S=H[i.id];if(nok.has(i.id))X.um.push({i,porque:'não conforme'});else if(S&amp;&amp;S.has(dia))X.feitas.push(i);else if(av.has(i.id))continue;else if(!cilTodoDia(i)&amp;&amp;S&amp;&amp;[...S].some(d=>d>dia&amp;&amp;d<=ref))X.depois.push(i);else{const p=cilUmAUm(i);if(p)X.um.push({i,porque:p});else X.pend.push(i)}}
+ for(const i of cilItens(D))if(!vistos.has(i.id)&amp;&amp;H[i.id]&amp;&amp;H[i.id].has(dia)&amp;&amp;!nok.has(i.id))X.feitas.push(i);
+ X.n=X.feitas.length+X.pend.length+X.um.length;return X}
+/* dias a perguntar, do mais antigo ao mais recente: até 7 para trás, com algo a confirmar em lote e sem resposta, a partir do 1º registro (sem registro nenhum, só o último dia útil).
+   antigos: dias úteis antes desses, sem resposta e com atividade de todo dia sem registro; só contados (até 90 dias) */
+function cilOntDias(ref,D){D=D||Store.data;const H=cilHistAtiv(D),nok=cilNokAberta(D,ref),R=new Set(cilResps(D).map(r=>r.dia)),L=[];let ini='';for(const S of Object.values(H))for(const d of S)if(!ini||d<ini)ini=d;
+ for(const r of R)if(!ini||r<ini)ini=r;const base=cilSomaDia(ref,-7),de=ini?(ini>base?ini:base):cilOntemUtil(ref)||ref;let antigos=0;
+ for(let d=de;d<ref;d=cilSomaDia(d,1))if(!R.has(d)){const x=cilOntDia(d,D,{ref,H,nok});if(x.pend.length)L.push(x)}
+ if(ini&amp;&amp;ini<base){const T=cilItens(D).filter(i=>cilTodoDia(i)&amp;&amp;!cilUmAUm(i));for(let d=cilSomaDia(base,-1),k=0;d>=ini&amp;&amp;k<90;d=cilSomaDia(d,-1),k++)if(!R.has(d)&amp;&amp;cilDiaUtil(d)&amp;&amp;T.some(i=>!(H[i.id]&amp;&amp;H[i.id].has(d))))antigos++}
+ return{dias:L,antigos}}
+/* aplicada sobre a base mais nova. false = recusada (op.motivo). op.viu = em da resposta que se está corrigindo. op.fora = itens que ficaram como estavam */
+const cilOpResp=o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='resposta';
+function cilRespAplicar(D,C,op){const it=op.it,nao=t=>{op.motivo=t;return false};delete op.motivo;op.fora=[];
+ if(!it||!cilEhDia(it.dia)||it.id!==it.dia||it.dia>=cilDiaTurnoAgora()||!['sim','parcial'].includes(it.resp)||!it.em||!Array.isArray(it.feitas)||!Array.isArray(it.nao))return nao('resposta incompleta');
+ if(it.nao.some(n=>!n||!n.item||!CIL_NAO.some(x=>x[0]===n.motivo)||n.motivo==='outro'&amp;&amp;!String(n.txt||'').trim()))return nao('falta o motivo de uma atividade');
+ const cad=vacCad(),autor=cad&amp;&amp;(cad.usuarios||[]).find(u=>String(u.codigo)===String(it.porId||''));
+ if(cad&amp;&amp;!(autor?autor.ativo!==false&amp;&amp;vacPodeComum(cad,autor,'linha','lancar'):!it.porId&amp;&amp;!(window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo))))return nao('esta pessoa não pode lançar a limpeza');
+ const L=Array.isArray(C.respostas)?C.respostas:[],k=L.findIndex(r=>r&amp;&amp;r.dia===it.dia),a=L[k];if(a&amp;&amp;a.em===it.em&amp;&amp;a.porId===it.porId)return;
+ if(a&amp;&amp;a.em!==op.viu)return nao(`${cilPes(a.porId,a.por)||'outra pessoa'} já respondeu em ${brh(a.em)}`);
+ if(!Array.isArray(C.feitos))C.feitos=[];const F=C.feitos,H=cilHistAtiv(D),av=cilAvalNoDia(it.dia,D),nok=cilNokAberta(D,cilDiaTurnoAgora()),A=new Map(cilItens(D).map(i=>[i.id,i])),doDia=id=>F.filter(f=>f&amp;&amp;f.item===id&amp;&amp;f.dia===it.dia),
+  grava=(id,feito)=>{const n={id:id+'|'+it.dia+'|',item:id,dia:it.dia,turno:'',feito,porId:it.porId||'',por:it.por||'',em:it.em,confirmadaEm:it.em},j=F.findIndex(f=>f&amp;&amp;f.id===n.id);if(j<0)F.push(n);else F[j]={...F[j],...n}};
+ const minhas=new Set(a&amp;&amp;a.feitas||[]),fora=[],naoL=[];
+ for(const n of it.nao){const R=doDia(n.item).filter(f=>f.feito!==false);if(minhas.has(n.item)&amp;&amp;R.length&amp;&amp;R.every(cilConfDepois)&amp;&amp;!av.has(n.item)){grava(n.item,false);minhas.delete(n.item);H[n.item].delete(it.dia)}
+  if(!A.has(n.item)||av.has(n.item)||H[n.item]&amp;&amp;H[n.item].has(it.dia))fora.push(n.item);else naoL.push({item:n.item,motivo:n.motivo,txt:String(n.txt||'').trim().slice(0,120),destino:['hoje','dia','os'].includes(n.destino)?n.destino:'',para:cilEhDia(n.para)?n.para:''})}
+ for(const id of it.feitas){const i=A.get(id);if(minhas.has(id)&amp;&amp;H[id]&amp;&amp;H[id].has(it.dia))continue;if(!i||cilUmAUm(i)||nok.has(id)||av.has(id)||H[id]&amp;&amp;H[id].has(it.dia)||naoL.some(n=>n.item===id)||doDia(id).some(f=>String(f.em)>String(it.em))){fora.push(id);continue}grava(id,true);minhas.add(id)}
+ op.fora=fora;const r={...(a||{}),id:it.dia,dia:it.dia,resp:naoL.length?'parcial':it.resp,feitas:[...minhas],nao:naoL,por:it.por||'',porId:it.porId||'',em:it.em};if(k<0)L.push(r);else L[k]=r;C.respostas=L}
 /* LIMP-PIL (pedido do responsável, 22/12/2026) · pílulas ao lado do nome da atividade, as mesmas em todas as telas e na folha: OBRIGATÓRIA (só `essencial`; "obrigatória
    hoje" da cota é motivo, em "Por que") e um só status, pela ordem abaixo. Só aparência: não muda plano, ordem, cota, KPI nem exports.
    s = {obr, v:'ok'|'nok'|'na', atrasada, ontem, hoje, emDia, fech, inat}. inat (item desativado): sem obrigatória e sem prazo. fech (registro fechado ou de outro dia): só a avaliação, sem o prazo. */
@@ -43443,7 +43494,7 @@ function cilEstados(dia,o){o=o||{};dia=dia||cilDiaTurnoAgora();const p=App.cil&a
   M.set(i.id,{atrasada:c.atrasada||z==='atr',ontem:c.ficou||z==='ont',hoje:c.venc||diz==='vencida'&amp;&amp;!(i.evento&amp;&amp;i.diaSemana==null),emDia:!c.venc&amp;&amp;diz!=='vencida'})}
  /* avaliações do dia. NOK vale até um OK comprovadamente posterior: Feito marcado (em) ou execução COMEÇADA depois da hora mais tardia do NOK (fim ou última gravação; o minuto
     inteiro do fim). Regravar a execução não rejuvenesce o OK dela. Na dúvida, NÃO CONFORME. NA só quando não há NOK nem OK */
- for(const f of cilFeitos(D))if(f.dia===dia&amp;&amp;f.feito!==false)av(f.item,'ok',cilInstante(f.em));
+ for(const f of cilFeitos(D))if(f.dia===dia&amp;&amp;f.feito!==false)av(f.item,'ok',cilConfDepois(f)?NaN:cilInstante(f.em));   /* confirmada no dia seguinte nunca passa por cima de um NOK */
  for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia===dia){const fora=cilNaoConta(e),ini=cilInstante(e.inicio),L=[cilInstante(e.fim)+59999,cilInstante(e.atualizadoEm),cilInstante(e.concluidaEm)].filter(t=>!isNaN(t)),fim=L.length?Math.max(ini||0,...L):Infinity;
   for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;x.v&amp;&amp;!fora.includes(id))av(id,x.v,x.v==='nok'?fim:ini)}
  for(const[id,x]of V){const s=M.get(id);if(!s)continue;const n=Math.max(...x.nok);s.v=x.nok.length&amp;&amp;!x.ok.some(t=>t>n)?'nok':x.ok.length?'ok':'na'}
@@ -67900,8 +67951,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "113df4912125414589be275b93d646d316c4714284dd9d384c628bf17b1da724",
-      "bytes": 1559203
+      "sha256": "a51c4cabe009b941a1cfb5599bc724d4a632e9ca647075b521b888d678951c71",
+      "bytes": 1567796
     },
     {
       "id": "projetos",
@@ -67921,7 +67972,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0425a2e0e4858c1796e377fcbf4c6069504b43664157bc4a995771222d30d2cb",
+  "enginesSha256": "0b9d6aa23ea7c13d2498eba7f8ffa286eadac26f97ba8b01b395e4fd973c9919",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
