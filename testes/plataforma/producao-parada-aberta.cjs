@@ -3,6 +3,7 @@
 //     parada inteira e apagava a observação de B em silêncio).
 // (2) As duas mudam a observação: A vê o aviso com o que B gravou, o modal continua aberto com o digitado e o arquivo mantém o de B;
 //     salvando de novo, fica o de A.
+// (5) Releitura com o modal aberto: texto e foco ficam.
 // (4) B exclui a parada com o modal de A aberto: aviso, nada gravado nela.
 // (3) B muda a observação e o fim, A só a observação: depois do choque, a segunda gravação de A não desfaz o fim de B.
 // Dados fictícios (pasta OPFS).
@@ -52,7 +53,17 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.deepEqual({ note: f.note, end: f.end }, { note: 'A terceira', end: fimB }, 'a segunda gravação de A não desfaz o fim que B mudou · ' + JSON.stringify(f));
   console.log('ok depois do choque: a segunda gravação mantém o que a outra pessoa mudou em outro campo');
 
-  // (4) B exclui a parada com o modal de A aberto: A recebe o aviso e nada é gravado na parada excluída
+  // (5) releitura com o modal aberto (a reconferência de 2,5 s e a releitura periódica fazem o mesmo): o texto e o foco ficam
+  await reler(A); await abrir(A); await A.f.click('#eNote'); await A.f.fill('#eNote', 'digitando'); await A.f.type('#eNote', ' sem parar');
+  await B.f.evaluate(() => Store.mutate((db, audit) => { db.settings.marcaB = 'B'; audit({ action: 'edição', entity: 'config', entityId: 'marcaB', field: 'marcaB', before: null, after: 'B' }); })); await B.f.evaluate(() => Store.flush()); await quieto(B);
+  await reler(A); await A.f.waitForTimeout(3000);
+  assert.equal(await A.f.inputValue('#eNote'), 'digitando sem parar', 'o texto do modal fica depois da releitura');
+  assert.equal(await A.f.evaluate(() => document.activeElement && document.activeElement.id), 'eNote', 'o foco fica no campo');
+  await A.f.click('.overlay [data-close]');
+  console.log('ok modal aberto durante a releitura: texto e foco ficam');
+
+  // (5) Releitura com o modal aberto: texto e foco ficam.
+// (4) B exclui a parada com o modal de A aberto: A recebe o aviso e nada é gravado na parada excluída
   await reler(B); await abrir(A);
   await B.f.evaluate(id => Actions.deleteEvent(curDay().id, id, 'teste'), EV); await B.f.evaluate(() => Store.flush()); await quieto(B);
   await reler(A);

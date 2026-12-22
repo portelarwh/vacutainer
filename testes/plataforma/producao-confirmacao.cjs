@@ -8,7 +8,8 @@
 //  F  backup recolocado (versão menor), outra base e restauração/importação: nada é reaplicado, aviso;
 //  G  reaplicar não soma duas vezes; H troca de pasta esvazia a lista; I auditoria grande (60 mil registros) não corta nem atrasa;
 //  J  importação sem fila de alterações sobrescrita antes da conferência não é "salvo"; K a outra estação leu duas versões atrás: as duas
-//     nossas voltam (não é "base anterior"); L restauração cuja gravação falhou não vira conflito falso na releitura.
+//     nossas voltam (não é "base anterior"); L restauração cuja gravação falhou não vira conflito falso na releitura; M pendência reaberta sem auditoria própria, sobrescrita
+//     antes da conferência, não é "salvo"; P peso com 60 mil auditorias.
 // Dados fictícios.
 const { chromium } = require('playwright'), path = require('path'), assert = require('assert/strict');
 const ROOT = path.resolve(__dirname, '../..');
@@ -101,17 +102,30 @@ process.chdir(ROOT);
         gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');
         const t0 = performance.now(); await Store.checkExternal(); const ms = performance.now() - t0; await espera(1500); await quieto();
         const f = arq(be); out.I = { x: f.settings.x ?? null, y: f.settings.y ?? null, aud: f.auditLog.length, ms: Math.round(ms) }; }
+      if (quer('P')) { const be = await nova(40, 60000);   /* peso: maior tarefa da página com base de 60 mil auditorias, da digitação até depois da reconferência */
+        const longas = []; const ob = new PerformanceObserver(l => { for (const e of l.getEntries()) longas.push(Math.round(e.duration)); }); ob.observe({ type: 'longtask' });
+        const t0 = performance.now(); muda('x', 'P1'); const mut = performance.now() - t0;
+        await Store.flush(); await espera(3500); await quieto();
+        const t1 = performance.now(); await Store.checkExternal(); const rel = performance.now() - t1;
+        await espera(200); ob.disconnect();
+        out.P = { maior: Math.max(0, ...longas), longas: longas.length, mutate: Math.round(mut), releitura: Math.round(rel), x: arq(be).settings.x }; }
       if (quer('J')) { const be = await nova(); const t40 = be.files.base, wr = be.write.bind(be); let armar = false;
         be.write = async t => { await wr(t); if (armar) { armar = false; gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y'); gravaB(be, be.files.base, 42, s => { s.w = 'B2'; }, 'w'); } };
         const imp = JSON.parse(t40); imp.settings.imp = 'IMPORTADA'; armar = true;   /* importação (sem fila de alterações) e B grava por cima antes da conferência */
         try { await Store.replaceWithImported(JSON.stringify(imp), 'teste'); } catch (e) { }
         const f = arq(be); out.J = { st: Store.S.status, dirty: Store.S.dirty, imp: f.settings.imp ?? null, tela: Store.S.db.settings.imp ?? null }; }
 
+      if (quer('M')) { const be = await nova(40, 3); const t40 = be.files.base, wr = be.write.bind(be); let armar = false;   /* pendência reaberta sem registro de auditoria próprio */
+        be.write = async t => { await wr(t); if (armar) { armar = false; gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y'); gravaB(be, be.files.base, 42, s => { s.w = 'B2'; }, 'w'); } };
+        const pd = JSON.parse(t40); pd.settings.p = 'PENDENTE'; armar = true;
+        try { await Store.applyPending({ db: pd, baseVersion: 40, at: U.nowIso() }); } catch (e) { }
+        out.M = { st: Store.S.status, dirty: Store.S.dirty, p: arq(be).settings.p ?? null }; }
       if (quer('K')) { const be = await nova(); const t40 = be.files.base;
         muda('x', 'A1'); await Store.flush(); muda('z', 'A2'); await Store.flush();
         gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');   /* B leu a 40 antes das nossas 41 e 42 e gravou depois */
         await Store.checkExternal(); await espera(1600); await quieto(); await espera(3000); await quieto();
-        const f = arq(be); out.K = { x: f.settings.x ?? null, z: f.settings.z ?? null, y: f.settings.y ?? null, status: Store.S.status, avisoErrado: eventos.includes('base-anterior') }; }
+        const f = arq(be); out.K = { x: f.settings.x ?? null, z: f.settings.z ?? null, y: f.settings.y ?? null, status: Store.S.status, avisoErrado: eventos.includes('base-anterior') };
+        out.Kaviso = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).find(t => /gravou por cima/.test(t)) || ''; }
 
       if (quer('L')) { const be = await nova(); muda('x', 'A1'); await Store.flush(); await Store.S.backend.backup('teste-bk.json', be.files.base);
         muda('z', 'A2'); await Store.flush(); await espera(3000);   /* o arquivo fica com outro saveId que o do backup */
@@ -138,6 +152,9 @@ process.chdir(ROOT);
     ver('H', a => { assert.equal(a.antes, 1); assert.equal(a.depois, 0); });
     ver('I', a => { assert.deepEqual({ x: a.x, y: a.y }, { x: 'A1', y: 'B1' }); assert.ok(a.aud > 60000, 'auditoria não é cortada'); assert.ok(a.ms < 3000, 'revisão em ' + a.ms + ' ms'); });
     ver('J', a => { assert.notEqual(a.st, 'salvo', 'importação sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); assert.equal(a.tela, 'IMPORTADA', 'o importado fica na tela'); });
+    ver('Kaviso', a => { assert.match(a, /já estão sendo gravadas de novo/, 'o aviso diz que já está gravando de novo: ' + a); assert.match(a, /· x/, 'o aviso diz o campo: ' + a); assert.match(a, /· z/); });
+    ver('P', a => { console.log('peso 60 mil auditorias: ' + JSON.stringify(a)); assert.equal(a.x, 'P1'); assert.ok(a.mutate < 200, 'digitar não espera a auditoria grande'); });
+    ver('M', a => { assert.notEqual(a.st, 'salvo', 'pendência sem auditoria própria sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); });
     ver('K', a => assert.deepEqual(a, { x: 'A1', z: 'A2', y: 'B1', status: 'salvo', avisoErrado: false }, 'B leu duas versões atrás e gravou por cima: as duas voltam, sem aviso de base anterior · ' + JSON.stringify(a)));
     ver('L', a => { assert.equal(a.conflito, false, 'restauração com gravação falhada não vira conflito falso na releitura · ' + JSON.stringify(a)); });
     assert.deepEqual(erros, [], 'sem erro de JavaScript');

@@ -11737,7 +11737,10 @@ const Store = (() => {
     }
     S.confirmadas = S.confirmadas.filter(c => !perdidas.includes(c));
     S.ops = perdidas.map(c => ({ fn: c.fn, rev: ++S.rev, ids: c.ids, aud: c.aud, mescla: c.mescla })).concat(S.ops);   /* rev novo: uma gravação já em curso não as dá como salvas */
-    S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso(); S.voltaram = perdidas.length; emit('voltaram');
+    S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso(); S.voltaram = perdidas.length;
+    S.voltaramOnde = [...new Set(perdidas.flatMap(c => (c.aud || []).filter(a => a.entity !== 'base').map(a => rotulo(db, a))))];   /* hora e campo, para o aviso */
+    if (!S.saving) setStatus('pendente');
+    emit('voltaram');
     return perdidas.length;
   }
   const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável' };
@@ -11860,7 +11863,7 @@ const Store = (() => {
         const nossas = S.ops.filter(o => o.rev <= rev0);
         /* prova numa versão maior: os IDs de auditoria das nossas alterações e o último registro do que gravamos (vale também sem fila, depois de
            reabrir com pendência, restaurar ou importar) */
-        const prova = [...new Set(nossas.flatMap(o => o.ids || []).concat(ultimoId(next) ? [ultimoId(next)] : []))];
+        const un = ultimoId(next), prova = [...new Set(nossas.flatMap(o => o.ids || []).concat(un &amp;&amp; un !== anchor ? [un] : []))];   /* o último registro só prova se for nosso, posterior à base lida */
         S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0, anchor, nRest, baseId: next.baseId, prova };   /* PER-04 */
         const check = await readExternal();
         const sobreANossa = !!(check &amp;&amp; check.db.databaseVersion > next.databaseVersion);   /* PER-04: outra estação já gravou sobre a nossa versão */
@@ -15130,7 +15133,8 @@ function bindGlobal() {
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
   Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
-    if (what === 'voltaram') toast(`${Store.S.voltaram} alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.`, true);
+    if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
+      toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
     if (what === 'base-anterior') toast(Store.S.aviso, true); });
 }
 function baseInfo() {
@@ -65560,8 +65564,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "49afb974adf6fd23b63c9701a2f3dea39b16044a28a23549e150e46c91a0aae2",
-      "bytes": 2640979
+      "sha256": "0e0a704bac82bea9d3c5976453aa8a61784f0c6734d24c77825d4a9baab5cbc3",
+      "bytes": 2641620
     },
     {
       "id": "perdas",
@@ -65623,7 +65627,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7ad997b0b3e9ff94e5dfd83ba4e6347472c8f7213b2f481c39c2b693a60d1473",
+  "enginesSha256": "beabb4c544ef444af1fb5af0f90e714b27018a1132daa9a07840a8be29f7b3b3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
