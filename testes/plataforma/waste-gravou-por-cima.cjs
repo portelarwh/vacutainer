@@ -58,7 +58,7 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
     for (const via of ['atualizar', 'gravar', 'reconectar']) await caso('página fechada antes de registrar, gravada por cima, e depois uma cópia pendente que sai da tela (' + via + '): a primeira é avisada', async () => {
       await fechou('940'); assert.ok(!(await ler()).comments.some(c => c.ordem === '940'));
       await A.f.evaluate(async () => { const r = readRemote, w = writeRemote; B = fixBase((await r()).data); readRemote = async () => { throw new Error('fora do ar'); }; writeRemote = async () => { await Sumiu.intencao(); throw new Error('fora do ar'); }; await __com('941', 'sem pasta'); readRemote = r; writeRemote = w; }); await B.f.evaluate(() => __com('942', 'de B'));
-      if (via === 'atualizar') await sync(A); else if (via === 'gravar') await A.f.evaluate(() => __com('943', 'depois')); else await A.f.evaluate(() => connectDir(ST.dir)); await sync(A);
+      if (via === 'atualizar') { await sync(A); assert.match(await sum(A), /ordem 940/, 'avisa já na leitura que tira a cópia da tela'); } else if (via === 'gravar') await A.f.evaluate(() => __com('943', 'depois')); else await A.f.evaluate(() => connectDir(ST.dir)); await sync(A);
       assert.equal(await A.f.evaluate(() => __dl.length), 1); assert.match(await sum(A), /ordem 940/); assert.doesNotMatch(await sum(A), /ordem 941/);
     });
     await caso('importação com muitas ordens: o texto diz cinco e quantas mais', async () => { assert.equal(await A.f.evaluate(() => txtOrdens([1, 2, 3, 4, 5, 6, 7, 7].map(o => ({ ordem: '90' + o })))), 'ordens 901, 902, 903, 904, 905 e mais 2'); });
