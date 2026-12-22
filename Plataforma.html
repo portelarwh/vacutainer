@@ -40913,7 +40913,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!fresh&amp;&amp;!this._recriar){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
+   
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -40922,7 +40923,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
-    if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);pontoConfere(ops);
+    if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);pontoConfere(recusadas,ops);
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
   }catch(e){this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -41037,7 +41038,8 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
 const pontoInativo=(D,id)=>(D.pontos||[]).some(p=>String(p.id)===String(id)&amp;&amp;p.ativo===false);
 function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
- if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return;   /* desativado (aqui ou por outra estação): o equipamento fica onde está */
+ /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
+ if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
  if(cod&amp;&amp;op.seLivre&amp;&amp;D.pontos.some(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)))return;
  if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
  if(alvo===null)return;
@@ -41048,7 +41050,7 @@ function vinculoAplicar(D,op){
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(!(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)))up(D.pontos,op.it)}else if(op.k==='vinculo')vinculoAplicar(D,op);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
  return D}
@@ -41521,13 +41523,14 @@ const txtMudou=(cod,de,para)=>`${cod} saiu do Ponto ${numeroPonto(P(de))} e foi 
 const numInativo=id=>numeroPonto((Store.data.pontos||[]).find(p=>String(p.id)===String(id))||{id});
 function avisoInativo(id,cods){const G=new Map();for(const c of cods){const o=pontoDoEq(c),onde=o?'no Ponto '+numeroPonto(P(o)):'sem local';G.set(onde,[...(G.get(onde)||[]),c])}
  for(const[onde,L]of G)toast(`Ponto ${numInativo(id)} desativado: ${L.join(', ')} continua${L.length>1?'m':''} ${onde}.`,1)}
-/* depois de cada gravação confirmada (inclusive a fila reaplicada depois do F5): o que era para um ponto que outra estação desativou não foi
-   aplicado; a tela diz qual e é redesenhada */
-function pontoConfere(ops){const V=new Map(),rec=App.recusados||(App.recusados=new Set());let n=0;
- for(const o of ops){const id=o.k==='vinculo'?o.ponto:o.k==='ponto'&amp;&amp;o.it.pol!=null?o.it.id:null;if(id==null||!pontoInativo(Store.data,id))continue;
-  if(o.k==='ponto')toast(`Ponto ${numInativo(id)} desativado: o contorno não foi gravado.`,1);else{const c=o.cod==null?null:String(o.cod);if(!c||pontoDoEq(c)===String(id))continue;V.set(String(id),[...(V.get(String(id))||[]),c])}
-  rec.add(o.qid);n++}
- for(const[id,L]of V)avisoInativo(id,L);if(n)telaRedesenhar()}
+/* depois de cada gravação confirmada (inclusive a fila reaplicada depois do F5): diz o que foi recusado ao ser aplicado sobre a base
+   (ponto que outra estação desativou) e redesenha a tela. Vínculo recusado que outro do mesmo lote substituiu não é avisado */
+function pontoConfere(recusadas,ops){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+ for(const o of recusadas){if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+  const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
+  if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
+  const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
+ for(const[id,L]of V)avisoInativo(id,L);telaRedesenhar()}
 /* só diz "Gravado" depois que a operação saiu da fila, o que o Store só faz após reler a base e confirmar */
 async function avisarGravacao(msg,ids){
  if(Store.test)return toast(msg+' Modo de teste: nada é gravado.');
@@ -66833,8 +66836,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "77e278b453bd4c8152f9ed93f73ac70b2702d608bf6ac1b01295e0ecb2961802",
-      "bytes": 1471020
+      "sha256": "8cede52cbd4e724334f0ff9bd703b653922d58ad22ec363ce1bf6a28d409a532",
+      "bytes": 1471453
     },
     {
       "id": "projetos",
@@ -66854,7 +66857,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c90b299f719969107fec598cf7190b96391625a1b4eeafc43bc31f2fbd552804",
+  "enginesSha256": "7606a0dcf4b1b413cd21411e7b63100876c32c29dd62cbdd41062a5abe250a59",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -54,18 +54,24 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
   });
   // a aba pela casca, como a pessoa faz (a casca reaplica a aba dela quando o quadro é trocado só por dentro)
   const config = async (pg, f) => { await pg.locator('main').getByText('Configuração', { exact: true }).first().click(); await f.waitForFunction(() => App.tab === 'config'); await f.waitForTimeout(1500); await quieto(f); };
-  const avisos = async pg => (await Promise.all(pg.frames().map(fr => fr.evaluate(() => window.__avisos || []).catch(() => [])))).flat();
+  // os já guardados e os que estão na tela agora (o coletor pode ainda não ter passado)
+  const avisos = async pg => (await Promise.all(pg.frames().map(fr => fr.evaluate(() => (window.__avisos || []).concat([...document.querySelectorAll('#toasts .toast')].map(t => t.textContent))).catch(() => [])))).flat();
   const desativar = (pg, id) => pg.evaluate(async id => {
     const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'), fh = await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('linha360-base.json');
     const b = JSON.parse(await (await fh.getFile()).text()); b.rev++; b.revId = 'r-outra-' + id; const p = b.pontos.find(p => p.id === id); if (p) p.ativo = false; else b.pontos.push({ id, ativo: false });
     const w = await fh.createWritable(); await w.write(JSON.stringify(b)); await w.close();
   }, id);
   const pontosDe = (b, cod) => b.pontos.filter(p => (p.equipamentos || []).includes(cod)).map(p => p.id);
-  const esperar = async (pg, f) => { await f.waitForTimeout(1500); await quieto(f); };
-  const conferir = async (pg, texto) => {
-    const L = await avisos(pg);
-    assert.ok(L.some(t => t.includes(texto)), 'falta o aviso "' + texto + '": ' + L.join(' | '));
-    assert.ok(!L.some(t => /Gravado\.$/.test(t)), 'não diz "Gravado": ' + L.join(' | '));
+  // espera o aviso aparecer (com prazo) e a gravação assentar; só então os avisos são lidos
+  const conferir = async (pg, f, texto, { gravado = false } = {}) => {
+    const prazo = Date.now() + 30000; let L = [];
+    while (!(L = await avisos(pg)).some(t => t.includes(texto))) {
+      assert.ok(Date.now() < prazo, 'falta o aviso "' + texto + '": ' + L.join(' | '));
+      await f.waitForTimeout(100);
+    }
+    await quieto(f); L = await avisos(pg);
+    assert.equal(L.some(t => /Gravado\.$/.test(t)), gravado, (gravado ? 'diz' : 'não diz') + ' "Gravado": ' + L.join(' | '));
+    return L;
   };
   const limpar = async pg => { for (const fr of pg.frames()) await fr.evaluate(() => { window.__avisos = []; }).catch(() => { }); };
   try {
@@ -79,11 +85,10 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
       let q = f;
       if (f5) { await pg.reload(); q = await quadro(pg, 'Módulo Linha 360°'); await q.waitForFunction(() => window.vacPagina?.pronto() && Store.perm && Store.baseFound, null, { timeout: 60000 }); }
       else await f.evaluate(async () => { Store.perm = true; await Store.reload(); await Store.save(); });
-      await esperar(pg, q);
+      await conferir(pg, q, 'Ponto 17 desativado: EQ90 continua no Ponto 1.');
       const b = await arquivo(pg);
       assert.deepEqual(pontosDe(b, 'EQ90'), ['1'], 'o EQ90 continua no ponto 1');
       assert.equal(b.pontos.find(p => p.id === '17').ativo, false);
-      await conferir(pg, 'Ponto 17 desativado: EQ90 continua no Ponto 1.');
       assert.equal(await q.evaluate(() => pontoDoEq('EQ90')), '1');
       ok('fila reaplicada ' + (f5 ? 'depois do F5' : 'ao reconectar') + ': ponto desativado não recebe o equipamento, que fica onde estava, com aviso');
       await c.close();
@@ -95,16 +100,16 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
       await config(pg, f);
       await f.evaluate(() => { const p = P('17'); escolherEq([p.x, p.y], null, p, 10, 10); });
       await desativar(pg, '17'); await limpar(pg);
-      await f.locator('#eqEscolha [data-escod="EQ91"]').click(); await esperar(pg, f);
+      await f.locator('#eqEscolha [data-escod="EQ91"]').click();
+      await conferir(pg, f, 'Ponto 17 desativado: EQ91 continua sem local.');
       assert.deepEqual(pontosDe(await arquivo(pg), 'EQ91'), [], 'o EQ91 continua sem local');
-      await conferir(pg, 'Ponto 17 desativado: EQ91 continua sem local.');
       assert.equal(await f.locator('#cv [data-pin="17"]').count(), 0, 'a tela é redesenhada sem o pino');
       // separar a partir de um menu aberto antes de o ponto sumir desta tela
       const antes = await f.evaluate(() => pontos().length); await limpar(pg);
-      await f.evaluate(() => separarEq('EQ90', { id: '17', x: 50, y: 50 }, null)); await esperar(pg, f);
+      await f.evaluate(() => separarEq('EQ90', { id: '17', x: 50, y: 50 }, null));
+      await conferir(pg, f, 'Ponto 17 desativado: EQ90 continua no Ponto 1.');
       assert.equal(await f.evaluate(() => pontos().length), antes, 'não cria ponto');
       assert.deepEqual(pontosDe(await arquivo(pg), 'EQ90'), ['1']);
-      await conferir(pg, 'Ponto 17 desativado: EQ90 continua no Ponto 1.');
       ok('escolha aberta e separar sobre ponto desativado não movem o equipamento e avisam');
       await c.close();
     }
@@ -115,10 +120,10 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
       await config(pg, f);
       await f.evaluate(() => { iniciarContorno(P('17'), false, 'ponto'); App.desenho.pts = [[10, 10], [20, 10], [20, 20]]; render(); });
       await desativar(pg, '17'); await limpar(pg);
-      await f.click('#cfDesFim'); await esperar(pg, f);
+      await f.click('#cfDesFim');
+      await conferir(pg, f, 'Ponto 17 desativado: o contorno não foi gravado.');
       const p = (await arquivo(pg)).pontos.find(p => p.id === '17');
       assert.deepEqual([p.ativo, p.pol], [false, undefined], 'o contorno não é gravado no ponto desativado');
-      await conferir(pg, 'Ponto 17 desativado: o contorno não foi gravado.');
       ok('contorno de ponto desativado não é gravado e a tela diz');
       await c.close();
     }
@@ -128,12 +133,38 @@ for (const [id, equipamentos] of [['1', ['EQ90']], ['15'], ['16'], ['17', []]]) 
       const { c, pg, f } = await abrir(quem.PROC);
       await config(pg, f);
       await desativar(pg, '16'); await limpar(pg);
-      await f.click('#cfGravarSug'); await esperar(pg, f);
+      await f.click('#cfGravarSug');
+      await conferir(pg, f, 'As demais alterações foram gravadas');
+      await conferir(pg, f, 'Ponto 16 desativado: EQ92 continua sem local.');
       const b = await arquivo(pg);
       assert.deepEqual([pontosDe(b, 'EQ92'), pontosDe(b, 'EQ93')], [[], ['15']]);
-      await conferir(pg, 'Ponto 16 desativado: EQ92 continua sem local.');
-      assert.ok((await avisos(pg)).some(t => /As demais alterações foram gravadas/.test(t)));
       ok('gravar os sugeridos pula o ponto desativado, diz qual e grava os demais');
+      await c.close();
+    }
+    // a mesma estação vincula ao 17 e desativa o 17 na sequência, no mesmo lote: o vínculo entrou, então não há aviso e diz "Gravado"
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f); await limpar(pg);
+      await f.evaluate(() => { const r = vincularEq('EQ90', '17'); Store.commit({ k: 'ponto', it: { id: '17', ativo: false } }); return r; });
+      const L = await conferir(pg, f, 'Gravado.', { gravado: true });
+      const b = await arquivo(pg);
+      assert.deepEqual([pontosDe(b, 'EQ90'), b.pontos.find(p => p.id === '17').ativo], [['17'], false]);
+      assert.ok(!L.some(t => /desativado:/.test(t)), 'sem aviso de recusa: ' + L.join(' | '));
+      ok('desativação posterior da própria estação não vira recusa do vínculo já aplicado');
+      await c.close();
+    }
+
+    // duas escolhas na fila, a primeira para o ponto que B desativou: vale a segunda, sem dizer que "continua" onde nunca esteve
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      await f.evaluate(async () => { Store.perm = false; await vincularEq('EQ90', '17'); await vincularEq('EQ90', '15'); });
+      await desativar(pg, '17'); await limpar(pg);
+      await f.evaluate(async () => { Store.perm = true; await Store.reload(); await Store.save(); });
+      await quieto(f);
+      assert.deepEqual(pontosDe(await arquivo(pg), 'EQ90'), ['15']);
+      assert.ok(!(await avisos(pg)).some(t => /desativado:/.test(t)), 'a escolha posterior substitui a recusada');
+      ok('vínculo recusado e substituído por outro da mesma fila não gera aviso falso');
       await c.close();
     }
     assert.deepEqual(erros, []);
