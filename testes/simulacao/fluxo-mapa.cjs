@@ -3,7 +3,8 @@
 // nunca da tela, e é comparado com o linha360-base.json gravado na pasta fictícia. Relógio fixo, dados fictícios, sem internet.
 //   node testes/simulacao/fluxo-mapa.cjs [--pessoas 10] [--semente 20261221] [--saida arquivo.json]
 //   PLATAFORMA_HTML=/tmp/antes.html node testes/simulacao/fluxo-mapa.cjs --antes   # versão sem o mapa único (ou SIM_ANTES=1)
-// Sai com 1 se houver diferença do gabarito, tarefa que falhou, "não existe" fora do modo antes, erro de JavaScript ou pedido à internet.
+// Sai com 1 se houver diferença do gabarito (no fim ou após alguma tarefa), tarefa que falhou, "não existe" ou mais de 3 toques para
+// achar fora do modo antes, erro de JavaScript ou pedido à internet.
 // Perfis: quem grava usa PROC (configurar); o líder usa LIDER (sem configurar) e não pode gravar. Os dois recebem visao "completa",
 // porque na visão V1 o perfil comum não vê o mapa.
 // Toques: cada clique (também o botão direito e o arrasto), cada texto digitado num campo e cada tecla contam 1. Abrir a página não conta.
@@ -11,8 +12,7 @@
 // Antes, para achar um equipamento: aba Configuração, ler a tabela Ponto × Equipamentos, voltar à Visão da linha e clicar no pino (3).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const { gerar, sorteio, PERFIS } = require('./gerador.cjs'), { cadastroDe, comPessoas } = require('./plataforma.cjs');
-const conectar = require('../plataforma/conectar-pasta.cjs'), quadro = require('../plataforma/quadro-pronto.cjs');
-const diz = t => process.stdout.write(t + '\n');
+const conectar = require('../plataforma/conectar-pasta.cjs'), quadro = require('../plataforma/quadro-pronto.cjs'); const diz = t => process.stdout.write(t + '\n');
 const opc = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 
 const NOMES = { 1: 'achar e ver onde está', 2: 'vincular sem local', 3: 'separar em ponto próprio', 4: 'mover ponto', 5: 'gravar vínculos sugeridos', 6: 'mover vínculo para outro ponto', 7: 'sem permissão' };
@@ -52,10 +52,7 @@ function tarefasMapa(pessoa, rnd) {
 function posicionar(agenda) {
   let i = 0;
   const prox = () => { const l = LIVRES[i++]; if (!l) throw new Error('faltou lugar livre na planta'); return l; };
-  for (const { tarefas } of agenda) for (const t of tarefas) {
-    for (const p of t.pontos) [p.x, p.y] = prox();
-    if (t.n === 2 && t.variante === 'fundo') t.xy = prox();
-  }
+  for (const t of agenda.flatMap(a => a.tarefas)) { for (const p of t.pontos) [p.x, p.y] = prox(); if (t.n === 2 && t.variante === 'fundo') t.xy = prox(); }
 }
 
 // ---------- cenário e gabarito de partida ----------
@@ -73,9 +70,9 @@ function preparar(pagina, agenda) {
     for (const e of t.equipamentos) cad.equipamentos.push({ tipo: 'equipamento', ativo: true, ...e });
     for (const p of t.pontos) linha.pontos.push({ id: p.id, numero: ++numero, nome: p.nome, x: p.x, y: p.y, fluxo: 'comum', tipo: 'equipamento', ...(p.equipamentos ? { equipamentos: p.equipamentos } : {}) });
   }
-  // gabarito: chave do ponto -> { x, y, eqs }. Ponto padrão sem posição gravada não tem x, y conferidos.
+  // gabarito: chave do ponto -> { x, y, nome, fluxo, eqs }. Ponto padrão sem posição gravada não tem x, y conferidos.
   const G = { pontos: {}, sugeridos: [] };
-  for (const p of linha.pontos) G.pontos[p.id] = { ...(p.x != null ? { x: p.x, y: p.y } : {}), eqs: [...(p.equipamentos || [])] };
+  for (const p of linha.pontos) G.pontos[p.id] = { ...(p.x != null ? { x: p.x, y: p.y } : {}), nome: p.nome || '', fluxo: p.fluxo || 'comum', eqs: [...(p.equipamentos || [])] };
   for (const { tarefas } of agenda) for (const t of tarefas) if (t.sugeridos) G.sugeridos.push(...t.sugeridos);
   return { bases: d.bases, G };
 }
@@ -83,14 +80,14 @@ function preparar(pagina, agenda) {
 function aplicar(G, t) {
   const tira = c => { for (const p of Object.values(G.pontos)) p.eqs = p.eqs.filter(x => x !== c); };
   const poe = (c, k) => { tira(c); G.pontos[k].eqs.push(c); };
-  const novo = (k, x, y) => { G.pontos[k] = { x: um(x), y: um(y), eqs: [], novo: true }; return k; };
+  const novo = (k, x, y) => { G.pontos[k] = { x: um(x), y: um(y), nome: null, fluxo: 'comum', eqs: [], novo: true }; return k; };
   if (t.n === 2) poe(t.alvo, t.variante === 'pino' ? t.ponto : novo('novo:' + t.pre, ...t.xy));
   if (t.n === 3) poe(t.alvo, novo('novo:' + t.pre, G.pontos[t.ponto].x + 2, G.pontos[t.ponto].y + 2));
   if (t.n === 4) G.pontos[t.ponto].x = um(G.pontos[t.ponto].x + 4);
   if (t.n === 5) { for (const [c, p] of G.sugeridos) if (!Object.values(G.pontos).some(q => q.eqs.includes(c))) poe(c, p); G.sugeridos = []; }
   if (t.n === 6) poe(t.alvo, t.para);
 }
-/** perdido, duplicado, a mais e diferente: vínculos (um ponto por código), pontos e posições. */
+/** perdido, duplicado, a mais e diferente: vínculos (um ponto por código), pontos, posições, nomes e fluxos. */
 function comparar(G, R) {
   const D = [], chave = new Map(), tol = 1.5;
   for (const p of R.pontos) {
@@ -104,6 +101,7 @@ function comparar(G, R) {
     const r = R.pontos.find(x => chave.get(x) === k);
     if (!r) { D.push({ tipo: 'ponto', de: k, erro: 'perdido' }); continue; }
     if (p.x != null && (Math.abs(p.x - r.x) > tol || Math.abs(p.y - r.y) > tol)) D.push({ tipo: 'ponto', de: k, erro: 'diferente', campo: 'posição', gabarito: [p.x, p.y], gravado: [um(r.x), um(r.y)] });
+    for (const [campo, g] of [['nome', r.nome || ''], ['fluxo', r.fluxo || 'comum']]) { const e = p[campo] ?? `Equipamento ${r.numero}`; if (g !== e) D.push({ tipo: 'ponto', de: k, erro: 'diferente', campo, gabarito: e, gravado: g }); }   // ponto novo: o nome é o padrão do app
   }
   for (const [c, k] of esperado) {
     const L = gravado.get(c);
@@ -115,6 +113,13 @@ function comparar(G, R) {
   return D;
 }
 const conta = D => ({ perdido: D.filter(d => d.erro === 'perdido').length, duplicado: D.filter(d => d.erro === 'duplicado').length, aMais: D.filter(d => d.erro === 'a mais').length, diferente: D.filter(d => d.erro === 'diferente').length });
+/** O export tem de listar exatamente os equipamentos ativos sem ponto próprio nem de um ancestral. */
+function semLocalDiferente(G, equipamentos, lista) {
+  if (!lista) return [{ tipo: 'export', de: 'semLocal', erro: 'perdido' }]; const cad = new Map(equipamentos.map(e => [String(e.codigo), e])), ligado = new Set(Object.values(G.pontos).flatMap(p => p.eqs)), tem = new Set(lista.map(String));
+  const local = (c, vistos = new Set()) => !!c && !vistos.has(c) && (ligado.has(c) || local(cad.get(c)?.pai, vistos.add(c)));
+  const devem = new Set([...cad].filter(([c, e]) => e.ativo !== false && e.tipo === 'equipamento' && !local(c)).map(([c]) => c));
+  const d = (c, erro) => ({ tipo: 'export', de: c, erro, campo: 'semLocal' }); return [...[...devem].filter(c => !tem.has(c)).map(c => d(c, 'perdido')), ...[...tem].filter(c => !devem.has(c)).map(c => d(c, 'a mais'))];
+}
 // ---------- a pessoa na tela ----------
 const arquivo = pg => pg.evaluate(async () => {
   const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
@@ -128,8 +133,7 @@ const parado = f => f.waitForFunction(() => new Promise(r => {
 // Ao receber o foco, a página relê a base e redesenha (kit, vacAoVoltar), o que fecha menu e tabela abertos. Para o resultado não
 // depender dessa corrida, a harness põe o foco no módulo (clique neutro no título, sem contar toque) e espera. O efeito é medido à parte.
 const focar = async f => { await f.locator('#main h2').first().click(); await parado(f); };
-const entrar = (pg, p) => pg.evaluate(([id, nome]) => {
-  const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
+const entrar = (pg, p) => pg.evaluate(([id, nome]) => { const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
 }, [p.id, p.nome]);
 const quieto = f => f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 8000 }).catch(() => {});   // fila parada (sem permissão) estoura o prazo
 // Cada tarefa é uma estação nova na pasta compartilhada: conecta, a pessoa entra e abre a Linha 360° (não conta toque).
@@ -146,13 +150,11 @@ async function abrirComo(browser, estacao, p) {
     window.showDirectoryPicker = async () => raiz;
   }, Object.entries(ARQUIVOS).filter(([id]) => estacao.bases[id]).map(([id, nome]) => [nome, JSON.stringify(estacao.bases[id])]));
   await pg.goto(estacao.base + '#/oee'); await conectar(pg, 'Somente-Ficticio');
-  await entrar(pg, p); await pg.evaluate(() => { location.hash = '#/linha'; });
-  const f = await quadro(pg, 'Módulo Linha 360°');
+  await entrar(pg, p); await pg.evaluate(() => { location.hash = '#/linha'; }); const f = await quadro(pg, 'Módulo Linha 360°');
   await f.waitForFunction(() => window.vacPagina?.pronto() && Store.perm && Store.dir && !Store.saving && Store.baseFound && App.tab === 'mapa', null, { timeout: 60000 });
   await f.locator('#cv [data-pin]').first().waitFor();
   const eu = await f.evaluate(() => [vacUsuario()?.codigo, !!vacLogin.sessao()]);
-  if (eu[0] !== p.id || !eu[1]) throw new Error(`a tela não abriu como ${p.id}: ${eu}`);
-  await parado(f); await focar(f); await quieto(f);
+  if (eu[0] !== p.id || !eu[1]) throw new Error(`a tela não abriu como ${p.id}: ${eu}`); await parado(f); await focar(f); await quieto(f);
   return { c, pg, f };
 }
 
@@ -172,8 +174,7 @@ async function pessoaNaTela(pg, f, u) {
     ok(onde.length === 1 && (!pontoDe || onde[0].id === pontoDe), `aviso "Gravado." com o arquivo mostrando ${cod} em ${onde.map(p => p.id).join(', ') || 'nenhum ponto'}`);
   };
   const ponto = async (xy, opcoes) => {   // posição em % da planta -> posição em pixels dentro dela
-    const cv = f.locator('#cv'); await cv.scrollIntoViewIfNeeded(); const r = await cv.boundingBox();
-    return { ...opcoes, position: { x: r.width * xy[0] / 100, y: r.height * xy[1] / 100 } };
+    const cv = f.locator('#cv'); await cv.scrollIntoViewIfNeeded(); const r = await cv.boundingBox(); return { ...opcoes, position: { x: r.width * xy[0] / 100, y: r.height * xy[1] / 100 } };
   };
   const arrastar = async (id, xy) => { toque(); await pino(id).dragTo(f.locator('#cv'), { targetPosition: (await ponto(xy)).position, timeout: 3000 }); };
   const linha = id => f.locator(`tr[data-pt="${id}"]`);
@@ -239,14 +240,13 @@ async function pessoaNaTela(pg, f, u) {
     7: async t => {   // tudo que a pessoa sem permissão consegue tentar pela tela; o gabarito não muda
       const tentou = []; await aba('Configuração');
       await toca(pino(t.ponto), { button: 'right' });
-      tentou.push(await f.locator('#cfMenu button').count() ? 'menu do botão direito aberto' : 'sem menu no botão direito');
-      tentou.push(await f.locator('#cfGravarSug').count() ? 'botão de sugeridos visível' : 'sem botão de sugeridos');
+      tentou.push(await f.locator('#cfMenu button').count() ? 'menu do botão direito aberto' : 'sem menu no botão direito'); tentou.push(await f.locator('#cfGravarSug').count() ? 'botão de sugeridos visível' : 'sem botão de sugeridos');
       const q = await f.evaluate(id => [P(id).x, P(id).y], t.ponto);
       if (await f.locator('#cfEdit').isEnabled()) await toca('#cfEdit');
       await arrastar(t.ponto, [q[0] + 4, q[1]]).catch(() => {});
-      tentou.push((await f.evaluate(id => P(id).x, t.ponto)) === q[0] ? 'arrasto não moveu' : 'arrasto moveu o ponto');
-      await toca(linha(t.ponto).locator('summary'));
-      await toca(linha(t.ponto).locator(`[data-eq][value="${t.alvo}"]`));
+      tentou.push((await f.evaluate(id => P(id).x, t.ponto)) === q[0] ? 'arrasto não moveu' : 'arrasto moveu o ponto'); await toca(linha(t.ponto).locator('summary'));
+      const caixa = linha(t.ponto).locator(`[data-eq][value="${t.alvo}"]`);   // caixa desabilitada também é recusa certa
+      if (await caixa.isEnabled()) await toca(caixa); else tentou.push('caixas desabilitadas');
       if (await f.locator('[data-ptgravar]').first().isEnabled()) { await toca('[data-ptgravar]'); tentou.push('"Salvar alterações" habilitado'); }
       else tentou.push('"Salvar alterações" desabilitado');
       return tentou.join(', ');
@@ -259,14 +259,12 @@ async function rodar({ pessoas = 10, semente = 20261221, arquivoHtml, antes: mod
   const alvo = arquivoHtml || process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html');
   const html = fs.readFileSync(alvo, 'utf8');
   const S = gerar({ semente, pessoas, cad: cadastroDe(html) }), R = sorteio(S.semente), pagina = comPessoas(html, S.pessoas);
-  const agenda = S.pessoas.map(p => ({ p, tarefas: tarefasMapa(p, R) }));
-  posicionar(agenda);
+  const agenda = S.pessoas.map(p => ({ p, tarefas: tarefasMapa(p, R) })); posicionar(agenda);
   const { bases, G } = preparar(pagina, agenda);
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.split('?')[0] === '/' ? html : ''); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); let browser; const erros = [], externos = [], porPessoa = [];
   try {
-    browser = await chromium.launch(require('../plataforma/chromium.cjs')());
-    const estacao = { base: `http://127.0.0.1:${srv.address().port}/`, bases, erros, externos, toques: null };
+    browser = await chromium.launch(require('../plataforma/chromium.cjs')()); const estacao = { base: `http://127.0.0.1:${srv.address().port}/`, bases, erros, externos, toques: null };
     let gravado = bases.linha;   // o linha360-base.json da pasta compartilhada: passa de uma estação para a outra
     const guardar = async pg => { gravado = await arquivo(pg); estacao.bases = { ...bases, linha: gravado }; }; const conferir = () => comparar(G, { pontos: gravado.pontos });
     const escritor = agenda.find(a => a.p.perfil !== 'lider').p;
@@ -305,7 +303,8 @@ async function rodar({ pessoas = 10, semente = 20261221, arquivoHtml, antes: mod
         if (t.n === 7) {   // o que a tentativa deixou na fila não pode entrar na base quando quem tem permissão sincroniza a mesma estação
           const fila = await f.evaluate(() => Store.queue.length);
           await entrar(pg, escritor); await pg.getByRole('button', { name: 'Sincronizar' }).first().click(); await f.waitForTimeout(1500); await quieto(f);
-          obs += `, na fila depois da tentativa: ${fila}`;
+          const sobra = await f.evaluate(() => Store.queue.length);
+          obs += `, na fila depois da tentativa: ${fila}, depois de Sincronizar: ${sobra}`; if (sobra) resultado = 'falhou';
         }
         await guardar(pg); await c.close();
         const D = conferir(), novas = D.filter(d => !ant.some(a => JSON.stringify(a) === JSON.stringify(d))); ant = D;
@@ -320,7 +319,7 @@ async function rodar({ pessoas = 10, semente = 20261221, arquivoHtml, antes: mod
       const e = ex && ex.pontos.find(x => x.id === p.id);
       if (!e || JSON.stringify([...e.equipamentos].sort()) !== JSON.stringify([...p.equipamentos].sort())) diferencas.push({ tipo: 'export', de: p.id, erro: 'diferente', gabarito: p.equipamentos, gravado: e ? e.equipamentos : null });
     }
-    if (ex && ex.semLocal) for (const c2 of ex.semLocal) if (Object.values(G.pontos).some(q => q.eqs.includes(c2))) diferencas.push({ tipo: 'export', de: c2, erro: 'diferente', campo: 'semLocal' });
+    if (!modoAntes || ex?.semLocal) diferencas.push(...semLocalDiferente(G, bases.cad.equipamentos, ex?.semLocal));   // a main não exporta semLocal
     const T = porPessoa.flatMap(x => x.tarefas), feitas = T.filter(t => t.resultado !== 'não existe'), achar = feitas.filter(t => t.n === 1 && t.resultado === 'ok');
     const media = L => L.length ? +(L.reduce((s, t) => s + t.toques, 0) / L.length).toFixed(1) : 0;
     const resumo = { modo: modoAntes ? 'antes' : 'depois', versao: path.basename(alvo), semente, pessoas: S.pessoas.length, tarefas: T.length, feitas: feitas.length,
@@ -341,7 +340,8 @@ if (require.main === module) rodar({ pessoas: +opc('pessoas', 10), semente: +opc
   diz(`dados: perdido ${z.perdido} · duplicado ${z.duplicado} · a mais ${z.aMais} · diferente ${z.diferente}`);
   for (const d of r.diferencas) diz('DIFERENTE ' + JSON.stringify(d)); for (const e of z.erros) diz('ERRO ' + e); for (const e of z.externos) diz('PEDIDO À INTERNET ' + e);
   if (opc('saida')) fs.writeFileSync(opc('saida'), JSON.stringify(r, null, 1));
-  const P = [[r.diferencas.length, 'diferença(s) do gabarito'], [z.falhou, 'tarefa(s) que falharam'], [z.modo === 'antes' ? 0 : z.naoExiste, 'tarefa(s) "não existe" fora do modo antes (use --antes)'],
+  const meio = r.porPessoa.reduce((s, p) => s + p.diferencas.length, 0), muitos = z.modo === 'depois' && z.toquesAchar.maximo > 3;   // 3 = toques para achar no antes
+  const P = [[r.diferencas.length, 'diferença(s) do gabarito no fim'], [meio, 'diferença(s) após alguma tarefa'], [muitos ? z.toquesAchar.maximo : 0, 'toques para achar (máximo 3)'], [z.falhou, 'tarefa(s) que falharam'], [z.modo === 'antes' ? 0 : z.naoExiste, 'tarefa(s) "não existe" fora do modo antes (use --antes)'],
     [z.erros.length, 'erro(s) de JavaScript'], [z.externos.length, 'pedido(s) à internet']].filter(([k]) => k);
   diz(P.length ? 'REPROVADO: ' + P.map(([k, t]) => k + ' ' + t).join(' · ') : 'ok: nenhuma tarefa falhou e o que foi gravado bate com o gabarito'); process.exitCode = P.length ? 1 : 0;
 }).catch(e => { process.stderr.write((e.stack || e) + '\n'); process.exit(2); });
