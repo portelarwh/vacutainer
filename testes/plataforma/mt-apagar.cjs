@@ -77,7 +77,8 @@ const ok = m => console.log('ok ' + m);
 
     await semToast();
     // ---------- 3) descartar aberto e reabrir em qualquer dia ----------
-    await cel.evaluate(() => { location.hash = '#inicio'; }); await cel.waitForSelector('#lancar'); await cel.click('#lancar'); await cel.waitForSelector('#descartar');
+    /* #inicio dentro do Linha volta ao topo com history.go (assíncrono): espera o topo (vacD 0) antes de tocar em Lançar, senão a volta cai por cima do turno aberto (mesma causa do imp-celular) */
+    await cel.evaluate(() => { location.hash = '#inicio'; }); await cel.waitForSelector('#lancar'); await cel.waitForFunction(() => history.state && history.state.vacD === 0); await cel.click('#lancar'); await cel.waitForSelector('#descartar');
     await cel.click('#descartar'); await cel.waitForSelector('#lancar'); assert.ok(!(await lista()).includes('taberto'), 'turno aberto descartado'); await cel.click('.toast .tact'); await semToast(); assert.ok((await lista()).includes('taberto'));
     await abreHist(); await cel.click('[data-mais="tenv2"]'); await cel.click('#fReab'); await cel.waitForSelector('#fechar');
     assert.match(msg, /já foi enviado à plataforma\. Se você corrigir/); const t2 = await cel.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos')).find(x => x.id === 'tenv2'));
