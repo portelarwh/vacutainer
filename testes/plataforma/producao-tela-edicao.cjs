@@ -65,8 +65,16 @@ duas(async ({ A, B, erros, arquivo }) => {
   let av = (await avisos(A)).filter(x => /Outra estação gravou/.test(x)).pop() || '';
   assert.match(av, /nota de B/, 'aviso com o valor da outra estação: ' + av); assert.match(av, /nota de A/, 'aviso com o valor digitado: ' + av);
   assert.equal((await base()).productionDays.find(d => d.id === dia).note, 'nota de B', 'nada gravado por cima');
-  assert.equal(await notaA.inputValue(), 'nota de B', 'ao sair, a tela mostra o gravado');
-  console.log('ok observação do dia: aviso com os dois valores, nada por cima, tela volta ao gravado');
+  await A.f.waitForTimeout(7500); await reler(A);   /* o aviso já sumiu e a tela se redesenhou */
+  assert.equal((await avisos(A)).filter(x => /Outra estação gravou/.test(x)).length, 0, 'o aviso já sumiu');
+  assert.equal(await notaA.inputValue(), 'nota de A', 'o digitado continua no campo depois que o aviso some');
+  assert.ok(await notaA.evaluate(e => e.classList.contains('nao-gravado')), 'marcado como não gravado');
+  assert.equal((await base()).productionDays.find(d => d.id === dia).note, 'nota de B', 'e nada foi gravado');
+  await notaA.click(); await A.keyboard.press('Escape'); await A.f.waitForTimeout(300);
+  assert.equal(await notaA.inputValue(), 'nota de B', 'Esc volta ao gravado');
+  await A.f.click('body', { position: { x: 5, y: 5 } }); await reler(A);
+  assert.equal(await notaA.inputValue(), 'nota de B', 'depois do Esc, o redesenho não repõe o digitado');
+  console.log('ok observação do dia: aviso com os dois valores, nada por cima; o digitado fica no campo até Esc');
 
   // (B) scrap do dia
   await B.f.evaluate(d => Actions.setScrapMode(d, 'day'), dia); await grava(B); await reler(A); await A.f.waitForTimeout(400);
@@ -77,7 +85,11 @@ duas(async ({ A, B, erros, arquivo }) => {
   av = (await avisos(A)).filter(x => /Outra estação gravou/.test(x)).pop() || '';
   assert.match(av, /Scrap do dia/, 'aviso no scrap do dia: ' + av);
   assert.equal((await base()).productionDays.find(d => d.id === dia).scrapDay, 400, 'scrap do dia de B fica');
-  console.log('ok scrap do dia: aviso com os dois valores, o de B fica');
+  await A.f.waitForTimeout(7500); await reler(A);
+  assert.equal(await A.f.locator(sd).first().inputValue(), '250', 'o digitado continua no campo depois que o aviso some');
+  await A.f.locator(sd).first().click(); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal((await base()).productionDays.find(d => d.id === dia).scrapDay, 250, 'Enter no campo reposto grava o digitado');
+  console.log('ok scrap do dia: aviso com os dois valores, o de B fica; o digitado fica no campo e o Enter grava');
   await B.f.evaluate(d => Actions.setScrapMode(d, 'shift'), dia); await grava(B); await reler(A);
 
   // (C) hora mudada pela outra: sair com Tab avisa e volta ao gravado
@@ -89,8 +101,15 @@ duas(async ({ A, B, erros, arquivo }) => {
   av = (await avisos(A)).filter(x => /Outra estação gravou/.test(x)).pop() || '';
   assert.match(av, /44/, 'aviso com o valor de B: ' + av); assert.match(av, /\b7\b/, 'aviso com o digitado: ' + av);
   assert.equal(await hora(y), 44000, 'sair com Tab não grava por cima');
-  assert.equal(await A.f.inputValue(g(y)), '44', 'a tela volta ao gravado');
-  console.log('ok sair com Tab de uma hora mudada pela outra: aviso e a tela volta ao gravado');
+  await A.f.waitForTimeout(7500); await reler(A);
+  assert.equal(await A.f.inputValue(g(y)), '7', 'o digitado continua no campo depois que o aviso some');
+  assert.ok(await A.f.locator(g(y)).evaluate(e => e.classList.contains('nao-gravado')), 'marcado como não gravado');
+  assert.equal(await hora(y), 44000, 'e nada foi gravado');
+  await A.f.click(g(y)); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(y), 7000, 'Enter no campo reposto grava o digitado');
+  await reler(A); assert.equal(await A.f.locator(g(y)).evaluate(e => e.classList.contains('nao-gravado')), false, 'gravado, deixa de ser marcado');
+  await A.keyboard.press('Escape'); await A.f.click('body', { position: { x: 5, y: 5 } });
+  console.log('ok sair com Tab de uma hora mudada pela outra: aviso; o digitado fica no campo e o Enter grava');
 
   // (C) Enter avisa; Enter de novo grava o digitado (aviso não é suprimido na 2ª vez)
   for (const [k, vB, vA] of [[7, 55000, '9'], [7, 66000, '8']]) {
