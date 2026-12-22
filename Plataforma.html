@@ -67783,10 +67783,19 @@ function sourceFrom(id, input) {
    tela mostra o que ainda está sendo lido, com as saídas (outra pasta, consulta, demonstração). */
 const ABRIR_PRAZO_MS = 20000, abrindoArqs = new Set();
 const comPrazo = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(msg), { name: "TimeoutError" })), ms); })]).finally(() => clearTimeout(t)); };
+/* LER-FIRME (22/12/2026): o navegador recusa ler um arquivo que mudou entre pegar e ler (NotReadableError). Acontecia quando a casca lia as
+   bases no mesmo instante em que um módulo gravava (pasta nova, base criada ao abrir): o chip ficava em "Erro a conferir" sem erro nenhum na base.
+   Só esse caso lê de novo (até 3 vezes, 150, 300 e 450 ms); se continuar, é erro como antes. Arquivo ausente e conteúdo inválido não mudam. */
+async function lerTextoFirme(dir, file) {
+  for (let i = 0; ; i++) {
+    try { return await (await (await dir.getFileHandle(file)).getFile()).text(); }
+    catch (e) { if (e?.name !== "NotReadableError" || i >= 3) throw e; await new Promise((r) => setTimeout(r, 150 * (i + 1))); }
+  }
+}
 async function lerTextoComPrazo(dir, file) {
   abrindoArqs.add(file);
   try {
-    return await comPrazo((async () => (await (await dir.getFileHandle(file)).getFile()).text())(), ABRIR_PRAZO_MS, file + " n\xE3o respondeu em " + ABRIR_PRAZO_MS / 1000 + " s (pasta de rede ou OneDrive indispon\xEDvel?)");
+    return await comPrazo(lerTextoFirme(dir, file), ABRIR_PRAZO_MS, file + " n\xE3o respondeu em " + ABRIR_PRAZO_MS / 1000 + " s (pasta de rede ou OneDrive indispon\xEDvel?)");
   } finally {
     abrindoArqs.delete(file);
   }
