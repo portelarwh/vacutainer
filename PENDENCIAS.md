@@ -119,7 +119,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - O dono pela pasta ordena os códigos a cada foto (cerca de 26 ms por contagem com 1.000 fotos e 313 códigos); suficiente hoje.
   - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente (a Entrega 4 precisa tratar).
   - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
-  - Estação que volta para versão anterior com correção de dono na fila perde essa correção sem aviso (ver o roteiro de implantação).
+  - Se a última gravação foi da versão anterior, a estação que volta para ela com correção de dono na fila perde essa correção sem aviso. Se a versão nova já gravou, a anterior abre só para leitura e retém a fila (ver o roteiro de implantação).
   - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
   - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
   - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
