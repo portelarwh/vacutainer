@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.147 (22/12/2026)
+## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 
 Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
@@ -31,9 +31,9 @@ Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Ponto que mudou na base:** se nome ou fluxo (no rascunho devolvido, também os vínculos) mudaram depois do começo do rascunho, a linha mostra a base e um quadro pede **Manter o da base** ou **Usar o meu** (aplica só o que a pessoa alterou). Sem escolha, **Salvar alterações** não envia o ponto; antes de gravar, a pasta é relida e a conferência é refeita.
 - **Troca de pessoa:** o modo de edição e o contorno em desenho são encerrados, com aviso.
 - **Contorno em desenho:** o mapa não se move (nada que mude a altura acima da planta entra na tela até salvar ou cancelar).
-- **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.147, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
+- **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.150, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
   1. Na versão instalada, sem abrir a Linha 360°: botão do usuário › **Sair**; feche todas as abas.
-  2. Abra a 3.2.147 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
+  2. Abra a 3.2.150 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
   3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto. Com **?** a fila não pôde ser lida (não é zero): repita; se continuar, ninguém com permissão entra nessa estação até o responsável decidir.
   4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando (não gravou: <erro>)" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
   5. Fale com quem fez antes de alguém com permissão entrar. A alteração é gravada quando quem pode abrir a Linha 360° nessa estação (às vezes só na abertura seguinte, depois de 1 minuto com as abas fechadas); não há botão de descartar. Se não deveria valer, corrija o ponto na tela depois.
@@ -119,6 +119,23 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
+
+## WASTE-JUNTO · Waste com dois computadores na mesma pasta · plataforma 3.2.148, Waste 3.1.7 (22/12/2026)
+
+Antes, o Waste comparava só o número da revisão. Duas estações podiam gravar a mesma revisão com conteúdo diferente: cada uma achava que estava atualizada, e a gravação seguinte apagava a alteração da outra, sem aviso. Fórmulas, exports e formato da base não mudaram.
+
+- **Identidade da base (`marca`):** revisão, última linha da auditoria, tamanho e último item das listas. Nenhum campo novo na base.
+- **Base diferente na pasta:** a página adota a da pasta e reaplica só a operação em curso.
+- **Mesmo milissegundo (`horaNova`):** cada linha nova da auditoria tem hora própria.
+- **Aviso (`Sumiu`):** o que foi gravado neste navegador nos últimos 7 dias e saiu da base aparece no alto, com a ação, o detalhe, quem e quando, até "Entendi". Vale por pasta. "Entendi" de outra pessoa não apaga o aviso de quem gravou. Nada volta sozinho.
+- **Guardado no navegador:** só a linha da auditoria e o código do item. Sem espaço, a página avisa.
+- **Sem aviso falso:** linha arquivada pelo corte da auditoria e restauração feita pela própria pessoa neste navegador (em outro computador, o primeiro avisa).
+- **Feita com a pasta fora do ar e enviada depois:** também é acompanhada. A intenção é guardada antes de gravar (`Sumiu.intencao`), para o caso de a página fechar no meio.
+- **Fechar mês:** se os valores mudaram na pasta depois da confirmação, nada é fechado. Causa, comentário ou ação de outra pessoa não impedem; o retrato guardado leva a causa atual.
+- **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
+- **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
+- **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
+- **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
 ## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
 
