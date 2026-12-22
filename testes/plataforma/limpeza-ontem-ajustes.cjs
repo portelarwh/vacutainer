@@ -31,6 +31,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       R.cancelada = (D.cil.execucoes[0].status = 'cancelada', tem()); D.cil.execucoes = [T.ex('2026-12-07', { 'LIM-05': { v: 'nok', obs: 'x' } })]; R.outroDia = tem(); D.cil.execucoes = [T.ex(dia, { 'LIM-05': { v: 'nok', obs: 'x' } }), T.ex(dia, { 'LIM-05': { v: 'ok' } }, { id: 'E2', inicio: dia + 'T10:00', fim: dia + 'T11:00' })]; R.refeita = (cilHistAtiv(D)['LIM-05'] || new Set()).has(dia);
       const M = T.base({ execucoes: [T.ex(dia, { 'LIM-05': { v: 'nok', obs: 'x' } })] }); M.cil.feitos.push(T.fe('LIM-05', dia)); R.naHora = cilHistAtiv(M)['LIM-05'].has(dia); return R; });
     assert.deepEqual(r3, { antes: [true, true], nok: [false, false], outra: true, um: 'não conforme', cancelada: [true, true], outroDia: [true, true], refeita: true, naHora: true }, 'só a confirmação do dia seguinte perde; a marcação na hora segue a regra de sempre'); ok('não conforme do dia vence a confirmação, mesmo chegando depois');
+
+    // 4) item criado hoje
+    const r4 = await f.evaluate(() => { const b = CIL_SEMENTE.itens.find(i => i.id === 'LIM-06'), it = (id, criadoEm) => ({ ...b, id, o: id, ativo: true, criado: true, periodo: 'dia', ...(criadoEm ? { criadoEm } : {}) }), D = T.base({ itens: [it('LIM-91', '2026-12-09T13:00:00.000Z'), it('LIM-92', '2026-12-08T13:00:00.000Z'), it('LIM-93'), it('LIM-94', '2026-12-09T04:00:00.000Z'), it('LIM-95', '2026-12-09T13:00:00.000Z')] }); D.cil.feitos.push(T.fe('LIM-95', '2026-12-08'));
+      const x = cilOntDia('2026-12-08', D), p = x.pend.map(i => i.id); applyOp(D, T.resp('2026-12-08', { feitas: ['LIM-91', 'LIM-92'] })); return [['LIM-91', 'LIM-92', 'LIM-93', 'LIM-94'].map(id => p.includes(id)), x.feitas.some(i => i.id === 'LIM-95'), D.cil.respostas[0].feitas]; });
+    assert.deepEqual(r4, [[false, true, true, true], true, ['LIM-92']], 'criado hoje fica fora; ontem, sem a data ou de madrugada (01:00, turno de ontem) entra'); ok('item criado hoje não entra na pergunta de ontem');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { await browser?.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
