@@ -30,18 +30,18 @@ const H = require('../../scripts/html.cjs');
       console.log('ok A07: a conferência acusa texto do original que sobrou ("' + r2.slice(0, 70) + '…")');
       await p.close(); }
 
-    // MOT-13 · o dia do prazo é o dia local, não o de Greenwich
-    for (const [quando, esperado] of [['2026-11-28T21:30:00-03:00', [0, 1]], ['2026-11-29T00:01:00-03:00', [1, 0]]]) {
-      const cx = await browser.newContext({ timezoneId: 'America/Sao_Paulo' }), p = await cx.newPage(); p.on('pageerror', e => erros.push('MOT-13: ' + e.message)); await p.route(/^https?:/, r => r.abort());
+    // MOT-13 · o dia do prazo é o da planta (fuso do cadastro), não o de Greenwich nem o do aparelho
+    for (const [quando, esperado, fuso] of [['2026-11-28T21:30:00-03:00', [0, 1]], ['2026-11-29T00:01:00-03:00', [1, 0]], ['2026-11-28T23:30:00-03:00', [0, 1], 'Asia/Tokyo'], ['2026-11-29T00:01:00-03:00', [1, 0], 'America/Los_Angeles']]) {
+      const cx = await browser.newContext({ timezoneId: fuso || 'America/Sao_Paulo' }), p = await cx.newPage(); p.on('pageerror', e => erros.push('MOT-13: ' + e.message)); await p.route(/^https?:/, r => r.abort());
       await p.clock.setFixedTime(new Date(quando)); await p.setContent(app.assemble('ferramenta/verificar'), { waitUntil: 'load' });
       const r = await p.evaluate(async () => {
         const v = { id: 'AC-1', prazo: '2026-11-28' }, base = { schemaVersion: 1, rev: 1, exports: { exportsVersion: 1, pendencias: [{ ...v, tipo: 'acaoAVencer', sev: 2, txt: 'a', aPartirDe: '2026-11-26' }, { ...v, tipo: 'acaoVencida', sev: 1, txt: 'v', aPartirDe: '2026-11-29' }] } };
-        const R = await conferir({ nome: 'Pasta fictícia', cortado: false, mapa: new Map([['00. Bases/iniciativas-base.json', new File([JSON.stringify(base)], 'iniciativas-base.json')]]) });
+        const R = await conferir({ nome: 'Pasta fictícia', cortado: false, mapa: new Map([['00. Bases/iniciativas-base.json', new File([JSON.stringify(base)], 'iniciativas-base.json')], ['00. Bases/vacutainer-cadastros.json', new File([JSON.stringify({ schemaVersion: 2, rev: 1, parametros: { fusoHorario: 'America/Sao_Paulo' }, usuarios: [], perfis: [] })], 'vacutainer-cadastros.json')]]) });
         return R.secoes.find(s => /Pendências publicadas/.test(JSON.stringify(s))).linhas.map(l => JSON.stringify(l)).find(l => /niciativas/.test(l));
       });
       assert.ok(r && r.replace(/"/g, '').includes(esperado.join(',')), quando + ' (urgentes, atenção) = ' + esperado + ': ' + r); await cx.close();
     }
-    console.log('ok MOT-13 Verificar pasta: a ação vence na virada do dia local, contada uma vez');
+    console.log('ok MOT-13 Verificar pasta: a ação vence na virada do dia da planta, em aparelho de qualquer fuso, contada uma vez');
 
     // A18
     { const p = await abrir('ferramenta/verificar');

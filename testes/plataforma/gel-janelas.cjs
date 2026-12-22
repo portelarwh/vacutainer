@@ -85,6 +85,21 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await B.f.selectOption(`[data-loct="${k}"]`, 'out'); await A.f.selectOption(`[data-loct="${k}"]`, 'alert'); await B.clica('#locSave'); await B.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => fsRefresh()); await A.clica('#locSave'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); const av = await A.f.evaluate(() => __av.join(' | ')); await A.f.evaluate(() => closeModal()); await B.f.evaluate(() => closeModal()); await calmo();
       const c = (await ler()).config.locs || {}; return { ok: c[k]?.t === 'out' && /outra estação|outra pessoa|conferi/i.test(av), txt: JSON.stringify(c[k]) + '; aviso: ' + av };
     });
+    await extra('Zonas: zona de um, tipo do outro', async () => {
+      for (const x of [A, B]) await x.f.evaluate(() => openConfig('zonas')); const [k1, k2] = await A.f.evaluate(() => [...document.querySelectorAll('[data-locz]')].map(s => s.dataset.locz));
+      await B.f.fill(`[data-locz="${k1}"]`, '999 - ZONA B'); await B.clica('#locSave'); await B.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => fsRefresh()); await A.f.selectOption(`[data-loct="${k2}"]`, 'alert'); await A.clica('#locSave'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); const av = await A.f.evaluate(() => __av.join(' | ')); await A.f.evaluate(() => closeModal()); await B.f.evaluate(() => closeModal()); await calmo();
+      const c = (await ler()).config; return { ok: (c.locZone || {})[k1]?.z === '999 - ZONA B' && (c.locs || {})[k2]?.t === 'alert' && av === 'Locais salvos.', txt: JSON.stringify([(c.locZone || {})[k1], (c.locs || {})[k2]]) + '; aviso: ' + av };
+    });
+    await extra('Configuração geral: salvar de novo depois do choque', async () => {
+      for (const x of [A, B]) await x.f.evaluate(() => openConfig('geral')); const av = []; await B.f.fill('#cC', '41'); await A.f.fill('#cC', '42'); await B.clica('#cfgSave'); await B.f.waitForFunction(() => __av.length > 0 && !FS.busy); await A.f.evaluate(() => fsRefresh());
+      for (const n of [1, 2]) { await A.clica('#cfgSave'); await A.f.waitForFunction(() => __av.length > 0 && !FS.busy); av.push(await A.f.evaluate(() => __av.splice(0).join(' | '))); } await A.f.evaluate(() => closeModal()); await B.f.evaluate(() => closeModal()); await calmo();
+      const c = (await ler()).config; return { ok: c.critDays === 41 && av.every(t => /outra estação/.test(t) && !/salva/.test(t)), txt: c.critDays + '; avisos: ' + av.join(' // ') };
+    });
+    for (const [nome, d1, d2] of [['Plano: dias diferentes', '2026-11-16', '2026-11-17'], ['Plano: o mesmo dia, um em tubos', '2026-11-16', '2026-11-16']]) await extra(nome, async () => {
+      await B.f.evaluate(d => openDayOrders(d), d1); await A.f.evaluate(d => openDayOrders(d), d2); await B.f.evaluate(() => document.querySelector('[data-dou="tubos"]').click()); await B.f.fill('#doRows [data-of="t"]', '5000'); await B.clica('#doSave'); await B.f.waitForFunction(() => !document.querySelector('#ov') && !FS.busy && !FS.pending.length); await A.f.evaluate(() => fsRefresh());
+      await A.f.evaluate(() => document.querySelector('[data-dou="barris"]').click()); await A.f.fill('#doRows [data-of="n"]', '3'); await A.clica('#doSave'); await A.f.waitForFunction(() => !document.querySelector('#ov') && !FS.busy && !FS.pending.length); const av = await A.f.evaluate(() => __av.join(' | ')); await calmo(); const p = (await ler()).plan;
+      return { ok: p[d1].unit === 'tubos' && +p[d1].orders[0].t === 5000 && (d1 === d2 ? /outra estação/.test(av) : p[d2].orders[0].n === 3 && !av), txt: JSON.stringify([p[d1], p[d2]]) + '; aviso: ' + av };
+    });
     await extra('Justificar movimentação nos dois lados', async () => {
       await grava(A, (ch, lp) => ch.events.push({ id: 'evZ', type: 'zona', kind: 'retorno', at: nowDT(), lp, batch: '1', from: 'A1', to: 'A2', text: 'Retorno' }), L); await calmo();
       for (const x of [A, B]) { await x.f.evaluate(() => openZoneResolve('evZ')); await x.f.fill('#zrT', 'motivo ' + x.nome); await x.f.fill('#zrR', 'Pessoa ' + x.nome); }

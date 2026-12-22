@@ -1,6 +1,6 @@
 name: App da linha (página)
 # APP-CEL fase 4: publica o app do celular (Linha no celular, só o código, sem cadastro) no GitHub Pages.
-# Para ligar: Settings › Pages › Source = "GitHub Actions"; depois Settings › Secrets and variables › Actions › Variables:
+# Caminho em uso: job ramo (branch app-celular; Settings › Pages › Deploy from a branch). O job montar/publicar (Source = "GitHub Actions") é o caminho anterior.
 # Publica sozinho a cada mudança na main (desde 09/12/2026). Para pausar: variável PUBLICAR_APP_LINHA (e PUBLICAR_APP_RAMO) = nao; à mão: Actions › App da linha (página) › Run workflow.
 on:
   push:
@@ -57,6 +57,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      # Portão (o mesmo do job montar): fonte ou testes unitários quebrados = a branch app-celular não é gravada.
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:unit
       - name: Montar a página e gravar na branch app-celular
         env:   # Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
           LINHA_DRIVE_URL: ${{ secrets.LINHA_DRIVE_URL }}
