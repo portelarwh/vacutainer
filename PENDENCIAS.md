@@ -33,7 +33,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.154 | Manutenção: tempo total e tempo de conserto no atendimento, com o Linha 2.43.0 (MAN-TEMPO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.154.html) e [implantação](homologacao/Implantacao-3.2.154.html)) | Em revisão |
 | 3.2.159 | Limpeza: pílulas OBRIGATÓRIA e de situação, digitação mais rápida nos formulários, com o Linha 2.44.0 (LIMP-PIL em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.159.html)) | Pronta, em revisão |
 | 3.2.157 | Histórico da auditoria: a linha que sai da lista ativa não se perde com a pasta fora do ar, com a releitura que falha nem com a página fechada no meio; base nova da Administração já sai com o resumo (HIST-2 e BASE-VAZIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.157.html)) | Em revisão |
-| Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+| 3.2.160 (provisório) | Árvore de equipamentos, entrega 3: fotos ligadas ao equipamento (EQ-ARV-03 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
+| Seguintes | Árvore, entregas 4 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
@@ -93,7 +94,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 **Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
 - **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
-- **Pendentes:** entrega 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Entrega 3 (plataforma 3.2.160, número provisório; Linha 360° 3.14.0):** fotos ligadas ao equipamento pronta, sem homologação (EQ-ARV-03; [checklist](homologacao/Homologacao-3.2.160.html) e [implantação](homologacao/Implantacao-3.2.160.html)).
+- **Pendentes:** 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
 - **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
   - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
@@ -111,6 +113,25 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Estação antiga (Linha 3.11.2) na mesma pasta pode deixar um equipamento em dois pontos, e o export sem `semLocal`, até a versão nova gravar.
   - Arrastar um pino com o dedo rola a página (já existia).
   - Ponto desativado por outra estação: o vínculo recusado continua na auditoria como `vinculo`; nome/fluxo editado na fila entra no ponto desativado sem aviso; separar só recusa quando a tela já sabe que a origem está desativada; contorno de área desativada nesse meio tempo ainda é gravado.
+- **Limites da entrega 3:**
+  - Janela da foto aberta não é atualizada quando outra estação troca o dono; reabra.
+  - Arrastar um pino de foto não mostra sugestão.
+  - A região de aviso da sugestão pode não ser anunciada por leitor de tela.
+  - O dono pela pasta ordena os códigos a cada foto (cerca de 26 ms por contagem com 1.000 fotos e 313 códigos); suficiente hoje.
+  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente (a Entrega 4 precisa tratar).
+  - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
+  - Se a última gravação foi da versão anterior, a estação que volta para ela com correção de dono na fila perde essa correção sem aviso. Se a versão nova já gravou, a anterior abre só para leitura e retém a fila (ver o roteiro de implantação).
+  - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
+  - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
+  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
+  - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
+  - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
+  - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
+  - O foco no botão "N fotos" se perde quando o painel é redesenhado.
+  - A nota da consulta "Com um equipamento escolhido…" aparece também com "Sem equipamento" e com a pasta não lida.
+  - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
+  - Clique duplo numa escolha do Trocar grava uma vez só, mas o segundo clique pode fechar a janela da foto.
+  - Tela de 360x640 com a página no topo: a janela da foto abre quase toda abaixo da dobra; role a página (vem de antes desta entrega). O seletor Trocar desliza a casca até o quadro.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
