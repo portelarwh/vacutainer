@@ -40164,7 +40164,7 @@ tr.l3-sujo>td{background:color-mix(in srgb,var(--warn) 10%,transparent)}tr.l3-su
 .cil-it .cil-t{display:grid;gap:2px;min-width:0}.cil-it .cil-t .small{font-size:13px}
 .cil-obs-w{grid-column:2/-1;display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;align-items:center}.cil-obs-w input{flex:1 1 240px;min-width:0}.cil-obs-w input[data-cilos]{flex:0 1 180px}
 @media(max-width:700px){.cil-it{grid-template-columns:minmax(0,1fr)}.cil-obs-w{grid-column:1}}
-.cil-cart .cil-it{grid-template-columns:72px minmax(0,1fr);padding:var(--sp-16,16px)}.cil-cart .cil-t>b{font-size:17px;line-height:1.3}.cil-cart .fm-seg{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8,8px);width:100%}.cil-cart .fm-seg .fm-sb{min-height:56px;font-size:17px;font-weight:700}.cil-cart .cil-obs-w{grid-column:1/-1}
+.cil-cart .cil-it{grid-template-columns:72px minmax(0,1fr);padding:var(--sp-16,16px)}.cil-cart .cil-t>b{font-size:17px;line-height:1.3}.cil-cart .fm-seg{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:100%}.cil-cart .fm-seg .fm-sb{min-height:56px;font-size:17px;font-weight:700}.cil-cart .cil-obs-w{grid-column:1/-1}
 #main .cil-cart .cil-obs-w input,.cil-cart .cil-obs-w .b{min-height:44px}
 .cil-ltoda{display:flex;gap:var(--sp-12,12px);align-items:center;min-height:44px;margin:0 0 var(--sp-12,12px)}.cil-ltoda input{width:24px;height:24px;flex:none}.cil-ltoda small{display:block;color:var(--muted);font-size:13px}
 .cil-prog{position:sticky;bottom:0;z-index:3;margin-top:var(--sp-8,8px);padding:var(--sp-8,8px) var(--sp-12,12px);background:var(--surface);border:1px solid var(--line);border-radius:10px 10px 0 0}.cil-prog p{margin:6px 0 0;font-weight:700;color:var(--warn)}
@@ -41301,7 +41301,8 @@ function fmResumo(D){const L=(D.formularios||[]).filter(f=>f.ativo!==false),h=ho
                      cl {id:{valor, nominal, min, max, un, fora}}, executor e verificador GMP pelo ID do cadastro (contrato 8), início e fim,
                      anomalias; situação aberta → concluída (ou cancelada; nada se apaga);
                      execução de checklist montado (parcial): nivel 0, parcial, montadoId, nome, niveis e cheio (só o texto do selo), lista e
-                     centerline congeladas na abertura, na ordem montada, e linhaToda; nunca cumpre nível nem gatilho; o OK conta por atividade;
+                     centerline congeladas na abertura, na ordem montada, e linhaToda (os itens gerais
+                     valeram para a linha inteira); nunca cumpre nível nem gatilho; o OK conta por atividade;
      cil.historico   o que mudou em cada criação e edição do catálogo e do Center Line (de → para, quem e quando).
    Execução concluída ou cancelada guarda o catálogo avaliado (catalogo: itens do nível com nome, tempo e critério daquele momento;
    previstoMin): mudar o catálogo depois não muda o previsto nem os itens dela.
@@ -41378,6 +41379,9 @@ const cilFoto=(e,D)=>cilMontada(e)?clone(e.lista):cilFotoL(cilDoNivel(cilItens(D
 const cilFotoL=L=>L.map(i=>({id:i.id,cat:i.cat,o:i.o,como:i.como||'',crit:i.crit||'',resp:i.resp||'',min:+i.min||0,nivel:+i.nivel||1,gmp:!!i.gmp,equip:i.equip||'GERAL',pessoas:+i.pessoas||1,...(i.criado?{criado:true}:{})}));
 const cilSelo=i=>i&amp;&amp;i.criado?' <span class="pill none cil-selo" title="Item criado nesta base (não vem da semente)">criado aqui</span>':'';
 const cilCL=(D,todos)=>{const L=cilJunta(cilBloco(D||Store.data).centerline,CIL_SEMENTE.centerline);return todos?L:L.filter(c=>c.ativo!==false)};
+/* item criado aqui pode mudar de código ao gravar: a lista congelada e a avaliação seguem a chave */
+function cilExecRenum(e,itens){if(!e||!Array.isArray(e.lista))return;const N={},T={};for(const i of itens||[])if(i&amp;&amp;i.chave)N[i.chave]=i.id;for(const i of e.lista)if(i.chave&amp;&amp;N[i.chave]&amp;&amp;N[i.chave]!==i.id)T[i.id]=N[i.chave];
+ if(!Object.keys(T).length)return;const t=id=>T[id]||id;for(const L of[e.lista,e.catalogo||[]])for(const i of L)i.id=t(i.id);e.itens=Object.fromEntries(Object.entries(e.itens||{}).map(([id,x])=>[t(id),x]))}
 /* Center Line da execução: o do nível; na parcial, o congelado com a lista */
 const cilCLExec=e=>cilMontada(e)?e.centerline||[]:cilDoNivel(cilCL(),e.nivel);
 const cilDoNivel=(L,n)=>L.filter(i=>(+i.nivel||1)<=+n);
@@ -41452,7 +41456,7 @@ function cilAplicar(D,op){cilEqM=null;if(!D.cil||typeof D.cil!=='object'||Array.
   it.id=a.id;hist(a.id);return}
  if(op.t==='item'&amp;&amp;op.it&amp;&amp;op.it.chave){const a=C.itens.find(x=>x&amp;&amp;x.chave===op.it.chave);if(!a)return;op.it.id=a.id}
  if(op.t==='mont')return cilMtAplicar(C,op);
- const L={item:C.itens,cl:C.centerline,exec:C.execucoes,feito:C.feitos,val:C.validades,auto:C.autoclave}[op.t];if(!L||!op.it||op.it.id==null)return;const it=clone(op.it),i=L.findIndex(x=>x.id===it.id);
+ const L={item:C.itens,cl:C.centerline,exec:C.execucoes,feito:C.feitos,val:C.validades,auto:C.autoclave}[op.t];if(!L||!op.it||op.it.id==null)return;const it=clone(op.it),i=L.findIndex(x=>x.id===it.id);if(op.t==='exec')cilExecRenum(it,C.itens);
  if(i<0)L.push(it);else{const a=L[i],n={...a,...it};if(op.t==='exec')for(const m of['itens','cl'])if(a[m]||it[m])n[m]={...(a[m]||{}),...(it[m]||{})};L[i]=n}
  hist(op.t==='item'&amp;&amp;op.it.chave?it.id:'')}
 const cilPode=fn=>fmPode(fn);
@@ -41527,9 +41531,10 @@ function cilAutoGravar(x){if(!cilPode('lancar'))return fmSemPerm('lancar');const
 
 /* ---------- 3.3.0 · Plano do dia: o que fazer com o tempo e a equipe disponíveis ---------- */
 /* histórico por atividade: "Feito" do Plano do dia (cil.feitos) e OK numa execução não cancelada; a data é a de INÍCIO do turno */
-/* parcial com equipamento: o item geral fora da base (ex.: esteiras da linha) só conta para a linha se a pessoa declarou "linha toda" */
-const cilGeraisFora=e=>{if(!cilMontada(e))return[];const L=e.lista.map(i=>[i.id,cilFase(i).o]);return L.some(x=>x[1]===1)?L.filter(x=>x[1]===2).map(x=>x[0]):[]};
-const cilNaoConta=e=>e.linhaToda?[]:cilGeraisFora(e);
+/* parcial: item geral (GERAL, inclusive a base fixa SEG, GMP e REG-01) só conta para a linha se a pessoa declarou "linha toda": a liberação
+   feita só para um equipamento não apaga a da linha. O do equipamento, com o desafio de qualidade, conta sempre */
+const cilGerais=e=>cilMontada(e)?e.lista.filter(i=>i.cat!=='QUA'&amp;&amp;cilFase(i).o!==1).map(i=>i.id):[];
+const cilNaoConta=e=>e.linhaToda?[]:cilGerais(e);
 function cilHistAtiv(D){const H={},add=(id,d)=>{if(id&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))(H[id]||(H[id]=new Set())).add(d)};
  for(const f of cilBloco(D||Store.data).feitos||[])if(f&amp;&amp;f.feito!==false)add(f.item,f.dia);
  for(const e of cilExecs(D))if(e.status!=='cancelada'){const fora=cilNaoConta(e);for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;x.v==='ok'&amp;&amp;!fora.includes(id))add(id,e.dia)}return H}
@@ -41697,7 +41702,7 @@ function cilBlocoHtml(b,e){const I=e.itens||{},r=cilResumo(e),preenchida=!!e.id;
    return fmSec(b.n,'Execução, anomalias e liberação GMP','Tempo real lançado como 203 CIL no Paradas')+`<section class="fm-fech">
     <div class="fm-f3"><h3><b>A</b> Execução</h3>${fmCampo('Executor',esc(cilPes(e.executorId,e.executor)))}${fmCampo('Início · fim',preenchida&amp;&amp;e.inicio?cilHora(e.inicio)+(e.fim?' · '+cilHora(e.fim):''):'')}${fmCampo('Tempo real (min)',r.real!=null?String(r.real):'')}</div>
     <div class="fm-f3${r.nok?' nc':''}"><h3><b>B</b> Anomalias${r.nok?' <i>com NOK</i>':''}</h3>${fmCampo('Itens NOK · OS/anomalia',esc(nk))}${fmCampo('Anomalias encontradas',esc(e.anomalias||''),'alto')}</div>
-    <div class="fm-f3"><h3><b>C</b> Liberação GMP</h3><div class="fm-cks"><span class="fm-av${e.status==='concluida'?' on ok':''}"><i class="fm-cx">${e.status==='concluida'?'✓':''}</i>Linha liberada</span><span class="fm-av"><i class="fm-cx"></i>Não liberada</span></div>${fmCampo('Verificador GMP',esc(cilPes(e.verificadorId,e.verificador)))}${fmCampo('Data e hora',e.status==='concluida'&amp;&amp;e.concluidaEm?esc(brh(e.concluidaEm)):'')}</div></section>`}
+    <div class="fm-f3"><h3><b>C</b> Liberação GMP</h3><div class="fm-cks"><span class="fm-av${e.status==='concluida'?' on ok':''}"><i class="fm-cx">${e.status==='concluida'?'✓':''}</i>${cilNaoConta(e).length?'Liberado só este checklist':'Linha liberada'}</span><span class="fm-av"><i class="fm-cx"></i>Não liberada</span></div>${fmCampo('Verificador GMP',esc(cilPes(e.verificadorId,e.verificador)))}${fmCampo('Data e hora',e.status==='concluida'&amp;&amp;e.concluidaEm?esc(brh(e.concluidaEm)):'')}</div></section>`}
   return''}
 /* 3.3.0 · campos do desafio de qualidade na folha (em branco: pautas para caneta; peça-desafio e limites ainda não definidos) */
 function cilDesafioFolha(i,x,e){const vz='<i class="cil-pauta cil-pi"></i>',ver=x.verId||x.ver?cilPes(x.verId,x.ver):'';
@@ -41783,7 +41788,7 @@ function cilLerJson(txt){let o;try{o=JSON.parse(txt)}catch(e){return{erro:'O arq
  n.nivel=+e.nivel;n.itens={};for(const[id,x]of Object.entries(e.itens||{})){const y={};for(const k of['v','obs','os','valor','peca','tempo','verId','ver'])if(x[k]!=null&amp;&amp;x[k]!=='')y[k]=String(x[k]).slice(0,300);n.itens[id]=y}
  if(e.equipe!=null&amp;&amp;Number.isInteger(+e.equipe)&amp;&amp;+e.equipe>=1&amp;&amp;+e.equipe<=10)n.equipe=+e.equipe;
  const ruim=L=>!Array.isArray(L)||L.some(i=>!i||!/^[\w.-]{2,40}$/.test(String(i.id||''))||cilOrd()[i.cat]==null||![1,2,3].includes(+i.nivel)),
-  ler=L=>L.map(i=>({id:String(i.id),cat:i.cat,o:String(i.o||'').slice(0,200),como:String(i.como||'').slice(0,600),crit:String(i.crit||'').slice(0,300),resp:String(i.resp||'').slice(0,60),min:Math.max(0,Math.round(+i.min||0)),nivel:+i.nivel,gmp:!!i.gmp,...(i.equip?{equip:String(i.equip).slice(0,40)}:{}),...(i.pessoas?{pessoas:Math.max(1,Math.min(10,Math.round(+i.pessoas)||1))}:{}),...(i.criado?{criado:true}:{}),...(i.equipCod?{equipCod:String(i.equipCod).slice(0,40)}:{}),...(i.req&amp;&amp;Array.isArray(i.req.bloqueio)?{req:{bloqueio:i.req.bloqueio.slice(0,12).map(v=>String(v).slice(0,80))}}:{})}));
+  ler=L=>L.map(i=>({id:String(i.id),cat:i.cat,o:String(i.o||'').slice(0,200),como:String(i.como||'').slice(0,600),crit:String(i.crit||'').slice(0,300),resp:String(i.resp||'').slice(0,60),min:Math.max(0,Math.round(+i.min||0)),nivel:+i.nivel,gmp:!!i.gmp,...(i.equip?{equip:String(i.equip).slice(0,40)}:{}),...(i.pessoas?{pessoas:Math.max(1,Math.min(10,Math.round(+i.pessoas)||1))}:{}),...(i.criado?{criado:true}:{}),...(i.equipCod?{equipCod:String(i.equipCod).slice(0,40)}:{}),...(i.chave?{chave:String(i.chave).slice(0,60)}:{}),...(i.req&amp;&amp;Array.isArray(i.req.bloqueio)?{req:{bloqueio:i.req.bloqueio.slice(0,12).map(v=>String(v).slice(0,80))}}:{})}));
  if(mont){if(ruim(e.lista)||!e.lista.length||new Set(e.lista.map(i=>i.id)).size<e.lista.length)return{erro:'Checklist montado sem a lista de atividades válida'};
   Object.assign(n,{parcial:true,montadoId:String(e.montadoId||'').slice(0,60),nome:String(e.nome||'Checklist montado').slice(0,60),niveis:(Array.isArray(e.niveis)?e.niveis:[]).map(Number).filter(k=>[1,2,3].includes(k)),cheio:[1,2,3].includes(+e.cheio)?+e.cheio:0,linhaToda:e.linhaToda===true,lista:ler(e.lista),
    centerline:(Array.isArray(e.centerline)?e.centerline:[]).filter(c=>c&amp;&amp;/^[\w.-]{2,40}$/.test(String(c.id||''))).map(c=>Object.fromEntries(['id','parametro','unidade','nominal','min','max'].map(k=>[k,String(c[k]??'').slice(0,120)])))})}
@@ -42219,13 +42224,13 @@ function cilCatalogoHtml(pc){const grp=cilGrupo()!=='cat';let g0=null;const L=ci
   ${C.map(c=>`<tr data-cilcl="${esc(c.id)}"><td class="code">${esc(c.id)}</td><td>${esc(c.parametro)}</td><td>N${+c.nivel||1}</td>${['unidade','nominal','min','max'].map(k=>`<td><input data-c="${k}" maxlength="20" value="${esc(c[k]??'')}"${dis} aria-label="${k} de ${esc(c.parametro)}"></td>`).join('')}<td><input data-c="ativo" type="checkbox"${c.ativo!==false?' checked':''}${dis} aria-label="${esc(c.id)} ativo"></td></tr>`).join('')}</tbody></table></div>
   ${pc?'<div class="row wf mt"><button class="b pri" id="cilCatSalvar">Salvar alterações do catálogo</button><span class="small cil-ns" id="cilCatNs" role="status"></span></div>':''}
   ${hist.length?`<h4 class="cil-h4">Últimas alterações</h4><ul class="l3-li">${hist.map(h=>{const m=h.mudou||{},p=k=>(m[k]||[])[1];return`<li><span class="code">${esc(h.alvo)}</span><span>${h.tipo==='novo'?`<b>Criado:</b> ${esc(p('o')||'')} · ${esc(cilCatNome(p('cat')))} · N${esc(p('nivel')??'')} · ${esc(p('min')??'')} min`:esc(Object.entries(m).map(([k,[a,b]])=>`${k}: ${cilHistV(a)} → ${cilHistV(b)}`).join(' · '))}</span><span class="sp"></span><span class="small muted">${esc(brh(h.em))} · ${esc(cilPes(h.porId,h.por))}</span></li>`}).join('')}</ul>`:''}</details>`}
-function vCilExec(){const S=App.cil,e=S.e,ro=e.status!=='aberta'||!cilPode('lancar'),dis=ro?' disabled':'',L=cilItensExec(e),C=cilCLExec(e),mt=cilMontada(e),I=e.itens||{},r=cilResumo(e),st=CIL_ST[e.status]||CIL_ST.aberta;
+function vCilExec(){const S=App.cil;cilExecRenum(S.e,cilBloco(Store.data).itens);const e=S.e,ro=e.status!=='aberta'||!cilPode('lancar'),dis=ro?' disabled':'',L=cilItensExec(e),C=cilCLExec(e),mt=cilMontada(e),I=e.itens||{},r=cilResumo(e),st=CIL_ST[e.status]||CIL_ST.aberta;
  const decorrido=e.inicio&amp;&amp;!e.fim&amp;&amp;e.status==='aberta'?(()=>{const a=cilMin(e.inicio),b=cilMin(agoraLocal());return a!=null&amp;&amp;b!=null&amp;&amp;b>=a?b-a:null})():null,real=r.real??decorrido,pct=r.total?Math.round(r.aval/r.total*100):0;
  const tn=turnoEm(e.inicio,e.turno),virou=e.inicio&amp;&amp;tn&amp;&amp;tn.dia!==e.inicio.slice(0,10);
  const eq=e.ponto&amp;&amp;P(e.ponto)?eqDoPonto(P(e.ponto)).lista[0]||'':'',h=(s,hash)=>{const x=(typeof systems==='function'?systems():[]).find(y=>y.id===s);return x&amp;&amp;typeof sysHref==='function'?sysHref(x,hash):'#'};
  const osHref=i=>h('equip','novaOS='+encodeURIComponent(JSON.stringify({equipamento:eq,titulo:('Anomalia CIL '+i.id+': '+i.o).slice(0,90),descricao:`Limpeza e organização ${e.id} (${mt?'checklist montado '+e.nome:'Nível '+e.nivel}, ${cilData(e.dia)}). ${i.id} · ${i.o}. ${(I[i.id]||{}).obs||''}`.slice(0,400),tipo:'anomalia',origem:{tipo:'linha360',ref:'cil|'+e.id+'|'+i.id,resumo:'Limpeza '+(mt?'parcial':'N'+e.nivel)+' · '+e.id+' · '+i.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=cil'):''}})));
- const grp=cilGrupo(),ger=cilGeraisFora(e),bloq=mt&amp;&amp;!ro?cilSemBloqueio(e):[];
- return`<div class="vk-hd"><div><h2>${mt?esc(e.nome)+' <span class="pill warn">Parcial</span>':esc(cilNivel(e.nivel).nome)}</h2><p>Execução <b>${esc(e.id)}</b> · <span class="pill ${st[1]}">${esc(st[0])}</span> · ${r.total} itens · ${r.previsto} min somados · previsto ${cilHm(r.tempoEq)} com ${r.equipe} pessoa${r.equipe>1?'s':''}</p>${mt?`<p class="small cil-mparc">${esc(cilMtTexto(e.niveis||[],e.cheio).replace(/\.?$/,'.'))} O OK conta para cada atividade.</p>`:''}</div><span class="sp"></span>
+ const grp=cilGrupo(),ger=cilGerais(e),bloq=mt&amp;&amp;!ro?cilSemBloqueio(e):[];
+ return`<div class="vk-hd"><div><h2>${mt?esc(e.nome)+' <span class="pill warn">Parcial</span>':esc(cilNivel(e.nivel).nome)}</h2><p>Execução <b>${esc(e.id)}</b> · <span class="pill ${st[1]}">${esc(st[0])}</span> · ${r.total} itens · ${r.previsto} min somados · previsto ${cilHm(r.tempoEq)} com ${r.equipe} pessoa${r.equipe>1?'s':''}</p>${mt?`<p class="small cil-mparc">${esc(cilMtTexto(e.niveis||[],e.cheio).replace(/\.?$/,'.'))} O OK dos itens do equipamento conta no Plano do dia.</p>`:''}</div><span class="sp"></span>
   <div class="row wf"><button class="b" id="cilVolta">Voltar</button>${cilImpSel(e)}<button class="b" id="cilImpE">Imprimir / PDF</button><button class="b" id="cilJson">Salvar JSON</button><button class="b" id="cilCsv">Exportar CSV</button>${e.status==='aberta'&amp;&amp;!ro?'<button class="b" id="cilSalvar">Salvar</button><button class="b pri" id="cilConcluir">Concluir execução</button>':''}${e.status==='concluida'?'<button class="b" id="cilReabrir">Reabrir</button>':''}</div></div>
  <div class="l3-top"><div class="l3-k ${pct===100?'ok':''}"><span class="l">Progresso</span><span class="v">${pct}%</span><span class="s">${r.aval} de ${r.total} avaliados</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
   <div class="l3-k ${real!=null&amp;&amp;real>r.tempoEq?'warn':''}"><span class="l">Tempo previsto × real</span><span class="v">${real??'—'}<small> min</small></span><span class="s">${cilHm(r.tempoEq)} previstos com ${r.equipe} pessoa${r.equipe>1?'s':''}${decorrido!=null?' · em andamento':''}</span></div>
@@ -42243,7 +42248,7 @@ function vCilExec(){const S=App.cil,e=S.e,ro=e.status!=='aberta'||!cilPode('lanc
   <datalist id="dlCil">${vacPessoa.opcoes(esc)}</datalist></fieldset>
   <p class="small muted w2" id="cilDiaN">A data é a do início do turno: o 3º turno que passa da meia-noite fica no dia em que começou${virou?` (este começou em ${cilData(tn.dia)})`:''}.${e.executor&amp;&amp;!e.executorId?' <b class="fm-ncq">Executor sem ID do cadastro: confirme a pessoa.</b>':''}${e.verificador&amp;&amp;!e.verificadorId?' <b class="fm-ncq">Verificador sem ID do cadastro: confirme a pessoa.</b>':''}</p></form>
  ${vacLayout.sec('01',mt?'Atividades na ordem montada':'Itens do nível','OK, NOK ou NA em cada item; NOK pede a observação e abre anomalia/OS em Equipamentos')}
- ${mt?ger.length?`<label class="cil-ltoda"><input type="checkbox" id="cilLToda"${e.linhaToda?' checked':''}${dis}><span><b>Itens gerais feitos na linha toda</b><small>${esc(ger.join(', '))}. Sem marcar, o OK deles fica só nesta execução e não conta no Plano do dia.</small></span></label>`:'':`<div class="row wf cil-bar cil-ord">${cilGrupoSel('cilGrupoE')}</div>`}
+ ${mt?ger.length?`<label class="cil-ltoda"><input type="checkbox" id="cilLToda"${e.linhaToda?' checked':''}${dis}><span><b>Itens gerais feitos na linha toda</b><small>Inclui segurança e liberação GMP: ${esc(ger.join(', '))}. Sem marcar, o OK deles vale só para este checklist e não conta no Plano do dia.</small></span></label>`:'':`<div class="row wf cil-bar cil-ord">${cilGrupoSel('cilGrupoE')}</div>`}
  <div class="card cil-lista${mt?' cil-cart':''}" id="cilItens">${(mt?cilMtBlocos(L):cilAgrupar(L,grp)).flatMap(g=>g.L.map((i,k)=>{const x=I[i.id]||{},hd=k?'':`<h4 class="cil-h4">${esc(g.rot)}${!mt&amp;&amp;grp==='cat'?'':` <span>· ${cilGrupoConta(g)}</span>`}</h4>`;
   return`${hd}<div class="cil-it${x.v==='nok'?' nok':''}" data-cili="${esc(i.id)}"><span class="code">${esc(i.id)}</span><div class="cil-t"><b>${esc(i.o)}</b>${i.gmp?' <span class="pill info">GMP</span>':''}${cilSelo(i)} <span class="small muted">· N${+i.nivel||1} · ${+i.min||0} min${(+i.pessoas||1)>1?' × '+i.pessoas+' pessoas':''} · ${esc(i.resp||'')}${i.equip&amp;&amp;i.equip!=='GERAL'?' · '+esc(cilEquipTxt(i)):''}</span><div class="small">${esc(i.como)}</div><div class="small muted">Critério: ${esc(i.crit)}</div></div>
    <span class="fm-seg" role="radiogroup" aria-label="Avaliação de ${esc(i.id)}">${(i.cat==='QUA'?CIL_AV_QUA:CIL_AV).map(([k,t,dsc])=>`<button type="button" role="radio" class="fm-sb ${k==='nok'?'nc':k}${x.v===k?' on':''}" data-cilav="${esc(i.id)}" data-v="${k}" aria-checked="${x.v===k}" title="${dsc}"${dis}>${t}</button>`).join('')}</span>
@@ -42277,7 +42282,7 @@ function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');const S=
  if(st==='concluida'||st==='cancelada'){it.catalogo=cilFoto(e);it.previstoMin=it.catalogo.reduce((s,i)=>s+i.min,0);it.equipe=Math.max(1,+e.equipe||CIL_SEMENTE.equipeReferencia||3);it.tempoEquipeMin=Math.round(cilTempoEq(it.catalogo,it.equipe))}
  if(st==='concluida'){it.status='concluida';it.concluidaEm=it.atualizadoEm;it.concluidaPorId=eu.id||'';it.concluidaPor=eu.nome||user()||''}
  if(st==='cancelada'){it.status='cancelada';it.canceladaEm=it.atualizadoEm;it.canceladaPorId=eu.id||'';it.canceladaPor=eu.nome||user()||''}
- S.sujo=false;e.novo=false;Object.assign(e,clone(it));return cilCommit('exec',it,null,{concluida:'Execução concluída',cancelada:'Execução cancelada'}[st]||'Execução salva')}
+ S.sujo=false;e.novo=false;Object.assign(e,clone(it));return cilCommit('exec',it,null,{concluida:'Execução concluída'+(cilNaoConta(e).length?'. Itens gerais e liberação valem só para este checklist, não para a linha.':''),cancelada:'Execução cancelada'}[st]||'Execução salva')}
 function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configurar');const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
  const grava=(t,id,atual,novo,extra)=>{const mudou={};for(const k of Object.keys(novo))if(String(atual[k]??'')!==String(novo[k]??''))mudou[k]=[atual[k]??'',novo[k]];if(!Object.keys(mudou).length)return;n++;
   Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true})};
@@ -42393,7 +42398,7 @@ function cilMtImprimir(ids,nome,pessoas){const L=ids.map(cilMtCat()).filter(cilM
  if(n<ids.length)toast(`${ids.length-n} atividade${ids.length-n===1?' desativada ficou':'s desativadas ficaram'} fora da impressão.`)}
 /* executar: parcial (nivel 0), com a lista congelada agora; mudar o checklist ou o catálogo depois não muda esta execução */
 function cilMtExecutar(ids,nome,mid){if(!cilPode('lancar'))return fmSemPerm('lancar'),false;const S=App.cil,L=ids.map(cilMtCat()).filter(cilMtVale),n=L.length;if(!n)return toast('Nada para executar: a lista está vazia.',1),false;
- const cl=Math.max(0,...L.filter(i=>i.cat==='CL').map(i=>+i.nivel||1)),foto=cilFotoL(L).map((i,k)=>({...i,...(L[k].equipCod?{equipCod:L[k].equipCod}:{}),req:{bloqueio:cilEnerg(L[k]).slice()}}));
+ const cl=Math.max(0,...L.filter(i=>i.cat==='CL').map(i=>+i.nivel||1)),foto=cilFotoL(L).map((i,k)=>({...i,...(L[k].equipCod?{equipCod:L[k].equipCod}:{}),...(L[k].chave?{chave:L[k].chave}:{}),req:{bloqueio:cilEnerg(L[k]).slice()}}));
  S.e={...cilNova(1),nivel:0,parcial:true,montadoId:mid||'',nome:nome||'Checklist montado',niveis:cilMtNiveis(L),cheio:cilMtCheio(L.map(i=>i.id)),linhaToda:false,lista:foto,
   centerline:cilDoNivel(cilCL(),cl).map(c=>Object.fromEntries(['id','parametro','unidade','nominal','min','max'].map(k=>[k,String(c[k]??'')]))),equipe:cilMt().pessoas};
  S.sujo=true;render();scrollTo(0,0);if(n<ids.length)toast(`${ids.length-n} atividade${ids.length-n===1?' desativada ficou':'s desativadas ficaram'} fora da execução.`);return true}
@@ -42484,7 +42489,7 @@ const cilQuadro=()=>{try{const q=window.frameElement;return q&amp;&amp;q.offsetH
 function cilNoLugar(sel){render();const e=$(sel);if(e)e.focus({preventScroll:true})}
 /* barra [data-cilpe] no pé da janela também dentro da casca, onde position:sticky não alcança */
 function cilPe(){const q=cilQuadro();if(!q)return;const v=parent.innerHeight-q.getBoundingClientRect().top;$$('[data-cilpe]').forEach(b=>{b.style.transform='';const x=b.getBoundingClientRect(),c=b.parentElement.getBoundingClientRect(),d=Math.min(x.bottom-v,x.top-c.top);if(d>0)b.style.transform=`translateY(${-d}px)`})}
-try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventListener(e,()=>{if(App.tab==='cil')requestAnimationFrame(cilPe)},{passive:true})}catch(e){}
+try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventListener(e,()=>{if(App.tab==='cil')requestAnimationFrame(cilPe)},{passive:true});if(window.frameElement)new ResizeObserver(()=>{if(App.tab==='cil')cilPe()}).observe(document.body)}catch(e){}
 function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;cilRascPor();const on=(s,ev,f)=>{const x=$(s);if(x)x[ev]=f};
  $$('[data-cilsub]').forEach(b=>b.onclick=()=>{S.sub=b.dataset.cilsub;cilRascLer();if(S.form&amp;&amp;!S.rasc['item:'+(S.form.id||'novo')])S.form=null;render()});
  $$('[data-cilmontar]').forEach(b=>b.onclick=()=>cilMtSo(b.dataset.cilmontar,S.nivel));
@@ -65776,8 +65781,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "4dcd4abb9471f95a5efa3c198b81f628c6696e3e4cf3a6d0a5033715c2db2c5e",
-      "bytes": 1396682
+      "sha256": "33f24a08754c18f78288b4add70fcd5729ea49370eb54eb9dd71b84b05e51296",
+      "bytes": 1397835
     },
     {
       "id": "projetos",
@@ -65797,7 +65802,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b60de298b326959a8024fe629a230a9b58a35360640a363681bd2c7641c49745",
+  "enginesSha256": "5158078aacd76b33d45a5609a8cb9e1f056dcae3890775d5af19e33e9fd5d9a3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
