@@ -6000,6 +6000,8 @@ const NOVIDADES=[
   ['correção','Gel, restaurar backup: a lista mostra também o bloqueio do SAP que sai quando o barril continua bloqueado por outro motivo, e diz como cada barril fica: liberado ou ainda bloqueado.'],
   ['novo','Gel, liberar barril: se a restauração tirou um bloqueio do SAP daquele barril, a janela avisa antes de liberar.'],
   ['melhoria','Gel com dois computadores: o bloqueio feito sem rede continua valendo mesmo que outra pessoa libere o barril no meio, porque ela não viu esse motivo. As duas pessoas são avisadas.'],
+  ['correção','Gel, observações: uma observação impeditiva já liberada não bloqueia o barril de novo quando outra observação é editada ou excluída.'],
+  ['correção','Gel, barril não localizado: quando a auditoria acha o barril, o bloqueio da Qualidade que ele também tinha continua.'],
   ['correção','Waste, desfazer importação que outra pessoa já desfez ou tirou da base: a tela explica que nada foi desfeito. Antes aparecia um erro técnico.'],
   ['melhoria','Waste, aviso de alteração que saiu da base: a importação aparece com o número da ordem.']]},
  {v:'3.2.148',d:'2026-12-22',itens:[
@@ -30348,7 +30350,10 @@ const jUsa=(ch,A,lp)=>ch.events.some(e=>e.lp===lp&amp;&amp;A.nov.includes(e.id)&
 const jNoCab=(mat,h,fora)=>[...S.lps.values()].filter(x=>x.inUse&amp;&amp;x.material===mat&amp;&amp;+x.inUse.head===+h&amp;&amp;!fora.has(x.lp)).length;
 // um barril: devolve {doc} ou {motivo}
 function jBarril(a,cur,d,viu){const conf=[],o={...cur};
-  if(((a.manualBlock&amp;&amp;!d.manualBlock)||(a.blockObs&amp;&amp;!d.blockObs))&amp;&amp;(JB.some(k=>!jIgual(a[k],cur[k]))||(viu&amp;&amp;viu.ev&amp;&amp;jBloq(cur).ev.some(i=>!viu.ev.includes(i)))))return{motivo:!['manualBlock','blockObs','blockReasonType'].some(k=>!jIgual(a[k],cur[k]))&amp;&amp;viu&amp;&amp;viu.ev&amp;&amp;!jBloq(cur).ev.some(i=>!viu.ev.includes(i))?J_ANOT:'o bloqueio mudou em outra estação; ele continua bloqueado'+(q=>q.length?': '+q.map(blQuem).join('; '):'')(blVigor(cur.lp).filter(e=>!(viu&amp;&amp;viu.ev||[]).includes(e.id)))};
+  if(((a.manualBlock&amp;&amp;!d.manualBlock)||(a.blockObs&amp;&amp;!d.blockObs))&amp;&amp;blMan(cur)){const vg=blVigor(cur.lp),vi=viu&amp;&amp;viu.ev,novo=vi?vg.filter(e=>!vi.includes(e.id)):[],mudou=K=>K.some(k=>!jIgual(a[k],cur[k])),nao='o bloqueio mudou em outra estação; ele continua bloqueado';
+    if(novo.length)return{motivo:nao+': '+novo.map(blQuem).join('; ')};
+    if(!(vi&amp;&amp;vg.length)&amp;&amp;mudou(['manualBlock','blockObs','blockReasonType']))return{motivo:nao};
+    if(mudou(['lastObs','obsCount']))return{motivo:J_ANOT}}
   for(const k of Object.keys(a)){const m=d[k],b=cur[k],v=a[k];if(jIgual(v,m))continue;const soma=k==='obsCount'||k==='partialOut';if(!soma&amp;&amp;jIgual(b,m))continue;   /* retirada e contagem somam mesmo quando os dois lados chegaram ao mesmo número */
     if(jIgual(b,v)){o[k]=m;continue}
     if(k==='obsCount')o[k]=Math.max(0,(+b||0)+(+m||0)-(+v||0));
@@ -30405,13 +30410,21 @@ function jVelha(ch){ch.events.forEach(e=>J_VEL.add(e.id));const avisos=[],E=new 
   return{avisos,nada,tudo:nada&amp;&amp;avisos.length>0}}
 /* GEL-PRESO (decisão do responsável, 22/12/2026: "Manter o barril preso"): a liberação só tira os bloqueios que quem liberou tinha na tela.
    Bloqueio que chega depois da fila vale, com o motivo, o autor e a hora dele. No registro: libSem = liberação feita sem ver este bloqueio;
-   tarde = chegou com o barril já retirado ou finalizado (só histórico e aviso, o consumo não muda) */
+   tarde = chegou com o barril já retirado ou finalizado (histórico e aviso; o consumo não muda, e se voltar ao estoque volta bloqueado) */
 const ehBl=e=>e.type==='bloqueio'||(e.type==='obs'&amp;&amp;!!e.blocking);
-const blQuem=e=>`${e.text||'sem motivo'}, por ${e.resp||'pessoa não informada'} em ${fmtDT(e.at)}`;
-/* bloqueios de pessoa em vigor no barril: gravados depois da última liberação (ordem de gravação, não a hora do computador) */
-function blVigor(lp){const L=S.events.filter(e=>e.lp===lp),u=L.map(e=>e.type).lastIndexOf('liberacao');return L.filter((e,i)=>i>u&amp;&amp;!e.deleted&amp;&amp;ehBl(e))}
+/* quem bloqueou: numa observação comum que virou impeditiva, é quem a mudou */
+const blQuem=e=>{const H=e.type==='obs'?e.history||[]:[],k=H.map(h=>!!h.blocking).lastIndexOf(false),q=k<0?{}:H[k+1]||{by:e.editedBy,at:e.editedAt};return`${e.text||'sem motivo'}, por ${q.by||e.resp||'pessoa não informada'} em ${fmtDT(q.at||e.at)}`};
+/* "não localizado": some quando a auditoria acha o barril. imp = a pessoa marcou também impeditiva */
+const blNl=e=>(e.type==='bloqueio'?/^Não localizado(:|$)/:/\[não localizado\]$/).test(e.text||'');
+/* bloqueios de pessoa em vigor no barril (única regra): gravados depois da última liberação, ou que ela não viu (libSem). Vale a ordem de gravação, não a hora do computador */
+function blVigor(lp,evs){const L=(evs||S.events).filter(e=>e.lp===lp),P=new Map(L.map((e,i)=>[e.id,i])),u=L.map(e=>e.type).lastIndexOf('liberacao'),ac=L.reduce((x,e,i)=>e.type==='audit'&amp;&amp;e.found&amp;&amp;!e.deleted?i:x,-1);
+  return L.filter((e,i)=>{if(e.deleted||!ehBl(e))return false;const p=Math.max(i,P.has(e.libSem)?P.get(e.libSem):-1);return p>=u&amp;&amp;!(blNl(e)&amp;&amp;!e.imp&amp;&amp;ac>p)})}
+/* há observação impeditiva em vigor? registro antigo de "não localizado" não diz se era também impeditiva: mantém o que o barril tem */
+const blObs=(lp,evs,tinha)=>blVigor(lp,evs).some(e=>e.type==='obs'&amp;&amp;(!blNl(e)||e.imp||(e.imp===undefined&amp;&amp;tinha)));
+const blVale=a=>{const x=S.lps.get(a.lp);return!!x&amp;&amp;blMan(x)&amp;&amp;blVigor(a.lp).some(e=>e.id===a.cont)};
 /* aviso de barril que continua preso: uma vez por registro */
-async function jCont(av){const V=FS.contV||(FS.contV=(await idb.get('contVistos').catch(()=>null))||[]),N=av.filter(a=>!V.includes(a.cont));if(!N.length)return;
+async function jCont(av){const V=FS.contV||(FS.contV=(await idb.get('contVistos').catch(()=>null))||[]);await null;   /* espera o resto da fila: a própria pessoa pode ter liberado ou excluído depois */
+  const N=av.filter(a=>!V.includes(a.cont)&amp;&amp;(a.tarde||blVale(a)));if(!N.length)return;
   FS.contV=V.concat(N.map(a=>a.cont)).slice(-300);idb.set('contVistos',FS.contV).catch(()=>{});await jGuardar({events:[]},N,3);toast(jTxt(N[0])+(N.length>1?` E mais ${N.length-1}.`:'')+' Veja o aviso no topo da página.',9000)}
 // aplica a alteração sobre a base que está na memória. Devolve {nada, tudo, avisos:[{lp,motivo}]}; o que não entrou sai de ch
 function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
@@ -30425,21 +30438,25 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   const x=newCh(),rej=new Map(),meus=new Set(ch.lps.set.map(d=>d.lp)),P=barrelsPerHead();
   const E=Object.keys(A.ev).length?new Map(S.events.map(e=>[e.id,e])):null,evs=new Map();
   for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
-  const cont=[],meusBl=new Map(),IB=new Map(S.events.map((e,i)=>[e.id,i]));   /* bloqueios desta alteração que a base ainda não tem */
-  for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;delete e.libSem;delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
-  const chegouTarde=(e,q)=>{e.tarde=true;cont.push({lp:e.lp,cont:e.id,tarde:true,motivo:`seu bloqueio (${blQuem(e)}) chegou depois de o barril ser ${q}. O consumo não mudou. Confira o que foi feito com o produto`})};
+  const cont=[],mortos=[],meusBl=new Map(),IB=new Map(S.events.map((e,i)=>[e.id,i]));   /* bloqueios desta alteração que a base ainda não tem */
+  if(!ch.restaura)for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;delete e.libSem;delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
+  const marca=(e,k,v)=>{e[k]=v;const o=evs.get(e.id);if(o)o[k]=v};   /* registro editado: a marca vai também na versão que entra na base */
+  const poe=(o,e,d)=>{const nl=blNl(e);if(e.type==='bloqueio'||nl){if(!o.manualBlock||(!nl&amp;&amp;o.blockReasonType==='Não localizado'))o.blockReasonType=nl?'Não localizado':d.blockReasonType||null;o.manualBlock=true}if(e.type==='obs'&amp;&amp;(!nl||e.imp))o.blockObs=true};   /* o efeito de cada bloqueio, mesmo com o barril já preso por outro */
+  const chegouTarde=(e,q)=>{marca(e,'tarde',true);cont.push({lp:e.lp,cont:e.id,tarde:true,motivo:`seu bloqueio (${blQuem(e)}) chegou depois de o barril ser ${q}. O consumo não mudou. Confira o que foi feito com o produto`})};
   const docs=[];for(const d of ch.lps.set){if(rej.has(d.lp))continue;const mb=ch.restaura?null:meusBl.get(d.lp);const volta=ch.closed.del.includes(d.lp),a=A.lps[d.lp],c=S.lps.get(d.lp)||(volta?S.closed.get(d.lp):null);
-    if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e))){mb.forEach(e=>chegouTarde(e,'finalizado'));continue}
+    if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e)||e.type==='obs'||e.type==='remix')){const o={...S.closed.get(d.lp)};mb.forEach(e=>{chegouTarde(e,'finalizado');poe(o,e,d)});mortos.push(o);continue}   /* se voltar ao estoque, volta bloqueado, como o que já saiu bloqueado */
     if(!c){if(a&amp;&amp;!ch.restaura)rej.set(d.lp,'o barril não está mais no estoque');else docs.push(d);continue}
     const nb=a&amp;&amp;jUsa(ch,A,d.lp)?jBloqNovo((A.bl||{})[d.lp],c):'';if(nb){rej.set(d.lp,nb);continue}
     const r=jBarril(a||{},c,a?d:{...c,...d},(A.bl||{})[d.lp]);if(r.motivo){rej.set(d.lp,r.motivo);continue}
     const h=d.inUse&amp;&amp;d.inUse.head;if(h&amp;&amp;!primeira&amp;&amp;a&amp;&amp;'inUse'in a&amp;&amp;+((a.inUse||{}).head||0)!==+h&amp;&amp;+((c.inUse||{}).head||0)!==+h&amp;&amp;jNoCab(d.material,h,meus)>=P){rej.set(d.lp,'o cabeçote '+HN(h)+' foi ocupado por outra estação');continue}
-    if(mb&amp;&amp;!blMan(c)&amp;&amp;!ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='liberacao')){const o=r.doc,v=(A.bl||{})[d.lp]||{},ul=S.events.map((e,i)=>e.lp===d.lp&amp;&amp;e.type==='liberacao'?i:-1).reduce((x,y)=>Math.max(x,y),-1),lib=ul>=0&amp;&amp;(v.manual||v.obs)&amp;&amp;!(v.ev||[]).some(q=>IB.get(q)>ul)?S.events[ul]:null;
-      for(const e of mb){const nl=/\[não localizado\]$/.test(e.text||'');if(e.type==='bloqueio'||nl){o.manualBlock=true;o.blockReasonType=nl?'Não localizado':d.blockReasonType||null}if(e.type==='obs')o.blockObs=true;
-        if(lib){e.libSem=lib.id;cont.push({lp:e.lp,cont:e.id,motivo:`continua bloqueado: ${blQuem(e)}. ${lib.resp||'Outra pessoa'} liberou o barril sem ver este bloqueio`})}}}
-    if(mb&amp;&amp;pendTotal(c)&amp;&amp;!pendTotal(d))mb.forEach(e=>chegouTarde(e,'retirado'));
+    if(mb&amp;&amp;!ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='liberacao')){const o=r.doc,v=(A.bl||{})[d.lp]||{},ult=f=>S.events.reduce((x,e,i)=>e.lp===d.lp&amp;&amp;!e.deleted&amp;&amp;f(e)?i:x,-1),uL=ult(e=>e.type==='liberacao'),uA=v.mot==='Não localizado'?ult(e=>e.type==='audit'&amp;&amp;e.found):-1,saiu=pendTotal(c)&amp;&amp;!pendTotal(d);
+      for(const e of mb){poe(o,e,d);const ul=Math.max(uL,blNl(e)&amp;&amp;!e.imp?uA:-1),lib=ul>=0?S.events[ul]:null,semVer=lib&amp;&amp;(v.manual||v.obs)&amp;&amp;!(v.ev||[]).some(q=>IB.get(q)>ul);
+        if(semVer||(lib&amp;&amp;IB.has(e.id)&amp;&amp;IB.get(e.id)<ul))marca(e,'libSem',lib.id);
+        if(semVer&amp;&amp;!saiu)cont.push({lp:e.lp,cont:e.id,motivo:`continua bloqueado: ${blQuem(e)}. ${lib.resp||'Outra pessoa'} ${lib.type==='audit'?'achou o barril na auditoria':'liberou o barril'} sem ver este bloqueio`});
+        if(saiu)chegouTarde(e,'retirado')}}
+    if(E&amp;&amp;!ch.restaura&amp;&amp;ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='obs'&amp;&amp;A.ev[e.id]&amp;&amp;('blocking'in A.ev[e.id]||'deleted'in A.ev[e.id])))r.doc.blockObs=blObs(d.lp,S.events.map(e=>evs.get(e.id)||e).concat(ch.events.filter(e=>!IB.has(e.id))),r.doc.blockObs);   /* observação excluída ou editada: recalcula pela base */
     docs.push(r.doc)}
-  const fech=[];for(const d of ch.closed.set){if(rej.has(d.lp))continue;const a=A.closed[d.lp],c=S.closed.get(d.lp);if(!c){if(a)rej.set(d.lp,'o barril voltou ao estoque');else fech.push(d);continue}const r=jBarril(a||{},c,a?d:{...c,...d});if(r.motivo)rej.set(d.lp,r.motivo);else fech.push(r.doc)}
+  const fech=mortos;for(const d of ch.closed.set){if(rej.has(d.lp))continue;const a=A.closed[d.lp],c=S.closed.get(d.lp);if(!c){if(a)rej.set(d.lp,'o barril voltou ao estoque');else fech.push(d);continue}const r=jBarril(a||{},c,a?d:{...c,...d});if(r.motivo)rej.set(d.lp,r.motivo);else fech.push(r.doc)}
   for(const q of Object.keys(A.prod||{})){const c=S.prodlog[q]||null,r=(ch.prodlog||[]).find(z=>z.date===q)||null;if(jIgual(c,r))continue;if(jIgual(A.prod[q],c)){if(r)(x.prodlog=x.prodlog||[]).push(r);else(x.prodlogDel=x.prodlogDel||[]).push(q)}else{rej.set('prod '+q,'outra estação mudou a produção de '+fmtD(q));ch.junto=true}}
   const tudo=rej.size>0&amp;&amp;(ch.junto||(ch.lider&amp;&amp;rej.has(ch.lider))||(!docs.length&amp;&amp;!fech.length&amp;&amp;!ch.events.some(e=>!rej.has(e.lp||e.id)&amp;&amp;!e.lp)));
   for(const[lp,motivo]of rej){const R=ch.events.filter(e=>e.lp===lp&amp;&amp;e.type==='baixa'&amp;&amp;A.nov.includes(e.id));   /* a recusa diz qual retirada e quantos kg */
@@ -30500,7 +30517,7 @@ function jJanela(avisos){const b=$('#ov .body');if(!b)return false;const v=$('#j
 // bloqueado de novo: o aviso daquele barril sai sozinho
 const voltou=(a,l)=>{const q=blTipos(l);return(a.perdas||[]).filter(p=>p.s).every(p=>(p.k||[]).every(i=>q[i]))};   /* o SAP bloqueou de novo pelo mesmo motivo */
 function jResolver(){{let mud=false;for(const c of FS.conf||[])for(const a of c.avisos){const l=a.perdas&amp;&amp;S.lps.get(a.lp);if(!l)continue;const q=blResta(l);if(q===(a.resta||'')||(blMan(l)&amp;&amp;!a.resta))continue;/* bloqueado de novo: sai logo abaixo */a.resta=q;a.motivo=restMot(a);mud=true}if(mud)idb.set('conflitos',FS.conf).catch(()=>{})}
-  const L=FS.conf||[],ok=a=>{if(a.cont&amp;&amp;!a.tarde){const x=S.lps.get(a.lp);return!x||!blMan(x)}const l=a.solto&amp;&amp;S.lps.get(a.lp);return!!(l&amp;&amp;((blMan(l)&amp;&amp;!(a.sap&amp;&amp;a.resta))||(a.sap&amp;&amp;(voltou(a,l)||l.lastSeen>a.sap))))};   /* do SAP: um relatório novo já disse como o barril está */if(!L.some(c=>c.avisos.some(ok)))return;{const s=L.flatMap(c=>c.avisos).filter(a=>a.cont&amp;&amp;ok(a)).map(a=>a.cont);if(s.length&amp;&amp;FS.contV){FS.contV=FS.contV.filter(q=>!s.includes(q));idb.set('contVistos',FS.contV).catch(()=>{})}}   /* se o mesmo bloqueio voltar a valer, avisa de novo */
+  const L=FS.conf||[],ok=a=>{if(a.cont&amp;&amp;!a.tarde)return!blVale(a);const l=a.solto&amp;&amp;S.lps.get(a.lp);return!!(l&amp;&amp;((blMan(l)&amp;&amp;!(a.sap&amp;&amp;a.resta))||(a.sap&amp;&amp;(voltou(a,l)||l.lastSeen>a.sap))))};   /* do SAP: um relatório novo já disse como o barril está */if(!L.some(c=>c.avisos.some(ok)))return;{const s=L.flatMap(c=>c.avisos).filter(a=>a.cont&amp;&amp;ok(a)).map(a=>a.cont);if(s.length&amp;&amp;FS.contV){FS.contV=FS.contV.filter(q=>!s.includes(q));idb.set('contVistos',FS.contV).catch(()=>{})}}   /* se o mesmo bloqueio voltar a valer, avisa de novo */
   
   FS.conf=L.map(c=>({...c,avisos:c.avisos.filter(a=>!ok(a))})).filter(c=>c.avisos.length);idb.set('conflitos',FS.conf.length?FS.conf:null).catch(()=>{})}
 const jTxt=a=>(a.lp?'Barril '+a.lp+': ':'')+a.motivo;
@@ -30545,7 +30562,7 @@ async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS
    const livre=(b,sap)=>S.events.some(e=>e.lp===b.lp&amp;&amp;!evA.has(e.id)&amp;&amp;(sap?(e.type==='retorno'&amp;&amp;!RET_BL.test(e.text||''))||(e.type==='sap'&amp;&amp;(e.changes||[]).some(c=>c.k===sap&amp;&amp;muda(c))):e.type==='liberacao')&amp;&amp;(!(sap?b.ats:b.at)||toDate(e.at)-toDate(sap?b.ats:b.at)>=-18e5));   /* liberado depois, por alguém ou pelo SAP, do jeito normal */
    const ja=new Set((FS.conf||[]).filter(c=>c.perda!==2).flatMap(c=>c.avisos.filter(a=>a.solto).map(a=>a.lp))),av=jSoltos(presos,livre).filter(a=>!ja.has(a.lp)||a.resta||a.perdas.some(p=>p.s));if(av.length){await restAvisar(av);toast(`A base foi restaurada e tirou o bloqueio de ${av.length} barril(is): ${av.slice(0,3).map(a=>a.lp).join(', ')}${av.length>3?' e mais '+(av.length-3):''}. Veja o aviso no topo da página.`,9000)}}
   /* bloqueio que chegou depois da minha liberação: quem liberou também é avisado */
-  {const lib=new Set(D.concat(feitas).flatMap(c=>(c.events||[]).filter(e=>e.type==='liberacao').map(e=>e.id)));if(lib.size)await jCont(S.events.filter(e=>e.libSem&amp;&amp;lib.has(e.libSem)&amp;&amp;S.lps.has(e.lp)&amp;&amp;blMan(S.lps.get(e.lp))&amp;&amp;blVigor(e.lp).includes(e)).map(e=>({lp:e.lp,cont:e.id,motivo:`continua bloqueado: ${blQuem(e)}. Este bloqueio chegou depois da sua liberação; leia o motivo antes de liberar`})))}
+  {const lib=new Set(D.concat(feitas).flatMap(c=>(c.events||[]).filter(e=>e.type==='liberacao'||(e.type==='audit'&amp;&amp;e.found)).map(e=>e.id))),meu=new Set(D.concat(feitas).flatMap(c=>(c.events||[]).filter(ehBl).map(e=>e.id)));if(lib.size)await jCont(S.events.filter(e=>e.libSem&amp;&amp;lib.has(e.libSem)&amp;&amp;!meu.has(e.id)&amp;&amp;S.lps.has(e.lp)).map(e=>({lp:e.lp,cont:e.id,motivo:`continua bloqueado: ${blQuem(e)}. Este bloqueio chegou depois ${(S.events.find(x=>x.id===e.libSem)||{}).type==='audit'?'da sua auditoria':'da sua liberação'}; leia o motivo antes de liberar`})))}
   if(volta.length){fsLog(volta.length+' alteração(ões) confirmadas voltaram para a fila');toast(volta.length+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.',7000)}
   await fsPendSave();if(larga.length)await vacFila('gel').esquecer(larga);if(pasta)jViu();if(feitas.length)await jLembrar(feitas);return true}
 function openConflitos(){const L=FS.conf||[];if(!L.length)return;
@@ -30850,7 +30867,7 @@ const jSoltos=(L,lib=()=>false)=>L.map(x=>{const l=S.lps.get(x.lp);if(!l)return 
   const s=blJunta(k);if(!m&amp;&amp;!s)return null;const a={lp:x.lp,...(m?{}:{sap:nowDT()}),resta:blResta(l),perdas:[m&amp;&amp;{p:x.resp?'por '+x.resp:'',at:x.at,t:x.tm},s&amp;&amp;{p:'pelo SAP',at:k.status?x.ats:'',t:s,s:1,k:Object.keys(k).filter(i=>k[i])}].filter(Boolean),bl:{t:[m&amp;&amp;x.tm,s].filter(Boolean).join(' · '),obs:m&amp;&amp;x.obs},solto:true};a.motivo=restMot(a);return a}).filter(Boolean);
 const restMot=a=>`estava bloqueado ${a.perdas.map(p=>[p.p,p.at&amp;&amp;'em '+fmtDT(p.at),p.t&amp;&amp;'('+p.t+')'].filter(Boolean).join(' ')).filter(Boolean).join(' e ')} e a base restaurada ${a.resta?`tirou esse bloqueio; o barril continua bloqueado (${a.resta})`:'deixou o barril liberado'}`;
 /* restauração em cima de restauração: um aviso só por barril, com tudo o que se perdeu */
-async function restAvisar(av){for(const n of av){const o=(FS.conf||[]).filter(c=>c.perda===2).flatMap(c=>c.avisos).filter(a=>a.lp===n.lp&amp;&amp;a.perdas).flatMap(a=>a.perdas).filter(p=>!n.perdas.some(q=>!!q.s===!!p.s));if(!o.length)continue;n.perdas=o.concat(n.perdas);if(n.perdas.some(p=>!p.s))delete n.sap;n.bl.t=n.perdas.map(p=>p.t).filter(Boolean).join(' · ');n.motivo=restMot(n)}
+async function restAvisar(av){for(const n of av){const o=(FS.conf||[]).filter(c=>c.perda===2).flatMap(c=>c.avisos).filter(a=>a.lp===n.lp&amp;&amp;a.perdas).flatMap(a=>a.perdas).filter(p=>!n.perdas.some(q=>!!q.s===!!p.s&amp;&amp;(!p.s||(p.k||[]).every(i=>(q.k||[]).includes(i)))));if(!o.length)continue;n.perdas=o.concat(n.perdas);if(n.perdas.some(p=>!p.s))delete n.sap;n.bl.t=n.perdas.map(p=>p.t).filter(Boolean).join(' · ');n.motivo=restMot(n)}
   const q=new Set(av.map(a=>a.lp));FS.conf=(FS.conf||[]).map(c=>c.perda===2?{...c,avisos:c.avisos.filter(a=>!q.has(a.lp))}:c).filter(c=>c.avisos.length);await jGuardar({events:[]},av,2)}
 // aplica um backup (mesma regra do "Restaurar backup" por arquivo). vistos = bloqueios que a pessoa viu na lista antes de confirmar
 async function restoreData(d,vistos){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
@@ -32081,7 +32098,7 @@ function buildAudit(l,obs,meta){
   if(obs.remix!=null&amp;&amp;!!obs.remix!==isRemix(l))doc.remix=!!obs.remix;
   // não estava onde o SAP diz: continua na fila FIFO, com alerta, até ser achado
   doc.noLoc=obs.found?null:{at,sapLoc:l.location,by:meta.resp};
-  if(obs.found&amp;&amp;l.manualBlock&amp;&amp;l.blockReasonType==='Não localizado'){doc.manualBlock=false;doc.blockReasonType=null}
+  if(obs.found&amp;&amp;l.manualBlock&amp;&amp;l.blockReasonType==='Não localizado'){const q=blVigor(l.lp).filter(e=>e.type==='bloqueio'&amp;&amp;!blNl(e)).at(-1);if(q)doc.blockReasonType=(q.text||'').split(': ')[0]||'Outro';else{doc.manualBlock=false;doc.blockReasonType=null}}   /* havia outro bloqueio por baixo do "não localizado" */
   if(l.audit&amp;&amp;l.audit.open)ev.supersedes=l.audit.eventId;
   return {doc,ev};
 }
@@ -32680,10 +32697,10 @@ function bloqPerdidos(so){const M=new Map(),pd=(lp,k,i,e,t)=>{let x=M.get(lp);if
   const R=[];for(const [lp,x] of M){const l=S.lps.get(lp),T=[],tem={man:blMan(l),status:!isAvail(l),restricted:String(l.restricted||'').toUpperCase()==='Y'};
     for(const k in x){if(tem[k])continue;const[B,L]=x[k],b=B.reduce((u,v)=>!u||evDepois(v[0],v[1],u[0],u[1])?v:u,null);if(!b)continue;
       if(k!=='man'&amp;&amp;l.lastSeen>b[0].at)continue;   /* relatório mais novo já trouxe o barril sem esse bloqueio */
-      if(!L.some(v=>(!v[0].nl||/^Não localizado|\[não localizado\]$/.test(b[0].text||''))&amp;&amp;evDepois(v[0],v[1],b[0],b[1])))T.push({...b[0],sap:k!=='man'})}
+      if(k==='man'&amp;&amp;(b[0].libSem||b[0].tarde)?blVigor(lp).some(e=>e.id===b[0].id):!L.some(v=>(!v[0].nl||/^Não localizado|\[não localizado\]$/.test(b[0].text||''))&amp;&amp;evDepois(v[0],v[1],b[0],b[1])))T.push({...b[0],sap:k!=='man'})}
     if(T.length)R.push({...T[0],text:T.map(e=>e.text).filter(Boolean).join(' · '),sap:T.filter(e=>e.sap).map(e=>e.text).join(' · '),resta:blResta(l),man:tem.man})}
   return R.sort((a,b)=>a.at<b.at?1:-1)}
-const bloqTarde=()=>{const D30=isoDT(new Date(Date.now()-30*864e5));return S.events.filter(e=>e.tarde&amp;&amp;!e.deleted&amp;&amp;e.at>=D30&amp;&amp;(S.closed.has(e.lp)||(S.lps.has(e.lp)&amp;&amp;pendTotal(S.lps.get(e.lp))))).map(e=>({...e,resta:'',fim:S.closed.has(e.lp)?'Já finalizado':'Já retirado'}))};   /* fica 30 dias na lista */
+const bloqTarde=()=>{const D30=isoDT(new Date(Date.now()-30*864e5));return S.events.filter(e=>e.tarde&amp;&amp;!e.deleted&amp;&amp;e.at>=D30&amp;&amp;blVigor(e.lp).includes(e)&amp;&amp;(S.closed.has(e.lp)||(S.lps.has(e.lp)&amp;&amp;pendTotal(S.lps.get(e.lp))))).map(e=>({...e,resta:'',fim:S.closed.has(e.lp)?'Já finalizado':'Já retirado'}))};   /* fica 30 dias na lista */
 const bloqConferir=()=>{const T=bloqTarde(),q=new Set(T.map(e=>e.lp));return bloqPerdidos().filter(e=>!e.man&amp;&amp;!q.has(e.lp)).concat(T).sort((a,b)=>a.at<b.at?1:-1)};   /* com bloqueio de pessoa, o aviso aparece na hora de liberar */
 /* o SAP tinha bloqueado este barril e a restauração tirou: quem libera o outro bloqueio precisa saber */
 const holdPerdido=lp=>{const e=bloqPerdidos(lp)[0];if(e&amp;&amp;e.sap)return e.sap;const l=S.lps.get(lp),a=(FS.conf||[]).flatMap(c=>c.avisos).find(a=>a.lp===lp&amp;&amp;a.perdas&amp;&amp;a.perdas.some(p=>p.s));return a&amp;&amp;l&amp;&amp;!voltou(a,l)&amp;&amp;!(a.sap&amp;&amp;l.lastSeen>a.sap)?a.perdas.filter(p=>p.s).map(p=>p.t).join(' · '):''};
@@ -32905,7 +32922,7 @@ function openObs(lpId){
       LS.set('fifo.resp',r);const blocking=$('#oB').checked,nl=$('#oNL').checked;
       const doc={...l,remix:rx};if(t){doc.obsCount=obsState(l,S.events).obsCount+1;doc.lastObs=t}if(blocking)doc.blockObs=true;if(nl){doc.manualBlock=true;doc.blockReasonType='Não localizado'}
       const ch=newCh();ch.lps.set.push(doc);
-      if(t)ch.events.push({id:uid(),type:'obs',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:t+(nl?' [não localizado]':''),blocking:blocking||nl});
+      if(t)ch.events.push({id:uid(),type:'obs',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:t+(nl?' [não localizado]':''),blocking:blocking||nl,...(nl?{imp:blocking}:{})});
       if(rxChanged){
         const others=rxLot?[...S.lps.values()].filter(x=>x.batch===l.batch&amp;&amp;x.material===l.material&amp;&amp;x.lp!==l.lp&amp;&amp;isRemix(x)!==rx):[];
         others.forEach(x=>ch.lps.set.push({...x,remix:rx}));
@@ -33074,8 +33091,8 @@ function openZoneResolve(id){
 }
 async function quickRelease(lpId){
   const l=S.lps.get(lpId);if(!l||!requireWritable())return;const hp=holdPerdido(l.lp);
-  const mv=blVigor(l.lp);
-  modal('Liberar barril',`${mv.length?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${mv.map(e=>esc(blQuem(e))).join('<br>')}</div>`:''}${hp?`<div class="alert" id="rHold" role="alert"><b>O SAP tinha bloqueado este barril (${esc(hp)}).</b> A base restaurada tirou esse bloqueio. Confira no SAP ou com a Qualidade antes de liberar.</div>`:''}<p>Devolver o LP <span class="mono">${esc(l.lp)}</span> (lote ${esc(l.batch)}) para a fila FIFO.</p><label class="f"><span>Responsável *</span><input type="text" id="rR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo</span><input type="text" id="rT"></label>`,
+  const mv=blVigor(l.lp),semReg=!mv.length&amp;&amp;blMan(l)&amp;&amp;[l.blockReasonType||(l.blockObs&amp;&amp;'Observação impeditiva'),l.lastObs].filter((x,i,L)=>x&amp;&amp;L.indexOf(x)===i).join(': ');
+  modal('Liberar barril',`${mv.length?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${mv.map(e=>esc(blQuem(e))).join('<br>')}</div>`:semReg?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${esc(semReg)} (sem registro de quem bloqueou)</div>`:''}${hp?`<div class="alert" id="rHold" role="alert"><b>O SAP tinha bloqueado este barril (${esc(hp)}).</b> A base restaurada tirou esse bloqueio. Confira no SAP ou com a Qualidade antes de liberar.</div>`:''}<p>Devolver o LP <span class="mono">${esc(l.lp)}</span> (lote ${esc(l.batch)}) para a fila FIFO.</p><label class="f"><span>Responsável *</span><input type="text" id="rR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo</span><input type="text" id="rT"></label>`,
   `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rSave">Liberar</button>`,()=>{
     $('#rSave').addEventListener('click',async()=>{const r=$('#rR').value.trim();if(!r)return;
       const doc={...l,blockObs:false,manualBlock:false,blockReasonType:null};const ch=newCh();ch.lps.set.push(doc);
@@ -33468,7 +33485,7 @@ const visibleTabs=()=>{const v=orderedTabs().filter(t=>!ui.prefs.tabs||ui.prefs.
 /* ================= observações: editar e excluir ================= */
 function obsState(lp,evs){
   const act=evs.filter(e=>e.type==='obs'&amp;&amp;e.lp===lp.lp&amp;&amp;!e.deleted).sort((a,b)=>a.at<b.at?-1:1);
-  return {obsCount:act.length,lastObs:act.length?act[act.length-1].text:(lp.manualBlock?lp.lastObs||'':''),blockObs:act.some(e=>e.blocking)};
+  return {obsCount:act.length,lastObs:act.length?act[act.length-1].text:(lp.manualBlock?lp.lastObs||'':''),blockObs:blObs(lp.lp,evs,lp.blockObs)};   /* só o que está em vigor: observação já liberada não bloqueia de novo */
 }
 function obsListHtml(lpId){
   const list=S.events.filter(e=>e.type==='obs'&amp;&amp;e.lp===lpId&amp;&amp;!e.deleted).sort((a,b)=>a.at<b.at?1:-1);
@@ -33481,7 +33498,7 @@ function bindObsList(){
 }
 const lpAny=id=>S.lps.get(id)||S.closed.get(id);
 async function commitObsChange(ev2){
-  const lp=lpAny(ev2.lp);const ch=newCh();ch.events.push(ev2);
+  const lp=lpAny(ev2.lp);const ch=newCh();{const o=S.events.find(e=>e.id===ev2.id),u=S.events.filter(e=>e.lp===ev2.lp&amp;&amp;e.type==='liberacao').at(-1);if(u&amp;&amp;ev2.blocking&amp;&amp;!ev2.deleted&amp;&amp;o&amp;&amp;!o.blocking)ev2.libSem=u.id}ch.events.push(ev2);   /* passou a impeditiva depois da última liberação */
   if(lp){const evs=S.events.map(e=>e.id===ev2.id?ev2:e);const st=obsState(lp,evs);const doc={...lp,...st};(S.lps.has(lp.lp)?ch.lps:ch.closed).set.push(doc)}
   await backend.commit(ch);
 }
@@ -66506,8 +66523,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "4e26033fa2e58562c04655b04e9dd400fda9306526930385ff1cd35c92b1fb6b",
-      "bytes": 1733671
+      "sha256": "812726d23922b9c8feb777132b73ee4f37fb146796586282792bb02789ca1592",
+      "bytes": 1737067
     },
     {
       "id": "paradas",
@@ -66548,14 +66565,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "c4b9f997bdadee28f520bc711c60189c069974aa3409ba0ac7acc1b76a50dd77",
-      "bytes": 1653619
+      "sha256": "0a4b01696784538af12b6f84d31ef07935cb7c4bebeea033839bb69e7d6fc5a2",
+      "bytes": 1653921
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "44c0c90c97b2f14047d4d9451f43d12eb4a7dfdbab52e47c055b76eedeec678f",
+  "enginesSha256": "a15290b406133506f750114ef6dfed16c7ddb68d5c0d81aa66383a18acb4f0bb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

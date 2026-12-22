@@ -111,8 +111,12 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
 - **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
 - **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
-- **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias.
-- **Base:** dois campos opcionais no registro, `libSem` (liberação feita sem ver este bloqueio) e `tarde` (chegou depois da saída do barril). `schemaVersion` igual.
+- **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado).
+- **Uma regra só:** está em vigor o bloqueio gravado depois da última liberação, ou que ela não viu. Liberar, editar ou excluir observação, auditar e avisar usam essa conta (`blVigor`). Observação já liberada não bloqueia de novo quando outra é editada ou excluída.
+- **"Não localizado":** sai quando a auditoria acha o barril. Se havia bloqueio da Qualidade no mesmo barril, ele fica.
+- **Observação comum que vira impeditiva:** vale a partir da mudança e mostra quem mudou.
+- **Base:** três campos opcionais no registro, `libSem` (última liberação ou auditoria, que não viu este bloqueio), `tarde` (chegou depois da saída do barril) e `imp` ("não localizado" marcado também como impeditiva).
+- **Limite:** ver GEL-PRESO em [PENDENCIAS](../PENDENCIAS.md). `schemaVersion` igual.
 - **Computador ainda na versão anterior:** depois da primeira gravação da 3.0.4, ele só consulta ("Base mais nova que o motor") e o que registrar fica na fila dele. Não apaga os campos nem solta o barril. Ao atualizar a página, a fila entra com a regra acima. Conferido com a plataforma 3.2.145. Atualize todos os computadores no mesmo momento.
 - **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
 
