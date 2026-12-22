@@ -65,6 +65,7 @@ const ANTIGO = { a: 'manutencao', v: 1, id: 'v1', editadoEm: '2026-12-08T08:01:0
     await p.fill('#consMin', '37'); await p.click('#bProx'); await p.waitForSelector('#acao'); assert.equal((await pac(p, 'v1')).conserto, 37, 'digitar e continuar direto não perde o valor'); await p.click('[data-passoir="2"]'); assert.equal(await p.inputValue('#consMin'), '37', 'o valor livre volta à tela');
     ok('C3 Outro: 37 min; 2h30 num total de 2h é recusado com explicação');
 
+    await p.click('#cons [data-cons="outro"]'); await p.click('#cons [data-cons="outro"]'); await p.fill('#consMin', '150'); assert.ok(await p.locator('#consErro').isVisible()); await p.click('[data-dur="180"]'); assert.equal(await p.locator('#consErro').isVisible(), false, 'aviso do total anterior sai quando o total muda'); await p.click('[data-dur="120"]'); assert.equal(await p.locator('#consErro').isVisible(), false);
     // C4
     await p.click('#cons [data-cons="60"]'); await p.click('[data-dur="45"]'); assert.match(await p.innerText('#consErro'), /1h[\s\S]*maior que o total \(45 min\)[\s\S]*Informe de novo/); assert.match(await linha(p), /Total 45 min · Conserto não informado/);
     assert.equal(await p.locator('#cons .on').count(), 0); assert.equal('conserto' in (await pac(p, 'v1')), false, 'conserto que não cabe não vai no pacote');

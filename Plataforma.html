@@ -38368,6 +38368,8 @@ table.t tr.on td{background:var(--accent-soft)}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tblw{overflow-x:auto}.pl-t .sq-rn{font-size:15px}.eqi{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}.eqi:focus-visible,.lk:focus-visible,.os-ch:focus-visible{outline:2px solid var(--brand,#1A62E8);outline-offset:2px}.lk{border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:24px}.pb{min-width:120px}.fs-vz{margin-top:var(--sp-8,8px)}
 .os-k{display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;margin-bottom:var(--sp-8,8px)}.os-ch{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:8px 14px;font:600 13px var(--f-body);cursor:pointer}.os-ch b{font:800 20px var(--f-body);color:var(--ink)}.os-ch:hover{border-color:var(--muted)}.os-ch.on{border-color:var(--brand,#1A62E8);box-shadow:inset 0 0 0 1px var(--brand,#1A62E8)}.os-ch.crit b{color:var(--crit)}
 /* MAN-TEMPO */#tpCard .tw+.tw{margin-top:var(--sp-12,12px)}#tpCard th.n{text-align:right}
+@media(max-width:760px){#tpCard .t,#tpCard tbody{display:block;min-width:0}#tpCard thead{display:none}#tpCard tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;padding:var(--sp-8,8px);border-bottom:1px solid var(--line)}
+#tpCard td{border:0;padding:0;text-align:left;min-width:0}#tpCard td:first-child{grid-column:1/-1;font-weight:700}#tpCard td[data-r]::before{content:attr(data-r);display:block;font-size:11.5px;color:var(--muted)}#tpCard td.sec{order:1}}
 .tl-g{display:grid;grid-template-columns:170px minmax(0,1fr);position:relative;margin-top:var(--sp-8,8px)}.tl-l{display:flex;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.tl-l .sq-rn{font-size:13px;text-align:left}.tl-ax{position:relative;height:34px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}.tl-ax span{position:absolute;top:0;transform:translateX(-50%)}.tl-sf{position:absolute;top:14px;height:20px;border-left:2px solid var(--brand,#1A62E8)}.tl-sf b{font-size:11px;color:var(--brand,#1A62E8);padding-left:4px;font-weight:700}
 .tl-t{position:relative;height:30px;border-bottom:1px solid var(--line)}.tl-s{position:absolute;top:6px;height:18px;min-width:3px;border:0;padding:0;border-radius:2px;display:block}button.tl-s{cursor:pointer}button.tl-s::after{content:'';position:absolute;inset:-7px -5px}.tl-s.eP{background:#1A62E8}.tl-s.eD{background:#C9302F}.tl-s.eB{background:repeating-linear-gradient(45deg,#DE5F06 0 4px,#F5A86B 4px 7px)}.tl-s.eO{background:#8E96D6}.tl-s.on{outline:2px solid var(--ink);outline-offset:1px;z-index:2}button.tl-s:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .tl-ov{position:absolute;left:170px;right:0;top:0;bottom:0;pointer-events:none}.tl-gl{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.6}.tl-mk{position:absolute;top:34px;bottom:0;background:rgba(201,48,47,.14);border-left:1px solid #C9302F;border-right:1px solid #C9302F}.tl-pn{margin-top:var(--sp-12,12px)}.tl-ou{list-style:none;padding:0;margin:0;display:grid;gap:6px}
@@ -38526,14 +38528,17 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  else if(op.k==='fimCel'){
   const o=D.os.find(x=>x.id===op.ac);
   if(o&amp;&amp;D.eventos.some(e=>e.id===op.id))return D;
+  /* a mesma correção já entrou por outra estação: nada a fazer */
+  const rv=o&amp;&amp;(op.propria?o.origem?.dados?.revisao:(o.apontamentos||[]).find(x=>x.id===op.ap.id)?.cel?.revisao);if(rv&amp;&amp;rv.conteudo===op.ap.cel.revisao.conteudo)return D;
   if(!o||JSON.stringify(o)!==op.antes)throw Error('A OS mudou. Confira a conclusão antes de reenviar.');
   const de=o.status,L=o.apontamentos||(o.apontamentos=[]),i=L.findIndex(x=>x.id===op.ap.id);
-  if(i<0)L.push(clone(op.ap));else L[i]=clone(op.ap);
+  if(!(op.propria&amp;&amp;op.manter)){if(i<0)L.push(clone(op.ap));else L[i]=clone(op.ap)}   /* conserto do pendente próprio: só os dados da OS; não cria nem troca apontamento */
   if(op.propria){
    Object.assign(o.origem.dados,clone(op.dados));o.origem.dados.revisao.gravadaEm=op.em;
    o.descricao=op.descricao;if(!op.manter){o.status='concluída';o.concluidaEm=op.ap.em}   /* manter: só o conserto do pendente mudou */
   }
-  o.atualizadaEm=op.em;ev({os:o.id,tipo:op.propria&amp;&amp;!op.manter?'status':'apontamento',de,para:o.status});
+  if(op.propria||!op.soConserto)o.atualizadaEm=op.em;   /* só o conserto do apontamento de outro atendimento: não conta como OS alterada */
+  ev({os:o.id,tipo:op.propria&amp;&amp;!op.manter?'status':'apontamento',de,para:o.status});
  }
  else if(op.k==='pontoCel'){
   let o=D.os.find(x=>x.origem?.ref===op.it.origem.ref);
@@ -38652,23 +38657,26 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=
    Total = início → fim (duracaoMin, como sempre). consertoMin (aditivo, opcional) = o que o técnico disse que foi conserto, no celular. Acompanhamento = total − conserto,
    sempre calculado aqui, nunca gravado. Sem o dado, ou se ele não couber no total: não informado (null), nunca zero. Não entra nos exports, no MTTR/MTBF nem na Rotina. */
 const minConserto=(v,tot)=>Number.isInteger(v)&amp;&amp;v>=0&amp;&amp;tot!=null&amp;&amp;tot>0&amp;&amp;v<=tot?v:null;
-const tempoCampos=t=>t.total==null?'':'Total '+durM(t.total)+' · '+(t.conserto==null?'Conserto não informado':'Conserto '+durM(t.conserto)+' · Acompanhamento '+durM(t.total-t.conserto));
-const tempoDe=d=>{const total=d&amp;&amp;d.duracaoMin!=null&amp;&amp;+d.duracaoMin>0?Math.round(+d.duracaoMin):null;return{total,conserto:minConserto(d&amp;&amp;d.consertoMin,total)}};
+const tempoCampos=t=>t.total==null?'':'Total '+durM(t.total)+(!t.total?'':' · '+(t.conserto==null?'Conserto não informado':'Conserto '+durM(t.conserto)+' · Acompanhamento '+durM(t.total-t.conserto)));
+/* revisão guardada = o pacote do celular como chegou. Sem a chave consertoMin (gravado por plataforma anterior), o conserto é lido dela; consertoMin null é "não informado" */
+const revCel=d=>{try{return JSON.parse(d.revisao.conteudo)||{}}catch(e){return{}}};
+const tempoDe=d=>{const total=d&amp;&amp;d.duracaoMin!=null&amp;&amp;+d.duracaoMin>=0?Math.round(+d.duracaoMin):null;return{total,conserto:minConserto(d&amp;&amp;('consertoMin'in d?d.consertoMin:revCel(d).conserto),total)}};
 /* atendimentos do celular de uma OS: o que a criou (origem.dados) e os apontamentos de outros atendimentos (mesma regra do atendimentosMapa, um item por atendimento) */
 function atendimentosDaOS(o){const L=[],og=o.origem||{},d=og.dados||{},proprio=og.tipo==='celular'&amp;&amp;String(og.ref||'').startsWith('celular:')&amp;&amp;!d.osOrigem&amp;&amp;!/:p\d/.test(String(og.ref));
- if(proprio){const id=String(og.ref).slice(8),a=(o.apontamentos||[]).find(x=>x.id==='ap-'+id);L.push({id,os:o,ini:d.inicio||o.criadaEm||'',tipo:d.tipoCelular||'',tecId:a?a.porId:o.responsavelId,tec:a?a.por:o.responsavel,...tempoDe(d)})}
+ if(proprio){const id=String(og.ref).slice(8),a=(o.apontamentos||[]).find(x=>x.id==='ap-'+id),r=a?{}:revCel(d),quem=a?[a.porId,a.por]:r.tecId||r.tec?[r.tecId||'',r.tec||'']:[o.responsavelId,o.responsavel];   /* quem atendeu, não o responsável atual da OS */
+  L.push({id,os:o,ini:d.inicio||o.criadaEm||'',tipo:d.tipoCelular||'',tecId:quem[0],tec:quem[1],...tempoDe(d)})}
  for(const a of o.apontamentos||[]){const c=a.cel;if(!c)continue;const id=String(c.apId||a.id);if(!L.some(x=>x.id===id))L.push({id,os:o,ini:c.ini||a.em||'',tipo:c.tipoCelular||'',tecId:a.porId,tec:a.por,...tempoDe(c)})}
  return L}
 function atendimentosTempo(D){const v=new Set(),L=[];for(const o of D.os)for(const x of atendimentosDaOS(o))if(!v.has(x.id)){v.add(x.id);L.push(x)}return L}
 /* soma de uma lista: total de todos com fim; conserto, acompanhamento e % só dos que informaram */
-function somaTempos(L){const F=L.filter(x=>x.total!=null),I=F.filter(x=>x.conserto!=null),s=(A,k)=>A.reduce((t,x)=>t+x[k],0),ti=s(I,'total'),c=I.length?s(I,'conserto'):null,sem=F.filter(x=>x.conserto==null);
+function somaTempos(L){const F=L.filter(x=>x.total!=null),I=F.filter(x=>x.conserto!=null),s=(A,k)=>A.reduce((t,x)=>t+x[k],0),ti=s(I,'total'),c=I.length?s(I,'conserto'):null,sem=F.filter(x=>x.total>0&amp;&amp;x.conserto==null);   /* início igual ao fim: 0 min, sem conserto a informar */
  return{n:F.length,aberto:L.length-F.length,total:F.length?s(F,'total'):null,conserto:c,acomp:c==null?null:ti-c,pct:ti>0?c/ti:null,sem:sem.length,semMin:s(sem,'total')}}
 /* uma linha para a lista de OS: um atendimento, os três tempos; vários, a soma e quantos não informaram */
 function tempoOS(o){const L=atendimentosDaOS(o),S=somaTempos(L);if(!S.n)return'';
- return S.n===1?tempoCampos(L.find(x=>x.total!=null)):S.n+' atendimentos · Total '+durM(S.total)+(S.conserto==null?' · Conserto não informado':' · Conserto '+durM(S.conserto)+' · Acompanhamento '+durM(S.acomp)+(S.sem?' · '+S.sem+(S.sem===1?' não informou':' não informaram'):''))}
+ return S.n===1?tempoCampos(L.find(x=>x.total!=null)):S.n+' atendimentos · Total '+durM(S.total)+(S.conserto==null?S.sem?' · Conserto não informado':'':' · Conserto '+durM(S.conserto)+' · Acompanhamento '+durM(S.acomp)+(S.sem?' · '+S.sem+(S.sem===1?' não informou':' não informaram'):''))}
 const tempoLin=o=>{const t=tempoOS(o);return t?`<div class="small muted">${esc(t)}</div>`:''};
 function tempoDet(o){const L=atendimentosDaOS(o);if(!L.length)return'';const S=somaTempos(L),v=m=>m==null?'—':durM(m);
- return`<div class="sec2" id="osTempos"><h4>${L.length>1?'Tempos dos atendimentos ('+L.length+')':'Tempos do atendimento'}</h4><dl class="sq-n"><div><dt>Total</dt><dd>${v(S.total)}</dd></div><div><dt>Conserto</dt><dd>${S.conserto==null&amp;&amp;S.n?'<span class="small muted">não informado</span>':v(S.conserto)}</dd></div><div><dt>Acompanhamento</dt><dd>${v(S.acomp)}</dd></div></dl>${S.conserto!=null&amp;&amp;S.sem?`<div class="small muted">Conserto e acompanhamento só de quem informou: ${S.sem} de ${S.n} não ${S.sem===1?'informou':'informaram'}.</div>`:''}${S.aberto&amp;&amp;S.n?`<div class="small muted">${S.aberto} em aberto, sem hora de fim, fora da soma.</div>`:''}</div>`}
+ return`<div class="sec2" id="osTempos"><h4>${L.length>1?'Tempos dos atendimentos ('+L.length+')':'Tempos do atendimento'}</h4><dl class="sq-n"><div><dt>Total</dt><dd>${v(S.total)}</dd></div><div><dt>Conserto</dt><dd>${S.conserto==null&amp;&amp;S.sem?'<span class="small muted">não informado</span>':v(S.conserto)}</dd></div><div><dt>Acompanhamento</dt><dd>${v(S.acomp)}</dd></div></dl>${S.conserto!=null&amp;&amp;S.sem?`<div class="small muted">Conserto e acompanhamento só de quem informou: ${S.sem} de ${S.n} não ${S.sem===1?'informou':'informaram'}.</div>`:''}${S.aberto&amp;&amp;S.n?`<div class="small muted">${S.aberto} em aberto, sem hora de fim, fora da soma.</div>`:''}</div>`}
 
 /* ---------- exports (Paradas mostra a OS no evento; Portal: cartão, pendências, Minha fila) ---------- */
 /* 3.2.94 · MAPA-02 (Entrega 3): atendimentos do celular (OS e linhas da Rotina) com o local marcado na planta, para a camada Atendimentos da Linha 360°.
@@ -38998,7 +39006,7 @@ function tempoCard(){const D=Store.data,F=App.fr,h=hoje(),de=F.de||addDias(h,-6)
  const ab=S.aberto?`<p class="small muted">${S.aberto} em aberto, sem hora de fim: fora da soma.</p>`:'';
  if(!S.n)return`<div class="card" id="tpCard">${tit}${ab}</div>`;
  const grupo=(id,rot,chave)=>{const G=new Map();for(const x of L){if(x.total==null)continue;const[k,n]=chave(x),g=G.get(k)||{n,L:[]};g.L.push(x);G.set(k,g)}
-  return`<div class="tw"><table class="t" id="${id}"><thead><tr><th>${rot}</th><th class="n">Atendimentos</th><th class="n">Total</th><th class="n">Conserto</th><th class="n">Acompanhamento</th><th class="n">% de conserto</th><th class="n">Não informaram</th></tr></thead><tbody>${[...G.values()].map(g=>({n:g.n,s:somaTempos(g.L)})).sort((a,b)=>b.s.total-a.s.total||a.n.localeCompare(b.n)).map(({n,s})=>`<tr><td>${esc(n)}</td><td class="n">${s.n}</td><td class="n"><b>${v(s.total)}</b></td><td class="n">${v(s.conserto)}</td><td class="n">${v(s.acomp)}</td><td class="n">${pc(s.pct)}</td><td class="n">${s.sem} de ${s.n}${s.sem?' · '+v(s.semMin):''}</td></tr>`).join('')}</tbody></table></div>`};
+  return`<div class="tw"><table class="t" id="${id}"><thead><tr><th>${rot}</th><th class="n">Atendimentos</th><th class="n">Total</th><th class="n">Conserto</th><th class="n">Acompanhamento</th><th class="n">% de conserto</th><th class="n">Não informaram</th></tr></thead><tbody>${[...G.values()].map(g=>({n:g.n,s:somaTempos(g.L)})).sort((a,b)=>b.s.total-a.s.total||a.n.localeCompare(b.n)).map(({n,s})=>`<tr><td>${esc(n)}</td><td class="n sec" data-r="Atendimentos">${s.n}</td><td class="n" data-r="Total"><b>${v(s.total)}</b></td><td class="n" data-r="Conserto">${v(s.conserto)}</td><td class="n" data-r="Acompanhamento">${v(s.acomp)}</td><td class="n sec" data-r="% de conserto">${pc(s.pct)}</td><td class="n sec" data-r="Não informaram">${s.sem} de ${s.n}${s.sem?' · '+v(s.semMin):''}</td></tr>`).join('')}</tbody></table></div>`};
  return`<div class="card" id="tpCard">${tit}
   <div class="rtk" id="tpKpi">${[['Atendimentos',S.n],['Tempo total',v(S.total)],['Conserto',v(S.conserto)],['Acompanhamento',v(S.acomp)],['% de conserto',pc(S.pct)],['Não informaram',S.sem]].map(([a,b])=>`<div><span class="small muted">${a}</span><b>${b}</b></div>`).join('')}</div>
   <p class="small muted">Conserto, acompanhamento e % só dos atendimentos que informaram o conserto.</p>${ab}
@@ -39126,10 +39134,14 @@ const EqImp={
    }
   }
   const concluir=corrigir||manter||!!(ja&amp;&amp;!origem&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='aberta'||!!ja.origem.dados?.motivoPend:ap?.cel?.sit==='pendente'));
-  if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')))){
+  if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')||ja.atualizadaEm&amp;&amp;!(Date.parse(revisao.em)>Date.parse(anterior.em))))){
    bloq=true;av.push('OS alterada na plataforma. Confira manualmente antes de concluir.');
   }
-  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,propria}},
+  /* o celular mandou uma revisão mais nova e nada dela seria gravado: avisa e bloqueia, em vez de dizer "já é a OS" */
+  if(ja&amp;&amp;!concluir&amp;&amp;!bloq&amp;&amp;anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em)){
+   bloq=true;av.push('O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão manualmente.');
+  }
+  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,soConserto,propria}},
  revisao(P){
   const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P;   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
   return {em:editadoEm||'',conteudo:JSON.stringify(dados)};
@@ -39205,7 +39217,7 @@ const EqImp={
   if(X.concluir){
    const ap=this.apontamento(X),duracaoMin=Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000);
    ap.cel.duracaoMin=duracaoMin;const cons=this.consertoCel(P),tinha=X.propria&amp;&amp;X.ja.origem?.dados?.consertoMin!=null;
-   Store.commit({k:'fimCel',ac:X.ja.id,antes:JSON.stringify(X.ja),propria:X.propria,ap,descricao:this.detalhe(P),...(X.manter?{manter:true}:{}),
+   Store.commit({k:'fimCel',ac:X.ja.id,antes:JSON.stringify(X.ja),propria:X.propria,ap,descricao:this.detalhe(P),...(X.manter?{manter:true}:{}),...(X.soConserto?{soConserto:true}:{}),
     dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),inicio:P.ini,fim:P.fim,duracaoMin,...(tinha?{consertoMin:null}:{}),...cons,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:X.manter?P.motivoPend||'':'',comPend:!!P.comPend}});
    return X.ja.id
   }
@@ -60603,10 +60615,11 @@ function durHtml(a){const m=durMin(a),ok=m!=null&amp;&amp;m>=0,md=tempoModo(),fu
   :`<div class="dmin" style="display:grid;grid-template-columns:1fr auto;gap:8px"><label class="f">Terminou às<input class="in" type="datetime-local" id="fim" value="${esc(a.fim)}"></label><button type="button" class="btn" id="fimAgora" style="align-self:end">Agora</button></div>`}
   <div class="dlin" id="dlin">${a.fim?`<b class="tn">${hmIso(a.ini)}</b> → <b class="tn">${hmIso(a.fim)}</b> · <b>${ok?rotHm(m):'—'}</b>${fut?' · <span style="color:var(--warn,#c98a00)">termina depois de agora: confira o início</span>':''}`:`<b class="tn">${hmIso(a.ini)}</b> → <b>sem ${md==='dur'?'duração':'fim'}</b>`}</div>`}
 /* MAN-TEMPO · "Quanto tempo foi conserto?": um toque resolve; só opções menores que o total; tocar de novo desfaz. CONS guarda o que é só da tela (Outro aberto, aviso). */
-const CONS={id:'',outro:false,erro:''},CONS_OP=[15,30,45,60];
+const CONS={id:'',outro:false,erro:'',tot:null},CONS_OP=[15,30,45,60];
 const temposTxt=(a,semTotal)=>{const t=MM.tempos(a);return!t.pede?'':(semTotal?'':'Total '+rotHm(t.total)+' · ')+(t.conserto==null?'Conserto não informado':'Conserto '+rotHm(t.conserto)+' · Acompanhamento '+rotHm(t.acomp))};
 const consTxtHtml=a=>{const t=MM.tempos(a);return`<span>Total <b class="tn">${rotHm(t.total)}</b></span> · <span>Conserto <b class="tn">${t.conserto==null?'não informado':rotHm(t.conserto)}</b></span>${t.conserto==null?'':` · <span>Acompanhamento <b class="tn">${rotHm(t.acomp)}</b></span>`}`};
-const consErro=a=>{const t=MM.tempos(a);return t.passou!=null?`O conserto de ${rotHm(t.passou)} é maior que o total (${rotHm(t.total)}). Informe de novo.`:CONS.id===a.id?CONS.erro:''};
+const consErro=a=>{const t=MM.tempos(a);if(CONS.tot!==t.total)CONS.erro='';   /* aviso do total anterior não vale mais */
+ return t.passou!=null?`O conserto de ${rotHm(t.passou)} é maior que o total (${rotHm(t.total)}). Informe de novo.`:CONS.id===a.id?CONS.erro:''};
 const consOutro=a=>{const c=a.conserto,t=MM.tempos(a);return(CONS.id===a.id&amp;&amp;CONS.outro)||(t.conserto!=null&amp;&amp;c!=='tudo'&amp;&amp;c!==0&amp;&amp;!(CONS_OP.includes(c)&amp;&amp;c<t.total))};
 const consChips=a=>{const t=MM.tempos(a),ou=consOutro(a),c=t.conserto==null?null:a.conserto,ch=(v,n,on)=>`<button type="button" class="chip${on?' on':''}" data-cons="${v}" aria-pressed="${!!on}">${n}</button>`;
  return`<div class="cons" role="group" aria-label="Quanto tempo foi conserto?" data-esc>${ch('tudo','Todo o tempo',!ou&amp;&amp;c==='tudo')}${ch(0,'Só acompanhei',!ou&amp;&amp;c===0)}${CONS_OP.filter(v=>v<t.total).map(v=>ch(v,rotHm(v),!ou&amp;&amp;c===v)).join('')}${ch('outro','Outro',ou)}</div>`};
@@ -61602,7 +61615,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $$('[data-cons]').forEach(b=>b.onclick=()=>{const v=b.dataset.cons,lig=b.classList.contains('on'),lem=!!b.closest('#consLem');CONS.erro='';CONS.outro=v==='outro'&amp;&amp;!lig;
   if(lig||(v==='outro'&amp;&amp;!Number.isInteger(MM.tempos(a).passou==null?a.conserto:null)))delete a.conserto;else if(v!=='outro')a.conserto=v==='tudo'?v:+v;
   if(lem&amp;&amp;v==='outro')PASSO=2;rr();if(CONS.outro){const i=$('#consMin');if(i)i.focus()}});
- const cm=$('#consMin');if(cm)cm.oninput=()=>{const t=MM.tempos(a),n=cm.value===''?null:Number(cm.value),ok=Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=t.total;CONS.outro=true;if(ok)a.conserto=n;else delete a.conserto;
+ const cm=$('#consMin');if(cm)cm.oninput=()=>{const t=MM.tempos(a),n=cm.value===''?null:Number(cm.value),ok=Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=t.total;CONS.outro=true;CONS.tot=t.total;if(ok)a.conserto=n;else delete a.conserto;
   CONS.erro=ok||(n==null&amp;&amp;!cm.validity.badInput)?'':n>t.total?`O conserto de ${rotHm(n)} é maior que o total (${rotHm(t.total)}). Informe até ${rotHm(t.total)}.`:'Digite os minutos em número inteiro, a partir de 0.';
   sv();const e=$('#consErro');e.textContent=CONS.erro;e.hidden=!CONS.erro;$('#consTxt').innerHTML=consTxtHtml(a)};
  const fa=$('#fimAgora');if(fa)fa.onclick=()=>{a.fim=agoraLocal();if(!a.ini||a.ini>a.fim)a.ini=a.fim;rr()};
@@ -66554,8 +66567,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "c4322120edf6e36779988f8d0770ad754ab936aac26f211f8bc530711423b91d",
-      "bytes": 890695
+      "sha256": "19377f1138387ac332b5d933124ef2254ae7d3a2edcd6a616e64d8f1267ac630",
+      "bytes": 892833
     },
     {
       "id": "inic",
@@ -66589,7 +66602,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "762f234a12ddfef8b041894227cf6f99b2151f2f520cda3e82f623f281c9bfa9",
+  "enginesSha256": "fcbf41ed605f71a3dc0f95e8b8190e57dc85c9a3e50e9fb4ad7c285b0a849334",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
