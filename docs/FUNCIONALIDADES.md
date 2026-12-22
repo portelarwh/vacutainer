@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## BKP-09 e WST-05 · Backups em Versões e cores do Waste · Administração 3.0.16, Produção 3.1.16, Waste 3.1.6, plataforma 3.2.138 (22/12/2026)
+
+Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do backup diário) e o 5 (sev 1 = urgente, sev 2 = atenção).
+
+- **Versões lê todas as pastas de backup:** a Linha 360° (`00. Backups/Linha360`) e as ordens da Produção (`00. Backups/Ordens`, `ordens-base.json`) entram no quadro. Falha aberta vira aviso urgente e pendência sev 1, como nos outros módulos. Erro ao ler o registro vira aviso de atenção.
+- **Ordens:** o backup diário que dá certo também vai para `vacBackupRegistro`, e fecha a falha anterior. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
+- **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir até o próximo backup que der certo.
+- **Waste › Qualidade dos dados:** urgente (sev 1) em vermelho e no topo; atenção (sev 2) em amarelo; o contador da aba conta só os urgentes. A gravidade de cada item não mudou, só o número que a representa.
+- **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
+
 ## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
 
 Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).
