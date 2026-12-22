@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MOT-13 · Iniciativas: ação vencida sem nova gravação · plataforma 3.2.136 (22/12/2026)
+
+Antes, a ação só virava "vencida" quando alguém gravava em Iniciativas. Sem gravação, continuava como "a vencer" nas outras telas. A regra de vencida não mudou: ação aberta, não suspensa, com prazo antes de hoje.
+
+- **Iniciativas:** publica junto a pendência vencida (`acaoVencida`), que passa a valer no dia seguinte ao prazo (`aPartirDe`), como Waste e Equipamentos já faziam. Sem campo novo no formato.
+- **Quem lê:** da mesma ação, a vencida substitui a "a vencer", sem contar duas vezes. Vale para Administração, casca e ferramenta de conferência.
+- **Administração (`inicNoDia`):** marca de atrasada e cartões "Ações abertas" e "Vencem em 7 dias" são calculados no dia da leitura. Visão geral, Pendências e Reunião diária contam o mesmo.
+- **Casca:** o selo de ações usa a mesma regra e nunca mostra menos atrasadas que o publicado para uma ação ainda aberta. O critério do selo foi definido pela coordenação das entregas, por delegação do responsável.
+- **Testes:** `inic-virada-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
+
 ## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
 
 Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.

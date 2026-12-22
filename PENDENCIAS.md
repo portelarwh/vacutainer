@@ -23,8 +23,9 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | Ordem | Entrega | Situação |
 |---|---|---|
 | 3.2.135 | Casca: hora da planta em qualquer fuso (VL-8) e releitura por foco limitada a 1,5 s (CTRP-05) | Código pronto; falta fechar a versão |
-| 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13) | Código pronto; falta fechar a versão |
+| 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.136.html)) | Pronta; aguarda a vez na fila |
 | 3.2.137 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
+| 3.2.138 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -43,6 +44,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **Regras e persistência:** UI-07, OEE-10 a 12.
+  - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
@@ -57,7 +59,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
-**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html) e [3.2.133](homologacao/Homologacao-3.2.133.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **Branches sem PR**
 
