@@ -14,10 +14,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/perdas'; });
-    const f = await (await page.locator('iframe[title="Módulo Waste"]').elementHandle()).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Waste');
     await f.waitForFunction(() => typeof B !== 'undefined' && B && B.rows && B.rows.length);
-    // a casca abre a aba inicial depois que a base carrega e só então tira a classe 'abrindo' do quadro; trocar de aba antes disso é desfeito por ela
-    await page.waitForFunction(() => { const q = document.querySelector('iframe[title="Módulo Waste"]'); return q && !q.classList.contains('abrindo'); });
 
     // 1) só a aba ativa aparece; os blocos do Comparativos saem ao trocar de aba
     const visiveis = () => f.evaluate(() => [...document.querySelectorAll('.tab')].filter(s => s.offsetParent !== null).map(s => s.id));

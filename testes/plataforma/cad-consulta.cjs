@@ -18,7 +18,7 @@ const SAI = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAI, { recursive: 
     page.on('pageerror', e => erros.push(e.message));
     await page.clock.setFixedTime(new Date('2026-11-19T10:00:00'));
     const base = 'http://127.0.0.1:' + srv.address().port + '/?demo=1';
-    const frame = async (rota, nome) => { await page.goto(base + rota); const f = await (await page.locator(`iframe[title="Módulo ${nome}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForFunction(() => document.readyState === 'complete' && typeof vacConsultaCad === 'object'); await page.waitForTimeout(1500); return f; };
+    const frame = async (rota, nome) => { await page.goto(base + rota); const f = await require('./quadro-pronto.cjs')(page, 'Módulo ' + nome); await f.waitForFunction(() => document.readyState === 'complete' && typeof vacConsultaCad === 'object'); await page.waitForTimeout(1500); return f; };
     const lista = f => f.evaluate(() => [...document.querySelectorAll('[data-vcc-g] h4')].map(h => h.textContent.replace(/\s+/g, ' ').trim()));
 
     // 1-2. Gestão de Gel › Configuração › Consulta de cadastros

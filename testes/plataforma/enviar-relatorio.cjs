@@ -14,7 +14,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/oee?tab=launch'; });
-    const o = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle()).contentFrame(); await o.waitForFunction(() => window.vacPagina?.pronto());
+    const o = await require('./quadro-pronto.cjs')(page, 'Módulo Produção'); await o.waitForFunction(() => window.vacPagina?.pronto());
     const antes = await o.evaluate(() => ({ dirty: !!Store.S.dirty, aud: (db().auditLog || []).length }));
     // lê a área de transferência quando a cópia termina (o diálogo fecha depois de copiar)
     const copiar = async () => { await o.click('#envrCopiar'); await o.waitForFunction(() => !document.querySelector('.overlay #envrCopiar'), null, { timeout: 15000 });
@@ -62,7 +62,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await escolher('gel'); const b5 = await o.evaluate(() => ({ a: document.querySelector('#envrAbrir').textContent, oculto: document.querySelector('#envrCopiar').hidden }));
     assert.deepEqual(b5, { a: 'Abrir o relatório do Gel ↗', oculto: true });
     await o.click('#envrAbrir');
-    const g = await (await page.locator('iframe[title="Módulo Gestão de Gel"]').elementHandle()).contentFrame();
+    const g = await require('./quadro-pronto.cjs')(page, 'Módulo Gestão de Gel');
     await g.waitForFunction(() => !!document.querySelector('#ov #grOut'), null, { timeout: 15000 });
     const r5 = await g.evaluate(() => [$('#grF').value, $('#grT').value]);
     assert.deepEqual(r5, [r4.dia, r4.dia]);

@@ -239,7 +239,7 @@ const MK = `window.__mk=(w,h,cor,nome)=>new Promise(r=>{const c=document.createE
       await new Promise(r => srvP.listen(0, '127.0.0.1', r));
       const ctxP = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }), pgP = await ctxP.newPage(); pgP.on('pageerror', e => erros.push('plataforma: ' + e.message));
       await pgP.clock.setFixedTime(new Date('2026-12-07T10:00:00')); await pgP.goto('http://127.0.0.1:' + srvP.address().port + '/?demo=1#/portal');
-      const fa = await (await pgP.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+      const fa = await require('./quadro-pronto.cjs')(pgP, 'Módulo Administração');
       await fa.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 60000 });
       await fa.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await fa.waitForSelector('#linhaGerar');
       const [dlL] = await Promise.all([pgP.waitForEvent('download'), fa.click('#linhaGerar')]); linhaGerado = fs.readFileSync(await dlL.path(), 'utf8'); await ctxP.close(); srvP.close();
