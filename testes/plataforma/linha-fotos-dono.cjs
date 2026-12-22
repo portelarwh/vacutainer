@@ -520,6 +520,23 @@ async function banco() {
     await janela.locator('[data-fx]').first().click();
     ok('foto corrigida fora da pasta: "não encontrada", com o dono corrigido');
 
+    // foto grande: cabe inteira na área da imagem (sem corte), com a linha do equipamento à vista, no computador e a 360 px
+    for (const [width, height] of [[1440, 900], [360, 780]]) {
+      await page.setViewportSize({ width, height });
+      for (const [w, h] of [[5200, 3900], [2400, 9000]]) {
+        const m = await f.evaluate(async ([w, h]) => {
+          document.querySelector('#l3FotoModal [data-fx]')?.click(); verFoto(Fotos.r.itens[0].caminho);
+          const i = document.querySelector('#l3FotoModal img'); await new Promise(r => setTimeout(r, 250));
+          const c = new OffscreenCanvas(w, h); c.getContext('2d').fillRect(0, 0, w, h); i.src = URL.createObjectURL(await c.convertToBlob({ type: 'image/png' })); await i.decode();
+          const q = s => document.querySelector('#l3FotoModal ' + s).getBoundingClientRect(), a = i.getBoundingClientRect(), v = q('.l3-fvi'), d = q('[data-fdono]');
+          return { dentro: a.top >= v.top - 1 && a.bottom <= v.bottom + 1 && a.right <= v.right + 1, altura: a.height, dono: d.height > 0 && d.bottom <= v.top + 1 };
+        }, [w, h]);
+        assert.ok(m.dentro && m.altura >= 100 && m.dono, `${width}px, foto ${w}x${h}: ${JSON.stringify(m)}`);
+      }
+    }
+    await f.locator('#l3FotoModal [data-fx]').first().click(); await page.setViewportSize({ width: 1440, height: 1000 });
+    ok('foto grande: inteira na janela, com o equipamento à vista');
+
     // "Colocar foto aqui" (botão direito) limpa o filtro de equipamento
     await f.evaluate(() => ir('config')); await f.evaluate(() => { if (!App.cfFotos) document.querySelector('#cfFotos').click(); });
     await sel.selectOption('EQ10');
