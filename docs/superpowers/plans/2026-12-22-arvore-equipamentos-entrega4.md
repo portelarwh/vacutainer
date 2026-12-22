@@ -10,6 +10,17 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md` › "Entrega 4" (e "Mapa dentro da ficha", abordagem A).
 
+## Condições do chat "Administração geral" (aprovação de 22/12/2026), cada uma com teste
+
+1. **Nada digitado se perde, dos dois lados.** Abrir o Mapa com ficha, OS ou observação em preenchimento no Equipamentos e fechar → texto e foco continuam (a releitura do export não redesenha campo em edição) — Task 3. Formulário, checklist ou plano em preenchimento na Linha 360°: abrir em modo sobre não troca de aba por cima; guarda e devolve aba, filtro e o digitado — Task 2.
+2. **Linha 360° não carregada, sem pasta, base mais nova que o motor ou com erro:** a sobreposição diz o motivo e fecha; nunca fica em branco nem presa — Tasks 1 e 2.
+3. **"Colocar no mapa":** clique duplo cria um ponto só; duas estações ao mesmo tempo não deixam dois pontos nem vínculo perdido; falha de gravação avisa e fica pendente; só com `configurar`, e a recusa vale também na aplicação da fila (`applyOp`) — Task 2.
+4. **Fechar com gravação pendente:** não perde a fila; a ficha não mostra o local novo como certo antes da confirmação — Tasks 2 e 3.
+5. **Esc e Voltar:** um passo por vez; Voltar não sai da plataforma nem pula módulo; abrir e fechar 10 vezes não acumula histórico, ouvinte nem quadro — Task 1 (e Task 2 para o lado da Linha 360°).
+6. **Acessibilidade e tela pequena:** foco preso na sobreposição, título lido por leitor de tela, Fechar com 44 px, tudo cabendo em 360x640 com DejaVu (inclusive a janela da foto que hoje abre abaixo da dobra, se for o mesmo código) — Tasks 1, 2 e 4.
+7. **Nada muda nos números:** exports e números iguais aos da main em todos os módulos; tempo de abertura do Equipamentos medido contra a main com 313 equipamentos e 1.000 fotos — Tasks 3 e 4.
+- Base: main e9ef5cd (3.2.160). T1 mexe na casca: rodar também as suítes `casca-*`. Se a T1 exigir mudar o contrato de sessão (`vacLogin`) ou de trava (`vacTravas`): parar e consultar o chat Administração geral.
+
 ## Global Constraints
 
 - **Regra 1:** só a Linha 360° grava `linha360-base.json`; o Equipamentos e a casca não gravam nada novo. Nenhuma base, bloco aditivo ou `schemaVersion` muda. `exportsVersion` continua 1; o export da Linha 360° não muda.
