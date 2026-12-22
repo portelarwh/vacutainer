@@ -94,7 +94,7 @@ Depois olhe a tela renderizada em **360, 390 e 1280 px** (Playwright já está i
 
 ## Exemplo resolvido
 
-`exemplos/apontamento-paradas/` é a skill aplicada de ponta a ponta num app industrial (tablet fixo, luva, Wi-Fi instável): [FICHA](exemplos/apontamento-paradas/FICHA.md) (passos 1–2), `index.html`, `regras.test.mjs` (13 testes das regras puras, `node --test`), `e2e.cjs` (68 checks no navegador: offline, reenvio sem duplicar, backup, base corrompida, XSS, cota cheia, alvos, responsivo) e [MANUAL](exemplos/apontamento-paradas/MANUAL.md). Copie o padrão: regras num bloco `<script id="regras">` carregável pelo teste; eventos append-only; estado derivado.
+`exemplos/apontamento-paradas/` é a skill aplicada de ponta a ponta num app industrial (tablet fixo, luva, Wi-Fi instável): [FICHA](exemplos/apontamento-paradas/FICHA.md) (passos 1–2), `index.html`, `regras.test.mjs` (13 testes das regras puras, `node --test`), `e2e.cjs` (70 checks no navegador: offline, reenvio sem duplicar, backup, base corrompida, XSS, cota cheia, alvos, responsivo) e [MANUAL](exemplos/apontamento-paradas/MANUAL.md). Copie o padrão: regras num bloco `<script id="regras">` carregável pelo teste; eventos append-only; estado derivado.
 
 ## Depois de pronto
 

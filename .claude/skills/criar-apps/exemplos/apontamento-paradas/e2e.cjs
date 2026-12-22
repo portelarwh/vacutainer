@@ -246,6 +246,13 @@ const lerDb = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), K)
       ok(erros.length === 0 && !(await p.isDisabled('#acao')) && cfg.endpoint === '' && cfg.por === '' && cfg.tema === 'claro', 'config com tipo errado no backup vira padrão e o app reabre');
       await c.close();
     }
+    {
+      const antiga = 'Linha 3 (antiga)'; const { ctx, page } = await nova(browser, { init: base({ linha: antiga }, [ev('r', { linha: antiga })]) });
+      ok((await page.textContent('#h1')).includes(antiga) && /Retomar/.test(await page.textContent('#acao')), 'linha renomeada na lista: o tablet continua nela, com a parada aberta');
+      await page.click('#acao'); await page.waitForTimeout(200);
+      ok((await lerDb(page)).eventos.at(-1).linha === antiga, 'linha renomeada: o próximo registro não muda de linha');
+      await ctx.close();
+    }
     for (const [nome, conteudo] of [['evento nulo', { schemaVersion: 1, eventos: [null] }], ['endereço numérico', { schemaVersion: 1, eventos: [], config: { endpoint: 1 } }]]) {
       const { c, p, erros } = await ilegivel(JSON.stringify(conteudo));
       ok(erros.length === 0 && (await p.isVisible('#imp') || !(await p.isDisabled('#acao'))), `base gravada com ${nome}: abre ou oferece recuperação, nunca tela vazia`);
