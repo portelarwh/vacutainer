@@ -16,17 +16,18 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.135 e Linha 2.42.1 (22/12/2026): hora da planta na casca em qualquer fuso e releitura por foco limitada a 1,5 s (FUSO-FONTES e CTRP-05 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.135.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.137 e Linha 2.42.1 (22/12/2026): limpeza por equipamento e Montar checklist (CIL-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.137.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.136.html)) | Pronta; aguarda a vez na fila |
 | 3.2.138 | Gestão de Gel: duas estações no mesmo barril não se desfazem (GEL-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.138.html)) | Pronta; aguarda a vez na fila |
 | 3.2.139 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
 | 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
-| Seguinte ao Gel | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Protótipo pronto |
+| 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
+| Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
+| Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
