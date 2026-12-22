@@ -42394,10 +42394,10 @@ function cilMtSalvos(){const M=cilMt(),T=cilMontados(),L=T.filter(m=>(m.ativo===
 function cilMtHtml(){const M=cilMt(),na=cilMontados().filter(m=>m.ativo!==false).length,V=M.L.map(cilMtCat()).filter(cilMtVale),ab=(at,v,at2,t)=>`<button type="button" role="radio" class="fm-sb${v===at2?' on':''}" ${at}="${at2}" data-k="${at}${at2}" aria-checked="${v===at2}">${t}</button>`;
  return`<div id="cilMt" class="cil-mt" data-lado="${M.lado}"><p class="muted">Escolha por equipamento e nível, arrume a ordem, salve para usar de novo ou imprima na hora.</p>
  <div class="row wf cil-bar cil-ord"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Partes">${ab('data-mtv',M.vista,'montar','Montar')}${ab('data-mtv',M.vista,'salvos',`Salvos (${na})`)}</span></div>
- ${M.vista==='salvos'?cilMtSalvos():`<div class="fm-seg cil-niv cil-mlado" role="radiogroup" aria-label="Lado da tela">${ab('data-mtlado',M.lado,'mapa','Equipamentos')}${ab('data-mtlado',M.lado,'lista',`Meu checklist (${V.length})`)}</div><div class="cil-m2">${cilMtMapa()}${cilMtLista()}</div>${V.length?`<div class="cil-mpe"><b>${cilMtQtd(V.length,'atividade')} · ${cilHm(V.reduce((s,i)=>s+(+i.min||0),0))}</b><button type="button" class="b pri" data-mtlado="${M.lado==='mapa'?'lista':'mapa'}">${M.lado==='mapa'?'Ver checklist':'Pôr mais'}</button></div>`:''}`}
+ ${M.vista==='salvos'?cilMtSalvos():`<div class="fm-seg cil-niv cil-mlado" role="radiogroup" aria-label="Lado da tela">${ab('data-mtlado',M.lado,'mapa','Equipamentos')}${ab('data-mtlado',M.lado,'lista',`Meu checklist (${V.length})`)}</div><div class="cil-m2">${cilMtMapa()}${cilMtLista()}</div>${V.length?`<div class="cil-mpe" data-cilpe><b>${cilMtQtd(V.length,'atividade')} · ${cilHm(V.reduce((s,i)=>s+(+i.min||0),0))}</b><button type="button" class="b pri" data-mtlado="${M.lado==='mapa'?'lista':'mapa'}">${M.lado==='mapa'?'Ver checklist':'Pôr mais'}</button></div>`:''}`}
  <p class="cil-sr" id="cilMtVivo" aria-live="polite"></p></div>`}
 /* redesenha só esta parte e devolve o foco e o cursor */
-function cilMtDesenha(){const o=$('#cilMt');if(!o)return;const a=document.activeElement,k=o.contains(a)&amp;&amp;a.dataset.k,p=k&amp;&amp;a.type!=='number'&amp;&amp;a.type!=='checkbox'?a.selectionStart:null,sy=scrollY;o.outerHTML=cilMtHtml();scrollTo(0,sy);if(typeof vacTravas!=='undefined')vacTravas.aplicar();
+function cilMtDesenha(){const o=$('#cilMt');if(!o)return;const a=document.activeElement,k=o.contains(a)&amp;&amp;a.dataset.k,p=k&amp;&amp;a.type!=='number'&amp;&amp;a.type!=='checkbox'?a.selectionStart:null,sy=scrollY;o.outerHTML=cilMtHtml();if(sy)scrollTo(0,sy);requestAnimationFrame(cilPe);if(typeof vacTravas!=='undefined')vacTravas.aplicar();
  if(k){const e=$$('#cilMt [data-k]').find(x=>x.dataset.k===k);if(e){e.focus({preventScroll:true});if(p!=null)try{e.setSelectionRange(p,p)}catch(_){}}}}
 const CIL_MT_AV={n1:()=>cilMtMudar(M=>cilMtPor(M,cilMtFalta(M.L.map(cilMtCat()).filter(cilMtVale)).flatMap(f=>f.ids))),seg4:()=>cilMtMudar(M=>cilMtPor(M,['SEG-04'])),inativa:()=>cilMtMudar(M=>{const c=cilMtCat();M.L=M.L.filter(id=>cilMtVale(c(id)))}),
  nova:()=>cilMtMudar(M=>cilMtPor(M,cilMtResto(M.L.map(cilMtCat()).filter(cilMtVale),M.L).filter(id=>!M.fora.includes(id)))),
@@ -42428,7 +42428,17 @@ document.addEventListener('pointerup',ev=>{if(cilMtArr&amp;&amp;ev.pointerId===c
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&amp;&amp;cilMtArr)return cilMtSolta(false);const id=ev.target.dataset&amp;&amp;ev.target.dataset.mtal;if(!id)return;const L=cilMt().L,k=L.indexOf(id),p={ArrowUp:k-1,ArrowDown:k+1,Home:0,End:L.length-1}[ev.key];if(p==null)return;ev.preventDefault();cilMtMover(id,p)});
 window.addEventListener('beforeunload',ev=>{if(cilMtSujo()){ev.preventDefault();ev.returnValue=''}});
 
-function ligarCil(){const S=App.cil;if(!S)return;cilRascPor();const on=(s,ev,f)=>{const x=$(s);if(x)x[ev]=f};
+/* rolagem na casca: o quadro tem a altura do conteúdo e quem rola é a página de fora; ali scrollTo(0, 0) quer dizer "volte ao topo" (NAV-03).
+   Redesenhar a mesma tela da limpeza não volta ao topo; trocar de aba, de parte ou de execução continua voltando. */
+let cilTela='';
+function cilMesmaTela(){const S=App.cil||{},k=App.tab==='cil'?[S.sub,S.e&amp;&amp;S.e.id].join('|'):'',m=!!k&amp;&amp;k===cilTela;cilTela=k;return m}
+const cilQuadro=()=>{try{const q=window.frameElement;return q&amp;&amp;q.offsetHeight?q:null}catch(e){return null}};
+/* redesenha e devolve o foco ao botão tocado, sem rolar */
+function cilNoLugar(sel){render();const e=$(sel);if(e)e.focus({preventScroll:true})}
+/* barra [data-cilpe] no pé da janela também dentro da casca, onde position:sticky não alcança */
+function cilPe(){const q=cilQuadro();if(!q)return;const v=parent.innerHeight-q.getBoundingClientRect().top;$$('[data-cilpe]').forEach(b=>{b.style.transform='';const x=b.getBoundingClientRect(),c=b.parentElement.getBoundingClientRect(),d=Math.min(x.bottom-v,x.top-c.top);if(d>0)b.style.transform=`translateY(${-d}px)`})}
+try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventListener(e,()=>{if(App.tab==='cil')requestAnimationFrame(cilPe)},{passive:true})}catch(e){}
+function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;cilRascPor();const on=(s,ev,f)=>{const x=$(s);if(x)x[ev]=f};
  $$('[data-cilsub]').forEach(b=>b.onclick=()=>{S.sub=b.dataset.cilsub;cilRascLer();if(S.form&amp;&amp;!S.rasc['item:'+(S.form.id||'novo')])S.form=null;render()});
  $$('[data-cilmontar]').forEach(b=>b.onclick=()=>cilMtSo(b.dataset.cilmontar,S.nivel));
  $$('[data-cilagper]').forEach(b=>b.onclick=()=>{(S.agenda||(S.agenda={})).periodo=b.dataset.cilagper;render()});
@@ -42480,7 +42490,7 @@ function ligarCil(){const S=App.cil;if(!S)return;cilRascPor();const on=(s,ev,f)=
  on('#cilCanc','onclick',()=>{if(confirm('Cancelar esta execução? Ela continua guardada, só para consulta.')&amp;&amp;cilSalvar('cancelada')){S.e=null;render()}});
  on('#cilReabrir','onclick',()=>{if(!cilPode('fechar'))return fmSemPerm('fechar');if(!confirm('Reabrir esta execução para corrigir?'))return;e.status='aberta';cilCommit('exec',{id:e.id,status:'aberta',concluidaEm:null,concluidaPorId:'',concluidaPor:''},null,'Execução reaberta');render()});
  if(e.status!=='aberta')return;
- $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;render()});
+ $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
  ['#cilIni','#cilFim','#cilTurno','#cilPonto'].forEach(s=>on(s,'onchange',()=>{const ini0=e.inicio;cilLer();if(s==='#cilIni'&amp;&amp;e.inicio&amp;&amp;e.inicio!==ini0){const t=turnoEm(e.inicio);if(t){e.turno=t.turno;e.dia=t.dia}}S.sujo=true;render()}));
  ['#cilExec','#cilVer'].forEach(s=>on(s,'onchange',()=>{cilLer();S.sujo=true;render()}));
  $$('[data-cilobs],[data-cilos],#cilAnom,#cilPosto,[data-cilqv],[data-cilqp],[data-cilqt],#cilEqp').forEach(x=>x.addEventListener('input',()=>{S.sujo=true}));
@@ -42905,7 +42915,7 @@ function render(){cilRascLer();topo();const nv=$('#nav');if(nv)nv.innerHTML=navH
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
- scrollTo(0,sy);ligar();if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
+ if(sy||!cilMesmaTela())scrollTo(0,sy);ligar();if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
  if(v2){const w=v2.clientWidth;if(fotosAtivo()&amp;&amp;w&amp;&amp;Math.abs(w-(App.vpW||900))>40){App.vpW=w;return render()}App.vpW=w||App.vpW}}
 function pctDe(e){const r=$('#cv').getBoundingClientRect();return[Math.max(0,Math.min(100,+((e.clientX-r.left)/r.width*100).toFixed(2))),Math.max(0,Math.min(100,+((e.clientY-r.top)/r.height*100).toFixed(2)))]}
 function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').oncontextmenu=menuLocal;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};const av=$('#avConn');if(av)av.onclick=e=>{e.preventDefault();Store.dir?Store.reconnect():Store.pick()};
@@ -65718,8 +65728,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "e122399bbbb1c16eb86056ffaad06058f0094154cab3a27a099e58696aa59002",
-      "bytes": 1388157
+      "sha256": "d4aca275a44ad3a0077914787a7b3b9239162286d230067df931628dc09e43f8",
+      "bytes": 1389580
     },
     {
       "id": "projetos",
@@ -65739,7 +65749,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "92532d60e63db85dcefbac0318ef6e87518316de1cd638ac1b03eb51b38fd7e0",
+  "enginesSha256": "223d03cfe394245123df8d21c5b183e18953f919edabce7ecaa013e7042b6dcf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
