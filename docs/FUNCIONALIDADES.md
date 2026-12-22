@@ -4,6 +4,19 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MOT-13 · Iniciativas: ação vencida sem nova gravação · plataforma 3.2.136 (22/12/2026)
+
+Antes, a ação só virava "vencida" quando alguém gravava em Iniciativas. Sem gravação, continuava como "a vencer" nas outras telas. A regra de vencida não mudou: ação aberta, não suspensa, com prazo antes de hoje.
+
+- **Iniciativas:** publica junto a pendência vencida (`acaoVencida`), que passa a valer no dia seguinte ao prazo (`aPartirDe`), como Waste e Equipamentos já faziam. Sem campo novo no formato.
+- **Quem lê:** da mesma ação, a vencida substitui a "a vencer", sem contar duas vezes. Vale para Administração, casca e ferramenta de conferência.
+- **Regra única (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`):** marca de atrasada e os números "Ações abertas" e "Vencem em 7 dias" valem no dia da leitura (dia da planta). A Administração e a casca usam a mesma função: Visão geral, Pendências, Reunião diária, selo da Visão da linha e Resumo da linha (tela, CSV, HTML e PDF) contam o mesmo.
+- **Nunca menos atrasadas que o publicado** para uma ação ainda aberta. O critério foi definido pela coordenação das entregas, por delegação do responsável.
+- **Export sem a lista de ações:** na Administração os dois números de prazo ficam sem valor ("sem dado" e "—"); na casca a fonte aparece como não disponível. Nunca zero.
+- **Verificar pasta:** usa o dia da planta (`parametros.fusoHorario`); sem fuso no cadastro, o do aparelho.
+- **Limite:** export gravado por versão anterior mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em" até Iniciativas gravar de novo.
+- **Testes:** `inic-virada-prazo`, `inic-resumo-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
+
 ## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
 
 Vale para a casca (`modulo/App`, `modulo/core/data` e `modulo/core/runtime`). Nenhuma fórmula, turno, madrugada, formato de base ou export mudou.
