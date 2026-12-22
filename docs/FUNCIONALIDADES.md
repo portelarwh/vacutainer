@@ -20,7 +20,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 - **Antes:** F5 numa página de módulo abria o quadro no escopo provisório `real-inicial`. O que era lançado ali com a pasta fora não ia para a pasta depois.
 - **Agora:** com pasta conhecida, o módulo abre sempre no escopo dela, mesmo sem permissão (aí só consulta, até reconectar).
-- **Pasta fora na hora do F5:** a casca tenta ler de novo a cada 10 s quando a leitura dá erro, ou na releitura de 1 min quando a pasta parece vazia. Quando consegue, o módulo se refaz sozinho. "Tentar conexão novamente" também relê a casca.
+- **Pasta fora na hora do F5:** a casca tenta ler de novo a cada 10 s quando a leitura dá erro (com uma leitura em curso ela espera, para a pasta lenta também voltar), ou na releitura de 1 min quando a pasta parece vazia. Quando consegue, o módulo se refaz sozinho. "Tentar conexão novamente" também relê a casca.
 - **O que já tinha ficado preso:** ao conectar a pasta, um aviso mostra por módulo a quantidade, a data e o autor, se houver. Ver o que ficou abre a lista em palavras; Baixar cópia gera um arquivo só para consulta; Já conferi tira o aviso.
 - **Só leitura:** nada é gravado na base nem apagado do navegador. A pessoa confere na pasta e lança de novo o que faltar. Item novo volta a avisar. A lista fica em Saúde dos dados.
 - **Acesso:** a lista e a cópia exigem sessão e mostram só os módulos que a pessoa vê. Senha, hash, sal, chave e token não saem. Anotação pessoal de outra pessoa sai sem o conteúdo.

@@ -67161,7 +67161,7 @@ function App() {
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
   }, []);
-  const leituraN = useRef(0), pastaAgora = useRef(null);
+  const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null);
   pastaAgora.current = folder;
   const refresh = useCallback(async () => {
     if (demo) {
@@ -67175,6 +67175,7 @@ function App() {
        da pasta anterior não repõe as fontes nem o cadastro dela (o runtime combinaria a pasta nova com o cadastro antigo) */
     const n = ++leituraN.current, vale = () => n === leituraN.current &amp;&amp; pastaAgora.current === folder;
     setBusy(true);
+    emLeitura.current++;
     try {
       const d = await readSources(folder);
       if (!vale()) return;
@@ -67192,6 +67193,7 @@ function App() {
       setCad(null);
       setLeitura((l) => l.falhou === "erro" ? l : { ...l, falhou: "erro" });
     } finally {
+      emLeitura.current--;
       if (n === leituraN.current) {
         setBusy(false);
         if (pastaAgora.current === folder) setLidoDe(folder);
@@ -67245,10 +67247,13 @@ function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
-  /* pasta que não respondeu: a casca tenta de novo a cada 10 s, sem F5 e sem clique */
+  /* pasta que não respondeu: a casca tenta de novo a cada 10 s, sem F5 e sem clique; com uma leitura em curso ela espera (pasta lenta: a tentativa nova
+     descartaria a anterior antes do fim e a casca nunca voltaria) */
   useEffect(() => {
     if (leitura.falhou !== "erro") return;
-    const t = setInterval(() => refreshRef.current(), 1e4);
+    const t = setInterval(() => {
+      if (!emLeitura.current) refreshRef.current();
+    }, 1e4);
     return () => clearInterval(t);
   }, [leitura.falhou]);
   /* RESGATE (22/12/2026) · o que ficou só neste navegador (ver modulo/core/scopes): só leitura. O aviso some com "Já conferi"; a cópia continua guardada */
@@ -67911,7 +67916,7 @@ function App() {
           jsx("h3", { children: nomeGuardado(i) }),
           i.origem !== true &amp;&amp; jsx("p", { children: i.origem === false ? "Foram feitas em outra pasta." : "N\xE3o ficou registrado em que pasta foram feitas." }),
           jsx("ul", { children: L.slice(0, 300).map((x, n) => jsxs("li", { children: [
-            jsx("small", { children: [dataHora(x.em) || "hora n\xE3o registrada", x.por].filter(Boolean).join(" \xB7 ") }),
+            jsx("small", { children: [dataHora(x.em) || "hora n\xE3o registrada", x.por || "autor n\xE3o registrado"].filter(Boolean).join(" \xB7 ") }),
             x.txt || "Altera\xE7\xE3o em " + nomeGuardado(i) + ". O detalhe est\xE1 na c\xF3pia."
           ] }, n)) }),
           L.length > 300 &amp;&amp; jsx("p", { children: "E mais " + (L.length - 300) + " linhas, que est\xE3o na c\xF3pia." }),
@@ -69807,7 +69812,7 @@ async function mesmaPasta(origem, folder) {
     return false;
   }
 }
-const SEGREDO = /senha|salt|^sal$|hash|chave_?modelos|token|secret|segredo|password|^pin$/i;
+const SEGREDO = /senha|salt|^sal$|hash|chave[-_]?modelos|api[-_]?key|token|secret|segredo|password|pwd|^pass$|credencia|^pin$/i;
 /* cópia sem os campos secretos; a operação que tinha algum fica marcada (oculto) */
 function semSegredo(v) {
   let tirou = false;
@@ -69821,7 +69826,7 @@ function semSegredo(v) {
     if (!x || typeof x !== "object") return x;
     const alvo = [x.campo, x.key, x.field].some((c) => typeof c === "string" &amp;&amp; SEGREDO.test(c)), r = {};
     for (const [k, y] of Object.entries(x)) {
-      if (SEGREDO.test(k) &amp;&amp; k !== "semSenha" || alvo &amp;&amp; ["v", "valor", "antes", "depois", "before", "after"].includes(k)) tirou = true;
+      if (SEGREDO.test(k) &amp;&amp; k !== "semSenha" || alvo &amp;&amp; ["v", "valor", "antes", "depois", "before", "after", "de", "para"].includes(k)) tirou = true;
       else r[k] = limpar(y);
     }
     return r;
@@ -69832,7 +69837,17 @@ function semSegredo(v) {
 }
 const idOp = (o) => String(o &amp;&amp; (o.qid || o.id) || "");
 async function filasProvisorias() {
-  const regs = [], junta = (pagina, op, seq) => {
+  const regs = [];
+  /* uma origem ilegível não esconde o aviso das outras: vira uma linha que diz isso */
+  const tenta = async (pagina, id, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      console.warn("resgate", id, e);
+      regs.push({ pagina, op: { k: "ilegivel", id: "ilegivel " + id }, seq: 0 });
+    }
+  };
+  const junta = (pagina, op, seq) => {
     if (op &amp;&amp; idOp(op) &amp;&amp; DA_FILA[pagina]) regs.push({ pagina, op, seq: +seq || 0 });
   };
   for (const r of await comBanco("vac-fila", "ops", (s) => s.getAll()) || []) junta(r.pagina, { ...r.op, qid: r.qid }, r.seq);
@@ -69840,14 +69855,19 @@ async function filasProvisorias() {
     const k = localStorage.key(i);
     if (!k.startsWith(PROVISORIO)) continue;
     const nome = k.slice(PROVISORIO.length), m = /^(inic|equip|paradas|linha)\.fila\.reserva$/.exec(nome);
-    if (nome.startsWith("vac.reserva.")) {
+    if (nome.startsWith("vac.reserva.")) await tenta(nome.slice(12).split("|")[0], nome, () => {
       const x = JSON.parse(localStorage.getItem(k) || "null");
       if (x) junta(x.pagina, x.op, x.op &amp;&amp; x.op._seq);
-    } else if (m) for (const op of JSON.parse(localStorage.getItem(k) || "[]") || []) junta(m[1], op, op &amp;&amp; op._seq);
+    });
+    else if (m) await tenta(m[1], nome, () => {
+      for (const op of JSON.parse(localStorage.getItem(k) || "[]") || []) junta(m[1], op, op &amp;&amp; op._seq);
+    });
   }
   for (const [pagina, banco, store, chave] of [["gel", "fifo-fs", "h", "fsPending.reserva"], ["portal-cad", "vac-portal", "kv", "cadFila"], ["portal-cad", "vac-portal", "kv", "cadFila.reserva"]])
-    for (const op of await lerChave(banco, store, chave) || []) junta(pagina, op, op &amp;&amp; op._seq);
-  return regs;
+    await tenta(pagina, chave, async () => {
+      for (const op of await lerChave(banco, store, chave) || []) junta(pagina, op, op &amp;&amp; op._seq);
+    });
+  return regs.filter((r) => DA_FILA[r.pagina]);
 }
 async function lerDaPasta(folder, arquivo) {
   let dir = folder;
@@ -69937,7 +69957,8 @@ function valor(v, fundo = 0) {
   if (typeof v !== "object") return typeof v === "number" ? v.toLocaleString("pt-BR") : String(v);
   return fundo > 1 ? "v\xE1rios dados" : campos(v, fundo + 1).replace(/; /g, ", ") || v.nome || "v\xE1rios dados";
 }
-const campos = (o, fundo = 0) => Object.entries(o || {}).filter(([k, v]) => !FORA.test(k) &amp;&amp; v != null &amp;&amp; v !== "").map(([k, v]) => rot(k) + ": " + valor(v, fundo)).join("; ");
+/* vazio = true (mudança de campos): o campo apagado também aparece ("prazo: vazio") */
+const campos = (o, fundo = 0, vazio = false) => Object.entries(o || {}).filter(([k, v]) => (k === "concluidaEm" || !FORA.test(k)) &amp;&amp; (vazio || v != null &amp;&amp; v !== "")).map(([k, v]) => rot(k) + ": " + valor(v, fundo)).join("; ");
 const juntar = (...p) => p.filter(Boolean).join(" \xB7 ");
 const COISA = { os: "OS", rap: "atendimento r\xE1pido", rot: "linha da rotina", pad: "padr\xE3o AM/TPM", anom: "anomalia", tag: "TAG", proj: "projeto", kas: "KAS", ponto: "ponto da planta", area: "\xE1rea", posto: "posto", chk: "checklist", form: "formul\xE1rio", foto: "foto da planta" };
 const COL = { eventos: "parada", acoes: "a\xE7\xE3o", importacoes: "importa\xE7\xE3o" };
@@ -69953,7 +69974,7 @@ function daParada(op) {
   if (op.k === "cfg") return [(op.v == null ? "Apagou" : "Mudou") + " a configura\xE7\xE3o " + rot(op.key) + (op.v == null ? "" : ": " + valor(op.v))];
 }
 function doEquip(op) {
-  if (op.k === "osc") return ["Mudou a OS " + op.ac + ": " + campos(op.f)];
+  if (op.k === "osc") return ["Mudou a OS " + op.ac + ": " + campos(op.f, 0, true)];
   if (op.k === "apont") return ["Apontamento na OS " + op.ac + ": " + campos(op.it)];
   if (op.k === "fimCel") return [(op.propria ? "Concluiu a OS " : "Apontamento na OS ") + op.ac + ": " + campos({ ...op.ap, descricao: op.descricao })];
   if (op.k === "pontoCel") return ["Atendimento do celular, OS " + op.it.id + ": " + campos({ ...op.it, ...op.ap })];
@@ -69962,7 +69983,7 @@ function doEquip(op) {
 }
 function daInic(op, eu) {
   if (op.k === "nova") return ["Criou a a\xE7\xE3o " + op.a.id + ": " + campos(op.a)];
-  if (op.k === "campos") return ["Mudou a a\xE7\xE3o " + op.ac + ": " + campos(op.f) + (op.ev?.motivo ? "; motivo: " + op.ev.motivo : "")];
+  if (op.k === "campos") return ["Mudou a a\xE7\xE3o " + op.ac + ": " + campos(op.f, 0, true) + (op.ev?.motivo ? "; motivo: " + op.ev.motivo : "")];
   if (op.k === "item") return [({ checklist: "Item do checklist", comentarios: "Coment\xE1rio", evidencias: "Evid\xEAncia" }[op.lista] || op.lista) + " na a\xE7\xE3o " + op.ac + ": " + campos(op.it)];
   if (op.k === "imp") return ["Importou o arquivo " + (op.it.nome || "") + ": " + op.it.linhas + " linha(s)"];
   if (op.k === "pjItem") return [(op.del ? "Excluiu " : "Gravou ") + (op.lista === "decisoes" ? "decis\xE3o" : "entrega") + " do projeto " + op.pid + ": " + (op.it ? campos(op.it) : op.itId)];
@@ -70016,11 +70037,12 @@ DIZ.portal = DIZ.perdas = (a) => [juntar(a.a, a.d &amp;&amp; valor(a.d))];
 /* linhas legíveis de um item: { em, por, txt }. Operação sem tradução: txt vazio (a tela diz só o módulo e a hora) */
 function linhasDoGuardado(item, eu) {
   return item.ops.flatMap((op) => {
-    const em = op.em || op.t || op.ts || item.em, por = op.por || op.u || op.user || "";
+    const em = op.em || op.t || op.ts || item.em, por = [op.por, op.u, op.user].find((u) => u &amp;&amp; u !== "Sem nome") || "";
+    if (op.k === "ilegivel") return [{ em: "", por: "", txt: "Uma parte do que ficou neste navegador est\xE1 ileg\xEDvel. Confira na pasta os \xFAltimos lan\xE7amentos deste m\xF3dulo." }];
     let L = null;
     try {
       const it = op.it || {};
-      L = DIZ[item.pagina](op, eu) || COISA[op.k] &amp;&amp; [(it.ativo === false ? "Desativou " : "Gravou ") + (op.t === "modelo" ? "modelo de formul\xE1rio" : COISA[op.k]) + " " + (it.id || it.codigo || "") + (it.ativo === false ? "" : ": " + campos(it))];
+      L = DIZ[item.pagina](op, eu) || COISA[op.k] &amp;&amp; [(it.ativo === false ? "Desativou " : "Gravou ") + (op.t === "modelo" ? "modelo de formul\xE1rio" : COISA[op.k]) + " " + (it.id || it.codigo || "") + (it.ativo === false ? "" : ": " + campos(it) + (it.x != null ? "; posi\xE7\xE3o no mapa" : ""))];
     } catch {
     }
     if (!L || !L.length) L = [""];
