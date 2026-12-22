@@ -3206,46 +3206,75 @@ window.vacPagina = (() => {
   /* 15/11/2026 · voltar para um módulo já aberto, na mesma aba e no mesmo período: a tela que já estava desenhada aparece na hora e a
      atualização (o mesmo redesenho de antes, com os mesmos dados) roda logo depois da pintura, em vez de segurar a troca de módulo.
      Aba, período ou endereço diferentes continuam sendo aplicados na hora. */
-  let irUlt = '', irT = 0;
+  let irUlt = '', irT = 0, irProx = '';
   function irAba(aba, hash, contexto) {
-    clearTimeout(irT);
+    clearTimeout(irT); irProx = '';
     const chave = JSON.stringify([aba || '', contexto || null]);
-    if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irT = setTimeout(() => { try { irAgora(aba, hash, contexto); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
+    if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irProx = aba; irT = setTimeout(() => { irProx = ''; try { irAgora(aba, hash, contexto); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
     irUlt = hash ? '' : chave; return irAgora(aba, hash, contexto);
   }
   /* NAV-04-B (22/12/2026): só o período da casca mudou (outro período escolhido ou a virada do dia), com a mesma aba e o mesmo endereço:
-     o módulo recebe o período sem ser reposicionado, e a aba que ele abriu sozinho (atalho, "Ver todas") continua na tela.
-     Só a Produção usa o período da casca; nos outros módulos não há o que aplicar. */
-  /* NAV-04-B · período com um campo de lançamento em edição (emEdicao da Produção, PROD-CONF): o período fica pendente e é aplicado quando
-     a edição acaba (sair do campo, Escape ou desfazer o digitado). Assim o número digitado é confirmado no dia que estava na tela, não no
-     dia novo. Foco esquecido no campo: aplica 15 s depois da última digitação, como o redesenho adiado. */
-  let periodoPend = null, periodoT = 0;
-  const editando = () => typeof emEdicao === 'function' &amp;&amp; emEdicao();
-  function periodo(contexto) {
-    if (!contexto || id() !== 'oee') return;
-    if (editando()) { periodoPend = contexto; periodoPrazo(); return; }
-    aplicarPeriodo(contexto);
+     o módulo recebe o período sem ser reposicionado. A aba que ele abriu sozinho (atalho, "Ver todas") continua na tela e é redesenhada,
+     para o "hoje" de cada módulo virar (Gel, Equipamentos, Iniciativas, Linha 360°...); na Produção o período da casca também é aplicado.
+     Campo com foco (digitado ou não): o período fica pendente, sem prazo, e entra quando o foco sai dos campos (devolução do juiz, 22/12/2026:
+     o prazo de 15 s gravava o resto do texto no dia novo). Dia aberto pelo endereço (#dia=, gráfico da Visão da linha) não é trocado. */
+  const LINK_FIXO = /^#(?:dia=|plano=|pend=|lote=|ordem=|ficha=|nova=|acao=|reuniao=|cadastros(?:\/|$)|cs12=|caixa=)/;
+  let periodoPend = null, periodoVigia = 0;
+  function ocupado() {
+    const a = document.activeElement;
+    if (!a || a === document.body || a === document.documentElement || !a.isConnected) return false;
+    if (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
+    return a.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|reset|file|range|color|hidden|image)$/i.test(a.type);
   }
-  function periodoPrazo() { clearTimeout(periodoT); periodoT = setTimeout(() => { periodoT = 0; if (periodoPend) aplicarPeriodo(periodoPend); }, 15000); }
-  function aplicarPeriodo(contexto) {
-    periodoPend = null; clearTimeout(periodoT); periodoT = 0;
-    Object.assign(App.filters, { from: contexto.from, to: contexto.to }); App.filters.shiftId = (db().shifts.find(s => s.code === contexto.turno) || {}).id || '';
-    if (['launch','hourly'].includes(App.route)) App.sel.date = contexto.to;
-    renderNow();
+  function abaAtual() {
+    try {
+      switch (id()) {
+        case 'oee': return App.route;
+        case 'perdas': return document.querySelector('#nav button.on')?.dataset.t || '';
+        case 'gel': return ui.tab;
+        case 'projetos': return atual ? atual.aba : '';
+        default: return App.tab;
+      }
+    } catch (e) { return ''; }
   }
-  const periodoFim = () => setTimeout(() => { if (periodoPend &amp;&amp; !editando()) aplicarPeriodo(periodoPend); }, 0);   /* depois do "change" que grava o digitado */
-  document.addEventListener('focusout', periodoFim, true);
-  document.addEventListener('keyup', e => { if (periodoPend &amp;&amp; e.key === 'Escape') periodoFim(); }, true);
-  document.addEventListener('input', () => { if (periodoPend) { periodoPrazo(); periodoFim(); } }, true);
+  function redesenhar() {
+    switch (id()) {
+      case 'oee': renderNow(); break;
+      case 'portal': case 'paradas': App.render(); break;
+      case 'perdas': { const t = abaAtual(); if (t) renderTab(t); break; }
+      default: render();
+    }
+  }
+  function periodo(contexto, hash) {
+    if (!contexto) return;
+    if (irProx) { const a = irProx; clearTimeout(irT); irProx = ''; irUlt = JSON.stringify([a, contexto]); return irAgora(a, '', contexto); }   /* a volta ao módulo (40 ms) leva o período novo */
+    periodoPend = { contexto, hash: hash || '' };
+    if (ocupado()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!ocupado()) aplicarPeriodo(); }, 1000); return; }
+    aplicarPeriodo();
+  }
+  function aplicarPeriodo() {
+    const p = periodoPend; periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0;
+    if (!p) return;
+    try {
+      if (id() === 'oee') {
+        Object.assign(App.filters, { from: p.contexto.from, to: p.contexto.to }); App.filters.shiftId = (db().shifts.find(s => s.code === p.contexto.turno) || {}).id || '';
+        if (['launch','hourly'].includes(App.route) &amp;&amp; !LINK_FIXO.test(p.hash)) App.sel.date = p.contexto.to;
+      }
+      redesenhar();
+    } catch (e) { console.warn('vacPagina.periodo', e); }
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 0), true);   /* depois do "change" que grava o digitado */
   function irAgora(aba, hash, contexto) {
-    if (contexto) { periodoPend = null; clearTimeout(periodoT); periodoT = 0; }   /* NAV-04-B: o período que chega com a aba é o mais novo; o pendente, mais velho, não volta depois */
+    /* NAV-04-B: a mesma aba reposta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação) só recebe o período */
+    if (contexto &amp;&amp; !hash &amp;&amp; aba &amp;&amp; aba === abaAtual() &amp;&amp; document.hasFocus() &amp;&amp; ocupado()) return periodo(contexto);
+    if (contexto) { periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0; }   /* o período que chega com a aba é o mais novo; o pendente, mais velho, não volta depois */
     if (hash) {
       location.hash = hash;
       if (typeof cadRota === 'function') cadRota();
       if (typeof applyHash === 'function') { applyHash(); renderNow(); }
       if (typeof rota === 'function') rota();
       if (typeof hashTry === 'function') hashTry();
-      if (/^#(?:dia=|plano=|pend=|lote=|ordem=|ficha=|nova=|acao=|reuniao=|cadastros(?:\/|$)|cs12=|caixa=)/.test(hash)) return;
+      if (LINK_FIXO.test(hash)) return;
       if (hash.startsWith('#aba=')) aba = decodeURIComponent(hash.slice(5).split('&amp;')[0]);
     }
     if (!aba) return;
@@ -6195,8 +6224,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.164',d:'2026-12-22',itens:[
-  ['correção','Navegação: na virada do dia, a aba aberta por dentro do módulo (Configuração pela barra lateral da Administração, um atalho da Produção) continua na tela. Antes voltava para a aba escolhida no topo.'],
-  ['melhoria','Produção: se o dia vira enquanto você digita um lançamento, a tela espera. O número é gravado no dia que estava na tela e o período novo entra quando você sai do campo (Tab, Enter ou Esc).'],
+  ['correção','Navegação: na virada do dia, a aba aberta por dentro do módulo (Configuração pela barra lateral da Administração, um atalho da Produção) continua na tela e mostra o dia novo. Antes voltava para a aba escolhida no topo. O dia aberto pelo gráfico da Visão da linha também continua.'],
+  ['melhoria','Se o dia vira enquanto você está num campo (lançamento, observação, formulário, janela aberta), a tela espera, sem prazo. O que você digita é gravado no dia que estava na tela e o dia novo entra quando você sai dos campos.'],
   ['correção','Menus Mais e TV: o menu recém-aberto não fecha mais sozinho com uma rolagem que já vinha acontecendo (toque no tablet durante a rolagem). Rolar a página de verdade continua fechando.']]},
  {v:'3.2.162',d:'2026-12-22',itens:[
   ['correção','Waste e Administração: se o arquivo da base some ou fica vazio por um instante ao conectar a pasta, a base da pasta não é mais trocada pela cópia deste navegador nem por uma base vazia. A página lê de novo antes de perguntar e depois do OK; se o arquivo voltou, usa o da pasta.'],
@@ -67706,70 +67735,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "810f4fbe3e762e3f4f546680989232b9e2ebc6c4a50b09e1e7d45b7b193a7afe",
-      "bytes": 2692228
+      "sha256": "81c5b47400a4e5e5ea3cf6534838439a0e53aeac7e44c3d99a0c0f5cf6fb558c",
+      "bytes": 2693586
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.8",
-      "sha256": "3094f96110d6abcf4846f9b009546364b0bd1a5e04c9192cc60ab21f02847dd9",
-      "bytes": 1133247
+      "sha256": "17a90d0bd8a0bcb8a04c401ca33a517a5697f39cb28583b62455fc62c3aad587",
+      "bytes": 1134605
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "59bb59b4144245c0cdd2c211a0c838ec282dd21b424acaf6c77b8bf5470fed8d",
-      "bytes": 1742734
+      "sha256": "ad9d8b6ee7321aeeb3ccafa77419f8ff6589fd6921c308f2380f83618ef0c9f2",
+      "bytes": 1744092
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "d0038a48a8786f8790d1170f5871a0a8338de3861cffe68bdb76ffc3e89e28a0",
-      "bytes": 1011909
+      "sha256": "890b8316efaab91944c7a05980a6c6a66bae748b05f020201dc905881912e2f0",
+      "bytes": 1013267
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "9fcc32ebdf20bb0ad7347d8767659378bfc5ed11649f49dda6d4ac90fd62b63b",
-      "bytes": 913224
+      "sha256": "9884b1263367cf6f1f13e0a6d104e1945ffddc519821956b3182814666d90e53",
+      "bytes": 914582
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b1f6d86ff837d59ba9fbc51182134c903aea2656d2d9dcba4f4634f82f0e552e",
-      "bytes": 884550
+      "sha256": "15d5cc5125a924d6151ce1ae44970946763b64b7eb9e4fc15d225bac9b61822c",
+      "bytes": 885908
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "9b571c9e2e9813f621ce6101617d8b2d19a7ca16d31ce986657c9f044b96a41d",
-      "bytes": 1521901
+      "sha256": "4c5524a1627efd4a6602fe7ea884da3d3511a5a8fce267672059aec26ec68823",
+      "bytes": 1523259
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "acb1cb09352d1173ad97e7b6339bccb3c5f583b63442727f338397aa7af928ca",
-      "bytes": 730005
+      "sha256": "ffed90ba5c375f6766d59bafc291586866a368a12d5d9927ef8008f257f09835",
+      "bytes": 731363
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "ea50482b3545094decdc9b500414444df759f6334f07afc10411fc6d263e26e0",
-      "bytes": 1684968
+      "sha256": "ce572074502061f2b316f049576c7f7e22812376ebeaf83f3c24236528cc21d8",
+      "bytes": 1686445
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cbe7b9cbc99c06e708a67e14d4dad11c75f86f382768485eb457265a0a072477",
+  "enginesSha256": "b4639c393bd0f1d0db9f5b227b809c66532ebdc80592f07599666d809d15ebd0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -69780,7 +69809,7 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   useEffect(() => {
     if (status?.ready &amp;&amp; active) {
       const chave = JSON.stringify([tab || "", hash || "", !!status.connected]);
-      try { if (posto.current === chave) routePeriod(id, context); else { posto.current = chave; routeEngine(id, tab, hash, context); } }
+      try { if (posto.current === chave) routePeriod(id, context, hash); else { posto.current = chave; routeEngine(id, tab, hash, context); } }
       finally { if (!visivel) requestAnimationFrame(() => requestAnimationFrame(() => setVisivel(true))); }
     } else posto.current = "";
   }, [status?.ready, status?.connected, active, tab, hash, context.from, context.to, context.turno]);
@@ -70685,9 +70714,9 @@ function routeEngine(id, tab, hash, context) {
   return w?.vacPagina?.ir(tab, hash, context);
 }
 /* NAV-04-B · só o período: o módulo não é reposicionado na aba da casca */
-function routePeriod(id, context) {
+function routePeriod(id, context, hash) {
   const w = frames.get(id)?.contentWindow;
-  return w?.vacPagina?.periodo?.(context);
+  return w?.vacPagina?.periodo?.(context, hash);
 }
 function openOrder(id, code) {
   const w = frames.get(id)?.contentWindow;
