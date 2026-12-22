@@ -38658,9 +38658,9 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=
    sempre calculado aqui, nunca gravado. Sem o dado, ou se ele não couber no total: não informado (null), nunca zero. Não entra nos exports, no MTTR/MTBF nem na Rotina. */
 const minConserto=(v,tot)=>Number.isInteger(v)&amp;&amp;v>=0&amp;&amp;tot!=null&amp;&amp;tot>0&amp;&amp;v<=tot?v:null;
 const tempoCampos=t=>t.total==null?'':'Total '+durM(t.total)+(!t.total?'':' · '+(t.conserto==null?'Conserto não informado':'Conserto '+durM(t.conserto)+' · Acompanhamento '+durM(t.total-t.conserto)));
-/* revisão guardada = o pacote do celular como chegou. Sem a chave consertoMin (gravado por plataforma anterior), o conserto é lido dela; consertoMin null é "não informado" */
+/* revisão guardada = o pacote do celular como chegou. O conserto é sempre lido dela quando existe: a plataforma anterior troca a revisão numa correção, mas não conhece consertoMin e deixaria o valor velho */
 const revCel=d=>{try{return JSON.parse(d.revisao.conteudo)||{}}catch(e){return{}}};
-const tempoDe=d=>{const total=d&amp;&amp;d.duracaoMin!=null&amp;&amp;+d.duracaoMin>=0?Math.round(+d.duracaoMin):null;return{total,conserto:minConserto(d&amp;&amp;('consertoMin'in d?d.consertoMin:revCel(d).conserto),total)}};
+const tempoDe=d=>{const total=d&amp;&amp;d.duracaoMin!=null&amp;&amp;+d.duracaoMin>=0?Math.round(+d.duracaoMin):null;return{total,conserto:minConserto(d&amp;&amp;(d.revisao?revCel(d).conserto:d.consertoMin),total)}};
 /* atendimentos do celular de uma OS: o que a criou (origem.dados) e os apontamentos de outros atendimentos (mesma regra do atendimentosMapa, um item por atendimento) */
 function atendimentosDaOS(o){const L=[],og=o.origem||{},d=og.dados||{},proprio=og.tipo==='celular'&amp;&amp;String(og.ref||'').startsWith('celular:')&amp;&amp;!d.osOrigem&amp;&amp;!/:p\d/.test(String(og.ref));
  if(proprio){const id=String(og.ref).slice(8),a=(o.apontamentos||[]).find(x=>x.id==='ap-'+id),r=a?{}:revCel(d),quem=a?[a.porId,a.por]:r.tecId||r.tec?[r.tecId||'',r.tec||'']:[o.responsavelId,o.responsavel];   /* quem atendeu, não o responsável atual da OS */
@@ -39136,12 +39136,18 @@ const EqImp={
   const concluir=corrigir||manter||!!(ja&amp;&amp;!origem&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='aberta'||!!ja.origem.dados?.motivoPend:ap?.cel?.sit==='pendente'));
   if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')||ja.atualizadaEm&amp;&amp;!(Date.parse(revisao.em)>Date.parse(anterior.em))))){
    bloq=true;av.push('OS alterada na plataforma. Confira manualmente antes de concluir.');
+  }else if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;!propria&amp;&amp;anterior&amp;&amp;Date.parse(revisao.em)<Date.parse(anterior.em)){
+   bloq=true;av.push('Esta conclusão é mais antiga que o apontamento que já está na OS. Confira manualmente antes de concluir.');
   }
-  /* o celular mandou uma revisão mais nova e nada dela seria gravado: avisa e bloqueia, em vez de dizer "já é a OS" */
+  /* o celular mandou uma revisão mais nova e nada dela seria gravado: avisa e bloqueia, em vez de dizer "já é a OS".
+     Com ponto a corrigir ainda sem OS, não bloqueia: os pontos entram e o item fica "Com problema", dizendo o que ficou de fora */
+  let fora='';
   if(ja&amp;&amp;!concluir&amp;&amp;!bloq&amp;&amp;anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em)){
-   bloq=true;av.push('O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão manualmente.');
+   const ajuste='Ajuste a OS aqui e tire o item em Importações › 07 (Remover).';
+   if(this.faltaPts({pts}).some(q=>!q.erro)){fora=`A mudança na ${ja.id} não foi aplicada: a OS foi alterada na plataforma. ${ajuste}`;av.push('Os pontos a corrigir entram. '+fora)}
+   else{bloq=true;av.push('O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão. '+ajuste)}
   }
-  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,soConserto,propria}},
+  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,soConserto,propria,fora}},
  revisao(P){
   const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P;   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
   return {em:editadoEm||'',conteudo:JSON.stringify(dados)};
@@ -39168,6 +39174,7 @@ const EqImp={
   if(X.bloq)throw new Error(X.av.join(' '));
   const id=X.origem?this.gravarPontoAtendido(X):this.aplicar1(X);
   const erros=this.criarPontos(P);
+  if(X.fora)erros.push(X.fora);
   return{id,erros};
  },
  ordemPonto(P,pt,ref,pai){
@@ -39257,7 +39264,7 @@ const EqImp={
  /* 3.2.40 · IMP-CEL: os atendimentos que a Administração (Importações › 07 Importação via celular) recebeu do app Linha. Um clique cria a
     OS de todos os pendentes (aplicar); atendimento já importado não duplica (fica marcado com a OS que já existe). */
  caixa(){if(document.getElementById('cxCorpo'))return;const C=vacCelCaixa,pc=i=>C.efetivo(i),linha=i=>{const r=C.resumo(i);let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}
-   const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.bloq?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:X.concluir?'<span class="pill">Atualizar atendimento</span>':X.ja?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
+   const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.bloq?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:X.fora?`<span class="pill warn">${esc(X.av.join(' '))}</span>`:X.concluir?'<span class="pill">Atualizar atendimento</span>':X.ja?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span> ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
     <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
   const rotPend=()=>C.lista('rt').filter(i=>i.st!=='gravado');
@@ -66567,8 +66574,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "19377f1138387ac332b5d933124ef2254ae7d3a2edcd6a616e64d8f1267ac630",
-      "bytes": 892833
+      "sha256": "f2ff1612cb8c19e975609aee5e0226b28f3b2c388f2edb3f9424ee3108097c1a",
+      "bytes": 893620
     },
     {
       "id": "inic",
@@ -66602,7 +66609,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fcbf41ed605f71a3dc0f95e8b8190e57dc85c9a3e50e9fb4ad7c285b0a849334",
+  "enginesSha256": "e8623f5f3ffa49455b6d597e6d8c930e31bdf75ab42bc5b8c2fd9131003ec87f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
