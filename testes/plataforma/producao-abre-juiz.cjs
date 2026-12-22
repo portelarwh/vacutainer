@@ -3,7 +3,8 @@
 //   arquivo ausente que continua (1c: aguarda, avisa com o backup e a pessoa decide criar); 2 clique duplo em "Ler de novo agora";
 // 3 o modo não pisca para "pasta" durante a releitura, flush em "aguardando" não grava e a pendência volta oferecida;
 // 4 primeira conexão e troca de pasta com recusas ficam aguardando, como a abertura; 5 e 6 importar base JSON e MB51/Ordens com a base
-// não lida: bloqueados; 7 o período escolhido continua; 8 JSON inválido com aviso de conteúdo.
+// não lida: bloqueados; 7 o período escolhido continua; 8 JSON inválido com aviso de conteúdo; 9 (P0) ao salvar, a base já lida aparece
+// ausente ou com 0 byte (uma vez e sem voltar): nunca grava a versão 1 por cima da outra estação; a pasta nova pedida continua criando.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), generate = require('./generate-fixtures.cjs');
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo Produção';
@@ -89,7 +90,7 @@ const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo
     await p.goto(base + '#/oee'); await seletor();
     await require('./conectar-pasta.cjs')(p, PASTA); await sessao();
     let f = await quadroNovo();
-    const dias0 = (await arquivo()).productionDays.length, tamanho0 = JSON.stringify(await arquivo()).length, texto0 = JSON.stringify(await arquivo());
+    const dias0 = (await arquivo()).productionDays.length; let tamanho0 = JSON.stringify(await arquivo()).length, texto0 = JSON.stringify(await arquivo());
     assert.ok(dias0 > 0, 'a base fictícia tem dias de produção: ' + dias0);
     /* segunda pasta, gravada por outra pessoa (troca de pasta) */
     await p.evaluate(async ({ PASTA, PASTA2, n }) => { const raiz = await navigator.storage.getDirectory(), d1 = await (await raiz.getDirectoryHandle(PASTA)).getDirectoryHandle('00. Bases'), d2 = await (await raiz.getDirectoryHandle(PASTA2, { create: true })).getDirectoryHandle('00. Bases', { create: true });
@@ -187,6 +188,27 @@ const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo
     await f.evaluate(() => { window.__invalidoOee = 0; });
     await espera(f, () => Store.S.mode === 'pasta', 40000);
     await intacto('8 JSON inválido');
+
+    // 9 (P0) ao salvar, a base já lida aparece ausente ou com 0 byte: nunca grava a versão 1 por cima da outra estação
+    const outra = async () => p.evaluate(async ({ PASTA, n }) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(PASTA)).getDirectoryHandle('00. Bases'); const fh = await d.getFileHandle(n); const j = JSON.parse(await (await fh.getFile()).text());
+      j.databaseVersion += 1; j.lastModifiedBy = 'Outra Estação Fictícia'; j.saveId = 'sv-outra-' + j.databaseVersion; const w = await fh.createWritable(); await w.write(JSON.stringify(j)); await w.close(); return j.databaseVersion; }, { PASTA, n: files.oee });
+    await espera(f, () => Store.S.mode === 'pasta', 30000);
+    let vOutra = await outra();
+    const r9a = await f.evaluate(async () => { window.__vazioOee = 1; Store.mutate(d => { d.settings.autoReloadSec = 61; }); let erro = ''; try { await Store.flush(); } catch (e) { erro = e.message; } return { erro, status: Store.S.status }; });
+    let a9 = await arquivo();
+    caso(a9.databaseVersion === vOutra + 1 && a9.settings.autoReloadSec === 61, '9 0 byte UMA vez no flush: relê e grava sobre a versão da outra estação (versão ' + a9.databaseVersion + ', esperada ' + (vOutra + 1) + ', ' + r9a.status + ')');
+    vOutra = await outra();
+    const r9b = await f.evaluate(async () => { window.__vazioOee = 999; Store.mutate(d => { d.settings.autoReloadSec = 62; }); let erro = ''; try { await Store.flush(); } catch (e) { erro = e.message; } return { erro, status: Store.S.status, pend: !!(await IDB.get('pending')), dirty: Store.S.dirty }; });
+    a9 = await arquivo();
+    caso(a9.databaseVersion === vOutra && a9.lastModifiedBy === 'Outra Estação Fictícia', '9 0 byte que continua: nada é gravado por cima (versão ' + a9.databaseVersion + '/' + vOutra + ', ' + a9.lastModifiedBy + ')');
+    caso(r9b.status === 'erro' && /não está na pasta ou está vazio/.test(r9b.erro) && r9b.pend && r9b.dirty, '9 0 byte que continua: avisa e guarda o digitado (' + r9b.status + ', ' + r9b.erro.slice(0, 60) + ')');
+    const r9c = await f.evaluate(async () => { window.__vazioOee = 0; let erro = ''; try { await Store.flush(); } catch (e) { erro = e.message; } return { erro, status: Store.S.status }; });
+    a9 = await arquivo();
+    caso(a9.databaseVersion === vOutra + 1 && a9.settings.autoReloadSec === 62, '9 quando o arquivo volta: grava o digitado sobre a versão da outra (versão ' + a9.databaseVersion + ', ' + r9c.status + ' ' + r9c.erro.slice(0, 60) + ')');
+    const r9d = await f.evaluate(async () => { const raiz = await navigator.storage.getDirectory(), nova = await raiz.getDirectoryHandle('Pasta-Juiz-Nova-' + Date.now(), { create: true }); await nova.getDirectoryHandle('00. Bases', { create: true });
+      let r = ''; try { r = await Store.connect(FolderBackend(nova), { ask: false, criar: true }); } catch (e) { r = 'erro: ' + e.message; } const t = await (await (await (await nova.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text().catch(() => ''); return { r, v: t ? JSON.parse(t).databaseVersion : null }; });
+    caso(r9d.r === 'created' && r9d.v === 1, '9 pasta realmente nova, com o pedido da pessoa: continua criando (' + r9d.r + ', versão ' + r9d.v + ')');
+    texto0 = JSON.stringify(await arquivo()); tamanho0 = texto0.length;   /* o arquivo da pasta mudou de propósito no caso 9 */
 
     caso(JSON.stringify(erros) === '[]', 'sem erro de JavaScript ' + JSON.stringify(erros).slice(0, 300));
     assert.deepEqual(fail, [], 'casos vermelhos: ' + fail.length);

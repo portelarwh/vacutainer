@@ -12187,6 +12187,18 @@ const Store = (() => {
     const db = Model.parseBaseText(f.text);
     return { db, text: f.text };
   }
+  /* PROD-ABRE (P0, 22/12/2026): a base que esta sessão já leu ou gravou (S.baseVersion) nunca vira "pasta nova". Arquivo ausente ou de 0 byte
+     é falha de leitura: relê 3 vezes (0,4 s, como o Waste) e, se não voltar, lança erro "ausente" (nada é gravado; a pendência fica guardada).
+     Antes, flush() seguia com ext nulo, sem conferir versão, e gravava a versão 1 por cima do que outra estação tinha gravado. */
+  async function lerConhecida(be = S.backend) {
+    let ext = await readExternal(be);
+    for (let i = 0; !ext &amp;&amp; S.baseVersion != null &amp;&amp; i < 3; i++) { await new Promise(r => setTimeout(r, 400)); ext = await readExternal(be); }
+    if (!ext &amp;&amp; S.baseVersion != null) {
+      const e = new Error(`O arquivo ${BASE_FILE} não está na pasta ou está vazio, e esta página já tinha lido a base (versão ${S.baseVersion}). Nada foi gravado: as alterações ficam guardadas neste navegador e a gravação é tentada de novo.`);
+      e.ausente = true; throw e;
+    }
+    return ext;
+  }
 
   // reaplica as alterações pendentes desta sessão sobre a base externa mais nova; false = não deu (cai no conflito manual)
   function reapply(ext) {
@@ -12215,7 +12227,7 @@ const Store = (() => {
       if (S.conflict) { setStatus('conflito'); return; }
       S.saving = true; setStatus('salvando');
       try {
-        const ext = await readExternal();
+        const ext = await lerConhecida();   /* PROD-ABRE (P0): ausente ou 0 byte depois de lida não é pasta nova */
         const extV = ext ? ext.db.databaseVersion : null;
         const anchor = ext ? ultimoId(ext.db) : null, anc = ext ? ext.db.auditLog.slice(-500).map(a => a.id) : [], nRest = ext ? nRestaura(ext.db) : 0;   /* PROD-CONF: a base sobre a qual esta gravação foi feita */
         /* PER-04 (consultoria QA, 20/12/2026): a escrita anterior deu certo, mas a releitura de conferência falhou ou já viu uma versão mais nova
@@ -12291,6 +12303,7 @@ const Store = (() => {
         await savePending();
         const msg = e &amp;&amp; e.name === 'NotAllowedError' ? 'Sem permissão para gravar na pasta da rede.' : e &amp;&amp; e.name === 'NotFoundError' ? 'A pasta da rede não está acessível.' : (e &amp;&amp; e.message) || String(e);
         setStatus('erro', msg); emit('save-error');
+        if (e &amp;&amp; e.ausente) setTimeout(() => { if (S.dirty &amp;&amp; S.mode === 'pasta' &amp;&amp; !S.saving) flush().catch(() => { }); }, 15000);   /* PROD-ABRE (P0): tenta de novo; ao voltar, reaplica sobre a base da outra estação */
         throw e;
       } finally { S.saving = false; }
     });
@@ -12360,16 +12373,28 @@ const Store = (() => {
     if (!ext &amp;&amp; !opts.criar) { const e = new Error(`A pasta não tem o arquivo ${BASE_FILE}, ou ele está vazio. Nada foi criado.`); e.ausente = true; e.naLeitura = true; throw e; }
     const vinhaAguardando = S.mode === 'aguardando';
     const pend = await IDB.get('pending');
+    let criada = null;
     if (!ext) {
       // pasta sem base e a pessoa confirmou criar: a partir dos dados deste navegador ou de uma base nova
       if (access !== 'readwrite') throw new Error('A pasta não tem a base e não há permissão para criá-la.');
-      const db = S.db ? U.clone(S.db) : Model.emptyBase(S.user);
-      db.databaseVersion = 0;
-      audit(db, { action: 'criação', entity: 'base', entityId: db.baseId, after: BASE_FILE, origin: 'pasta da rede' });
-      // primeira gravação: não há versão externa para comparar
-      const next = JSON.parse(serialize(db)); next.databaseVersion = 1; next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user;
-      await backend.write(serialize(next));   /* se a escrita falhar, nada mudou na página */
-      db.databaseVersion = 1; db.lastModifiedAt = next.lastModifiedAt; db.lastModifiedBy = next.lastModifiedBy;
+      /* relê depois do OK, dentro da trava da gravação: só cria se continuar ausente (a base que apareceu é a que vale) */
+      criada = await serial(async () => {
+        await new Promise(r => setTimeout(r, 400));
+        let ult; try { ult = await readExternal(backend); } catch (e) { try { e.naLeitura = true; } catch (x) { } throw e; }
+        if (ult) return { ext: ult };
+        const db = S.db ? U.clone(S.db) : Model.emptyBase(S.user);
+        db.databaseVersion = 0;
+        audit(db, { action: 'criação', entity: 'base', entityId: db.baseId, after: BASE_FILE, origin: 'pasta da rede' });
+        // primeira gravação: não há versão externa para comparar
+        const next = JSON.parse(serialize(db)); next.databaseVersion = 1; next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user;
+        await backend.write(serialize(next));   /* se a escrita falhar, nada mudou na página */
+        db.databaseVersion = 1; db.lastModifiedAt = next.lastModifiedAt; db.lastModifiedBy = next.lastModifiedBy;
+        return { db };
+      });
+      if (criada.ext) ext = criada.ext;
+    }
+    if (!ext) {
+      const db = criada.db;
       S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = []; S.erroLeitura = null;
       S.db = db; S.formato = ''; S.baseVersion = 1; S.dirty = false; Engine.bumpConfig(); await saveCache(); await IDB.del('pending');
       setStatus('salvo'); emit('data'); emit('created'); return 'created';
@@ -12452,7 +12477,7 @@ const Store = (() => {
     const text = await S.backend.readBackup(name);
     const rdb = Model.parseBaseText(text);
     if (rdb._formato) throw new Error(rdb._formato);   /* backup de versão anterior não volta como base atual */
-    const ext = await readExternal();
+    const ext = await lerConhecida();   /* PROD-ABRE (P0) */
     await S.backend.backup(bkNome('antes'), ext ? ext.text : serialize(S.db));
     const prevLog = S.db.auditLog || [];
     // a auditoria da base atual é preservada: nada do histórico de alterações se perde ao restaurar
@@ -12469,7 +12494,7 @@ const Store = (() => {
     if (idb._formato) throw new Error(idb._formato);   /* base de versão anterior não é importada como atual */
     if (S.mode === 'aguardando') throw new Error('A base da Produção ainda não foi lida na pasta: a importação fica para depois da leitura. Nada foi gravado.');   /* PROD-ABRE */
     if (S.mode === 'pasta') { if (S.dirty) await flush(); await manualBackup('antes-importacao-json'); }
-    const ext = S.mode === 'pasta' ? await readExternal() : null;
+    const ext = S.mode === 'pasta' ? await lerConhecida() : null;   /* PROD-ABRE (P0) */
     const prevLog = S.db ? S.db.auditLog : [];
     const known = new Set(idb.auditLog.map(a => a.id));
     idb.auditLog = idb.auditLog.concat(prevLog.filter(a => !known.has(a.id)));
@@ -67549,8 +67574,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "34e0115a0247af7fb1ce816524dba0d764b6841ef2490d04b43707c98f59f764",
-      "bytes": 2699372
+      "sha256": "b09bea1384021b29b79fb029d933eb7544fc4572706c2ff33bc061ab2a06804f",
+      "bytes": 2701277
     },
     {
       "id": "perdas",
@@ -67612,7 +67637,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8909ca8181918ee5354777bdddbe62394132fc26d7483c8cee81ec124a460327",
+  "enginesSha256": "24e820d0f141d35e7571bea39bfdf83c21f777787dbb685b71235456b1ff6823",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
