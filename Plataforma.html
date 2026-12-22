@@ -1042,28 +1042,43 @@ const vacBackupRegistro = (() => {
 })();
 
 /* P4 (análise comum 26/11/2026): o que sai da lista ativa da trilha de auditoria vai para um arquivo mensal (JSON por linha) em 00. Backups/<módulo>/,
-   guardado por 12 meses. Melhor esforço: falha aqui não impede a gravação da base (só registra no console). */
+   guardado por 12 meses. Falha aqui não impede a gravação da base.
+   HIST-CAD (22/12/2026): antes, o que não gravava (pasta fora, sessão recusada) só ia para o console e se perdia: a entrada já tinha saído da lista
+   ativa. Agora fica pendente no navegador (por página e ponto de chamada, até 5.000 entradas) e é gravado junto na próxima vez. */
 const vacHistoricoAuditoria = (() => {
   const RX = /^historico-auditoria_(\d{4}-\d{2})\.jsonl$/, mesDe = e => String((e &amp;&amp; (e.t || e.em)) || '').slice(0, 7) || 'sem-data';
+  const PEND = 'vac.historicoAuditoria.pendente', TETO = 5000;
+  const lerPend = () => { try { const o = JSON.parse(localStorage.getItem(PEND) || '{}'); return o &amp;&amp; typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  const guardarPend = o => { try { if (Object.keys(o).length) localStorage.setItem(PEND, JSON.stringify(o)); else localStorage.removeItem(PEND); } catch (e) { console.warn('histórico da auditoria: pendência não guardada no navegador', e); } };
   let fila = Promise.resolve();
   function arquivar(pasta, entradas) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
-    const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', () => gravar(pasta, entradas)) : gravar(pasta, entradas)));
+    const chave = (typeof PAGE !== 'undefined' &amp;&amp; PAGE &amp;&amp; PAGE.id ? PAGE.id : '') + '|' + String(pasta);   /* o mesmo ponto de chamada grava sempre na mesma pasta de backups */
+    const tarefa = async () => {
+      const P = lerPend(), todas = (Array.isArray(P[chave]) ? P[chave] : []).concat(entradas || []);
+      if (!todas.length) return false;
+      const resto = await gravar(pasta, todas), Q = lerPend();
+      if (resto.length) Q[chave] = resto.slice(-TETO); else delete Q[chave];
+      guardarPend(Q);
+      return !resto.length;
+    };
+    const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', tarefa) : tarefa()));
     fila = p.catch(() => { }); return p;
   }
-  async function gravar(pasta, entradas) {
-    if (!entradas || !entradas.length) return false;
+  async function gravar(pasta, entradas) {   /* devolve o que não foi gravado (vazio = tudo gravado); o mês já gravado não volta, para não repetir linha */
+    const porMes = new Map(); for (const e of entradas) { const m = mesDe(e); if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(e); }
+    const falta = new Set(porMes.keys());
     try {
-      const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) return false;
-      const porMes = new Map(); for (const e of entradas) { const m = mesDe(e); if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(e); }
+      const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
       for (const [mes, L] of porMes) {
         const nome = 'historico-auditoria_' + mes + '.jsonl'; let atual = '';
         try { atual = await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; }
         const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(atual + L.map(x => JSON.stringify(x)).join('\n') + '\n'); await w.close();
+        falta.delete(mes);
       }
       const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
       for await (const [n] of d.entries()) { const m = RX.exec(n); if (m &amp;&amp; m[1] < lim) { try { await d.removeEntry(n); } catch (e) { } } }
-      return true;
-    } catch (e) { console.warn('histórico da auditoria', e); return false; }
+    } catch (e) { console.warn('histórico da auditoria (fica pendente e é gravado na próxima vez)', e); }
+    return [...falta].flatMap(m => porMes.get(m));
   }
   return { arquivar, RX };
 })();
@@ -66440,70 +66455,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "4090cf811555962ed0055bd4801aadbfe55b4407a9fa0a99c24a5e308e9e4430",
-      "bytes": 2631332
+      "sha256": "80cc09a1de251e42c7aefd82bf5938972e8701803163423525601aa5e959e89b",
+      "bytes": 2632791
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "be7bdeae2cf01cb57e44346a1649d615c0fff41dd9983f2b1ae9afbbcbcf0247",
-      "bytes": 1112712
+      "sha256": "af13306c8cf588581a35f1542fe0c9c16943d767514b1790c5f947f20c956108",
+      "bytes": 1114171
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "9feee9306a8462e3eb41ed3ca03db2ab5dca9085e67c89d36592bf9dcd23bf67",
-      "bytes": 1723486
+      "sha256": "ea16b8ce04850fa0062783df5ace671fbb8a70fc66af10c05a294be90f615c53",
+      "bytes": 1724945
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "bba2668d994a8bbeb1318028b4c138ddfccd2f4446fddeccdf864488c836af31",
-      "bytes": 992297
+      "sha256": "ba1eb093d6298aca86fbcf4b05096ecadd86b7c1c5cafdccf1cb4bd9e0d2551a",
+      "bytes": 993756
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "ea9653b702916a4e8d9811602faba847c520be2f699e2dbd02589c934e706939",
-      "bytes": 882057
+      "sha256": "dd8af6d1be2ed6fbe055912b2037b94eab8a45022d37bdf308a2d0a8ed807f89",
+      "bytes": 883516
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "4b867f781f308a63e75070dd480196169d06a03ba3d45a334dc3624a6d700f34",
-      "bytes": 864947
+      "sha256": "7ae60d7ddc374d03375c529a2c47628ebcb860ea4f5a434d5312b84697991e68",
+      "bytes": 866406
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.2",
-      "sha256": "fc25a0b8a503a47b8b850187d1e73ccc510601f673c2d6da0ea1f1855b40cd73",
-      "bytes": 1428723
+      "sha256": "d6d896892078f00f0004da43235acad93483c60b8c24790182c728fe19174caa",
+      "bytes": 1430182
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "24bc4e9d67b7c209edc692a9ef7fd69cbd5064531b9910e6679322faff46c698",
-      "bytes": 710757
+      "sha256": "1659fee0068fe998fb61607e2df03328409164800bdbc3f681a18655060c9b3e",
+      "bytes": 712216
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "916819aac00df055bbab7e1a68cdd7fd9fc7504bbb0c539e795d026e64639782",
-      "bytes": 1652772
+      "sha256": "ca101e68f94fb54d1327432a830d6ccb202e9d13cf15a38854550c11118d8e65",
+      "bytes": 1654231
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b5b583cfe2a92351205e213d31d3a93591ec97efefefacbe5f0aaa183102a201",
+  "enginesSha256": "c2cb30d6b06fc8f3d457a5b12a573205330ef6f8af48b2e3930045567eb1cd26",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67404,7 +67419,7 @@ function App() {
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
   }, []);
-  const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null);
+  const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null), cadDe = useRef(null);
   pastaAgora.current = folder;
   const refresh = useCallback(async () => {
     if (demo) {
@@ -67423,7 +67438,11 @@ function App() {
       const d = await readSources(folder);
       if (!vale()) return;
       setSources(d.sources);
-      setCad(d.cad);
+      /* HIST-CAD (22/12/2026): erro ao ler o cadastro (por exemplo NotReadableError, o arquivo mudou durante a leitura porque um módulo o gravava)
+         não é cadastro ausente (contrato 3). Na mesma pasta, a casca mantém o último cadastro lido; antes ficava sem cadastro, a sessão sumia para
+         todos os módulos e a gravação seguinte (o histórico da auditoria, logo depois do "salvo") era recusada. O erro continua na tela. */
+      if (d.cad) cadDe.current = folder;
+      setCad((antes) => d.cad || (d.cadErro &amp;&amp; cadDe.current === folder ? antes : null));
       setUserId(currentUser()?.codigo || "");
       setFolderError(d.cadErro || "");
       setLeitura((l) => d.cad ? l.falhou ? { falhou: false, volta: l.volta + 1 } : l : l.falhou === true ? l : { ...l, falhou: true });
