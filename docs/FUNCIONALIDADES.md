@@ -89,6 +89,8 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
 - **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
+- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril", se o barril ficar livre de tudo. Um relatório mais novo com o barril livre tira o aviso.
+- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila. Com a pasta fora do ar, diz que ainda não entrou.
 - **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
 - **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
 - **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
