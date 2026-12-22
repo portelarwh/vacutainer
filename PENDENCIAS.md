@@ -70,9 +70,9 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 **Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
-- **Entrega 2 (plataforma 3.2.142, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.142.html) e [implantação](homologacao/Implantacao-3.2.142.html)). Antes de instalar, conferir em cada estação se há alteração aguardando.
+- **Entrega 2 (plataforma 3.2.142, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.142.html) e [implantação](homologacao/Implantacao-3.2.142.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Pendentes:** entrega 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
-- **Ficou da entrega 2:** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
   - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
   - Na visão V1 (perfil não ADMIN sem visão completa) a Linha 360° abre só a Limpeza, por projeto.

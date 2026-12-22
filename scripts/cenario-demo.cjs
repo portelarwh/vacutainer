@@ -3,6 +3,9 @@
 // exports, e devolve as datas ao dia de referência do cenário. Não usa base real; não muda regra.
 // node scripts/cenario-demo.cjs            → mostra o que muda
 // node scripts/cenario-demo.cjs --gravar   → grava o bloco e atualiza os metadados
+// Mudança só da Linha 360° (3.2.142): o --gravar refaz o cenário inteiro e, pela data, mexe em resumos de outros
+// módulos (planoMes, datas do SQDCP, estadosEquipamento). Guarde o bloco anterior, rode o --gravar, copie só
+// bases.linha do resultado para o anterior, devolva com scripts/bloco.mjs e rode npm run atualizar:metadados.
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const H = require('./html.cjs'); const { server } = require('./servidor-testes.cjs');
