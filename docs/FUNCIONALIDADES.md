@@ -94,7 +94,10 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Aviso (`Sumiu`):** o que foi gravado neste navegador nos últimos 7 dias e saiu da base aparece no alto, com a ação, o detalhe, quem e quando, até "Entendi". Vale por pasta. "Entendi" de outra pessoa não apaga o aviso de quem gravou. Nada volta sozinho.
 - **Guardado no navegador:** só a linha da auditoria e o código do item. Sem espaço, a página avisa.
 - **Sem aviso falso:** linha arquivada pelo corte da auditoria e restauração feita pela própria pessoa.
-- **Fechar mês:** se os números mudaram na pasta depois da confirmação, nada é fechado.
+- **Feita com a pasta fora do ar e enviada depois:** também é acompanhada. A intenção é guardada antes de gravar (`Sumiu.intencao`), para o caso de a página fechar no meio.
+- **Fechar mês:** se os valores mudaram na pasta depois da confirmação, nada é fechado. Causa, comentário ou ação de outra pessoa não impedem; o retrato guardado leva a causa atual.
+- **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
+- **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
 - **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
