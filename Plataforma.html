@@ -5968,7 +5968,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
  {v:'3.2.141',d:'2026-12-22',itens:[
-  ['correção','Ação suspensa não conta mais como atrasada no SQDCP (Ações atrasadas), em Equipamentos (Quadro de saúde, ficha e ações do equipamento) e na Linha 360° (pontos da planta e lista de ações), como já era em Iniciativas e na Administração.'],
+  ['correção','Ação suspensa não conta mais como atrasada no SQDCP (Ações atrasadas), em Equipamentos (Quadro de saúde, ficha e ações do equipamento), na Linha 360° (pontos da planta e lista de ações) e em Pendências e ações, como já era em Iniciativas. Em Pendências e ações ela aparece no grupo Suspensas, com o prazo.'],
   ['correção','Por isso, o número de ações atrasadas nessas telas pode cair: só saem as suspensas com prazo vencido. As outras ações vencidas continuam contando.']]},
  {v:'3.2.140',d:'2026-12-22',itens:[
   ['novo','Limpeza e organização › Montar checklist: toque em Executar para fazer na tela o checklist montado. Ele é parcial: não conta como N1, N2 ou N3 da linha.'],
@@ -9520,7 +9520,7 @@ const filaConta=a=>a.status!=='suspensa';
 const Fila={seg:'minhas',pag:'',agr:'prazo',todas:false};   /* 1.9.39: abre sempre em Minhas; Linha = tudo da linha (antiga aba Pendências) */
 function filaItens(){const R=[],ini=MOD.data.inic&amp;&amp;MOD.data.inic.ex,h=todayISO();
  if(ini&amp;&amp;Array.isArray(ini.acoes))for(const a of ini.acoes){if(!FILA_ABERTA.includes(a.status))continue;const o=FILA_ORIG[(a.origem||{}).tipo]||'Manual';
-  R.push({mod:'inic',tipo:'acao',id:a.id,txt:a.titulo,sub:`${a.id}${a.checklist&amp;&amp;a.checklist[1]?` · ☑ ${a.checklist[0]}/${a.checklist[1]}`:''}`,resp:vacPessoa.nome(a.responsavelId,a.responsavel)||'',respId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:a.apoios||[],apoiosIds:a.apoiosIds||[],prazo:a.prazo||null,status:a.status,link:'acao='+a.id,rot:'Iniciativas · '+o,sev:a.atrasada&amp;&amp;filaConta(a)?1:2,atrasada:filaConta(a)&amp;&amp;!!(a.atrasada||(a.prazo&amp;&amp;a.prazo<h))})}
+  R.push({mod:'inic',tipo:'acao',id:a.id,txt:a.titulo,sub:`${a.id}${a.checklist&amp;&amp;a.checklist[1]?` · ☑ ${a.checklist[0]}/${a.checklist[1]}`:''}`,resp:vacPessoa.nome(a.responsavelId,a.responsavel)||'',respId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:a.apoios||[],apoiosIds:a.apoiosIds||[],prazo:a.prazo||null,status:a.status,link:'acao='+a.id,rot:'Iniciativas · '+o,sev:a.atrasada&amp;&amp;filaConta(a)?1:2,atrasada:filaConta(a)&amp;&amp;!!(a.atrasada||(a.prazo&amp;&amp;a.prazo<h)),suspensa:a.status==='suspensa'})}
  /* 1.9.39 · as pendências são as mesmas da antiga aba Pendências (allPend: todas as páginas, cadastro e versões) */
  for(const p of allPend()){const mod=p.mod||'portal';R.push({mod,tipo:'pend',txt:p.txt,sub:'pendência '+(sevDoModulo(p.sev)===1?'urgente':'de atenção'),resp:(p.responsavel||p.responsavelId)?vacPessoa.nome(p.responsavelId,p.responsavel):'',respId:vacPessoa.id(p.responsavel,p.responsavelId),apoios:p.apoios||[],apoiosIds:p.apoiosIds||[],prazo:p.prazo||(/^\d{4}-\d{2}-\d{2}$/.test(p.quando||'')?p.quando:null),status:'pendente',link:p.link||(mod==='portal'?'pend':''),rot:sysOf(mod).nome,sev:sevDoModulo(p.sev)})}   /* 1.9.39: sev 1 = urgente (sevDoModulo) */
  return R}
@@ -9529,8 +9529,10 @@ function filaQuem(){const c=vacCad(),eu=vacPessoa.eu(),me=vacUsuario(c)||vacPess
  const equipe=new Set(area?((c&amp;&amp;c.usuarios)||[]).filter(x=>x.ativo!==false&amp;&amp;norm(x.area||'')===norm(area)).map(x=>String(x.codigo)):[]);return{u,uid,area,equipe}}
 const filaPessoas=i=>[[i.respId,i.resp]].concat((i.apoios||[]).map((a,k)=>[(i.apoiosIds||[])[k],a])).filter(x=>x[0]||x[1]);
 const filaDe=(i,n,uid)=>!!(n||uid)&amp;&amp;filaPessoas(i).some(([id,nm])=>vacPessoa.mesma(id,nm,uid,n));
+/* MOT-13B (decisão do responsável, 22/12/2026): ação de Iniciativas vale pela marca atrasada (a suspensa não conta); os outros itens da fila (pendências das páginas) seguem pelo prazo, como antes */
+const filaVenceu=(i,h)=>i.tipo==='acao'?!!i.atrasada:!!(i.prazo&amp;&amp;i.prazo<h);
 const filaEquipe=(i,Q)=>Q.equipe.size&amp;&amp;filaPessoas(i).some(([id,nm])=>{const k=vacPessoa.id(nm,id);return !!k&amp;&amp;Q.equipe.has(k)});
-function filaBadge(){const b=$('#nav [data-t="fila"]');if(!b)return;const Q=filaQuem(),h=todayISO(),n=Q.u||Q.uid?filaItens().filter(i=>filaDe(i,Q.u,Q.uid)&amp;&amp;i.prazo&amp;&amp;i.prazo<h).length:0;
+function filaBadge(){const b=$('#nav [data-t="fila"]');if(!b)return;const Q=filaQuem(),h=todayISO(),n=Q.u||Q.uid?filaItens().filter(i=>filaDe(i,Q.u,Q.uid)&amp;&amp;filaVenceu(i,h)).length:0;
  let c=b.querySelector('.cnt');if(!n){if(c)c.remove();return}if(!c){c=document.createElement('span');c.className='cnt';b.appendChild(c)}c.textContent=n;c.title=n+' item(ns) seu(s) atrasado(s)'}
 function viewFila(m){const Q=filaQuem(),I=filaItens(),h=todayISO(),fim=addDays(h,7);
  /* 1.9.39 · Linha = tudo da linha: todas as pendências e as ações abertas (de início só as atrasadas; "Ver todas as ações" mostra o resto) */
@@ -9540,14 +9542,14 @@ function viewFila(m){const Q=filaQuem(),I=filaItens(),h=todayISO(),fim=addDays(h
  const base=seg[Fila.seg]||seg.minhas;let L=Fila.pag?base.filter(i=>i.mod===Fila.pag):base;
  const aviso=Fila.seg==='minhas'&amp;&amp;!Q.u&amp;&amp;!Q.uid?'Entre com o seu ID (no alto, à direita) para ver o que é seu.':Fila.seg==='equipe'&amp;&amp;!Q.area?'Sua área não está no cadastro de usuários (Administração › Usuários › Área). Com ela preenchida, aqui aparece o que é das pessoas da mesma área.':'';
  const ord=(a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')||(a.sev||2)-(b.sev||2);
- const dP=d=>{const n=Math.round((Date.parse(h)-Date.parse(d))/864e5);return n>0?`<b class="fl-atr">venceu ${fmtD(d)} (${n} d)</b>`:n===0?'<b>vence hoje</b>':'vence '+fmtD(d)};
+ const dP=(d,i)=>{if(i&amp;&amp;i.suspensa)return'prazo '+fmtD(d);const n=Math.round((Date.parse(h)-Date.parse(d))/864e5);return n>0?`<b class="fl-atr">venceu ${fmtD(d)} (${n} d)</b>`:n===0?'<b>vence hoje</b>':'vence '+fmtD(d)};
  const urg=i=>i.tipo==='acao'?'<span></span>':`<span class="pill ${i.sev===1?'crit':'warn'}">${i.sev===1?'urgente':'atenção'}</span>`;
- const lin=i=>{const s=sysOf(i.mod);return`<div class="fl-i"><span class="pill ${i.mod==='inic'?'info':'none'}">${esc(i.rot)}</span><div class="fl-t"><div>${esc(i.txt)}</div><div class="small muted">${esc(i.sub)}${i.resp?' · '+esc(i.resp):' · sem responsável'}${i.resp&amp;&amp;!vacPessoa.id(i.resp,i.respId)?' <span class="pill warn">Confirmar responsável</span>':''}${(i.apoios||[]).length?' (+'+i.apoios.length+')':''}</div></div>${urg(i)}<span class="small">${i.prazo?dP(i.prazo):'<span class="muted">—</span>'}</span><span class="pill ${i.status==='em andamento'?'warn':'none'}">${esc(i.status)}</span><a class="b sm" href="${esc(sysHref(s,i.link||''))}">Abrir ›</a></div>`};
+ const lin=i=>{const s=sysOf(i.mod);return`<div class="fl-i"><span class="pill ${i.mod==='inic'?'info':'none'}">${esc(i.rot)}</span><div class="fl-t"><div>${esc(i.txt)}</div><div class="small muted">${esc(i.sub)}${i.resp?' · '+esc(i.resp):' · sem responsável'}${i.resp&amp;&amp;!vacPessoa.id(i.resp,i.respId)?' <span class="pill warn">Confirmar responsável</span>':''}${(i.apoios||[]).length?' (+'+i.apoios.length+')':''}</div></div>${urg(i)}<span class="small">${i.prazo?dP(i.prazo,i):'<span class="muted">—</span>'}</span><span class="pill ${i.status==='em andamento'?'warn':'none'}">${esc(i.status)}</span><a class="b sm" href="${esc(sysHref(s,i.link||''))}">Abrir ›</a></div>`};
  const modsOrd=systems().map(x=>x.id).filter(id=>base.some(i=>i.mod===id));
  /* contadores por página: acompanham a visão escolhida; clicar filtra a página */
  const cont=modsOrd.length?`<div class="fl-cont" id="flCont">${modsOrd.map(id=>{const X=base.filter(i=>i.mod===id),u=X.filter(i=>i.sev===1).length;return`<button type="button" class="b sm${Fila.pag===id?' p':''}" data-fc="${esc(id)}" aria-pressed="${Fila.pag===id}">${esc(sysOf(id).nome)} <b>${X.length}</b>${u?` <span class="small">(${u} urg.)</span>`:''}</button>`}).join('')}</div>`:'';
  const G=Fila.agr==='pagina'?modsOrd.filter(id=>!Fila.pag||id===Fila.pag).map(id=>[sysOf(id).nome,L.filter(i=>i.mod===id),L.some(i=>i.mod===id&amp;&amp;i.sev===1)?'crit':'none'])
-  :[['Atrasadas',L.filter(i=>i.prazo&amp;&amp;i.prazo<h),'crit'],['Hoje e próximos 7 dias',L.filter(i=>i.prazo&amp;&amp;i.prazo>=h&amp;&amp;i.prazo<=fim),'warn'],['Mais adiante',L.filter(i=>i.prazo&amp;&amp;i.prazo>fim),'none'],['Sem prazo',L.filter(i=>!i.prazo),'none']];
+  :(L0=>[['Atrasadas',L0.filter(i=>filaVenceu(i,h)),'crit'],['Hoje e próximos 7 dias',L0.filter(i=>!filaVenceu(i,h)&amp;&amp;i.prazo&amp;&amp;i.prazo<=fim),'warn'],['Mais adiante',L0.filter(i=>i.prazo&amp;&amp;i.prazo>fim),'none'],['Sem prazo',L0.filter(i=>!i.prazo),'none'],['Suspensas',L.filter(i=>i.suspensa),'none']])(L.filter(i=>!i.suspensa));   /* MOT-13B: a suspensa fica visível no grupo Suspensas, com o prazo */
  const maisAc=Fila.seg==='linha'&amp;&amp;acLinha.length>acAtr.length?`<div class="card" style="margin:8px 0"><p class="small" style="margin:0">${Fila.todas?`Mostrando todas as ${acLinha.length} ações abertas de Iniciativas.`:`Ações de Iniciativas: só as ${acAtr.length} atrasadas de ${acLinha.length} abertas.`} <button type="button" class="b sm" id="flTodas">${Fila.todas?'Mostrar só as atrasadas':'Ver todas as ações ('+acLinha.length+')'}</button></p></div>`:'';
  /* F6 (crítica visual): cada visão diz de que é feito o número da aba, com as mesmas listas que a tela já usa; nada é recalculado */
  const nP=base.filter(i=>i.tipo!=='acao').length,nA=base.length-nP,pl=(k,s,p)=>k+' '+(k===1?s:p),pend=pl(nP,'pendência','pendências'),aVencer=acLinha.length-acAtr.length;
@@ -38240,7 +38242,7 @@ document.addEventListener('click',e=>{const h=e.target.closest('.help');$$('.pop
 const Logo={apply(){const im=$('#brandLogo');if(!im)return;const src=LS.get('vac.logo',null)||'Logo.png';im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};im.src=src}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10)
+const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
 /* ações de Iniciativas com "atrasada" no dia da leitura, pela regra única (modulo/core/inic-no-dia): a suspensa não conta */
 const iniDia=(d=hoje())=>((Ext.ini&amp;&amp;vacInicNoDia(Ext.ini,d))||{}).acoes||[];
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
@@ -40562,7 +40564,7 @@ document.addEventListener('click',e=>{const h=e.target.closest('.help');$$('.pop
 const Logo={apply(){const im=$('#brandLogo');if(!im)return;const src=LS.get('vac.logo',null)||'Logo.png';im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};im.src=src}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10)
+const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
 /* ações de Iniciativas com "atrasada" no dia da leitura, pela regra única (modulo/core/inic-no-dia): a suspensa não conta */
 const inicDia=(d=hoje())=>((Ext.inic&amp;&amp;vacInicNoDia(Ext.inic,d))||{}).acoes||[];
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
@@ -66242,8 +66244,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "de113d6ed84595d3e71d41fcb7fa077acf759ebe54c2786a55b99e544bfeb18c",
-      "bytes": 882056
+      "sha256": "ea9653b702916a4e8d9811602faba847c520be2f699e2dbd02589c934e706939",
+      "bytes": 882057
     },
     {
       "id": "inic",
@@ -66256,8 +66258,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.2",
-      "sha256": "bdcbbdce31d455880e978841ab38a7f477ac5384fe46c12022d426fa46f43b4e",
-      "bytes": 1428722
+      "sha256": "fc25a0b8a503a47b8b850187d1e73ccc510601f673c2d6da0ea1f1855b40cd73",
+      "bytes": 1428723
     },
     {
       "id": "projetos",
@@ -66270,14 +66272,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.16",
-      "sha256": "43764c8e665640cae9c31d6b3a6d4d2b094c01d8f3716fece6a4172418dfd156",
-      "bytes": 1628851
+      "sha256": "fb4bcea94b3c2ee13da5b5b1a218890b6a1bde28e8109fc484d3229bada179a0",
+      "bytes": 1629442
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5df86ceec6c8dbd7f611820ee684e017ba82f031cf4dfc5b6f2bb4af2f641045",
+  "enginesSha256": "d4f5ec1a6d9c977cda9ad6b33448e858613befe8b567ca0e7fa9ebf9677a7342",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -35,14 +35,17 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
       const card = sq.locator('article.sqdcp-card', { hasText: 'Ações atrasadas — posição atual' }).first();
       await card.locator('text=Fonte atualizada').waitFor({ timeout: 30000 });
       const sqdcp = +((await card.innerText()).match(/posição atual\s+(\d+)\s+ações/) || [])[1];
+      const cardAb = sq.locator('article.sqdcp-card', { hasText: 'Ações abertas — posição atual' }).first();
+      const abertas = +((await cardAb.innerText()).match(/posição atual\s+(\d+)\s+ações/) || [])[1];
       const eq = await modulo('#/equip', 'Equipamentos');
       const t = await eq.locator('article.sq-t', { hasText: /^EQ01/ }).first().innerText();
       const m1 = t.match(/(\d+) (?:ação|ações) atrasadas?/), eq01 = m1 ? +m1[1] : 0;
       const li = await modulo('#/linha', 'Linha 360°');
       const r = await li.locator('span.l', { hasText: 'Ações abertas na linha' }).first().locator('xpath=..').innerText();
       const linha = /nenhuma atrasada/.test(r) ? 0 : +(r.match(/(\d+) atrasada\(s\)/) || [])[1];
+      const linhaAb = +(r.match(/Ações abertas na linha\s+(\d+)/) || [])[1];
       await p.context().close();
-      return { sqdcp, eq01, linha, texto: { eq01: t.replace(/\n/g, ' '), linha: r.replace(/\n/g, ' ') } };
+      return { sqdcp, eq01, linha, abertas, linhaAb, texto: { eq01: t.replace(/\n/g, ' '), linha: r.replace(/\n/g, ' ') } };
     };
 
     const antes = await sessao(false);
@@ -51,6 +54,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
     const depois = await sessao(true);
     assert.deepEqual([depois.sqdcp, depois.eq01, depois.linha], [1, 0, 0], 'depois de suspender, a suspensa sai das três contagens: ' + JSON.stringify(depois));
     assert.doesNotMatch(depois.texto.eq01, /atrasada/, 'EQ01 sem ação atrasada no Quadro de saúde: ' + depois.texto.eq01);
+    assert.deepEqual([antes.abertas, antes.linhaAb, depois.abertas, depois.linhaAb], [6, 3, 6, 3], 'a suspensa continua entre as abertas (SQDCP 6, Linha 360° 3): ' + JSON.stringify({ antes, depois }));
+    console.log('ok a suspensa continua aberta: SQDCP "Ações abertas" 6 e Linha 360° 3, antes e depois');
     console.log('ok depois: SQDCP 1 (a AC-T-0152, não suspensa, continua), EQ01 sem atrasada, Linha 360° nenhuma atrasada');
     assert.deepEqual(erros, []);
     console.log('sem erro de JavaScript');
