@@ -25,7 +25,7 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
 
     await caso('importação gravada por cima: quem importou é avisado, com arquivo e mês; a página mostra a base da pasta', async () => {
       await porCima(imp, I1); let d = await ler(); assert.ok(!ordens(d).includes('555000001')); await sync(A, B);
-      assert.match(await sum(A), /1 alteração já gravada não está mais[\s\S]*Importação KKBC_ORD: .*linhas · nov\/26/i); assert.equal(await sum(B), '');
+      assert.match(await sum(A), /1 alteração já gravada não está mais[\s\S]*Importação KKBC_ORD: .*ordem 555000001 · \d+ linhas · nov\/26/i); assert.equal(await sum(B), '');
       assert.equal(await A.f.evaluate(() => B.comments.some(c => c.texto === 'de B')), true); assert.equal(await A.f.evaluate(() => B.imports.length), d.imports.length);
       await A.f.evaluate(imp, I1); d = await ler(); assert.ok(ordens(d).includes('555000001')); assert.ok(d.comments.some(c => c.texto === 'de B'), 'refazer a importação levou o comentário de B'); assert.match(await sum(A), /Importação/); await A.f.click('#sumiuOk'); await A.f.waitForFunction(() => !__sum()); await sync(A); assert.equal(await sum(A), '');
     });
@@ -53,6 +53,19 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
     await caso('conflito com cópia baixada: um aviso só', async () => { await A.f.evaluate(async () => { const w = writeRemote; writeRemote = async () => { await Sumiu.intencao(); throw new Error('caiu'); }; await __com('934', 'x'); writeRemote = w; }); await B.f.evaluate(() => __com('935', 'y')); await sync(A, A); assert.equal(await A.f.evaluate(() => __dl.length), 1); assert.equal(await sum(A), ''); });
     await caso('fechar mês com a causa de uma ordem mudada por outra pessoa: fecha, com a causa nova congelada', async () => { await A.f.evaluate(imp, I1); await sync(A, B); await B.f.evaluate(() => commit('Comentário', b => { b.comments.push({ id: uid(), ordem: '555000001', tipo: 'causa provável', causa: 'Embalagem', texto: 'z', user: user(), data: nowISO(), ativo: true }); }, 'ordem 555000001')); await av(A); await A.f.evaluate(() => closeMonth('2026-11')); const c = (await ler()).closings.at(-1); assert.equal(c.per, '2026-11'); assert.match(JSON.stringify(c.snapshot.find(o => o.ordem === '555000001')), /Embalagem/); });
     await caso('aviso igual não é redesenhado; recusa de fechamento não diz que aplicou', async () => { await porCima(() => __com('936', 'x')); await sync(A); assert.equal(await A.f.evaluate(async () => { const b = document.querySelector('#sumiuOk'); await syncNow(true); return b === document.querySelector('#sumiuOk'); }), true); await A.f.evaluate(imp, I1); await sync(A, B); await B.f.evaluate(imp, I2); await av(A); await A.f.evaluate(() => closeMonth('2026-11')); assert.doesNotMatch(await av(A), /foi aplicada/); });
+    // grava na pasta e fecha antes de registrar; B grava por cima; a página volta sem nada disso na memória
+    const fechou = async o => { await porCima(async o => { const c = Sumiu.conferir; Sumiu.conferir = async () => {}; await __com(o, 'x'); Sumiu.conferir = c; }, o); };
+    for (const via of ['atualizar', 'gravar', 'reconectar']) await caso('página fechada antes de registrar, gravada por cima, e depois uma cópia pendente que sai da tela (' + via + '): a primeira é avisada', async () => {
+      await fechou('940'); assert.ok(!(await ler()).comments.some(c => c.ordem === '940'));
+      await A.f.evaluate(async () => { const r = readRemote, w = writeRemote; B = fixBase((await r()).data); readRemote = async () => { throw new Error('fora do ar'); }; writeRemote = async () => { await Sumiu.intencao(); throw new Error('fora do ar'); }; await __com('941', 'sem pasta'); readRemote = r; writeRemote = w; }); await B.f.evaluate(() => __com('942', 'de B'));
+      if (via === 'atualizar') await sync(A); else if (via === 'gravar') await A.f.evaluate(() => __com('943', 'depois')); else await A.f.evaluate(() => connectDir(ST.dir)); await sync(A);
+      assert.equal(await A.f.evaluate(() => __dl.length), 1); assert.match(await sum(A), /ordem 940/); assert.doesNotMatch(await sum(A), /ordem 941/);
+    });
+    await caso('importação com muitas ordens: o texto diz cinco e quantas mais', async () => { assert.equal(await A.f.evaluate(() => txtOrdens([1, 2, 3, 4, 5, 6, 7, 7].map(o => ({ ordem: '90' + o })))), 'ordens 901, 902, 903, 904, 905 e mais 2'); });
+    for (const como of ['desfeita por outra pessoa', 'tirada por um backup']) for (const visto of [false, true]) await caso('desfazer importação ' + como + (visto ? ', com a tela atrasada' : '') + ': mensagem clara, nada muda', async () => {
+      const bk = await ler(); await A.f.evaluate(imp, I1); await sync(A, B); const id = (await ler()).imports.at(-1).id; await B.f.evaluate(([bk, id]) => bk ? restoreBase(bk, 'c.json') : undoImport(id), [como[0] === 't' ? bk : null, id]); if (!visto) await sync(A);
+      const d = await ler(); await av(A); await A.f.evaluate(id => undoImport(id), id); assert.match(await av(A), /Nada foi desfeito/); assert.deepEqual(await ler(), d); assert.equal(await A.f.evaluate(() => ST.pending), false);
+    });
     assert.deepEqual([...A.erros, ...B.erros], []); assert.deepEqual(falhas, []);
   });
 })().catch(e => { console.error(e); process.exit(1); });
