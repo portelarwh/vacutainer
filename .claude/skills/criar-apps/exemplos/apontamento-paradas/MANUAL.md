@@ -32,7 +32,7 @@ Sem rede? Continue normalmente. O selo no alto mostra **"n a enviar"** e os regi
 |---|---|
 | "Não gravou" em vermelho | Armazenamento cheio ou bloqueado. Exporte o backup e chame o responsável. |
 | "Base de versão diferente" | O app abre só para consulta. Exporte o backup e comece uma base nova. |
-| "Base ilegível" | Nada foi apagado. Restaure um backup em Ajustes. |
+| "Base ilegível" | Nada foi apagado. Toque em **Restaurar backup** na própria tela. O conteúdo ilegível continua guardado; para enviar ao responsável, use **Baixar cópia ilegível**. |
 | Hora errada | O app usa a hora do aparelho (aparece no alto). Acerte o relógio do tablet. |
 
 ## Para quem mantém
