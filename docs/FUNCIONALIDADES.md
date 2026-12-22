@@ -9,14 +9,17 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
 
 - **Prova:** a linha de auditoria da própria gravação tem de estar no arquivo relido. Vale para o cadastro e para a base da Administração.
-- **Cadastro, outra estação gravou por cima:** a alteração confirmada nas últimas 24 h volta para a fila e é gravada uma vez, com o autor e a hora originais. Campo mudado por outra pessoa abre a janela de conflito.
-- **Como distingue de um backup:** volta só quando as três valem juntas: a data do arquivo agora e a da minha gravação diferem até 2 min, para qualquer lado; esta estação nunca viu aquela versão; e o arquivo tem histórico em comum. As duas datas são do relógio da pasta. Se a estação conferiu a pasta mais de 2 min depois de gravar e a alteração estava lá, ela não volta mais sozinha: o que a tirar depois é troca do arquivo.
-- **Só avisa:** backup recolocado, cadastro recriado e base da Administração (reunião, registros). Nada é regravado.
-- **Cópia recolocada:** se o arquivo não tem nenhuma linha de auditoria nova em relação ao que a estação conhecia ao gravar, é cópia: só avisa.
-- **Acesso (usuário, perfil, senha):** mudança coberta por outra estação não volta sozinha, para não refazer uma permissão que alguém revogou. Aparece aviso; com valor diferente na pasta, abre a janela de conflito.
-- **Outra pasta:** alteração de uma pasta nunca é gravada em outra.
+- **Gravação cruzada percebida na conferência:** a alteração continua na fila e é reaplicada sobre a versão nova, como antes.
+- **Saiu da pasta depois de confirmada** (outra estação gravou por cima, backup recolocado, cadastro recriado): só avisa. Nada volta sozinho, porque a máquina não distingue com certeza uma perda de uma troca de propósito.
+- **Aviso** (`Sumiu`): no alto da Administração, até "Entendi", inclusive depois de recarregar. Mostra o que era, de quem e quando. Mudança de acesso vem primeiro. Vale para o cadastro e para a base da Administração, por 24 h e por pasta.
+- **O que o navegador guarda:** um registro por gravação, com a prova e o resumo. Nunca o conteúdo nem a senha.
+- **Conflito com a ficha aberta:** espera. Abre quando a pessoa fecha a janela ou tenta salvar; a ficha volta com o que foi digitado.
+- **Conflito em vigência:** a janela diz qual vigência de outra pessoa "Aplicar a minha" remove.
+- **Restauração:** confere também o identificador da revisão, não só o número.
+- **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.
+- **Conta própria** (comum/interface): a janela de entrada não fecha enquanto a conta é gravada. Se falhar, diz o motivo.
 - **Reunião diária:** o botão fica travado até a gravação terminar.
-- **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes`.
+- **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes` e `conta`.
 
 ## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.140, Administração 3.0.17 (22/12/2026)
 

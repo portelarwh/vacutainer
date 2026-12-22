@@ -47,14 +47,13 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Administração com duas estações, limites da 3.2.140:**
-    - Cópia recolocada à mão, com data até 2 min da sua gravação e em versão que esta estação nunca viu, é tratada como gravação por cima se a estação não tiver conferido a pasta depois desses 2 min (página fechada, por exemplo): a alteração volta.
-    - A volta automática depende de a estação que gravou continuar com a plataforma aberta, ou abrir de novo em até 24 h no mesmo navegador.
+    - O aviso de que algo saiu da pasta depende de a estação que gravou abrir a Administração de novo em até 24 h, no mesmo navegador.
     - Estação com versão anterior à 3.2.140 continua gravando sem a prova; atualize todas.
-    - Mais de 2.000 alterações no cadastro em 24 h: só as 2.000 mais recentes são conferidas. Se houver perda, um aviso pede para conferir as anteriores.
-    - Três gravações cruzadas em até 2 min, no mesmo campo que não é de acesso: A muda, B volta ao valor antigo e uma terceira cobre as duas. A mudança de A pode voltar sem conflito.
+    - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.140; não corrigidos):
     - Fila do cadastro parada depois de F5 na Administração. Passos: pasta fora do ar; mude um parâmetro; F5 com a Administração aberta e a permissão da pasta já concedida. A tela mostra "salvo" e nada é gravado; a alteração continua no navegador. Saída: abra pelo Início e espere a pasta conectar.
-    - Conflito nas vigências do Gel: "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A janela mostra os dois valores. Toca o contrato 2.
+    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.140 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
+    - Alteração do administrador parada na fila (pasta fora do ar) impede outra pessoa de criar a própria senha no mesmo computador até a pasta voltar.
     - Espera decisão do responsável. Desbloqueio do cadastro só vai para a auditoria quando a pessoa está fora da lista de editores. Passos: Segurança › Editores com o seu nome; bloqueie; desbloqueie com a senha; abra Auditoria: não há linha.
     - Espera decisão do responsável. Frequência das importações não exige permissão no assunto Sistema. Passos: perfil que edita outro assunto e só vê Sistema; abra Importações, mude uma frequência e salve: grava.
   - **Gel com duas estações, limites da 3.2.138:**
