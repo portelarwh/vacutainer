@@ -2,7 +2,7 @@
 // Demonstração, dados fictícios, cliques reais. Prova:
 //  1. tela inicial: seletor ao lado de N1/N2/N3; N2 por equipamento traz a METRO num bloco único de 7 itens, com quantidade e minutos;
 //  2. nos 4 agrupamentos o N2 tem os mesmos 65 itens, sem perda nem repetição: lista, catálogo, execução, folha A4, papel por pessoa e CSV;
-//  3. por equipamento: abertura (SEG-01 a 03), equipamentos, demais gerais e fechamento (GMP-01 a 05 e REG-01);
+//  3. por equipamento: abertura (SEG-01 a 04), equipamentos, demais gerais e fechamento (GMP-01 a 05 e REG-01);
 //  4. trocar o agrupamento no meio da execução preserva resposta, observação digitada e foco, e não grava nada na base;
 //  5. cadeado pessoal em toda folha de pessoa com bloqueio (nível e Plano do dia, papel e tela), sem somar minutos nem repetir o SEG-02;
 //  6. folha A4 do Plano do dia dentro da largura e sem título de grupo sozinho no pé; o Plano do dia mantém a ordem dele;
@@ -10,7 +10,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 const METRO = ['MET-02', 'MET-03', 'MET-04', 'LUR-01', 'MET-05', 'LUR-02', 'MET-01'];
-const ABERTURA = ['SEG-01', 'SEG-02', 'SEG-03'], FECHAMENTO = ['GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
+const ABERTURA = ['SEG-01', 'SEG-02', 'SEG-03', 'SEG-04'], FECHAMENTO = ['GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
 const ord = L => [...L].sort(), OPCOES = [['cat', 'Categoria'], ['equip', 'Equipamento'], ['freq', 'Frequência'], ['resp', 'Responsável']];
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
@@ -43,7 +43,7 @@ const ord = L => [...L].sort(), OPCOES = [['cat', 'Categoria'], ['equip', 'Equip
     assert.equal(M.length, 1, 'METRO num bloco único'); assert.deepEqual(ord(M[0].ids), ord(METRO));
     assert.match(M[0].t, /EQ04/, 'código do cadastro no rótulo'); assert.match(M[0].t, /7 itens · 1h30/, 'quantidade e minutos: ' + M[0].t);
     assert.deepEqual(G[0].ids, ABERTURA, 'abertura primeiro'); assert.deepEqual(G.at(-1).ids, FECHAMENTO, 'fechamento por último');
-    assert.match(G.at(-2).t, /gerais/i, 'demais gerais antes do fechamento'); assert.ok(G.at(-2).ids.includes('LIM-01') && G.at(-2).ids.includes('SEG-04'));
+    assert.match(G.at(-2).t, /gerais/i, 'demais gerais antes do fechamento'); assert.ok(G.at(-2).ids.includes('LIM-01') && !G.at(-2).ids.includes('SEG-04'));
     const cod = await f.evaluate(() => Object.fromEntries(cilItens().map((i, k) => [i.id, k])));
     for (const g of G) assert.deepEqual(g.ids, [...g.ids].sort((a, b) => cod[a] - cod[b]), 'dentro do grupo, a ordem do catálogo: ' + g.t);
     await f.click('[data-cilniv="1"]'); G = await lista(); assert.deepEqual(ord(G.find(g => /^METRO/.test(g.t)).ids), ['LUR-01', 'MET-02', 'MET-03', 'MET-04'], 'N1 por equipamento');
@@ -109,6 +109,12 @@ const ord = L => [...L].sort(), OPCOES = [['cat', 'Categoria'], ['equip', 'Equip
     // execução concluída guarda um instantâneo sem frequência nem bloqueio: agrupa e avisa do cadeado pelo catálogo atual
     const hist = await f.evaluate(() => { const e = { nivel: 2, id: 'X', status: 'concluida', itens: {}, cl: {}, equipe: 3, catalogo: cilFoto({ nivel: 2 }) }; const g = cilAgrupar(cilItensExec(e), 'freq').map(x => x.rot); const d = document.createElement('div'); d.innerHTML = cilFolhasNivelPessoas(e, 3); return { g, cad: d.querySelectorAll('.cil-cad').length }; });
     assert.deepEqual(hist.g, await f.evaluate(() => cilAgrupar(cilDoNivel(cilItens(), 2), 'freq').map(x => x.rot)), 'concluída por frequência'); assert.ok(hist.cad > 0, 'cadeado na folha da concluída');
+    // trocar a Impressão também lê a tela: observação digitada e ainda não lida fica
+    await f.click('[data-cilobs="INS-02"]'); await page.keyboard.type('Digitada antes da Impressão'); await f.selectOption('#cilImpModoE', 'pessoas');
+    assert.equal(await f.inputValue('[data-cilobs="INS-02"]'), 'Digitada antes da Impressão', 'trocar a Impressão não perde a observação'); await f.selectOption('#cilImpModoE', 'junto');
+    // bloqueio só térmico: aguardar esfriar, sem falar em cadeado
+    const term = await f.evaluate(() => { const L = cilItens(), g = ids => cilCadTit(cilCadeado(L.filter(i => ids.includes(i.id)))) + '. ' + cilCadTxt(cilCadeado(L.filter(i => ids.includes(i.id)))); return { so: g(['SIL-05']), mix: g(['KAL-02', 'MET-02']) }; });
+    assert.match(term.so, /Aguarde esfriar antes de SIL-05/); assert.doesNotMatch(term.so, /cadeado/i); assert.match(term.mix, /cadeado antes de MET-02, KAL-02|cadeado antes de KAL-02, MET-02/); assert.match(term.mix, /esfriar antes de KAL-02/);
     await f.selectOption('#cilGrupoE', 'cat'); assert.deepEqual(await telaIds(), N2, 'execução por Categoria como antes');
     await f.click('#cilVolta'); await f.waitForSelector('#cilNova');
     console.log('ok execução: troca de agrupamento preserva resposta, observação e foco; CSV e folha na ordem da tela');

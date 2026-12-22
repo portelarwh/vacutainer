@@ -41865,7 +41865,7 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
    h+=linha(t.ess?t.i:t.c,!!t.ess).replace('<td><b>',t.ess?'<td><span class="pill ok">essencial</span> <b>':'<td><b>')}return h};
  const opP=k=>`<option value="">Pessoa ${k+1}</option>`+vacPessoa.lista().filter(u=>u.ativo!==false).map(u=>`<option value="${esc(String(u.codigo))}"${String(((p.nomes||[])[k])||'')===String(u.codigo)?' selected':''}>${esc(u.nome)} (${esc(String(u.codigo))})</option>`).join('');
  const porPessoa=p.porPessoa?cilDividir(R,R.pessoas,org).map(P=>{const cad=cilCadeado(P.L.map(t=>t.i));return`<div class="card cil-pessoa" data-cilpessoa="${P.k}"><div class="row wf cil-bar"><h3>Checklist ${P.k+1} de ${R.pessoas}</h3><label class="small">Quem faz <select data-cilplpes="${P.k}" aria-label="Pessoa do checklist ${P.k+1}">${opP(P.k)}</select></label><span class="sp"></span><span class="small muted">${P.L.length} atividade${P.L.length===1?'':'s'} · ${cilHm(P.carga)}</span>${P.carga>R.tempoDisp?` <span class="pill warn">passa do tempo disponível (${cilHm(R.tempoDisp)})</span>`:''}</div>
-   ${cad?`<p class="cil-cadt" data-cilcad="${P.k}"><span class="pill warn">SEG-02</span> <span><b>Cadeado pessoal.</b> ${esc(cilCadTxt(cad))}</span></p>`:''}
+   ${cad?`<p class="cil-cadt" data-cilcad="${P.k}"><span class="pill warn">SEG-02</span> <span><b>${cilCadTit(cad)}.</b> ${esc(cilCadTxt(cad))}</span></p>`:''}
    ${P.L.length?`<div class="tw"><table class="t cil-plt">${cab}<tbody>${corpo(P.L)}</tbody></table></div>`:'<p class="small muted">Nenhuma atividade para esta pessoa.</p>'}</div>`}).join(''):'';
  return`${vacLayout.sec('01','Plano do dia','Escolhe pelo vencimento, criticidade, efetividade, duração, tempo disponível e pessoas · data = início do turno')}
  <form class="card fm-campos cil-cab" id="cilPlForm" onsubmit="return false"><fieldset>
@@ -42097,7 +42097,7 @@ const cilGrupoFreq=i=>i.evento||i.diaSemana!=null?CIL_GRUPOS_FREQ[4]:CIL_GRUPOS_
    (App.cil.catGrupo), nunca gravada. O Plano do dia continua com o "Organizar por" dele (CIL_ORG, cilOrdenar).
    Equipamento segue a sequência do trabalho: abertura, equipamentos, demais gerais e fechamento; dentro de cada grupo, a ordem do catálogo. */
 const CIL_GRUPOS=[['cat','Categoria'],['equip','Equipamento'],['freq','Frequência'],['resp','Responsável']];
-const CIL_ABERTURA=['SEG-01','SEG-02','SEG-03'],CIL_FECHAMENTO=['GMP-01','GMP-02','GMP-03','GMP-04','GMP-05','REG-01'];
+const CIL_ABERTURA=['SEG-01','SEG-02','SEG-03','SEG-04'],CIL_FECHAMENTO=['GMP-01','GMP-02','GMP-03','GMP-04','GMP-05','REG-01'];
 const cilGrupo=()=>{const g=App.cil&amp;&amp;App.cil.catGrupo;return CIL_GRUPOS.some(x=>x[0]===g)?g:'cat'};
 const cilGrupoNome=()=>CIL_GRUPOS.find(x=>x[0]===cilGrupo())[1];
 const cilGrupoSel=id=>`<label class="small cil-impm" title="Muda só a ordem e os grupos na tela, no papel e no CSV">Agrupar por <select id="${id}" data-cilgrupo>${CIL_GRUPOS.map(([k,t])=>`<option value="${k}"${cilGrupo()===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
@@ -42115,10 +42115,14 @@ function cilAgrupar(L,g){const O=cilOrd(),cat=cilDoCatalogo(),G=new Map();
  return[...G.values()].sort((a,b)=>a.o-b.o||a.n.localeCompare(b.n))}
 const cilGrupoConta=x=>`${x.L.length} ite${x.L.length===1?'m':'ns'} · ${cilHm(x.min)}`;
 /* cadeado pessoal: a lista de uma pessoa com atividade de bloqueio e sem o SEG-02 leva o aviso dele. Não é atividade: não soma minutos nem muda a divisão. */
-function cilCadeado(L){if(L.some(i=>i.id==='SEG-02'))return null;const cat=cilDoCatalogo(),B=L.map(cat).filter(i=>((i.req||{}).bloqueio||[]).length);if(!B.length)return null;
- return{o:cat({id:'SEG-02'}).o||'Parada segura e bloqueio de energia (LOTO)',ids:B.map(i=>i.id),en:[...new Set(B.flatMap(i=>i.req.bloqueio))]}}
-const cilCadTxt=c=>`Coloque o seu cadeado antes de ${c.ids.join(', ')}. Energias: ${c.en.join(', ')}. Não soma tempo.`;
-const cilCadFolha=c=>`<section class="cil-cad"><b class="cil-cod">SEG-02</b><div class="cil-tx"><b>Cadeado pessoal · ${esc(c.o)}</b><span>${esc(cilCadTxt(c))}</span></div>${cilCx(false,'Colocado')}${cilCx(false,'Retirado')}</section>`;
+function cilCadeado(L){if(L.some(i=>i.id==='SEG-02'))return null;return cilCadDe(L.map(cilDoCatalogo()))}
+/* energia térmica não leva cadeado: a atividade espera esfriar */
+const cilEnerg=i=>((i&amp;&amp;i.req||{}).bloqueio||[]),cilTermica=x=>/^t[eé]rmic/i.test(x),cilTrava=i=>cilEnerg(i).some(x=>!cilTermica(x));
+function cilCadDe(L){const B=L.filter(cilTrava),Q=L.filter(i=>cilEnerg(i).some(cilTermica));if(!B.length&amp;&amp;!Q.length)return null;const s=cilItens(null,true).find(i=>i.id==='SEG-02');
+ return{o:s&amp;&amp;s.o||'Parada segura e bloqueio de energia (LOTO)',ids:B.map(i=>i.id),en:[...new Set(B.flatMap(cilEnerg).filter(x=>!cilTermica(x)))],quente:Q.map(i=>i.id)}}
+const cilCadTit=c=>c.ids.length?'Cadeado pessoal':'Aguardar esfriar';
+const cilCadTxt=c=>[c.ids.length?`Coloque o seu cadeado antes de ${c.ids.join(', ')}. Energias: ${c.en.join(', ')}.`:'',c.quente.length?`Aguarde esfriar antes de ${c.quente.join(', ')}.`:'','Não soma tempo.'].filter(Boolean).join(' ');
+const cilCadFolha=c=>`<section class="cil-cad"><b class="cil-cod">SEG-02</b><div class="cil-tx"><b>${cilCadTit(c)}${c.ids.length?' · '+esc(c.o):''}</b><span>${esc(cilCadTxt(c))}</span></div>${c.ids.length?cilCx(false,'Colocado')+cilCx(false,'Retirado'):cilCx(false,'Frio, conferido')}</section>`;
 const cilCatOrdem=L=>cilGrupo()==='cat'?L.map(i=>({...i,_g:''})):cilAgrupar(L,cilGrupo()).flatMap(x=>x.L.map(i=>({...i,_g:x.rot,_n:x.L.length})));
 /* lista do nível escolhido, na tela inicial, com quantidade e minutos por grupo */
 function cilNivelHtml(n){const L=cilDoNivel(cilItens(),n),G=cilAgrupar(L,cilGrupo());
@@ -42229,7 +42233,7 @@ function ligarCil(){const S=App.cil;if(!S)return;const on=(s,ev,f)=>{const x=$(s
  on('#cilValImp','onclick',()=>imprimirFolhas(cilValFolhas(),'Limpeza e organização - Validades e autoclave - '+hoje()));on('#cilValJson','onclick',cilValJson);on('#cilValCsv','onclick',cilValCsv);
  $$('[data-cilniv]').forEach(b=>b.onclick=()=>{S.nivel=+b.dataset.cilniv;render()});
  on('#cilNova','onclick',()=>{if(!cilPode('lancar'))return fmSemPerm('lancar');S.e=cilNova(S.nivel);S.sujo=true;render();scrollTo(0,0)});
- on('#cilImpModoE','onchange',ev=>{const p=App.cil.plano||(App.cil.plano=cilPlanoPadrao());p.impModo=ev.target.value==='pessoas'?'pessoas':'junto';render()});on('#cilBranco','onclick',()=>cilImprimir({nivel:S.nivel,itens:{},cl:{},equipe:cilEquipe()}));on('#cilHistCsv','onclick',cilExpHistCsv);
+ on('#cilImpModoE','onchange',ev=>{const p=App.cil.plano||(App.cil.plano=cilPlanoPadrao());cilLer();p.impModo=ev.target.value==='pessoas'?'pessoas':'junto';render()});on('#cilBranco','onclick',()=>cilImprimir({nivel:S.nivel,itens:{},cl:{},equipe:cilEquipe()}));on('#cilHistCsv','onclick',cilExpHistCsv);
  const cat=$('#cilCat');if(cat)cat.ontoggle=()=>{S.catAberto=cat.open};on('#cilCatSalvar','onclick',cilSalvarCatalogo);
  on('#cilCatBaixar','onclick',cilCatalogoBaixar);
  const sub=$('#cilCatSubir');if(sub)sub.onchange=async()=>{const f=sub.files[0];sub.value='';if(!f)return;if(!cilPode('configurar'))return fmSemPerm('configurar');const r=cilCatalogoLer(await f.text());if(r.erro)return toast(r.erro,1);S.prev={...r,nome:f.name};S.catAberto=true;render();const p=$('#cilPrev');if(p)p.scrollIntoView({block:'nearest'})};
@@ -65495,8 +65499,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "a0ab93460b330b21cfe7f3a192383f00135ad84e8dd4e6d10e8648dd87872e5d",
-      "bytes": 1340921
+      "sha256": "936dde6c0f397001587631aa7f5b7acdda298fc684209a6622aca7196c0dfdbc",
+      "bytes": 1341529
     },
     {
       "id": "projetos",
@@ -65516,7 +65520,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "903fc226130b64f295b3471fcb570199c4f68cc2add79b8aaf50040219e1667e",
+  "enginesSha256": "3e51d858f7bfe73a4be9e1005d3664f2dba62f56bed62ed31d4b860eb352e48a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
