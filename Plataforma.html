@@ -41581,11 +41581,12 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
    for(let volta=0;volta<5;volta++){
     let fresh;try{await this.preparar();fresh=await this.ler()}catch(e){throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
-    if(!fresh&amp;&amp;!this._recriar){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
+    if(!fresh&amp;&amp;!this._recriar&amp;&amp;(this.queue.length||cilGrava())){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     /* CIL-08 · quem só muda o dia da limpeza (Líder) grava só isso, e só numa base que já existe; o resto da fila espera quem pode */
     const soMover=cilSoMover();
+    if(!n&amp;&amp;!fresh&amp;&amp;!cilGrava()){this.baseFound=false;this.lastErr='';break}   /* sem a base na pasta, quem não a cria e não tem pendência não vê aviso de gravação */
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
@@ -41602,7 +41603,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas,ops,comLocal);
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
-  }catch(e){this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
+  }catch(e){this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d})}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir})}},
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(cilSoMover())return fmSemPerm('lancar');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
   let r;try{r=await this.ler()}catch(e){return toast('Não consegui ler a base: '+e.message,1)}if(!r)return toast('Ainda não existe base gravada');const d=await this.sub(PAGE.backupDir,true);const nm=bkNome('botao');await this.escrever(r,d,nm);toast('Backup criado: '+PAGE.backupDir+'/'+nm)}};
@@ -41629,19 +41630,21 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato
 
 /* o que ficou na fila sem gravar aparece na área visível do módulo (dentro da plataforma o cabeçalho com as pílulas fica oculto),
    com quem fez e o motivo; nada é apagado e a saída é a cópia de recuperação do kit */
+/* a fila é do navegador, não da pessoa: se nada nela é de quem está na sessão, os avisos dizem de quem é. null = há algo dela (ou a fila está vazia) */
+function filaDeOutro(Q){const eu=user();return Q.length&amp;&amp;eu&amp;&amp;Q.every(o=>o.por&amp;&amp;o.por!==eu)?{n:Q.length,nomes:[...new Set(Q.map(o=>o.por))].join(', ')}:null}
 function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m||desenhando())return;let el=$('#l3Fila');
  if(S.test||!erro||!S.queue.length){el?.remove();return}
  if(S.saving)return;
  const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
  el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')+vacRecuperacaoBotao(S)}
-function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
+function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
  else if(!S.perm)h=`<span class="pill warn">pasta ${esc(S.dirName)} sem permissão</span> <button class="b sm" id="tConn">Reconectar</button>`;
- else h=`<span>pasta <b>${esc(S.dirName)}</b> · rev ${S.data.rev||0}</span>${S.saving?' <span class="pill info">gravando…</span>':n?` <span class="pill warn">${n} alteração(ões) pendente(s)</span>`:S.lastSaved?` <span class="small">gravado ${brh(S.lastSaved.toISOString())}</span>`:''}`;
+ else h=`<span>pasta <b>${esc(S.dirName)}</b> · rev ${S.data.rev||0}</span>${S.saving?' <span class="pill info">gravando…</span>':n?` <span class="pill warn"${de?` title="De ${esc(de.nomes)}"`:''}>${n} alteração(ões) ${de?'de outra pessoa ':''}pendente(s)</span>`:S.lastSaved?` <span class="small">gravado ${brh(S.lastSaved.toISOString())}</span>`:''}`;
  if(S.sumiu)h+=` <span class="pill crit" title="${esc(S.readErr)}">base sumiu da pasta</span> <button class="b sm" id="tRecriar">Recriar a base</button> <button class="b sm" id="tOutra">Escolher outra pasta</button>`;
- else if(S.readErr||S.lastErr)h+=` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span> ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
+ else if(S.readErr||S.lastErr)h+=`${de&amp;&amp;!S.readErr?'':` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span>`} ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;filaAviso();const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 
@@ -68025,8 +68028,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "64c90fc32b44f203632424fc4bdf6efb06e007ad0d00235f9eacff3a6926d188",
-      "bytes": 1584952
+      "sha256": "4765c03daa0d827701e36a15a9c4881821ca750221818565cb272443a8d15671",
+      "bytes": 1585748
     },
     {
       "id": "projetos",
@@ -68046,7 +68049,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8059e303665829235c84be46867bfc2c1ecf83347b896767e96d8a17cb383dfb",
+  "enginesSha256": "c6d3094c02c7c194e7a8d912d83463137ff5d7d3b5b38c76703b7769cf6140b2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -70386,9 +70389,46 @@ function limpezaArquivo(caminho, d = new Date()) {
   if (/^00\. Backups\/Linha360\/historico-auditoria_\d{4}-\d{2}\.jsonl$/.test(caminho)) return "historico";
   return "";
 }
+const DIA_MS = 864e5, FOLGA_MS = 6e5;   /* 10 min de diferença entre relógios */
+const eData = (d) => typeof d === "string" &amp;&amp; /^\d{4}-\d{2}-\d{2}$/.test(d) &amp;&amp; !isNaN(Date.parse(d + "T00:00:00Z")) &amp;&amp; new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
+const somaDia = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * DIA_MS).toISOString().slice(0, 10);
+const eHora = (t, ate) => typeof t === "string" &amp;&amp; /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(t) &amp;&amp; Date.parse(t) <= ate;
+/* o dia escolhido está dentro do período que a própria mudança declara (mesmas regras do cilPeriodo da Linha 360°). "a cada N dias": da última feita até uma volta depois,
+   mais os 62 dias a que o calendário chega */
+function limpezaPeriodo(x, agora) {
+  const s = String(x.sig).split(":");
+  if (s[0] !== x.periodo) return false;
+  if (x.periodo === "dias") {
+    const f = +s[2], hoje = new Date(agora + DIA_MS).toISOString().slice(0, 10), nunca = x.de === "nunca";
+    if (!Number.isInteger(f) || f < 1 || f > 400 || !nunca &amp;&amp; !eData(x.de)) return false;
+    const vence = nunca || somaDia(x.de, f) < hoje ? hoje : somaDia(x.de, f);
+    return (nunca || x.dia >= x.de) &amp;&amp; x.dia <= somaDia(vence, f + 69);
+  }
+  if (!eData(x.de)) return false;
+  const [y, m, d] = x.de.split("-").map(Number), fim = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const ate = x.periodo === "semana" ? new Date(x.de + "T00:00:00Z").getUTCDay() === 1 &amp;&amp; somaDia(x.de, 6) : x.periodo === "mes" ? d === 1 &amp;&amp; fim : x.periodo === "quinzena" ? d === 1 ? x.de.slice(0, 8) + "15" : d === 16 &amp;&amp; fim : false;
+  return !!ate &amp;&amp; x.dia >= x.de &amp;&amp; x.dia <= ate;
+}
+const EXP_LINHA = ["exportsVersion", "geradoEm", "modulo", "appVersion", "pontos", "semLocal", "areas", "postos", "checklists", "formularios", "pendencias", "kpis"], EXP_MAIS = ["cil", "fotosPasta", "fotos"];
+/* resumo (exports) que as outras páginas leem: forma e o que dá para conferir barato com a base gravada (pontos, áreas e postos ativos presentes e com o mesmo nome, contagens entre si).
+   NÃO é conferido aqui: atrasadas e pendências da limpeza, formulários, checklists, fotos e nomes vindos do cadastro; dependem do cálculo da Linha 360°. Quem grava depois refaz tudo */
+function limpezaExports(D, ate) {
+  const x = D.exports, obj = (o) => !!o &amp;&amp; typeof o === "object" &amp;&amp; !Array.isArray(o), ks = obj(x) ? Object.keys(x) : [];
+  if (!EXP_LINHA.every((k) => ks.includes(k)) || ks.some((k) => !EXP_LINHA.includes(k) &amp;&amp; !EXP_MAIS.includes(k))) return false;
+  if (x.exportsVersion !== 1 || x.modulo !== "linha" || x.appVersion !== D.appVersion || !eHora(x.geradoEm, ate) || !obj(x.checklists) || !obj(x.formularios) || !obj(x.cil)) return false;
+  if (!["pontos", "semLocal", "areas", "postos", "pendencias", "kpis"].every((k) => Array.isArray(x[k])) || x.fotos != null &amp;&amp; !Array.isArray(x.fotos)) return false;
+  for (const [k, nome] of [["pontos", "nome"], ["areas", "nome"], ["postos", "op"]]) {
+    const E = new Map(x[k].map((y) => [String(y?.id), y])), B = new Map((D[k] || []).map((y) => [String(y?.id), y]));
+    if (E.size !== x[k].length) return false;
+    for (const [id, y] of B) if (y.ativo === false ? E.has(id) : !E.has(id) || y[nome] != null &amp;&amp; String(E.get(id)[nome]) !== String(y[nome])) return false;
+  }
+  const kpi = (i) => String(x.kpis[i]?.[1]);
+  return kpi(0) === String(x.pontos.length) &amp;&amp; kpi(1) === String(x.postos.length) &amp;&amp; kpi(3) === String(x.semLocal.length) &amp;&amp; x.pendencias.every((p) => obj(p) &amp;&amp; [1, 2].includes(p.sev) &amp;&amp; typeof p.txt === "string") &amp;&amp; x.pendencias.some((p) => p.tipo === "equipamentoSemLocal") === x.semLocal.length > 0;
+}
+const MOV_CAMPOS = ["id", "item", "periodo", "de", "n", "dia", "era", "sig", "atrasada", "ativo", "porId", "por", "em"], AUD_CAMPOS = ["em", "por", "k", "id", "ref"];
 /* devolve '' (pode), 'mudou' (outra estação gravou no meio: reler e tentar de novo) ou o motivo da recusa.
    antes = texto do arquivo na pasta; depois = texto a gravar; base = texto da base na pasta (só o backup usa) */
-function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao = "", base = "" } = {}) {
+function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao = "", base = "", agora = Date.now(), usuarioNome = "", fila = [] } = {}) {
   const ler = (t) => { try { return JSON.parse(t); } catch { return null; } }, igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), obj = (x) => !!x &amp;&amp; typeof x === "object" &amp;&amp; !Array.isArray(x);
   const linhas = (t) => String(t || "").split("\n").filter(Boolean);
   if (typeof depois !== "string") return "conteúdo não reconhecido";
@@ -70401,12 +70441,19 @@ function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao =
   const mesma = (a, b, menos) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !menos.includes(k)).every((k) => igual(a[k], b[k]) || a[k] == null &amp;&amp; (b[k] === "" || b[k] === 0 || Array.isArray(b[k]) &amp;&amp; !b[k].length));   /* o motor completa lista ausente com lista vazia */
   if (D.rev !== (A.rev || 0) + 1) return "mudou";
   if (!mesma(A, D, ["cil", "auditoria", "rev", "revId", "revBy", "revAt", "appVersion", "exports"]) || !obj(D.cil) || A.cil != null &amp;&amp; !obj(A.cil) || !mesma(A.cil || {}, D.cil, ["movidas"])) return "só o dia da limpeza pode mudar";
-  if (![A.appVersion, versao].includes(D.appVersion) || !D.revId || D.revId === A.revId || D.exports != null &amp;&amp; !obj(D.exports)) return "carimbo da base inválido";
+  if (![A.appVersion, versao].includes(D.appVersion) || !D.revId || D.revId === A.revId ) return "carimbo da base inválido";
+  /* quem grava: o nome da sessão (o do cadastro ou o guardado na entrada, se o cadastro mudou depois) */
+  const ate = agora + FOLGA_MS, meuId = String(usuario?.codigo ?? ""), meu = (n) => typeof n === "string" &amp;&amp; !!n &amp;&amp; (n === usuario?.nome || n === usuarioNome), txt = (t, n) => typeof t === "string" &amp;&amp; t.length <= n;
+  if (!meu(D.revBy) || !eHora(D.revAt, ate)) return "carimbo da base inválido";
+  if (!limpezaExports(D, ate)) return "resumo (exports) inválido";
   const M = D.cil.movidas, V = A.cil?.movidas ?? [], T = A.auditoria ?? [], U = D.auditoria;
   if (!Array.isArray(U) || !Array.isArray(T)) return "auditoria inválida";
   const t = T.map((x) => JSON.stringify(x)), u = U.map((x) => JSON.stringify(x)), c = u.length ? t.indexOf(u[0]) : t.length ? -1 : 0, corte = c < 0 &amp;&amp; !t.length ? 0 : c;
   if (corte < 0 || corte &amp;&amp; u.length !== 5000 || t.slice(corte).some((x, i) => x !== u[i])) return "a auditoria não pode ser alterada";
-  const novas = U.slice(t.length - corte), refs = new Set(novas.map((x) => x?.ref));
+  const novas = U.slice(t.length - corte);
+  /* linha nova: de quem está na sessão, ou a de uma mudança que está na fila deste navegador, com o autor de lá */
+  const F = (Array.isArray(fila) ? fila : []).filter((o) => o?.k === "cil" &amp;&amp; o.t === "mover" &amp;&amp; obj(o.it)), daFila = (x) => F.find((o) => o.id === x.id &amp;&amp; o.it.id === x.ref &amp;&amp; o.em === x.em &amp;&amp; o.por === x.por);
+  if (novas.some((x) => !obj(x) || Object.keys(x).some((k) => !AUD_CAMPOS.includes(k)) || !AUD_CAMPOS.every((k) => txt(x[k], 200)) || !eHora(x.em, ate) || !meu(x.por) &amp;&amp; !daFila(x))) return "auditoria inválida";
   if (novas.some((x) => x?.k !== "cil" || !/^[^|]+\|(semana|quinzena|mes|dias)\|[^|]+\|\d+$/.test(x.ref || ""))) return "auditoria inválida";
   if (M == null &amp;&amp; !V.length) return "";   /* tudo recusado: só a auditoria */
   if (!Array.isArray(M) || !Array.isArray(V)) return "só o dia da limpeza pode mudar";
@@ -70415,7 +70462,12 @@ function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao =
   for (const x of M) {
     if (de.has(x.id) &amp;&amp; igual(de.get(x.id), x)) continue;
     const autor = (cad?.usuarios || []).find((y) => String(y.codigo) === String(x.porId ?? ""));
-    if (!refs.has(x.id) || !autor || !vacPodeMoverLimpeza(cad, autor) || x.id !== [x.item, x.periodo, x.de, x.n].join("|") || !/^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") || typeof x.ativo !== "boolean") return "mudança de dia inválida";
+    const v = de.get(x.id) || {}, antesEm = Date.parse(v.em) || 0;
+    if (Object.keys(x).some((k) => !MOV_CAMPOS.includes(k) &amp;&amp; !(k in v &amp;&amp; igual(v[k], x[k]))) || !["id", "item", "periodo", "de", "dia", "sig", "porId", "por"].every((k) => txt(x[k], 200)) || !Number.isInteger(x.n) || x.n < 1 || x.n > 31 || x.era != null &amp;&amp; x.era !== "" &amp;&amp; !eData(x.era) || x.atrasada != null &amp;&amp; typeof x.atrasada !== "boolean") return "mudança de dia inválida";
+    if (!eHora(x.em, Math.max(ate, antesEm + 1000)) || !eData(x.dia) || !limpezaPeriodo(x, agora)) return "mudança de dia fora do período ou com hora inválida";
+    const L = novas.filter((a) => a.ref === x.id);
+    if (String(x.porId) === meuId ? !meu(x.por) || !L.some((a) => meu(a.por)) : !L.some((a) => { const o = daFila(a); return o &amp;&amp; o.por === o.it.por &amp;&amp; Object.keys(o.it).every((k) => igual(o.it[k], x[k])); })) return "mudança de dia sem autor confirmado";
+    if (!autor || !vacPodeMoverLimpeza(cad, autor) || x.id !== [x.item, x.periodo, x.de, x.n].join("|") || typeof x.ativo !== "boolean") return "mudança de dia inválida";
   }
   return "";
 }
@@ -70887,7 +70939,7 @@ function configureRuntime(demo, folder, identity, c, cb) {
     pasta: (caminho) => LIMPEZA_PASTAS.includes(caminho), arquivo: (caminho) => limpezaArquivo(caminho),
     conferir: async (caminho, antes, depois) => {
       const tipo = limpezaArquivo(caminho), base = tipo === "backup" ? await (await (await (await root.getDirectoryHandle("00. Bases")).getFileHandle("linha360-base.json")).getFile()).text() : "";
-      return limpezaConfere(tipo, antes, depois, { cad, usuario: sessionUser(scopedStorage(), cad), nome: caminho.split("/").pop(), versao: manifest.files.find((f) => f.id === "linha").version, base });
+      return limpezaConfere(tipo, antes, depois, { cad, usuario: sessionUser(scopedStorage(), cad), usuarioNome: scopedStorage().getItem("vac.user") || "", fila: tipo === "base" ? await filaLinha() : [], nome: caminho.split("/").pop(), versao: manifest.files.find((f) => f.id === "linha").version, base });
     }
   }, get cadastro() {
     return cad;
@@ -71504,6 +71556,23 @@ function runtimePrelude(config) {
       e.returnValue = "";
     }
   });
+}
+/* CIL-08 · alterações da Linha 360° ainda na fila deste navegador (reserva em localStorage e fila durável em IndexedDB, as mesmas do vacFila). Só leitura; a reserva vem primeiro,
+   porque só sai de lá depois de entrar na durável */
+async function filaLinha() {
+  const L = [], p = "vac.app." + session + ".", r0 = p + "vac.reserva.linha|";
+  try {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(r0)) L.push(JSON.parse(localStorage.getItem(k))?.op); }
+  } catch {
+  }
+  try {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open(p + "vac-fila", 1); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    try {
+      L.push(...(await new Promise((ok, no) => { const r = db.transaction("ops").objectStore("ops").getAll(IDBKeyRange.bound("linha|", "linha|\uffff")); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })).map((x) => x.op));
+    } finally { db.close(); }
+  } catch {
+  }
+  return L.filter(Boolean);
 }
 function scopedStorage() {
   return { getItem: (key) => localStorage.getItem("vac.app." + session + "." + key) };
