@@ -18,12 +18,13 @@ const aberta = (f, cod) => f.waitForFunction(c => typeof App !== 'undefined' && 
 const fechada = page => page.waitForFunction(() => !document.querySelector('.module-sobre') && !window.vacAppHost.sobre(), null, { timeout: 10000 });
 const fecharBotao = page => page.locator('.module-sobre .sobre-fechar').click();
 const sobreLinha = async page => (await page.locator('.module-sobre iframe[title="' + LINHA + '"]').elementHandle({ timeout: 30000 })).contentFrame();
-/* foco de volta: a casca devolve o foco depois da releitura (até 2 s) */
-const focoEm = (page, fe, sel) => page.waitForFunction(([s]) => { const fr = document.querySelector('iframe[title="Módulo Equipamentos"]'), d = fr && fr.contentDocument;
-  return document.activeElement === fr && !!d && !!d.activeElement && d.activeElement.matches(s); }, [sel], { timeout: 8000 }).catch(async e => {
+/* foco de volta: a casca devolve o foco depois da releitura (até 2 s); confere de novo 1 s depois (um redesenho tardio não passa) */
+const focoEm = async (page, fe, sel) => { for (const [ms, timeout] of [[0, 8000], [1000, 50]]) { if (ms) await page.waitForTimeout(ms);
+  await page.waitForFunction(([s]) => { const fr = document.querySelector('iframe[title="Módulo Equipamentos"]'), d = fr && fr.contentDocument;
+  return document.activeElement === fr && !!d && !!d.activeElement && d.activeElement.matches(s); }, [sel], { timeout }).catch(async e => {
   const onde = await page.evaluate(() => { const fr = document.querySelector('iframe[title="Módulo Equipamentos"]'), a = document.activeElement, d = fr && fr.contentDocument.activeElement;
     return (a.tagName + '.' + a.className + '[' + (a.title || '') + ']') + ' / ' + (d ? d.outerHTML.slice(0, 160) : '-') + ' / quadros: ' + [...document.querySelectorAll('iframe')].map(i => i.title).join(', '); });
-  throw new Error('foco esperado em ' + sel + '; está em ' + onde); });
+  throw new Error('foco esperado em ' + sel + (ms ? ' (1 s depois)' : '') + '; está em ' + onde); }); } };
 const vazio = f => f.evaluate(() => { const v = document.querySelector('.l3-vp').getBoundingClientRect(), pins = [...document.querySelectorAll('#cv [data-pin],#cv [data-foto],#cv .l3-fg')].map(b => b.getBoundingClientRect());
   for (let y = Math.max(v.top, 0) + 40; y < Math.min(v.bottom, innerHeight) - 40; y += 23) for (let x = v.left + 40; x < v.right - 40; x += 31) if (pins.every(r => Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y) > 60)) return { x, y };
   return null; });
@@ -107,14 +108,26 @@ async function demonstracao(browser, base) {
   await fe.locator(`#eqGal [data-mapa-foto="${exp[0]}"]`).click();
   await aberta(f, 'EQ02');
   assert.equal(await page.evaluate(() => window.vacAppHost.sobre().hash), 'foco=EQ02&sobre=1&foto=' + encodeURIComponent(exp[0]));
+  await f.waitForFunction(a => { const m = document.querySelector('#l3FotoModal'); return !!m && m.getClientRects().length && m.textContent.includes(a); }, exp[0], { timeout: 10000 })
+    .catch(async () => { throw new Error('a foto não abriu na Linha 360°: ' + await f.evaluate(() => (document.querySelector('#l3FotoModal') || {}).outerHTML || 'sem #l3FotoModal')); });
+  assert.equal(await f.evaluate(() => App.sobre), 'EQ02', 'focada no equipamento, com a foto por cima');
+  await page.keyboard.press('Escape');   /* o 1º Esc fecha a foto; a sobreposição continua */
+  await f.waitForFunction(() => !document.querySelector('#l3FotoModal'), null, { timeout: 5000 });
+  assert.ok(await page.evaluate(() => !!window.vacAppHost.sobre()), 'a sobreposição continua aberta depois do 1º Esc');
+  await page.keyboard.press('Escape'); await fechada(page);   /* o 2º fecha a sobreposição */
+  await focoEm(page, fe, `[data-mapa-foto="${exp[0]}"]`);
+  /* foto que não está na pasta: abre focada no equipamento, com um aviso curto */
+  await page.evaluate(() => window.vacAppHost.sobrepor('linha', 'foco=EQ02&sobre=1&foto=' + encodeURIComponent('Linha/nao-existe-ficticia.jpg'), 'equip'));
+  await aberta(f, 'EQ02');
+  await f.waitForFunction(() => /Foto não encontrada/.test(document.body.innerText), null, { timeout: 8000 });
+  assert.equal(await f.locator('#l3FotoModal').count(), 0);
   await fecharBotao(page); await fechada(page);
-  await focoEm(page, fe, `[data-mapa-foto="${exp[0]}"]`); await page.waitForTimeout(300);
-  await focoEm(page, fe, `[data-mapa-foto="${exp[0]}"]`);   /* e continua lá (sem redesenho depois) */
-  ok('D foto da galeria abre o Mapa com a foto (foco=COD&sobre=1&foto=…) e o foco volta à foto');
+  ok('D foto da galeria abre o Mapa com a foto aberta (foco=COD&sobre=1&foto=…); 1º Esc fecha a foto, 2º a sobreposição; o foco volta à foto; foto ausente: aviso');
 
   // E · Mapa da ficha: mover o ponto e fechar; mesma aba, seção e rolagem; foco no Mapa; clique duplo abre uma vez
   await fe.evaluate(() => { App.eq = 'EQ02'; App.fsub = 'falhas'; render(); });
-  await page.evaluate(() => window.scrollTo(0, 180)); const y0 = await page.evaluate(() => scrollY);
+  await page.waitForTimeout(1500);   /* a casca acerta a altura do quadro ao conteúdo */
+  await page.evaluate(() => window.scrollTo(0, 180)); const y0 = await page.evaluate(() => scrollY); assert.ok(y0 > 0, 'a página rola: ' + y0);
   /* pelo teclado (o clique do Playwright rolaria a página para mostrar o botão); Enter duas vezes = uma sobreposição */
   await fe.evaluate(() => document.querySelector('.ficha [data-mapa-de="ficha"]').focus({ preventScroll: true }));
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
@@ -151,8 +164,7 @@ async function demonstracao(browser, base) {
   ok('G Mapa da gaveta: Esc fecha e o foco volta ao Mapa da gaveta, com a gaveta aberta');
 
   // H · condição 1 · nada digitado se perde: OS em preenchimento (foco no campo) e o filtro digitado
-  /* App.fechouSobre = 0: o que um clique ou uma tecla do usuário faria (aqui a troca de aba é feita por código logo depois do Esc) */
-  await fe.evaluate(() => { App.fechouSobre = 0; App.gav = null; App.eq = 'EQ02'; App.fsub = 'visao'; ir('equip'); });
+  await fe.evaluate(() => { App.gav = null; App.eq = 'EQ02'; App.fsub = 'visao'; ir('equip'); });
   await fe.fill('#eqQ', 'EQ0'); await fe.waitForTimeout(400);
   await fe.click('#eqOS'); await fe.fill('#oT', 'Trocar correia fictícia'); await fe.fill('#oD', 'Rascunho do detalhe');
   await fe.evaluate(() => { const d = document.querySelector('#oD'); d.focus(); d.setSelectionRange(3, 3); });
@@ -173,9 +185,29 @@ async function demonstracao(browser, base) {
   await fe.evaluate(() => { App.f.q = ''; render(); });
   ok('H condição 1: OS em preenchimento e campo da ficha em edição continuam com o texto, o cursor e o foco');
 
+  // N · casca: aba trocada por dentro do módulo e Mapa em menos de 1 s; fechar não reentrega a rota (mesma aba, ficha sem redesenho)
+  //     e o endereço da casca guarda a aba; uma aba da casca clicada 0,5–1,5 s depois do fechamento funciona
+  await fe.evaluate(() => { App.f.q = ''; App.eq = null; App.tab = 'saude'; App.viz = 'quadro'; App.gav = 'EQ02'; render(); }); await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(2500);   /* a casca já acompanhou a aba Quadro */
+  await fe.locator('.gav [data-eqficha="EQ02"]').focus(); await page.keyboard.press('Enter');   /* Ficha completa: troca de aba por dentro (ir) */
+  await fe.locator('.ficha [data-mapa-de="ficha"]').waitFor();
+  await fe.evaluate(() => { window.__ficha = document.querySelector('.ficha'); window.__nr = 0; window.__r0 = render; render = function () { window.__nr++; return window.__r0.apply(this, arguments); }; });
+  await fe.locator('.ficha [data-mapa-de="ficha"]').focus(); await page.keyboard.press('Enter'); await aberta(f, 'EQ02');
+  await page.waitForTimeout(2500);   /* a casca acompanha a aba Equipamentos com a sobreposição aberta */
+  await fecharBotao(page); await fechada(page);
+  await focoEm(page, fe, '.ficha button[data-mapa="EQ02"][data-mapa-de="ficha"]'); await page.waitForTimeout(1000);
+  assert.deepEqual(await fe.evaluate(() => [App.tab, document.querySelector('.ficha') === window.__ficha, window.__nr]), ['equip', true, 0], 'mesma aba e a ficha não foi redesenhada');
+  assert.match(await page.evaluate(() => location.hash), /^#\/equip\?tab=equip\b/, 'o endereço da casca guarda a aba');
+  await fe.locator('.ficha [data-mapa-de="ficha"]').focus(); await page.keyboard.press('Enter'); await aberta(f, 'EQ02');
+  await fecharBotao(page); await fechada(page); await page.waitForTimeout(700);
+  await page.locator('.module-tabs [data-tab-id="os"]').click();
+  await fe.waitForFunction(() => App.tab === 'os', null, { timeout: 5000 }).catch(async () => { throw new Error('a aba da casca clicada 0,7 s depois do fechamento não abriu: ' + await fe.evaluate(() => App.tab)); });
+  await fe.evaluate(() => { render = window.__r0; });
+  ok('N casca: aba trocada por dentro e Mapa logo depois; fechar não reentrega a rota e guarda a aba no endereço; aba da casca logo depois funciona');
+
   // I · pasta de fotos não lida: "pasta não lida", sem número; export sem fotos: "não sei"; mapa indisponível: sem "sem local"
   const gal = () => fe.locator('#eqGal').innerText();
-  await fe.evaluate(() => { window.__lin = Ext.lin; Ext.lin = { ...Ext.lin, fotosPasta: false }; App.eq = 'EQ02'; render(); });
+  await fe.evaluate(() => { window.__lin = Ext.lin; Ext.lin = { ...Ext.lin, fotosPasta: false }; App.tab = 'equip'; App.eq = 'EQ02'; render(); });
   assert.match(await gal(), /pasta não lida/); assert.doesNotMatch(await gal(), /\d+ fotos?\b/, 'sem contagem');
   await fe.evaluate(() => { const { fotos, fotosPasta, ...r } = window.__lin; Ext.lin = r; render(); });
   assert.match(await gal(), /não sei/i); assert.doesNotMatch(await gal(), /\d+ fotos?\b/);
@@ -277,6 +309,31 @@ async function pasta() {
     const pt = (await ler()).exports.pontos.find(p => (p.equipamentos || []).map(String).includes(X));
     assert.ok(pt && (await regiaoTxt()).includes(pt.nome), 'depois de gravado, o local novo: ' + await regiaoTxt());
     ok('L2 condição 4: com a gravação segurada a ficha continua "sem local"; gravado, mostra o ponto novo');
+    // P · condição 1 no modo pasta com o relógio andando: fechar devolve o foco à janela do Equipamentos, que relê a pasta (vacAoVoltar);
+    //     1 s depois do fechamento, o foco continua no Mapa (ou no campo em digitação), com o texto, o cursor e a rolagem da lista
+    await A.p.setViewportSize({ width: 1000, height: 900 });   /* lista com rolagem própria (max-height) */
+    const Y = await fe.evaluate(() => { App.f.q = ''; const c = eqs().map(e => e.codigo); App.eq = c[c.length - 1]; App.fsub = 'visao'; render(); return App.eq; });
+    await fe.evaluate(() => { window.__voltou = 0; const v = vacAoVoltar; vacAoVoltar = function () { window.__voltou++; return v.apply(this, arguments); }; });
+    const andar = () => A.p.evaluate(() => Date.now()).then(t => A.p.clock.setSystemTime(new Date(t + 20000)));   /* relógio andando, 20 s depois */
+    const estado = () => fe.evaluate(() => { const l = document.querySelector('.card.lista'), q = document.querySelector('#eqQ'); return { lista: l && l.scrollTop, q: q && q.value, cur: q && q.selectionStart }; });
+    await fe.evaluate(() => { const l = document.querySelector('.card.lista'); l.scrollTop = l.scrollHeight; });
+    const e0 = await estado(); assert.ok(e0.lista > 40, 'a lista rola: ' + JSON.stringify(e0));
+    await andar(); await mapa(); await aberta(lf, Y); await A.p.waitForTimeout(500);
+    await fecharBotao(A.p); await fechada(A.p);
+    await focoEm(A.p, fe, `.ficha button[data-mapa="${Y}"][data-mapa-de="ficha"]`);
+    assert.ok(await fe.evaluate(() => window.__voltou) >= 1, 'a releitura da pasta ao voltar o foco aconteceu (relógio andando)');
+    assert.equal((await estado()).lista, e0.lista, 'a lista continua na mesma rolagem');
+    /* campo em digitação: o filtro da lista com texto e cursor */
+    await fe.locator('#eqQ').fill('EQ'); await A.p.waitForTimeout(500);
+    await fe.evaluate(() => { const q = document.querySelector('#eqQ'); q.focus(); q.setSelectionRange(1, 1); window.__voltou = 0; });
+    await andar(); await fe.evaluate(() => document.querySelector('.ficha [data-mapa-de="ficha"]').click()); await aberta(lf, Y); await A.p.waitForTimeout(500);
+    await fecharBotao(A.p); await fechada(A.p);
+    await focoEm(A.p, fe, '#eqQ');
+    assert.ok(await fe.evaluate(() => window.__voltou) >= 1, 'releu a pasta de novo');
+    const e1 = await estado(); assert.deepEqual([e1.q, e1.cur], ['EQ', 1], 'texto e cursor do campo em digitação');
+    await fe.evaluate(() => { App.f.q = ''; render(); });
+    await A.p.setViewportSize({ width: 1440, height: 900 });
+    ok('P condição 1 no modo pasta, relógio andando: a releitura ao voltar o foco não tira o foco do Mapa nem do campo, nem o texto, o cursor e a rolagem da lista');
     // export ausente
     await A.p.evaluate(() => window.fixtureDir.removeEntry('linha360-base.json')); await lf.evaluate(() => vacAoVoltar());
     await indisponivel('L3 export ausente', /Linha 360°: (esta pasta ainda não tem a base|a base sumiu da pasta)/);
@@ -354,6 +411,20 @@ async function volume(browser) {
         contagem = n;
         await r.fe.locator('[data-eqgal-mais]').click();
         assert.equal(await r.fe.locator('#eqGal [data-mapa-foto]').count(), 40, '"Mostrar todas" desenha as 40');
+        /* a rota inicial da casca (aba Quadro) pode chegar depois da ficha aberta pelo teste: espera e abre de novo, com as 40 */
+        await p.waitForTimeout(1500); await r.fe.evaluate(c => { App.eq = c; App.fsub = 'visao'; App.galTodas = c; ir('equip'); }, alvo);
+        await r.fe.waitForFunction(() => { const L = [...document.querySelectorAll('#eqGal img[data-vac-img]')]; return L.length === 40 && L.every(im => im.getAttribute('src')); }, null, { timeout: 30000 });
+        /* trocar de equipamento libera as miniaturas da ficha anterior (URL.revokeObjectURL); Atualizar lê de novo (foto trocada com o mesmo nome) */
+        const outro = bases.linha.exports.fotos.find(f => f.eq !== alvo).eq;
+        const lib = await r.fe.evaluate(async c => { const rv = URL.revokeObjectURL; let n = 0; URL.revokeObjectURL = u => { n++; return rv.call(URL, u); };
+          App.eq = c; render(); await new Promise(ok => setTimeout(ok, 300)); URL.revokeObjectURL = rv; return n; }, outro);
+        assert.ok(lib >= 40, 'trocar de equipamento libera as 40 miniaturas da ficha anterior: ' + lib);
+        await r.fe.waitForFunction(() => { const L = [...document.querySelectorAll('#eqGal img[data-vac-img]')]; return L.length && L.every(im => im.getAttribute('src')); }, null, { timeout: 30000 });
+        const antes = await r.fe.evaluate(() => [...document.querySelectorAll('#eqGal img[data-vac-img]')].map(im => im.getAttribute('src')));
+        await r.fe.evaluate(() => vacAoVoltar());   /* o Atualizar da casca chama vacAoVoltar */
+        await r.fe.waitForFunction(a => { const L = [...document.querySelectorAll('#eqGal img[data-vac-img]')].map(im => im.getAttribute('src')); return L.length === a.length && L.every((u, i) => u && u !== a[i]); }, antes, { timeout: 30000 })
+          .catch(() => { throw new Error('Atualizar não leu as miniaturas de novo'); });
+        contagem.liberadas = lib;
         break;
       }
     }
@@ -370,12 +441,12 @@ async function volume(browser) {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port;
     if (process.env.EQ_MAPA_TEMPO) { await volume(browser); return; }
-    if (!process.env.EQ_MAPA_SO_PASTA) {
-    await demonstracao(browser, base);
-    await foraDaCasca(browser);
-    await telaPequena(browser, base);
-    await volume(browser); }
+    const so = process.env.EQ_MAPA_SO;   /* só uma parte: demonstracao, fora, pequena, volume ou pasta (depuração) */
+    if (!so || so === 'demonstracao') await demonstracao(browser, base);
+    if (!so || so === 'fora') await foraDaCasca(browser);
+    if (!so || so === 'pequena') await telaPequena(browser, base);
+    if (!so || so === 'volume') await volume(browser);
   } finally { if (browser) await browser.close(); srv.close(); }
-  if (!process.env.EQ_MAPA_TEMPO) await pasta();
+  if (!process.env.EQ_MAPA_TEMPO && (!process.env.EQ_MAPA_SO || process.env.EQ_MAPA_SO === 'pasta')) await pasta();
   if (!process.env.EQ_MAPA_TEMPO) console.log('equip-mapa: ok');
 })().catch(e => { console.error('FALHA equip-mapa:', e); process.exit(1); });

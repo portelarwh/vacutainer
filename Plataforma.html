@@ -38982,7 +38982,18 @@ function bkNome(t){const d=new Date(),p=n=>String(n).padStart(2,'0');return`equi
 const Ext={par:null,parErr:'',parEm:null,ini:null,iniErr:'',oee:null,oeeErr:'',lin:null,linErr:''};   /* 3.1.0 · EST-EQ: + exports da Produção (tempo por estado de cada equipamento) */   /* 1.0.21 · EQP-01: + exports de Iniciativas (ações ligadas ao equipamento) */
 function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* AT-04 · aba aberta na virada do dia: ao voltar, relê e, se o resumo (exports) é de outro dia, grava de novo (mesma regra do init) */
-function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();render()})}
+function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();vacImagens.esquecer();renderGuardando()})}
+/* Entrega 4 · redesenho de releitura (voltar à janela, Atualizar, inclusive logo depois de fechar o Mapa): guarda e devolve o foco, o cursor e
+   a rolagem (da página e das listas), para a releitura não tirar a pessoa do lugar nem do campo em que digita. As fotos são lidas de novo
+   (esquecer: foto trocada com o mesmo nome aparece). */
+function renderGuardando(){const m=$('#main'),a=document.activeElement,sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
+ const de=a&amp;&amp;a!==document.body&amp;&amp;m.contains(a)?(a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})()):'';
+ let cur=null;try{if(de&amp;&amp;typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
+ const rol=[];for(const e of m.querySelectorAll('*'))if(e.scrollTop||e.scrollLeft){const s=sel(e);rol.push([s,[...m.querySelectorAll(s)].indexOf(e),e.scrollTop,e.scrollLeft])}
+ const wx=scrollX,wy=scrollY;render();
+ for(const[s,i,t,l]of rol){const e=m.querySelectorAll(s)[i];if(e){e.scrollTop=t;e.scrollLeft=l}}
+ if(de){const n=m.querySelector(de);if(n&amp;&amp;document.activeElement!==n){n.focus({preventScroll:true});if(cur)try{n.setSelectionRange(...cur)}catch(e){}}}
+ if(scrollX!==wx||scrollY!==wy)scrollTo(wx,wy)}
 
 /* ---------- MAN-TEMPO (pedido do responsável, 22/12/2026) · dois tempos do atendimento ----------
    Total = início → fim (duracaoMin, como sempre). consertoMin (aditivo, opcional) = o que o técnico disse que foi conserto, no celular. Acompanhamento = total − conserto,
@@ -39058,12 +39069,8 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
-/* Entrega 4 · logo depois de fechar a sobreposição, a casca pode reentregar uma rota (quando a aba mudou por dentro do módulo, o endereço da
-   entrada de volta pode estar sem a aba, e ela vem como a aba inicial): a ficha já foi atualizada por vacAoFecharSobre, e redesenhar ou
-   trocar de aba perderia a tela, o campo em edição e o foco devolvido. Vale uma vez, por 1,5 s; um clique ou uma tecla fora de campo dentro do módulo cancela (digitar num campo, não: a rota chegaria e apagaria o texto). */
-function ir(tab){const fs=App.fechouSobre;App.fechouSobre=0;if(fs&amp;&amp;Date.now()<fs)return;if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
-document.addEventListener('pointerdown',()=>{App.fechouSobre=0},true);document.addEventListener('keydown',e=>{if(!e.target.closest('input,textarea,select,[contenteditable]'))App.fechouSobre=0},true);
 /* Entrega 4 · Mapa e galeria: por delegação, para valerem também na atualização parcial (mapaAtualizar) */
 document.addEventListener('click',e=>{const m=e.target.closest('button[data-mapa]');if(m){abrirMapa(m.dataset.mapa,m.dataset.mapaFoto);return}
  if(e.target.closest('[data-eqgal-mais]')){App.galTodas=App.eq;galAtualizar()}});
@@ -39247,11 +39254,14 @@ function mapaGal(cod){const A=arvEq(),capa=(A.m.get(String(cod))||{}).foto||'',f
 let galDemo=null;
 function galPreencher(){const g=$('#eqGal');if(!g||!g.querySelector('img[data-vac-img]:not([src])'))return;const raiz=!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm?Store.dir:null;
  (Store.test&amp;&amp;vacDemo.ativo?galDemo||(galDemo=vacImagens.listar(null,'Linha',{demo:true})):Promise.resolve()).then(()=>vacImagens.preencher(raiz,g)).catch(e=>console.warn('galeria',e))}
+/* as miniaturas da ficha anterior são liberadas (vacImagens.esquecer) ao trocar de equipamento, sair da ficha ou trocar de pasta; antes do
+   desenho, para a ficha nova não nascer com uma URL liberada */
+function galTroca(){const k=App.tab==='equip'&amp;&amp;App.eq?App.eq:null;if((App.galEq&amp;&amp;App.galEq!==k)||(App.galDir!==undefined&amp;&amp;App.galDir!==Store.dir))vacImagens.esquecer();App.galEq=k;App.galDir=Store.dir}
 function galAtualizar(){const g=$('#eqGal');if(g&amp;&amp;App.eq){g.outerHTML=mapaGal(App.eq);galPreencher()}}
 /* ao fechar a sobreposição (casca): relê o export da Linha 360° e troca só o local e a galeria (na ficha); nas outras abas, redesenha (sem campos de texto) */
 function mapaAtualizar(){if(App.tab!=='equip')return render();const t=$('[data-eqmapa="topo"]');if(t&amp;&amp;App.eq)t.outerHTML=mapaTopo(App.eq);galAtualizar()}
 async function relerLinha(){if(Store.test){if(vacDemo.ativo){Ext.lin=vacDemo.exports('linha');Ext.linErr=''}return}await Store.lerLinha()}
-window.vacAoFecharSobre=id=>{if(id&amp;&amp;id!=='linha')return;App.fechouSobre=Date.now()+1500;return relerLinha().then(mapaAtualizar,e=>{console.warn('vacAoFecharSobre',e);mapaAtualizar()})};
+window.vacAoFecharSobre=id=>{if(id&amp;&amp;id!=='linha')return;vacImagens.esquecer();return relerLinha().then(mapaAtualizar,e=>{console.warn('vacAoFecharSobre',e);mapaAtualizar()})};
 const corItp=v=>v==null?'':v>=ITP_META?'ok':v>=ITP_CRIT?'warn':'crit';
 function vizPlanta(est,L){const cam=App.cam,cn=(CAM_EQ.find(c=>c[0]===cam)||CAM_EQ[0])[1];
  if(!Ext.lin)return`<p class="sq-av">Sem os pontos da Linha 360° para mostrar a planta${Ext.linErr?': '+esc(Ext.linErr):''}.</p><div class="row barra"><a class="b pri" href="${esc(hrefPlanta(cam))}">Abrir a Linha 360°</a></div>`;
@@ -39413,7 +39423,7 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Equipamentos e apelidos vêm do cadastro da Administração; aqui ficam as OS, as TAGs, as anomalias e os padrões AM/TPM (estrutura).</li><li>O histórico de falhas é lido do resumo do Paradas (exports): é histórico, não estado atual.</li><li>OS aberta a partir de um evento do Paradas guarda só a referência do evento; o Paradas mostra a OS no evento, lendo o resumo desta página.</li><li>Situação da OS: aberta · programada · em execução · concluída · cancelada. A nota/OS do SAP PM é um campo opcional.</li></ul></div></div>`}
 
-function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
+function render(){galTroca();$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
  try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
  ligar();if(window.eqNovaOS)window.eqNovaOS();galPreencher()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
@@ -44567,7 +44577,7 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
  const sb=k==='foco'&amp;&amp;v.split('&amp;').includes('sobre=1');if(App.sobre&amp;&amp;!sb)sobreSair();   /* outra rota tira o modo sobre e devolve o que ele guardou */
- if(k==='foco'){const cod=v.split('&amp;')[0];if(sb&amp;&amp;cod)return sobreEntrar(cod);App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4, sobreEntrar) */
+ if(k==='foco'){const cod=v.split('&amp;')[0];if(sb&amp;&amp;cod){const fo=new URLSearchParams(h).get('foto');sobreEntrar(cod);if(fo)sobreFoto(fo);return}App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4, sobreEntrar) */
  if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
   if(q[0]==='config'&amp;&amp;q.includes('semlocal=1')){App.tab='config';App.eqPainel=true;App.eqQ='';App.eqf='semlocal';App.eqDest=null;history.replaceState(history.state,'','#aba=config');render();const ep=$('#eqPainel');if(ep)ep.scrollIntoView({block:'nearest'});return}
   if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;!P(pv)&amp;&amp;cod&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv);if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod)&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
@@ -44593,6 +44603,12 @@ function sobreGuardar(){const campos=$$('#main input,#main textarea,#main select
 function sobreCampos(L){for(const[s,v]of L||[]){let x=null;try{x=$(s)}catch(e){}if(!x||sobreMudou(x))continue;if(x.type==='checkbox'||x.type==='radio')x.checked=v;else x.value=v}}
 function sobreJanelas(){$('#fotoEq')?.remove();$('#l3FotoModal [data-fx]')?.click();$('#l3FotoModal')?.remove();fecharEscolha();$('#cfMenu')?.remove();fotoSugFechar()}
 const sobrePonto=()=>{const o=ondeEq(App.sobre);return o.ponto&amp;&amp;!o.herdado?o.ponto:null};   /* ponto próprio (gravado ou sugerido); herdado é o do pai */
+/* Entrega 4 · #foco=COD&amp;sobre=1&amp;foto=ARQ (foto da galeria da ficha do Equipamentos): a foto abre por cima, na janela de sempre (verFoto);
+   o 1º Esc fecha a foto, o 2º a sobreposição. Foto que não está na pasta: fica só o equipamento em foco, com um aviso curto. */
+function sobreFoto(arq){const c=App.sobre,vez=App.sobreVez;
+ const abre=()=>{if(App.sobre!==c||App.sobreVez!==vez)return;const f=fotosMapa().find(f=>f.arq===arq);if(f)return verFoto(f.id);if(vacImagens.achar(arq))return verFoto(arq);
+  toast('Foto não encontrada na pasta: '+vacImagens.nomeDe(arq)+'.')};
+ if(fotosMapa().some(f=>f.arq===arq)||Fotos.r&amp;&amp;!Fotos.lendo)abre();else Promise.resolve(Fotos.lendo||lerFotos()).then(abre,abre)}
 function sobreEntrar(cod){const c=String(cod);
  if(!App.sobre){App.sobreAntes=sobreGuardar();App.sobreOps=new Set()}
  sobreJanelas();App.sobre=c;App.sobreMov=App.sobreCol=App.sobreFilhos=false;App.sobreNovo=true;queueMicrotask(()=>{App.sobreNovo=false});
@@ -67526,8 +67542,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "b7bd32729998962f61d15b714ae09296a521d97817993e25e8c0b992e641955d",
-      "bytes": 927250
+      "sha256": "14ca7fbbce1ffa3e88ad10ee9e8fccc2e847fc638d07c0a1be8970901d581698",
+      "bytes": 928323
     },
     {
       "id": "inic",
@@ -67540,8 +67556,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "8ac0ffaa66fca681b55241a683790c115fcd63c2f11dc1effe9ec84f95f3c67f",
-      "bytes": 1539455
+      "sha256": "740c2b4bbf83cc48e6369c07e9e558b5bf325be7ec3a241e5e819f2369412314",
+      "bytes": 1540232
     },
     {
       "id": "projetos",
@@ -67561,7 +67577,7 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "25761d63d707742934e0f7dd7caa57d9e2d8ada6119ba6d53c7f44ab0b3ed3e6",
+  "enginesSha256": "79eea58bfd4c78d6282af22af33189e922d3ee61978a1488bd782c64f7535fe5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -68452,12 +68468,15 @@ function App() {
      no histórico: recarregar, Voltar a esta entrada ou copiar o link abre a aba que estava na tela. A rota da casca não muda (o módulo não
      é reposicionado nem recebe o período de novo). */
   useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return; try { history.replaceState(estadoHist(), "", alvo); } catch (e) { } }, [abaSeguida]);
+  /* Entrega 4 · o endereço desta página (com a aba que o módulo abriu sozinho, como no NAV-04 acima): a entrada de volta de uma sobreposição
+     fica com ele (o acompanhamento da aba pode ter caído na entrada da sobreposição) */
+  const enderecoPagina = useRef(null); enderecoPagina.current = !current || embedded || route.page !== current.id ? null : enderecoDe(abaSeguida ? { page: route.page, tab: abaSeguida, hash: "" } : route);
   /* Entrega 4 · sobreposição: o quadro já existente de um módulo (a Linha 360° no Mapa da ficha do Equipamentos) fica fixo por cima do
      módulo ativo, que fica inerte. Estado só da casca (fora da URL: o módulo de baixo não é reposicionado). Uma entrada no histórico,
      com o mesmo endereço, faz o Voltar do navegador fechar a sobreposição e ficar no módulo; fechar de outro jeito tira essa entrada
      (abrir e fechar não acumula histórico). Navegar, trocar de pasta ou de sessão fecha. */
   const [sobre, setSobre] = useState(null), sobreRef = useRef(null), sobreVolta = useRef(null), sobreApi = useRef(null);
-  const voltaSobre = useRef(false), pushSobre = useRef(false), navPend = useRef(null), voltaT = useRef(0);
+  const voltaSobre = useRef(false), pushSobre = useRef(false), navPend = useRef(null), voltaT = useRef(0), ignorarHash = useRef(null);
   const navigate = useCallback((page, tab = "", hash = "") => {
     /* fechou a sobreposição e o Voltar que tira a entrada dela ainda não aconteceu: navega depois dele (senão ele desfaria a navegação) */
     if (voltaSobre.current) { navPend.current = [page, tab, hash]; return; }
@@ -68631,7 +68650,18 @@ function App() {
   }, []);
   useEffect(() => {
     const trocou = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "inicio") !== routeFromHash().page;
-    const fn = () => { const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); setRoute(r); };
+    const fn = (e) => {
+      /* Entrega 4 · voltar de uma sobreposição (o Voltar do próprio fechamento, o Voltar do navegador com ela aberta ou o Avançar até a entrada dela)
+         não é troca de rota: a página é a mesma e o módulo de baixo não recebe a rota de novo (redesenharia a tela, perderia o que se digita e o
+         foco). O endereço da entrada passa a ser o da página (voltarEndereco); o hashchange que vem depois dessa volta também não conta. */
+      const ig = ignorarHash.current; ignorarHash.current = null;
+      if (e &amp;&amp; e.type === "popstate" &amp;&amp; (voltaSobre.current || estadoHist().vacSobre || sobreRef.current &amp;&amp; routeFromHash().page === sobreRef.current.origem)) {
+        if (!estadoHist().vacK) marcarEntrada();
+        if (!voltaSobre.current &amp;&amp; !estadoHist().vacSobre) voltarEndereco();
+        return;
+      }
+      if (e &amp;&amp; e.type === "hashchange" &amp;&amp; ig &amp;&amp; location.hash === ig) return;
+      const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); setRoute(r); };
     if (trocou()) fn();   // link antigo aberto direto (Portal, oee?tab=equip): o endereço passa a ser o novo
     /* NAV-02 · posição por entrada do histórico; o F5 volta à posição gravada na saída */
     try { history.scrollRestoration = "manual"; } catch (e) { }
@@ -68862,9 +68892,16 @@ function App() {
     clearTimeout(voltaT.current);
     voltaT.current = setTimeout(() => { if (voltaSobre.current) liberarVolta(); }, 1000);
   }
+  /* de volta à entrada da página: o endereço dela é o da página (a aba que o módulo abriu sozinho entra aqui); o hashchange da volta não conta */
+  function voltarEndereco() {
+    const a = enderecoPagina.current;
+    if (a &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== a) { try { history.replaceState(estadoHist(), "", a); } catch (e) { } }
+    ignorarHash.current = location.hash;
+  }
   function liberarVolta() {
     clearTimeout(voltaT.current);
     voltaSobre.current = false;
+    voltarEndereco();
     if (pushSobre.current) {   /* reaberta enquanto esperava: a entrada da sobreposição entra agora (ou continua a que ficou) */
       pushSobre.current = false;
       if (sobreRef.current &amp;&amp; !estadoHist().vacSobre) { sobreEntrada.current = window.navigation?.currentEntry?.key || ""; history.pushState({ ...estadoHist(), vacSobre: 1 }, ""); }

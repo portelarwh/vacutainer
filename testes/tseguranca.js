@@ -66,7 +66,8 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
     /* Entrega 4 (22/12/2026): o banco de imagens vacImagens passou do motor da Linha 360° para comum/bases (vai junto em todo motor);
        as URLs dele ficam em cache e são liberadas no esquecer (Atualizar). Conta como lugar conhecido só se o esquecer as liberar. */
     const iI = src.indexOf('const vacImagens = (() => {'), fI = iI < 0 ? -1 : src.indexOf('\n})();', iI), corpoI = iI < 0 ? '' : src.slice(iI, fI);
-    const imagensLibera = /function esquecer\(\) \{[^\n]*URL\.revokeObjectURL/.test(corpoI);
+    const imagensLibera = /function esquecer\(\) \{[^\n]*URL\.revokeObjectURL/.test(corpoI), nImagens = (corpoI.match(/createObjectURL/g) || []).length;
+    ok(iI < 0 || nImagens === 2, `Waste: vacImagens com os 2 createObjectURL conhecidos (imagem e miniatura)${iI < 0 ? '' : ' · ' + nImagens}`);   /* um 3º passa a ser revisto */
     const fora = []; for (const m of src.matchAll(/createObjectURL/g)) { const ctx = src.slice(Math.max(0, m.index - 120), m.index); if (imagensLibera && m.index > iI && m.index < fI) continue; if (!/function (?:downloadBlob|vacDownloadBlob)\(|Logo|this\.url/.test(ctx)) fora.push(src.slice(m.index - 60, m.index + 20)); }
     ok(!fora.length, `Waste: createObjectURL só nos helpers de download e no logo${fora.length ? ' (sobrou: ' + fora[0] + ')' : ''}`);
     await p.close();
