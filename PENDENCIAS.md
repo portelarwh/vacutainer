@@ -39,7 +39,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.157 | Histórico da auditoria: a linha que sai da lista ativa não se perde com a pasta fora do ar, com a releitura que falha nem com a página fechada no meio; base nova da Administração já sai com o resumo (HIST-2 e BASE-VAZIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.157.html)) | Em revisão |
 | 3.2.162 | Waste, Administração e cadastro: arquivo que some ou fica com 0 bytes por um instante não é trocado pela cópia do navegador nem por base vazia (BASE-OK-CRIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.160.html)) | Em revisão |
 | 3.2.160 (provisório) | Árvore de equipamentos, entrega 3: fotos ligadas ao equipamento (EQ-ARV-03 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
-| (no envio final) | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
+| 3.2.174 | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa, com Equipamentos 3.10.0 e Linha 360° 3.17.0 (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.174.html)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -103,7 +103,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 - **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Entrega 3 (plataforma 3.2.160, número provisório; Linha 360° 3.14.0):** fotos ligadas ao equipamento pronta, sem homologação (EQ-ARV-03; [checklist](homologacao/Homologacao-3.2.160.html) e [implantação](homologacao/Implantacao-3.2.160.html)).
-- **Entrega 4 (número no envio final):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04).
+- **Entrega 4 (plataforma 3.2.174, Equipamentos 3.10.0, Linha 360° 3.17.0):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04; [checklist](homologacao/Homologacao-3.2.174.html)).
 - **Pendentes:** 5 (celular: cadastro de campo) e 6 (análise por área).
 - **Ficou da entrega 2 (não entrou na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
