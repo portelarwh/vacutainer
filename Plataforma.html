@@ -4575,7 +4575,7 @@ const ib=(t,txt)=>`<button type="button" class="ib" data-help="${esc(txt?t+'|'+t
 /* ---------- IndexedDB (cópia local + pasta escolhida) ---------- */
 function makeIDB(name){let p=null;const open=()=>p||(p=new Promise(ok=>{try{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
  return{async get(k){const d=await open();if(!d)return;return new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()})},
-  async set(k,v){const d=await open();if(!d)return;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok();t.onerror=()=>ok()})}}}
+  async set(k,v){const d=await open();if(!d)return false;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false)})}}}
 
 /* ---------- base da página na pasta da rede ---------- */
 /* E5 · pasta conectada para a ficha comum (kit) */
@@ -4606,9 +4606,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',some=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte)),fora=new Set(some.map(x=>x.l));
    const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
    for(const x of V)if(!ja.has(x.prova)){ja.add(x.prova);L.push({p:pasta,l:x.prova,t:x.itens[0].em,a:x.itens[0].t})}   /* volta a ser acompanhada, seja de quem for */
-   for(const a of A.slice(-200))if((a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
+   for(const a of A.slice(-200))if(a.a!=='Versões das páginas'&amp;&amp;(a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
    if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
-   await this.idb.set('confirmadas',L.slice(-400));
+   if(await this.idb.set('confirmadas',L.slice(-400))===false)avisoSemCota();
    }catch(e){console.warn('portal perdas',e)}},
  /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
  async gravarConferido(){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.writeRemote();await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
@@ -4884,7 +4884,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.18',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.19',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -6024,7 +6024,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.144',d:'2026-12-22',itens:[
+ {v:'3.2.147',d:'2026-12-22',itens:[
   ['novo','Linha 360°: painel Equipamentos com busca, árvore e filtro Sem local. Na árvore da Administração, o local na planta e “Ver no mapa” vêm na Entrega 4.'],
   ['novo','Mapa por nível: os subsistemas aparecem ao aproximar; o contorno do pai aproxima nele.'],
   ['novo','Botão direito: vincular equipamento sem local, criar novo com o pai sugerido e separar ponto.'],
@@ -6037,6 +6037,13 @@ const NOVIDADES=[
   ['correção','Linha 360°: o que foi digitado nos pontos e não salvo fica guardado por pessoa e volta só para quem digitou.'],
   ['melhoria','Linha 360°: se o ponto mudou na base depois que você começou a digitar (nome, fluxo e, no rascunho que volta, os vínculos), você escolhe entre o da base e o seu.'],
   ['correção','Linha 360°: o mapa não se move enquanto você desenha um contorno.']]},
+ {v:'3.2.145',d:'2026-12-22',itens:[
+  ['correção','Gestão de Gel, restaurar backup: antes de confirmar, a tela lista os barris bloqueados hoje que o backup libera, com motivo, quem e quando. Antes o bloqueio saía sem aviso.'],
+  ['melhoria','Gestão de Gel: depois da restauração, um aviso no topo mostra os barris liberados, também nos outros computadores abertos. Bloquear de novo resolve e tira o aviso.'],
+  ['novo','Gestão de Gel, Pendências Almox: lista "Confira o barril", com barris cujo último registro é um bloqueio e que estão liberados hoje. Só mostra, não muda nada.'],
+  ['melhoria','Gestão de Gel: os avisos dizem se foi retirada recusada, com os kg, e se a outra estação só anotou no barril. Alteração à espera de outra estação aparece no topo.'],
+  ['correção','Janela de entrada e de cadastro: em computador lento, o botão não fica mais fora da tela quando uma janela abre logo depois de outra fechar.'],
+  ['correção','Administração, conflito: ao descartar a sua alteração, a ficha volta com o valor que está na pasta. Antes podia mostrar o valor descartado.']]},
  {v:'3.2.143',d:'2026-12-22',itens:[
   ['correção','Administração: com duas estações gravando ao mesmo tempo, "salvo" só aparece se a sua alteração está mesmo no arquivo. Antes ela podia sumir depois do aviso.'],
   ['melhoria','Administração: se outra estação gravar por cima ou alguém recolocar um backup, um aviso mostra o que você gravou e saiu da pasta. Ele fica até você clicar em Entendi. Nada volta sozinho.'],
@@ -7243,6 +7250,8 @@ function cadDocBackup(d){const doc={parametros:d.parametros,gel:d.gel};CAD_ORD.f
 /* ---------- o cadastro: leitura, fila e gravação ---------- */
 const cadAcesso=o=>['usuarios','perfis','seguranca'].includes(o.tipo);
 /* 3.2.143 · o que foi gravado nesta estação e saiu da base da pasta. Fica no alto da página até "Entendi", inclusive depois de recarregar; vale para o cadastro e para a base da Administração */
+/* navegador sem espaço: o que foi gravado não pode ser acompanhado. Um aviso por página aberta, para o cadastro e para a base */
+let semCota=false;const avisoSemCota=()=>{if(semCota)return;semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000,true)};
 const Sumiu={L:[],
  /* ler, mudar e gravar a lista é uma vez só, também entre abas: cadastro e base da Administração podem perder juntos */
  fila(f){return navigator.locks?navigator.locks.request('vac-sumiu',f):(this._q=(this._q||Promise.resolve()).then(f,f))},
@@ -7321,7 +7330,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
     estação gravou por cima, backup recolocado, cadastro recriado), a plataforma só avisa: quem decide se refaz é a pessoa. Nada volta sozinho */
  async lembrar(lote){if(!this.fq)return;const L=lote.filter(o=>o.prova&amp;&amp;o.acao!=='carga'&amp;&amp;o.acao!=='desbloqueio');if(!L.length)return;const x=L.at(-1);
   const ok=await this.fq.confirmar([{id:x.id,qid:x.qid,prova:x.prova,_pasta:await vacOrigemPasta(Store.dir),n:L.length,itens:L.slice(0,50).map(o=>({t:opTxt(o),por:o.por,em:o.em,ac:cadAcesso(o)}))}]);
-  if(!ok&amp;&amp;!this._semCota){this._semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000,true)}},
+  if(!ok)avisoSemCota()},
  /* arquivo da pasta agora, já validado; null se não deu para ler */
  async docPasta(){try{const d=JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());return cadValida(d).length||vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO)?null:d}catch(e){return null}},
  /* uma aba por vez (as abas do mesmo navegador dividem as confirmadas) e sempre contra o arquivo relido agora */
@@ -8359,7 +8368,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
  /* a ficha voltou depois do conflito: o que a pessoa não mudou passa a mostrar o que vale agora; o que ela mudou fica, com o valor de origem dela (se outra pessoa mudou o mesmo campo, salvar abre o conflito) */
- atualizarBase(){if(!this.aberta()||this.novo||!this.dirty)return;const it=cadItem(this.t,this.cod);if(!it)return;const meu=cadDiff(this.orig,cadFinal(this.t,clone(this.W)));let n=0;
+ atualizarBase(){if(!this.aberta()||this.novo)return;if(!this.dirty){const m=$('#fMot'),v=m&amp;&amp;m.value;this.recarregar();if(v&amp;&amp;$('#fMot'))$('#fMot').value=v;return}const it=cadItem(this.t,this.cod);if(!it)return;const meu=cadDiff(this.orig,cadFinal(this.t,clone(this.W)));let n=0;
   for(const k of new Set([...Object.keys(it),...Object.keys(this.orig)]))if(!(k in meu)&amp;&amp;!deq(this.orig[k],it[k])){n++;for(const o of[this.orig,this.W]){if(it[k]===undefined)delete o[k];else o[k]=clone(it[k])}if(k==='dados')this.W._dados=Object.entries(it.dados||{}).map(([k,v])=>({k,v:v==null?'':String(v)}))}
   if(n){const m=$('#fMot'),v=m&amp;&amp;m.value;this.draw();if(v&amp;&amp;$('#fMot'))$('#fMot').value=v}},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
@@ -30306,7 +30315,7 @@ function jMescla(a,b,c,conf,onde){
 // guarda o "antes": o que a tela viu (VISTO) ou, sem isso, a memória no momento de gravar
 function jAntes(ch){if(ch.ant)return;const difs=(a,b)=>{const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b),...JB]))if(k[0]!=='_'&amp;&amp;(JB.includes(k)||!jIgual(a[k],b[k])))o[k]=a[k]??null;return o};
   const A={lps:{},closed:{},ev:{},nov:[],bl:{},ult:(S.imports[S.imports.length-1]||{}).id||null};
-  for(const d of ch.lps.set){const a=d[VISTO]||S.lps.get(d.lp)||(ch.closed.del.includes(d.lp)?S.closed.get(d.lp):null);A.lps[d.lp]=a?difs(a,d):null;const w=MODAL_VIU&amp;&amp;MODAL_VIU.get(d.lp),v=w||a;if(v)A.bl[d.lp]={...jBloq(v,w&amp;&amp;MODAL_EV),kg:+v.qtyKg||0,ret:+v.partialOut||0}}
+  for(const d of ch.lps.set){const a=d[VISTO]||S.lps.get(d.lp)||(ch.closed.del.includes(d.lp)?S.closed.get(d.lp):null);A.lps[d.lp]=a?difs(a,d):null;const w=!ch.restaura/* restauração: a pessoa viu a lista relida agora, não a foto da abertura da janela */&amp;&amp;MODAL_VIU&amp;&amp;MODAL_VIU.get(d.lp),v=w||a;if(v)A.bl[d.lp]={...jBloq(v,w&amp;&amp;MODAL_EV),kg:+v.qtyKg||0,ret:+v.partialOut||0}}
   for(const d of ch.closed.set){const a=(S.closed.has(d.lp)||!ch.lps.del.includes(d.lp))&amp;&amp;(d[VISTO]||S.closed.get(d.lp))||null;A.closed[d.lp]=a?difs(a,d):null}
   const E=ch.events.length?new Map(S.events.map(e=>[e.id,e])):null;for(const e of ch.events){if(!E.has(e.id)){A.nov.push(e.id);continue}const a=e[VISTO]&amp;&amp;e[VISTO]!==e?e[VISTO]:E.get(e.id),o={};for(const k of new Set([...Object.keys(a),...Object.keys(e)]))if(!jIgual(a[k],e[k]))o[k]=a[k]??null;A.ev[e.id]=o}
   if(ch.config){A.config={};for(const k of Object.keys(ch.config))A.config[k]=(ch.cfgVisto||S.config)[k]??null}
@@ -30321,11 +30330,13 @@ function jBloqNovo(v,c){const n=jBloq(c);if(!v)return'';const outro=(n.manual||n
   if((n.manual&amp;&amp;!v.manual)||(n.obs&amp;&amp;!v.obs)||outro){const id=v.ev&amp;&amp;n.ev.filter(i=>!v.ev.includes(i)).at(-1),e=(id&amp;&amp;S.events.find(x=>x.id===id))||jEvBl(S.events,c.lp);
     return'o barril foi bloqueado'+(e?` por ${e.resp||'outra estação'} em ${fmtDT(e.at)}${e.text?' ('+e.text+')':''}`:' por outra estação')}
   if((n.sap&amp;&amp;!v.sap)||(n.rest&amp;&amp;!v.rest))return`o relatório do SAP mudou a situação do barril para ${n.rest&amp;&amp;!v.rest?'lote restrito':c.status||'sem status'}`;return''}
+// só anotaram no barril: o bloqueio é o mesmo que a pessoa viu
+const J_ANOT='outra estação anotou no barril enquanto você liberava; ele continua bloqueado. Leia a anotação e libere de novo';
 const jUsa=(ch,A,lp)=>ch.events.some(e=>e.lp===lp&amp;&amp;A.nov.includes(e.id)&amp;&amp;(e.type==='baixa'||(e.type==='linha'&amp;&amp;e.entry)));
 const jNoCab=(mat,h,fora)=>[...S.lps.values()].filter(x=>x.inUse&amp;&amp;x.material===mat&amp;&amp;+x.inUse.head===+h&amp;&amp;!fora.has(x.lp)).length;
 // um barril: devolve {doc} ou {motivo}
 function jBarril(a,cur,d,viu){const conf=[],o={...cur};
-  if(((a.manualBlock&amp;&amp;!d.manualBlock)||(a.blockObs&amp;&amp;!d.blockObs))&amp;&amp;(JB.some(k=>!jIgual(a[k],cur[k]))||(viu&amp;&amp;viu.ev&amp;&amp;jBloq(cur).ev.some(i=>!viu.ev.includes(i)))))return{motivo:'o bloqueio mudou em outra estação; ele continua bloqueado'};
+  if(((a.manualBlock&amp;&amp;!d.manualBlock)||(a.blockObs&amp;&amp;!d.blockObs))&amp;&amp;(JB.some(k=>!jIgual(a[k],cur[k]))||(viu&amp;&amp;viu.ev&amp;&amp;jBloq(cur).ev.some(i=>!viu.ev.includes(i)))))return{motivo:!['manualBlock','blockObs','blockReasonType'].some(k=>!jIgual(a[k],cur[k]))&amp;&amp;viu&amp;&amp;viu.ev&amp;&amp;!jBloq(cur).ev.some(i=>!viu.ev.includes(i))?J_ANOT:'o bloqueio mudou em outra estação; ele continua bloqueado'};
   for(const k of Object.keys(a)){const m=d[k],b=cur[k],v=a[k];if(jIgual(v,m))continue;const soma=k==='obsCount'||k==='partialOut';if(!soma&amp;&amp;jIgual(b,m))continue;   /* retirada e contagem somam mesmo quando os dois lados chegaram ao mesmo número */
     if(jIgual(b,v)){o[k]=m;continue}
     if(k==='obsCount')o[k]=Math.max(0,(+b||0)+(+m||0)-(+v||0));
@@ -30347,6 +30358,14 @@ function jVelha(ch){ch.events.forEach(e=>J_VEL.add(e.id));const avisos=[],E=new 
   const novos=ch.events.filter(e=>!E.has(e.id)),de=lp=>novos.filter(e=>e.lp===lp),P=barrelsPerHead();
   for(const e of ch.events){const b=E.get(e.id),l=S.lps.get(e.lp);if(b&amp;&amp;e.type==='baixa'&amp;&amp;e.deleted&amp;&amp;!b.deleted&amp;&amp;jIgual(b,(({deleted,deletedAt,deletedBy,deleteReason,...x})=>x)(e))&amp;&amp;l&amp;&amp;l.pendingBaixa&amp;&amp;l.pendingBaixa.eventId===e.id){edit.push(e);continue}   /* desfazer a própria retirada, que ainda é a última do barril */
     if(b&amp;&amp;['editedAt','deletedAt','resolvedAt'].some(k=>e[k]&amp;&amp;e[k]!==b[k]))rej.set(e.lp||e.id,'a mudança em '+diz([e])+' foi feita na versão anterior da página')}
+  {const fora=[],dif=(b,m)=>b!=null&amp;&amp;!(jObj(b)&amp;&amp;!Object.keys(b).length)&amp;&amp;!(Array.isArray(b)&amp;&amp;!b.length)&amp;&amp;!jIgual(b,m);
+    if(ch.prodlog){ch.prodlog=ch.prodlog.filter(r=>!dif(S.prodlog[r.date],r)||!fora.push('a produção de '+fmtD(r.date)));if(!ch.prodlog.length)ch.prodlog=null}
+    if(ch.prodlogDel){ch.prodlogDel=ch.prodlogDel.filter(q=>!S.prodlog[q]||!fora.push('a exclusão da produção de '+fmtD(q)));if(!ch.prodlogDel.length)ch.prodlogDel=null}
+    if(ch.plan&amp;&amp;dif(S.plan,ch.plan)){fora.push('a mudança no plano');ch.plan=null}
+    if(ch.catalogs&amp;&amp;dif(S.catalogs,ch.catalogs)){fora.push('a mudança nos catálogos');ch.catalogs=null}
+    if(ch.supply&amp;&amp;dif(S.supply,ch.supply.supply)){fora.push('a mudança na reposição');ch.supply=null}
+    if(ch.config){const o={};for(const k of Object.keys(ch.config))if(typeof ch.config[k]==='object'&amp;&amp;ch.config[k]&amp;&amp;dif(S.config[k],ch.config[k]))fora.push('a mudança em '+jNomes([k]));else o[k]=ch.config[k];ch.config=Object.keys(o).length?o:null}
+    if(fora.length)avisos.push({lp:'',motivo:[...new Set(fora)].join(', ')+', na versão anterior da página, não entrou: a base da pasta tem outro valor. Confira e faça de novo se ainda valer'})}
   const saem=new Set();   /* quem sai da linha entra na conta antes de quem entra */
   for(const d of ch.lps.set.slice().sort((a,b)=>!!a.inUse-!!b.inUse)){if(rej.has(d.lp))continue;const c=S.lps.get(d.lp),M=de(d.lp),ex=edit.find(e=>e.lp===d.lp);
     if(ex&amp;&amp;c){lps.push({...c,...(ex.total?{}:{partialOut:Math.max(0,Math.round(((+c.partialOut||0)-(+ex.kg||0))*1000)/1000)}),pendingBaixa:d.pendingBaixa&amp;&amp;S.events.some(e=>e.id===d.pendingBaixa.eventId&amp;&amp;!e.deleted)?d.pendingBaixa:null});continue}
@@ -30393,7 +30412,8 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   const fech=[];for(const d of ch.closed.set){if(rej.has(d.lp))continue;const a=A.closed[d.lp],c=S.closed.get(d.lp);if(!c){if(a)rej.set(d.lp,'o barril voltou ao estoque');else fech.push(d);continue}const r=jBarril(a||{},c,a?d:{...c,...d});if(r.motivo)rej.set(d.lp,r.motivo);else fech.push(r.doc)}
   for(const q of Object.keys(A.prod||{})){const c=S.prodlog[q]||null,r=(ch.prodlog||[]).find(z=>z.date===q)||null;if(jIgual(c,r))continue;if(jIgual(A.prod[q],c)){if(r)(x.prodlog=x.prodlog||[]).push(r);else(x.prodlogDel=x.prodlogDel||[]).push(q)}else{rej.set('prod '+q,'outra estação mudou a produção de '+fmtD(q));ch.junto=true}}
   const tudo=rej.size>0&amp;&amp;(ch.junto||(ch.lider&amp;&amp;rej.has(ch.lider))||(!docs.length&amp;&amp;!fech.length&amp;&amp;!ch.events.some(e=>!rej.has(e.lp||e.id)&amp;&amp;!e.lp)));
-  for(const[lp,motivo]of rej)avisos.push({lp:S.lps.has(lp)||S.closed.has(lp)||meus.has(lp)?lp:'',motivo});
+  for(const[lp,motivo]of rej){const R=ch.events.filter(e=>e.lp===lp&amp;&amp;e.type==='baixa'&amp;&amp;A.nov.includes(e.id));   /* a recusa diz qual retirada e quantos kg */
+    avisos.push({lp:S.lps.has(lp)||S.closed.has(lp)||meus.has(lp)?lp:'',motivo:(R.length?R.map(e=>`sua retirada ${e.total?'total':'parcial'} de ${kg1(e.kg)} kg`).join(' e ')+' não entrou: ':'')+motivo})}
   if(tudo)return{avisos,tudo:true};
   const fica=e=>!rej.has(e.lp)&amp;&amp;!rej.has(e.id);
   x.lps.set=docs.filter(d=>!jIgual(d,S.lps.get(d.lp)));x.closed.set=fech.filter(d=>!jIgual(d,S.closed.get(d.lp)));x.lps.del=ch.lps.del.filter(q=>!rej.has(q)&amp;&amp;S.lps.has(q));x.closed.del=ch.closed.del.filter(q=>!rej.has(q)&amp;&amp;S.closed.has(q));
@@ -30447,8 +30467,11 @@ function jJanela(avisos){const b=$('#ov .body');if(!b)return false;const v=$('#j
     const bl=S.lps.has(lp)?blockReasons(l,todayISO()):['Fora do estoque'],pb=l.pendingBaixa,ev=S.events.filter(e=>e.lp===lp&amp;&amp;!e.deleted).sort((p,q)=>p.at<q.at?1:-1).slice(0,3);
     x.innerHTML=`<div class="kv" style="margin-top:8px"><dt>Situação</dt><dd>${bl.length?esc(bl.join(', ')):'Livre'}</dd><dt>Já retirado</dt><dd>${kg(l.partialOut||0)} kg${pb?` · última: ${pb.total?'total':'parcial'} de ${kg(pb.kg)} kg, ${esc(pb.resp||'')}, ${fmtDT(pb.at)}`:''}</dd><dt>Na linha</dt><dd>${l.inUse?'Cabeçote '+esc(HN(l.inUse.head)):'Não'}</dd><dt>Últimos registros</dt><dd>${ev.map(e=>`${fmtDT(e.at)} · ${esc(e.resp||'')} · ${esc(e.text||(e.type==='baixa'?`retirada de ${kg(e.kg)} kg`:e.type))}`).join('<br>')||'—'}</dd></div>`});
   $('#jChoque').scrollIntoView({block:'nearest'});return true}
+// bloqueado de novo: o aviso daquele barril sai sozinho
+function jResolver(){const L=FS.conf||[],ok=a=>{const l=a.solto&amp;&amp;S.lps.get(a.lp);return!!(l&amp;&amp;(blMan(l)||(a.sap&amp;&amp;(blSap(l)||l.lastSeen>a.sap))))};   /* do SAP: um relatório novo já disse como o barril está */if(!L.some(c=>c.avisos.some(ok)))return;
+  FS.conf=L.map(c=>({...c,avisos:c.avisos.filter(a=>!ok(a))})).filter(c=>c.avisos.length);idb.set('conflitos',FS.conf.length?FS.conf:null).catch(()=>{})}
 const jTxt=a=>(a.lp?'Barril '+a.lp+': ':'')+a.motivo;
-async function jGuardar(copia,avisos,perda){FS.conf=(FS.conf||[]).concat({at:nowDT(),avisos,...(perda?{perda}:{}),textos:perda?[]:(copia.events||[]).map(e=>e.text||e.obs||(e.type==='baixa'?`Retirada ${e.total?'total':'parcial'} de ${kg1(e.kg)} kg · LP ${e.lp}`:'')).filter(Boolean),copia}).slice(-50);await idb.set('conflitos',FS.conf);fsLog(perda?'Saíram da base '+avisos.length+' gravação(ões) desta estação':'Alteração não aplicada: '+avisos.map(jTxt).join('; '));renderMeta()}
+async function jGuardar(copia,avisos,perda){FS.conf=(FS.conf||[]).concat({at:nowDT(),avisos,...(perda?{perda}:{}),textos:perda?[]:(copia.events||[]).map(e=>e.text||e.obs||(e.type==='baixa'?`Retirada ${e.total?'total':'parcial'} de ${kg1(e.kg)} kg · LP ${e.lp}`:'')).filter(Boolean),copia}).slice(-50);await idb.set('conflitos',FS.conf);fsLog(perda===2?'Backup restaurado liberou '+avisos.length+' barril(is) bloqueado(s)':perda?'Saíram da base '+avisos.length+' gravação(ões) desta estação':'Alteração não aplicada: '+avisos.map(jTxt).join('; '));renderMeta()}
 // aplica e trata o choque: com a tela aberta quem chamou recebe o erro (o texto continua na tela); senão a cópia fica guardada com aviso no topo
 function jEntrar(ch,primeira){const copia=JSON.parse(JSON.stringify({...ch,ant:undefined,re:undefined})),r=jAplicar(ch,primeira);
   if(r.avisos.length){if(r.tudo&amp;&amp;ch._tela)ch._tela.erro=r.avisos;else{if(ch._tela)ch._tela.parte=true;jGuardar(copia,r.avisos);toast('Parte da alteração não entrou. '+jTxt(r.avisos[0])+'. Veja o aviso no topo da página.',8000)}}
@@ -30464,13 +30487,14 @@ const J_REST='a base mudou depois do backup que você restaurou: outra estação
 function jPerdas(c,ids){if(c.restaura)return[{lp:'',motivo:J_REST}];if(c.imports.length)return[{lp:'',motivo:`o relatório ${c.imports[0].fileName||'colado'} importado em ${fmtDT(c.imports[0].at)} não está mais na base. Importe de novo`}];
   const A=c.ant||{},av=[],bloq=e=>e.type==='bloqueio'||(e.type==='obs'&amp;&amp;e.blocking);
   for(const e of c.events){const ed=A.ev&amp;&amp;A.ev[e.id];if(ed?!Object.keys(ed).some(k=>!jIgual((S.events.find(x=>x.id===e.id)||{})[k],e[k])):ids.has(e.id))continue;
-    if(bloq(e)&amp;&amp;!e.deleted&amp;&amp;(!ed||'blocking'in ed)){const l=S.lps.get(e.lp),n=l&amp;&amp;jBloq(l),solto=l&amp;&amp;!n.manual&amp;&amp;!n.obs;av.push({lp:e.lp,motivo:`seu bloqueio de ${fmtDT(e.at)} (${e.text||'sem motivo'}) não está mais na base; ${!l?'o barril não está no estoque':solto?'o barril está liberado':'o barril tem outro bloqueio'}`,bl:{t:e.text||'',obs:e.type==='obs'}})}
+    if(bloq(e)&amp;&amp;!e.deleted&amp;&amp;(!ed||'blocking'in ed)){const l=S.lps.get(e.lp),n=l&amp;&amp;jBloq(l),solto=l&amp;&amp;!n.manual&amp;&amp;!n.obs;av.push({lp:e.lp,motivo:`seu bloqueio de ${fmtDT(e.at)} (${e.text||'sem motivo'}) não está mais na base; ${!l?'o barril não está no estoque':solto?'o barril está liberado':'o barril tem outro bloqueio'}`,bl:{t:e.text||'',obs:e.type==='obs'},...(solto?{solto:true}:{})})}
     else av.push({lp:e.lp||'',motivo:(ed?'mudança em ':'')+(EVT[e.type]||e.type)+' de '+fmtDT(e.at)+' ('+evText(e)+') não está mais na base'})}
   const oq=jNomes(jFolhas(c).map(f=>f.p).filter(p=>!p.startsWith('ev\u0001')).map(p=>p.replace(/^config\u0001/,'')));if(oq)av.push({lp:'',motivo:'sua mudança em '+oq+' não está mais na base'});
   return av}
 // entra a base relida: tira da fila o que já está nela, devolve o que se perdeu e reaplica o resto por cima
 async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS.base);C=await vacFila('gel').confirmadas(864e5);if(FS.viuP!==pasta){FS.viuP=pasta;FS.viuG=0;const v=await idb.get('fsViu');FS.viu=v&amp;&amp;v.p===pasta?v.t:0}}catch(e){C=[]}
   if(pasta){const T=FS.pending.concat(FS.outras||[]);T.forEach(c=>c._pasta=c._pasta||pasta);FS.outras=T.filter(c=>c._pasta!==pasta);if(FS.outras.length)fsLog(FS.outras.length+' alteração(ões) feita(s) em outra pasta continuam guardadas e só entram nela');FS.pending=T.filter(c=>c._pasta===pasta)}   /* alteração de outra pasta não entra nesta: fica guardada até voltar a ela */
+  const presos=FS.rev&amp;&amp;jMarca(cur.by)!==jMarca(FS.revBy)?[...S.lps.values(),...S.closed.values()].map(l=>jPreso(l)).filter(Boolean):[],evA=new Set(presos.length?S.events.map(e=>e.id):[]);   /* a base foi restaurada em outra estação */
   FS.mod=cur.mod;FS.rev=cur.rev;FS.revBy=cur.by;jViVer(cur.rev,cur.by,cur.soma);loadData(cur.data);const naFila=new Set(FS.pending.map(c=>c.qid)),D=C.filter(c=>c._pasta===pasta&amp;&amp;!naFila.has(c.qid)).sort((a,b)=>a._ord-b._ord),ids=jIds();
   const sit=jSituacao(D.concat(FS.pending),ids),feitas=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr?c._mr===jMarca(cur.by):sit.get(c)==='sim'),perdR=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr&amp;&amp;c._mr!==jMarca(cur.by)),volta=[],restos=[],larga=[],esp=new Map();
   for(const c of D){if(c.restaura){if(jMarca(cur.by)!==jMarca(c._by)){restos.push(c);larga.push(c.qid)}continue}
@@ -30483,12 +30507,14 @@ async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS
   FS.pending=FS.pending.filter(c=>jEntrar(c,false));
   if(restos.length){const av=restos.flatMap(c=>jPerdas(c,ids)).sort((a,b)=>!!b.bl-!!a.bl);if(av.length){await jGuardar({events:restos.flatMap(c=>c.events)},av,true);
     const b=av.filter(a=>a.bl);toast(b.length?`Bloqueio seu não está mais na base: barril ${b.slice(0,3).map(a=>a.lp).join(', ')}${b.length>3?' e mais '+(b.length-3):''}. Veja o aviso no topo da página.`:'Alterações suas não estão mais na base da pasta. Veja o aviso no topo da página.',9000)}}
+  {const livre=lp=>{const b=presos.find(q=>q.lp===lp);const lib=e=>b.m?e.type==='liberacao':e.type==='retorno'||(e.type==='sap'&amp;&amp;(e.changes||[]).some(c=>c.k==='status'||c.k==='restricted'));return S.events.some(e=>e.lp===lp&amp;&amp;!evA.has(e.id)&amp;&amp;lib(e)&amp;&amp;(!b.at||toDate(e.at)-toDate(b.at)>=-18e5))};   /* liberado depois, por alguém, do jeito normal */
+   const ja=new Set((FS.conf||[]).flatMap(c=>c.avisos.filter(a=>a.solto).map(a=>a.lp))),av=jSoltos(presos).filter(a=>!ja.has(a.lp)&amp;&amp;!livre(a.lp));if(av.length){await jGuardar({events:[]},av,2);toast(`A base foi restaurada e liberou ${av.length} barril(is) bloqueado(s): ${av.slice(0,3).map(a=>a.lp).join(', ')}${av.length>3?' e mais '+(av.length-3):''}. Veja o aviso no topo da página.`,9000)}}
   if(volta.length){fsLog(volta.length+' alteração(ões) confirmadas voltaram para a fila');toast(volta.length+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.',7000)}
   await fsPendSave();if(larga.length)await vacFila('gel').esquecer(larga);if(pasta)jViu();if(feitas.length)await jLembrar(feitas);return true}
 function openConflitos(){const L=FS.conf||[];if(!L.length)return;
-  const bl=a=>{const l=a.bl&amp;&amp;S.lps.get(a.lp);return l&amp;&amp;!l.manualBlock&amp;&amp;!l.blockObs},txt={0:'Outra estação mudou o mesmo dado. Ficou valendo o que está na base. Confira cada item e, se ainda for preciso, registre de novo.',1:'Estavam gravadas e não estão mais na base: backup recolocado, base restaurada ou gravação de outra estação. Nada foi regravado. Confira e registre de novo o que ainda valer.'};
-  const cards=p=>{const K=L.filter(c=>!!c.perda===!!p);return K.length?`<h3 style="margin:${p?0:14}px 0 0;font-size:15px">${p?'Gravações suas que saíram da base':'Alterações que não entraram'}</h3><p style="margin:4px 0 0">${txt[p]}</p>`+K.map(c=>`<div class="card" style="padding:10px 12px;margin-top:8px"><b>${fmtDT(c.at)}</b>${c.avisos.map((a,i)=>`<div class="alert" style="margin-top:6px">${esc(jTxt(a))}${bl(a)?` <button class="btn sm" data-rebl="${L.indexOf(c)}.${i}">Bloquear de novo</button>`:''}</div>`).join('')}${c.textos.length?`<p class="sub" style="margin:6px 0 0">O que você registrou: ${c.textos.map(esc).join(' · ')}</p>`:''}</div>`).join(''):''};
-  modal('Confira suas alterações',cards(1)+cards(0),
+  const bl=a=>{const l=a.bl&amp;&amp;S.lps.get(a.lp);return l&amp;&amp;!l.manualBlock&amp;&amp;!l.blockObs},txt={0:'Outra estação mudou o mesmo dado. Ficou valendo o que está na base. Confira cada item e, se ainda for preciso, registre de novo.',1:'Estavam gravadas e não estão mais na base: backup recolocado, base restaurada ou gravação de outra estação. Nada foi regravado. Confira e registre de novo o que ainda valer.',2:'Estavam bloqueados antes da restauração do backup. Confira com a Qualidade e bloqueie de novo o que ainda valer.'};
+  const cards=p=>{const K=L.filter(c=>(+c.perda||0)===p);return K.length?`<h3 style="margin:${p?0:14}px 0 0;font-size:15px">${p===2?'Barris que a base restaurada liberou':p?'Gravações suas que saíram da base':'Alterações que não entraram'}</h3><p style="margin:4px 0 0">${txt[p]}</p>`+K.map(c=>`<div class="card" style="padding:10px 12px;margin-top:8px"><b>${fmtDT(c.at)}</b>${c.avisos.map((a,i)=>`<div class="alert" style="margin-top:6px">${esc(jTxt(a))}${bl(a)?` <button class="btn sm" data-rebl="${L.indexOf(c)}.${i}">Bloquear de novo</button>`:''}</div>`).join('')}${c.textos.length?`<p class="sub" style="margin:6px 0 0">O que você registrou: ${c.textos.map(esc).join(' · ')}</p>`:''}</div>`).join(''):''};
+  modal('Confira suas alterações',cards(2)+cards(1)+cards(0),
   `<button class="btn" id="cfBx">Baixar cópia</button><button class="btn primary" id="cfOk">Já conferi</button>`,()=>{
     $$('[data-rebl]').forEach(b=>b.addEventListener('click',()=>{const[i,k]=b.dataset.rebl.split('.'),a=L[i].avisos[k];openBlock(a.lp,a.bl)}));   /* abre a janela normal, preenchida; nada é gravado sozinho */
     $('#cfBx').addEventListener('click',()=>offerFile(BASE_FILE.replace(/\.json$/,'')+'_NAO-APLICADO.json',JSON.stringify(L,null,1)));
@@ -30530,7 +30556,7 @@ async function fsRefresh(){if(S.mode!=='file'||FS.busy||ui.demo)return;FS.busy=t
   if(mudou)render();if(FS.pending.length&amp;&amp;(mudou||FS.again))await fsFlush()}
 /* ================= V1.89 · integração com as outras páginas (Portal, OEE, Perdas) ================= */
 // versão da página (topo, Guia e base gravada)
-const APP_VERSION='3.0.2';   /* 3.0.2 · GEL-JUNTO (22/12/2026): duas estações no mesmo barril não se desfazem; ver docs/FUNCIONALIDADES.md */   /* 3.0.1 · GEL-VAZIA (01/12/2026): conectar pela plataforma com a base ausente ou de 0 bytes pergunta se cria a base, como o Waste */   /* ORD-CHAVE: ordem com ou sem zeros à esquerda */   /* A01/A09 (auditoria 28/11/2026): fila inteira reaplicada; reserva da fila lida; base sumida não é recriada */   /* ritmo e indicador de scrap vêm da Administração; sem preço próprio */   /* BASE-LIMPA: base anterior só consulta */   /* 2.50 · GEL-FMT: perdas teóricas por formato do tubo */   /* 2.49 · ADM-CENTRAL: formatos e locais pelo cadastro */   /* 2.48 · GEL-09: local de cada descarte no registro e nas pesagens da Produção */   /* 2.47 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.46 · CFG-ADM etapa 2: cadastros do gel só na Administração */   /* 2.45 · CFG-ADM: seções com cadastro na Administração abrem direto lá */   /* 2.44 · REL-02: cabeçalho, rodapé e tabela dos PDFs no molde comum */   /* 2.43 · padrão visual: rótulo do barril na fonte da marca (era Barlow Condensed); cabeçalho das abas e Limpar filtros pela peça comum */   /* 2.42 · GEL-07: OEE e produção da Produção em todo dia que ela tem; OP/lote e relatório comum */   /* 2.41 · GEL-06: dia da Produção com pesagens, ordem/lote e "Editar na Produção" */   /* 2.35 · #aba=relatorios (Portal › Relatórios) abre as fichas e relatórios em PDF */   /* 2.34 · D8: Pareto comum do kit (vacPareto) */   /* 2.33 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 2.32 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 2.29 · Design System (barra lateral, paleta, grade de gráficos) */   /* 2.28 · gráficos: "Valores em …" (kg, tubos, barris, dias, índice) onde o eixo não diz a unidade (docs/DESIGN_SYSTEM.md) */   /* 2.27 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises do painel, explorar */   /* 2.26 · kit: padrão visual comum (vacLayout) */   /* 2.25 · kit: login com ID e senha */   /* 2.22 · UX-02: guia por aba */   /* 2.21 · Fase 7 (UX-03, GEL-01): Painel → Visão Geral */   /* 2.20 · Fase 4 · 4e: exports porDiaGel (teórico × real por dia) */   /* 2.19 · Fase 4 · 4d: lê da Produção a partir do corte (GelProd); Resumo do dia */   /* 2.18 · Fase 4 · 4b: pesagem pela conta comum do kit (vacGel) */   /* 2.17 · Fase 4 · 4a: parâmetros do gel do Portal (processo, formatos, motivos, descartes, gel do catálogo) */   /* 2.16 · Fase 3 (IMP-04): importações no exports; #importar abre a importação */   /* 2.15 · ARQ-05/ARQ-07: catálogos e equipamentos do Portal (GelCad); contas do gel iguais */   /* 2.14 · ARQ-09: sem entrada própria de "Modo exemplo" */   /* 2.11 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 2.10 · C1: alterações pendentes na fila durável do kit (sem perda entre abas) */   /* 2.09 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 2.08 · E8: kit com "+ Abrir ação" na ficha da ordem */   /* 2.07 · E5: ficha da ordem comum (botão na ordem) e busca por ordem, lote e LP */   /* 2.06 · E3: número digitado só aceito inteiro; E4: cobertura das ordens no exports */   /* 2.05 · E2: a versão da tela vem desta constante (o rótulo estava fixo em v2.01); kit com data local e meta do mês ponderada */   /* 2.04 · revisão 065fe6f: restauração por arquivo confirma e não segue sem a cópia anterior; CSV sem fórmulas; índice por dia no Painel */
+const APP_VERSION='3.0.3';   /* 3.0.3 · GEL-RESTAURA (22/12/2026): restaurar backup mostra os bloqueios que ele libera; ver docs/FUNCIONALIDADES.md */   /* 3.0.2 · GEL-JUNTO (22/12/2026): duas estações no mesmo barril não se desfazem; ver docs/FUNCIONALIDADES.md */   /* 3.0.1 · GEL-VAZIA (01/12/2026): conectar pela plataforma com a base ausente ou de 0 bytes pergunta se cria a base, como o Waste */   /* ORD-CHAVE: ordem com ou sem zeros à esquerda */   /* A01/A09 (auditoria 28/11/2026): fila inteira reaplicada; reserva da fila lida; base sumida não é recriada */   /* ritmo e indicador de scrap vêm da Administração; sem preço próprio */   /* BASE-LIMPA: base anterior só consulta */   /* 2.50 · GEL-FMT: perdas teóricas por formato do tubo */   /* 2.49 · ADM-CENTRAL: formatos e locais pelo cadastro */   /* 2.48 · GEL-09: local de cada descarte no registro e nas pesagens da Produção */   /* 2.47 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.46 · CFG-ADM etapa 2: cadastros do gel só na Administração */   /* 2.45 · CFG-ADM: seções com cadastro na Administração abrem direto lá */   /* 2.44 · REL-02: cabeçalho, rodapé e tabela dos PDFs no molde comum */   /* 2.43 · padrão visual: rótulo do barril na fonte da marca (era Barlow Condensed); cabeçalho das abas e Limpar filtros pela peça comum */   /* 2.42 · GEL-07: OEE e produção da Produção em todo dia que ela tem; OP/lote e relatório comum */   /* 2.41 · GEL-06: dia da Produção com pesagens, ordem/lote e "Editar na Produção" */   /* 2.35 · #aba=relatorios (Portal › Relatórios) abre as fichas e relatórios em PDF */   /* 2.34 · D8: Pareto comum do kit (vacPareto) */   /* 2.33 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 2.32 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 2.29 · Design System (barra lateral, paleta, grade de gráficos) */   /* 2.28 · gráficos: "Valores em …" (kg, tubos, barris, dias, índice) onde o eixo não diz a unidade (docs/DESIGN_SYSTEM.md) */   /* 2.27 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises do painel, explorar */   /* 2.26 · kit: padrão visual comum (vacLayout) */   /* 2.25 · kit: login com ID e senha */   /* 2.22 · UX-02: guia por aba */   /* 2.21 · Fase 7 (UX-03, GEL-01): Painel → Visão Geral */   /* 2.20 · Fase 4 · 4e: exports porDiaGel (teórico × real por dia) */   /* 2.19 · Fase 4 · 4d: lê da Produção a partir do corte (GelProd); Resumo do dia */   /* 2.18 · Fase 4 · 4b: pesagem pela conta comum do kit (vacGel) */   /* 2.17 · Fase 4 · 4a: parâmetros do gel do Portal (processo, formatos, motivos, descartes, gel do catálogo) */   /* 2.16 · Fase 3 (IMP-04): importações no exports; #importar abre a importação */   /* 2.15 · ARQ-05/ARQ-07: catálogos e equipamentos do Portal (GelCad); contas do gel iguais */   /* 2.14 · ARQ-09: sem entrada própria de "Modo exemplo" */   /* 2.11 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 2.10 · C1: alterações pendentes na fila durável do kit (sem perda entre abas) */   /* 2.09 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 2.08 · E8: kit com "+ Abrir ação" na ficha da ordem */   /* 2.07 · E5: ficha da ordem comum (botão na ordem) e busca por ordem, lote e LP */   /* 2.06 · E3: número digitado só aceito inteiro; E4: cobertura das ordens no exports */   /* 2.05 · E2: a versão da tela vem desta constante (o rótulo estava fixo em v2.01); kit com data local e meta do mês ponderada */   /* 2.04 · revisão 065fe6f: restauração por arquivo confirma e não segue sem a cópia anterior; CSV sem fórmulas; índice por dia no Painel */
 /* 2.03 · situação "em atualização" (kit: selo, pílula e faixa) */
 /* 2.02 · relatório montado: todas as linhas no PDF, comentário, aviso de corte no texto; Painel em 1º; aba inicial do perfil; impressão e PDF no tema claro */
 /* 1.99 · menu Mais do cabeçalho (vac-visual v1): fecha ao escolher uma ação, ao clicar fora e com Esc */
@@ -30764,13 +30790,35 @@ async function fsBackupList(){const out=[];const base=PAGE.baseFile.replace(/\.j
   let d=null;try{d=await fsSub(PAGE.backupDir,false)}catch(e){}await scan(d,PAGE.backupDir,false);
   let r=null;try{r=await FS.base.getDirectoryHandle(PAGE.backupDir.split('/')[0])}catch(e){}await scan(r,PAGE.backupDir.split('/')[0],true);
   return out.sort((a,b)=>b.mod-a.mod)}
-// aplica um backup (mesma regra do "Restaurar backup" por arquivo)
-async function restoreData(d){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
+/* GEL-RESTAURA · barris bloqueados hoje que o backup deixa livres. A pessoa vê a lista antes de confirmar; nada volta a ficar bloqueado sozinho */
+const restSoltos=d=>(d.lps||[]).map(x=>{const c=jBar(x.lp);return c&amp;&amp;jPreso(c,x)}).filter(Boolean);
+/* bloqueio feito por pessoa e bloqueio que vem do SAP (status ou lote restrito) */
+const blMan=l=>!!(l.manualBlock||l.blockObs),blSap=l=>[!isAvail(l)&amp;&amp;'Status SAP: '+(l.status||'sem status'),String(l.restricted||'').toUpperCase()==='Y'&amp;&amp;'Lote restrito'].filter(Boolean).join(' · ');
+/* o registro a veio depois do b? A hora vem do relógio de cada computador: com até 30 min de diferença vale a ordem de gravação */
+const evDepois=(a,ia,b,ib)=>Math.abs(toDate(a.at)-toDate(b.at))<=18e5?ia>ib:a.at>b.at;
+const jBar=lp=>S.lps.get(lp)||S.closed.get(lp);   /* bloqueado e já finalizado volta ao estoque com o backup */
+/* n = como o barril fica. Bloqueio de pessoa que sai entra sempre; o do SAP, só se o barril ficar livre de tudo. null = nada saiu */
+const jPreso=(l,n)=>{const m=blMan(l)&amp;&amp;!(n&amp;&amp;blMan(n)),s=n&amp;&amp;(blMan(n)||blSap(n))?'':blSap(l);if(!m&amp;&amp;!s)return null;const e=m?jEvBl(S.events,l.lp):null;
+  return{lp:l.lp,m,s,ids:m?jEvsBl(S.events,l.lp):[],t:[m&amp;&amp;((e&amp;&amp;e.text)||l.blockReasonType||l.lastObs||''),s].filter(Boolean).join(' · '),obs:!!(e&amp;&amp;e.type==='obs'),resp:m?(e&amp;&amp;e.resp)||'':'SAP',at:m?(e&amp;&amp;e.at)||'':(!isAvail(l)&amp;&amp;l.holdSince)||''}};
+// relê a pasta antes de listar: bloqueio feito agora em outra estação também aparece
+async function restConferir(d){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');while(FS.lendo)await FS.lendo;await fsRefresh();return restSoltos(d)}
+const restHtml=L=>L.length?`<div class="alert" role="alert"><b>Este backup libera ${L.length} barril(is) bloqueado(s) hoje.</b> Depois de restaurar, o aviso no topo traz o botão Bloquear de novo.</div>
+  <div class="tw" style="max-height:260px;overflow:auto"><table id="bkSoltos"><thead><tr><th>LP</th><th>Motivo do bloqueio</th><th>Quem</th><th>Quando</th></tr></thead><tbody>${L.map(x=>`<tr><td class="mono">${esc(x.lp)}</td><td class="wrap">${esc(x.t||'—')}</td><td>${esc(x.resp||'—')}</td><td>${x.at?fmtDT(x.at):'—'}</td></tr>`).join('')}</tbody></table></div>`:'';
+// barris que estavam bloqueados (L) e a base restaurada deixou livres
+const jSoltos=L=>L.filter(x=>{const l=S.lps.get(x.lp);return l&amp;&amp;!blMan(l)&amp;&amp;(x.m||!blSap(l))}).map(x=>({lp:x.lp,...(x.m?{}:{sap:nowDT()}),motivo:`estava bloqueado${x.resp?(x.m?' por ':' pelo ')+x.resp:''}${x.at?' em '+fmtDT(x.at):''}${x.t?' ('+x.t+')':''} e a base restaurada deixou o barril liberado`,bl:{t:x.t,obs:x.obs},solto:true}));
+// aplica um backup (mesma regra do "Restaurar backup" por arquivo). vistos = bloqueios que a pessoa viu na lista antes de confirmar
+async function restoreData(d,vistos){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
   {const fm=vacFormatoBase(d,undefined,1);if(fm)throw new Error(fm)}
   if(ui.demo&amp;&amp;!vacDemo.ativo)exitDemo(true);
+  const soltos=await restConferir(d),novo=soltos.filter(x=>{const v=(vistos||[]).find(y=>y.lp===x.lp);return!v||x.ids.some(i=>!v.ids.includes(i))||(x.s&amp;&amp;x.s!==v.s)});
+  if(novo.length)throw new Error('Nada foi restaurado. O backup libera barril bloqueado que você ainda não viu: '+novo.slice(0,5).map(x=>x.lp+(x.t?' ('+x.t+')':'')).join(', ')+(novo.length>5?' e mais '+(novo.length-5):'')+'. Clique em Restaurar de novo para ver a lista.');
   const ch=newCh();ch.lps.set=d.lps;ch.closed.set=d.closed||[];ch.events=(d.events||[]).filter(x=>!S.events.some(y=>y.id===x.id));ch.imports=(d.imports||[]).filter(x=>!S.imports.some(y=>y.id===x.id));ch.config=d.config||null;
   ch.restaura=true;if(d.plan)ch.plan=d.plan;if(d.catalogs)ch.catalogs=d.catalogs;if(d.prodlog)ch.prodlog=Object.values(d.prodlog);if(d.supply)ch.supply={supply:d.supply,supplyOn:!!d.supplyOn,supplyCfg:d.supplyCfg||{}};
-  await backend.commit(ch)}
+  await backend.commit(ch);
+  /* a restauração ficou na fila: não foi para a pasta. Sem permissão, sai da fila (não entra sozinha depois do login) e a tela volta ao que está na pasta */
+  if(S.mode==='file'&amp;&amp;FS.err&amp;&amp;FS.pending.some(c=>c.qid===ch.qid)){if(!ch._mr&amp;&amp;/não permite gravar/.test(FS.err)){const er=FS.err;FS.pending=FS.pending.filter(c=>c.qid!==ch.qid);await fsPendSave();FS.mod=0;await fsRefresh();if(!FS.pending.length)FS.err='';renderMeta();toast('Nada foi restaurado. '+er,9000);throw new Error('Nada foi restaurado. '+er)}
+    throw new Error('O backup ainda não foi restaurado na pasta: '+FS.err+' A restauração está guardada neste computador e entra quando a pasta responder.')}
+  const av=jSoltos(soltos);if(av.length&amp;&amp;S.mode==='file')await jGuardar({events:[]},av,2)}
 async function backupListHtml(){if(S.mode!=='file'||!FS.base)return '';let L=[];try{L=await fsBackupList()}catch(e){return `<div class="alert">Não consegui ler ${esc(PAGE.backupDir)}: ${esc(e.message||e)}</div>`}
   ui.bkList=L;
   return `<div class="catform" style="margin-top:12px"><h3 style="margin:0">Backups na pasta · ${esc(PAGE.backupDir)}</h3>
@@ -30779,10 +30827,12 @@ async function backupListHtml(){if(S.mode!=='file'||!FS.base)return '';let L=[];
 function backupListWire(){
   $$('[data-bkdl]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkdl];if(!x)return;try{offerFile(x.n,await (await x.h.getFile()).text())}catch(e){toast('Não consegui ler o backup.')}}));
   $$('[data-bkrs]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkrs];if(!x)return;
-    if(b.dataset.ok!=='1'){$$('[data-bkrs]').forEach(o=>{o.dataset.ok='';o.textContent='Restaurar';o.classList.remove('danger')});b.dataset.ok='1';b.textContent='Confirmar restauração';b.classList.add('danger');return}
+    if(b.dataset.ok!=='1'){$$('[data-bkrs]').forEach(o=>{o.dataset.ok='';o.textContent='Restaurar';o.classList.remove('danger')});b.disabled=true;const m=$('#bkLMsg');m.innerHTML='<div class="info">Conferindo o backup…</div>';
+      try{ui.bkSol=await restConferir(JSON.parse(await (await x.h.getFile()).text()));if(!b.isConnected)return;m.innerHTML=restHtml(ui.bkSol);b.dataset.ok='1';b.textContent=ui.bkSol.length?`Restaurar e liberar ${ui.bkSol.length}`:'Confirmar restauração';b.classList.add('danger')}
+      catch(e){m.innerHTML=`<div class="alert">${esc(e.message||'Falha ao ler o backup.')}</div>`}finally{b.disabled=false}return}
     const msg=$('#bkLMsg');msg.innerHTML='<div class="info">Restaurando…</div>';
-    try{const d=JSON.parse(await (await x.h.getFile()).text());const pre=await fsBackupCopy('antes');await restoreData(d);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
-    catch(e){msg.innerHTML=`<div class="alert">${esc(e.message||'Falha ao restaurar.')}</div>`}}))}
+    try{const d=JSON.parse(await (await x.h.getFile()).text());const pre=await fsBackupCopy('antes');await restoreData(d,ui.bkSol);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
+    catch(e){b.dataset.ok='';b.textContent='Restaurar';b.classList.remove('danger');msg.innerHTML=`<div class="alert">${esc(e.message||'Falha ao restaurar.')}</div>`}}))}
 
 async function fsUse(h,{create}={}){
   /* 2.00 · bases em 00. Bases: o Gel lê/grava a dele (fifo-base) por vacRaiz */
@@ -31493,10 +31543,10 @@ function renderMeta(){
   else{
   const np=S.mode==='file'?FS.pending.length:0;const md=S.mode==='file'?[FS.err||np?'':'db',`Base na pasta ${FS.base?FS.base.name:''}`,FS.err?'Última gravação na pasta falhou: '+FS.err+'. As alterações estão guardadas neste computador e o sistema tenta gravar de novo a cada 30 segundos.':'Todos que abrem a página por esta pasta veem os mesmos dados']:S.mode==='db'?['db','Base compartilhada','Todos com acesso à página veem e registram os mesmos dados']:S.mode==='local'?['','Salvo neste navegador','Os dados ficam só neste computador; exporte o backup com frequência']:['demo','Dados de exemplo','Importe o relatório para começar'];
   const lbl=S.mode==='file'?`Base na pasta${FS.rev?' · rev '+FS.rev:''}`:md[1];
-  $('#stBase').innerHTML=`<span class="stp${FS.err?' c':''}" title="${esc((S.mode==='file'&amp;&amp;FS.base?'Pasta '+FS.base.name+'. ':'')+md[2])}"><span class="dot ${md[0]}"></span>${lbl}</span>${np?`<span class="stp w" title="${esc(md[2])}">${np} gravação(ões) pendente(s)</span>`:''}${S.mode==='local'&amp;&amp;FS_OK()?'<button class="btn sm" data-act="fsConnect" title="Usar a base de dados da pasta da rede">Conectar à pasta</button>':''}${sap}${bx}`;}
-  let b='';
+  $('#stBase').innerHTML=`<span class="stp${FS.err?' c':''}" title="${esc((S.mode==='file'&amp;&amp;FS.base?'Pasta '+FS.base.name+'. ':'')+md[2])}"><span class="dot ${md[0]}"></span>${lbl}</span>${np?`<span class="stp w" title="${esc(md[2])}">${np} gravação(ões) pendente(s)</span>`:''}${S.mode==='file'&amp;&amp;FS.esp.size?`<span class="stp w" title="Sua alteração depende de um registro de outra estação que ainda não voltou à base. Espera até 1 minuto.">${FS.esp.size} alteração(ões) aguardando outra estação</span>`:''}${S.mode==='local'&amp;&amp;FS_OK()?'<button class="btn sm" data-act="fsConnect" title="Usar a base de dados da pasta da rede">Conectar à pasta</button>':''}${sap}${bx}`;}
+  let b='';if(S.mode==='file')jResolver();
   if(S.mode==='demo')b=`<div class="banner demo"><p><b>Demonstração.</b> Os dados são simulados para apresentar a plataforma. Você pode navegar, registrar baixas e simular à vontade: nada é gravado na base real.</p><button class="btn" data-act="exitDemo">Sair da demonstração</button></div>`;
-  else if((FS.conf||[]).length&amp;&amp;S.mode==='file'){const T=FS.conf.flatMap(c=>c.avisos.map(a=>({...a,perda:c.perda}))),p=T.filter(a=>a.perda),a=T.find(a=>a.bl)||T[T.length-1];b=`<div class="banner"><p><b>${p.length?p.length+' gravação(ões) sua(s) saíram da base'+(T.length>p.length?' e '+(T.length-p.length)+' alteração(ões) não entraram':''):T.length+' alteração(ões) sua(s) não entraram na base'}.</b> ${esc(jTxt(a))}.${T.length>1?` Mais ${T.length-1} em Ver.`:''} Confira e, se for preciso, registre de novo.</p><button class="btn primary" data-act="gelConf">Ver</button></div>`}
+  else if((FS.conf||[]).length&amp;&amp;S.mode==='file'){const T=FS.conf.flatMap(c=>c.avisos.map(a=>({...a,perda:c.perda}))),r=T.filter(a=>a.perda===2),p=T.filter(a=>a.perda&amp;&amp;a.perda!==2),n=T.length-r.length-p.length,a=T.find(a=>a.bl)||T[T.length-1];b=`<div class="banner"><p><b>${[r.length&amp;&amp;r.length+' barril(is) liberado(s) pela base restaurada',p.length&amp;&amp;p.length+' gravação(ões) sua(s) saíram da base',n&amp;&amp;n+' alteração(ões) sua(s) não entraram na base'].filter(Boolean).join('; ')}.</b> ${esc(jTxt(a))}.${T.length>1?` Mais ${T.length-1} em Ver.`:''} Confira e, se for preciso, registre de novo.</p><button class="btn primary" data-act="gelConf">Ver</button></div>`}
   else if((FS.outras||[]).length&amp;&amp;S.mode==='file')b=`<div class="banner"><p><b>${FS.outras.length} alteração(ões) sua(s) são de outra pasta.</b> Continuam guardadas neste computador. Conecte aquela pasta para gravá-las.</p></div>`;
   else if(FS.newFile&amp;&amp;S.mode==='file'&amp;&amp;!fsFileDone(FS.newFile.name,FS.newFile.mod))b=`<div class="banner"><p><b>Arquivo novo na pasta do SAP:</b> <span class="mono">${esc(FS.newFile.name)}</span>, salvo em ${fmtDT(isoDT(new Date(FS.newFile.mod)))}. Pode ser o relatório de estoque (a fila FIFO ainda usa o anterior) ou o histórico de transações de LP: a página reconhece ao abrir.</p><button class="btn primary" data-act="fsNewImport">Atualizar agora</button></div>`;
   else if(!last&amp;&amp;!S.lps.size)b=`<div class="banner"><p><b>Nenhum relatório importado.</b> Importe o relatório de estoque de LPs do SAP (Excel ou colado do Excel) para começar.</p><button class="btn primary" data-act="import">Importar relatório</button></div>`;
@@ -32569,6 +32619,20 @@ function pendencias(){
   let sapN=0;try{sapN=sapConf().list.length}catch(e){}
   return {notConf,waiting,sumiu,hold,unk,zona,sapc,badLoc,noLoc:noLocL,audDiv,sapN,total:notConf.length+sumiu.length+hold.length+zona.length+sapc.length+badLoc.length+noLocL.length+audDiv.length+sapN};
 }
+/* GEL-CONFIRA · só leitura: barril do estoque cujo último registro no histórico é um bloqueio, sem liberação depois, e que hoje está liberado.
+   Pode ser perda anterior à 3.2.138, ou backup restaurado: por isso a tela só pede para conferir. Não entra no total de pendências */
+function bloqConferir(){const M=new Map(),pd=(lp,k,i,e,t)=>{let x=M.get(lp);if(!x)M.set(lp,x={man:[[],[]],status:[[],[]],restricted:[[],[]]});x[k][t].push([e,i])};   /* por barril e tipo: [bloqueios, liberações] */
+  S.events.forEach((e,i)=>{if(e.deleted||!e.at||!S.lps.has(e.lp))return;
+    if(e.type==='bloqueio'||(e.type==='obs'&amp;&amp;e.blocking))pd(e.lp,'man',i,e,0);else if(e.type==='liberacao')pd(e.lp,'man',i,e,1);
+    else if(e.type==='audit'&amp;&amp;e.found)pd(e.lp,'man',i,{...e,nl:true},1);   // achado na auditoria libera o "Não localizado"
+    else if(e.type==='sap')for(const c of e.changes||[]){if(c.k!=='status'&amp;&amp;c.k!=='restricted')continue;const m=blSap(c.k==='status'?{status:c.to}:{status:'Available',restricted:c.to});pd(e.lp,c.k,i,m?{at:e.at,lp:e.lp,text:m,resp:'SAP'}:e,m?0:1)}
+    else if(e.type==='retorno'){pd(e.lp,'status',i,e,1);pd(e.lp,'restricted',i,e,1)}});
+  const R=[];for(const [lp,x] of M){const l=S.lps.get(lp);if(blMan(l))continue;const livre=!blSap(l),T=[];
+    for(const k in x){if(k!=='man'&amp;&amp;!livre)continue;const[B,L]=x[k],b=B.reduce((u,v)=>!u||evDepois(v[0],v[1],u[0],u[1])?v:u,null);if(!b)continue;
+      if(k!=='man'&amp;&amp;l.lastSeen>b[0].at)continue;   /* relatório mais novo já trouxe o barril livre */
+      if(!L.some(v=>(!v[0].nl||/^Não localizado|\[não localizado\]$/.test(b[0].text||''))&amp;&amp;evDepois(v[0],v[1],b[0],b[1])))T.push(b[0])}
+    if(T.length)R.push(T.length>1?{...T[0],text:T.map(e=>e.text).filter(Boolean).join(' · ')}:T[0])}
+  return R.sort((a,b)=>a.at<b.at?1:-1)}
 function renderPend(){
   const p=pendencias();
   const sec=(title,sub,count,tbl)=>`<div class="sec-h"><h3>${title}</h3><span class="pill ${count?'p-crit':'p-ok'}">${count}</span><span class="sub">${sub}</span></div>${tbl}`;
@@ -32581,6 +32645,8 @@ function renderPend(){
     (p.sumiu.length?`<div style="display:flex;gap:8px;align-items:center;margin:0 0 6px"><button class="btn sm primary" data-act="regSel">Regularizar selecionados</button><span class="sub" style="color:var(--muted);font-size:12.5px">Marque os barris e regularize de uma vez; a data de cada um é sugerida pela ordem FIFO.</span></div>`:'')+
     t('<th><input type="checkbox" id="regAll" aria-label="Selecionar todos"></th><th>Saiu em</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Validade</th><th>Último local</th><th></th>',
       p.sumiu.slice(0,200).map(l=>`<tr><td><input type="checkbox" data-regchk="${esc(l.lp)}" aria-label="Selecionar ${esc(l.lp)}"></td><td>${fmtD(l.closedAt)}</td><td>${esc(l.batch)}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l.lastQtyKg)}</td><td>${fmtD(l.expiry)}</td><td>${esc(l.lastLocation)}</td><td><button class="btn sm primary" data-regbx="${esc(l.lp)}">Regularizar baixa</button></td></tr>`).join(''),'Todas as saídas têm baixa registrada.'));
+  {const L=bloqConferir();if(L.length)h+=`<div class="sec-h" id="bloqConf"><h3>Confira o barril</h3><span class="pill p-warn">${L.length}</span><span class="sub">O último registro do histórico é um bloqueio, sem liberação depois, e o barril está liberado hoje. Confira com a Qualidade antes de usar. Com problema: abra o LP e use Marcar indisponível. Se estiver bom: marque indisponível e libere em seguida, com o motivo; ele sai da lista.</span></div>`+
+    t('<th>Registro de bloqueio</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Local</th><th>Motivo registrado</th><th>Por</th>',L.map(e=>{const l=S.lps.get(e.lp);return`<tr><td>${fmtDT(e.at)}</td><td>${esc(l.batch)}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l.qtyKg)}</td><td>${esc(l.location||'—')}</td><td class="wrap">${esc(e.text||'—')}</td><td>${esc(e.resp||'—')}</td></tr>`}).join(''),'')}
   h+=sec(`Em Hold há ${S.config.holdAlertDays} dias ou mais`,'Barris parados fora da fila. Cobrar disposição da Qualidade antes que vençam.',p.hold.length,
     t('<th>Em Hold desde</th><th class="n">Dias</th><th>Lote</th><th>LP</th><th class="n">kg</th><th>Validade</th><th>Status</th><th>Comentário SAP</th>',
       p.hold.sort((a,b)=>a.holdSince<b.holdSince?-1:1).map(l=>`<tr><td>${fmtD(l.holdSince)}</td><td class="n">${daysBetween(l.holdSince,todayISO())}</td><td>${esc(l.batch)}</td><td class="mono"><button class="linkish" data-detail="${esc(l.lp)}">${esc(l.lp)}</button></td><td class="n">${kg(l.qtyKg)}</td><td>${fmtD(l.expiry)} ${sevPill(l)}</td><td>${esc(l.status)}</td><td class="wrap">${esc(l.refComment||'—')}</td></tr>`).join(''),'Nenhum barril parado em Hold.'));
@@ -33320,9 +33386,11 @@ function openConfig(sec){
       $('#bkE').addEventListener('click',()=>offerFile(`backup_fifo_${stamp()}.json`,JSON.stringify({version:2,exportedAt:nowDT(),lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg})));
       $('#bkI').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
         /* 2.04 · pede confirmação antes de substituir e, se a cópia da base atual falhar, só continua com decisão explícita (antes restaurava direto e ignorava a falha) */
-        if(!confirm(`Substituir os dados atuais pelo backup "${f.name}"? Antes, a base atual é copiada para ${PAGE.backupDir}.`))return;
+        const sol=await restConferir(d);if(sol.length){$('#bkMsg').innerHTML=restHtml(sol)+`<p style="margin:8px 0">Substituir os dados atuais pelo backup "${esc(f.name)}"? Antes, a base atual é copiada para ${esc(PAGE.backupDir)}.</p><button class="btn" id="bkNao">Cancelar</button> <button class="btn danger" id="bkSim">Restaurar e liberar ${sol.length}</button>`;
+          const sim=await new Promise(r=>{$('#bkSim').addEventListener('click',()=>r(true));$('#bkNao').addEventListener('click',()=>r(false))});if(!sim){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}
+        else if(!confirm(`Substituir os dados atuais pelo backup "${f.name}"? Antes, a base atual é copiada para ${PAGE.backupDir}.`))return;
         $('#bkMsg').innerHTML='<div class="info">Restaurando…</div>';let pre='';if(S.mode==='file'&amp;&amp;FS.base&amp;&amp;!ui.demo){try{pre=await fsBackupCopy('antes')}catch(e){if(!confirm(`Não consegui salvar a cópia da base atual antes de restaurar (${e.message||e}).\n\nSem essa cópia, os dados atuais não poderão ser recuperados. Restaurar mesmo assim?`)){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}}
-        await restoreData(d);closeModal();toast('Backup restaurado.'+(pre?' Cópia anterior: '+pre:''));render()}catch(err){$('#bkMsg').innerHTML=`<div class="alert">${esc(err.message||'Falha ao restaurar.')}</div>`}});
+        await restoreData(d,sol);closeModal();toast('Backup restaurado.'+(pre?' Cópia anterior: '+pre:''));render()}catch(err){$('#bkMsg').innerHTML=`<div class="alert">${esc(err.message||'Falha ao restaurar.')}</div>`}});
     }
   });
 }
@@ -66667,9 +66735,9 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
-      "version": "3.0.2",
-      "sha256": "a487ff40430577fbebd5a2d70a1f1dc4ed4394c32ce42dca92e4b50c3e0ac38f",
-      "bytes": 1714258
+      "version": "3.0.3",
+      "sha256": "e3e71d3c9c731ed04650cec4159419cdb7c22b3d2de97797683526f80bc2a411",
+      "bytes": 1726181
     },
     {
       "id": "paradas",
@@ -66709,15 +66777,15 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.18",
-      "sha256": "b59ccf34540f4964079645fbe0821271a9cfcae0110ffe9e6d9f6a3f70e1c6a2",
-      "bytes": 1655583
+      "version": "3.0.19",
+      "sha256": "5a5caa3b622ca5f0de8085178df5cba8fdbb2eacdd5ec3e4bd553b9d151eb792",
+      "bytes": 1657065
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4e169d86a2bd6a56467823d2258b1bb014027431fb6452923e478faf630dda13",
+  "enginesSha256": "fda4a5d03d4586b0d9eef36a9b0fde3711b6477e501977dbaac26ce630a17088",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66788,7 +66856,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.17","perdas":"3.1.6","gel":"3.0.2","paradas":"3.1.0","equip":"3.8.3","inic":"3.0.0","linha":"3.12.0","projetos":"3.0.0","portal":"3.0.18"};
+const VERSOES = {"oee":"3.1.17","perdas":"3.1.6","gel":"3.0.3","paradas":"3.1.0","equip":"3.8.3","inic":"3.0.0","linha":"3.12.0","projetos":"3.0.0","portal":"3.0.19"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -67401,7 +67469,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.144";
+const VERSION = "3.2.147";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -69453,13 +69521,14 @@ function configureRuntime(demo, folder, identity, c, cb) {
     /* 1.6.0 · a tela não pula para o topo: (1) janela/login aberto guarda a posição e a devolve ao fechar; (2) o quadro só encolhe depois
        de 700 ms com o conteúdo menor (redesenho de gráfico, sincronização com a pasta), senão o navegador corta a rolagem da página */
     const abre = modal &amp;&amp; f.dataset.modal !== "1", fecha = !modal &amp;&amp; f.dataset.modal === "1";
-    if (abre) { f._vacY = scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
+    /* janela reaberta antes de a página voltar: a volta pendente é cancelada (senão o botão da janela nova ficava fora da tela) e vale para o próximo fechamento */
+    if (abre) { const volta = f._vacVolta; if (volta) cancelAnimationFrame(volta.id); f._vacVolta = null; f._vacY = volta ? volta.y : scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
     f.dataset.modal = modal ? "1" : "0";
     clearTimeout(f._vacEncolhe);
     const aplica = (h) => { if (Math.abs(f.clientHeight - h) > 1) f.style.height = h + "px"; };
     if (modal || fecha || height >= f.clientHeight) aplica(height);
     else f._vacEncolhe = setTimeout(() => aplica(height), 700);
-    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; const v = f._vacVolta = { y }; v.id = requestAnimationFrame(() => { f._vacVolta = null; window.scrollTo(0, y); }); }
   }, search: () => callbacks.search(), styles: embeddedCss, ir: (href, origin) => navigateHref(href, origin), href: canonicalHref, demonstrar: () => callbacks.demonstrate(), pasta: async () => {
     if (!root) throw new DOMException("Conecte a pasta no cabe\xE7alho da plataforma.", "AbortError");
     return root;
