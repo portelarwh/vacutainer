@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.159, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
+## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.160, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
 
 Antes, uma única leitura de arquivo ausente ou com 0 bytes ao conectar a pasta levava à pergunta "Criar a base?". Com OK, o Waste e a Administração gravavam a cópia do navegador, ou a base vazia, por cima da base que já tinha voltado. No cadastro geral, o mesmo instante ao abrir e ao gravar trocava o `vacutainer-cadastros.json`.
 
