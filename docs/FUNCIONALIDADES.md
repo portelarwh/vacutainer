@@ -16,7 +16,8 @@ Antes, uma única leitura de arquivo ausente ou com 0 bytes ao conectar a pasta 
 - **Primeiro uso (contrato 4):** a exceção é a mesma. Pasta sem cadastro, ou com 0 bytes que continuam, ainda recebe o cadastro inicial sem login.
 - **Gestão de Gel:** já relia antes de criar. Nada mudou; o teste trava esse comportamento.
 - **Limite:** entre a última leitura e a gravação resta um intervalo de milissegundos. O navegador não oferece "criar só se não existir" na pasta.
-- **Teste:** `base-ok-cria`.
+- **Waste ao salvar:** a releitura logo antes de gravar tenta 3 vezes. Se a leitura volta e outra estação gravou, a alteração é reaplicada sobre a base dela. Se não volta, nada é gravado: a alteração fica pendente e a sincronização confere a base antes.
+- **Teste:** `base-ok-cria` e `waste-gravou-por-cima`.
 
 ## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
 

@@ -6163,6 +6163,7 @@ const NOVIDADES=[
  {v:'3.2.160',d:'2026-12-22',itens:[
   ['correção','Waste e Administração: se o arquivo da base some ou fica vazio por um instante ao conectar a pasta, a base da pasta não é mais trocada pela cópia deste navegador nem por uma base vazia. A página lê de novo antes de perguntar e depois do OK; se o arquivo voltou, usa o da pasta.'],
   ['correção','Cadastro geral: o primeiro uso e o "Recriar a partir da cópia local" não gravam por cima de um cadastro que voltou à pasta. A tela mostra o conflito.'],
+  ['correção','Waste: salvar com a leitura da pasta falhando logo depois de outra pessoa gravar não apaga mais o que ela gravou. A página tenta de novo; se não conseguir ler, a alteração fica pendente e é conferida antes de gravar.'],
   ['melhoria','Waste e Administração: a pergunta para criar a base diz que o arquivo não foi encontrado agora, avisa se há cópia neste navegador ou backup e indica Cancelar na dúvida.']]},
  {v:'3.2.157',d:'2026-12-22',itens:[
   ['correção','Histórico da auditoria: a linha que sai da lista ativa não se perde mais quando a pasta está fora do ar ao gravar (Waste e Administração), quando a releitura de confirmação falha (Iniciativas, Linha 360°) ou quando a página fecha no meio. Ela fica guardada no navegador antes de gravar e vai para o arquivo do mês depois.'],
@@ -27415,7 +27416,7 @@ async function commitBase(label,mut,det=''){
  let cortadas=[];const lotes=[];
  let before=aplicar();if(adotou)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.');
  /* C12 (análise comum): relê logo antes de gravar; se outra estação gravou nesse intervalo, adota a base nova e reaplica esta alteração (até 3 vezes). Sem pendência local. */
- if(ST.mode==='pasta'&amp;&amp;lida&amp;&amp;!ST.pending){for(let k=0;k<3;k++){let chk=null;try{chk=await readRemote()}catch(e){chk=null}if(!chk||(marca(chk.data)===marca(lida.data)&amp;&amp;chk.mod===lida.mod))break;lida=chk;B=fixBase(chk.data);ST.mod=chk.mod;before=aplicar()}}
+ if(ST.mode==='pasta'&amp;&amp;lida&amp;&amp;!ST.pending){for(let k=0;k<3;k++){let chk=null;for(let t=0;t<3&amp;&amp;!chk;t++){if(t)await new Promise(r=>setTimeout(r,400));try{chk=await readRemote()}catch(e){chk=null}}if(!chk){lida=null;break}/* 3.1.8 · releitura que falha (3 tentativas) não autoriza gravar: fica pendente e a sincronização confere a base antes */if(marca(chk.data)===marca(lida.data)&amp;&amp;chk.mod===lida.mod)break;lida=chk;B=fixBase(chk.data);ST.mod=chk.mod;before=aplicar()}}
  if(ST.mode==='teste'){vacDemo.publicar('perdas');renderAll();return}
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000)}
  else if(ST.mode==='pasta'){try{await writeRemote();ST.err='';ST.pending=false}catch(e){console.warn(e);ST.err=String(e.message||e);if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000)}}
@@ -67079,8 +67080,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.8",
-      "sha256": "4f349f099c7ded1b8b14b9e69d2bdde5e61c4a441d1444a72b4bab143c15c812",
-      "bytes": 1130255
+      "sha256": "4ec2c6c26c1663b527b8636e700d1e424e828e8b9f068653190e04d3b045a328",
+      "bytes": 1130471
     },
     {
       "id": "gel",
@@ -67128,14 +67129,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "32f60eb3a984d9cdfd26e7d6b5761cf1190efed24a7db675577495c73bc1d943",
-      "bytes": 1677243
+      "sha256": "f2420c1770d21a68fa1fdecd8f5ca1dc0b1459a2750bce63a4b7b0bbcc58d312",
+      "bytes": 1677486
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0bcf8b433e07b4ef27633694d739a1486969f0487d86db351ff70d5611d95585",
+  "enginesSha256": "c56690340cafc18a1c2f8735db9b3fcc84196cdb507db159baf14789e24ae204",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
