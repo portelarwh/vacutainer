@@ -5983,6 +5983,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.135',d:'2026-12-22',itens:[
+  ['correção','Visão da linha: a demonstração abre com o mesmo OEE em qualquer fuso do computador (antes, em Tóquio, aparecia "—").'],
+  ['correção','"Publicação das fontes", o status da página, a Saúde dos dados e o "Gerado em" do resumo exportado mostram o dia e a hora da planta, não os do computador.'],
+  ['melhoria','Voltar para a janela relê as bases no máximo a cada 1,5 s. Gravação feita em outro computador aparece logo depois; o botão Atualizar relê na hora.']]},
  {v:'3.2.134',d:'2026-12-22',itens:[
   ['correção','Base gravada no mesmo instante em que a plataforma a lê não aparece mais como "Erro a conferir": a plataforma lê de novo.']]},
  {v:'3.2.133',d:'2026-12-22',itens:[
@@ -65730,14 +65734,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "d7f4c7fb9c6dcd4988d63858e134a78f5ae6895c9d03d2b69816e8af6a6a5854",
-      "bytes": 1622421
+      "sha256": "667b64b3570c294e36844f104275fda2e39a4b6774a392baf9f0bb9382be5412",
+      "bytes": 1622954
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e1ed10f9e8b69c37d72e520cd8229dd93f078340f929748b9e058b9cc961ddf5",
+  "enginesSha256": "ad2cbf94a0ba35b5a4c6b22d0a046b5c87c41d0fb07edf6329871032313ae4f4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66413,13 +66417,13 @@ import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from 
 import { rememberFolder, queuePending, queueDetail } from "vac:modulo/core/scopes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
-import { today, definirFuso, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
+import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
 import { configureRuntime, demoSources, frames, hasPending, pendingDetail, refreshEngine, currentUser, printEngine, routeEngine } from "vac:modulo/core/runtime";
 import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } from "vac:modulo/components/ui";
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.134";
+const VERSION = "3.2.135";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -66713,10 +66717,18 @@ function App() {
   }, [refresh]);
   useEffect(() => {
     const timer = setInterval(() => refreshRef.current(), 6e4);
-    const focus = () => refreshRef.current();
+    /* CTRP-05 (22/12/2026): o foco relê as bases no máximo a cada 1,5 s, como os módulos (vacAoVoltar); antes, cada foco relia tudo. Foco dentro da janela não
+       se perde: agenda uma releitura única no fim dela (uma gravação feita noutro lugar não fica escondida até o intervalo de 1 min). O botão Atualizar e o
+       intervalo de 1 min continuam relendo na hora */
+    let ultFoco = 0, focoT = 0;
+    const focus = () => {
+      const falta = Math.min(1500, 1500 - (Date.now() - ultFoco));   /* teto: relógio do computador atrasado depois de aberto não adia a releitura além da janela */
+      if (falta > 0) { if (!focoT) focoT = setTimeout(() => { focoT = 0; ultFoco = Date.now(); refreshRef.current(); }, falta); return; }
+      ultFoco = Date.now(); refreshRef.current();
+    };
     window.addEventListener("focus", focus);
     return () => {
-      clearInterval(timer);
+      clearInterval(timer); clearTimeout(focoT);
       window.removeEventListener("focus", focus);
     };
   }, []);
@@ -66943,7 +66955,7 @@ function App() {
   }
   function reportHtml(executiveOnly = false) {
     const reportTitle = executiveOnly === true ? 'Resumo executivo da fábrica' : 'Resumo da linha';
-    return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>' + reportTitle + '</title><base href="' + document.baseURI.replace(/["<>]/g, "") + '"><style>' + marcaCss + brandCss + 'body{font:15px/1.5 var(--f-body);color:var(--ink);background:var(--surface);padding:24px}h1{font:300 32px var(--f-display);color:var(--heading)}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--bd-navy);color:white}td:nth-child(3),th:nth-child(3){text-align:right}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style><img src="' + MARCA_LOGO.claro + '" alt="" height="40" style="float:right" onerror="this.remove()"><h1>Vacutainer \xB7 ' + reportTitle + '</h1><p>' + esc(rangeLabel) + (demo ? " \xB7 DADOS FICT\xCDCIOS" : "") + "</p><p>Produ\xE7\xE3o: recorte selecionado. Demais fontes: refer\xEAncia e granularidade publicadas por cada m\xF3dulo.</p><table><thead><tr><th>M\xF3dulo</th><th>Indicador</th><th>Valor</th><th>Refer\xEAncia</th></tr></thead><tbody>" + reportRows(executiveOnly === true).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table><p>Gerado em " + esc((/* @__PURE__ */ new Date()).toLocaleString("pt-BR")) + ". Fontes ausentes n\xE3o s\xE3o consideradas zero.</p></html>";
+    return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>' + reportTitle + '</title><base href="' + document.baseURI.replace(/["<>]/g, "") + '"><style>' + marcaCss + brandCss + 'body{font:15px/1.5 var(--f-body);color:var(--ink);background:var(--surface);padding:24px}h1{font:300 32px var(--f-display);color:var(--heading)}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--bd-navy);color:white}td:nth-child(3),th:nth-child(3){text-align:right}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style><img src="' + MARCA_LOGO.claro + '" alt="" height="40" style="float:right" onerror="this.remove()"><h1>Vacutainer \xB7 ' + reportTitle + '</h1><p>' + esc(rangeLabel) + (demo ? " \xB7 DADOS FICT\xCDCIOS" : "") + "</p><p>Produ\xE7\xE3o: recorte selecionado. Demais fontes: refer\xEAncia e granularidade publicadas por cada m\xF3dulo.</p><table><thead><tr><th>M\xF3dulo</th><th>Indicador</th><th>Valor</th><th>Refer\xEAncia</th></tr></thead><tbody>" + reportRows(executiveOnly === true).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table><p>Gerado em " + esc(quandoPlanta(Date.now()) || "") + ". Fontes ausentes n\xE3o s\xE3o consideradas zero.</p></html>";
   }
   function print(executiveOnly = false) {
     const w = window.open("", "_blank");
@@ -67259,7 +67271,7 @@ function App() {
                   /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("strong", { children: m.name }) }),
                   /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(Badge, { tone: s?.state === "ok" ? "green" : s?.state === "erro" || s?.state === "incompativel" ? "red" : "neutral", children: s?.state || "n\xE3o lido" }) }),
                   /* @__PURE__ */ jsx("td", { children: s?.revision ?? "\u2014" }),
-                  /* @__PURE__ */ jsx("td", { children: date(s?.updated) }),
+                  /* @__PURE__ */ jsx("td", { children: s?.updated ? quandoPlanta(s.updated, { dateStyle: "short" }) || "\u2014" : "\u2014" }),   /* FUSO-FONTES: dia da planta, como o Status */
                   /* @__PURE__ */ jsx("td", { children: s?.message || "Resumo publicado pelo m\xF3dulo; aus\xEAncia n\xE3o equivale a zero." })
                 ] }, m.id);
               }) })
@@ -67493,7 +67505,7 @@ function PageStatus({current,title,source,sources,statuses,folder,demo,cad,onNav
     Promise.resolve().then(()=>frames.get(id)?.contentWindow?.vacPagina.diagnostico?.()).then(d=>{if(active)setDiagnostic(d || null)}).catch(e=>{if(active)setFailure(e.message)}).finally(()=>{if(active)setBusy(false)});
     return()=>{active=false};
   },[id,refresh]);
-  const when=v=>v?new Date(v).toLocaleString('pt-BR'):'Não informado';
+  const when=v=>v?quandoPlanta(v) || 'Não informado':'Não informado';   /* FUSO-FONTES: no fuso da planta */
   const backup=diagnostic?.backup;
   const item=(label,value)=>jsxs('div',{children:[jsx('dt',{children:label}),jsx('dd',{children:value ?? 'Não informado'})]},label);
   return jsxs('div',{className:'page-status-details',children:[
@@ -67563,7 +67575,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
     const text = safetyText(value,name);
     return jsxs('button',{className:'safety-item '+(value.positive?'negative':value.complete?'positive':'neutral'),onClick:()=>navigate('oee','sqdcp'),children:[jsx(Icon,{name:value.positive?'alert':value.complete?'check':'help',size:18}),jsxs('span',{children:[jsx('strong',{children:label+': '+text}),jsx('small',{children:value.expected ? value.answered+' de '+value.expected+' reportes preenchidos'+(!value.complete?' · parcial':''):'Sem reportes publicados no recorte'})]})]});
   }
-  const published = s => s?.updated ? new Date(s.updated).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'não disponível';
+  const published = s => s?.updated ? quandoPlanta(s.updated,{dateStyle:'short',timeStyle:'short'}) || 'não disponível':'não disponível';   /* FUSO-FONTES: no fuso da planta, como "hoje" */
   return jsxs(Fragment,{children:[
     jsxs('div',{className:'executive-provenance',children:[jsx(Icon,{name:'file',size:15}),jsx('span',{children:'Publicação das fontes: Produção '+published(source('oee'))+' · Paradas '+published(source('paradas'))}),jsx('button',{className:'text-button',onClick:()=>navigate('saude'),children:'Conferir fontes'})]}),
     jsxs('section',{className:'safety-strip','aria-label':'Segurança e qualidade do período',children:[safetyItem(view.safety,'Segurança','acidente'),safetyItem(view.quality,'Qualidade','QN'),link('Ver SQDCP','oee','sqdcp')]}),
@@ -68113,6 +68125,13 @@ function definirFuso(f) {
   fusoPedido = k; fusoFmt = null;
   try { if (k) fusoFmt = new Intl.DateTimeFormat("en-CA", { timeZone: k, year: "numeric", month: "2-digit", day: "2-digit" }); } catch (e) { fusoFmt = null; }
 }
+/* FUSO-FONTES (22/12/2026): data e hora mostradas no fuso da planta (o mesmo de "hoje"); sem fuso ou com fuso inválido, o do aparelho */
+function quandoPlanta(v, opts) {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return null;
+  if (fusoPedido) try { return d.toLocaleString("pt-BR", Object.assign({}, opts, { timeZone: fusoPedido })); } catch (e) { }
+  return d.toLocaleString("pt-BR", opts);
+}
 function today() {
   if (fusoFmt) try {
     const p = {}; for (const x of fusoFmt.formatToParts(/* @__PURE__ */ new Date())) p[x.type] = x.value;
@@ -68298,7 +68317,8 @@ export {
   searchOrders,
   sourceFrom,
   today,
-  definirFuso
+  definirFuso,
+  quandoPlanta
 };
 </textarea>
 
@@ -68337,7 +68357,7 @@ import compressed from "vac:recurso/motores";
 import shared from "vac:recurso/bibliotecas";
 import scenario from "vac:recurso/cenario";
 import { moduleOf } from "vac:modulo/core/modules";
-import { today, sourceFrom } from "vac:modulo/core/data";
+import { today, sourceFrom, definirFuso } from "vac:modulo/core/data";
 const libraries = {};
 async function decode(value) {
   return value;
@@ -68465,6 +68485,9 @@ function demoSources() {
 }
 function moveScenario(value, ctx) {
   /* 3.2.27 · desempenho: o dia de hoje e o deslocamento em dias são calculados uma vez por chamada (antes, a cada texto do cenário inteiro) */
+  /* FUSO-FONTES (22/12/2026): o cenário da casca anda no dia da planta (fuso do cadastro do cenário), como o dos módulos (comum/bases, F5); antes usava o dia do
+     aparelho e, com o aparelho em outro fuso (Tóquio), a casca ficava um dia à frente dos módulos e a Visão da linha abria com OEE "—" */
+  if (!ctx) definirFuso(scenario.bases?.cad?.parametros?.fusoHorario);
   if (!ctx) { const ref0 = scenario.referencia, h0 = today(); ctx = { ref: ref0, h: h0, days: Math.round((Date.parse(h0 + "T12:00:00Z") - Date.parse(ref0 + "T12:00:00Z")) / 864e5) }; }
   if (Array.isArray(value)) return value.map((v) => moveScenario(v, ctx));
   if (value &amp;&amp; typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [moveScenario(k, ctx), moveScenario(v, ctx)]));

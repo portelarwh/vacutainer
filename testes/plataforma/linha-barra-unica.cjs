@@ -60,6 +60,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.equal(await p.getAttribute('#vacHome', 'aria-label'), 'Home: voltar ao menu do Linha');
 
       // 3) horas visíveis
+      // ao abrir o turno o app rola até a hora atual e põe o foco nela por timer (60 e 80 ms); medir antes disso deixa o
+      // cabeçalho da grade ainda no fluxo da página e conta poucas horas (falha intermitente do CI sob carga)
+      await p.waitForFunction(() => document.activeElement && document.activeElement.matches('.slot.agora [data-real]'));
       const hv = await horasVisiveis(p);
       assert.ok(hv.n >= 7, w + ': pelo menos 7 horas inteiras visíveis: ' + JSON.stringify(hv));
       if (w < 400) assert.ok(hv.alt <= 62, w + ': hora vazia com até 62 px: ' + hv.alt);

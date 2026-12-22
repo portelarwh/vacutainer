@@ -1,5 +1,7 @@
 # Prompt para revisão independente no Claude Code
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 Você é a contraparte técnica da auditoria do repositório `portelarwh/vacutainer`. Faça uma revisão independente do diagnóstico do Codex e tente refutá-lo com código, dados fictícios e resultados reproduzíveis.
 
 A auditoria fixou como base da aplicação o commit `08afedb02ca0deb76ff8d864f663097e2f8ff960` (plataforma 3.2.27). Os documentos estão na branch `auditoria/integral-2026-12-05`. Confirme a revisão do HTML. Se examinar outra revisão, distinga correção posterior de divergência no diagnóstico original.

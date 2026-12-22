@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
+
+Vale para a casca (`modulo/App`, `modulo/core/data` e `modulo/core/runtime`). Nenhuma fórmula, turno, madrugada, formato de base ou export mudou.
+
+- **Demonstração:** o cenário da casca anda no dia da planta (fuso do cadastro do cenário), como o dos módulos. Antes usava o dia do computador: em Tóquio, depois da meia-noite local, a Visão da linha abria com OEE "—".
+- **Data e hora mostradas:** `quandoPlanta` formata no fuso da planta (`parametros.fusoHorario`), o mesmo de "hoje". Sem fuso ou com fuso inválido, o do computador; a troca de pasta não herda o fuso da pasta anterior. Vale para "Publicação das fontes", o status da página, a coluna "Atualização publicada" da Saúde dos dados e o "Gerado em" do resumo exportado (impresso e HTML). Datas de calendário, como prazos, não mudam.
+- **Foco:** voltar para a janela relê as bases no máximo a cada 1,5 s. Foco dentro desse intervalo agenda uma releitura única no fim dele, para a gravação de outro computador aparecer sem esperar o intervalo de 1 min. Com o relógio do computador atrasado depois de aberto, a espera não passa de 1,5 s. O botão Atualizar e o intervalo de 1 min releem na hora. O temporizador é limpo ao desmontar.
+- **Teste:** `casca-fuso-foco` (Brasília, Los Angeles e Tóquio).
+
 ## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
 
 Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.
@@ -418,7 +427,7 @@ Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência 
 - **Estado:** por pessoa, `localStorage` `vac.casca.menuRecolhido` ("1" recolhido, "0" expandido; padrão expandido). Chave própria, separada de `vac.sidebarCollapsed` das páginas avulsas dos módulos. No celular o menu continua o de sempre.
 - **Só layout:** nada de número, filtro, rota ou permissão muda. Teste: `testes/plataforma/menu-recolhivel.cjs`.
 
-## CIL-03 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
+## CIL-05 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
 
 Pedido do responsável: escolher se o plano sai num papel só ou em papéis separados por pessoa; baixar os 91 itens e enviar atualizações ou itens novos.
 - **Impressão (Plano do dia):** seletor **Impressão** ao lado de Imprimir / PDF: "Tudo no mesmo papel" ou "Um papel por pessoa (N)" (N = Pessoas disponíveis). Só decide a folha; a tela e a divisão (`cilDividir`) seguem como antes. Sem escolha, segue o campo "Ver na tela um checklist por pessoa". JSON e CSV não mudam.
@@ -903,7 +912,7 @@ Plano, decisões e fases: [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md).
 - **1.8.120 · fase 5:** decisões registradas no projeto (quem decidiu pelo ID) e entregas com métrica (antes, depois, unidade, fonte; operação `pjItem`), portfólio de entregas em Projetos com diferença depois − antes e totais por unidade (sem unidade não soma; número inválido recusado), decisões e entregas no relatório do projeto; diário de trabalho (Minha área › Diário) e nota privada na ação no bloco pessoal (decisão 2: filtro por pessoa, sem cifra), fora de relatórios, busca e exports. Teste `meu-espaco-f5`.
 - **1.8.121 · fase 6:** evidência como arquivo na pasta da rede (`Iniciativas/Anexos/<ação>/`, sem sobrescrever: nome_2), a base guarda só a referência (caminho, nome, tamanho, tipo); prévia só de PDF, imagem e texto com o tipo fixado (C24), o resto é baixado; arquivo que sumiu avisa; limite de 20 MB; sem pasta (consulta ou demonstração) o botão fica desligado. Teste `meu-espaco-f6`. Com isso as fases 0 a 6 do plano estão feitas; seguem para a homologação com dados reais (H03).
 
-## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.9.0, plataforma 3.2.109, Linha 2.36.0 (18/12/2026)
+## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.10.0, plataforma 3.2.109, Linha 2.36.0 (18/12/2026)
 
 Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o ADM edita os modelos no celular, a plataforma aprova, e a versão oficial chega a todos os celulares. Execução, foto, marcação e carimbo ficam na fase 2 ([PENDENCIAS](../PENDENCIAS.md)). Fluxo e quem vê o quê: [CELULAR/LEIAME.md › Checklist e formulários](../CELULAR/LEIAME.md).
 

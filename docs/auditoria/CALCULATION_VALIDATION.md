@@ -1,5 +1,7 @@
 # Validação dos cálculos e das saídas
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 Referências de negócio: [REGRAS_DE_NEGOCIO](../REGRAS_DE_NEGOCIO.md), [CONTRATO-MOTORES](../CONTRATO-MOTORES.md). Nenhum número operacional real foi usado. Evidência de cálculo combina leitura da fórmula, execução com entradas conhecidas e comparação de representações.
 
 | Cadeia | Regra verificada | Prova e limite |
