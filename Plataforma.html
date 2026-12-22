@@ -4574,11 +4574,11 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  mesma(d){const u=x=>JSON.stringify((x.audit||[]).at(-1)||null);return d.rev===this.B.rev&amp;&amp;u(d)===u(this.B)},
  /* minhas linhas de auditoria já confirmadas nesta pasta (24 h). Se sumirem da base, outra estação gravou por cima ou um backup foi recolocado:
     aqui não dá para refazer sozinho (a alteração não é uma operação), então avisa o que sumiu, uma vez */
- async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
+ async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{await Sumiu.voltou('Administração',this.B.audit);const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
    const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',some=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte)),fora=new Set(some.map(x=>x.l));
    const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
    for(const a of A.slice(-200))if((a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
-   if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
+   if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
    await this.idb.set('confirmadas',L.slice(-400));
    }catch(e){console.warn('portal perdas',e)}},
  /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
@@ -7196,9 +7196,11 @@ const cadAcesso=o=>['usuarios','perfis','seguranca'].includes(o.tipo);
 const Sumiu={L:[],async ler(){try{this.L=(await Store.idb.get('sumiu'))||[]}catch(e){}this.mostra()},
  async junta(X){const L=(await Store.idb.get('sumiu').catch(()=>null))||this.L,ja=new Set(L.map(x=>x.id));this.L=L.concat(X.filter(x=>!ja.has(x.id)).map(x=>({...x,viu:isoLocal()}))).slice(-200);this.mostra();await Store.idb.set('sumiu',this.L)},
  async ok(ids){this.L=((await Store.idb.get('sumiu').catch(()=>null))||this.L).filter(x=>!ids.has(x.id));this.mostra();await Store.idb.set('sumiu',this.L)},
+ /* outra estação gravou a partir da versão que tinha a alteração: ela voltou ao arquivo e o aviso não vale mais */
+ async voltou(onde,A){const V=this.L.filter(x=>x.onde===onde&amp;&amp;x.prova);if(!V.length)return[];const T=new Set((A||[]).map(a=>JSON.stringify(a))),R=V.filter(x=>T.has(x.prova));if(R.length)await this.ok(new Set(R.map(x=>x.id)));return R},
  mostra(){let el=$('#sumiu');if(!this.L.length||Store.mode==='teste'){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='sumiu';el.className='note e';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
   const I=this.L.flatMap(x=>x.itens.map(i=>({...i,onde:x.onde}))).sort((a,b)=>!!b.ac-!!a.ac||(a.em<b.em?1:-1)),n=this.L.reduce((s,x)=>s+(x.n||x.itens.length),0),ids=new Set(this.L.map(x=>x.id)),ac=I.some(i=>i.ac);
-  el.innerHTML=`<b>${n===1?'1 alteração gravada neste computador não está':n+' alterações gravadas neste computador não estão'} mais na pasta.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.${ac?' <b>Há mudança de acesso na lista: veja se quem devia ficar sem acesso continua sem.</b>':''}
+  el.innerHTML=`<b>${n===1?'1 alteração já gravada não está':n+' alterações já gravadas não estão'} mais na pasta.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.${ac?' <b>Há mudança de acesso na lista: veja se quem devia ficar sem acesso continua sem.</b>':''}
    <ul style="margin:6px 0;max-height:170px;overflow:auto">${I.map(i=>`<li>${i.ac?'<b>Acesso</b> · ':''}${esc(i.t)} <span class="small muted">· ${esc(i.onde)} · ${esc(i.por||'?')} em ${fmtDT(i.em)}</span></li>`).join('')}${n>I.length?`<li class="muted">e mais ${n-I.length}</li>`:''}</ul><button class="b sm" id="sumiuOk">Entendi</button>`;
   $('#sumiuOk').onclick=()=>this.ok(ids)}};
 const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
@@ -7247,7 +7249,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
   const E=this._esperando=this._esperando||new Set();ids.forEach(i=>E.add(i));   /* quem já espera o resultado não recebe também o aviso geral do conflito */
   try{await r;const falta=()=>this.fila.some(o=>ids.includes(o.id));
   while(falta()){if(!this.gravando){await sleep(80);if(!this.gravando)break}else await sleep(80)}
-  if(!falta()){if(this._descartadas&amp;&amp;ids.some(i=>this._descartadas.has(i))){toast('Sua alteração foi descartada. Vale o que está na pasta.',6000);return'recusado'}if(msg){if(par)parAviso(par,msg);else toast(msg,ms)}return'gravado'}
+  if(!falta()){const D=ids.filter(i=>this._descartadas&amp;&amp;this._descartadas.has(i)),g=ids.length-D.length;if(D.length){toast((g?`${g} ${g>1?'alterações gravadas':'alteração gravada'}. `:'')+`Descartada${D.length>1?'s':''}: ${D.map(i=>this._descartadas.get(i)).join('; ')}. Vale o que está na pasta.`,8000);return'recusado'}if(msg){if(par)parAviso(par,msg);else toast(msg,ms)}return'gravado'}
   /* a janela do conflito decide; depois dela, conflitosAbrir chama confirmar de novo com estes dados e avisa o resultado por depois(estado) */
   if(this.status==='conflito'){(this._aposConf=this._aposConf||[]).push({ids,msg,ms,depois});return'conflito'}
   const g='Alteração guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder.';
@@ -7271,10 +7273,11 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
  async docPasta(){try{const d=JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());return cadValida(d).length||vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO)?null:d}catch(e){return null}},
  /* uma aba por vez (as abas do mesmo navegador dividem as confirmadas) e sempre contra o arquivo relido agora */
  async perdidas(doc){if(!doc||!this.fq)return 0;const f=()=>this._perdidas(doc);try{return await(navigator.locks?navigator.locks.request('vac-cad-confirmadas',f):f())}catch(e){console.warn('cad perdidas',e);return 0}},
- async _perdidas(doc){this._refaz=false;const pasta=await vacOrigemPasta(Store.dir),T=(await this.fq.confirmadas(864e5)).filter(o=>o._pasta===pasta&amp;&amp;o.prova);if(!T.length)return 0;
+ async _perdidas(doc){this._refaz=false;for(const x of await Sumiu.voltou('Cadastro',doc.auditoria))await this.fq.confirmar([x.reg]);   /* volta a ser acompanhada */
+  const pasta=await vacOrigemPasta(Store.dir),T=(await this.fq.confirmadas(864e5)).filter(o=>o._pasta===pasta&amp;&amp;o.prova);if(!T.length)return 0;
   const faltam=d=>{const A=d.auditoria||[],corte=A.length>=CAD_AUD_MAX&amp;&amp;A[0]?A[0].em:'',ok=new Set(this.provadas(T,d).map(o=>o.id));return T.filter(o=>!ok.has(o.id)&amp;&amp;!(corte&amp;&amp;JSON.parse(o.prova).em<=corte))};   /* prova mais velha que o histórico ativo já foi arquivada: não é perda */
   if(!faltam(doc).length)return 0;const agora=await this.docPasta();this._refaz=!agora;if(!agora)return 0;const L=faltam(agora);if(!L.length)return 0;
-  await Sumiu.junta(L.map(o=>({id:o.id,onde:'Cadastro',n:o.n,itens:o.itens})));await this.fq.esquecer(L.map(o=>o.qid));return L.length},
+  await Sumiu.junta(L.map(o=>({id:o.id,onde:'Cadastro',n:o.n,itens:o.itens,prova:o.prova,reg:{id:o.id,qid:o.qid,prova:o.prova,_pasta:o._pasta,n:o.n,itens:o.itens}})));await this.fq.esquecer(L.map(o=>o.qid));return L.length},
  arquivarCortadas(){const L=this._cortadas;this._cortadas=null;if(L&amp;&amp;L.length)vacHistoricoAuditoria.arquivar(()=>Store.sub(CAD_BKP,true),L)},
  async gravar(){
   if(this.gravando){this.denovo=true;return}
@@ -7302,7 +7305,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
       else aud.push({em:o.em,por:o.por,acao:'criação',tipo:'*',codigo:null,campo:null,antes:null,depois:`arquivo recriado (rev ${novo.rev})`,motivo:o.motivo||null});continue}
      if(!novo){conf.push({op:o,tipo:'sumiu',motivo:'o cadastro não existe na pasta'});continue}
      const r=aplicarOp(novo,o,aud);if(!r.ok)conf.push({op:o,...r})}
-    if(conf.length){if(remoto){this.base=cadFix(remoto);this.fonte='pasta';this.salvarCopia()}this.conflitos=conf;this.status='conflito';this.recompute();this.render();if(conf.some(c=>this._esperando&amp;&amp;this._esperando.has(c.op.id))||!this.ocupada())this.conflitosAbrir();else this.conflitoEspera();return}
+    if(conf.length){if(remoto){this.base=cadFix(remoto);this.fonte='pasta';this.salvarCopia()}this.conflitos=conf;this.status='conflito';this.recompute();this.render();if(conf.some(c=>this._esperando&amp;&amp;this._esperando.has(c.op.id))||!this.ocupada()){if(Ficha.aberta()&amp;&amp;Ficha.dirty)Modal.guarda();this.conflitosAbrir()}else this.conflitoEspera();return}
     /* 3. backup da versão atual */
     if(txt){const st=todayISO()+'_'+new Date().toTimeString().slice(0,8).replace(/:/,'h').replace(/:/,'m')+'s';await Store.writeFile(await Store.sub(CAD_BKP),`vacutainer-cadastros_${st}_rev${remoto.rev}.json`,txt)}
     /* 4. gravar rev + 1 */
@@ -7338,7 +7341,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
     <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
-   if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Set()).add(c.op.id),this.fila=this.fila.filter(o=>o.id!==c.op.id);
+   if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
    if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);this.render();
     const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
     const g=this.gravar();for(const x of L)this.confirmar(g,x.msg,x).then(e=>x.depois&amp;&amp;x.depois(e))}else this.conflitosAbrir()}},
@@ -9680,6 +9683,7 @@ function reuAcSit(i,k,itId,a){const L=i&amp;&amp;Array.isArray(i.acoes)?i.acoes:
 function reuPauta(){const k=reuChave(Reu.dia,Reu.rec);return((Store.B.reunioes||{})[k])||{itens:[],foto:null}}
 /* 3.2.140 · clique duplo grava uma vez: o botão fica travado até a gravação terminar */
 const umaVez=(b,fn)=>{if(b.disabled)return;const p=fn();if(!p)return;b.disabled=true;const solta=()=>{b.disabled=false};p.then(solta,solta);return p};
+const reuTit=t=>': '+(String(t||'').length>60?String(t).slice(0,59)+'…':String(t||''));   /* a auditoria (e o aviso de perda) diz qual item */
 function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
 /* 3.2.133 · o item pode ter saído da base (outra pessoa gravou antes, ou ele só existia na alteração não gravada): recusa em vez de confirmar sem gravar */
 function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
@@ -9708,13 +9712,13 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
    <div class="row"><input id="rNovo" placeholder="Novo item de pauta" style="flex:1"><button class="b p sm" id="rAdd">+ Item</button></div></div></div>`;
  const vai=d=>{Reu.dia=d;App.render()};$('#rAnt').onclick=()=>vai(addDays(Reu.dia,-1));$('#rProx').onclick=()=>vai(addDays(Reu.dia,1));$('#rDia').onchange=e=>{if(e.target.value)vai(e.target.value)};
  $$('#rRec [data-rr]').forEach(b=>b.onclick=()=>{Reu.rec=b.dataset.rr;App.render()});
- const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravar('Reunião: item de pauta',R=>{R.itens.push(it)}).then(()=>App.render())});
+ const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravar('Reunião: item de pauta'+reuTit(t),R=>{R.itens.push(it)}).then(()=>App.render())});
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
- $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();return reuGravar('Reunião: decisão',R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})}));
+ $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})}));
  $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
-  return reuGravar('Reunião: ação',R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})}));
+  return reuGravar('Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})}));
  $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.render()})});
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
@@ -66118,14 +66122,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.17",
-      "sha256": "07184bb48bc4cba792abddba2bc4153dfd5f3d809c538facd9213add3c15b1b3",
-      "bytes": 1646294
+      "sha256": "04098d6de933bc39f81276e2b735584621125623ed57e99a2640a6d87419a767",
+      "bytes": 1647345
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "eeef2bd367e2797a07659bc9778d6173c18b21487d5384c05c0ca237c2f440ed",
+  "enginesSha256": "2fe7c5a014b60811096ba6a184fc9ade54b07eca64fa7b8c73f62f7fb24a90ee",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

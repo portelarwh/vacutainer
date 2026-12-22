@@ -24,7 +24,7 @@ const semErro = (A, B) => assert.deepEqual([...A.erros, ...B.erros], []);
     const { ler, poe } = await preparar(A, B); let bk = await ler(CF), d, r;
     // 1. backup recolocado na pasta: a alteração posterior a ele não volta sozinha; só avisa
     await A.f.evaluate(async () => { await __par('zzA', 'errado'); __av.length = 0; }); await poe(CF, bk); r = await A.f.evaluate(() => __volta()); d = await ler(CF);
-    assert.equal(d.rev, bk.rev); assert.equal(d.parametros.zzA, undefined, 'o backup recolocado não é desfeito'); assert.match(r.sum, /1 alteração gravada neste computador não está mais na pasta[\s\S]*parâmetros \(zzA\)/);
+    assert.equal(d.rev, bk.rev); assert.equal(d.parametros.zzA, undefined, 'o backup recolocado não é desfeito'); assert.match(r.sum, /1 alteração já gravada não está mais na pasta[\s\S]*parâmetros \(zzA\)/);
     r = await A.f.evaluate(async () => { Cad.mod = 0; return __volta(); }); assert.equal((r.sum.match(/zzA/g) || []).length, 1, 'não repete'); await A.f.evaluate(() => __ok()); assert.equal(await A.f.evaluate(() => __sum()), '', 'Entendi tira o aviso');
     // 2. cadastro recriado do zero: nada do antigo entra no novo
     await A.f.evaluate(() => __par('zzB', 'do cadastro antigo')); const vazio = { ...bk, rev: 1, revId: 'novo1', auditoria: [{ em: '2026-11-15T12:00:00', por: 'outra', acao: 'criação', tipo: 'seguranca', codigo: null, campo: null, antes: null, depois: 'senha inicial definida', motivo: null }] };

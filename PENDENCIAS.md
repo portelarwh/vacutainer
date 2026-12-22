@@ -49,6 +49,9 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Administração com duas estações, limites da 3.2.140:**
     - O aviso de que algo saiu da pasta depende de a estação que gravou abrir a Administração de novo em até 24 h, no mesmo navegador.
     - Estação com versão anterior à 3.2.140 continua gravando sem a prova; atualize todas.
+    - Alteração feita sem a pasta e ainda não gravada vai para a pasta conectada depois, mesmo que seja outra. Já era assim: confira a pasta antes de reconectar.
+    - Parâmetro digitado direto na página, com um conflito esperando: ao salvar, o conflito abre e o campo volta ao valor antigo. Digite de novo. Já era assim.
+    - "Recriar cadastro" coberto por outra estação não gera aviso.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.140; não corrigidos):
     - Fila do cadastro parada depois de F5 na Administração. Passos: pasta fora do ar; mude um parâmetro; F5 com a Administração aberta e a permissão da pasta já concedida. A tela mostra "salvo" e nada é gravado; a alteração continua no navegador. Saída: abra pelo Início e espere a pasta conectar.

@@ -12,8 +12,11 @@ Antes, a conferência olhava só o número da revisão. Duas estações podiam g
 - **Gravação cruzada percebida na conferência:** a alteração continua na fila e é reaplicada sobre a versão nova, como antes.
 - **Saiu da pasta depois de confirmada** (outra estação gravou por cima, backup recolocado, cadastro recriado): só avisa. Nada volta sozinho, porque a máquina não distingue com certeza uma perda de uma troca de propósito.
 - **Aviso** (`Sumiu`): no alto da Administração, até "Entendi", inclusive depois de recarregar. Mostra o que era, de quem e quando. Mudança de acesso vem primeiro. Vale para o cadastro e para a base da Administração, por 24 h e por pasta.
-- **O que o navegador guarda:** um registro por gravação, com a prova e o resumo. Nunca o conteúdo nem a senha.
-- **Conflito com a ficha aberta:** espera. Abre quando a pessoa fecha a janela ou tenta salvar; a ficha volta com o que foi digitado.
+- **O que o navegador guarda:** um registro por gravação, com o resumo e a última linha da auditoria dela (que traz o antes e o depois daquele campo). Senha, hash e chaves nunca.
+- **Voltou ao arquivo por outra estação:** o aviso daquela alteração sai sozinho e ela continua acompanhada.
+- **Reunião diária:** a auditoria e o aviso dizem qual item, decisão ou ação (até 60 letras).
+- **Lote com conflito descartado:** a tela diz quantas foram gravadas e qual foi descartada.
+- **Conflito com a ficha aberta:** espera, e abre quando a pessoa fecha a janela ou tenta salvar. Se for da gravação que ela acabou de pedir, abre na hora. Nos dois casos a ficha volta com o que foi digitado.
 - **Conflito em vigência:** a janela diz qual vigência de outra pessoa "Aplicar a minha" remove.
 - **Restauração:** confere também o identificador da revisão, não só o número.
 - **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.
