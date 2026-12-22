@@ -4,6 +4,29 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · Gestão de Gel e Waste (22/12/2026)
+
+Antes, a tela era refeita quando chegava dado de outra estação ou quando a gravação própria terminava. No Simulador do Gel, o campo refeito gravava o número como estava, pela metade. No Waste, o texto sumia da tela.
+
+- **Gel, campos do Simulador:** plano em barris e em tubos, barris de gel produzidos e de REMIX por dia, parâmetros desses barris (kg, validade e atraso) e lote planejado. Nada é gravado antes de sair do campo ou de apertar Enter. Quem está digitando mantém o texto, o foco e o cursor.
+- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Com o foco num campo sem nada digitado, a tela se atualiza na hora. O clique em andamento não se perde.
+- **Gel, registro de produção:** o que foi preenchido e ainda não salvo continua. Se outra estação gravou o mesmo dia, Salvar não cobre o que ela gravou.
+- **Waste:** filtros, busca, relatório por ordem e Configurações mantêm texto e foco. Vale até salvar ou trocar de aba. Cada Salvar grava os valores do momento do clique e só do seu bloco.
+- **Waste, salvar:** o botão fica travado até a gravação terminar, então o segundo clique não grava de novo. Recarregar ou fechar a página durante a gravação pede confirmação.
+- **Gel, Liberar barril:** sem permissão para gravar, o botão fica travado e mostra o motivo.
+- **Teste:** `gel-digitacao`, `waste-digitacao` e `waste-salvar`.
+
+## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · Gestão de Gel e Waste (22/12/2026)
+
+Antes, com a leitura recusada por um instante, a página seguia com a cópia do navegador, editável, e não voltava sozinha.
+
+- **Recusa passageira:** a página tenta de novo e abre normal.
+- **Recusa que continua:** um aviso toma o lugar da edição. Nada é editável, importado ou restaurado. A página tenta sozinha e volta quando a pasta responde. "Ler de novo agora" tenta na hora.
+- **Conectar e trocar de pasta:** a base da pasta nova é lida antes da troca. Se falha, a página continua na pasta de antes. Dois cliques fazem uma leitura só. Edição durante a leitura é recusada, com aviso.
+- **Base que voltou depois do OK em "Criar a base?":** o aviso "O arquivo da base voltou" só aparece quando a leitura seguinte dá certo.
+- **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
+- **Teste:** `abre-recusa` e `base-ok-cria`.
+
 ## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.162, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
 
 Antes, uma única leitura de arquivo ausente ou com 0 bytes ao conectar a pasta levava à pergunta "Criar a base?". Com OK, o Waste e a Administração gravavam a cópia do navegador, ou a base vazia, por cima da base que já tinha voltado. No cadastro geral, o mesmo instante ao abrir e ao gravar trocava o `vacutainer-cadastros.json`.

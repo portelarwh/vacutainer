@@ -71,15 +71,17 @@ const PREPARAR = `(async (nome) => {
         const txtVelha = JSON.stringify(velha); await grava('perdas-base.json', txtVelha);
         const ok1 = await connectBase(raiz);
         out.velha = { conectou: ok1, modo: ST.mode, rev: B.rev, intacta: (await le('perdas-base.json')) === txtVelha };
+        out.aviso = (document.querySelector('#vacEspera') || {}).innerText || '';
         try { await restoreBase(JSON.parse(txtVelha), 'cópia-anterior.json'); out.restaura = 'restaurou'; } catch (e) { out.restaura = e.message; }
         const boa = emptyBase(); boa.rev = 9; await grava('perdas-base.json', JSON.stringify(boa));
         const ok2 = await connectBase(raiz);
-        out.boa = { conectou: ok2, modo: ST.mode, rev: B.rev };
+        out.boa = { conectou: ok2, modo: ST.mode, rev: B.rev }; out.depois = !!document.querySelector('#vacEspera');
         await commit('teste do bloqueio', b => { b.config.meta = 123; });
         const g = JSON.parse(await le('perdas-base.json')); out.boaGrava = { rev: g.rev, sv: g.schemaVersion, meta: g.config.meta };
         return out;
       }, PREPARAR);
       assert.deepEqual(r.velha, { conectou: false, modo: 'local', rev: 0, intacta: true }, 'Waste: base anterior não conecta, não é carregada e a pasta não é tocada ' + JSON.stringify(r.velha));
+      assert.match(r.aviso, /do Waste nesta pasta não pode ser usada\.\s+Motivo: perdas-base.json: Base de versão anterior/, 'Waste: o aviso diz o motivo certo (' + r.aviso + ')'); assert.equal(r.depois, false, 'Waste: o aviso sai com a base atual');
       assert.match(r.restaura, /Base de versão anterior/, 'Waste: restaurar cópia de versão anterior é recusado (' + r.restaura + ')');
       assert.deepEqual(r.boa, { conectou: true, modo: 'pasta', rev: 9 }, 'Waste: base atual conecta ' + JSON.stringify(r.boa));
       assert.deepEqual(r.boaGrava, { rev: 10, sv: 1, meta: 123 }, 'Waste: base atual grava como sempre ' + JSON.stringify(r.boaGrava));
