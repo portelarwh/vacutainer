@@ -4,6 +4,29 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## CIL-07 · Executar o checklist montado e não perder avaliação · Linha 360° 3.11.1, plataforma 3.2.140 (22/12/2026)
+
+- **Executar:** o checklist montado abre na tela com a lista congelada daquele momento. Mudar o checklist depois não muda a execução aberta.
+- **É parcial:** nunca cumpre N1, N2 ou N3, nem a cota do Plano do dia. O item geral só conta para a linha com "Itens gerais feitos na linha toda" marcado. O desafio de qualidade conta sempre.
+- **Duas estações na mesma limpeza (N1, N2, N3 e montado):** cada campo entra sozinho. Se as duas mudam o mesmo campo, a tela mostra os dois valores; vale o que a pessoa escolher. Com conflito aberto, Salvar grava o resto e Concluir é barrado.
+- **Concluída ou cancelada não reabre** por gravação atrasada de outra estação. "Execução concluída" só fica com a prova da gravação; quem perde a disputa é avisado.
+- **Rascunho:** o digitado fica no navegador, por pasta e por pessoa. Ao trocar de usuário, a execução fecha e o rascunho fica com quem digitou.
+- **Fila de versão anterior:** não apaga avaliação mais nova nem reabre execução; vira conflito.
+- **Base:** execução com `nivel: 0`, `parcial` e `montadoId`. `schemaVersion` e `exportsVersion` não mudam.
+- **Limites:** plataforma anterior à 3.2.140 mostra a execução montada como "N0" e a soma nas contagens; atualize todos os computadores juntos. O conflito fica no navegador de quem digitou; outra estação pode concluir antes da decisão.
+- **Testes:** `limpeza-montar-executar` e `limpeza-execucao-perda`.
+
+## CASCA-F5 · Recarregar dentro de um módulo e ver o que ficou preso · plataforma 3.2.140 (22/12/2026)
+
+- **Antes:** F5 numa página de módulo abria o quadro no escopo provisório `real-inicial`. O que era lançado ali com a pasta fora não ia para a pasta depois.
+- **Agora:** com pasta conhecida, o módulo abre sempre no escopo dela, mesmo sem permissão (aí só consulta, até reconectar).
+- **Pasta fora na hora do F5:** a casca tenta ler de novo a cada 10 s quando a leitura dá erro (com uma leitura em curso ela espera, para a pasta lenta também voltar), ou na releitura de 1 min quando a pasta parece vazia. Quando consegue, o módulo se refaz sozinho. "Tentar conexão novamente" também relê a casca.
+- **O que já tinha ficado preso:** ao conectar a pasta, um aviso mostra por módulo a quantidade, a data e o autor, se houver. Ver o que ficou abre a lista em palavras; Baixar cópia gera um arquivo só para consulta; Já conferi tira o aviso.
+- **Só leitura:** nada é gravado na base nem apagado do navegador. A pessoa confere na pasta e lança de novo o que faltar. Item novo volta a avisar. A lista fica em Saúde dos dados.
+- **Acesso:** a lista e a cópia exigem sessão e mostram só os módulos que a pessoa vê. Senha, hash, sal, chave e token não saem. Anotação pessoal de outra pessoa sai sem o conteúdo.
+- **Limites:** o autor muitas vezes não foi registrado. Administração, Waste e Produção mostram as linhas da auditoria. A lista mostra até 300 linhas por módulo; o resto está na cópia.
+- **Teste:** `casca-resgate`.
+
 ## BKP-09 e WST-05 · Backups em Versões e escala de gravidade do Waste · Administração 3.0.16, Produção 3.1.16, Waste 3.1.6, plataforma 3.2.139 (22/12/2026)
 
 Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do backup diário) e o 5 (sev 1 = urgente, sev 2 = atenção, aqui só na escala interna do Waste).
@@ -55,7 +78,7 @@ Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipament
 - **Duas pessoas no mesmo checklist:** a segunda versão vira cópia "(conflito)" e a tela avisa. "Salvo na base" só aparece com a gravação confirmada; antes disso, a tela diz que está na fila.
 - **Permissão:** salvar para todos pede `configurar`; montar e imprimir, `lancar`.
 - **Rolagem:** tocar em um botão da aba não volta a página ao topo. Editar um item mostra o título do formulário.
-- **Limites:** executar o checklist montado na tela fica para a entrega seguinte. Duplicar fixa o nome sugerido. O pacote do celular não leva os montados.
+- **Limites:** executar na tela entrou na 3.2.140 (CIL-07). Duplicar fixa o nome sugerido. O pacote do celular não leva os montados.
 - **Testes:** `limpeza-por-equipamento` e `limpeza-montar`.
 
 ## MOT-13 · Iniciativas: ação vencida sem nova gravação · plataforma 3.2.136 (22/12/2026)
