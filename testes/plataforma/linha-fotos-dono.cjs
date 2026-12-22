@@ -207,6 +207,16 @@ async function janela() {
     await quieto(A); assert.equal((await reg(EQ10)).eq, 'EQ01');
     ok('Trocar: busca, escolha e Esc; a janela mostra quem corrigiu e quando, e a base recebe');
 
+    // voltar à aba, Sincronizar e Atualizar releem a pasta: a escolha aberta, o texto digitado e o foco ficam
+    await trocar.click(); await E.locator('input').fill('EQ0');
+    await A.f.evaluate(async () => { await Store.reload(); await lerFotos(true); });
+    await A.f.waitForTimeout(700);
+    assert.equal(await E.count(), 1, 'a releitura não fecha a escolha');
+    assert.equal(await E.locator('input').inputValue(), 'EQ0', 'o texto digitado fica');
+    assert.ok(await A.f.evaluate(() => document.activeElement === document.querySelector('#fotoEq input')), 'o foco continua no campo');
+    await E.locator('input').press('Escape'); assert.equal(await E.count(), 0); assert.ok(await focoNoTrocar(), 'o foco volta ao Trocar');
+    ok('releitura da pasta não apaga a escolha Trocar aberta');
+
     // 3 · Voltar ao da pasta e Sem equipamento
     await trocar.click(); assert.equal(await E.locator('[data-fvolta]').innerText(), 'Voltar ao da pasta (EQ10)');
     await E.locator('[data-fvolta]').click();
@@ -490,6 +500,15 @@ async function banco() {
     assert.deepEqual(await f.evaluate(() => __av), ['Correção removida. Só nesta demonstração.']);
     assert.equal(await lista.locator('li').count(), 1); assert.equal(await reg(ORF), null); assert.equal(await reg(VAZIA), '');
     ok('correções órfãs: listadas com quem e quando; só o clique em Remover tira');
+
+    // foto corrigida que saiu da pasta: a janela diz que não encontrou e mantém o dono corrigido
+    await f.evaluate(a => verFoto(fotosMapa().find(x => x.arq === a).id), PLANTA);
+    const janela = f.locator('#l3FotoModal');
+    await janela.locator('.l3-fvfalta').waitFor({ state: 'visible' });
+    assert.ok((await janela.locator('.l3-fvfalta').innerText()).includes(`Não foi possível abrir ${PLANTA}.`));
+    assert.match(await janela.locator('[data-fdono]').innerText(), /^Equipamento: EQ10 · Tray Loader \(corrigido no mapa por /);
+    await janela.locator('[data-fx]').first().click();
+    ok('foto corrigida fora da pasta: "não encontrada", com o dono corrigido');
 
     // "Colocar foto aqui" (botão direito) limpa o filtro de equipamento
     await f.evaluate(() => ir('config')); await f.evaluate(() => { if (!App.cfFotos) document.querySelector('#cfFotos').click(); });
