@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.142 (22/12/2026)
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.144 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
 
@@ -17,6 +17,37 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 - **Juiz da coordenação (22/12/2026):** registro de auditoria que já foi para uma gravação não é juntado à edição seguinte (corrigir a mesma hora durante a gravação não some nem vira conflito consigo mesma). Ao reaplicar, os IDs que a alteração criou (parada, abono, intervalo) são os mesmos e a auditoria fica no nome de quem fez. Os ancestrais são os últimos 500 registros da base lida (três estações). Só "restauração de backup" e "importação" da base inteira contam como restauração. Abono e registro do dia com tela antiga juntam campos como a parada; exclusão com tela antiga sobre a edição da outra estação avisa. Campo de lançamento em edição (hora, total do turno, produção do dia, campos do dia e do turno, com foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair, e nada é gravado pela metade; data, busca e filtros não esperam, e trocar de aba, dia ou linha redesenha. Com o redesenho adiado, a confirmação (hora, total do turno, produção do dia, scrap e observação do dia, campos do turno) é comparada com o que a tela mostrava (`Store.S.dbTela`); se outra estação gravou outro valor, nada é gravado: aviso com os dois valores; confirmar de novo grava o digitado. No aviso, o campo fica marcado na hora ("Não gravado · Enter grava · Esc desfaz", ligado por `aria-describedby`) e o digitado continua nele depois que o aviso some; Enter grava o seu, Esc volta ao gravado. Se a outra estação gravar um terceiro valor depois do aviso, avisa de novo. Trocar de aba, dia ou linha descarta o digitado com o aviso "O que você digitou em <campo> não foi gravado". Foco esquecido: a tela se redesenha 15 s depois da última digitação, com o digitado reposto e marcado. Colar várias horas: o que estava digitado dá lugar ao colado; hora que a outra estação mudou não é gravada, o aviso diz quais, e colar de novo grava. Apagar o total do turno também compara. Casca (`modulo/App`): Trocar pasta escolhendo a mesma pasta (na mesma página ou com a pasta lembrada depois do F5) volta a abrir o quadro do módulo; antes a página podia ficar vazia (contador de conexões no efeito dos quadros; teste `casca-mesma-pasta`, também com alteração guardada no navegador, que o módulo reaberto oferece gravar). Abono e registro do dia na fila se juntam por campo (`mescla`) e o aviso mostra o valor atual. Lista de seleção não fica em edição. Vazio e sem valor são iguais na comparação do abono. Casca (C-JAN): janela do módulo que abre logo depois de outra fechar cancela a volta de rolagem pendente, e a rolagem até o quadro vem depois de ele ter a altura da janela; o rodapé (Gravar) fica à vista (teste `casca-janela-seguida`). "Gravar agora" ao reabrir exige a mesma gravação (versão e `saveId`). Alteração que não muda nada não grava nem cria auditoria. O aviso mostra a hora da parada.
 - **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
 - **Testes:** `producao-confirmacao` (casos A a Y, P = peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) `producao-tela-antiga` (abono, registro do dia, exclusão e releitura com a hora em edição), `producao-tela-juiz` (colar, Enter depois do aviso, terceiro valor, 15 s, troca de dia, peças), `producao-tela-edicao` (por teclado: Enter em sequência, número pela metade, observação e scrap do dia, Tab e Enter com a outra estação) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
+
+Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
+
+- **Prova:** a linha de auditoria da própria gravação tem de estar no arquivo relido. Vale para o cadastro e para a base da Administração.
+- **Gravação cruzada percebida na conferência:** a alteração continua na fila e é reaplicada sobre a versão nova, como antes.
+- **Saiu da pasta depois de confirmada** (outra estação gravou por cima, backup recolocado, cadastro recriado): só avisa. Nada volta sozinho, porque a máquina não distingue com certeza uma perda de uma troca de propósito.
+- **Aviso** (`Sumiu`): no alto da Administração, até "Entendi", inclusive depois de recarregar. Mostra o que era, de quem e quando. Mudança de acesso vem primeiro. Vale para o cadastro e para a base da Administração, por 24 h e por pasta.
+- **O que o navegador guarda:** um registro por gravação, com o resumo e a última linha da auditoria dela (que traz o antes e o depois daquele campo). Senha, hash e chaves nunca.
+- **Voltou ao arquivo por outra estação:** o aviso daquela alteração sai sozinho e ela continua acompanhada.
+- **Reunião diária:** a auditoria e o aviso dizem qual item, decisão ou ação (até 60 letras).
+- **Lote com conflito descartado:** a tela diz quantas foram gravadas e qual foi descartada.
+- **Conflito com a ficha aberta:** espera, e abre quando a pessoa fecha a janela ou tenta salvar. Se for da gravação que ela acabou de pedir, abre na hora. Nos dois casos, o que estava sendo digitado e ainda não tinha sido salvo volta na ficha; os outros campos mostram o que vale na pasta. O que já tinha sido salvo aparece só na janela do conflito.
+- **Conflito em vigência:** a janela diz qual vigência de outra pessoa "Aplicar a minha" remove.
+- **Restauração:** confere também o identificador da revisão, não só o número.
+- **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.
+- **Reunião diária:** o botão fica travado até a gravação terminar.
+- **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes` e `conta`.
+
+## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
+
+Antes, várias telas do cadastro diziam "salvo" ao clicar, sem esperar a pasta. Com a pasta fora do ar, a pessoa achava que tinha gravado. Regras, permissões e formato do cadastro não mudaram.
+
+- **Uma resposta só** (`Cad.confirmar`): gravado, guardado neste navegador, em conflito ou recusado.
+- **Pasta fora do ar:** um aviso diz que ficou guardada neste navegador. A fila grava quando a pasta volta.
+- **Conflito:** a tela só confirma depois da decisão. Descartada, diz que vale o que está na pasta.
+- **Sem permissão:** a janela fica aberta, com o que foi digitado.
+- **Senha provisória:** se não foi gravada, a janela diz que ainda não vale.
+- **Limites:** em [PENDENCIAS](../PENDENCIAS.md), "Administração, defeitos que já existiam".
+- **Teste:** `adm-cadastro-confirmacao` (30 telas por clique, com a pasta normal e fora do ar).
+
 ## MOT-13B · Ação suspensa não conta como atrasada fora de Iniciativas · Produção 3.1.17, Equipamentos 3.8.3, Linha 360° 3.11.2, Administração 3.0.17, plataforma 3.2.141 (22/12/2026)
 
 Decisão do responsável (22/12/2026): "Ação suspensa não conta como atrasada". A regra já era essa (ST-PRIO, 1.8.115) e já valia em Iniciativas, na Visão geral e Reunião diária da Administração e na casca. Quatro telas refaziam "prazo antes de hoje" e contavam a suspensa.
