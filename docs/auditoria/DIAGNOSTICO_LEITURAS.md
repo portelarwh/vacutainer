@@ -1,5 +1,7 @@
 # Diagnóstico de leituras da pasta
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 Revisão do HTML: `08afedb02ca0deb76ff8d864f663097e2f8ff960`, plataforma 3.2.27. A sonda usou Chromium 156 e Playwright 1.63, com uma pasta fictícia em OPFS, servindo a plataforma por HTTP local. Contou chamadas a `Blob.prototype.text` sobre instâncias `File` de bases/cadastro no documento principal e nos iframes. Cada cenário limpa o contador e coleta também leituras assíncronas iniciadas imediatamente após a interação. Os tempos locais são informativos.
 
 | Cenário | Leituras observadas |
