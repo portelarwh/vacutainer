@@ -15413,9 +15413,13 @@ document.addEventListener('keydown', e => {
 }, true);
 /* sair de um campo reposto (Tab, clique fora) confirma como antes: o valor reposto por código não dispara o "change" do navegador.
    A confirmação compara com o que a pessoa via (confereTela): se outra estação gravou outro valor naquele campo, aviso e marca, sem gravar. */
+/* PROD-CONF (4ª devolução): durante o redesenho, o campo em foco sai da tela e o navegador dispara um "change" verdadeiro com o valor que o
+   redesenho repôs (o gravado), não com o que a pessoa digitou. Esse "change" não chega a ouvinte nenhum: nada é gravado por ele. */
+document.addEventListener('change', e => { if (App.desenhando) { e.stopImmediatePropagation(); return; } }, true);
 document.addEventListener('change', e => { App.changeEl = e.target; clearTimeout(App.tChange); App.tChange = setTimeout(() => { App.changeEl = null; }, 0); }, true);   /* vale só nesta tarefa (o change e a saída do campo vêm juntos) */
 document.addEventListener('focusin', () => { App.changeEl = null; }, true);
 document.addEventListener('focusout', e => {
+  if (App.desenhando) return;   /* a saída do campo é a do redesenho, não da pessoa */
   const el = e.target; if (!el || !el.classList || !el.classList.contains('nao-gravado') || !el.isConnected) return;
   if (comoGravado(el)) { limpaDigitado(el); return; }
   if (App.changeEl === el) return;   /* o navegador já disparou o "change" (a pessoa digitou depois do redesenho) */
@@ -15440,6 +15444,11 @@ let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
+  App.desenhando = true;   /* o "change" que o navegador dispara enquanto a tela é trocada não grava (ouvinte acima) */
+  try { return desenhaAgora(); }
+  finally { queueMicrotask(() => { App.desenhando = false; }); }
+}
+function desenhaAgora() {
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
   const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
@@ -67213,8 +67222,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "ff296c4247698e033ad7e5cc00c47ddf88732dcbff59ba5b646d1bb32819662b",
-      "bytes": 2679824
+      "sha256": "711892690862fdb13cb264ef94eb02cd3953b15520d8fd4e8d2c3b48e1bfa4c9",
+      "bytes": 2680558
     },
     {
       "id": "perdas",
@@ -67276,7 +67285,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b64cbd18ce7db9bf6066d73b97666b010967208d71afa29a63e8abaabf57ed8e",
+  "enginesSha256": "35dfa9420612a1caa2eedd98c90743f6edebb18e2e1be435bdab99bee2dfd4c3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
