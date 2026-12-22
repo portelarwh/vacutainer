@@ -17,6 +17,21 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada do dia pelo relógio) e `menu-rolagem`.
 
+## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.162, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
+
+Antes, uma única leitura de arquivo ausente ou com 0 bytes ao conectar a pasta levava à pergunta "Criar a base?". Com OK, o Waste e a Administração gravavam a cópia do navegador, ou a base vazia, por cima da base que já tinha voltado. No cadastro geral, o mesmo instante ao abrir e ao gravar trocava o `vacutainer-cadastros.json`.
+
+- **Antes de perguntar:** a página lê até 4 vezes, com 0,4 s entre elas. Se o arquivo aparece, usa o da pasta e não pergunta. Erro que não seja "não encontrado" nunca conta como ausência.
+- **Depois do OK:** lê de novo, na mesma reserva da pasta (`vacEditarBase`). Só cria se o arquivo continua ausente. Se voltou, nada é criado, a tela avisa e usa o da pasta.
+- **Alteração pendente:** segue a regra de sempre. Se a base da pasta mudou, a cópia local é baixada como `_NAO-GRAVADO`; nunca vai por cima.
+- **Pergunta:** diz que o arquivo não foi encontrado agora, que pode estar sendo gravado ou com a pasta fora do ar, e que na dúvida é Cancelar. Se há cópia neste navegador ou backup do módulo, diz que a base parece já ter existido. 0 bytes não é prova de base nova.
+- **Cadastro geral (`Cad.gravar`):** ausente ou 0 bytes é lido de novo antes de decidir e logo antes de gravar. Se o cadastro voltou, o primeiro uso e o "Recriar a partir da cópia local" viram conflito. Uma edição comum é gravada sobre o cadastro da pasta.
+- **Primeiro uso (contrato 4):** a exceção é a mesma. Pasta sem cadastro, ou com 0 bytes que continuam, ainda recebe o cadastro inicial sem login.
+- **Gestão de Gel:** já relia antes de criar. Nada mudou; o teste trava esse comportamento.
+- **Limite:** no "Recriar a partir da cópia local", se o cadastro fica ausente ou com 0 bytes em seis leituras seguidas, a gravação acontece; se volta antes disso, a tela mostra o conflito e nada é gravado. Além disso, entre a última leitura e a gravação resta um intervalo de milissegundos. O navegador não oferece "criar só se não existir" na pasta.
+- **Waste ao salvar:** a releitura logo antes de gravar tenta 3 vezes. Se a leitura volta e outra estação gravou, a alteração é reaplicada sobre a base dela. Se não volta, nada é gravado: a alteração fica pendente e a sincronização confere a base antes.
+- **Teste:** `base-ok-cria` e `waste-gravou-por-cima`.
+
 ## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.161 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.

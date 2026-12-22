@@ -1356,6 +1356,14 @@ async function vacBaixarRecuperacao(store) {
 document.addEventListener('click', e => { if (e.target.closest &amp;&amp; e.target.closest('[data-vac-recuperacao]') &amp;&amp; typeof Store !== 'undefined') vacBaixarRecuperacao(Store).catch(x => { if(typeof toast==='function')toast('Não foi possível baixar a cópia: '+x.message); }); });
 /* NV-02: exclusão mútua durante TODO o acesso assíncrono. A trava do navegador é liberada
    inclusive no fechamento da aba. Sem Web Locks, falha fechada antes de qualquer mutação. */
+/* BASE-OK-CRIA (22/12/2026): ao conectar, o arquivo da base pode sumir ou ficar com 0 bytes só por um instante (outra gravação, pasta
+   sincronizada). vacBaseVoltou relê algumas vezes: só "não encontrado" em todas conta como ausente; qualquer outro erro não é prova de ausência.
+   vacPerguntaCriar diz o que se sabe (cópia neste navegador, backup do módulo) antes de criar. Usado pelo Waste e pela Administração. */
+async function vacBaseVoltou(ler,vezes){for(let i=0;i<vezes;i++){if(i)await new Promise(r=>setTimeout(r,400));try{await ler();return true}catch(e){if(!vacNaoAchou(e))return true}}return false}
+async function vacPerguntaCriar(dir,arquivo,copia,nota=''){
+  let bk=false;try{let d=dir;for(const s of PAGE.backupDir.split('/').filter(Boolean))d=await d.getDirectoryHandle(s);for await(const[n]of d.entries())if(/\.json$/i.test(n)){bk=true;break}}catch(e){bk=!vacNaoAchou(e)}
+  const ja=[copia&amp;&amp;'há uma cópia neste navegador',bk&amp;&amp;'há backup em '+PAGE.backupDir].filter(Boolean);
+  return confirm('Não encontrei o arquivo '+arquivo+' agora. Ele pode estar sendo gravado, ou a pasta pode estar fora do ar.\n\n'+(ja.length?'Esta base parece já ter existido: '+ja.join(' e ')+'.\n\n':'')+(nota?nota+'\n\n':'')+'Na dúvida, clique em Cancelar: nada é criado. Confira a pasta e conecte de novo.\n\nCriar a base agora, '+(copia?'com os dados deste navegador':'vazia')+'?')}
 function vacEditarBase(pagina, editar, pendente) {
   if (!navigator.locks) return Promise.reject(new Error('Edição indisponível: este navegador não oferece proteção entre abas. Use Chrome ou Edge atualizado.'));
   return navigator.locks.request('vac-editar-' + pagina, async () => {
@@ -4779,7 +4787,10 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas para conferência.',8000)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
-   if(!confirm('A pasta não tem 00. Bases/'+PAGE.baseFile+', a base da Administração (configuração da Administração e da plataforma; o cadastro fica em vacutainer-cadastros.json).\n\nSe você tem o backup dela, clique em Cancelar, copie o arquivo para a pasta 00. Bases e conecte de novo.\n\nCriar uma base nova, vazia, agora?')){this.motivo='falta 00. Bases/'+PAGE.baseFile+' (restaure o backup ou permita criar uma nova)';this.dir=null;this.mode='local';return false}/* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
+   const ler=()=>this.readRemote();if(await vacBaseVoltou(ler,4))return this._connect(dir);
+   if(!await vacPerguntaCriar(dir,'00. Bases/'+PAGE.baseFile,!this.formato&amp;&amp;!!(this.B&amp;&amp;this.B.rev),'É a base da Administração (configuração da Administração e da plataforma); o cadastro fica em vacutainer-cadastros.json. Se você tem o backup dela, cancele, copie o arquivo para a pasta 00. Bases e conecte de novo.')){this.motivo='falta 00. Bases/'+PAGE.baseFile+' (restaure o backup ou permita criar uma nova)';this.dir=null;this.mode='local';return false}
+   if(await vacBaseVoltou(ler,2)){toast('O arquivo da base voltou: nada foi criado. A Administração está usando a base da pasta.',8000);return this._connect(dir)}   /* nunca grava por cima */
+   /* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
    /* BASE-VAZIA (22/12/2026): a base nova já sai com o resumo, como em toda gravação; sem ele a casca lia a base recém-criada como "não publica um resumo compatível" e ficava em "Erro a conferir" até a próxima gravação */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}await this.writeRemote()}
   await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});this.waiting=false;await this.conferirPerdas();return true},
@@ -5043,7 +5054,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.19',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.20',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -6187,6 +6198,11 @@ const NOVIDADES=[
   ['correção','Navegação: na virada do dia, a aba aberta por dentro do módulo (Configuração pela barra lateral da Administração, um atalho da Produção) continua na tela. Antes voltava para a aba escolhida no topo.'],
   ['melhoria','Produção: se o dia vira enquanto você digita um lançamento, a tela espera. O número é gravado no dia que estava na tela e o período novo entra quando você sai do campo (Tab, Enter ou Esc).'],
   ['correção','Menus Mais e TV: o menu recém-aberto não fecha mais sozinho com uma rolagem que já vinha acontecendo (toque no tablet durante a rolagem). Rolar a página de verdade continua fechando.']]},
+ {v:'3.2.162',d:'2026-12-22',itens:[
+  ['correção','Waste e Administração: se o arquivo da base some ou fica vazio por um instante ao conectar a pasta, a base da pasta não é mais trocada pela cópia deste navegador nem por uma base vazia. A página lê de novo antes de perguntar e depois do OK; se o arquivo voltou, usa o da pasta.'],
+  ['correção','Cadastro geral: o primeiro uso e o "Recriar a partir da cópia local" não gravam por cima de um cadastro que voltou à pasta. A tela mostra o conflito.'],
+  ['correção','Waste: salvar com a leitura da pasta falhando logo depois de outra pessoa gravar não apaga mais o que ela gravou. A página tenta de novo; se não conseguir ler, a alteração fica pendente e é conferida antes de gravar.'],
+  ['melhoria','Waste e Administração: a pergunta para criar a base diz que o arquivo não foi encontrado agora, avisa se há cópia neste navegador ou backup e indica Cancelar na dúvida.']]},
  {v:'3.2.161',d:'2026-12-22',itens:[
   ['correção','Produção: a tela que se atualiza sozinha depois de 15 s parado não grava mais por cima da outra estação um valor que você não digitou, e o que você digitou continua no campo.'],
   ['correção','Produção: duas estações lançando ao mesmo tempo não perdem mais lançamentos. "Salvo" só aparece com a gravação conferida; o que outra estação gravou por cima volta para a fila e é gravado de novo, com aviso.'],
@@ -7557,11 +7573,12 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
   if(Store.mode!=='pasta'||!Store.dir){this.status='pendente';this.render();return}
   if(this.status==='conflito')return;
   this.gravando=true;this.falhou=false;this.status='gravando';renderTop();let reapl=false;
+  const lerCad=async()=>{if(!(await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).size)throw vacBaseVazia(CAD_FILE)};
   try{for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;const lote=this.fila.slice();
     /* 1. versão atual da pasta */
     let txt=null,remoto=null;
     try{const f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();txt=await f.text();if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
-    catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e}
+    catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e;if(await vacBaseVoltou(lerCad,4))continue}   /* BASE-OK-CRIA: sumiu ou 0 bytes só por um instante não é cadastro ausente: lê de novo antes de decidir */
     if(remoto)await this.perdidas(remoto);
     /* gravada antes, mas a conferência falhou (pasta caiu): sai da fila sem gravar de novo */
     const ja=remoto?new Set(this.provadas(lote,remoto).map(o=>o.id)):new Set();
@@ -7583,6 +7600,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
     novo.rev=Math.max(remoto?remoto.rev||0:0,novo.rev||0)+1;novo.revBy=user();novo.revAt=isoLocal();novo.revId=uid('r');novo.appVersion='Portal '+PAGE.versao;novo.schema='vac-cadastros';novo.schemaVersion=VAC_CAD_VERSAO;
     novo.auditoria=novo.auditoria.concat(aud);const cortadas=novo.auditoria.length>CAD_AUD_MAX?novo.auditoria.splice(0,novo.auditoria.length-CAD_AUD_MAX):[];   /* P4 · histórico do cadastro: o que sai da lista ativa vai para 00. Backups/Cadastros depois da confirmação */
     this._cortadas=Store.mode==='pasta'?vacHistoricoAuditoria.preparar('cadastro',cortadas):null;const prova=aud.length?JSON.stringify(aud[aud.length-1]):null;for(const o of lote)if(prova)o.prova=prova;else delete o.prova;await this.persistFila();
+    if(!remoto&amp;&amp;await vacBaseVoltou(lerCad,1))continue;   /* o cadastro voltou: criar ou recriar nunca grava por cima; a próxima volta mostra o conflito */
     await Store.writeFile(Store.dir,CAD_FILE,JSON.stringify(novo,null,1));
     /* 5. conferir relendo: só confirma com a minha gravação no arquivo; se outra estação gravou por cima, a fila continua e é reaplicada sobre a dela (até 6 voltas) */
     await sleep(600);const f2=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();const chk=JSON.parse(await f2.text());
@@ -27455,7 +27473,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.1.7',   /* 3.1.7 · WASTE-JUNTO (22/12/2026): base identificada pelo conteúdo e aviso do que saiu da pasta; ver docs/FUNCIONALIDADES.md */   /* 3.1.6 · contrato 5 (22/12/2026): Qualidade dos dados com sev 1 = urgente e sev 2 = atenção. 3.1.5 · WASTE-FIX (07/12/2026): total MUV × target só das linhas com target; Sustaining só com WASTE-MUV na linha; Real vs Teórico sem dado não vira zero; semáforo só no MUV contra a meta; V1/V3 não dão selo de conferência com o SAP; aviso de câmbio no relatório mensal */   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.8',   /* 3.1.8 · BASE-OK-CRIA (22/12/2026): arquivo que some por um instante não vira base nova. 3.1.7 · WASTE-JUNTO (22/12/2026): base identificada pelo conteúdo e aviso do que saiu da pasta; ver docs/FUNCIONALIDADES.md */   /* 3.1.6 · contrato 5 (22/12/2026): Qualidade dos dados com sev 1 = urgente e sev 2 = atenção. 3.1.5 · WASTE-FIX (07/12/2026): total MUV × target só das linhas com target; Sustaining só com WASTE-MUV na linha; Real vs Teórico sem dado não vira zero; semáforo só no MUV contra a meta; V1/V3 não dão selo de conferência com o SAP; aviso de câmbio no relatório mensal */   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/DESIGN_SYSTEM.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -27791,7 +27809,9 @@ async function connectBase(dir,{ask=false}={}){
    else{if(ST.pending){downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas como arquivo para conferência.',8000)}
      if(ST.pending)await Sumiu.larga();B=fixBase(remote.data);ST.mod=remote.mod;ST.pending=false}
  }else{
-   if(!confirm('A pasta escolhida não tem '+BASE_FN+'. Criar a base nesta pasta com os dados deste navegador?')){ST.dir=null;ST.mode='local';return false}
+   if(await vacBaseVoltou(readRemote,4))return connectBase(dir);
+   if(!await vacPerguntaCriar(dir,BASE_FN,!!(B.rev||B.rows.length))){ST.dir=null;ST.mode='local';return false}
+   if(await vacBaseVoltou(readRemote,2)){toast('O arquivo da base voltou: nada foi criado. A página está usando a base da pasta.',8000);return connectBase(dir)}   /* nunca grava por cima */
    await writeRemote();
  }
  await guardarLocal();await Sumiu.conferir();
@@ -27821,7 +27841,7 @@ async function commitBase(label,mut,det=''){
  let cortadas=[];const lotes=[];
  let before=aplicar();if(adotou)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.');
  /* C12 (análise comum): relê logo antes de gravar; se outra estação gravou nesse intervalo, adota a base nova e reaplica esta alteração (até 3 vezes). Sem pendência local. */
- if(ST.mode==='pasta'&amp;&amp;lida&amp;&amp;!ST.pending){for(let k=0;k<3;k++){let chk=null;try{chk=await readRemote()}catch(e){chk=null}if(!chk||(marca(chk.data)===marca(lida.data)&amp;&amp;chk.mod===lida.mod))break;lida=chk;B=fixBase(chk.data);ST.mod=chk.mod;before=aplicar()}}
+ if(ST.mode==='pasta'&amp;&amp;lida&amp;&amp;!ST.pending){for(let k=0;k<3;k++){let chk=null;for(let t=0;t<3&amp;&amp;!chk;t++){if(t)await new Promise(r=>setTimeout(r,400));try{chk=await readRemote()}catch(e){chk=null}}if(!chk){lida=null;break}/* 3.1.8 · releitura que falha (3 tentativas) não autoriza gravar: fica pendente e a sincronização confere a base antes */if(marca(chk.data)===marca(lida.data)&amp;&amp;chk.mod===lida.mod)break;lida=chk;B=fixBase(chk.data);ST.mod=chk.mod;before=aplicar()}}
  if(ST.mode==='teste'){vacDemo.publicar('perdas');renderAll();return}
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000)}
  else if(ST.mode==='pasta'){try{await writeRemote();ST.err='';ST.pending=false}catch(e){console.warn(e);ST.err=String(e.message||e);if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000)}}
@@ -67686,70 +67706,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "d5e74e169e7d922ebcaa10241d3123129c1a74f4b57e9e7601fb67c123c26f6d",
-      "bytes": 2690828
+      "sha256": "810f4fbe3e762e3f4f546680989232b9e2ebc6c4a50b09e1e7d45b7b193a7afe",
+      "bytes": 2692228
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.1.7",
-      "sha256": "24f23979a7bc0828de16851357852743104867b059af126584cd7f348bfb83f1",
-      "bytes": 1131329
+      "version": "3.1.8",
+      "sha256": "3094f96110d6abcf4846f9b009546364b0bd1a5e04c9192cc60ab21f02847dd9",
+      "bytes": 1133247
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "02a712fa36fbea19ee46eb880ec74a4adfa0496de90145f1a346658521a47049",
-      "bytes": 1741334
+      "sha256": "59bb59b4144245c0cdd2c211a0c838ec282dd21b424acaf6c77b8bf5470fed8d",
+      "bytes": 1742734
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "b4476058887f24a2c6d600c94c04585180b49efae5e4fb66b9e628db001204cd",
-      "bytes": 1010509
+      "sha256": "d0038a48a8786f8790d1170f5871a0a8338de3861cffe68bdb76ffc3e89e28a0",
+      "bytes": 1011909
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "8e5316e5a24700777526743b2aa21ae5bfab33ee0d7570925a336475ee18655b",
-      "bytes": 911824
+      "sha256": "9fcc32ebdf20bb0ad7347d8767659378bfc5ed11649f49dda6d4ac90fd62b63b",
+      "bytes": 913224
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "04e3fd7e9e64ab36c717294ccf3a10cda6a8c9a08c0d3c424df210751eaef417",
-      "bytes": 883150
+      "sha256": "b1f6d86ff837d59ba9fbc51182134c903aea2656d2d9dcba4f4634f82f0e552e",
+      "bytes": 884550
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "b5910c0237d13842cf381f8833cf1522cec2858a5d03fb74ed5370e29c51176f",
-      "bytes": 1520501
+      "sha256": "9b571c9e2e9813f621ce6101617d8b2d19a7ca16d31ce986657c9f044b96a41d",
+      "bytes": 1521901
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "3088eae59f7effc475e5baff112b2e0307010b968be4b055b328a76760641e51",
-      "bytes": 728605
+      "sha256": "acb1cb09352d1173ad97e7b6339bccb3c5f583b63442727f338397aa7af928ca",
+      "bytes": 730005
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.19",
-      "sha256": "d88b886b332d9d451480aa09dc2c8bd37006f191d019ea1a7d68232690b91998",
-      "bytes": 1681897
+      "version": "3.0.20",
+      "sha256": "ea50482b3545094decdc9b500414444df759f6334f07afc10411fc6d263e26e0",
+      "bytes": 1684968
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1ff924a8bbae78fadc5a4f1aec1f4791d7b613d5cb0397feb5d5c28e91a64355",
+  "enginesSha256": "cbe7b9cbc99c06e708a67e14d4dad11c75f86f382768485eb457265a0a072477",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67820,7 +67840,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.18","perdas":"3.1.7","gel":"3.0.3","paradas":"3.1.0","equip":"3.9.0","inic":"3.0.0","linha":"3.14.0","projetos":"3.0.0","portal":"3.0.19"};
+const VERSOES = {"oee":"3.1.18","perdas":"3.1.8","gel":"3.0.3","paradas":"3.1.0","equip":"3.9.0","inic":"3.0.0","linha":"3.14.0","projetos":"3.0.0","portal":"3.0.20"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
