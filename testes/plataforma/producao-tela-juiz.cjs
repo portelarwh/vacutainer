@@ -1,0 +1,127 @@
+// PROD-CONF (juiz da coordenação, 22/12/2026, 2ª devolução): duas estações, por teclado e colagem, na Produção › Lançamento.
+// (1) colar várias horas com uma hora digitada: hora que a outra mudou não é gravada sem confirmação; numa estação só, o colado vale.
+// (2) depois do aviso, o campo fica marcado na hora e o Enter confirma (scrap do dia, responsável do turno); texto visível junto do campo.
+// (3) terceiro valor: o que a outra grava depois do aviso avisa de novo.
+// (5) foco esquecido: a tela se redesenha 15 s depois da última digitação, com o digitado reposto e marcado.
+// (7) trocar de dia com um campo marcado avisa que o digitado não foi gravado. (8) aviso do scrap do dia em peças; "na hora".
+// Dados fictícios (pasta OPFS).
+const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+duas(async ({ A, B, erros, arquivo }) => {
+  const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
+  const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
+  const reler = async p => { await p.f.evaluate(() => Store.checkExternal()); await p.f.waitForTimeout(700); };
+  const base = () => arquivo('oee-vacutainer-base.json');
+  const dDia = async () => (await base()).productionDays.find(d => d.id === dia);
+  const hora = async id => (await dDia()).shifts.flatMap(s => s.intervals).find(i => i.id === id).good;
+  const avisos = p => p.f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent));
+  const ultimoAviso = async p => (await avisos(p)).filter(x => /Outra estação gravou|não foi gravad/.test(x)).pop() || '';
+  const limpa = p => p.f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  const solta = async p => { await p.keyboard.press('Escape'); await p.f.click('body', { position: { x: 5, y: 5 } }); await p.f.waitForTimeout(300); };
+  const abrirTurno = async (p, t) => { for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } };
+  const colar = (p, sel, txt) => p.f.evaluate(([s, t]) => { const inp = document.querySelector(s), dt = new DataTransfer(); dt.setData('text/plain', t); inp.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, [sel, txt]);
+  await A.bringToFront();
+  const t = await A.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  await abrirTurno(A, t); await abrirTurno(B, t);
+  const ids = await A.f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t);
+  assert.ok(ids.length >= 8, 'horas do turno: ' + ids.length);
+  const g = id => `input[data-good="${id}"]`, dia = await A.f.evaluate(() => curDay().id);
+
+  // (1) uma estação só: digitar 2 e colar 31/32/33 grava 31 na 1ª hora
+  await A.f.click(g(ids[0])); await A.keyboard.press('Control+A'); await A.keyboard.type('2');
+  await colar(A, g(ids[0]), '31\n32\n33'); await A.f.waitForTimeout(600); await solta(A); await grava(A);
+  assert.deepEqual([await hora(ids[0]), await hora(ids[1]), await hora(ids[2])], [31000, 32000, 33000], 'uma estação: o colado vale, o digitado dá lugar');
+  console.log('ok colar numa estação só: o colado vale na hora que estava digitada');
+
+  // (1) duas estações: A digita 7 na 1ª; B grava 58 e 59 na 2ª e 3ª; A cola 41/42/43
+  await reler(B); await reler(A); await limpa(A);
+  await A.f.click(g(ids[0])); await A.keyboard.press('Control+A'); await A.keyboard.type('7');
+  await B.f.evaluate(([d, a, b]) => { Actions.setIv(d, a, 'good', 58000); Actions.setIv(d, b, 'good', 59000); }, [dia, ids[1], ids[2]]); await grava(B); await reler(A);
+  await colar(A, g(ids[0]), '41\n42\n43'); await A.f.waitForTimeout(700); await grava(A);
+  let av = await ultimoAviso(A);
+  assert.deepEqual([await hora(ids[0]), await hora(ids[1]), await hora(ids[2])], [41000, 58000, 59000], 'só a hora que a outra não mudou é gravada');
+  assert.match(av, /58/, 'aviso com as horas da outra: ' + av); assert.match(av, /59/, 'aviso com as horas da outra: ' + av);
+  assert.equal(await A.f.inputValue(g(ids[1])), '58', 'a tela mostra o que a outra gravou');
+  await colar(A, g(ids[0]), '41\n42\n43'); await A.f.waitForTimeout(700); await grava(A);
+  assert.deepEqual([await hora(ids[1]), await hora(ids[2])], [42000, 43000], 'colar de novo grava');
+  await solta(A);
+  console.log('ok colar com a outra estação: as horas que ela mudou avisam e só gravam colando de novo');
+
+  // (2)(6)(8) scrap do dia: aviso em peças, campo marcado na hora com texto visível; Enter confirma
+  await B.f.evaluate(d => Actions.setScrapMode(d, 'day'), dia); await grava(B); await reler(A); await A.f.waitForTimeout(400);
+  const sd = A.f.locator('[data-dayscrap]').first(); await limpa(A);
+  await sd.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('250');
+  await B.f.evaluate(d => Actions.setDayField(d, 'scrapDay', 400), dia); await grava(B); await reler(A);
+  await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
+  av = await ultimoAviso(A);
+  assert.match(av, /400 peças/, 'aviso em peças, como o campo: ' + av); assert.match(av, /250 peças/, 'aviso em peças: ' + av);
+  const marca = await sd.evaluate(e => { const n = document.getElementById(e.getAttribute('aria-describedby') || '-'); return { cls: e.classList.contains('nao-gravado'), txt: n ? n.textContent : '', v: e.value }; });
+  assert.deepEqual(marca, { cls: true, txt: 'Não gravado · Enter grava · Esc desfaz', v: '250' }, 'campo marcado na hora, com texto visível ligado por aria-describedby');
+  await sd.click(); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal((await dDia()).scrapDay, 250, 'Enter confirma o scrap do dia');
+  assert.equal(await sd.evaluate(e => e.classList.contains('nao-gravado') || !!document.querySelector('.ng-aviso')), false, 'gravado, a marca sai');
+  await solta(A);
+  await B.f.evaluate(d => Actions.setScrapMode(d, 'shift'), dia); await grava(B); await reler(A);
+  console.log('ok scrap do dia: aviso em peças, campo marcado com texto visível, Enter confirma');
+
+  // (2) responsável do turno
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  const psId = await A.f.evaluate(() => curDay().shifts[0].id), rs = A.f.locator(`[data-psf="${psId}|responsible"]`).first();
+  if (!(await rs.isVisible())) { const ab = A.f.locator(`[data-pscard="${psId}"], [data-turnocard="${psId}"]`).first(); if (await ab.count()) await ab.click(); }
+  assert.ok(await rs.isVisible(), 'responsável do turno na tela');
+  await rs.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('Pessoa A');
+  await B.f.evaluate(([d, p]) => Actions.setShiftField(d, p, 'responsible', 'Pessoa B'), [dia, psId]); await grava(B); await reler(A);
+  await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);   /* "Confirme de novo": Enter e Enter, sem sair do campo */
+  av = await ultimoAviso(A); assert.match(av, /Pessoa B/, 'aviso no responsável do turno: ' + av);
+  assert.equal((await dDia()).shifts.find(p => p.id === psId).responsible, 'Pessoa B', 'nada por cima');
+  assert.equal(await rs.evaluate(e => e.classList.contains('nao-gravado')), true, 'marcado na hora do aviso');
+  await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal((await dDia()).shifts.find(p => p.id === psId).responsible, 'Pessoa A', 'Enter confirma o responsável do turno');
+  await solta(A);
+  console.log('ok responsável do turno: Enter avisa, o Enter seguinte confirma');
+
+  // (3)(8) terceiro valor: A 36, B 45 (aviso), B 46 → avisa de novo; o Enter seguinte grava 36
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  const h3 = ids[3];
+  await A.f.click(g(h3)); await A.keyboard.press('Control+A'); await A.keyboard.type('36');
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 45000), [dia, h3]); await grava(B); await reler(A);
+  await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  av = await ultimoAviso(A); assert.match(av, /45 na hora/, 'aviso com "na hora": ' + av);
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 46000), [dia, h3]); await grava(B); await reler(A); await limpa(A);
+  await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  av = await ultimoAviso(A); assert.match(av, /46/, 'o terceiro valor avisa de novo: ' + av);
+  assert.equal(await hora(h3), 46000, 'o terceiro valor não é apagado calado');
+  await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(h3), 36000, 'confirmado sobre o terceiro, grava o digitado');
+  await solta(A);
+  console.log('ok terceiro valor depois do aviso: avisa de novo antes de gravar por cima');
+
+  // (5) foco esquecido: 15 s depois da última digitação a tela se redesenha, com o digitado reposto e marcado
+  await reler(B); await reler(A); await abrirTurno(A, t);
+  const h4 = ids[4], h5 = ids[5];
+  await A.f.click(g(h4)); await A.keyboard.press('Control+A'); await A.keyboard.type('5');
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 12000), [dia, h5]); await grava(B); await reler(A);
+  assert.equal(await A.f.evaluate(() => App.renderAdiado), true, 'logo depois, a tela espera');
+  await A.f.waitForTimeout(16000);
+  assert.equal(await A.f.evaluate(() => App.renderAdiado), false, 'passado o prazo, a tela se redesenha');
+  assert.equal(await A.f.inputValue(g(h5)), '12', 'mostra o que a outra gravou');
+  assert.equal(await A.f.inputValue(g(h4)), '5', 'o digitado fica no campo');
+  assert.equal(await A.f.evaluate(id => document.activeElement.dataset.good === id && document.activeElement.classList.contains('nao-gravado'), h4), true, 'com o foco e marcado');
+  await A.keyboard.type('5'); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(h4), 55000, 'continuar digitando e Enter grava');
+  await solta(A);
+  console.log('ok foco esquecido: a tela se redesenha em 15 s e o digitado continua no campo');
+
+  // (7) trocar de dia com um campo marcado avisa que o digitado não foi gravado
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  const h6 = ids[6];
+  await A.f.click(g(h6)); await A.keyboard.press('Control+A'); await A.keyboard.type('8');
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 9000), [dia, h6]); await grava(B); await reler(A);
+  await A.keyboard.press('Tab'); await A.f.waitForTimeout(600);
+  await A.f.evaluate(() => { const d0 = App.sel.date; App.sel.date = new Date(Date.parse(d0 + 'T12:00:00') - 864e5).toISOString().slice(0, 10); renderNow(); window.__d0 = d0; });
+  av = await ultimoAviso(A); assert.match(av, /não foi gravado/, 'aviso ao trocar de dia: ' + av);
+  await A.f.evaluate(() => { App.sel.date = window.__d0; renderNow(); });
+  assert.equal(await A.f.inputValue(g(h6)), '9', 'de volta ao dia, a tela mostra o gravado');
+  console.log('ok trocar de dia com um campo marcado: aviso de que o digitado não foi gravado');
+
+  assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
+}).catch(e => { console.error(e); process.exit(1); });

@@ -5973,6 +5973,8 @@ const NOVIDADES=[
   ['correção','Produção: parada aberta com dado antigo grava só o que você mudou; o que outra pessoa mudou na mesma parada fica.'],
   ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.'],
   ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
+  ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
+  ['correção','Ao conectar de novo a mesma pasta, o módulo volta a abrir (antes a tela podia ficar vazia).'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.140',d:'2026-12-22',itens:[
   ['novo','Limpeza e organização › Montar checklist: toque em Executar para fazer na tela o checklist montado. Ele é parcial: não conta como N1, N2 ou N3 da linha.'],
@@ -9922,6 +9924,7 @@ td .bar{height:6px;background:var(--s1);border-radius:0 3px 3px 0;min-width:1px}
 .hh input.n{width:78px;text-align:right;padding:var(--sp-4,4px) var(--sp-4,4px)}
 .hh input.n.dirty{border-color:var(--pend);background:var(--pend-bg)}
 .nao-gravado{border-color:var(--pend)!important;background:var(--pend-bg)!important;outline:2px dashed var(--pend);outline-offset:1px}
+.ng-aviso{display:block;font-size:11px;line-height:1.25;font-weight:600;color:var(--pend);white-space:nowrap;margin-top:2px}
 .hh input.n.err{border-color:var(--crit)}
 .hh select{max-width:150px;padding:3px var(--sp-4,4px)}
 .hh td{padding:3px var(--sp-4,4px)}
@@ -12172,21 +12175,30 @@ const Actions = (() => {
      gravou outro valor nele depois disso, nada é gravado: aviso com os dois valores; confirmar de novo grava o digitado. */
   const vz = v => v === '' || v === undefined ? null : v;
   const fmtCampo = v => v == null || v === '' ? 'vazio' : typeof v === 'number' ? U.fmt(v, 0) : '"' + String(v) + '"';
-  function confereTela(chave, rotuloCampo, ler, novo, fmt = fmtCampo) {
-    if (typeof App === 'undefined' || !App.renderAdiado) return;   /* tela em dia: o que se vê é o gravado */
-    const S = Store.S, T = S.dbTela, D = S.db; if (!T || T === D) return;
-    let tela, agora; try { tela = vz(ler(T)); agora = vz(ler(D)); } catch (e) { return; }
-    const J = JSON.stringify; if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
-    const ack = S.ackTela || (S.ackTela = new Map()); if (ack.get(chave) === J(agora)) { ack.delete(chave); return; }
-    ack.set(chave, J(agora));
-    if (typeof guardaDigitado === 'function') guardaDigitado();   /* MÉDIA 3: o digitado não se perde quando o aviso some */
-    const e = new Error(`Outra estação gravou ${fmt(agora)} em ${rotuloCampo} (a tela mostrava ${fmt(tela)}). Nada foi gravado. Confirme de novo para gravar ${fmt(vz(novo))}.`);
+  function confereTela(chave, rotuloCampo, ler, novo, fmt = fmtCampo, soTela = false) {
+    if (typeof App === 'undefined') return;
+    const S = Store.S, D = S.db, J = JSON.stringify;
+    /* campo já avisado (ou reposto depois de um redesenho): compara com o valor que a pessoa viu no aviso; outro valor gravado depois avisa de novo */
+    const ent = !soTela &amp;&amp; typeof entradaDigitado === 'function' ? entradaDigitado(chave) : null;
+    let tela, agora;
+    if (ent) {
+      const o = ent[1]; try { agora = vz(ler(D)); tela = o.avisado != null ? JSON.parse(o.avisado) : vz(ler(o.base || D)); } catch (e) { return; }
+      if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) { App.digitadoTela.delete(ent[0]); return; }   /* confirmado sobre o que foi visto */
+    } else {
+      if (!App.renderAdiado) return;   /* tela em dia: o que se vê é o gravado */
+      const T = S.dbTela; if (!T || T === D) return;
+      try { tela = vz(ler(T)); agora = vz(ler(D)); } catch (e) { return; }
+      if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
+    }
+    if (!soTela &amp;&amp; typeof guardaDigitado === 'function') guardaDigitado(chave, J(agora), rotuloCampo);   /* o digitado não se perde quando o aviso some */
+    const em = /^a hora /.test(rotuloCampo) ? 'n' + rotuloCampo : 'em ' + rotuloCampo;
+    const e = new Error(`Outra estação gravou ${fmt(agora)} ${em} (a tela mostrava ${fmt(tela)}). Nada foi gravado. Confirme de novo para gravar ${fmt(vz(novo))}.`);
     e.telaAntiga = true; throw e;
   }
   const ROT_DIA = { note: 'Observação geral', responsible: 'Responsável do dia', gapJustification: 'Justificativa', scrapDay: 'Scrap do dia' };
   const ROT_TURNO = { note: 'Observação do turno', responsible: 'Responsável do turno', scrap: 'Scrap do turno', initialCatalogId: 'Catálogo inicial' };
   function setDayField(dayId, field, value) {
-    confereTela('d|' + dayId + '|' + field, ROT_DIA[field] || field, b => b.productionDays.find(x => x.id === dayId)[field], value, field === 'scrapDay' ? (v => v == null ? 'vazio' : fq(v)) : fmtCampo);
+    confereTela('d|' + dayId + '|' + field, ROT_DIA[field] || field, b => b.productionDays.find(x => x.id === dayId)[field], value, field === 'scrapDay' ? (v => v == null ? 'vazio' : U.fmt(v, 0) + ' peças') : fmtCampo);
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); if (['note', 'responsible', 'gapJustification'].indexOf(field) < 0) assertEditable(d);
       if (field === 'scrapDay') conferirScrapDia(db, d, value);
@@ -12531,9 +12543,12 @@ const Actions = (() => {
     }
   }
   const resumoPer = L => L.map(p => U.range(p.start, p.end) + ' ' + (p.good == null ? '—' : p.good)).join(' + ');
+  function somaTotTurno(b, dayId, psId) {   /* PROD-CONF: o total do turno como a tela mostra (null = sem total) */
+    const d0 = dayById(b, dayId), p0 = d0 &amp;&amp; d0.shifts.find(p => p.id === psId); if (!p0 || !(p0.lancamento &amp;&amp; p0.lancamento.modo === 'total')) return null;
+    const F0 = faixaTurno(b, d0, p0), g = p0.intervals.filter(i => !i.deleted &amp;&amp; dentro(i, F0) &amp;&amp; i.good != null).map(i => i.good); return g.length ? g.reduce((a, c) => a + c, 0) : null;
+  }
   function lancarTotal(dayId, psId, periodos) {
-    { const somaTot = b => { const d0 = dayById(b, dayId), p0 = d0 &amp;&amp; d0.shifts.find(p => p.id === psId); if (!p0 || !(p0.lancamento &amp;&amp; p0.lancamento.modo === 'total')) return null;
-        const F0 = faixaTurno(b, d0, p0), g = p0.intervals.filter(i => !i.deleted &amp;&amp; dentro(i, F0) &amp;&amp; i.good != null).map(i => i.good); return g.length ? g.reduce((a, c) => a + c, 0) : null; };
+    { const somaTot = b => somaTotTurno(b, dayId, psId);
       const P0 = (periodos || []).filter(p => p.good != null &amp;&amp; p.good !== ''), ps0 = (dayById(Store.S.db, dayId) || { shifts: [] }).shifts.find(p => p.id === psId);
       confereTela('tt|' + psId, 'Total do turno' + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), somaTot, P0.length ? P0.reduce((a, p) => a + (+p.good), 0) : null, v => v == null ? 'vazio' : fq(v)); }
     return Store.mutate((db, audit) => {
@@ -12574,6 +12589,8 @@ const Actions = (() => {
     }, { flush: true });
   }
   function voltarHoraAHora(dayId, psId, descartar) {
+    { const ps0 = (dayById(Store.S.db, dayId) || { shifts: [] }).shifts.find(p => p.id === psId);
+      confereTela('tt|' + psId, 'Total do turno' + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), b => somaTotTurno(b, dayId, psId), null, v => v == null ? 'vazio' : fq(v)); }
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId), ps = d &amp;&amp; d.shifts.find(p => p.id === psId);
       if (!ps) throw new Error('Turno não encontrado.');
@@ -12845,11 +12862,21 @@ const Actions = (() => {
   }
 
   function setGoods(dayId, pairs) {
-    Store.mutate((db, audit) => {
+    /* PROD-CONF: hora colada que outra estação mudou depois do que a tela mostrava não é gravada sem confirmação (colar de novo grava) */
+    const avisos = [];
+    pairs = pairs.filter(({ ivId, good }) => { try { setGoodsConf(dayId, ivId, good); return true; } catch (e) { if (!e.telaAntiga) throw e; avisos.push(e.hora); return false; } });
+    if (pairs.length) Store.mutate((db, audit) => {
       const d = dayById(db, dayId);
       for (const { ivId, good } of pairs) { const { ps, iv } = findIv(d, ivId); assertEditable(d, ps); assertHoras(ps); const b = iv.good; if (b === good) continue; conferirProducao(db, d, ps, iv, good); iv.good = good; audit({ action: 'edição', entity: 'intervalo', entityId: iv.id, field: 'good', before: b, after: good, origin: 'colado' }); }
       touch(d); startEditing(d);
     });
+    if (avisos.length) { const e = new Error(`Outra estação gravou ${avisos.join('; ')}, depois do que a tela mostrava. ${avisos.length > 1 ? 'Essas horas não foram gravadas' : 'Essa hora não foi gravada'}${pairs.length ? ' (as outras foram)' : ''}. Cole de novo para gravar o que você colou.`); e.telaAntiga = true; throw e; }
+  }
+  function setGoodsConf(dayId, ivId, good) {
+    const lerIv = b => findIv(dayById(b, dayId), ivId).iv;
+    let rot = 'esta hora'; try { const i0 = lerIv(Store.S.db); rot = U.range(i0.start, i0.end); } catch (e) { }
+    try { confereTela('i|' + ivId, 'a hora ' + rot, b => lerIv(b).good, good, v => v == null ? 'vazio' : fq(v), true); }
+    catch (e) { if (e.telaAntiga) { let ag = null; try { ag = lerIv(Store.S.db).good; } catch (x) { } e.hora = `${ag == null ? 'vazio' : fq(ag)} na hora ${rot}`; } throw e; }
   }
 
   /* ---------- fechamento e reabertura ---------- */
@@ -15096,28 +15123,51 @@ function seletorCampo(el) {
   for (const a of ['good', 'tttot', 'lancdia', 'dayf', 'psf', 'dayscrap']) if (el.dataset[a] != null) return `[data-${a}="${CSS.escape(el.dataset[a])}"]`;
   return null;
 }
-function guardaDigitado() {
+function idCampo(el) { const sel = seletorCampo(el), main = document.getElementById('main'); return sel &amp;&amp; main ? { sel, k: [...main.querySelectorAll(sel)].indexOf(el) } : null; }
+function rotuloDe(el) { return el.getAttribute('aria-label') || el.getAttribute('placeholder') || 'um campo'; }
+function marcaNaoGravado(el) {
+  el.classList.add('dirty', 'nao-gravado');
+  let n = el.nextElementSibling; if (!n || !n.classList.contains('ng-aviso')) { n = document.createElement('span'); n.className = 'ng-aviso'; n.id = 'ng-' + Math.random().toString(36).slice(2, 9); n.textContent = 'Não gravado · Enter grava · Esc desfaz'; el.insertAdjacentElement('afterend', n); }
+  el.setAttribute('aria-describedby', n.id);
+}
+function desmarcaNaoGravado(el) { el.classList.remove('dirty', 'nao-gravado'); const n = el.nextElementSibling; if (n &amp;&amp; n.classList.contains('ng-aviso')) n.remove(); el.removeAttribute('aria-describedby'); }
+/* chave (da confirmação) e valor avisado: guarda o campo e o marca na hora; sem chave (redesenho forçado): guarda a tela que a pessoa via */
+function guardaDigitado(chave, avisado, rot) {
   /* o campo da confirmação: o que tem o foco ou, ao sair dele (Tab, clique fora), o último em que se digitou */
   let ae = document.activeElement; if (!ae || !ae.matches || !ae.matches(CAMPOS_LANC)) ae = App.ultimoDigitado &amp;&amp; App.ultimoDigitado.isConnected ? App.ultimoDigitado : null;
   if (!ae || ae.tagName === 'SELECT') return;
-  const sel = seletorCampo(ae), main = document.getElementById('main'); if (!sel || !main) return;
-  const k = [...main.querySelectorAll(sel)].indexOf(ae);   /* o mesmo campo pode aparecer em mais de um bloco (desktop e celular) */
-  (App.digitadoTela || (App.digitadoTela = new Map())).set(sel + '#' + k, { sel, k, v: ae.value, chave: App.chaveTela });
+  const c = idCampo(ae); if (!c) return;
+  const M = App.digitadoTela || (App.digitadoTela = new Map()), id = c.sel + '#' + c.k, o = M.get(id) || {};
+  M.set(id, { sel: c.sel, k: c.k, v: ae.value, chave: App.chaveTela, rot: rotuloDe(ae) || rot,
+    conf: chave || o.conf, avisado: avisado != null ? avisado : o.avisado, base: o.base || Store.S.dbTela });
+  marcaNaoGravado(ae);
+}
+function entradaDigitado(chave) {
+  const M = App.digitadoTela; if (!M || !M.size) return null;
+  for (const [id, o] of M) if (o.conf === chave) return [id, o];
+  for (const el of [document.activeElement, App.ultimoDigitado]) {
+    if (!el || !el.matches || !el.matches(CAMPOS_LANC)) continue;
+    const c = idCampo(el); if (!c) continue;
+    const id = c.sel + '#' + c.k, o = M.get(id); if (o &amp;&amp; !o.conf) { o.conf = chave; return [id, o]; }
+  }
+  return null;
 }
 function reporDigitado(root) {
   const M = App.digitadoTela; if (!M || !M.size) return;
+  const perdidos = [];
   for (const [id, o] of [...M]) {
-    if (o.chave !== App.chaveTela) { M.delete(id); continue; }
+    if (o.chave !== App.chaveTela) { M.delete(id); perdidos.push(o.rot); continue; }
     const el = root.querySelectorAll(o.sel)[o.k]; if (!el) continue;
     if (el.value === o.v) { M.delete(id); continue; }   /* gravado: nada a repor */
-    el.value = o.v; el.classList.add('dirty', 'nao-gravado'); el.title = 'Não gravado: outra estação gravou neste campo. Enter grava o seu; Esc volta ao gravado.';
+    el.value = o.v; marcaNaoGravado(el);
   }
+  if (perdidos.length) toast(`O que você digitou em ${[...new Set(perdidos)].join(', ')} não foi gravado.`, true);
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !App.digitadoTela || !App.digitadoTela.size) return;
   const ae = document.activeElement; if (!ae || !ae.classList || !ae.classList.contains('nao-gravado')) return;
-  const sel = seletorCampo(ae), main = document.getElementById('main'); if (sel &amp;&amp; main) App.digitadoTela.delete(sel + '#' + [...main.querySelectorAll(sel)].indexOf(ae));
-  ae.value = ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue; ae.classList.remove('dirty', 'nao-gravado'); ae.title = '';
+  const c = idCampo(ae); if (c) App.digitadoTela.delete(c.sel + '#' + c.k);
+  ae.value = ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue; desmarcaNaoGravado(ae);
 }, true);
 /* campo reposto: Enter confirma (hora e total já gravam no próprio Enter; nos outros, Enter vira o "change" do campo). Sair sem mudar não grava. */
 document.addEventListener('keydown', e => {
@@ -15132,9 +15182,11 @@ function emEdicao() {
   return ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
 }
 const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) render(); }, 0);
+const PRAZO_ADIADO = 15000;   /* foco esquecido num campo digitado: a tela não fica velha sem prazo */
+function adiadoPrazo() { clearTimeout(App.tAdiado); App.tAdiado = setTimeout(() => { App.tAdiado = 0; if (App.renderAdiado) { App.forcarTela = true; renderNow(); } }, PRAZO_ADIADO); }
 document.addEventListener('focusout', redesenhoAdiado, true);
 document.addEventListener('keyup', e => { if (App.renderAdiado &amp;&amp; e.key === 'Escape') redesenhoAdiado(); }, true);
-document.addEventListener('input', e => { if (e.target &amp;&amp; e.target.matches &amp;&amp; e.target.matches(CAMPOS_LANC)) App.ultimoDigitado = e.target; if (App.renderAdiado) redesenhoAdiado(); }, true);
+document.addEventListener('input', e => { if (e.target &amp;&amp; e.target.matches &amp;&amp; e.target.matches(CAMPOS_LANC)) App.ultimoDigitado = e.target; if (App.renderAdiado) { adiadoPrazo(); redesenhoAdiado(); } }, true);
 let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
@@ -15142,7 +15194,12 @@ function renderNow() {
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
   const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
-  if (emEdicao() &amp;&amp; chaveTela === App.chaveTela) { App.renderAdiado = true; return; }
+  if (emEdicao()) {
+    if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
+    guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
+    { const a0 = document.activeElement; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
+  }
+  App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
@@ -18378,7 +18435,9 @@ function bindPaste(root, day) {
     const start = list.indexOf(inp);
     const pairs = [];
     for (let k = 0; k < vals.length &amp;&amp; start + k < list.length; k++) { const v = parseQ(vals[k]); if (Number.isNaN(v)) { toast(`Valor inválido na linha ${k + 1} colada: "${vals[k]}".`, true); return; } { const g = qtyGuard(v, ivMaxQ(day, list[start + k].dataset.good), vals[k], `a linha ${k + 1} colada`); if (g) { toast(g, true); return; } } pairs.push({ ivId: list[start + k].dataset.good, good: v }); }
-    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`);
+    inp.value = inp.dataset.orig != null ? inp.dataset.orig : inp.defaultValue; inp.classList.remove('dirty');   /* PROD-CONF: o que estava digitado dá lugar ao colado */
+    { const c = idCampo(inp); if (c &amp;&amp; App.digitadoTela) App.digitadoTela.delete(c.sel + '#' + c.k); desmarcaNaoGravado(inp); }
+    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`).then(() => { if (App.renderAdiado) render(); });
   }));
 }
 
@@ -66481,8 +66540,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "1bd2eca418b740607a31933dd9540662d021ce1ce6a5656cfd440c7b34b75e09",
-      "bytes": 2662203
+      "sha256": "2b94be4e2577f81a0dcd293c9980929b0290b828673124ca2de01a4e820ad812",
+      "bytes": 2667264
     },
     {
       "id": "perdas",
@@ -66537,14 +66596,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.16",
-      "sha256": "e48256b596371a420f165cfe562a1b7e53c67451aa62741c66e4357811e91592",
-      "bytes": 1629687
+      "sha256": "22aa9e33e9fc713aaaae6bafa26ef9cf61d9e0077c4f987de759817853f09e42",
+      "bytes": 1630109
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6814af3278c2071cd4a08a3f348b8396d916fe843b7ae93a96e04ebe63e42a65",
+  "enginesSha256": "7fd326f19a36ce1b8ffa40191d63cac96b14f5bc36e32b31435c66b89ee8ab36",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67605,7 +67664,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (current &amp;&amp; restaurado) setVisited((v) => v.includes(current.id) ? v : [...v, current.id]);
-  }, [current?.id, session, restaurado]);
+    /* folder: conectar a mesma pasta já lembrada não muda a sessão, mas zera os quadros; sem ele o módulo ficava sem quadro */
+  }, [current?.id, session, restaurado, folder]);
   /* o Portal trocou de aba por conta própria (ex.: "Ver todas"): a página e a aba da casca acompanham */
   const ultAba = useRef("");
   useEffect(() => {

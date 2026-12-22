@@ -47,8 +47,8 @@ module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:0
       for (let i = 0; i < 20; i++) {   /* diálogos de primeiro uso: nome de quem usa e primeira configuração */
         const t = await f.evaluate(() => [...document.querySelectorAll('.overlay')].map(o => o.innerText.replace(/\s+/g, ' ')).join(' || '));
         if (!t) { if (i > 3) break; await f.waitForTimeout(400); continue; }
-        if (/Quem está usando|Usuário atual/.test(t)) { await f.fill('#uName', 'Pessoa Fictícia ' + est); await f.click('#uOk'); }
-        else { const fechar = f.locator('.overlay').last().locator('button').filter({ hasText: /Fechar|Começar|Entendi|Agora não|OK|Pular/ }).first(); if (await fechar.count()) await fechar.click(); else await f.keyboard.press('Escape'); }
+        if (/Quem está usando|Usuário atual/.test(t)) { try { await f.fill('#uName', 'Pessoa Fictícia ' + est, { timeout: 8000 }); await f.click('#uOk', { timeout: 8000 }); } catch (e) { continue; } }   /* o diálogo pode ser redesenhado no meio do clique: tenta de novo */
+        else { const fechar = f.locator('.overlay').last().locator('button').filter({ hasText: /Fechar|Começar|Entendi|Agora não|OK|Pular/ }).first(); try { if (await fechar.count()) await fechar.click({ timeout: 8000 }); else await f.keyboard.press('Escape'); } catch (e) { continue; } }
         await f.waitForTimeout(400);
       }
       return p;
