@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.142 (22/12/2026)
+## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.144 (22/12/2026)
 
 Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
@@ -30,14 +30,28 @@ Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Ponto que mudou na base:** se nome ou fluxo (no rascunho devolvido, também os vínculos) mudaram depois do começo do rascunho, a linha mostra a base e um quadro pede **Manter o da base** ou **Usar o meu** (aplica só o que a pessoa alterou). Sem escolha, **Salvar alterações** não envia o ponto; antes de gravar, a pasta é relida e a conferência é refeita.
 - **Troca de pessoa:** o modo de edição e o contorno em desenho são encerrados, com aviso.
 - **Contorno em desenho:** o mapa não se move (nada que mude a altura acima da planta entra na tela até salvar ou cancelar).
-- **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.142, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
+- **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.144, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
   1. Na versão instalada, sem abrir a Linha 360°: botão do usuário › **Sair**; feche todas as abas.
-  2. Abra a 3.2.142 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
+  2. Abra a 3.2.144 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
   3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto. Com **?** a fila não pôde ser lida (não é zero): repita; se continuar, ninguém com permissão entra nessa estação até o responsável decidir.
   4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando (não gravou: <erro>)" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
   5. Fale com quem fez antes de alguém com permissão entrar. A alteração é gravada quando quem pode abrir a Linha 360° nessa estação (às vezes só na abertura seguinte, depois de 1 minuto com as abas fechadas); não há botão de descartar. Se não deveria valer, corrija o ponto na tela depois.
 - **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração (vêm na Entrega 4); fotos, ficha, celular e análise por área.
 - **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`, `linha-mapa-desenho`; simulação `testes/simulacao/fluxo-mapa.cjs`.
+
+## MOT-13B · Ação suspensa não conta como atrasada fora de Iniciativas · Produção 3.1.17, Equipamentos 3.8.3, Linha 360° 3.11.2, Administração 3.0.17, plataforma 3.2.141 (22/12/2026)
+
+Decisão do responsável (22/12/2026): "Ação suspensa não conta como atrasada". A regra já era essa (ST-PRIO, 1.8.115) e já valia em Iniciativas, na Visão geral e Reunião diária da Administração e na casca. Quatro telas refaziam "prazo antes de hoje" e contavam a suspensa.
+
+- **Agora usam a regra única** (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`, incluído em cada motor): atrasada = aberta, não suspensa, prazo antes do dia da leitura.
+  - Produção › SQDCP: cartão "Ações atrasadas — posição atual".
+  - Equipamentos: Quadro de saúde, ficha e tabela Ações do equipamento (esta usava a marca do dia do export; passa a valer o dia da leitura).
+  - Linha 360°: ações atrasadas por ponto da planta e na lista de ações.
+  - Administração › Pendências e ações: grupo Atrasadas e número da aba (itens seus atrasados) usam a marca da ação; a suspensa fica no grupo Suspensas, com "prazo dd/mm" e sem "venceu". Pendências publicadas pelas páginas continuam pelo prazo, como antes.
+- **Efeito:** o número de atrasadas pode cair nessas telas; só saem as suspensas com prazo vencido. Exemplo da demonstração (22/12), suspendendo a AC-T-0153: SQDCP 2 → 1, EQ01 1 → 0, Linha 360° 1 → 0.
+- Nenhum formato de base ou export muda. O cenário da demonstração não muda.
+- A suspensa continua entre as abertas (demonstração: SQDCP "Ações abertas" 6 e Linha 360° 3, antes e depois).
+- **Testes:** `acao-suspensa-atrasada` (mede na tela, antes e depois; na versão anterior, com a suspensa, fica 2, 1 e 1) e `fila-suspensa`.
 
 ## CIL-07 · Executar o checklist montado e não perder avaliação · Linha 360° 3.11.1, plataforma 3.2.140 (22/12/2026)
 

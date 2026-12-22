@@ -105,7 +105,7 @@ Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamento
 | ID | Entrega | Estado | Onde / teste |
 |---|---|---|---|
 | AR-01 | Árvore no cadastro: Equipamento pai, vista em árvore, + filho, + componente, caminho e filhos na ficha | Entregue (3.2.131) | `motor/portal`, `vacArvore`; `vac-arvore`, `eq-arvore` |
-| AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Parcial (3.2.142): mapa único e por nível, painel com o local e `#foco=`. Falta o local e "Ver no mapa" na árvore da Administração (Entrega 4) | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao` |
+| AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Parcial (3.2.144): mapa único e por nível, painel com o local e `#foco=`. Falta o local e "Ver no mapa" na árvore da Administração (Entrega 4) | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao` |
 | AR-03 | Fotos ligadas ao equipamento | Pendente | |
 | AR-04 | Ficha do equipamento › Mapa | Pendente | |
 | AR-05 | Celular: cadastro de campo | Pendente | |

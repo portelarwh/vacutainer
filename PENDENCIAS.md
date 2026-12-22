@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.140 e Linha 2.42.1 (22/12/2026): executar o checklist montado e ver o que ficou preso no F5 (CIL-07 e CASCA-F5 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.140.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.141 e Linha 2.42.1 (22/12/2026): ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (MOT-13B em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.141.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -24,9 +24,10 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 |---|---|---|
 | 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
 | Número livre quando ficar pronta | Administração: cadastro só confirma o que gravou e "salvo" só com prova no arquivo ([#365](https://github.com/portelarwh/vacutainer/pull/365)) | Em revisão |
-| 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
+| 3.2.141 | Ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (decisão do responsável, 22/12/2026: "Ação suspensa não conta como atrasada") | Em revisão |
+| 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
-| 3.2.142 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
+| 3.2.144 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -43,8 +44,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Backlog técnico da consultoria (sem decisão):**
   - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
+  - **Ações sem o export de Iniciativas** (achado pelo juiz da coordenação na 3.2.141, sem correção): o Quadro de saúde de Equipamentos mostra "Ações 0" quando não há export de Iniciativas, e Equipamentos e Linha 360° montam a lista de ações mesmo com um export sem `acoes`. Ausência não pode virar zero (contrato 1): deveria dizer "sem dado".
   - **Regras e persistência:** UI-07, OEE-10 a 12.
-  - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
@@ -68,7 +69,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 **Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
-- **Entrega 2 (plataforma 3.2.142, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.142.html) e [implantação](homologacao/Implantacao-3.2.142.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
+- **Entrega 2 (plataforma 3.2.144, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.144.html) e [implantação](homologacao/Implantacao-3.2.144.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Pendentes:** entrega 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
 - **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
