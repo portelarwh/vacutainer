@@ -1003,7 +1003,7 @@ const vacBackupRegistro = (() => {
         registroArquivo: PREFIXO + idEstacao + (compartilhado ? '' : '-' + instancia) + '.log', soLocal: true };
       salvarLocal(pagina, linha);
       let d = null;
-      try { d = typeof r.dir === 'function' ? await r.dir() : r.dir; if (d) { if (r.ok) { try { linha.limpeza = await limpar(d); } catch (e) { linha.limpeza = { erro: msg(e) }; } } await anexar(d, linha); linha.soLocal = false; } }
+      try { d = typeof r.dir === 'function' ? await r.dir() : r.dir; if (d) { if (r.ok &amp;&amp; r.limpar !== false) { try { linha.limpeza = await limpar(d); } catch (e) { linha.limpeza = { erro: msg(e) }; } } await anexar(d, linha); linha.soLocal = false; } }
       catch (e) { linha.erroRegistro = msg(e); }
       salvarLocal(pagina, linha);
       return linha;
@@ -25388,7 +25388,9 @@ const Ord = {
         if (ult !== dia || crit) {
           const t = new Date(), h = [t.getHours(), t.getMinutes(), t.getSeconds()].map(n => String(n).padStart(2, '0')), suf = Math.random().toString(36).slice(2, 5);
           const nome = `ordens-base_${dia}${crit ? '_antes-substituir_' + todas.join('_') : ''}_${h[0]}h${h[1]}m${h[2]}s_${suf}.json`;
-          try { await Store.S.backend.backupSub(ORD_BK, nome, remoteTxt); try { localStorage.setItem(k, dia); } catch (e) { } }
+          try { await Store.S.backend.backupSub(ORD_BK, nome, remoteTxt); try { localStorage.setItem(k, dia); } catch (e) { }
+            /* contrato 9 · o sucesso também vai para o registro, senão uma falha antiga nunca se recupera em Versões; sem retenção nesta pasta (guarda as cópias de antes de substituir) */
+            try { await vacBackupRegistro.registrar('ordens', { ok: true, arquivo: nome, limpar: false, dir: async () => { const rz = await Store.S.backend.backupRoot(); return rz.getDirectoryHandle(ORD_BK, { create: true }); } }); } catch (e2) { } }
           catch (e) { if (crit) return falha(`Não consegui salvar a cópia de ${ORD_FILE} em 00. Backups/${ORD_BK} antes de substituir (${ordMotivo(e)}); nada foi gravado. A alteração continua pendente neste navegador.`); console.warn('backup ordens', e); try { await vacBackupRegistro.registrar('ordens', { erro: `Backup diário de ${ORD_FILE}: ${ordMotivo(e)}`, arquivo: nome, dir: async () => { const rz = await Store.S.backend.backupRoot(); return rz.getDirectoryHandle(ORD_BK, { create: true }); } }); } catch (e2) { } }
         }
       } else toast(ORD_FILE + ' ainda não existia na pasta: o arquivo foi criado.');
@@ -65722,70 +65724,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "b7545001a26ad39bde15e5e699018c15ca45ecf5163ffb48caa50619f6de05ab",
-      "bytes": 2628532
+      "sha256": "25cc75c692e5c1bbb3a2df8aa4b71bea63ccbffbc33af9e2d1f80d586b250cb3",
+      "bytes": 2628999
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "4c5995b6c987c44b060ed20a2e3df2be21f4e3e80920578290835c23bd3edf7d",
-      "bytes": 1104504
+      "sha256": "eaccfc499a3d84832fcf11acfa0b2d463a16d4fbd7265058e42d77e86c4c7fdb",
+      "bytes": 1104526
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "937ac2ef5ed5d4a64b80cb3002fc6a4ff1f20cee22eea1e0cf1c46cdc5746e84",
-      "bytes": 1671325
+      "sha256": "f6891ecdb4c6f1931b110597be35a7414c29bbd20d06baa381284d450f525d5f",
+      "bytes": 1671347
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "0b9958602c9aa4b15fab625a5486f47826eb4a3d3bbcd4b20ae0305b2a6c3a9d",
-      "bytes": 991984
+      "sha256": "d7ee179db43c22e54b257cd09e66d745e5ba12e5c12607a5c36982045a98e705",
+      "bytes": 992006
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "bdd7185c032261c82f085faaae696fd13bba56d5dfaa740d7a607e3df19c1ff4",
-      "bytes": 880018
+      "sha256": "cecade261f5beae7c55f4bab7835eb4550374e149a81c7d7a3f592ee913b3672",
+      "bytes": 880040
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "f91f8e8aa6c215500ed9458047f56f68bf80038a4309b2a6c14db52a6374a6d8",
-      "bytes": 864634
+      "sha256": "2cdf6f82d7d840afd71ecff1b87c8fbae06fc24922c264982f2d0b67a07fd709",
+      "bytes": 864656
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.0",
-      "sha256": "4bf6cc14cde34d9684a74f2a616aea6a36cd0a9883a8c254c4833cc950d19756",
-      "bytes": 1390792
+      "sha256": "394407694850d36b8eb032803372289fb922fff6cab6320d99d11dc3c31de0df",
+      "bytes": 1390814
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b0789c8c93226ca226abe4f18e8ff7d1be908da9d51eb946b8849d125f1339d3",
-      "bytes": 710444
+      "sha256": "b7600f1b8c38d0fe0ce0b2e81e1b42e95d4e0c2b1ab0ca9c3bd86e33907ab218",
+      "bytes": 710466
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "812408fcad44cda1a820bfca5282dff9b758d797ca3ce8485e27413edff9fae5",
-      "bytes": 1625422
+      "sha256": "0e5242502ea4dc485dba151eb90bda6e60fb09f856adf4ff82e8b4e2c89993bd",
+      "bytes": 1625444
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c806cbcfc175e76d0ed15e95157084d55263e1a627858b17af083fa8b9fc4535",
+  "enginesSha256": "bb5c219c91d4de2fa47cbb9e5da129a22b64d3b76a23353a9f43d82d4184e4ce",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -29,7 +29,7 @@ abrir('portal', 'Módulo Administração', async (f, p, erros) => {
   await f.waitForFunction(() => typeof Vers !== 'undefined' && Store.dir, null, { timeout: 30000 });
   const ler = () => f.evaluate(async () => {
     Vers._p = null; const d = await Vers.scan(); const out = {};
-    for (const r of d.L) out[r.id] = { pasta: r.bkpPasta, bkp: r.bkp && r.bkp.arq, aberta: !!(r.reg && r.reg.aberta), avisos: Vers.avisos(r).filter(a => /backup diário/.test(a[1])).map(a => a[0] + ': ' + a[1]) };
+    for (const r of d.L) out[r.id] = { pasta: r.bkpPasta, bkp: r.bkp && r.bkp.arq, aberta: !!(r.reg && r.reg.aberta), falha: r.reg && r.reg.falha && r.reg.falha.erro, avisos: Vers.avisos(r).filter(a => /backup diário/.test(a[1])).map(a => a[0] + ': ' + a[1]) };
     return out;
   });
   const r = await ler();
@@ -38,7 +38,8 @@ abrir('portal', 'Módulo Administração', async (f, p, erros) => {
     assert.equal(r[id].pasta, '00. Backups/' + pasta, id + ': pasta procurada');
     assert.ok(r[id].bkp, id + ': último backup achado');
     if (id === 'portal') {   // a Administração, aberta agora, já fez o backup dela às 12:00, depois da falha das 11:00: a falha fica recuperada
-      assert.equal(r[id].aberta, false, 'portal: falha recuperada pelo backup de agora'); assert.deepEqual(r[id].avisos, [], 'portal sem aviso'); continue;
+      assert.equal(r[id].aberta, false, 'portal: falha recuperada pelo backup de agora'); assert.deepEqual(r[id].avisos, [], 'portal sem aviso');
+      assert.equal(r[id].falha, 'falha fictícia de portal', 'portal: o registro da pasta foi lido (a falha está lá, só que recuperada)'); continue;
     }
     assert.equal(r[id].bkp, id + '_2026-11-14_diario.json', id + ': último backup achado');
     assert.equal(r[id].aberta, true, id + ': falha aberta lida do registro');
@@ -51,7 +52,7 @@ abrir('portal', 'Módulo Administração', async (f, p, erros) => {
   assert.ok(pend.some(x => x.startsWith('1 Versões · Produção: backup diário de ordens-base.json falhou')), 'pendência urgente das ordens: ' + JSON.stringify(pend));
   console.log('ok a falha do backup diário de ordens-base.json (00. Backups/Ordens) aparece como crítica na linha da Produção; as duas viram pendência urgente (sev 1)');
 
-  // um backup que deu certo depois da falha fecha o aviso (Linha 360° e Ordens)
+  // um backup que deu certo depois da falha fecha o aviso (Linha 360° e Ordens; a gravação real das ordens está em ordens-backup-registro)
   await p.evaluate(async () => {
     const bk = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Backups');
     for (const [pasta, pagina] of [['Linha360', 'linha'], ['Ordens', 'ordens']]) {

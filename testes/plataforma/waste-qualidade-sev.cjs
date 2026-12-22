@@ -46,6 +46,14 @@ const ATENCAO = ['Sinal do SAP invertido', 'Ordens sem quantidade entregue', 'Or
     };
     const aba = () => f.evaluate(() => { renderAll(); const b = document.querySelector('#bdQ'); return { hidden: b.hidden, n: b.hidden ? 0 : +b.textContent, urg: qualityIssues().filter(x => x.sev === 1).length }; });
 
+    // todos os itens, inclusive os que não aparecem nesta demonstração: a gravidade escrita no código de qualityIssues
+    const fonte = await f.evaluate(() => String(qualityIssues)), achados = {};
+    for (const m of fonte.matchAll(/add\((\d),\s*['"`]([^'"`]+)['"`]/g)) achados[m[2]] = +m[1];
+    for (const t of URGENTE) assert.equal(achados[t], 1, 'código: ' + t + ' é urgente (sev 1): ' + JSON.stringify(achados));
+    for (const t of ATENCAO) assert.equal(achados[t], 2, 'código: ' + t + ' é atenção (sev 2): ' + JSON.stringify(achados));
+    assert.equal(Object.keys(achados).length, URGENTE.length + ATENCAO.length + 1, 'todo item de qualityIssues está numa das listas: ' + JSON.stringify(achados));
+    console.log('ok código: ' + URGENTE.length + ' itens urgentes (sev 1), ' + ATENCAO.length + ' de atenção (sev 2) e 1 informativo');
+
     // cenário da demonstração: só itens de atenção (perda sem causa, meta)
     const r0 = await ler(); confere(r0, 'demonstração');
     const a0 = await aba();
