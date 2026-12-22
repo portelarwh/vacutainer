@@ -41417,6 +41417,8 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 .cil-cg{position:fixed;z-index:950;pointer-events:none;max-width:260px;background:var(--surface);color:var(--ink);border:2px solid var(--accent);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 6px 18px rgba(6,10,61,.25)}.cil-cg.nao{border-color:var(--crit)}
 .cil-call{list-style:none;margin:var(--sp-8,8px) 0 0;padding:0}.cil-call li{display:flex;gap:var(--sp-12,12px);align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:var(--sp-8,8px) 0;font-size:14px}.cil-call li>div{min-width:0;overflow-wrap:anywhere}.cil-call small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.cil-call .b{min-height:44px;flex:none}#cilCalDiarias summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--accent);font-weight:700}#cilCalDia .cil-bar .b{min-height:44px}
 .cil-mvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--sp-8,8px)}.cil-mvd{display:grid;gap:2px;min-height:52px;height:auto;text-align:left;justify-content:start}.cil-mvd b{text-transform:capitalize}.cil-mvd small{font-weight:400;font-size:12px}.cil-mvd.at{border-color:var(--accent)}#cilMovDlg .row .b{min-height:44px}
+/* a janela cabe na parte visível: título e botões fixos, os dias rolam no meio */
+#cilMovDlg{padding-top:calc(var(--l3-topo,0px) + 16px)}#cilMovDlg .l3-mapamod{display:flex;flex-direction:column;box-sizing:border-box;max-height:calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 32px)}#cilMovDlg .l3-mapamod>*{flex:none}#cilMovDlg .l3-mapamod>.cil-mvs{position:relative;flex:0 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:2px;grid-auto-rows:max-content}#cilMovDlg .cil-mvd{height:auto;min-height:52px;padding-block:6px;white-space:normal;align-content:center}#cilMovDlg p{margin:4px 0 8px}
 @media(max-width:1000px){.cil-cal.sem{grid-template-columns:minmax(0,1fr)}.cil-cal.sem .cil-cd{min-height:0}.cil-cal.sem .cil-cdh{min-height:44px;font-size:15px}.cil-cal.sem .cil-cc{min-height:44px;font-size:13px}.cil-cdd{min-height:44px}.cil-calb .b,.cil-calb select,.cil-calb .fm-sb{min-height:44px}}
 @media(max-width:700px){.cil-cal.mes{gap:2px}.cil-cal.mes .cil-cd{min-height:76px;padding:2px;position:relative}.cil-cal.mes .cil-ccs,.cil-cal.mes .cil-cdd,.cil-cal.mes .cil-cdh em,.cil-cal.mes .cil-cdn>span:first-of-type{display:none}.cil-cal.mes .cil-cdm{display:block}.cil-cal.mes .cil-cdh::after{content:'';position:absolute;inset:0}.cil-cal.mes .cil-cdn{font-size:12px;letter-spacing:-.02em}.cil-call li{flex-wrap:wrap}.cil-calb>label{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:var(--sp-8,8px)}.cil-calb>label select{flex:1;min-width:0;width:0}}
 .cil-est{color:var(--muted);font-weight:700;margin-left:2px;cursor:help}
@@ -41575,14 +41577,17 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     /* CIL-08 · quem só muda o dia da limpeza (Líder) grava só isso, e só numa base que já existe; o resto da fila espera quem pode */
-    const soMover=cilSoMover();if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
+    const soMover=cilSoMover();
+    /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
+    if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
+    if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
    
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
-    await this.escrever(D);
+    try{await this.escrever(D)}catch(e){if(soMover&amp;&amp;e.name==='InvalidStateError')continue;throw e}   /* outra estação gravou no meio: relê e aplica de novo */
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
@@ -42134,7 +42139,9 @@ function fotoSugerir(arq,xy){fotoSugFechar();const d=donoFoto(arq);if(d.eq||d.or
 /* janelas de foto na parte visível da tela: o quadro da página tem a altura do conteúdo, então "fixo" centralizaria no meio do quadro
    (mesma ideia dos avisos na casca, 1.8.10). Acompanha a rolagem da casca enquanto a janela está aberta. */
 function l3Visivel(el){const pos=()=>{if(!document.body.contains(el))return fim();let t=0,h=innerHeight;try{const fe=window.frameElement;if(fe){const q=fe.getBoundingClientRect();t=Math.max(0,-q.top);h=Math.min(innerHeight-t,parent.innerHeight-Math.max(0,q.top))}}catch(e){}
-  el.style.top=t+'px';el.style.height=Math.max(240,h)+'px';el.style.bottom='auto';el.style.setProperty('--l3-vh',Math.max(240,h)+'px')};el.reposicionar=pos;
+  el.style.top=t+'px';el.style.height=Math.max(240,h)+'px';el.style.bottom='auto';el.style.setProperty('--l3-vh',Math.max(240,h)+'px');
+  /* CIL-08 · quanto as barras fixas da casca (--vac-topo-fixo, com 8 px de folga) cobrem do topo da janela */
+  let topo=0;try{const fe=window.frameElement,tb=fe&amp;&amp;parent.document.querySelector('.topbar');if(fe){const fixo=parseFloat(parent.getComputedStyle(parent.document.documentElement).getPropertyValue('--vac-topo-fixo'))-8||(tb?tb.offsetHeight:0);topo=Math.max(0,fixo-Math.max(0,fe.getBoundingClientRect().top))}}catch(e){}el.style.setProperty('--l3-topo',topo+'px')};el.reposicionar=pos;
  const fim=()=>{try{parent.removeEventListener('scroll',pos);parent.removeEventListener('resize',pos)}catch(e){}removeEventListener('resize',pos)};
  try{parent.addEventListener('scroll',pos,{passive:true});parent.addEventListener('resize',pos)}catch(e){}addEventListener('resize',pos);pos()}
 function verFoto(id,ids){const L=(ids||[id]).map(i=>{const f=fotosMapa().find(f=>f.id===i);if(f)return f;const img=vacImagens.achar(i);return img&amp;&amp;{arq:i,nome:img.nome}}).filter(Boolean);if(!L.length)return;let k=Math.max(0,L.findIndex(f=>f.id===id));
@@ -42966,7 +42973,13 @@ function cilJanela(n,t){const nv=cilNivel(n);if(nv.janelaMax!=null&amp;&amp;t>nv
 const cilEst=(i,c)=>(i.est||[]).includes(c)?'<span class="cil-est" title="Estimativa ou padrão: validar com Manutenção, Processo e Qualidade">~</span>':'';
 const CIL_DIAS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const cilReqTxt=i=>{const r=i.req||{},p=[];if((r.bloqueio||[]).length)p.push('Bloqueio: '+r.bloqueio.join(', '));if((r.ferramentas||[]).length)p.push('Ferramentas: '+r.ferramentas.join(', '));if((r.autorizacao||[]).length)p.push('Autorização: '+r.autorizacao.join(', '));if(i.parada&amp;&amp;!(r.bloqueio||[]).length)p.push('Máquina parada');return p.join(' · ')};
-const cilFreqTxt=i=>i.freqTxt||(i.evento==='troca'?'Na troca de catálogo/setup':i.diaSemana!=null?'Toda '+CIL_DIAS[i.diaSemana]:i.periodo==='dia'||(!i.periodo&amp;&amp;i.freq===1)?'Diária':i.periodo==='semana'?(i.vezes||1)+'× por semana':i.periodo==='quinzena'?(i.vezes||1)+'× por quinzena':i.periodo==='mes'?(i.vezes||1)+'× por mês':'A cada '+i.freq+' dias');
+/* o texto da semente ("Semanal") só vale enquanto a frequência é a dela: item que mudou de frequência mostra a atual. Texto digitado aqui continua valendo */
+const cilFreqSig=i=>[i.periodo,i.vezes,i.periodo==='dias'?i.freq:'',i.diaSemana??'',i.evento||''].join('|');
+const CIL_FREQ_TXT=(()=>{const m=new Map();for(const s of CIL_SEMENTE.itens){const i=cilDef(s);if(!i.freqTxt)continue;if(!m.has(i.freqTxt))m.set(i.freqTxt,new Set());m.get(i.freqTxt).add(cilFreqSig(i))}return m})();
+const cilFreqTxtVale=i=>!!i.freqTxt&amp;&amp;(!CIL_FREQ_TXT.has(i.freqTxt)||CIL_FREQ_TXT.get(i.freqTxt).has(cilFreqSig(i)));
+/* no calendário, o texto digitado vem depois da frequência que conta */
+const cilFreqCal=i=>i.freqTxt&amp;&amp;!CIL_FREQ_TXT.has(i.freqTxt)?cilFreqTxt({...i,freqTxt:''})+' ('+i.freqTxt+')':cilFreqTxt(i);
+const cilFreqTxt=i=>cilFreqTxtVale(i)?i.freqTxt:(i.evento==='troca'?'Na troca de catálogo/setup':i.diaSemana!=null?'Toda '+CIL_DIAS[i.diaSemana]:i.periodo==='dia'||(!i.periodo&amp;&amp;i.freq===1)?'Diária':i.periodo==='semana'?(i.vezes||1)+'× por semana':i.periodo==='quinzena'?(i.vezes||1)+'× por quinzena':i.periodo==='mes'?(i.vezes||1)+'× por mês':'A cada '+i.freq+' dias');
 /* 3.3.0 · fase 4 (parcial): vínculo com o equipamento do cadastro só por LEITURA de vacCad().equipamentos (código, nome e apelidos).
    equipCod gravado na base da Linha 360° vale; sem ele, procura pelo texto da atividade (equip, sub e os apelidos do glossário/hierarquia
    da semente) com nome normalizado igual a código, nome ou apelido do cadastro; ambíguo ou sem correspondência fica no texto original.
@@ -43178,7 +43191,7 @@ function cilUltMov(i,u,MV){if(!u||i.diaSemana==null||!MV||!MV.size)return u;cons
 /* permissão: Líder e quem configura. cilSoMover: quem, nesta página, só pode isso (o Store grava só estas operações) */
 const cilOpMover=o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='mover';
 function cilPodeMover(){if(fmPode('configurar'))return true;if(window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo)&amp;&amp;!vacLogin.sessao())return false;return vacPodeMoverLimpeza(vacCad(),vacUsuario())}
-const cilSoMover=()=>!['lancar','fechar','importar','excluir','configurar'].some(fmPode)&amp;&amp;cilPodeMover();
+const cilGrava=()=>['lancar','fechar','importar','excluir','configurar'].some(fmPode),cilSoMover=()=>!cilGrava()&amp;&amp;cilPodeMover();
 /* aplicação sobre a base mais nova: confere de novo quem mudou, o item, a frequência, o período, se já foi feita e quem mudou por último. false = recusada (op.motivo) */
 function cilMoverAplicar(D,C,op){const it=op.it,nao=t=>{op.motivo=t;return false};delete op.motivo;delete op.sobre;
  if(!it||!it.item||!cilEhDia(it.dia)||it.id!==[it.item,it.periodo,it.de,it.n].join('|'))return nao('mudança incompleta');
@@ -43271,7 +43284,7 @@ function cilCumprHtml(ref){const C=cilCumprimento(ref),nome=p=>p.periodo==='mes'
 /* ---------- CIL-08 · calendário (Agenda) ----------
    cilCal(ref, de, ate) monta os dias. ref = data do Plano do dia. Dia ref = o mesmo plano (cilPlanejar, sem corte por tempo). Dias seguintes: projeção, supondo o plano cumprido (nada é
    gravado). Dias anteriores: o que foi feito. L = diárias e obrigatórias (todo dia), só contadas. Chip: {i, dia, k:'feito'|'venc'|'prev', tipo, de, n, min, max, m (escolha), porque (não muda de dia)} */
-function cilCal(ref,de,ate,D){D=D||Store.data;const A=cilItens(D),H=cilHistAtiv(D),MV=cilMovs(D),U=new Map(),util=d=>{if(!U.has(d))U.set(d,cilDiaUtil(d));return U.get(d)},agora=cilDiaTurnoAgora(),p=App.cil&amp;&amp;App.cil.plano,
+function cilCal(ref,de,ate,D){D=D||Store.data;const A=cilItens(D),H=cilHistAtiv(D),MV=cilMovs(D),depois=[],U=new Map(),util=d=>{if(!U.has(d))U.set(d,cilDiaUtil(d));return U.get(d)},agora=cilDiaTurnoAgora(),p=App.cil&amp;&amp;App.cil.plano,
   R=cilPlanejar({data:ref,turno:'',tempo:100000,pessoas:10,troca:!!(p&amp;&amp;p.data===ref&amp;&amp;p.troca),naoVenc:true},D),C=new Map([...R.esc,...R.fora].map(c=>[c.i.id,c])),dias=[],T=new Map(),min0=ref>agora?ref:agora;
  const diaria=i=>i.essencial||cilFreq(i).periodo==='dia'&amp;&amp;!i.evento&amp;&amp;i.diaSemana==null,LD=A.filter(diaria),LO=A.filter(i=>!diaria(i)),rola=d=>{for(let k=0;k<14;k++){if(util(d))return d;d=cilSomaDia(d,1)}return d};
  for(let d=de;d<=ate;d=cilSomaDia(d,1)){const x={dia:d,util:util(d),hoje:d===ref,passado:d<ref,L:[],diarias:util(d)||d===ref?LD:[]};dias.push(x);T.set(d,x)}
@@ -43284,14 +43297,14 @@ function cilCal(ref,de,ate,D){D=D||Store.data;const A=cilItens(D),H=cilHistAtiv(
     for(const v of V){poe(v.dia,{...per(i,tipo,P,v.n,v.m),k:'venc',tarde:q.atrasada});S[i.id].add(v.dia)}}}}
  for(const i of LO){const c=C.get(i.id);if(i.evento&amp;&amp;i.diaSemana==null){if(c&amp;&amp;c.venc)poe(ref,{i,k:'venc',porque:'Só na troca de catálogo ou setup.'});continue}
   if(i.diaSemana!=null){let W=cilPeriodo(ref,'semana');const u=c&amp;&amp;c.u,trocaHoje=!!(R.troca&amp;&amp;i.evento);
-   if(c&amp;&amp;c.venc)poe(ref,{...per(i,'semana',W,1,c.mov),k:'venc',...(trocaHoje?{porque:'Só na troca de catálogo ou setup.'}:{})});
-   for(let um=true;W.de<=ate;W=cilPeriodo(cilSomaDia(W.ate,1),'semana'),um=false){const m=cilMovDe(MV,i,W.de,1),d=m?m.dia:cilSomaDia(W.de,(i.diaSemana+6)%7);if(um&amp;&amp;(d<=ref||m&amp;&amp;u&amp;&amp;u>=W.de))continue;
-    poe(d,{...per(i,'semana',W,1,m),k:'venc',...(um&amp;&amp;c&amp;&amp;c.venc&amp;&amp;!trocaHoje?{porque:'A desta semana está atrasada: mude o dia dela.'}:{})})}
+   if(c&amp;&amp;c.venc)poe(ref,{...per(i,'semana',W,1,c.mov),k:'venc',...(trocaHoje?{porque:'Só na troca de catálogo ou setup.'}:[...(H[i.id]||[])].some(x=>x>=W.de&amp;&amp;x<=W.ate)?{porque:'Já foi feita nesta semana; este é o dia fixo dela.'}:{})});
+   for(let um=true;W.de<=ate;W=cilPeriodo(cilSomaDia(W.ate,1),'semana'),um=false){const m=cilMovDe(MV,i,W.de,1),d=m?m.dia:cilSomaDia(W.de,(i.diaSemana+6)%7),ja=[...(H[i.id]||[])].some(x=>x>=W.de&amp;&amp;x<=W.ate);if(um&amp;&amp;(d<=ref||m&amp;&amp;u&amp;&amp;u>=W.de))continue;
+    poe(d,{...per(i,'semana',W,1,m),k:'venc',...(ja?{porque:'Já foi feita nesta semana; este é o dia fixo dela.'}:um&amp;&amp;c&amp;&amp;c.venc&amp;&amp;!trocaHoje?{porque:'A desta semana está atrasada: mude o dia dela.'}:{})})}
    continue}
-  if(cilFreq(i).periodo!=='dias'||!c)continue;const f=i.freq,vence=c.u?cilSomaDia(c.u,f):ref;let d=c.venc?ref:c.mov?c.mov.dia:rola(vence);const base=vence>min0?vence:min0;
+  if(cilFreq(i).periodo!=='dias'||!c)continue;const f=i.freq,vence=c.u?cilSomaDia(c.u,f):ref;let d=c.venc?ref:c.mov?c.mov.dia:rola(vence);const base=vence>min0?vence:min0;depois.push({i,dia:d});
   poe(d,{i,k:'venc',tipo:'dias',de:c.u||'nunca',n:1,min:min0,max:cilSomaDia(base,f-1),...(c.mov?{m:c.mov}:{})});
   for(let k=0;k<400;k++){d=rola(cilSomaDia(d,f));if(d>ate)break;poe(d,{i,k:'prev',porque:'Previsão: depende do dia em que a anterior for feita.'})}}
- return{ref,agora,dias,H,capDia:Math.max(0,+(p||cilPlanoPadrao()).tempo||0)*Math.max(1,+(p||cilPlanoPadrao()).pessoas||1),ficou:[...C.values()].filter(c=>c.ficou&amp;&amp;!c.venc).map(c=>c.i),semDia:LO.filter(i=>i.evento&amp;&amp;i.diaSemana==null).length}}
+ return{ref,agora,dias,H,depois,capDia:Math.max(0,+(p||cilPlanoPadrao()).tempo||0)*Math.max(1,+(p||cilPlanoPadrao()).pessoas||1),ficou:[...C.values()].filter(c=>c.ficou&amp;&amp;!c.venc).map(c=>c.i),semDia:LO.filter(i=>i.evento&amp;&amp;i.diaSemana==null).length}}
 /* por que a atividade não pode ir para esse dia; '' = pode */
 const CIL_MOV_REGRA={semana:'Semanal: só muda dentro da semana',quinzena:'Quinzenal: só muda dentro da quinzena',mes:'Mensal: só muda dentro do mês',dias:'A cada N dias: muda só desta vez, antes da próxima'};
 function cilMovMotivo(c,dia,R){if(c.porque)return c.porque;if(!c.tipo)return'Atividade de todo dia não muda de dia.';if(dia===c.dia)return'';
@@ -43300,6 +43313,8 @@ function cilMovMotivo(c,dia,R){if(c.porque)return c.porque;if(!c.tipo)return'Ati
 const cilAg=()=>App.cil.agenda||(App.cil.agenda={periodo:'semana'});
 /* janela mostrada: a semana, ou as semanas inteiras do mês; ini null = a da data do plano */
 function cilCalJan(){const ag=cilAg(),ref=(App.cil.plano||(App.cil.plano=cilPlanoPadrao())).data,ini=ag.ini||ref;if(ag.periodo!=='mes')return{ref,ini,...cilPeriodo(ini,'semana')};const P=cilPeriodo(ini,'mes');return{ref,ini,mes:P,de:cilPeriodo(P.de,'semana').de,ate:cilPeriodo(P.ate,'semana').ate}}
+/* último dia a que o calendário chega (o "›" para na janela que passa de 62 dias do plano) */
+function cilCalFim(){const ref=cilCalJan().ref,lim=cilSomaDia(ref,62);if(cilAg().periodo!=='mes')return cilPeriodo(lim,'semana').ate;const P=cilPeriodo(lim,'mes'),a=cilPeriodo(cilSomaDia(P.de,-1),'semana').ate;return a>=lim?a:cilPeriodo(P.ate,'semana').ate}
 function cilCalAgora(){const J=cilCalJan();return cilCal(J.ref,J.de,J.ate)}
 /* muda (ou, com dia null, desfaz) sobre o calendário recalculado agora; grava uma operação e só diz "Gravado" depois da confirmação */
 function cilMover(key,dia){if(!cilPodeMover()){toast('Só o Líder e quem configura a Linha 360° mudam o dia; nada foi gravado.',1);return false}
@@ -43313,7 +43328,7 @@ function cilMover(key,dia){if(!cilPodeMover()){toast('Só o Líder e quem config
 const cilCalMin=L=>L.reduce((s,c)=>s+cilEsf(c.i||c),0),cilEsf=i=>(+i.min||0)*Math.max(1,+i.pessoas||1);
 const cilCalPassa=(c,ag)=>{const i=c.i||c;return(!ag.eq||(i.equip||'GERAL')===ag.eq)&amp;&amp;(!ag.niv||+i.nivel===+ag.niv)&amp;&amp;(!ag.cat||i.cat===ag.cat)};
 function cilCalDados(){const ag=cilAg(),J=cilCalJan(),R=cilCal(J.ref,J.de,J.ate);for(const x of R.dias){x.L=x.L.filter(c=>cilCalPassa(c,ag)).sort((a,b)=>(a.k==='feito')-(b.k==='feito')||!!b.tarde-!!a.tarde||String(a.i.id).localeCompare(String(b.i.id)));x.diarias=x.diarias.filter(i=>cilCalPassa(i,ag));x.min=cilCalMin(x.L)+cilCalMin(x.diarias);x.n=x.L.length+x.diarias.length;x.df=x.dia<=J.ref?x.diarias.filter(i=>R.H[i.id]&amp;&amp;R.H[i.id].has(x.dia)).length:null}
- R.ficou=R.ficou.filter(i=>cilCalPassa(i,ag));return{ag,J,R}}
+ R.ficou=R.ficou.filter(i=>cilCalPassa(i,ag));R.fim=cilCalFim();R.depois=R.depois.filter(x=>x.dia>R.fim&amp;&amp;cilCalPassa(x,ag)).sort((a,b)=>a.dia.localeCompare(b.dia));return{ag,J,R}}
 /* pílulas: no dia do plano, as mesmas do Plano do dia; adiante, só a atrasada (o dia já diz quando) */
 const cilCalPil=(c,ref,EP)=>{const s=EP(c.i.id)||{};return cilPilulas(c.i,c.k==='feito'?{v:'ok'}:c.dia===ref?s:c.dia>ref&amp;&amp;c.k!=='prev'&amp;&amp;s.atrasada?{atrasada:true}:{})};
 const cilCalFala=c=>`${c.i.id} · ${c.i.o}${c.k==='feito'?' · feita':c.k==='prev'?' · previsão':''}${c.m?' · '+cilMovTag(c.m,c.dia):''}`;
@@ -43331,10 +43346,11 @@ function cilCalHtml(){const{ag,J,R}=cilCalDados(),mes=ag.periodo==='mes',EP=cilE
   <span class="row"><button type="button" class="b" data-calnav="-1" aria-label="${mes?'Mês':'Semana'} anterior">‹</button><b class="cil-caln" aria-live="polite">${esc(nome)}</b><button type="button" class="b" data-calnav="1" aria-label="${mes?'Próximo mês':'Próxima semana'}"${J.ate>=cilSomaDia(J.ref,62)?' disabled':''}>›</button>${ag.ini?'<button type="button" class="b" data-calnav="0">Voltar ao plano</button>':''}</span>
   <label class="small">Equipamento <select data-calf="eq">${op('','Todos',ag.eq)}${eqs.map(e=>op(e,e,ag.eq)).join('')}</select></label><label class="small">Nível <select data-calf="niv">${op('','Todos',ag.niv)}${[1,2,3].map(n=>op(n,'Nível '+n,ag.niv)).join('')}</select></label><label class="small">Categoria <select data-calf="cat">${op('','Todas',ag.cat)}${cilCats().map(c=>op(c.id,c.nome,ag.cat)).join('')}</select></label></div>
  <p class="small muted" id="cilCalAjuda">${pode?'Arraste a atividade com o mouse, ou toque nela para escolher o dia.':'Só consulta: o Líder e quem configura a Linha 360° mudam o dia.'}${fil?' Com filtro, quantidade e tempo contam só o que aparece.':''}${R.semDia?` ${R.semDia} por troca de catálogo entram no dia da troca.`:''}</p>
+ <p class="small muted" id="cilCalFim">O calendário calcula até ${cilData(R.fim)}.${R.depois.length?` Vence${R.depois.length===1?'':'m'} depois: ${R.depois.slice(0,8).map(x=>`${esc(x.i.id)} (${esc(cilFreqTxt({...x.i,freqTxt:''}).toLowerCase())}, ${cilData(x.dia)})`).join(', ')}${R.depois.length>8?' e mais '+(R.depois.length-8):''}.`:''}</p>
  ${J.ref!==R.agora?`<p class="note w small" id="cilCalRef">O plano está em ${cilData(J.ref)}; hoje é ${cilData(R.agora)}. <button type="button" class="b sm" id="cilCalHoje">Usar hoje</button></p>`:''}
  <div class="cil-cal ${mes?'mes':'sem'}">${mes?`<div class="cil-calh" aria-hidden="true">${[1,2,3,4,5,6,0].map(d=>`<span>${CIL_DIAS[d].slice(0,3)}</span>`).join('')}</div>`:''}${R.dias.map(dia).join('')}</div>
  ${cilCalDiaHtml(R.dias.find(x=>x.dia===sel),R,J,EP,pode)}</div>`}
-function cilCalDiaHtml(x,R,J,EP,pode){const cap=R.capDia,ag=cilAg(),lin=(c,i)=>`<li><div><b>${esc(i.id)}</b> ${esc(i.o)}<span class="cil-pils">${c?cilCalPil(c,J.ref,EP):cilPilulas(i,x.hoje?EP(i.id):{v:x.dia<J.ref&amp;&amp;R.H[i.id]&amp;&amp;R.H[i.id].has(x.dia)?'ok':''})}</span><small>${esc(cilFreqTxt(i))} · ${esc(cilEquipTxt(i))} · ${+i.min||0} min${i.pessoas>1?' × '+i.pessoas+' pessoas':''}${c&amp;&amp;c.m?' · '+esc(cilMovTag(c.m,c.dia)):''}${c&amp;&amp;c.k==='prev'?' · previsão':''}</small></div>${c&amp;&amp;c.tipo&amp;&amp;!c.porque&amp;&amp;pode?`<button type="button" class="b" data-calk="${esc(c.key)}" data-caldia="${c.dia}" aria-label="Mudar o dia de ${esc(i.id)}">Mudar o dia</button>`:''}</li>`;
+function cilCalDiaHtml(x,R,J,EP,pode){const cap=R.capDia,ag=cilAg(),lin=(c,i)=>`<li><div><b>${esc(i.id)}</b> ${esc(i.o)}<span class="cil-pils">${c?cilCalPil(c,J.ref,EP):cilPilulas(i,x.hoje?EP(i.id):{v:x.dia<J.ref&amp;&amp;R.H[i.id]&amp;&amp;R.H[i.id].has(x.dia)?'ok':''})}</span><small>${esc(cilFreqCal(i))} · ${esc(cilEquipTxt(i))} · ${+i.min||0} min${i.pessoas>1?' × '+i.pessoas+' pessoas':''}${c&amp;&amp;c.m?' · '+esc(cilMovTag(c.m,c.dia)):''}${c&amp;&amp;c.k==='prev'?' · previsão':''}</small></div>${c&amp;&amp;c.tipo&amp;&amp;!c.porque&amp;&amp;pode?`<button type="button" class="b" data-calk="${esc(c.key)}" data-caldia="${c.dia}" aria-label="Mudar o dia de ${esc(i.id)}">Mudar o dia</button>`:''}</li>`;
  return`<div class="card" id="cilCalDia" data-dia="${x.dia}"><div class="row wf cil-bar"><h3>${esc(CIL_DIAS[cilDow(x.dia)].replace(/^./,t=>t.toUpperCase()))}, ${cilData(x.dia)}</h3><span class="small muted">${x.n} atividade${x.n===1?'':'s'} · ${cilHm(x.min)} de ${cilHm(cap)}${x.min>cap&amp;&amp;x.n?` · <b class="cil-mcrit">passa ${cilHm(x.min-cap)}</b>`:''}</span><span class="sp"></span>${x.dia>=J.ref?`<button type="button" class="b" id="cilCalPux" title="Leva para Montar checklist: diárias, movidas, calculadas${x.hoje?' e o que ficou de ontem':''}">Puxar o dia</button>`:''}<button type="button" class="b" id="cilCalPl">Ver no Plano do dia</button></div>
  ${x.hoje&amp;&amp;R.ficou.length?`<p class="note w small" id="cilCalFicou">Ficou de ontem, recalculada para outro dia: ${R.ficou.map(i=>esc(i.id)).join(', ')}. "Puxar o dia" traz também.</p>`:''}
  ${x.L.length?`<ul class="cil-call">${x.L.map(c=>lin(c,c.i)).join('')}</ul>`:'<p class="small muted">Nenhuma atividade além das diárias.</p>'}
@@ -43345,13 +43361,13 @@ function cilPuxar(dia){if(!cilPode('lancar'))return fmSemPerm('lancar');const id
  cilMtAbrir([]);App.cil.sub='montar';render();cilMtMudar(M=>{cilMtPor(M,ids);M.lado='lista'});cilMt().volta=[];cilMtDesenha();scrollTo(0,0);toast(`${ids.length} atividade${ids.length===1?'':'s'} de ${cilData(dia)} no checklist.`)}
 /* escolher o dia (toque, clique ou Enter): botões com os dias possíveis */
 function cilMovAbre(key,dia){$('#cilMovDlg')?.remove();const R=cilCalAgora(),c=R.dias.flatMap(x=>x.L).find(x=>x.key===key&amp;&amp;x.dia===dia);if(!c)return render();const pode=cilPodeMover(),i=c.i,EP=cilEstados(R.ref),por=!pode?'Só o Líder e quem configura a Linha 360° mudam o dia.':c.porque||(c.tipo?'':'Atividade de todo dia não muda de dia.');
- let R2=R,ops='';if(!por){const fim=c.max<cilSomaDia(c.min,41)?c.max:cilSomaDia(c.min,41);if(c.min<=fim){R2=cilCal(R.ref,c.min,fim);ops=R2.dias.map(x=>{const er=cilMovMotivo(c,x.dia,R2),at=x.dia===c.dia;return`<button type="button" class="b cil-mvd${at?' at':''}" data-movd="${x.dia}"${er||at?' disabled':''}${er?` title="${esc(er)}"`:''}><b>${esc(CIL_DIAS[cilDow(x.dia)].slice(0,3))} ${cilDM(x.dia)}</b><small>${at?'dia atual':er?'já tem':`${x.L.length+x.diarias.length} ativ. · ${cilHm(cilCalMin(x.L)+cilCalMin(x.diarias))}`}${x.util?'':' · sem turno'}</small></button>`}).join('')}
+ let R2=R,ops='';let fimTxt='';if(!por){const lim=cilCalFim(),fim=c.max<lim?c.max:lim;if(c.max>lim)fimTxt=` O calendário calcula até ${cilData(lim)}.`;if(c.min<=fim){R2=cilCal(R.ref,c.min,fim);ops=R2.dias.map(x=>{const er=cilMovMotivo(c,x.dia,R2),at=x.dia===c.dia;return`<button type="button" class="b cil-mvd${at?' at':''}" data-movd="${x.dia}"${er||at?' disabled':''}${er?` title="${esc(er)}"`:''}><b>${esc(CIL_DIAS[cilDow(x.dia)].slice(0,3))} ${cilDM(x.dia)}</b><small>${at?'dia atual':er?'já tem':`${x.L.length+x.diarias.length} ativ. · ${cilHm(cilCalMin(x.L)+cilCalMin(x.diarias))}`}${x.util?'':' · sem turno'}</small></button>`}).join('')}
   if(!ops)ops='<p class="small">Não sobra dia neste período.</p>'}
  const bg=document.createElement('div'),jan=c.tipo&amp;&amp;c.min<=c.max?` de ${cilDM(c.min)} a ${cilDM(c.max)}`:'';bg.id='cilMovDlg';bg.className='l3-mapaenv';
  bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-modal="true" aria-labelledby="cilMovT"><h3 id="cilMovT">${por?'Atividade':'Mudar o dia'} · ${esc(i.id)}</h3><p>${esc(i.o)} <span class="cil-pils">${cilCalPil(c,R.ref,EP)}</span></p>
-  <p class="small">${esc(cilFreqTxt(i))} · ${c.k==='feito'?'feita em':'está em'} ${esc(CIL_DIAS[cilDow(c.dia)])}, ${cilData(c.dia)}${c.m?`. ${esc(cilMovTag(c.m,c.dia).replace(/^./,t=>t.toUpperCase()))}, em ${esc(brh(c.m.em))}`:''}.</p>
-  <p class="small muted" id="cilMovPor">${por?esc(por):esc(CIL_MOV_REGRA[c.tipo])+jan+'.'}</p>${ops?`<div class="cil-mvs">${ops}</div>`:''}<div class="row wf mt">${!por&amp;&amp;c.m?'<button type="button" class="b" data-movvolta>Voltar ao dia calculado</button>':''}<span class="sp"></span><button type="button" class="b" data-movfecha>Fechar</button></div></div>`;
- const fecha=()=>{bg.remove();cilCalFoco(key)};document.body.appendChild(bg);l3Visivel(bg);if(typeof vacTravas!=='undefined')vacTravas.aplicar();
+  <p class="small">${esc(cilFreqCal(i))} · ${c.k==='feito'?'feita em':'está em'} ${esc(CIL_DIAS[cilDow(c.dia)])}, ${cilData(c.dia)}${c.m?`. ${esc(cilMovTag(c.m,c.dia).replace(/^./,t=>t.toUpperCase()))}, em ${esc(brh(c.m.em))}`:''}.</p>
+  <p class="small muted" id="cilMovPor">${por?esc(por):esc(CIL_MOV_REGRA[c.tipo])+jan+'.'+fimTxt}</p>${ops?`<div class="cil-mvs" tabindex="-1">${ops}</div>`:''}<div class="row wf mt">${!por&amp;&amp;c.m?'<button type="button" class="b" data-movvolta>Voltar ao dia calculado</button>':''}<span class="sp"></span><button type="button" class="b" data-movfecha>Fechar</button></div></div>`;
+ const fecha=()=>{bg.remove();cilCalFoco(key)};document.body.appendChild(bg);l3Visivel(bg);{const L=$('.cil-mvs',bg),at=L&amp;&amp;$('.at',L);if(at)L.scrollTop=Math.max(0,at.offsetTop-L.offsetTop-60)}if(typeof vacTravas!=='undefined')vacTravas.aplicar();
  bg.onclick=e=>{const b=e.target.closest('button');if(e.target===bg||b&amp;&amp;b.dataset.movfecha!=null)return fecha();if(!b||b.disabled)return;const v=b.dataset.movvolta!=null;if(!v&amp;&amp;!b.dataset.movd)return;bg.remove();cilMover(key,v?null:b.dataset.movd);cilCalFoco(key)};
  bg.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();return fecha()}if(e.key!=='Tab')return;const L=$$('button:not(:disabled)',bg),k=L.indexOf(document.activeElement);if(e.shiftKey&amp;&amp;k<=0){e.preventDefault();L[L.length-1].focus()}else if(!e.shiftKey&amp;&amp;k===L.length-1){e.preventDefault();L[0].focus()}};
  ($('button:not(:disabled)',bg)||bg).focus({preventScroll:true})}
@@ -43385,7 +43401,7 @@ function cilAgendaHtml(){const S=App.cil,ag=cilAg(),p=S.plano||(S.plano=cilPlano
  return`${cilCalHtml()}${vacLayout.sec('02','Por atividade',`Atividades por cota, ${nome} de ${cilData(p.data)} · só dias úteis · ✓ feito · ● alvo · ! atrasada`)}
  <div class="row wf cil-bar"><span class="small muted">Data do plano: ${cilData(p.data)} (mude na aba Plano do dia) · ${R.linhas.length} atividade${R.linhas.length===1?'':'s'}</span></div>
  ${R.linhas.length?`<div class="tw"><table class="t cil-ag"><thead><tr><th scope="col">Código</th><th scope="col">Atividade</th><th scope="col">Frequência</th>${R.dias.map(d=>`<th scope="col" data-dia="${d}" class="${d===p.data?'cil-hoje':''}">${esc(CIL_DIAS[cilDow(d)].slice(0,3))}<br>${dd(d)}</th>`).join('')}</tr></thead><tbody>
- ${R.linhas.map(l=>`<tr><td class="code">${esc(l.i.id)}</td><td>${esc(l.i.o)}${cilPilulas(l.i,EP(l.i.id))}</td><td class="small">${esc(cilFreqTxt(l.i))}</td>${R.dias.map(d=>{const c=l.cel[d];return`<td class="${d===p.data?'cil-hoje':''}"${c?` title="${esc(CIL_AG_SIMB[c][1])}" aria-label="${esc(CIL_AG_SIMB[c][1])}"`:''}>${c?CIL_AG_SIMB[c][0]:''}</td>`}).join('')}</tr>`).join('')}
+ ${R.linhas.map(l=>`<tr><td class="code">${esc(l.i.id)}</td><td>${esc(l.i.o)}${cilPilulas(l.i,EP(l.i.id))}</td><td class="small">${esc(cilFreqCal(l.i))}</td>${R.dias.map(d=>{const c=l.cel[d];return`<td class="${d===p.data?'cil-hoje':''}"${c?` title="${esc(CIL_AG_SIMB[c][1])}" aria-label="${esc(CIL_AG_SIMB[c][1])}"`:''}>${c?CIL_AG_SIMB[c][0]:''}</td>`}).join('')}</tr>`).join('')}
  <tr class="cil-agc"><th scope="row" colspan="3">Carga (pessoa·min) × capacidade do plano ${cilHm(R.cap)}</th>${R.dias.map(d=>{const v=R.carga[d]||0;return`<td><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${v}"><i style="width:${Math.min(100,Math.round(v/max*100))}%"></i></div><span class="small">${cilHm(v)}</span></td>`}).join('')}</tr></tbody></table></div>`:'<div class="card"><p class="small muted">Nenhuma atividade por cota neste período.</p></div>'}
  ${cilCumprHtml(p.data)}`}
 const cilPlanoResumo=R=>`${R.esc.length} a vencer hoje · ${R.atrasadas} atrasada${R.atrasadas===1?'':'s'} · ${R.fora.length} ficam para depois`;
@@ -67884,8 +67900,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "33d09493ac9614f253ed615934ad4ab82b47314276e3f21bd3ec33f5dc5ae3dd",
-      "bytes": 1555605
+      "sha256": "113df4912125414589be275b93d646d316c4714284dd9d384c628bf17b1da724",
+      "bytes": 1559203
     },
     {
       "id": "projetos",
@@ -67905,7 +67921,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "02854671b0e9fa131da818693126542947469379166baf2740d56eeb589b09b1",
+  "enginesSha256": "0425a2e0e4858c1796e377fcbf4c6069504b43664157bc4a995771222d30d2cb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -70228,10 +70244,61 @@ function sessionUser(storage, cad, now = Date.now()) {
 function mayWrite(storage, cad, module) {
   const u = sessionUser(storage, cad);
   if (!u) return false;
-  /* CIL-08: o Líder grava a Linha 360° só para mudar o dia da limpeza; o motor não deixa sair mais nada da fila dele (cilSoMover) */
-  return ["lancar", "fechar", "importar", "excluir", "configurar"].some((acao) => vacPodeComum(cad, u, module, acao)) || module === "linha" &amp;&amp; vacPodeMoverLimpeza(cad, u);
+  return ["lancar", "fechar", "importar", "excluir", "configurar"].some((acao) => vacPodeComum(cad, u, module, acao));
+}
+/* CIL-08 · quem não grava a Linha 360°, mas muda o dia da limpeza (Líder): a casca só deixa sair o que essa mudança produz.
+   Fora destes arquivos, nada; em cada um, o conteúdo é conferido contra o que está na pasta. Não vale para outro módulo. */
+function soMudaLimpeza(storage, cad) {
+  const u = sessionUser(storage, cad);
+  return !!u &amp;&amp; !mayWrite(storage, cad, "linha") &amp;&amp; vacPodeMoverLimpeza(cad, u);
+}
+const LIMPEZA_PASTAS = ["00. Backups", "00. Backups/Linha360"];
+function limpezaArquivo(caminho, d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  if (caminho === "00. Bases/linha360-base.json") return "base";
+  if (caminho === `00. Backups/Linha360/linha360-base_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`) return "backup";
+  if (/^00\. Backups\/Linha360\/registro-backup-[a-z0-9-]+\.log$/i.test(caminho)) return "registro";
+  if (/^00\. Backups\/Linha360\/historico-auditoria_\d{4}-\d{2}\.jsonl$/.test(caminho)) return "historico";
+  return "";
+}
+/* devolve '' (pode), 'mudou' (outra estação gravou no meio: reler e tentar de novo) ou o motivo da recusa.
+   antes = texto do arquivo na pasta; depois = texto a gravar; base = texto da base na pasta (só o backup usa) */
+function limpezaConfere(tipo, antes, depois, { cad, usuario, nome = "", versao = "", base = "" } = {}) {
+  const ler = (t) => { try { return JSON.parse(t); } catch { return null; } }, igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), obj = (x) => !!x &amp;&amp; typeof x === "object" &amp;&amp; !Array.isArray(x);
+  const linhas = (t) => String(t || "").split("\n").filter(Boolean);
+  if (typeof depois !== "string") return "conteúdo não reconhecido";
+  if (tipo === "backup") { const b = ler(base); return antes ? "o backup de hoje já existe" : !obj(b) ? "base não lida" : JSON.stringify(b) === depois ? "" : ler(depois)?.revId === b.revId ? "o backup não é a cópia da base" : "mudou"; }
+  if (tipo === "registro") { const A = linhas(antes).map(ler).filter((x) => x &amp;&amp; typeof x.em === "string").slice(-49), N = linhas(depois).map(ler), n = N.pop(); return igual(A, N) &amp;&amp; obj(n) &amp;&amp; n.pagina === "linha" &amp;&amp; n.registroArquivo === nome &amp;&amp; String(n.porId) === String(usuario?.codigo) ? "" : "registro de backup alterado"; }
+  if (tipo === "historico") { const a = antes &amp;&amp; !antes.endsWith("\n") ? antes + "\n" : antes; return !depois.startsWith(a) ? "mudou" : linhas(depois.slice(a.length)).every((l) => obj(ler(l))) ? "" : "histórico inválido"; }
+  if (tipo !== "base") return "arquivo não permitido";
+  const A = ler(antes), D = ler(depois);
+  if (!obj(A) || !obj(D)) return "base não lida";
+  const mesma = (a, b, menos) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !menos.includes(k)).every((k) => igual(a[k], b[k]) || a[k] == null &amp;&amp; (b[k] === "" || b[k] === 0 || Array.isArray(b[k]) &amp;&amp; !b[k].length));   /* o motor completa lista ausente com lista vazia */
+  if (D.rev !== (A.rev || 0) + 1) return "mudou";
+  if (!mesma(A, D, ["cil", "auditoria", "rev", "revId", "revBy", "revAt", "appVersion", "exports"]) || !obj(D.cil) || A.cil != null &amp;&amp; !obj(A.cil) || !mesma(A.cil || {}, D.cil, ["movidas"])) return "só o dia da limpeza pode mudar";
+  if (![A.appVersion, versao].includes(D.appVersion) || !D.revId || D.revId === A.revId || D.exports != null &amp;&amp; !obj(D.exports)) return "carimbo da base inválido";
+  const M = D.cil.movidas, V = A.cil?.movidas ?? [], T = A.auditoria ?? [], U = D.auditoria;
+  if (!Array.isArray(U) || !Array.isArray(T)) return "auditoria inválida";
+  const t = T.map((x) => JSON.stringify(x)), u = U.map((x) => JSON.stringify(x)), c = u.length ? t.indexOf(u[0]) : t.length ? -1 : 0, corte = c < 0 &amp;&amp; !t.length ? 0 : c;
+  if (corte < 0 || corte &amp;&amp; u.length !== 5000 || t.slice(corte).some((x, i) => x !== u[i])) return "a auditoria não pode ser alterada";
+  const novas = U.slice(t.length - corte), refs = new Set(novas.map((x) => x?.ref));
+  if (novas.some((x) => x?.k !== "cil" || !/^[^|]+\|(semana|quinzena|mes|dias)\|[^|]+\|\d+$/.test(x.ref || ""))) return "auditoria inválida";
+  if (M == null &amp;&amp; !V.length) return "";   /* tudo recusado: só a auditoria */
+  if (!Array.isArray(M) || !Array.isArray(V)) return "só o dia da limpeza pode mudar";
+  const de = new Map(V.map((x) => [x?.id, x])), ids = new Set(M.map((x) => x?.id));
+  if (ids.size !== M.length || V.some((x) => !ids.has(x?.id))) return "mudança de dia apagada ou repetida";
+  for (const x of M) {
+    if (de.has(x.id) &amp;&amp; igual(de.get(x.id), x)) continue;
+    const autor = (cad?.usuarios || []).find((y) => String(y.codigo) === String(x.porId ?? ""));
+    if (!refs.has(x.id) || !autor || !vacPodeMoverLimpeza(cad, autor) || x.id !== [x.item, x.periodo, x.de, x.n].join("|") || !/^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") || typeof x.ativo !== "boolean") return "mudança de dia inválida";
+  }
+  return "";
 }
 export {
+  LIMPEZA_PASTAS,
+  limpezaArquivo,
+  limpezaConfere,
+  soMudaLimpeza,
   mayWrite,
   sessionUser
 };
@@ -70636,7 +70703,7 @@ export {
 <textarea data-vac-source="modulo/core/runtime" spellcheck="false">import brandCss from "vac:recurso/brand";
 import { marcaCss } from "vac:modulo/design/marca";
 import { replaceOnce } from "vac:modulo/core/text";
-import { sessionUser, mayWrite } from "vac:modulo/core/auth";
+import { sessionUser, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere, LIMPEZA_PASTAS } from "vac:modulo/core/auth";
 import { protectFolder } from "vac:modulo/core/compatibility";
 import manifest from "vac:recurso/manifesto";
 import { FILES } from "vac:modulo/core/modules";
@@ -70689,7 +70756,15 @@ function configureRuntime(demo, folder, identity, c, cb) {
     if (result.readOnly) callbacks.status(id, { ready: false, pending: true, connected: false, readOnly: true, error: result.reason });
     policies.set(id, { readOnly: result.readOnly, reason: result.reason });
     return root;
-  }, canWrite: (id) => policies.has(id) &amp;&amp; !policies.get(id).readOnly &amp;&amp; mayWrite(scopedStorage(), cad, id), policy: (id) => policies.get(id), get cadastro() {
+  }, canWrite: (id) => policies.has(id) &amp;&amp; !policies.get(id).readOnly &amp;&amp; mayWrite(scopedStorage(), cad, id), policy: (id) => policies.get(id), limpeza: {
+    /* CIL-08 · só a Linha 360° usa (guarda do quadro): o que o Líder grava ao mudar o dia da limpeza */
+    pode: () => policies.has("linha") &amp;&amp; !policies.get("linha").readOnly &amp;&amp; soMudaLimpeza(scopedStorage(), cad),
+    pasta: (caminho) => LIMPEZA_PASTAS.includes(caminho), arquivo: (caminho) => limpezaArquivo(caminho),
+    conferir: async (caminho, antes, depois) => {
+      const tipo = limpezaArquivo(caminho), base = tipo === "backup" ? await (await (await (await root.getDirectoryHandle("00. Bases")).getFileHandle("linha360-base.json")).getFile()).text() : "";
+      return limpezaConfere(tipo, antes, depois, { cad, usuario: sessionUser(scopedStorage(), cad), nome: caminho.split("/").pop(), versao: manifest.files.find((f) => f.id === "linha").version, base });
+    }
+  }, get cadastro() {
     return cad;
   }, get consulta() {
     /* 1.8.9 · tela de entrada: "Entrar só para consulta" vale nesta aba do navegador; as páginas não pedem login e não gravam */
@@ -71012,10 +71087,47 @@ function runtimePrelude(config) {
     const main = (path) => path.join("/") === "00. Bases/vacutainer-cadastros.json";
     const backup = (path) => path.length === 3 &amp;&amp; path[0] === "00. Backups" &amp;&amp; path[1] === "Cadastros" &amp;&amp; /^vacutainer-cadastros_\d{4}-\d{2}-\d{2}_\d{2}h\d{2}m\d{2}s_rev\d+\.json$/.test(path[2]);
     const fp = W.FileSystemFileHandle?.prototype;
+    /* CIL-08 · Linha 360°: o Líder muda o dia da limpeza sem poder gravar o resto. Só estes arquivos, um texto por gravação, conferido pela casca contra o da pasta */
+    async function limpezaPath(handle, name) {
+      if (config.id !== "linha" || !host.limpeza.pode()) throw denied();
+      const path = await (await host.pasta()).resolve(handle);
+      if (!path) throw denied();
+      return [...path, ...name ? [name] : []].join("/");
+    }
+    const apagar = fp?.remove;
+    async function limpezaWritable(handle, create) {
+      const path = await limpezaPath(handle), tipo = host.limpeza.arquivo(path);
+      if (!tipo) throw denied();
+      const ler = async () => (await handle.getFile()).text(), stream = await create.call(handle);
+      let antes = null, feito = false;
+      const para = async (e) => {
+        feito = true;
+        await stream.abort().catch(() => {});
+        if (tipo === "backup" &amp;&amp; apagar) try { if (!(await handle.getFile()).size) await apagar.call(handle); } catch {}   /* não deixa o backup do dia vazio */
+        throw e;
+      };
+      const mudou = () => new DOMException("Outra estação gravou no meio; relendo a base.", "InvalidStateError");
+      return { write: async (data) => {
+        if (antes !== null || feito) return para(denied());
+        try {
+          await limpezaPath(handle);
+          antes = await ler();
+          const erro = await host.limpeza.conferir(path, antes, data);
+          if (erro) throw erro === "mudou" ? mudou() : new DOMException("Seu perfil só muda o dia da limpeza: " + erro + ". Nada foi gravado.", "NotAllowedError");
+          await stream.write(data);
+        } catch (e) { return para(e); }
+      }, close: async () => {
+        if (antes === null || feito) return para(denied());
+        try { await limpezaPath(handle); if (await ler() !== antes) throw mudou(); } catch (e) { return para(e); }
+        feito = true;
+        return stream.close();
+      }, abort: async () => { feito = true; return stream.abort(); } };
+    }
     if (fp) {
       const create = fp.createWritable;
       fp.createWritable = async function(...args) {
         if (normal()) return create.apply(this, args);
+        if (config.id === "linha") return limpezaWritable(this, create);
         let path, inicial = false;
         try { path = await accountPath(this); } catch { path = await bootstrapPath(this); inicial = true; }
         if (inicial ? !main(path) || (await this.getFile()).size !== 0 : !main(path) &amp;&amp; !backup(path)) throw denied();
@@ -71067,7 +71179,12 @@ function runtimePrelude(config) {
       dp[key] = async function(name, options) {
         if (options?.create &amp;&amp; !normal()) {
           let allowed = false;
-          try {
+          if (config.id === "linha") try {
+            const path = await limpezaPath(this, name);
+            allowed = key === "getFileHandle" ? !["", "base"].includes(host.limpeza.arquivo(path)) : host.limpeza.pasta(path);
+          } catch {
+          }
+          if (!allowed) try {
             const path = await accountPath(this, name), joined = path.join("/");
             allowed = key === "getFileHandle" ? main(path) || backup(path) : ["00. Backups", "00. Backups/Cadastros"].includes(joined);
           } catch {
