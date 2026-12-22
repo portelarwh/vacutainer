@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.158 (22/12/2026)
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.161 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
 
@@ -18,6 +18,43 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 - **Redesenho dos 15 s (4ª e 5ª devoluções do juiz):** com um campo de lançamento em edição (`emEdicao`), o "change" e a saída do campo que o navegador dispara ao trocar a tela (com o valor que o redesenho repôs) não chegam a ouvinte nenhum (`App.desenhando`, ligado só nesse caso). O redesenho nunca grava nem troca o que a pessoa digitou (hora, scrap do dia e responsável do turno; teste `producao-redesenho`). Nos campos fora de `CAMPOS_LANC` (scrap e observação do Lançar meu turno, quantidade real da ordem, observação do lote) nada muda em relação à main: o "change" da troca da tela continua salvando o digitado (teste `producao-redesenho-outros`; limite em PROD-REDESENHO-OUTROS).
 - **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
 - **Testes:** `producao-confirmacao` (casos A a Y, P = peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) `producao-tela-antiga` (abono, registro do dia, exclusão e releitura com a hora em edição), `producao-tela-juiz` (colar, Enter depois do aviso, terceiro valor, 15 s, troca de dia, peças), `producao-tela-edicao` (por teclado: Enter em sequência, número pela metade, observação e scrap do dia, Tab e Enter com a outra estação) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.14.0, plataforma 3.2.160 (22/12/2026)
+
+Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md). Como nomear as pastas: [IMAGENS › Dono da foto](IMAGENS.md#dono-da-foto).
+
+- **Pasta define:** o dono é a pasta mais funda do caminho (em `IMAGENS/Linha`, até 4 níveis) cujo nome começa por um código do cadastro seguido de espaço, `_`, `-` ou fim. Sem diferenciar maiúscula. Vale qualquer equipamento do cadastro, ativo ou desativado. O dono pela pasta é calculado na leitura e nunca gravado.
+- **Mapa corrige e vence a pasta:** bloco aditivo `fotosDono` em `linha360-base.json` (`{k:'fotoDono'}`), por caminho, com `eq`, `em`, `por`, `porId`. `eq` vazio é "sem equipamento" de propósito; `eq` nulo volta ao dono da pasta. Na mesma foto, vale a última gravação.
+- **Permissão:** `configurar`. Sem ela, e na Visão da linha, o dono é só leitura.
+- **Janela da foto:** mostra o equipamento, se veio da pasta ou do mapa (com quem e quando) e, na Configuração, **Trocar**. Desativado aparece como "(desativado)".
+- **Sugestão:** ao colocar na planta uma foto sem dono, a tela oferece até três equipamentos do ponto mais perto. Só grava no clique. Foto marcada "sem equipamento" não recebe sugestão.
+- **Banco e painel:** filtro **Equipamento** (inclui **Sem equipamento**); no painel Equipamentos, **N fotos** abre o banco do equipamento. Na consulta, com um equipamento escolhido, aparecem também as fotos fora da planta.
+- **Foto que saiu da pasta:** a correção fica listada em "Correções de fotos que não estão mais na pasta". Só sai com **Remover** e confirmação.
+- **Pasta não lida:** é "não sei", nunca zero: sem contagem, sem filtro, sem dono pela pasta.
+- **Export:** aditivo, `fotos: [{arq, eq, origem, x?, y?}]` e `fotosPasta`; `exportsVersion` e `schemaVersion` continuam 1. As fotos não entram nas bases: só o caminho.
+- **Aviso de ponto desativado** (ajuste da entrega 2): quando a mesma gravação tira o equipamento de um ponto e o leva a um ponto desativado, a tela diz "ficou sem local".
+- **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
+- **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
+- **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
+
+## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
+
+- **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
+- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que". Item desativado não mostra obrigatória nem prazo.
+- **Prazo em dia útil** (`cilPrazo`, só para a pílula). Item nunca feito não é atrasado: fica PARA HOJE quando vence.
+  - Diária: faltou no último dia útil, FICOU DE ONTEM; em dois ou mais, ATRASADA.
+  - A cada N dias: passou do vencimento, ATRASADA. Vencimento em dia não útil vai para o próximo dia útil.
+  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou. Feito adiantado conta, como no plano.
+  - Cota por semana ou mês: como no plano. O total "N atrasadas" conta só a cota, e a tela e a folha dizem isso.
+- **Mesmo texto de "Por que":** o que o plano diz "em dia" não sai ATRASADA; o que diz "vencida" não sai EM DIA. Item por troca vencido, sem troca no dia, fica sem pílula de prazo.
+- **Avaliações do mesmo dia:** o NÃO CONFORME só sai com um OK posterior: Feito marcado depois dele ou execução **começada** depois dele. A hora do NÃO CONFORME é a mais tardia entre o fim e a última gravação. Regravar uma execução não renova o OK dela. NÃO SE APLICA só aparece sem OK nem NÃO CONFORME no dia. Na dúvida, NÃO CONFORME. Início e fim são hora da planta, em qualquer fuso do computador.
+- **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
+- **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
+- **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, com texto curto que não ocupa altura (OBRIG., NC, ATRAS., ONTEM, FEITA, N/A): embaixo do código na folha da limpeza; embaixo do texto da tarefa no formulário ("OBRIG. · Situação: NC"). A tarefa avaliada no próprio formulário mostra só OBRIG., porque a caixa já diz a resposta. PARA HOJE e EM DIA são os primeiros a sair. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
+- **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
+- **Digitar no formulário:** cada tecla só guarda o texto. A prévia sai 300 ms depois da última, ou na hora ao sair do campo, trocar a versão, salvar ou imprimir. A folha é paginada uma vez por redesenho e só a tarefa que mudou é medida; trocar tema ou fonte refaz as medidas (`FmMed`).
+- **Testes:** `limpeza-pilulas` e `limpeza-pilulas-fonte2` (o mesmo, em fonte mais larga), `form-digitar` (conta paginações e medições por tecla). O primeiro compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.157); recalcule o que mudar de propósito.
+
 ## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
 
 Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
