@@ -23,10 +23,10 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | Ordem | Entrega | Situação |
 |---|---|---|
 | 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.136.html)) | Pronta; aguarda a vez na fila |
-| 3.2.137 | Gestão de Gel: duas estações no mesmo barril não se desfazem (GEL-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.137.html)) | Pronta; aguarda a vez na fila |
-| 3.2.138 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
-| 3.2.139 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
-| Seguinte ao Gel | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.137 | Protótipo pronto |
+| 3.2.138 | Gestão de Gel: duas estações no mesmo barril não se desfazem (GEL-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.138.html)) | Pronta; aguarda a vez na fila |
+| 3.2.139 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
+| 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
+| Seguinte ao Gel | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Protótipo pronto |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -47,12 +47,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
-  - **Gel com duas estações, limites da 3.2.137:**
+  - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
     - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso; restaure de novo.
     - Sem sinal claro de gravação por cima, a perda é tratada como backup recolocado: avisa e não regrava.
     - Plano e configuração não têm histórico: 10 min depois de gravados, voltar ao valor antigo é tratado como decisão de alguém.
-    - Estação com versão anterior à 3.2.137 ainda pode apagar o bloqueio feito por outra. Atualize todas.
+    - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra. Atualize todas.
   - **Gel aberto direto em `#/gel`** (recarregar a página nessa tela): a fila pendente não aparece até trocar de tela e voltar. Já era assim.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 

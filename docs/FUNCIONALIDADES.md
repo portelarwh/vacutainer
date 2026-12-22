@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.137, Gel 3.0.2 (22/12/2026)
+## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
 Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.
 
