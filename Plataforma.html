@@ -40927,7 +40927,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!fresh&amp;&amp;!this._recriar){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
    
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
     if(fresh)await this.backupDiario(fresh);
@@ -40937,7 +40937,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir,true),cortadas);
-    if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);pontoConfere(recusadas,ops);
+    if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);pontoConfere(recusadas,ops,comLocal);
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
    if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
   }catch(e){this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -41301,7 +41301,7 @@ const CAM_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 /* cada leitura leva um número e só a mais nova vale: a listagem da pasta antiga que termina depois da troca é descartada */
 function fotosEsquecer(){Fotos.vez++;Fotos.r=null;Fotos.lendo=null}
 function lerFotos(forcar){if(Fotos.lendo&amp;&amp;!forcar)return Fotos.lendo;const vez=++Fotos.vez;Fotos.lendo=(async()=>{let r;try{r=await vacImagens.listar(raizImg(),FOTOS_SUB,{demo:!!Store.test})}catch(e){r={ok:false,itens:[],pasta:'IMAGENS/'+FOTOS_SUB,motivo:'Não consegui ler a pasta ('+(e.message||e.name)+').'}}
-  if(vez!==Fotos.vez)return Fotos.lendo;Fotos.r=r;Fotos.lendo=null;if(fotosAtivo())telaRedesenhar();else eqListaRefazer()})();return Fotos.lendo}
+  if(vez!==Fotos.vez)return Fotos.lendo;Fotos.r=r;Fotos.lendo=null;if(fotosAtivo())telaRedesenhar();else eqListaRefazer();$('#l3FotoModal')?.redesenhar?.()})();return Fotos.lendo}
 function fotoGrupos(){const L=fotosMapa(),W=Math.max(680,App.vpW||900)*App.zoom,H=W*Planta.h/Planta.w,rx=60/W*100,ry=60/H*100,G=[];
  for(const f of L){const g=G.find(g=>Math.abs(g.x-f.x)<rx&amp;&amp;Math.abs(g.y-f.y)<ry);if(g){g.L.push(f);g.x=g.L.reduce((s,q)=>s+q.x,0)/g.L.length;g.y=g.L.reduce((s,q)=>s+q.y,0)/g.L.length}else G.push({x:f.x,y:f.y,L:[f]})}
  return G}
@@ -41312,7 +41312,7 @@ function fotosPins(){const mini=Fotos.modo!=='pinos',grande=App.zoom>=2,ed=fotos
 function fotosPainel(ro){const r=Fotos.r,M=fotosMapa(),porArq=new Map(M.map(f=>[f.arq,f])),itens=r&amp;&amp;r.ok?r.itens:[],pastas=[...new Set(itens.map(i=>i.pasta))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  if(Fotos.pasta&amp;&amp;!pastas.includes(Fotos.pasta))Fotos.pasta='';
  /* Entrega 3 · filtro por equipamento: '' todos, '-' sem equipamento, senão o código. Na consulta, escolhido um, aparecem também as fora da planta */
- const porEq=fotosPorEq(),comDono=[...porEq.keys()].filter(Boolean).sort(),dono=new Map([...porEq].flatMap(([c,L])=>L.map(a=>[a,c])));
+ const porEq=fotosPorEq(),comDono=[...porEq.keys()].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),dono=new Map([...porEq].flatMap(([c,L])=>L.map(a=>[a,c])));
  if(r&amp;&amp;r.ok&amp;&amp;Fotos.eq&amp;&amp;Fotos.eq!=='-'&amp;&amp;!porEq.has(Fotos.eq))Fotos.eq='';
  const noEq=i=>!Fotos.eq||dono.get(i.caminho)===(Fotos.eq==='-'?'':Fotos.eq);
  const naPasta=L=>L.filter(i=>(!Fotos.pasta||i.pasta===Fotos.pasta)&amp;&amp;noEq(i)),nao=naPasta(itens).filter(i=>!porArq.has(i.caminho)),tudo=naPasta(itens),L=ro?tudo.filter(i=>Fotos.eq||porArq.has(i.caminho)):Fotos.filtro==='nao'?nao:tudo;
@@ -41323,7 +41323,7 @@ function fotosPainel(ro){const r=Fotos.r,M=fotosMapa(),porArq=new Map(M.map(f=>[
   <p class="small muted"><span class="code">${esc(r?r.pasta:'IMAGENS/'+FOTOS_SUB)}</span>${r&amp;&amp;r.ok?` · ${itens.length} foto(s) · ${M.length} no mapa · lida às ${esc(brh(r.em))}`:''}${Store.test?' · fotos fictícias da demonstração':''}</p></div>
   ${!r?'<p class="small muted">Lendo a pasta…</p>':!r.ok?`<p class="l3-av">${ic('info','sm')} ${esc(r.motivo)}</p>`:''}
   <div class="row wf"><span class="small muted">Mostrar no mapa</span><div class="l3-cam l3-ffil" role="group" aria-label="Como mostrar as fotos no mapa"><button type="button" data-fmodo="fotos" aria-pressed="${Fotos.modo!=='pinos'}" title="Miniatura da foto no mapa">Fotos</button><button type="button" data-fmodo="pinos" aria-pressed="${Fotos.modo==='pinos'}" title="Só um pino; clique nele para abrir a foto">Pinos</button></div></div>
-  ${ro?`<p class="l3-av small">${ic('info','sm')} Consulta: clique numa foto para vê-la e localizá-la na planta. Para colocar, mover ou tirar fotos, use <a href="#aba=config" id="fIrCfg">Configuração › Fotos</a>.</p>`:''}${App.fotoAlvo&amp;&amp;!ro?`<p class="l3-av small" role="status">${ic('info','sm')} Escolha a foto para o local marcado na planta (clique nela). <button class="b sm" id="fAlvoCanc">Cancelar</button></p>`:''}
+  ${ro?`<p class="l3-av small">${ic('info','sm')} ${Fotos.eq?'Com um equipamento escolhido aparecem também as fotos que ainda não estão na planta.':'Consulta: clique numa foto para vê-la e localizá-la na planta.'} Para colocar, mover ou tirar fotos, use <a href="#aba=config" id="fIrCfg">Configuração › Fotos</a>.</p>`:''}${App.fotoAlvo&amp;&amp;!ro?`<p class="l3-av small" role="status">${ic('info','sm')} Escolha a foto para o local marcado na planta (clique nela). <button class="b sm" id="fAlvoCanc">Cancelar</button></p>`:''}
   <div class="row wf"${ro?' hidden':''}><div class="l3-cam l3-ffil" role="group" aria-label="Quais fotos mostrar"><button type="button" data-ffil="todas" aria-pressed="${Fotos.filtro!=='nao'}">Todas (${tudo.length})</button><button type="button" data-ffil="nao" aria-pressed="${Fotos.filtro==='nao'}">Não colocadas (${nao.length})</button></div><span class="sp"></span><div class="l3-cam l3-ffil" role="group" aria-label="Tamanho das miniaturas">${[['p','Pequenas'],['m','Médias'],['g','Grandes']].map(([k,t])=>`<button type="button" data-ftam="${k}" aria-pressed="${(Fotos.tam||'m')===k}" title="Miniaturas ${t.toLowerCase()}">${k.toUpperCase()}</button>`).join('')}</div><button class="b sm" id="fAtual" title="Lê a pasta de novo (fotos novas aparecem aqui)">Atualizar</button></div>
   <div class="row wf">${pastas.length>1?`<label class="small">Subpasta <select id="fPasta"><option value="">Todas</option>${pastas.map(p=>`<option value="${esc(p)}"${Fotos.pasta===p?' selected':''}>${esc(p||'(IMAGENS/'+FOTOS_SUB+')')}</option>`).join('')}</select></label>`:''}${r&amp;&amp;r.ok?`<label class="small">Equipamento <select id="fEq" aria-label="Equipamento">${opEq('','Todos os equipamentos')}${opEq('-',`Sem equipamento (${(porEq.get('')||[]).length})`)}${comDono.map(c=>opEq(c,`${fotoEqNome(c)} (${porEq.get(c).length})`)).join('')}</select></label>`:''}<label class="small" style="flex:1">Buscar <input id="fBusca" type="search" placeholder="nome da foto" autocomplete="off"></label></div>
   <p class="small muted"${ro?' hidden':''}>Clique na foto para ampliar ou arraste-a até o local na planta. Para mudar de lugar, arraste o pino. Para tirar do mapa, use o × no pino ou na miniatura (ou a tecla Delete no pino). Afastado, as fotos próximas viram um número; aproxime (botão + ou Ctrl + roda do mouse) para ver cada uma.</p>
@@ -41423,9 +41423,9 @@ function codigosCadastro(){return eqsTodos().map(e=>e.codigo)}
 const donoDe=(arq,r,cods)=>{if(r&amp;&amp;r.eq!=null)return{eq:r.eq,origem:'mapa',em:r.em,por:r.por,porId:r.porId};
  const eq=Fotos.r?.ok?vacMapa.donoPasta(String(arq).split('/').slice(2,-1).join('/'),cods):'';return{eq,origem:eq?'pasta':''}};
 function donoFoto(arq){return donoDe(arq,(Store.data.fotosDono||[]).find(x=>x.id===arq),codigosCadastro())}
-function fotoDonoGravar(arq,eq){if(!fmPode('configurar'))return fmSemPerm('configurar');
+function fotoDonoGravar(arq,eq,msg){if(!fmPode('configurar'))return fmSemPerm('configurar');
  const op={k:'fotoDono',it:{id:arq,arq,eq:eq==null?null:String(eq),em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}};Store.commit(op);
- fotoDonoAvisar(eq==null?'Foto volta ao equipamento da pasta':eq===''?'Foto marcada sem equipamento':'Foto ligada a '+eq,op)}
+ fotoDonoAvisar(msg||(eq==null?'Foto volta ao equipamento da pasta':eq===''?'Foto marcada sem equipamento':'Foto ligada a '+eq),op)}
 /* "gravado" (ponto final) só depois que o Store confirmar, como em avisarGravacao */
 async function fotoDonoAvisar(msg,op){if(Store.test)return toast(msg+'. Só nesta demonstração.');toast(msg+', aguardando gravação.');if(!Store.dir||!Store.perm)return;
  const falta=()=>Store.queue.some(o=>o.qid===op.qid);clearTimeout(Store.t);await Store.save();
@@ -41527,7 +41527,7 @@ function ligarFotos(){if(!fotosAtivo())return;const cv=$('#cv'),ed=fotosEdita();
  $$('[data-ffil]').forEach(b=>b.onclick=()=>{Fotos.filtro=b.dataset.ffil;render()});
  const fp=$('#fPasta');if(fp)fp.onchange=()=>{Fotos.pasta=fp.value;render()};
  const fe=$('#fEq');if(fe)fe.onchange=()=>{Fotos.eq=fe.value;render();$('#fEq')?.focus({preventScroll:true})};
- $$('[data-forf]').forEach(b=>b.onclick=()=>fotoDonoGravar(b.dataset.forf,null));
+ $$('[data-forf]').forEach(b=>b.onclick=()=>{if(confirm(`Remover a correção de ${b.dataset.forf}? A foto não está mais na pasta.`))fotoDonoGravar(b.dataset.forf,null,'Correção removida')});
  const fb=$('#fBusca');if(fb){fb.value=Fotos.busca||'';const filtra=()=>{Fotos.busca=fb.value;const q=norm(fb.value);$$('[data-fimg]').forEach(x=>x.hidden=!!q&amp;&amp;!x.dataset.busca.includes(q))};fb.oninput=filtra;if(fb.value)filtra()}
  const fa=$('#fAtual');if(fa)fa.onclick=async()=>{fa.disabled=true;vacImagens.esquecer();await lerFotos(true);toast('Pasta lida de novo')};
  $$('[data-fdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();if(confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))tirarFoto(b.dataset.fdel)});
@@ -41617,16 +41617,16 @@ function sugestoes(){const m=new Map();for(const p of pontos()){const q=eqDoPont
 function opVinculo(cod,ponto,extra){const op={k:'vinculo',cod,ponto,...extra};Store.commit(op,{silencio:true});return op.qid}
 const txtMudou=(cod,de,para)=>`${cod} saiu do Ponto ${numeroPonto(P(de))} e foi para o Ponto ${numeroPonto(P(para))}.`;
 const numInativo=id=>numeroPonto((Store.data.pontos||[]).find(p=>String(p.id)===String(id))||{id});
-function avisoInativo(id,cods){const G=new Map();for(const c of cods){const o=pontoDoEq(c),onde=o?'no Ponto '+numeroPonto(P(o)):'sem local';G.set(onde,[...(G.get(onde)||[]),c])}
- for(const[onde,L]of G)toast(`Ponto ${numInativo(id)} desativado: ${L.join(', ')} continua${L.length>1?'m':''} ${onde}.`,1)}
+function avisoInativo(id,cods,antes){const G=new Map();for(const c of cods){const o=pontoDoEq(c),onde=o?'continua no Ponto '+numeroPonto(P(o)):antes?.has(c)?'ficou sem local':'continua sem local';G.set(onde,[...(G.get(onde)||[]),c])}
+ for(const[onde,L]of G)toast(`Ponto ${numInativo(id)} desativado: ${L.join(', ')} ${L.length>1?onde.replace('continua','continuam').replace('ficou','ficaram'):onde}.`,1)}
 /* depois de cada gravação confirmada (inclusive a fila reaplicada depois do F5): diz o que foi recusado ao ser aplicado sobre a base
    (ponto que outra estação desativou) e redesenha a tela. Vínculo recusado que outro do mesmo lote substituiu não é avisado */
-function pontoConfere(recusadas,ops){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+function pontoConfere(recusadas,ops,antes){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  for(const o of recusadas){if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
- for(const[id,L]of V)avisoInativo(id,L);telaRedesenhar()}
+ for(const[id,L]of V)avisoInativo(id,L,antes);telaRedesenhar()}
 /* só diz "Gravado" depois que a operação saiu da fila, o que o Store só faz após reler a base e confirmar */
 async function avisarGravacao(msg,ids){
  if(Store.test)return toast(msg+' Modo de teste: nada é gravado.');
@@ -43948,7 +43948,7 @@ function menuLocal(e){
  grupo('Adicionar aqui');
  acao('Nova área a partir daqui',()=>{const n=(prompt('Nome da nova área:')||'').trim();if(!n)return;const na={id:uid('ar'),nome:n.slice(0,60),pts:[],pol:''};Store.commit({k:'area',it:na},{silencio:true});App.areaSel=na.id;App.edit=false;App.cfFotos=false;App.desenho={id:na.id,alvo:'area',ajustar:false,pts:[xy],historico:[]};render();toast('Clique nos outros cantos da área e depois em Salvar contorno')});
  acao('Posto de trabalho (operador)',()=>{const op=(prompt('Grupo do operador (OP1, OP2 ou OP3):','OP1')||'').trim().toUpperCase();if(!/^OP[1-3]$/.test(op))return;const n=postos().filter(q=>q.op===op).length+1;const id=op+'-'+String.fromCharCode(64+Math.min(26,n))+(n>26?n:'');Store.commit({k:'posto',it:{id,op,x:xy[0],y:xy[1],ponto:p?p.id:null,pessoas:{},pessoasIds:{}}});App.posto=id;toast('Posto '+id+' criado; defina as pessoas em Pessoas e postos')});
- acao('Colocar foto aqui',()=>{App.cfFotos=true;App.edit=false;App.fotoAlvo=xy;Fotos.filtro='nao';if(!Fotos.r)lerFotos();render();toast('Clique na foto do banco para colocar neste local')});
+ acao('Colocar foto aqui',()=>{App.cfFotos=true;App.edit=false;App.fotoAlvo=xy;Fotos.filtro='nao';Fotos.eq='';if(!Fotos.r)lerFotos();render();toast('Clique na foto do banco para colocar neste local')});
  for(const [tipo,nome] of [['equipamento','equipamento'],['processo','processo'],['chk','checklist'],['form','formulário']]){
   if(tipo!=='equipamento')acao('Adicionar '+nome,()=>criarLocal(tipo,xy,area,p));
   else if(!p)acao('Adicionar '+nome,()=>escolherEq(xy,area,null,e.clientX,e.clientY));
@@ -66933,8 +66933,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "82dc63ce3938670a179d4c054ab9c6fd694fa3f619765504d8e2bf13a8177538",
-      "bytes": 1485364
+      "sha256": "b2895c9bb7dda067234a71cb69626212f1c878681b2e7893fe21ba479be9ea8c",
+      "bytes": 1485915
     },
     {
       "id": "projetos",
@@ -66954,7 +66954,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0e3656063f143c4e8a7b3e8597d43d2f49a01d487a21dc6ebaa88ba9ccce9237",
+  "enginesSha256": "7cd6d5dfde87edead164b9e01aa925e6c2a474ca2c31f0181db73e6739838a02",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

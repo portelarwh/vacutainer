@@ -130,6 +130,15 @@ async function estacoes() {
     assert.equal((await arquivo()).fotosDono.find(r => r.id === primeira).eq, 'EQ03');
     ok('falha de gravação: "aguardando gravação", aviso da fila e nada se perde');
 
+    // correção órfã removida na pasta de verdade: o aviso fala da correção, não da pasta
+    await gravar(A, R + 'Antiga/sumiu.jpg', 'EQ10');
+    await A.f.evaluate(() => { App.tab = 'config'; App.cfFotos = true; App.edit = false; render(); __av.length = 0; });
+    await A.f.locator('[data-forfas] li', { hasText: 'sumiu.jpg' }).getByRole('button', { name: 'Remover' }).click();
+    await quieto(A); await A.f.waitForFunction(() => __av.length > 1, null, { timeout: 20000 });
+    assert.deepEqual(await A.f.evaluate(() => __av.slice()), ['Correção removida, aguardando gravação.', 'Correção removida.']);
+    assert.equal((await arquivo()).fotosDono.find(r => r.id === R + 'Antiga/sumiu.jpg').eq, null);
+    ok('correção órfã: confirmação e "Correção removida"');
+
     // 6 · sem "configurar"
     await A.f.evaluate(() => {
       const c = JSON.parse(localStorage.getItem('vac.cadastros')); c.usuarios.push({ codigo: '9102', nome: 'Líder Fictício', perfil: 'LIDER', turno: 'T1', ativo: true });
@@ -305,14 +314,23 @@ async function janela() {
     await A.f.evaluate(() => { Fotos.r = window.__r; Fotos.lendo = window.__l; document.querySelector('#l3FotoModal [data-fx]').click(); });
     ok('leitura em andamento: "lendo a pasta…"');
 
+    // a janela aberta durante a leitura é redesenhada quando a listagem termina
+    await A.f.evaluate(() => { const l = vacImagens.listar; vacImagens.listar = async (...a) => { await new Promise(r => { window.__solta = r; }); vacImagens.listar = l; return l(...a); }; Fotos.r = null; window.__lendo = lerFotos(true); });
+    await abrir(EQ10); assert.equal(await linha(), 'Equipamento: lendo a pasta…');
+    await A.f.evaluate(async () => { window.__solta(); await window.__lendo; });
+    assert.equal(await linha(), 'Equipamento: EQ10 · Tray Loader (pela pasta)', 'o dono aparece sem fechar a janela');
+    await A.f.locator('#l3FotoModal [data-fx]').first().click();
+    ok('janela aberta durante a leitura mostra o dono quando a pasta termina');
+
     // o item LINHA não é oferecido, seja qual for a caixa ou o tipo
     await A.f.evaluate(() => {
-      window.__eqs = window.eqs; window.eqs = () => [...window.__eqs(), { codigo: 'Linha', nome: 'Linha fictícia', tipo: 'equipamento', ativo: true, apelidos: [] }];
+      vacCad().equipamentos.push({ codigo: 'linha', nome: 'Linha fictícia', tipo: 'equipamento', ativo: true }); arvCache = nomeCache = null;
     });
     await abrir(EQ10); await trocar.click();
     assert.ok(await E.locator('[data-fesc]').count() > 0);
-    assert.equal(await E.locator('[data-fesc="Linha"]').count(), 0, 'LINHA fora da escolha');
-    await E.locator('input').press('Escape'); await A.f.evaluate(() => { window.eqs = window.__eqs; document.querySelector('#l3FotoModal [data-fx]').click(); });
+    assert.ok(await A.f.evaluate(() => eqs().some(e => e.codigo === 'linha')), 'o item está no cadastro que a tela lê');
+    assert.equal(await E.locator('[data-fesc="linha"]').count(), 0, 'LINHA fora da escolha');
+    await E.locator('input').press('Escape'); await A.f.evaluate(() => { const L = vacCad().equipamentos; L.splice(L.findIndex(e => e.codigo === 'linha'), 1); arvCache = nomeCache = null; document.querySelector('#l3FotoModal [data-fx]').click(); });
     ok('a escolha não oferece o item LINHA');
 
     // Task 2 · uma leitura que falhou não atrasa as gravações seguintes
@@ -374,7 +392,20 @@ async function banco() {
     assert.equal(await sel.getAttribute('aria-label'), 'Equipamento');
     let o = await opcoes();
     assert.equal(o[0], 'Todos os equipamentos'); assert.equal(o[1], 'Sem equipamento (6)'); assert.ok(o.includes('EQ10 · Tray Loader (1)'), o.join(' | '));
-    const cods = o.slice(2).map(t => t.split(' ')[0]); assert.deepEqual(cods, [...cods].sort(), 'ordem por código');
+    const cods = o.slice(2).map(t => t.split(' ')[0]); assert.deepEqual(cods, [...cods].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })), 'ordem por código');
+    // EQ3, EQ4 e EQ31: ordem numérica, não de texto
+    await f.evaluate(() => {
+      for (const c of ['EQ31', 'EQ3', 'EQ4']) vacCad().equipamentos.push({ codigo: c, nome: 'Aparelho fictício ' + c, tipo: 'equipamento', ativo: true });
+      const L = Fotos.r.itens.filter(i => !donoFoto(i.caminho).eq); ['EQ31', 'EQ3', 'EQ4'].forEach((c, n) => fotoDonoGravar(L[n].caminho, c));
+    });
+    assert.deepEqual((await opcoes()).slice(2).map(t => t.split(' ')[0]).filter(c => ['EQ3', 'EQ4', 'EQ31'].includes(c)), ['EQ3', 'EQ4', 'EQ31']);
+    await f.evaluate(() => { for (const r of [...Store.data.fotosDono]) fotoDonoGravar(r.id, null); const L = vacCad().equipamentos; for (const c of ['EQ31', 'EQ3', 'EQ4']) L.splice(L.findIndex(e => e.codigo === c), 1); render(); });
+    // A7: equipamento desativado continua com as fotos no banco, fora de "Sem equipamento"
+    await f.evaluate(() => { vacCad().equipamentos.find(e => e.codigo === 'EQ10').ativo = false; render(); });
+    o = await opcoes();
+    assert.ok(o.includes('EQ10 · Tray Loader (desativado) (1)'), o.join(' | ')); assert.equal(o[1], 'Sem equipamento (6)');
+    await sel.selectOption('-'); assert.equal(await f.evaluate(a => !!document.querySelector(`#fGrid [data-fimg="${a}"]`), EQ10), false, 'não cai em "Sem equipamento"');
+    await f.evaluate(() => { vacCad().equipamentos.find(e => e.codigo === 'EQ10').ativo = true; render(); });
     await sel.selectOption('EQ10');
     assert.equal(await fotos.count(), 1); assert.equal(await f.locator('#fGrid .l3-fdono').innerText(), 'EQ10');
     await sel.selectOption('-');
@@ -407,11 +438,14 @@ async function banco() {
     assert.equal(await f.evaluate(() => App.tab + ':' + App.camada), 'mapa:fotos');
     assert.equal(await sel.inputValue(), 'EQ10'); assert.equal(await fotos.count(), 1);
     assert.equal(await fotos.getAttribute('draggable'), 'false');
+    const nota = 'Com um equipamento escolhido aparecem também as fotos que ainda não estão na planta.';
+    assert.ok((await f.locator('.l3-banco').innerText()).includes(nota));
     await sel.selectOption(''); assert.equal(await fotos.count(), 1, 'consulta sem filtro: só as colocadas');
+    assert.ok(!(await f.locator('.l3-banco').innerText()).includes(nota));
     ok('painel: "N fotos" abre o banco do equipamento, na Configuração ou na Visão da linha');
 
     // 4 · pasta não lida
-    await f.evaluate(() => { window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
+    await f.evaluate(() => { window.__r = Fotos.r; Fotos.r = { ok: false, itens: Fotos.r.itens.filter(i => i.pasta).slice(0, 2), motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
     assert.equal(await f.locator('[data-eqfotos]').count(), 0); assert.equal(await sel.count(), 0, 'sem filtro que diria 0');
     assert.deepEqual(await f.evaluate(() => fotosDoEq('EQ10')), []);
     await f.evaluate(() => { Fotos.r = window.__r; ir('config'); });
@@ -423,6 +457,13 @@ async function banco() {
     await buscar('EQ10'); assert.equal(await bt('EQ10').innerText(), '2 fotos');
     assert.ok((await opcoes()).includes('EQ10 · Tray Loader (2)'));
     ok('correção no mapa muda o painel e o filtro');
+    // leitura que parou no meio (ok:false com itens), com correção numa das fotos lidas: nada é contado
+    await f.evaluate(() => { window.__r = Fotos.r; const c = Store.data.fotosDono.find(r => r.eq === 'EQ10').id; Fotos.r = { ok: false, itens: Fotos.r.itens.filter(i => i.caminho === c || i.pasta === 'EQ10 Tray Loader'), motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
+    assert.equal(await f.evaluate(() => Fotos.r.itens.length), 2);
+    assert.equal(await f.locator('[data-eqfotos]').count(), 0); assert.equal(await sel.count(), 0);
+    assert.deepEqual(await f.evaluate(() => fotosDoEq('EQ10')), [], 'leitura parcial não vira contagem');
+    await f.evaluate(() => { Fotos.r = window.__r; render(); });
+    ok('pasta lida pela metade: nenhuma contagem, nem a das correções');
 
     // 6 · correções órfãs
     const ORF = 'IMAGENS/Linha/Antiga/sumiu.jpg', VAZIA = 'IMAGENS/Linha/Antiga/vazia.jpg', NULA = 'IMAGENS/Linha/Antiga/nula.jpg', PLANTA = 'IMAGENS/Linha/Antiga/na-planta.jpg';
@@ -435,14 +476,28 @@ async function banco() {
     assert.match(await lista.locator('li', { hasText: VAZIA }).innerText(), /sem equipamento · por /);
     await f.evaluate(() => { window.__p = window.vacPodeAqui; window.vacPodeAqui = () => false; render(); });
     assert.equal(await lista.locator('li').count(), 2); assert.equal(await lista.locator('button').count(), 0, 'Remover só com "configurar"');
-    await f.evaluate(() => { window.vacPodeAqui = window.__p; window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
+    await f.evaluate(() => { window.vacPodeAqui = window.__p; window.__r = Fotos.r; Fotos.r = { ok: false, itens: Fotos.r.itens.slice(0, 2), motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
     assert.equal(await lista.count(), 0, 'pasta não lida: não se sabe o que sumiu');
     await f.evaluate(() => { Fotos.r = window.__r; render(); });
     const reg = a => f.evaluate(a => Store.data.fotosDono.find(r => r.id === a).eq, a);
     assert.equal(await reg(ORF), 'EQ10', 'nada sai sem clique');
-    await lista.locator('li', { hasText: ORF }).getByRole('button', { name: 'Remover' }).click();
+    const remover = lista.locator('li', { hasText: ORF }).getByRole('button', { name: 'Remover' }), perguntas = [];
+    await f.evaluate(() => { window.__av = []; const t = window.toast; window.toast = (m, e) => { __av.push(String(m)); return t(m, e); }; });
+    page.once('dialog', d => { perguntas.push(d.message()); d.dismiss(); }); await remover.click();
+    assert.deepEqual(perguntas, [`Remover a correção de ${ORF}? A foto não está mais na pasta.`]);
+    assert.equal(await reg(ORF), 'EQ10', 'cancelar não remove');
+    page.once('dialog', d => d.accept()); await remover.click();
+    assert.deepEqual(await f.evaluate(() => __av), ['Correção removida. Só nesta demonstração.']);
     assert.equal(await lista.locator('li').count(), 1); assert.equal(await reg(ORF), null); assert.equal(await reg(VAZIA), '');
     ok('correções órfãs: listadas com quem e quando; só o clique em Remover tira');
+
+    // "Colocar foto aqui" (botão direito) limpa o filtro de equipamento
+    await f.evaluate(() => ir('config')); await f.evaluate(() => { if (!App.cfFotos) document.querySelector('#cfFotos').click(); });
+    await sel.selectOption('EQ10');
+    await f.locator('#cv').click({ button: 'right', position: { x: 30, y: 30 } });
+    await f.getByText('Colocar foto aqui', { exact: true }).click();
+    assert.equal(await f.evaluate(() => Fotos.eq + '|' + Fotos.filtro), '|nao'); assert.equal(await sel.inputValue(), '');
+    ok('"Colocar foto aqui" mostra todas as não colocadas');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript (banco)');
   } finally { await browser.close(); srv.close(); }
