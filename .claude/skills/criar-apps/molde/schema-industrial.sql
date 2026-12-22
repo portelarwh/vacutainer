@@ -99,6 +99,8 @@ drop policy if exists apont_inserir on public.ind_apontamentos;
 create policy apont_inserir on public.ind_apontamentos for insert to authenticated
   with check ((select public.ind_perfil()) in ('operador','lider','supervisor','engenharia','gerente','admin')
     and registrado_por = (select public.ind_codigo()) and origem = 'manual');
+-- fila offline em aparelho compartilhado: cada item sobe na sessão de quem registrou; se outra pessoa já entrou, o envio
+-- é recusado (e derruba o lote inteiro). Envie por pessoa ou por um servidor que confira a autoria.
 -- importação e integração (origem 'importado'/'sistema') gravam pelo servidor, com a service role.
 -- sem policy de update/delete em apontamentos: histórico não se reescreve.
 

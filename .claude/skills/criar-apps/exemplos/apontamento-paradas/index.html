@@ -238,6 +238,14 @@ const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 
 /* ---------- persistência ---------- */
 const K='app:'+APP.chave;
+/* config vem de fora (backup, base antiga): só entra chave conhecida e valor válido; o resto fica no padrão */
+function limparConfig(c,padrao){
+ const o={...padrao};if(!c||typeof c!=='object')return o;
+ const em=(k,vals)=>{if(vals.includes(c[k]))o[k]=c[k]};
+ em('tema',['claro','escuro']);em('perfil',['industrial','pessoal']);em('linha',APP.linhas);
+ for(const k of['por','endpoint'])if(typeof c[k]==='string')o[k]=c[k];
+ return o;
+}
 const Store={
  ler(){
   let bruto;
@@ -247,13 +255,13 @@ const Store={
   try{
    const db=JSON.parse(bruto);
    if(db.schemaVersion!==APP.schemaVersion)return{estado:'versao',msg:'Base de versão diferente. Abre só para consulta: exporte o backup e comece uma base nova.',db};
-   if(!Array.isArray(db.eventos))throw new Error('sem eventos');
-   db.config={...novo().config,...(db.config||{})};
+   if(!Array.isArray(db.eventos)||!db.eventos.every(e=>e&&typeof e==='object'))throw new Error('sem eventos');
+   db.config=limparConfig(db.config,novo().config);
    return{estado:'ok',db};
   }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado. Restaure um backup abaixo.',ilegivel:bruto,novo:novo()}}
  },
  /* recuperação: guarda o conteúdo ilegível antes de gravar o backup por cima */
- guardarIlegivel(bruto){try{localStorage.setItem(K+':ilegivel:'+Date.now(),bruto);return true}catch(e){return false}},
+ guardarIlegivel(bruto){try{if(Object.keys(localStorage).some(k=>k.startsWith(K+':ilegivel:')&&localStorage.getItem(k)===bruto))return true;localStorage.setItem(K+':ilegivel:'+Date.now(),bruto);return true}catch(e){return false}},
  gravar(db){try{localStorage.setItem(K,JSON.stringify(db));return true}catch(e){return false}}
 };
 
@@ -338,7 +346,7 @@ function telaHist(){
  const l=daLinha();
  if(!l.length)return `<div class="vazio card"><p><b>Sem histórico ainda.</b></p></div>`;
  const g={};l.forEach(p=>{(g[`${p.diaTurno}|${p.turno}`]??=[]).push(p)});
- return Object.keys(g).sort().reverse().map(k=>{const[d,t]=k.split('|');return `<h2>${dmy(d)} · turno ${esc(t)}</h2><ul class="lista">${g[k].slice().reverse().map(p=>linhaParada(p,true)).join('')}</ul>`}).join('');
+ return Object.keys(g).sort().reverse().map(k=>{const[d,t]=k.split('|');return `<h2>${esc(dmy(d))} · turno ${esc(t)}</h2><ul class="lista">${g[k].slice().reverse().map(p=>linhaParada(p,true)).join('')}</ul>`}).join('');
 }
 function telaAjustes(){
  const c=S.db.config;
@@ -449,12 +457,13 @@ function restaurar(texto){
  if(recupera){
   if(S.ilegivel==null){aviso('O armazenamento deste aparelho não está disponível.',null,true);return}
   if(!ok.length){aviso('Backup sem registros completos. Nada foi alterado.',null,true);return}
+  if(localStorage.getItem(K)!==S.ilegivel){aviso('A base mudou em outra aba. Recarregue a página antes de restaurar.',null,true);return}
   if(!Store.guardarIlegivel(S.ilegivel)){aviso('Sem espaço para guardar a cópia ilegível. Nada foi alterado.',null,true);return}
-  const db={...S.novo,config:{...S.novo.config,...(j.config||{})}};
+  const db={...S.novo,config:limparConfig(j.config,S.novo.config)};
   S.estado='ok';S.db=db;S.aba='linha';
  }
  const tem=new Set(S.db.eventos.map(e=>e.id));
- const novos=ok.filter(e=>!tem.has(e.id));
+ const novos=ok.filter(e=>!tem.has(e.id)&&tem.add(e.id));
  const db=structuredClone(S.db);novos.forEach(e=>db.eventos.push({...e,sync:e.sync||'pendente'}));
  if(!salvar(db)){if(recupera){S.estado='erro';S.db=null;desenhar()}return}
  S.ilegivel=null;
