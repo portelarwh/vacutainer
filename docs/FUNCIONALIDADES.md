@@ -73,6 +73,21 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
+## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+
+- **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
+- **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
+- **Mudar o dia:** arrastar com o mouse, ou tocar (clicar, Enter) e escolher. Semanal e dia fixo só na semana, quinzenal na quinzena, mensal no mês. "A cada N dias" muda só aquela vez, até a véspera da próxima. Diária, obrigatória e feita não mudam; a de dia fixo já feita na semana também não. Fora disso não solta e a tela diz por quê. Dia sem turno pede confirmação.
+- **O dia escolhido vence o cálculo** e não anda as outras atividades. No dia, entra no plano com prioridade. Se passar sem ser feita, fica para hoje até ser feita ou o período acabar. "Voltar ao dia calculado" desfaz. Na janela, título e botões ficam sempre à vista e os dias rolam no meio. Uma atrasada continua ATRASADA depois de mudar de dia.
+- **Puxar o dia:** leva para Montar checklist as diárias, movidas e calculadas; no dia do plano, também o que ficou de ontem. O já feito fica de fora. No formulário, "Trazer o que vence hoje" segue o dia escolhido, mas não traz a que ficou de ontem e foi recalculada para outro dia.
+- **Texto da frequência:** o da semente ("Semanal") só aparece enquanto a frequência é a dela; se mudou, aparece a atual. No calendário, texto próprio digitado vem entre parênteses, depois da frequência que conta.
+- **Quinzena (`periodo: 'quinzena'`):** 1 a 15 e 16 ao fim do mês. Grava `freq` 15, e a versão anterior lê como "a cada 15 dias". "A cada 15 dias" continua existindo.
+- **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
+- **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
+- **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
+- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
+- **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
+
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
 - **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
@@ -1215,6 +1230,16 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 ## Permissões da Linha 360° · plataforma 1.7.1 (17/11/2026)
 
 `VAC_PODE_MAPA.linha` (comum/interface) passa a listar os botões da própria Linha 360°; antes apontava para os de Equipamentos, que não existem na página, e nada ficava desligado na tela (a gravação já era barrada pela casca). A permissão continua sendo a do módulo `equip` (`VAC_PODE_MOD`); nenhum perfil ou ação nova no Portal. Opção A do responsável: **lançar** = marcar e desfazer checklist e salvar o posto; **configurar** = editar posições, desenhar e salvar áreas, salvar pontos e equipamentos, cadastrar, editar e desativar checklist. Sem sessão na plataforma, tudo desligado. Teste: `testes/tpermissoes.js` (telas Checklists, Pessoas e postos, Configuração e Piloto).
+
+**Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
+
+**Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
+- `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
+- em `00. Backups/Linha360/`: o backup do dia (cópia exata da base, sem trocar o que já existe), o registro de backup (uma linha nova) e o histórico da auditoria (só acréscimo).
+
+Apagar arquivo é recusado, então a retenção de backups espera quem grava a página. Se outra estação grava no meio, a página relê e aplica de novo. O conteúdo do resumo (`exports`) não é recalculado pela casca. Quem não pode gravar e não tem pendência não vê mais "Gravação pendente" ao abrir.
 
 ## Linha 360° 1.2.0 · Piloto de consulta (17/11/2026) · encerrado
 
