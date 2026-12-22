@@ -4,6 +4,19 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.138 (22/12/2026)
+
+Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
+
+- **Prova da própria gravação:** "salvo" só com a própria gravação (`saveId`) na releitura. Se outra estação já gravou uma versão maior, só conta como salvo com todos os IDs de auditoria das nossas alterações nela; senão, as alterações ficam na fila e são reaplicadas sobre a versão dela. Vale na conferência logo depois de gravar e no começo da gravação seguinte (PER-04). Toda alteração deixa ao menos um registro de auditoria (a que não registrava nada ganha um "alteração").
+- **Mesma versão, outra gravação:** a releitura compara também o `saveId`, e a tela relê a versão da outra estação.
+- **Revisão de 24 h:** as gravações confirmadas ficam 24 h em memória. Se somem da base (outra estação leu antes e gravou depois da nossa conferência), voltam para a fila, são reaplicadas sobre a base atual e aparece um aviso. 2,5 s depois de cada gravação confirmada a base é relida uma vez; depois, na releitura periódica e no foco.
+- **Base anterior:** backup recolocado (versão menor), outra base (`baseId`), restauração ou importação feita noutra estação: nada volta para a fila e aparece um aviso. Trocar de pasta, restaurar ou importar esvazia a lista.
+- **Mesmo campo:** ao reaplicar, um campo que outra pessoa mudou depois do que a alteração viu não é gravado por cima. Vira conflito; o aviso mostra o que estava, o que a outra pessoa gravou (quem e quando) e o que você digitou. O digitado fica na tela e na exportação. No hora a hora a comparação é por célula.
+- **Parada aberta com dado antigo:** o modal de parada grava só o que foi mudado nele; o que outra pessoa mudou na mesma parada fica. Os dois mudaram o mesmo campo (o tempo conta como um só): aviso com o valor dela no modal, o digitado continua e uma segunda gravação mantém o seu.
+- **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
+- **Testes:** `producao-confirmacao` (casos A a I), `producao-parada-aberta` e `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`).
+
 ## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
 
 Vale para a casca (`modulo/App`, `modulo/core/data` e `modulo/core/runtime`). Nenhuma fórmula, turno, madrugada, formato de base ou export mudou.
