@@ -4,6 +4,32 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.138 (22/12/2026)
+
+Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).
+
+- **Agrupar por:** Categoria (padrão), Equipamento, Frequência ou Responsável, com as mesmas opções na lista do nível, na folha A4, no papel por pessoa, no catálogo e na ordem do CSV. É preferência de tela: não vai para a base.
+- **Por equipamento:** abertura (SEG-01 a SEG-04), equipamentos, demais gerais e fechamento (GMP-01 a GMP-05 e REG-01). O item geral nunca some da lista.
+- **Cadeado pessoal:** a folha de cada pessoa com atividade de bloqueio traz a linha do SEG-02, sem somar minutos nem mudar a divisão.
+- **Montar checklist** (subaba): escolha por equipamento e nível, ou uma atividade por vez. N1, N2 e N3 são independentes; a tela avisa quando o N1 ficou de fora. A ordem muda por arrasto, botões ou teclado, com Desfazer.
+- **Base fixa:** SEG-01 a SEG-03, GMP-01 a GMP-05 e REG-01 entram sempre e não saem da lista.
+- **Folha A4:** sai na ordem montada e diz "Parcial": não cumpre o nível da linha. Salvar e imprimir não registram execução.
+- **Base:** bloco aditivo `cil.montados`, operação `{k:'cil', t:'mont'}`. `schemaVersion` e `exportsVersion` não mudam. A lista guarda o código e a chave do item, não o texto. Nada se apaga: desativa.
+- **Duas pessoas no mesmo checklist:** a segunda versão vira cópia "(conflito)" e a tela avisa. "Salvo na base" só aparece com a gravação confirmada; antes disso, a tela diz que está na fila.
+- **Permissão:** salvar para todos pede `configurar`; montar e imprimir, `lancar`.
+- **Rolagem:** tocar em um botão da aba não volta a página ao topo. Editar um item mostra o título do formulário.
+- **Limites:** executar o checklist montado na tela fica para a entrega seguinte. Duplicar fixa o nome sugerido. O pacote do celular não leva os montados.
+- **Testes:** `limpeza-por-equipamento` e `limpeza-montar`.
+
+## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
+
+Vale para a casca (`modulo/App`, `modulo/core/data` e `modulo/core/runtime`). Nenhuma fórmula, turno, madrugada, formato de base ou export mudou.
+
+- **Demonstração:** o cenário da casca anda no dia da planta (fuso do cadastro do cenário), como o dos módulos. Antes usava o dia do computador: em Tóquio, depois da meia-noite local, a Visão da linha abria com OEE "—".
+- **Data e hora mostradas:** `quandoPlanta` formata no fuso da planta (`parametros.fusoHorario`), o mesmo de "hoje". Sem fuso ou com fuso inválido, o do computador; a troca de pasta não herda o fuso da pasta anterior. Vale para "Publicação das fontes", o status da página, a coluna "Atualização publicada" da Saúde dos dados e o "Gerado em" do resumo exportado (impresso e HTML). Datas de calendário, como prazos, não mudam.
+- **Foco:** voltar para a janela relê as bases no máximo a cada 1,5 s. Foco dentro desse intervalo agenda uma releitura única no fim dele, para a gravação de outro computador aparecer sem esperar o intervalo de 1 min. Com o relógio do computador atrasado depois de aberto, a espera não passa de 1,5 s. O botão Atualizar e o intervalo de 1 min releem na hora. O temporizador é limpo ao desmontar.
+- **Teste:** `casca-fuso-foco` (Brasília, Los Angeles e Tóquio).
+
 ## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
 
 Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.

@@ -11,6 +11,9 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), erros = [];
     p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept().catch(() => {}));   /* o diálogo de criar base de uma página pode chegar enquanto o contexto fecha (CI do PR 222): aceitar sem derrubar o processo */
     await p.clock.setFixedTime(new Date('2026-11-27T13:00:00Z'));
+    /* diagnóstico (22/12/2026): guarda as leituras recusadas na janela da casca (nome do erro e arquivo), para a falha do chip trazer a causa */
+    await p.addInitScript(() => { if (window.top !== window) return; window.__leiturasRecusadas = []; const t = File.prototype.text;
+      File.prototype.text = function () { const nome = this.name; return t.call(this).catch(e => { window.__leiturasRecusadas.push(nome + ': ' + e.name + ' · ' + e.message); throw e; }); }; });
     await p.goto('http://127.0.0.1:' + srv.address().port + '/');
     await p.evaluate(async ({ bases, files, alvo, conteudo }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
       for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(id === alvo ? conteudo : JSON.stringify(bases[id])); await w.close(); }
@@ -75,7 +78,16 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       assert.doesNotMatch(t0, /Unexpected end of JSON input|JSON inválido/, alvo + ': sem erro de JSON na tela');
       /* 1.8.126 · a casca também conta 0 bytes como ausente: o chip de situação não fica em "Erro a conferir" (relato do Gel e do Waste) */
       const casca = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-      assert.doesNotMatch(casca, /Erro a conferir/, alvo + ': a casca não marca erro pela base vazia');
+      /* diagnóstico (22/12/2026): 1 falha em 22 execuções, causa desconhecida; ao falhar, mostra o Status da casca e as leituras recusadas. A exigência não muda */
+      let diag = '';
+      if (/Erro a conferir/.test(casca)) {
+        const dica = await p.locator('.status-chip').getAttribute('title', { timeout: 5000 }).catch(() => '');
+        await p.locator('.status-chip').click({ timeout: 5000 }).catch(() => {});
+        const status = (await p.locator('dialog[open]').innerText({ timeout: 5000 }).catch(e => 'Status não abriu: ' + e.message.split('\n')[0])).replace(/\s+/g, ' ').slice(0, 2000);
+        const recusas = await p.evaluate(() => (window.__leiturasRecusadas || []).join(' | ')).catch(e => 'indisponível: ' + e.message);
+        diag = '\n  Chip: ' + dica + '\n  Status da casca: ' + status + '\n  Leituras recusadas na casca: ' + (recusas || 'nenhuma');
+      }
+      assert.doesNotMatch(casca, /Erro a conferir/, alvo + ': a casca não marca erro pela base vazia' + diag);
       console.log(`ok ${alvo}: base com 0 bytes conta como ausente (${r})`);
       await ctx.close();
     }
