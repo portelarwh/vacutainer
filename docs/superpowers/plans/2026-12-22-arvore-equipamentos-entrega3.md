@@ -25,6 +25,17 @@
 
 **Base:** commit local `f16c466` (Entrega 2, PR #354 em revisão). Trabalhar na branch local `e3-fotos`. **Não fazer push** até o #354 entrar na main; depois a branch é refeita sobre a main.
 
+## Condições do chat "Administração geral" (aprovação de 22/12/2026)
+
+1. Código por inteiro: EQ3 não pega "EQ31 ..."; sem diferenciar maiúscula; vale a pasta mais funda (Tarefa 1).
+2. Equipamento desativado: a foto continua com dono e mostra "EQ31 (desativado)", nunca "Sem dono" (Tarefas 2 e 3).
+3. Foto renomeada ou movida fora do app: a correção antiga fica órfã; a tela mostra e deixa remover, sem apagar sozinha (Tarefa 4).
+4. Duas estações trocando o dono da mesma foto: vale a última, a tela mostra quem e quando; falha de gravação avisa (Tarefas 2 e 3).
+5. Base com `fotosDono` aberta e gravada pela versão anterior (f16c466): provar que o bloco não some; se sumir, dizer na implantação (Tarefa 2).
+6. Pasta não lida: "não sei", nunca 0 fotos. Medir a leitura com 1.000 fotos em 4 níveis, sem travar a abertura (Tarefa 2).
+7. Export só por acréscimo; Equipamentos e o Linha no celular ignoram sem erro (Tarefa 2).
+8. Juiz por tarefa; PR só depois do mapa (#354) na main. Número da plataforma: o próximo livre, confirmado pelo chat.
+
 ## Global Constraints
 
 - **Regra 1:** só a Linha 360° grava `linha360-base.json`. O cadastro é lido por `vacCad()`/`eqsTodos()`. Nenhum outro motor muda.
@@ -154,8 +165,14 @@ test('donoPasta: pasta mais funda que começa por código', () => {
   5. Simulate the folder not read (`Fotos.r={ok:false,itens:[],motivo:'x'}` before the export) → `fotosPasta===false`, and every item has `origem` in `['mapa','']`.
   6. Without `configurar` (LIDER, as linha-mapa-permissao does): `fotoDonoGravar` refuses, with a "não permite" toast, and `Store.queue.length` stays the same.
   7. Two stations (two contexts on the same test folder, as in `linha-mapa-permissao`): A fixes photo X, B fixes photo Y and saves after A → after rereading, both corrections are in the base. A then fixes Y to another code → Y has A's code, `por` set.
-  8. `tirarFoto` of the photo corrected in step 2 → `donoFoto` still `{eq:'EQ01', origem:'mapa'}`.
-  9. No page error (`pageerror` empty).
+  8. Deactivated owner (condição 2): in the test, deactivate EQ10 in the demo register the Linha reads (`vacCad()` data, as other tests do) → `donoFoto(fotoEQ10)` still `{eq:'EQ10', origem:'pasta'}`.
+  9. Save failure (condição 4): make the next write fail (as `linha-mapa-permissao` does for the stuck-queue notice) → `fotoDonoGravar` toast ends in ", aguardando gravação." and the `#l3Fila` notice appears; the record is not lost after the write works again.
+  10. `tirarFoto` of the photo corrected in step 2 → `donoFoto` still `{eq:'EQ01', origem:'mapa'}`.
+  11. No page error (`pageerror` empty).
+- [ ] **Step 1b: Proofs that are not permanent tests** (record commands and numbers in the report; scripts go in the scratchpad, not in the repo):
+  - **Condição 5:** a test folder whose `linha360-base.json` has a `fotosDono` block, opened by the previous version (`git show f16c466:Plataforma.html > <scratch>/antiga.html`, run with `PLATAFORMA_HTML`), with one change saved (for example, rename a ponto) → reread the file: `fotosDono` still there, same records. If it disappears, say so in the report (it goes to the implantação in Task 5).
+  - **Condição 6:** a real folder with 1.000 small images in 4 levels under `IMAGENS/Linha` (for example 10 × 10 × 10 folders). Measure the time until `vacPagina.pronto()` with and without those images, and the time `lerFotos()` takes to finish. Expected: opening is not delayed by more than 300 ms (the listing runs after it), and the listing finishes in under 5 s. Record the numbers. If this fails, stop and report BLOCKED with the numbers.
+  - **Condição 7:** `npm run test:celular` and the Equipamentos tests that read the Linha export (`node testes/tequip.js` and `grep -l "Ext.linha\|linha360" testes/plataforma/*.cjs` for the ones touching Equipamentos) exit 0 with the new export. Also check, by reading the code, that the phone map package (Linha 360° › Enviar mapa ao celular) does not copy `fotos` or that the phone ignores the extra field.
 - [ ] **Step 2: Run and see it fail.** Run: `node testes/plataforma/linha-fotos-dono.cjs`. Expected: FAIL with `donoFoto is not defined`.
 - [ ] **Step 3: Implement** in `motor/linha`: the op in `applyOp`, `codigosCadastro`, `donoFoto`, `fotoDonoGravar`, `fotosExport` in the export, `lerFotos()` at open, and the demo `NOMES`. Then `npm run atualizar:metadados`.
 - [ ] **Step 4: Run and see it pass.** Run:
@@ -206,6 +223,8 @@ test('donoPasta: pasta mais funda que começa por código', () => {
   5. Place a root photo (no owner) on top of a ponto that has EQ01 → `#fotoSug` shows the `EQ01` button; click → `donoFoto` is `EQ01`/`mapa`. Place the EQ10 photo → no `#fotoSug`.
   6. **Agora não** → nothing recorded (`fotosDono` count unchanged).
   7. With `Fotos.r={ok:false,...}` and the root photo without correction → the window line is `Equipamento: pasta não lida`.
+  8. With EQ10 deactivated → the window line is `Equipamento: <b>EQ10 · Tray Loader</b> (desativado) (pela pasta)`.
+  9. After another station corrects the same photo and the window is opened again → the line names that person and the time.
 - [ ] **Step 2: Run and see it fail.** Run: `node testes/plataforma/linha-fotos-dono.cjs`. Expected: FAIL at step 1 ("Equipamento:" missing).
 - [ ] **Step 3: Implement** the window line, `fotoTrocarEq` with `#fotoEq`, and the suggestion in `colocarFoto`. The chooser uses the same look as `#eqEscolha` (card, `role="dialog"`, focus returns to Trocar on close). Then `npm run atualizar:metadados`.
 - [ ] **Step 4: Run and see it pass.** Run:
@@ -253,6 +272,7 @@ test('donoPasta: pasta mais funda que começa por código', () => {
   3. Panel: search `EQ10` → the row shows `1 foto`. Click → bank open with `#fEq` value `EQ10` and 1 thumbnail.
   4. With `Fotos.r={ok:false,...}` → no `[data-eqfotos]` in the panel.
   5. After correcting a root photo to EQ10 (Task 2 op), the panel shows `2 fotos` and the filter `EQ10 · Tray Loader (2)`.
+  6. Orphan correction (condição 3): a `fotosDono` record (eq not null) whose path is not in the folder listing and not on the plant → the bank shows the list `Correções de fotos que não estão mais na pasta` with the path, the code, who and when, and a **Remover** button (only with `configurar`). Nothing is removed without the click. Remover → `fotoDonoGravar(arq, null)` and the item leaves the list. Folder not read → the list does not appear.
 - [ ] **Step 2: Run and see it fail.** Expected: FAIL at step 1 (`#fEq` missing).
 - [ ] **Step 3: Implement**, following the padrao-visual skill for the badge and the select. Then `npm run atualizar:metadados`.
 - [ ] **Step 4: Run and see it pass.** Run:
