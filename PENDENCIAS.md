@@ -96,7 +96,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - Export gravado por versão anterior à 3.2.136 mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em". Some quando Iniciativas gravar de novo.
 - Prazo gravado com data que não existe (ex.: 2026-13-45) faria o resumo de Iniciativas falhar. Formulários e importação já recusam. Só a ação vinda da Reunião diária confere apenas o formato, e lá o campo é de data. Sem caso conhecido; reforçar se aparecer.
 
-**Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real. Rodado logo depois da meia-noite, o cenário sai sem os estados dos equipamentos e o teste `newsletter` reprova. Até corrigir, rodar durante o dia e conferir com `newsletter`.
+**Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real: os números mudam com a hora em que roda (plano, projeção, MTBF, dias do SQDCP) e, de madrugada, o cenário sai sem os estados dos equipamentos. No #364 isso reprovou 7 testes (`newsletter`, `equip-viz`, `equip-planta`, `equip-linha-tempo`, `linha-estados`, `paradas-janela`, `casca-fuso-foco`). Até corrigir, não refazer o cenário só por subir versão de módulo (a demonstração aceita `appVersion` anterior, o que vale é `exportsVersion`); quando precisar, rodar durante o dia e conferir com esses testes.
 
 **Decisões que esperam o responsável**
 
