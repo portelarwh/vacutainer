@@ -15,7 +15,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     page.on('pageerror', e => erros.push('plataforma: ' + e.message));
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     await page.goto(base + '/?demo=1#/portal');
-    const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 60000 });
     await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#mtWa');
     const gerar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]); return require('./linha-modulo.cjs')(fs.readFileSync(await dl.path(), 'utf8'), 'op'); };

@@ -32,7 +32,7 @@ async function appCelular(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }), page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00'));
   await page.goto(base + '/?demo=1#/portal');
-  const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 90000 })).contentFrame();
+  const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
   await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 90000 });
   await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#linhaGerar');
   const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]);
@@ -172,7 +172,7 @@ const CASOS = {
       assert.equal(r.modo, 'maq'); assert.equal(r.scrap, null, 'resumo do celular: scrap ausente');
       const pg = await (await b.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
       await pg.clock.setFixedTime(new Date('2026-12-18T15:00:00')); await pg.goto(base + '/?demo=1#/oee');
-      const f = await (await pg.locator('iframe[title="Módulo Produção"]').elementHandle({ timeout: 90000 })).contentFrame();
+      const f = await require('./quadro-pronto.cjs')(pg, 'Módulo Produção');
       await f.waitForFunction(() => typeof CelImp !== 'undefined' && typeof db === 'function' && db(), null, { timeout: 90000 });
       const p = await f.evaluate(P => { const X = CelImp.plano(P); return { scrap: X.scrap, prev: (CelImp.prevHtml(X).match(/Scrap: <b>([^<]*)<\/b>/) || [])[1] }; }, r.P);
       assert.equal(p.scrap, null, 'CelImp.plano: scrap null (não zero)'); assert.match(p.prev || '', /não informado/i, 'prévia diz "não informado" · ' + p.prev);
@@ -235,7 +235,7 @@ const CASOS = {
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
     await page.locator('.page-tabs button[data-tab-id="reuniao"]').click();
     await page.waitForFunction(() => { const f = [...document.querySelectorAll('iframe')].find(f => f.title === 'Módulo Administração'); try { return f && f.offsetParent && f.contentWindow.vacPagina.info().aba === 'reuniao'; } catch (e) { return false; } }, null, { timeout: 30000 });
-    const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle()).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await f.waitForSelector('#rNovo'); await espera(800);
     const pessoa = await f.evaluate(() => { const u = (Cad.D.usuarios || []).filter(u => u.ativo !== false && u.nome); const n = u.find(x => u.filter(y => y.nome === x.nome).length === 1); return { codigo: n.codigo, nome: n.nome }; });
     await f.fill('#rNovo', 'Item fictício de pauta'); await f.click('#rAdd'); await espera(1200);
@@ -243,7 +243,7 @@ const CASOS = {
     const ex = await f.evaluate(() => { const L = reuAcoesExport(Store.B), a = L[L.length - 1]; return a && { titulo: a.titulo, responsavel: a.responsavel, responsavelId: a.responsavelId }; });
     assert.ok(ex, 'ação exportada'); assert.equal(String(ex.responsavelId), String(pessoa.codigo), 'export traz o código do cadastro');
     await page.evaluate(() => { location.hash = '#/inic'; });
-    const fi = await (await page.locator('iframe[title="Módulo Iniciativas / Ações"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const fi = await require('./quadro-pronto.cjs')(page, 'Módulo Iniciativas / Ações');
     await fi.waitForFunction(() => typeof ImpReuniao !== 'undefined', null, { timeout: 60000 });
     const c = await fi.evaluate(x => { const a = ImpReuniao.conv({ id: 'x1', ref: 'r', titulo: x.titulo, responsavel: x.responsavel, responsavelId: x.responsavelId }, new Date().toISOString()); return { responsavel: a.responsavel, responsavelId: a.responsavelId }; }, ex);
     assert.equal(String(c.responsavelId), String(pessoa.codigo), 'Iniciativas grava o mesmo ID');
@@ -262,7 +262,7 @@ const CASOS = {
   // NAV-03: "Explorar dados" no fim da Visão geral deixa a barra do módulo visível
   async 'NAV-03 explorar dados mostra o topo'(b, porta) {
     const { page, erros } = await navegacao(b, porta, '#/oee?tab=overview', 'Produção');
-    const f = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle()).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Produção');
     const bt = await f.waitForSelector('[data-vgl-go="stops"]', { timeout: 20000 }); await bt.scrollIntoViewIfNeeded(); await espera(300);
     const antes = await page.evaluate(() => Math.round(scrollY)); assert.ok(antes > 200, 'casca rolada ao fim · ' + antes);
     await bt.click(); await espera(1500);

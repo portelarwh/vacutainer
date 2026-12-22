@@ -28,7 +28,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // ---------- caixa ----------
     await page.evaluate(() => { location.hash = '#/importacoes'; }); await page.locator('.import-row').first().waitFor();
     await page.locator('.import-row', { hasText: 'Importação via celular' }).getByRole('button').click();
-    const adm = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const adm = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await adm.waitForSelector('#impCel', { timeout: 30000 });
     const pacote = { a: 'linha-plataforma', v: 1, origem: { n: 'Celular simulado' },
       mt: [{ a: 'meu-turno', v: 1, id: 'sim-t1', d: '2026-11-20', t: 'T1', c: '360060', op: 'Operador Fictício', opId: '', u: 'mil', s: [['06:00', '07:00', 40]], p: [], f: [] }],
@@ -51,7 +51,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
 
     // ---------- montagem ----------
     await page.evaluate(() => { location.hash = '#/portal'; });
-    const adm2 = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const adm2 = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await adm2.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await adm2.waitForSelector('#linhaDia');
     const ig = await adm2.evaluate(() => { const p = SimLinha.prelude('hoje'), h = SimLinha.html(Cad.D, 'hoje'); return { pre: SimLinha.PREFIXO, tem: h.indexOf(p) > 0 && h.indexOf(p) < h.indexOf('<script', h.indexOf(p) + p.length), igual: h.replace(p, '') === MT_APP.gerarLinha(Cad.D) }; });
     assert.equal(ig.pre, 'vac.sim.linha.'); assert.ok(ig.tem, 'prelúdio antes dos scripts do Linha'); assert.ok(ig.igual, 'sem o prelúdio, o Linha é o mesmo de Gerar Linha.html');

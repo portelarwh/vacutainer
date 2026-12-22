@@ -16,7 +16,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     // segunda-feira, 07/12/2026, 10:00
     await page.clock.setFixedTime(new Date('2026-12-07T10:00:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
     await f.evaluate(() => ir('form')); await f.waitForSelector('#fmNovo');
     const cilAntes = await f.evaluate(() => JSON.stringify(Store.data.cil || null));

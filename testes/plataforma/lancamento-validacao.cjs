@@ -14,7 +14,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.clock.setFixedTime(new Date('2026-11-19T10:00:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/oee?tab=launch'; });
-    const f = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle()).contentFrame(); await f.waitForFunction(() => window.vacPagina?.pronto());
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Produção'); await f.waitForFunction(() => window.vacPagina?.pronto());
     await f.waitForSelector('#cabDia');
     const voltar = async () => { await f.evaluate(() => { App.route = 'launch'; render(); }); await f.waitForSelector('#cabDia'); };
     /* 1) os avisos continuam com o mesmo texto; os do apontamento ganham a conta e os botões */

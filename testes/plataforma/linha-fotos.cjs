@@ -25,7 +25,7 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
     await page.clock.setFixedTime(new Date('2026-11-19T10:00:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#cv');
     await f.waitForFunction(() => document.querySelector('#cv').dataset.planta === 'IMAGENS/PLANTA_BAIXA.SVG', null, { timeout: 20000 });
     const pl = await f.evaluate(() => ({ ar: document.querySelector('#cv').style.aspectRatio.replace(/\s/g, ''), src: document.querySelector('#cv img').getAttribute('src'), max: zMax() }));
