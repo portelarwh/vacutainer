@@ -15735,12 +15735,15 @@ function desenhaAgora() {
   const want = App.nextFocus || fk; App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
   if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) {
-      /* P0 (juiz, 22/12/2026): valor marcado inteiro (Tab), campo vazio com o foco ou valor trocado por baixo do cursor (outra estação):
-         o valor novo volta marcado inteiro, e o que se digita o substitui. Antes a seleção voltava pelos índices antigos (só o "1" de "180")
-         e digitar 2 dava "280", 2 no campo vazio que a outra estação preencheu dava "218" e os dígitos se misturavam aos da outra estação.
-         Mesmo valor: o cursor volta à mesma posição (3…8 = 38; 1-2-3 sobre 1 = 123). A seleção da pessoa vale até ela mexer no campo
-         (selDe), então um redesenho intermediário (antes de o "change" gravar o digitado) não a perde: scrap 12…34 = 1234. */
-      if ((sel[0] === 0 &amp;&amp; sel[1] === sel[2].length) || sel[2] !== el.value) { if (el.select) el.select(); }
+      /* P0 (juiz, 22/12/2026) · campo de NÚMERO (hora, total, scrap): valor marcado inteiro (Tab), campo vazio com o foco ou valor trocado
+         por baixo do cursor (outra estação) volta marcado inteiro, e o que se digita o substitui. Antes a seleção voltava pelos índices antigos
+         (só o "1" de "180") e digitar 2 dava "280", 2 no campo vazio que a outra estação preencheu dava "218" e os dígitos se misturavam.
+         Campo de TEXTO (observação): valor trocado por baixo põe o cursor no fim, sem seleção (o texto da outra estação fica; digitar acrescenta).
+         Mesmo valor, nos dois: seleção e posição como estavam (3…8 = 38; 1-2-3 sobre 1 = 123). A seleção da pessoa vale até ela mexer no
+         campo (selDe), então um redesenho intermediário (antes de o "change" gravar o digitado) não a perde: scrap 12…34 = 1234. */
+      const numero = el.tagName === 'INPUT' &amp;&amp; (el.type === 'number' || /^(numeric|decimal)$/.test(el.inputMode || ''));
+      if (sel[2] !== el.value &amp;&amp; !numero) { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { } }
+      else if ((sel[0] === 0 &amp;&amp; sel[1] === sel[2].length) || sel[2] !== el.value) { if (el.select) el.select(); }
       else { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } }
       el.__selOrig = { sel, v: el.value }; const mexeu = () => { el.__selOrig = null; }; ['keydown', 'mousedown', 'input'].forEach(t => el.addEventListener(t, mexeu, { once: true })); } else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
@@ -26397,7 +26400,7 @@ const Ord = {
       let remoteTxt; const jaLida = this.conhecida();
       try { remoteTxt = await lerConhecido(ordLerPasta, true, `${ORD_FILE} não está na pasta ou está vazio, mas já tinha sido lido nesta página`); }   /* PROD-ABRE: nunca apaga a competência que outra estação gravou */
       catch (e) { if (!(e &amp;&amp; e.ausente) || jaLida) return falha(`Não consegui ler ${ORD_FILE} na pasta (${ordMotivo(e)}); nada foi gravado. A alteração continua pendente neste navegador.`); remoteTxt = null; }
-      if (!remoteTxt &amp;&amp; this.fonte === 'cache' &amp;&amp; !this.sumiu) {
+      if (!remoteTxt &amp;&amp; this.fonte === 'cache') {   /* também o arquivo já lido que sumiu (conferido): recriar com a cópia pede confirmação */
         const n = Object.keys(this.B.competencias || {}).length;
         if (!(await confirmDlg(`Criar ${ORD_FILE} na pasta?`, `${esc(ORD_FILE)} não está na pasta ou está vazio (conferido 4 vezes). Ele será criado com a cópia deste navegador (${n} competência${n === 1 ? '' : 's'}). Se outra estação já gravou ordens nesta pasta, cancele e confira a pasta antes.`, 'Criar arquivo')))
           return falha(`${ORD_FILE} não foi criado na pasta: nada foi gravado. A alteração continua pendente neste navegador.`);
@@ -68240,8 +68243,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "321a38e5b5163050e1f6d94e97d549e03de152ffe705719897f6b0334d5dfcd8",
-      "bytes": 2714595
+      "sha256": "bea6ed174d393a787eb8faadb82516e34faba6d835008fc256279d1cbdcb0d7d",
+      "bytes": 2715097
     },
     {
       "id": "perdas",
@@ -68303,7 +68306,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "492d8121d7d8400f230946acfedf807ed9f435b1d3ac25b4eb80897dbd7ce5c3",
+  "enginesSha256": "bc5d4a8c51cfefc5d3d0f4f985fcbaac194d2c313503b4db620e419b77ad8350",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
