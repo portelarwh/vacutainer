@@ -4,6 +4,159 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.161 (22/12/2026)
+
+Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
+
+- **Prova da própria gravação:** "salvo" só com a própria gravação (`saveId`) na releitura. Se outra estação já gravou uma versão maior, só conta como salvo com todos os IDs de auditoria das nossas alterações e o último registro do que gravamos nela (vale também sem fila, depois de reabrir com pendência, restaurar ou importar); senão, as alterações ficam na fila e são reaplicadas sobre a versão dela. Vale na conferência logo depois de gravar e no começo da gravação seguinte (PER-04). Toda alteração deixa ao menos um registro de auditoria (a que não registrava nada ganha um "alteração").
+- **Mesma versão, outra gravação:** a releitura compara também o `saveId`, e a tela relê a versão da outra estação.
+- **Revisão de 24 h:** as gravações confirmadas ficam 24 h em memória. Se somem da base (outra estação leu antes e gravou depois da nossa conferência), voltam para a fila, são reaplicadas sobre a base atual e aparece um aviso com a hora e o campo de cada uma e que já estão sendo gravadas de novo. 2,5 s depois de cada gravação confirmada a base é relida uma vez; depois, na releitura periódica e no foco.
+- **Base anterior:** backup recolocado (versão menor sem nada gravado depois da base em que gravamos, ou essa base sumiu do arquivo), outra base (`baseId`), restauração ou importação feita noutra estação: nada volta para a fila e aparece um aviso. Versão menor com gravação de outra estação depois da nossa base (ela leu antes de duas gravações nossas e gravou por cima) não é base anterior: as nossas voltam para a fila. Trocar de pasta, restaurar ou importar esvazia a lista.
+- **Mesmo campo:** ao reaplicar, um campo que outra pessoa mudou depois do que a alteração viu não é gravado por cima. Vira conflito; o aviso mostra o que estava, o que a outra pessoa gravou (quem e quando) e o que você digitou. O digitado fica na tela e na exportação. No hora a hora a comparação é por célula.
+- **Parada aberta com dado antigo:** o modal de parada grava só o que foi mudado nele; o que outra pessoa mudou na mesma parada fica. Os dois mudaram o mesmo campo (o tempo conta como um só): aviso com o valor dela no modal, o digitado continua e uma segunda gravação mantém o seu sem desfazer o que a outra pessoa mudou em outro campo. Parada excluída noutra estação: aviso no modal, nada gravado nela.
+- **Juiz da coordenação (22/12/2026):** registro de auditoria que já foi para uma gravação não é juntado à edição seguinte (corrigir a mesma hora durante a gravação não some nem vira conflito consigo mesma). Ao reaplicar, os IDs que a alteração criou (parada, abono, intervalo) são os mesmos e a auditoria fica no nome de quem fez. Os ancestrais são os últimos 500 registros da base lida (três estações). Só "restauração de backup" e "importação" da base inteira contam como restauração. Abono e registro do dia com tela antiga juntam campos como a parada; exclusão com tela antiga sobre a edição da outra estação avisa. Campo de lançamento em edição (hora, total do turno, produção do dia, campos do dia e do turno, com foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair, e nada é gravado pela metade; data, busca e filtros não esperam, e trocar de aba, dia ou linha redesenha. Com o redesenho adiado, a confirmação (hora, total do turno, produção do dia, scrap e observação do dia, campos do turno) é comparada com o que a tela mostrava (`Store.S.dbTela`); se outra estação gravou outro valor, nada é gravado: aviso com os dois valores; confirmar de novo grava o digitado. No aviso, o campo fica marcado na hora ("Não gravado · Enter grava · Esc desfaz", ligado por `aria-describedby`) e o digitado continua nele depois que o aviso some; Enter grava o seu, Esc volta ao gravado. Se a outra estação gravar um terceiro valor depois do aviso, avisa de novo. Trocar de aba, dia ou linha descarta o digitado com o aviso "O que você digitou em <campo> não foi gravado". Foco esquecido: a tela se redesenha 15 s depois da última digitação, com o digitado reposto e marcado. O cursor fica onde estava (continuar digitando mantém a ordem, em hora e em texto). Sair do campo reposto (Tab, clique noutra hora ou noutra aba) grava como antes se o arquivo não mudou naquele campo desde que a pessoa começou; se mudou, nada é gravado, aviso e marca (campo já avisado só grava com Enter). O redesenho nunca grava sozinho. Redigitar o valor gravado e Enter (ou sair) tira a marca, sem gravar e sem aviso depois. Colar várias horas: o que estava digitado dá lugar ao colado; hora que a outra estação mudou não é gravada, o aviso diz quais, e colar de novo grava. Apagar o total do turno também compara. Casca (`modulo/App`): Trocar pasta escolhendo a mesma pasta (na mesma página ou com a pasta lembrada depois do F5) volta a abrir o quadro do módulo; antes a página podia ficar vazia (contador de conexões no efeito dos quadros; teste `casca-mesma-pasta`, também com alteração guardada no navegador, que o módulo reaberto oferece gravar). A releitura de fundo das bases (foco da janela, 1 min, aviso de gravação) usa o estado `lendo`, não o `busy` da conexão: "Trocar pasta" não fica desabilitado durante ela, e o clique não se perde quando a releitura começa entre o pressionar e o soltar; Atualizar, Criar o cadastro inicial e o guia de entrada esperam as duas. Trocar durante uma leitura lenta mantém só a pasta escolhida. Abono e registro do dia na fila se juntam por campo (`mescla`) e o aviso mostra o valor atual. Lista de seleção não fica em edição. Vazio e sem valor são iguais na comparação do abono. Casca (C-JAN): janela do módulo que abre logo depois de outra fechar cancela a volta de rolagem pendente, e a rolagem até o quadro vem depois de ele ter a altura da janela; o rodapé (Gravar) fica à vista (teste `casca-janela-seguida`). "Gravar agora" ao reabrir exige a mesma gravação (versão e `saveId`). Alteração que não muda nada não grava nem cria auditoria. O aviso mostra a hora da parada.
+- **Redesenho dos 15 s (4ª e 5ª devoluções do juiz):** com um campo de lançamento em edição (`emEdicao`), o "change" e a saída do campo que o navegador dispara ao trocar a tela (com o valor que o redesenho repôs) não chegam a ouvinte nenhum (`App.desenhando`, ligado só nesse caso). O redesenho nunca grava nem troca o que a pessoa digitou (hora, scrap do dia e responsável do turno; teste `producao-redesenho`). Nos campos fora de `CAMPOS_LANC` (scrap e observação do Lançar meu turno, quantidade real da ordem, observação do lote) nada muda em relação à main: o "change" da troca da tela continua salvando o digitado (teste `producao-redesenho-outros`; limite em PROD-REDESENHO-OUTROS).
+- **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
+- **Testes:** `producao-confirmacao` (casos A a Y, P = peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) `producao-tela-antiga` (abono, registro do dia, exclusão e releitura com a hora em edição), `producao-tela-juiz` (colar, Enter depois do aviso, terceiro valor, 15 s, troca de dia, peças), `producao-tela-edicao` (por teclado: Enter em sequência, número pela metade, observação e scrap do dia, Tab e Enter com a outra estação) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.14.0, plataforma 3.2.160 (22/12/2026)
+
+Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md). Como nomear as pastas: [IMAGENS › Dono da foto](IMAGENS.md#dono-da-foto).
+
+- **Pasta define:** o dono é a pasta mais funda do caminho (em `IMAGENS/Linha`, até 4 níveis) cujo nome começa por um código do cadastro seguido de espaço, `_`, `-` ou fim. Sem diferenciar maiúscula. Vale qualquer equipamento do cadastro, ativo ou desativado. O dono pela pasta é calculado na leitura e nunca gravado.
+- **Mapa corrige e vence a pasta:** bloco aditivo `fotosDono` em `linha360-base.json` (`{k:'fotoDono'}`), por caminho, com `eq`, `em`, `por`, `porId`. `eq` vazio é "sem equipamento" de propósito; `eq` nulo volta ao dono da pasta. Na mesma foto, vale a última gravação.
+- **Permissão:** `configurar`. Sem ela, e na Visão da linha, o dono é só leitura.
+- **Janela da foto:** mostra o equipamento, se veio da pasta ou do mapa (com quem e quando) e, na Configuração, **Trocar**. Desativado aparece como "(desativado)".
+- **Sugestão:** ao colocar na planta uma foto sem dono, a tela oferece até três equipamentos do ponto mais perto. Só grava no clique. Foto marcada "sem equipamento" não recebe sugestão.
+- **Banco e painel:** filtro **Equipamento** (inclui **Sem equipamento**); no painel Equipamentos, **N fotos** abre o banco do equipamento. Na consulta, com um equipamento escolhido, aparecem também as fotos fora da planta.
+- **Foto que saiu da pasta:** a correção fica listada em "Correções de fotos que não estão mais na pasta". Só sai com **Remover** e confirmação.
+- **Pasta não lida:** é "não sei", nunca zero: sem contagem, sem filtro, sem dono pela pasta.
+- **Export:** aditivo, `fotos: [{arq, eq, origem, x?, y?}]` e `fotosPasta`; `exportsVersion` e `schemaVersion` continuam 1. As fotos não entram nas bases: só o caminho.
+- **Aviso de ponto desativado** (ajuste da entrega 2): quando a mesma gravação tira o equipamento de um ponto e o leva a um ponto desativado, a tela diz "ficou sem local".
+- **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
+- **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
+- **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
+
+## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
+
+- **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
+- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que". Item desativado não mostra obrigatória nem prazo.
+- **Prazo em dia útil** (`cilPrazo`, só para a pílula). Item nunca feito não é atrasado: fica PARA HOJE quando vence.
+  - Diária: faltou no último dia útil, FICOU DE ONTEM; em dois ou mais, ATRASADA.
+  - A cada N dias: passou do vencimento, ATRASADA. Vencimento em dia não útil vai para o próximo dia útil.
+  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou. Feito adiantado conta, como no plano.
+  - Cota por semana ou mês: como no plano. O total "N atrasadas" conta só a cota, e a tela e a folha dizem isso.
+- **Mesmo texto de "Por que":** o que o plano diz "em dia" não sai ATRASADA; o que diz "vencida" não sai EM DIA. Item por troca vencido, sem troca no dia, fica sem pílula de prazo.
+- **Avaliações do mesmo dia:** o NÃO CONFORME só sai com um OK posterior: Feito marcado depois dele ou execução **começada** depois dele. A hora do NÃO CONFORME é a mais tardia entre o fim e a última gravação. Regravar uma execução não renova o OK dela. NÃO SE APLICA só aparece sem OK nem NÃO CONFORME no dia. Na dúvida, NÃO CONFORME. Início e fim são hora da planta, em qualquer fuso do computador.
+- **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
+- **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
+- **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, com texto curto que não ocupa altura (OBRIG., NC, ATRAS., ONTEM, FEITA, N/A): embaixo do código na folha da limpeza; embaixo do texto da tarefa no formulário ("OBRIG. · Situação: NC"). A tarefa avaliada no próprio formulário mostra só OBRIG., porque a caixa já diz a resposta. PARA HOJE e EM DIA são os primeiros a sair. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
+- **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
+- **Digitar no formulário:** cada tecla só guarda o texto. A prévia sai 300 ms depois da última, ou na hora ao sair do campo, trocar a versão, salvar ou imprimir. A folha é paginada uma vez por redesenho e só a tarefa que mudou é medida; trocar tema ou fonte refaz as medidas (`FmMed`).
+- **Testes:** `limpeza-pilulas` e `limpeza-pilulas-fonte2` (o mesmo, em fonte mais larga), `form-digitar` (conta paginações e medições por tecla). O primeiro compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.157); recalcule o que mudar de propósito.
+
+## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
+
+Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
+
+- **Guardada antes de gravar a base (`vacHistoricoAuditoria.preparar`):** as linhas cortadas vão para o navegador, no escopo da pasta, antes da gravação da base, também com a página sem a pasta (Waste e Administração em modo local). O lote fica como "não confirmado".
+- **Confirmada (`confirmar`):** depois do "salvo", o lote é gravado no arquivo do mês e sai do navegador.
+- **Não confirmado (pasta fora do ar, releitura que falhou, página fechada):** resolvido pela base. Linha que já não está na lista ativa vai para o histórico. Linha que continua na lista ativa fica guardada (a gravação não aconteceu). Base que não pôde ser lida mantém o lote.
+- **Nova tentativa:** ao abrir a página (4 s), depois de sincronizar uma alteração pendente (Waste e Administração) e a cada 30 s, dobrando até 10 min, a partir do momento em que o lote é guardado.
+- **Fonte com nome fixo:** cada página registra a sua (`base`, `cadastro`, `ordens`) com a pasta de backup e a lista ativa. Os lotes guardados pela 3.2.152 são adotados ao abrir a página.
+- **Sem repetir:** grava só as cópias que faltam no arquivo do mês. A mesma linha em dois lotes (duas tentativas da mesma gravação) conta pela maior quantidade de um lote, não pela soma. Consequência aceita: duas linhas idênticas de verdade, cortadas em gravações diferentes, entram uma vez.
+- **Duas estações no mesmo arquivo do mês:** depois de gravar, relê o arquivo. O lote só sai do navegador numa conferência seguinte, 15 s ou mais depois (pelo relógio do computador ou da página, o que vencer primeiro), que acha as linhas lá. Se outra estação leu o arquivo antes e gravou depois, apagando a linha, ela é gravada de novo. Fica só o risco de a outra estação levar mais de 15 s entre ler e gravar o arquivo.
+- **Muitos lotes:** as chaves são lidas numa passada só. 2.000 lotes são gravados sem travar a tela.
+- **Sem espaço no navegador:** o lote fica na memória da página, com aviso, e segue as mesmas regras enquanto ela estiver aberta. Com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Base que não pôde ser lida:** o lote não confirmado continua guardado; o motivo vai para o console.
+- **Retenção de 12 meses:** linha de mês anterior ao limite não é gravada (o arquivo seria apagado pela limpeza) e conta como resolvida; o lote sai. O mês do limite fica. Linha sem data vai para `historico-auditoria_sem-data.jsonl`.
+- **Navegador totalmente cheio:** a hora da conferência fica na página; o lote gravado sai na conferência seguinte.
+- **Riscos que ficam:** HIST-3 em [PENDENCIAS](../PENDENCIAS.md).
+- **Cadastro mantido (HIST-CAD):** os 2 min contam pelo relógio que vencer primeiro, o monotônico do navegador ou o do computador. Computador suspenso não estica o prazo.
+- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; Waste sem a pasta desde o começo; mesma linha em dois lotes; outra estação no mesmo arquivo do mês, antes e depois da releitura; navegador sem espaço e totalmente cheio; linha além de 12 meses, lote misto, mês do limite e sem data; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
+
+## BASE-VAZIA · Base nova da Administração com o resumo · plataforma 3.2.157 (22/12/2026)
+
+- A base que a Administração cria (pasta nova ou arquivo de 0 bytes) já sai com o resumo (`exports`), como em toda gravação.
+- Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
+- **Teste:** `base-vazia`.
+
+## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
+
+Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
+
+- **Total:** início até o fim, como sempre (`dur` no celular, `duracaoMin` na base). Nome, conta e quem usa não mudaram.
+- **Conserto:** campo novo e opcional, em minutos (`conserto` no pacote, `consertoMin` em Equipamentos).
+- **Acompanhamento:** total menos conserto. Calculado na leitura; nunca digitado nem gravado.
+- **Celular, passo "Tipo e tempo":** "Quanto tempo foi conserto?" com Todo o tempo, Só acompanhei (zero), 15, 30, 45 min, 1h e Outro. Só aparecem opções menores que o total. Tocar de novo desfaz.
+- **Todo o tempo** acompanha o total quando ele muda.
+- **Não informado** nunca vira zero nem "todo o tempo". Não impede salvar nem enviar. No concluído, o último passo lembra e um toque preenche.
+- **Maior que o total:** não entra, e a tela explica. Se o início ou o fim mudarem e o conserto não couber, o app avisa e pede de novo; até lá, conta como não informado.
+- **Sem a pergunta:** atendimento em aberto (falta o total) e atendimento rápido.
+- **PDF, imagem, prévia, WhatsApp, Equipe e Indicadores** mostram os três tempos.
+- **Equipamentos:** prévia da importação, lista de OS, detalhe da OS e cada apontamento. Vale para OS nova, apontamento em OS existente e OS dos pontos.
+- **Resumo:** Rotinas do dia › Tempo dos atendimentos, por equipamento, técnico (ID) e tipo. Conserto, acompanhamento e % só de quem informou, com quantos não informaram. Atendimento sem fim fica fora da soma. Não soma com a Rotina nem com os rápidos.
+- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. Cópia mais velha não volta atrás. A mesma correção vinda de duas estações entra uma vez só.
+- **Correção que não entra sozinha** (OS mexida na plataforma, ou total e conserto mudados juntos num pendente): a caixa avisa "O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão. Ajuste a OS aqui e tire o item em Importações › 07 (Remover)." e bloqueia o botão. Nunca diz "já é a OS" para uma correção que não gravou.
+- **Com ponto a corrigir novo** e a OS mexida na plataforma: os pontos entram, e o item fica "Com problema" dizendo que a mudança na OS não foi aplicada.
+- **Conserto de outro atendimento na mesma OS** não conta como OS alterada, então não trava a conclusão.
+- **De quem é o tempo:** de quem atendeu (ID), mesmo que o responsável da OS mude depois.
+- **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
+- **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
+- **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
+- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+
+## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
+
+Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
+
+- **Falha passageira (casca, `cadPassageiro`):** só `NotReadableError` e `TimeoutError`. Na mesma pasta e com o mesmo login (ID e hora da entrada), vale o último cadastro lido por até 2 min. Se um módulo deste navegador publicou revisão mais nova, vale ela; nunca volta para uma revisão anterior. A leitura é refeita em 2 s. Aviso na tela: "Valendo o cadastro lido às HH:MM".
+- **Como antes:** cadastro ausente, de 0 byte, JSON inválido, formato ou versão incompatível, troca de pasta, outro login e mais de 2 min sem leitura boa: a casca fica sem cadastro. Depois de um desses erros, a falha passageira seguinte também fica sem cadastro.
+- **Leitura boa:** vale na hora. Pessoa desativada ou perfil revogado noutra estação perde o acesso na primeira leitura boa.
+- **Sem mudança:** a trava do módulo dono do cadastro e a releitura antes de gravar.
+- **Histórico guardado antes de gravar no arquivo do mês (`vacHistoricoAuditoria`):** depois que a base foi gravada, cada lote vai para o navegador antes da tentativa, um item por lote, no escopo da pasta, por página e ponto de chamada. Sai só depois de gravado no arquivo do mês.
+- **Nova tentativa:** na próxima gravação do histórico e ao abrir a página (pasta anotada para cada chave).
+- **Sem repetir:** a linha reenviada que já está no arquivo do mês não é gravada de novo (na mesma quantidade; duas linhas iguais do mesmo lote ficam as duas). Autor e hora ficam os originais.
+- **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Prazo:** contado pelo relógio monotônico do navegador; relógio do computador atrasado não estica os 2 min.
+- **Prazo e lotes:** a partir da 3.2.157 valem as regras da [HIST-2](#hist-2--linha-cortada-da-trilha-nunca-se-perde--plataforma-32157-22122026).
+- **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; revisão gravada neste navegador; pasta recusada; relógio atrasado; outro login; histórico recusado, preso no meio, repetido, com linhas iguais no lote e retomado noutra aba).
+## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
+
+Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
+
+- **Vínculo único:** vale o gravado em `pontos[].equipamentos`. Um equipamento fica em um ponto só; vincular a outro tira do anterior, com aviso. `pontoLinha360` e o nome só sugerem; **Gravar vínculos sugeridos** grava num clique.
+- **Níveis:** nível 1 sempre visível; nível 2 a partir de 150%; nível 3 a partir de 300%; nível 4 em diante a partir de 500% (ou do zoom máximo, se menor). O nível do ponto é o menor entre os seus equipamentos. O ponto selecionado, os achados na busca e o focado aparecem sempre.
+- **Contorno:** o equipamento pai pode ter contorno (`pontos[].pol`); clicar aproxima no nível seguinte. O nome do ponto aparece ao passar o mouse, com o caminho na árvore.
+- **Painel Equipamentos:** busca por código, nome ou apelido, árvore, filtros **Sem local** e **Sem pino próprio**. Clicar foca o ponto. Rota `#foco=COD` (na plataforma, `#/linha?rota=foco%3DCOD`); nada é gravado.
+- **Filho sem pino próprio:** herda o local do pai ("dentro de …") e não conta como sem local.
+- **Botão direito (Configuração):** vincular equipamento sem pino próprio, criar novo com o pai sugerido pelo contorno e separar um equipamento num ponto próprio. O cadastro abre na Administração e volta vinculado.
+- **Pendência:** `equipamentoSemLocal` (sev 2) para equipamento ativo sem pino próprio nem ancestral com pino.
+- **Export:** aditivo (`x`, `y`, `pol`, `nivel`, `sugerido`, `semLocal`); `exportsVersion` e `schemaVersion` continuam 1. Nenhuma fórmula mudou.
+- **Permissão:** sem `configurar`, a tabela e a planta da Configuração não gravam nem põem na fila (regra de [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026)). Campos desligados, com o motivo; o rascunho não passa de uma pessoa para outra.
+
+| Perfil | Antes | Depois |
+|---|---|---|
+| Sem `lancar` nem `configurar` (LIDER) | a tabela deixava na fila; o Sincronizar de outra pessoa gravava | nada entra na fila |
+| `lancar` sem `configurar` (TEC) | gravava direto pela tabela ou pela planta | não grava |
+| `configurar` | grava | grava, igual |
+
+- **Fila parada:** alteração que não pôde gravar aparece na tela ("Alteração de <nome> aguardando (não gravou: <erro>)"), com a cópia de recuperação.
+- **Voltar ao módulo** (foco de volta ou **Atualizar**): a base é relida. Na planta (Visão e Configuração), a tela só é redesenhada se mudou algo do que ela mostra; nas outras abas é sempre redesenhada. Conta como mudança: a base (revisão), a fila, o estado de leitura ou de erro, os dados lidos de Paradas, Produção, Equipamentos e Iniciativas, o cadastro, o dia, o turno ou a hora cheia. Com o menu ou a escolha abertos, ou um contorno em desenho, o redesenho espera; linhas abertas e o foco são mantidos.
+- **Rascunho dos pontos:** o que foi digitado e não salvo fica guardado por pessoa, só na memória da tela. Se outra entrar (**Trocar usuário**), vê o gravado; o rascunho volta só para quem digitou, com aviso. Recarregar ou fechar a página perde o rascunho.
+- **Ponto desativado por outra estação:** vincular, mover o vínculo, separar, desenhar o contorno e **Gravar vínculos sugeridos** não gravam nada nele: o equipamento fica onde estava. A tela avisa ("Ponto N desativado: EQ continua no Ponto M" ou "continua sem local") e é redesenhada, também quando a fila é gravada depois, inclusive após recarregar a página.
+- **Ponto que mudou na base:** se nome ou fluxo (no rascunho devolvido, também os vínculos) mudaram depois do começo do rascunho, a linha mostra a base e um quadro pede **Manter o da base** ou **Usar o meu** (aplica só o que a pessoa alterou). Sem escolha, **Salvar alterações** não envia o ponto; antes de gravar, a pasta é relida e a conferência é refeita.
+- **Troca de pessoa:** o modo de edição e o contorno em desenho são encerrados, com aviso.
+- **Contorno em desenho:** o mapa não se move (nada que mude a altura acima da planta entra na tela até salvar ou cancelar).
+- **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.150, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
+  1. Na versão instalada, sem abrir a Linha 360°: botão do usuário › **Sair**; feche todas as abas.
+  2. Abra a 3.2.150 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
+  3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto. Com **?** a fila não pôde ser lida (não é zero): repita; se continuar, ninguém com permissão entra nessa estação até o responsável decidir.
+  4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando (não gravou: <erro>)" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
+  5. Fale com quem fez antes de alguém com permissão entrar. A alteração é gravada quando quem pode abrir a Linha 360° nessa estação (às vezes só na abertura seguinte, depois de 1 minuto com as abas fechadas); não há botão de descartar. Se não deveria valer, corrija o ponto na tela depois.
+- **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração (vêm na Entrega 4); fotos, ficha, celular e análise por área.
+- **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`, `linha-mapa-desenho`; simulação `testes/simulacao/fluxo-mapa.cjs`.
+
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
@@ -1030,7 +1183,7 @@ Com permissão de configurar a Linha 360°, clique com o botão direito no local
 
 A operação `local` em `linha360-base.json` cria o ponto e o registro associado e atualiza a área na mesma operação da fila. A posição usa porcentagens da planta. O número exibido é atribuído ao criar o ponto sobre a base relida. Os vínculos usam o ID estável do ponto.
 
-Em **Adicionar equipamento**, a Administração atribui o código e abre a ficha do cadastro geral. O campo opcional `pontoLinha360` conserva a ligação com a planta. Vínculos escolhidos manualmente em **Pontos e equipamentos** têm precedência. Se o cadastro estiver bloqueado para edição, o ponto continua disponível para concluir o cadastro pela ficha após desbloquear.
+Em **Adicionar equipamento**, a Administração atribui o código e abre a ficha do cadastro geral. O campo opcional `pontoLinha360` só sugere o ponto; o vínculo é o gravado em `pontos[].equipamentos` (EQ-ARV-02). Se o cadastro estiver bloqueado para edição, o ponto continua disponível para concluir o cadastro pela ficha após desbloquear.
 
 Em **Configuração**, selecione a área e escolha **Redimensionar área**, ou use o botão direito sobre ela. Arraste os vértices do contorno existente ou clique numa borda para inserir um vértice. **Desfazer** reverte o último ajuste, **Cancelar** descarta a edição e **Salvar contorno** grava o perímetro. O nome e os pontos operacionais vinculados à área continuam preservados.
 
