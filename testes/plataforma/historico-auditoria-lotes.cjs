@@ -164,6 +164,36 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     assert.equal(r5.sobra, 0, 'R5: nada fica guardado: ' + JSON.stringify(r5));
     assert.ok(r5.maior < 1500, 'R5: a página não fica travada (maior intervalo sem resposta ' + r5.maior + ' ms; antes, cerca de 8 s): ' + JSON.stringify(r5));
     console.log('ok R5 2.000 lotes gravados em ' + r5.ms + ' ms; maior intervalo sem resposta ' + r5.maior + ' ms');
+
+    /* A1 (juiz da coordenação). Hoje 2026-11-15: guarda 12 meses, a partir de 2025-11. Linha de mês anterior não é gravada (a limpeza apagaria o
+       arquivo logo depois) e o lote sai; lote misto grava só a recente; o mês do limite fica; linha sem data vai para o arquivo sem-data */
+    const ret = await f.evaluate(async () => {
+      globalThis.__vacHistEspera = 0;
+      const d = await Store.sub(CAD_BKP, false), x = (em, c) => ({ em, por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: c }), n = () => localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length;
+      const nomes = async () => { const L = []; for await (const [k] of d.entries()) if (/^historico-auditoria_/.test(k)) L.push(k); return L.sort(); };
+      const ok1 = await vacHistoricoAuditoria.arquivar('cadastro', [x('2025-10-10T10:00:00', 'velha')]); await vacHistoricoAuditoria.retomar(); const s1 = n();
+      const ok2 = await vacHistoricoAuditoria.arquivar('cadastro', [x('2025-09-01T10:00:00', 'velha2'), x('2026-06-10T10:00:00', 'recente'), x('2025-11-01T00:00:00', 'limite'), { por: 'Pessoa Original', codigo: 'semdata' }]);
+      await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar();
+      return { ok1, s1, ok2, s2: n(), nomes: await nomes() };
+    });
+    assert.deepEqual([ret.ok1, ret.s1], [true, 0], 'A1: lote só com linha além de 12 meses sai do navegador (antes ficava para sempre): ' + JSON.stringify(ret));
+    assert.deepEqual([ret.ok2, ret.s2], [true, 0], 'A1: lote misto sai depois da conferência: ' + JSON.stringify(ret));
+    assert.ok(!ret.nomes.some(k => /2025-(09|10)/.test(k)) && ret.nomes.includes('historico-auditoria_2025-11.jsonl') && ret.nomes.includes('historico-auditoria_sem-data.jsonl'), 'A1: nada além de 12 meses; o mês do limite e o sem data ficam: ' + JSON.stringify(ret.nomes));
+    assert.deepEqual(await histDe('2026-06'), ['recente'], 'A1: a linha recente do lote misto foi gravada');
+    assert.deepEqual(await histDe('2025-11'), ['limite'], 'A1: a linha do mês do limite foi gravada');
+    console.log('ok A1 linha além de 12 meses não é gravada e o lote sai; lote misto grava a recente; o mês do limite e a linha sem data ficam');
+
+    /* navegador totalmente cheio: a marca da conferência não cabe, mas o lote sai na conferência seguinte (hora guardada na página) */
+    const cheio = await f.evaluate(async () => {
+      globalThis.__vacHistEspera = 0;
+      const pre = 'vac.historicoAuditoria.lote.' + encodeURIComponent('portal|cadastro') + '.';
+      localStorage.setItem(pre + 'cheio', JSON.stringify({ c: true, l: [{ em: '2026-07-20T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'cheio' }] }));
+      const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).includes('historicoAuditoria.lote')) throw new DOMException('cheio', 'QuotaExceededError'); return si.call(this, k, v); };
+      try { await vacHistoricoAuditoria.retomar(); await vacHistoricoAuditoria.retomar(); } finally { Storage.prototype.setItem = si; }
+      return localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length;
+    });
+    assert.equal(cheio, 0, 'navegador cheio: o lote gravado sai na conferência seguinte');
+    console.log('ok navegador totalmente cheio: o lote gravado sai na conferência seguinte');
     assert.deepEqual(erros, []);
     console.log('sem erro de JavaScript');
   });

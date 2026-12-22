@@ -1146,19 +1146,19 @@ const vacHistoricoAuditoria = (() => {
       }
       const precisa = new Map();
       for (const L of usar.map(u => u.g)) for (const [s, n] of contar(L)) precisa.set(s, Math.max(precisa.get(s) || 0, n));
-      const res = precisa.size ? await gravar(f.pasta, precisa) : { ok: true, escritas: new Set() }, agora = Date.now();
+      const res = precisa.size ? await gravar(f.pasta, precisa) : { ok: true, escritas: new Set(), velhas: new Set() }, agora = Date.now();
       if (res.ok) for (const u of usar) {
         /* gravado e relido. Sai do navegador só se já estava conferido há 15 s ou mais e nada dele precisou ser gravado agora */
-        const ref = u.x.m || u.x.k, escreveu = u.g.some(z => res.escritas.has(z)), pm = marcas.get(ref);
-        const idade = u.x.v.v ? Math.max(agora - u.x.v.v, pm != null ? performance.now() - pm : -1) : -1;   /* o que vencer primeiro: relógio do computador ou desta página */
-        const sai = idade >= espera() &amp;&amp; !escreveu, ficam = sai ? null : { c: true, l: u.g.map(z => JSON.parse(z)), v: u.x.v.v &amp;&amp; !escreveu ? u.x.v.v : agora };
+        const ref = u.x.m || u.x.k, gv = u.g.filter(z => !res.velhas.has(z)), escreveu = gv.some(z => res.escritas.has(z)), pm = marcas.get(ref);   /* gv: sem as linhas além da retenção (resolvidas) */
+        const idade = Math.max(u.x.v.v ? agora - u.x.v.v : -1, pm != null ? performance.now() - pm : -1);   /* o que vencer primeiro: relógio do computador ou desta página (esta vale mesmo se a marca não coube no navegador) */
+        const sai = !gv.length || (idade >= espera() &amp;&amp; !escreveu), ficam = sai ? null : { c: true, l: gv.map(z => JSON.parse(z)), v: u.x.v.v &amp;&amp; !escreveu ? u.x.v.v : agora };
         marcas.delete(ref);
         const resto = u.r.length ? { c: false, l: u.r.map(z => JSON.parse(z)) } : null;
-        const marcar = r => { if (r &amp;&amp; ficam) marcas.set(r, ficam.v === u.x.v.v &amp;&amp; pm != null ? pm : performance.now()); };
+        const marcar = r => { if (r &amp;&amp; ficam) marcas.set(r, !escreveu &amp;&amp; pm != null ? pm : performance.now()); };
         if (u.x.m) { const L = memoria.get(nome) || [], i = L.indexOf(u.x.m); if (i >= 0) L.splice(i, 1, ...[ficam, resto].filter(Boolean)); marcar(ficam); continue; }
         try {
           if (ficam &amp;&amp; resto) { localStorage.setItem(u.x.k, JSON.stringify(resto)); const k2 = guardar(chave, ficam.l, true); if (k2) { localStorage.setItem(k2, JSON.stringify(ficam)); marcar(k2); } else { (memoria.get(nome) || memoria.set(nome, []).get(nome)).push(ficam); marcar(ficam); } }
-          else if (ficam || resto) { localStorage.setItem(u.x.k, JSON.stringify(ficam || resto)); if (ficam) marcar(u.x.k); }
+          else if (ficam || resto) { if (ficam) marcar(u.x.k); localStorage.setItem(u.x.k, JSON.stringify(ficam || resto)); }   /* marca antes: navegador cheio não impede o lote de sair na conferência seguinte */
           else localStorage.removeItem(u.x.k);
         } catch (e) { }
       }
@@ -1174,10 +1174,12 @@ const vacHistoricoAuditoria = (() => {
     fila = p.catch(() => { }); return p;
   }
   async function gravar(pasta, precisa) {   /* tudo ou nada; a linha que já está no arquivo do mês não é gravada de novo */
-    const escritas = new Set();
+    const escritas = new Set(), velhas = new Set();
     try {
       const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
-      const porMes = new Map(); for (const [s, n] of precisa) { let m = 'sem-data'; try { m = mesDe(JSON.parse(s)); } catch (e) { } if (!porMes.has(m)) porMes.set(m, new Map()); porMes.get(m).set(s, n); }
+      /* retenção de 12 meses: linha de mês anterior ao limite não é gravada (o arquivo seria apagado logo abaixo) e conta como resolvida */
+      const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
+      const porMes = new Map(); for (const [s, n] of precisa) { let m = 'sem-data'; try { m = mesDe(JSON.parse(s)); } catch (e) { } if (/^\d{4}-\d{2}$/.test(m) &amp;&amp; m < lim) { velhas.add(s); continue; } if (!porMes.has(m)) porMes.set(m, new Map()); porMes.get(m).set(s, n); }
       for (const [mes, P] of porMes) {
         const nome = 'historico-auditoria_' + mes + '.jsonl';
         const ler = async () => { try { return await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; return ''; } };
@@ -1190,10 +1192,9 @@ const vacHistoricoAuditoria = (() => {
         const depois = contar((await ler()).split('\n').filter(Boolean));
         for (const [s, n] of P) if ((depois.get(s) || 0) < n) throw new Error('outra estação gravou ' + nome + ' ao mesmo tempo; nova tentativa em seguida');
       }
-      const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
       for await (const [n] of d.entries()) { const m = RX.exec(n); if (m &amp;&amp; m[1] < lim) { try { await d.removeEntry(n); } catch (e) { } } }
-      return { ok: true, escritas };
-    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return { ok: false, escritas }; }
+      return { ok: true, escritas, velhas };
+    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return { ok: false, escritas, velhas }; }
   }
   /* fonte: nome fixo por página; pasta() dá a pasta do histórico; ativas() lê a lista ativa da base na pasta (lança ou devolve null se não der) */
   function fonte(nome, o) { fontes.set(nome, { pasta: o.pasta, ativas: o.ativas || null, de3152: o.de3152 || null }); setTimeout(() => processar(nome), 4000); }
@@ -67052,70 +67053,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "5fa760e015c1f009efe336ff19c1892dcdbf99eb3446c2f24517947b8297d490",
-      "bytes": 2646516
+      "sha256": "4ce3a87c100d221ece50856ad603cd132dd33bcd21b716b31e7115aa6c4d5e57",
+      "bytes": 2647033
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "4a13c107d5a97e45bb3507c5ae27d5c6253880243dfb2f7ab943510ed8b1fc15",
-      "bytes": 1128036
+      "sha256": "d5730f237244308f9b65d8a41e6f09e39ae1f2aaee7fc9d681ba7314bee0c138",
+      "bytes": 1128553
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "fd64dfb8fd6d2d4eb6c6dc2da0ce5393d74311f46a5b6fe81f1d7f9deb70003d",
-      "bytes": 1738041
+      "sha256": "e7b2378f7e92dc16224d6512e13bffa8b8a7d4aae6d514790997a515cbd30550",
+      "bytes": 1738558
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "066dc156c7b2efb3975b7685c78984931361bee8f9493560d2f1cb58340a7eb7",
-      "bytes": 1007216
+      "sha256": "1ff0dad582e13422062629318990b484fda18565fdd33c954e50a6ea4b70c83f",
+      "bytes": 1007733
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "1ec69231bcc9f8e0e3ce72cc76b34c42f2baf286691a0d835431a53152bd8c71",
-      "bytes": 908531
+      "sha256": "7ffb412d23656a699be53ad4fbf69012df873d3cbba393db932ebaa7c18f5591",
+      "bytes": 909048
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "1543770986d0c8739fbd61ba78116a0555c4f5d26a9d1ac0f3459b666cb5cb16",
-      "bytes": 879857
+      "sha256": "2f5b97bc49ca34c701df82bf3d11eee669f69897ff98638f6760ebeba79de386",
+      "bytes": 880374
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "f97e8d46ea264a5339f5c1224f6162b5cb237a788d31af5e3ca216f5c509b4ca",
-      "bytes": 1483668
+      "sha256": "0d9a2ef9ad297996cddf77a093718a6457395b363ce571287005c2659816701d",
+      "bytes": 1484185
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "fa5e2dcdd6bd9fb5bb93f13473b655204fe3ca35da7c0005de4a48f57043f69a",
-      "bytes": 725312
+      "sha256": "c925a38432ac7a78d37fb37b36983ed0d5db1d32dcdd172ebd07c51e64ecce95",
+      "bytes": 725829
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "8c35702ced13398f55807ea4c1d204641b7bae03173da82b5d32b2656b597a61",
-      "bytes": 1673898
+      "sha256": "5176c82fc6f3b2c86d987fd0c4969d91afc8b9c3ed02094373706d68909ea51d",
+      "bytes": 1674415
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "42fa7c25c5e7f3558bea4b7b975f4df62898213fba5d7cc0a76d833ecbde30b2",
+  "enginesSha256": "92846cd7da3da57e535e609d29bdd102bf1bbcf20e495ad2987f8bf6e6eda203",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -18,8 +18,11 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - **Muitos lotes:** as chaves são lidas numa passada só. 2.000 lotes são gravados sem travar a tela.
 - **Sem espaço no navegador:** o lote fica na memória da página, com aviso, e segue as mesmas regras enquanto ela estiver aberta. Com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
 - **Base que não pôde ser lida:** o lote não confirmado continua guardado; o motivo vai para o console.
+- **Retenção de 12 meses:** linha de mês anterior ao limite não é gravada (o arquivo seria apagado pela limpeza) e conta como resolvida; o lote sai. O mês do limite fica. Linha sem data vai para `historico-auditoria_sem-data.jsonl`.
+- **Navegador totalmente cheio:** a hora da conferência fica na página; o lote gravado sai na conferência seguinte.
+- **Riscos que ficam:** HIST-3 em [PENDENCIAS](../PENDENCIAS.md).
 - **Cadastro mantido (HIST-CAD):** os 2 min contam pelo relógio que vencer primeiro, o monotônico do navegador ou o do computador. Computador suspenso não estica o prazo.
-- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; Waste sem a pasta desde o começo; mesma linha em dois lotes; outra estação no mesmo arquivo do mês, antes e depois da releitura; navegador sem espaço; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
+- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; Waste sem a pasta desde o começo; mesma linha em dois lotes; outra estação no mesmo arquivo do mês, antes e depois da releitura; navegador sem espaço e totalmente cheio; linha além de 12 meses, lote misto, mês do limite e sem data; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
 
 ## BASE-VAZIA · Base nova da Administração com o resumo · plataforma 3.2.157 (22/12/2026)
 
