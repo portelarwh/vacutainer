@@ -18,7 +18,8 @@ Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra es
 - **Revisão de 24 h:** se a minha gravação confirmada some da base, há dois caminhos.
   - **Volta para a fila, uma vez só:** quando há prova de que outra estação leu antes e gravou por cima (`jPorCima`). As três valem juntas: a data do arquivo agora e a data dele na minha gravação diferem até 2 min, para qualquer lado; esta estação nunca viu aquela versão; e não houve restauração nem limpeza no meio.
   - **Só avisa no topo:** em qualquer outro caso, como backup recolocado, base limpa ou restaurada. Nada é regravado. O aviso traz uma linha por item (barril, ação e hora), com os bloqueios primeiro. "Bloquear de novo" abre a janela normal, preenchida.
-  - As duas datas são do relógio da pasta. A hora dos computadores não entra na conta.
+  - As duas datas são do relógio da pasta. A hora dos computadores não entra na comparação.
+  - Se a estação conferiu a pasta mais de 2 min depois de gravar e a alteração estava lá, ela não volta mais sozinha: o que a tirar depois é troca do arquivo, mesmo com data antiga. O computador só mede esse intervalo.
 - **Mudei um registro de outra pessoa e os dois sumiram:** a minha mudança espera até 1 min o registro voltar. Se não voltar, avisa.
 - **Bloqueio trocado:** barril liberado e bloqueado de novo com a janela aberta conta como bloqueio novo.
 - **Fila de versão anterior:** entram os registros e só o efeito de cada um; o barril guardado nunca entra inteiro. Retirada ou entrada na linha de barril bloqueado, liberação de um bloqueio que mudou, edição e importação não entram e são avisadas.

@@ -82,6 +82,47 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     await caso('M2 leitura lenta: o botão diz Gravando… e o 2º clique não grava outra vez', async () => {
       await A.f.evaluate(lp => openBlock(lp), L); await A.f.fill('#kR', 'A'); await A.f.evaluate(() => { const o = fsReadBase; fsReadBase = async (...a) => { fsReadBase = o; await new Promise(r => setTimeout(r, 900)); return o(...a); }; }); await A.clica('#kSave'); await A.p.waitForTimeout(150); const m = await A.f.evaluate(() => { const b = $('#kSave'); return [b.disabled, b.textContent]; }); await A.clica('#kSave').catch(() => { }); await A.f.waitForFunction(() => __av.includes('Barril bloqueado.')); await calmo(); assert.equal((await ler()).events.filter(e => e.lp === L && e.type === 'bloqueio').length, 1); assert.deepEqual(m, [true, 'Gravando…']);
     });
+    // segunda rodada do juiz
+    const velhas = async (faz, arg) => A.f.evaluate(async ([faz, arg]) => { for (const ch of (0, eval)(faz)(arg)) { ch.qid = uid(); FS.pending.push(ch); } await fsPendSave(); FS.mod = 0; await fsFlush(); }, [faz.toString(), arg]);
+    for (const [nome, recarrega] of [['com a página aberta', false], ['com a página recarregada', true]]) await caso('A1 cópia recolocada uma hora depois, com a data antiga, não é desfeita e avisa, ' + nome, async () => {
+      await B.f.evaluate(lp => __obs(lp, 'r2'), L2); const bk = await ler(); await B.f.evaluate(lp => __obs(lp, 'r3'), L2); await A.f.evaluate(() => __calmo()); await hora('2026-11-15T12:01:00Z'); await A.f.evaluate(lp => __part(lp, 5, 'evErrado'), L); await calmo(); assert.ok((await ler()).events.some(e => e.id === 'evErrado'));
+      await hora('2026-11-15T12:04:00Z'); await A.f.evaluate(() => fsRefresh());   // a conferência de cada minuto: a minha ainda está lá
+      await hora('2026-11-15T12:00:20Z'); await poe(bk); await A.p.waitForTimeout(50); await hora('2026-11-15T12:50:00Z');
+      if (recarrega) await A.f.evaluate(() => { FS.viu = 0; FS.viuP = null; });
+      await A.f.evaluate(() => __calmo()); const d = await ler(), e = await est(A); assert.ok(!d.events.some(e => e.id === 'evErrado'), 'a retirada errada voltou'); assert.equal(e.conf.length, 1); assert.match(e.conf[0], /não está mais na base/);
+    });
+    for (const modo of ['a base é limpa', 'outra aba já resolveu', 'nada muda']) await caso('(a) a espera sempre termina: ' + modo, async () => {
+      const v0 = await ler(), id = await B.f.evaluate(lp => __obs(lp, 'de B'), L); await A.f.evaluate(() => __calmo()); await A.f.evaluate(async id => { const e = S.events.find(e => e.id === id), ch = newCh(); ch.events.push({ ...e, text: 'A corrigiu', editedAt: nowDT(), history: [{ text: e.text }] }); await backend.commit(ch); }, id);
+      for (const x of [B, C]) await x.f.evaluate(async () => { const C = await vacFila('gel').confirmadas(864e5); await vacFila('gel').esquecer(C.map(c => c.qid)); }); const r = (await ler()).rev; await poe({ ...v0, rev: r, revBy: 'outra111' }); await A.f.evaluate(() => fsRefresh()); assert.equal(await A.f.evaluate(() => FS.esp.size), 1, 'esperando');
+      if (modo === 'a base é limpa') await poe({ ...v0, rev: r + 1, revBy: 'outra111~mm', lps: [], closed: [], events: [], imports: [] }); else if (modo !== 'nada muda') await A.f.evaluate(async () => { const C = await vacFila('gel').confirmadas(864e5); await vacFila('gel').esquecer(C.map(c => c.qid)); });
+      const n = await A.f.evaluate(async () => { const p = performance.now.bind(performance); performance.now = () => p() + 7e4; let n = 0; const o = fsAdotar; fsAdotar = async c => { n++; return o(c); }; await fsRefresh(); await fsRefresh(); const a = n; await fsRefresh(); await new Promise(r => setTimeout(r, 5500)); fsAdotar = o; performance.now = p; return [a, n, FS.esp.size]; });
+      assert.equal(n[2], 0, 'ainda espera'); assert.equal(n[1], n[0], 'continua relendo'); if (modo === 'nada muda') assert.equal((await est(A)).conf.length, 1);
+    });
+    await caso('A2 fila antiga: bloquear, liberar e retirar no mesmo minuto entram na ordem', async () => {
+      await velhas(lp => {
+        const o = [], n = nowDT(), add = (doc, e) => { const ch = newCh(); ch.lps.set.push(JSON.parse(JSON.stringify(doc))); ch.events.push({ at: n, lp, resp: 'A', ...e }); o.push(ch); return doc; };
+        let d = add({ ...clean(S.lps.get(lp)), lastObs: 'n', obsCount: 1 }, { id: 'v1', type: 'obs', text: 'n' }); d = add({ ...d, partialOut: 5, pendingBaixa: { eventId: 'v2', at: n, kg: 5, total: false } }, { id: 'v2', type: 'baixa', kg: 5, total: false, mov: 'Consumido' });
+        d = add({ ...d, manualBlock: true, blockReasonType: 'Outro', lastObs: 'Outro', obsCount: 2 }, { id: 'v3', type: 'bloqueio', text: 'Outro' }); d = add({ ...d, manualBlock: false, blockReasonType: null }, { id: 'v4', type: 'liberacao', text: 'ok' }); add({ ...d, pendingBaixa: { eventId: 'v5', at: n, kg: 9, total: true } }, { id: 'v5', type: 'baixa', kg: 9, total: true, mov: 'Consumido' }); return o;
+      }, L); const b = await bar(L); assert.deepEqual((await est(A)).conf, []); assert.equal(!!b.manualBlock, false); assert.equal(b.pendingBaixa.eventId, 'v5'); assert.equal(b.partialOut, 5); assert.equal((await ler()).events.filter(e => /^v\d$/.test(e.id)).length, 5);
+    });
+    await caso('A2 fila antiga: retirada e desfazer entram; a retirada da outra fica no saldo', async () => {
+      await guarda(L); await B.f.evaluate(lp => __part(lp, 3, 'eB'), L);
+      await velhas(lp => { const l = __v, n = nowDT(), a = newCh(), b = newCh(), e = { id: 'v1', type: 'baixa', at: n, lp, kg: 5, total: false, mov: 'Consumido', resp: 'A' }; a.lps.set.push({ ...l, partialOut: 5, pendingBaixa: { eventId: 'v1', at: n, kg: 5, total: false } }); a.events.push(e); b.lps.set.push({ ...l, partialOut: 0, pendingBaixa: null }); b.events.push({ ...e, deleted: true, deletedAt: n, deletedBy: 'A', deleteReason: 'Baixa desfeita: engano' }, { id: 'v2', type: 'cancel', at: n, lp, text: 'engano', resp: 'A' }); return [a, b]; }, L);
+      const d = await ler(), b = d.lps.find(l => l.lp === L); assert.deepEqual((await est(A)).conf, []); assert.equal(b.partialOut, 3); assert.equal(b.pendingBaixa, null); assert.equal(d.events.find(e => e.id === 'v1').deleted, true); assert.ok(d.events.some(e => e.id === 'v2'));
+    });
+    await caso('A2 fila antiga: fim do barril com o próximo entrando no cabeçote cheio', async () => {
+      const m = await A.f.evaluate(() => { const by = {}; D.act.filter(l => !l.manualBlock && !l.blockObs && !l.inUse && !l.pendingBaixa).forEach(l => (by[l.material] = by[l.material] || []).push(l.lp)); return Object.values(by).find(x => x.length > barrelsPerHead()); });
+      const P = await A.f.evaluate(() => barrelsPerHead()); await A.f.evaluate(async ([m, P]) => { for (const q of [m[0], ...m.slice(2, 1 + P)]) { const ch = newCh(), { doc, ev } = lineEntry(S.lps.get(q), 1, nowDT(), 'P', null, null); ch.lps.set.push(doc); ch.events.push(ev); await backend.commit(ch); } }, [m, P]); await calmo();
+      await velhas(([a, b]) => { const j = x => JSON.parse(JSON.stringify(x)), l = S.lps.get(a), n = nowDT(), ch = newCh(), { doc, ev } = lineEntry(S.lps.get(b), 1, n, 'P', null, null); ch.lps.set.push(j(clean(doc)), { ...j(clean(l)), inUse: null, pendingBaixa: { eventId: 'vt', at: n, kg: l.qtyKg, total: true } }); ch.events.push(ev, { id: 'vt', type: 'baixa', at: n, lp: a, kg: l.qtyKg, mov: 'Consumido', total: true, resp: 'P' }); return [ch]; }, m);
+      assert.deepEqual((await est(A)).conf, []); assert.ok(!(await bar(m[0])).inUse); assert.equal((await bar(m[1])).inUse.head, 1);
+    });
+    await caso('A4 o último bloqueio deixou de valer e sobrou o anterior, já visto: a retirada justificada entra', async () => {
+      const obs = (lp, t) => B.f.evaluate(async ([lp, t]) => { const l = S.lps.get(lp), ch = newCh(), id = uid(); ch.lps.set.push({ ...l, lastObs: t, obsCount: (l.obsCount || 0) + 1, blockObs: true }); ch.events.push({ id, type: 'obs', at: nowDT(), lp, text: t, resp: 'X', blocking: true }); await backend.commit(ch); return id; }, [lp, t]);
+      await obs(L, 'o1'); await hora('2026-11-15T12:01:00Z'); const o2 = await obs(L, 'o2'); await calmo(); const v = await A.f.evaluate(lp => { const l = S.lps.get(lp); return jBloq(l); }, L);
+      await B.f.evaluate(async id => { const e = S.events.find(e => e.id === id), ch = newCh(); ch.events.push({ ...e, text: 'o2 corrigida', blocking: false, editedAt: nowDT(), history: [1] }); await backend.commit(ch); }, o2); await A.f.evaluate(() => fsRefresh());
+      assert.equal(await A.f.evaluate(([lp, v]) => jBloqNovo(v, S.lps.get(lp)), [L, v]), ''); await hora('2026-11-15T12:02:00Z'); await obs(L, 'o3'); await A.f.evaluate(() => fsRefresh()); assert.match(await A.f.evaluate(([lp, v]) => jBloqNovo(v, S.lps.get(lp)), [L, v]), /foi bloqueado/);
+    });
+    await caso('M2 duas gravações com a mesma janela aberta: o botão volta ao normal', async () => { assert.deepEqual(await A.f.evaluate(async lp => { modal('t', 'x', '<button class="btn primary" id="q">Salvar</button>'); await Promise.all([__obs(lp, '1').catch(() => 0), __obs(lp, '2').catch(() => 0)]); return [$('#q').disabled, $('#q').textContent]; }, L2), [false, 'Salvar']); });
     assert.deepEqual([...A.erros, ...B.erros, ...C.erros], []); assert.deepEqual(falhas, [], falhas.length + ' falha(s):\n' + falhas.join('\n'));
   }, ['A', 'B', 'C']);
 })().catch(e => { console.error(e.message ? e.message.slice(0, 6000) : e); process.exit(1); });

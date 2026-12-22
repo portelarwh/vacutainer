@@ -52,7 +52,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
     - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso: confira a base antes de restaurar de novo.
     - Sem prova de gravação por cima, a perda só gera aviso. Vale para quem ficou mais de 2 min sem reler a base (página fechada, por exemplo).
-    - Cópia recolocada à mão até 2 min depois de uma gravação, se esta estação não conhecia aquela versão, pode ser desfeita. Espere 2 min ou use Restaurar pela tela.
+    - Cópia recolocada à mão pode ser desfeita se tiver data até 2 min da sua gravação, em versão que esta estação não conhecia, e a estação não tiver conferido a pasta depois desses 2 min (página fechada ou computador suspenso). Com a página aberta, espere 3 min; ou use Restaurar pela tela.
+    - Já existia, não alterado: "Desfazer baixa" zera todas as retiradas parciais do barril, não só a última. Passos: duas parciais, 5 kg e 3 kg; desfaça a baixa; o retirado vai a 0 e a de 5 kg continua no histórico. Mudar é regra de consumo; espera decisão do responsável.
     - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
     - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
     - Fila de versão anterior: mudança de plano, configuração, catálogos e reposição entra como antes, inteira.
