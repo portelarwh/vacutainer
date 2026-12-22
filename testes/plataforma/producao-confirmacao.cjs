@@ -10,6 +10,9 @@
 //  J  importação sem fila de alterações sobrescrita antes da conferência não é "salvo"; K a outra estação leu duas versões atrás: as duas
 //     nossas voltam (não é "base anterior"); L restauração cuja gravação falhou não vira conflito falso na releitura; M pendência reaberta sem auditoria própria, sobrescrita
 //     antes da conferência, não é "salvo"; P peso com 60 mil auditorias.
+// Juiz da coordenação (22/12/2026): Q correção da mesma célula durante a gravação; R sem conflito falso consigo mesma; S importação de
+//     metas não é restauração; T três estações; U criado e editado voltam com o mesmo ID; V volta no nome de quem fez; W "Gravar agora"
+//     com outra gravação da mesma versão; X sem auditoria sem mudança; Y aviso com a hora da parada.
 // Dados fictícios.
 const { chromium } = require('playwright'), path = require('path'), assert = require('assert/strict');
 const ROOT = path.resolve(__dirname, '../..');
@@ -37,6 +40,7 @@ process.chdir(ROOT);
         for (let i = 0; i < aud; i++) b0.auditLog.push({ id: 'au_old' + i, ts: '2026-11-01T00:00:00Z', user: 'Antiga', action: 'edição', entity: 'config', entityId: 'z', field: 'z', before: i, after: i + 1, dbVersion: 1 });
         const be = MemoryBackend(JSON.stringify(b0)); Object.assign(Store.S, { conflict: null, dirty: false, ops: [], opsOk: true, ultimaEscrita: null }); await Store.IDB.del('pending'); await Store.connect(be); Store.S.lastDailyBackup = Store.S.db.baseId + '|' + U.today(); eventos.length = 0; return be; };
       const arq = be => JSON.parse(be.files.base);
+      const mudaC = (campo, valor) => Store.mutate((db, audit) => { const antes = db.settings[campo] ?? null; db.settings[campo] = valor; audit({ action: 'edição', entity: 'config', entityId: campo, field: campo, before: antes, after: valor, coalesce: true }); });
       const quieto = () => ate(() => !Store.S.dirty && !Store.S.saving);
       const out = {}, quer = n => !so.length || so.some(s => n.startsWith(s));
 
@@ -120,12 +124,63 @@ process.chdir(ROOT);
         const pd = JSON.parse(t40); pd.settings.p = 'PENDENTE'; armar = true;
         try { await Store.applyPending({ db: pd, baseVersion: 40, at: U.nowIso() }); } catch (e) { }
         out.M = { st: Store.S.status, dirty: Store.S.dirty, p: arq(be).settings.p ?? null }; }
+      /* juiz da coordenação, 22/12/2026 (itens 1, 2, 3, 4, 5, 7, 10 e 11) */
+      if (quer('Q')) { const be = await nova(); const wr = be.write.bind(be); let durante = null;   /* 1: corrigir a mesma célula durante a gravação; B grava por cima */
+        be.write = async t => { if (durante) { const f = durante; durante = null; f(); } await wr(t); };
+        mudaC('x', '20'); durante = () => mudaC('x', '30'); await Store.flush(); const tA1 = be.files.base; await Store.flush();
+        gravaB(be, tA1, 42, s => { s.y = 'B'; }, 'y');
+        await Store.checkExternal(); await espera(1600); await quieto();
+        const f = arq(be); out.Q = { x: f.settings.x ?? null, y: f.settings.y ?? null, conflito: !!Store.S.conflict }; }
+      if (quer('R')) { const be = await nova(); const wr = be.write.bind(be); let durante = null;   /* 2: idem, B muda outra célula antes da 2ª gravação */
+        be.write = async t => { if (durante) { const f = durante; durante = null; f(); } await wr(t); };
+        mudaC('x', '20'); durante = () => mudaC('x', '30'); await Store.flush();
+        gravaB(be, be.files.base, 42, s => { s.y = 'B'; }, 'y');
+        try { await Store.flush(); } catch (e) { } await quieto();
+        const f = arq(be); out.R = { x: f.settings.x ?? null, y: f.settings.y ?? null, conflito: !!Store.S.conflict }; }
+      if (quer('S')) { const be = await nova(); const t40 = be.files.base; muda('x', 'A1'); await Store.flush();   /* 3: "importação" de metas não é restauração */
+        const d = JSON.parse(t40); d.settings.y = 'B'; d.auditLog.push({ id: 'au_imp', ts: U.nowIso(), user: 'Estação B', action: 'importação', entity: 'metas', entityId: 'm1', after: 'metas importadas', dbVersion: 41 }); d.databaseVersion = 41; d.saveId = 'svImp';
+        be.files.base = JSON.stringify(d);
+        await Store.checkExternal(); await espera(1600); await quieto();
+        const f = arq(be); out.S = { x: f.settings.x ?? null, y: f.settings.y ?? null, avisoErrado: eventos.includes('base-anterior') }; }
+      if (quer('T')) { const be = await nova(40, 3); const t40 = be.files.base;   /* 4: três estações: B lê; C grava; A lê C e grava; B grava por cima */
+        gravaB(be, t40, 41, s => { s.z = 'C'; }, 'z'); await Store.checkExternal();
+        muda('x', 'A1'); await Store.flush(); await espera(3000); await quieto();
+        gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y');
+        await Store.checkExternal(); await espera(1600); await quieto();
+        const f = arq(be); out.T = { x: f.settings.x ?? null, y: f.settings.y ?? null, avisoErrado: eventos.includes('base-anterior') }; }
+      if (quer('U')) { const be = await nova(); const t40 = be.files.base;   /* 5: registro criado e depois editado na mesma gravação; B grava por cima */
+        Store.mutate((db, audit) => { const id = U.uid('ev'); db.settings.lista = (db.settings.lista || []).concat([{ id, v: 1 }]); audit({ action: 'criação', entity: 'registro', entityId: id, after: '1' }); });
+        const id = Store.S.db.settings.lista[0].id;
+        Store.mutate((db, audit) => { const it = (db.settings.lista || []).find(i => i.id === id); if (!it) throw new Error('Registro não encontrado.'); it.v = 2; audit({ action: 'edição', entity: 'registro', entityId: id, field: 'v', before: 1, after: 2 }); });
+        await Store.flush(); await espera(3000); await quieto();
+        gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y');
+        await Store.checkExternal(); await espera(1600); await quieto();
+        const f = arq(be); out.U = { lista: f.settings.lista || null, mesmoId: !!(f.settings.lista || []).find(i => i.id === id), conflito: !!Store.S.conflict }; }
+      if (quer('V')) { const be = await nova(); const t40 = be.files.base;   /* 7: o lançamento volta no nome de quem fez */
+        const u0 = Store.S.user; Store.S.user = 'Ana'; muda('x', 'A1'); await Store.flush(); await espera(3000); await quieto(); Store.S.user = 'Bia';
+        gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y');
+        await Store.checkExternal(); await espera(1600); await quieto(); Store.S.user = u0;
+        const f = arq(be), a = f.auditLog.filter(e => e.field === 'x').pop(); out.V = { x: f.settings.x ?? null, user: a && a.user }; }
+      if (quer('W')) { const be = await nova(40, 0, b => { b.saveId = 'sv0'; }); const t40 = be.files.base;   /* 10: "Gravar agora" com a outra na mesma versão */
+        const pd = JSON.parse(t40); pd.settings.p = 'PENDENTE';
+        const o = JSON.parse(t40); o.settings.y = 'B'; o.saveId = 'svOutra'; o.auditLog.push({ id: 'au_o', ts: U.nowIso(), user: 'Estação B', action: 'edição', entity: 'config', entityId: 'y', field: 'y', before: null, after: 'B', dbVersion: 40 }); be.files.base = JSON.stringify(o);
+        await Store.checkExternal();
+        const compat = Store.pendenteCompativel ? Store.pendenteCompativel({ db: pd, baseVersion: 40 }) : 'sem função';
+        let r; try { r = await Store.applyPending({ db: pd, baseVersion: 40, at: U.nowIso() }); } catch (e) { r = 'erro ' + e.message; }
+        await espera(500); const f = arq(be); out.W = { r, compat, y: f.settings.y ?? null, p: f.settings.p ?? null }; }
+      if (quer('X')) { const be = await nova(); muda('x', 'A1'); await Store.flush(); const n0 = arq(be).auditLog.length;   /* 11: alteração que não muda nada não cria auditoria */
+        Store.mutate(() => { }); try { await Store.flush(); } catch (e) { } await quieto();
+        out.X = { novas: arq(be).auditLog.length - n0, dirty: Store.S.dirty }; }
+      if (quer('Y')) { const be = await nova(40, 0, b => { b.productionDays = [{ id: 'dY', date: '2026-11-15', lineId: 'l1', shifts: [], events: [{ id: 'evY', codeId: null, start: 420, end: 450 }] }]; }); const t40 = be.files.base;   /* 5: aviso com a hora da parada */
+        Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'parada', entityId: 'evY', before: 'a', after: 'b' }); }); await Store.flush(); await espera(3000); await quieto();
+        gravaB(be, t40, 41, s => { s.y = 'B'; }, 'y'); await Store.checkExternal(); await espera(800);
+        out.Y = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /gravou por cima/.test(t)).pop() || ''; }
       if (quer('K')) { const be = await nova(); const t40 = be.files.base;
         muda('x', 'A1'); await Store.flush(); muda('z', 'A2'); await Store.flush();
         gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');   /* B leu a 40 antes das nossas 41 e 42 e gravou depois */
         await Store.checkExternal(); await espera(1600); await quieto(); await espera(3000); await quieto();
         const f = arq(be); out.K = { x: f.settings.x ?? null, z: f.settings.z ?? null, y: f.settings.y ?? null, status: Store.S.status, avisoErrado: eventos.includes('base-anterior') };
-        out.Kaviso = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).find(t => /gravou por cima/.test(t)) || ''; }
+        out.Kaviso = [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /gravou por cima/.test(t)).pop() || ''; }
 
       if (quer('L')) { const be = await nova(); muda('x', 'A1'); await Store.flush(); await Store.S.backend.backup('teste-bk.json', be.files.base);
         muda('z', 'A2'); await Store.flush(); await espera(3000);   /* o arquivo fica com outro saveId que o do backup */
@@ -155,6 +210,15 @@ process.chdir(ROOT);
     ver('Kaviso', a => { assert.match(a, /já estão sendo gravadas de novo/, 'o aviso diz que já está gravando de novo: ' + a); assert.match(a, /· x/, 'o aviso diz o campo: ' + a); assert.match(a, /· z/); });
     ver('P', a => { console.log('peso 60 mil auditorias: ' + JSON.stringify(a)); assert.equal(a.x, 'P1'); assert.ok(a.mutate < 200, 'digitar não espera a auditoria grande'); });
     ver('M', a => { assert.notEqual(a.st, 'salvo', 'pendência sem auditoria própria sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); });
+    ver('Q', a => assert.deepEqual(a, { x: '30', y: 'B', conflito: false }, 'a correção durante a gravação não some · ' + JSON.stringify(a)));
+    ver('R', a => assert.deepEqual(a, { x: '30', y: 'B', conflito: false }, 'sem conflito falso consigo mesma · ' + JSON.stringify(a)));
+    ver('S', a => assert.deepEqual(a, { x: 'A1', y: 'B', avisoErrado: false }, 'importação de metas não é restauração · ' + JSON.stringify(a)));
+    ver('T', a => assert.deepEqual(a, { x: 'A1', y: 'B', avisoErrado: false }, 'três estações: a de A volta · ' + JSON.stringify(a)));
+    ver('U', a => { assert.ok(a.mesmoId && a.lista.length === 1 && a.lista[0].v === 2 && !a.conflito, 'criado e editado voltam com o mesmo ID · ' + JSON.stringify(a)); });
+    ver('V', a => assert.deepEqual(a, { x: 'A1', user: 'Ana' }, 'volta no nome de quem fez · ' + JSON.stringify(a)));
+    ver('W', a => { assert.equal(a.compat, false, 'pendência de outra gravação da mesma versão não é compatível'); assert.equal(a.r, 'conflict'); assert.deepEqual([a.y, a.p], ['B', null], 'nada por cima · ' + JSON.stringify(a)); });
+    ver('X', a => assert.equal(a.novas, 0, 'sem auditoria sem mudança · ' + JSON.stringify(a)));
+    ver('Y', a => assert.match(a, /07:00–07:30|07:00-07:30/, 'aviso com a hora da parada: ' + a));
     ver('K', a => assert.deepEqual(a, { x: 'A1', z: 'A2', y: 'B1', status: 'salvo', avisoErrado: false }, 'B leu duas versões atrás e gravou por cima: as duas voltam, sem aviso de base anterior · ' + JSON.stringify(a)));
     ver('L', a => { assert.equal(a.conflito, false, 'restauração com gravação falhada não vira conflito falso na releitura · ' + JSON.stringify(a)); });
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
