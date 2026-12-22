@@ -20,6 +20,9 @@ const ESPERA = { timeout: 60000 };
     /* fora do navegador de teste a casca mostra a tela de entrada quando não há sessão; aqui ela passa a valer também */
     await p.evaluate(() => {
       Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false });
+      const pn = performance.now.bind(performance); window.__pnMais = 0; performance.now = () => pn() + window.__pnMais;   /* relógio monotônico adiantável pelo teste */
+      const gd = FileSystemDirectoryHandle.prototype.getDirectoryHandle; window.__negarBases = false;
+      FileSystemDirectoryHandle.prototype.getDirectoryHandle = function (n, ...a) { if (window.__negarBases && n === '00. Bases') return Promise.reject(new DOMException('Sem permissão na pasta.', 'NotAllowedError')); return gd.call(this, n, ...a); };
       window.__recusas = 0; window.__recusar = false; const g = window.__getFile = FileSystemFileHandle.prototype.getFile;
       FileSystemFileHandle.prototype.getFile = async function () { if (window.__recusar && this.name === 'vacutainer-cadastros.json') { window.__recusas++; throw new DOMException('O arquivo mudou durante a leitura.', 'NotReadableError'); } return g.call(this); };
       window.__cadArq = async () => (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases')).getFileHandle('vacutainer-cadastros.json');   /* gravação "de outra estação": fora do quadro, sem a trava da sessão */
@@ -36,6 +39,7 @@ const ESPERA = { timeout: 60000 };
     assert.equal(a1.rev, antes.rev, 'mantém o cadastro: ' + JSON.stringify(a1));
     assert.deepEqual([a1.escrever, a1.logado, a1.porta], [true, true, false], 'mantém sessão e permissão, sem tela de entrada: ' + JSON.stringify(a1));
     assert.match(a1.aviso, /Cadastro geral: .*Valendo o cadastro lido às \d\d:\d\d até a próxima leitura \(no máximo 2 min\)/, 'aviso na tela: ' + JSON.stringify(a1));
+    assert.ok(!/\.\.|retirados da visão/.test(a1.aviso), 'aviso sem ponto duplo e sem dizer que os valores saíram: ' + JSON.stringify(a1.aviso));
     console.log('ok A1 falha passageira (' + a1.recusas + ' recusas): cadastro rev ' + a1.rev + ', sessão e permissão mantidos; aviso na tela; sem tela de entrada');
 
     /* A2. com o aviso na tela, a Administração grava e o histórico recebe a entrada que saiu (c0) */
@@ -51,11 +55,13 @@ const ESPERA = { timeout: 60000 };
     assert.deepEqual(r.hist, ['c0'], 'a entrada que saiu da lista ativa chega ao histórico: ' + JSON.stringify(r));
     console.log('ok A2 com o aviso na tela, a Administração grava e o histórico recebe c0');
 
-    /* A3. depois de 2 min só com falha, vale o comportamento de antes: sem cadastro */
+    /* A3. depois de 2 min só com falha, vale o comportamento de antes: sem cadastro. O relógio do computador atrasado 1 h não estica o prazo (juiz) */
+    await p.clock.setFixedTime(new Date('2026-11-15T11:00:00Z'));
+    await p.evaluate(() => { window.__pnMais += 130000; });
+    const a3b = await releitura(true, () => !vacAppHost.cadastro && /retirados da visão/.test((document.querySelector('.inline-alert.error') || {}).textContent || ''));
+    assert.deepEqual([a3b.escrever, a3b.rev], [false, null], 'passados 2 min sem leitura boa (relógio do computador atrasado 1 h), a casca fica sem cadastro como antes: ' + JSON.stringify(a3b));
     await p.clock.setFixedTime(new Date('2026-11-15T12:03:30Z'));
-    const a3 = await releitura(true, () => !vacAppHost.cadastro);
-    assert.deepEqual([a3.escrever, a3.rev], [false, null], 'passados 2 min sem leitura boa, a casca fica sem cadastro como antes: ' + JSON.stringify(a3));
-    console.log('ok A3 mais de 2 min sem leitura boa: sem cadastro, como antes');
+    console.log('ok A3 mais de 2 min sem leitura boa: sem cadastro, como antes, mesmo com o relógio do computador atrasado 1 h');
 
     /* A4. a leitura boa seguinte vale na hora */
     const a4 = await releitura(false, () => !!vacAppHost.cadastro && !document.querySelector('.inline-alert.error'));
@@ -98,10 +104,22 @@ const ESPERA = { timeout: 60000 };
     await releitura(false, () => !vacAppHost.cadastro);
     await p.evaluate(t => window.__gravarCad(t), await p.evaluate(async () => { const doc = JSON.parse(localStorage.getItem('vac.app.' + vacAppHost.scope + '.vac.cadastros') || 'null'); return JSON.stringify(doc); }));
     const a8 = await releitura(true, () => window.__recusas >= 4);
-    await p.waitForTimeout(300);
+    await p.waitForTimeout(2500);   /* uma volta da nova tentativa: a decisão já foi tomada */
     assert.equal((await estado()).rev, null, 'depois de JSON inválido, a falha passageira não traz o cadastro antigo de volta: ' + JSON.stringify(a8));
     await releitura(false, () => !!vacAppHost.usuario);
     console.log('ok A8 erro não passageiro seguido de falha passageira: sem cadastro');
+
+    /* A10 (juiz). pasta recusada (NotAllowedError em 00. Bases) e depois falha passageira no cadastro: continua sem cadastro */
+    await releitura(false, () => !!vacAppHost.usuario && !document.querySelector('.inline-alert.error'));
+    await p.evaluate(() => { window.__negarBases = true; });
+    await releitura(false, () => !vacAppHost.cadastro);
+    await p.evaluate(() => { window.__negarBases = false; });
+    await releitura(true, () => window.__recusas >= 4);
+    await p.waitForTimeout(2500);   /* uma volta da nova tentativa: a decisão já foi tomada */
+    const a10 = await estado();
+    assert.deepEqual([a10.escrever, a10.rev], [false, null], 'depois da pasta recusada, a falha passageira não devolve o cadastro: ' + JSON.stringify(a10));
+    await releitura(false, () => !!vacAppHost.usuario);
+    console.log('ok A10 pasta recusada seguida de falha passageira: sem cadastro');
 
     /* A9. outro login (entrada nova) durante a falha: não aproveita o cadastro mantido */
     await releitura(false, () => !!vacAppHost.usuario && !document.querySelector('.inline-alert.error'));
@@ -159,6 +177,15 @@ const ESPERA = { timeout: 60000 };
     assert.deepEqual(b5, ['h1', 'h2', 'h3', 'h4'], 'B5 ao abrir a página, h4 é gravado uma vez: ' + JSON.stringify(b5));
     const sobra = await g.evaluate(() => { const L = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('vac.historicoAuditoria.pend.')) L.push(k); } return L; });
     assert.deepEqual(sobra, [], 'nada fica guardado');
+    /* B6 (juiz). duas linhas idênticas no mesmo lote ficam as duas; a mesma linha enviada de novo não repete */
+    const b6 = await g.evaluate(async () => {
+      const pasta = () => Store.sub(CAD_BKP, true), x = { em: '2026-06-10T10:00:00', por: 'Pessoa Original', acao: 'edição', tipo: 'linhas', codigo: 'igual' };
+      const ok1 = await vacHistoricoAuditoria.arquivar(pasta, [x, x]), ok2 = await vacHistoricoAuditoria.arquivar(pasta, [x]);
+      const d = await Store.sub(CAD_BKP, false), t = await (await (await d.getFileHandle('historico-auditoria_2026-06.jsonl')).getFile()).text();
+      return { ok1, ok2, n: t.trim().split('\n').length };
+    });
+    assert.deepEqual(b6, { ok1: true, ok2: true, n: 2 }, 'B6 lote com duas linhas idênticas grava as duas; reenvio não repete: ' + JSON.stringify(b6));
+    console.log('ok B6 duas linhas idênticas no mesmo lote ficam as duas');
     console.log('ok B5 outra aba, ao abrir a Administração, grava o que ficou guardado (h4), uma vez só');
     assert.deepEqual(erros, []);
     console.log('sem erro de JavaScript');
