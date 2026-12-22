@@ -66486,7 +66486,7 @@ mostrarRef();
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
 import { rememberFolder, queuePending, queueDetail } from "vac:modulo/core/scopes";
-import { useCallback, useEffect, useMemo, useRef, useState } from "vac:vendor/react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
 import { configureRuntime, demoSources, frames, hasPending, pendingDetail, refreshEngine, currentUser, printEngine, routeEngine } from "vac:modulo/core/runtime";
@@ -66749,7 +66749,9 @@ function App() {
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const debounce = useRef(void 0);
-  useEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: setCad, sairConsulta: () => sairConsulta(), search: () => {
+  /* antes dos efeitos dos quadros (filhos): com useEffect, o F5 numa página de módulo criava o módulo ainda no escopo provisório "real-inicial",
+     sem a sessão, a fila e os rascunhos desta pasta */
+  useLayoutEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: setCad, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
   }, navigate: (id, tab, hash) => navigate(id, tab, hash), demonstrate: async () => {
