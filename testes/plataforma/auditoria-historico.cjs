@@ -5,7 +5,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     await f.waitForFunction(() => ST.mode === 'pasta', null, { timeout: 30000 });
     const r = await f.evaluate(async () => {
       const d = await subDir(PAGE.backupDir), vel = await (await d.getFileHandle('historico-auditoria_2025-01.jsonl', { create: true })).createWritable(); await vel.write('{"t":"2025-01-05T10:00:00Z","u":"antigo"}\n'); await vel.close();
-      B.audit = Array.from({ length: 3000 }, (_, i) => ({ t: (i < 2 ? '2026-10-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', u: 'x' + i, a: 'a', d: '' }));
+      B.audit = Array.from({ length: 3000 }, (_, i) => ({ t: (i < 2 ? '2026-10-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', u: 'x' + i, a: 'a', d: '' })); await writeRemote();   /* a lista de partida está na pasta: a página adota a base da pasta quando o conteúdo é outro */
       await commit('teste histórico', b => { b.zzx = 1; }); await new Promise(r => setTimeout(r, 1500));
       const nomes = []; for await (const [n] of d.entries()) if (/^historico-auditoria_/.test(n)) nomes.push(n);
       const txt = await (await (await d.getFileHandle('historico-auditoria_2026-10.jsonl')).getFile()).text();
