@@ -34,26 +34,19 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
       throw new Error('o módulo não apareceu em ' + ms + ' ms (' + n + ') · erros de JavaScript: ' + JSON.stringify(erros).slice(0, 800));
     };
     const marcaVelho = fr => fr.evaluate(() => { window.__velho = 1; });
-    /* sem nada pendente: se o clique cair enquanto o módulo ainda grava (o produto mostra "Há alterações pendentes" ou avisa que algo ficou
-       pendente durante a escolha), ou se o clique não tiver efeito em 4 s, escolhe de novo, como a pessoa faria */
+    /* um clique só. A casca desabilita "Trocar pasta" enquanto relê a pasta (refresh, 150 ms depois de cada gravação de um módulo; logo após a
+       conexão o módulo grava). Clique que cai nessa janela não vira click (o botão fica disabled entre o pressionar e o soltar: diagnosticado
+       com captura de eventos, 22/12/2026). Por isso o teste espera a casca quieta: módulo sem pendência e botão habilitado por 1 s seguido. */
     const escolherDeNovo = async ({ comPendencia = false } = {}) => {
-      const voltar = p.getByRole('button', { name: 'Voltar e conferir' }), aviso = p.locator('.inline-alert.error', { hasText: 'pendente durante a escolha' });
-      for (let i = 0; i < 8; i++) {
-        await p.locator('.heading-actions [data-act="connect"]').click();
-        if (comPendencia) return;
-        const t0 = Date.now(); let r = '';
-        while (!r && Date.now() - t0 < 4000) {
-          if (await voltar.isVisible().catch(() => false)) r = 'dialogo';
-          else if (await aviso.isVisible().catch(() => false)) r = 'aviso';
-          else if (!(await p.evaluate(t => [...document.querySelectorAll('iframe[title="' + t + '"]')].some(i => { try { return !!i.contentWindow.__velho; } catch (e) { return false; } }), TITULO))) return;
-          else await p.waitForTimeout(200);
-        }
-        if (!r) r = 'clique sem efeito';   /* o clique do teste às vezes não chega ao botão (nada acontece: sem diálogo, sem aviso, quadro antigo intacto) */
-        console.log('(escolha sem efeito: ' + r + '; escolhe de novo)');
-        if (r === 'dialogo') await voltar.click();
-        await p.waitForTimeout(1500);
+      const botao = p.locator('.heading-actions [data-act="connect"]');
+      const t0 = Date.now(); let desde = 0;
+      while (Date.now() - t0 < 30000) {
+        const quieto = await botao.isEnabled().catch(() => false) && (comPendencia || !(await p.evaluate(t => [...document.querySelectorAll('iframe[title="' + t + '"]')].some(i => { try { return i.contentWindow.vacPagina.pendente(); } catch (e) { return true; } }), TITULO)));
+        if (!quieto) desde = 0; else if (!desde) desde = Date.now(); else if (Date.now() - desde >= 1000) break;
+        await p.waitForTimeout(50);
       }
-      throw new Error('o módulo continuou com alteração pendente');
+      if (!desde || Date.now() - desde < 1000) throw new Error('a casca não ficou quieta em 30 s (botão desabilitado ou módulo com pendência)');
+      await botao.click();
     };
     const arquivo = () => p.evaluate(async ({ PASTA, n }) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(PASTA)).getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text()); }, { PASTA, n: files.oee });
 
