@@ -101,4 +101,10 @@ test('donoPasta: pasta mais funda que começa por código', () => {
   assert.equal(m.donoPasta('EQ10 Tray/Detalhes', C), 'EQ10');
   assert.equal(m.donoPasta('', C), '');
   assert.equal(m.donoPasta('EQ10 Tray', new Set(['EQ10'])), 'EQ10');
+  assert.equal(m.donoPasta('EQ1-A x', ['EQ1', 'EQ1-A']), 'EQ1-A');
+  assert.equal(m.donoPasta('  EQ31 Elevador', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ10 Tray/ EQ31 ', C), 'EQ31');
+  assert.equal(m.donoPasta('EQ31 Elevador', ['EQ31 ']), 'EQ31 ');
+  assert.equal(m.donoPasta('Fotos', ['', '   ']), '');
+  assert.equal(m.donoPasta(' _x', ['', '   ']), '');
 });

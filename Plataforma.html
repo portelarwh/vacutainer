@@ -701,9 +701,9 @@ const vacMapa = Object.freeze({
   },
   // Entrega 3 · pasta define: a pasta mais funda que começa por um código dá o dono da foto; no empate, o código mais longo.
   donoPasta(pasta,codigos){
-    const C=[...codigos].filter(Boolean).sort((a,b)=>b.length-a.length),P=String(pasta||'').toUpperCase().split('/');
+    const C=[...codigos].filter(c=>String(c||'').trim()).sort((a,b)=>b.trim().length-a.trim().length),P=String(pasta||'').toUpperCase().split('/').map(p=>p.trim());
     for(let i=P.length-1;i>=0;i--){
-      const dono=C.find(c=>{const k=c.toUpperCase();return P[i].startsWith(k)&amp;&amp;/^([ _-]|$)/.test(P[i].slice(k.length))});
+      const dono=C.find(c=>{const k=c.trim().toUpperCase();return P[i].startsWith(k)&amp;&amp;/^([ _-]|$)/.test(P[i].slice(k.length))});
       if(dono)return dono;
     }
     return'';
@@ -40769,9 +40769,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async pick(){if(!window.showDirectoryPicker){toast('Este navegador não permite acesso à pasta (use Chrome ou Edge).',1);return}
   try{const h=await showDirectoryPicker({id:'vac-sistemas',mode:'readwrite'});await this.usar(h);toast('Pasta conectada: '+h.name)}catch(e){if(e.name!=='AbortError')toast('Não foi possível abrir a pasta: '+e.message,1)}},
  async preparar(){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir)},
- async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;await this.reload();
+ async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;Fotos.r=null;await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);toast('Pasta não conectada: nada foi criado.');render();return}}
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);Fotos.r=null;lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
@@ -40797,7 +40797,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
-  try{for(let volta=0;volta<5;volta++){
+  try{/* Entrega 3 · a primeira leitura das fotos ainda em andamento entra no export (espera no máximo 5 s) */
+   if(Fotos.lendo&amp;&amp;!Fotos.r?.ok)await Promise.race([Fotos.lendo,new Promise(ok=>setTimeout(ok,5000))]);
+   for(let volta=0;volta<5;volta++){
     let fresh;try{await this.preparar();fresh=await this.ler()}catch(e){throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
     if(!fresh&amp;&amp;!this._recriar){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
@@ -40908,7 +40910,7 @@ const FREQ=[['turno','A cada turno'],['dia','Uma vez por dia'],['semana','Uma ve
 function vazio(){return{schema:'vac-linha360',schemaVersion:1,rev:0,revBy:'',revAt:'',revId:'',appVersion:APP_VERSION,pontos:[],areas:[],postos:[],checklists:[],feitos:[],eventos:[],auditoria:[],exports:null}}
 /* 1.4.0 · "formularios" (FORM-01) não entra no vazio: nasce no 1º formulário (applyOp), para que só abrir/conectar não mude uma base antiga */
 function completar(D){const V=vazio();for(const k of Object.keys(V))if(D[k]==null)D[k]=V[k];return D}
-function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um objeto'];for(const k of['pontos','areas','postos','checklists','feitos','formularios','fotos','modelosForm'])if(D[k]!=null&amp;&amp;!Array.isArray(D[k]))e.push(k+' não é lista');if(D.cil!=null&amp;&amp;(typeof D.cil!=='object'||Array.isArray(D.cil)))e.push('cil não é objeto');return e.slice(0,10)}
+function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um objeto'];for(const k of['pontos','areas','postos','checklists','feitos','formularios','fotos','fotosDono','modelosForm'])if(D[k]!=null&amp;&amp;!Array.isArray(D[k]))e.push(k+' não é lista');if(D.cil!=null&amp;&amp;(typeof D.cil!=='object'||Array.isArray(D.cil)))e.push('cil não é objeto');return e.slice(0,10)}
 /* operações (idempotentes; reaplicadas sobre a versão mais nova da base). Nada se apaga: ativo:false.
    {k:'ponto',it}   posição, nome, fluxo e equipamentos (códigos do cadastro do Portal) de um ponto da planta
    {k:'vinculo',cod,ponto,de?,base?,seLivre?}  um equipamento fica em no máximo um ponto: tira o código dos outros e põe em "ponto"
@@ -40921,6 +40923,8 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'form',it}    1.4.0 · formulário (FORM-01): criação, edição e situação (aberto → executado → confirmado, ou cancelado); nada se apaga
    {k:'foto',it}    1.5.0 · foto do banco IMAGENS/Linha na planta (IMG-01): id = caminho do arquivo, posição em %; tirar do mapa = ativo:false.
                     "fotos" não entra no vazio: nasce na 1ª foto colocada, como "formularios"
+   {k:'fotoDono',it} Entrega 3 · correção do equipamento dono da foto: id = caminho do arquivo, eq = código, '' (sem equipamento) ou null (vale a
+                    pasta), em, por, porId. "fotosDono" não entra no vazio: nasce na 1ª correção
    {k:'cil',t,it,h?} 3.1.0 · limpeza e organização em 3 níveis (CIL-01): t = 'item' (catálogo), 'cl' (Center Line) ou 'exec' (execução);
                     "cil" não entra no vazio: nasce na 1ª operação; h = registro da edição do catálogo (de → para), uma vez por id
                     3.2.0 · t = 'novo' (item criado aqui, pela chave; o código <CAT>-101… é dado na aplicação sobre a base mais nova) */
@@ -40936,7 +40940,7 @@ function vinculoAplicar(D,op){
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto')up(D.pontos,op.it);else if(op.k==='vinculo')vinculoAplicar(D,op);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto')up(D.pontos,op.it);else if(op.k==='vinculo')vinculoAplicar(D,op);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil')cilAplicar(D,op)
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
  return D}
@@ -41051,7 +41055,7 @@ const vacImagens = (() => {
   const naoAchou = e => typeof vacNaoAchou === 'function' ? vacNaoAchou(e) : !!e &amp;&amp; e.name === 'NotFoundError';
   /* fotos fictícias da demonstração: desenhos simples, com o nome escrito (dados exclusivamente fictícios) */
   const CORES = ['#1F6FE5', '#14804A', '#B26F00', '#C23B3A', '#6B4FBB', '#0E7C86', '#5A6B7B', '#A3478F'];
-  const NOMES = [['', 'Tray loader'], ['', 'Aplicação de gel'], ['', 'Envase'], ['', 'Tampador'], ['Inspeção', 'Câmera de nível'], ['Inspeção', 'Rejeito'], ['Saída', 'Encaixotadora'], ['Saída', 'Paletizador']];
+  const NOMES = [['EQ10 Tray Loader', 'Tray loader'], ['EQ03 Gel dispensor', 'Aplicação de gel'], ['', 'Envase'], ['', 'Tampador'], ['Inspeção', 'Câmera de nível'], ['Inspeção', 'Rejeito'], ['Saída', 'Encaixotadora'], ['Saída', 'Paletizador']];
   function demo(sub) {
     return NOMES.map(([pasta, nome], i) => {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="${CORES[i]}"/><circle cx="520" cy="110" r="60" fill="#fff" opacity=".25"/><rect x="60" y="250" width="520" height="150" rx="14" fill="#fff" opacity=".18"/><text x="40" y="90" font-family="Arial" font-size="40" font-weight="700" fill="#fff">${nome}</text><text x="40" y="140" font-family="Arial" font-size="24" fill="#fff">Foto fictícia ${i + 1} · demonstração</text></svg>`;
@@ -41272,6 +41276,23 @@ function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)retur
 function colocarFoto(arq,xy){if(!fmPode('configurar'))return fmSemPerm('configurar');const f=(Store.data.fotos||[]).find(x=>x.id===arq),ja=f&amp;&amp;f.ativo!==false;
  Store.commit({k:'foto',it:{id:arq,arq,nome:vacImagens.nomeDe(arq),x:xy[0],y:xy[1],ativo:true,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}});toast(ja?'Foto movida':'Foto colocada na planta')}
 function tirarFoto(id){if(!fmPode('configurar'))return fmSemPerm('configurar');Store.commit({k:'foto',it:{id,ativo:false,tiradaEm:new Date().toISOString(),tiradaPor:user()||'',tiradaPorId:vacPessoa.eu().id||''}});toast('Foto tirada do mapa. O arquivo continua na pasta.')}
+/* Entrega 3 · dono da foto: a pasta define (calculado na leitura, nunca gravado) e o mapa corrige (bloco aditivo "fotosDono", por caminho,
+   que vence a pasta). eq:null volta ao dono da pasta; eq:'' é "sem equipamento" de propósito. Sem a pasta lida, não se afirma dono pela pasta. */
+function codigosCadastro(){return eqsTodos().map(e=>e.codigo)}
+const donoDe=(arq,r,cods)=>{if(r&amp;&amp;r.eq!=null)return{eq:r.eq,origem:'mapa',em:r.em,por:r.por,porId:r.porId};
+ const eq=Fotos.r?.ok?vacMapa.donoPasta(String(arq).split('/').slice(2,-1).join('/'),cods):'';return{eq,origem:eq?'pasta':''}};
+function donoFoto(arq){return donoDe(arq,(Store.data.fotosDono||[]).find(x=>x.id===arq),codigosCadastro())}
+function fotoDonoGravar(arq,eq){if(!fmPode('configurar'))return fmSemPerm('configurar');
+ const op={k:'fotoDono',it:{id:arq,arq,eq:eq==null?null:String(eq),em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}};Store.commit(op);
+ fotoDonoAvisar(eq==null?'Foto volta ao equipamento da pasta':eq===''?'Foto marcada sem equipamento':'Foto ligada a '+eq,op)}
+/* "gravado" (ponto final) só depois que o Store confirmar, como em avisarGravacao */
+async function fotoDonoAvisar(msg,op){if(Store.test)return toast(msg+'.');toast(msg+', aguardando gravação.');if(!Store.dir||!Store.perm)return;
+ const falta=()=>Store.queue.some(o=>o.qid===op.qid);clearTimeout(Store.t);await Store.save();
+ for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));if(!falta())toast(msg+'.')}
+/* export aditivo: só o caminho. Pasta não lida (fotosPasta:false): só as fotos que a base conhece, porque ausência não é zero */
+function fotosExport(){const ok=!!Fotos.r?.ok,cods=codigosCadastro(),D=new Map((Store.data.fotosDono||[]).map(r=>[r.id,r])),P=new Map(fotosMapa().map(f=>[f.arq,f]));
+ const L=new Set([...(ok?Fotos.r.itens.map(i=>i.caminho):[]),...P.keys(),...[...D].filter(([,r])=>!ok||r.eq!=null).map(([a])=>a)]);
+ return{fotosPasta:ok,fotos:[...L].sort().map(arq=>{const d=donoDe(arq,D.get(arq),cods),p=P.get(arq);return{arq,eq:d.eq,origem:d.origem,...(p?{x:p.x,y:p.y}:{})}})}}
 /* janelas de foto na parte visível da tela: o quadro da página tem a altura do conteúdo, então "fixo" centralizaria no meio do quadro
    (mesma ideia dos avisos na casca, 1.8.10). Acompanha a rolagem da casca enquanto a janela está aberta. */
 function l3Visivel(el){const pos=()=>{if(!document.body.contains(el))return fim();let t=0,h=innerHeight;try{const fe=window.frameElement;if(fe){const q=fe.getBoundingClientRect();t=Math.max(0,-q.top);h=Math.min(innerHeight-t,parent.innerHeight-Math.max(0,q.top))}}catch(e){}
@@ -41494,6 +41515,7 @@ function calcExports(D){const s0=Store.data;Store.data=D;arvCache=nomeCache=null
   return{exportsVersion:1,geradoEm:new Date().toISOString(),modulo:'linha',appVersion:APP_VERSION,
    pontos:pontos().map(p=>{const q=eqDoPonto(p);return{id:p.id,nome:p.nome,fluxo:p.fluxo,equipamentos:q.lista,x:p.x,y:p.y,...(p.pol?{pol:p.pol}:{}),nivel:vacMapa.nivelPonto(q.lista,arvEq()),...(q.sugerido?{sugerido:true}:{})}}),
    semLocal:sl,
+   ...fotosExport(),
    areas:areas().map(a=>({id:a.id,nome:a.nome,pontos:a.pts||[]})),
    postos:postos().map(p=>({id:p.id,op:p.op,area:p.area||'',ponto:p.ponto||null,pessoas:Object.fromEntries(Object.keys(p.pessoas||{}).concat(Object.keys(p.pessoasIds||{})).map(tc=>[tc,pesNome(p,tc)])),pessoasIds:Object.fromEntries(Object.keys(p.pessoas||{}).concat(Object.keys(p.pessoasIds||{})).map(tc=>[tc,vacPessoa.id((p.pessoas||{})[tc],(p.pessoasIds||{})[tc])]))})),
    checklists:{ativos:chkAtivos().length,feitosHoje:D.feitos.filter(f=>!f.anulado&amp;&amp;f.dia===h).length},
@@ -43951,7 +43973,7 @@ function vacGuiaAba(){return App.tab}
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
- if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
+ if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(raizImg()&amp;&amp;!Fotos.r)lerFotos();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
 
 </script>
 <script>
@@ -66663,70 +66685,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "a969504531579ae250b4a16fba9326133d3288d188e8401a45745df45a0bc24a",
-      "bytes": 2634514
+      "sha256": "f44bd85e16741f14e136e0095f08c90967f23dd220f65f87729a5efa8ba42e9f",
+      "bytes": 2634568
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.6",
-      "sha256": "f3811bd9ba83081d1ffcbff1cf8e7cbe091af89207948d988e9c88aee85ca67d",
-      "bytes": 1108094
+      "sha256": "c7f6462574d1455ab080235fc1da51ac310e6510b5bc6f2118bee073ef9e2d87",
+      "bytes": 1108148
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.2",
-      "sha256": "77436a9c22642b5738f49240c39c1785e2946ed20b71acba5fa6c55909809d48",
-      "bytes": 1714745
+      "sha256": "96a7d669112f10b52d752ea7983a1545be2ba9aa36ae1bacad7a6be19c1c2760",
+      "bytes": 1714799
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "e5145b386da48b8036a920f050bce301a8c2d52241a6d6b7e5d124019de62f91",
-      "bytes": 995479
+      "sha256": "356980818fa8651ec32f1a0b5ca99fcafe78e5661d507aaa0f269e7813c976ae",
+      "bytes": 995533
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "0e42b97cbe06b63adc4a5abcb6931801fdaeb4153b4d9c9fd146b350ace0937a",
-      "bytes": 885239
+      "sha256": "b72adca00291e20c2e8ea2a526883ec5e0f474a95620e7bb4b00aaf07d5d04be",
+      "bytes": 885293
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b27ad348165f6cb70b08c33e399f1e7d3b5461c0dfd3bd16e06638d7819b0a4b",
-      "bytes": 868129
+      "sha256": "f953c0f21b4eac5acc28dd16c232be0a28394425a44339899ee3859b5274197a",
+      "bytes": 868183
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "f485c1b008e5883f074c9f5cd86bbcf45c6bf328210073a83c015e02af82f0eb",
-      "bytes": 1469561
+      "sha256": "e2421849eb470071a35dd3b926591cf69d461b1acff396b284ea5f9ba81c8d14",
+      "bytes": 1472444
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a7f1658210988fc74fed49d93c42e686f536d4e96c78fef6f4d1e1bc5681025a",
-      "bytes": 713939
+      "sha256": "3172edfe42dbe92bd45ea92f9a575310060e55f3f9bb052bc1ab8400379c0090",
+      "bytes": 713993
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.18",
-      "sha256": "403f9b87a57af32070da57b1e91e6f7946a4277c95f71960934304d162b1af7d",
-      "bytes": 1656070
+      "sha256": "9c749de34a98588bdbf0149e5ccb86a7785e234d76b621c58e4bc28370e203d1",
+      "bytes": 1656124
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4301f282cadf61518841180fc357f83b4054dc6ac0c6141b1d1f19fc7a76ef6d",
+  "enginesSha256": "411c905783ededb03f3b8c4089f4fc320feb5acbe05b2fd856a85e9f574d5bdb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
