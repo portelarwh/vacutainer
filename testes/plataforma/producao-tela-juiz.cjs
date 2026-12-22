@@ -166,6 +166,23 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.equal(await A.f.evaluate(id => document.querySelector(`input[data-good="${id}"]`).classList.contains('nao-gravado'), hT), true, 'continua marcado');
   await A.f.click(g(hT)); await A.keyboard.press('Escape'); await solta(A);
   console.log('ok depois dos 15 s: Tab grava se a hora não mudou no arquivo; se mudou, aviso e marca');
+  // (10b) depois dos 15 s, sair clicando noutra hora grava como o Tab
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('44');
+  await espera15();
+  await A.f.click(g(ids[5])); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(hT), 44000, 'clicar noutra hora grava: o arquivo não mudou naquela hora');
+  await solta(A);
+  // (10c) depois dos 15 s, sair clicando noutra aba também grava
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('45');
+  await espera15();
+  const rota = await A.f.evaluate(() => App.route), outra = await A.f.evaluate(r => [...document.querySelectorAll('#nav [data-route]')].map(b => b.dataset.route).find(x => x !== r), rota);
+  await A.f.click(`#nav [data-route="${outra}"]`); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(hT), 45000, 'clicar noutra aba grava: o arquivo não mudou naquela hora');
+  assert.equal((await avisos(A)).filter(x => /não foi gravad/.test(x)).length, 0, 'sem aviso de não gravado ao trocar de aba');
+  await A.f.click(`#nav [data-route="${rota}"]`); await A.f.waitForTimeout(600); await abrirTurno(A, t);
+  console.log('ok depois dos 15 s: clicar noutra hora ou noutra aba grava como o Tab');
 
   // (11) redigitar o valor gravado e Enter limpa a marca (nada a gravar, nenhum aviso de "não foi gravado" depois)
   await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 66000), [dia, hT]); await grava(B);
