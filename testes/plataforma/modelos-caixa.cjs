@@ -16,7 +16,7 @@ const ok = m => console.log('ok ' + m);
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
     await page.evaluate(() => { location.hash = '#/importacoes'; }); await page.locator('.import-row').first().waitFor();
     await page.locator('.import-row', { hasText: 'Importação via celular' }).getByRole('button').click();
-    const adm = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const adm = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await adm.waitForSelector('#impCel', { timeout: 30000 }); await adm.evaluate(() => localStorage.removeItem(vacCelCaixa.chave()));
 
     const prop = (id, mud, extra) => ({ a: 'linha-modelos-proposta', v: 1, id, base: 0, baseEm: '2026-12-02T01:00:00.000Z', geradoEm: '2026-12-02T09:30:00.000Z', porId: 'ADM', mudancas: mud, ...extra });
@@ -45,7 +45,7 @@ const ok = m => console.log('ok ' + m);
 
     // 3) Linha 360°: o atalho abre a aprovação
     await adm.click('[data-impir="cel-linha"]');
-    const lin = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const lin = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await lin.waitForSelector('#mdCaixa', { timeout: 30000 }); await lin.waitForSelector('#mdLinhas');
     assert.equal(await lin.locator('#mdLinhas tr[data-mdl]').count(), 2);
     assert.match(await lin.locator('#mdLinhas').innerText(), /Pergunta nova · .*Limpeza.* · Pergunta nova do celular[\s\S]*LIM-03 · min: 5 → 9/);

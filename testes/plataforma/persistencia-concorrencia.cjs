@@ -54,12 +54,23 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
       const a = await arq(), out = {};
       await esc({ ...a, schemaVersion: 99, campoNovo: 'NAO-APAGAR' }); Store.pending = true; Store.pendFrom = a.rev; await Store.idb.set('pending', { p: true, from: a.rev }); await Store.sync(true);
       const b = await arq(); out.schema = { v: b.schemaVersion, campo: b.campoNovo, pendente: Store.pending };
+      // 3.2.132: a gravação comum também confere a versão da base da pasta quando a revisão é a mesma (antes só a sincronização conferia)
+      out.commit = {};
+      for (const pend of [false, true]) {
+        await esc(a); Store.pending = false; await Store.idb.set('pending', { p: false }); Store.B = Store.fix(JSON.parse(JSON.stringify(a)));
+        await esc({ ...a, schemaVersion: 99, campoNovo: 'NAO-APAGAR' }); if (pend) { Store.pending = true; Store.pendFrom = a.rev; await Store.idb.set('base', Store.B); await Store.idb.set('pending', { p: true, from: a.rev }); }
+        let recusou = false; try { await Store.commit('gravação sobre base mais nova', B => { B.zzNova = 1; }); } catch (e) { recusou = /mais nova/.test(e.message); }
+        const c = await arq(); out.commit[pend ? 'comPendencia' : 'semPendencia'] = { recusou, v: c.schemaVersion, campo: c.campoNovo, local: 'zzNova' in Store.B, pendente: Store.pending };
+      }
+      Store.B = Store.fix(JSON.parse(JSON.stringify(a)));
       await esc(a); Store.pending = false; await Store.idb.set('pending', { p: false });   // volta à base normal
       const orig = Store.readRemote; let feito = false; Store.readRemote = async function (...x) { const r = await orig.apply(this, x); if (!feito) { feito = true; const e = await arq(); await esc({ ...e, rev: (e.rev || 0) + 1, zzExterno: 'DA-OUTRA-ESTACAO' }); } return r; };
       await Store.commit('teste local', B => { B.zzLocal = 'LOCAL'; }); Store.readRemote = orig; const c = await arq();
       out.janela = { ext: c.zzExterno, loc: c.zzLocal, rev: c.rev }; const ult = c.audit[c.audit.length - 1]; out.audit = { uid: ult.uid, u: ult.u }; return out;
     });
     assert.deepEqual(r.schema, { v: 99, campo: 'NAO-APAGAR', pendente: true }, 'base de outro schema não é sobrescrita e a pendência continua: ' + JSON.stringify(r.schema));
+    const recusa = { recusou: true, v: 99, campo: 'NAO-APAGAR', local: false };
+    assert.deepEqual(r.commit, { semPendencia: { ...recusa, pendente: false }, comPendencia: { ...recusa, pendente: true } }, 'gravação comum não sobrescreve base de versão mais nova com a mesma revisão: ' + JSON.stringify(r.commit));
     assert.equal(r.janela.ext, 'DA-OUTRA-ESTACAO', 'a gravação da outra estação no intervalo é preservada'); assert.equal(r.janela.loc, 'LOCAL', 'a alteração local também');
     assert.equal(r.audit.uid, '9099', 'a trilha da Administração guarda o ID da pessoa ao lado do nome');
     console.log('ok Administração: não sobrescreve outro schema, preserva a gravação do intervalo e guarda o ID na trilha');

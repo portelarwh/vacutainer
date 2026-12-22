@@ -17,7 +17,7 @@ module.exports = async function abrir(rota, titulo, fn) {
     await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
     await p.evaluate(() => { const prefix = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(prefix + 'vac.userId', '9099'); localStorage.setItem(prefix + 'vac.user', 'Pessoa Fictícia de Verificação'); localStorage.setItem(prefix + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); });
     await p.evaluate(r => { location.hash = '#/' + r; }, rota);
-    const q = p.locator('iframe[title="' + titulo + '"]'); await q.waitFor({ timeout: 60000 }); const f = await (await q.elementHandle()).contentFrame(); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
+    const f = await require('./quadro-pronto.cjs')(p, titulo); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
     return await fn(f, p, erros);
   } finally { await b.close(); srv.close(); }
 };

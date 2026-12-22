@@ -14,7 +14,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     page.on('pageerror', e => erros.push(e.message));
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     await page.goto(base + '/?demo=1#/portal');
-    const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined' && MOD.data.oee && MOD.data.oee.ex, null, { timeout: 60000 });
 
     // 1. 7 dias até ontem; dia publicado traz os números do relatório; dia sem lançamento vai como null

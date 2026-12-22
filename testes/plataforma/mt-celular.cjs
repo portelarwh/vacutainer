@@ -23,7 +23,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const page = await ctx.newPage(); page.on('pageerror', e => erros.push('plataforma: ' + e.message));
     await page.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
-    const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await (await page.locator(`iframe[title="Módulo ${nome}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
+    const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await require('./quadro-pronto.cjs')(page, 'Módulo ' + nome); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
 
     // 1. Administração › Apps de celular
     let f = await frame('#/portal', 'Administração');

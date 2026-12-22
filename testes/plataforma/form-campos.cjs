@@ -19,7 +19,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
     await page.clock.setFixedTime(new Date('2026-11-19T10:00:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#cv');
     await f.evaluate(() => { App.tab = 'form'; render(); }); await f.click('#fmNovo'); await f.waitForSelector('#fmArv');
 

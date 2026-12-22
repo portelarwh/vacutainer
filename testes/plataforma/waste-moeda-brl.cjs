@@ -30,7 +30,7 @@ const variante = (moeda, ordem = ORD) => amostra.split('\n').map(l => {
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/perdas'; });
-    const f = await (await page.locator('iframe[title="Módulo Waste"]').elementHandle()).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Waste');
     await f.waitForFunction(() => typeof B !== 'undefined' && B && B.rows);
     await f.waitForFunction(() => ORDX.idx && OEE.src, null, { timeout: 15000 });
     await f.evaluate(() => { const b = [...document.querySelectorAll('[data-tab],button')].find(x => /Importar/.test(x.textContent) && x.offsetParent); if (b) b.click(); });
