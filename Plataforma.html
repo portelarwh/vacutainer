@@ -40041,6 +40041,8 @@ window.VAC_GUIA.inic = {
 .l3-cv svg.ov .zona{fill-opacity:.14;stroke-width:3;cursor:pointer;vector-effect:non-scaling-stroke}.l3-cv svg.ov .zona.on{fill-opacity:.26;stroke-width:5}
 .l3-cv svg.ov .zrot{font:700 26px var(--f-body);paint-order:stroke;stroke:#fff;stroke-width:6px;pointer-events:none}
 :root[data-theme="dark"] .l3-cv svg.ov .zrot{stroke:#0e1a24}
+.l3-cv svg.ov .pcont{fill:var(--accent);fill-opacity:.07;stroke:var(--accent);stroke-width:1.5;cursor:pointer;vector-effect:non-scaling-stroke}.l3-cv svg.ov .pcont:hover,.l3-cv svg.ov .pcont:focus-visible{fill-opacity:.18;stroke-width:3}.l3-cv svg.ov .pcont.cfg{pointer-events:none}
+.l3-cv svg.ov .prot{font:700 18px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;pointer-events:none}
 .l3-cv svg.ov .fl{fill:none;stroke-width:7;stroke-linejoin:round;stroke-linecap:round;opacity:.85}.l3-cv svg.ov .fl.t{stroke-dasharray:4 16}
 .l3-pin{position:absolute;transform:translate(-50%,-50%);min-width:34px;height:34px;padding:0 var(--sp-4,4px);border-radius:999px;border:3px solid #fff;background:var(--none-fill,#A8B4C1);color:#fff;font:800 14px var(--f-body);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(16,35,51,.45);cursor:pointer;z-index:2}
 .l3-ft{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;padding:0;border-radius:999px;border:3px solid #fff;background:#1F6FE5;color:#fff;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(16,35,51,.45);cursor:grab;z-index:3;touch-action:none}
@@ -40079,6 +40081,7 @@ img.vac-img-falta{visibility:hidden}
 .l3-fvi{min-height:0;display:flex;align-items:center;justify-content:center;background:#0b1220;border-radius:8px;overflow:hidden}.l3-fvi img{max-width:100%;max-height:calc(var(--l3-vh,100vh) - 230px);object-fit:contain}
 .l3-fvi .l3-fvfalta{display:none}.l3-fvi.falta{background:transparent}.l3-fvi.falta .l3-fvfalta{display:block;margin:24px}.l3-fvi.falta img{display:none}
 .l3-pin.ok{background:#14804A}.l3-pin.warn{background:#B26F00}.l3-pin.crit{background:#C23B3A}.l3-pin.info{background:#1972AE}
+.l3-pin.lv2{min-width:28px;height:28px;font-size:12px}.l3-pin.lv3{min-width:22px;height:22px;font-size:11px;border-width:2px}
 .l3-pin.on{outline:4px solid var(--accent);outline-offset:2px;z-index:4}
 .l3-pin:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
 .l3-bd{position:absolute;display:grid;place-items:center;min-width:16px;height:16px;border-radius:50%;font:800 10px var(--f-body);color:#060A3D;border:1.5px solid #fff;line-height:1}
@@ -40689,6 +40692,17 @@ function fotosPainel(ro){const r=Fotos.r,M=fotosMapa(),porArq=new Map(M.map(f=>[
  </aside>`}
 const pontoPerto=f=>{let m=null,d=1e9;for(const p of pontos()){const q=Math.hypot((p.x-f.x)*Planta.w/100,(p.y-f.y)*Planta.h/100);if(q<d){d=q;m=p}}return m};
 function focar(x,y,z){App.zoom=+Math.max(1,Math.min(zMax(),z)).toFixed(2);App.centro=[x,y];render()}
+/* mapa por nível: o zoom só esconde ou mostra pinos; em Configuração aparecem todos; o selecionado e os achados pela busca aparecem sempre */
+const nivelDoPonto=p=>vacMapa.nivelPonto(eqDoPonto(p).lista,arvEq());
+const pinoVisivel=(p,modo)=>modo==='config'||p.id===App.sel||!!App.achados?.has(p.id)||vacMapa.visivel(nivelDoPonto(p),App.zoom,zMax());
+const temFilhos=p=>{const ativos=new Set(eqs().map(e=>e.codigo));return eqDoPonto(p).lista.some(c=>arvEq().filhos(c).some(f=>ativos.has(f)))};
+function enquadrarPonto(id){const p=P(id);if(!p)return;const q=vacMapa.enquadrar(vacMapa.caixa(p.pol),zMax());
+ if(q)focar(q.x,q.y,q.z);else focar(p.x,p.y,vacMapa.minZoom(nivelDoPonto(p)+1,zMax()))}
+/* contorno do equipamento (pontos[].pol): leva o nome do equipamento de menor nível do ponto */
+function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)return'';
+ const arv=arvEq(),cod=eqDoPonto(p).lista.slice().sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],nome=(cod&amp;&amp;(eqNome(cod)||cod))||p.nome,mapa=modo==='mapa';
+ const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length*LW/100,cy=Math.min(...pts.map(q=>q[1]))*LH/100+24;
+ return`<polygon class="pcont${mapa?'':' cfg'}" data-pcont="${esc(p.id)}" points="${pontosSvg(pts)}"${mapa?` tabindex="0" role="button" aria-label="${esc('Contorno de '+nome)}"`:''}><title>${esc(nome)}</title></polygon><text class="prot" x="${cx}" y="${cy}" text-anchor="middle">${esc(nome)}</text>`}
 function colocarFoto(arq,xy){const f=(Store.data.fotos||[]).find(x=>x.id===arq),ja=f&amp;&amp;f.ativo!==false;
  Store.commit({k:'foto',it:{id:arq,arq,nome:vacImagens.nomeDe(arq),x:xy[0],y:xy[1],ativo:true,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}});toast(ja?'Foto movida':'Foto colocada na planta')}
 function tirarFoto(id){Store.commit({k:'foto',it:{id,ativo:false,tiradaEm:new Date().toISOString(),tiradaPor:user()||'',tiradaPorId:vacPessoa.eu().id||''}});toast('Foto tirada do mapa. O arquivo continua na pasta.')}
@@ -42371,10 +42385,11 @@ function atPainel(){const D=AtMapa.dados(),A=App.at,B=D?AtMapa.bolhas(D.itens,A.
   ${corpo}</aside>`}
 function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r[App.camada]||0)):1,k=App.camada;
  const desenho=modo==='config'?App.desenho:null;
- const zon=(App.zonas||modo==='config')?areas().map(a=>{if(desenho?.id===a.id)return'';const pts=lerVertices(a.pol);if(pts.length<3)return'';
+ const zon=(App.zonas||modo==='config')?areas().map(a=>{if(desenho?.alvo==='area'&amp;&amp;desenho.id===a.id)return'';const pts=lerVertices(a.pol);if(pts.length<3)return'';
    const v=N?(a.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0):0,mz=N?Math.max(1,...areas().map(z=>(z.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0))):1,nv=N?nivel(v,mz)[0]:'none',cor={crit:'#C23B3A',warn:'#B26F00',ok:'#14804A',none:'#6F8092'}[nv];
    const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length*LW/100,cy=Math.min(...pts.map(q=>q[1]))*LH/100+34;
    return`<polygon class="zona${App.zona===a.id?' on':''}" data-zona="${esc(a.id)}" points="${pts.map(q=>(q[0]*LW/100)+','+(q[1]*LH/100)).join(' ')}" fill="${cor}" stroke="${cor}" tabindex="0" role="button" aria-label="${esc('Área '+a.nome+(N?': '+fmtCam(k,v):''))}"><title>${esc(a.nome+(N?' · '+camNome(k)+': '+fmtCam(k,v):''))}</title></polygon><text class="zrot" x="${cx}" y="${cy}" text-anchor="middle" fill="${cor}">${esc(a.nome)}</text>`}).join(''):'';
+ const cont=modo==='pessoas'?'':pontos().filter(p=>p.pol&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;!(desenho?.alvo==='ponto'&amp;&amp;desenho.id===p.id)).map(p=>contornoHtml(p,modo)).join('');
  const forma=desenho?.pts.length>=3?'polygon':'polyline';
  const des=desenho?`<${forma} id="cfPerimetro" class="${forma==='polygon'?'fechado':''}" points="${pontosSvg(desenho.pts)}" fill="none"></${forma}>`:'';
  const arestas=desenho?.ajustar?desenho.pts.map(([x,y],i)=>{
@@ -42384,7 +42399,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
  const vertices=desenho?desenho.pts.map(([x,y],i)=>`<button type="button" class="l3-vertice" data-vertice="${i}" style="left:${x}%;top:${y}%" title="Arraste o vértice ${i+1}" aria-label="Vértice ${i+1}, use as setas para mover"></button>`).join(''):'';
  const fl=(modo==='mapa'&amp;&amp;App.camada==='fluxo')?TRAJETOS.filter(t=>!App.fluxo||t[0]===App.fluxo).map(t=>`<polyline class="fl${t[2]?' t':''}" points="${t[1]}" stroke="${FLUXOS[t[0]][1]}"/>`).join(''):'';
  const EN=modo==='mapa'&amp;&amp;ehEst(k)?estadosNum():null;
- const pins=modo==='pessoas'?'':pontos().filter(p=>!App.fluxo||p.fluxo===App.fluxo||modo==='config').map(p=>{let cls='info',vl='',tit=p.nome,estilo='',bd='';
+ const pins=modo==='pessoas'?'':pontos().filter(p=>(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{let cls='info',vl='',tit=p.nome,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
    if(modo==='mapa'&amp;&amp;(k==='fotos'||k==='atend')){cls='none dim';tit=numeroPonto(p)+' · '+p.nome}
    else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=Ext.par||k==='os'||k==='ac'?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${numeroPonto(p)} · ${p.nome} · ${camNome(k)}: ${fmtCam(k,v)} (intensidade ${nv[1]})`}
    else if(modo==='mapa'&amp;&amp;ehEst(k)){const e=EN&amp;&amp;EN.R[p.id];
@@ -42397,10 +42412,10 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
      tit=`${numeroPonto(p)} · ${p.nome} · ITP ${pctF(e.itp)} · utilização ${pctF(e.util)}${EN.gp===p.id?' · gargalo':''}${EN.lp===p.id?' · mais limitante':''}${e.espera?' · perdendo tempo por espera':''} (clique para detalhes)`}}
    else if(k==='fluxo'&amp;&amp;modo==='mapa'){cls='';tit=`${numeroPonto(p)} · ${p.nome} · fluxo ${FLUXOS[p.fluxo]?FLUXOS[p.fluxo][0]:''}`}
    const st=(k==='fluxo'&amp;&amp;modo==='mapa'&amp;&amp;FLUXOS[p.fluxo]?`background:${FLUXOS[p.fluxo][1]};`:'')+estilo;
-   return`<button type="button" class="l3-pin ${cls}${App.sel===p.id?' on':''}${App.edit?' edit':''}" data-pin="${esc(p.id)}" style="${st}left:${p.x}%;top:${p.y}%" title="${esc(tit)}" aria-label="${esc(tit)}">${esc(numeroPonto(p))}${vl}${bd}</button>`}).join('');
+   return`<button type="button" class="l3-pin ${cls}${lv}${App.sel===p.id?' on':''}${App.edit?' edit':''}" data-pin="${esc(p.id)}" style="${st}left:${p.x}%;top:${p.y}%" title="${esc(tit)}" aria-label="${esc(tit)}">${esc(numeroPonto(p))}${vl}${bd}</button>`}).join('');
  const ops=modo==='pessoas'||(modo==='config'&amp;&amp;App.edit)?postos().map(p=>{const tem=turnos().some(t=>(pesNome(p,t.codigo)||'').trim());return`<button type="button" class="l3-op${tem?'':' vago'}${App.posto===p.id?' on':''}" data-posto="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%;background-color:${OP_COR[p.op]||'#6F8092'}" title="${esc(p.id+' · '+(p.area||'')+(tem?'':' · sem pessoa definida'))}">${esc(p.op.replace('OP',''))}</button>`}).join(''):'';
  const fts=(modo==='mapa'&amp;&amp;k==='fotos')||(modo==='config'&amp;&amp;App.cfFotos&amp;&amp;!App.desenho)?fotosPins()+(modo==='config'&amp;&amp;App.fotoAlvo?`<span class="l3-alvo-pt" style="left:${App.fotoAlvo[0]}%;top:${App.fotoAlvo[1]}%" aria-hidden="true"></span>`:''):'';
- return`<div class="l3-vp"><div class="l3-cv" id="cv" tabindex="-1" style="width:${Math.round(App.zoom*100)}%;aspect-ratio:${Planta.w}/${Planta.h}"${Planta.origem?` data-planta="${esc(Planta.origem)}"`:''}><img src="${Planta.src}" draggable="false" alt="Planta da linha Vacutainer: do Tray Loader (início, ao centro) à saída da linha (à esquerda), com aplicação de gel, EDTA e sílica à direita."><svg class="ov" viewBox="0 0 ${LW} ${LH}" preserveAspectRatio="none" aria-hidden="${zon?'false':'true'}">${zon}${fl}${des}${arestas}</svg>${pins}${ops}${fts}${modo==='mapa'&amp;&amp;k==='atend'?atBolhas():''}${vertices}${EN&amp;&amp;innerWidth>760?cartaoEst(EN):''}</div></div>`}
+ return`<div class="l3-vp"><div class="l3-cv" id="cv" tabindex="-1" style="width:${Math.round(App.zoom*100)}%;aspect-ratio:${Planta.w}/${Planta.h}"${Planta.origem?` data-planta="${esc(Planta.origem)}"`:''}><img src="${Planta.src}" draggable="false" alt="Planta da linha Vacutainer: do Tray Loader (início, ao centro) à saída da linha (à esquerda), com aplicação de gel, EDTA e sílica à direita."><svg class="ov" viewBox="0 0 ${LW} ${LH}" preserveAspectRatio="none" aria-hidden="${zon||cont?'false':'true'}">${zon}${cont}${fl}${des}${arestas}</svg>${pins}${ops}${fts}${modo==='mapa'&amp;&amp;k==='atend'?atBolhas():''}${vertices}${EN&amp;&amp;innerWidth>760?cartaoEst(EN):''}</div></div>`}
 
 /* 1.3.0 · trazido do Piloto: cada bloco da ficha diz o seu recorte de tempo e a ficha diz de onde vem cada número */
 const secRc=(t,rc)=>`<h4>${esc(t)} <span class="l3-rc">${esc(rc)}</span></h4>`;
@@ -42615,6 +42630,7 @@ function menuLocal(e){
   });
   acao('Renomear ponto',()=>{const n=(prompt('Nome do ponto '+numeroPonto(p)+':',p.nome)||'').trim();if(n&amp;&amp;n!==p.nome){Store.commit({k:'ponto',it:{id:p.id,nome:n.slice(0,60)}});toast('Ponto renomeado')}});
   acao('Vincular equipamentos do cadastro',()=>{const row=$$('tr[data-pt]').find(r=>r.dataset.pt===p.id);if(!row)return;const d=$('details',row);if(d)d.open=true;row.scrollIntoView({block:'center'});$('[data-eq]',row)?.focus()});
+  acao(lerVertices(p.pol).length>=3?'Redesenhar contorno':'Desenhar contorno',()=>iniciarContorno(p,false,'ponto'));
   acao('Mover este ponto (arrastar)',()=>{App.edit=true;App.cfFotos=false;render();toast('Arraste o ponto '+numeroPonto(p)+' até o lugar certo')});
   acao('Ver o ponto na Visão da linha',()=>{App.sel=p.id;ir('mapa')});
   acao('Novo formulário neste ponto',()=>criarLocal('form',xy,area,p));
@@ -42632,7 +42648,7 @@ function menuLocal(e){
   acao('Desativar área',()=>{if(confirm(`Desativar a área "${a.nome}"? Ela some da planta; nada é apagado.`)){App.areaSel=null;Store.commit({k:'area',it:{id:a.id,ativo:false}})}});
  }
  grupo('Adicionar aqui');
- acao('Nova área a partir daqui',()=>{const n=(prompt('Nome da nova área:')||'').trim();if(!n)return;const na={id:uid('ar'),nome:n.slice(0,60),pts:[],pol:''};Store.commit({k:'area',it:na},{silencio:true});App.areaSel=na.id;App.edit=false;App.cfFotos=false;App.desenho={id:na.id,ajustar:false,pts:[xy],historico:[]};render();toast('Clique nos outros cantos da área e depois em Salvar contorno')});
+ acao('Nova área a partir daqui',()=>{const n=(prompt('Nome da nova área:')||'').trim();if(!n)return;const na={id:uid('ar'),nome:n.slice(0,60),pts:[],pol:''};Store.commit({k:'area',it:na},{silencio:true});App.areaSel=na.id;App.edit=false;App.cfFotos=false;App.desenho={id:na.id,alvo:'area',ajustar:false,pts:[xy],historico:[]};render();toast('Clique nos outros cantos da área e depois em Salvar contorno')});
  acao('Posto de trabalho (operador)',()=>{const op=(prompt('Grupo do operador (OP1, OP2 ou OP3):','OP1')||'').trim().toUpperCase();if(!/^OP[1-3]$/.test(op))return;const n=postos().filter(q=>q.op===op).length+1;const id=op+'-'+String.fromCharCode(64+Math.min(26,n))+(n>26?n:'');Store.commit({k:'posto',it:{id,op,x:xy[0],y:xy[1],ponto:p?p.id:null,pessoas:{},pessoasIds:{}}});App.posto=id;toast('Posto '+id+' criado; defina as pessoas em Pessoas e postos')});
  acao('Colocar foto aqui',()=>{App.cfFotos=true;App.edit=false;App.fotoAlvo=xy;Fotos.filtro='nao';if(!Fotos.r)lerFotos();render();toast('Clique na foto do banco para colocar neste local')});
  for(const [tipo,nome] of [['equipamento','equipamento'],['processo','processo'],['chk','checklist'],['form','formulário']]){
@@ -42647,11 +42663,13 @@ function menuLocal(e){
  menu.firstElementChild.focus({preventScroll:true});
 }
 
-function iniciarContorno(area,ajustar){
- if(!area||!fmPode('configurar'))return;
- App.areaSel=area.id;App.edit=false;
- App.desenho={id:area.id,ajustar,pts:ajustar?lerVertices(area.pol):[],historico:[]};
+function iniciarContorno(item,ajustar,alvo='area'){
+ if(!item||!fmPode('configurar'))return;
+ if(alvo==='area')App.areaSel=item.id;else App.cfFotos=false;
+ App.edit=false;
+ App.desenho={id:item.id,alvo,ajustar,pts:ajustar?lerVertices(item.pol):[],historico:[]};
  render();
+ if(alvo==='ponto')toast('Clique nos cantos do equipamento e depois em Salvar contorno');
 }
 function ligarContorno(d){
  const cv=$('#cv'),arestas=$$('[data-aresta]',cv),limitar=v=>Math.max(0,Math.min(100,+v.toFixed(2)));
@@ -42739,18 +42757,19 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  $$('[data-atg]').forEach(b=>b.onclick=()=>{const i=+b.dataset.atg;App.at.sel=App.at.sel===i?null:i;render()});
  $$('[data-fcart]').forEach(b=>b.onclick=()=>{const q=App.cart;App.cart=null;render();const pb=$('[data-pin="'+q+'"]');if(pb)pb.focus({preventScroll:true})});
  $$('[data-fficha]').forEach(b=>b.onclick=e=>{e.preventDefault();App.cart=null;render();const f=$('#ficha');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})});
- {const cv=$('#cv');if(cv)cv.addEventListener('click',e=>{if(App.cart&amp;&amp;!e.target.closest('.l3-cart,[data-pin]')){App.cart=null;render()}})}on('#cZonas','onchange',e=>{App.zonas=e.target.checked;if(!App.zonas)App.zona=null;render()});
+ {const cv=$('#cv');if(cv)cv.addEventListener('click',e=>{if(App.cart&amp;&amp;!e.target.closest('.l3-cart,[data-pin],[data-pcont]')){App.cart=null;render()}})}on('#cZonas','onchange',e=>{App.zonas=e.target.checked;if(!App.zonas)App.zona=null;render()});
  on('#zMais','onclick',()=>{App.zoom=Math.min(zMax(),+(App.zoom+(App.zoom>=2?.5:.25)).toFixed(2));render()});on('#zMenos','onclick',()=>{App.zoom=Math.max(1,+(App.zoom-(App.zoom>2?.5:.25)).toFixed(2));render()});on('#zLimpa','onclick',()=>{App.zona=null;render()});
  $$('[data-chip]').forEach(b=>b.onclick=()=>{const k=b.dataset.chip;if(k==='turno'||k==='todos')App.f.turno='';if(k==='ordem'||k==='todos')App.f.ordem='';if(k==='fluxo'||k==='todos')App.fluxo='';if(k==='zona'||k==='todos')App.zona=null;render()});
  $$('[data-irp]').forEach(a=>a.onclick=e=>{e.preventDefault();App.sel=a.dataset.irp;render()});
  $$('.l3-ch .bar').forEach(b=>b.onclick=()=>{const k=b.dataset.bar;if(b.closest('#gArea')){App.zonas=true;App.zona=App.zona===k?null:k}else App.sel=k;render()});
  $$('.zona').forEach(z=>{const f=()=>{if(App.desenho)return;if(App.tab==='config'){App.areaSel=z.dataset.zona}else App.zona=App.zona===z.dataset.zona?null:z.dataset.zona;render()};z.onclick=f;z.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+ if(App.tab==='mapa')$$('[data-pcont]').forEach(c=>{const f=()=>{App.sel=c.dataset.pcont;App.cart=null;if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render()};c.onclick=f;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
  ligarFotos();
  const vp=$('.l3-vp');if(vp)vp.onwheel=e=>{if(!e.ctrlKey)return;e.preventDefault();if(App._roda)return;App._roda=1;requestAnimationFrame(()=>{App._roda=0});const z0=App.zoom,z=+Math.max(1,Math.min(zMax(),z0*(e.deltaY<0?1.25:.8))).toFixed(2);if(z===z0)return;
   const xy=pctDe(e),r=vp.getBoundingClientRect();App.zoom=z;App.centro=[xy[0],xy[1],e.clientX-r.left,e.clientY-r.top];render()};
  /* pinos e postos: clique seleciona; no modo de edição, arrastar grava a posição */
  const arrastar=(el,salvar)=>{el.onpointerdown=e=>{if(!App.edit||e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);let xy=null;el.onpointermove=ev=>{xy=pctDe(ev);el.style.left=xy[0]+'%';el.style.top=xy[1]+'%'};el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;if(xy)salvar(xy)}}};
- $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,xy=>{const p=P(b.dataset.pin);Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true});toast(`Ponto ${numeroPonto(p)} movido`)})});
+ $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,xy=>{const p=P(b.dataset.pin);Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true});toast(`Ponto ${numeroPonto(p)} movido`)})});
  $$('button[data-posto]').forEach(b=>{b.onclick=()=>{if(App.edit)return;App.posto=b.dataset.posto;render()};arrastar(b,xy=>{Store.commit({k:'posto',it:{id:b.dataset.posto,x:xy[0],y:xy[1]}},{silencio:true});toast(`Posto ${b.dataset.posto} movido`)})});
  $$('tr[data-posto]').forEach(r=>r.onclick=()=>{App.posto=r.dataset.posto;render()});
  const fp=$('#fPosto');if(fp)fp.onsubmit=e=>{e.preventDefault();const f=new FormData(fp),p=postos().find(x=>x.id===App.posto),pes={},ids={};for(const t of turnos()){const v=String(f.get('t_'+t.codigo)||'').trim(),i0=(p.pessoasIds||{})[t.codigo]||'',n0=(p.pessoas||{})[t.codigo]||'';
@@ -42773,7 +42792,8 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  on('#cfDesFim','onclick',()=>{
   if(!fmPode('configurar'))return fmSemPerm('configurar');
   const d=App.desenho;if(d.pts.length<3)return toast('Marque pelo menos 3 cantos',1);
-  App.desenho=null;Store.commit({k:'area',it:{id:d.id,pol:d.pts.map(q=>q.join(',')).join(' ')}});toast('Contorno salvo');
+  /* no ponto vai só o contorno: a operação não toca nos equipamentos vinculados */
+  App.desenho=null;Store.commit({k:d.alvo==='ponto'?'ponto':'area',it:{id:d.id,pol:d.pts.map(q=>q.join(',')).join(' ')}});toast('Contorno salvo');
  });
  on('#cfAreaNova','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');const n=(prompt('Nome da nova área:')||'').trim();if(!n)return;const a={id:uid('ar'),nome:n.slice(0,60),pts:[],pol:''};Store.commit({k:'area',it:a},{silencio:true});iniciarContorno(a,false);toast('Marque os cantos da área na planta')});
  if(App.tab==='config'&amp;&amp;App.desenho)ligarContorno(App.desenho);
@@ -65551,8 +65571,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "10acedfc90fade3734f80b56351d161a4e250a59cc007af70146cee4ab01ade7",
-      "bytes": 1343647
+      "sha256": "6716a192619207d7d68b7ab7237807075934b7b2c5d83bc75a3c339577dd6407",
+      "bytes": 1346665
     },
     {
       "id": "projetos",
@@ -65572,7 +65592,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "684225adc4d2d196dd20a34bdb490c5df229d1030361ccc06f7ef2851138d209",
+  "enginesSha256": "1c6f86dc6aca76fe459c6a8633b0257da6cec3f838a2dc0198006e3a5bd2b9e6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
