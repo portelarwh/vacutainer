@@ -7,19 +7,20 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · Linha 360° e Linha do celular (22/12/2026)
 
 - **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
-- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que".
+- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que". Item desativado não mostra obrigatória nem prazo.
 - **Prazo em dia útil** (`cilPrazo`, só para a pílula). Item nunca feito não é atrasado: fica PARA HOJE quando vence.
   - Diária: faltou no último dia útil, FICOU DE ONTEM; em dois ou mais, ATRASADA.
   - A cada N dias: passou do vencimento, ATRASADA. Vencimento em dia não útil vai para o próximo dia útil.
-  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou.
+  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou. Feito adiantado conta, como no plano.
   - Cota por semana ou mês: como no plano. O total "N atrasadas" conta só a cota, e a tela e a folha dizem isso.
-- **Avaliações do mesmo dia:** vale a mais recente (hora do Feito; fim da execução ou, sem fim, a última gravação ou o início). Sem horário para ordenar, prevalece NÃO CONFORME.
+- **Mesmo texto de "Por que":** o que o plano diz "em dia" não sai ATRASADA; o que diz "vencida" não sai EM DIA. Item por troca vencido, sem troca no dia, fica sem pílula de prazo.
+- **Avaliações do mesmo dia:** o NÃO CONFORME só sai com um OK posterior: Feito marcado depois dele ou execução **começada** depois dele. A hora do NÃO CONFORME é a mais tardia entre o fim e a última gravação. Regravar uma execução não renova o OK dela. NÃO SE APLICA só aparece sem OK nem NÃO CONFORME no dia. Na dúvida, NÃO CONFORME. Início e fim são hora da planta, em qualquer fuso do computador.
 - **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
 - **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
 - **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
-- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A pílula não acrescenta página: é menor, e o nome que abriria outra linha por causa dela sai um pouco menor.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, sem o status e com OBRIG. em texto pequeno. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
 - **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
-- **Teste:** `limpeza-pilulas`. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`); recalcule o que mudar de propósito.
+- **Teste:** `limpeza-pilulas`, inteiro em duas fontes. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`); recalcule o que mudar de propósito.
 
 ## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 

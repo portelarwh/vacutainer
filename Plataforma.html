@@ -40756,8 +40756,12 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 .cil-pil.obr{background:#C62828;color:#fff}.cil-pil.nok{background:#FF6E00;color:#060A3D}.cil-pil.ok{background:#197A4A;color:#fff}.cil-pil.na{background:#5B6372;color:#fff}.cil-pil.atr{background:#000;color:#fff}.cil-pil.ont{background:#F2B705;color:#060A3D}.cil-pil.hoje{background:#044ED7;color:#fff}.cil-pil.dia{background:#E4E7EC;color:#3A4252}
 :root[data-theme="dark"] .cil-pil.atr{border-color:#E8EDF1}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .cil-pil.atr{border-color:#E8EDF1}}
 .fm-campos .fm-tl li>.cil-pils{grid-column:2/-1}
-@media(max-width:600px){.cil-plt td>b:has(+.cil-pil){display:block}}
-.fm-pg .cil-pil{margin:0;padding:0 1mm;border:.25mm solid #5B6372;background:#fff;color:#1d2433;font-size:5.6pt;line-height:1.2;letter-spacing:0}.fm-pg .cil-pil[hidden]{display:none}.cil-fl li.cil-ap .cil-tx>b{font-size:7.7pt;letter-spacing:-.01em}.fm-pg .cil-pil.obr{border:.35mm solid #C62828;color:#C62828}.fm-pg .cil-pil.atr{border-color:#000;background:#000;color:#fff}
+@media(max-width:600px){.cil-plt td>b:has(+.cil-pil){display:block}.cil-plt td:nth-child(3){overflow-wrap:anywhere}.cil-plt td:nth-child(3) .pill{white-space:normal}.cil-plt th,.cil-plt td{padding-left:4px;padding-right:4px}.cil-plt td:first-child{width:36px}
+ .cil-mol li>div{display:contents}.cil-mol li>*{grid-row:1/3}.cil-mol .cil-mal{grid-column:1}.cil-mol li>div>b{grid-area:1/2;align-self:end}.cil-mol li>div>small{grid-area:2/2;align-self:start}.cil-mol .cil-pils{grid-area:3/2/auto/-1}.cil-mol li>div>.pill{grid-area:4/2/auto/-1;justify-self:start}}
+/* folha A4: formas mais compactas da pílula, só na linha em que ela criaria uma folha (cilPilAjusta). pil-1: nome e pílula menores; pil-2: sem o status, OBRIG. fora do fluxo (não ocupa altura); pil-0: nenhuma */
+.cil-fl li.pil-1 .cil-tx>b{font-size:7.7pt;letter-spacing:-.01em}.fm-tl2 li.pil-1 .fm-tx{font-size:8.2pt}.fm-pg .pil-1 .cil-pil{font-size:5pt;padding:0 .7mm}
+.fm-pg .pil-2{position:relative}.fm-pg .pil-2 .cil-pil,.fm-pg .pil-0 .cil-pil{display:none}.fm-pg .pil-2 .cil-pil.obr{display:block;position:absolute;left:1mm;top:5.2mm;padding:0;border:0;background:none;font-size:0;line-height:0}.fm-pg .pil-2 .cil-pil.obr::after{content:'OBRIG.';font-size:5pt;line-height:1}.fm-tl2 li.pil-2 .cil-pil.obr{left:3mm;top:auto;bottom:.1mm}.fm-tl2 li.pil-2 .cil-pil.obr::after{font-size:4.4pt}
+.fm-pg .cil-pil{margin:0;padding:0 1mm;border:.25mm solid #5B6372;background:#fff;color:#1d2433;font-size:5.6pt;line-height:1.2;letter-spacing:0}.fm-pg .cil-pil.obr{border:.35mm solid #C62828;color:#C62828}.fm-pg .cil-pil.atr{border-color:#000;background:#000;color:#fff}
 .cil-gmp{font-style:normal;font-size:6.6pt;font-weight:800;color:var(--a);border:.25mm solid var(--a);border-radius:99px;padding:0 1.4mm}
 .cil-novo{font-style:normal;font-size:6.6pt;font-weight:700;color:var(--g);border:.25mm dashed var(--g);border-radius:99px;padding:0 1.4mm}
 .fm-campos fieldset.cil-nf{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.fm-campos fieldset.cil-nf{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -41748,13 +41752,20 @@ function fmItensTodos(d){const L=[];let n=0;for(const f of d.fotos||[])for(const
 function fmNumeros(d){let n=0;const R={};for(const f of d.fotos||[]){R[f.id]=n+1;n+=(f.marcas||[]).length}return{base:R,total:n,tarefa:n+1}}
 /* LIMP-PIL · tarefa que veio da Limpeza e organização (t.cil): as mesmas pílulas. O que foi avaliado neste formulário vem primeiro; o prazo só aparece no formulário aberto hoje */
 function fmPilulas(d){let EP=null;const fech=d.status!=='aberto'||d.emissao!==hoje();return t=>{if(!t.cil)return'';if(!EP)EP=cilEstados(fech?undefined:d.emissao);const v=fmAval(d,t.k||t.id);return cilPilulas(null,cilEstReg(EP(t.cil),v==='nc'?'nok':v,fech))}}
-/* altura (mm) das tarefas com pílula, medida como em cilMedir. A paginação usa a estimativa de sempre e só reserva o que a pílula ocupar além dela; se isso criar uma folha, vale a altura medida */
+/* folha do formulário com pílulas: nunca mais páginas nem mais conteúdo cortado que a mesma folha sem elas (est, a estimativa de sempre). Tenta, nesta ordem: pílula inteira com
+   a estimativa; com a altura medida; formas compactas linha a linha; por fim, a paginação sem pílulas, cada linha com a maior forma que cabe na altura reservada a ela ou, se
+   ainda cortar, na altura exata que ela já tinha. Cada tentativa é conferida na folha montada */
 function fmPagsPil(monta,d,res){const est=t=>FM_ALT.tar(t.txt),T=fmItensTodos(d).filter(t=>t.tarefa&amp;&amp;t.cil);if(!T.length)return monta(d,est);
- const pil=fmPilulas(d),M=new Map(),pg=document.createElement('article');pg.className='fm-pg'+(res?' fm-res':'');pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
+ const pil=fmPilulas(d),M=new Map(),pg=document.createElement('article'),modo=res?'res':'det';pg.className='fm-pg'+(res?' fm-res':'');pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  pg.innerHTML=`<div class="fm-corpo"><ol class="fm-tl2${res?' fm-rl':''}">${T.map(t=>fmTarA4(d,t,pil)).join('')}</ol></div>`;document.body.appendChild(pg);
- try{[...pg.querySelectorAll('li')].forEach((li,k)=>M.set(T[k].k,(li.getBoundingClientRect().height+(parseFloat(getComputedStyle(li).marginBottom)||0))/96*25.4))}finally{pg.remove()}
- const a=monta(d,t=>Math.max(est(t),M.get(t.k)||0));return a.length<=monta(d,est).length?a:monta(d,t=>M.get(t.k)??est(t))}
-const fmTarA4=(d,t,pil)=>`<li${t.sub?' class="fm-sub"':''}>${fmNb(t.n,t.cor)}<span class="fm-tx">${t.lc?`<b class="fm-qm">${esc(t.lc)}</b>`:''}${esc(t.txt)||'<span class="fm-vz">(sem descrição)</span>'}${pil(t)}</span>${fmCaixas(fmAval(d,t.k))}</li>`;
+ try{[...pg.querySelectorAll('li')].forEach((li,k)=>{const h=cilPilMede(li);if(h)M.set(T[k].k,h)})}finally{pg.remove()}
+ const base=monta(d,est),K=[...M.keys()],nivel=nv=>new Map(K.map((k,x)=>[k,nv[x]])),alt=(nv,max)=>t=>{const h=M.get(t.k);return h?Math.max(max?est(t):0,h.v[nv.get(t.k)]):est(t)},
+  corta=P=>{const x=document.createElement('div');x.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden';x.innerHTML=fmPaginasHtml(d,modo,P);document.body.appendChild(x);try{return[...x.querySelectorAll('.fm-corpo')].some(c=>c.scrollHeight>c.clientHeight+1)}finally{x.remove()}};
+ if(!K.length)return base;
+ for(const max of[1,0]){const nv=nivel(K.map(()=>0)),P=monta(d,alt(nv,max));P.nv=nv;if(P.length<=base.length&amp;&amp;!corta(P))return P}
+ const A=cilPilAjusta(K.map(k=>M.get(k)),nv=>monta(d,alt(nivel(nv),0)),base.length);A.P.nv=nivel(A.nv);if(A.P.length<=base.length&amp;&amp;!corta(A.P))return A.P;
+ for(const folga of[1,0]){base.nv=new Map(T.filter(t=>M.has(t.k)).map(t=>{const h=M.get(t.k),x=h.v.findIndex(v=>v<=Math.max(folga?est(t):0,h.n)+.01);return[t.k,x<0?3:x]}));if(!folga||!corta(base))return base}}
+const fmTarA4=(d,t,pil,nv)=>{const c=[t.sub?'fm-sub':'',cilPilCls(nv&amp;&amp;nv.get(t.k))].filter(Boolean).join(' ');return`<li${c?` class="${c}"`:''}>${fmNb(t.n,t.cor)}<span class="fm-tx">${t.lc?`<b class="fm-qm">${esc(t.lc)}</b>`:''}${esc(t.txt)||'<span class="fm-vz">(sem descrição)</span>'}${pil(t)}</span>${fmCaixas(fmAval(d,t.k))}</li>`};
 const fmAval=(d,k)=>((d.exec||{}).aval||{})[k]||'';
 const fmTemNC=d=>fmItensTodos(d).some(i=>fmAval(d,i.k)==='nc');
 /* alturas (mm) */
@@ -41819,14 +41830,14 @@ function fmBlocoFoto(d,f,pp,nb,idx){const dm=fmFotoDim(f,pp),n0=nb[f.id],M=f.mar
  return`<div class="fm-fb pp${pp}">${fmFaixa(d,f)}<div class="fm-fc"><div class="fm-fi" style="width:${(pp===4?dm.larg:dm.w).toFixed(1)}mm">${fmFotoHtml(f,n0,dm.w,dm.h,'mm')}${leg}</div>${itens}</div></div>`}
 function fmCampo(r,v,cls){const pauta=!v&amp;&amp;/alto/.test(cls||'');return`<div class="fm-cp${cls?' '+cls:''}${v?'':' vazio'}"><small>${r}</small><div class="fm-cv2${pauta?' pauta':''}">${pauta?'<i></i><i></i><i></i>':v||''}</div></div>`}
 function fmSec(n,t,nota){return`<div class="fm-sec"><b>${String(n).padStart(2,'0')}</b><h2>${esc(t)}</h2>${nota?`<span>${esc(nota)}</span>`:''}</div>`}
-function fmPaginasHtml(d,modo){modo=modo||fmModo();const pags=modo==='res'?fmPaginasRes(d):fmPaginas(d),N=pags.length,nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),pp=+d.porPag||2,E=d.exec||{},Dv=d.desvio||{},F=d.fotos||[],pil=fmPilulas(d);
+function fmPaginasHtml(d,modo,prontas){modo=modo||fmModo();const pags=prontas||(modo==='res'?fmPaginasRes(d):fmPaginas(d)),N=pags.length,nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),pp=+d.porPag||2,E=d.exec||{},Dv=d.desvio||{},F=d.fotos||[],pil=fmPilulas(d);
  const quando=iso=>iso?brh(iso).replace(' ',' · '):'';
  return pags.map((B,k)=>`<article class="fm-pg${modo==='res'?' fm-res':''}" data-pp="${pp}">${fmCabecalho(d,k+1,N,modo)}${k?fmCont(d):fmDados(d)}<div class="fm-corpo" style="height:${fmCorpoPg(k)}mm">${B.map(b=>{
   if(b.k==='orient')return`<section class="fm-orient"><small>Orientação geral</small><p>${esc(d.obs||'')||'<span class="fm-vz">—</span>'}</p></section>`;
   if(b.k==='sec')return fmSec(b.n,b.t,b.nota);
   if(b.k==='fotos')return`<section class="fm-fl pp${b.pp}">${b.L.map(f=>fmBlocoFoto(d,f,b.pp,nb,F.indexOf(f))).join('')}</section>`;
-  if(b.k==='lista')return`<ol class="fm-tl2 fm-rl">${b.L.map(t=>fmTarA4(d,t,pil)).join('')}</ol>`;
-  if(b.k==='tar')return`<ol class="fm-tl2">${T.slice(b.de,b.ate).map(t=>fmTarA4(d,t,pil)).join('')}</ol>`;
+  if(b.k==='lista')return`<ol class="fm-tl2 fm-rl">${b.L.map(t=>fmTarA4(d,t,pil,pags.nv)).join('')}</ol>`;
+  if(b.k==='tar')return`<ol class="fm-tl2">${T.slice(b.de,b.ate).map(t=>fmTarA4(d,t,pil,pags.nv)).join('')}</ol>`;
   if(b.k==='leg')return`<section class="fm-leg"><b>Legenda</b><span><b>OK</b> Conforme</span><span><b>NC</b> Não conforme</span><span><b>N/A</b> Não aplicável</span><small>Marque apenas uma condição por item. Toda NC exige registro da tratativa (quadro B).</small></section>`;
   if(b.k==='fech'){const ok=d.status==='confirmado',dev=(d.devolucoes||[]).slice(-1)[0],devolvido=!ok&amp;&amp;dev&amp;&amp;d.status==='aberto',nc=fmTemNC(d);
    return fmSec(b.n,'Execução, desvios e confirmação','Preencher após a rotina · desvios só quando houver NC')+`<section class="fm-fech">
@@ -42463,44 +42474,60 @@ function cilMarcarFeito(item,dia,turno,on){if(!cilPode('lancar'))return fmSemPer
  for(const f of L)Store.commit({k:'cil',t:'feito',it:{id:f.id,item,dia,turno:f.turno||'',feito:!!on,porId:eu.id||'',por:eu.nome||user()||'',em}},{silencio:true});return true}
 /* LIMP-PIL (pedido do responsável, 22/12/2026) · pílulas ao lado do nome da atividade, as mesmas em todas as telas e na folha: OBRIGATÓRIA (só `essencial`; "obrigatória
    hoje" da cota é motivo, em "Por que") e um só status, pela ordem abaixo. Só aparência: não muda plano, ordem, cota, KPI nem exports.
-   s = {obr, v:'ok'|'nok'|'na', atrasada, ontem, hoje, emDia, fech}. fech (registro fechado ou de outro dia): só a avaliação, sem o prazo. */
+   s = {obr, v:'ok'|'nok'|'na', atrasada, ontem, hoje, emDia, fech, inat}. inat (item desativado): sem obrigatória e sem prazo. fech (registro fechado ou de outro dia): só a avaliação, sem o prazo. */
 const CIL_PIL={obr:'Obrigatória',nok:'Não conforme',ok:'Feita',na:'Não se aplica',atr:'Atrasada',ont:'Ficou de ontem',hoje:'Para hoje',dia:'Em dia'};
 function cilPilulas(i,s){s=s||{};const k=['nok','ok','na'].includes(s.v)?s.v:s.fech?'':s.atrasada?'atr':s.ontem?'ont':s.hoje?'hoje':s.emDia?'dia':'';
- return[i&amp;&amp;i.essencial||s.obr?'obr':'',k].filter(Boolean).map(x=>` <span class="cil-pil ${x}">${CIL_PIL[x]}</span>`).join('')}
+ return[!s.inat&amp;&amp;(i&amp;&amp;i.essencial&amp;&amp;i.ativo!==false||s.obr)?'obr':'',k].filter(Boolean).map(x=>` <span class="cil-pil ${x}">${CIL_PIL[x]}</span>`).join('')}
 /* situação de cada atividade no dia (padrão: hoje, início do turno) → função id → s. o.troca: dia de troca (padrão: o marcado no plano desse dia); o.menos: execução aberta na
    tela, que responde pelos próprios itens. Sem corte por tempo ou pessoas, como cilVencemHoje */
 /* prazo de quem não é por cota, contado em dia útil e só com registro anterior: 'atr', 'ont' ou ''. Diária: faltou no último dia útil = ficou de ontem; em dois ou mais = atrasada.
-   A cada N dias: passou do vencimento (em dia não útil, vai para o próximo útil). Dia fixo: a última ocorrência útil passou sem registro. Só a pílula usa. */
+   A cada N dias: passou do vencimento (em dia não útil, vai para o próximo útil). Dia fixo: a última ocorrência útil
+   passou sem registro; feito adiantado (a menos de uma frequência do dia) conta, como no plano. Só a pílula usa. */
 function cilPrazo(i,H,ref,util){const u=[...(H[i.id]||[])].filter(d=>d<ref).sort().pop(),q=cilFreq(i);if(!u)return'';
- if(i.diaSemana!=null){let o=cilSomaDia(ref,-((cilDow(ref)-i.diaSemana+7)%7||7));while(o>u&amp;&amp;!util(o))o=cilSomaDia(o,-7);return o>u?'atr':''}
+ if(i.diaSemana!=null){let o=cilSomaDia(ref,-((cilDow(ref)-i.diaSemana+7)%7||7));while(o>u&amp;&amp;!util(o))o=cilSomaDia(o,-7);const f=+i.freq||7;return o>u&amp;&amp;(cilDias(u,o)>=f||cilDow(ref)!==i.diaSemana&amp;&amp;cilDias(u,ref)>=f)?'atr':''}
  if(i.evento)return'';
  if(q.periodo==='dia'){let n=0;for(let d=cilSomaDia(ref,-1);d>u&amp;&amp;n<2;d=cilSomaDia(d,-1))if(util(d))n++;return n>1?'atr':n?'ont':''}
  if(q.periodo==='dias'){let v=cilSomaDia(u,q.freq);while(v<ref&amp;&amp;!util(v))v=cilSomaDia(v,1);return v<ref?'atr':''}return''}
+/* instante (ms) de uma hora gravada: com Z ou deslocamento, é o instante; "AAAA-MM-DDTHH:MM" (início e fim da execução) é a hora da planta, qualquer que seja o fuso do computador */
+function cilInstante(x){const t=String(x||'');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t))return NaN;const tz=/(Z|[+-]\d{2}:?\d{2})$/.test(t)?'':vacFuso();if(!tz)return Date.parse(t);
+ const u=Date.parse(t+'Z'),dif=ms=>{const p=Object.fromEntries(vacFusoFormatador(tz).formatToParts(new Date(ms)).map(x=>[x.type,+x.value]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-ms};return u-dif(u-dif(u))}
 function cilEstados(dia,o){o=o||{};dia=dia||cilDiaTurnoAgora();const p=App.cil&amp;&amp;App.cil.plano,D=o.menos?{...Store.data,cil:{...cilBloco(Store.data),execucoes:cilExecs().filter(e=>e.id!==o.menos)}}:Store.data,
   R=cilPlanejar({data:dia,turno:'',tempo:100000,pessoas:10,troca:o.troca??!!(p&amp;&amp;p.data===dia&amp;&amp;p.troca),naoVenc:true},D),M=new Map(),H=cilHistAtiv(D),U=new Map(),util=d=>{if(!U.has(d))U.set(d,cilDiaUtil(d));return U.get(d)},
-  E=cilItens(D,true).filter(i=>i.essencial),QE=cilCota(dia,E,H,util),V=new Map(),av=(id,v,t)=>{if(!V.has(id))V.set(id,[]);V.get(id).push({v,t:Date.parse(t||'')})};
- for(const i of E){const q=QE.get(i.id),z=q?'':cilPrazo(i,H,dia,util);M.set(i.id,{obr:true,hoje:i.ativo!==false,atrasada:z==='atr'||!!(q&amp;&amp;q.atrasada),ontem:z==='ont'})}
- for(const c of[...R.esc,...R.fora]){const z=c.q?'':cilPrazo(c.i,H,dia,util);M.set(c.i.id,{atrasada:c.atrasada||z==='atr',ontem:c.ficou||z==='ont',hoje:c.venc,emDia:!c.venc})}
- /* avaliações do dia: vale a mais recente ("em" do Feito; fim da execução ou, sem fim, a última gravação ou o início). NOK sem horário prevalece; empate: NOK, OK, NA */
- for(const f of cilFeitos(D))if(f.dia===dia&amp;&amp;f.feito!==false)av(f.item,'ok',f.em);
- for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia===dia){const fora=cilNaoConta(e),t=e.fim||(Date.parse(e.atualizadoEm||'')>Date.parse(e.inicio||'')?e.atualizadoEm:e.inicio);for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;x.v&amp;&amp;!fora.includes(id))av(id,x.v,t)}
- const O=['na','ok','nok'];for(const[id,L]of V){const s=M.get(id);if(!s)continue;const semHora=L.some(x=>isNaN(x.t));s.v=L.sort((a,b)=>(semHora?0:b.t-a.t)||O.indexOf(b.v)-O.indexOf(a.v))[0].v}
+  T=cilItens(D,true),E=T.filter(i=>i.essencial&amp;&amp;i.ativo!==false),QE=cilCota(dia,E,H,util),V=new Map(),av=(id,v,t)=>{const x=V.get(id)||{ok:[],nok:[],na:[]};V.set(id,x);if(x[v])x[v].push(t)};
+ for(const i of T)if(i.ativo===false)M.set(i.id,{inat:true});
+ for(const i of E){const q=QE.get(i.id),z=q?'':cilPrazo(i,H,dia,util);M.set(i.id,{obr:true,hoje:true,atrasada:z==='atr'||!!(q&amp;&amp;q.atrasada),ontem:z==='ont'})}
+/* a pílula acompanha o texto de "Por que" (cilMotivo): "em dia" não vira atrasada; "vencida" não vira em dia (por troca, sem troca hoje: sem pílula de prazo) */
+ for(const c of[...R.esc,...R.fora]){const i=c.i,diz=c.q||c.tag||c.u==null?'':c.d>=i.freq||(i.diaSemana!=null&amp;&amp;c.d>7)?'vencida':'em dia',z=c.q||diz==='em dia'?'':cilPrazo(i,H,dia,util);
+  M.set(i.id,{atrasada:c.atrasada||z==='atr',ontem:c.ficou||z==='ont',hoje:c.venc||diz==='vencida'&amp;&amp;!(i.evento&amp;&amp;i.diaSemana==null),emDia:!c.venc&amp;&amp;diz!=='vencida'})}
+ /* avaliações do dia. NOK vale até um OK comprovadamente posterior: Feito marcado (em) ou execução COMEÇADA depois da hora mais tardia do NOK (fim ou última gravação; o minuto
+    inteiro do fim). Regravar a execução não rejuvenesce o OK dela. Na dúvida, NÃO CONFORME. NA só quando não há NOK nem OK */
+ for(const f of cilFeitos(D))if(f.dia===dia&amp;&amp;f.feito!==false)av(f.item,'ok',cilInstante(f.em));
+ for(const e of cilExecs(D))if(e.status!=='cancelada'&amp;&amp;e.dia===dia){const fora=cilNaoConta(e),ini=cilInstante(e.inicio),L=[cilInstante(e.fim)+59999,cilInstante(e.atualizadoEm),cilInstante(e.concluidaEm)].filter(t=>!isNaN(t)),fim=L.length?Math.max(ini||0,...L):Infinity;
+  for(const[id,x]of Object.entries(e.itens||{}))if(x&amp;&amp;x.v&amp;&amp;!fora.includes(id))av(id,x.v,x.v==='nok'?fim:ini)}
+ for(const[id,x]of V){const s=M.get(id);if(!s)continue;const n=Math.max(...x.nok);s.v=x.nok.length&amp;&amp;!x.ok.some(t=>t>n)?'nok':x.ok.length?'ok':'na'}
  return id=>M.get(id)}
 /* o mesmo, para o item avaliado num registro (execução ou formulário): a avaliação de lá vem primeiro */
-const cilEstReg=(s,v,fech)=>v||fech?{obr:!!(s&amp;&amp;s.obr),v,fech:!!fech}:s;
+const cilEstReg=(s,v,fech)=>v||fech?{obr:!!(s&amp;&amp;s.obr),inat:!!(s&amp;&amp;s.inat),v,fech:!!fech}:s;
 const cilEstExec=e=>e.id&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia||'')?cilEstados(e.dia,{menos:e.id}):()=>null;
 function cilPlanoPadrao(){const ini=agoraLocal(),t=turnoEm(ini)||{dia:ini.slice(0,10),turno:turnoAgora()};return{data:t.dia,turno:t.turno,tempo:180,pessoas:CIL_SEMENTE.equipeReferencia||3,troca:false,naoVenc:false}}
 
 /* ---------- folha A4 (mesmo mecanismo dos Formulários: .fm-pg, cabeçalho repetido, #fmPrint, @page fmA4) ---------- */
 /* paginação pela altura medida (mm) de cada bloco numa folha fora da tela, com a mesma largura e os mesmos estilos da impressão:
    título de seção nunca fica sozinho no pé; cada item é indivisível. */
+/* LIMP-PIL · a pílula nunca cria folha. cilPilMede: altura (mm, com a margem) da linha sem pílula (n) e em cada forma (v: inteira, pil-1, pil-2, pil-0). cilPilAjusta: pagina com a forma
+   inteira; se passar do total sem pílulas, compacta linha a linha até caber. Na última forma a altura é a da linha sem pílula, então o total nunca passa */
+const CIL_PIL_CLS=['','pil-1','pil-2','pil-0'],cilPilCls=n=>CIL_PIL_CLS[n||0];
+function cilPilMede(li){if(!li||!li.querySelector('.cil-pil'))return null;const h=c=>{if(c)li.classList.add(c);const a=(li.getBoundingClientRect().height+(parseFloat(getComputedStyle(li).marginBottom)||0))/96*25.4;if(c)li.classList.remove(c);return a},n=h('pil-0');return{n,v:[h(''),h('pil-1'),h('pil-2'),n]}}
+function cilPilAjusta(H,monta,max){const nv=H.map(()=>0),n=max??monta(H.map(()=>3)).length;let P=monta(nv);
+ for(const k of[1,2,3])for(let j=0;j<H.length&amp;&amp;P.length>n;j++)if(H[j]&amp;&amp;H[j].v[nv[j]]>H[j].n+.01&amp;&amp;H[j].v[k]<H[j].v[nv[j]]){nv[j]=k;P=monta(nv)}return{P,nv}}
 function cilMedir(e,blocos){const mm=px=>px/96*25.4,pg=document.createElement('article');pg.className='fm-pg cil-pg';pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  const c=document.createElement('div');c.className='fm-corpo';pg.appendChild(c);document.body.appendChild(pg);
- try{return blocos.map(b=>{if(b.k==='it'){c.innerHTML=cilBlocoHtml({k:'it',L:[b.i]},e);const li=c.querySelector('li');return mm(li.getBoundingClientRect().height)}c.innerHTML=cilBlocoHtml(b,e);return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}}
+ try{return blocos.map(b=>{if(b.k==='it'){c.innerHTML=cilBlocoHtml({k:'it',L:[b.i]},e);const li=c.querySelector('li');return cilPilMede(li)||mm(li.getBoundingClientRect().height)}c.innerHTML=cilBlocoHtml(b,e);return mm(c.getBoundingClientRect().height)})}finally{pg.remove()}}
 function cilPaginas(e){const L=cilItensExec(e),mt=e.montado,cl=mt?(e.lista||L).filter(i=>i.cat==='CL').reduce((n,i)=>Math.max(n,+i.nivel),0):e.nivel,C=e.pessoaK>1||!cl?[]:cilMontada(e)?cilCLExec(e):cilDoNivel(cilCL(),cl),B=[],grp=mt?'equip':cilGrupo(),cad=mt?cilCadDe(L.filter(i=>i.id!=='SEG-02')):e.pessoaN?cilCadeado(L):null;let sec=0;if(cad)B.push({k:'cad',c:cad});
  for(const g of mt?cilMtBlocos(L):cilAgrupar(L,grp)){B.push({k:'sec',n:++sec,t:grp==='cat'?g.rot.replace(/^\d+\s*·\s*/,''):g.rot+cilParteTxt(e.partes,g.k,e.pessoaK),nota:(grp==='cat'?'':g.L.length+(g.L.length===1?' item · ':' itens · '))+g.min+' min previstos'});for(const i of g.L)B.push({k:'it',i})}
  if(C.length)B.push({k:'cl',n:++sec,L:C});B.push({k:'leg'});B.push({k:'fech',n:++sec});
- const H=cilMedir(e,B),FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=null;
+ const M=cilMedir(e,B),A=cilPilAjusta(M.map(h=>h.v?h:null),nv=>cilPaginar(B,M.map((h,j)=>h.v?h.v[nv[j]]:h)));A.P.nv=new Map(B.map((b,j)=>[b.i&amp;&amp;b.i.id,A.nv[j]]));return A.P}
+function cilPaginar(B,H){const FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=null;
  const nova=()=>{pags.push([]);k++;livre=fmCorpoPg(k)-1;lista=null};
  for(let j=0;j<B.length;j++){const b=B[j];let h=H[j];
   if(b.k==='it'){const fim=!B[j+1]||B[j+1].k!=='it',need=h+(lista?0:FL);if(need>livre+0.01&amp;&amp;pags[k].length)nova();if(!lista){lista={k:'it',L:[]};pags[k].push(lista);livre-=FL}lista.L.push(b.i);livre-=h;if(fim)lista=null;continue}
@@ -42510,7 +42537,7 @@ const CIL_AV_QUA=[['ok','Aprovado','Desafio aprovado'],['nok','Reprovado','Desaf
 function cilCaixas(v,qua){return`<span class="fm-avs">${(qua?CIL_AV_QUA:CIL_AV).map(([k,t])=>`<span class="fm-av${v===k?' on '+(k==='nok'?'nc':k):''}"><i class="fm-cx" aria-hidden="true">${v===k?'✓':''}</i>${t}</span>`).join('')}</span>`}
 function cilBlocoHtml(b,e){const I=e.itens||{},r=cilResumo(e),preenchida=!!e.id;
   if(b.k==='sec')return fmSec(b.n,b.t,b.nota);if(b.k==='cad')return cilCadFolha(b.c);
-  if(b.k==='it')return`<ol class="cil-fl">${b.L.map(i=>{const x=I[i.id]||{};return`<li class="${x.v==='nok'?'nok':''}"><span class="cil-cod">${esc(i.id)}</span><div class="cil-tx"><b>${esc(i.o)}${cilPilulas(i,cilEstReg(e.pil&amp;&amp;e.pil(i.id),x.v,cilFechada(e)))}${i.gmp?' <em class="cil-gmp">GMP</em>':''}${i.criado?' <em class="cil-novo">criado aqui</em>':''}</b><span>${esc(i.como)} <em class="cil-crit">Critério: ${esc(i.crit)}</em>${i.equip&amp;&amp;i.equip!=='GERAL'?` <em class="cil-eqf">${esc(cilEquipTxt(i))}</em>`:''}</span>${i.cat==='QUA'?cilDesafioFolha(i,x,e):''}${x.obs?`<span class="cil-obs">Obs.: ${esc(x.obs)}${x.os?' · OS/anomalia '+esc(x.os):''}</span>`:''}</div><span class="cil-min">${+i.min||0} min${(+i.pessoas||1)>1?' × '+i.pessoas:''}<small>${esc(i.resp||'')}</small></span><div class="cil-av">${cilCaixas(x.v,i.cat==='QUA')}${x.obs?'':'<i class="cil-pauta">Obs.:</i>'}</div></li>`}).join('')}</ol>`;
+  if(b.k==='it')return`<ol class="cil-fl">${b.L.map(i=>{const x=I[i.id]||{};return`<li class="${x.v==='nok'?'nok ':''}${cilPilCls(e.pilNv&amp;&amp;e.pilNv.get(i.id))}"><span class="cil-cod">${esc(i.id)}</span><div class="cil-tx"><b>${esc(i.o)}${cilPilulas(i,cilEstReg(e.pil&amp;&amp;e.pil(i.id),x.v,cilFechada(e)))}${i.gmp?' <em class="cil-gmp">GMP</em>':''}${i.criado?' <em class="cil-novo">criado aqui</em>':''}</b><span>${esc(i.como)} <em class="cil-crit">Critério: ${esc(i.crit)}</em>${i.equip&amp;&amp;i.equip!=='GERAL'?` <em class="cil-eqf">${esc(cilEquipTxt(i))}</em>`:''}</span>${i.cat==='QUA'?cilDesafioFolha(i,x,e):''}${x.obs?`<span class="cil-obs">Obs.: ${esc(x.obs)}${x.os?' · OS/anomalia '+esc(x.os):''}</span>`:''}</div><span class="cil-min">${+i.min||0} min${(+i.pessoas||1)>1?' × '+i.pessoas:''}<small>${esc(i.resp||'')}</small></span><div class="cil-av">${cilCaixas(x.v,i.cat==='QUA')}${x.obs?'':'<i class="cil-pauta">Obs.:</i>'}</div></li>`}).join('')}</ol>`;
   if(b.k==='cl')return fmSec(b.n,'Center Line','Faixas da Manutenção/Processo; em branco = preencher com o padrão')+`<table class="cil-clt"><thead><tr><th>Parâmetro</th><th>Unid.</th><th>Nominal</th><th>Mín.</th><th>Máx.</th><th>Medido</th><th>Situação</th></tr></thead><tbody>${b.L.map(cl=>{const x=(e.cl||{})[cl.id]||{},nom=x.nominal??cl.nominal,mi=x.min??cl.min,ma=x.max??cl.max,fora=x.valor!=null&amp;&amp;x.valor!==''&amp;&amp;cilFora({min:mi,max:ma},x.valor);
    return`<tr class="${fora?'fora':''}"><td>${esc(cl.parametro)}</td><td>${esc(x.un??cl.unidade??'')}</td><td>${esc(nom??'')}</td><td>${esc(mi??'')}</td><td>${esc(ma??'')}</td><td>${esc(x.valor??'')}</td><td>${x.valor!=null&amp;&amp;x.valor!==''?(fora?'<b>Fora da faixa</b>':cilNum(mi)!=null&amp;&amp;cilNum(ma)!=null?'Na faixa':'Sem faixa'):''}</td></tr>`}).join('')}</tbody></table>`;
   if(b.k==='leg')return`<section class="fm-leg"><b>Legenda</b><span><b>OK</b> Conforme</span><span><b>NOK</b> Não conforme</span><span><b>NA</b> Não aplicável</span><small>Marque uma condição por item. Todo NOK exige a observação e abre anomalia/OS em Equipamentos. Verificador GMP diferente do executor. Desafio de qualidade: até ${CIL_DESAFIO_MAX} min; reprovado = parar a linha e acionar a Qualidade.</small></section>`;
@@ -42523,7 +42550,7 @@ function cilBlocoHtml(b,e){const I=e.itens||{},r=cilResumo(e),preenchida=!!e.id;
 /* 3.3.0 · campos do desafio de qualidade na folha (em branco: pautas para caneta; peça-desafio e limites ainda não definidos) */
 function cilDesafioFolha(i,x,e){const vz='<i class="cil-pauta cil-pi"></i>',ver=x.verId||x.ver?cilPes(x.verId,x.ver):'';
  return`<span class="cil-qua"><span><small>Valor medido</small>${x.valor?esc(x.valor):vz}</span><span><small>Peça-desafio</small>${x.peca?esc(x.peca):vz}</span><span><small>Tempo (máx. ${CIL_DESAFIO_MAX} min)</small>${x.tempo!=null&amp;&amp;x.tempo!==''?esc(x.tempo)+' min':vz}</span><span><small>Verificador</small>${ver?esc(ver):e&amp;&amp;e.verificadorId&amp;&amp;(x.v==='ok'||x.v==='nok')?esc(cilPes(e.verificadorId,e.verificador))+' (GMP)':vz}</span></span>${x.v==='nok'?'<span class="cil-obs">Desafio reprovado: parar a linha e acionar a Qualidade.</span>':''}`}
-function cilFolhas(e){e={...e,pil:cilEstExec(e)};const pags=cilPaginas(e),N=pags.length,nv=cilNivel(e.nivel),I=e.itens||{},r=cilResumo(e),preenchida=!!e.id,po=e.ponto&amp;&amp;P(e.ponto),tn=e.turno?fmTurnoNome(e.turno):'';
+function cilFolhas(e){e={...e,pil:cilEstExec(e)};const pags=cilPaginas(e);e.pilNv=pags.nv;const N=pags.length,nv=cilNivel(e.nivel),I=e.itens||{},r=cilResumo(e),preenchida=!!e.id,po=e.ponto&amp;&amp;P(e.ponto),tn=e.turno?fmTurnoNome(e.turno):'';
  const mt=e.montado,parc=mt?cilMtTexto(mt.niveis,mt.cheio):'',d={id:mt&amp;&amp;!e.id?'CIL · MONTADO':e.id||'CIL · N'+e.nivel,titulo:'Limpeza e organização · '+(mt?'Checklist montado':'Nível '+e.nivel),tipo:'limpeza',fotos:[]};
  const c=(rot,v,cls)=>`<div class="fm-c${cls?' '+cls:''}"><small>${rot}</small><b>${v||'<span class="fm-vz">&amp;nbsp;</span>'}</b></div>`;
  const eqs=mt?cilAgrupar(cilItensExec(e).filter(i=>!cilFixa(i.id)&amp;&amp;i.id!=='SEG-04'),'equip').map((g,k)=>{mt.eqN=k+1;return g.rot}).join(', '):'';
@@ -42537,8 +42564,9 @@ function cilFolhas(e){e={...e,pil:cilEstExec(e)};const pags=cilPaginas(e),N=pags
 /* 3.3.0 · folha A4 genérica (Plano do dia, validades e autoclave): blocos medidos fora da tela e paginados como a folha da execução */
 function cilPagGen(B){const mm=px=>px/96*25.4,pg=document.createElement('article');pg.className='fm-pg cil-pg';pg.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:auto';
  const c=document.createElement('div');c.className='fm-corpo';pg.appendChild(c);document.body.appendChild(pg);let H;
- try{H=B.map(b=>{c.innerHTML=b.k==='li'?`<ol class="cil-fl">${b.h}</ol>`:b.h;const el=b.k==='li'?c.querySelector('li'):c;let a=el.getBoundingClientRect().height;/* LIMP-PIL: pílula que abriria mais uma linha: o nome dessa atividade sai um pouco menor */const P=b.k==='li'?[...el.querySelectorAll('.cil-pil')]:[];if(P.length){P.forEach(x=>x.hidden=true);const s=el.getBoundingClientRect().height;P.forEach(x=>x.hidden=false);if(a>s+1){el.className='cil-ap';b.h=b.h.replace('<li>','<li class="cil-ap">');a=el.getBoundingClientRect().height}}return mm(a)})}finally{pg.remove()}
- const FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=false;const nova=()=>{pags.push([]);k++;livre=fmCorpoPg(k)-1;lista=false};
+ try{H=B.map(b=>{c.innerHTML=b.k==='li'?`<ol class="cil-fl">${b.h}</ol>`:b.h;const el=b.k==='li'?c.querySelector('li'):c;return b.k==='li'&amp;&amp;cilPilMede(el)||mm(el.getBoundingClientRect().height)})}finally{pg.remove()}
+ const A=cilPilAjusta(H.map(h=>h.v?h:null),nv=>cilPaginarGen(B,H.map((h,j)=>h.v?h.v[nv[j]]:h)));B.forEach((b,j)=>{if(A.nv[j])b.h=b.h.replace('<li>',`<li class="${cilPilCls(A.nv[j])}">`)});return A.P}
+function cilPaginarGen(B,H){const FL=3.2,pags=[[]];let k=0,livre=fmCorpoPg(0)-1,lista=false;const nova=()=>{pags.push([]);k++;livre=fmCorpoPg(k)-1;lista=false};
  for(let j=0;j<B.length;j++){const b=B[j];let h=H[j];
   if(b.k==='li'){const need=h+(lista?0:FL);if(need>livre+0.01&amp;&amp;pags[k].length)nova();if(!lista){livre-=FL;lista=true}pags[k].push(b);livre-=h;continue}
   lista=false;if(b.k==='sec'||b.k==='grp'){let m=j+1;for(;B[m]&amp;&amp;B[m].k==='grp';m++)h+=H[m];if(B[m]&amp;&amp;B[m].k==='li')h+=H[m]+FL}if(h>livre+0.01&amp;&amp;pags[k].length)nova();pags[k].push(b);livre-=H[j]}
@@ -43391,7 +43419,7 @@ function cilMtLista(){const EP=cilEstados(),M=cilMt(),L=M.L.map(cilMtCat()),V=L.
   <p class="small cil-mparc">${esc(cilMtTexto(cilMtNiveis(V),cilMtCheio(M.L)).replace(/\.?$/,'.'))}</p>${cilMtAvisos(M,L)}
   <p class="small muted">Arraste pela alça ⠿ ou use ↑ e ↓. No teclado, com a alça em foco: setas, Home e End.</p>
   ${B.map((b,k)=>`<div class="cil-mgh"><h4>${esc(b.rot)} <span>${cilMtQtd(b.L.length,'item','itens')} · ${cilHm(b.min)}</span></h4>${B.length>1?`<button type="button" class="b" data-mt-ed data-mtbl="${k}|-1" data-k="bs${b.k}${b.rep?k:''}" aria-label="Subir o bloco ${esc(b.rot)}"${k?'':' disabled'}>⇈</button><button type="button" class="b" data-mt-ed data-mtbl="${k}|1" data-k="bd${b.k}${b.rep?k:''}" aria-label="Descer o bloco ${esc(b.rot)}"${k<B.length-1?'':' disabled'}>⇊</button>`:''}</div><ol class="cil-mol" start="${n+1}">${b.L.map(i=>{const p=n++,id=esc(i.id),fx=cilFixa(i.id),x=cilMtVale(i);
-   return`<li data-mtl="${id}" class="${x?'':'inat'}"><button type="button" class="cil-mal" data-mt-ed data-mtal="${id}" data-k="a${id}" aria-label="Mover ${esc(i.o)}, posição ${p+1} de ${L.length}. Setas, Home e End."><span aria-hidden="true">⠿</span>${p+1}</button><div><b>${esc(i.o)}</b>${cilPilulas(i,EP(i.id))}<small>${id} · N${+i.nivel||'?'} · ${+i.min||0} min${i.pessoas>1?' × '+i.pessoas+' pessoas':''}${cilTrava(i)?' · bloqueio':''}</small>${x?'':'<span class="pill warn">desativada: fora da impressão</span>'}</div><button type="button" class="b" data-mt-ed data-mtup="${id}" data-k="u${id}" aria-label="Subir ${esc(i.o)}"${p?'':' disabled'}>↑</button><button type="button" class="b" data-mt-ed data-mtdn="${id}" data-k="d${id}" aria-label="Descer ${esc(i.o)}"${p<L.length-1?'':' disabled'}>↓</button>${fx?`<span class="cil-mfx" title="Base fixa: entra sempre">fixa<span class="cil-sr">Base fixa, não sai da lista</span></span>`:`<button type="button" class="b" data-mt-ed data-mtrm="${id}" data-k="r${id}" aria-label="Retirar ${esc(i.o)}">×</button>`}</li>`}).join('')}</ol>`).join('')}</section>`}
+   return`<li data-mtl="${id}" class="${x?'':'inat'}"><button type="button" class="cil-mal" data-mt-ed data-mtal="${id}" data-k="a${id}" aria-label="Mover ${esc(i.o)}, posição ${p+1} de ${L.length}. Setas, Home e End."><span aria-hidden="true">⠿</span>${p+1}</button><div><b>${esc(i.o)}</b><span class="cil-pils">${cilPilulas(i,EP(i.id))}</span><small>${id} · N${+i.nivel||'?'} · ${+i.min||0} min${i.pessoas>1?' × '+i.pessoas+' pessoas':''}${cilTrava(i)?' · bloqueio':''}</small>${x?'':'<span class="pill warn">desativada: fora da impressão</span>'}</div><button type="button" class="b" data-mt-ed data-mtup="${id}" data-k="u${id}" aria-label="Subir ${esc(i.o)}"${p?'':' disabled'}>↑</button><button type="button" class="b" data-mt-ed data-mtdn="${id}" data-k="d${id}" aria-label="Descer ${esc(i.o)}"${p<L.length-1?'':' disabled'}>↓</button>${fx?`<span class="cil-mfx" title="Base fixa: entra sempre">fixa<span class="cil-sr">Base fixa, não sai da lista</span></span>`:`<button type="button" class="b" data-mt-ed data-mtrm="${id}" data-k="r${id}" aria-label="Retirar ${esc(i.o)}">×</button>`}</li>`}).join('')}</ol>`).join('')}</section>`}
 function cilMtSalvos(){const M=cilMt(),T=cilMontados(),L=T.filter(m=>(m.ativo===false)===M.inat).sort((a,b)=>String(b.atualizadoEm).localeCompare(String(a.atualizadoEm))),na=T.filter(m=>m.ativo===false).length,cat=cilMtCat(),[sc,st]=cilMtEstado();
  return`<p id="cilMtSt" class="cil-mst ${sc}" role="status">${esc(st)}</p>${na||M.inat?`<div class="row wf cil-ord"><button type="button" class="b" id="cilMtInat" data-k="inat">${M.inat?'Ver os ativos':`Ver desativados (${na})`}</button></div>`:''}
  ${L.length?`<ul class="cil-msv">${L.map(m=>{const I=m.itens.map(i=>cat(i.id)),V=I.filter(cilMtVale),id=esc(m.id),b=(a,t)=>`<button type="button" class="b" data-mtsa="${a}" data-k="${a}${id}"${a==='duplicar'?' data-mt-ed':''} aria-label="${t} ${esc(m.nome)}">${t}</button>`;
@@ -66885,8 +66913,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "77908049a34ab20713c725f3055a3185ca3c003c74a50005e01235cbe5d32f1a",
-      "bytes": 1479586
+      "sha256": "c1b1e45fb9b1e078d40c2a26a6f1c371e9424adf77d2dd11474ddcd51819b3c0",
+      "bytes": 1484656
     },
     {
       "id": "projetos",
@@ -66906,7 +66934,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "350006be74fc91c1245d68c342778091345483dc8ffb996054f66e5f5bec5a20",
+  "enginesSha256": "aa454cca221bc4c9137686f0f6598699dae07fb94ca0f710afd5ddb02996a26e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
