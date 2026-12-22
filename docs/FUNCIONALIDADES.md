@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.158 (22/12/2026)
+
+Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
+
+- **Leitura firme:** a leitura da base (`oee-vacutainer-base.json`) e dos arquivos irmãos lidos com rigor (`ordens-base.json`) repete só a recusa passageira (`NotReadableError`, arquivo que mudou entre pegar e ler) até 3 vezes (150, 300 e 450 ms), como o LER-FIRME da casca (`lerFirme`).
+- **Recusa que continua:** com a pasta conectada, a Produção nunca abre a base vazia editável "só neste navegador". Fica aguardando a pasta, com a cópia do navegador se houver (senão sem dados), sem edição, com o aviso "A pasta está conectada, mas não deixou ler a base da Produção" e o botão "Ler de novo agora". Lê de novo sozinha em 2, 4 e 8 s e depois a cada 15 s. Sem permissão da pasta, mostra o aviso de reconectar.
+- **Falha não é ausência:** só "arquivo não existe" conta como pasta sem base. A recusa de leitura nunca cria nem regrava a base; `Store.connect` volta ao modo anterior quando a leitura falha.
+- **Alterações só deste navegador:** a pendência guardada em modo local é oferecida ao ler a pasta ("Alterações não gravadas encontradas") só para exportar ou descartar, nunca para gravar por cima da base da pasta. Antes era ignorada e a edição seguinte na pasta a sobrescrevia.
+- **Teste:** `testes/plataforma/producao-abre.cjs` (recusa única, recusa que continua sem e com cópia, arquivo intacto, pendência local).
+
 ## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.155 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
