@@ -27,6 +27,31 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
 - **Teste:** `base-vazia`.
 
+## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
+
+Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
+
+- **Total:** início até o fim, como sempre (`dur` no celular, `duracaoMin` na base). Nome, conta e quem usa não mudaram.
+- **Conserto:** campo novo e opcional, em minutos (`conserto` no pacote, `consertoMin` em Equipamentos).
+- **Acompanhamento:** total menos conserto. Calculado na leitura; nunca digitado nem gravado.
+- **Celular, passo "Tipo e tempo":** "Quanto tempo foi conserto?" com Todo o tempo, Só acompanhei (zero), 15, 30, 45 min, 1h e Outro. Só aparecem opções menores que o total. Tocar de novo desfaz.
+- **Todo o tempo** acompanha o total quando ele muda.
+- **Não informado** nunca vira zero nem "todo o tempo". Não impede salvar nem enviar. No concluído, o último passo lembra e um toque preenche.
+- **Maior que o total:** não entra, e a tela explica. Se o início ou o fim mudarem e o conserto não couber, o app avisa e pede de novo; até lá, conta como não informado.
+- **Sem a pergunta:** atendimento em aberto (falta o total) e atendimento rápido.
+- **PDF, imagem, prévia, WhatsApp, Equipe e Indicadores** mostram os três tempos.
+- **Equipamentos:** prévia da importação, lista de OS, detalhe da OS e cada apontamento. Vale para OS nova, apontamento em OS existente e OS dos pontos.
+- **Resumo:** Rotinas do dia › Tempo dos atendimentos, por equipamento, técnico (ID) e tipo. Conserto, acompanhamento e % só de quem informou, com quantos não informaram. Atendimento sem fim fica fora da soma. Não soma com a Rotina nem com os rápidos.
+- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. Cópia mais velha não volta atrás. A mesma correção vinda de duas estações entra uma vez só.
+- **Correção que não entra sozinha** (OS mexida na plataforma, ou total e conserto mudados juntos num pendente): a caixa avisa "O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão. Ajuste a OS aqui e tire o item em Importações › 07 (Remover)." e bloqueia o botão. Nunca diz "já é a OS" para uma correção que não gravou.
+- **Com ponto a corrigir novo** e a OS mexida na plataforma: os pontos entram, e o item fica "Com problema" dizendo que a mudança na OS não foi aplicada.
+- **Conserto de outro atendimento na mesma OS** não conta como OS alterada, então não trava a conclusão.
+- **De quem é o tempo:** de quem atendeu (ID), mesmo que o responsável da OS mude depois.
+- **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
+- **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
+- **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
+- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
 Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
