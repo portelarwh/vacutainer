@@ -123,6 +123,12 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.equal(await A.f.evaluate(([lp, v]) => jBloqNovo(v, S.lps.get(lp)), [L, v]), ''); await hora('2026-11-15T12:02:00Z'); await obs(L, 'o3'); await A.f.evaluate(() => fsRefresh()); assert.match(await A.f.evaluate(([lp, v]) => jBloqNovo(v, S.lps.get(lp)), [L, v]), /foi bloqueado/);
     });
     await caso('M2 duas gravações com a mesma janela aberta: o botão volta ao normal', async () => { assert.deepEqual(await A.f.evaluate(async lp => { modal('t', 'x', '<button class="btn primary" id="q">Salvar</button>'); await Promise.all([__obs(lp, '1').catch(() => 0), __obs(lp, '2').catch(() => 0)]); return [$('#q').disabled, $('#q').textContent]; }, L2), [false, 'Salvar']); });
+    await caso('(c) outra pessoa entra antes de a gravação voltar: o registro e o responsável continuam os de quem fez', async () => {
+      await B.f.evaluate(() => __seg()); const pb = B.f.evaluate(lp => __obs(lp, 'Obs de B'), L2); await B.p.waitForFunction(() => window.__pausa === 1); await A.f.evaluate(lp => __blq(lp, 'QUALIDADE'), L); const e0 = (await ler()).events.find(e => e.text === 'QUALIDADE'); assert.ok(e0);
+      await B.p.evaluate(() => { window.__pausa = 0; }); await pb; assert.ok(!(await ler()).events.some(e => e.id === e0.id)); const entra = id => A.p.evaluate(id => { const k = 'vac.app.' + vacAppHost.scope + '.vac.'; localStorage.setItem(k + 'userId', id); localStorage.setItem(k + 'user', 'Pessoa ' + id); localStorage.setItem(k + 'sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, id);
+      await entra('8888'); await calmo(); assert.equal(await A.f.evaluate(() => FS.pending.length), 1, 'sem permissão fica guardada'); assert.ok(!(await ler()).events.some(e => e.id === e0.id));   // pessoa fora do cadastro não grava
+      await entra('9001'); await A.f.evaluate(() => { LS.set('fifo.resp', 'Pessoa 9001'); return fsFlush(); }); await calmo(); assert.deepEqual((await ler()).events.find(e => e.id === e0.id), e0); await entra('9099');
+    });
     assert.deepEqual([...A.erros, ...B.erros, ...C.erros], []); assert.deepEqual(falhas, [], falhas.length + ' falha(s):\n' + falhas.join('\n'));
   }, ['A', 'B', 'C']);
 })().catch(e => { console.error(e.message ? e.message.slice(0, 6000) : e); process.exit(1); });
