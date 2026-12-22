@@ -50,11 +50,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
-    - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso; restaure de novo.
+    - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso: confira a base antes de restaurar de novo.
     - Sem prova de gravação por cima, a perda só gera aviso. Vale para quem ficou mais de 2 min sem reler a base (página fechada, por exemplo).
-    - Backup copiado à mão para a pasta até 2 min depois de uma gravação, com outra estação gravando em seguida, pode ser tomado por gravação por cima.
+    - Cópia recolocada à mão até 2 min depois de uma gravação, se esta estação não conhecia aquela versão, pode ser desfeita. Espere 2 min ou use Restaurar pela tela.
+    - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
     - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
-    - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra. Atualize todas.
+    - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
   - **Gel aberto direto em `#/gel`** (recarregar a página nessa tela): a fila pendente não aparece até trocar de tela e voltar. Já era assim.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
