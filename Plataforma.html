@@ -6004,6 +6004,7 @@ const NOVIDADES=[
   ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
   ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
   ['correção','Trocar pasta escolhendo a mesma pasta volta a abrir o módulo (antes a página podia ficar vazia). O que estava guardado no navegador continua e é oferecido para gravar.'],
+  ['correção','Produção: depois de a tela se atualizar com o foco parado, continuar digitando mantém a ordem (3, pausa, 8 grava 38). Sair do campo com Tab grava como antes, se ninguém mudou aquele campo; se mudou, fica marcado com o aviso. Redigitar o valor gravado e Enter tira a marca.'],
   ['correção','Trocar pasta: o clique não se perde mais quando a página está relendo as bases.'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.143',d:'2026-12-22',itens:[
@@ -15285,9 +15286,25 @@ document.addEventListener('keydown', e => {
   ae.value = ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue; desmarcaNaoGravado(ae);
 }, true);
 /* campo reposto: Enter confirma (hora e total já gravam no próprio Enter; nos outros, Enter vira o "change" do campo). Sair sem mudar não grava. */
+function limpaDigitado(el) { const c = idCampo(el); if (c &amp;&amp; App.digitadoTela) App.digitadoTela.delete(c.sel + '#' + c.k); desmarcaNaoGravado(el); }
+const comoGravado = el => el.value === (el.dataset.orig != null ? el.dataset.orig : el.defaultValue);   /* o valor que a tela mostra como gravado */
 document.addEventListener('keydown', e => {
-  const el = e.target; if (e.key !== 'Enter' || e.shiftKey || !el || !el.classList || !el.classList.contains('nao-gravado') || el.matches('[data-good],[data-tttot]')) return;
+  const el = e.target; if (e.key !== 'Enter' || e.shiftKey || !el || !el.classList || !el.classList.contains('nao-gravado')) return;
+  if (comoGravado(el)) { limpaDigitado(el); if (!el.matches('[data-good],[data-tttot]')) e.preventDefault(); return; }   /* redigitou o gravado: nada a gravar, sem marca */
+  if (el.matches('[data-good],[data-tttot]')) return;
   e.preventDefault(); el.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
+/* sair de um campo reposto (Tab, clique fora) confirma como antes: o valor reposto por código não dispara o "change" do navegador.
+   A confirmação compara com o que a pessoa via (confereTela): se outra estação gravou outro valor naquele campo, aviso e marca, sem gravar. */
+document.addEventListener('change', e => { App.changeEl = e.target; }, true);
+document.addEventListener('focusin', () => { App.changeEl = null; }, true);
+document.addEventListener('focusout', e => {
+  const el = e.target; if (!el || !el.classList || !el.classList.contains('nao-gravado') || !el.isConnected) return;
+  if (comoGravado(el)) { limpaDigitado(el); return; }
+  if (App.changeEl === el) return;   /* o navegador já disparou o "change" (a pessoa digitou depois do redesenho) */
+  const c = idCampo(el), o = c &amp;&amp; App.digitadoTela &amp;&amp; App.digitadoTela.get(c.sel + '#' + c.k);
+  if (!o || o.avisado != null) return;   /* já avisado: o arquivo mudou desde que a pessoa começou; só Enter confirma */
+  el.dispatchEvent(new Event('change', { bubbles: true }));
 }, true);
 function emEdicao() {
   const ae = document.activeElement, main = document.getElementById('main');
@@ -15309,15 +15326,16 @@ function renderNow() {
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
   const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
+  let selAntes = null;   /* posição do cursor de antes de o campo voltar ao gravado (abaixo): sem isso o redesenho forçado punha o cursor no início e 3…8 virava 83 */
   if (emEdicao()) {
     if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
     guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
-    { const a0 = document.activeElement; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
+    { const a0 = document.activeElement; if ('selectionStart' in a0) selAntes = [a0.selectionStart, a0.selectionEnd]; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
   }
   App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
-  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
+  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null);
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -66666,8 +66684,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "ef8607fec1e0c070e5bd88f875ee064da2df9f279dea8d775874a30bdeaef235",
-      "bytes": 2669185
+      "sha256": "b8801dc25988c1b58bc0503144a46f12cc512916612c5baceae2f2d46a99bf14",
+      "bytes": 2671027
     },
     {
       "id": "perdas",
@@ -66722,14 +66740,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.18",
-      "sha256": "3a028f43edc21031c0be92f6eea15c6e3df58fd016d2d39571faa24ea984ae24",
-      "bytes": 1652506
+      "sha256": "9f72a37f9d1e44da560c245946ed39c4a1a929cc65962050b02647eab19a4fa8",
+      "bytes": 1652803
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1497f46a9d56bc35d946d60c7351a8175c6d58def7948a11517919d157045ca2",
+  "enginesSha256": "b856550d030b1ec2e6e5c86cda4071a5829a2950791c8a387f3553f7984faff8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

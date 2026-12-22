@@ -123,5 +123,63 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.equal(await A.f.inputValue(g(h6)), '9', 'de volta ao dia, a tela mostra o gravado');
   console.log('ok trocar de dia com um campo marcado: aviso de que o digitado não foi gravado');
 
+  // (9) campo vazio, 15 s parado, continuar digitando: a ordem do que se digitou fica (antes, o cursor voltava ao início: 3…8 virava 83)
+  let n15 = 0;   /* a cada espera, outro valor na 2ª hora (valor igual não muda a base e a tela não se redesenharia) */
+  const espera15 = async () => { n15++; await B.f.evaluate(([d, id, v]) => Actions.setIv(d, id, 'good', v), [dia, ids[1], 14000 + n15 * 1000]); await grava(B); await reler(A); await A.f.waitForTimeout(16000); assert.equal(await A.f.evaluate(() => App.renderAdiado), false, 'a tela se redesenhou'); };
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  const h7 = ids[7];
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', null), [dia, h7]); await grava(B); await reler(A); await abrirTurno(A, t);
+  assert.equal(await A.f.inputValue(g(h7)), '', 'hora vazia');
+  await A.f.click(g(h7)); await A.keyboard.type('3');
+  await espera15();
+  assert.equal(await hora(h7), null, 'o redesenho não grava sozinho');
+  await A.keyboard.type('8'); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(h7), 38000, 'hora: 3, pausa, 8 grava 38');
+  await solta(A);
+  const nota = '[data-dayf="note"]';
+  await B.f.evaluate(d => Actions.setDayField(d, 'note', ''), dia); await grava(B); await reler(A); await limpa(A);
+  await A.f.click(nota); await A.keyboard.type('Falta de ro');
+  await espera15();
+  await A.keyboard.type('lha'); await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal((await dDia()).note, 'Falta de rolha', 'texto: "Falta de ro", pausa, "lha"');
+  await solta(A);
+  console.log('ok foco esquecido com o campo vazio: continuar digitando mantém a ordem (hora e texto)');
+
+  // (10) depois dos 15 s, sair com Tab grava se o arquivo não mudou naquele campo; se mudou, continua marcado com aviso
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  const hT = ids[3];
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 56000), [dia, hT]); await grava(B); await reler(A); await abrirTurno(A, t);
+  await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('37');
+  await espera15();
+  assert.equal(await hora(hT), 56000, 'o redesenho não grava sozinho');
+  await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(hT), 37000, 'Tab grava: o arquivo não mudou naquela hora');
+  assert.equal(await A.f.evaluate(id => document.querySelector(`input[data-good="${id}"]`).classList.contains('nao-gravado'), hT), false, 'sem marca depois de gravar');
+  await solta(A);
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('41');
+  await espera15();
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 66000), [dia, hT]); await grava(B); await reler(A);
+  await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
+  assert.equal(await hora(hT), 66000, 'a outra estação mudou a hora: nada por cima');
+  av = await ultimoAviso(A); assert.match(av, /66/, 'aviso com o valor da outra: ' + av);
+  assert.equal(await A.f.evaluate(id => document.querySelector(`input[data-good="${id}"]`).classList.contains('nao-gravado'), hT), true, 'continua marcado');
+  await A.f.click(g(hT)); await A.keyboard.press('Escape'); await solta(A);
+  console.log('ok depois dos 15 s: Tab grava se a hora não mudou no arquivo; se mudou, aviso e marca');
+
+  // (11) redigitar o valor gravado e Enter limpa a marca (nada a gravar, nenhum aviso de "não foi gravado" depois)
+  await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 66000), [dia, hT]); await grava(B);
+  await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
+  await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('29');
+  await espera15();
+  assert.equal(await A.f.evaluate(id => document.querySelector(`input[data-good="${id}"]`).classList.contains('nao-gravado'), hT), true, 'marcado depois do redesenho');
+  await A.keyboard.press('Control+A'); await A.keyboard.type('66'); await A.keyboard.press('Enter'); await A.f.waitForTimeout(600);
+  assert.equal(await A.f.evaluate(id => document.querySelector(`input[data-good="${id}"]`).classList.contains('nao-gravado'), hT), false, 'redigitar o gravado limpa a marca');
+  assert.equal(await A.f.evaluate(() => App.digitadoTela ? App.digitadoTela.size : 0), 0, 'nada guardado como não gravado');
+  await A.f.evaluate(() => { const d0 = App.sel.date; App.sel.date = new Date(Date.parse(d0 + 'T12:00:00') - 864e5).toISOString().slice(0, 10); renderNow(); App.sel.date = d0; renderNow(); });
+  assert.equal((await avisos(A)).filter(x => /não foi gravad/.test(x)).length, 0, 'sem aviso de não gravado');
+  assert.equal(await hora(hT), 66000, 'a hora continua com o gravado');
+  console.log('ok redigitar o gravado e Enter limpa a marca');
+
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exit(1); });
