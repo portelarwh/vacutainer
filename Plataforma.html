@@ -30530,8 +30530,9 @@ function jVelha(ch){ch.events.forEach(e=>J_VEL.add(e.id));const avisos=[],E=new 
 const ehBl=e=>e.type==='bloqueio'||(e.type==='obs'&amp;&amp;!!e.blocking);
 /* quem bloqueou: numa observação comum que virou impeditiva, é quem a mudou */
 const blQuem=e=>{const H=e.type==='obs'?e.history||[]:[],k=H.map(h=>!!h.blocking).lastIndexOf(false),q=k<0?{}:H[k+1]||{by:e.editedBy,at:e.editedAt};return`${e.text||'sem motivo'}, por ${q.by||e.resp||'pessoa não informada'} em ${fmtDT(q.at||e.at)}`};
-/* "não localizado": some quando a auditoria acha o barril. imp = a pessoa marcou também impeditiva */
-const blNl=e=>(e.type==='bloqueio'?/^Não localizado(:|$)/:/\[não localizado\]$/).test(e.text||'');
+/* "não localizado": some quando a auditoria acha o barril. imp = a pessoa marcou também impeditiva. Nota que virou comum e depois impeditiva é impeditiva, mesmo com o
+   texto "[não localizado]": achar o barril não a libera */
+const blNl=e=>e.type==='bloqueio'?/^Não localizado(:|$)/.test(e.text||''):/\[não localizado\]$/.test(e.text||'')&amp;&amp;!(e.blocking&amp;&amp;blVirou(e));
 /* bloqueios de pessoa em vigor no barril (única regra): gravados depois da última liberação, ou que ela não viu (libSem). Vale a ordem de gravação, não a hora do computador */
 function blVigor(lp,evs){const L=(evs||S.events).filter(e=>e.lp===lp),P=new Map(L.map((e,i)=>[e.id,i])),u=L.map(e=>e.type).lastIndexOf('liberacao'),ac=L.reduce((x,e,i)=>e.type==='audit'&amp;&amp;e.found&amp;&amp;!e.deleted?i:x,-1);
   const l0=blBar(lp),velha=u>=0&amp;&amp;!!l0&amp;&amp;!!l0.blockObs;   /* versão anterior não gravava libSem ao tornar impeditiva (esta grava sempre, nem que seja ''): vale pela hora da mudança */
@@ -67073,8 +67074,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "847227c4570451cbf7e44db6c29ea7596a71ae0eda4745e291ad28dd19af476a",
-      "bytes": 1749652
+      "sha256": "42705ebee287bc3fafe5de127cdffd5302173747d182785329dbace662fa20bd",
+      "bytes": 1749822
     },
     {
       "id": "paradas",
@@ -67122,7 +67123,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8ce87618479fd1eb06931338fde96593351bdb6c5bca2d75205afe95b91c672b",
+  "enginesSha256": "f52873f61cf8f6d684853d28b2729205466a0df3fe8e7c7526c30323220bebd9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
