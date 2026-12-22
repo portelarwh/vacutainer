@@ -1,0 +1,129 @@
+// Árvore de equipamentos · Entrega 2 (22/12/2026): os dois achados da simulação do mapa. Pasta fictícia (OPFS), sessão real, relógio fixo.
+//  B1. Quem não tem "configurar" não grava pela tabela nem pela planta: botão desabilitado com o motivo, o clique é recusado, nada entra na
+//      fila, e o "Sincronizar" de quem pode não grava nada da outra pessoa.
+//  B2. Voltar ao módulo depois de clicar numa aba da casca não fecha o menu do botão direito nem a linha aberta da tabela. Se outra estação
+//      gravou nesse meio tempo, a tela se atualiza quando o menu é fechado, mantendo a linha aberta.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const conectar = require('./conectar-pasta.cjs'), quadro = require('./quadro-pronto.cjs');
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'), 'utf8');
+const ok = m => console.log('ok ' + m);
+const ARQUIVOS = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
+const INICIO = '<textarea data-vac-source="dados/cenario" spellcheck="false">';
+const i0 = html.indexOf(INICIO) + INICIO.length, { bases } = JSON.parse(html.slice(i0, html.indexOf('</textarea>', i0)).replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
+// PROC configura; LIDER não grava na Linha 360°; TEC grava (lança) mas não configura. Todos com a visão completa, para ver o mapa.
+const quem = { PROC: { id: '9101', nome: 'Processo Fictício' }, LIDER: { id: '9102', nome: 'Líder Fictício' }, TEC: { id: '9103', nome: 'Técnico Fictício' } };
+for (const [perfil, p] of Object.entries(quem)) {
+  bases.cad.perfis.find(x => x.codigo === perfil).visao = 'completa';
+  bases.cad.usuarios.push({ codigo: p.id, nome: p.nome, perfil, turno: 'T1', ativo: true, paginaInicial: '(do perfil)' });
+}
+bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 'equipamento', ativo: true });
+
+(async () => {
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.split('?')[0] === '/' ? html : ''); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}/`;
+  const browser = await chromium.launch(require('./chromium.cjs')()), erros = [];
+  const entrar = (pg, p) => pg.evaluate(([id, nome]) => {
+    const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
+  }, [p.id, p.nome]);
+  const quieto = f => f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
+  async function abrir(p) {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+    const pg = await c.newPage(); await pg.clock.setFixedTime(new Date('2026-12-07T08:00:00-03:00'));
+    pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', d => d.accept());
+    await pg.goto(base);
+    await pg.evaluate(async B => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await raiz.getDirectoryHandle('00. Bases', { create: true });
+      for (const [nome, texto] of B) { const w = await (await dir.getFileHandle(nome, { create: true })).createWritable(); await w.write(texto); await w.close(); }
+      window.showDirectoryPicker = async () => raiz;
+    }, Object.entries(ARQUIVOS).filter(([id]) => bases[id]).map(([id, nome]) => [nome, JSON.stringify(bases[id])]));
+    await pg.goto(base + '#/oee'); await conectar(pg, 'Somente-Ficticio');
+    await entrar(pg, p); await pg.evaluate(() => { location.hash = '#/linha'; });
+    const f = await quadro(pg, 'Módulo Linha 360°');
+    await f.waitForFunction(() => window.vacPagina?.pronto() && Store.perm && Store.dir && !Store.saving && Store.baseFound && App.tab === 'mapa', null, { timeout: 60000 });
+    await f.locator('#cv [data-pin]').first().waitFor();
+    return { c, pg, f };
+  }
+  const arquivo = pg => pg.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
+    return JSON.parse(await (await (await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('linha360-base.json')).getFile()).text());
+  });
+  // a aba pela casca, como a pessoa faz (a casca reaplica a aba dela quando o quadro é trocado só por dentro)
+  const config = async (pg, f) => { await pg.locator('main').getByText('Configuração', { exact: true }).first().click(); await f.waitForFunction(() => App.tab === 'config'); await f.waitForTimeout(1500); await quieto(f); };
+  const planta = b => JSON.stringify({ pontos: b.pontos, areas: b.areas });
+  try {
+    for (const perfil of ['LIDER', 'TEC']) {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      await entrar(pg, quem[perfil]); await f.evaluate(() => vacAoTrocarUsuario());
+      await f.waitForFunction(() => !fmPode('configurar'));
+      const antes = planta(await arquivo(pg));
+      await f.locator('#main h2').first().click(); await f.waitForTimeout(1500);   // foco no módulo antes de mexer na tabela
+      const botoes = f.locator('[data-ptgravar]');
+      await f.locator('tr[data-pt="1"] summary').click(); await f.check('tr[data-pt="1"] [data-eq][value="EQ90"]');
+      await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome sem permissão');
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await botoes.nth(i).isDisabled(), true, perfil + ': "Salvar alterações" desabilitado');
+        assert.match(await botoes.nth(i).getAttribute('title') || '', /não permite/, perfil + ': o botão diz por quê');
+      }
+      // o clique também é recusado (permissão que caiu com a tela já desenhada)
+      await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('[data-ptgravar]').onclick(); });
+      assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
+      assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
+      // planta: arrastar com o modo de edição já ligado, salvar e desativar a área
+      await f.evaluate(() => { App.edit = true; render(); });
+      const pino = f.locator('#cv [data-pin="1"]'); await pino.scrollIntoViewIfNeeded(); const r = await pino.boundingBox();
+      await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await pg.mouse.down(); await pg.mouse.move(r.x + 80, r.y + 40, { steps: 4 }); await pg.mouse.up();
+      await f.evaluate(() => { document.querySelector('#fArea').onsubmit(new Event('submit')); document.querySelector('#cfAreaDes').onclick(); });
+      assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela planta');
+      await f.waitForTimeout(1200);
+      assert.equal(planta(await arquivo(pg)), antes, perfil + ': base sem mudança');
+      // quem pode sincroniza a mesma estação: nada da outra pessoa entra
+      await entrar(pg, quem.PROC); await f.evaluate(() => vacAoTrocarUsuario());
+      await pg.getByRole('button', { name: 'Sincronizar' }).first().click(); await f.waitForTimeout(1000); await quieto(f);
+      const depois = await arquivo(pg);
+      assert.equal(planta(depois), antes, perfil + ': o Sincronizar de quem pode não grava nada da outra pessoa');
+      assert.ok(!depois.auditoria.some(a => a.por === quem[perfil].nome || a.por === quem[perfil].id), perfil + ': sem autoria na auditoria');
+      // e quem pode continua gravando pelo mesmo botão
+      await f.evaluate(() => { App.ptRasc = {}; render(); });
+      await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome com permissão'); await f.locator('[data-ptgravar]').first().click(); await quieto(f);
+      await f.waitForTimeout(500);
+      assert.equal((await arquivo(pg)).pontos.find(p => p.id === '1').nome, 'Nome com permissão');
+      ok(`B1 ${perfil} sem "configurar": botão desabilitado com o motivo, clique recusado, fila vazia e base intacta`);
+      await c.close();
+    }
+
+    const { c, pg, f } = await abrir(quem.PROC);
+    let minutos = 0;
+    // aba clicada na casca (o foco sai do módulo); o relógio anda porque o kit ignora foco repetido em menos de 1,5 s
+    const sair = async () => {
+      await config(pg, f);
+      await pg.clock.setFixedTime(new Date(Date.parse('2026-12-07T08:00:00-03:00') + ++minutos * 60000));
+    };
+    await sair();
+    await f.locator('#cv [data-pin="1"]').click({ button: 'right' }); await f.waitForTimeout(2000);
+    assert.equal(await f.locator('#cfMenu').count(), 1, 'o menu do botão direito continua aberto');
+    await f.press('#cfMenu button >> nth=0', 'Escape');
+    ok('B2 depois de clicar numa aba da casca, o menu do botão direito continua aberto');
+    await sair();
+    await f.locator('tr[data-pt="2"] summary').click(); await f.waitForTimeout(2000);
+    assert.equal(await f.locator('tr[data-pt="2"] details').getAttribute('open'), '', 'a linha da tabela continua aberta');
+    ok('B2 a lista de equipamentos aberta na tabela continua aberta');
+
+    // outra estação gravou: o menu fica, e a tela se atualiza depois de fechado, sem fechar a linha aberta
+    await sair();
+    await pg.evaluate(async () => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'), fh = await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('linha360-base.json');
+      const b = JSON.parse(await (await fh.getFile()).text()); b.rev++; b.revId = 'r-outra'; const p3 = b.pontos.find(p => p.id === '3'); if (p3) p3.nome = 'Outra estação'; else b.pontos.push({ id: '3', nome: 'Outra estação' });
+      const w = await fh.createWritable(); await w.write(JSON.stringify(b)); await w.close();
+    });
+    await f.locator('#cv [data-pin="1"]').click({ button: 'right' }); await f.waitForTimeout(2000);
+    assert.equal(await f.locator('#cfMenu').count(), 1, 'com base nova o menu também continua aberto');
+    assert.equal(await f.evaluate(() => P('3').nome), 'Outra estação', 'a base nova foi lida');
+    await f.press('#cfMenu button >> nth=0', 'Escape');
+    await f.waitForFunction(() => document.querySelector('tr[data-pt="3"] [data-c=nome]').value === 'Outra estação', null, { timeout: 5000 });
+    assert.equal(await f.locator('tr[data-pt="2"] details').getAttribute('open'), '', 'o redesenho mantém a linha aberta');
+    ok('B2 com gravação de outra estação, a tela se atualiza depois que o menu fecha e a linha continua aberta');
+    await c.close();
+    assert.deepEqual(erros, []);
+  } finally { await browser.close(); srv.close(); }
+})().catch(e => { console.error(e); process.exit(1); });
