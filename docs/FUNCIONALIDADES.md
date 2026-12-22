@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · Linha 360° e Linha do celular (22/12/2026)
+
+- **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
+- **Obrigatória** é o item marcado como obrigatório no cadastro (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON) ou o que a cota torna obrigatório naquele dia. Feita, ela continua OBRIGATÓRIA.
+- **ATRASADA** segue a conta do Plano do dia ("N atrasadas"): só cota por semana ou por mês. Item por intervalo ou dia fixo que venceu aparece como PARA HOJE.
+- **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
+- **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco.
+- **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
+- **Teste:** `limpeza-pilulas`. Ele compara o plano e os exports com a impressão digital da 3.2.148 (`DIGITAL`); recalcule-a quando plano, semente ou export mudarem de propósito.
+
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
