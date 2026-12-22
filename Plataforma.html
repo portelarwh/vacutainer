@@ -7293,7 +7293,7 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
  if(!/^cadastros(\/|$)/.test(raw))return false;const p=raw.split('/').slice(1).map(x=>{try{return decodeURIComponent(x)}catch(e){return x}});
  const sec=p[0]||'inicio';if(sec==='importar'&amp;&amp;/^meta/i.test(p[1]||'')){const I=Cad.ui.imp=Cad.ui.imp||{modo:'cs12',fmt:'auto',de:todayISO(),map:{},soBOM:true,txt:'',prev:null};I.modo='meta'}Cad.ui.sec=CAD_T[sec]||CAD_SECS.includes(sec)?sec:'inicio';if(Cad.ui.sec==='parametros'&amp;&amp;p[1]==='gel'){Cad.ui.sec='gel';history.replaceState(null,'',location.pathname+location.search+'#cadastros/gel')}App.show('cad',{keepHash:true});
  if(Cad.ui.sec==='gel'&amp;&amp;p[1]==='locais')setTimeout(()=>{const x=$('#gelLoc');if(x){x.scrollIntoView({block:'start'});x.classList.add('eq-real');setTimeout(()=>x.classList.remove('eq-real'),2200)}},80);   /* 1.9.51 */
- if(sec==='equipamentos'&amp;&amp;p[1]==='planta'&amp;&amp;/^pt[a-z0-9]{8,30}$/.test(p[2]||'')){
+ if(sec==='equipamentos'&amp;&amp;p[1]==='planta'&amp;&amp;/^(pt[a-z0-9]{8,30}|\d{1,4})$/.test(p[2]||'')){
   if(!Cad.D){toast('Carregue o cadastro para abrir a ficha do equipamento.',5000,true);return true}
   if(Ficha.aberta()&amp;&amp;Ficha.voltar&amp;&amp;Ficha.W.pontoLinha360===p[2])return true;   /* rota repetida: o pedido já foi consumido e a ficha aberta guarda o pai e a volta */
   const existente=Cad.D.equipamentos.find(e=>e.pontoLinha360===p[2]);
@@ -40041,11 +40041,13 @@ window.VAC_GUIA.inic = {
 .l3-mh h3{margin:0;font-size:17px;font-weight:700}.l3-mh p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
 .l3-cam{display:flex;gap:var(--sp-4,4px);flex-wrap:wrap;padding:var(--sp-8,8px) var(--sp-16,16px);border-bottom:1px solid var(--line);align-items:center}
 .l3-cam button,.l3-eqf button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:var(--sp-4,4px) var(--sp-12,12px);font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
-.l3-cam button[aria-pressed="true"],.l3-eqf button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.l3-cam button[aria-pressed="true"],.l3-eqf button[aria-pressed="true"],.l3-eqf button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .l3-cam label{display:inline-flex;align-items:center;gap:var(--sp-4,4px);font-size:13px;margin-left:var(--sp-4,4px)}
 .l3-vp{overflow:auto;background:var(--surface-3,var(--bg));max-height:78vh}
 #cfMenu{position:fixed;inset:auto;margin:0;max-width:min(320px,100vw);overflow:auto;padding:var(--sp-8,8px)}
 #cfMenu{z-index:1000;display:grid;gap:var(--sp-4,4px)}
+#eqEscolha{position:fixed;inset:auto;margin:0;z-index:1000;width:min(360px,100vw);overflow:auto;padding:var(--sp-8,8px)}
+#eqEscolha input{width:100%}#eqEscolha [role=tabpanel]:not([hidden]){display:grid;gap:var(--sp-8,8px);margin-top:var(--sp-8,8px)}
 #cfMenu button{text-align:left}#cfMenu .cf-mg{display:block;margin:6px 2px 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#cfMenu .cf-mg:first-child{margin-top:0}
 .l3-cv{position:relative;width:100%;aspect-ratio:2000/1125;min-width:680px;background:#fff;user-select:none;touch-action:pan-x pan-y}
 .l3-cv > img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -42682,6 +42684,55 @@ function abrirEquipamento(p,xy=[p.x,p.y]){
  try{localStorage.setItem('linha.criarEquipamento',JSON.stringify({ponto:p.id,usuario:localStorage.getItem('vac.userId'),em:Date.now(),voltar:'aba=config',pai:paiNoContorno(xy[0],xy[1])}))}catch(e){}
  vacIrPortal('cadastros/equipamentos/planta/'+encodeURIComponent(p.id)+'/'+encodeURIComponent(p.nome));
 }
+/* menu e escolha do botão direito: ficam na parte visível da página, mesmo com o quadro rolado pela casca */
+function posicionar(el,x,y){
+ const r=el.getBoundingClientRect(),frame=window.frameElement?.getBoundingClientRect();
+ const topo=frame?Math.max(0,-frame.top):0,fim=frame?Math.min(innerHeight,parent.innerHeight-frame.top):innerHeight;
+ el.style.maxHeight=Math.max(80,fim-topo-8)+'px';
+ el.style.left=Math.max(0,Math.min(x,innerWidth-r.width))+'px';
+ el.style.top=Math.max(topo,Math.min(y,fim-r.height))+'px';
+}
+/* ponto novo ao lado de outro (2% da planta), sem sair do desenho */
+const aoLado=p=>[p.x,p.y].map(v=>Math.max(0,Math.min(100,+(+v+2).toFixed(2))));
+/* ponto de equipamento ainda sem vínculo; quem chama vincula em seguida pela op vinculo (um ponto por equipamento) */
+function criarPonto(xy,area,fluxo){const id=uid('pt');
+ Store.commit({k:'local',it:{id},ponto:{id,x:xy[0],y:xy[1],fluxo:fluxo||'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area,registro:null},{silencio:true});
+ return id}
+async function separarEq(cod,p,area){if(!podeVincular())return;const id=criarPonto(aoLado(p),area,p.fluxo);App.sel=id;App.edit=true;App.cfFotos=false;await vincularEq(cod,id)}
+/* candidatos a vincular: os filhos do pai do contorno sem pino próprio (hoje herdam o local dele) e depois os sem local */
+function candidatosEq(x,y){const pai=paiNoContorno(x,y),M=new Map(eqs().map(e=>[e.codigo,e])),pino=pinoGravado();
+ const filhos=pai?arvEq().filhos(pai).filter(c=>M.get(c)?.tipo==='equipamento'&amp;&amp;!pino(c)):[];
+ return[...new Set([...filhos,...semLocal(pino)])].map(c=>({...M.get(c),dentro:filhos.includes(c)?pai:null}))}
+const pinoDoMapa=id=>$$('#cv [data-pin]').find(b=>b.dataset.pin===id);
+function fecharEscolha(volta){const d=$('#eqEscolha');if(!d)return;d.remove();
+ if(volta)(pinoDoMapa(d.dataset.pin)||$('#cv'))?.focus({preventScroll:true})}
+/* "Adicionar equipamento": vincular um já cadastrado ou criar um novo; nada é gravado até a pessoa escolher */
+function escolherEq(xy,area,p,cx,cy){
+ fecharEscolha();
+ const L=candidatosEq(xy[0],xy[1]);
+ /* só um ponto de equipamento ainda vazio recebe o novo cadastro nele mesmo; ocupado, o novo ganha um ponto ao lado */
+ const vazio=!!p&amp;&amp;(!p.tipo||p.tipo==='equipamento')&amp;&amp;!eqDoPonto(p).lista.length&amp;&amp;!eqsTodos().some(e=>e.pontoLinha360===p.id);
+ const d=document.createElement('div');d.id='eqEscolha';d.className='card';if(p)d.dataset.pin=p.id;
+ d.setAttribute('role','dialog');d.setAttribute('aria-label',p?'Adicionar equipamento ao Ponto '+numeroPonto(p):'Adicionar equipamento aqui');
+ const aba=(k,t,on)=>`<button type="button" role="tab" id="escT-${k}" data-esc="${k}" aria-controls="escP-${k}" aria-selected="${on}" tabindex="${on?0:-1}">${t}</button>`;
+ d.innerHTML=`<div class="l3-eqf" role="tablist" aria-label="Como adicionar">${aba('vincular','Vincular existente sem local',true)}${aba('criar','Criar novo',false)}</div>
+  <div role="tabpanel" id="escP-vincular" aria-labelledby="escT-vincular"><input type="search" placeholder="Código, nome ou apelido" aria-label="Buscar equipamento sem local" autocomplete="off"><div id="escRes"></div></div>
+  <div role="tabpanel" id="escP-criar" aria-labelledby="escT-criar" hidden><p class="small">${vazio?'O cadastro abre na Administração e volta vinculado a este ponto.':p?'O novo equipamento é criado num ponto ao lado, e o cadastro abre na Administração.':'O ponto é criado aqui e o cadastro abre na Administração.'}</p><button type="button" class="b pri" data-esccriar>Criar novo equipamento</button></div>`;
+ $('#main').appendChild(d);
+ const busca=$('input',d),podeAgora=()=>fmPode('configurar')||(fmSemPerm('configurar'),false);
+ const escolher=cod=>{fecharEscolha();if(!podeAgora())return;const id=p?p.id:criarPonto(xy,area);App.sel=id;vincularEq(cod,id);pinoDoMapa(id)?.focus({preventScroll:true})};
+ const lista=()=>{const k=norm(busca.value),R=L.filter(e=>!k||norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k));
+  $('#escRes',d).innerHTML=R.length?`<ul class="l3-eqlista">${R.map(e=>`<li><button type="button" data-escod="${esc(e.codigo)}"><span class="code">${esc(e.codigo)}</span><span class="n">${esc(e.nome)}</span>${e.dentro?`<small>dentro de ${esc(eqNome(e.dentro)||e.dentro)}</small>`:''}</button></li>`).join('')}</ul>`:`<p class="small muted" role="status">${L.length?'Nada encontrado.':'Nenhum equipamento sem local.'}</p>`;
+  $$('[data-escod]',d).forEach(b=>b.onclick=()=>escolher(b.dataset.escod))};
+ busca.oninput=lista;lista();
+ const tabs=$$('[role=tab]',d),abrir=t=>{for(const x of tabs){const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$('#escP-'+x.dataset.esc,d).hidden=!on}};
+ tabs.forEach((t,i)=>{t.onclick=()=>abrir(t);t.onkeydown=e=>{if(e.key!=='ArrowLeft'&amp;&amp;e.key!=='ArrowRight')return;e.preventDefault();const n=tabs[(i+1)%tabs.length];abrir(n);n.focus()}});
+ $('[data-esccriar]',d).onclick=()=>{fecharEscolha();if(!podeAgora())return;if(vazio)abrirEquipamento(p);else criarLocal('equipamento',p?aoLado(p):xy,area,null)};
+ posicionar(d,cx,cy);
+ busca.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',e=>{const d=$('#eqEscolha');if(d&amp;&amp;!d.contains(e.target))d.remove()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&amp;&amp;$('#eqEscolha')){e.preventDefault();fecharEscolha(true)}});
 document.addEventListener('pointerdown',e=>{const menu=$('#cfMenu');if(menu&amp;&amp;!menu.contains(e.target))menu.remove()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&amp;&amp;$('#cfMenu')){$('#cfMenu').remove();$('#cv')?.focus({preventScroll:true})}});
 function menuLocal(e){
@@ -42690,7 +42741,7 @@ function menuLocal(e){
  const xy=pctDe(e),pin=e.target.closest('[data-pin]'),p=pin&amp;&amp;P(pin.dataset.pin);
  const zona=e.target.closest('[data-zona]'),area=zona?.dataset.zona||(p&amp;&amp;fmAreaDoPonto(p.id));
  const a=area&amp;&amp;areas().find(q=>q.id===area);
- $('#cfMenu')?.remove();
+ $('#cfMenu')?.remove();fecharEscolha();
  const menu=document.createElement('div');
  menu.id='cfMenu';menu.className='card';
  menu.setAttribute('role','group');menu.setAttribute('aria-label','Opções do local');
@@ -42707,7 +42758,9 @@ function menuLocal(e){
   acao('Detalhes do ponto '+numeroPonto(p),()=>{const row=$$('tr[data-pt]').find(r=>r.dataset.pt===p.id);$('[data-c=nome]',row).focus()});
   const codigos=eqDoPonto(p).lista;
   for(const cod of codigos)acao('Detalhes do equipamento '+cod,()=>vacIrPortal('cadastros/equipamentos/'+encodeURIComponent(cod)));
-  if(p.tipo==='equipamento'&amp;&amp;!codigos.length)acao('Cadastrar equipamento deste ponto',()=>abrirEquipamento(p,xy));
+  if(p.tipo==='equipamento'&amp;&amp;!codigos.length)acao('Cadastrar equipamento deste ponto',()=>abrirEquipamento(p));
+  acao('Adicionar equipamento a este ponto',()=>escolherEq([p.x,p.y],area,p,e.clientX,e.clientY));
+  if(codigos.length>1)for(const cod of codigos)acao('Separar '+cod+' num ponto próprio',()=>separarEq(cod,p,area));
   for(const c of chkAtivos().filter(q=>q.ponto===p.id))acao('Detalhes · '+c.titulo,()=>{ir('checklists');$$('[data-chked]').find(b=>b.dataset.chked===c.id)?.click()});
   for(const f of fmLista().filter(q=>q.ponto===p.id||(q.pontos||[]).includes(p.id)))acao('Detalhes · '+f.titulo,()=>{
    if(App.fm?.sujo&amp;&amp;!confirm('Descartar as alterações do formulário aberto?'))return;
@@ -42737,14 +42790,11 @@ function menuLocal(e){
  acao('Posto de trabalho (operador)',()=>{const op=(prompt('Grupo do operador (OP1, OP2 ou OP3):','OP1')||'').trim().toUpperCase();if(!/^OP[1-3]$/.test(op))return;const n=postos().filter(q=>q.op===op).length+1;const id=op+'-'+String.fromCharCode(64+Math.min(26,n))+(n>26?n:'');Store.commit({k:'posto',it:{id,op,x:xy[0],y:xy[1],ponto:p?p.id:null,pessoas:{},pessoasIds:{}}});App.posto=id;toast('Posto '+id+' criado; defina as pessoas em Pessoas e postos')});
  acao('Colocar foto aqui',()=>{App.cfFotos=true;App.edit=false;App.fotoAlvo=xy;Fotos.filtro='nao';if(!Fotos.r)lerFotos();render();toast('Clique na foto do banco para colocar neste local')});
  for(const [tipo,nome] of [['equipamento','equipamento'],['processo','processo'],['chk','checklist'],['form','formulário']]){
-  acao('Adicionar '+nome,()=>criarLocal(tipo,xy,area,p));
+  if(tipo!=='equipamento')acao('Adicionar '+nome,()=>criarLocal(tipo,xy,area,p));
+  else if(!p)acao('Adicionar '+nome,()=>escolherEq(xy,area,null,e.clientX,e.clientY));
  }
 
- const r=menu.getBoundingClientRect(),frame=window.frameElement?.getBoundingClientRect();
- const topo=frame?Math.max(0,-frame.top):0,fim=frame?Math.min(innerHeight,parent.innerHeight-frame.top):innerHeight;
- menu.style.maxHeight=Math.max(80,fim-topo-8)+'px';
- menu.style.left=Math.max(0,Math.min(e.clientX,innerWidth-r.width))+'px';
- menu.style.top=Math.max(topo,Math.min(e.clientY,fim-r.height))+'px';
+ posicionar(menu,e.clientX,e.clientY);
  menu.firstElementChild.focus({preventScroll:true});
 }
 
@@ -65662,8 +65712,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "99a23d73327591158ed256af3abce12ab999cba70722f519a09d66dbc4833fcd",
-      "bytes": 1357357
+      "sha256": "e4156b6ad744e29c4831f903e1dbc4de3f07a9abb4ee94ac420488cc9dd7d121",
+      "bytes": 1362950
     },
     {
       "id": "projetos",
@@ -65676,14 +65726,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "89ea5aa87203865fc7743b623ee10fd8c7eaaa4b9ce110edaf13e00179601f53",
-      "bytes": 1622227
+      "sha256": "22479c751510d85d588b0bbac45e3029141dcad0f0c8da8a1fe829c779ea7acb",
+      "bytes": 1622237
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a6ffdfd9ba4a2c84eff7ee1bdb9d59d557615fe46e8791c8357b159b1cbeec6e",
+  "enginesSha256": "3ec862f533dcc03ad24777239760103dca29f0745ff009cc47627f51037f87a3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
