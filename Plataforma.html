@@ -4553,7 +4553,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* base limpa (24/11/2026): portal-base sem schemaVersion ou de versão anterior abre só para consulta (texto exato de VAC_BASE_ANTERIOR),
     sem conversão; base mais nova também não grava. '' = pode gravar. */
  get formato(){return this.B?vacFormatoBase(this.B,'portal-base',1):''},
- async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p){this.pending=!!p.p;this.pendFrom=p.from||0}}catch(e){this.B=this.fix(PAGE.vazio())}
+ async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p){this.pending=!!p.p;this.pendFrom=p.from||0;this.prova=p.prova||''}}catch(e){this.B=this.fix(PAGE.vazio())}
   try{const h=await this.idb.get('dir');if(h&amp;&amp;!(await this.connect(h)))this.waiting=true}catch(e){this.waiting=true}},
  fix(b){const e=PAGE.vazio();if(b)delete e.schemaVersion;b=Object.assign(e,b||{});b.config=Object.assign(PAGE.vazio().config||{},b.config||{});if(!Array.isArray(b.audit))b.audit=[];return b},
  async sub(path,create=true){let d=this.dir;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d},
@@ -4563,17 +4563,34 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  async writeRemote(){if(this.formato)throw new Error(this.formato);const day=todayISO(),k='vac.bkp.'+PAGE.id;
   if(localStorage.getItem(k)!==day){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);localStorage.setItem(k,day);await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
   await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B));try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}},
+ /* 3.2.140 · prova de que a MINHA gravação está no arquivo relido: a última linha da auditoria desta cópia. Vale também se outra estação já gravou a partir da minha */
+ minha(d){const a=(this.B.audit||[]).at(-1);if(!a)return false;const k=JSON.stringify(a);return(d.audit||[]).some(x=>JSON.stringify(x)===k)},
+ /* pendência que já tinha chegado à pasta (só a conferência falhou): exige que esta estação tenha tentado gravar exatamente esta cópia (prova), para nunca descartar pendência que não foi escrita */
+ jaGravada(d){const a=(this.B.audit||[]).at(-1);return!!this.prova&amp;&amp;!!a&amp;&amp;this.prova===JSON.stringify(a)&amp;&amp;this.minha(d)},
+ /* a base relida é a que está na tela? A revisão sozinha não diz: duas estações podem gravar a mesma revisão com conteúdo diferente */
+ mesma(d){const u=x=>JSON.stringify((x.audit||[]).at(-1)||null);return d.rev===this.B.rev&amp;&amp;u(d)===u(this.B)},
+ /* minhas linhas de auditoria já confirmadas nesta pasta (24 h). Se sumirem da base, outra estação gravou por cima ou um backup foi recolocado:
+    aqui não dá para refazer sozinho (a alteração não é uma operação), então avisa o que sumiu, uma vez */
+ async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
+   const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',some=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte)),fora=new Set(some.map(x=>x.l));
+   const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
+   for(const a of A.slice(-200))if((a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
+   await this.idb.set('confirmadas',L.slice(-400));
+   if(some.length)toast('A base da Administração na pasta não tem mais '+some.length+' alteração(ões) sua(s): '+some.slice(0,4).map(x=>x.a+' ('+fmtDT(x.t)+')').join('; ')+(some.length>4?'; …':'')+'. Outra estação gravou por cima ou um backup foi recolocado. Confira e refaça se precisar.',12000,true)}catch(e){console.warn('portal perdas',e)}},
+ /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
+ async gravarConferido(){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.writeRemote();await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
  async connect(dir,opts={}){return vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._connect(dir,opts)},()=>this.pending)},
  async _connect(dir,{ask=false}={}){if(!dir)return false;this.motivo='';let p=await dir.queryPermission({mode:'readwrite'});if(p!=='granted'&amp;&amp;ask)p=await dir.requestPermission({mode:'readwrite'});if(p!=='granted'){this.motivo='o navegador não deu permissão de gravação na pasta';return false}
   /* 1.8.9 · bases em 00. Bases: o Portal lê/grava as dele (portal-base e cadastros) por vacRaiz */
   this.dir=vacRaiz(dir);this.mode='pasta';
   let remote=null;try{remote=await this.readRemote()}catch(e){/* 1.8.10 · só "não encontrado" é base ausente; outro erro (rede, permissão, JSON) não oferece criar base nova por cima */if(!vacNaoAchou(e)){this.motivo='não consegui ler 00. Bases/'+PAGE.baseFile+' ('+(e.message||e.name||e)+')';toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: confira a pasta e tente de novo.',9000,true);this.dir=null;this.mode='local';return false}}
-  if(remote){if(this.pending&amp;&amp;remote.data.rev===this.pendFrom&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1)){await this.writeRemote();this.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}
+  if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}
+    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas para conferência.',8000)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
    if(!confirm('A pasta não tem 00. Bases/'+PAGE.baseFile+', a base da Administração (configuração da Administração e da plataforma; o cadastro fica em vacutainer-cadastros.json).\n\nSe você tem o backup dela, clique em Cancelar, copie o arquivo para a pasta 00. Bases e conecte de novo.\n\nCriar uma base nova, vazia, agora?')){this.motivo='falta 00. Bases/'+PAGE.baseFile+' (restaure o backup ou permita criar uma nova)';this.dir=null;this.mode='local';return false}/* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}await this.writeRemote()}
-  await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,aba:vacFila('portal').aba});this.waiting=false;return true},
+  await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});this.waiting=false;await this.conferirPerdas();return true},
  async pick(){if(!window.showDirectoryPicker){alert('Este navegador não permite acessar pastas. Use o Chrome ou o Edge.');return false}
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
@@ -4583,14 +4600,15 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* 3.2.133 · confirma na tela só o que está na base da pasta. Falha de gravação já foi avisada por _commit; sem pasta, diz que ficou neste computador */
  confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast('Alteração guardada neste computador. Ainda não está na pasta.',5000)},
  commit(label,mut,det=''){if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const run=()=>this.mode==='teste'?this._commit(label,mut,det):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
- async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0}}},
+ async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0;this.prova=p.prova||''}}},
  async _commit(label,mut,det=''){
   if(this.mode==='teste'){mut(this.B);this.B.rev=(this.B.rev||0)+1;vacDemo.publicar('portal');return App.afterChange()}
   /* 1.8.6 · sem conseguir ler a base da pasta antes, não grava (gravaria por cima do que outra pessoa gravou): a alteração fica pendente
      neste computador e a sincronização confere a base antes de gravar (semMudanca / conflito) */
   let sobreNova=false,lida=null;if(this.mode==='pasta'){try{lida=await this.readRemote()}catch(e){lida=null}
-   if(lida){const r=lida;if(this.pending){/* 3.2.133 · base de versão mais nova recusa antes do conflito: a pendência continua (como o C11) */const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw this.recusa(fm);if(!this.semMudanca(r.data,r.mod))this.conflito(r.data,r.mod)}
-   else if(r.data.rev!==this.B.rev){this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}}}
+   if(lida){const r=lida;if(this.pending&amp;&amp;this.jaGravada(r.data)){this.B=this.fix(r.data);this.mod=r.mod;this.pending=false}   /* já estava gravada: só a conferência tinha falhado */
+   if(this.pending){/* 3.2.133 · base de versão mais nova recusa antes do conflito: a pendência continua (como o C11) */const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw this.recusa(fm);if(!this.semMudanca(r.data,r.mod))this.conflito(r.data,r.mod)}
+   else if(!this.mesma(r.data)){this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}}}
   if(this.formato)throw this.recusa(this.formato);
   /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
@@ -4602,25 +4620,31 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   let before=aplicar();
   /* C12 (análise comum): outra estação pode gravar entre a releitura e a gravação. Relê logo antes de gravar; se a base mudou, adota a nova e reaplica esta alteração sobre ela (até 3 vezes).
      3.2.133 · também com pendência local: base de versão mais nova recusa esta alteração (a pendência continua); base de outra estação segue o caminho de conflito (cópia _NAO-GRAVADO, já com esta alteração: ela pode depender da pendência) e recebe só esta alteração */
-  if(this.mode==='pasta'&amp;&amp;lida){for(let k=0;k<3;k++){let chk=null;try{chk=await this.readRemote()}catch(e){chk=null}if(!chk){lida=null;break}/* 1.9.108 · A02 (auditoria 28/11/2026): releitura final que falhou não confirma a base; a alteração fica pendente neste computador */if(chk.data.rev===lida.data.rev&amp;&amp;chk.mod===lida.mod)break;const fm=vacFormatoBase(chk.data,'portal-base',1);if(fm){if(this.pending)this.B=this.fix(JSON.parse(copiaPendente));else{this.B=this.fix(chk.data);this.mod=chk.mod}throw this.recusa(fm)}lida=chk;if(this.pending)this.conflito(chk.data,chk.mod);else{this.B=this.fix(chk.data);this.mod=chk.mod}before=aplicar()}}
+  if(this.mode==='pasta'&amp;&amp;lida){for(let k=0;k<3;k++){let chk=null;try{chk=await this.readRemote()}catch(e){chk=null}if(!chk){lida=null;break}/* 1.9.108 · A02 (auditoria 28/11/2026): releitura final que falhou não confirma a base; a alteração fica pendente neste computador */if(chk.data.rev===lida.data.rev&amp;&amp;(chk.mod===lida.mod||JSON.stringify(chk.data)===JSON.stringify(lida.data))){this.mod=chk.mod;break}/* só a data do arquivo mudou (OneDrive, SMB): não é outra pessoa */const fm=vacFormatoBase(chk.data,'portal-base',1);if(fm){if(this.pending)this.B=this.fix(JSON.parse(copiaPendente));else{this.B=this.fix(chk.data);this.mod=chk.mod}throw this.recusa(fm)}lida=chk;if(this.pending)this.conflito(chk.data,chk.mod);else{this.B=this.fix(chk.data);this.mod=chk.mod}before=aplicar()}}
   if(this.mode==='pasta'&amp;&amp;!lida){this.err='Não consegui ler a base da pasta antes de gravar';if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000,true)}
-  else if(this.mode==='pasta'){try{await this.writeRemote();this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
+  else if(this.mode==='pasta'){try{/* outra estação gravou por cima antes da conferência: reaplica sobre a base dela (até 5 vezes). Com pendência, baixa a cópia, como no conflito */
+   let r=await this.gravarConferido();for(let k=0;r&amp;&amp;k<5;k++){const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw new Error(fm);if(this.pending)this.conflito(r.data,r.mod);else{this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}before=aplicar();r=await this.gravarConferido()}
+   if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;e.name==='VacBaseRecusada')throw e;this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
   else if(!this.pending){this.pending=true;this.pendFrom=before}
   if(cortadas.length&amp;&amp;this.mode==='pasta'&amp;&amp;!this.pending)vacHistoricoAuditoria.arquivar(()=>this.sub(PAGE.backupDir),cortadas);   /* P4: o que saiu da lista ativa fica no arquivo histórico (12 meses) */
-  await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,aba:vacFila('portal').aba});App.afterChange()},
+  await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});await this.conferirPerdas();App.afterChange()},
  /* 1.8.3 · alteração pendente (gravação que falhou) só vai para a pasta se a base de lá não mudou desde então;
     se mudou, a cópia local é baixada (_NAO-GRAVADO) e a página passa a usar a base da pasta: nunca grava por cima de outra pessoa */
- semMudanca(d,mod){return(this.mod!=null&amp;&amp;mod===this.mod)||d.rev===this.pendFrom},
+ semMudanca(d,mod){return(this.mod!=null&amp;&amp;mod===this.mod)||this.descende(d)},
+ /* a cópia pendente saiu desta base: mesma revisão de partida e a última linha dela está na minha cópia (a mesma revisão pode ser de outra estação) */
+ descende(d){if(d.rev!==this.pendFrom)return false;const u=(d.audit||[]).at(-1);if(!u)return true;const k=JSON.stringify(u);return(this.B.audit||[]).some(a=>JSON.stringify(a)===k)},
  conflito(d,mod){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');
   toast('A base da pasta foi alterada por outra pessoa enquanto a sua alteração não tinha sido gravada. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página agora mostra a base da pasta.',9000,true);
   this.B=this.fix(d);this.mod=mod;this.pending=false;this.idb.set('base',this.B);this.idb.set('pending',{p:false})},
  sync(silent){const run=()=>this.mode==='teste'?this._sync(silent):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._sync(silent)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run);return this._q},
- async _sync(silent){if(this.mode!=='pasta'||!this.dir)return;
+ async _sync(silent){const m=await this._sync1(silent);if(m)await this.conferirPerdas();return m},
+ async _sync1(silent){if(this.mode!=='pasta'||!this.dir)return;
   try{const fh=await this.dir.getFileHandle(PAGE.baseFile);const f=await fh.getFile();
    if(this.pending){const d=JSON.parse(await f.text());const fm=vacFormatoBase(d,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;return false}   /* C11: base de outra versão não é sobrescrita pela pendência */
+    if(this.jaGravada(d)){this.B=this.fix(d);this.mod=f.lastModified;this.pending=false;this.err='';await this.idb.set('base',this.B);await this.idb.set('pending',{p:false});toast('Alterações pendentes gravadas.');return true}   /* já estava gravada: só a conferência tinha falhado */
     if(!this.semMudanca(d,f.lastModified)){this.conflito(d,f.lastModified);this.err='';return true}
-    await this.writeRemote();this.pending=false;this.err='';await this.idb.set('pending',{p:false});toast('Alterações pendentes gravadas.')}
-   else if(f.lastModified!==this.mod){const d=JSON.parse(await f.text());this.mod=f.lastModified;if(d.rev!==this.B.rev){this.B=this.fix(d);await this.idb.set('base',this.B);if(!silent)toast('Base atualizada.');return true}}
+    const r=await this.gravarConferido();if(r){this.conflito(r.data,r.mod);this.err='';return true}this.pending=false;this.err='';await this.idb.set('pending',{p:false});toast('Alterações pendentes gravadas.')}
+   else if(f.lastModified!==this.mod){const d=JSON.parse(await f.text());this.mod=f.lastModified;if(!this.mesma(d)){this.B=this.fix(d);await this.idb.set('base',this.B);if(!silent)toast('Base atualizada.');return true}}
    else if(!silent)toast('A base já está atualizada.');this.err=''}catch(e){this.err=String(e.message||e)}return false},
  async backupNow(){if(this.mode!=='pasta')return toast('Conecte a pasta da rede para fazer backup.');const n=PAGE.baseFile.replace('.json','')+'_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json';
   await this.writeFile(await this.sub(PAGE.backupDir),n,JSON.stringify(this.B));toast('Backup criado: '+PAGE.backupDir+'/'+n)},
@@ -4824,7 +4848,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.15',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.17',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5959,6 +5983,15 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.140',d:'2026-12-22',itens:[
+  ['correção','Administração: com duas estações gravando ao mesmo tempo, "salvo" só aparece se a sua alteração está mesmo no arquivo. Antes ela podia sumir depois do aviso.'],
+  ['melhoria','Administração, cadastro: se outra estação gravar por cima, a sua alteração volta sozinha. Se o mesmo campo foi mudado por outra pessoa, a tela pergunta. Mudança de acesso (usuário, perfil, senha) não volta: aparece um aviso.'],
+  ['melhoria','Administração: se alguém recolocar um backup, nada volta sozinho. Um aviso mostra o que você fez nas últimas 24 h e não está mais na base.'],
+  ['correção','Reunião diária: clique duplo não grava mais o item, a decisão ou a ação duas vezes.'],
+  ['correção','Administração: "salvo" só aparece depois que o cadastro foi gravado na pasta. Antes podia aparecer com a pasta fora do ar.'],
+  ['melhoria','Administração: com a pasta fora do ar, um aviso só diz que a alteração ficou guardada neste navegador. Ela é gravada quando a pasta volta.'],
+  ['correção','Administração: alteração recusada por falta de permissão não fecha a janela nem apaga o que você digitou.'],
+  ['melhoria','Administração, senha provisória: se ela ainda não foi gravada, a janela avisa que ainda não vale.']]},
  {v:'3.2.138',d:'2026-12-22',itens:[
   ['correção','Gestão de Gel: barril bloqueado por uma pessoa continua bloqueado quando outra, em outro computador, salva algo no mesmo barril. Antes o bloqueio podia sumir sem aviso.'],
   ['correção','Gestão de Gel: barril que outra pessoa acabou de bloquear não entra na linha nem tem retirada. A janela mostra quem bloqueou e quando, e guarda o que você digitou.'],
@@ -7141,7 +7174,7 @@ const EqThumb={m:new Map(),url(path){if(!this.m.has(path))this.m.set(path,EqFile
 /* conteúdo que a restauração de um backup leva: cada tipo, os parâmetros e o bloco gel (formatos e locais); a senha atual fica */
 function cadDocBackup(d){const doc={parametros:d.parametros,gel:d.gel};CAD_ORD.forEach(t=>doc[t]=d[t]||[]);return doc}
 /* ---------- o cadastro: leitura, fila e gravação ---------- */
-const Cad={base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
+const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
  ui:{sec:'inicio',q:'',sit:'ativos',imp:null,aud:{t:'',q:''}},
@@ -7157,14 +7190,14 @@ const Cad={base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,d
   return this.fq.espelhar(this.fila.map(o=>{const{_erro,...x}=o;return x})).then(ok=>{if(!ok)return Store.idb.set('cadFila.reserva',this.fila.map(o=>{const{_erro,...x}=o;return x}))})},
  render(){if(App.tab==='cad'&amp;&amp;!emEdicao())App.render();else renderTop()},
  /* lê o arquivo da pasta; devolve true se mudou */
- async ler(){if(Store.mode==='teste'||this.gravando)return false;if(Store.mode!=='pasta'||!Store.dir){if(this.base&amp;&amp;this.fonte==='pasta')this.fonte='copia';return false}
+ async ler(){if(Store.mode==='teste'||this.gravando)return false;const vez=++this._vez;if(Store.mode!=='pasta'||!Store.dir){if(this.base&amp;&amp;this.fonte==='pasta')this.fonte='copia';return false}
   /* E02 (26/11/2026, decisão do responsável) · arquivo com exatamente 0 bytes (gravação interrompida) conta como ausente: volta a valer a criação inicial; conteúdo inválido continua erro */
   let f;try{f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();if(f.size===0)throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}
   catch(e){if(e&amp;&amp;e.name==='NotFoundError'){/* base limpa: cópia de versão anterior não fica no lugar do arquivo que saiu da pasta; a tela oferece "Criar cadastro vazio" */if(this.base&amp;&amp;this.formato){this.base=null;Store.idb.set('cad',null);this.recompute()}const a=this.fonte;this.fonte=this.base?'sumiu':'nenhum';this.mod=0;return a!==this.fonte}this.err='Não consegui ler o cadastro: '+(e.message||e);return false}
-  if(this.fonte==='pasta'&amp;&amp;f.lastModified===this.mod)return false;
-  let d;try{d=JSON.parse(await f.text())}catch(e){this.fonte='erro';this.err=CAD_FILE+' não é um JSON válido ('+e.message+'). Restaure um backup em Cadastros › Backups.';return true}
+  if(this.fonte==='pasta'&amp;&amp;f.lastModified===this.mod&amp;&amp;!this._refaz){this.viAgora();return false}
+  let d;try{const x=await f.text();/* leitura lenta que cruzou com a minha gravação ou com uma leitura mais nova: descarta; a próxima lê de novo */if(this.gravando||vez<this._vista)return false;this._vista=vez;d=JSON.parse(x)}catch(e){this.fonte='erro';this.err=CAD_FILE+' não é um JSON válido ('+e.message+'). Restaure um backup em Cadastros › Backups.';return true}
   const v=cadValida(d);if(v.length){this.fonte='erro';this.err=CAD_FILE+': '+v.join('; ');return true}
-  const mudou=!this.base||d.rev!==this.base.rev||d.revId!==this.base.revId||this.fonte!=='pasta';this.base=cadFix(d);this.mod=f.lastModified;this.fonte='pasta';this.err='';this.salvarCopia();this.recompute();return mudou},
+  const mudou=!this.base||d.rev!==this.base.rev||d.revId!==this.base.revId||this.fonte!=='pasta',ant=this.base;this.base=cadFix(d);this.mod=f.lastModified;this.fonte='pasta';this.err='';const nP=(mudou||this._refaz||this._dirLido!==Store.dir)&amp;&amp;!this.formato?await this.perdidas(d,ant):0;this._dirLido=Store.dir;if(!this._refaz)this.viAgora();this.salvarCopia();this.recompute();if(nP)setTimeout(()=>this.gravar(),50);return mudou},
  motivoEdicao(){const ok=this.podeEditar(true);return ok?'':this._m},
  podeEditar(silent){let m='';const D=this.D;
   if(!D)m='O cadastro ainda não existe.';else if(Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste')m='Conecte a pasta da rede para editar o cadastro.';
@@ -7179,24 +7212,77 @@ const Cad={base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,d
  /* base limpa: só o que está gravado em perfil.assuntos; perfil sem assuntos (ou sem perfil) só vê */
  nivelAssunto(p,id){return p&amp;&amp;p.assuntos&amp;&amp;typeof p.assuntos==='object'&amp;&amp;p.assuntos[id]==='editar'?'editar':'ver'},
  op(o){return this.ops([o])},
+ /* 3.2.140 · resposta única de quem salva no cadastro: espera a gravação terminar e fala uma vez só. Recusada (r===false): ops já disse o motivo e nada ficou guardado.
+    Na base da pasta: a mensagem de sucesso. Ainda na fila: diz que ficou guardada neste navegador (se gravar() já avisou a falha, ou se abriu o conflito, não repete).
+    Uso: Cad.confirmar(Cad.ops([...]),'Editores salvos.'). par = id do botão com mensagem ao lado (parAviso). depois = função chamada com o resultado se o conflito for resolvido mais tarde. Devolve 'gravado', 'fila', 'conflito' ou 'recusado' */
+ async confirmar(r,msg,{par,ms,ids:de,depois}={}){const ids=de||(r===false?[]:this._ids||[]),m=par&amp;&amp;$('#'+par+'Msg');if(m){m.textContent='';m.className='par-msg'}
+  if(r===false)return'recusado';
+  const E=this._esperando=this._esperando||new Set();ids.forEach(i=>E.add(i));   /* quem já espera o resultado não recebe também o aviso geral do conflito */
+  try{await r;const falta=()=>this.fila.some(o=>ids.includes(o.id));
+  while(falta()){if(!this.gravando){await sleep(80);if(!this.gravando)break}else await sleep(80)}
+  if(!falta()){if(this._descartadas&amp;&amp;ids.some(i=>this._descartadas.has(i))){toast('Sua alteração foi descartada. Vale o que está na pasta.',6000);return'recusado'}if(msg){if(par)parAviso(par,msg);else toast(msg,ms)}return'gravado'}
+  /* a janela do conflito decide; depois dela, conflitosAbrir chama confirmar de novo com estes dados e avisa o resultado por depois(estado) */
+  if(this.status==='conflito'){(this._aposConf=this._aposConf||[]).push({ids,msg,ms,depois});return'conflito'}
+  const g='Alteração guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder.';
+  if(par){const x=$('#'+par+'Msg');if(x){x.className='par-msg note e';x.textContent=g}}
+  if(!this.falhou)toast(g,8000,true);return'fila'}finally{ids.forEach(i=>E.delete(i))}},
  ops(list){
   /* ADM-CENTRAL (bloco 1): o assunto de cada operação decide, em um só lugar, quem grava; login e autocadastro são a transação restrita de conta própria */
   if(this.formato){this._m=this.formato;toast(this.formato,6000,true);return false}
   const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
-  const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';this.render();return this.gravar()},
+  const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';this.render();return this.gravar()},
+ /* 3.2.140 · prova de que a MINHA gravação está no arquivo: a última linha de auditoria dela (o.prova, só na fila deste navegador). O arquivo é gravado
+    inteiro, então uma linha prova o lote. Vale também se outra estação já gravou a partir da minha; revisão maior sozinha não prova nada */
+ provadas(ops,doc){if(!ops.some(o=>o.prova))return[];const A=new Set((doc.auditoria||[]).map(a=>JSON.stringify(a)));return ops.filter(o=>o.prova&amp;&amp;A.has(o.prova))},
+ /* confirmadas nas últimas 24 h, nesta pasta, que não estão mais no arquivo: outra estação leu antes e gravou depois da minha conferência. Voltam para a fila
+    (mesma regra dos outros módulos). Reaplicar é seguro: o que já está igual não muda e campo mudado por outra pessoa vira conflito para decidir.
+    Criação do arquivo e desbloqueio não voltam. Prova mais velha que o histórico ativo (já arquivada) não conta como perdida */
+ /* última vez que esta estação conferiu a pasta, na hora deste computador (só mede intervalo). Se conferi mais de 2 min depois de gravar e a minha ainda estava lá, ninguém
+    estava com o arquivo aberto desde antes: o que a tirou depois foi troca do arquivo, mesmo com data antiga (o Explorer mantém a data da cópia) */
+ viAgora(){const t=Date.now(),d=Store.dir;this._viu=t;if(t-(this._viuG||0)>3e4||t<this._viuG||this._viuD!==d){this._viuG=t;this._viuD=d;vacOrigemPasta(d).then(p=>Store.idb.set('cadViu',{p,t})).catch(()=>{})}},
+ async lembrar(lote,doc,mod){if(!this.fq)return;this.viAgora();const pasta=await vacOrigemPasta(Store.dir),eu=new Set(lote.concat(await this.fq.confirmadas(864e5)).map(o=>o.em+'|'+o.por)),A=doc.auditoria||[],E=A.filter(a=>eu.has(a.em+'|'+a.por)),
+   viu=A.filter(a=>!eu.has(a.em+'|'+a.por)).slice(-60).map(a=>JSON.stringify(a)),meus=E.length<=60?E.map(a=>JSON.stringify(a)):[...new Set(E.map(a=>a.em+'|'+a.por))].slice(-60);   /* o que eu conhecia ao gravar, em separado: um lote grande meu não esgota as linhas dos outros */
+  await this.fq.confirmar(lote.filter(o=>o.prova&amp;&amp;o.acao!=='carga'&amp;&amp;o.acao!=='desbloqueio').map(o=>{const{_erro,...x}=o;return{...x,_pasta:pasta,_rev:doc.rev||0,_vers:(this._vers||[]).concat(doc.revId||[]).slice(-60),_viu:viu,_eu:meus,_mod:mod||0,_em:Date.now(),_ord:this._ord=Math.max(Date.now()*1000,(this._ord||0)+1)}}))},
+ /* arquivo da pasta agora, já validado; null se não deu para ler */
+ async docPasta(){try{const f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile(),d=JSON.parse(await f.text());this._modPasta=f.lastModified;return cadValida(d).length||vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO)?null:d}catch(e){return null}},
+ /* a minha confirmada sumiu do arquivo: só é gravação por cima (false) com prova: data do arquivo a até 2 min da minha gravação, para qualquer lado (as duas do
+    relógio da pasta), numa versão que esta estação nunca viu, com histórico em comum e sem eu ter conferido a minha na pasta depois desses 2 min. Senão (true) é backup recolocado ou cadastro recriado: só avisa */
+ voltou(doc,o,A,mod,T){if(o._em&amp;&amp;this._viu<=Date.now()&amp;&amp;this._viu-o._em>12e4)return true;const d=mod-(o._mod||0);if(!o._mod||!(Math.abs(d)<=12e4)||(o._vers||[]).includes(doc.revId))return true;
+  /* cópia: a partir do ponto em comum, não há no arquivo nenhuma linha que eu não conhecesse ao gravar. Quem grava por cima deixa ao menos uma */
+  const V=new Set(o._viu||[]),E=new Set((o._eu||[]).concat(T.filter(x=>x._ord<=o._ord).map(x=>x.prova))),p=A.findIndex(a=>V.has(a[0]));if(V.size&amp;&amp;p<0)return true;return A.length>0&amp;&amp;A.slice(Math.max(p,0)).every(a=>V.has(a[0])||E.has(a[0])||E.has(a[1]))},
+ /* uma aba por vez (as abas do mesmo navegador dividem as confirmadas) e sempre contra o arquivo relido agora */
+ async perdidas(doc){if(!doc)return 0;for(const d of[this.base,doc])if(d&amp;&amp;d.revId&amp;&amp;!(this._vers||[]).includes(d.revId))this._vers=(this._vers||[]).concat(d.revId).slice(-60);if(!this.fq)return 0;const f=()=>this._perdidas(doc);try{return await(navigator.locks?navigator.locks.request('vac-cad-confirmadas',f):f())}catch(e){console.warn('cad perdidas',e);return 0}},
+ async _perdidas(doc){this._refaz=false;const T=await this.fq.confirmadas(864e5);if(!T.length)return 0;const pasta=await vacOrigemPasta(Store.dir);if(this._viuP!==pasta){this._viuP=pasta;const v=await Store.idb.get('cadViu').catch(()=>null);this._viu=v&amp;&amp;v.p===pasta?v.t:0}
+   const faltam=d=>{const A=d.auditoria||[],corte=A.length>=CAD_AUD_MAX&amp;&amp;A[0]?A[0].em:'',C=T.filter(o=>o._pasta===pasta&amp;&amp;o.prova&amp;&amp;!(corte&amp;&amp;o.em<=corte)),ok=new Set(this.provadas(C,d).map(o=>o.id));return C.filter(o=>!ok.has(o.id)).sort((a,b)=>a._ord-b._ord)};
+   if(!faltam(doc).length)return 0;const agora=await this.docPasta();this._refaz=!agora;if(!agora)return 0;let L=faltam(agora);if(!L.length)return 0;
+   const AU=(agora.auditoria||[]).map(a=>[JSON.stringify(a),a.em+'|'+a.por]),X=L.filter(o=>this.voltou(agora,o,AU,this._modPasta||0,T));if(X.length){await this.fq.esquecer(X.map(o=>o.qid));toast('O cadastro da pasta voltou para uma versão anterior (backup recolocado ou arquivo recriado). '+X.length+' alteração(ões) sua(s) das últimas 24 h não estão nela e não foram gravadas de novo: '+X.slice(0,4).map(opTxt).join('; ')+(X.length>4?'; …':'')+'. Confira e refaça se precisar.',12000,true);L=L.filter(o=>!X.includes(o));if(!L.length)return 0}
+   if(T.length>=2000)toast('Você fez mais de 2.000 alterações no cadastro em 24 h. A plataforma só confere as 2.000 mais recentes: confira as anteriores.',12000,true);
+   /* acesso (usuário, perfil, senha) mudado por mim não volta sozinho: outra pessoa pode ter revogado e a revogação dela também ter sido coberta. Quem decide é a pessoa; com valor diferente na pasta, a janela de conflito já pergunta */
+   const cp=clone(agora),Z=L.filter(o=>!o.item&amp;&amp;['usuarios','perfis','seguranca'].includes(o.tipo)&amp;&amp;aplicarOp(cp,o,null).ok);if(Z.length){await this.fq.esquecer(Z.map(o=>o.qid));toast('Outra estação gravou por cima de '+Z.length+' mudança(s) sua(s) de acesso, que não volta(m) sozinha(s): '+Z.slice(0,4).map(opTxt).join('; ')+(Z.length>4?'; …':'')+'. Confira como está agora e refaça se ainda valer.',12000,true);L=L.filter(o=>!Z.includes(o));if(!L.length)return 0}
+   /* a pasta (_pasta) fica na operação: se a pasta for trocada antes de gravar, ela não vai para a outra (deOutraPasta) */
+   const naFila=new Set(this.fila.map(o=>o.id)),V=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o);this.fila=V.concat(this.fila);await this.persistFila();await this.fq.esquecer(L.map(o=>o.qid));if(this.status==='salvo')this.status='pendente';
+   if(V.length)toast(V.length+' alteração(ões) sua(s) no cadastro que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.',7000,true);return V.length},
+ /* alteração que voltou para a fila em outra pasta não é gravada nesta: volta para as confirmadas daquela pasta e reaparece quando ela for conectada */
+ async deOutraPasta(){if(!this.fq||!this.fila.some(o=>o._pasta))return;const pasta=await vacOrigemPasta(Store.dir),X=this.fila.filter(o=>o._pasta&amp;&amp;o._pasta!==pasta);if(!X.length)return;
+  if(!await this.fq.confirmar(X.map(({_erro,...o})=>o)))throw new Error('há alterações de outra pasta que não consegui separar neste navegador');const ids=new Set(X.map(o=>o.id));this.fila=this.fila.filter(o=>!ids.has(o.id));await this.persistFila();this.recompute()},
+ arquivarCortadas(){const L=this._cortadas;this._cortadas=null;if(L&amp;&amp;L.length)vacHistoricoAuditoria.arquivar(()=>Store.sub(CAD_BKP,true),L)},
  async gravar(){
   if(this.gravando){this.denovo=true;return}
   if(!this.fila.length){this.status='salvo';return}
   if(Store.mode==='teste')return this.gravarTeste();
   if(Store.mode!=='pasta'||!Store.dir){this.status='pendente';this.render();return}
   if(this.status==='conflito')return;
-  this.gravando=true;this.status='gravando';renderTop();let reapl=false;
-  try{for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;const lote=this.fila.slice();
+  this.gravando=true;this.falhou=false;this.status='gravando';renderTop();let reapl=false;
+  try{await this.deOutraPasta();for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;const lote=this.fila.slice();
     /* 1. versão atual da pasta */
-    let txt=null,remoto=null;
-    try{const f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();txt=await f.text();if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
+    let txt=null,remoto=null,modR=0;
+    try{const f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();modR=f.lastModified;txt=await f.text();if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
     catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e}
+    if(remoto&amp;&amp;await this.perdidas(remoto))continue;
+    /* gravada antes, mas a conferência falhou (pasta caiu): sai da fila sem gravar de novo */
+    const ja=remoto?new Set(this.provadas(lote,remoto).map(o=>o.id)):new Set();
+    if(ja.size){await this.lembrar(lote.filter(o=>ja.has(o.id)),remoto,modR);this._vista=++this._vez;this.fila=this.fila.filter(o=>!ja.has(o.id));this.arquivarCortadas();this.base=cadFix(remoto);this.fonte='pasta';this.err='';await this.persistFila();this.salvarCopia();this.recompute();continue}
     if(remoto&amp;&amp;this.base&amp;&amp;(remoto.rev!==this.base.rev||remoto.revId!==this.base.revId))reapl=true;
     /* 2. reaplicar a fila sobre ela */
     let novo=remoto?cadFix(clone(remoto)):null;const aud=[],conf=[];
@@ -7213,31 +7299,34 @@ const Cad={base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,d
     /* 4. gravar rev + 1 */
     novo.rev=Math.max(remoto?remoto.rev||0:0,novo.rev||0)+1;novo.revBy=user();novo.revAt=isoLocal();novo.revId=uid('r');novo.appVersion='Portal '+PAGE.versao;novo.schema='vac-cadastros';novo.schemaVersion=VAC_CAD_VERSAO;
     novo.auditoria=novo.auditoria.concat(aud);const cortadas=novo.auditoria.length>CAD_AUD_MAX?novo.auditoria.splice(0,novo.auditoria.length-CAD_AUD_MAX):[];   /* P4 · histórico do cadastro: o que sai da lista ativa vai para 00. Backups/Cadastros depois da confirmação */
+    this._cortadas=cortadas;const prova=aud.length?JSON.stringify(aud[aud.length-1]):null;for(const o of lote)if(prova)o.prova=prova;else delete o.prova;await this.persistFila();
     await Store.writeFile(Store.dir,CAD_FILE,JSON.stringify(novo,null,1));
-    /* 5. conferir relendo (se outra pessoa gravou a mesma rev ao mesmo tempo, reaplica de novo) */
+    /* 5. conferir relendo: só confirma com a minha gravação no arquivo; se outra estação gravou por cima, a fila continua e é reaplicada sobre a dela (até 6 voltas) */
     await sleep(600);const f2=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();const chk=JSON.parse(await f2.text());
-    if(chk.revId!==novo.revId&amp;&amp;!(chk.rev>novo.rev)){reapl=true;continue}
-    if(cortadas.length)vacHistoricoAuditoria.arquivar(()=>Store.sub(CAD_BKP,true),cortadas);
+    if(chk.revId!==novo.revId&amp;&amp;this.provadas(lote,chk).length!==lote.length){reapl=true;continue}
+    this.arquivarCortadas();await this.lembrar(lote,novo,f2.lastModified);this._vista=++this._vez;
     const ids=new Set(lote.map(o=>o.id));this.fila=this.fila.filter(o=>!ids.has(o.id));
     this.base=cadFix(chk);this.mod=f2.lastModified;this.fonte='pasta';this.err='';await this.persistFila();this.salvarCopia();this.recompute()}
    this.status=this.fila.length?'pendente':'salvo';
    if(reapl&amp;&amp;this.status==='salvo')toast('O cadastro tinha sido alterado por outra pessoa; suas alterações foram reaplicadas sobre a versão mais nova.',6000)}
-  catch(e){console.error(e);this.err='';this.status='pendente';toast('Não consegui gravar o cadastro: '+(e.message||e)+'. A alteração ficou guardada neste navegador e será gravada quando a pasta responder.',8000,true)}
+  catch(e){console.error(e);this.err='';this.status='pendente';this.falhou=true;toast('Não consegui gravar o cadastro: '+(e.message||e)+'. A alteração ficou guardada neste navegador e será gravada quando a pasta responder.',8000,true)}
   finally{this.gravando=false;this.render();if(this.denovo&amp;&amp;this.fila.length&amp;&amp;this.status!=='conflito')setTimeout(()=>this.gravar(),30)}},
  gravarTeste(){const aud=[];let d=this.base?clone(this.base):null;
   for(const o of this.fila){if(o.acao==='carga'){d=cadFix(clone(o.doc));continue}if(d)aplicarOp(d,o,aud)}
   if(d){d.rev=(this.base?this.base.rev:0)+1;d.revBy=user()||'teste';d.revAt=isoLocal();d.revId=uid('r');d.auditoria=(d.auditoria||[]).concat(aud)}
   this.base=d;this.fila=[];this.status='salvo';this.recompute();if(vacDemo.ativo)vacDemo.salvar('cad',this.D);this.render()},
- conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;const b=this.base||{};
+ conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
    ${C.map((c,i)=>`<div class="card"><h3>${esc(opTxt(c.op))}</h3><p class="small">${esc(c.motivo)} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
-    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th></tr>${c.campos.map(x=>`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(audTxt(x.atual))}</td><td class="small">${esc(audTxt(x.antes))}</td><td class="small"><b>${esc(audTxt(x.depois))}</b></td></tr>`).join('')}</table></div>`:''}
-    ${c.tipo==='existe'?`<p class="small">Na pasta agora: <span class="mono">${esc(audTxt(c.atual))}</span></p>`:''}
+    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th></tr>${c.campos.map(x=>`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td></tr>`).join('')}</table></div>`:''}
+    ${c.tipo==='existe'?`<p class="small">Na pasta agora: <span class="mono">${esc(item(c.atual))}</span></p>`:''}
     <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
   Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
-  mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];
-   if(a)this.forcar(c);else this.fila=this.fila.filter(o=>o.id!==c.op.id);
-   if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);this.render();this.gravar()}else this.conflitosAbrir()}},
+  mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
+   if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Set()).add(c.op.id),this.fila=this.fila.filter(o=>o.id!==c.op.id);
+   if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);this.render();
+    const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
+    const g=this.gravar();for(const x of L)this.confirmar(g,x.msg,x).then(e=>x.depois&amp;&amp;x.depois(e))}else this.conflitosAbrir()}},
  forcar(c){const o=this.fila.find(x=>x.id===c.op.id);if(!o)return;
   if(c.tipo==='campos')for(const x of c.campos)o.mudancas[x.campo].antes=clone(x.atual);
   else if(c.tipo==='existe'){o.mudancas=cadDiff(c.atual,o.item);delete o.item;if(o.acao==='criação')o.acao='edição'}
@@ -7734,8 +7823,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    const lp=$('#mtWaLimpa');if(lp)lp.onclick=()=>{ta.value='';prev()};
    const ok=$('#mtWaOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,nv=ta.value.replace(/\r\n/g,'\n').replace(/\s+$/,'');
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
-    Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null});
-    parAviso('mtWaOk',nv?'Mensagem salva. Gere o Linha.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o Linha.html de novo e reenvie.')}}}
+    Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null}),nv?'Mensagem salva. Gere o Linha.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o Linha.html de novo e reenvie.',{par:'mtWaOk'});}}}
  {const ok=$('#mtAlOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,
    ler=(id,min)=>{const t=String($(id).value).trim().replace(',','.');if(t==='')return{v:null};const v=+t;return Number.isFinite(v)&amp;&amp;v>=min?{v}:{erro:1}},h=ler('#mtAlH',101),sc=ler('#mtAlS',0.1);
    if(h.erro)return parAviso('mtAlOk','Hora acima de: use um número maior que 100 (% do plano), ou deixe vazio.',true);
@@ -7743,8 +7831,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    const nv={};if(h.v!=null)nv.horaPct=h.v;if(sc.v!=null)nv.scrapPct=sc.v;const al=(an&amp;&amp;an.alertas)||{};
    if(deq(al.horaPct??null,nv.horaPct??null)&amp;&amp;deq(al.scrapPct??null,nv.scrapPct??null))return parAviso('mtAlOk','Nada mudou.');
    const dep={...(an||{})};if(Object.keys(nv).length)dep.alertas=nv;else delete dep.alertas;
-   Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:dep}},motivo:null});
-   parAviso('mtAlOk','Avisos salvos. Gere o Linha.html de novo e reenvie aos celulares.')}}
+   Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:dep}},motivo:null}),'Avisos salvos. Gere o Linha.html de novo e reenvie aos celulares.',{par:'mtAlOk'});}}
  {const u=$('#bkAdmU'),t=$('#bkAdmT'),tl=$('#bkAdmL'),msg=x=>parAviso('bkAdmOk',x,true),
   sv=$('#bkAdmOk');if(sv)sv.onclick=()=>{const c=MT_APP.bkLer(),url=u.value.trim(),tok=t.value.trim()||(url===c.url?c.token:'');
    if(!url&amp;&amp;!tok)return msg('Cole o link e o token.');
@@ -7891,7 +7978,7 @@ function eqDnd(tb){let de=null,alvo=null,abaixo=false;const linhas=()=>[...tb.qu
    const cod=origem.dataset.cod,linha=origem.dataset.linha||null,D=Cad.D,ord=EqOrd.lista(D,linha).map(q=>q.codigo).filter(c=>c!==cod);let i=r.dataset.fixo?0:ord.indexOf(r.dataset.cod);if(i<0)i=ord.length;else if(abaixo&amp;&amp;!r.dataset.fixo)i++;ord.splice(i,0,cod);
    const P=EqOrd.sequencia(D,linha,ord);if(!P.length)return toast('A ordem não mudou.');
    if(!Cad.podeEditarAssunto('paradas'))return;   /* 1.9.52: grava direto, sem a confirmação com a lista (pedido do responsável); a mudança fica na auditoria */
-   Cad.ops(EqOrd.ops(P,'reorganização da linha (arrastar e soltar)'));toast('Ordem salva: '+P.length+' posição(ões).')};
+   Cad.confirmar(Cad.ops(EqOrd.ops(P,'reorganização da linha (arrastar e soltar)')),'Ordem salva: '+P.length+' posição(ões).')};
   h.addEventListener('pointerup',fim);h.addEventListener('pointercancel',fim)})}
 /* 1.9.81 · PAR-LOTE (pedido do responsável, 23/11/2026): códigos de parada em lote.
    ⇩ Exportar para editar: planilha com TODOS os campos de cada código (o nome técnico na 1ª linha, para voltar sem perda; aba "Campos"
@@ -7954,7 +8041,7 @@ const ParLote={
    box.querySelectorAll('[data-pl]').forEach(c=>c.onchange=()=>{P.L[+c.dataset.pl].marcado=c.checked;draw()});
    const t=box.querySelector('#plTodos');t.onchange=()=>{P.L.forEach(x=>{if(!x.erros.length&amp;&amp;!x.igual)x.marcado=t.checked});draw()};
    box.querySelector('#plCanc').onclick=()=>Modal.close(true);
-   box.querySelector('#plOk').onclick=()=>{if(!Cad.podeEditarAssunto('paradas'))return;const ops=this.ops(P);if(!ops.length)return;Modal.close(true);Cad.ops(ops);toast(`${ops.length} código(s) de parada importado(s); gravando…`);if(depois)depois()}};
+   box.querySelector('#plOk').onclick=()=>{if(!Cad.podeEditarAssunto('paradas'))return;const ops=this.ops(P);if(!ops.length)return;const r=Cad.ops(ops);if(r===false)return;Modal.close(true);Cad.confirmar(r,`${ops.length} código(s) de parada importado(s).`);if(depois)depois()}};
   draw()},
  abrirLote(D,L,depois){const C=this.campos().filter(c=>c[0]!=='codigo'),st={k:'duracaoManual',v:true,sel:new Set(L.map(x=>x.codigo)),atalho:false};
   const mb=Modal.open('<div id="plBox"></div>'),box=mb.querySelector('#plBox');
@@ -7977,7 +8064,7 @@ const ParLote={
    box.querySelector('#plTodos').onchange=e=>{st.sel=e.target.checked?new Set(L.map(x=>x.codigo)):new Set();draw()};
    box.querySelector('#plCanc').onclick=()=>Modal.close(true);
    box.querySelector('#plOk').onclick=()=>{if(!Cad.podeEditarAssunto('paradas'))return;const M2=mudas();if(M2.erro||!M2.length)return;const motivo=st.atalho?'em lote: hora exata ou duração (Permite duração manual = SIM, Exige horário = NÃO)':`em lote: ${this.rotulo(st.k)} = ${this.txt(st.k,mudas().length?M2[0][1][st.k].depois:'')}`;
-    Modal.close(true);Cad.ops(M2.map(([x,m])=>({acao:'edição',tipo:'paradas',codigo:x.codigo,mudancas:m,motivo,origem:'lote'})));toast(`${M2.length} código(s) de parada alterado(s); gravando…`);if(depois)depois()}};
+    const r=Cad.ops(M2.map(([x,m])=>({acao:'edição',tipo:'paradas',codigo:x.codigo,mudancas:m,motivo,origem:'lote'})));if(r===false)return;Modal.close(true);Cad.confirmar(r,`${M2.length} código(s) de parada alterado(s).`);if(depois)depois()}};
   draw()}};
 /* CARGA-TAB (26/11/2026) · carga por tabela: cada tabela de cadastro (linhas, famílias, materiais, equipamentos, componentes, modos de falha,
    programas, calendário, catálogos e turnos) tem ⇩ Modelo (planilha com o nome técnico na 1ª linha, os cadastros atuais e a aba "Campos") e
@@ -8075,7 +8162,7 @@ const CargaTab={
    box.querySelector('#cgOk').onclick=()=>{if(!Cad.podeEditarAssunto(admAssuntoDe(P.t)))return;const ops=this.ops(P);if(!ops.length)return;
     if(P.t==='equipamentos'){const rc=this.mesConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rc.size){const [c]=[...rc.values()];return toast(`Com as linhas marcadas, o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')}). Marque também a linha que o libera ou desmarque a que o recebe.`,8000,true)}
      const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}}
-    Modal.close(true);Cad.ops(ops);toast(`${ops.length} item(ns) de ${T.nome.toLowerCase()} importado(s); gravando…`);if(depois)depois()}};
+    const r=Cad.ops(ops);if(r===false)return;Modal.close(true);Cad.confirmar(r,`${ops.length} item(ns) de ${T.nome.toLowerCase()} importado(s).`);if(depois)depois()}};
   draw()}};
 function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);const q=norm(Cad.ui.q),sit=Cad.ui.sit||'ativos';
  let L=(D[t]||[]).filter(it=>sit==='todos'||(sit==='ativos')===cadAtivo(t,it,D));if(q)L=L.filter(it=>cadBusca(t,it,D).includes(q));
@@ -8103,7 +8190,7 @@ function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);cons
  if(t==='equipamentos'){EqThumb.carregar(el);const tb=el.querySelector('table.eq-dnd');if(tb)eqDnd(tb)}   /* 1.9.51 · EQ-ORD */
  {const db=el.querySelector('#cadDesbl');if(db)db.onclick=()=>cadDesbloquear(()=>App.render());const cc=el.querySelector('#cadConectar');if(cc)cc.onclick=()=>Store.pick().then(ok=>ok&amp;&amp;App.onConnect())}
  const nv=$('#cadNovo');if(nv)nv.onclick=()=>Ficha.abrir(t,null,{novo:true});
- const pp=$('#cadPerfisPad');if(pp)pp.onclick=()=>{if(!Cad.podeEditarAssunto('pessoas'))return;const F=DEFAULT_PERFIS.filter(x=>!cadItem('perfis',x.codigo,D));if(!confirm(`Criar ${F.length} perfil(is) padrão: ${F.map(x=>x.nome).join(', ')}?`))return;Cad.ops(F.map(x=>({acao:'criação',tipo:'perfis',codigo:x.codigo,item:clone(x),motivo:'perfis padrão (Portal 1.7)'})));toast(F.length+' perfil(is) criados.')};
+ const pp=$('#cadPerfisPad');if(pp)pp.onclick=()=>{if(!Cad.podeEditarAssunto('pessoas'))return;const F=DEFAULT_PERFIS.filter(x=>!cadItem('perfis',x.codigo,D));if(!confirm(`Criar ${F.length} perfil(is) padrão: ${F.map(x=>x.nome).join(', ')}?`))return;Cad.confirmar(Cad.ops(F.map(x=>({acao:'criação',tipo:'perfis',codigo:x.codigo,item:clone(x),motivo:'perfis padrão (Portal 1.7)'}))),F.length+' perfil(is) criados.')};
  if(t==='usuarios')el.insertAdjacentHTML('afterbegin','<div class="note">Cada pessoa entra pelo <b>ID</b> e pela <b>senha de 6 números</b> no login que abre em todas as páginas. Quem não está aqui se cadastra sozinho no 1º acesso (nome + ID) e entra com o perfil <b>Consulta</b>; o administrador muda o perfil aqui, com a senha.</div>');
  if(CARGA_T.includes(t)){const m=$('#cgMod');if(m)m.onclick=async()=>{try{await CargaTab.exportar(t,Cad.D)}catch(e){toast(e.message,6000,true)}};
   const im=$('#cgImp');if(im)im.onchange=async()=>{const f=im.files[0];im.value='';if(!f)return;try{const P=CargaTab.plano(t,Cad.D,await CargaTab.lerArquivo(f,t),f.name);if(P.erro)return toast(P.erro,7000,true);CargaTab.prev(P,()=>App.render())}catch(e){toast('Não consegui ler a planilha: '+e.message,7000,true)}}}
@@ -8412,12 +8499,13 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    /* 1.9.52: sem confirmação; quem estava na posição e os seguintes andam +1 */}
   const extra=EqOrd.ops(emp,`posição ${W.posicao} dada a ${String(W[k])}`);
   let ok;
-  if(this.novo){this.cod=String(W[k]);this.novo=false;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
+  if(this.novo){const c0=this.cod;this.cod=String(W[k]);this.novo=false;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra]);if(ok===false){this.cod=c0;this.novo=true}}
   else{const mud=cadDiff(this.orig,W);if(!Object.keys(mud).length){this.dirty=false;if(this.voltar)return Modal.close(true);return toast('Nada mudou.')}
    if(cadMudaPassado(t,this.orig,W)&amp;&amp;!mot){this.erro('Informe o <b>motivo</b>: a alteração muda uma vigência que já valeu (antes de hoje).');$('#fMot').focus();return}
    ok=Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
-  if(this.voltar&amp;&amp;ok!==false){this.dirty=false;toast('Equipamento salvo. Voltando ao mapa…');return Modal.close(true)}
-  this.recarregar();toast('Alteração registrada.'+(emp.length?` ${emp.length} equipamento(s) andaram +1 na posição.`:''))},
+  if(ok===false)return;   /* recusada: ops já disse o motivo; o que foi digitado continua na ficha */
+  if(this.voltar){this.dirty=false;Cad.confirmar(ok,'Equipamento salvo.');return Modal.close(true)}
+  this.recarregar();Cad.confirmar(ok,'Alteração gravada.'+(emp.length?` ${emp.length} equipamento(s) andaram +1 na posição.`:''))},
  /* filhos ativos, em texto, para avisar antes de inativar o pai (Inativar e Substituir código) */
  filhosAtivos(){return this.t!=='equipamentos'?'':vacArvore(Cad.D.equipamentos).filhos(this.cod).map(c=>cadItem(this.t,c)).filter(x=>cadAtivo(this.t,x,Cad.D)).map(x=>x.codigo+' · '+(x.nome||'')).join(', ')},
  inativar(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> para inativar.');$('#fMot').focus();return}
@@ -8466,12 +8554,12 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   const{_nova,...x}=v;(this.W.vigenciasDesativadas=this.W.vigenciasDesativadas||[]).push({...x,desativadaEm:isoLocal(),desativadaPor:user()||null,motivoDesativacao:m});
   this.dirty=true;this.draw();const f=$('#fMot');if(f&amp;&amp;!f.value)f.value='vigência de '+fmtD(v.de)+' desativada: '+m;toast('Vigência desativada na ficha. Clique em "Salvar alterações" para gravar.',6000)},
  async upFoto(f){if(!f||!Ficha.pode())return;if(Store.mode!=='pasta')return toast('Arquivos só com a pasta da rede conectada.',5000,true);if(f.size>20e6)return toast('Foto muito grande (máx. 20 MB).',5000,true);
-  try{const path=await EqFiles.salvar(this.cod,f);const it=cadItem('equipamentos',this.cod);Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{foto:{antes:it.foto??null,depois:path}},motivo:'foto enviada'});this.syncArq();toast('Foto copiada para '+path)}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
+  try{const path=await EqFiles.salvar(this.cod,f);const it=cadItem('equipamentos',this.cod);Cad.confirmar(Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{foto:{antes:it.foto??null,depois:path}},motivo:'foto enviada'}),'Foto copiada para '+path);this.syncArq()}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
  async upDoc(f){if(!f||!Ficha.pode())return;if(Store.mode!=='pasta')return toast('Arquivos só com a pasta da rede conectada.',5000,true);if(f.size>80e6)return toast('Arquivo muito grande (máx. 80 MB).',5000,true);
   const nome=(prompt('Nome do documento:',f.name.replace(/\.[^.]*$/,''))||'').trim();if(!nome)return;const ext=(f.name.split('.').pop()||'').toLowerCase();
   const tipo=/pdf|docx?|odt/.test(ext)?(/manual/i.test(nome)?'manual':'documento'):/dwg|dxf/.test(ext)?'desenho':/jpe?g|png|gif|webp/.test(ext)?'imagem':'outro';
   try{const path=await EqFiles.salvar(this.cod,f);const it=cadItem('equipamentos',this.cod);const L=clone(it.documentos||[]);L.push({nome,arquivo:path,tipo,data:todayISO()});
-   Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{documentos:{antes:it.documentos??null,depois:L}},motivo:'documento anexado'});this.syncArq();toast('Documento copiado para '+path)}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
+   Cad.confirmar(Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{documentos:{antes:it.documentos??null,depois:L}},motivo:'documento anexado'}),'Documento copiado para '+path);this.syncArq()}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
  rmDoc(j){if(!Ficha.pode())return;const it=cadItem('equipamentos',this.cod),L=clone(it.documentos||[]);const d=L[j];if(!d||!confirm(`Tirar "${d.nome}" da lista? O arquivo continua na pasta.`))return;L.splice(j,1);
   Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{documentos:{antes:it.documentos??null,depois:L}},motivo:'documento removido da lista'});this.syncArq()},
  syncArq(){const it=cadItem('equipamentos',this.cod);for(const k of['foto','documentos']){this.orig[k]=clone(it[k]);this.W[k]=clone(it[k])}this.draw()}};
@@ -8493,21 +8581,21 @@ function cadDesbloquear(next){const D=Cad.D;if(!D)return toast('O cadastro ainda
 function cadSenhaInicial(next){cadSenhaModal('Definir a senha inicial','<p class="small">Este cadastro ainda não tem senha. Digite a senha inicial informada pelo responsável. No arquivo fica só o hash. Em seguida você troca por uma senha nova.</p>',[...nomeCampo(),['pwS','Senha inicial'],['pwS2','Confirme a senha inicial']],async(v,err)=>{if(!pegaNome(v,err))return;
   if(v.pwS.length<4)return err('A senha precisa de pelo menos 4 caracteres.');if(v.pwS!==v.pwS2)return err('As senhas não são iguais.');
   const s=Cad.D.seguranca||{},salt=randHex(16),h=await sha256hex(salt+v.pwS);
-  Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},editores:{antes:s.editores??null,depois:s.editores&amp;&amp;s.editores.length?s.editores:[user()]},trocar:{antes:s.trocar??null,depois:true}},motivo:'senha inicial definida'});
+  const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},editores:{antes:s.editores??null,depois:s.editores&amp;&amp;s.editores.length?s.editores:[user()]},trocar:{antes:s.trocar??null,depois:true}},motivo:'senha inicial definida'});if(r===false)return err(Cad._m);
   Lock.on(h);Modal.close(true);cadTrocarSenha(true,next)})}
 function cadTrocarSenha(forcado,next){if(!Lock.ok())return toast('Desbloqueie a edição primeiro.',4000,true);
  cadSenhaModal(forcado?'Troque a senha inicial':'Trocar a senha do cadastro',forcado?'<div class="note w">Primeiro uso: troque a senha inicial por uma senha nova. Até trocar, a edição fica travada.</div>':'',[['pwA','Senha atual'],['pwN','Senha nova (mín. 6 caracteres)'],['pwN2','Confirme a senha nova']],async(v,err)=>{
   const s=Cad.D.seguranca;if(await sha256hex(s.salt+v.pwA)!==s.senhaHash)return err('Senha atual incorreta.');if(v.pwN.length<6)return err('A senha nova precisa de pelo menos 6 caracteres.');if(v.pwN!==v.pwN2)return err('As senhas novas não são iguais.');if(v.pwN===v.pwA)return err('A senha nova é igual à atual.');
   const salt=randHex(16),h=await sha256hex(salt+v.pwN);
-  Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash,depois:h},salt:{antes:s.salt,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},trocar:{antes:s.trocar??null,depois:null}},motivo:forcado?'troca da senha inicial':'troca de senha'});
-  Lock.on(h);Modal.close(true);toast('Senha trocada.');App.render();if(next)next()})}
+  const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash,depois:h},salt:{antes:s.salt,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},trocar:{antes:s.trocar??null,depois:null}},motivo:forcado?'troca da senha inicial':'troca de senha'});if(r===false)return err(Cad._m);
+  Lock.on(h);Modal.close(true);Cad.confirmar(r,'Senha trocada.');App.render();if(next)next()})}
 function cadEsqueci(){if(Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste')return toast('Conecte a pasta da rede.',4000,true);
  cadSenhaModal('Redefinir a senha (esqueci a senha)','<div class="note w">Use só se ninguém lembra a senha. Gera um salt novo e grava a senha nova; fica registrado na auditoria com o seu nome. Outra saída: Backups › "Usar a senha deste backup".</div>',[['pwNome2','Seu nome','text'],['pwN','Senha nova (mín. 6 caracteres)'],['pwN2','Confirme a senha nova'],['pwConf','Digite REDEFINIR para confirmar','text']],async(v,err)=>{
   const n=(v.pwNome2||'').trim();if(!n)return err('Informe seu nome.');if(v.pwConf.trim().toUpperCase()!=='REDEFINIR')return err('Digite REDEFINIR para confirmar.');if(v.pwN.length<6)return err('A senha nova precisa de pelo menos 6 caracteres.');if(v.pwN!==v.pwN2)return err('As senhas não são iguais.');
   setUser(n);renderTop();const s=Cad.D.seguranca||{},salt=randHex(16),h=await sha256hex(salt+v.pwN);
-  Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:n},trocar:{antes:s.trocar??null,depois:null}},motivo:'redefinição da senha (esqueci a senha)'});
-  Lock.on(h);Modal.close(true);toast('Senha redefinida.');App.render()})}
-function cadSeguranca(el){const D=Cad.D,s=D.seguranca||{},lk=Lock.ok(),pe=Cad.podeEditar(true),P=D.parametros||{};
+  const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:n},trocar:{antes:s.trocar??null,depois:null}},motivo:'redefinição da senha (esqueci a senha)'});if(r===false)return err(Cad._m);
+  Lock.on(h);Modal.close(true);Cad.confirmar(r,'Senha redefinida.');App.render()})}
+function cadSeguranca(el){const D=Cad.D,s=D.seguranca||{},lk=Lock.ok(),pe=Cad.podeEditarAssunto('sistema',true),P=D.parametros||{};
  el.innerHTML=`<div class="row"><div class="card form"><h3>Senha de edição ${ib('Senha de edição',"Sem a senha, a Administração só mostra o cadastro. O desbloqueio vale para a aba do navegador e expira com 30 min sem uso. No arquivo fica só o hash (SHA-256 de salt + senha), nunca a senha.")}</h3>
   ${s.senhaHash?`<p>Senha definida em <b>${fmtDT(s.alteradaEm)}</b>${s.alteradaPor?' por <b>'+esc(s.alteradaPor)+'</b>':''}.</p>${s.trocar?'<div class="note w">A <b>senha inicial</b> ainda não foi trocada. Até trocar, a edição fica travada.</div>':''}`:'<div class="note w">Este cadastro ainda não tem senha. Defina a senha inicial.</div>'}
   <div style="display:flex;gap:8px;flex-wrap:wrap">${s.senhaHash?(lk?'<button class="b p" id="sTroca">Trocar senha</button>':'<button class="b p" id="sDesb">Desbloquear edição</button><button class="b" id="sEsq">Esqueci a senha</button>'):'<button class="b p" id="sIni">Definir senha inicial</button>'}</div>
@@ -8518,8 +8606,8 @@ function cadSeguranca(el){const D=Cad.D,s=D.seguranca||{},lk=Lock.ok(),pe=Cad.po
   <label>Limite da microparada (min) ${ib('Limite da microparada','Paradas mais curtas que isto contam como microparada (código 7xx, sem troca de peça) e não precisam de formulário completo. O Paradas propôs 10 min; o padrão comum de mercado é 5 min. Confirme com a engenharia antes de mudar: muda a classificação dos eventos daqui para a frente.')}<input type="number" step="1" min="1" data-par="limiteMicroMin" data-num="1" value="${P.limiteMicroMin??''}"${pe?'':' disabled'}></label>
   <label class="w2">Ações padrão ${ib('Ações padrão','Lista que o Paradas mostra em "ação tomada" (uma por linha). Ex.: ajuste, limpeza, troca de peça, reinício.')}<textarea data-par="acoesPadrao" data-lista="1" rows="5" style="font-family:var(--f-body);font-size:13px" disabled>${esc((P.acoesPadrao||[]).join('\n'))}&lt;/textarea></label></div></div></div>`;
  const on=(id,f)=>{const x=$('#'+id);if(x)x.onclick=f};on('sTroca',()=>cadTrocarSenha(false));on('sDesb',()=>cadDesbloquear(()=>App.render()));on('sEsq',cadEsqueci);on('sIni',()=>cadSenhaInicial(()=>App.render()));
- on('sEdOk',()=>{if(!Cad.podeEditar())return;const L=[...new Set($('#sEd').value.split('\n').map(x=>x.trim()).filter(Boolean))];if(deq(L,s.editores))return toast('Nada mudou.');Cad.op({acao:'edição',tipo:'seguranca',codigo:null,mudancas:{editores:{antes:s.editores??null,depois:L}},motivo:null});toast('Editores salvos.')});
- on('sParOk',()=>{if(!Cad.podeEditar())return;const mud={};$$('[data-par]').forEach(i=>{const k=i.dataset.par;let v=i.value.trim()||null;if(i.dataset.num&amp;&amp;v!=null){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<=0)v=null}if(i.dataset.lista){v=[...new Set(i.value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!v.length)v=null}if(!deq(P[k],v))mud[k]={antes:P[k]??null,depois:v}});if(!Object.keys(mud).length)return toast('Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null});toast('Parâmetros salvos.')})}
+ on('sEdOk',()=>{if(!Cad.podeEditarAssunto('sistema'))return;const L=[...new Set($('#sEd').value.split('\n').map(x=>x.trim()).filter(Boolean))];if(deq(L,s.editores))return toast('Nada mudou.');Cad.confirmar(Cad.op({acao:'edição',tipo:'seguranca',codigo:null,mudancas:{editores:{antes:s.editores??null,depois:L}},motivo:null}),'Editores salvos.');});
+ on('sParOk',()=>{if(!Cad.podeEditar())return;const mud={};$$('[data-par]').forEach(i=>{const k=i.dataset.par;let v=i.value.trim()||null;if(i.dataset.num&amp;&amp;v!=null){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<=0)v=null}if(i.dataset.lista){v=[...new Set(i.value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!v.length)v=null}if(!deq(P[k],v))mud[k]={antes:P[k]??null,depois:v}});if(!Object.keys(mud).length)return toast('Nada mudou.');Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null}),'Parâmetros salvos.')})}
 
 /* ---------- matriz código de parada × máquina ---------- */
 const Matriz={pend:{},grupo:'',todos:false,vista:'grade',q:'',maq:null};
@@ -8559,7 +8647,7 @@ function cadMatriz(el){const D=Cad.D,M=parMaquinas(D),pe=Cad.podeEditarAssunto('
  el.querySelectorAll('[data-mxgrp]').forEach(b=>b.onclick=()=>{const g=b.dataset.mxgrp;for(const x of L.filter(x=>String(parGrupo(x.numero))===g))tog(x,Z.maq,b.dataset.on==='1');re()});
  const dz=$('#mxDesf');if(dz)dz.onclick=()=>{Z.pend={};re()};
  const ok=$('#mxOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('paradas'))return;const ops=Object.entries(Z.pend).map(([c,v])=>{const x=cadItem('paradas',c);return{acao:'edição',tipo:'paradas',codigo:c,mudancas:{equipamentos:{antes:x.equipamentos??null,depois:v}},motivo:'matriz de paradas',origem:'matriz'}});
-  if(!ops.length)return;Cad.ops(ops);Z.pend={};toast(ops.length+' código(s) atualizados na matriz.');App.render()}}
+  if(!ops.length)return;const r=Cad.ops(ops);if(r===false)return;Z.pend={};Cad.confirmar(r,ops.length+' código(s) atualizados na matriz.');App.render()}}
 
 /* ---------- importação colada de componentes ---------- */
 const COMP_COLS={equipamento:['equipamento','equip','maquina','máquina','eq'],nome:['nome','componente','descricao','descrição','peca','peça'],sistema:['sistema'],criticidade:['criticidade','crit'],materialSAP:['material sap','materialsap','material','sap','codigo sap','código sap'],codigo:['codigo','código','cod']};
@@ -8594,7 +8682,7 @@ function cadImportarComp(el,I){const pe=Cad.podeEditarAssunto('equipamentos',tru
   <div class="tw" style="max-height:420px"><table><tr><th>Linha</th><th>Código</th><th>Equipamento</th><th>Nome</th><th>Sistema</th><th>Crit.</th><th>Material SAP</th><th>Situação</th></tr>${P.linhas.map(r=>`<tr><td>${r.n}</td><td class="mono">${esc(r.ja||r.codigo||'')}</td><td class="mono">${esc(r.equipamento||'')}</td><td>${esc(r.nome)}</td><td>${esc(r.sistema||'')}</td><td>${esc(r.criticidade||'')}</td><td class="mono">${esc(r.materialSAP||'')}</td><td class="small">${r.erros.length?`<span class="bad">${esc(r.erros.join('; '))}</span>`:r.ja?'já existe':'<span class="st-novo">novo</span>'}${r.avisos.length?` <span class="warn">${esc(r.avisos.join('; '))}</span>`:''}</td></tr>`).join('')}</table></div>
   ${ok.length?(pe?`<button class="b p" id="iGo" style="margin-top:8px">Importar ${ok.length} componente(s)</button>`:'<p class="small warn">Desbloqueie a edição para importar.</p>'):''}</div>`;
   const go=$('#iGo');if(go)go.onclick=()=>{if(!Cad.podeEditarAssunto('equipamentos'))return;const origem='componentes colados em '+fmtD(todayISO());
-   Cad.ops(ok.map(r=>({acao:'importação',tipo:'componentes',codigo:r.codigo,item:{codigo:r.codigo,equipamento:r.equipamento,nome:r.nome,sistema:r.sistema,criticidade:r.criticidade,materialSAP:r.materialSAP,ativo:true},origem,motivo:null})));toast(ok.length+' componente(s) importado(s); gravando…');I.txtComp='';Cad.ui.sec='componentes';cadHash();App.render()}}}
+   const g=Cad.ops(ok.map(r=>({acao:'importação',tipo:'componentes',codigo:r.codigo,item:{codigo:r.codigo,equipamento:r.equipamento,nome:r.nome,sistema:r.sistema,criticidade:r.criticidade,materialSAP:r.materialSAP,ativo:true},origem,motivo:null})));if(g===false)return;Cad.confirmar(g,ok.length+' componente(s) importado(s).');I.txtComp='';Cad.ui.sec='componentes';cadHash();App.render()}}}
 
 /* ===== 1.8.2 · Importar a Meta OEE FY27 (planilha OEE-Vacutainer_v2.xlsm) =====
    Mesma leitura da Produção (Importers.parseMetaFY27): quadro mensal (célula "Mês" com os horários à direita, a família acima
@@ -8721,7 +8809,7 @@ function cadImportarMeta(el,I){const D=Cad.D,pe=Cad.podeEditarAssunto('turnos',t
  box.querySelectorAll('[data-mo]').forEach(x=>x.onchange=()=>{const r=R[+x.dataset.mo],v=cbNum(x.value);r.oee=v?v/100:null;if(r.oee>0&amp;&amp;r.pph>0&amp;&amp;r.st!=='igual')r.sel=true;redraw()});
  box.querySelectorAll('[data-mp]').forEach(x=>x.onchange=()=>{const r=R[+x.dataset.mp],v=cbNum(String(x.value).replace(/\./g,''));r.pph=v||null;r.pphSrc=v?'informado na prévia':null;if(r.oee>0&amp;&amp;r.pph>0&amp;&amp;r.st!=='igual')r.sel=true;redraw()});
  const go=$('#mofGo');if(go)go.onclick=()=>{if(!Cad.podeEditarAssunto('turnos'))return;const mot=($('#iMot').value||'').trim()||null,ops=mofOps(P,Cad.D,mot);if(!ops.length)return toast('Nada para importar.');
-  const n=sel.length;Cad.ops(ops);toast(`${n} mês(es) da ${MOF_ABA} em ${ops.length} meta(s); gravando…`,6000);I.mof=null;cadImportarMeta(el,I);el.scrollIntoView({block:'start'})}}
+  const n=sel.length;const r=Cad.ops(ops);if(r===false)return;Cad.confirmar(r,`${n} mês(es) da ${MOF_ABA} gravado(s) em ${ops.length} meta(s).`,{ms:6000});I.mof=null;cadImportarMeta(el,I);el.scrollIntoView({block:'start'})}}
 
 /* ---------- auditoria ---------- */
 function cadAuditoria(el){const D=Cad.D,F=Cad.ui.aud;const q=norm(F.q);let A=(D.auditoria||[]).slice().reverse();if(F.t)A=A.filter(a=>a.tipo===F.t);if(q)A=A.filter(a=>norm([a.por,a.acao,a.codigo,a.campo,a.motivo,a.origem,audTxt(a.antes),audTxt(a.depois)].join(' ')).includes(q));
@@ -8758,20 +8846,20 @@ async function cadHistArq(box){if(!box)return;const H=Cad.ui.aud.h||(Cad.ui.aud.
 async function cadBackups(el){if(Store.mode!=='pasta'){el.innerHTML=`<div class="card"><h3>Backups do cadastro</h3><p class="muted">${Store.mode==='teste'?'Modo de teste: sem backups.':'Conecte a pasta da rede.'}</p></div>`;return}
  el.innerHTML='<div class="card"><h3>Backups do cadastro</h3><p class="muted small">Lendo…</p></div>';let L=[];
  try{const d=await Store.sub(CAD_BKP,false);for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;/\.json$/i.test(n))L.push({n,h})}catch(e){}
- L.sort((a,b)=>a.n<b.n?1:-1);const pe=Cad.podeEditar(true);
+ L.sort((a,b)=>a.n<b.n?1:-1);const pe=Cad.podeEditarAssunto('sistema',true);
  el.innerHTML=`<div class="card"><h3>Backups do cadastro ${ib('Backups','Antes de cada gravação o Portal copia a versão que está na pasta para '+CAD_BKP+'/ (nome com data, hora e rev). Cada página lista e restaura só os próprios backups.')} <span class="muted small">${L.length}</span></h3>
   <p class="small muted">Pasta <span class="mono">${CAD_BKP}/</span>. Restaurar grava o conteúdo do backup como uma nova rev (a atual vai para backup antes) e fica na auditoria. "Usar a senha deste backup" serve para quando ninguém lembra a senha atual.</p>
   <div class="tw"><table><tr><th>Arquivo</th><th class="n">Rev</th><th></th></tr>${L.slice(0,300).map((x,i)=>{const r=/_rev(\d+)\.json$/i.exec(x.n);return`<tr><td class="mono small">${esc(x.n)}</td><td class="n">${r?r[1]:''}</td><td style="white-space:nowrap"><button class="b sm" data-bx="${i}">⇩ Baixar</button> ${pe?`<button class="b sm" data-br="${i}">Restaurar…</button>`:''} <button class="b sm" data-bs="${i}">Usar a senha deste backup</button></td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Nenhum backup ainda.</td></tr>'}</table></div></div>`;
  const ler=async i=>{const d=JSON.parse(await (await L[i].h.getFile()).text());const v=cadValida(d);if(v.length)throw new Error('backup inválido: '+v.join('; '));const fv=vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error('backup: '+fv);return d};
  el.querySelectorAll('[data-bx]').forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.bx];downloadBlob(await x.h.getFile(),x.n)});
- el.querySelectorAll('[data-br]').forEach(b=>b.onclick=async()=>{if(!Cad.podeEditar())return;const x=L[+b.dataset.br];try{const d=await ler(+b.dataset.br);
+ el.querySelectorAll('[data-br]').forEach(b=>b.onclick=async()=>{if(!Cad.podeEditarAssunto('sistema'))return;const x=L[+b.dataset.br];try{const d=await ler(+b.dataset.br);
   const mot=(prompt(`Restaurar o cadastro do backup ${x.n} (rev ${d.rev})?\nA versão atual (rev ${Cad.base.rev}) vai para backup antes da gravação. A senha atual é mantida.\n\nMotivo:`)||'').trim();if(!mot)return;
-  const doc=cadDocBackup(d);Cad.op({acao:'restauração',tipo:'*',codigo:null,doc,baseRev:Cad.base.rev,origem:x.n,motivo:mot});toast('Restauração registrada; gravando…')}catch(e){alert(e.message)}});
+  const doc=cadDocBackup(d);Cad.confirmar(Cad.op({acao:'restauração',tipo:'*',codigo:null,doc,baseRev:Cad.base.rev,origem:x.n,motivo:mot}),'Cadastro restaurado.');}catch(e){alert(e.message)}});
  el.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.bs];try{const d=await ler(+b.dataset.bs),s=d.seguranca;if(!s||!s.senhaHash)return alert('Este backup não tem senha definida.');
   let n=user();if(!n){n=(prompt('Seu nome (fica na auditoria):')||'').trim();if(!n)return;setUser(n)}
   if(!confirm(`Voltar a senha do cadastro para a que valia no backup ${x.n} (definida em ${fmtDT(s.alteradaEm)} por ${s.alteradaPor||'?'})?\nUse quando ninguém lembra a senha atual. Fica registrado na auditoria.`))return;
-  const c=Cad.D.seguranca||{};Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:c.senhaHash??null,depois:s.senhaHash},salt:{antes:c.salt??null,depois:s.salt},alteradaEm:{antes:c.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:c.alteradaPor??null,depois:n+' (senha do backup)'},trocar:{antes:c.trocar??null,depois:s.trocar??null}},motivo:'senha restaurada do backup '+x.n});
-  Lock.off();toast('Senha restaurada. Desbloqueie com a senha daquele backup.',6000)}catch(e){alert(e.message)}})}
+  const c=Cad.D.seguranca||{};const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:c.senhaHash??null,depois:s.senhaHash},salt:{antes:c.salt??null,depois:s.salt},alteradaEm:{antes:c.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:c.alteradaPor??null,depois:n+' (senha do backup)'},trocar:{antes:c.trocar??null,depois:s.trocar??null}},motivo:'senha restaurada do backup '+x.n});
+  if(r===false)return;Lock.off();Cad.confirmar(r,'Senha restaurada. Desbloqueie com a senha daquele backup.',{ms:6000})}catch(e){alert(e.message)}})}
 
 /* ---------- importação colada do SAP (BOM CS03 e materiais), com prévia ---------- */
 function numSAP(s,fmt='auto'){s=String(s??'').trim().replace(/\s/g,'');if(!s)return null;let neg=false;if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}if(/^-/.test(s)){neg=!neg;s=s.slice(1)}
@@ -9028,7 +9116,7 @@ function eqMesPrev(I){const box=$('#iPrev');if(!box)return;const D=Cad.D,P=I.eqP
   ${ops.length?(pe?`<button class="b p" id="iGo" ${repet.length?'disabled':''}>Importar ${ops.length} alteração(ões)</button>`:`<p class="small warn">Somente leitura: ${esc(Cad.motivoEdicao()||'desbloqueie a edição para importar')}.</p>`):'<p class="small muted">Nada a importar.</p>'}</div>`;
  box.querySelectorAll('[data-eqi]').forEach(s=>s.onchange=()=>{const r=P.linhas[+s.dataset.eqi];r.cod=s.value;r.por=s.value&amp;&amp;s.value!=='+'&amp;&amp;s.value!=='-'?'escolhido':'';r.troca=true;eqMesPrev(I)});
  box.querySelectorAll('[data-eqn]').forEach(c=>c.onchange=()=>{P.linhas[+c.dataset.eqn].troca=c.checked;eqMesPrev(I)});
- const go=$('#iGo');if(go)go.onclick=()=>{if(!Cad.podeEditarAssunto('equipamentos'))return;const O=EqMes.ops(P,Cad.D);if(!O.length)return;Cad.ops(O);toast(O.length+' alteração(ões) de equipamentos; gravando…');I.txtEq='';I.eqP=null;Cad.ui.sec='equipamentos';cadHash();App.render()}}
+ const go=$('#iGo');if(go)go.onclick=()=>{if(!Cad.podeEditarAssunto('equipamentos'))return;const O=EqMes.ops(P,Cad.D);if(!O.length)return;const r=Cad.ops(O);if(r===false)return;Cad.confirmar(r,O.length+' alteração(ões) de equipamentos gravada(s).');I.txtEq='';I.eqP=null;Cad.ui.sec='equipamentos';cadHash();App.render()}}
 function cadImportar(el){const I=Cad.ui.imp||(Cad.ui.imp={modo:'cs12',fmt:'auto',de:todayISO(),map:{},soBOM:true,txt:'',prev:null});if(!I.map)I.map={};if(I.modo==='comp')return cadImportarComp(el,I);if(I.modo==='eqmes')return cadImportarEqMes(el,I);if(I.modo==='meta')return cadImportarMeta(el,I);if(I.modo!=='mat')I.modo='cs12';const D=Cad.D,pe=Cad.podeEditarAssunto('produto',true);
  el.innerHTML=`<div class="card form"><h3>Importar do SAP ${ib('Importar do SAP','Lista técnica: CS12 "Estrutura multinível" (é a única fonte da BOM do cadastro). Materiais: lista do SAP com Material, Texto breve e UM básica. Nada é gravado antes da prévia; o SAP manda no que vem dele. Exige a edição desbloqueada para gravar.')}</h3>
   ${MOF_SEG(I.modo)}
@@ -9074,7 +9162,7 @@ function cadImportar(el){const I=Cad.ui.imp||(Cad.ui.imp={modo:'cs12',fmt:'auto'
     const ops=P.novosMat.map(m=>({acao:'importação',tipo:'materiais',codigo:m.codigo,item:clone(m),origem,motivo:mot}));
     ok.filter(g=>g.novoCat).forEach(g=>ops.push({acao:'importação',tipo:'catalogos',codigo:g.novoCat.codigo,item:clone(g.novoCat),origem:origem+(I.novo?' (cadastro a partir da Produção)':''),motivo:mot}));
     ok.forEach(g=>ops.push(g.acao==='criar'?{acao:'importação',tipo:'bom',codigo:g.cat,item:{catalogo:g.cat,vigencias:g.novas},origem,motivo:mot}:{acao:'importação',tipo:'bom',codigo:g.cat,mudancas:{vigencias:{antes:g.antigas,depois:g.novas}},origem,motivo:mot}));
-    Cad.ops(ops);toast(`${ops.length} alteração(ões) registrada(s); gravando…`);I.prev=null;I.txt='';I.map={};I.novo=null;cadImportar(el);el.scrollIntoView({block:'start'});const tx=$('#iTxt');if(tx)tx.focus()}}
+    const r=Cad.ops(ops);if(r===false)return;Cad.confirmar(r,`${ops.length} alteração(ões) gravada(s).`);I.prev=null;I.txt='';I.map={};I.novo=null;cadImportar(el);el.scrollIntoView({block:'start'});const tx=$('#iTxt');if(tx)tx.focus()}}
   else{box.innerHTML=`<div class="card"><h3>Prévia · materiais</h3>${P.erros.map(e=>`<div class="note e">${esc(e)}</div>`).join('')}
    ${P.lidas?`<p class="small">${P.lidas} material(is) lido(s): <span class="st-novo">${P.novos.length} novo(s)</span> · <span class="st-alt">${P.alterados.length} alterado(s)</span> · ${P.iguais} igual(is)${P.ignorados.length?` · ${P.ignorados.length} fora da BOM (ignorados)`:''}</p>`:''}
    ${P.novos.length?`<details class="cd" open><summary>Novos (${P.novos.length})</summary><div class="tw" style="max-height:260px"><table><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Tipo</th></tr>${P.novos.map((m,j)=>`<tr><td class="mono">${esc(m.codigo)}</td><td>${esc(m.nome)}</td><td>${esc(m.unidade)}</td><td><select data-nt="${j}">${CAD_T.materiais.campos[3][3].map(x=>`<option ${x===m.tipo?'selected':''}>${x}</option>`).join('')}</select></td></tr>`).join('')}</table></div></details>`:''}
@@ -9084,7 +9172,7 @@ function cadImportar(el){const I=Cad.ui.imp||(Cad.ui.imp={modo:'cs12',fmt:'auto'
    box.querySelectorAll('[data-nt]').forEach(s=>s.onchange=()=>{P.novos[+s.dataset.nt].tipo=s.value});
    const go=$('#iGo');if(go)go.onclick=()=>{if(!Cad.podeEditarAssunto('produto'))return;const mot=$('#iMot').value.trim()||null,origem='SAP materiais colado em '+fmtD(todayISO());
     const ops=P.novos.map(m=>({acao:'importação',tipo:'materiais',codigo:m.codigo,item:clone(m),origem,motivo:mot})).concat(P.alterados.map(a=>({acao:'importação',tipo:'materiais',codigo:a.codigo,mudancas:a.mud,origem,motivo:mot})));
-    Cad.ops(ops);toast(`${ops.length} alteração(ões) registrada(s); gravando…`);I.prev=null;I.txt='';cadImportar(el);el.scrollIntoView({block:'start'});const tx=$('#iTxt');if(tx)tx.focus()}}};
+    const r=Cad.ops(ops);if(r===false)return;Cad.confirmar(r,`${ops.length} alteração(ões) gravada(s).`);I.prev=null;I.txt='';cadImportar(el);el.scrollIntoView({block:'start'});const tx=$('#iTxt');if(tx)tx.focus()}}};
  drawPrev()}
 
 /* ---------- 1.7 · vigência usada em registros fechados? (pelo exports das páginas) ---------- */
@@ -9132,9 +9220,9 @@ function cbGravar(mud,motivo){if(!Cad.podeEditarAssunto('produto'))return false;
   if(m.cotacao!=null){vs.push({de:m.de,ate:null,cotacao:+m.cotacao,criadoPor:quem,criadoEm:agora,origem:'cadastro de câmbio'});n++}}
  if(!n){toast('Nada mudou.');return false}
  vs.sort((a,b)=>a.de<b.de?-1:1);vs.forEach((v,i)=>{v.ate=vs[i+1]?addDays(vs[i+1].de,-1):null});
- if(!it)Cad.ops([{acao:'criação',tipo:'cambio',codigo:'USD',item:{codigo:'USD',nome:'Dólar americano',ativo:true,vigencias:vs,vigenciasDesativadas:des},motivo:motivo||'cadastro de câmbio'}]);
- else Cad.ops([{acao:'edição',tipo:'cambio',codigo:'USD',mudancas:{vigencias:{antes:clone(it.vigencias||[]),depois:vs},vigenciasDesativadas:{antes:clone(it.vigenciasDesativadas||null),depois:des}},motivo:motivo||'cadastro de câmbio'}]);
- toast('Câmbio gravado ('+n+' alteração(ões)).');return true}
+ const r=!it?Cad.ops([{acao:'criação',tipo:'cambio',codigo:'USD',item:{codigo:'USD',nome:'Dólar americano',ativo:true,vigencias:vs,vigenciasDesativadas:des},motivo:motivo||'cadastro de câmbio'}])
+ :Cad.ops([{acao:'edição',tipo:'cambio',codigo:'USD',mudancas:{vigencias:{antes:clone(it.vigencias||[]),depois:vs},vigenciasDesativadas:{antes:clone(it.vigenciasDesativadas||null),depois:des}},motivo:motivo||'cadastro de câmbio'}]);
+ if(r===false)return false;Cad.confirmar(r,'Câmbio gravado ('+n+' alteração(ões)).');return true}
 function cadCambio(el){const D=Cad.D,it=cbItem(),pe=Cad.podeEditarAssunto('produto',true),dis=pe?'':' disabled',vs=((it&amp;&amp;it.vigencias)||[]).slice().sort((a,b)=>a.de<b.de?1:-1),hoje=todayISO(),cur=vigEm((it&amp;&amp;it.vigencias)||[],hoje);
  const U=Cad.ui.cb=Cad.ui.cb||{fy:cbFY(hoje)-1,txt:'',prev:null};const fys=[cbFY(hoje)-2,cbFY(hoje)-1,cbFY(hoje)];
  const mesesFY=fy=>Array.from({length:12},(_,i)=>{const m=(i+9)%12,y=m>=9?fy-1:fy;return`${y}-${String(m+1).padStart(2,'0')}-01`});
@@ -9167,7 +9255,7 @@ function cadCambio(el){const D=Cad.D,it=cbItem(),pe=Cad.podeEditarAssunto('produ
 const parHd=(t,ajuda,id,rot,pe)=>`<div class="par-hd"><h3>${t}${ajuda||''}</h3>${pe?`<button class="b p" id="${id}">${rot}</button>`:''}</div><div class="par-msg" id="${id}Msg" role="status" aria-live="polite"></div>`;
 function parAviso(id,txt,erro){const m=$('#'+id+'Msg');if(m){m.className='par-msg '+(erro?'note e':'note ok');m.textContent=txt}if(erro)toast(txt,5000,true);else toast(txt)}
 function parColeta(sel,P){const mud={};$$(sel+' [data-par]').forEach(i=>{const k=i.dataset.par;let v;if(i.type==='checkbox')v=i.checked;else{v=i.value.trim()||null;if(i.dataset.num&amp;&amp;v!=null){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<=0)v=null}if(i.dataset.lista){v=[...new Set(i.value.split('\n').map(x=>x.trim()).filter(Boolean))];if(!v.length)v=null}}if(!deq(P[k],v))mud[k]={antes:P[k]??null,depois:v}});return mud}
-function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros||{},vd=P.semaforoVerdePct??100,am=P.semaforoAmareloPct??90,usaAm=P.semaforoAmarelo!==false,dis=pe?'':' disabled';
+function cadParametros(el){const D=Cad.D,pe=Cad.podeEditarAssunto('sistema',true),P=D.parametros||{},vd=P.semaforoVerdePct??100,am=P.semaforoAmareloPct??90,usaAm=P.semaforoAmarelo!==false,dis=pe?'':' disabled';
  el.innerHTML=`<div class="row"><div class="card form" id="parGer">${parHd('Parâmetros gerais','','sGerOk','Salvar parâmetros gerais',pe)}<div class="fg">${[['fusoHorario','Fuso horário'],['unidade','Unidade'],['setor','Setor'],['plantaSap','Planta no SAP (centro, ex.: 4017)']].map(([k,l])=>`<label>${l} ${ib(l,AJUDA_CAMPO['parametros.'+k]||'')}<input data-par="${k}" value="${esc(P[k]||'')}"${dis}></label>`).join('')}
   <label>Parada longa a partir de (min) ${ib('Parada longa',AJUDA_CAMPO['parametros.paradaLongaMin'])}<input type="number" step="1" min="1" data-par="paradaLongaMin" data-num="1" value="${P.paradaLongaMin??30}"${dis}></label>
   <label>Guardar backups por (dias) ${ib('Guardar backups por',AJUDA_CAMPO['parametros.backupDias'])}<input type="number" step="1" min="7" data-par="backupDias" data-num="1" placeholder="vazio = guarda tudo" value="${P.backupDias??''}"${dis}></label>
@@ -9195,12 +9283,12 @@ function cadParametros(el){const D=Cad.D,pe=Cad.podeEditar(true),P=D.parametros|
   {const ci=$('#sChave'),tira=$('#sChaveTira'),ch=ci?ci.value.trim():'';
    if(tira&amp;&amp;tira.checked){if(P.chaveModelos)mud.chaveModelos={antes:P.chaveModelos,depois:null}}
    else if(ch){if(ch.length<16||/\s/.test(ch))return parAviso('sGerOk','Chave dos modelos: use pelo menos 16 caracteres, sem espaço (ou use Gerar chave).',true);if(ch!==P.chaveModelos)mud.chaveModelos={antes:P.chaveModelos??null,depois:ch}}}
-  if(!Object.keys(mud).length)return parAviso('sGerOk','Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null});parAviso('sGerOk','Parâmetros gerais salvos.')};
+  if(!Object.keys(mud).length)return parAviso('sGerOk','Nada mudou.');Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null}),'Parâmetros gerais salvos.',{par:'sGerOk'})};
  const os=$('#sSemOk');if(os)os.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const mud=parColeta('#parSem',P),nv=k=>mud[k]?mud[k].depois:P[k];
   if(mud.semaforoAmarelo&amp;&amp;mud.semaforoAmarelo.antes==null&amp;&amp;mud.semaforoAmarelo.depois===true)delete mud.semaforoAmarelo;
   const usa=nv('semaforoAmarelo')!==false,V=nv('semaforoVerdePct')??100,A=nv('semaforoAmareloPct')??90;
   if(usa&amp;&amp;A>=V)return parAviso('sSemOk','O amarelo precisa começar abaixo do verde. Para usar só verde e vermelho, desmarque "Usar amarelo".',true);
-  if(!Object.keys(mud).length)return parAviso('sSemOk','Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null});parAviso('sSemOk',usa?'Semáforo salvo: verde, amarelo e vermelho.':'Semáforo salvo: só verde e vermelho.')}}
+  if(!Object.keys(mud).length)return parAviso('sSemOk','Nada mudou.');Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:mud,motivo:null}),usa?'Semáforo salvo: verde, amarelo e vermelho.':'Semáforo salvo: só verde e vermelho.',{par:'sSemOk'})}}
 /* ---------- 1.9.7 · ARQ-06: parâmetros por página e "Neste computador" ----------
    parametros.producao = {unidadeLancamento, rotuloUnidade, arredondamentoMeta:[{de, valor}], casasPct (1.9.20: casas decimais dos percentuais da Produção; vazio = 2)}.
    O arredondamento muda a meta: vale por vigência (D7). Só se acrescenta vigência a partir de hoje; as gravadas não mudam (regra 3).
@@ -9257,7 +9345,7 @@ function wireParProducao(P,pe){const ok=$('#ppOk');if(!ok||!pe)return;ok.onclick
   const L=(Q.arredondamentoMeta||[]).filter(x=>x.de!==de||x.de<h);if((Q.arredondamentoMeta||[]).some(x=>x.de===de&amp;&amp;x.de<h))return toast('Já existe vigência nessa data.',5000,true);
   L.push({de,valor:v,criadoPor:user()||null,criadoEm:isoLocal()});Q.arredondamentoMeta=L.sort((a,b)=>a.de<b.de?-1:1)}
  if(deq(Q0,Q))return toast('Nada mudou.');
- Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{producao:{antes:P.producao?clone(P.producao):null,depois:Q}},motivo:null});toast('Parâmetros da Produção salvos.')}}
+ Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{producao:{antes:P.producao?clone(P.producao):null,depois:Q}},motivo:null}),'Parâmetros da Produção salvos.');}}
 /* "Neste computador": não é cadastro (cada computador tem o seu); fica aqui para estar num lugar só */
 /* ---------- ADM-CENTRAL (bloco 1 · tarefa 6, 23/11/2026): Administração › Gel ----------
    Formato do tubo (vigências em gel.formatos), composições (calculadas por vacCad.gel.composicao, só leitura), locais de descarte
@@ -9345,13 +9433,13 @@ function cadGel(el){const D=Cad.D,h=todayISO();
   const tubos={};for(const f of['100','75']){tubos[f]={};for(const[k,l]of GEL_CAMPOS){const v=num((V.t[f]||{})[k],l.toLowerCase()+' do Tubo '+f);if(v===undefined)return;tubos[f][k]=v}}
   const mt=String(V.motivo||'').trim();if(!mt)return err('Informe o motivo da mudança.');
   const novo={de:V.de,ate:null,embalagemG:emb,folhaPurgaG:fo,sobraBarrilKg:so,tubos,motivo:mt,por:user()||null,em:isoLocal()},antes=clone(FA),depois=antes.concat([novo]).sort((a,b)=>a.de<b.de?-1:1);
-  if(await Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{formatos:{antes,depois}},motivo:mt}])===false)return;GelAdm.vig=null;GelAdm.cv=novo.de;toast('Vigência do formato salva.');redo()};
+  const r=Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{formatos:{antes,depois}},motivo:mt}]);if(r===false)return;await Cad.confirmar(r,'Vigência do formato salva.');GelAdm.vig=null;GelAdm.cv=novo.de;redo()};
  el.querySelectorAll('[data-gvdel]').forEach(b=>b.onclick=async()=>{if(!Cad.podeEditarAssunto('gel'))return;const de=b.dataset.gvdel;if(de<=todayISO())return err('Só a vigência futura pode ser excluída.');
   if(!confirm('Excluir a vigência do formato desde '+fmtD(de)+'? Ela ainda não valeu.'))return;const antes=clone(Cad.D.gel.formatos||[]);
-  if(await Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{formatos:{antes,depois:antes.filter(x=>x.de!==de)}},motivo:'vigência futura excluída ('+fmtD(de)+')'}])===false)return;toast('Vigência excluída.');redo()});
+  const r=Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{formatos:{antes,depois:antes.filter(x=>x.de!==de)}},motivo:'vigência futura excluída ('+fmtD(de)+')'}]);if(r===false)return;await Cad.confirmar(r,'Vigência excluída.');redo()});
  /* locais */
  const grava=async(depois,motivo,msg)=>{if(!Cad.podeEditarAssunto('gel'))return false;const antes=clone(Cad.D.gel.locais||[]);if(deq(antes,depois))return toast('Nada mudou.'),false;
-  if(await Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{locais:{antes,depois}},motivo}])===false)return false;toast(msg);return true};
+  const r=Cad.ops([{acao:'edição',tipo:'gel',codigo:null,mudancas:{locais:{antes,depois}},motivo}]);if(r===false)return false;await Cad.confirmar(r,msg);return true};
  const ordena=ids=>{const A=clone(Cad.D.gel.locais||[]),M=new Map(A.map(l=>[l.id,l])),ord=ids.filter(i=>M.has(i));A.sort((x,y)=>(x.ordem??0)-(y.ordem??0)).forEach(l=>{if(!ord.includes(l.id))ord.push(l.id)});
   grava(ord.map((i,n)=>({...M.get(i),ordem:n+1})),'reorganização dos locais de descarte','Ordem salva.').then(redo)};
  const tb=$('#gelLocs');if(tb&amp;&amp;pe)gelDnd(tb,ordena);
@@ -9413,7 +9501,7 @@ function wireGelPar(P,pe){const box=$('#gelPar');if(!box||!pe)return;const W=Par
     if(!isFinite(R[k])||R[k]<=0||(int&amp;&amp;!Number.isInteger(R[k]))||(max&amp;&amp;R[k]>max))return toast(rotulo+': informe um número maior que zero'+(int?' (inteiro)':'')+(max?' e até '+max:'')+'.',6000,true)}
    if(Object.keys(R).length)G.ritmo=R;else delete G.ritmo;
    if(G.scrapBase==null)delete G.scrapBase;else if(!isFinite(G.scrapBase)||G.scrapBase<1)return toast('Indicador de scrap: informe um número a partir de 1.',6000,true)}
-  if(deq(G0,G))return toast('Nada mudou.');Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});ParGel.W=null;toast('Motivos e parâmetros do gel salvos.')}}
+  if(deq(G0,G))return toast('Nada mudou.');const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});if(r===false)return;ParGel.W=null;Cad.confirmar(r,'Motivos e parâmetros do gel salvos.')}}
 function vacQtdModo(){try{const v=localStorage.getItem('vac.qtd');return v==='abs'?'abs':'unit'}catch(e){return'unit'}}
 function parComputadorHtml(){const u=user(),q=vacQtdModo();
  return`<div class="card form" id="parPc" style="margin-top:14px"><h3>Neste computador ${ib('Neste computador','Preferências deste navegador, sem senha e sem revisão do cadastro: valem para todas as páginas abertas aqui. Não mudam as bases nem os outros computadores.')}</h3>
@@ -9440,9 +9528,10 @@ function usuSenhaHtml(W){const s=W.senha,ok=s&amp;&amp;s.hash;
 function usuSenhaOp(cod,depois,mot){const it=cadItem('usuarios',cod);if(!it)return Promise.reject(new Error('usuário '+cod+' não existe no cadastro'));
  return Cad.ops([{acao:'edição',tipo:'usuarios',codigo:String(cod),mudancas:{senha:{antes:it.senha?clone(it.senha):null,depois}},motivo:mot,origem:'login'}])}
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-usen]');if(!b)return;if(!Cad.podeEditarAssunto('pessoas'))return;const cod=b.dataset.cod,u=cadItem('usuarios',cod);if(!u)return;
- if(b.dataset.usen==='zerar'){if(!confirm('Zerar a senha de '+u.nome+'? A pessoa cria uma nova no próximo login.'))return;await usuSenhaOp(cod,null,'senha zerada pelo administrador');toast('Senha zerada.')}
- else{const pin=vacLogin.provisoriaNova(),s=await vacLogin.gerar(pin,true,user());await usuSenhaOp(cod,s,'senha provisória gerada pelo administrador');
-  Modal.open(`<h2>Senha provisória</h2><p>Entregue esta senha a <b>${esc(u.nome)}</b> (ID <span class="mono">${esc(u.codigo)}</span>):</p><p class="mono" id="usuProv" style="font-size:30px;letter-spacing:.2em;margin:10px 0">${pin}</p><p class="small muted">Ela vale só para a primeira entrada: a pessoa cria a senha definitiva logo em seguida. Esta tela não volta a mostrar o número.</p><div style="margin-top:10px"><button class="b p" onclick="Modal.close(true)">Entendi</button></div>`,{wide:false})}
+ if(b.dataset.usen==='zerar'){if(!confirm('Zerar a senha de '+u.nome+'? A pessoa cria uma nova no próximo login.'))return;await Cad.confirmar(usuSenhaOp(cod,null,'senha zerada pelo administrador'),'Senha zerada.')}
+ else{const pin=vacLogin.provisoriaNova(),s=await vacLogin.gerar(pin,true,user());const mostra=g=>{if(g==='recusado'||g==='conflito')return;
+  Modal.open(`<h2>Senha provisória</h2><p>Entregue esta senha a <b>${esc(u.nome)}</b> (ID <span class="mono">${esc(u.codigo)}</span>):</p><p class="mono" id="usuProv" style="font-size:30px;letter-spacing:.2em;margin:10px 0">${pin}</p>${g==='fila'?'<div class="note w"><b>Ainda não vale:</b> a senha ficou guardada só neste navegador. Ela passa a valer quando a pasta responder e o cadastro for gravado.</div>':''}<p class="small muted">Ela vale só para a primeira entrada: a pessoa cria a senha definitiva logo em seguida. Esta tela não volta a mostrar o número.</p><div style="margin-top:10px"><button class="b p" onclick="Modal.close(true)">Entendi</button></div>`,{wide:false})};
+  mostra(await Cad.confirmar(usuSenhaOp(cod,s,'senha provisória gerada pelo administrador'),'',{depois:mostra}))}
  try{if(typeof Ficha!=='undefined'&amp;&amp;Ficha.aberta&amp;&amp;Ficha.aberta()&amp;&amp;Ficha.t==='usuarios'&amp;&amp;Ficha.cod===cod)Ficha.recarregar()}catch(e){}if(App.tab==='cad')App.render()});
 window.vacLoginPortal={
  conectar:async()=>{if(await Store.pick()){await App.onConnect();return true}App.render();throw new Error('A Administração não conectou à pasta'+(Store.motivo?': '+Store.motivo:'')+'.')},   /* 1.8.5 · ADM-01: a casca mostra o motivo e "Tentar conexão novamente" */
@@ -9574,6 +9663,8 @@ function reuAcSit(i,k,itId,a){const L=i&amp;&amp;Array.isArray(i.acoes)?i.acoes:
  if(!x)return{t:'aguardando Iniciativas (cria ao abrir a página)',c:'warn'};const ab=FILA_ABERTA.includes(x.status);
  return{t:x.id+' · '+x.status+(x.responsavel&amp;&amp;x.responsavel!==a.resp?' · '+x.responsavel:'')+(x.prazo?' · prazo '+fmtD(x.prazo):'')+(x.atrasada?' · atrasada':''),c:x.atrasada?'bad':ab?'':'good',href:sysHref(sysOf('inic'),'acao='+x.id)}}
 function reuPauta(){const k=reuChave(Reu.dia,Reu.rec);return((Store.B.reunioes||{})[k])||{itens:[],foto:null}}
+/* 3.2.140 · clique duplo grava uma vez: o botão fica travado até a gravação terminar */
+const umaVez=(b,fn)=>{if(b.disabled)return;const p=fn();if(!p)return;b.disabled=true;const solta=()=>{b.disabled=false};p.then(solta,solta);return p};
 function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
 /* 3.2.133 · o item pode ter saído da base (outra pessoa gravou antes, ou ele só existia na alteração não gravada): recusa em vez de confirmar sem gravar */
 function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
@@ -9602,14 +9693,14 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
    <div class="row"><input id="rNovo" placeholder="Novo item de pauta" style="flex:1"><button class="b p sm" id="rAdd">+ Item</button></div></div></div>`;
  const vai=d=>{Reu.dia=d;App.render()};$('#rAnt').onclick=()=>vai(addDays(Reu.dia,-1));$('#rProx').onclick=()=>vai(addDays(Reu.dia,1));$('#rDia').onchange=e=>{if(e.target.value)vai(e.target.value)};
  $$('#rRec [data-rr]').forEach(b=>b.onclick=()=>{Reu.rec=b.dataset.rr;App.render()});
- const add=()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};reuGravar('Reunião: item de pauta',R=>{R.itens.push(it)}).then(()=>App.render())};
+ const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravar('Reunião: item de pauta',R=>{R.itens.push(it)}).then(()=>App.render())});
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
- $$('[data-dec]').forEach(b=>b.onclick=()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();reuGravar('Reunião: decisão',R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})});
- $$('[data-nac]').forEach(b=>b.onclick=()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
+ $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();return reuGravar('Reunião: decisão',R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})}));
+ $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
-  reuGravar('Reunião: ação',R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})});
- $('#rFoto').onclick=()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.render()})};
+  return reuGravar('Reunião: ação',R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})}));
+ $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.render()})});
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
    {tipo:'tabela',titulo:'Maiores paradas',cab:['Equipamento · código','Minutos','Ocorrências'],linhas:D.par&amp;&amp;D.par.fora?[['Sem dado de paradas para esse dia ('+D.par.motivo+')','—','—']]:(D.par?D.par.top:[]).map(x=>[(x.eq||'?')+' · '+(x.cod||'sem código'),fmtN(x.min),String(x.n)])},
@@ -66009,15 +66100,15 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.15",
-      "sha256": "09e4956c7303c57b8c07542add40402753f0a3b5e90cb0fc2031180f1394eced",
-      "bytes": 1625402
+      "version": "3.0.17",
+      "sha256": "1ea93b45286c4a41f953b0e0cd4c93cc856d8869e0b086a54e478dbf8308ed09",
+      "bytes": 1644722
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b6314a363f39cf2442118ae229a1488335c7884dba7a00bc734b55731d5499c4",
+  "enginesSha256": "5ce6181422e9c6b8dfa6ac938a53b5cf48f744ee69e5cdad8a66744e16c43b52",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66088,7 +66179,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.2","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.11.0","projetos":"3.0.0","portal":"3.0.15"};
+const VERSOES = {"oee":"3.1.15","perdas":"3.1.5","gel":"3.0.2","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.11.0","projetos":"3.0.0","portal":"3.0.17"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -66701,7 +66792,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.138";
+const VERSION = "3.2.140";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

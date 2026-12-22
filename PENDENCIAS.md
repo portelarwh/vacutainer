@@ -22,9 +22,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.138 | Gestão de Gel: duas estações no mesmo barril não se desfazem (GEL-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.138.html)) | Pronta; aguarda a vez na fila |
-| 3.2.139 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
-| 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
+| 3.2.140 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.140.html)) | Em revisão no PR |
 | 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
@@ -48,6 +46,17 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
+  - **Administração com duas estações, limites da 3.2.140:**
+    - Cópia recolocada à mão, com data até 2 min da sua gravação e em versão que esta estação nunca viu, é tratada como gravação por cima se a estação não tiver conferido a pasta depois desses 2 min (página fechada, por exemplo): a alteração volta.
+    - A volta automática depende de a estação que gravou continuar com a plataforma aberta, ou abrir de novo em até 24 h no mesmo navegador.
+    - Estação com versão anterior à 3.2.140 continua gravando sem a prova; atualize todas.
+    - Mais de 2.000 alterações no cadastro em 24 h: só as 2.000 mais recentes são conferidas. Se houver perda, um aviso pede para conferir as anteriores.
+    - Três gravações cruzadas em até 2 min, no mesmo campo que não é de acesso: A muda, B volta ao valor antigo e uma terceira cobre as duas. A mudança de A pode voltar sem conflito.
+  - **Administração, defeitos que já existiam** (achados na revisão da 3.2.140; não corrigidos):
+    - Fila do cadastro parada depois de F5 na Administração. Passos: pasta fora do ar; mude um parâmetro; F5 com a Administração aberta e a permissão da pasta já concedida. A tela mostra "salvo" e nada é gravado; a alteração continua no navegador. Saída: abra pelo Início e espere a pasta conectar.
+    - Conflito nas vigências do Gel: "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A janela mostra os dois valores. Toca o contrato 2.
+    - Espera decisão do responsável. Desbloqueio do cadastro só vai para a auditoria quando a pessoa está fora da lista de editores. Passos: Segurança › Editores com o seu nome; bloqueie; desbloqueie com a senha; abra Auditoria: não há linha.
+    - Espera decisão do responsável. Frequência das importações não exige permissão no assunto Sistema. Passos: perfil que edita outro assunto e só vê Sistema; abra Importações, mude uma frequência e salve: grava.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
     - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso: confira a base antes de restaurar de novo.

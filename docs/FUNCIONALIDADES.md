@@ -4,6 +4,32 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.140, Administração 3.0.17 (22/12/2026)
+
+Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
+
+- **Prova:** a linha de auditoria da própria gravação tem de estar no arquivo relido. Vale para o cadastro e para a base da Administração.
+- **Cadastro, outra estação gravou por cima:** a alteração confirmada nas últimas 24 h volta para a fila e é gravada uma vez, com o autor e a hora originais. Campo mudado por outra pessoa abre a janela de conflito.
+- **Como distingue de um backup:** volta só quando as três valem juntas: a data do arquivo agora e a da minha gravação diferem até 2 min, para qualquer lado; esta estação nunca viu aquela versão; e o arquivo tem histórico em comum. As duas datas são do relógio da pasta. Se a estação conferiu a pasta mais de 2 min depois de gravar e a alteração estava lá, ela não volta mais sozinha: o que a tirar depois é troca do arquivo.
+- **Só avisa:** backup recolocado, cadastro recriado e base da Administração (reunião, registros). Nada é regravado.
+- **Cópia recolocada:** se o arquivo não tem nenhuma linha de auditoria nova em relação ao que a estação conhecia ao gravar, é cópia: só avisa.
+- **Acesso (usuário, perfil, senha):** mudança coberta por outra estação não volta sozinha, para não refazer uma permissão que alguém revogou. Aparece aviso; com valor diferente na pasta, abre a janela de conflito.
+- **Outra pasta:** alteração de uma pasta nunca é gravada em outra.
+- **Reunião diária:** o botão fica travado até a gravação terminar.
+- **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes`.
+
+## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.140, Administração 3.0.17 (22/12/2026)
+
+Antes, várias telas do cadastro diziam "salvo" ao clicar, sem esperar a pasta. Com a pasta fora do ar, a pessoa achava que tinha gravado. Regras, permissões e formato do cadastro não mudaram.
+
+- **Uma resposta só** (`Cad.confirmar`): gravado, guardado neste navegador, em conflito ou recusado.
+- **Pasta fora do ar:** um aviso diz que ficou guardada neste navegador. A fila grava quando a pasta volta.
+- **Conflito:** a tela só confirma depois da decisão. Descartada, diz que vale o que está na pasta.
+- **Sem permissão:** a janela fica aberta, com o que foi digitado.
+- **Senha provisória:** se não foi gravada, a janela diz que ainda não vale.
+- **Limites:** em [PENDENCIAS](../PENDENCIAS.md), "Administração, defeitos que já existiam".
+- **Teste:** `adm-cadastro-confirmacao` (30 telas por clique, com a pasta normal e fora do ar).
+
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
 Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.
