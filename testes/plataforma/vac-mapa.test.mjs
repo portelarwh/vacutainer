@@ -70,3 +70,11 @@ test('enquadrar', () => {
   assert.equal(m.enquadrar({x0: 0, y0: 0, x1: 100, y1: 100}, 8).z, 1);
   assert.deepEqual(j(m.enquadrar({x0: 50, y0: 50, x1: 50, y1: 50}, 8)), {z: 8, x: 50, y: 50});
 });
+
+test('minZoom e visivel não dependem de this; enquadrar sem caixa é null', () => {
+  const {vacMapa: m} = api();
+  const {minZoom, visivel} = m;
+  assert.equal(minZoom(2, 8), 1.5);
+  assert.equal(visivel(3, 3, 8), true);
+  assert.equal(m.enquadrar(null, 8), null);
+});

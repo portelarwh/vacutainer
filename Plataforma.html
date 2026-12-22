@@ -675,8 +675,8 @@ function vacArvore(equipamentos){
 /* Mapa por nível (22/12/2026): regras puras de nível, zoom e contorno, usadas pela Linha 360° (e depois pelo celular). Coordenadas e contorno em % da planta. */
 const vacMapa = Object.freeze({
   ZOOM:Object.freeze({2:1.5,3:3,4:5}),
-  minZoom(nivel,zMax){return nivel<=1?1:nivel<4?this.ZOOM[nivel]:Math.min(this.ZOOM[4],zMax)},
-  visivel(nivel,zoom,zMax){return zoom>=this.minZoom(nivel,zMax)-1e-9},
+  minZoom(nivel,zMax){return nivel<=1?1:nivel<4?vacMapa.ZOOM[nivel]:Math.min(vacMapa.ZOOM[4],zMax)},
+  visivel(nivel,zoom,zMax){return zoom>=vacMapa.minZoom(nivel,zMax)-1e-9},
   // Menor nível entre os equipamentos conhecidos pela árvore (nivel 0 = desconhecido); sem nenhum, 1.
   nivelPonto(cods,arv){const n=(cods||[]).map(c=>arv.nivel(c)).filter(v=>v>0);return n.length?Math.min(...n):1},
   vertices(pol){return String(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite))},
@@ -692,7 +692,9 @@ const vacMapa = Object.freeze({
     return{x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)};
   },
   // Zoom e centro que mostram a caixa com 20% de folga; lado 0 conta como 1%.
-  enquadrar({x0,y0,x1,y1},zMax){
+  enquadrar(cx,zMax){
+    if(!cx)return null;
+    const{x0,y0,x1,y1}=cx;
     const z=Math.min(100/(((x1-x0)||1)*1.2),100/(((y1-y0)||1)*1.2));
     return{z:Math.max(1,Math.min(z,zMax)),x:(x0+x1)/2,y:(y0+y1)/2};
   }
@@ -40400,6 +40402,9 @@ function completar(D){const V=vazio();for(const k of Object.keys(V))if(D[k]==nul
 function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um objeto'];for(const k of['pontos','areas','postos','checklists','feitos','formularios','fotos','modelosForm'])if(D[k]!=null&amp;&amp;!Array.isArray(D[k]))e.push(k+' não é lista');if(D.cil!=null&amp;&amp;(typeof D.cil!=='object'||Array.isArray(D.cil)))e.push('cil não é objeto');return e.slice(0,10)}
 /* operações (idempotentes; reaplicadas sobre a versão mais nova da base). Nada se apaga: ativo:false.
    {k:'ponto',it}   posição, nome, fluxo e equipamentos (códigos do cadastro do Portal) de um ponto da planta
+   {k:'vinculo',cod,ponto,de?,base?,seLivre?}  um equipamento fica em no máximo um ponto: tira o código dos outros e põe em "ponto"
+                    (ponto:null só desvincula; "de" limita a esse ponto). base = lista sugerida que o ponto ainda não gravado
+                    mantém; seLivre = sugestão não passa por cima de vínculo já gravado
    {k:'area',it}    área: nome, pontos e polígono (em % do desenho)
    {k:'posto',it}   posto de trabalho: posição, ponto vinculado e pessoa por turno
    {k:'chk',it}     checklist (título, ponto, posto, frequência)
@@ -40410,8 +40415,17 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'cil',t,it,h?} 3.1.0 · limpeza e organização em 3 níveis (CIL-01): t = 'item' (catálogo), 'cl' (Center Line) ou 'exec' (execução);
                     "cil" não entra no vazio: nasce na 1ª operação; h = registro da edição do catálogo (de → para), uma vez por id
                     3.2.0 · t = 'novo' (item criado aqui, pela chave; o código <CAT>-101… é dado na aplicação sobre a base mais nova) */
+function vinculoAplicar(D,op){
+ const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
+ if(cod&amp;&amp;op.seLivre&amp;&amp;D.pontos.some(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)))return;
+ if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
+ if(alvo===null)return;
+ let p=D.pontos.find(x=>x.id===alvo);if(!p){p={id:alvo};D.pontos.push(p)}
+ if(!Array.isArray(p.equipamentos))p.equipamentos=(op.base||[]).map(String).filter(c=>!D.pontos.some(q=>q.ativo!==false&amp;&amp;tem(q,c)));
+ if(cod&amp;&amp;!tem(p,cod))p.equipamentos=[...p.equipamentos,cod];
+}
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto')up(D.pontos,op.it);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto')up(D.pontos,op.it);else if(op.k==='vinculo')vinculoAplicar(D,op);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
  return D}
@@ -40750,13 +40764,44 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
 /* 1.4.1 · barra de gravação dos pontos (em cima e embaixo da tabela) */
 function ptBarra(){const n=Object.keys(App.ptRasc||{}).length;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n?'':'disabled'}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
 function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n;b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
-function eqs(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).filter(e=>e.ativo!==false).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+function eqsTodos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360,pai:e.pai,tipo:e.tipo,ativo:e.ativo!==false})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
+const eqs=()=>eqsTodos().filter(e=>e.ativo);
+/* árvore do cadastro: montada uma vez por desenho da tela (e a cada export) */
+let arvCache=null;
+const arvEq=()=>arvCache||(arvCache=vacArvore(eqsTodos()));
 const eqNome=c=>{const e=eqs().find(x=>x.codigo===String(c));return e?e.nome:''};
 function turnos(){const c=typeof vacCad==='function'?vacCad():null;const L=((c&amp;&amp;c.turnos)||[]).filter(t=>t.ativo!==false).map(t=>({codigo:String(t.codigo),nome:t.nome||t.codigo}));return L.length?L:[{codigo:'T1',nome:'1º turno'},{codigo:'T2',nome:'2º turno'},{codigo:'T3',nome:'3º turno'}]}
-/* equipamentos de um ponto: o vínculo gravado vale; sem vínculo, sugere pelo nome ou apelido do cadastro (marcado como "sugerido") */
-function eqDoPonto(p){if(Array.isArray(p.equipamentos))return{lista:p.equipamentos.map(String),sugerido:false};if(p.tipo==='equipamento')return{lista:eqs().filter(e=>e.pontoLinha360===p.id).map(e=>e.codigo),sugerido:false};const ch=(p.chaves||[]).map(norm).filter(Boolean);
- const L=eqs().filter(e=>{const n=[e.nome].concat(e.apelidos).map(norm);return ch.some(c=>n.some(x=>x&amp;&amp;(x===c||x.includes(c))))}).map(e=>e.codigo);return{lista:L,sugerido:L.length>0}}
+/* equipamentos de um ponto: só o gravado em pontos[].equipamentos é vínculo. Sem ele, sugere (marcado como "sugerido") pelo
+   pontoLinha360 do cadastro e pelo nome ou apelido; quem já tem vínculo gravado não é sugerido em outro ponto. */
+function eqDoPonto(p){if(Array.isArray(p.equipamentos))return{lista:p.equipamentos.map(String),sugerido:false};const todos=pontos(),grav=new Set(todos.flatMap(q=>Array.isArray(q.equipamentos)?q.equipamentos.map(String):[])),abertos=new Set(todos.filter(q=>!Array.isArray(q.equipamentos)).map(q=>q.id)),ch=(p.chaves||[]).map(norm).filter(Boolean);
+ const L=eqs().filter(e=>{if(grav.has(e.codigo))return false;if(e.pontoLinha360===p.id)return true;if(abertos.has(e.pontoLinha360))return false;const n=[e.nome].concat(e.apelidos).map(norm);return ch.some(c=>n.some(x=>x&amp;&amp;(x===c||x.includes(c))))}).map(e=>e.codigo);return{lista:L,sugerido:L.length>0}}
 function mapaEq(){const m={};for(const p of pontos())for(const c of eqDoPonto(p).lista)if(!m[c])m[c]=p.id;return m}
+const pontoDoEq=cod=>{const p=pontos().find(q=>Array.isArray(q.equipamentos)&amp;&amp;q.equipamentos.some(c=>String(c)===String(cod)));return p?p.id:null};
+/* onde está: o próprio ponto; senão, o do ancestral mais próximo com ponto gravado (herdado = código dele) */
+function localDoEq(cod){const c=String(cod),direto=pontoDoEq(c);if(direto)return{ponto:direto,herdado:null};
+ for(const a of arvEq().caminho(c).slice(0,-1).reverse()){const ponto=pontoDoEq(a);if(ponto)return{ponto,herdado:a}}return{ponto:null,herdado:null}}
+const semLocal=()=>eqs().filter(e=>e.tipo==='equipamento'&amp;&amp;!localDoEq(e.codigo).ponto).map(e=>e.codigo);
+/* códigos sugeridos ainda sem vínculo gravado; repetido em dois pontos fica no primeiro (ordem do número) */
+function sugestoes(){const m=new Map();for(const p of pontos()){const q=eqDoPonto(p);if(q.sugerido)for(const c of q.lista)if(!m.has(c))m.set(c,p.id)}return m}
+
+/* ---------- gravação do vínculo (op idempotente: vale também ao reaplicar a fila sobre a base relida) ---------- */
+function opVinculo(cod,ponto,extra){const op={k:'vinculo',cod,ponto,...extra};Store.commit(op,{silencio:true});return op.qid}
+const txtMudou=(cod,de,para)=>`${cod} saiu do Ponto ${numeroPonto(P(de))} e foi para o Ponto ${numeroPonto(P(para))}.`;
+/* só diz "Gravado" depois que a operação saiu da fila, o que o Store só faz após reler a base e confirmar */
+async function avisarGravacao(msg,ids){
+ if(Store.test)return toast(msg+' Modo de teste: nada é gravado.');
+ toast(msg+' Aguardando gravação.');
+ if(!Store.dir||!Store.perm)return;
+ const falta=()=>Store.queue.some(o=>ids.includes(o.qid));
+ clearTimeout(Store.t);await Store.save();
+ for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));
+ if(!falta())toast(msg+' Gravado.')}
+async function vincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id),de=pontoDoEq(c);if(!p||de===id)return;
+ const q=eqDoPonto(p),op=opVinculo(c,id,q.sugerido?{base:q.lista}:{});render();
+ await avisarGravacao(de?txtMudou(c,de,id):`${c} vinculado ao Ponto ${numeroPonto(p)}.`,[op])}
+async function desvincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id);if(!p||!Array.isArray(p.equipamentos)||!p.equipamentos.some(x=>String(x)===c))return;
+ const op=opVinculo(c,null,{de:id});render();await avisarGravacao(`${c} desvinculado do Ponto ${numeroPonto(p)}.`,[op])}
+async function gravarSugeridos(){const ids=[...sugestoes()].map(([c,id])=>opVinculo(c,id,{seLivre:true}));if(!ids.length)return;render();await avisarGravacao(`${ids.length} vínculo(s) sugerido(s).`,ids)}
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&amp;&amp;App.cart&amp;&amp;typeof render==='function'){const q=App.cart;App.cart=null;render();const pb=document.querySelector('[data-pin="'+q+'"]');if(pb)pb.focus({preventScroll:true})}});
 /* ---------- leitura das outras páginas (só o exports; regra 1) ---------- */
@@ -40817,22 +40862,24 @@ function turnoAgora(){try{const t=turnoEm(agoraLocal());if(t)return t.turno}catc
 function chkDia(tn){try{const t=turnoEm(agoraLocal(),tn);if(t)return t.dia}catch(e){}return hoje()}
 
 /* ---------- exports (Portal: cartão, pendências; outras páginas: ponto de cada equipamento) ---------- */
-function calcExports(D){const s0=Store.data;Store.data=D;try{const h=hoje(),pend=[];
+function calcExports(D){const s0=Store.data;Store.data=D;arvCache=null;try{const h=hoje(),pend=[],sl=semLocal();
   const semPessoa=postos().filter(p=>!turnos().some(t=>(pesNome(p,t.codigo)||'').trim()));
   if(semPessoa.length)pend.push({sev:2,tipo:'postoSemPessoa',txt:`${semPessoa.length} posto(s) da linha sem pessoa definida em nenhum turno`,link:'aba=pessoas'});
   const semEq=pontos().filter(p=>(!p.tipo||p.tipo==='equipamento')&amp;&amp;!eqDoPonto(p).lista.length&amp;&amp;p.id!=='18'&amp;&amp;p.id!=='5');
   const cx=cilExports(D);pend.push(...cilPendencias(cx));   /* 3.1.0 · CIL-01: só com o bloco "cil" na base */
   {const r=fmResumo(D);if(r.vencidos)pend.push({sev:2,tipo:'formularioVencido',txt:`${r.vencidos} formulário(s) com a conclusão esperada vencida`,link:'aba=form'})}
   if(semEq.length)pend.push({sev:2,tipo:'pontoSemEquipamento',txt:`${semEq.length} ponto(s) da planta sem equipamento do cadastro vinculado: ${semEq.map(numeroPonto).join(', ')}`,link:'aba=config'});
+  if(sl.length)pend.push({sev:2,tipo:'equipamentoSemLocal',txt:`${sl.length} equipamento(s) sem local no mapa.`,link:'aba=config&amp;semlocal=1'});
   return{exportsVersion:1,geradoEm:new Date().toISOString(),modulo:'linha',appVersion:APP_VERSION,
-   pontos:pontos().map(p=>({id:p.id,nome:p.nome,fluxo:p.fluxo,equipamentos:eqDoPonto(p).lista})),
+   pontos:pontos().map(p=>{const q=eqDoPonto(p);return{id:p.id,nome:p.nome,fluxo:p.fluxo,equipamentos:q.lista,x:p.x,y:p.y,...(p.pol?{pol:p.pol}:{}),nivel:vacMapa.nivelPonto(q.lista,arvEq()),...(q.sugerido?{sugerido:true}:{})}}),
+   semLocal:sl,
    areas:areas().map(a=>({id:a.id,nome:a.nome,pontos:a.pts||[]})),
    postos:postos().map(p=>({id:p.id,op:p.op,area:p.area||'',ponto:p.ponto||null,pessoas:Object.fromEntries(Object.keys(p.pessoas||{}).concat(Object.keys(p.pessoasIds||{})).map(tc=>[tc,pesNome(p,tc)])),pessoasIds:Object.fromEntries(Object.keys(p.pessoas||{}).concat(Object.keys(p.pessoasIds||{})).map(tc=>[tc,vacPessoa.id((p.pessoas||{})[tc],(p.pessoasIds||{})[tc])]))})),
    checklists:{ativos:chkAtivos().length,feitosHoje:D.feitos.filter(f=>!f.anulado&amp;&amp;f.dia===h).length},
    formularios:fmResumo(D),
    ...(cx?{cil:cx}:{}),
    pendencias:pend,
-   kpis:[['Pontos na planta',String(pontos().length),`${semEq.length} sem equipamento`,semEq.length?'warn':'good'],['Postos',String(postos().length),`${semPessoa.length} sem pessoa`,semPessoa.length?'warn':'good'],['Checklists',String(chkAtivos().length),'ativos','']]}}finally{Store.data=s0}}
+   kpis:[['Pontos na planta',String(pontos().length),`${semEq.length} sem equipamento`,semEq.length?'warn':'good'],['Postos',String(postos().length),`${semPessoa.length} sem pessoa`,semPessoa.length?'warn':'good'],['Checklists',String(chkAtivos().length),'ativos',''],['Sem local',String(sl.length),'equipamentos no mapa',sl.length?'warn':'good']]}}finally{Store.data=s0}}
 
 /* =====================================================================================
    1.4.0 · FORM-01 · Formulários (pedido do responsável, 19/11/2026): checklist, limpeza, confirmação de processo, manutenção, AM e 5S,
@@ -42638,7 +42685,7 @@ function ligarContorno(d){
   };
  }
 }
-function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||areas()[0];
+function vConfig(){const S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().size:0,a=areas().find(x=>x.id===App.areaSel)||areas()[0];
  return`<div class="vk-hd"><div><h2>Configuração</h2><p>Posição e equipamentos de cada ponto, áreas da linha, pasta e base.</p></div></div>
  ${vacLayout.sec('01','Planta','Use o botão direito para adicionar itens ou editar uma área.')}
  ${App.cfFotos&amp;&amp;!App.desenho?'<div class="l3-lay l3-lay-f">':''}<section class="card l3-map" data-vg-nao><div class="l3-cam"><button type="button" id="cfFotos" ${App.desenho?'disabled':''} aria-pressed="${!!App.cfFotos}" title="Banco IMAGENS/Linha ao lado da planta: arraste as fotos até o local">Fotos</button><button type="button" id="cfEdit" ${App.desenho?'disabled':''} aria-pressed="${App.edit}">${App.edit?'Concluir edição das posições':'Editar posições (arrastar)'}</button>
@@ -42648,6 +42695,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
  <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
+ ${nSug?`<div class="row wf mt"><button class="b" type="button" id="cfGravarSug">Gravar vínculos sugeridos (${nSug})</button><span class="small muted">Os equipamentos sugeridos pelo cadastro e pelo nome passam a valer como vínculo do ponto.</span></div>`:''}
  <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><button class="b${vacCelCaixa.pendentes('md').length?' p':''}" type="button" id="modelosProp">Propostas na caixa (${vacCelCaixa.pendentes('md').length})</button><span class="small muted">Versão ${Math.round(+cilBloco(Store.data).rev)||0} dos modelos · perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
@@ -42660,7 +42708,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
   <div class="row"><button class="b" id="cConn">${S.dir&amp;&amp;!S.perm?'Reconectar a pasta':'Conectar pasta'}</button><button class="b" id="cSave">Sincronizar</button><button class="b" id="cBk">Backup agora</button>${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':'<button class="b" id="cTeste">Ver com dados de demonstração</button>'}</div>
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
-function render(){topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
+function render(){arvCache=null;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
@@ -42719,9 +42767,18 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  /* 1.4.1 · pedido do responsável (22/11/2026): os pontos se editam todos e gravam de uma vez em "Salvar alterações". O que é digitado fica
     num rascunho (App.ptRasc) até gravar ou descartar, mesmo que a tela seja redesenhada (sincronização, outra gravação, troca de aba). */
  $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id),q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
-   const igual=v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;v.equipamentos.join()===q.lista.join()&amp;&amp;!q.sugerido;App.ptRasc=App.ptRasc||{};if(igual)delete App.ptRasc[id];else App.ptRasc[id]=v;tr.classList.toggle('l3-sujo',!igual);ptBarraAtualiza()};
+   App.ptRasc=App.ptRasc||{};
+   /* antes/grav = o que a pessoa tinha na tela quando começou a mexer: só a diferença vira vínculo (não desfaz o que outra estação gravou) */
+   const d0=App.ptRasc[id];v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
+   const caixas=new Set($$('[data-eq]',tr).map(i=>i.value));v.equipamentos=v.antes.filter(c=>!caixas.has(c)||v.equipamentos.includes(c)).concat(v.equipamentos.filter(c=>!v.antes.includes(c)));
+   const igual=v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;[...v.equipamentos].sort().join()===[...q.lista].sort().join()&amp;&amp;!q.sugerido;if(igual)delete App.ptRasc[id];else App.ptRasc[id]=v;tr.classList.toggle('l3-sujo',!igual);ptBarraAtualiza()};
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
- $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;for(const id of ids){const v=R[id];Store.commit({k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo,equipamentos:v.equipamentos}},{silencio:true})}App.ptRasc={};render();toast(`${ids.length} ponto(s) salvo(s)`)});
+ $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;const ops=[],mudou=[];for(const id of ids){const v=R[id],op={k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo}};Store.commit(op,{silencio:true});ops.push(op.qid);
+  if(!v.grav)ops.push(opVinculo(null,id));
+  for(const c of v.antes)if(!v.equipamentos.includes(c))ops.push(opVinculo(c,null,{de:id}));
+  for(const c of v.equipamentos){if(v.grav&amp;&amp;v.antes.includes(c))continue;const de=pontoDoEq(c);if(de&amp;&amp;de!==id)mudou.push(txtMudou(c,de,id));ops.push(opVinculo(c,id))}}
+  App.ptRasc={};render();avisarGravacao([...mudou,`${ids.length} ponto(s) alterado(s).`].join(' '),ops)});
+ on('#cfGravarSug','onclick',()=>{if(fmPode('configurar'))gravarSugeridos()});
  {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
  {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir();const mp=document.getElementById('modelosProp');if(mp)mp.onclick=()=>ModProp.abrir()}
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
@@ -65435,70 +65492,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "ccc7f7695629d491d8347be760fd1a28d279e3fffddfc784cce1036b78da19ec",
-      "bytes": 2629064
+      "sha256": "694c7336d5da869dcc4e09d3c31e93ee6d5090de3e772f51d95b4c8e0e830875",
+      "bytes": 2629113
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "83747dc407306d67f929835801169a926a8920ed33b894fa2992917257b10f43",
-      "bytes": 1104936
+      "sha256": "723962641366cd40c90017f9de89c752cc44796d59ae0856658560afab8ff5af",
+      "bytes": 1104985
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "789a2d385e13ca76b4b9faf2f39dba056258e9974f0abc191fbee4ccb016dd85",
-      "bytes": 1671857
+      "sha256": "06d040ebe7bef029475b6dbe8cc5ec95c615926a84ffec907636ffbb52bce888",
+      "bytes": 1671906
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "fc455d28c4d3d8f6a579be431f0ccfee83a391dbcdce1bc570681044627ff13f",
-      "bytes": 992516
+      "sha256": "84fbcca9ceb4e9c6f8dd7b2077b14c5e5be200b16a89ca03dbd00e475c8c2535",
+      "bytes": 992565
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "5d067195cb188e75435274895de49c9a5e9f77a664e52cc9e6e02a97a36b3458",
-      "bytes": 880550
+      "sha256": "4fe691e860d5fa1c6a6d2af9a73d08a0bec4db8d2713fd8c9029d604fb1345e3",
+      "bytes": 880599
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "865097f4fc13661480e8366c92edbee5a1db22f4647589d2ca6188c42b5d211f",
-      "bytes": 864876
+      "sha256": "2efa5bfa50441514b908b2d358cd0b4a10e07b7fdb1b325e31b9d061d9200fc4",
+      "bytes": 864925
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "8806805cf552b98b55709287cd13acc46493b495348941a8b337b37a1be31787",
-      "bytes": 1335964
+      "sha256": "c757c45a39b4c29cbc8c69a2a937d437e8029082c24fe83296177468b22343e1",
+      "bytes": 1341932
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "fdfbb18fa056aa8f169ff4148933a723ce2d26545d6c72d3d8e5042f45ddfa50",
-      "bytes": 710976
+      "sha256": "21f00656d74d394de470f698a05441859f289847c2850842eab44d06ad6d6aab",
+      "bytes": 711025
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "9c6c12f122861e2e8789641a4d7fbf734bc2f8b3f89e91ab7e25b5df685f116b",
-      "bytes": 1618488
+      "sha256": "fb6a3a9f28c4da67ed48565e25f729c2167237f867dbbb0a89fe750ed918aaf7",
+      "bytes": 1618537
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "75d83942b15639faccc77cdf6a526964f0f6d56347240d9cbe4c9d944b29c48e",
+  "enginesSha256": "93aeec5ab52c832600279093c6093abaa89b363ac379de134762bdd86317883b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
