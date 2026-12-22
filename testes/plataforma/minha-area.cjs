@@ -14,7 +14,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Sao_Paulo' }), p = await ctx.newPage(), erros = [];
     p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/inic');
-    const f = await (await p.locator('iframe[title="Módulo Iniciativas / Ações"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(p, 'Módulo Iniciativas / Ações');   /* espera a casca posicionar a aba inicial: antes disso ela desfaz o ir('eu') (falha do CI em 22/12/2026) */
     await f.waitForFunction(() => window.vacPagina && vacPagina.pronto(), null, { timeout: 60000 });
     const entrar = id => f.evaluate(i => { window.__eu0 = window.__eu0 || vacPessoa.eu; vacPessoa.eu = () => ({ id: i, nome: i ? vacPessoa.nome(i, '') : '' }); ir('eu'); }, id);   /* a demonstração fixa a pessoa; aqui ela troca */
 
@@ -32,8 +32,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       return { ex: calcExports(Store.data).acoes ? calcExports(Store.data).acoes.filter(a => /^AC-EU|AC-OUTRO/.test(a.id)).length : JSON.stringify(calcExports(Store.data)).includes('AC-EU-1') ? 1 : 0 };
     });
     assert.equal(r.ex, 0, 'atividade pessoal fora dos exports da linha');
-    await f.waitForFunction(() => { if (App.tab !== 'eu') ir('eu'); return /Minha área · /.test(document.querySelector('#main').innerText); }, null, { timeout: 30000, polling: 200 });   /* como acima: a página pode voltar para Ações depois do ir('eu'); espera a Minha área aparecer antes de ler */
-    let tela = await f.locator('#main').innerText();
+    let tela = await (await f.waitForFunction(() => { if (App.tab !== 'eu') ir('eu'); const t = document.querySelector('#main').innerText; return /Minha área · Pessoa de demonstração/.test(t) && t; }, null, { timeout: 30000, polling: 200 })).jsonValue();   /* lê o texto no mesmo instante em que a Minha área aparece: a página pode voltar para Ações logo depois */
     assert.match(tela, /Minha área · Pessoa de demonstração/); assert.match(tela, /Preparar apresentação do mês/); assert.doesNotMatch(tela, /Tarefa pessoal da Ana/, 'a pessoal da Ana não aparece para outra pessoa');
     console.log('ok Minha área com o ID 9001: as atividades dela; a pessoal de outra pessoa não aparece; fora dos exports');
 
