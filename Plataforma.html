@@ -4566,7 +4566,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  async writeRemote(){if(this.formato)throw new Error(this.formato);const day=todayISO(),k='vac.bkp.'+PAGE.id;
   if(localStorage.getItem(k)!==day){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);localStorage.setItem(k,day);await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
   await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B));try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}},
- /* 3.2.143 · prova de que a MINHA gravação está no arquivo relido: a última linha da auditoria desta cópia. Vale também se outra estação já gravou a partir da minha */
+ /* 3.2.144 · prova de que a MINHA gravação está no arquivo relido: a última linha da auditoria desta cópia. Vale também se outra estação já gravou a partir da minha */
  minha(d){const a=(this.B.audit||[]).at(-1);if(!a)return false;const k=JSON.stringify(a);return(d.audit||[]).some(x=>JSON.stringify(x)===k)},
  /* pendência que já tinha chegado à pasta (só a conferência falhou): exige que esta estação tenha tentado gravar exatamente esta cópia (prova), para nunca descartar pendência que não foi escrita */
  jaGravada(d){const a=(this.B.audit||[]).at(-1);return!!this.prova&amp;&amp;!!a&amp;&amp;this.prova===JSON.stringify(a)&amp;&amp;this.minha(d)},
@@ -4856,7 +4856,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.17',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.18',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5996,7 +5996,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.143',d:'2026-12-22',itens:[
+ {v:'3.2.144',d:'2026-12-22',itens:[
   ['correção','Administração: com duas estações gravando ao mesmo tempo, "salvo" só aparece se a sua alteração está mesmo no arquivo. Antes ela podia sumir depois do aviso.'],
   ['melhoria','Administração: se outra estação gravar por cima ou alguém recolocar um backup, um aviso mostra o que você gravou e saiu da pasta. Ele fica até você clicar em Entendi. Nada volta sozinho.'],
   ['correção','Administração, cadastro: conflito com outra pessoa não fecha mais a ficha que você está preenchendo. A janela também diz se aplicar a sua remove a vigência de alguém.'],
@@ -7198,7 +7198,7 @@ const EqThumb={m:new Map(),url(path){if(!this.m.has(path))this.m.set(path,EqFile
 function cadDocBackup(d){const doc={parametros:d.parametros,gel:d.gel};CAD_ORD.forEach(t=>doc[t]=d[t]||[]);return doc}
 /* ---------- o cadastro: leitura, fila e gravação ---------- */
 const cadAcesso=o=>['usuarios','perfis','seguranca'].includes(o.tipo);
-/* 3.2.143 · o que foi gravado nesta estação e saiu da base da pasta. Fica no alto da página até "Entendi", inclusive depois de recarregar; vale para o cadastro e para a base da Administração */
+/* 3.2.144 · o que foi gravado nesta estação e saiu da base da pasta. Fica no alto da página até "Entendi", inclusive depois de recarregar; vale para o cadastro e para a base da Administração */
 const Sumiu={L:[],
  /* ler, mudar e gravar a lista é uma vez só, também entre abas: cadastro e base da Administração podem perder juntos */
  fila(f){return navigator.locks?navigator.locks.request('vac-sumiu',f):(this._q=(this._q||Promise.resolve()).then(f,f))},
@@ -7250,7 +7250,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
  /* base limpa: só o que está gravado em perfil.assuntos; perfil sem assuntos (ou sem perfil) só vê */
  nivelAssunto(p,id){return p&amp;&amp;p.assuntos&amp;&amp;typeof p.assuntos==='object'&amp;&amp;p.assuntos[id]==='editar'?'editar':'ver'},
  op(o){return this.ops([o])},
- /* 3.2.143 · resposta única de quem salva no cadastro: espera a gravação terminar e fala uma vez só. Recusada (r===false): ops já disse o motivo e nada ficou guardado.
+ /* 3.2.144 · resposta única de quem salva no cadastro: espera a gravação terminar e fala uma vez só. Recusada (r===false): ops já disse o motivo e nada ficou guardado.
     Na base da pasta: a mensagem de sucesso. Ainda na fila: diz que ficou guardada neste navegador (se gravar() já avisou a falha, ou se abriu o conflito, não repete).
     Uso: Cad.confirmar(Cad.ops([...]),'Editores salvos.'). par = id do botão com mensagem ao lado (parAviso). depois = função chamada com o resultado se o conflito for resolvido mais tarde. Devolve 'gravado', 'fila', 'conflito' ou 'recusado' */
  async confirmar(r,msg,{par,ms,ids:de,depois}={}){const ids=de||(r===false?[]:this._ids||[]),m=par&amp;&amp;$('#'+par+'Msg');if(m){m.textContent='';m.className='par-msg'}
@@ -7270,7 +7270,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
   const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
   const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';this.render();return this.gravar()},
- /* 3.2.143 · prova de que a MINHA gravação está no arquivo: a última linha de auditoria dela (o.prova, só na fila deste navegador). O arquivo é gravado
+ /* 3.2.144 · prova de que a MINHA gravação está no arquivo: a última linha de auditoria dela (o.prova, só na fila deste navegador). O arquivo é gravado
     inteiro, então uma linha prova o lote. Vale também se outra estação já gravou a partir da minha; revisão maior sozinha não prova nada */
  provadas(ops,doc){if(!ops.some(o=>o.prova))return[];const A=new Set((doc.auditoria||[]).map(a=>JSON.stringify(a)));return ops.filter(o=>o.prova&amp;&amp;A.has(o.prova))},
  /* o que foi gravado e provado aqui nas últimas 24 h, nesta pasta: um registro por gravação, com a prova e o resumo (nunca o conteúdo). Se sair do arquivo (outra
@@ -9694,7 +9694,7 @@ function reuAcSit(i,k,itId,a){const L=i&amp;&amp;Array.isArray(i.acoes)?i.acoes:
  if(!x)return{t:'aguardando Iniciativas (cria ao abrir a página)',c:'warn'};const ab=FILA_ABERTA.includes(x.status);
  return{t:x.id+' · '+x.status+(x.responsavel&amp;&amp;x.responsavel!==a.resp?' · '+x.responsavel:'')+(x.prazo?' · prazo '+fmtD(x.prazo):'')+(x.atrasada?' · atrasada':''),c:x.atrasada?'bad':ab?'':'good',href:sysHref(sysOf('inic'),'acao='+x.id)}}
 function reuPauta(){const k=reuChave(Reu.dia,Reu.rec);return((Store.B.reunioes||{})[k])||{itens:[],foto:null}}
-/* 3.2.143 · clique duplo grava uma vez: o botão fica travado até a gravação terminar */
+/* 3.2.144 · clique duplo grava uma vez: o botão fica travado até a gravação terminar */
 const umaVez=(b,fn)=>{if(b.disabled)return;const p=fn();if(!p)return;b.disabled=true;const solta=()=>{b.disabled=false};p.then(solta,solta);return p};
 const reuTit=t=>': '+(String(t||'').length>60?String(t).slice(0,59)+'…':String(t||''));   /* a auditoria (e o aviso de perda) diz qual item */
 function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
@@ -66358,15 +66358,15 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.17",
-      "sha256": "610979b837b02f6de5fd0e99bb7bc8893600b09dec0404c4ee702b58e24d1d1a",
+      "version": "3.0.18",
+      "sha256": "1b28626eb6cca6d14caf46c6541bc5387eca2e31fcb6cc4f7c0ad1a390629ac6",
       "bytes": 1649514
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3a6d14ec41ee6667f2b8ce29ddf1c7bed2f2bcdd146e6e4ee7422987c93fb6e1",
+  "enginesSha256": "b4cc0283914ed8a6fb78b908b4876631db3e02db58c83f2363fd3738ea4d0e89",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66437,7 +66437,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.16","perdas":"3.1.6","gel":"3.0.2","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.11.1","projetos":"3.0.0","portal":"3.0.17"};
+const VERSOES = {"oee":"3.1.16","perdas":"3.1.6","gel":"3.0.2","paradas":"3.1.0","equip":"3.8.2","inic":"3.0.0","linha":"3.11.1","projetos":"3.0.0","portal":"3.0.18"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -67050,7 +67050,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.143";
+const VERSION = "3.2.144";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

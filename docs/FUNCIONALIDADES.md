@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.17 (22/12/2026)
+## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.144, Administração 3.0.18 (22/12/2026)
 
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
 
@@ -23,7 +23,7 @@ Antes, a conferência olhava só o número da revisão. Duas estações podiam g
 - **Reunião diária:** o botão fica travado até a gravação terminar.
 - **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes` e `conta`.
 
-## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.143, Administração 3.0.17 (22/12/2026)
+## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.144, Administração 3.0.18 (22/12/2026)
 
 Antes, várias telas do cadastro diziam "salvo" ao clicar, sem esperar a pasta. Com a pasta fora do ar, a pessoa achava que tinha gravado. Regras, permissões e formato do cadastro não mudaram.
 

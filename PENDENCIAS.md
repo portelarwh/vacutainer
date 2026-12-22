@@ -23,7 +23,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | Ordem | Entrega | Situação |
 |---|---|---|
 | 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
-| 3.2.143 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.143.html)) | Em revisão no PR |
+| 3.2.144 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.144.html)) | Em revisão no PR |
 | 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
@@ -46,17 +46,17 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
-  - **Administração com duas estações, limites da 3.2.143:**
+  - **Administração com duas estações, limites da 3.2.144:**
     - O aviso de que algo saiu da pasta depende de a estação que gravou abrir a Administração de novo em até 24 h, no mesmo navegador.
-    - Estação com versão anterior à 3.2.143 continua gravando sem a prova; atualize todas.
+    - Estação com versão anterior à 3.2.144 continua gravando sem a prova; atualize todas.
     - Alteração feita sem a pasta e ainda não gravada vai para a pasta conectada depois, mesmo que seja outra. Já era assim: confira a pasta antes de reconectar.
     - Parâmetro digitado direto na página, com um conflito esperando: ao salvar, o conflito abre e o campo volta ao valor antigo. Digite de novo. Já era assim.
     - "Recriar cadastro" coberto por outra estação não gera aviso.
     - Conflito da própria gravação com outra janela aberta (importação, senha): só a ficha com alteração volta depois; as outras precisam ser abertas de novo. Já era assim.
     - Conflito aberto por cima de uma ficha e troca do endereço da página para outra ficha: o conflito fica vazio. Feche a janela; ele abre de novo ao editar.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
-  - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
-    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.143 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
+  - **Administração, defeitos que já existiam** (achados na revisão da 3.2.144; não corrigidos):
+    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.144 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
     - Alteração do administrador parada na fila (pasta fora do ar) impede outra pessoa de criar a própria senha no mesmo computador até a pasta voltar.
     - Espera decisão do responsável. Desbloqueio do cadastro só vai para a auditoria quando a pessoa está fora da lista de editores. Passos: Segurança › Editores com o seu nome; bloqueie; desbloqueie com a senha; abra Auditoria: não há linha.
     - Espera decisão do responsável. Frequência das importações não exige permissão no assunto Sistema. Passos: perfil que edita outro assunto e só vê Sistema; abra Importações, mude uma frequência e salve: grava.
