@@ -98,11 +98,11 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Fechar mês:** se os valores mudaram na pasta depois da confirmação, nada é fechado. Causa, comentário ou ação de outra pessoa não impedem; o retrato guardado leva a causa atual.
 - **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
 - **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
-- **3.2.149 (Waste 3.1.8):** a importação aparece no aviso com o número da ordem (até 5, depois o total); desfazer importação que já saiu da base diz que nada foi desfeito; a cópia não gravada que sai da tela não apaga mais o acompanhamento de outra gravação.
+- **3.2.151 (Waste 3.1.8):** a importação aparece no aviso com o número da ordem (até 5, depois o total); desfazer importação que já saiu da base diz que nada foi desfeito; a cópia não gravada que sai da tela não apaga mais o acompanhamento de outra gravação.
 - **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
-## GEL-PRESO · Gestão de Gel: bloqueio que quem liberou não viu continua valendo · plataforma 3.2.149, Gel 3.0.4 (22/12/2026)
+## GEL-PRESO · Gestão de Gel: bloqueio que quem liberou não viu continua valendo · plataforma 3.2.151, Gel 3.0.4 (22/12/2026)
 
 Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, se o barril já estava bloqueado, uma pessoa sem rede bloqueava de novo e outra liberava no meio, o barril ficava livre sem ninguém saber do segundo motivo.
 
@@ -116,7 +116,7 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Computador ainda na versão anterior:** depois da primeira gravação da 3.0.4, ele só consulta ("Base mais nova que o motor") e o que registrar fica na fila dele. Não apaga os campos nem solta o barril. Ao atualizar a página, a fila entra com a regra acima. Conferido com a plataforma 3.2.145. Atualize todos os computadores no mesmo momento.
 - **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
 
-## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145 e 3.2.149, Gel 3.0.4 (22/12/2026)
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145 e 3.2.151, Gel 3.0.4 (22/12/2026)
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
