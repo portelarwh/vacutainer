@@ -6032,7 +6032,7 @@ const NOVIDADES=[
   ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
   ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
   ['correção','Trocar pasta escolhendo a mesma pasta volta a abrir o módulo (antes a página podia ficar vazia). O que estava guardado no navegador continua e é oferecido para gravar.'],
-  ['correção','Produção: depois de a tela se atualizar com o foco parado, continuar digitando mantém a ordem (3, pausa, 8 grava 38). Sair do campo com Tab grava como antes, se ninguém mudou aquele campo; se mudou, fica marcado com o aviso. Redigitar o valor gravado e Enter tira a marca.'],
+  ['correção','Produção: depois de a tela se atualizar com o foco parado, continuar digitando mantém a ordem (3, pausa, 8 grava 38). Sair do campo (Tab, clique noutra hora ou noutra aba) grava como antes, se ninguém mudou aquele campo; se mudou, fica marcado com o aviso. Redigitar o valor gravado e Enter tira a marca.'],
   ['correção','Trocar pasta: o clique não se perde mais quando a página está relendo as bases.'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.150',d:'2026-12-22',itens:[
@@ -15321,7 +15321,7 @@ function guardaDigitado(chave, avisado, rot) {
 function entradaDigitado(chave) {
   const M = App.digitadoTela; if (!M || !M.size) return null;
   for (const [id, o] of M) if (o.conf === chave) return [id, o];
-  for (const el of [document.activeElement, App.ultimoDigitado]) {
+  for (const el of [App.changeEl, document.activeElement, App.ultimoDigitado]) {   /* changeEl: o campo do próprio "change" (ao clicar fora do quadro, o foco já saiu dele) */
     if (!el || !el.matches || !el.matches(CAMPOS_LANC)) continue;
     const c = idCampo(el); if (!c) continue;
     const id = c.sel + '#' + c.k, o = M.get(id); if (o &amp;&amp; !o.conf) { o.conf = chave; return [id, o]; }
@@ -15356,7 +15356,7 @@ document.addEventListener('keydown', e => {
 }, true);
 /* sair de um campo reposto (Tab, clique fora) confirma como antes: o valor reposto por código não dispara o "change" do navegador.
    A confirmação compara com o que a pessoa via (confereTela): se outra estação gravou outro valor naquele campo, aviso e marca, sem gravar. */
-document.addEventListener('change', e => { App.changeEl = e.target; }, true);
+document.addEventListener('change', e => { App.changeEl = e.target; clearTimeout(App.tChange); App.tChange = setTimeout(() => { App.changeEl = null; }, 0); }, true);   /* vale só nesta tarefa (o change e a saída do campo vêm juntos) */
 document.addEventListener('focusin', () => { App.changeEl = null; }, true);
 document.addEventListener('focusout', e => {
   const el = e.target; if (!el || !el.classList || !el.classList.contains('nao-gravado') || !el.isConnected) return;
@@ -67156,8 +67156,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "f0b0e0a04b52751af55b88b94f4741771739a2a59a5e9dc44451c7ccab5e9058",
-      "bytes": 2673722
+      "sha256": "f10aabbac772f7adbcc95c5833bd4855b610e247466092975083a3f3095be855",
+      "bytes": 2673993
     },
     {
       "id": "perdas",
@@ -67212,14 +67212,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "1e33a0d42d777eca1bc6c63694919876a74870d8b31883b1a83dc5c7f062a759",
-      "bytes": 1660131
+      "sha256": "0ec2d73e719a512dc0d8bb5233e3878b83c032bcdf043fdd14ece533ce4e3e4e",
+      "bytes": 1660163
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "84bb68e3c3769a0b124f8fd4c9dbca3fc752f6f96f10ba9f26c7b1e1516f402a",
+  "enginesSha256": "51a1d7e2dd2739ce9ca8e10233b262e0e16931f9725e54f89d632abc8625a865",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -177,14 +177,16 @@ duas(async ({ A, B, erros, arquivo }) => {
   await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
   await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('45');
   await espera15();
-  const rota = await A.f.evaluate(() => App.route), outra = await A.f.evaluate(r => [...document.querySelectorAll('#nav [data-route]')].map(b => b.dataset.route).find(x => x !== r), rota);
-  await A.f.click(`#nav [data-route="${outra}"]`); await A.f.waitForTimeout(600); await grava(A);
+  /* as abas visíveis são as da casca (.module-tabs na página); a barra do módulo fica escondida dentro da plataforma */
+  const abaAtual = await A.f.evaluate(() => App.route);
+  await A.locator('.module-tabs [data-tab-id="history"]').click(); await A.f.waitForTimeout(600); await grava(A);
   assert.equal(await hora(hT), 45000, 'clicar noutra aba grava: o arquivo não mudou naquela hora');
   assert.equal((await avisos(A)).filter(x => /não foi gravad/.test(x)).length, 0, 'sem aviso de não gravado ao trocar de aba');
-  await A.f.click(`#nav [data-route="${rota}"]`); await A.f.waitForTimeout(600); await abrirTurno(A, t);
+  await A.locator(`.module-tabs [data-tab-id="${abaAtual}"]`).click(); await A.f.waitForTimeout(600); await abrirTurno(A, t);
   console.log('ok depois dos 15 s: clicar noutra hora ou noutra aba grava como o Tab');
 
   // (11) redigitar o valor gravado e Enter limpa a marca (nada a gravar, nenhum aviso de "não foi gravado" depois)
+  await reler(B);   /* a B vê o que a A gravou em (10b)/(10c); sem isso a gravação dela é conflito de mesmo campo */
   await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 66000), [dia, hT]); await grava(B);
   await reler(B); await reler(A); await abrirTurno(A, t); await limpa(A);
   await A.f.click(g(hT)); await A.keyboard.press('Control+A'); await A.keyboard.type('29');
