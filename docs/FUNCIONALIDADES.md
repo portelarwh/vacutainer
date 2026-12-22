@@ -4,6 +4,25 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MAN-TEMPO · Dois tempos no atendimento: total e conserto · versão a definir na entrega (22/12/2026)
+
+Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
+
+- **Total:** início até o fim, como sempre (`dur` no celular, `duracaoMin` na base). Nome, conta e quem usa não mudaram.
+- **Conserto:** campo novo e opcional, em minutos (`conserto` no pacote, `consertoMin` em Equipamentos).
+- **Acompanhamento:** total menos conserto. Calculado na leitura; nunca digitado nem gravado.
+- **Celular, passo "Tipo e tempo":** "Quanto tempo foi conserto?" com Todo o tempo, Só acompanhei (zero), 15, 30, 45 min, 1h e Outro. Só aparecem opções menores que o total. Tocar de novo desfaz.
+- **Todo o tempo** acompanha o total quando ele muda.
+- **Não informado** nunca vira zero nem "todo o tempo". Não impede salvar nem enviar. No concluído, o último passo lembra e um toque preenche.
+- **Maior que o total:** não entra, e a tela explica. Se o início ou o fim mudarem e o conserto não couber, o app avisa e pede de novo; até lá, conta como não informado.
+- **Sem a pergunta:** atendimento em aberto (falta o total) e atendimento rápido.
+- **PDF, imagem, prévia, WhatsApp, Equipe e Indicadores** mostram os três tempos.
+- **Equipamentos:** prévia da importação, lista de OS, detalhe da OS e cada apontamento. Vale para OS nova, apontamento em OS existente e OS dos pontos.
+- **Resumo:** Rotinas do dia › Tempo dos atendimentos, por equipamento, técnico (ID) e tipo. Conserto, acompanhamento e % só de quem informou, com quantos não informaram. Atendimento sem fim fica fora da soma. Não soma com a Rotina nem com os rápidos.
+- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. OS alterada na plataforma continua pedindo conferência. Cópia mais velha não volta atrás.
+- **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
+- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 
 Antes, a conferência olhava só o número da revisão. Duas estações podiam gravar a mesma revisão, e uma alteração sumia depois do "salvo". Formato das bases, permissões e auditoria não mudaram.
