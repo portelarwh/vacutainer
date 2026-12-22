@@ -239,8 +239,8 @@ async function foraDaCasca(browser) {
 }
 
 // K · 360x640 com DejaVu: Mapa e galeria cabem, alvos de 44 px, sem rolagem lateral
-async function telaPequena(browser, base) {
-  const erros = [], ctx = await browser.newContext({ viewport: { width: 360, height: 640 } }); await ctx.addInitScript(DEJAVU);
+async function telaPequena(browser, base, width = 360, height = 640) {
+  const erros = [], ctx = await browser.newContext({ viewport: { width, height } }); await ctx.addInitScript(DEJAVU);
   const page = await ctx.newPage(); page.__base = base; page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
   await cenarioDemo(page);
   await page.evaluate(() => { location.hash = '#/equip'; }); const fe = await quadro(page, EQUIP);
@@ -256,8 +256,19 @@ async function telaPequena(browser, base) {
   /* só a gaveta: a barra de filtros do Quadro já passa 4 px da tela em 360 px com DejaVu na main e9ef5cd (fora desta entrega) */
   const g = await fe.evaluate(() => { const b = document.querySelector('.gav [data-mapa-de="gav"]').getBoundingClientRect(), v = document.querySelector('.gav'); return { h: b.height, l: b.left, r: b.right, w: innerWidth, sw: v.scrollWidth, cw: v.clientWidth }; });
   assert.ok(g.h >= 44 && g.l >= 0 && g.r <= g.w && g.sw <= g.cw, 'Mapa da gaveta: ' + JSON.stringify(g));
+  /* Task 4 · a sobreposição aberta pela gaveta: barra e faixa cabem, sem rolagem lateral, alvos de 44 px */
+  await fe.locator('.gav [data-mapa-de="gav"]').focus(); await page.keyboard.press('Enter');
+  const fl = await (await page.locator('.module-sobre iframe[title="' + LINHA + '"]:not(.abrindo)').elementHandle({ timeout: 60000 })).contentFrame();
+  await aberta(fl, 'EQ02'); await page.waitForTimeout(800);
+  const c = await page.evaluate(() => { const b = document.querySelector('.module-sobre .sobre-fechar').getBoundingClientRect(); return { dsw: document.documentElement.scrollWidth, w: innerWidth, h: b.height, r: b.right }; });
+  assert.ok(c.dsw <= c.w && c.h >= 44 && c.r <= c.w, 'barra da sobreposição: ' + JSON.stringify(c));
+  const fx = await fl.evaluate(() => { const x = document.querySelector('#l3Sobre'), B = [...x.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect());
+    return { fonte: getComputedStyle(x).fontFamily, dsw: document.documentElement.scrollWidth, w: innerWidth, sw: x.scrollWidth, cw: x.clientWidth, minH: Math.min(...B.map(b => b.height)), dentro: B.every(b => b.left >= 0 && b.right <= innerWidth + .5) }; });
+  assert.match(fx.fonte, /DejaVu/);
+  assert.ok(fx.dsw <= fx.w && fx.sw <= fx.cw && fx.minH >= 44 && fx.dentro, 'faixa da Linha 360°: ' + JSON.stringify(fx));
+  await page.locator('.module-sobre .sobre-fechar').click(); await fechada(page);
   assert.deepEqual(erros, []);
-  ok('K 360x640 com DejaVu: Mapa, galeria e chave cabem, alvos de 44 px, sem rolagem lateral');
+  ok('K ' + width + 'x' + height + ' com DejaVu: Mapa, galeria, chave, gaveta e a sobreposição (barra e faixa) cabem, alvos de 44 px, sem rolagem lateral');
   await ctx.close();
 }
 
@@ -461,7 +472,7 @@ async function volume(browser) {
     const so = process.env.EQ_MAPA_SO;   /* só uma parte: demonstracao, fora, pequena, volume ou pasta (depuração) */
     if (!so || so === 'demonstracao') await demonstracao(browser, base);
     if (!so || so === 'fora') await foraDaCasca(browser);
-    if (!so || so === 'pequena') await telaPequena(browser, base);
+    if (!so || so === 'pequena') { await telaPequena(browser, base); await telaPequena(browser, base, 390, 844); }
     if (!so || so === 'volume') await volume(browser);
   } finally { if (browser) await browser.close(); srv.close(); }
   if (!process.env.EQ_MAPA_TEMPO && (!process.env.EQ_MAPA_SO || process.env.EQ_MAPA_SO === 'pasta')) await pasta();

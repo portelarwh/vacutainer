@@ -162,12 +162,21 @@ async function demonstracao(browser, base) {
   await f.evaluate(() => { window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], pasta: 'IMAGENS/Linha', motivo: 'Pasta fora do ar (teste).' }; render(); });
   const semPasta = await f.locator('#l3Sobre').innerText();
   assert.match(semPasta, /pasta não lida/); assert.doesNotMatch(semPasta, /\d+ foto/, 'sem contagem');
+  /* Task 4 · com a pasta de fotos fora do ar, o mapa e o Mover ponto continuam */
+  await f.evaluate(() => { window.__ops2 = []; window.__c2 = Store.commit; Store.commit = function (op, o) { window.__ops2.push(op.k + ':' + (op.it ? op.it.id : '') + (op.viaSobre ? ':sobre' : '')); return window.__c2.call(this, op, o); }; });
+  if (!(await f.evaluate(() => App.sobreMov))) await f.click('[data-sobre-mover]');
+  const pf = await f.evaluate(() => sobrePonto());   /* o ponto do equipamento em foco (EQ01, Ponto 9) */
+  await arrastar(page, f, `#cv [data-pin="${pf}"]`, 20, 10);
+  assert.deepEqual(await f.evaluate(() => window.__ops2), ['ponto:' + pf + ':sobre'], 'pasta de fotos não lida: Mover ponto continua');
+  await f.evaluate(() => { Store.commit = window.__c2; if (App.sobreMov) sobreMover(); });
   await f.evaluate(() => { Fotos.r = window.__r; render(); });
-  ok('D fotos do equipamento e, com a chave, dos filhos (com o código); janela da foto; Localizar enquadra; pasta não lida sem contagem');
+  ok('D fotos do equipamento e, com a chave, dos filhos (com o código); janela da foto; Localizar enquadra; pasta não lida sem contagem, com o Mover ponto funcionando');
 
   // E · equipamento sem local: Colocar no mapa; Esc cancela; clique duplo no mapa cria um ponto só
   assert.equal(await sobrepor(page, 'foco=EQ04&sobre=1'), true); await aberta(f, 'EQ04');
   assert.match(await f.locator('#l3Sobre').innerText(), /sem local/);
+  /* Task 4: o ponto que estava selecionado antes (Ponto 1) não fica marcado, como se fosse o local do EQ04 */
+  assert.deepEqual(await f.evaluate(() => [App.sel, document.querySelectorAll('#cv .l3-pin.on').length]), [null, 0], 'sem local: nenhum ponto selecionado no mapa');
   assert.equal(await f.locator('[data-sobre-mover]').count(), 0);
   await f.click('[data-sobre-colocar]'); assert.equal(await f.evaluate(() => App.sobreCol), true);
   await page.keyboard.press('Escape');
@@ -182,7 +191,7 @@ async function demonstracao(browser, base) {
   assert.equal(await f.evaluate(() => pontos().length), n0 + 1, 'um ponto só');
   assert.deepEqual(await f.evaluate(id => P(id).equipamentos, novo), ['EQ04']);
   assert.match(await f.locator('#l3Sobre').innerText(), /Ponto \d+/); assert.equal(await f.evaluate(() => App.sobreCol), false);
-  ok('E sem local: aviso e Colocar no mapa; Esc cancela; clique duplo cria um ponto só com o equipamento');
+  ok('E sem local: aviso, nenhum ponto marcado e Colocar no mapa; Esc cancela; clique duplo cria um ponto só com o equipamento');
 
   // Esc com nada aberto: pede à casca para fechar, uma vez
   /* conta as chamadas a fecharSobre: o objeto vacAppHost pode ser refeito pela casca a cada redesenho, então o embrulho e o Esc vão no mesmo passo */
