@@ -12149,6 +12149,7 @@ const Actions = (() => {
   const vz = v => v === '' || v === undefined ? null : v;
   const fmtCampo = v => v == null || v === '' ? 'vazio' : typeof v === 'number' ? U.fmt(v, 0) : '"' + String(v) + '"';
   function confereTela(chave, rotuloCampo, ler, novo, fmt = fmtCampo) {
+    if (typeof App === 'undefined' || !App.renderAdiado) return;   /* tela em dia: o que se vê é o gravado */
     const S = Store.S, T = S.dbTela, D = S.db; if (!T || T === D) return;
     let tela, agora; try { tela = vz(ler(T)); agora = vz(ler(D)); } catch (e) { return; }
     const J = JSON.stringify; if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
@@ -12506,6 +12507,10 @@ const Actions = (() => {
   }
   const resumoPer = L => L.map(p => U.range(p.start, p.end) + ' ' + (p.good == null ? '—' : p.good)).join(' + ');
   function lancarTotal(dayId, psId, periodos) {
+    { const somaTot = b => { const d0 = dayById(b, dayId), p0 = d0 &amp;&amp; d0.shifts.find(p => p.id === psId); if (!p0 || !(p0.lancamento &amp;&amp; p0.lancamento.modo === 'total')) return null;
+        const F0 = faixaTurno(b, d0, p0), g = p0.intervals.filter(i => !i.deleted &amp;&amp; dentro(i, F0) &amp;&amp; i.good != null).map(i => i.good); return g.length ? g.reduce((a, c) => a + c, 0) : null; };
+      const P0 = (periodos || []).filter(p => p.good != null &amp;&amp; p.good !== ''), ps0 = (dayById(Store.S.db, dayId) || { shifts: [] }).shifts.find(p => p.id === psId);
+      confereTela('tt|' + psId, 'Total do turno' + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), somaTot, P0.length ? P0.reduce((a, p) => a + (+p.good), 0) : null, v => v == null ? 'vazio' : fq(v)); }
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId), ps = d &amp;&amp; d.shifts.find(p => p.id === psId);
       if (!ps) throw new Error('Turno não encontrado.');
@@ -14917,9 +14922,9 @@ const TotalTurno = (() => {
         if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 432 ou 432.000).', true); return; }
         const F = faixa(day, ps); if (!F) return;
         const g = qtyGuard(v, maxQ(F.b - F.a), inp.value.trim(), 'o turno inteiro'); if (g) { inp.classList.add('err'); toast(g, true); return; }
-        inp.dataset.orig = inp.value;
-        if (v == null) { if (ehTotal(ps)) run(() => Actions.voltarHoraAHora(day.id, ps.id, true), 'Total apagado: o turno volta ao hora a hora.'); return; }
-        run(() => Actions.lancarTotal(day.id, ps.id, [{ start: F.a, end: F.b, catalogId: ps.initialCatalogId || null, good: v }]), 'Total do turno gravado.');
+        const gravado = () => { inp.dataset.orig = inp.value; };   /* PROD-CONF: só depois de gravar; com aviso, o próximo Enter confirma */
+        if (v == null) { if (ehTotal(ps)) run(() => { Actions.voltarHoraAHora(day.id, ps.id, true); gravado(); }, 'Total apagado: o turno volta ao hora a hora.'); else gravado(); return; }
+        run(() => { Actions.lancarTotal(day.id, ps.id, [{ start: F.a, end: F.b, catalogId: ps.initialCatalogId || null, good: v }]); gravado(); }, 'Total do turno gravado.');
       };
       inp.addEventListener('input', () => inp.classList.remove('err'));
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.blur(); } });
@@ -15058,11 +15063,13 @@ function applyTheme() { try { const v = localStorage.getItem('vac.theme'); if ([
 /* ---------- renderização ---------- */
 /* PROD-CONF: em edição = campo de texto do #main com foco e valor diferente do mostrado (data-orig ou o valor da tela), que não acabou de
    ser confirmado */
+const CAMPOS_LANC = '[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]';
 function emEdicao() {
   const ae = document.activeElement, main = document.getElementById('main');
   if (!ae || !main || !main.contains(ae) || ae === Store.S.focoConfirmado) return false;
-  const texto = ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color|hidden)$/i.test(ae.type));
-  return texto &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
+  const texto = ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color|hidden|date|search)$/i.test(ae.type));
+  if (!texto || !ae.matches(CAMPOS_LANC)) return false;   /* só campo de lançamento: data, busca e filtros redesenham na hora */
+  return ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
 }
 const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) render(); }, 0);
 document.addEventListener('focusout', redesenhoAdiado, true);
@@ -15074,8 +15081,9 @@ function renderNow() {
   if (!db()) return;
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
-  if (emEdicao()) { App.renderAdiado = true; return; }
-  App.renderAdiado = false; Store.S.dbTela = db(); Store.S.ackTela = new Map();
+  const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
+  if (emEdicao() &amp;&amp; chaveTela === App.chaveTela) { App.renderAdiado = true; return; }
+  App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   const keepScroll = window.scrollY;
@@ -15938,8 +15946,8 @@ function hhLigar(root, day) {
     if (v != null &amp;&amp; v < 0) { inp.classList.add('err'); toast('A produção não pode ser negativa.', true); return false; }
     { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
     if (focusNext) App.nextFocus = focusNext;
-    const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
-    if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
+    const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
+    if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
     try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }   /* PROD-CONF: confirmado = não é mais "digitado" */
     catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }   /* aviso (tela antiga ou outro erro): o foco fica no campo */
     return true;
@@ -17412,11 +17420,11 @@ App.views.shift = {
     const inputs = () => $$('input[data-good]', root).filter(i => !i.disabled);
     const commit = (inp, next) => {
       const v = parseQ(inp.value);
-      if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return; }
-      { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return; } }
+      if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return false; }
+      { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
       if (next) App.nextFocus = next;
-      const iv = ps.intervals.find(i => i.id === inp.dataset.good);
-      if ((iv.good == null ? null : iv.good) === v) { if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
+      const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
+      if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
       try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }
       catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }
       return true;
@@ -65956,8 +65964,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "eea0d4a8ab72e12eaf413a32dd81617700b953abcdfbfa2b5eff0cd2e978c5ad",
-      "bytes": 2656404
+      "sha256": "4ba5828fdef3aed3e0d1ee2b728304fd827df26b22b1a68b29f84083b7c694c2",
+      "bytes": 2658086
     },
     {
       "id": "perdas",
@@ -66019,7 +66027,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4b49de980f8feb1a0882011b6fadcefef623e560e41976459582ae4b2c001e37",
+  "enginesSha256": "34649b521f9126b975f8638b951fe588688a4f81b28bf811a9b48bebb47e4d19",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

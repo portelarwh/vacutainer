@@ -163,6 +163,24 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     if (/RTB/.test(rw.erro)) console.log('aviso: demonstração sem o tipo RTB; conferido só o plano'); else { assert.equal(rw.erro, ''); assert.equal(rw.good, 430000, 'retrabalho não troca o total informado'); assert.ok(rw.rtb > 0, 'o tempo de retrabalho entra como parada RTB'); }
     ok('retrabalho em turno lançado pelo total: tempo vira parada RTB, produção informada continua 430 mil');
 
+    // ---------- 8. PROD-CONF: outra gravação no total enquanto se digita (a outra estação simulada durante a edição) ----------
+    const T8 = await f.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); const s = __tt.novoDia(9), d = __tt.dia(s), ps = d.shifts[0], F = TotalTurno.faixa(d, ps);
+      Actions.lancarTotal(d.id, ps.id, [{ start: F.a, end: F.b, catalogId: ps.initialCatalogId || null, good: 400000 }]); App.opSel = { date: s, shiftId: ps.shiftId }; App.route = 'shift'; render(); return { s, id: d.id, ps: ps.id, a: F.a, b: F.b, cat: ps.initialCatalogId || null }; });
+    await page.waitForTimeout(600);
+    const tt8 = f.locator(`input[data-tttot="${T8.ps}"]`);
+    await tt8.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('350');
+    const adiado = await f.evaluate(T => { Store.S.db = structuredClone(Store.S.db); /* como a releitura: outro objeto, a tela fica com o anterior */ Actions.lancarTotal(T.id, T.ps, [{ start: T.a, end: T.b, catalogId: T.cat, good: 420000 }]); Store.S.focoConfirmado = null; /* a gravação é da outra estação, não deste campo */ render(); return new Promise(r => requestAnimationFrame(() => setTimeout(() => r(App.renderAdiado), 50))); }, T8);
+    assert.equal(adiado, true, 'com o total em edição, a tela espera');
+    await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    const av8 = await f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).filter(t => /Outra estação gravou/.test(t)).pop() || '');
+    assert.match(av8, /420/, 'aviso com o total gravado: ' + av8); assert.match(av8, /350/, 'aviso com o total digitado: ' + av8);
+    assert.equal(await f.evaluate(s => __tt.res(s).good, T8.s), 420000, 'nada por cima no 1º Enter');
+    if (!(await tt8.evaluate(e => e === document.activeElement)) || (await tt8.inputValue()) !== '350') { await tt8.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('350'); }
+    await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    assert.equal(await f.evaluate(s => __tt.res(s).good, T8.s), 350000, 'confirmado de novo, grava o digitado');
+    ok('outra gravação no total durante a digitação: aviso com os dois totais, nada por cima; confirmar de novo grava');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     console.log('ok total do turno: sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }

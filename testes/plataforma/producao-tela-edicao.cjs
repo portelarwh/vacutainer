@@ -106,5 +106,34 @@ duas(async ({ A, B, erros, arquivo }) => {
     assert.equal(await hora(z), +vA * 1000, 'o 2º Enter grava o digitado');
   }
   console.log('ok Enter com a hora mudada pela outra: avisa; o 2º Enter grava; o aviso volta na vez seguinte');
+  // // juiz por clique (2ª rodada)
+  // (Enter com o mesmo valor que a outra gravou) o foco desce e a tela se atualiza
+  { const z = ids[1], z2 = ids[2]; await reler(B); await reler(A); await limpaAvisos(A);
+    await A.f.click(g(z)); await A.keyboard.press('Control+A'); await A.keyboard.type('47');
+    await B.f.evaluate(([d, a, b]) => { Actions.setIv(d, a, 'good', 47000); Actions.setIv(d, b, 'good', 46000); }, [dia, z, z2]); await grava(B); await reler(A);
+    await A.keyboard.press('Enter'); await A.f.waitForTimeout(700);
+    assert.equal(await A.f.evaluate(() => document.activeElement.dataset.good || ''), z2, 'o Enter com o mesmo valor desce para a hora seguinte');
+    assert.equal(await A.f.inputValue(g(z2)), '46', 'a tela se atualiza com o que a outra gravou');
+    assert.deepEqual((await avisos(A)).filter(x => /Outra estação/.test(x)), [], 'sem aviso: o valor é o mesmo');
+    await A.keyboard.press('Escape'); await A.f.click('body', { position: { x: 5, y: 5 } });
+    console.log('ok Enter com o mesmo valor que a outra estação gravou: o foco desce e a tela se atualiza'); }
+
+  // (campo que não é de lançamento) com foco e texto, a releitura redesenha na hora
+  { await reler(B); await reler(A);
+    const outro = await A.f.evaluate(() => { const e = [...document.querySelectorAll('#main input')].find(i => i.offsetParent && !i.disabled && /^(text|search|)$/.test(i.getAttribute('type') || '') && !i.matches('[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]')); if (!e) return null; e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
+    assert.ok(outro, 'há um campo que não é de lançamento na tela');
+    await A.f.click(outro); await A.keyboard.press('End'); await A.keyboard.type('9');
+    await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 33000), [dia, ids[5]]); await grava(B); await reler(A);
+    assert.equal(await A.f.evaluate(() => App.renderAdiado), false, 'o redesenho não fica preso');
+    assert.equal(await A.f.inputValue(g(ids[5])), '33', 'a tela mostra o que a outra gravou');
+    await A.keyboard.press('Escape'); await A.f.click('body', { position: { x: 5, y: 5 } }); await A.f.waitForTimeout(300);
+    console.log('ok campo que não é de lançamento com foco: a releitura redesenha na hora'); }
+
+  // (troca de dia com uma hora digitada) a tela vai para o outro dia
+  { await reler(A); await A.f.click(g(ids[3])); await A.keyboard.press('Control+A'); await A.keyboard.type('5');
+    const r = await A.f.evaluate(id => { const d0 = App.sel.date, ant = new Date(Date.parse(d0 + 'T12:00:00') - 864e5).toISOString().slice(0, 10); App.sel.date = ant; renderNow(); const res = { adiado: App.renderAdiado, ficou: !!document.querySelector(`input[data-good="${id}"]`) }; App.sel.date = d0; renderNow(); return res; }, ids[3]);
+    assert.deepEqual(r, { adiado: false, ficou: false }, 'trocar o dia redesenha mesmo com uma hora digitada');
+    console.log('ok troca de dia com uma hora digitada: a tela vai para o outro dia'); }
+
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exit(1); });
