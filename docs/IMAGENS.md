@@ -26,6 +26,8 @@ Pasta da linha/
 - **Formatos:** JPG, JPEG, PNG, WebP, GIF, SVG, BMP e AVIF.
 - **Quem usa uma foto guarda só o caminho** (`IMAGENS/Linha/x.jpg`). Foto renomeada, movida ou apagada na pasta aparece como "não encontrada"
   (pino vermelho e a lista "No mapa, mas não estão mais na pasta"), sem sumir sem aviso.
+- **Galeria da ficha do Equipamentos (Entrega 4):** lê só as fotos que desenha (12 por vez), pelo caminho que o export da Linha 360° dá. Não lista
+  `IMAGENS`. Pasta que a Linha 360° não leu aparece "pasta não lida", sem contagem.
 
 ## Dono da foto
 

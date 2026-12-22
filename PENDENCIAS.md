@@ -37,7 +37,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.157 | Histórico da auditoria: a linha que sai da lista ativa não se perde com a pasta fora do ar, com a releitura que falha nem com a página fechada no meio; base nova da Administração já sai com o resumo (HIST-2 e BASE-VAZIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.157.html)) | Em revisão |
 | 3.2.162 | Waste, Administração e cadastro: arquivo que some ou fica com 0 bytes por um instante não é trocado pela cópia do navegador nem por base vazia (BASE-OK-CRIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.160.html)) | Em revisão |
 | 3.2.160 (provisório) | Árvore de equipamentos, entrega 3: fotos ligadas ao equipamento (EQ-ARV-03 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
-| Seguintes | Árvore, entregas 4 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+| (no envio final) | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, falta revisão e PR |
+| Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
@@ -98,8 +99,9 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 - **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Entrega 3 (plataforma 3.2.160, número provisório; Linha 360° 3.14.0):** fotos ligadas ao equipamento pronta, sem homologação (EQ-ARV-03; [checklist](homologacao/Homologacao-3.2.160.html) e [implantação](homologacao/Implantacao-3.2.160.html)).
-- **Pendentes:** 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
-- **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Entrega 4 (número no envio final):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04).
+- **Pendentes:** 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Ficou da entrega 2 (não entrou na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
   - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
   - Na visão V1 (perfil não ADMIN sem visão completa) a Linha 360° abre só a Limpeza, por projeto.
@@ -125,6 +127,15 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
   - Se a última gravação foi da versão anterior, a estação que volta para ela com correção de dono na fila perde essa correção sem aviso. Se a versão nova já gravou, a anterior abre só para leitura e retém a fila (ver o roteiro de implantação).
   - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
+- **Limites da entrega 4:**
+  - Sem a API Navigation (navegador que não seja Chrome ou Edge), reabrir o Mapa logo depois de fechar pode deixar um passo a mais no Voltar.
+  - Entrar ou sair da sessão não fecha o Mapa (igual à página normal).
+  - Ctrl+P com o Mapa aberto imprime a página de baixo.
+  - Voltar de mais de um passo (menu do Voltar) com o Mapa aberto não é seguido.
+  - As miniaturas da galeria são lidas de novo, com um piscar curto, quando a janela volta ao foco.
+  - Depois de uma gravação lenta, o aviso do "Colocar no mapa" aparece na Linha 360° já fechada.
+  - Ponto criado pelo "Colocar no mapa" aparece na ficha pelo nome do equipamento, não pelo número (o export não traz o número).
+  - Em 360x640, a janela da foto cabe na tela com o Mapa aberto; na página normal da Linha 360° continua abaixo da dobra (limite da entrega 3, acima).
   - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
   - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
   - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
