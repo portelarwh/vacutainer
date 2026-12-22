@@ -3020,7 +3020,7 @@ const VAC_PODE_MAPA = {
 /* Linha 360°: lançar = rotina do turno (marcar e desfazer checklist, pessoa do posto); configurar = planta (posições, áreas, pontos e
    equipamentos) e cadastro de checklist. */
 VAC_PODE_MAPA.linha = {
-  lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"],#cilOntem button',
+  lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"],#cilOntem button:not([data-cilontdia])',
   montar: '[data-mt-ed],#cilCalPux',
   fechar: '#fmConfirmar,#fmDevolver,#fmReabrir,#cilReabrir',
   configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,[data-ptsalvar],#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
@@ -43648,15 +43648,15 @@ function cilOntHtml(){const S=App.cil;if(semPasta())return'';const ref=cilDiaTur
  else c=`<h3>${esc(nm)}, ${cilOntAt(x.n)}. Todas foram feitas?</h3><p class="small muted">${cilData(x.dia)} · ${cont}${nPos}.${mais}</p><div class="cil-onb">${b('sim','Sim, todas','pri')}${b('faltou','Faltou alguma')}${b('depois','Agora não')}</div>${um}`;
  return`<section class="card cil-ont${adia?' disc':''}" id="cilOntem" aria-label="Atividades de ontem">${c}${rs}</section>`}
 function cilOntListaHtml(x,o,nm,b){const L=cilOntLista(x,o.viu?cilRespDe(o.dia):null),N=Object.keys(o.nao).filter(id=>L.some(i=>i.id===id)),mv=cilPodeMover(),op=(L,v)=>L.map(([k,t])=>`<option value="${k}"${v===k?' selected':''}>${esc(t)}</option>`).join('');
- return`<h3>${esc(nm)}: toque nas que NÃO foram feitas</h3><p class="small muted">${cilData(x.dia)} · as outras ficam feitas, como confirmadas no dia seguinte.${mv?'':' Quem escolhe outro dia é o Líder ou quem configura a página.'}</p><div class="cil-onb">${b('nenhuma',L.length===N.length?'Limpar marcas':'Nenhuma foi feita')}${N.length>1?b('repetir','Repetir o 1º motivo e destino nas outras'):''}</div>
- <ul class="cil-onl">${L.map(i=>{const n=o.nao[i.id],e=esc(i.id);return`<li class="${n?'nao':''}"><button type="button" class="b cil-oni" data-cilontn="${e}" aria-pressed="${!!n}"><span class="cil-onm" aria-hidden="true">${n?'✕':'✓'}</span><span><b>${e}</b> ${esc(i.o)}<small>${esc(cilEquipTxt(i))} · ${n?'não foi feita':'feita'}</small></span></button>${n?`<div class="cil-onf"><label>Motivo<select data-cilontm="${e}"><option value="">Escolha</option>${op(CIL_NAO,n.motivo)}</select></label>${n.motivo==='outro'?`<label>Qual<input type="text" maxlength="120" data-cilontx="${e}" value="${esc(n.txt||'')}"></label>`:''}<label>O que fazer<select data-cilontd="${e}">${op([['','Só registrar'],['hoje','Fazer hoje'],...(mv&amp;&amp;cilMovTipo(i)?[['dia','Escolher dia']]:[]),['os','Abrir OS ou ação']],n.destino)}</select></label></div>`:''}</li>`}).join('')}</ul>
+ return`<h3>${esc(nm)}: toque nas que NÃO foram feitas</h3><p class="small muted">${cilData(x.dia)} · as outras ficam feitas, como confirmadas no dia seguinte.${mv?'':' Em Escolher dia, quem escolhe é o Líder, o Supervisor ou quem configura a página.'}</p><div class="cil-onb">${b('nenhuma',L.length===N.length?'Limpar marcas':'Nenhuma foi feita')}${N.length>1?b('repetir','Repetir o 1º motivo e destino nas outras'):''}</div>
+ <ul class="cil-onl">${L.map(i=>{const n=o.nao[i.id],e=esc(i.id);return`<li class="${n?'nao':''}"><button type="button" class="b cil-oni" data-cilontn="${e}" aria-pressed="${!!n}"><span class="cil-onm" aria-hidden="true">${n?'✕':'✓'}</span><span><b>${e}</b> ${esc(i.o)}<small>${esc(cilEquipTxt(i))} · ${n?'não foi feita':'feita'}</small></span></button>${n?`<div class="cil-onf"><label>Motivo<select data-cilontm="${e}"><option value="">Escolha</option>${op(CIL_NAO,n.motivo)}</select></label>${n.motivo==='outro'?`<label>Qual<input type="text" maxlength="120" data-cilontx="${e}" value="${esc(n.txt||'')}"></label>`:''}<label>O que fazer<select data-cilontd="${e}">${op([['','Só registrar'],['hoje','Fazer hoje'],...(cilMovTipo(i)?[['dia',mv?'Escolher dia':'Escolher dia (Líder ou Supervisor)']]:[]),['os','Abrir OS ou ação']],n.destino)}</select></label></div>`:''}</li>`}).join('')}</ul>
  <div class="cil-onb cil-onp" data-cilpe>${b('gravar',N.length?`Gravar: ${N.length} não feita${N.length===1?'':'s'}, ${L.length-N.length} feita${L.length-N.length===1?'':'s'}`:'Toque nas não feitas','pri')}${b('volta','Cancelar')}</div>`}
 /* respostas dadas hoje: quem, quantas, e o que fazer com as não feitas */
 function cilOntResHtml(ref,pode){const R=cilResps().filter(r=>r.dia>=cilSomaDia(ref,-7)&amp;&amp;r.respondidaEm===ref).sort((a,b)=>String(b.em).localeCompare(String(a.em))),A=new Map(cilItens(null,true).map(i=>[i.id,i])),H=R.length?cilHistAtiv():{};if(!R.length)return'';
  return R.map((r,k)=>{const n=r.nao.length,N=r.nao.map(x=>({...x,i:A.get(x.item)||{id:x.item,o:''}})),feita=x=>[...(H[x.item]||[])].filter(d=>d>=r.dia&amp;&amp;d<=ref).sort()[0],hj=N.filter(x=>x.destino==='hoje'&amp;&amp;!feita(x)).map(x=>x.item),ab=App.cil.ontAb?App.cil.ontAb[r.dia]:n>0&amp;&amp;!k,xx=cilOntDia(r.dia,null,{ref}),nu=pode?cilOntUmIds(xx).length:0;
   return`<details class="cil-onr" data-cilontab="${r.dia}"${ab?' open':''}><summary>${esc(cilOntNome(r.dia,ref))}: ${r.feitas.length} confirmada${r.feitas.length===1?'':'s'} depois${n?`, ${n} não feita${n===1?'':'s'}`:''}${xx.um.length?`, ${xx.um.length} só um a um sem registro`:''} · ${esc(cilPes(r.porId,r.por)||'pessoa não identificada')}, ${esc(brh(r.em))}</summary>
   ${n?`<ul class="cil-onl">${N.map(x=>{const f=feita(x),m=x.destino==='dia'?[...cilMovs().values()].filter(m=>m.item===x.item&amp;&amp;m.em>=r.em&amp;&amp;m.dia>=ref).pop():null,eq=(cilEquipCad(x.i)||{}).codigo||'',tt=`Limpeza ${x.item} não feita em ${cilDM(r.dia)}: ${cilNaoTxt(x)}`,de=`${x.item} · ${x.i.o}. Não foi feita em ${cilData(r.dia)}. Motivo: ${cilNaoTxt(x)}.`,og={tipo:'linha360',ref:'cil-ontem|'+r.dia+'|'+x.item,resumo:'Limpeza · '+x.item+' · '+cilDM(r.dia),link:typeof vacAquiHref==='function'?vacAquiHref('aba=cil'):''},eqh=(s,hash)=>{const y=(typeof systems==='function'?systems():[]).find(z=>z.id===s);return y&amp;&amp;typeof sysHref==='function'?sysHref(y,hash):'#'};
-   return`<li data-cilontr="${esc(x.item)}"><div><b>${esc(x.item)}</b> ${esc(x.i.o)}<small>${esc(cilNaoTxt(x))}${f?' · feita em '+cilDM(f):x.destino==='hoje'?' · fazer hoje':m?` · dia escolhido: ${cilDM(m.dia)}`:''}</small></div>${pode&amp;&amp;!f?x.destino==='dia'&amp;&amp;cilPodeMover()?`<button type="button" class="b" data-cilontdia="${esc(x.item)}">${m?'Mudar o dia':'Escolher o dia'}</button>`:x.destino==='os'?`<a class="b" target="_blank" rel="noopener" href="${esc(eqh('equip','novaOS='+encodeURIComponent(JSON.stringify({equipamento:eq,titulo:tt.slice(0,90),descricao:de.slice(0,400),tipo:'anomalia',origem:og}))))}">Abrir OS</a>${typeof vacNovaAcaoHref==='function'?`<a class="b" target="_blank" rel="noopener" href="${esc(vacNovaAcaoHref({titulo:tt.slice(0,200),descricao:de,origem:og,vinculos:eq?[{tipo:'equipamento',cod:eq}]:[]}))}">Nova ação</a>`:''}`:'':''}</li>`}).join('')}</ul>`:''}
+   return`<li data-cilontr="${esc(x.item)}"><div><b>${esc(x.item)}</b> ${esc(x.i.o)}<small>${esc(cilNaoTxt(x))}${f?' · feita em '+cilDM(f):x.destino==='hoje'?' · fazer hoje':m?` · dia escolhido: ${cilDM(m.dia)}`:x.destino==='dia'?' · falta escolher o dia':''}</small></div>${!f?x.destino==='dia'&amp;&amp;cilPodeMover()?`<button type="button" class="b" data-cilontdia="${esc(x.item)}">${m?'Mudar o dia':'Escolher o dia'}</button>`:pode&amp;&amp;x.destino==='os'?`<a class="b" target="_blank" rel="noopener" href="${esc(eqh('equip','novaOS='+encodeURIComponent(JSON.stringify({equipamento:eq,titulo:tt.slice(0,90),descricao:de.slice(0,400),tipo:'anomalia',origem:og}))))}">Abrir OS</a>${typeof vacNovaAcaoHref==='function'?`<a class="b" target="_blank" rel="noopener" href="${esc(vacNovaAcaoHref({titulo:tt.slice(0,200),descricao:de,origem:og,vinculos:eq?[{tipo:'equipamento',cod:eq}]:[]}))}">Nova ação</a>`:''}`:'':''}</li>`}).join('')}</ul>`:''}
   ${pode?`<div class="cil-onb">${hj.length?`<button type="button" class="b" data-cilont="levar" data-cilontdd="${r.dia}">Levar ${hj.length} ao checklist de hoje</button>`:''}${nu?`<button type="button" class="b" data-cilont="um" data-cilontdd="${r.dia}">Registrar ${nu} um a um</button>`:''}<button type="button" class="b" data-cilont="corrigir" data-cilontdd="${r.dia}">Corrigir resposta</button></div>`:''}</details>`}).join('')}
 /* um a um: o que ainda não foi avaliado naquele dia; NOK do próprio dia já está registrado */
 const cilOntUmIds=x=>{const av=cilAvalNoDia(x.dia);return x.um.filter(u=>!av.has(u.i.id)).map(u=>u.i.id)};
@@ -68139,70 +68139,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "9ddbb16ad6482b2882214d2368a910111f6c420e520bcd24be1278afac57be52",
-      "bytes": 2693354
+      "sha256": "c2170275aea63ecbc4db5c9cbb1ce1a39d275bd172ed0c300a6cf0625eb5a61a",
+      "bytes": 2693376
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.9",
-      "sha256": "2b374c54808c4acf95887861cd8dc55f8eef5b59622262c3533424b3825e7e3f",
-      "bytes": 1135265
+      "sha256": "eac44274142e77209af8ad1b9396f7f314fdd483287793ca886b8c5251a2c692",
+      "bytes": 1135287
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "5e23194c7137a259c453466fc6ad75f46c473f5ee899aee8ce5352d41810bbb3",
-      "bytes": 1762826
+      "sha256": "58eb9a2f5de593aabdd828e9472e81d16d3971e48fb5bc9a4c9836b710eb55f9",
+      "bytes": 1762848
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "7121e9065fc4cc0203f8f91d4e16a0e919153b0dbfda07ae85cf20c13a9ebe7b",
-      "bytes": 1013035
+      "sha256": "6210f0406bc9c995fd710801e3539817709561e5bfd7ab75083610fad1c5af58",
+      "bytes": 1013057
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "fb1db7fa639d9683ef4859c12434206701ea559e33d439a60a7753df1761a078",
-      "bytes": 914350
+      "sha256": "c40f12e861aaaeee6ab63009b1c4aa860f0c555093ebedc7cbf4334b191ff25f",
+      "bytes": 914372
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "762a0d3c61be34402584de33b1b96ed95d959dd3f929bb27f6c464a03a3cc2b4",
-      "bytes": 885676
+      "sha256": "da551a74307eac36c941678864b1468e242cb8bfe23989f55b0c377b42cbac2f",
+      "bytes": 885698
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.15.0",
-      "sha256": "8f97a5e5bbd62dcd507eba8f0a47b31531908466238b2b685301e9c51651a24b",
-      "bytes": 1594718
+      "sha256": "2bdf171e16ae922ebefd4c560c114336e9c08871cf229ca0f57ce2c6b8c8f974",
+      "bytes": 1594843
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "e03f3d9a59201fe401dc7b29221214b8a89e9be51f62975442f84489f3347620",
-      "bytes": 731131
+      "sha256": "ee35615d3f9d56652085a96cb14f2ceccf4c08b9321998d03cb14d4febbb62d9",
+      "bytes": 731153
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "6362f0fab685ff6c36d00858299f15851ee77991db7184f42a32abbeffe57bc8",
-      "bytes": 1688557
+      "sha256": "eb169b2729e653c0680f42bfc877f7411ef7fc8e3616f3bb7718c2537f30d9b6",
+      "bytes": 1688579
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "90e541187db3135b0c9bd7f46ff71154b70287dc5a2b4ebde7e8020beb3c3bad",
+  "enginesSha256": "e88a66208dcebe7eafd5919f132abce1abd4f8ef84c5b7fb8d7dbbc3be691dd1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

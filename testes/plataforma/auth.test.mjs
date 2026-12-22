@@ -18,7 +18,7 @@ test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam
 });
 test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpeza passa pela conferência", () => {
   const p = (x) => ({ equip: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false, ...x } });
-  const cad = { usuarios: [{ codigo: "1", nome: "Líder F", perfil: "LIDER" }, { codigo: "2", nome: "Técnico F", perfil: "TEC" }, { codigo: "3", nome: "Processo F", perfil: "PROC" }, { codigo: "4", perfil: "SUP" }, { codigo: "5", perfil: "OPER" }], perfis: [{ codigo: "SUP", permissoes: p() }, { codigo: "OPER", permissoes: p() }, { codigo: "LIDER", permissoes: p() }, { codigo: "TEC", permissoes: p({ lancar: true }) }, { codigo: "PROC", permissoes: p({ configurar: true }) }] };
+  const cad = { usuarios: [{ codigo: "1", nome: "Líder F", perfil: "LIDER" }, { codigo: "2", nome: "Técnico F", perfil: "TEC" }, { codigo: "3", nome: "Processo F", perfil: "PROC" }, { codigo: "4", nome: "Supervisor F", perfil: "SUP" }, { codigo: "5", perfil: "OPER" }], perfis: [{ codigo: "SUP", permissoes: p() }, { codigo: "OPER", permissoes: p() }, { codigo: "LIDER", permissoes: p() }, { codigo: "TEC", permissoes: p({ lancar: true }) }, { codigo: "PROC", permissoes: p({ configurar: true }) }] };
   const st = (id) => ({ getItem: (k) => ({ "vac.userId": id, "vac.sessao": JSON.stringify({ id, ate: Date.now() + 6e4 }) })[k] || null });
   assert.deepEqual(["1", "2", "3", "4", "5"].map((id) => [mayWrite(st(id), cad, "linha"), soMudaLimpeza(st(id), cad)]), [[false, true], [true, false], [true, false], [false, true], [false, false]]);
   const d = new Date(2026, 11, 9), B = "00. Backups/Linha360/";
@@ -53,5 +53,9 @@ test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpez
   const per = (periodo, de, dia, sig) => vai((D) => { const k = `LIM-09|${periodo}|${de}|1`; Object.assign(D.cil.movidas[0], { id: k, periodo, de, dia, sig }); D.auditoria.at(-1).ref = k; });
   assert.deepEqual([per("quinzena", "2026-12-01", "2026-12-15", "quinzena:1::"), per("mes", "2026-12-01", "2026-12-31", "mes:1::"), per("dias", "2026-12-07", "2026-12-12", "dias:1:3:"), per("dias", "nunca", "2026-12-12", "dias:1:3:")], ["", "", "", ""]);
   for (const a of [["quinzena", "2026-12-01", "2026-12-16", "quinzena:1::"], ["mes", "2026-12-01", "2027-01-01", "mes:1::"], ["dias", "2026-12-07", "2026-12-06", "dias:1:3:"], ["dias", "nunca", "2027-05-05", "dias:1:3:"], ["dias", "2026-12-07", "2026-12-12", "dias:1:99999:"]]) assert.notEqual(per(...a), "", a.join());
+  // Supervisor (decisão de 22/12/2026): a mesma conferência, nem mais nem menos
+  const sup = { usuario: cad.usuarios[3] }, comoSup = (fn) => (D) => { D.revBy = "Supervisor F"; Object.assign(D.cil.movidas[0], { porId: "4", por: "Supervisor F" }); D.auditoria.at(-1).por = "Supervisor F"; fn?.(D); };
+  assert.equal(vai(comoSup(), sup), "");
+  for (const fn of [mv({ lixo: "x" }), mv({ em: "2999-01-01T00:00:00.000Z" }), mv({ dia: "2026-12-14" }), mv({ porId: "1", por: "Líder F" }), (D) => { D.exports = null; }, (D) => { D.exports.falso = 1; }, (D) => { D.revBy = "Líder F"; }, (D) => { D.auditoria.at(-1).por = "Líder F"; }, (D) => { D.cil.respostas = [{ id: "2026-12-08" }]; }, (D) => { D.cil.feitos.push({}); }]) assert.notEqual(vai(comoSup(fn), sup), "", String(fn));
   assert.equal(limpezaConfere("backup", "", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "", "{}", { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "{}", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), "");
 });
