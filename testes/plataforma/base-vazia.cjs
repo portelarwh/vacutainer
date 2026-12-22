@@ -66,6 +66,9 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       const { ctx, p, f, arquivo } = await abrir(alvo, '');
       await f.waitForFunction(alvo === 'oee' ? () => typeof Store !== 'undefined' && Store.S && Store.S.backend : alvo === 'paradas' ? () => typeof Store !== 'undefined' && Store.readJSON && Store.dir : alvo === 'perdas' ? () => typeof ST !== 'undefined' && ST.dir : alvo === 'gel' ? () => typeof FS !== 'undefined' && FS.base : () => typeof Store !== 'undefined' && Store.dir, null, { timeout: 60000 }).catch(() => {});
       let r = await f.evaluate(leitor[alvo]).catch(e => 'falhou: ' + e.message);
+      /* o teste lê fora da fila da página enquanto ela pode estar criando a base no lugar do arquivo vazio: o navegador recusa ler um arquivo que mudou
+         entre pegar e ler (NotReadableError, "could not be read"; CI da main, 17/12/2026). Só esse caso lê de novo; outro erro segue reprovando */
+      for (let i = 0; i < 4 && /could not be read/.test(String(r)); i++) { await f.waitForTimeout(300); r = await f.evaluate(leitor[alvo]).catch(e => 'falhou: ' + e.message); }
       if (r === 'lido') { const a = await arquivo(); try { if (a.size > 0 && JSON.parse(a.txt).schemaVersion) r = 'criada'; } catch (e) { } }   /* a página já criou a base no lugar do arquivo vazio */
       assert.ok(['ausente', 'criada'].includes(r), alvo + ': base com 0 bytes conta como ausente (ou já foi criada): ' + r);
       const t0 = (await f.locator('body').innerText()).replace(/\s+/g, ' ');

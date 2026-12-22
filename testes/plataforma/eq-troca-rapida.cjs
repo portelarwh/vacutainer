@@ -50,9 +50,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // 4) celular: a lista mantém a posição de rolagem
     { const { ctx, f, erros } = await abrir(390, 844);
       const alvo = await f.$$eval('[data-eq]', L => L[L.length - 1].dataset.eq);
-      await f.evaluate(() => { const l = document.querySelector('.card.lista'); l.scrollTop = l.scrollHeight; });
+      /* rola e confirma no mesmo elemento: se a primeira montagem redesenhar a lista logo depois do "pronto" (CI da main, 18/12/2026: leu 0), rola de novo;
+         só segue quando a mesma lista continua rolada na leitura seguinte. Lista que não rola não passa daqui (30 s) */
+      const rolou = await f.waitForFunction(() => { const l = document.querySelector('.card.lista'); if (!l) return false; if (l.scrollTop > 0 && l === window.__lst) return true; window.__lst = l; l.scrollTop = l.scrollHeight; return false; }, null, { timeout: 30000, polling: 300 }).then(() => true, () => false);
       const antes = await f.evaluate(() => document.querySelector('.card.lista').scrollTop);
-      assert.ok(antes > 0, 'a lista rola no celular');
+      assert.ok(rolou && antes > 0, 'a lista rola no celular');
       await f.click(`[data-eq="${alvo}"]`);
       await f.waitForFunction(a => document.querySelector('.ficha h2')?.textContent.includes(a), alvo, { timeout: 30000 }); await f.waitForTimeout(300);
       const depois = await f.evaluate(() => document.querySelector('.card.lista').scrollTop);
