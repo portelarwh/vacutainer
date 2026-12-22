@@ -30,7 +30,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
       const antes = await f.evaluate(() => { document.querySelectorAll('body *').forEach(e => e.setAttribute('data-velho', '')); const o = vacPagina.periodo; vacPagina.periodo = (c, h) => { window.__per = c; return o(c, h); }; return document.body.innerText.includes('22/12/2026'); });
       await p.clock.setFixedTime(new Date('2026-12-23T00:00:30-03:00'));
       const mais = p.locator('.engine-commands button[aria-haspopup="menu"]');
-      for (let i = 0; i < 40 && !(await f.evaluate(() => window.__per?.to === '2026-12-23')); i++) { if (await mais.count()) { await mais.first().click(); await espera(300); await p.keyboard.press('Escape'); } await espera(1500); }
+      await p.evaluate(() => window.dispatchEvent(new Event('focus')));   /* a casca relê em até 1,5 s (CTRP-05) */
+      for (let i = 0; i < 40 && !(await f.evaluate(() => window.__per?.to === '2026-12-23')); i++) { if (i > 3 && await mais.count()) { await mais.first().click(); await espera(300); await p.keyboard.press('Escape'); } await espera(1500); }
       assert.equal(await f.evaluate(() => window.__per?.to), '2026-12-23', nome + ': a casca mandou o período do dia novo');
       await espera(1500);
       const depois = await f.evaluate(() => ({ novos: [...document.querySelectorAll('body *')].filter(e => !e.hasAttribute('data-velho') && e.offsetParent).length, hoje: document.body.innerText.includes('23/12/2026') }));

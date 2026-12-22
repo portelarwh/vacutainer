@@ -10,13 +10,13 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 |---|---|
 | Só o período mudou | A casca manda o período (`vacPagina.periodo`) e não reposiciona o módulo. A aba aberta por dentro (barra lateral da Administração, atalho da Produção) continua e é redesenhada, para o "hoje" de cada módulo virar (Gel, Equipamentos, Iniciativas, Linha 360°, Paradas, Waste, Administração). Na Produção, o período da casca também é aplicado. |
 | Aba, endereço ou pasta mudaram | A casca reposiciona o módulo na aba dela, como antes. Se a mesma aba volta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação), só o período é recebido. |
-| Campo em uso | Com o foco num campo (digitado ou não: lançamento, observação, formulário, janela aberta), o período fica pendente, sem prazo, e entra quando o foco sai dos campos. O que se digita é gravado no dia que estava na tela. Devolução do juiz (22/12/2026): o prazo de 15 s gravava o resto do texto no dia novo. |
+| Campo em uso | Com o foco num campo (digitado ou não: lançamento, observação, formulário, janela aberta), o período fica pendente, sem prazo, e entra 0,4 s depois que o foco sai dos campos (as buscas com espera, como a do Plano, terminam antes do redesenho). O que se digita é gravado no dia que estava na tela. Devolução do juiz (22/12/2026): o prazo de 15 s gravava o resto do texto no dia novo. |
 | Dia aberto pelo endereço | Dia aberto por `#dia=` (gráfico da Visão da linha) não é trocado na virada. |
 | Período com a aba | Um período que chega junto com a troca de aba descarta o pendente, que é mais velho. A volta rápida ao módulo (repetição adiada de 40 ms) leva o período novo. |
 | Menus Mais e TV | Fecham na rolagem só se o botão que os abriu saiu do lugar. |
 | Limite | Dentro de um módulo, a casca vê o dia novo no próximo redesenho dela (até cerca de 1 min). Pergunta em [PENDENCIAS](../PENDENCIAS.md). |
 
-Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada do dia pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo), `nav04b-virada-modulos` (os sete módulos, aba aberta por dentro e digitação na virada) e `menu-rolagem`.
+Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada pelo relógio; `CONTRAPROVA=1` mostra cada caso vermelho no código antigo, `CASOS=` roda casos soltos), `nav04b-virada-modulos` e `nav04b-virada-modulos2` (sete módulos: aba aberta por dentro e digitação na virada), `nav04b-virada-campos` (Formulários A4 da Linha 360°, Lotes (MES) e Plano), `nav04b-pasta-cai` (arquivo da base fora da pasta no meio da digitação e na abertura, com a reconexão da casca e "7 dias") e `menu-rolagem`.
 
 ## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
 

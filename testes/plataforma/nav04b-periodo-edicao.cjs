@@ -19,7 +19,9 @@ duas(async ({ A, arquivo, erros }) => {
   /* a casca vê o dia novo no próximo redesenho dela (a releitura de 60 s ou outro evento: o pulo da meia-noite não muda) e manda o período.
      O teste só observa a chegada (vacPagina.periodo), sem mexer no período da Produção. */
   await f.evaluate(() => { const o = vacPagina.periodo; vacPagina.periodo = (c, h) => { window.__periodoCasca = c; return o(c, h); }; });
-  const virar = async (iso, dia) => { await A.clock.setFixedTime(new Date(iso)); await f.waitForFunction(d => window.__periodoCasca?.to === d, dia, { timeout: 90000 }); await A.waitForTimeout(500); };
+  /* virada: por padrão a casca é avisada pelo evento de foco da janela (CTRP-05: relê em até 1,5 s, sem tirar o foco do campo); com real, espera a
+     releitura de 1 min de verdade (o caso 1 fica assim, com a virada em tempo real) */
+  const virar = async (iso, dia, real) => { await A.clock.setFixedTime(new Date(iso)); if (!real) await A.evaluate(() => window.dispatchEvent(new Event('focus'))); await f.waitForFunction(d => window.__periodoCasca?.to === d, dia, { timeout: 90000 }); await A.waitForTimeout(500); };
 
   await A.bringToFront();
   /* sessão de teste longa: o relógio anda vários dias (a ajuda prod-estacoes entra com 1 h, como no uso real) */
@@ -44,11 +46,12 @@ duas(async ({ A, arquivo, erros }) => {
   /* CONTRAPROVA=1: um caso que falha é registrado e o teste segue para o próximo (usado para mostrar cada caso vermelho no código antigo) */
   const falhas = [];
   const SO = (process.env.CASOS || '').split(',').filter(Boolean);   /* CASOS=7,8: só esses casos (o preparo vai junto com o 2) */
-  const caso = async (nome, fn) => { const n = nome === 'preparo' ? '2' : nome.split('.')[0]; if (SO.length && !SO.includes(n)) return; try { await fn(); } catch (e) { if (!process.env.CONTRAPROVA) throw e; falhas.push(nome); console.log('FALHOU ' + nome + ': ' + String(e.message).split('\n')[0]); await A.keyboard.press('Escape').catch(() => { }); await fora().catch(() => { }); await A.waitForTimeout(1500); } };
+  const caso = async (nome, fn) => { const t0 = Date.now(); try { return await caso0(nome, fn); } finally { if (process.env.TEMPOS) console.log('tempo', nome.slice(0, 30), Math.round((Date.now() - t0) / 1000) + ' s'); } };
+  const caso0 = async (nome, fn) => { const n = nome === 'preparo' ? '2' : nome.split('.')[0]; if (SO.length && !SO.includes(n)) return; try { await fn(); } catch (e) { if (!process.env.CONTRAPROVA) throw e; falhas.push(nome); console.log('FALHOU ' + nome + ': ' + String(e.message).split('\n')[0]); await A.keyboard.press('Escape').catch(() => { }); await fora().catch(() => { }); await A.waitForTimeout(1500); } };
   // 1. número digitado quando o dia vira: a tela fica no dia; Tab grava no dia da tela; com o foco fora dos campos, o período novo entra
   await caso('1. número digitado quando o dia vira', async () => {
     await f.click(g(ids[0])); await A.keyboard.press('Control+A'); await A.keyboard.type('17');
-    await virar('2026-11-16T00:00:40-03:00', '2026-11-16');
+    await virar('2026-11-16T00:00:40-03:00', '2026-11-16', true);   /* tempo real: a releitura de 1 min da casca */
     const d1 = await estado();
     assert.deepEqual([d1.rota, d1.dia, d1.foco, d1.valor], ['launch', dia, ids[0], '17'], 'durante a digitação a tela não muda de dia: ' + JSON.stringify(d1));
     await A.keyboard.press('Tab'); await A.waitForTimeout(800); await grava();
