@@ -5,7 +5,7 @@
    acontecia em mais da metade das execucoes. Aqui: clica; se o produto mostrar esse dialogo, fecha com
    "Voltar e conferir" (o que um usuario faria), espera o modulo abrir e clica de novo. Falha so depois de
    todas as tentativas, com o motivo. Nao usa "Trocar mesmo assim" (isso pularia a protecao). */
-module.exports = async function conectarPasta(p, nome, { tentativas = 8, espera = 8000 } = {}) {
+module.exports = async function conectarPasta(p, nome, { tentativas = 8, espera = 20000 } = {}) {
   const botao = p.locator('.heading-actions').locator('[data-act="connect"]');
   const info = p.locator('.folder-info strong').filter({ hasText: nome });
   const pendente = p.getByRole('button', { name: 'Voltar e conferir' });
@@ -13,12 +13,21 @@ module.exports = async function conectarPasta(p, nome, { tentativas = 8, espera 
   let motivo = 'sem resposta';
   for (let i = 0; i < tentativas; i++) {
     if (await pendente.isVisible().catch(() => false)) { await pendente.click(); await p.waitForTimeout(1000); }
+    /* o clique anterior conectou, so que devagar (maquina carregada): clicar de novo pediria a troca da pasta com o modulo ainda
+       abrindo, e o aviso "Ha alteracoes pendentes" ficava aberto sobre a tela (o teste seguinte nao alcancava os botoes) */
+    if (await info.isVisible().catch(() => false)) return;
     try { await botao.click({ timeout: espera }); } catch (e) { motivo = 'botao nao clicavel: ' + e.message.split('\n')[0]; continue; }
     const r = await Promise.race([
       info.waitFor({ timeout: espera }).then(() => 'ok', () => 'tempo'),
       pendente.waitFor({ timeout: espera }).then(() => 'pendente', () => 'tempo')
     ]);
-    if (r === 'ok') return;
+    if (r === 'ok') {
+      /* a pasta ja estava conectando sozinha (a 2a estacao reconecta a pasta lembrada pela 1a): o clique acima caiu no aviso de troca
+         com o modulo abrindo. A pasta certa esta conectada; fecha o aviso como a pessoa faria ("Voltar e conferir"), sem trocar */
+      await p.waitForTimeout(300);
+      if (await pendente.isVisible().catch(() => false)) { await pendente.click(); await pendente.waitFor({ state: 'hidden', timeout: espera }); }
+      return;
+    }
     motivo = r === 'pendente' ? 'o produto mostrou "Ha alteracoes pendentes" (modulo ainda abrindo)' : 'nao conectou em ' + espera + ' ms';
   }
   throw new Error('Pasta "' + nome + '" nao conectou apos ' + tentativas + ' tentativas: ' + motivo);

@@ -6158,6 +6158,18 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.161',d:'2026-12-22',itens:[
+  ['correção','Produção: a tela que se atualiza sozinha depois de 15 s parado não grava mais por cima da outra estação um valor que você não digitou, e o que você digitou continua no campo.'],
+  ['correção','Produção: duas estações lançando ao mesmo tempo não perdem mais lançamentos. "Salvo" só aparece com a gravação conferida; o que outra estação gravou por cima volta para a fila e é gravado de novo, com aviso.'],
+  ['correção','Produção: quando as duas estações mudam o mesmo campo, nada é gravado por cima em silêncio. O aviso mostra o que a outra pessoa gravou e o que você digitou continua na tela.'],
+  ['correção','Produção: parada aberta com dado antigo grava só o que você mudou; o que outra pessoa mudou na mesma parada fica.'],
+  ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.'],
+  ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
+  ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
+  ['correção','Trocar pasta escolhendo a mesma pasta volta a abrir o módulo (antes a página podia ficar vazia). O que estava guardado no navegador continua e é oferecido para gravar.'],
+  ['correção','Produção: depois de a tela se atualizar com o foco parado, continuar digitando mantém a ordem (3, pausa, 8 grava 38). Sair do campo (Tab, clique noutra hora ou noutra aba) grava como antes, se ninguém mudou aquele campo; se mudou, fica marcado com o aviso. Redigitar o valor gravado e Enter tira a marca.'],
+  ['correção','Trocar pasta: o clique não se perde mais quando a página está relendo as bases.'],
+  ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.160',d:'2026-12-22',itens:[
   ['novo','Linha 360°: o nome da pasta da foto define o equipamento dono (ex.: IMAGENS/Linha/EQ31 Elevador/).'],
   ['novo','Linha 360°: a janela da foto mostra o equipamento e permite trocar.'],
@@ -10248,6 +10260,8 @@ td.cell-ok{background:var(--ok-bg)} td.cell-warn{background:var(--warn-bg)} td.c
 td .bar{height:6px;background:var(--s1);border-radius:0 3px 3px 0;min-width:1px}
 .hh input.n{width:78px;text-align:right;padding:var(--sp-4,4px) var(--sp-4,4px)}
 .hh input.n.dirty{border-color:var(--pend);background:var(--pend-bg)}
+.nao-gravado{border-color:var(--pend)!important;background:var(--pend-bg)!important;outline:2px dashed var(--pend);outline-offset:1px}
+.ng-aviso{display:block;font-size:11px;line-height:1.25;font-weight:600;color:var(--pend);white-space:nowrap;margin-top:2px}
 .hh input.n.err{border-color:var(--crit)}
 .hh select{max-width:150px;padding:3px var(--sp-4,4px)}
 .hh td{padding:3px var(--sp-4,4px)}
@@ -10799,7 +10813,10 @@ const U = (() => {
   const brDT = iso => { if (!iso) return '—'; const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : iso; };
   const stamp = () => { const d = new Date(); return isoDate(d) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()); };
   let seq = 0;
-  const uid = (p = 'id') => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (seq++ % 1296).toString(36);
+  const uidNovo = (p = 'id') => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (seq++ % 1296).toString(36);
+  /* PROD-CONF: ao reaplicar uma alteração, os IDs que ela criou (parada, abono, intervalo…) são os mesmos da primeira vez */
+  let uidGancho = null;
+  const uid = (p = 'id') => uidGancho ? uidGancho(p) : uidNovo(p);
   const clone = o => (typeof structuredClone === 'function') ? structuredClone(o) : JSON.parse(JSON.stringify(o));
   const esc = vacEsc;   /* H01 etapa 1: escape único do kit (comum/bases) */
   const num = v => (v === '' || v == null || !isFinite(+v)) ? null : +v;
@@ -10828,7 +10845,7 @@ const U = (() => {
     return s;
   }
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  return { pad, EPS, toMin, hhmm, range, isoDate, parseDate, addDays, weekday, daysBetween, today, agora, monthKey, monthStart, monthEnd, brDate, brDateShort, MONTHS, WD, monthName, weekStart, weekNum, nowIso, brDT, stamp, uid, clone, esc, num, sum, ceilTo, r6, div, fmt, pct, pp, signed, overlap, between, rangesOverlap, debounce, csvCell, norm };
+  return { uidNovo, uidGancho: f => { uidGancho = f; }, pad, EPS, toMin, hhmm, range, isoDate, parseDate, addDays, weekday, daysBetween, today, agora, monthKey, monthStart, monthEnd, brDate, brDateShort, MONTHS, WD, monthName, weekStart, weekNum, nowIso, brDT, stamp, uid, clone, esc, num, sum, ceilTo, r6, div, fmt, pct, pp, signed, overlap, between, rangesOverlap, debounce, csvCell, norm };
 })();
 
 
@@ -10844,7 +10861,7 @@ function tipoParadaOpts(codes, sel) {
 /* 2.6.51 · A08 (auditoria 28/11/2026): o ponto de medição do OEE da linha é o equipamento de papel OEE do cadastro (mac_<código>); só sem ele
    vale o ponto em memória mac_line. Antes, o lançamento gravava mac_line mesmo com o MEDIDOR cadastrado (sem a meta específica da máquina) */
 function pontoOee(L, D) { try { const d = typeof D === 'function' ? D() : D || db(), l = L || 'line_vac'; const M = ((d &amp;&amp; d.machines) || []).filter(x => x.role === 'oee' &amp;&amp; x.lineId === l), m = M.find(x => x.active !== false) || M[0]; return m ? m.id : 'mac_line'; } catch (e) { return 'mac_line'; } }
-const APP_VERSION = '3.1.17';   /* 3.1.17 · MOT-13B (22/12/2026): SQDCP conta as ações atrasadas pela regra única de Iniciativas (vacInicNoDia); a suspensa não conta. 3.1.16 · contrato 9 (22/12/2026): o backup diário das ordens que dá certo vai para vacBackupRegistro, sem retenção. 3.1.12 · SETUP-BANCADA (02/12/2026): bancada de trocas no Setup (arrastar A e B, ranking de anteriores, sequência) */   /* 3.1.11 · SETUP-VIS (02/12/2026): aba Setup com filtros no padrão, 4 indicadores de decisão, 3 gráficos e trocas do mesmo par no mesmo dia contadas separadas quando não são seguidas */   /* 3.1.10 · CRIT-VISUAL-2 (02/12/2026): atalho Mês na Visão geral e SQDCP compacto na tela (a folha A4 não muda) */   /* 3.1.9 · CRIT-VISUAL (02/12/2026): títulos de ajuda com foco visível, datas ocultas fora do Tab, aba Equipamentos sem selo, troca de modo direta fora do Dia, versão do plano e singulares no SQDCP, Resumo do dia recolhido, Fechar dia com ciência dos alertas, Setup e Plano do mês com notas */   /* 3.1.8 · DESC-WASTE (01/12/2026): conferência dos descartes apontados com o Waste (SAP) no Plano do mês */   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
+const APP_VERSION = '3.1.18';   /* 3.1.18 · PROD-CONF (22/12/2026): gravação confirmada com duas estações, campo em edição e tela antiga. 3.1.17 · MOT-13B (22/12/2026): SQDCP conta as ações atrasadas pela regra única de Iniciativas (vacInicNoDia); a suspensa não conta. 3.1.16 · contrato 9 (22/12/2026): o backup diário das ordens que dá certo vai para vacBackupRegistro, sem retenção. 3.1.12 · SETUP-BANCADA (02/12/2026): bancada de trocas no Setup (arrastar A e B, ranking de anteriores, sequência) */   /* 3.1.11 · SETUP-VIS (02/12/2026): aba Setup com filtros no padrão, 4 indicadores de decisão, 3 gráficos e trocas do mesmo par no mesmo dia contadas separadas quando não são seguidas */   /* 3.1.10 · CRIT-VISUAL-2 (02/12/2026): atalho Mês na Visão geral e SQDCP compacto na tela (a folha A4 não muda) */   /* 3.1.9 · CRIT-VISUAL (02/12/2026): títulos de ajuda com foco visível, datas ocultas fora do Tab, aba Equipamentos sem selo, troca de modo direta fora do Dia, versão do plano e singulares no SQDCP, Resumo do dia recolhido, Fechar dia com ciência dos alertas, Setup e Plano do mês com notas */   /* 3.1.8 · DESC-WASTE (01/12/2026): conferência dos descartes apontados com o Waste (SAP) no Plano do mês */   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
 const SCHEMA_VERSION = 2;   /* 2 (bloco 3): a base da Produção não guarda as tabelas de cadastro; a de versão 1 abre só para consulta */
 const BASE_FILE = 'oee-vacutainer-base.json';
 const BACKUP_DIR = '00. Backups';
@@ -12010,7 +12027,7 @@ const Store = (() => {
     db: null, baseVersion: null, mode: 'local', backend: null, access: 'none',
     status: 'iniciando', user: '', lastSavedAt: null, lastReadAt: null, error: null, conflict: null,
     dirty: false, pendingSince: null, listeners: new Set(), saving: false, lastDailyBackup: null, fileName: null,
-    rev: 0, ops: [], opsOk: true, cadastro: null, cadastroEstado: 'ausente', formato: ''   // cadastroEstado: ok | ausente | erro · formato: motivo de só consulta (base de versão anterior) · rev: nº da última alteração local · ops: alterações ainda não gravadas (para reaplicar num conflito)
+    rev: 0, ops: [], opsOk: true, confirmadas: [], voltaram: 0, aviso: '', cadastro: null, cadastroEstado: 'ausente', formato: ''   // cadastroEstado: ok | ausente | erro · formato: motivo de só consulta (base de versão anterior) · rev: nº da última alteração local · ops: alterações ainda não gravadas (para reaplicar num conflito)
   };
   const emit = (what) => S.listeners.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
   /* Bloco 3 · as tabelas de cadastro (linhas, equipamentos, famílias, catálogos, turnos, metas e códigos de parada) não são da base da Produção:
@@ -12043,6 +12060,9 @@ const Store = (() => {
   let queue = Promise.resolve();
   const serial = fn => (queue = queue.then(fn, fn));
   const flushSoon = U.debounce(() => flush().catch(() => { }), 1200);
+  /* PROD-CONF: 2,5 s depois de uma gravação confirmada, relê a base uma vez: outra estação que leu antes e gravou depois da nossa conferência
+     é percebida logo (a alteração volta para a fila), sem esperar a releitura periódica */
+  const reconfereSoon = U.debounce(() => { if (S.mode === 'pasta' &amp;&amp; !S.dirty) checkExternal().catch(() => { }); }, 2500);
   const savePendingSoon = U.debounce(() => savePending(), 400);
 
   function setStatus(st, err) { S.status = st; S.error = err || null; emit('status'); }
@@ -12051,11 +12071,90 @@ const Store = (() => {
 
   function audit(db, e) {
     /* 2.4.78 · R-02: a auditoria guarda também o ID da pessoa (o nome é informativo) */
-    const entry = { id: U.uid('au'), ts: U.nowIso(), user: S.user || 'Sem nome', userId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, action: e.action, entity: e.entity || null, entityId: e.entityId || null, field: e.field || null, before: e.before === undefined ? null : e.before, after: e.after === undefined ? null : e.after, reason: e.reason || null, origin: e.origin || 'interface', dbVersion: (db.databaseVersion || 0) + 1 };
-    // edições seguidas do mesmo campo pelo mesmo usuário viram um registro só
+    const q = S.quem;   /* PROD-CONF: ao reaplicar, no nome e com o ID de quem fez a alteração */
+    const entry = { id: U.uid('au'), ts: U.nowIso(), user: q ? q.user : (S.user || 'Sem nome'), userId: q ? q.userId : ((typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null), action: e.action, entity: e.entity || null, entityId: e.entityId || null, field: e.field || null, before: e.before === undefined ? null : e.before, after: e.after === undefined ? null : e.after, reason: e.reason || null, origin: e.origin || 'interface', dbVersion: (db.databaseVersion || 0) + 1 };
+    // edições seguidas do mesmo campo pelo mesmo usuário viram um registro só (PROD-CONF: nunca o que já foi para uma gravação)
     const last = db.auditLog[db.auditLog.length - 1];
-    if (e.coalesce &amp;&amp; last &amp;&amp; last.action === entry.action &amp;&amp; last.entityId === entry.entityId &amp;&amp; last.field === entry.field &amp;&amp; last.user === entry.user &amp;&amp; last.dbVersion === entry.dbVersion) { last.after = entry.after; last.ts = entry.ts; return last; }
+    if (e.coalesce &amp;&amp; last &amp;&amp; last.id !== S.audGravada &amp;&amp; last.action === entry.action &amp;&amp; last.entityId === entry.entityId &amp;&amp; last.field === entry.field &amp;&amp; last.user === entry.user &amp;&amp; last.dbVersion === entry.dbVersion) { last.after = entry.after; last.ts = entry.ts; return last; }
     db.auditLog.push(entry); return entry;
+  }
+
+  /* PROD-CONF (22/12/2026): prova da própria gravação, no padrão de Paradas/Equipamentos/Iniciativas/Linha 360° (R-01).
+     Cada alteração guarda os IDs de auditoria que gerou e o antes/depois que viu (alteração sem registro próprio ganha um "alteração").
+     A gravação só é dada como salva com a própria gravação (saveId) na releitura ou, se outra estação já gravou por cima, com todos os
+     nossos IDs na base lida. As confirmadas ficam 24 h em memória (só desta sessão: são funções e não vão para a fila durável): se somem
+     da base, voltam para a fila e são reaplicadas sobre a base atual; base anterior (backup recolocado, outra base, restauração ou
+     importação) não recebe nada de volta, só aviso. Ao reaplicar, um campo que outra pessoa mudou depois do que a alteração viu é
+     choque: nunca em silêncio (conflito com o que ela gravou; o digitado fica nesta tela e na exportação). */
+  const fotoAud = x => ({ entity: x.entity, entityId: x.entityId, field: x.field, before: JSON.stringify(x.before ?? null), after: JSON.stringify(x.after ?? null) });
+  const quemAgora = () => ({ user: S.user || 'Sem nome', userId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null });
+  function aplicaOp(db, fn, op = {}) {
+    const ids = [], aud = [], fila = (op.uids || []).slice(), uids = [], qAnt = S.quem;
+    S.quem = op.quem || null;
+    U.uidGancho(p => { if (p === 'au' || p === 'sv') return U.uidNovo(p); const v = fila.length &amp;&amp; fila[0].startsWith(p + '_') ? fila.shift() : U.uidNovo(p); uids.push(v); return v; });
+    let r;
+    try { r = fn(db, e => { const x = audit(db, e); if (x) { if (!ids.includes(x.id)) ids.push(x.id); aud.push(fotoAud(x)); } return x; }); }
+    finally { U.uidGancho(null); S.quem = qAnt; }
+    if (!ids.length &amp;&amp; S.mode === 'pasta' &amp;&amp; !op.semReserva) { S.quem = op.quem || null; try { ids.push(audit(db, { action: 'alteração', entity: 'base', entityId: db.baseId || null, origin: 'interface' }).id); } finally { S.quem = qAnt; } }
+    return { r, ids, aud, uids };
+  }
+  const idsDe = db => new Set(((db &amp;&amp; db.auditLog) || []).map(a => a.id));
+  const temIds = (db, ids) => { const s = idsDe(db); return ids.length > 0 &amp;&amp; ids.every(id => s.has(id)); };   /* sem ID não há prova */
+  const RESTAURA = new Set(['restauração de backup', 'importação']);
+  const nRestaura = db => ((db &amp;&amp; db.auditLog) || []).reduce((n, a) => n + (RESTAURA.has(a.action) &amp;&amp; a.entity === 'base' ? 1 : 0), 0);   /* só a base inteira: importar metas, tags ou paradas não é restauração */
+  const ultimoId = db => { const l = db &amp;&amp; db.auditLog; return l &amp;&amp; l.length ? l[l.length - 1].id : null; };
+  function confirmar(ops, g) {
+    const at = Date.now();
+    for (const o of ops) if (o.ids &amp;&amp; o.ids.length) S.confirmadas.push({ fn: o.fn, ids: o.ids, aud: o.aud, mescla: o.mescla, quem: o.quem, uids: o.uids, at, version: g.version, baseId: g.baseId, anc: g.anc || [], nRest: g.nRest });
+  }
+  /* volta para a fila o que outra estação gravou por cima; -1 = a base voltou para trás (nada volta, aviso) */
+  function revisar(ext) {
+    if (!ext || !S.confirmadas.length) return 0;
+    const agora = Date.now(); S.confirmadas = S.confirmadas.filter(c => agora - c.at < 864e5);
+    const db = ext.db, ids = idsDe(db);
+    const perdidas = S.confirmadas.filter(c => !c.ids.some(id => ids.has(id)));
+    if (!perdidas.length) return 0;
+    /* base voltou: outra base, restauração/importação nova, a base sobre a qual a primeira perdida foi gravada não está mais no arquivo, ou
+       versão menor sem nada gravado depois dela (arquivo antigo recolocado). Versão menor com gravação de outra estação depois dela é a
+       corrida "leu antes, gravou depois": volta para a fila. */
+    const nr = nRestaura(db), c0 = perdidas.reduce((a, c) => c.version < a.version ? c : a);
+    /* ancestrais: os últimos registros da base lida antes da gravação; vale o mais novo que ainda está no arquivo (uma terceira estação pode ter
+       sido gravada por cima junto com a nossa) */
+    const anc = new Set(c0.anc || []); let ix = -1; for (let i = db.auditLog.length - 1; i >= 0; i--) if (anc.has(db.auditLog[i].id)) { ix = i; break; }
+    if (perdidas.some(c => db.baseId !== c.baseId || nr > c.nRest) || (anc.size &amp;&amp; ix === -1) || (db.databaseVersion < c0.version &amp;&amp; ix === db.auditLog.length - 1)) {
+      S.confirmadas = [];
+      S.aviso = 'A base da pasta voltou para uma versão anterior, é outra base ou foi restaurada/importada: nada do que você gravou antes foi reaplicado. Confira os dados.';
+      emit('base-anterior'); return -1;
+    }
+    S.confirmadas = S.confirmadas.filter(c => !perdidas.includes(c));
+    S.ops = perdidas.map(c => ({ fn: c.fn, rev: ++S.rev, ids: c.ids, aud: c.aud, mescla: c.mescla, quem: c.quem, uids: c.uids })).concat(S.ops);   /* rev novo: uma gravação já em curso não as dá como salvas */
+    S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso(); S.voltaram = perdidas.length;
+    S.voltaramOnde = [...new Set(perdidas.flatMap(c => (c.aud || []).filter(a => a.entity !== 'base').map(a => rotulo(db, a))))];   /* hora e campo, para o aviso */
+    if (!S.saving) setStatus('pendente');
+    emit('voltaram');
+    return perdidas.length;
+  }
+  const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável' };
+  function rotulo(db0, a) {
+    let onde = a.entity || 'registro';
+    /* a parada criada por nós pode não estar no arquivo lido (foi gravado por cima): procura também na base desta estação */
+    const acha = fn => { for (const b of [db0, S.db]) { const r = b &amp;&amp; fn(b); if (r) return r; } return null; };
+    const db = acha(b => (b.productionDays || []).some(d => (d.events || []).some(e => e.id === a.entityId) || (d.shifts || []).some(ps => (ps.intervals || []).some(i => i.id === a.entityId))) ? b : null) || db0;
+    if (a.entity === 'intervalo') for (const d of db.productionDays || []) for (const ps of d.shifts || []) { const iv = (ps.intervals || []).find(i => i.id === a.entityId); if (iv) onde = `Intervalo ${U.range(iv.start, iv.end)} de ${U.brDate(d.date)}`; }
+    if (a.entity === 'parada' || a.entity === 'abono') for (const d of db.productionDays || []) { const ev = (d.events || []).find(e => e.id === a.entityId); if (ev) onde = (a.entity === 'abono' ? 'Abono ' : 'Parada ') + (ev.start != null &amp;&amp; ev.end != null ? U.range(ev.start, ev.end) + ' ' : ev.minutes != null ? ev.minutes + ' min ' : '') + 'de ' + U.brDate(d.date); }
+    return onde + (a.field ? ' · ' + (CAMPO_ROT[a.field] || a.field) : '');
+  }
+  const mostra = t => { try { const x = JSON.parse(t); return x == null || x === '' ? 'vazio' : typeof x === 'object' ? JSON.stringify(x) : String(x); } catch (e) { return String(t); } };
+  function choquesDe(db, orig, novo, meus) {
+    const out = [], usados = new Set();
+    for (const n of novo) {
+      const i = orig.findIndex((o, k) => !usados.has(k) &amp;&amp; o.entity === n.entity &amp;&amp; o.entityId === n.entityId &amp;&amp; o.field === n.field);
+      if (i < 0) continue; usados.add(i); const o = orig[i];
+      if (n.before === o.before || n.before === o.after) continue;
+      const quem = (db.auditLog || []).slice().reverse().find(a => !meus.has(a.id) &amp;&amp; a.entityId === n.entityId &amp;&amp; a.field === n.field);
+      out.push({ onde: rotulo(db, n), antes: mostra(o.before), voce: mostra(o.after), agora: mostra(n.before), por: (quem &amp;&amp; quem.user) || 'outra estação', quando: (quem &amp;&amp; quem.ts) || null });
+    }
+    return out;
   }
 
   // aplica uma alteração: fn(db, audit) muda a base em memória; a gravação externa vem em seguida
@@ -12067,11 +12166,17 @@ const Store = (() => {
     if (S.conflict) { emit('conflict'); throw new Error('A base externa foi alterada depois da última leitura. Recarregue os dados antes de salvar.'); }
     // se a alteração falhar no meio, nada do que ela mudou fica na base
     const snap = U.clone(S.db);
-    let r;
-    try { r = fn(S.db, e => audit(S.db, e)); }
+    let r, ap;
+    const quem = quemAgora();
+    try { S.focoConfirmado = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { }   /* o campo que confirmou não é "digitado" no redesenho */
+    try { ap = aplicaOp(S.db, fn, { quem, semReserva: true }); r = ap.r; }
     catch (e) { S.db = snap; Engine.bumpConfig(); emit('data'); throw e; }
+    if (!ap.ids.length &amp;&amp; S.mode === 'pasta') {   /* PROD-CONF: sem registro próprio; se nada mudou, não há o que gravar nem auditar */
+      if (JSON.stringify(snap) === JSON.stringify(S.db)) return r;
+      const qAnt = S.quem; S.quem = quem; try { ap.ids.push(audit(S.db, { action: 'alteração', entity: 'base', entityId: S.db.baseId || null, origin: 'interface' }).id); } finally { S.quem = qAnt; }
+    }
     S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso();
-    S.rev++; if (S.mode === 'pasta') S.ops.push({ fn, rev: S.rev });
+    S.rev++; if (S.mode === 'pasta') S.ops.push({ fn, rev: S.rev, ids: ap.ids, aud: ap.aud, mescla: !!opts.mescla, quem, uids: ap.uids });   /* PROD-CONF */
     if (S.mode === 'exemplo') { S._needBackup = []; S.dirty = false; S.pendingSince = null; setStatus('exemplo'); emit('data'); return r; }
     if (opts.backup) S._needBackup = (S._needBackup || []).concat(opts.backupReason || 'alteração');
     setStatus('pendente');
@@ -12091,10 +12196,15 @@ const Store = (() => {
   // reaplica as alterações pendentes desta sessão sobre a base externa mais nova; false = não deu (cai no conflito manual)
   function reapply(ext) {
     if (!S.opsOk || !S.ops.length) return false;
-    const old = S.db, base = ext.db;
+    const old = S.db, base = ext.db, novos = [], choques = [], meus = new Set();
     try {
       S.db = base;
-      for (const o of S.ops) o.fn(base, e => audit(base, e));
+      for (const o of S.ops) {   /* PROD-CONF: choque no mesmo campo vira conflito com o que a outra pessoa gravou */
+        const ap = aplicaOp(base, o.fn, o); novos.push(ap.ids); ap.ids.forEach(id => meus.add(id));
+        if (!o.mescla &amp;&amp; o.aud) choques.push(...choquesDe(base, o.aud, ap.aud, meus));
+      }
+      if (choques.length) { S.db = old; Engine.bumpConfig(); return { choques }; }
+      S.ops.forEach((o, i) => { o.ids = novos[i]; });
       audit(base, { action: 'conflito resolvido', entity: 'base', entityId: base.baseId, before: 'versão ' + S.baseVersion, after: `${S.ops.length} alteração(ões) reaplicada(s) sobre a versão ${base.databaseVersion} de ${base.lastModifiedBy || '?'}`, origin: 'gravação' });
       S.baseVersion = base.databaseVersion; Engine.bumpConfig(); emit('data'); emit('merged');
       return true;
@@ -12111,18 +12221,24 @@ const Store = (() => {
       try {
         const ext = await readExternal();
         const extV = ext ? ext.db.databaseVersion : null;
+        const anchor = ext ? ultimoId(ext.db) : null, anc = ext ? ext.db.auditLog.slice(-500).map(a => a.id) : [], nRest = ext ? nRestaura(ext.db) : 0;   /* PROD-CONF: a base sobre a qual esta gravação foi feita */
         /* PER-04 (consultoria QA, 20/12/2026): a escrita anterior deu certo, mas a releitura de conferência falhou ou já viu uma versão mais nova
            (outra estação gravou por cima da nossa). Antes, as mesmas alterações eram reaplicadas: item criado duas vezes ou falso conflito.
            Se a base externa é a nossa gravação (saveId) ou foi construída sobre ela (versão maior), as alterações já gravadas saem da fila. */
-        const ue = S.ultimaEscrita;
-        if (ext &amp;&amp; ue &amp;&amp; S.baseVersion < ue.version &amp;&amp; (ext.db.saveId === ue.saveId || extV > ue.version)) {
-          S.baseVersion = ue.version; S.ops = S.ops.filter(o => o.rev > ue.rev0); S.ultimaEscrita = null;
-          if (S.rev === ue.rev0) { S.db.databaseVersion = ue.version; S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true; await saveCache(); await IDB.del('pending'); setStatus('salvo'); emit('saved'); return; }
+        /* PROD-CONF: versão maior só confirma com todos os nossos IDs de auditoria nela (outra linhagem gravou por cima: as alterações ficam e são reaplicadas) */
+        const ue = S.ultimaEscrita; let confirmouUe = false;
+        if (ext &amp;&amp; ue &amp;&amp; S.baseVersion < ue.version &amp;&amp; (ext.db.saveId === ue.saveId || (extV > ue.version &amp;&amp; temIds(ext.db, ue.prova)))) {
+          confirmar(S.ops.filter(o => o.rev <= ue.rev0), ue);
+          S.baseVersion = ue.version; S.ops = S.ops.filter(o => o.rev > ue.rev0); S.ultimaEscrita = null; S.db.saveId = ue.saveId; confirmouUe = true;
         }
-        if (ext &amp;&amp; extV !== S.baseVersion) {
+        const volta = revisar(ext);
+        if (confirmouUe &amp;&amp; S.rev === ue.rev0 &amp;&amp; volta <= 0) { S.db.databaseVersion = ue.version; S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true; await saveCache(); await IDB.del('pending'); setStatus('salvo'); emit('saved'); return; }
+        const outraGravacao = !!(ext &amp;&amp; ext.db.saveId &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
+        if (ext &amp;&amp; (extV !== S.baseVersion || ((volta > 0 || outraGravacao) &amp;&amp; S.opsOk &amp;&amp; S.ops.length))) {
           // outra pessoa gravou antes: reaplica as alterações desta sessão sobre a versão nova (padrão comum do Portal)
-          if (!reapply(ext)) {
-            S.conflict = { externalVersion: extV, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion };
+          const rr = reapply(ext);
+          if (rr !== true) {
+            S.conflict = { externalVersion: extV, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion, choques: (rr &amp;&amp; rr.choques) || null };
             await savePending(); setStatus('conflito'); emit('conflict'); return;
           }
         }
@@ -12137,6 +12253,7 @@ const Store = (() => {
           S.lastDailyBackup = todayKey; await IDB.set('lastDailyBackup', todayKey);
         }
         const rev0 = S.rev;   // alterações feitas durante a gravação não podem ser dadas como salvas
+        S.audGravada = ultimoId(S.db);   /* PROD-CONF: o que vai para esta gravação não é mais juntado a uma edição seguinte */
         const next = JSON.parse(serialize(S.db));
         // resumo para Portal, Gel e Perdas: falha aqui nunca impede a gravação
         if (typeof Exports !== 'undefined') { try { next.exports = Exports.build(S.db); S.db.exports = next.exports; } catch (e) { console.warn('exports', e); } }
@@ -12145,22 +12262,31 @@ const Store = (() => {
         next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
         const text = serialize(next);
         await S.backend.write(text);
-        S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0 };   /* PER-04 */
+        const nossas = S.ops.filter(o => o.rev <= rev0);
+        /* prova numa versão maior: os IDs de auditoria das nossas alterações e o último registro do que gravamos (vale também sem fila, depois de
+           reabrir com pendência, restaurar ou importar) */
+        const un = ultimoId(next), prova = [...new Set(nossas.flatMap(o => o.ids || []).concat(un &amp;&amp; un !== anchor ? [un] : []))];   /* o último registro só prova se for nosso, posterior à base lida */
+        S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0, anchor, anc, nRest, baseId: next.baseId, prova };   /* PER-04 */
         const check = await readExternal();
         const sobreANossa = !!(check &amp;&amp; check.db.databaseVersion > next.databaseVersion);   /* PER-04: outra estação já gravou sobre a nossa versão */
         if (!check || (check.db.databaseVersion !== next.databaseVersion &amp;&amp; !sobreANossa)) throw new Error('A gravação não foi confirmada na releitura do arquivo.');
+        if (sobreANossa &amp;&amp; !temIds(check.db, prova)) {   /* PROD-CONF: a versão maior não tem as nossas alterações: não é "salvo" */
+          S.ultimaEscrita = null;
+          await savePending(); setStatus('pendente', 'Outra estação gravou por cima: suas alterações serão reaplicadas sobre a versão dela.'); flushSoon(); return;
+        }
         if (!sobreANossa &amp;&amp; check.db.saveId !== next.saveId) {   /* mesma versão, outra gravação: a nossa não ficou */
           S.ultimaEscrita = null;   // outra pessoa gravou a mesma versão ao mesmo tempo: continua pendente e reaplica sobre a versão dela
           await savePending(); setStatus('pendente', 'Outra pessoa gravou ao mesmo tempo: suas alterações serão reaplicadas sobre a versão dela.'); flushSoon(); return;
         }
         S.db.databaseVersion = next.databaseVersion; S.db.lastModifiedAt = next.lastModifiedAt; S.db.lastModifiedBy = next.lastModifiedBy;
-        S.baseVersion = next.databaseVersion; S._needBackup = []; S.ultimaEscrita = null;
+        S.baseVersion = next.databaseVersion; S._needBackup = []; S.ultimaEscrita = null; S.db.saveId = next.saveId;
         S.lastSavedAt = U.nowIso(); S.lastReadAt = S.lastSavedAt;
+        confirmar(nossas, { version: next.databaseVersion, baseId: next.baseId, anc, nRest });   /* PROD-CONF: revistas por 24 h */
         S.ops = S.ops.filter(o => o.rev > rev0);
         if (S.rev === rev0) {
           S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true;
           await saveCache(); await IDB.del('pending');
-          setStatus('salvo'); emit('saved');
+          setStatus('salvo'); emit('saved'); reconfereSoon();
         } else {
           // houve alteração enquanto gravava: continua pendente e grava de novo
           await saveCache(); await savePending(); setStatus('pendente'); flushSoon();
@@ -12179,9 +12305,12 @@ const Store = (() => {
     if (S.mode !== 'pasta' || !S.backend || S.saving) return null;
     try {
       const ext = await readExternal();
+      if (S.saving) return null;   /* PROD-CONF: uma gravação começou durante a leitura; ela mesma relê */
       S.lastReadAt = U.nowIso(); readCadastro();
       if (!ext) { setStatus('erro', 'O arquivo da base não foi encontrado na pasta.'); return 'missing'; }
-      if (ext.db.databaseVersion === S.baseVersion) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
+      if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
+      const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
+      if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
       if (!S.dirty) { S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
       if (S.opsOk &amp;&amp; S.ops.length) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }
       S.conflict = { externalVersion: ext.db.databaseVersion, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion };
@@ -12222,7 +12351,7 @@ const Store = (() => {
     } catch (e) { S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; aplicarCadastro(); emit('status'); return null; }
   }
   async function connect(backend, opts = {}) {
-    S.backend = backend; S.mode = 'pasta'; S.ultimaEscrita = null;   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
+    S.backend = backend; S.mode = 'pasta'; S.ultimaEscrita = null; S.confirmadas = [];   /* PROD-CONF: a revisão de 24 h vale só para a pasta em que foi gravada */   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
     S.access = await backend.permission(opts.ask);
     if (S.access === 'none') { S.mode = 'local'; setStatus('reconectar'); emit('need-permission'); return 'permission'; }
     const ext = await readExternal();
@@ -12251,8 +12380,10 @@ const Store = (() => {
     return 'connected';
   }
   // aplica alterações locais guardadas no IndexedDB (ex.: queda de rede antes de gravar)
+  /* PROD-CONF: a pendência só pode ser gravada direto sobre a mesma gravação de que partiu (versão e saveId) */
+  const pendenteCompativel = p => !!p &amp;&amp; p.baseVersion === S.baseVersion &amp;&amp; !(p.db &amp;&amp; p.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; p.db.saveId !== S.db.saveId);
   async function applyPending(pend) {
-    if (pend.baseVersion !== S.baseVersion) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: pend.baseVersion }; S.db = Model.ensure(pend.db); S.dirty = true; S.ops = []; S.opsOk = false; setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }
+    if (!pendenteCompativel(pend)) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: pend.baseVersion }; S.db = Model.ensure(pend.db); S.dirty = true; S.ops = []; S.opsOk = false; setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }
     S.db = Model.ensure(pend.db); S.dirty = true; S.pendingSince = pend.at; S.ops = []; S.opsOk = false; Engine.bumpConfig(); emit('data');
     await flush(); return 'applied';
   }
@@ -12319,7 +12450,7 @@ const Store = (() => {
     rdb.databaseVersion = ext ? ext.db.databaseVersion : S.baseVersion;
     S.db = rdb; S.baseVersion = rdb.databaseVersion; S.formato = '';   /* backup atual substitui a base bloqueada pela gravação normal */
     audit(S.db, { action: 'restauração de backup', entity: 'base', entityId: S.db.baseId, before: 'versão ' + (ext ? ext.db.databaseVersion : '?'), after: name, reason });
-    S.dirty = true; S._needBackup = []; S.ops = []; S.opsOk = false; S.rev++; Engine.bumpConfig();
+    S.dirty = true; S._needBackup = []; S.ops = []; S.opsOk = false; S.confirmadas = []; S.rev++; Engine.bumpConfig();
     await flush(); emit('data');
   }
   async function replaceWithImported(text, reason) {
@@ -12333,13 +12464,13 @@ const Store = (() => {
     idb.databaseVersion = ext ? ext.db.databaseVersion : (S.baseVersion || 0);
     S.db = idb; S.baseVersion = idb.databaseVersion; S.formato = '';   /* base atual importada substitui a base bloqueada pela gravação normal */
     audit(S.db, { action: 'importação', entity: 'base', entityId: idb.baseId, after: 'base JSON importada', reason, origin: 'importação JSON' });
-    S.dirty = true; S.ops = []; S.opsOk = false; S.rev++; Engine.bumpConfig();
+    S.dirty = true; S.ops = []; S.opsOk = false; S.confirmadas = []; S.rev++; Engine.bumpConfig();
     await flush(); emit('data');
   }
 
   function snapshotText() { return serialize(S.db); }
 
-  return { S, IDB, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
+  return { S, IDB, pendenteCompativel, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
 })();
 
 
@@ -12347,7 +12478,7 @@ const Store = (() => {
 /* ================= ações de domínio (toda alteração passa por aqui e gera auditoria) ================= */
 const Actions = (() => {
   const { uid, nowIso, toMin } = U;
-  const by = () => Store.S.user || 'Sem nome';
+  const by = () => (Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user || 'Sem nome';   /* PROD-CONF: ao reaplicar, quem fez */
   const touch = (o) => { o.updatedAt = nowIso(); o.updatedBy = by(); o.revision = (o.revision || 0) + 1; o._rev = Math.random(); };
   const dayById = (db, id) => db.productionDays.find(d => d.id === id);
   const findIv = (day, ivId) => { for (const ps of day.shifts) { const iv = ps.intervals.find(i => i.id === ivId); if (iv) return { ps, iv }; } return {}; };
@@ -12380,7 +12511,34 @@ const Actions = (() => {
     audit({action:'criação',entity:'dia',entityId:day.id,after:day.date});
     return day;
   }
+  /* PROD-CONF: confirmação de um campo comparada com o que a tela mostrava (Store.S.dbTela, a base do último redesenho). Se outra estação
+     gravou outro valor nele depois disso, nada é gravado: aviso com os dois valores; confirmar de novo grava o digitado. */
+  const vz = v => v === '' || v === undefined ? null : v;
+  const fmtCampo = v => v == null || v === '' ? 'vazio' : typeof v === 'number' ? U.fmt(v, 0) : '"' + String(v) + '"';
+  function confereTela(chave, rotuloCampo, ler, novo, fmt = fmtCampo, soTela = false) {
+    if (typeof App === 'undefined') return;
+    const S = Store.S, D = S.db, J = JSON.stringify;
+    /* campo já avisado (ou reposto depois de um redesenho): compara com o valor que a pessoa viu no aviso; outro valor gravado depois avisa de novo */
+    const ent = !soTela &amp;&amp; typeof entradaDigitado === 'function' ? entradaDigitado(chave) : null;
+    let tela, agora;
+    if (ent) {
+      const o = ent[1]; try { agora = vz(ler(D)); tela = o.avisado != null ? JSON.parse(o.avisado) : vz(ler(o.base || D)); } catch (e) { return; }
+      if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) { App.digitadoTela.delete(ent[0]); return; }   /* confirmado sobre o que foi visto */
+    } else {
+      if (!App.renderAdiado) return;   /* tela em dia: o que se vê é o gravado */
+      const T = S.dbTela; if (!T || T === D) return;
+      try { tela = vz(ler(T)); agora = vz(ler(D)); } catch (e) { return; }
+      if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
+    }
+    if (!soTela &amp;&amp; typeof guardaDigitado === 'function') guardaDigitado(chave, J(agora), rotuloCampo);   /* o digitado não se perde quando o aviso some */
+    const em = /^a hora /.test(rotuloCampo) ? 'n' + rotuloCampo : 'em ' + rotuloCampo;
+    const e = new Error(`Outra estação gravou ${fmt(agora)} ${em} (a tela mostrava ${fmt(tela)}). Nada foi gravado. Confirme de novo para gravar ${fmt(vz(novo))}.`);
+    e.telaAntiga = true; throw e;
+  }
+  const ROT_DIA = { note: 'Observação geral', responsible: 'Responsável do dia', gapJustification: 'Justificativa', scrapDay: 'Scrap do dia' };
+  const ROT_TURNO = { note: 'Observação do turno', responsible: 'Responsável do turno', scrap: 'Scrap do turno', initialCatalogId: 'Catálogo inicial' };
   function setDayField(dayId, field, value) {
+    confereTela('d|' + dayId + '|' + field, ROT_DIA[field] || field, b => b.productionDays.find(x => x.id === dayId)[field], value, field === 'scrapDay' ? (v => v == null ? 'vazio' : U.fmt(v, 0) + ' peças') : fmtCampo);
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); if (['note', 'responsible', 'gapJustification'].indexOf(field) < 0) assertEditable(d);
       if (field === 'scrapDay') conferirScrapDia(db, d, value);
@@ -12443,6 +12601,7 @@ const Actions = (() => {
   function setLancDia(dayId, field, value) {
     if (!['good', 'catalogId'].includes(field)) throw new Error('Campo inválido.');
     if (field === 'good' &amp;&amp; value != null &amp;&amp; (!isFinite(value) || value < 0)) throw new Error('Produção do dia inválida.');
+    if (field === 'good') confereTela('l|' + dayId, 'Produção do dia', b => { const d = b.productionDays.find(x => x.id === dayId); return d.lancDia ? d.lancDia.good : null; }, value, v => v == null ? 'vazio' : fq(v));
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d); d.lancDia = d.lancDia || { good: null, catalogId: null };
       const before = d.lancDia[field] ?? null; if (before === value) return;
@@ -12451,9 +12610,13 @@ const Actions = (() => {
     });
   }
   /* parada ou abono do dia (modo Dia): só minutos, sem turno nem hora (nivel 'dia'). Abono = código que desconta do tempo planejado do dia. */
-  function saveEventoDia(dayId, data) {
+  function saveEventoDia(dayId, data0) {
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d);
+      let data = data0;
+      if (data0.id) { const e0 = d.events.find(e => e.id === data0.id); if (!e0 || e0.deleted) throw new Error(EXCLUIDO);
+        if (data0._visto) { const m = mesclarReg('dia', e0, { codeId: data0.codeId || null, minutes: data0.minutes === '' || data0.minutes == null ? null : +data0.minutes, note: String(data0.note || '').trim() || null }, data0._visto);
+          data = Object.assign({}, data0, { codeId: m.codeId, minutes: m.minutes, note: m.note || '' }); } }
       const code = db.downtimeCodes.find(c => c.id === data.codeId) || (data.abono ? db.downtimeCodes.find(c => c.code === 'REV') || db.downtimeCodes.find(c => c.deductsPlanned) : null);
       if (!code) throw new Error(data.abono ? 'Cadastre um tipo de parada que desconte do tempo planejado (ex.: Revezamento / abono).' : 'Escolha o tipo de parada.');
       if (data.abono &amp;&amp; !code.deductsPlanned) throw new Error('O abono precisa de um tipo que desconte do tempo planejado.');
@@ -12463,7 +12626,7 @@ const Actions = (() => {
       if (data.id) { ev = d.events.find(e => e.id === data.id &amp;&amp; e.nivel === 'dia'); if (!ev) throw new Error('Registro não encontrado.'); const b = JSON.stringify({ c: ev.codeId, m: ev.minutes, n: ev.note }); Object.assign(ev, f); touch(ev); audit({ action: 'edição', entity: data.abono ? 'abono' : 'parada', entityId: ev.id, before: b, after: JSON.stringify({ c: ev.codeId, m: ev.minutes, n: ev.note }) }); }
       else { ev = { id: uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: data.abono ? 'abono' : 'parada', entityId: ev.id, after: `dia ${d.date}: ${code.code} ${minutes} min ${f.note}` }); }
       touch(d); startEditing(d); return ev;
-    });
+    }, { mescla: !!(data0.id &amp;&amp; data0._visto) });   /* PROD-CONF: na fila, a junção por campo vale de novo */
   }
   function deleteDay(dayId, reason) {
     Store.mutate((db, audit) => { const d = dayById(db, dayId); d.deleted = true; d.status = 'excluído'; touch(d); audit({ action: 'exclusão lógica', entity: 'dia', entityId: d.id, before: d.date, reason }); }, { backup: true, backupReason: 'exclusão' });
@@ -12471,6 +12634,8 @@ const Actions = (() => {
 
   /* ---------- turno ---------- */
   function setShiftField(dayId, psId, field, value) {
+    { const ps0 = (Store.S.db.productionDays.find(x => x.id === dayId) || { shifts: [] }).shifts.find(x => x.id === psId);
+      confereTela('t|' + psId + '|' + field, (ROT_TURNO[field] || field) + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), b => b.productionDays.find(x => x.id === dayId).shifts.find(x => x.id === psId)[field], value, field === 'scrap' ? (v => v == null ? 'vazio' : fq(v)) : fmtCampo); }
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId);
       if (field !== 'note' &amp;&amp; field !== 'responsible') assertEditable(d, ps);   /* 2.4.34 · PRD-05: responsável como a observação */
@@ -12548,6 +12713,9 @@ const Actions = (() => {
     if (cap > 0 &amp;&amp; valor > LIMITE_X * cap) throw new Error(`Scrap do dia de ${U.fmt(valor)} é mais de ${LIMITE_X}x a capacidade do dia (${U.fmt(cap)}). Confira o número.`);
   }
   function setIv(dayId, ivId, field, value) {
+    if (field === 'good') { const lerIv = b => { for (const p of b.productionDays.find(x => x.id === dayId).shifts) { const i = p.intervals.find(z => z.id === ivId); if (i) return i; } throw new Error('-'); };
+      let rot = 'esta hora'; try { const i0 = lerIv(Store.S.db); rot = 'a hora ' + U.range(i0.start, i0.end); } catch (e) { }
+      confereTela('i|' + ivId, rot, b => lerIv(b).good, value, v => v == null ? 'vazio' : fq(v)); }
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const { ps, iv } = findIv(d, ivId); assertEditable(d, ps); if (field === 'good' || field === 'catalogId') assertHoras(ps);
       if (field === 'good') conferirProducao(db, d, ps, iv, value);
@@ -12715,7 +12883,14 @@ const Actions = (() => {
     }
   }
   const resumoPer = L => L.map(p => U.range(p.start, p.end) + ' ' + (p.good == null ? '—' : p.good)).join(' + ');
+  function somaTotTurno(b, dayId, psId) {   /* PROD-CONF: o total do turno como a tela mostra (null = sem total) */
+    const d0 = dayById(b, dayId), p0 = d0 &amp;&amp; d0.shifts.find(p => p.id === psId); if (!p0 || !(p0.lancamento &amp;&amp; p0.lancamento.modo === 'total')) return null;
+    const F0 = faixaTurno(b, d0, p0), g = p0.intervals.filter(i => !i.deleted &amp;&amp; dentro(i, F0) &amp;&amp; i.good != null).map(i => i.good); return g.length ? g.reduce((a, c) => a + c, 0) : null;
+  }
   function lancarTotal(dayId, psId, periodos) {
+    { const somaTot = b => somaTotTurno(b, dayId, psId);
+      const P0 = (periodos || []).filter(p => p.good != null &amp;&amp; p.good !== ''), ps0 = (dayById(Store.S.db, dayId) || { shifts: [] }).shifts.find(p => p.id === psId);
+      confereTela('tt|' + psId, 'Total do turno' + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), somaTot, P0.length ? P0.reduce((a, p) => a + (+p.good), 0) : null, v => v == null ? 'vazio' : fq(v)); }
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId), ps = d &amp;&amp; d.shifts.find(p => p.id === psId);
       if (!ps) throw new Error('Turno não encontrado.');
@@ -12754,6 +12929,8 @@ const Actions = (() => {
     }, { flush: true });
   }
   function voltarHoraAHora(dayId, psId, descartar) {
+    { const ps0 = (dayById(Store.S.db, dayId) || { shifts: [] }).shifts.find(p => p.id === psId);
+      confereTela('tt|' + psId, 'Total do turno' + (ps0 &amp;&amp; ps0.snap ? ' (' + ps0.snap.name + ')' : ''), b => somaTotTurno(b, dayId, psId), null, v => v == null ? 'vazio' : fq(v)); }
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId), ps = d &amp;&amp; d.shifts.find(p => p.id === psId);
       if (!ps) throw new Error('Turno não encontrado.');
@@ -12813,9 +12990,51 @@ const Actions = (() => {
     }
     return errs;
   }
-  function saveEvent(dayId, data) {
+  /* PROD-CONF (22/12/2026): parada aberta na tela com dado antigo. O modal manda o que viu (_visto); só o que a pessoa mudou é gravado.
+     Campo que só a outra pessoa mudou fica como ela gravou; os dois mudaram o mesmo campo: erro com o valor dela, o modal continua aberto
+     com o digitado e uma segunda gravação mantém o que foi digitado. O tempo (início, fim, minutos, intervalo) conta como um campo só. */
+  const GRUPOS_EV = [['codeId'], ['start', 'end', 'minutes', 'intervalId'], ['equipmentId'], ['prevCatalogId'], ['nextCatalogId'], ['note']];
+  const ROT_EV = { codeId: 'tipo', start: 'tempo', equipmentId: 'equipamento', prevCatalogId: 'catálogo anterior', nextCatalogId: 'catálogo seguinte', note: 'observação', minutes: 'minutos' };
+  /* depois de um choque: o que a tela viu passa a ser o valor atual só nos campos em choque; nos outros, o que a outra pessoa mudou continua valendo */
+  const vistoAposChoque = (visto, ev, choque) => { const ag = vistoEvento(ev), out = Object.assign({}, visto); for (const g of GRUPOS_EV) if (choque.includes(g[0])) for (const k of g) out[k] = ag[k]; return out; };
+  const vistoEvento = ev => { const o = {}; for (const g of GRUPOS_EV) for (const k of g) o[k] = ev[k] === undefined || ev[k] === '' ? null : ev[k]; return JSON.parse(JSON.stringify(o)); };
+  function mesclarEvento(ev, data) {
+    const viu = data._visto, agora = vistoEvento(ev), quer = vistoEvento(Object.assign({}, data, { minutes: data.start != null ? null : data.minutes, intervalId: data.start != null ? null : data.intervalId }));
+    const pega = (o, g) => JSON.stringify(g.map(k => o[k])), dd = Object.assign({}, data), choque = [];
+    for (const g of GRUPOS_EV) {
+      if (pega(viu, g) === pega(agora, g)) continue;                       // ninguém mais mexeu
+      if (pega(quer, g) === pega(viu, g)) { for (const k of g) dd[k] = agora[k]; continue; }   // só a outra pessoa mudou: fica o dela
+      if (pega(quer, g) !== pega(agora, g)) choque.push(g[0]);              // os dois mudaram, diferente
+    }
+    if (choque.length) {
+      const e = new Error(`Outra pessoa mudou esta parada enquanto ela estava aberta (${choque.map(k => ROT_EV[k] || k).join(', ')}). Confira o que ela gravou e salve de novo para manter o que você digitou.`);
+      e.choque = choque; throw e;
+    }
+    return dd;
+  }
+  /* PROD-CONF: abono e registro do dia com tela antiga, como a parada: grava só o que mudou; os dois no mesmo campo = aviso */
+  const GRUPOS_REG = { abono: [['codeId'], ['start', 'end', 'minutes'], ['note']], dia: [['codeId'], ['minutes'], ['note']], parada: GRUPOS_EV };
+  const vistoReg = (tipo, ev) => { if (tipo === 'parada') return vistoEvento(ev); const o = {}; for (const g of GRUPOS_REG[tipo]) for (const k of g) o[k] = ev[k] === undefined || ev[k] === '' ? null : ev[k]; return JSON.parse(JSON.stringify(o)); };
+  const vistoRegApos = (tipo, visto, ev, choque) => { const ag = vistoReg(tipo, ev), out = Object.assign({}, visto); for (const g of GRUPOS_REG[tipo]) if (choque.includes(g[0])) for (const k of g) out[k] = ag[k]; return out; };
+  function mesclarReg(tipo, ev, quer0, viu) {
+    const agora = vistoReg(tipo, ev), quer = JSON.parse(JSON.stringify(quer0)), pega = (o, g) => JSON.stringify(g.map(k => o[k] === '' || o[k] == null ? null : o[k])), dd = Object.assign({}, quer), choque = [];   /* vazio = sem valor */
+    for (const g of GRUPOS_REG[tipo]) {
+      if (pega(viu, g) === pega(agora, g)) continue;
+      if (pega(quer, g) === pega(viu, g)) { for (const k of g) dd[k] = agora[k]; continue; }
+      if (pega(quer, g) !== pega(agora, g)) choque.push(g[0]);
+    }
+    if (choque.length) {
+      const cod = id => { const c = ((Store.S.db || {}).downtimeCodes || []).find(x => x.id === id); return c ? c.code + ' ' + c.name : 'vazio'; };
+      const agoraTxt = choque.map(k => k === 'codeId' ? 'tipo ' + cod(agora.codeId) : k === 'note' ? (tipo === 'abono' ? 'motivo ' : 'observação ') + fmtCampo(agora.note) : k === 'start' ? (agora.start != null ? U.range(agora.start, agora.end) : (agora.minutes != null ? agora.minutes + ' min' : 'sem tempo')) : k === 'minutes' ? (agora.minutes != null ? agora.minutes + ' min' : 'vazio') : k).join(' · ');
+      const e = new Error(`Outra pessoa mudou este ${tipo === 'abono' ? 'abono' : 'registro'} enquanto ele estava aberto (${choque.map(k => ROT_EV[k] || k).join(', ')}). Agora: ${agoraTxt}. Confira e salve de novo para manter o que você digitou.`); e.choque = choque; throw e; }
+    return dd;
+  }
+  const EXCLUIDO = 'Este registro foi excluído noutra estação. Feche e confira a lista.';
+  function saveEvent(dayId, data0) {
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d);
+      const ev0 = data0.id &amp;&amp; data0._visto ? d.events.find(e => e.id === data0.id) : null;
+      const data = ev0 ? mesclarEvento(ev0, data0) : data0;
       const errs = validateEvent(db, d, data, data.id);
       if (errs.length) throw new Error(errs.join(' '));
       const code = Engine.byId(db.downtimeCodes, data.codeId);
@@ -12823,6 +13042,7 @@ const Actions = (() => {
       let ev;
       if (data.id) {
         ev = d.events.find(e => e.id === data.id);
+        if (!ev || ev.deleted) throw new Error('Esta parada foi excluída noutra estação. Feche e confira a lista de paradas.');   /* PROD-CONF: nada é gravado numa parada excluída */
         const before = JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note });
         Object.assign(ev, fields); touch(ev);
         audit({ action: 'edição', entity: 'parada', entityId: ev.id, before, after: JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }) });
@@ -12833,17 +13053,27 @@ const Actions = (() => {
       }
       touch(d); startEditing(d);
       return ev;
-    });
+    }, { mescla: !!(data0.id &amp;&amp; data0._visto) });
   }
-  function deleteEvent(dayId, evId, reason) {
-    Store.mutate((db, audit) => { const d = dayById(db, dayId); assertEditable(d); const ev = d.events.find(e => e.id === evId); ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: 'parada', entityId: ev.id, reason }); }, { backup: true, backupReason: 'exclusão' });
+  /* PROD-CONF: com o que a tela mostrava (visto), a exclusão não passa por cima de uma mudança da outra estação; o antes vai para a auditoria */
+  function deleteEvent(dayId, evId, reason, visto, tipo) {
+    Store.mutate((db, audit) => { const d = dayById(db, dayId); assertEditable(d); const ev = d.events.find(e => e.id === evId);
+      if (!ev) throw new Error(EXCLUIDO); if (ev.deleted) return;
+      const t = tipo || (ev.nivel === 'dia' ? 'dia' : ev.abono ? 'abono' : 'parada'), agora = vistoReg(t, ev);
+      if (visto) { const nv = (o, g) => JSON.stringify(g.map(k => o[k] === '' || o[k] == null ? null : o[k])), dif = GRUPOS_REG[t].filter(g => nv(visto, g) !== nv(agora, g)).map(g => g[0]);
+        if (dif.length) { const e = new Error(`Outra pessoa mudou este registro depois que você o abriu (${dif.map(k => ROT_EV[k] || k).join(', ')}). Confira o que ela gravou antes de excluir.`); e.choque = dif; throw e; } }
+      ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: t === 'abono' ? 'abono' : 'parada', entityId: ev.id, before: JSON.stringify(agora), reason }); }, { backup: true, backupReason: 'exclusão' });
   }
 
   /* ---------- abonos e turno sem produção ---------- */
   // abono: só o tempo (rateado nos intervalos do turno) ou início e fim
-  function saveAbono(dayId, psId, data) {
+  function saveAbono(dayId, psId, data0) {
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId); assertEditable(d, ps);
+      let data = data0;
+      if (data0.id) { const e0 = d.events.find(e => e.id === data0.id); if (!e0 || e0.deleted) throw new Error(EXCLUIDO);
+        if (data0._visto) { const timed0 = data0.start != null &amp;&amp; data0.end != null, m = mesclarReg('abono', e0, { codeId: data0.codeId || e0.codeId, start: timed0 ? data0.start : null, end: timed0 ? data0.end : null, minutes: timed0 ? null : (data0.minutes == null ? null : +data0.minutes), note: data0.motivo || '' }, data0._visto);
+          data = Object.assign({}, data0, { codeId: m.codeId, start: m.start, end: m.end, minutes: m.minutes, motivo: m.note || '' }); } }
       const code = db.downtimeCodes.find(c => c.id === data.codeId) || db.downtimeCodes.find(c => c.code === 'REV') || db.downtimeCodes.find(c => c.deductsPlanned);
       if (!code) throw new Error('Cadastre um tipo de parada que desconte do tempo planejado (ex.: Revezamento / abono).');
       const timed = data.start != null &amp;&amp; data.end != null;
@@ -12865,7 +13095,7 @@ const Actions = (() => {
       else { ev = { id: uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: 'abono', entityId: ev.id, after: `${ps.snap.name}: ${timed ? U.range(f.start, f.end) : minutes + ' min'} ${f.note}` }); }
       touch(d); startEditing(d);
       return ev;
-    });
+    }, { mescla: !!(data0.id &amp;&amp; data0._visto) });   /* PROD-CONF: na fila, a junção por campo vale de novo (sem conflito por registro inteiro) */
   }
   // turno sem produção: type 'prog' (programado: sai do planejado) ou 'np' (não programado: o tempo do turno vira parada do código escolhido)
   function setShiftOff(dayId, psId, off, reason, type, codeId) {
@@ -12972,11 +13202,21 @@ const Actions = (() => {
   }
 
   function setGoods(dayId, pairs) {
-    Store.mutate((db, audit) => {
+    /* PROD-CONF: hora colada que outra estação mudou depois do que a tela mostrava não é gravada sem confirmação (colar de novo grava) */
+    const avisos = [];
+    pairs = pairs.filter(({ ivId, good }) => { try { setGoodsConf(dayId, ivId, good); return true; } catch (e) { if (!e.telaAntiga) throw e; avisos.push(e.hora); return false; } });
+    if (pairs.length) Store.mutate((db, audit) => {
       const d = dayById(db, dayId);
       for (const { ivId, good } of pairs) { const { ps, iv } = findIv(d, ivId); assertEditable(d, ps); assertHoras(ps); const b = iv.good; if (b === good) continue; conferirProducao(db, d, ps, iv, good); iv.good = good; audit({ action: 'edição', entity: 'intervalo', entityId: iv.id, field: 'good', before: b, after: good, origin: 'colado' }); }
       touch(d); startEditing(d);
     });
+    if (avisos.length) { const e = new Error(`Outra estação gravou ${avisos.join('; ')}, depois do que a tela mostrava. ${avisos.length > 1 ? 'Essas horas não foram gravadas' : 'Essa hora não foi gravada'}${pairs.length ? ' (as outras foram)' : ''}. Cole de novo para gravar o que você colou.`); e.telaAntiga = true; throw e; }
+  }
+  function setGoodsConf(dayId, ivId, good) {
+    const lerIv = b => findIv(dayById(b, dayId), ivId).iv;
+    let rot = 'esta hora'; try { const i0 = lerIv(Store.S.db); rot = U.range(i0.start, i0.end); } catch (e) { }
+    try { confereTela('i|' + ivId, 'a hora ' + rot, b => lerIv(b).good, good, v => v == null ? 'vazio' : fq(v), true); }
+    catch (e) { if (e.telaAntiga) { let ag = null; try { ag = lerIv(Store.S.db).good; } catch (x) { } e.hora = `${ag == null ? 'vazio' : fq(ag)} na hora ${rot}`; } throw e; }
   }
 
   /* ---------- fechamento e reabertura ---------- */
@@ -13564,7 +13804,7 @@ const Actions = (() => {
     });
   }
 
-  return { prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -15074,9 +15314,9 @@ const TotalTurno = (() => {
         if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 432 ou 432.000).', true); return; }
         const F = faixa(day, ps); if (!F) return;
         const g = qtyGuard(v, maxQ(F.b - F.a), inp.value.trim(), 'o turno inteiro'); if (g) { inp.classList.add('err'); toast(g, true); return; }
-        inp.dataset.orig = inp.value;
-        if (v == null) { if (ehTotal(ps)) run(() => Actions.voltarHoraAHora(day.id, ps.id, true), 'Total apagado: o turno volta ao hora a hora.'); return; }
-        run(() => Actions.lancarTotal(day.id, ps.id, [{ start: F.a, end: F.b, catalogId: ps.initialCatalogId || null, good: v }]), 'Total do turno gravado.');
+        const gravado = () => { inp.dataset.orig = inp.value; };   /* PROD-CONF: só depois de gravar; com aviso, o próximo Enter confirma */
+        if (v == null) { if (ehTotal(ps)) run(() => { Actions.voltarHoraAHora(day.id, ps.id, true); gravado(); }, 'Total apagado: o turno volta ao hora a hora.'); else gravado(); return; }
+        run(() => { Actions.lancarTotal(day.id, ps.id, [{ start: F.a, end: F.b, catalogId: ps.initialCatalogId || null, good: v }]); gravado(); }, 'Total do turno gravado.');
       };
       inp.addEventListener('input', () => inp.classList.remove('err'));
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.blur(); } });
@@ -15213,12 +15453,124 @@ function cycleTheme() { const o = ['auto', 'light', 'dark']; App.prefs.theme = o
 function applyTheme() { try { const v = localStorage.getItem('vac.theme'); if (['auto', 'light', 'dark'].includes(v)) App.prefs.theme = v; } catch (e) { } const t = App.prefs.theme; const root = document.documentElement; if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t); }
 
 /* ---------- renderização ---------- */
+/* PROD-CONF: em edição = campo de texto do #main com foco e valor diferente do mostrado (data-orig ou o valor da tela), que não acabou de
+   ser confirmado */
+const CAMPOS_LANC = '[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]';
+/* PROD-CONF (MÉDIA 3): depois do aviso de outra estação, o que a pessoa digitou volta ao campo no redesenho, marcado e sem gravar,
+   até ela confirmar (grava) ou apertar Esc (fica o gravado). Só na mesma aba, dia e linha. */
+function seletorCampo(el) {
+  if (el.dataset.fk) return `[data-fk="${CSS.escape(el.dataset.fk)}"]`;
+  for (const a of ['good', 'tttot', 'lancdia', 'dayf', 'psf', 'dayscrap']) if (el.dataset[a] != null) return `[data-${a}="${CSS.escape(el.dataset[a])}"]`;
+  return null;
+}
+function idCampo(el) { const sel = seletorCampo(el), main = document.getElementById('main'); return sel &amp;&amp; main ? { sel, k: [...main.querySelectorAll(sel)].indexOf(el) } : null; }
+function rotuloDe(el) { return el.getAttribute('aria-label') || el.getAttribute('placeholder') || 'um campo'; }
+function marcaNaoGravado(el) {
+  el.classList.add('dirty', 'nao-gravado');
+  let n = el.nextElementSibling; if (!n || !n.classList.contains('ng-aviso')) { n = document.createElement('span'); n.className = 'ng-aviso'; n.id = 'ng-' + Math.random().toString(36).slice(2, 9); n.textContent = 'Não gravado · Enter grava · Esc desfaz'; el.insertAdjacentElement('afterend', n); }
+  el.setAttribute('aria-describedby', n.id);
+}
+function desmarcaNaoGravado(el) { el.classList.remove('dirty', 'nao-gravado'); const n = el.nextElementSibling; if (n &amp;&amp; n.classList.contains('ng-aviso')) n.remove(); el.removeAttribute('aria-describedby'); }
+/* chave (da confirmação) e valor avisado: guarda o campo e o marca na hora; sem chave (redesenho forçado): guarda a tela que a pessoa via */
+function guardaDigitado(chave, avisado, rot) {
+  /* o campo da confirmação: o que tem o foco ou, ao sair dele (Tab, clique fora), o último em que se digitou */
+  let ae = document.activeElement; if (!ae || !ae.matches || !ae.matches(CAMPOS_LANC)) ae = App.ultimoDigitado &amp;&amp; App.ultimoDigitado.isConnected ? App.ultimoDigitado : null;
+  if (!ae || ae.tagName === 'SELECT') return;
+  const c = idCampo(ae); if (!c) return;
+  const M = App.digitadoTela || (App.digitadoTela = new Map()), id = c.sel + '#' + c.k, o = M.get(id) || {};
+  M.set(id, { sel: c.sel, k: c.k, v: ae.value, chave: App.chaveTela, rot: rotuloDe(ae) || rot,
+    conf: chave || o.conf, avisado: avisado != null ? avisado : o.avisado, base: o.base || Store.S.dbTela });
+  marcaNaoGravado(ae);
+}
+function entradaDigitado(chave) {
+  const M = App.digitadoTela; if (!M || !M.size) return null;
+  for (const [id, o] of M) if (o.conf === chave) return [id, o];
+  for (const el of [App.changeEl, document.activeElement, App.ultimoDigitado]) {   /* changeEl: o campo do próprio "change" (ao clicar fora do quadro, o foco já saiu dele) */
+    if (!el || !el.matches || !el.matches(CAMPOS_LANC)) continue;
+    const c = idCampo(el); if (!c) continue;
+    const id = c.sel + '#' + c.k, o = M.get(id); if (o &amp;&amp; !o.conf) { o.conf = chave; return [id, o]; }
+  }
+  return null;
+}
+function reporDigitado(root) {
+  const M = App.digitadoTela; if (!M || !M.size) return;
+  const perdidos = [];
+  for (const [id, o] of [...M]) {
+    if (o.chave !== App.chaveTela) { M.delete(id); perdidos.push(o.rot); continue; }
+    const el = root.querySelectorAll(o.sel)[o.k]; if (!el) continue;
+    if (el.value === o.v) { M.delete(id); continue; }   /* gravado: nada a repor */
+    el.value = o.v; marcaNaoGravado(el);
+  }
+  if (perdidos.length) toast(`O que você digitou em ${[...new Set(perdidos)].join(', ')} não foi gravado.`, true);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !App.digitadoTela || !App.digitadoTela.size) return;
+  const ae = document.activeElement; if (!ae || !ae.classList || !ae.classList.contains('nao-gravado')) return;
+  const c = idCampo(ae); if (c) App.digitadoTela.delete(c.sel + '#' + c.k);
+  ae.value = ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue; desmarcaNaoGravado(ae);
+}, true);
+/* campo reposto: Enter confirma (hora e total já gravam no próprio Enter; nos outros, Enter vira o "change" do campo). Sair sem mudar não grava. */
+function limpaDigitado(el) { const c = idCampo(el); if (c &amp;&amp; App.digitadoTela) App.digitadoTela.delete(c.sel + '#' + c.k); desmarcaNaoGravado(el); }
+const comoGravado = el => el.value === (el.dataset.orig != null ? el.dataset.orig : el.defaultValue);   /* o valor que a tela mostra como gravado */
+document.addEventListener('keydown', e => {
+  const el = e.target; if (e.key !== 'Enter' || e.shiftKey || !el || !el.classList || !el.classList.contains('nao-gravado')) return;
+  if (comoGravado(el)) { limpaDigitado(el); if (!el.matches('[data-good],[data-tttot]')) e.preventDefault(); return; }   /* redigitou o gravado: nada a gravar, sem marca */
+  if (el.matches('[data-good],[data-tttot]')) return;
+  e.preventDefault(); el.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
+/* sair de um campo reposto (Tab, clique fora) confirma como antes: o valor reposto por código não dispara o "change" do navegador.
+   A confirmação compara com o que a pessoa via (confereTela): se outra estação gravou outro valor naquele campo, aviso e marca, sem gravar. */
+/* PROD-CONF (4ª devolução): no redesenho com um campo de lançamento em edição (emEdicao), o campo sai da tela e o navegador dispara um
+   "change" verdadeiro com o valor que o redesenho repôs (o gravado), não com o que a pessoa digitou. Esse "change" não chega a ouvinte
+   nenhum. A marca só é ligada nesse caso (5ª devolução): nos campos fora de CAMPOS_LANC, o "change" da troca da tela salva o digitado. */
+document.addEventListener('change', e => { if (App.desenhando) { e.stopImmediatePropagation(); return; } }, true);
+document.addEventListener('change', e => { App.changeEl = e.target; clearTimeout(App.tChange); App.tChange = setTimeout(() => { App.changeEl = null; }, 0); }, true);   /* vale só nesta tarefa (o change e a saída do campo vêm juntos) */
+document.addEventListener('focusin', () => { App.changeEl = null; }, true);
+document.addEventListener('focusout', e => {
+  if (App.desenhando) return;   /* a saída do campo é a do redesenho, não da pessoa */
+  const el = e.target; if (!el || !el.classList || !el.classList.contains('nao-gravado') || !el.isConnected) return;
+  if (comoGravado(el)) { limpaDigitado(el); return; }
+  if (App.changeEl === el) return;   /* o navegador já disparou o "change" (a pessoa digitou depois do redesenho) */
+  const c = idCampo(el), o = c &amp;&amp; App.digitadoTela &amp;&amp; App.digitadoTela.get(c.sel + '#' + c.k);
+  if (!o || o.avisado != null) return;   /* já avisado: o arquivo mudou desde que a pessoa começou; só Enter confirma */
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
+function emEdicao() {
+  const ae = document.activeElement, main = document.getElementById('main');
+  if (!ae || !main || !main.contains(ae) || ae === Store.S.focoConfirmado) return false;
+  const texto = ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color|hidden|date|search)$/i.test(ae.type));
+  if (!texto || !ae.matches(CAMPOS_LANC)) return false;   /* só campo de lançamento: data, busca e filtros redesenham na hora */
+  return ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
+}
+const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) render(); }, 0);
+const PRAZO_ADIADO = 15000;   /* foco esquecido num campo digitado: a tela não fica velha sem prazo */
+function adiadoPrazo() { clearTimeout(App.tAdiado); App.tAdiado = setTimeout(() => { App.tAdiado = 0; if (App.renderAdiado) { App.forcarTela = true; renderNow(); } }, PRAZO_ADIADO); }
+document.addEventListener('focusout', redesenhoAdiado, true);
+document.addEventListener('keyup', e => { if (App.renderAdiado &amp;&amp; e.key === 'Escape') redesenhoAdiado(); }, true);
+document.addEventListener('input', e => { if (e.target &amp;&amp; e.target.matches &amp;&amp; e.target.matches(CAMPOS_LANC)) App.ultimoDigitado = e.target; if (App.renderAdiado) { adiadoPrazo(); redesenhoAdiado(); } }, true);
 let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
+  try { return desenhaAgora(); }
+  finally { queueMicrotask(() => { App.desenhando = false; }); }
+}
+function desenhaAgora() {
+  /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
+     Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
+  const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
+  let selAntes = null;   /* posição do cursor de antes de o campo voltar ao gravado (abaixo): sem isso o redesenho forçado punha o cursor no início e 3…8 virava 83 */
+  if (emEdicao()) {
+    if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
+    guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
+    App.desenhando = true;   /* só o campo de lançamento em edição: o "change" que o navegador dispara para ele ao trocar a tela traz o valor reposto
+                                abaixo e não grava (ouvinte acima). Nos outros campos esse "change" é o que salva o digitado, como antes. */
+    { const a0 = document.activeElement; if ('selectionStart' in a0) selAntes = [a0.selectionStart, a0.selectionEnd]; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
+  }
+  App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
+  App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
-  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
+  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null);
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -15231,7 +15583,7 @@ function renderNow() {
   const ts = tabState(App.route);
   try {
     if (App.route !== 'config' &amp;&amp; App.route !== 'shift' &amp;&amp; ts.state === 'construção') main.innerHTML = constructionPage(App.route, (ROUTES.find(r => r[0] === App.route) || [, ''])[1]);
-    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
+    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk; App.nextFocus = null;
@@ -15309,8 +15661,8 @@ async function connectFolder(dir, ask) {
   render();
 }
 function offerPending(p) {
-  modal('Alterações não gravadas encontradas', `<p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}).</p>${p.baseVersion === Store.S.baseVersion ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' : '<p class="ferr">A base mudou desde então. Gravar seria sobrescrever o trabalho de outra pessoa; exporte as alterações e confira manualmente.</p>'}`,
-    `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${p.baseVersion === Store.S.baseVersion ? '<button class="btn primary" id="pApply">Gravar agora</button>' : ''}`, (el, close) => {
+  modal('Alterações não gravadas encontradas', `<p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}).</p>${Store.pendenteCompativel(p) ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' : '<p class="ferr">A base mudou desde então. Gravar seria sobrescrever o trabalho de outra pessoa; exporte as alterações e confira manualmente.</p>'}`,
+    `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${Store.pendenteCompativel(p) ? '<button class="btn primary" id="pApply">Gravar agora</button>' : ''}`, (el, close) => {
       el.querySelector('#pDl').onclick = () => download(`alteracoes-pendentes_${U.stamp()}.json`, JSON.stringify(p.db));
       el.querySelector('#pDisc').onclick = async () => { if (await confirmDlg('Descartar alterações?', 'As alterações guardadas neste navegador serão apagadas.', 'Descartar', true)) { await Store.discardPending(); close(); toast('Alterações locais descartadas.'); } };
       const ap = el.querySelector('#pApply'); if (ap) ap.onclick = async () => { close(); await run(() => Store.applyPending(p), 'Alterações gravadas.'); render(); };
@@ -15318,7 +15670,7 @@ function offerPending(p) {
 }
 function conflictModal() {
   const c = Store.S.conflict || {};
-  modal('Conflito de versão', `<p>A base da pasta está na versão <b>${c.externalVersion}</b>, gravada por <b>${esc(c.externalBy || '—')}</b> em ${U.brDT(c.externalAt)}. Suas alterações partiram da versão <b>${c.localVersion}</b>.</p><p>Para não sobrescrever o trabalho de outra pessoa, escolha:</p><ul><li><b>Recarregar</b>: abre a versão mais recente. Suas alterações deste navegador são descartadas (exporte antes, se quiser conferir).</li><li><b>Exportar</b>: baixa um JSON com sua cópia para comparação manual.</li><li><b>Cancelar</b>: mantém tudo como está, sem gravar.</li></ul>`,
+  modal('Conflito de versão', `<p>A base da pasta está na versão <b>${c.externalVersion}</b>, gravada por <b>${esc(c.externalBy || '—')}</b> em ${U.brDT(c.externalAt)}. Suas alterações partiram da versão <b>${c.localVersion}</b>.</p>${(c.choques || []).length ? `<p><b>O mesmo campo foi mudado pelas duas estações</b> (nada foi gravado por cima):</p><ul>${c.choques.map(x => `<li><b>${esc(x.onde)}</b>: estava ${esc(x.antes)}; <b>${esc(x.por)}</b> gravou <b>${esc(x.agora)}</b>${x.quando ? ' em ' + U.brDT(x.quando) : ''}; você digitou <b>${esc(x.voce)}</b>.</li>`).join('')}</ul>` : ''}<p>Para não sobrescrever o trabalho de outra pessoa, escolha:</p><ul><li><b>Recarregar</b>: abre a versão mais recente. Suas alterações deste navegador são descartadas (exporte antes, se quiser conferir).</li><li><b>Exportar</b>: baixa um JSON com sua cópia para comparação manual.</li><li><b>Cancelar</b>: mantém tudo como está, sem gravar.</li></ul>`,
     `<button class="btn" data-close>Cancelar gravação</button><button class="btn" id="cfExp">${I.down} Exportar alterações locais</button><button class="btn primary" id="cfRel">Recarregar a base mais recente</button>`, (el, close) => {
       el.querySelector('#cfExp').onclick = () => download(`alteracoes-pendentes_${U.stamp()}.json`, Store.pendingExport());
       el.querySelector('#cfRel').onclick = async () => { if (Store.S.dirty &amp;&amp; !(await confirmDlg('Descartar alterações locais?', 'As alterações não gravadas deste navegador serão perdidas. Exportou antes?', 'Recarregar', true))) return; close(); await run(() => Store.resolveReload(), 'Base recarregada.'); render(); };
@@ -15379,7 +15731,11 @@ function bindGlobal() {
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if (Store.S.dirty &amp;&amp; Store.S.mode !== 'local') { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
-  Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop(); });
+  Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
+    /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
+    if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
+      toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
+    if (what === 'base-anterior') toast(Store.S.aviso, true); });
 }
 function baseInfo() {
   const S = Store.S;
@@ -16075,9 +16431,10 @@ function hhLigar(root, day) {
     if (v != null &amp;&amp; v < 0) { inp.classList.add('err'); toast('A produção não pode ser negativa.', true); return false; }
     { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
     if (focusNext) App.nextFocus = focusNext;
-    const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
-    if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
-    run(() => Actions.setIv(day.id, inp.dataset.good, 'good', v));
+    const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
+    if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
+    try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }   /* PROD-CONF: confirmado = não é mais "digitado" */
+    catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }   /* aviso (tela antiga ou outro erro): o foco fica no campo */
     return true;
   };
   bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
@@ -16086,7 +16443,7 @@ function hhLigar(root, day) {
     inp.addEventListener('input', () => { inp.classList.toggle('dirty', inp.value !== inp.dataset.orig); inp.classList.remove('err'); });
     inp.addEventListener('keydown', e => {
       const list = inputs(), i = list.indexOf(inp);
-      if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; commit(inp, nx ? nx.dataset.fk : inp.dataset.fk); if (!nx) inp.blur(); }
+      if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; if (commit(inp, nx ? nx.dataset.fk : inp.dataset.fk) === false) return; if (!nx) inp.blur(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); const pv = list[i - 1]; commit(inp, pv ? pv.dataset.fk : inp.dataset.fk); }
       else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.classList.remove('dirty', 'err'); }
       else if (e.altKey &amp;&amp; (e.key === 'p' || e.key === 'P')) { e.preventDefault(); eventModal(day, null, inp.dataset.good); }
@@ -16213,6 +16570,7 @@ function addIvModal(day) {
 function eventModal(day, evId, ivId, opts = {}) {
   const d = db();
   const ev = evId ? day.events.find(e => e.id === evId) : null;
+  let visto = ev ? Actions.vistoEvento(ev) : null;   /* PROD-CONF: o que a tela mostrou ao abrir */
   const ivs = day.shifts.flatMap(s => s.intervals.filter(i => !i.deleted)).sort((a, b) => a.start - b.start);
   const iv0 = ivs.find(i => i.id === (ivId || (ev &amp;&amp; ev.intervalId))) || null;
   const lk = day.status === 'fechado';
@@ -16263,16 +16621,24 @@ function eventModal(day, evId, ivId, opts = {}) {
       const data = () => {
         const s = tm(el.querySelector('#eS').value); let e = tm(el.querySelector('#eE').value); if (s != null &amp;&amp; e != null &amp;&amp; e < s) e += 1440;
         mode = getPair().mode || 'm';
-        return { id: ev ? ev.id : null, codeId: el.querySelector('#eCode').value, start: mode === 't' ? s : null, end: mode === 't' ? e : null, minutes: mode === 'm' ? +el.querySelector('#eM').value : null, intervalId: mode === 'm' ? el.querySelector('#eIv').value : null, equipmentId: el.querySelector('#eEq').value, prevCatalogId: el.querySelector('#ePrev').value, nextCatalogId: el.querySelector('#eNext').value, note: el.querySelector('#eNote').value.trim() };
+        return { id: ev ? ev.id : null, _visto: visto, codeId: el.querySelector('#eCode').value, start: mode === 't' ? s : null, end: mode === 't' ? e : null, minutes: mode === 'm' ? +el.querySelector('#eM').value : null, intervalId: mode === 'm' ? el.querySelector('#eIv').value : null, equipmentId: el.querySelector('#eEq').value, prevCatalogId: el.querySelector('#ePrev').value, nextCatalogId: el.querySelector('#eNext').value, note: el.querySelector('#eNote').value.trim() };
       };
       const ok = el.querySelector('#eOk');
       if (ok) ok.onclick = () => {
         const x = data(); const errs = Actions.validateEvent(d, day, x, x.id);
         if (errs.length) { el.querySelector('#eErr').innerHTML = `<ul class="msgs">${errs.map(m => `<li class="erro">${I.x}<span>${esc(m)}</span></li>`).join('')}</ul>`; return; }
-        if (run(() => { Actions.saveEvent(day.id, x); close(); toast('Parada registrada.'); }) !== undefined) { }
+        try { Actions.saveEvent(day.id, x); close(); toast('Parada registrada.'); }
+        catch (e) {
+          if (e &amp;&amp; e.choque &amp;&amp; ev) {   /* PROD-CONF: fica aberto com o digitado; a próxima gravação parte do que a outra pessoa gravou */
+            const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id);
+            if (fe) visto = Actions.vistoAposChoque(visto, fe, e.choque);
+            el.querySelector('#eErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(e.message)}${fe ? ' Agora: ' + esc([fe.note ? 'observação "' + fe.note + '"' : '', fe.minutes != null ? fe.minutes + ' min' : (fe.start != null ? U.range(fe.start, fe.end) : '')].filter(Boolean).join(' · ')) : ''}</span></li></ul>`;
+          } else el.querySelector('#eErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(e))}</span></li></ul>`;   /* o aviso fica no modal */
+          toast(friendly(e), true);
+        }
         App.nextFocus = ivId ? 'g-' + ivId : null;
       };
-      const del = el.querySelector('#eDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir parada', 'A parada fica marcada como excluída (exclusão lógica) e a ação vai para a auditoria.', ['lançada por engano', 'duplicada', 'horário errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r), 'Parada excluída.'); } };
+      const del = el.querySelector('#eDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir parada', 'A parada fica marcada como excluída (exclusão lógica) e a ação vai para a auditoria.', ['lançada por engano', 'duplicada', 'horário errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r, visto, 'parada'), 'Parada excluída.'); } };
     });
 }
 
@@ -17539,12 +17905,14 @@ App.views.shift = {
     const inputs = () => $$('input[data-good]', root).filter(i => !i.disabled);
     const commit = (inp, next) => {
       const v = parseQ(inp.value);
-      if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return; }
-      { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return; } }
+      if (Number.isNaN(v) || (v != null &amp;&amp; v < 0)) { inp.classList.add('err'); toast('Valor inválido. Use números (ex.: 61 ou 61,5).', true); return false; }
+      { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
       if (next) App.nextFocus = next;
-      const iv = ps.intervals.find(i => i.id === inp.dataset.good);
-      if ((iv.good == null ? null : iv.good) === v) { if (next) { const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
-      run(() => Actions.setIv(day.id, inp.dataset.good, 'good', v));
+      const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
+      if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
+      try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }
+      catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }
+      return true;
     };
     bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
     root.querySelectorAll('input[data-good]').forEach(inp => {
@@ -17552,7 +17920,7 @@ App.views.shift = {
       inp.addEventListener('input', () => { inp.classList.toggle('dirty', inp.value !== inp.dataset.orig); inp.classList.remove('err'); });
       inp.addEventListener('keydown', e => {
         const list = inputs(), i = list.indexOf(inp);
-        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; commit(inp, nx ? nx.dataset.fk : null); if (!nx) inp.blur(); }
+        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const nx = list[i + 1]; if (commit(inp, nx ? nx.dataset.fk : null) === false) return; if (!nx) inp.blur(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); const pv = list[i - 1]; commit(inp, pv ? pv.dataset.fk : inp.dataset.fk); }
         else if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.orig; inp.classList.remove('dirty', 'err'); }
       });
@@ -17658,6 +18026,7 @@ function abonoUltimaCaixa(day, ps) {
 }
 function abonoModal(day, psId, evId) {
   const d = db(), ps = day.shifts.find(s => s.id === psId), ev = evId ? day.events.find(e => e.id === evId) : null;
+  let visto = ev ? Actions.vistoReg('abono', ev) : null;   /* PROD-CONF: o que a tela mostrou ao abrir */
   const lk = locked(day, ps);
   const mots = d.settings.abMotivos || [];
   const codes = d.downtimeCodes.filter(c => c.deductsPlanned &amp;&amp; c.active !== false);
@@ -17694,11 +18063,13 @@ function abonoModal(day, psId, evId) {
           let s = g.mode === 't' ? timeIn(g.start, base) : null, e = g.mode === 't' ? timeIn(g.end, base) : null;
           if (g.mode === 't' &amp;&amp; (s == null || e == null)) throw new Error('Informe início e fim.');
           if (e != null &amp;&amp; e <= s) e += 1440;
-          Actions.saveAbono(day.id, psId, { id: ev &amp;&amp; ev.id, codeId: el.querySelector('#abC').value, motivo: el.querySelector('#abM').value.trim(), minutes: g.mode === 'm' ? g.dur : null, start: s, end: e });
+          Actions.saveAbono(day.id, psId, { id: ev &amp;&amp; ev.id, codeId: el.querySelector('#abC').value, motivo: el.querySelector('#abM').value.trim(), minutes: g.mode === 'm' ? g.dur : null, start: s, end: e, _visto: visto });
           close(); toast('Abono salvo.');
-        } catch (er) { el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; }
+        } catch (er) {
+          if (er &amp;&amp; er.choque &amp;&amp; ev) { const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id); if (fe) visto = Actions.vistoRegApos('abono', visto, fe, er.choque); }
+          el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; }
       };
-      const del = el.querySelector('#abDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir abono', 'O abono fica marcado como excluído e a ação vai para a auditoria.', ['lançado por engano', 'tempo errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r), 'Abono excluído.'); } };
+      const del = el.querySelector('#abDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir abono', 'O abono fica marcado como excluído e a ação vai para a auditoria.', ['lançado por engano', 'tempo errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r, visto, 'abono'), 'Abono excluído.'); } };
     });
 }
 /* 2.6.20 · HEX-01 (pedido do responsável, 20/11/2026): "Houve hora extra?" no cartão do turno (Lançamento). Até 60 min por turno
@@ -18269,8 +18640,8 @@ const TLV = (() => {
   }
   function comentar(e, texto) {
     if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite comentar ocorrências na Produção.');
-    Store.mutate((d, audit) => { const C = T.store(d).comments, antes = C[e.id] ? C[e.id].text : e.note || '', por = Store.S.user || 'Sem nome', at = U.nowIso();
-      C[e.id] = { text: texto, by: por, byId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, at, src: e.src };
+    Store.mutate((d, audit) => { const C = T.store(d).comments, antes = C[e.id] ? C[e.id].text : e.note || '', por = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || 'Sem nome', at = U.nowIso();   /* PROD-CONF: ao reaplicar, quem fez */
+      C[e.id] = { text: texto, by: por, byId: Store.S.quem ? Store.S.quem.userId : ((typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null), at, src: e.src };   /* PROD-CONF: ID de quem fez, ao reaplicar */
       audit({ action: 'edição', entity: 'ocorrência da timeline', entityId: e.id, field: 'comentário', before: antes, after: texto, origin: T.FONTE[e.src] }); });
   }
   /* ---------- importar tags e mapa de tags ---------- */
@@ -18320,7 +18691,7 @@ const TLV = (() => {
     // evento em aberto e a marca "agora" andam sozinhos: redesenha sem recarregar a página
     clearInterval(relo); relo = setInterval(() => { if ((typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route) !== 'timeline' || !box || !box.isConnected) { clearInterval(relo); return; } if (document.hidden || document.querySelector('.overlay') || (document.activeElement &amp;&amp; document.activeElement.closest &amp;&amp; document.activeElement.closest('.tlo-f'))) return; const ag = T.relogio(); if (M &amp;&amp; (M.abertos || (ag > M.a &amp;&amp; ag < M.b + 2))) render(); }, 30000);
   }
-  return { periodo, filtros, montar, ligar, desenhar, dur, dh, modelo: () => M, alvo, detalhes, importarTags, AX, MC, HH, RH, LAB };
+  return { periodo, filtros, montar, ligar, desenhar, dur, dh, modelo: () => M, alvo, detalhes, importarTags, comentar, AX, MC, HH, RH, LAB };
 })();
 App.views.timeline = {
   render() {
@@ -18432,7 +18803,9 @@ function bindPaste(root, day) {
     const start = list.indexOf(inp);
     const pairs = [];
     for (let k = 0; k < vals.length &amp;&amp; start + k < list.length; k++) { const v = parseQ(vals[k]); if (Number.isNaN(v)) { toast(`Valor inválido na linha ${k + 1} colada: "${vals[k]}".`, true); return; } { const g = qtyGuard(v, ivMaxQ(day, list[start + k].dataset.good), vals[k], `a linha ${k + 1} colada`); if (g) { toast(g, true); return; } } pairs.push({ ivId: list[start + k].dataset.good, good: v }); }
-    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`);
+    inp.value = inp.dataset.orig != null ? inp.dataset.orig : inp.defaultValue; inp.classList.remove('dirty');   /* PROD-CONF: o que estava digitado dá lugar ao colado */
+    { const c = idCampo(inp); if (c &amp;&amp; App.digitadoTela) App.digitadoTela.delete(c.sel + '#' + c.k); desmarcaNaoGravado(inp); }
+    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`).then(() => { if (App.renderAdiado) render(); });
   }));
 }
 
@@ -19602,7 +19975,7 @@ async function rpCopy(html, text) {
    Lotes que não estão em nenhum plano (ex.: retrabalho de lotes antigos feito na mesma linha) ficam "a confirmar"
    até o usuário dizer o que são; enquanto isso as caixas deles não entram na sugestão de produção. */
 const Srv = (() => {
-  const by = () => Store.S.user || 'Sem nome';
+  const by = () => (Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user || 'Sem nome';   /* PROD-CONF: ao reaplicar, quem fez */
   const LINE = 'line_vac';
   const KIND = { normal: 'Produção normal', retrabalho: 'Retrabalho', ignorar: 'Ignorar (teste / ruído)', pendente: 'A confirmar' };
   const bump = s => { s.rev = (s.rev || 0) + 1; };
@@ -20273,7 +20646,7 @@ const TurnoNP = {
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); if (!day) throw new Error('Lançamento não encontrado.');
       if (day.status === 'fechado') throw new Error('O dia está fechado. Reabra para habilitar ou desabilitar um turno.');
-      const by = Store.S.user || '—';
+      const by = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || '—';
       if (on) {
         if (day.shifts.some(p => !p.deleted &amp;&amp; p.shiftId === shiftId)) return;
         const tmp = Engine.buildDay(d, day.date, day.lineId, day.machineId, by, { only: shiftId });
@@ -20377,7 +20750,7 @@ const GelTurno = {
           !antigas.some(a => a.e === e.e &amp;&amp; a.d === e.d &amp;&amp; a.kg === e.kg &amp;&amp; a.nb === e.nb))) {
         throw new Error('Confira o cadastro do local, da composição e da embalagem em Administração › Gel.');
       }
-      const by = Store.S.user || '—', antes = ps.gelScrap ? JSON.stringify(ps.gelScrap.none ? 'sem scrap' : (ps.gelScrap.eq || []).length + ' pesagem(ns)') : null;
+      const by = ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || '—', antes = ps.gelScrap ? JSON.stringify(ps.gelScrap.none ? 'sem scrap' : (ps.gelScrap.eq || []).length + ' pesagem(ns)') : null;
       const eq = gs.none ? [] : (gs.eq || []).map(e => {
         const antiga = antigas.find(a => a.e === e.e &amp;&amp; a.d === e.d);
         const local = e.local || antiga?.local || (!antiga &amp;&amp; vacGel.localGel(e.e, e.d)?.local);
@@ -21278,7 +21651,8 @@ const DiaUI = {
       <label class="f wide"><span>Observação</span><input type="text" id="deN" maxlength="300" value="${esc(ev ? ev.note || '' : '')}"></label>
       <p class="small muted">Sem turno e sem hora: conta só no total do dia.</p></div>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="deOk">Salvar</button>`, (el, close) => {
-        el.querySelector('#deOk').onclick = () => run(() => { Actions.saveEventoDia(day.id, { id: ev &amp;&amp; ev.id, abono, codeId: el.querySelector('#deC').value, minutes: el.querySelector('#deM').value, note: el.querySelector('#deN').value }); close(); }, abono ? 'Abono do dia salvo.' : 'Parada do dia salva.');
+        let visto = ev ? Actions.vistoReg('dia', ev) : null;   /* PROD-CONF */
+        el.querySelector('#deOk').onclick = () => run(() => { try { Actions.saveEventoDia(day.id, { id: ev &amp;&amp; ev.id, abono, codeId: el.querySelector('#deC').value, minutes: el.querySelector('#deM').value, note: el.querySelector('#deN').value, _visto: visto }); } catch (er) { if (er &amp;&amp; er.choque &amp;&amp; ev) { const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id); if (fe) visto = Actions.vistoRegApos('dia', visto, fe, er.choque); } throw er; } close(); }, abono ? 'Abono do dia salvo.' : 'Parada do dia salva.');
       });
   },
   ligar(root, day) {
@@ -21288,7 +21662,7 @@ const DiaUI = {
       g.addEventListener('change', salvar); g.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); g.blur(); } }); }
     root.querySelectorAll('[data-diaevnovo]').forEach(b => b.onclick = () => this.modal(day, b.dataset.diaevnovo === 'abono', null));
     root.querySelectorAll('[data-diaev]').forEach(b => b.onclick = () => { const ev = day.events.find(e => e.id === b.dataset.diaev); if (ev) this.modal(day, !!ev.abono, ev); });
-    root.querySelectorAll('[data-diaevdel]').forEach(b => b.onclick = async () => { const r = await askReason('Excluir registro do dia', 'Fica no histórico como exclusão lógica.'); if (r) run(() => Actions.deleteEvent(day.id, b.dataset.diaevdel, r), 'Registro excluído.'); });
+    root.querySelectorAll('[data-diaevdel]').forEach(b => b.onclick = async () => { const r = await askReason('Excluir registro do dia', 'Fica no histórico como exclusão lógica.'); if (r) { const ev0 = day.events.find(e => e.id === b.dataset.diaevdel); run(() => Actions.deleteEvent(day.id, b.dataset.diaevdel, r, ev0 ? Actions.vistoReg('dia', ev0) : null, 'dia'), 'Registro excluído.'); } });
   }
 };
 /* LANC-03 (item 4) · nota das visões por turno e hora a hora: dias lançados por dia não entram (entram nos totais) */
@@ -22226,7 +22600,7 @@ function simCenAbrir(id) {
 function simCenSalvar(nome) {
   const id = U.uid('simc'), E = simEntradas(), resumo = (SimS.hz || []).map(h => ({ M: h.M, tem: h.tem, ocup: h.tem ? simOcc(h.X) : null }));
   Store.mutate((d, audit) => { if (!Array.isArray(d.simCenarios)) d.simCenarios = [];
-    d.simCenarios.push({ id, nome, base: SimS.base, em: U.nowIso(), por: Store.S.user || null, porId: (typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null, entradas: E, resumo });
+    d.simCenarios.push({ id, nome, base: SimS.base, em: U.nowIso(), por: ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || null, porId: Store.S.quem ? Store.S.quem.userId : ((typeof vacPessoa !== 'undefined' &amp;&amp; vacPessoa.eu().id) || null), entradas: E, resumo });
     audit({ action: 'criação', entity: 'cenário da simulação', entityId: id, after: nome }); });
   SimS.cenId = id; SimS.cmpRes = null; return id;
 }
@@ -67282,9 +67656,9 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
-      "version": "3.1.17",
-      "sha256": "b5f4ce50955d9e76cabbcddecfc82c0c36302bda7f15e16b252658ac496377ad",
-      "bytes": 2647604
+      "version": "3.1.18",
+      "sha256": "e550197c450bf8f7326f80e77ce07aa1c97821f08e13c968db439405892b5c0b",
+      "bytes": 2688623
     },
     {
       "id": "perdas",
@@ -67339,14 +67713,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "4353c01fd5e4284755c27d2ed9d25a0014e758c5948983f142d81ef3dbbdda96",
-      "bytes": 1676551
+      "sha256": "048b07acd5def0dce33564fc2b0c64f247115c362726126c8277488f78220ce5",
+      "bytes": 1679003
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d268412fb3dd97aa310ea643a6dcc12c2040e2bb992d6eefb809625cacd3a079",
+  "enginesSha256": "379c98a4c140d80695ec426f44e30927b214d4de318ef5f7cc8b4b125bb92ec0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67417,7 +67791,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.17","perdas":"3.1.7","gel":"3.0.3","paradas":"3.1.0","equip":"3.9.0","inic":"3.0.0","linha":"3.14.0","projetos":"3.0.0","portal":"3.0.19"};
+const VERSOES = {"oee":"3.1.18","perdas":"3.1.7","gel":"3.0.3","paradas":"3.1.0","equip":"3.9.0","inic":"3.0.0","linha":"3.14.0","projetos":"3.0.0","portal":"3.0.19"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -68030,7 +68404,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.160";
+const VERSION = "3.2.161";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -68144,7 +68518,7 @@ function routeFromHash() {
   return normalizeRoute({ page: path || "inicio", tab: p.get("tab") || "", hash: p.get("rota") || "" });
 }
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
   const [pendDialog, setPendDialog] = useState(null), [resgate, setResgate] = useState([]), [verResgate, setVerResgate] = useState(null), [leitura, setLeitura] = useState({ falhou: false, volta: 0 });
@@ -68263,7 +68637,9 @@ function App() {
     /* 1.8.109 · A06 (auditoria 28/11/2026): só a leitura mais recente, e da pasta que continua conectada, entra na tela; uma leitura atrasada
        da pasta anterior não repõe as fontes nem o cadastro dela (o runtime combinaria a pasta nova com o cadastro antigo) */
     const n = ++leituraN.current, vale = () => n === leituraN.current &amp;&amp; pastaAgora.current === folder;
-    setBusy(true);
+    /* lendo, não busy: a releitura de fundo (foco, 1 min, aviso de gravação) não desabilita Trocar pasta; antes, começar entre o pressionar
+       e o soltar do botão fazia o navegador não emitir o clique. Trocar durante a leitura é seguro: leituraN/pastaAgora descartam a atrasada */
+    setLendo(true);
     emLeitura.current++;
     try {
       const d = await readSources(folder);
@@ -68296,7 +68672,7 @@ function App() {
     } finally {
       emLeitura.current--;
       if (n === leituraN.current) {
-        setBusy(false);
+        setLendo(false);
         if (pastaAgora.current === folder) setLidoDe(folder);
       }
     }
@@ -68425,7 +68801,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (current &amp;&amp; restaurado) setVisited((v) => v.includes(current.id) ? v : [...v, current.id]);
-  }, [current?.id, session, restaurado]);
+    /* conexoes: escolher de novo a mesma pasta não muda a sessão (nem, às vezes, o objeto da pasta), mas zera os quadros; sem ele o módulo ficava sem quadro */
+  }, [current?.id, session, restaurado, conexoes]);
   /* o Portal trocou de aba por conta própria (ex.: "Ver todas"): a página e a aba da casca acompanham */
   const ultAba = useRef("");
   useEffect(() => {
@@ -68558,6 +68935,7 @@ function App() {
       await saveHandle(h);
       await dbSet("scope", id);
       setVisited([]);
+      setConexoes((n) => n + 1);
       frames.clear();
       setStatuses({});
       setSession(id);
@@ -68677,7 +69055,7 @@ function App() {
           /* @__PURE__ */ jsx(PortaLogo, {}),   /* 1.8.43 · logo da pasta Marca (BD_2-Color_RGB.svg), sem depender da pasta conectada; sem o arquivo, o V */
           /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("b", { children: "VACUTAINER" }), /* @__PURE__ */ jsx("small", { children: "Plataforma da linha" })] })
         ] }),
-        guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
+        guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy: busy || lendo, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsx("h1", { children: "Ainda abrindo\u2026" }),
           /* @__PURE__ */ jsx("p", { className: "porta-txt", role: "status", children: (!restaurado ? "Recuperando a pasta guardada neste navegador." : "Lendo a pasta " + (folder?.name || "") + (abrindoArqs.size ? ": aguardando " + [...abrindoArqs].join(", ") : "") + ".") + " Se a pasta \xE9 de rede ou do OneDrive, confira se ela est\xE1 dispon\xEDvel. Em at\xE9 20 s a plataforma mostra o arquivo que n\xE3o respondeu." }),
           /* @__PURE__ */ jsx(Button, { primary: true, icon: "folder", onClick: () => connect(), children: "Escolher outra pasta" })
@@ -68685,7 +69063,7 @@ function App() {
           /* @__PURE__ */ jsx("h1", { children: "Cadastro n\xE3o encontrado" }),
           /* @__PURE__ */ jsx("p", { className: "porta-txt", children: "A pasta " + (folder?.name || "") + " n\xE3o tem o cadastro de usu\xE1rios (00. Bases/vacutainer-cadastros.json) ou ele n\xE3o p\xF4de ser lido. Escolha a pasta da linha." }),
           folderError &amp;&amp; /* @__PURE__ */ jsx("p", { className: "porta-erro", role: "alert", children: folderError }),
-          /* @__PURE__ */ jsx(Button, { primary: true, icon: "settings", onClick: () => criarCadastroInicial(), disabled: busy, children: "Criar o cadastro inicial (primeiro administrador)" }),
+          /* @__PURE__ */ jsx(Button, { primary: true, icon: "settings", onClick: () => criarCadastroInicial(), disabled: busy || lendo, children: "Criar o cadastro inicial (primeiro administrador)" }),
           /* @__PURE__ */ jsx(Button, { icon: "folder", onClick: () => connect(), disabled: busy, children: "Escolher outra pasta" }),
           /* @__PURE__ */ jsx(Button, { icon: "help", onClick: () => setGuia(true), children: "Primeiro acesso" })
         ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
@@ -68830,7 +69208,7 @@ function App() {
             /* @__PURE__ */ jsx(Button, { icon: "refresh", onClick: () => {
               refresh();
               if (current) refreshEngine(current.id);
-            }, disabled: busy, children: busy ? "Atualizando\u2026" : "Atualizar" }),
+            }, disabled: busy || lendo, children: busy || lendo ? "Atualizando\u2026" : "Atualizar" }),
             !demo &amp;&amp; /* @__PURE__ */ jsx(Button, { primary: true, icon: "folder", "data-act": "connect", onClick: () => connect(), disabled: busy, title: lembrada &amp;&amp; !folder ? "Reconectar a pasta " + lembrada.name + " (o navegador pede para permitir)" : folder ? "Trocar a pasta da rede usada pela plataforma" : void 0, children: folder ? "Trocar pasta" : lembrada ? "Reconectar pasta" : "Conectar pasta da rede" })
           ] })
         ] }),
@@ -70103,14 +70481,18 @@ function configureRuntime(demo, folder, identity, c, cb) {
     /* 1.6.0 · a tela não pula para o topo: (1) janela/login aberto guarda a posição e a devolve ao fechar; (2) o quadro só encolhe depois
        de 700 ms com o conteúdo menor (redesenho de gráfico, sincronização com a pasta), senão o navegador corta a rolagem da página */
     const abre = modal &amp;&amp; f.dataset.modal !== "1", fecha = !modal &amp;&amp; f.dataset.modal === "1";
-    /* janela reaberta antes de a página voltar: a volta pendente é cancelada (senão o botão da janela nova ficava fora da tela) e vale para o próximo fechamento */
-    if (abre) { const volta = f._vacVolta; if (volta) cancelAnimationFrame(volta.id); f._vacVolta = null; f._vacY = volta ? volta.y : scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
+    /* C-JAN (22/12/2026): janela que abre logo depois de outra fechar cancela a volta da rolagem ainda pendente (senão ela desfaz esta
+       rolagem e o rodapé da janela fica fora da tela) e guarda a posição de antes da primeira janela */
+    if (abre) { if (f._vacVoltaRaf) { cancelAnimationFrame(f._vacVoltaRaf); f._vacVoltaRaf = 0; } f._vacY = f._vacVolta != null ? f._vacVolta : scrollY; f._vacVolta = null; }
     f.dataset.modal = modal ? "1" : "0";
     clearTimeout(f._vacEncolhe);
     const aplica = (h) => { if (Math.abs(f.clientHeight - h) > 1) f.style.height = h + "px"; };
     if (modal || fecha || height >= f.clientHeight) aplica(height);
     else f._vacEncolhe = setTimeout(() => aplica(height), 700);
-    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; const v = f._vacVolta = { y }; v.id = requestAnimationFrame(() => { f._vacVolta = null; window.scrollTo(0, y); }); }
+    /* C-JAN: a rolagem até o quadro vem depois de ele ter a altura da janela (página curta antes cortava a rolagem) e de novo no quadro
+       seguinte, com a página já medida */
+    if (abre) { const vai = () => { if (f.dataset.modal === "1") window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }; vai(); requestAnimationFrame(vai); }
+    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; f._vacVolta = y; f._vacVoltaRaf = requestAnimationFrame(() => { f._vacVoltaRaf = 0; f._vacVolta = null; window.scrollTo(0, y); }); }
   }, search: () => callbacks.search(), styles: embeddedCss, ir: (href, origin) => navigateHref(href, origin), href: canonicalHref, demonstrar: () => callbacks.demonstrate(), pasta: async () => {
     if (!root) throw new DOMException("Conecte a pasta no cabe\xE7alho da plataforma.", "AbortError");
     return root;
