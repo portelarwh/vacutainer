@@ -11710,7 +11710,7 @@ const Store = (() => {
     return { r, ids, aud };
   }
   const idsDe = db => new Set(((db &amp;&amp; db.auditLog) || []).map(a => a.id));
-  const temTodas = (db, ops) => { const s = idsDe(db); return ops.every(o => (o.ids || []).every(id => s.has(id))); };
+  const temIds = (db, ids) => { const s = idsDe(db); return ids.length > 0 &amp;&amp; ids.every(id => s.has(id)); };   /* sem ID não há prova */
   const RESTAURA = new Set(['restauração de backup', 'importação']);
   const nRestaura = db => ((db &amp;&amp; db.auditLog) || []).reduce((n, a) => n + (RESTAURA.has(a.action) ? 1 : 0), 0);
   const ultimoId = db => { const l = db &amp;&amp; db.auditLog; return l &amp;&amp; l.length ? l[l.length - 1].id : null; };
@@ -11725,14 +11725,18 @@ const Store = (() => {
     const db = ext.db, ids = idsDe(db);
     const perdidas = S.confirmadas.filter(c => !c.ids.some(id => ids.has(id)));
     if (!perdidas.length) return 0;
-    const nr = nRestaura(db);
-    if (perdidas.some(c => db.baseId !== c.baseId || db.databaseVersion < c.version || (c.anchor &amp;&amp; !ids.has(c.anchor)) || nr > c.nRest)) {
+    /* base voltou: outra base, restauração/importação nova, a base sobre a qual a primeira perdida foi gravada não está mais no arquivo, ou
+       versão menor sem nada gravado depois dela (arquivo antigo recolocado). Versão menor com gravação de outra estação depois dela é a
+       corrida "leu antes, gravou depois": volta para a fila. */
+    const nr = nRestaura(db), c0 = perdidas.reduce((a, c) => c.version < a.version ? c : a);
+    const ix = c0.anchor ? db.auditLog.findIndex(a => a.id === c0.anchor) : -1;   /* sem âncora: a base não tinha auditoria */
+    if (perdidas.some(c => db.baseId !== c.baseId || nr > c.nRest) || (c0.anchor &amp;&amp; ix === -1) || (db.databaseVersion < c0.version &amp;&amp; ix === db.auditLog.length - 1)) {
       S.confirmadas = [];
       S.aviso = 'A base da pasta voltou para uma versão anterior, é outra base ou foi restaurada/importada: nada do que você gravou antes foi reaplicado. Confira os dados.';
       emit('base-anterior'); return -1;
     }
     S.confirmadas = S.confirmadas.filter(c => !perdidas.includes(c));
-    S.ops = perdidas.map(c => ({ fn: c.fn, rev: 0, ids: c.ids, aud: c.aud, mescla: c.mescla })).concat(S.ops);
+    S.ops = perdidas.map(c => ({ fn: c.fn, rev: ++S.rev, ids: c.ids, aud: c.aud, mescla: c.mescla })).concat(S.ops);   /* rev novo: uma gravação já em curso não as dá como salvas */
     S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso(); S.voltaram = perdidas.length; emit('voltaram');
     return perdidas.length;
   }
@@ -11819,7 +11823,7 @@ const Store = (() => {
            Se a base externa é a nossa gravação (saveId) ou foi construída sobre ela (versão maior), as alterações já gravadas saem da fila. */
         /* PROD-CONF: versão maior só confirma com todos os nossos IDs de auditoria nela (outra linhagem gravou por cima: as alterações ficam e são reaplicadas) */
         const ue = S.ultimaEscrita; let confirmouUe = false;
-        if (ext &amp;&amp; ue &amp;&amp; S.baseVersion < ue.version &amp;&amp; (ext.db.saveId === ue.saveId || (extV > ue.version &amp;&amp; temTodas(ext.db, S.ops.filter(o => o.rev <= ue.rev0))))) {
+        if (ext &amp;&amp; ue &amp;&amp; S.baseVersion < ue.version &amp;&amp; (ext.db.saveId === ue.saveId || (extV > ue.version &amp;&amp; temIds(ext.db, ue.prova)))) {
           confirmar(S.ops.filter(o => o.rev <= ue.rev0), ue);
           S.baseVersion = ue.version; S.ops = S.ops.filter(o => o.rev > ue.rev0); S.ultimaEscrita = null; S.db.saveId = ue.saveId; confirmouUe = true;
         }
@@ -11853,12 +11857,15 @@ const Store = (() => {
         next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
         const text = serialize(next);
         await S.backend.write(text);
-        S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0, anchor, nRest, baseId: next.baseId };   /* PER-04 */
+        const nossas = S.ops.filter(o => o.rev <= rev0);
+        /* prova numa versão maior: os IDs de auditoria das nossas alterações e o último registro do que gravamos (vale também sem fila, depois de
+           reabrir com pendência, restaurar ou importar) */
+        const prova = [...new Set(nossas.flatMap(o => o.ids || []).concat(ultimoId(next) ? [ultimoId(next)] : []))];
+        S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0, anchor, nRest, baseId: next.baseId, prova };   /* PER-04 */
         const check = await readExternal();
         const sobreANossa = !!(check &amp;&amp; check.db.databaseVersion > next.databaseVersion);   /* PER-04: outra estação já gravou sobre a nossa versão */
         if (!check || (check.db.databaseVersion !== next.databaseVersion &amp;&amp; !sobreANossa)) throw new Error('A gravação não foi confirmada na releitura do arquivo.');
-        const nossas = S.ops.filter(o => o.rev <= rev0);
-        if (sobreANossa &amp;&amp; !temTodas(check.db, nossas)) {   /* PROD-CONF: a versão maior não tem as nossas alterações: não é "salvo" */
+        if (sobreANossa &amp;&amp; !temIds(check.db, prova)) {   /* PROD-CONF: a versão maior não tem as nossas alterações: não é "salvo" */
           S.ultimaEscrita = null;
           await savePending(); setStatus('pendente', 'Outra estação gravou por cima: suas alterações serão reaplicadas sobre a versão dela.'); flushSoon(); return;
         }
@@ -11893,10 +11900,12 @@ const Store = (() => {
     if (S.mode !== 'pasta' || !S.backend || S.saving) return null;
     try {
       const ext = await readExternal();
+      if (S.saving) return null;   /* PROD-CONF: uma gravação começou durante a leitura; ela mesma relê */
       S.lastReadAt = U.nowIso(); readCadastro();
       if (!ext) { setStatus('erro', 'O arquivo da base não foi encontrado na pasta.'); return 'missing'; }
       if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
-      if (ext.db.databaseVersion === S.baseVersion &amp;&amp; !(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId)) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
+      const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
+      if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
       if (!S.dirty) { S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
       if (S.opsOk &amp;&amp; S.ops.length) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }
       S.conflict = { externalVersion: ext.db.databaseVersion, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion };
@@ -12533,6 +12542,8 @@ const Actions = (() => {
      com o digitado e uma segunda gravação mantém o que foi digitado. O tempo (início, fim, minutos, intervalo) conta como um campo só. */
   const GRUPOS_EV = [['codeId'], ['start', 'end', 'minutes', 'intervalId'], ['equipmentId'], ['prevCatalogId'], ['nextCatalogId'], ['note']];
   const ROT_EV = { codeId: 'tipo', start: 'tempo', equipmentId: 'equipamento', prevCatalogId: 'catálogo anterior', nextCatalogId: 'catálogo seguinte', note: 'observação' };
+  /* depois de um choque: o que a tela viu passa a ser o valor atual só nos campos em choque; nos outros, o que a outra pessoa mudou continua valendo */
+  const vistoAposChoque = (visto, ev, choque) => { const ag = vistoEvento(ev), out = Object.assign({}, visto); for (const g of GRUPOS_EV) if (choque.includes(g[0])) for (const k of g) out[k] = ag[k]; return out; };
   const vistoEvento = ev => { const o = {}; for (const g of GRUPOS_EV) for (const k of g) o[k] = ev[k] === undefined || ev[k] === '' ? null : ev[k]; return JSON.parse(JSON.stringify(o)); };
   function mesclarEvento(ev, data) {
     const viu = data._visto, agora = vistoEvento(ev), quer = vistoEvento(Object.assign({}, data, { minutes: data.start != null ? null : data.minutes, intervalId: data.start != null ? null : data.intervalId }));
@@ -12560,6 +12571,7 @@ const Actions = (() => {
       let ev;
       if (data.id) {
         ev = d.events.find(e => e.id === data.id);
+        if (!ev || ev.deleted) throw new Error('Esta parada foi excluída noutra estação. Feche e confira a lista de paradas.');   /* PROD-CONF: nada é gravado numa parada excluída */
         const before = JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note });
         Object.assign(ev, fields); touch(ev);
         audit({ action: 'edição', entity: 'parada', entityId: ev.id, before, after: JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }) });
@@ -13301,7 +13313,7 @@ const Actions = (() => {
     });
   }
 
-  return { vistoEvento, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -16014,9 +16026,9 @@ function eventModal(day, evId, ivId, opts = {}) {
         catch (e) {
           if (e &amp;&amp; e.choque &amp;&amp; ev) {   /* PROD-CONF: fica aberto com o digitado; a próxima gravação parte do que a outra pessoa gravou */
             const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id);
-            if (fe) visto = Actions.vistoEvento(fe);
+            if (fe) visto = Actions.vistoAposChoque(visto, fe, e.choque);
             el.querySelector('#eErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(e.message)}${fe ? ' Agora: ' + esc([fe.note ? 'observação "' + fe.note + '"' : '', fe.minutes != null ? fe.minutes + ' min' : (fe.start != null ? U.range(fe.start, fe.end) : '')].filter(Boolean).join(' · ')) : ''}</span></li></ul>`;
-          }
+          } else el.querySelector('#eErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(e))}</span></li></ul>`;   /* o aviso fica no modal */
           toast(friendly(e), true);
         }
         App.nextFocus = ivId ? 'g-' + ivId : null;
@@ -65548,8 +65560,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "6d3503d860216263c350b9b0fb17e3e2e34ce46336b98db12b9693e3abefc8c9",
-      "bytes": 2638997
+      "sha256": "49afb974adf6fd23b63c9701a2f3dea39b16044a28a23549e150e46c91a0aae2",
+      "bytes": 2640979
     },
     {
       "id": "perdas",
@@ -65611,7 +65623,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "48601ced11b5848ceeb329635ca61cfc9b700d658d2b5f4a42e0eb5a4f419525",
+  "enginesSha256": "7ad997b0b3e9ff94e5dfd83ba4e6347472c8f7213b2f481c39c2b693a60d1473",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

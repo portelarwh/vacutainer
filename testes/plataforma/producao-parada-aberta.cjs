@@ -3,6 +3,8 @@
 //     parada inteira e apagava a observação de B em silêncio).
 // (2) As duas mudam a observação: A vê o aviso com o que B gravou, o modal continua aberto com o digitado e o arquivo mantém o de B;
 //     salvando de novo, fica o de A.
+// (4) B exclui a parada com o modal de A aberto: aviso, nada gravado nela.
+// (3) B muda a observação e o fim, A só a observação: depois do choque, a segunda gravação de A não desfaz o fim de B.
 // Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -37,5 +39,27 @@ duas(async ({ A, B, erros, arquivo }) => {
   await ok(A); await quieto(A);
   f = await noArquivo(); assert.equal(f.note, 'A digitou', 'salvando de novo, fica o que A digitou');
   console.log('ok mesmo campo: aviso com o que B gravou, digitado preservado; a segunda gravação mantém o de A');
+
+  // (3) B muda a observação E o fim; A muda só a observação: choque na observação; a segunda gravação de A mantém o fim de B
+  await reler(B); await abrir(A);
+  const fimB = f.end + 15;
+  await abrir(B); await B.f.fill('#eNote', 'B terceira'); await B.f.fill('#eE', hh(fimB)); await ok(B); await quieto(B);
+  await reler(A);
+  await A.f.fill('#eNote', 'A terceira'); await ok(A); await A.f.waitForTimeout(500);
+  assert.match(await A.f.evaluate(() => (document.querySelector('#eErr') || {}).innerText || ''), /Outra pessoa mudou esta parada/, 'choque na observação');
+  await ok(A); await quieto(A);
+  f = await noArquivo();
+  assert.deepEqual({ note: f.note, end: f.end }, { note: 'A terceira', end: fimB }, 'a segunda gravação de A não desfaz o fim que B mudou · ' + JSON.stringify(f));
+  console.log('ok depois do choque: a segunda gravação mantém o que a outra pessoa mudou em outro campo');
+
+  // (4) B exclui a parada com o modal de A aberto: A recebe o aviso e nada é gravado na parada excluída
+  await reler(B); await abrir(A);
+  await B.f.evaluate(id => Actions.deleteEvent(curDay().id, id, 'teste'), EV); await B.f.evaluate(() => Store.flush()); await quieto(B);
+  await reler(A);
+  await A.f.fill('#eNote', 'A na excluída'); await ok(A); await A.f.waitForTimeout(500);
+  assert.match(await A.f.evaluate(() => (document.querySelector('#eErr') || {}).innerText || ''), /excluída noutra estação/, 'aviso de parada excluída');
+  const fx = await arquivo('oee-vacutainer-base.json'); const ex = fx.productionDays.flatMap(d => d.events || []).find(x => x.id === EV);
+  assert.ok(ex.deleted && ex.note !== 'A na excluída', 'nada gravado na parada excluída · ' + JSON.stringify({ deleted: ex.deleted, note: ex.note }));
+  console.log('ok parada excluída noutra estação: aviso, nada gravado nela');
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exit(1); });

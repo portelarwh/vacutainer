@@ -6,7 +6,9 @@
 //  D  mesmo campo mudado pelas duas: nunca em silêncio; conflito com o que a outra pessoa gravou e o digitado preservado;
 //  E  campos diferentes: junta sem conflito;
 //  F  backup recolocado (versão menor), outra base e restauração/importação: nada é reaplicado, aviso;
-//  G  reaplicar não soma duas vezes; H troca de pasta esvazia a lista; I auditoria grande (60 mil registros) não corta nem atrasa.
+//  G  reaplicar não soma duas vezes; H troca de pasta esvazia a lista; I auditoria grande (60 mil registros) não corta nem atrasa;
+//  J  importação sem fila de alterações sobrescrita antes da conferência não é "salvo"; K a outra estação leu duas versões atrás: as duas
+//     nossas voltam (não é "base anterior"); L restauração cuja gravação falhou não vira conflito falso na releitura.
 // Dados fictícios.
 const { chromium } = require('playwright'), path = require('path'), assert = require('assert/strict');
 const ROOT = path.resolve(__dirname, '../..');
@@ -99,6 +101,24 @@ process.chdir(ROOT);
         gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');
         const t0 = performance.now(); await Store.checkExternal(); const ms = performance.now() - t0; await espera(1500); await quieto();
         const f = arq(be); out.I = { x: f.settings.x ?? null, y: f.settings.y ?? null, aud: f.auditLog.length, ms: Math.round(ms) }; }
+      if (quer('J')) { const be = await nova(); const t40 = be.files.base, wr = be.write.bind(be); let armar = false;
+        be.write = async t => { await wr(t); if (armar) { armar = false; gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y'); gravaB(be, be.files.base, 42, s => { s.w = 'B2'; }, 'w'); } };
+        const imp = JSON.parse(t40); imp.settings.imp = 'IMPORTADA'; armar = true;   /* importação (sem fila de alterações) e B grava por cima antes da conferência */
+        try { await Store.replaceWithImported(JSON.stringify(imp), 'teste'); } catch (e) { }
+        const f = arq(be); out.J = { st: Store.S.status, dirty: Store.S.dirty, imp: f.settings.imp ?? null, tela: Store.S.db.settings.imp ?? null }; }
+
+      if (quer('K')) { const be = await nova(); const t40 = be.files.base;
+        muda('x', 'A1'); await Store.flush(); muda('z', 'A2'); await Store.flush();
+        gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y');   /* B leu a 40 antes das nossas 41 e 42 e gravou depois */
+        await Store.checkExternal(); await espera(1600); await quieto(); await espera(3000); await quieto();
+        const f = arq(be); out.K = { x: f.settings.x ?? null, z: f.settings.z ?? null, y: f.settings.y ?? null, status: Store.S.status, avisoErrado: eventos.includes('base-anterior') }; }
+
+      if (quer('L')) { const be = await nova(); muda('x', 'A1'); await Store.flush(); await Store.S.backend.backup('teste-bk.json', be.files.base);
+        muda('z', 'A2'); await Store.flush(); await espera(3000);   /* o arquivo fica com outro saveId que o do backup */
+        const lista = await Store.listBackups(); const nome = (lista.find(b => b.name.includes('teste-bk')) || lista[0]).name;
+        be.files.failNext = true; try { await Store.restoreBackup(nome, 'teste'); } catch (e) { }
+        const r = await Store.checkExternal();
+        out.L = { r, conflito: !!Store.S.conflict, status: Store.S.status }; }
       return out;
     }, so);
     const r = casos, falhas = [];
@@ -117,6 +137,9 @@ process.chdir(ROOT);
     ver('G', a => assert.deepEqual(a, { n: 1, y: 'B', contagens: 1, status: 'salvo' }, 'reaplicar não soma duas vezes · ' + JSON.stringify(a)));
     ver('H', a => { assert.equal(a.antes, 1); assert.equal(a.depois, 0); });
     ver('I', a => { assert.deepEqual({ x: a.x, y: a.y }, { x: 'A1', y: 'B1' }); assert.ok(a.aud > 60000, 'auditoria não é cortada'); assert.ok(a.ms < 3000, 'revisão em ' + a.ms + ' ms'); });
+    ver('J', a => { assert.notEqual(a.st, 'salvo', 'importação sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); assert.equal(a.tela, 'IMPORTADA', 'o importado fica na tela'); });
+    ver('K', a => assert.deepEqual(a, { x: 'A1', z: 'A2', y: 'B1', status: 'salvo', avisoErrado: false }, 'B leu duas versões atrás e gravou por cima: as duas voltam, sem aviso de base anterior · ' + JSON.stringify(a)));
+    ver('L', a => { assert.equal(a.conflito, false, 'restauração com gravação falhada não vira conflito falso na releitura · ' + JSON.stringify(a)); });
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n' + falhas.join('\n'));
   } finally { await b.close(); srv.close(); }
