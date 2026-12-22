@@ -66464,13 +66464,18 @@ function App() {
   }, [refresh]);
   useEffect(() => {
     const timer = setInterval(() => refreshRef.current(), 6e4);
-    /* CTRP-05 (22/12/2026): o foco relê as bases no máximo a cada 1,5 s, como os módulos (vacAoVoltar); antes, cada foco relia tudo. O botão Atualizar e o
+    /* CTRP-05 (22/12/2026): o foco relê as bases no máximo a cada 1,5 s, como os módulos (vacAoVoltar); antes, cada foco relia tudo. Foco dentro da janela não
+       se perde: agenda uma releitura única no fim dela (uma gravação feita noutro lugar não fica escondida até o intervalo de 1 min). O botão Atualizar e o
        intervalo de 1 min continuam relendo na hora */
-    let ultFoco = 0;
-    const focus = () => { const n = Date.now(); if (n - ultFoco < 1500) return; ultFoco = n; refreshRef.current(); };
+    let ultFoco = 0, focoT = 0;
+    const focus = () => {
+      const falta = 1500 - (Date.now() - ultFoco);
+      if (falta > 0) { if (!focoT) focoT = setTimeout(() => { focoT = 0; ultFoco = Date.now(); refreshRef.current(); }, falta); return; }
+      ultFoco = Date.now(); refreshRef.current();
+    };
     window.addEventListener("focus", focus);
     return () => {
-      clearInterval(timer);
+      clearInterval(timer); clearTimeout(focoT);
       window.removeEventListener("focus", focus);
     };
   }, []);

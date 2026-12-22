@@ -2,7 +2,8 @@
 // (1) A demonstração abre igual com o aparelho em Brasília, Los Angeles e Tóquio: o cenário da casca anda no dia da planta (fuso do cadastro), como o
 //     dos módulos. Antes, em Tóquio depois da meia-noite local, a casca ficava um dia à frente e a Visão da linha mostrava OEE "—" (0 de 69 reportes).
 //     "Publicação das fontes" mostra a hora da planta, não a do aparelho.
-// (2) O foco da janela relê as bases no máximo a cada 1,5 s, como os módulos; o botão Atualizar relê na hora.
+// (2) O foco da janela relê as bases no máximo a cada 1,5 s, como os módulos; foco dentro da janela vira uma releitura única no fim dela (gravação feita
+//     noutro lugar não fica escondida até o intervalo de 1 min); o botão Atualizar relê na hora.
 // Pasta fictícia em OPFS e dados fictícios.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), generate = require('./generate-fixtures.cjs');
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
@@ -34,8 +35,8 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage();
     await p.addInitScript(() => {
       if (window.top !== window) return;   /* conta só as leituras da casca */
-      window.__lidas = 0; const orig = FileSystemFileHandle.prototype.getFile;
-      FileSystemFileHandle.prototype.getFile = async function () { if (this.name === 'paradas-base.json') window.__lidas++; return orig.call(this); };
+      window.__lidasT = []; const orig = FileSystemFileHandle.prototype.getFile;
+      FileSystemFileHandle.prototype.getFile = async function () { if (this.name === 'paradas-base.json' && !window.__gravando) window.__lidasT.push(Date.now()); return orig.call(this); };
     });
     await p.goto(base);
     await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Foco-Ficticia', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
@@ -44,19 +45,25 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     await p.goto(base + '#/oee');
     await require('./conectar-pasta.cjs')(p, 'Pasta-Foco-Ficticia');
     await p.waitForTimeout(2500);   /* passa a janela de 1,5 s do último foco */
-    const lidas = () => p.evaluate(() => window.__lidas), foco = () => p.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const lidas = () => p.evaluate(() => window.__lidasT.length), foco = () => p.evaluate(() => window.dispatchEvent(new Event('focus')));
     let n0 = await lidas();
-    for (let i = 0; i < 6; i++) { await foco(); await p.waitForTimeout(100); }
-    await p.waitForTimeout(500);
-    const rajada = (await lidas()) - n0;
-    assert.ok(rajada <= 1, `6 focos em 0,6 s releem no máximo uma vez (releu ${rajada})`);
-    await p.waitForTimeout(1600); n0 = await lidas(); await foco(); await p.waitForFunction(n => window.__lidas > n, n0, { timeout: 10000 });
-    console.log(`ok foco: 6 focos seguidos releram ${rajada} vez; depois de 1,5 s o foco relê de novo`);
-    n0 = await lidas(); await foco(); await p.waitForTimeout(300);
-    assert.equal((await lidas()) - n0, 0, 'foco logo depois não relê');
+    await foco(); await p.waitForFunction(n => window.__lidasT.length > n, n0, { timeout: 10000 });   /* fora da janela: relê na hora */
+    const n1 = await lidas();
+    /* outra pessoa grava a base dentro da janela de 1,5 s e o foco volta várias vezes */
+    const gravou = await p.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Foco-Ficticia')).getDirectoryHandle('00. Bases');
+      window.__gravando = true; try { const h = await d.getFileHandle('paradas-base.json'), o = JSON.parse(await (await h.getFile()).text()), w = await h.createWritable(); await w.write(JSON.stringify(o, null, 1)); await w.close(); return Date.now(); } finally { window.__gravando = false; } });   /* a leitura do próprio teste não conta */
+    for (let i = 0; i < 5; i++) { await foco(); await p.waitForTimeout(100); }
+    assert.equal((await lidas()) - n1, 0, 'focos dentro da janela não releem na hora');
+    await p.waitForTimeout(1800);
+    const depois = await p.evaluate(() => window.__lidasT.slice());
+    assert.equal(depois.length - n1, 1, `focos dentro da janela viram uma releitura única no fim dela (releu ${depois.length - n1})`);
+    assert.ok(depois[depois.length - 1] > gravou, 'a releitura do fim da janela vem depois da gravação: a casca não fica com o dado velho até o intervalo de 1 min');
+    console.log('ok foco: fora da janela relê na hora; 5 focos dentro de 1,5 s viram 1 releitura no fim da janela, depois da gravação feita noutro lugar');
+    await p.waitForTimeout(2000); await foco(); await p.waitForFunction(n => window.__lidasT.length > n, depois.length, { timeout: 10000 });
+    n0 = await lidas();
     await p.locator('.heading-actions').getByRole('button', { name: 'Atualizar' }).click();
-    await p.waitForFunction(n => window.__lidas > n, n0, { timeout: 10000 });
-    console.log('ok Atualizar relê na hora, mesmo dentro de 1,5 s do último foco');
+    await p.waitForFunction(n => window.__lidasT.length > n, n0, { timeout: 1000 });
+    console.log('ok Atualizar relê na hora, mesmo logo depois de um foco');
     await ctx.close();
   } finally { await b.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
