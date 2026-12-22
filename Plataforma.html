@@ -6084,7 +6084,7 @@ const NOVIDADES=[
   ['melhoria','Gel, barril que volta ao estoque bloqueado: a prévia da importação, o aviso e a ficha do barril mostram o motivo e quem bloqueou.'],
   ['correção','Gel, observações: uma observação impeditiva já liberada não bloqueia o barril de novo quando outra observação é editada ou excluída.'],
   ['correção','Gel, barril não localizado: quando a auditoria acha o barril, o bloqueio da Qualidade que ele também tinha continua.'],
-  ['melhoria','Gel, base já em uso: editar ou excluir uma observação não solta o barril se houver outra impeditiva sem liberação comprovada. Para soltar, use Liberar.'],
+  ['melhoria','Gel, base já em uso: editar ou excluir uma observação não solta o barril se houver outra impeditiva sem liberação comprovada. A tela diz o motivo e que Liberar barril uma vez resolve.'],
   ['correção','Gel, motivo do bloqueio: editar ou excluir uma observação não faz mais o barril não localizado aparecer também com observação impeditiva. O barril continua bloqueado; só o motivo mostrado muda.'],
   ['correção','Waste, desfazer importação que outra pessoa já desfez ou tirou da base: a tela explica que nada foi desfeito. Antes aparecia um erro técnico.'],
   ['melhoria','Waste, aviso de alteração que saiu da base: a importação aparece com o número da ordem.']]},
@@ -30527,11 +30527,11 @@ const blQuem=e=>{const H=e.type==='obs'?e.history||[]:[],k=H.map(h=>!!h.blocking
 const blNl=e=>(e.type==='bloqueio'?/^Não localizado(:|$)/:/\[não localizado\]$/).test(e.text||'');
 /* bloqueios de pessoa em vigor no barril (única regra): gravados depois da última liberação, ou que ela não viu (libSem). Vale a ordem de gravação, não a hora do computador */
 function blVigor(lp,evs){const L=(evs||S.events).filter(e=>e.lp===lp),P=new Map(L.map((e,i)=>[e.id,i])),u=L.map(e=>e.type).lastIndexOf('liberacao'),ac=L.reduce((x,e,i)=>e.type==='audit'&amp;&amp;e.found&amp;&amp;!e.deleted?i:x,-1);
-  const l0=blBar(lp),velha=u>=0&amp;&amp;!!l0&amp;&amp;!!l0.blockObs&amp;&amp;l0.libOk!==L[u].id;   /* versão anterior não gravava libSem: a nota que virou impeditiva depois da liberação vale pela hora da mudança */
-  const D=L.map((e,i)=>e.deleted||!ehBl(e)?-1:Math.max(i,P.has(e.libSem)?P.get(e.libSem):-1,velha&amp;&amp;e.libSem===undefined&amp;&amp;blVirou(e)>=L[u].at?u:-1)).map(p=>p>=u?p:-1),V=new Set(L.filter((e,i)=>D[i]>=0&amp;&amp;!(blNl(e)&amp;&amp;!e.imp&amp;&amp;ac>D[i])));
+  const l0=blBar(lp),velha=u>=0&amp;&amp;!!l0&amp;&amp;!!l0.blockObs;   /* versão anterior não gravava libSem ao tornar impeditiva (esta grava sempre, nem que seja ''): vale pela hora da mudança */
+  const D=L.map((e,i)=>e.deleted||!ehBl(e)?-1:Math.max(i,P.has(e.libSem)?P.get(e.libSem):-1,velha&amp;&amp;e.libSem===undefined&amp;&amp;!(L[u].tirou||[]).includes(e.id)&amp;&amp;blVirou(e)>=L[u].at?u:-1)).map(p=>p>=u?p:-1),V=new Set(L.filter((e,i)=>D[i]>=0&amp;&amp;!(blNl(e)&amp;&amp;!e.imp&amp;&amp;ac>D[i])));
   /* sem evs é a base de agora: se o barril segue preso, entram os motivos que os registros não garantem: "não localizado" que a auditoria não viu, registro antigo sem imp e, sem mais nada, a última impeditiva (backup restaurado) */
   const l=!evs&amp;&amp;S.lps.get(lp);if(l){const ult=f=>L.filter((e,i)=>D[i]>=0&amp;&amp;blNl(e)&amp;&amp;f(e)).at(-1),junta=e=>e&amp;&amp;V.add(e);
-    if(l.manualBlock&amp;&amp;l.blockReasonType==='Não localizado'&amp;&amp;![...V].some(blNl))junta(ult(()=>true));if(l.blockObs){L.forEach((e,i)=>{if(D[i]>=0&amp;&amp;e.type==='obs'&amp;&amp;blNl(e)&amp;&amp;e.imp===undefined)V.add(e)});if(!V.size&amp;&amp;velha)junta(L.filter(e=>!e.deleted&amp;&amp;e.type==='obs'&amp;&amp;ehBl(e)&amp;&amp;(!blNl(e)||e.imp!==false)).at(-1))}}
+    if(l.manualBlock&amp;&amp;l.blockReasonType==='Não localizado'&amp;&amp;![...V].some(blNl))junta(ult(()=>true));if(l.blockObs){L.forEach((e,i)=>{if(D[i]>=0&amp;&amp;e.type==='obs'&amp;&amp;blNl(e)&amp;&amp;e.imp===undefined)V.add(e)});if(!V.size&amp;&amp;velha&amp;&amp;l0.libOk!==L[u].id)junta(L.filter(e=>!e.deleted&amp;&amp;e.type==='obs'&amp;&amp;ehBl(e)&amp;&amp;(!blNl(e)||e.imp!==false)).at(-1))}}
   return L.filter(e=>V.has(e))}
 /* a observação impeditiva continua depois de editar ou excluir uma observação? Só solta com certeza: nenhuma em vigor e nenhuma outra em dúvida. Fica em dúvida a impeditiva
    anterior a uma liberação sem libOk e o "não localizado" sem imp (a versão anterior não dizia se era também impeditiva). Liberar sempre solta e, com o libOk, acaba a dúvida */
@@ -30547,6 +30547,9 @@ const blMotivo=l=>{const v=blVigor(l.lp);return v.length?v.map(blQuem).join('; '
 /* barris que voltam ao estoque neste relatório e continuam presos por pessoa */
 const voltaPresos=ch=>{const D=new Map(ch.lps.set.map(d=>[d.lp,d]));return ch.events.filter(e=>e.type==='retorno').map(e=>D.get(e.lp)).filter(d=>d&amp;&amp;blMan(d)).map(d=>`Barril ${d.lp}: ${blMotivo(d)}`)};
 const voltaAviso=L=>{if(L.length)toast(`Voltou ao estoque bloqueado. ${L[0]}.${L.length>1?` E mais ${L.length-1} barril(is).`:''} Leia o motivo antes de liberar.`,12000)};
+/* depois de editar ou excluir observação, ou ao abrir as observações: por que o barril segue preso e como soltar */
+const blSegue=lp=>{const l=S.lps.get(lp);return l&amp;&amp;blMan(l)?`${blMotivo(l)}. Se já foi resolvido, use Liberar barril uma vez`:''};
+const blSegueT=lp=>{const m=blSegue(lp);return m?` O barril continua bloqueado: ${m}.`:''};
 /* aviso de barril que continua preso: uma vez por registro */
 async function jCont(av){const V=FS.contV||(FS.contV=(await idb.get('contVistos').catch(()=>null))||[]);await null;   /* espera o resto da fila: a própria pessoa pode ter liberado ou excluído depois */
   const N=av.filter(a=>!V.includes(a.cont)&amp;&amp;(a.tarde||blVale(a)));if(!N.length)return;
@@ -30564,7 +30567,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   const E=Object.keys(A.ev).length?new Map(S.events.map(e=>[e.id,e])):null,evs=new Map();
   for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
   const cont=[],mortos=[],meusBl=new Map(),IB=new Map(S.events.map((e,i)=>[e.id,i]));   /* bloqueios desta alteração que a base ainda não tem */
-  if(!ch.restaura)for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;delete e.libSem;delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
+  if(!ch.restaura)for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;if(A.nov.includes(e.id))delete e.libSem;else e.libSem='';delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
   const marca=(e,k,v)=>{e[k]=v;const o=evs.get(e.id);if(o)o[k]=v};   /* registro editado: a marca vai também na versão que entra na base */
   const poe=(o,e,d)=>{const nl=blNl(e);if(e.type==='bloqueio'||nl){if(!o.manualBlock||(!nl&amp;&amp;o.blockReasonType==='Não localizado'))o.blockReasonType=nl?'Não localizado':d.blockReasonType||null;o.manualBlock=true}if(e.type==='obs'&amp;&amp;(!nl||e.imp))o.blockObs=true};   /* o efeito de cada bloqueio, mesmo com o barril já preso por outro */
   const chegouTarde=(e,q)=>{marca(e,'tarde',true);cont.push({lp:e.lp,cont:e.id,tarde:true,motivo:`seu bloqueio (${blQuem(e)}) chegou depois de o barril ser ${q}. O consumo não mudou. Confira o que foi feito com o produto`})};
@@ -33030,7 +33033,7 @@ function openBaixa(lpId,opt={}){
 function openObs(lpId){
   const l=S.lps.get(lpId);if(!l||!requireWritable())return;
   modal('Observação',`<div class="kv"><dt>LP</dt><dd class="mono">${esc(l.lp)}</dd><dt>Lote</dt><dd>${esc(l.batch)}</dd></div>
-   ${obsListHtml(l.lp)}
+   ${blSegue(l.lp)?`<div class="info" id="oSegue"><b>Barril bloqueado por:</b> ${esc(blSegue(l.lp))}.</div>`:''}${obsListHtml(l.lp)}
    <label class="f"><span>Nova observação</span><textarea id="oT" rows="3">&lt;/textarea></label>
    <label class="f"><span>Responsável *</span><input type="text" id="oR" value="${esc(lastResp())}"></label>
    <label><input type="checkbox" id="oB"> Impeditiva: retirar este barril da fila FIFO até ser liberado</label>
@@ -33220,8 +33223,9 @@ async function quickRelease(lpId){
   modal('Liberar barril',`${mv.length?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${mv.map(e=>esc(blQuem(e))).join('<br>')}</div>`:semReg?`<div class="info" id="rMot"><b>Bloqueado por:</b><br>${esc(semReg)}</div>`:''}${hp?`<div class="alert" id="rHold" role="alert"><b>O SAP tinha bloqueado este barril (${esc(hp)}).</b> A base restaurada tirou esse bloqueio. Confira no SAP ou com a Qualidade antes de liberar.</div>`:''}<p>Devolver o LP <span class="mono">${esc(l.lp)}</span> (lote ${esc(l.batch)}) para a fila FIFO.</p><label class="f"><span>Responsável *</span><input type="text" id="rR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo</span><input type="text" id="rT"></label>`,
   `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rSave">Liberar</button>`,()=>{
     $('#rSave').addEventListener('click',async()=>{const r=$('#rR').value.trim();if(!r)return;
-      const id=uid(),doc={...l,blockObs:false,manualBlock:false,blockReasonType:null,libOk:id};const ch=newCh();ch.lps.set.push(doc);
-      ch.events.push({id,type:'liberacao',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:$('#rT').value.trim()||'Liberado para a fila'});
+      const id=uid(),doc={...l,blockObs:false,manualBlock:false,blockReasonType:null,libOk:id};const ch=newCh(),tirou=S.events.filter(e=>e.lp===l.lp&amp;&amp;!e.deleted&amp;&amp;e.type==='obs'&amp;&amp;e.blocking&amp;&amp;e.libSem===undefined&amp;&amp;blVirou(e)).map(e=>e.id);   /* notas da versão anterior que viraram impeditivas e saem agora, seja qual for a hora do computador */
+      ch.lps.set.push(doc);
+      ch.events.push({id,type:'liberacao',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:$('#rT').value.trim()||'Liberado para a fila',...(tirou.length?{tirou}:{})});
       try{await backend.commit(ch);closeModal();toast('Barril liberado.');render()}catch(e){render()}});
   });
 }
@@ -33624,7 +33628,7 @@ function bindObsList(){
 }
 const lpAny=id=>S.lps.get(id)||S.closed.get(id);
 async function commitObsChange(ev2){
-  const lp=lpAny(ev2.lp);const ch=newCh();{const o=S.events.find(e=>e.id===ev2.id),u=S.events.filter(e=>e.lp===ev2.lp&amp;&amp;e.type==='liberacao').at(-1);if(u&amp;&amp;ev2.blocking&amp;&amp;!ev2.deleted&amp;&amp;o&amp;&amp;!o.blocking)ev2.libSem=u.id}ch.events.push(ev2);   /* passou a impeditiva depois da última liberação */
+  const lp=lpAny(ev2.lp);const ch=newCh();{const o=S.events.find(e=>e.id===ev2.id),u=S.events.filter(e=>e.lp===ev2.lp&amp;&amp;e.type==='liberacao').at(-1);if(ev2.blocking&amp;&amp;!ev2.deleted&amp;&amp;o&amp;&amp;!o.blocking)ev2.libSem=u?u.id:'';else if(!ev2.blocking)delete ev2.libSem}ch.events.push(ev2);   /* passou a impeditiva depois da última liberação */
   if(lp){const evs=S.events.map(e=>e.id===ev2.id?ev2:e);const st=obsState(lp,evs);const doc={...lp,...st};(S.lps.has(lp.lp)?ch.lps:ch.closed).set.push(doc)}
   await backend.commit(ch);
 }
@@ -33638,7 +33642,7 @@ function openObsEdit(id){
     $('#eSave').addEventListener('click',async()=>{const t=$('#eT').value.trim(),r=$('#eR').value.trim();if(!t||!r){$('#eErr').innerHTML='<div class="alert">Preencha a observação e o responsável.</div>';return}
       LS.set('fifo.resp',r);
       const ev2={...ev,text:t,blocking:$('#eB').checked,editedAt:nowDT(),editedBy:r,history:(ev.history||[]).concat({at:ev.editedAt||ev.at,by:ev.editedBy||ev.resp,text:ev.text,blocking:!!ev.blocking})};
-      try{await commitObsChange(ev2);toast('Observação alterada.');render();openObs(ev.lp)}catch(e){render()}});
+      try{await commitObsChange(ev2);toast('Observação alterada.'+blSegueT(ev.lp),blSegue(ev.lp)?9000:undefined);render();openObs(ev.lp)}catch(e){render()}});
   });
 }
 function openObsDelete(id){
@@ -33649,7 +33653,7 @@ function openObsDelete(id){
    `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="dGo">Excluir observação</button>`,()=>{
     $('#dGo').addEventListener('click',async()=>{const m=$('#dM').value.trim(),r=$('#dR').value.trim();if(!m||!r){$('#dErr').innerHTML='<div class="alert">Informe o motivo e o responsável.</div>';return}
       LS.set('fifo.resp',r);const ev2={...ev,deleted:true,deletedAt:nowDT(),deletedBy:r,deleteReason:m};
-      try{await commitObsChange(ev2);toast('Observação excluída.');render();if(S.lps.has(ev.lp))openObs(ev.lp);else closeModal()}catch(e){render()}});
+      try{await commitObsChange(ev2);toast('Observação excluída.'+blSegueT(ev.lp),blSegue(ev.lp)?9000:undefined);render();if(S.lps.has(ev.lp))openObs(ev.lp);else closeModal()}catch(e){render()}});
   });
 }
 
@@ -66956,8 +66960,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "ffc775bab3a7c9651651d9fb3b7dfe5ac8bd4d995ef6d78918cb6e05db40a9b7",
-      "bytes": 1748713
+      "sha256": "847227c4570451cbf7e44db6c29ea7596a71ae0eda4745e291ad28dd19af476a",
+      "bytes": 1749652
     },
     {
       "id": "paradas",
@@ -66998,14 +67002,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "30169374cf3b99e1236bb885682d086a9728085b35548f13330871e5d48eb324",
-      "bytes": 1666220
+      "sha256": "ade2b6c2f27745901da38c5409b6e5ac90e2973cd7e562bdc67ccf9fed658f09",
+      "bytes": 1666252
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9753cd2843950413cc77e61861782df23349194116be49dd6ae87dc95effb73b",
+  "enginesSha256": "851bfc8b545dda5d33f1f01c8513fa7b8c46d2a968f76590e582a293d96df56c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
