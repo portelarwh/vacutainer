@@ -32,6 +32,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.150 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
 | 3.2.154 | Manutenção: tempo total e tempo de conserto no atendimento, com o Linha 2.43.0 (MAN-TEMPO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.154.html) e [implantação](homologacao/Implantacao-3.2.154.html)) | Em revisão |
 | 3.2.157 | Histórico da auditoria: a linha que sai da lista ativa não se perde com a pasta fora do ar, com a releitura que falha nem com a página fechada no meio; base nova da Administração já sai com o resumo (HIST-2 e BASE-VAZIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.157.html)) | Em revisão |
+| 3.2.159 | Waste, Administração e cadastro: arquivo que some ou fica com 0 bytes por um instante não é trocado pela cópia do navegador nem por base vazia (BASE-OK-CRIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.159.html)) | Em revisão |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).

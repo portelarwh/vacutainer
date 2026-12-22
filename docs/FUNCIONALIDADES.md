@@ -4,6 +4,20 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.159, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
+
+Antes, uma única leitura de arquivo ausente ou com 0 bytes ao conectar a pasta levava à pergunta "Criar a base?". Com OK, o Waste e a Administração gravavam a cópia do navegador, ou a base vazia, por cima da base que já tinha voltado. No cadastro geral, o mesmo instante ao abrir e ao gravar trocava o `vacutainer-cadastros.json`.
+
+- **Antes de perguntar:** a página lê até 4 vezes, com 0,4 s entre elas. Se o arquivo aparece, usa o da pasta e não pergunta. Erro que não seja "não encontrado" nunca conta como ausência.
+- **Depois do OK:** lê de novo, na mesma reserva da pasta (`vacEditarBase`). Só cria se o arquivo continua ausente. Se voltou, nada é criado, a tela avisa e usa o da pasta.
+- **Alteração pendente:** segue a regra de sempre. Se a base da pasta mudou, a cópia local é baixada como `_NAO-GRAVADO`; nunca vai por cima.
+- **Pergunta:** diz que o arquivo não foi encontrado agora, que pode estar sendo gravado ou com a pasta fora do ar, e que na dúvida é Cancelar. Se há cópia neste navegador ou backup do módulo, diz que a base parece já ter existido. 0 bytes não é prova de base nova.
+- **Cadastro geral (`Cad.gravar`):** ausente ou 0 bytes é lido de novo antes de decidir e logo antes de gravar. Se o cadastro voltou, o primeiro uso e o "Recriar a partir da cópia local" viram conflito. Uma edição comum é gravada sobre o cadastro da pasta.
+- **Primeiro uso (contrato 4):** a exceção é a mesma. Pasta sem cadastro, ou com 0 bytes que continuam, ainda recebe o cadastro inicial sem login.
+- **Gestão de Gel:** já relia antes de criar. Nada mudou; o teste trava esse comportamento.
+- **Limite:** entre a última leitura e a gravação resta um intervalo de milissegundos. O navegador não oferece "criar só se não existir" na pasta.
+- **Teste:** `base-ok-cria`.
+
 ## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
 
 Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
