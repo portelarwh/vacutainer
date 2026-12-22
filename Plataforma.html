@@ -15440,8 +15440,9 @@ document.addEventListener('keydown', e => {
 }, true);
 /* sair de um campo reposto (Tab, clique fora) confirma como antes: o valor reposto por código não dispara o "change" do navegador.
    A confirmação compara com o que a pessoa via (confereTela): se outra estação gravou outro valor naquele campo, aviso e marca, sem gravar. */
-/* PROD-CONF (4ª devolução): durante o redesenho, o campo em foco sai da tela e o navegador dispara um "change" verdadeiro com o valor que o
-   redesenho repôs (o gravado), não com o que a pessoa digitou. Esse "change" não chega a ouvinte nenhum: nada é gravado por ele. */
+/* PROD-CONF (4ª devolução): no redesenho com um campo de lançamento em edição (emEdicao), o campo sai da tela e o navegador dispara um
+   "change" verdadeiro com o valor que o redesenho repôs (o gravado), não com o que a pessoa digitou. Esse "change" não chega a ouvinte
+   nenhum. A marca só é ligada nesse caso (5ª devolução): nos campos fora de CAMPOS_LANC, o "change" da troca da tela salva o digitado. */
 document.addEventListener('change', e => { if (App.desenhando) { e.stopImmediatePropagation(); return; } }, true);
 document.addEventListener('change', e => { App.changeEl = e.target; clearTimeout(App.tChange); App.tChange = setTimeout(() => { App.changeEl = null; }, 0); }, true);   /* vale só nesta tarefa (o change e a saída do campo vêm juntos) */
 document.addEventListener('focusin', () => { App.changeEl = null; }, true);
@@ -15471,7 +15472,6 @@ let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
-  App.desenhando = true;   /* o "change" que o navegador dispara enquanto a tela é trocada não grava (ouvinte acima) */
   try { return desenhaAgora(); }
   finally { queueMicrotask(() => { App.desenhando = false; }); }
 }
@@ -15483,6 +15483,8 @@ function desenhaAgora() {
   if (emEdicao()) {
     if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
     guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
+    App.desenhando = true;   /* só o campo de lançamento em edição: o "change" que o navegador dispara para ele ao trocar a tela traz o valor reposto
+                                abaixo e não grava (ouvinte acima). Nos outros campos esse "change" é o que salva o digitado, como antes. */
     { const a0 = document.activeElement; if ('selectionStart' in a0) selAntes = [a0.selectionStart, a0.selectionEnd]; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
   }
   App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
@@ -67379,8 +67381,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "71862f787b4099f0373929d315a7860375cddf78259eb6b00e5f4fb18f58bf87",
-      "bytes": 2684608
+      "sha256": "98cd19fa086c6cdd3710af9ee623771fb8c1dcc4f80d8c5f91988cce1391f01a",
+      "bytes": 2684927
     },
     {
       "id": "perdas",
@@ -67442,7 +67444,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1a866d8b7447a5980a4740c3b45669f28869225eeae3949f37af0e9424aa06fe",
+  "enginesSha256": "7a2f57b0a379d0094544fdeab5d7c33bf3950513ae947b065b0f245c42e9adad",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
