@@ -67272,6 +67272,21 @@ body.vac-porta{overflow:hidden}
 }
 @media print { .module-toolbar { position:static!important; } }
 html { scroll-padding-top:var(--vac-topo-fixo,64px); }
+/* Entrega 4 · sobreposição de um módulo (Mapa da ficha do Equipamentos): o quadro já existente da Linha 360° fica fixo por cima da área de
+   conteúdo, abaixo do topo da casca e à direita do menu; acima da barra do módulo e abaixo do menu do celular, dos menus de comando e das janelas.
+   Sem animação de entrada; a janela da casca não rola enquanto ela está aberta. Só posição: nada muda no conteúdo dos módulos. */
+html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
+.module-frame.module-sobre { position:fixed; top:var(--vac-sobre-topo,56px); left:var(--vac-sobre-esq,0px); right:0; bottom:0; z-index:25; display:flex; flex-direction:column; min-width:0; background:var(--bg); border-left:1px solid var(--line); animation:none!important; }
+.module-sobre .sobre-barra { flex:none; display:flex; align-items:center; gap:var(--sp-12,12px); min-width:0; min-height:52px; padding:var(--sp-4,4px) var(--sp-12,12px) var(--sp-4,4px) var(--sp-16,16px); background:var(--surface); border-bottom:1px solid var(--line); }
+.module-sobre .sobre-barra h2 { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; line-height:1.2; color:var(--heading,var(--ink)); }
+.module-sobre .sobre-barra h2 small { font-size:14px; font-weight:400; color:var(--muted,var(--ink)); }
+.module-sobre .sobre-fechar { flex:none; min-width:44px; min-height:44px; font-size:14px; }
+.module-sobre > iframe { flex:1 1 0; width:100%; height:auto!important; min-height:0!important; max-height:none!important; }
+.module-sobre > .module-abrindo { top:52px; }
+.module-sobre > .inline-alert { flex:none; margin:var(--sp-8,8px); }
+.sobre-sentinela { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.sobre-escudo { position:fixed; inset:0; z-index:26; background:transparent; }
+@media print { .module-frame.module-sobre { display:none!important; } }
 </textarea>
 
 <!-- dados/manifesto -->
@@ -68040,6 +68055,8 @@ const SHELL_TABS = {
   importacoes: [["central", "Central de importações"], ["por-pagina", "Importação por página", "imp"]]
 };
 const PORTAL_ONDE = {};
+/* Entrega 4 · título da barra da sobreposição por módulo (sem entrada: o nome do módulo) */
+const SOBRE_TITULO = { linha: "Mapa" };
 for (const [pg, abas] of Object.entries(SHELL_TABS)) for (const [id, , aba, mod] of abas) if (aba &amp;&amp; (!mod || mod === "portal")) PORTAL_ONDE[aba] = [pg, id];
 PORTAL_ONDE.pend = PORTAL_ONDE.fila; PORTAL_ONDE.importacao = PORTAL_ONDE.imp;
 /* 3.2.30 · VISAO-V1 (pedido do responsável, 07/12/2026): a plataforma abre na visão V1, enxuta. Só o perfil ADMIN vê a visão completa
@@ -68235,14 +68252,26 @@ function App() {
      no histórico: recarregar, Voltar a esta entrada ou copiar o link abre a aba que estava na tela. A rota da casca não muda (o módulo não
      é reposicionado nem recebe o período de novo). */
   useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return; try { history.replaceState(estadoHist(), "", alvo); } catch (e) { } }, [abaSeguida]);
+  /* Entrega 4 · sobreposição: o quadro já existente de um módulo (a Linha 360° no Mapa da ficha do Equipamentos) fica fixo por cima do
+     módulo ativo, que fica inerte. Estado só da casca (fora da URL: o módulo de baixo não é reposicionado). Uma entrada no histórico,
+     com o mesmo endereço, faz o Voltar do navegador fechar a sobreposição e ficar no módulo; fechar de outro jeito tira essa entrada
+     (abrir e fechar não acumula histórico). Navegar, trocar de pasta ou de sessão fecha. */
+  const [sobre, setSobre] = useState(null), sobreRef = useRef(null), sobreVolta = useRef(null), sobreApi = useRef(null);
+  const voltaSobre = useRef(false), pushSobre = useRef(false), navPend = useRef(null);
   const navigate = useCallback((page, tab = "", hash = "") => {
+    /* fechou a sobreposição e o Voltar que tira a entrada dela ainda não aconteceu: navega depois dele (senão ele desfaria a navegação) */
+    if (voltaSobre.current) { navPend.current = [page, tab, hash]; return; }
     ({ page, tab, hash } = normalizeRoute({ page, tab: tab || "", hash: hash || "" }));
     const q = new URLSearchParams();
     if (tab) q.set("tab", tab);
     if (hash) q.set("rota", hash);
     const target = "#/" + page + (q.size ? "?" + q.toString() : ""), antes = routeFromHash().page;
     guardarPosicao(); restaurando = 0;
-    history.pushState({ vacK: novaChave() }, "", target); chaveAtual = estadoHist().vacK;
+    const naSobre = !!estadoHist().vacSobre;
+    if (sobreRef.current) sobreApi.current?.fechar(void 0, true);
+    if (naSobre) history.replaceState({ vacK: novaChave() }, "", target);   /* a entrada da sobreposição vira a da página nova: Voltar volta ao módulo de baixo */
+    else history.pushState({ vacK: novaChave() }, "", target);
+    chaveAtual = estadoHist().vacK;
     setRoute({ page, tab, hash });
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
@@ -68312,7 +68341,7 @@ function App() {
       }, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
-  }, navigate: (id, tab, hash) => navigate(id, tab, hash), demonstrate: async () => {
+  }, navigate: (id, tab, hash) => navigate(id, tab, hash), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
     if (!demo &amp;&amp; await queuePending(session) || hasPending()) {
       setMessage("Existem altera\xE7\xF5es pendentes. Resolva a grava\xE7\xE3o antes de trocar de ambiente.");
       return;
@@ -68557,6 +68586,7 @@ function App() {
       const id = await rememberFolder(h);
       await saveHandle(h);
       await dbSet("scope", id);
+      sobreApi.current?.fechar();
       setVisited([]);
       frames.clear();
       setStatuses({});
@@ -68576,6 +68606,107 @@ function App() {
     navigate(id, tab, hash);
   }
   const moduleAllowed = (id) => (!profile || profile.permissoes?.[id]?.ver !== false) &amp;&amp; pageVisivel(id);
+  /* Entrega 4 · sobreposição (estado sobre, acima). sobrepor(id, hash, origem): false se o perfil não vê o módulo (o aviso diz por quê),
+     se a origem não é a página aberta ou se a mesma sobreposição já está aberta. O foco volta ao elemento que abriu (nó vivo ou seletor). */
+  const sobreFoco = useRef(null), sobreChave = useRef(""), sobreEntrada = useRef(""), [escudo, setEscudo] = useState(false), escudoT = useRef(0);
+  function abrirSobre(id, hash, origem) {
+    id = String(id || ""); hash = String(hash ?? "").replace(/^#/, ""); origem = String(origem || pageId);
+    const m = moduleOf(id);
+    if (!m || porta || origem !== pageId || id === pageId) return false;
+    if (!moduleAllowed(id)) { setMessage("Seu perfil n\xE3o abre " + m.name + "."); return false; }
+    const atual = sobreRef.current;
+    if (atual &amp;&amp; (atual.id !== id || atual.hash === hash)) return false;
+    if (!atual) {
+      let no = null, sel = "";
+      try {
+        no = frames.get(origem)?.contentDocument?.activeElement || null;
+        if (!no || no === no.ownerDocument.body) no = null;
+        else sel = no.id ? "#" + CSS.escape(no.id) : (() => { const d = [...no.attributes].filter((a) => a.name.startsWith("data-")).map((a) => "[" + a.name + '="' + CSS.escape(a.value) + '"]').join(""); return d ? no.tagName.toLowerCase() + d : ""; })();
+      } catch (e) { no = null; }
+      sobreFoco.current = { no, sel };
+      sobreChave.current = novaChave();
+      guardarPosicao(); restaurando = 0;
+      if (voltaSobre.current) pushSobre.current = true;   /* o Voltar de um fechamento anterior ainda não aconteceu: a entrada entra depois dele */
+      else { sobreEntrada.current = window.navigation?.currentEntry?.key || ""; history.pushState({ ...estadoHist(), vacSobre: 1 }, ""); }
+    }
+    sobreRef.current = { id, hash, origem };
+    setVisited((v) => v.includes(id) ? v : [...v, id]);
+    setSobre({ id, hash, origem, chave: sobreChave.current });
+    return true;
+  }
+  function fecharSobre(motivo, porHistorico = false) {
+    const s = sobreRef.current;
+    if (!s) return;   /* clique duplo em Fechar: um fechamento */
+    sobreRef.current = null;
+    sobreVolta.current = { ...s, ...sobreFoco.current || {} };
+    sobreFoco.current = null;
+    pushSobre.current = false;
+    setSobre(null);
+    /* o 2º clique de um clique duplo não cai no que estava por baixo (barra de comandos do módulo) */
+    clearTimeout(escudoT.current); setEscudo(true); escudoT.current = setTimeout(() => setEscudo(false), 450);
+    if (typeof motivo === "string" &amp;&amp; motivo.trim()) setMessage(motivo.trim());
+    if (!porHistorico &amp;&amp; !voltaSobre.current &amp;&amp; estadoHist().vacSobre) {
+      /* volta à entrada da página: com a API Navigation, direto para ela (passa por cima de entradas que o módulo sobreposto tenha criado) */
+      voltaSobre.current = true;
+      const k = sobreEntrada.current, nav = window.navigation;
+      try {
+        if (k &amp;&amp; nav?.entries?.().some((e) => e.key === k)) { const r = nav.traverseTo(k); r?.committed?.catch(() => {}); r?.finished?.catch(() => {}); }
+        else history.back();
+      } catch (e) { history.back(); }
+    }
+  }
+  sobreApi.current = { abrir: abrirSobre, fechar: fecharSobre };
+  useEffect(() => {
+    /* F5 com a sobreposição aberta: a entrada dela vira a da página */
+    if (estadoHist().vacSobre) { try { const { vacSobre, ...r } = estadoHist(); history.replaceState(r, ""); } catch (e) { } }
+    const pop = () => {
+      const nossa = voltaSobre.current;
+      voltaSobre.current = false;
+      if (estadoHist().vacSobre) {   /* Avançar até a entrada de uma sobreposição já fechada: volta para a página (um passo só) */
+        if (!sobreRef.current) { voltaSobre.current = true; history.back(); }
+        return;
+      }
+      if (nossa &amp;&amp; pushSobre.current) { pushSobre.current = false; if (sobreRef.current) { sobreEntrada.current = window.navigation?.currentEntry?.key || ""; history.pushState({ ...estadoHist(), vacSobre: 1 }, ""); } }
+      else if (sobreRef.current) sobreApi.current?.fechar(void 0, true);   /* Voltar do navegador com a sobreposição aberta */
+      if (nossa &amp;&amp; navPend.current) { const a = navPend.current; navPend.current = null; navigate(...a); }
+    };
+    window.addEventListener("popstate", pop);
+    return () => { window.removeEventListener("popstate", pop); clearTimeout(escudoT.current); };
+  }, []);
+  /* página trocada por qualquer caminho (endereço digitado, Voltar) e troca de sessão ou de pasta fecham */
+  useEffect(() => { if (sobreRef.current &amp;&amp; sobreRef.current.origem !== pageId) fecharSobre(); }, [pageId]);
+  useEffect(() => { if (sobreRef.current) fecharSobre(); }, [session]);
+  /* fechou: o módulo de baixo volta a responder (sem inert), recebe o foco no elemento que abriu e o aviso vacAoFecharSobre(id) */
+  useEffect(() => {
+    if (sobre) return;
+    const v = sobreVolta.current;
+    if (!v) return;
+    sobreVolta.current = null;
+    const fo = frames.get(v.origem);
+    try {
+      if (fo &amp;&amp; !fo.closest("[hidden]")) {
+        fo.focus({ preventScroll: true });
+        const alvo = v.no?.isConnected ? v.no : v.sel ? fo.contentDocument?.querySelector(v.sel) : null;
+        alvo?.focus({ preventScroll: true });
+      }
+    } catch (e) { }
+    try { fo?.contentWindow?.vacAoFecharSobre?.(v.id); } catch (e) { console.warn("vacAoFecharSobre", e); }
+  }, [sobre]);
+  /* Esc fora do quadro (barra da sobreposição) fecha; dentro do quadro, o módulo decide e pede fecharSobre(). A janela da casca fica parada
+     enquanto a sobreposição está aberta (o scrollIntoView do módulo sobreposto rolaria a página de baixo): fechar volta ao mesmo ponto */
+  useEffect(() => {
+    if (!sobre) return;
+    const y = window.scrollY;
+    const k = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open], .command-menu")) return;
+      e.preventDefault();
+      sobreApi.current?.fechar();
+    };
+    const parada = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+    window.addEventListener("keydown", k);
+    window.addEventListener("scroll", parada, { passive: true });
+    return () => { window.removeEventListener("keydown", k); window.removeEventListener("scroll", parada); };
+  }, [!!sobre]);
   const guardados = logado &amp;&amp; user ? resgate.filter((i) => moduleAllowed(i.modulo)) : [], avisar = resgate.filter((i) => !i.visto &amp;&amp; (!user || moduleAllowed(i.modulo)));
   const nomeGuardado = (i) => (moduleOf(i.modulo)?.name || i.modulo) + (i.extra ? " \xB7 " + i.extra : "");
   const baixarGuardado = (i) => {
@@ -68661,9 +68792,15 @@ function App() {
   const paginaFoco = useRef(route.page);
   useEffect(() => { if (paginaFoco.current === route.page) return; paginaFoco.current = route.page; const a = document.activeElement; if (!a || a === document.body || !a.isConnected) document.getElementById("conteudo")?.focus({ preventScroll: true }); }, [route.page]);
   /* NAV-13 (consultoria QA r3) · com a barra do módulo fixa, quem rola até um ponto (scrollIntoView "start" dos módulos, foco) para logo abaixo dela */
-  useEffect(() => { const t = document.querySelector(".module-toolbar"), raiz = document.documentElement; if (!t) { raiz.style.removeProperty("--vac-topo-fixo"); return; }
-    const medir = () => { const topo = document.querySelector(".topbar")?.offsetHeight || 56; raiz.style.setProperty("--vac-topo-fixo", (getComputedStyle(t).position === "sticky" ? topo + t.offsetHeight : topo) + 8 + "px"); };
-    medir(); const ro = new ResizeObserver(medir); ro.observe(t); window.addEventListener("resize", medir); return () => { ro.disconnect(); window.removeEventListener("resize", medir); }; }, [current?.id]);
+  /* Entrega 4 · com a sobreposição aberta: ela fica entre o topo da casca e o fim da tela, à direita do menu, a janela da casca não rola e o topo fixo
+     (que a Linha 360° usa para rolar até uma janela) é o começo do quadro sobreposto; ao fechar volta a medida normal */
+  useEffect(() => { const t = document.querySelector(".module-toolbar"), raiz = document.documentElement, so = sobre ? document.querySelector(".module-sobre") : null; if (!t &amp;&amp; !so) { raiz.style.removeProperty("--vac-topo-fixo"); return; }
+    if (so) raiz.classList.add("vac-sobre");
+    const medir = () => { const tb = document.querySelector(".topbar"), topo = tb?.offsetHeight || 56;
+      if (so) { const ms = document.querySelector(".main-shell"); raiz.style.setProperty("--vac-sobre-topo", Math.max(0, Math.round(tb ? tb.getBoundingClientRect().bottom : topo)) + "px"); raiz.style.setProperty("--vac-sobre-esq", Math.max(0, Math.round(ms ? ms.getBoundingClientRect().left : 0)) + "px"); raiz.style.setProperty("--vac-topo-fixo", Math.round(so.getBoundingClientRect().top + (so.querySelector(".sobre-barra")?.offsetHeight || 0)) + "px"); return; }
+      raiz.style.setProperty("--vac-topo-fixo", (getComputedStyle(t).position === "sticky" ? topo + t.offsetHeight : topo) + 8 + "px"); };
+    medir(); const ro = new ResizeObserver(medir); for (const x of so ? [document.querySelector(".topbar"), document.querySelector(".main-shell"), so] : [t]) if (x) ro.observe(x); window.addEventListener("resize", medir);
+    return () => { ro.disconnect(); window.removeEventListener("resize", medir); if (so) { raiz.classList.remove("vac-sobre"); raiz.style.removeProperty("--vac-sobre-topo"); raiz.style.removeProperty("--vac-sobre-esq"); } }; }, [current?.id, !!sobre]);
   const statusCurrent=current?statuses[current.id]:null;
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
@@ -69000,13 +69137,15 @@ function App() {
           current.id === "projetos" &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "Projetos mant\xE9m o escopo em defini\xE7\xE3o. A plataforma n\xE3o apresenta fun\xE7\xF5es futuras como j\xE1 implementadas." })
         ] }),
         !current &amp;&amp; !["inicio", "importacoes", "relatorios", "saude"].includes(route.page) &amp;&amp; /* @__PURE__ */ jsx(Empty, { title: "P\xE1gina n\xE3o encontrada", action: /* @__PURE__ */ jsx(Button, { onClick: () => navigate("inicio"), children: "Voltar \xE0 vis\xE3o da linha" }) }),
-        /* @__PURE__ */ jsx("div", { className: current ? "frames-area" : "frames-area parked", children: visited.map((id) => /* @__PURE__ */ jsx(ModuleFrame, { id, tab: pageId === id ? currentTab : "", hash: pageId === id ? route.hash : void 0, active: pageId === id, session, status: statuses[id], folder: !!folder &amp;&amp; !demo, leitura: leitura.volta, reler: () => refreshRef.current(), context: { from: rangeFrom, to: rangeTo, turno } }, session + id)) }),
+        /* @__PURE__ */ jsx("div", { className: current ? "frames-area" : "frames-area parked", children: visited.map((id) => { const so = sobre?.id === id;   /* Entrega 4 · o quadro sobreposto é o mesmo do módulo (mesma chave): só muda a posição e a rota */
+          return /* @__PURE__ */ jsx(ModuleFrame, { id, tab: so ? "" : pageId === id ? currentTab : "", hash: so ? (sobre.hash ? "#" + sobre.hash : "") : pageId === id ? route.hash : void 0, active: pageId === id || so, sobre: so ? { chave: sobre.chave, titulo: SOBRE_TITULO[id] || moduleOf(id)?.name || id, fechar: () => sobreApi.current?.fechar(), falhou: (motivo) => sobreApi.current?.fechar(motivo) } : null, inerte: !!sobre &amp;&amp; !so &amp;&amp; pageId === id, session, status: statuses[id], folder: !!folder &amp;&amp; !demo, leitura: leitura.volta, reler: () => refreshRef.current(), context: { from: rangeFrom, to: rangeTo, turno } }, session + id); }) }),
         !current &amp;&amp; /* @__PURE__ */ jsxs("footer", { className: "page-footer", children: [
           /* @__PURE__ */ jsx("span", { children: "Vacutainer \xB7 BD Curitiba" }),
           /* @__PURE__ */ jsx("span", { children: demo ? "Demonstra\xE7\xE3o integrada" : folder ? "Fonte: " + folder.name : "Trabalho offline \xB7 arquivos na pasta da linha" })
         ] })
       ] })
     ] }),
+    escudo &amp;&amp; /* @__PURE__ */ jsx("div", { className: "sobre-escudo", "aria-hidden": "true", onMouseDown: (e) => e.preventDefault() }),   /* não tira o foco devolvido ao módulo */
     message &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "toast", role: "status", children: [
       /* @__PURE__ */ jsx(Icon, { name: "help", size: 19 }),
       message,
@@ -69326,7 +69465,9 @@ import { useCallback, useEffect, useRef, useState } from "vac:vendor/react";
 import { engineHtml, frames, routeEngine, connectEngine, refreshEngine } from "vac:modulo/core/runtime";
 import { moduleOf } from "vac:modulo/core/modules";
 import { Button, Empty } from "vac:modulo/components/ui";
-function ModuleFrame({ id, tab, hash, active, session, status, context, folder, leitura, reler }) {
+/* Entrega 4 · prazo para o quadro ficar pronto: depois dele, a página mostra o quadro como está e a sobreposição fecha dizendo o motivo */
+const PRAZO_ABRIR = 15e3;
+function ModuleFrame({ id, tab, hash, active, session, status, context, folder, leitura, reler, sobre = null, inerte = false }) {
   const ref = useRef(null), [html, setHtml] = useState(""), [error, setError] = useState(""), [tentativa, setTentativa] = useState(0), attached = useRef(false), [visivel, setVisivel] = useState(false);
   const setFrame = useCallback((node) => {
     const previous = ref.current;
@@ -69339,7 +69480,8 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   }, [id]);
   useEffect(() => {
     let alive = true;
-    engineHtml(id, hash || "").then((t) => {
+    /* sobreposição: o quadro nasce sem rota (a rota de entrada, posta no carregamento, criava uma entrada no histórico); a rota vem ao ficar pronto */
+    engineHtml(id, sobre ? "" : hash || "").then((t) => {
       if (alive) setHtml(t);
     }).catch((e) => setError(e.message));
     return () => {
@@ -69348,10 +69490,13 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   }, [id, session, tentativa]);
   useEffect(() => {
     if (status?.ready &amp;&amp; active) {
+      /* Entrega 4 · na sobreposição, a rota entra no lugar do endereço do quadro (replaceState; o vacPagina.ir encontra o endereço já certo e
+         não cria entrada no histórico do navegador): o Voltar e o fechar da sobreposição continuam a um passo da página de baixo */
+      if (sobre &amp;&amp; hash) { try { const w = ref.current?.contentWindow; if (w &amp;&amp; w.location.hash !== hash) w.history.replaceState(w.history.state, "", hash); } catch (e) { } }
       try { routeEngine(id, tab, hash, context); }
       finally { if (!visivel) requestAnimationFrame(() => requestAnimationFrame(() => setVisivel(true))); }
     }
-  }, [status?.ready, status?.connected, active, tab, hash, context.from, context.to, context.turno]);
+  }, [status?.ready, status?.connected, active, tab, hash, context.from, context.to, context.turno, !!sobre]);
   useEffect(() => {
     if (status?.ready &amp;&amp; folder &amp;&amp; !status.connected &amp;&amp; !attached.current) {
       attached.current = true;
@@ -69377,9 +69522,43 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
      da casca (antes: cartão vazio, conteúdo cortado em 360 px e a Produção mostrando "Hoje" antes do "Mês"); até lá, "Preparando <módulo>…".
      Erro ou demora acima de 15 s mostram o quadro como está. Só aparência: aba, período e dados são os mesmos. */
   useEffect(() => { if (status?.error || error) setVisivel(true); }, [status?.error, error]);
-  useEffect(() => { if (!html || visivel) return; const t = setTimeout(() => setVisivel(true), 15e3); return () => clearTimeout(t); }, [html, visivel]);
+  useEffect(() => { if (!html || visivel) return; const t = setTimeout(() => setVisivel(true), PRAZO_ABRIR); return () => clearTimeout(t); }, [html, visivel]);
+  /* Entrega 4 · sobreposição (o quadro deste módulo por cima de outro, ver modulo/App): o mesmo iframe, na mesma posição do DOM (nunca é recriado).
+     Foco inicial no quadro; o quadro que não abre (erro ou mais de 15 s) fecha a sobreposição com o motivo, sem ficar em branco nem preso.
+     Base só para consulta não é erro: o mapa continua aberto para ver. Ao voltar a ser página, o quadro recebe a última altura pedida. */
+  const chave = sobre ? sobre.chave : "", falhou = useRef(null);
+  falhou.current = sobre ? sobre.falhou : null;
+  useEffect(() => {
+    if (!chave || !visivel || !html) return;
+    const t = requestAnimationFrame(() => { if (ref.current &amp;&amp; !ref.current.closest("[inert]")) ref.current.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(t);
+  }, [chave, visivel, !!html]);
+  const erroQuadro = error || (status?.error &amp;&amp; !status?.readOnly ? status.error : "");
+  useEffect(() => { if (chave &amp;&amp; erroQuadro) falhou.current?.(erroQuadro); }, [chave, erroQuadro]);
+  useEffect(() => {
+    if (!chave || status?.ready) return;
+    const t = setTimeout(() => falhou.current?.((moduleOf(id)?.name || "O m\xF3dulo") + " n\xE3o abriu em 15 s. Tente de novo."), PRAZO_ABRIR);
+    return () => clearTimeout(t);
+  }, [chave, !!status?.ready]);
+  useEffect(() => {
+    const f = ref.current;
+    if (sobre || !f || f._vacAlt == null) return;
+    f.style.height = f._vacAlt + "px";
+    f._vacAlt = null;
+  }, [!!sobre]);
   if (!active &amp;&amp; !html) return null;
-  return /* @__PURE__ */ jsxs("section", { className: "module-frame", hidden: !active, "aria-label": moduleOf(id)?.name, children: [
+  const tituloId = "sobre-titulo-" + id, ir = (onde) => {
+    const sec = ref.current?.closest("section") || null;
+    if (onde === "quadro") ref.current?.focus({ preventScroll: true });
+    else sec?.querySelector(".sobre-fechar")?.focus({ preventScroll: true });
+  };
+  return /* @__PURE__ */ jsxs("section", { className: "module-frame" + (sobre ? " module-sobre" : ""), hidden: !active, inert: !!inerte, role: sobre ? "dialog" : void 0, "aria-modal": sobre ? "true" : void 0, "aria-labelledby": sobre ? tituloId : void 0, "aria-label": sobre ? void 0 : moduleOf(id)?.name, children: [
+    /* foco preso: Shift+Tab antes da barra vai ao quadro; Tab depois do quadro volta à barra */
+    sobre &amp;&amp; /* @__PURE__ */ jsx("span", { className: "sobre-sentinela", tabIndex: 0, "aria-hidden": "true", onFocus: () => ir("quadro") }),
+    sobre &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "sobre-barra", children: [
+      /* @__PURE__ */ jsxs("h2", { id: tituloId, children: [sobre.titulo, sobre.titulo !== moduleOf(id)?.name &amp;&amp; /* @__PURE__ */ jsx("small", { children: " \xB7 " + (moduleOf(id)?.name || "") })] }),
+      /* @__PURE__ */ jsx(Button, { className: "sobre-fechar", icon: "close", onClick: sobre.fechar, children: "Fechar" })
+    ] }),
     error &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "inline-alert", children: [
       error,
       /* @__PURE__ */ jsx(Button, { onClick: async () => {
@@ -69388,8 +69567,9 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
         tentar();
       }, children: "Tentar conex\xE3o novamente" })
     ] }),
-    !html ? /* @__PURE__ */ jsx(Empty, { title: "Preparando o m\xF3dulo\u2026", children: "Carregando os recursos incorporados ao aplicativo." }) : /* @__PURE__ */ jsx("iframe", { ref: setFrame, title: "M\xF3dulo " + moduleOf(id)?.name, srcDoc: html, className: visivel ? void 0 : "abrindo" }),
-    html &amp;&amp; !visivel &amp;&amp; /* @__PURE__ */ jsx("div", { className: "module-abrindo", role: "status", children: /* @__PURE__ */ jsx(Empty, { title: "Preparando " + (moduleOf(id)?.name || "o m\xF3dulo") + "\u2026", children: "Preparando a tela com o per\xEDodo e a aba escolhidos." }) })
+    !html ? /* @__PURE__ */ jsx(Empty, { title: "Preparando o m\xF3dulo\u2026", children: "Carregando os recursos incorporados ao aplicativo." }) : /* @__PURE__ */ jsx("iframe", { ref: setFrame, title: "M\xF3dulo " + moduleOf(id)?.name, srcDoc: html, className: visivel ? void 0 : "abrindo", "data-sobre": sobre ? "1" : void 0 }),
+    html &amp;&amp; !visivel &amp;&amp; /* @__PURE__ */ jsx("div", { className: "module-abrindo", role: "status", children: /* @__PURE__ */ jsx(Empty, { title: "Preparando " + (moduleOf(id)?.name || "o m\xF3dulo") + "\u2026", children: "Preparando a tela com o per\xEDodo e a aba escolhidos." }) }),
+    sobre &amp;&amp; /* @__PURE__ */ jsx("span", { className: "sobre-sentinela", tabIndex: 0, "aria-hidden": "true", onFocus: () => ir("barra") })
   ] });
 }
 export {
@@ -70100,6 +70280,9 @@ function configureRuntime(demo, folder, identity, c, cb) {
   const host = { library: loadLibrary, storage: (id, key, value, old) => publishStorage(id, key, value, old), resize: (id, height, modal = false) => {
     const f = frames.get(id);
     if (!f) return;
+    /* Entrega 4 · quadro mostrado por cima de outro módulo (sobreposição): tem a altura da tela; a altura pedida fica guardada para quando
+       ele voltar a ser página, e a janela da casca não rola por janela aberta dentro dele */
+    if (f.dataset.sobre === "1") { f._vacAlt = height; return; }
     /* 1.6.0 · a tela não pula para o topo: (1) janela/login aberto guarda a posição e a devolve ao fechar; (2) o quadro só encolhe depois
        de 700 ms com o conteúdo menor (redesenho de gráfico, sincronização com a pasta), senão o navegador corta a rolagem da página */
     const abre = modal &amp;&amp; f.dataset.modal !== "1", fecha = !modal &amp;&amp; f.dataset.modal === "1";
@@ -70132,7 +70315,7 @@ function configureRuntime(demo, folder, identity, c, cb) {
     }
   }, sairConsulta: () => callbacks.sairConsulta &amp;&amp; callbacks.sairConsulta(), get usuario() {
     return mode ? (cad?.usuarios || []).find((u) => String(u.codigo) === (localStorage.getItem("vac.platform.demo.user") || "9001")) || null : sessionUser(scopedStorage(), cad);
-  }, status: (id, s) => callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }), changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity };
+  }, sobrepor: (id, hash, origem) => !!callbacks.sobrepor?.(id, hash, origem), fecharSobre: (motivo) => { callbacks.fecharSobre?.(motivo); }, sobre: () => callbacks.sobre?.() || null, status: (id, s) => callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }), changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity };
   window.vacAppHost = host;
   if (demo) window.vacDemoHost = { id: identity, storage: { get length() {
     return memory.size;
