@@ -140,6 +140,7 @@ async function COMPLEMENTO([mod, id, desloc]) {
   const U = `http://127.0.0.1:${srv.address().port}/__modulos__/`, arquivo = Object.fromEntries(H.registry().map(m => [m.id, m.file]));
   const b = await chromium.launch(require('../testes/plataforma/chromium.cjs')()); const ctx = await b.newContext(); const erros = [];
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  const horaFixa = new Date(); horaFixa.setHours(15, 20, 0, 0); await ctx.clock.install({ time: horaFixa });   // hora fixa do dia: o cenário não muda com a hora em que é refeito (o Gel grava a hora local, sem fuso; ver casca-fuso-foco)
   const cen = JSON.parse(H.current().text('dados/cenario'));
   const hoje = new Date(), DESLOC = Math.round((Date.parse(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0') + 'T12:00:00Z') - Date.parse(cen.referencia + 'T12:00:00Z')) / 864e5);   // o mesmo deslocamento que a demonstração aplica
   try {
