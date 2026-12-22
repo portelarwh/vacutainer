@@ -77,6 +77,12 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       const t0 = (await f.locator('body').innerText()).replace(/\s+/g, ' ');
       assert.doesNotMatch(t0, /Unexpected end of JSON input|JSON inválido/, alvo + ': sem erro de JSON na tela');
       /* 1.8.126 · a casca também conta 0 bytes como ausente: o chip de situação não fica em "Erro a conferir" (relato do Gel e do Waste) */
+      if (alvo === 'portal') {   /* BASE-VAZIA (22/12/2026): a base que a Administração cria no lugar do arquivo vazio já sai com o resumo (exports);
+           sem ele a casca a lia como "não publica um resumo compatível" e ficava em "Erro a conferir" (falha intermitente deste teste) */
+        let a = null; for (let i = 0; i < 60; i++) { a = await arquivo(); if (a.size > 0) break; await f.waitForTimeout(250); }
+        const d = JSON.parse(a.txt);
+        assert.ok(d.exports && d.exports.exportsVersion === 1, 'portal: a base criada já publica o resumo (rev ' + d.rev + ', chaves ' + Object.keys(d).join(',') + ')');
+      }
       const casca = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
       /* diagnóstico (22/12/2026): 1 falha em 22 execuções, causa desconhecida; ao falhar, mostra o Status da casca e as leituras recusadas. A exigência não muda */
       let diag = '';

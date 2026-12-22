@@ -529,6 +529,11 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.44.0 · OBRIGATÓRIA em vermelho no checklist (22/12/2026)
+
+- **Checklist e formulários:** a atividade de limpeza cadastrada como obrigatória mostra a pílula OBRIGATÓRIA em vermelho. A situação do dia (ATRASADA, PARA HOJE) aparece só na plataforma. Regra em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › LIMP-PIL.
+- Só aparência: dados, propostas e envio não mudam.
+
 ## Linha 2.43.0 · tempo de conserto no atendimento (22/12/2026)
 
 - **Novo:** na Manutenção, logo abaixo da duração, "Quanto tempo foi conserto?". O resto do total é acompanhamento. Detalhes em [Tempo do atendimento](#app-manutenção-man-01-22112026) e em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › MAN-TEMPO.

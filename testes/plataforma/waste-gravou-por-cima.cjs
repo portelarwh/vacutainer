@@ -66,6 +66,22 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
       const bk = await ler(); await A.f.evaluate(imp, I1); await sync(A, B); const id = (await ler()).imports.at(-1).id; await B.f.evaluate(([bk, id]) => bk ? restoreBase(bk, 'c.json') : undoImport(id), [como[0] === 't' ? bk : null, id]); if (!visto) await sync(A);
       const d = await ler(); await av(A); await A.f.evaluate(id => undoImport(id), id); assert.match(await av(A), /Nada foi desfeito/); assert.deepEqual(await ler(), d); assert.equal(await A.f.evaluate(() => ST.pending), false);
     });
+    // salvar com a releitura falhando logo depois de outra estação gravar: a leitura que falha não autoriza gravar por cima
+    const falha = (tipo, n) => A.f.evaluate(([tipo, n]) => { const D = FileSystemDirectoryHandle.prototype, F = FileSystemFileHandle.prototype, gh = D.getFileHandle, gf = F.getFile, r = readRemote, nome = 'perdas-base.json'; let vez = 0, resta = n; window.__voltas = 0;
+      readRemote = async (...a) => { if (++vez === 2) { parent.__pausa = 1; while (parent.__pausa) await new Promise(q => setTimeout(q, 5)); } return r(...a); };
+      const cai = () => vez >= 2 && resta > 0 && (resta--, window.__voltas++, true), erro = () => Promise.reject(new DOMException('falhou (teste)', tipo));
+      D.getFileHandle = function (a, o) { return tipo === 'NotFoundError' && a === nome && !(o && o.create) && cai() ? erro() : gh.apply(this, arguments); };
+      F.getFile = function () { if (this.name === nome && tipo !== 'NotFoundError' && cai()) return tipo === 'zero' ? Promise.resolve(new File([], nome)) : erro(); return gf.apply(this, arguments); };
+      window.__sara = () => { readRemote = r; D.getFileHandle = gh; F.getFile = gf; }; }, [tipo, n]);
+    for (const tipo of ['NotReadableError', 'NotAllowedError', 'NotFoundError', 'zero']) for (const [quanto, n] of [['uma vez', 1], ['sem voltar', 1e9]]) await caso('salvar com outra estação gravando no meio e a releitura falhando (' + tipo + ', ' + quanto + '): o comentário dela não some', async () => {
+      await av(A); await falha(tipo, n); try { const pa = A.f.evaluate(() => __com('950', 'de A')); await A.p.waitForFunction(() => window.__pausa === 1); await B.f.evaluate(() => __com('951', 'de B')); await A.p.evaluate(() => { window.__pausa = 0; }); await pa;
+        assert.ok(await A.f.evaluate(() => __voltas) > 0, 'a falha não aconteceu'); let d = await ler(); assert.ok(d.comments.some(c => c.texto === 'de B'), 'gravou por cima de B');
+        if (n === 1) { assert.ok(d.comments.some(c => c.texto === 'de A')); assert.equal(await A.f.evaluate(() => ST.pending), false); }
+        else { assert.ok(!d.comments.some(c => c.texto === 'de A')); assert.equal(await A.f.evaluate(() => ST.pending), true); assert.match(await av(A), /ficou neste computador e será gravada depois de conferir/); assert.equal(await A.f.evaluate(() => vacPagina.pendente()), true, 'a casca não mostra a pendência'); }
+      } finally { await A.p.evaluate(() => { window.__pausa = 0; }); await A.f.evaluate(() => __sara()); }
+      await sync(A); const d = await ler(); assert.ok(d.comments.some(c => c.texto === 'de B')); assert.equal(await A.f.evaluate(() => ST.pending), false); assert.equal(await A.f.evaluate(() => B.comments.some(c => c.texto === 'de B')), true);
+      if (n > 1) { assert.match(await av(A), /alterada por outra pessoa/); assert.equal(await A.f.evaluate(() => __dl.length), 1, 'a cópia de A foi baixada'); } });
+    await caso('salvar com a releitura falhando e ninguém gravando no meio: fica pendente e grava sozinha quando a leitura volta', async () => { await falha('NotReadableError', 1e9); try { const pa = A.f.evaluate(() => __com('952', 'de A')); await A.p.waitForFunction(() => window.__pausa === 1); await A.p.evaluate(() => { window.__pausa = 0; }); await pa; assert.equal(await A.f.evaluate(() => ST.pending), true); assert.ok(!(await ler()).comments.some(c => c.ordem === '952')); } finally { await A.p.evaluate(() => { window.__pausa = 0; }); await A.f.evaluate(() => __sara()); } await sync(A); assert.ok((await ler()).comments.some(c => c.ordem === '952')); assert.equal(await A.f.evaluate(() => ST.pending), false); assert.equal(await A.f.evaluate(() => __dl.length), 0); });
     assert.deepEqual([...A.erros, ...B.erros], []); assert.deepEqual(falhas, []);
   });
 })().catch(e => { console.error(e); process.exit(1); });
