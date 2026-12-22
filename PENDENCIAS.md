@@ -78,6 +78,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - O seletor de Área aparece ao desenhar o contorno de um ponto; ponto que mistura ramos enquadra no nível errado; selos G/L somem a 100% (números certos).
   - Vínculo simultâneo pelo fundo do mapa pode deixar um pino vazio (o equipamento continua em um só ponto).
   - Reler as fotos ainda redesenha ao voltar com a camada de fotos aberta; menu aberto durante um redesenho adiado age sobre o ponto como estava.
+  - Rascunho com escolha (juiz da rodada 3): alteração que foi para a fila sem releitura (pasta sem acesso) leva nome e fluxo juntos e, ao reconectar, pode desfazer o outro campo mudado por outra estação (correção: mandar só os campos alterados); o quadro do conflito não diz em que ponto está agora um equipamento que outra estação levou; na mesma sessão a lista de vínculos da linha com rascunho fica a do começo até salvar.
   - Operação posta na fila antes desta versão por quem não tinha permissão ainda pode ser gravada pelo próximo Sincronizar (homologação, passo de implantação). Alternativa, se o responsável quiser: `porId` na fila.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 

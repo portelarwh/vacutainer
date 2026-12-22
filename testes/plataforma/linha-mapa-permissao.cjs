@@ -167,9 +167,11 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       assert.equal(await gravado('1'), 'Do outro 1');
       await trocar(quem.PROC);
       // duas chamadas para a mesma pessoa (dois ouvintes) não apagam nem guardam de novo o rascunho
+      const antesDupla = await toasts(); await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
       await f.evaluate(() => { vacAoTrocarUsuario(); vacAoTrocarUsuario(); });
+      assert.doesNotMatch(await toasts(), /ficam guardadas|cancelad|encerrad/, 'a segunda chamada não guarda nem fecha nada (juiz da rodada 3, m3)');
       assert.deepEqual(await f.evaluate(() => [App.quem, Object.keys(App.ptRasc).sort(), Object.keys(App.ptGuardado)]), [quem.PROC.id, ['1', '2', '3'], []]);
-      assert.match(await toasts(), /Seu rascunho voltou: 3 ponto\(s\).*se a página for fechada/);
+      assert.match(antesDupla, /Seu rascunho voltou: 3 ponto\(s\).*se a página for fechada/);
       assert.equal(await f.locator('[data-ptconf]').count(), 2);
       const texto = await f.locator('[data-ptconf="1"]').innerText();
       assert.match(texto, /Ponto .*mudou depois do seu rascunho/); assert.match(texto, /Na base agora: nome “Do outro 1”/); assert.match(texto, /Você tinha alterado: nome “Meu 1”/);
