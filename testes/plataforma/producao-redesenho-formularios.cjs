@@ -7,6 +7,7 @@
 //   5 e 6 Lançar meu turno, observação e scrap: a outra grava enquanto se digita → o dela fica, o digitado fica no campo, aviso
 //   7 Tab depois da hora: o foco fica no botão seguinte quando a gravação termina; 7b também com o arquivo fora (gravação recusada)
 //   8 arquivo da base fora: a pergunta "Criar base" fecha sozinha quando o arquivo volta; 8b "Criar" nesse instante não regrava
+//   9 troca forçada dos 15 s entre duas teclas (hora extra, segurança e qualidade, op-note): nada se perde nem embaralha, o foco fica
 // Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -155,6 +156,34 @@ duas(async ({ A, B, erros, arquivo }) => {
   const r8b = await A.f.evaluate(() => Promise.race([window.__c8, new Promise(r => setTimeout(() => r('presa'), 8000))]));
   const t8b = await lerTxt(), igual8b = t8b === (await A.f.evaluate(() => window.__txt8)), dias8b = JSON.parse(t8b).productionDays.length;
   caso(perg2 && r8b === 'terminou' && igual8b, '8b "Criar" no instante em que o arquivo volta: a base existente é lida, não regravada (' + JSON.stringify({ perg2, r8b, igual8b, dias8b }) + ')');
+
+  // 8c a pergunta fecha sozinha no mesmo instante do clique em "Criar" (o clique da pessoa cai junto com o fechamento automático): a base nunca é regravada
+  await A.f.waitForTimeout(500); await tiraBase();
+  const perg3 = await A.f.locator('#cOk').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await A.f.evaluate(() => { window.__cliques = 0; window.__junto = e => { if (!e.isTrusted && e.target.closest && e.target.closest('[data-close]')) { const b = document.querySelector('#cOk'); if (b) { window.__cliques++; b.click(); } } }; document.addEventListener('click', window.__junto, true); });
+  await poeBase();
+  const r8c = await A.f.evaluate(() => Promise.race([window.__c8, new Promise(r => setTimeout(() => r('presa'), 10000))]));
+  await A.f.evaluate(() => document.removeEventListener('click', window.__junto, true));
+  const t8c = await lerTxt(), igual8c = t8c === (await A.f.evaluate(() => window.__txt8)), con8c = await A.f.evaluate(() => vacPagina.conectado()), aberta8c = !!(await A.f.$('#cOk'));
+  caso(perg3 && r8c === 'terminou' && con8c && !aberta8c && igual8c && (await A.f.evaluate(() => window.__cliques)) === 1, '8c "Criar" clicado no mesmo instante em que a pergunta fecha sozinha: a conexão termina, sem pergunta pendurada, e o arquivo devolvido não é regravado (' + JSON.stringify({ perg3, r8c, con8c, aberta8c, igual8c, cliques: await A.f.evaluate(() => window.__cliques), dias: JSON.parse(t8c).productionDays.length }) + ')');
+
+  // 9 troca forçada dos 15 s no meio da digitação (a pessoa digita no segundo 15): o redesenho cai entre duas teclas e nada se perde nem embaralha
+  await reler(A);
+  const forca = () => A.f.evaluate(() => { App.renderAdiado = true; App.forcarTela = true; renderNow(); });
+  const entreTeclas = async (n, abrir, sel, d1, d2, fim) => {
+    await abrir(); const tem = await A.f.evaluate(s => { const e = [...document.querySelectorAll(s)].find(e => e.offsetParent && !e.disabled); if (!e) return false; document.querySelectorAll('[data-meio]').forEach(x => x.removeAttribute('data-meio')); e.setAttribute('data-meio', ''); return true; }, sel);
+    if (!tem) { console.log('aviso: ' + sel + ' fora da tela; caso ' + n + ' não roda'); return; }
+    const k = await A.f.evaluate(s => { const e = document.querySelector('[data-meio]'), L = [...document.querySelectorAll(s)]; return L.indexOf(e); }, sel);
+    await A.f.click('[data-meio]'); await A.keyboard.press('Control+A'); await A.keyboard.type(d1);
+    await forca(); await A.keyboard.type(d2);
+    const r = await A.f.evaluate(([s, k]) => { const e = document.querySelectorAll(s)[k], a = document.activeElement; return { v: e && e.value, foco: a === e }; }, [sel, k]);
+    caso(r.v === fim && r.foco, n + ' troca forçada (15 s) entre "' + d1 + '" e "' + d2 + '" em ' + sel + ': fica ' + JSON.stringify(fim) + ' com o foco (' + JSON.stringify(r) + ')');
+    await A.f.evaluate(([s, k]) => { const e = document.querySelectorAll(s)[k]; if (e) { e.value = e.tagName === 'SELECT' ? e.value : e.defaultValue; e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); e.blur(); } }, [sel, k]); await A.f.waitForTimeout(400);
+  };
+  const lancT = async () => { await lancamento(); for (const t of turnos) { await abrirTurno(A, t); if (await A.f.evaluate(t => !!document.querySelector(`section.tl[data-tl="${t}"] [data-hxmin]:not([disabled])`), t)) return; } };
+  await entreTeclas('9', lancT, '[data-hxmin]', '3', '7', '37');
+  await entreTeclas('9b', async () => { await lancT(); await A.f.evaluate(() => { const s = [...document.querySelectorAll('[data-sq-resp]')].find(e => e.offsetParent && !e.disabled); if (s) { s.value = 'sim'; s.dispatchEvent(new Event('change', { bubbles: true })); } }); }, '[data-sq-qtd]', '5', '6', '56');
+  await entreTeclas('9c', async () => { await A.f.evaluate(([d, sh]) => { App.opSel = { date: d, shiftId: sh }; App.route = 'shift'; renderNow(); }, [dd, sh0]); await A.f.waitForTimeout(400); }, '#opNote', 'Troca ', 'de bobina', 'Troca de bobina');
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
