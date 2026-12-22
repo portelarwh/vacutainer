@@ -1,8 +1,8 @@
 // PROD-ABRE, 2ª devolução do juiz da coordenação (22/12/2026). Exclusivamente dados fictícios. Cada caso falha no código anterior.
 // 10 criar base nova não apaga a pendência de ontem (oferece); 11 digitado em modo local + conexão recusada: a pendência guarda o digitado
 // (não a base em espera) e o aviso lista data, linha e turno; 12 o período escolhido por clique continua quando a pasta volta;
-// 13 contrato 10: cópia de versão anterior não vira a base criada; 14 a 19 leitor único "base já conhecida que sumiu = erro":
-// Ordens (gravar e carregar), importar JSON, backup manual, restaurar, criar relê como a abertura, cadastro recusado;
+// 12b voltar do Waste aplica o período da casca; 13 contrato 10: cópia de versão anterior não vira a base criada; 14 a 19 leitor único "base já conhecida que sumiu = erro":
+// Ordens (gravar e carregar; 14b 0 byte na 1ª leitura e falha 1 vez ao gravar; 14c criar com cópia local pede confirmação), importar JSON, backup manual, restaurar, criar relê como a abertura, cadastro recusado;
 // 20 sem sessão ao criar o motivo é a sessão; 21 um diálogo só para criar; 22 duas conexões: a mais recente vence;
 // 23 duas abas; 24 pasta nova com cópia local; 25 base de versão anterior já na pasta; 26 avisos novos em 360/390 px, DejaVu, CPU 4x;
 // 27 0 byte em 3 e 6 leituras seguidas na abertura e em Conectar.
@@ -146,7 +146,9 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
 
     // 12 o período escolhido por clique continua quando a pasta volta (a casca chama de novo com o mesmo contexto)
     let r12 = null;
+    let casca12 = null;
     if (await f.$('#gFilters [data-qp="7"]')) {
+      casca12 = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
       await f.locator('#gFilters [data-qp="7"]').click(); await p.waitForTimeout(500);
       const de = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
       await f.evaluate(async () => { const dir = await IDB.get('dirHandle'); await Store.startAwaiting(Store.S.db, dir); Religa.n = 0; Religa.falhou(new DOMException('Leitura recusada (teste).', 'NotReadableError'), dir); clearTimeout(Religa.t); render(); });
@@ -156,6 +158,14 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       r12 = { de, depois };
     }
     caso(r12 && r12.de.from === '2026-11-09' && r12.depois.from === r12.de.from && r12.depois.to === r12.de.to && r12.depois.modo === 'pasta', '12 "7 dias" por clique continua depois que a pasta volta (' + JSON.stringify(r12) + ')');
+    // 12b clique da pessoa: voltar de outro módulo (Waste) aplica de novo o período da casca, como na main (só a reconexão automática mantém)
+    let r12b = null;
+    if (r12) {
+      await p.evaluate(() => { location.hash = '#/perdas'; }); await p.waitForTimeout(2500);
+      await p.evaluate(() => { location.hash = '#/oee'; }); await p.waitForTimeout(2500);
+      r12b = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
+    }
+    caso(r12b && r12b.from === casca12.from && r12b.to === casca12.to, '12b voltar do Waste aplica o período da casca (' + JSON.stringify({ casca12, r12b }) + ')');
     await restaura('12');
 
     // 13 contrato 10: cópia do navegador de versão anterior (schemaVersion 1), arquivo ausente, criar: nasce vazia e atual
@@ -185,6 +195,34 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       return { erro, outra: !!(C.competencias && C.competencias['2026-08']), minha: !!(C.competencias && C.competencias['2026-07']) };
     });
     caso(r14.outra && r14.minha, '14 Ordens com 0 byte uma vez: grava a minha competência sem apagar a da outra estação (' + JSON.stringify(r14) + ')');
+
+    // 14b Ordens: arquivo com 06 e 07; a 1ª leitura da página vem com 0 byte (nunca lido nesta pasta) e a do gravar falha 1 vez: a 06 fica
+    const r14b = await f.evaluate(async () => {
+      const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'), fh = await bd.getFileHandle('ordens-base.json');
+      const R = JSON.parse(await (await fh.getFile()).text()); R.competencias['2026-06'] = { outraEstacao06: true }; R.competencias['2026-07'] = { outraEstacao07: true }; R.rev++; R.revId = 'r-06-07';
+      { const w = await fh.createWritable(); await w.write(JSON.stringify(R)); await w.close(); }
+      Ord.lidaEm = ''; window.__vazioOrd = 1; await Ord.carregar(true); window.__vazioOrd = 0; const fonte = Ord.fonte;
+      Ord.B.competencias['2026-07'] = { minha07: true };
+      window.__vazioOrd = 1; let erro = ''; try { await Ord.gravar(['2026-07'], 'teste'); } catch (e) { erro = e.message; } window.__vazioOrd = 0;
+      const C = JSON.parse(await (await (await bd.getFileHandle('ordens-base.json')).getFile()).text());
+      return { fonte, erro, c06: !!C.competencias['2026-06'], minha: !!(C.competencias['2026-07'] || {}).minha07 };
+    });
+    caso(r14b.c06 && r14b.minha, '14b Ordens: 1ª leitura da página com 0 byte e a do gravar falha 1 vez: a 06 da outra estação fica (' + JSON.stringify(r14b) + ')');
+
+    // 14c Ordens ausentes de verdade, nunca lidas nesta pasta, com a cópia deste navegador na tela: criar pede confirmação (cancelar não cria)
+    await f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); await bd.removeEntry('ordens-base.json'); Ord.lidaEm = ''; await Ord.carregar(true);
+      Ord.B.competencias['2026-05'] = { minha05: true }; window.__g14c = Ord.gravar(['2026-05'], 'teste').then(() => 'gravou', e => e.message); });
+    const dlg14c = await f.locator('#cOk').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (dlg14c) await f.locator('[data-close]').last().click();
+    const r14c = await f.evaluate(async () => { const fim = await window.__g14c; const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); let existe = true; try { await bd.getFileHandle('ordens-base.json'); } catch (e) { existe = false; }
+      return { fim, existe, fonte: Ord.fonte }; });
+    let r14c2 = null;
+    if (dlg14c) {
+      await f.evaluate(() => { window.__g14c = Ord.gravar(['2026-05'], 'teste').then(() => 'gravou', e => e.message); });
+      await f.locator('#cOk').waitFor({ timeout: 8000 }); await f.locator('#cOk').click();
+      r14c2 = await f.evaluate(async () => { const fim = await window.__g14c; const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); const C = JSON.parse(await (await (await bd.getFileHandle('ordens-base.json')).getFile()).text()); return { fim, c05: !!C.competencias['2026-05'] }; });
+    }
+    caso(dlg14c && !r14c.existe && r14c2 && r14c2.fim === 'gravou' && r14c2.c05, '14c Ordens ausentes com cópia local: pede confirmação; cancelar não cria, confirmar cria (' + JSON.stringify({ dlg14c, r14c, r14c2 }) + ')');
 
     // 19b Ordens já lidas que somem: "não consegui ler", não "ainda não existe"
     const r19o = await f.evaluate(async () => { window.__vazioOrd = 999; await Ord.carregar(true); const err = Ord.err; window.__vazioOrd = 0; await Ord.carregar(true); return err; });

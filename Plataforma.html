@@ -3207,14 +3207,15 @@ window.vacPagina = (() => {
      atualização (o mesmo redesenho de antes, com os mesmos dados) roda logo depois da pintura, em vez de segurar a troca de módulo.
      Aba, período ou endereço diferentes continuam sendo aplicados na hora. */
   let irUlt = '', irT = 0;
-  function irAba(aba, hash, contexto) {
+  function irAba(aba, hash, contexto, opcoes) {
     clearTimeout(irT);
-    const chave = JSON.stringify([aba || '', contexto || null]);
-    if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irT = setTimeout(() => { try { irAgora(aba, hash, contexto, true); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
+    const chave = JSON.stringify([aba || '', contexto || null]), religou = !!(opcoes &amp;&amp; opcoes.religou);
+    if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irT = setTimeout(() => { try { irAgora(aba, hash, contexto, religou); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
     irUlt = hash ? '' : chave; return irAgora(aba, hash, contexto);
   }
-  /* PROD-ABRE (juiz, 22/12/2026) · repetido = mesma aba e mesmo período da casca já aplicados (ex.: a pasta voltou e a casca chama de novo):
-     o período que a pessoa escolheu dentro da página fica; só o turno ainda não encontrado (base não lida) é aplicado */
+  /* PROD-ABRE (juiz, 22/12/2026) · repetido = a pasta voltou e a casca chama de novo com a mesma aba e o mesmo período (só a reconexão
+     automática): o período que a pessoa escolheu dentro da página fica; só o turno ainda não encontrado (base não lida) é aplicado.
+     Clique da pessoa (mesma aba, mesmo período, volta de outro módulo) aplica o período da casca, e o Lançamento volta para o dia dela. */
   function irAgora(aba, hash, contexto, repetido) {
     if (hash) {
       location.hash = hash;
@@ -6182,7 +6183,9 @@ const NOVIDADES=[
   ['correção','Produção: criar a base nova não apaga mais as alterações guardadas de antes: elas aparecem para exportar ou descartar.'],
   ['correção','Produção: se a conexão com a pasta é recusada logo depois de digitar, o que você digitou continua guardado neste navegador.'],
   ['melhoria','Produção: o aviso de alterações feitas fora da pasta lista a data, a linha e o turno do que foi digitado.'],
-  ['correção','Produção: o período escolhido na tela (por exemplo, 7 dias) não volta mais para o mês quando a pasta volta.'],
+  ['correção','Produção: o período escolhido na tela (por exemplo, 7 dias) não volta mais para o mês quando a pasta volta. Ao voltar de outro módulo ou clicar na aba, o período da plataforma vale de novo.'],
+  ['correção','Produção, Lançamento: com o número marcado pelo Tab, se a tela se atualiza (outra estação gravou), o que você digita substitui o número inteiro. Antes, digitar 2 sobre 1 podia gravar 28.'],
+  ['correção','Produção, Ordens: antes de criar o arquivo de ordens, a página confere a pasta de novo; se ele continuar faltando e houver cópia neste navegador, pergunta antes de criar.'],
   ['correção','Produção: Ordens, backup, restaurar e importar não trabalham mais com a base que sumiu por um instante: conferem de novo e, se continuar faltando, avisam sem gravar.'],
   ['melhoria','Produção: criar a base tem um aviso só, que alerta quando a pasta já foi usada e mostra os backups.']]},
  {v:'3.2.163',d:'2026-12-22',itens:[
@@ -15520,6 +15523,9 @@ function modal(title, body, foot, onMount, opts = {}) {
   return close;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' &amp;&amp; modalStack.length &amp;&amp; !e.defaultPrevented) { const t = e.target; if (t &amp;&amp; t.closest &amp;&amp; t.closest('.hh') &amp;&amp; !t.closest('.modal')) return; modalStack[modalStack.length - 1](); e.preventDefault(); } });
+/* P0 (juiz, 22/12/2026): seleção do campo em foco antes do redesenho. Campo reposto por um redesenho anterior e ainda não mexido (a tela
+   pode passar por um valor intermediário, ex.: antes de o "change" gravar o digitado): vale a seleção que a pessoa tinha, não a reposta. */
+function selDe(el) { const o = el.__selOrig; return o &amp;&amp; o.v === el.value ? o.sel : [el.selectionStart, el.selectionEnd, el.value]; }   /* __selOrig some na 1ª tecla, clique ou digitação */
 function confirmDlg(title, msg, okLabel = 'Confirmar', danger) {
   return new Promise(res => { let done = false; modal(title, `<p>${msg}</p>`, `<button class="btn" data-close>Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cOk">${esc(okLabel)}</button>`, (el, close) => { el.querySelector('#cOk').addEventListener('click', () => { done = true; close(); res(true); }); }, { onClose: () => { if (!done) res(false); } }); });
 }
@@ -15686,12 +15692,12 @@ function desenhaAgora() {
     guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
     App.desenhando = true;   /* só o campo de lançamento em edição: o "change" que o navegador dispara para ele ao trocar a tela traz o valor reposto
                                 abaixo e não grava (ouvinte acima). Nos outros campos esse "change" é o que salva o digitado, como antes. */
-    { const a0 = document.activeElement; if ('selectionStart' in a0) selAntes = [a0.selectionStart, a0.selectionEnd]; a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
+    { const a0 = document.activeElement; if ('selectionStart' in a0 &amp;&amp; a0.selectionStart != null) selAntes = selDe(a0); a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
   }
   App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
-  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null);
+  const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null; const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae &amp;&amp; ae.selectionStart != null ? selDe(ae) : null);
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -15709,7 +15715,15 @@ function desenhaAgora() {
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk; App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
-  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
+  if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) {
+      /* P0 (juiz, 22/12/2026): valor marcado inteiro (Tab), campo vazio com o foco ou valor trocado por baixo do cursor (outra estação):
+         o valor novo volta marcado inteiro, e o que se digita o substitui. Antes a seleção voltava pelos índices antigos (só o "1" de "180")
+         e digitar 2 dava "280", 2 no campo vazio que a outra estação preencheu dava "218" e os dígitos se misturavam aos da outra estação.
+         Mesmo valor: o cursor volta à mesma posição (3…8 = 38; 1-2-3 sobre 1 = 123). A seleção da pessoa vale até ela mexer no campo
+         (selDe), então um redesenho intermediário (antes de o "change" gravar o digitado) não a perde: scrap 12…34 = 1234. */
+      if ((sel[0] === 0 &amp;&amp; sel[1] === sel[2].length) || sel[2] !== el.value) { if (el.select) el.select(); }
+      else { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } }
+      el.__selOrig = { sel, v: el.value }; const mexeu = () => { el.__selOrig = null; }; ['keydown', 'mousedown', 'input'].forEach(t => el.addEventListener(t, mexeu, { once: true })); } else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
     const w = el.closest('.tw'); if (w &amp;&amp; w.scrollWidth > w.clientWidth + 1) { const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect(); if (r.right > wr.right) w.scrollLeft += r.right - wr.right + 8; else if (r.left < wr.left) w.scrollLeft -= wr.left - r.left + 8; } } }
   window.scrollTo(0, keepScroll);
@@ -26358,9 +26372,17 @@ const Ord = {
     await guardaLocal();
     const falha = async m => { this.err = m; await guardaLocal(); setTimeout(() => { try { if (App.route === 'ordens') render(); } catch (e) { } }, 0); throw new Error(m); };   // a tela mostra o aviso de pendência
     if (naPasta) {
-      let remoteTxt;
-      try { remoteTxt = await lerConhecido(ordLerPasta, this.conhecida(), `${ORD_FILE} não está na pasta ou está vazio, mas já tinha sido lido nesta página`); }   /* PROD-ABRE: nunca apaga a competência que outra estação gravou */
-      catch (e) { return falha(`Não consegui ler ${ORD_FILE} na pasta (${ordMotivo(e)}); nada foi gravado. A alteração continua pendente neste navegador.`); }
+      /* PROD-ABRE (juiz, 22/12/2026): antes de CRIAR o arquivo, sempre 3 leituras a mais, mesmo sem leitura boa nesta página (a 1ª leitura
+         da página pode ter vindo ausente ou com 0 byte e a do gravar falhar uma vez: criar ali apagava a competência das outras estações).
+         Já lido nesta pasta e ausente depois disso: falha, nunca cria. Ausente com a cópia deste navegador na tela: pede confirmação. */
+      let remoteTxt; const jaLida = this.conhecida();
+      try { remoteTxt = await lerConhecido(ordLerPasta, true, `${ORD_FILE} não está na pasta ou está vazio, mas já tinha sido lido nesta página`); }   /* PROD-ABRE: nunca apaga a competência que outra estação gravou */
+      catch (e) { if (!(e &amp;&amp; e.ausente) || jaLida) return falha(`Não consegui ler ${ORD_FILE} na pasta (${ordMotivo(e)}); nada foi gravado. A alteração continua pendente neste navegador.`); remoteTxt = null; }
+      if (!remoteTxt &amp;&amp; this.fonte === 'cache' &amp;&amp; !this.sumiu) {
+        const n = Object.keys(this.B.competencias || {}).length;
+        if (!(await confirmDlg(`Criar ${ORD_FILE} na pasta?`, `${esc(ORD_FILE)} não está na pasta ou está vazio (conferido 4 vezes). Ele será criado com a cópia deste navegador (${n} competência${n === 1 ? '' : 's'}). Se outra estação já gravou ordens nesta pasta, cancele e confira a pasta antes.`, 'Criar arquivo')))
+          return falha(`${ORD_FILE} não foi criado na pasta: nada foi gravado. A alteração continua pendente neste navegador.`);
+      }
       if (remoteTxt) {
         let R; try { R = JSON.parse(remoteTxt); } catch (e) { return falha(ORD_FILE + ' na pasta não é um JSON válido; nada foi gravado. A alteração continua pendente neste navegador.'); }
         const fmR = vacFormatoBase(R, 'vac-ordens', 1); if (fmR) return falha(fmR + ' Nada foi gravado. A alteração continua pendente neste navegador.');
@@ -68004,70 +68026,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "9037a5973aa89d4c2ba236918b578d3ff4b82463f24985fff310458c09a05a83",
-      "bytes": 2710461
+      "sha256": "f29607144bec0f162281d8535313538ebb417592a09c8cd19363afb7703b288e",
+      "bytes": 2713257
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.9",
-      "sha256": "752e841022ddc24d816879c70a058a8d42728dd6a5420ac5ed55300dba88bd50",
-      "bytes": 1132485
+      "sha256": "404a9591769e2fea821a7488dc3c2d30071a2d6cacd3de9035a44047b78d04f2",
+      "bytes": 1132687
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "70657fbf1985c85e2ad19d7f01a209e838677f8f8e632094189412a50daeb69f",
-      "bytes": 1760046
+      "sha256": "2a20e952c33ffe377f94ba620c1faf89b50b70ec38add419e97530dee850afea",
+      "bytes": 1760248
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "5f44d8c467a2d19ff8e1114fb9fab3a831d7d5300218f43abcbe6757f377b00c",
-      "bytes": 1010255
+      "sha256": "3df1439cb7fcdfba8679b59fa7e8503bc2173a64f5e99990541e14f4954cf726",
+      "bytes": 1010457
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "ff1ff29ea3abc334301f2bd3d2bfabd8ee57fccad7f88d6cf8af0173e7b2fb13",
-      "bytes": 911570
+      "sha256": "6f120e114a1cbe5a85c5dae28ce97610510daabb220133d504ef489fa2d757fa",
+      "bytes": 911772
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b0dff91535aa9a2a11fcbab9fc29198ba49942dd4823ac44e514e99cf6be4ae4",
-      "bytes": 882896
+      "sha256": "5768cd9d0a1803632f46efd1d850a25013f9f561d2cbda5145e56333c8951b7a",
+      "bytes": 883098
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "9cf38b3901b8ae23544b0f8de54ceed06bc27102cf4eea3044b6df34fdf8c8ae",
-      "bytes": 1520247
+      "sha256": "1baa824e660fee63d511aca01b672204324bf02e561016eb2ada633b9f9e4764",
+      "bytes": 1520449
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "c0dee11c4c992a614c54976515ae2a31fe7716461acf60aa23079952b396b660",
-      "bytes": 728351
+      "sha256": "b9da025f4890ae23dc2763fb7d752558cf5a4ded7d8a7df01a16eb91714ac6fb",
+      "bytes": 728553
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "563d4e9cedfcad68a2000c0a3297651faedc303c3341cc28909d750c8e4af1fc",
-      "bytes": 1686763
+      "sha256": "7da99cd1ad4650d3e6cb947347fe41436f8aec44a6d0928c917507425503b3af",
+      "bytes": 1687459
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e5e2c117aae48d8abed39ae4d874153d87f0265a9cfdfc5f149eedc6915dd15d",
+  "enginesSha256": "65e912bf20f55901a50bc8631f3c82f207249b68fec69e2e4ddf5441fd6a6b91",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -70071,9 +70093,15 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
       alive = false;
     };
   }, [id, session, tentativa]);
+  /* PROD-ABRE (juiz, 22/12/2026) · religou = só a conexão com a pasta mudou (a pasta voltou): o módulo mantém o período que a pessoa
+     escolheu dentro dele. Clique da pessoa, volta de outro módulo, troca de aba, de período ou a virada do dia aplicam o período da casca. */
+  const ultRota = useRef("");
   useEffect(() => {
+    if (!active) ultRota.current = "";   /* volta de outro módulo nunca conta como reconexão */
     if (status?.ready &amp;&amp; active) {
-      try { routeEngine(id, tab, hash, context); }
+      const chave = JSON.stringify([tab, hash, context.from, context.to, context.turno]), religou = ultRota.current === chave + "|" + !status?.connected;
+      ultRota.current = chave + "|" + !!status?.connected;
+      try { routeEngine(id, tab, hash, context, religou ? { religou: true } : void 0); }
       finally { if (!visivel) requestAnimationFrame(() => requestAnimationFrame(() => setVisivel(true))); }
     }
   }, [status?.ready, status?.connected, active, tab, hash, context.from, context.to, context.turno]);
@@ -70970,9 +70998,9 @@ async function engineHtml(id, route) {
   const prelude = "<script>(" + runtimePrelude.toString() + ")(" + JSON.stringify(config).replace(/</g, "\\u003c") + ");<\/script>";
   return replaceOnce(textCache.get(id), /^\s*<!doctype html>\s*<html\b[^>]*>\s*<head(?:\s[^>]*)?>/i, (m) => m + prelude + "<style>" + embeddedCss + "</style>");
 }
-function routeEngine(id, tab, hash, context) {
+function routeEngine(id, tab, hash, context, opcoes) {
   const w = frames.get(id)?.contentWindow;
-  return w?.vacPagina?.ir(tab, hash, context);
+  return w?.vacPagina?.ir(tab, hash, context, opcoes);
 }
 function openOrder(id, code) {
   const w = frames.get(id)?.contentWindow;
