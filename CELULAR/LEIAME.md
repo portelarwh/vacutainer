@@ -601,6 +601,12 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.42.1 · rotina fora da máquina no envio (22/12/2026)
+
+- **Correção:** a Rotina com atividade fora da máquina volta a sair em Enviar para a plataforma e no backup. As categorias passaram para o trecho `MANUTENCAO_CONTRATO`, o único que o menu do Linha avalia.
+- **O que já estava no celular não se perde:** depois de atualizar, a rotina antiga pode ser enviada.
+- Testes: `linha-revisao` e `simulacao-linha`.
+
 ## Linha 2.42.0 · menos cliques e menos ruído (pedidos do responsável, 21/12/2026)
 
 Só layout e fluxo de tela: nenhum número, fórmula, campo obrigatório ou formato de pacote mudou.

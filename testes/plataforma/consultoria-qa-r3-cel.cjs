@@ -23,7 +23,7 @@ async function gerarLinha(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }), page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00'));
   await page.goto(base() + '/?demo=1#/portal');
-  const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 90000 })).contentFrame();
+  const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
   await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof App !== 'undefined', null, { timeout: 90000 });
   await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#linhaGerar');
   const [dl] = await Promise.all([page.waitForEvent('download'), f.click('#linhaGerar')]);

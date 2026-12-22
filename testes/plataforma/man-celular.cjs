@@ -21,7 +21,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     const page = await ctx.newPage(); page.on('pageerror', e => erros.push('plataforma: ' + e.message));
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
-    const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await (await page.locator(`iframe[title="Módulo ${nome}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
+    const frame = async (rota, nome) => { await page.goto(base + '/?demo=1' + rota); const f = await require('./quadro-pronto.cjs')(page, 'Módulo ' + nome); await f.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(1500); return f; };
 
     let f = await frame('#/portal', 'Administração');
     await f.evaluate(() => { Cad.ui.sec = 'apps'; App.show('cad'); }); await f.waitForSelector('#linhaGerar');

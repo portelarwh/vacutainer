@@ -14,7 +14,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Sao_Paulo' }), p = await ctx.newPage(), erros = [];
     p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/inic');
-    const f = await (await p.locator('iframe[title="Módulo Iniciativas / Ações"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(p, 'Módulo Iniciativas / Ações');
     await f.waitForFunction(() => window.vacPagina && vacPagina.pronto(), null, { timeout: 60000 });
 
     const r = await f.evaluate(() => {

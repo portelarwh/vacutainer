@@ -14,7 +14,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor();
     await page.evaluate(() => { location.hash = '#/perdas'; });
-    const f = await (await page.locator('iframe[title="Módulo Waste"]').elementHandle()).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Waste');
     await f.waitForFunction(() => typeof B !== 'undefined' && B && B.rows && B.rows.length);
 
     // 1) só a aba ativa aparece; os blocos do Comparativos saem ao trocar de aba

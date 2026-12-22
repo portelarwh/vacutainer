@@ -23,7 +23,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
     await page.clock.setFixedTime(new Date('2026-12-02T10:00:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
     await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });   /* só navega com a página pronta: no CI lento o ir('cil') antes disso era perdido */
     await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNovoItem');
