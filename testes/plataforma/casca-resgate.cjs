@@ -1,117 +1,99 @@
 // RESGATE (22/12/2026): alterações que ficaram no escopo provisório "real-inicial" (F5 numa página de módulo com a casca antiga, gravação com a pasta fora).
-// Para cada módulo a alteração é criada pelo caminho real do defeito: a 1ª fase serve a casca com a ordem antiga dos efeitos; a 2ª, o arquivo atual.
-// Confere: o módulo recarregado abre no escopo da pasta; a casca avisa e nada é gravado sozinho; sem sessão não recupera; recuperar grava uma vez só,
-// com backup, e a cópia só sai depois; duas abas: uma recupera; interrupção no meio não duplica; pasta errada e base mudada não são sobrescritas.
-// PLAT=<html> confere outro arquivo na 2ª fase (o teste falha sem o resgate); SO=oee,linha,... limita os módulos. Dados fictícios em OPFS.
+// A alteração é criada pelo caminho real do defeito: a 1ª fase serve a casca com a ordem antiga dos efeitos; a 2ª, o arquivo atual.
+// Confere: aviso por módulo; lista em palavras; bases da pasta idênticas byte a byte e cópia do navegador intacta do começo ao fim; sem segredo na lista e na
+// cópia; sem sessão não lista; só módulo que a pessoa vê; "Já conferi" vale nas duas abas e item novo volta a avisar; outra pasta; demonstração.
+// E o F5 com a pasta fora: o módulo volta sozinho; com pasta conhecida nunca abre no provisório. PLAT=<html> confere outro arquivo na 2ª fase. Dados fictícios em OPFS.
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright'), generate = require('./generate-fixtures.cjs'), conectar = require('./conectar-pasta.cjs');
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const TIT = { portal: 'Administração', oee: 'Produção', perdas: 'Waste', gel: 'Gestão de Gel', paradas: 'Paradas', equip: 'Equipamentos', inic: 'Iniciativas / Ações', linha: 'Linha 360°' };
-const CASOS = { oee: 'oee', ordens: 'oee', perdas: 'perdas', gel: 'gel', paradas: 'paradas', equip: 'equip', inic: 'inic', linha: 'linha', portal: 'portal', cad: 'portal' };   // caso → módulo
-const ITEM = { cad: 'portal-cad' }, so = (process.env.SO || Object.keys(CASOS).join()).split(',');
+/* o que a lista de cada item precisa dizer */
+const DIZ = {
+  oee: [/Edição · dia · dia \d\d\/\d\d\/\d{4}/, /RESGATE-oee/], ordens: [/competência 2026-01/, /RESGATE-ordens/], perdas: [/RESGATE-perdas/], portal: [/RESGATE-portal/],
+  gel: [/Bloqueio do barril \d{11}: lote \w+ · RESGATE-gel/, /15\/11\/2026 10:00/], paradas: [/Lançou a parada DEMO-NOVA: .*início: 07:00.*minutos: 12.*RESGATE-paradas/, /Limpou a base: apaga todas as paradas/, /Excluiu a parada DEMO-EV-1/],
+  equip: [/Mudou a OS \S+: título: RESGATE-equip; situação: concluída/], inic: [/Mudou a ação \S+: título: RESGATE-inic; situação: concluída/, /Anotação pessoal do ID 7777 \(só essa pessoa vê o conteúdo\)/],
+  linha: [/Gravou ponto da planta \S+: .*nome: RESGATE-linha/, /Atividade SEG-01 \(CIL-RESG\): avaliação: OK/, /Marcou a atividade LIM-01 no Plano do dia: 15\/11\/2026 · T1/, /Alteração em Linha 360°\. O detalhe está na cópia\./],
+  'portal-cad': [/fabricante: .* → RESGATE-cad/, /senha ou chave \(o valor não aparece\)/]
+};
+const SEGREDOS = ['SEGREDO-HASH', 'SEGREDO-SAL', 'SEGREDO-CHAVE', 'NOTA-PRIVADA'];
 const atual = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'), 'utf8'), novo = process.env.PLAT ? fs.readFileSync(process.env.PLAT, 'utf8') : atual;
-const antigo = atual.replace(/useLayoutEffect(\(\(\) =(?:>|&gt;) configureRuntime)/, 'useEffect$1');
+/* casca antiga: efeito depois dos quadros, quadro criado antes de a pasta ser restaurada e escopo só com a permissão */
+const ESC = 'setSession(await dbGet("scope") || "pasta");', antigo = atual.replace(/useLayoutEffect(\(\(\) =(?:>|&gt;) configureRuntime)/, 'useEffect$1').replace(/current &(?:amp;)?&(?:amp;)? restaurado\)/, 'current)').replace(new RegExp(ESC.replace(/[()|?.]/g, '\\$&') + '(\\s+const p = await comPrazo[^]*?if \\(p === "granted"\\) \\{)'), (_, x) => x + ESC);
 (async () => {
-  assert.notEqual(antigo, atual, 'a 1ª fase reproduz a casca antiga');
+  assert.ok(/"granted"\) \{setSession/.test(antigo) && /current\)/.test(antigo), 'a 1ª fase reproduz a casca antiga');
   const bases = (await generate()).bases; let html = novo, b;
   bases.ordens = { schema: 'vac-ordens', schemaVersion: 1, rev: 3, revBy: 'Fictícia', revAt: '2026-01-02T00:00:00.000Z', revId: 'r-ficticio', appVersion: '', competencias: {}, auditoria: [{ em: '2026-01-02T00:00:00.000Z', por: 'Fictícia', acao: 'carga', comp: '2025-12', det: 'carga fictícia' }], exports: {} };
-  const perfil9099 = bases.cad.perfis.find(x => x.codigo === bases.cad.usuarios.find(y => String(y.codigo) === '9099').perfil), assuntosAntes = perfil9099.assuntos, podeCadastro = { ...assuntosAntes, equipamentos: 'editar' };
-  if (process.env.PLAT) for (const [k, x] of Object.entries(bases)) if (k !== 'cad') { if (x.appVersion) x.appVersion = k === 'portal' ? 'Portal 0.0.1' : '0.0.1'; if (x.applicationVersion) x.applicationVersion = '0.0.1'; }
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const u = 'http://127.0.0.1:' + srv.address().port + '/';
-  const quadro = async (p, m) => { const l = p.locator('iframe[title="Módulo ' + TIT[m] + '"]'); await l.waitFor({ state: 'attached', timeout: 60000 }); await p.waitForFunction(t => { const f = document.querySelector('iframe[title="Módulo ' + t + '"]'); return f && f.contentWindow.vacPagina?.pronto() && f.contentWindow.vacPagina.conectado(); }, TIT[m], { timeout: 60000 }); return (await l.elementHandle()).contentFrame(); };
+  const quadro = async (p, m, con = true) => { const l = p.locator('iframe[title="Módulo ' + TIT[m] + '"]'); await l.waitFor({ state: 'attached', timeout: 60000 }); await p.waitForFunction(([t, con]) => { const f = document.querySelector('iframe[title="Módulo ' + t + '"]'); return f && f.contentWindow.vacPagina?.pronto() && (!con || f.contentWindow.vacPagina.conectado()); }, [TIT[m], con], { timeout: 60000 }); return (await l.elementHandle()).contentFrame(); };
   const escopo = (p, m) => p.evaluate(t => document.querySelector('iframe[title="Módulo ' + t + '"]').srcdoc.match(/"scope":"([^"]*)"/)[1], TIT[m]);
   const sessao = p => p.evaluate(() => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', '9099'); localStorage.setItem(x + 'vac.user', 'Pessoa Fictícia'); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id: '9099', nome: 'Pessoa Fictícia', ate: Date.now() + 36e5 })); });
-  const ler = (p, arq, pasta = 'Somente-Ficticio') => p.evaluate(async ({ arq, pasta }) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(pasta)).getDirectoryHandle('00. Bases'), D = window.__g || FileSystemDirectoryHandle.prototype.getFileHandle, F = window.__r || FileSystemFileHandle.prototype.getFile; return (await F.call(await D.call(d, arq))).text(); }, { arq, pasta });
-  const destravar = async p => (await quadro(p, 'portal')).evaluate(() => Lock.on(Cad.D.seguranca.senhaHash));
   const abrir = async (p, h) => { await p.goto('about:blank'); await p.goto(u + h); await p.locator('.folder-info strong').filter({ hasText: /Ficticio|Ficticia/ }).waitFor({ timeout: 60000 }); };
-  // cria a alteração órfã; volta o texto que marca a alteração
-  async function orfa(ctx, caso, { mudaBase, cad = true } = {}) {
-    perfil9099.assuntos = cad ? podeCadastro : assuntosAntes;
-    const m = CASOS[caso], txt = 'RESGATE-' + caso, p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => { })); html = novo;
-    await p.goto(u); await p.evaluate(async ({ bases, files }) => { for (const nome of ['Somente-Ficticio', 'Outra-Ficticia']) { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(nome, { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true }); for (const [id, f] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(f, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } if (nome[0] === 'S') window.showDirectoryPicker = async () => root; } }, { bases, files });
-    await p.goto(u + '#/inicio'); await conectar(p, 'Somente-Ficticio'); await sessao(p);
-    html = antigo; await abrir(p, '#/' + m); const f = await quadro(p, m); assert.equal(await escopo(p, m), 'real-inicial', caso + ': a casca antiga abre o módulo no escopo provisório');
-    if (caso === 'portal') await f.evaluate(() => Vers.scan()); await p.waitForTimeout(1500);
-    await f.evaluate(async ({ caso, txt }) => {
-      const erro = () => Promise.reject(new DOMException('pasta fora (simulação)', 'InvalidStateError')); parent.__g = parent.FileSystemDirectoryHandle.prototype.getFileHandle; parent.__r = parent.FileSystemFileHandle.prototype.getFile;
-      for (const W of [window, parent]) { W.FileSystemDirectoryHandle.prototype.getFileHandle = erro; W.FileSystemFileHandle.prototype.createWritable = erro; W.FileSystemFileHandle.prototype.getFile = erro; }
-      if (caso === 'oee') { Actions.setDayField(db().productionDays.find(d => !d.deleted).id, 'note', txt); await Store.flush().catch(() => { }); }
-      else if (caso === 'ordens') { await Ord.carregar(true); Ord.comp = '2026-01'; Ord.B.competencias['2026-01'] = { planta: txt }; Ord.aud('importação', txt); await Ord.gravar('2026-01', 'importação').catch(() => { }); }
-      else if (caso === 'portal') await Store.commit(txt, x => { x.config.notas = { x: txt }; });
-      else if (caso === 'cad') { const e = Cad.D.equipamentos[0]; Cad.ops([{ acao: 'edição', tipo: 'equipamentos', codigo: e.codigo, mudancas: { fabricante: { antes: e.fabricante ?? null, depois: txt } }, motivo: txt }]); }
-      else if (caso === 'perdas') await commit(txt, x => { x.zzResgate = txt; });
-      else if (caso === 'gel') { const c = newCh(); c.events = [{ id: 'ev-resgate', type: 'nota', at: '2026-11-15T10:00', text: txt }]; await backend.commit(c); }
-      else { const op = caso === 'paradas' ? { k: 'cfg', key: 'notaN4', v: txt } : caso === 'equip' ? { k: 'osc', ac: Store.data.os[0].id, f: { titulo: txt } } : caso === 'inic' ? { k: 'campos', ac: Store.data.acoes[0].id, f: { titulo: txt } } : { k: 'ponto', it: { ...Store.data.pontos[0], nome: txt } }; Store.commit(op, { silencio: true }); clearTimeout(Store.t); await Store.save(); }
-      await new Promise(r => setTimeout(r, 1500));
-    }, { caso, txt });
-    assert.ok(!(await ler(p, files[caso])).includes(txt), caso + ': com a pasta fora nada chega à base');
-    html = novo; await p.goto('about:blank'); await p.waitForTimeout(300);
-    if (mudaBase) { await p.goto(u); await p.evaluate(mudaBase, files[caso]); }
-    return { p, m, txt, item: '[data-resgate="' + (ITEM[caso] || caso) + '"]' };
-  }
-  const vezes = (t, x) => t.split(x).length - 1;
+  /* retrato das bases da pasta e de tudo o que está no escopo provisório (o backup diário de cada módulo continua normal) */
+  const pasta = p => p.evaluate(async () => { const o = {}; for await (const [n, h] of (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases')).entries()) o[n] = await (await h.getFile()).text(); return o; });
+  const mudou = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]);
+  const guardado = p => p.evaluate(async () => { const pre = 'vac.app.real-inicial.', o = Object.entries(localStorage).filter(([k]) => k.startsWith(pre) && /reserva/.test(k)).sort();
+    for (const { name } of (await indexedDB.databases()).filter(d => d.name.startsWith(pre)).sort((a, b) => a.name < b.name ? -1 : 1)) { const d = await new Promise(r => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); }), g = f => new Promise(r => { f.onsuccess = () => r(f.result); }); for (const s of [...d.objectStoreNames]) o.push([name, s, await g(d.transaction(s).objectStore(s).getAllKeys()), await g(d.transaction(s).objectStore(s).getAll())]); d.close(); } return JSON.stringify(o, (k, v) => v && v.kind ? v.kind : v); });
+  const linha = (p, id) => p.locator('[data-resgate="' + id + '"]');
   try {
     b = await chromium.launch(require('./chromium.cjs')());
-    for (const caso of so.filter(c => CASOS[c])) {
-      const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo', viewport: { width: 1280, height: 900 } }), { p, m, txt, item } = await orfa(ctx, caso), erros = []; p.on('pageerror', e => erros.push(e.message));
-      // F5 no módulo: escopo da pasta; aviso; nada gravado sozinho, nem ao entrar no módulo
-      await abrir(p, '#/' + m); await quadro(p, m); assert.notEqual(await escopo(p, m), 'real-inicial', caso + ': F5 abre no escopo da pasta');
-      const linha = p.locator(item); await linha.waitFor({ timeout: 30000 }); const texto = await linha.innerText();
-      assert.match(texto, /1 alteração ·/, caso + ': quantidade: ' + texto); assert.match(texto, /\d\d\/\d\d\/\d\d/, caso + ': data: ' + texto); assert.match(texto, /por |autor não registrado/, caso + ': autor: ' + texto);
-      await p.waitForTimeout(3000); assert.ok(!(await ler(p, files[caso])).includes(txt), caso + ': nada é aplicado sozinho');
-      // sem sessão: não recupera
-      if (caso === 'linha' || caso === 'cad') {
-        await p.evaluate(() => localStorage.removeItem('vac.app.' + vacAppHost.scope + '.vac.sessao')); await linha.locator('[data-act=recuperar]').click(); await linha.getByText('Entre com o seu ID').waitFor({ timeout: 10000 }); assert.ok(!(await ler(p, files[caso])).includes(txt)); await sessao(p);
-      }
-      // cadastro: a trava de edição (senha) da Administração continua valendo
-      if (caso === 'cad') { await linha.locator('[data-act=recuperar]').click(); await linha.getByText('Desbloqueie a edição').waitFor({ timeout: 60000 }); assert.ok(!(await ler(p, files[caso])).includes(txt)); await destravar(p); }
-      // duas abas ao mesmo tempo: a outra não aplica de novo
-      const p2 = await ctx.newPage(); p2.on('dialog', d => d.accept().catch(() => { })); await p2.goto(u + '#/inicio'); await p2.locator(item).waitFor({ timeout: 60000 });
-      await Promise.all([linha.locator('[data-act=recuperar]').click(), p2.locator(item + ' [data-act=recuperar]').click()]);
-      await p.locator(item).waitFor({ state: 'detached', timeout: 60000 }).catch(async () => assert.fail(caso + ': não recuperou: ' + await linha.innerText()));
-      const t1 = await ler(p, files[caso]); assert.ok(t1.includes(txt), caso + ': está na base');
-      await p2.waitForTimeout(1500); if (await p2.locator(item).count()) { await p2.locator(item + ' [data-act=recuperar]').click(); await p2.locator(item).waitFor({ state: 'detached', timeout: 60000 }); }
-      const t2 = await ler(p, files[caso]), o = JSON.parse(t2), trilha = o.auditLog || o.audit || o.auditoria || o.events || [];
-      if (caso === 'gel') assert.equal(o.events.filter(e => e.id === 'ev-resgate').length, 1, 'gel: uma vez só'); else assert.equal(trilha.filter(a => JSON.stringify(a).includes(txt) || (o.schema || '').match(/linha360|equipamentos|iniciativas|sistemas|paradas/)).length - (caso in { linha: 1, equip: 1, inic: 1, paradas: 1 } ? (bases[caso].auditoria || []).length : 0), 1, caso + ': uma operação na auditoria: ' + JSON.stringify(trilha.slice(-3)));
-      const bk = await p.evaluate(async () => { const L = [], anda = async d => { for await (const [n, h] of d.entries()) h.kind === 'file' ? L.push(n) : await anda(h); }; await anda(await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Backups')); return L; }).catch(() => []);
-      assert.ok(bk.some(n => n.startsWith(files[caso].replace('.json', '')) || (caso === 'gel' && /^fifo-base/.test(n))), caso + ': backup antes de gravar: ' + bk);
-      await p2.close(); await abrir(p, '#/inicio'); await p.waitForTimeout(2500); assert.equal(await p.locator('.resgate').count(), 0, caso + ': depois da prova o aviso não volta'); assert.deepEqual(erros, []);
-      console.log('ok ' + caso + ': F5 no escopo da pasta; aviso; nada sozinho; recuperada uma vez com duas abas; backup; cópia solta após a prova'); await ctx.close();
+    const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo', viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    /* pasta fora: T.fora = nome do erro; permissão a pedir: T.perm */
+    await ctx.addInitScript(() => { if (!window.FileSystemDirectoryHandle) return; const g = k => { try { return top.localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+      for (const [C, ns] of [[FileSystemDirectoryHandle, ['getFileHandle', 'getDirectoryHandle']], [FileSystemFileHandle, ['getFile', 'createWritable']]]) for (const n of ns) { const o = C.prototype[n]; C.prototype[n] = function (...a) { const e = g('T.fora'); return e ? Promise.reject(new DOMException('pasta fora (simulação)', e)) : o.apply(this, a); }; }
+      FileSystemHandle.prototype.queryPermission = async () => g('T.perm') || 'granted'; FileSystemHandle.prototype.requestPermission = async () => { localStorage.removeItem('T.perm'); return 'granted'; }; });
+    const p = await ctx.newPage(), erros = []; p.on('dialog', d => d.accept().catch(() => { })); p.on('pageerror', e => erros.push(e.message));
+    await p.goto(u); await p.evaluate(async ({ bases, files }) => { for (const nome of ['Somente-Ficticio', 'Outra-Ficticia']) { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(nome, { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true }); for (const [id, f] of Object.entries(files)) { const w = await (await dir.getFileHandle(f, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } if (nome[0] === 'S') window.showDirectoryPicker = async () => root; } }, { bases, files });
+    await p.goto(u + '#/inicio'); await conectar(p, 'Somente-Ficticio'); await sessao(p); await Promise.all(Object.keys(TIT).map(async m => { const q = await ctx.newPage(); q.on('dialog', d => d.accept().catch(() => { })); await abrir(q, '#/' + m); await quadro(q, m); await q.waitForTimeout(6000); await q.close(); }));   /* primeira abertura do dia: cada módulo republica os resumos dele */
+    const antes = await pasta(p); html = antigo;
+    for (const m of Object.keys(TIT)) {
+      await abrir(p, '#/' + m); const f = await quadro(p, m); assert.equal(await escopo(p, m), 'real-inicial', m + ': a casca antiga abre o módulo no escopo provisório'); await p.waitForTimeout(600);
+      await f.evaluate(async m => {
+        const dorme = ms => new Promise(r => setTimeout(r, ms)); if (m === 'portal') await Vers.scan(); if (m === 'oee') await Ord.carregar(true); parent.localStorage.setItem('T.fora', 'InvalidStateError'); const T = 'RESGATE-' + m;
+        if (m === 'oee') { Actions.setDayField(db().productionDays.find(d => !d.deleted).id, 'note', T); await Store.flush().catch(() => { }); Ord.comp = '2026-01'; Ord.B.competencias['2026-01'] = { planta: 'x' }; Ord.aud('importação', 'RESGATE-ordens'); await Ord.gravar('2026-01', 'importação').catch(() => { }); }
+        else if (m === 'portal') { await Store.commit(T, x => { x.config.notas = { x: T }; }); const e = Cad.D.equipamentos[0]; Cad.ops([{ acao: 'edição', tipo: 'equipamentos', codigo: e.codigo, mudancas: { fabricante: { antes: e.fabricante ?? null, depois: 'RESGATE-cad' } } }, { acao: 'senha', tipo: 'seguranca', codigo: null, mudancas: { senhaHash: { antes: Cad.D.seguranca.senhaHash, depois: 'SEGREDO-HASH' }, salt: { antes: Cad.D.seguranca.salt, depois: 'SEGREDO-SAL' } } }, { acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { chaveModelos: { antes: null, depois: 'SEGREDO-CHAVE' } } }]); }
+        else if (m === 'perdas') await commit(T, x => { x.zzResgate = T; });
+        else if (m === 'gel') { const l = [...S.lps.values()][0], c = newCh(); c.lps.set.push({ ...l, status: 'Hold' }); c.events.push({ id: 'ev-resgate', type: 'bloqueio', at: '2026-11-15T10:00', lp: l.lp, batch: l.batch, text: T }); await backend.commit(c); }
+        else { const D = Store.data, it = m === 'paradas' ? [{ k: 'list', c: 'eventos', items: [{ id: 'DEMO-NOVA', dia: '2026-11-15', turno: 'T1', inicio: '07:00', minutos: 12, equipamento: 'EQ03', descricao: T }] }, { k: 'del', c: 'eventos', ids: ['DEMO-EV-1'] }, { k: 'wipe', what: 'eventos' }]
+          : m === 'equip' ? [{ k: 'osc', ac: D.os[0].id, f: { titulo: T, status: 'concluída' } }] : m === 'inic' ? [{ k: 'campos', ac: D.acoes[0].id, f: { titulo: T, status: 'concluída' } }, { k: 'pes', pid: '7777', nota: D.acoes[0].id, txt: 'NOTA-PRIVADA' }]
+          : [{ k: 'ponto', it: { id: 'P-RESG', nome: T } }, { k: 'cil', t: 'exec', it: { id: 'CIL-RESG', dia: '2026-11-15', turno: 'T1', inicio: '2026-11-15T07:00', itens: { 'SEG-01': { v: 'ok' } }, cl: {} }, de: { 'itens|SEG-01|v': '' } }, { k: 'cil', t: 'feito', it: { id: 'f1', item: 'LIM-01', dia: '2026-11-15', turno: 'T1', feito: true } }, { k: 'futura' }]; for (const op of it) Store.commit(op, { silencio: true }); clearTimeout(Store.t); await Store.save(); }
+        await dorme(1200);
+      }, m);
+      await p.evaluate(() => localStorage.removeItem('T.fora')); await p.goto('about:blank');
     }
-    if (!process.env.SO) {
-      // interrupção depois de gravar e antes de soltar a cópia: repetir não grava de novo
-      for (const caso of ['linha', 'gel', 'cad', 'portal', 'perdas', 'oee']) {
-        const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), { p, m, txt, item } = await orfa(ctx, caso); await abrir(p, '#/' + m); await quadro(p, m); await p.locator(item).waitFor({ timeout: 30000 });
-        const db = { oee: 'oee-vacutainer-app', perdas: 'perdas-ordem', portal: 'vac-portal' }[caso] || 'vac-fila', st = db === 'vac-fila' ? 'ops' : 'kv';
-        const copiar = () => p.evaluate(async ({ db, st }) => { const d = await new Promise(r => { const q = indexedDB.open('vac.app.real-inicial.' + db); q.onsuccess = () => r(q.result); }), s = d.transaction(st).objectStore(st), g = f => new Promise(r => { f.onsuccess = () => r(f.result); }); const o = [await g(s.getAllKeys()), await g(d.transaction(st).objectStore(st).getAll())]; d.close(); window.__copia = o; return o[0].length; }, { db, st });
-        const repor = () => p.evaluate(async ({ db, st }) => { const d = await new Promise(r => { const q = indexedDB.open('vac.app.real-inicial.' + db); q.onsuccess = () => r(q.result); }), t = d.transaction(st, 'readwrite'), s = t.objectStore(st); window.__copia[0].forEach((k, i) => st === 'ops' ? s.put(window.__copia[1][i]) : s.put(window.__copia[1][i], k)); await new Promise(r => { t.oncomplete = r; }); d.close(); }, { db, st });
-        assert.ok(await copiar()); if (caso === 'cad') await destravar(p); await p.locator(item + ' [data-act=recuperar]').click(); await p.locator(item).waitFor({ state: 'detached', timeout: 60000 }); const t1 = await ler(p, files[caso]); assert.ok(t1.includes(txt));
-        await repor(); await p.evaluate(() => { location.hash = '#/inicio'; }); await abrir(p, '#/' + m); await quadro(p, m); await p.locator(item).waitFor({ timeout: 30000 }); if (caso === 'cad') await destravar(p); await p.locator(item + ' [data-act=recuperar]').click(); await p.locator(item).waitFor({ state: 'detached', timeout: 60000 });
-        assert.equal(vezes(await ler(p, files[caso]), txt), vezes(t1, txt), caso + ': repetir depois da interrupção não grava de novo'); console.log('ok ' + caso + ': interrupção antes de soltar a cópia não duplica'); await ctx.close();
-      }
-      // pasta fora durante a recuperação: a cópia continua guardada; depois grava pela fila do módulo e só então sai, uma vez só
-      for (const caso of ['linha', 'gel', 'perdas']) { const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), { p, m, txt, item } = await orfa(ctx, caso); await abrir(p, '#/' + m); const f = await quadro(p, m), l = p.locator(item); await l.waitFor({ timeout: 30000 });
-        await f.evaluate(() => { FileSystemFileHandle.prototype.createWritable = () => Promise.reject(new DOMException('pasta fora (simulação)', 'InvalidStateError')); }); await l.locator('[data-act=recuperar]').click(); await l.getByText('Ainda não foi confirmado na pasta').waitFor({ timeout: 90000 }); assert.ok(!(await ler(p, files[caso])).includes(txt));
-        await abrir(p, '#/' + m); await quadro(p, m); await l.waitFor({ timeout: 30000 }); for (let i = 0; i < 60 && !(await ler(p, files[caso])).includes(txt); i++) await p.waitForTimeout(500); const t1 = await ler(p, files[caso]); assert.ok(t1.includes(txt), caso + ': a fila do módulo gravou');
-        await l.locator('[data-act=recuperar]').click(); await l.waitFor({ state: 'detached', timeout: 60000 }); assert.equal(vezes(await ler(p, files[caso]), txt), vezes(t1, txt)); console.log('ok ' + caso + ': pasta fora durante a recuperação não perde nem duplica'); await ctx.close(); }
-      // permissão: o perfil que só consulta o assunto não recupera a alteração do cadastro
-      { const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), { p, txt, item } = await orfa(ctx, 'cad', { cad: false }); await abrir(p, '#/portal'); await destravar(p); const l = p.locator(item); await l.waitFor({ timeout: 30000 }); await l.locator('[data-act=recuperar]').click();
-        await l.getByText('Seu perfil só consulta o assunto').waitFor({ timeout: 60000 }); assert.ok(!(await ler(p, files.cad)).includes(txt)); console.log('ok cadastro: perfil sem o assunto não recupera'); await ctx.close(); }
-      // outra pasta: a operação traz a pasta de origem e não é oferecida; a cópia continua guardada
-      { const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), { p, txt, item } = await orfa(ctx, 'paradas'); await p.goto(u + '#/inicio');
-        await p.evaluate(async () => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Outra-Ficticia'); }); await conectar(p, 'Outra-Ficticia'); await sessao(p);
-        const l = p.locator('[data-resgate="paradas|outra"]'); await l.waitFor({ timeout: 30000 }); assert.match(await l.innerText(), /Vieram de outra pasta/); assert.equal(await l.locator('[data-act=recuperar]').count(), 0); assert.ok(!(await ler(p, files.paradas, 'Outra-Ficticia')).includes(txt));
-        // manter guardado: o aviso some nesta visita, a cópia fica e o aviso volta na próxima
-        await p.locator('[data-act=manter]').click(); await p.locator('.resgate').waitFor({ state: 'detached' }); await p.close(); const q = await ctx.newPage(); await q.goto(u + '#/inicio'); await q.locator('[data-resgate="paradas|outra"]').waitFor({ timeout: 60000 });
-        console.log('ok outra pasta: não oferece recuperar; "Manter guardado" não apaga'); await ctx.close(); }
-      // base da pasta mudou (cópia inteira): não sobrescreve
-      for (const caso of ['portal', 'perdas', 'oee']) { const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' });
-        const { p, m, txt, item } = await orfa(ctx, caso, { mudaBase: async arq => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'), h = await d.getFileHandle(arq), o = JSON.parse(await (await h.getFile()).text()); if (o.databaseVersion != null) o.databaseVersion += 1; else o.rev = (o.rev || 0) + 1; o.zzOutra = 'OUTRA-ESTACAO'; (o.audit || o.auditLog).push({ id: 'zz', t: '2026-12-22T00:00:00', ts: '2026-12-22T00:00:00', u: 'Outra', user: 'Outra', a: 'outra' }); const w = await h.createWritable(); await w.write(JSON.stringify(o)); await w.close(); } });
-        await abrir(p, '#/' + m); await quadro(p, m); const l = p.locator(item); await l.waitFor({ timeout: 30000 }); await l.locator('[data-act=recuperar]').click(); await l.getByText(/mudou depois|outra pasta/).last().waitFor({ timeout: 60000 }); const t = await ler(p, files[caso]);
-        assert.ok(t.includes('OUTRA-ESTACAO') && !t.includes(txt), caso + ': não sobrescreve'); await abrir(p, '#/inicio'); await p.locator(item).waitFor({ timeout: 30000 }); console.log('ok ' + caso + ': base mudada não é sobrescrita e a cópia continua'); await ctx.close(); }
-      // demonstração e consulta sem pasta: sem aviso
-      { const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), { p } = await orfa(ctx, 'inic'); for (const h of ['?demo=1#/inic']) { await p.goto(u + h); await p.locator('iframe').first().waitFor({ state: 'attached', timeout: 60000 }); await p.waitForTimeout(4000); assert.equal(await p.locator('.resgate').count(), 0, h); }
-        const c2 = await b.newContext(), q = await c2.newPage(); await q.goto(u + '#/linha'); await q.locator('iframe').first().waitFor({ state: 'attached', timeout: 60000 }); await q.waitForTimeout(3000); assert.equal(await q.locator('.resgate').count(), 0); assert.equal(await escopo(q, 'linha'), 'real-inicial', 'sem pasta o escopo é o mesmo de antes');
-        console.log('ok demonstração e consulta sem pasta: sem aviso'); await c2.close(); await ctx.close(); }
+    html = novo; await p.goto(u.replace(/\/$/, '/vazio')); assert.deepEqual(mudou(await pasta(p), antes), [], 'com a pasta fora nada chega à base'); const copia = await guardado(p); for (const s of SEGREDOS) assert.ok(copia.includes(s), 'a cópia presa tem o segredo de teste: ' + s);
+    const intacto = async quando => { assert.deepEqual(mudou(await pasta(p), antes), [], quando + ': a pasta fica idêntica, byte a byte'); assert.ok(await guardado(p) === copia, quando + ': a cópia do navegador fica intacta'); };
+    // sem sessão: o aviso não mostra o que é
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.endsWith('.vac.sessao')) localStorage.removeItem(k); }); await abrir(p, '#/inicio'); await p.locator('.resgate').getByText('Entre com o seu ID').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.resgate button, .resgate li').count(), 0, 'sem sessão: sem lista e sem cópia'); assert.doesNotMatch(await p.locator('.resgate').innerText(), /RESGATE-|Gel|Paradas/);
+    await sessao(p); await linha(p, 'linha').waitFor({ timeout: 15000 }); assert.deepEqual((await p.locator('[data-resgate]').evaluateAll(L => L.map(x => x.dataset.resgate))).sort(), Object.keys(DIZ).sort()); assert.equal(await p.locator('.resgate').getByText('Recuperar').count(), 0);
+    if (process.env.FOTOS) for (const w of [1440, 390]) { await p.setViewportSize({ width: w, height: 900 }); await p.locator('.resgate').screenshot({ path: process.env.FOTOS + '/aviso-' + w + '.png' }); await linha(p, 'linha').locator('[data-act=ver]').click(); await p.screenshot({ path: process.env.FOTOS + '/lista-' + w + '.png' }); await p.keyboard.press('Escape'); } await p.setViewportSize({ width: 1280, height: 900 });
+    for (const [id, diz] of Object.entries(DIZ)) {
+      const l = linha(p, id), t = await l.innerText(); assert.match(t, /\d+ altera(ção|ções) · \d\d\/\d\d\/\d\d/, id + ': quantidade e data: ' + t);
+      await l.locator('[data-act=ver]').click(); const sec = p.locator('[data-lista="' + id + '"]'), lista = await sec.innerText(); for (const r of diz) assert.match(lista, r, id + ': ' + lista); assert.doesNotMatch(lista, /[{}[\]]|undefined|\[object/, id + ': sem JSON na tela: ' + lista);
+      const [d] = await Promise.all([p.waitForEvent('download'), sec.locator('[data-act=copia]').click()]), arq = fs.readFileSync(await d.path(), 'utf8'); assert.ok(JSON.parse(arq).alteracoes.length); if (!['portal', 'portal-cad'].includes(id)) assert.ok(arq.includes('RESGATE-' + id), id + ': a cópia traz a alteração');
+      for (const s of SEGREDOS) assert.ok(!lista.includes(s) && !arq.includes(s), id + ': sem segredo: ' + s); assert.doesNotMatch(arq, /"(senhaHash|salt|senha|chaveModelos)":/, id); await p.keyboard.press('Escape'); await sec.waitFor({ state: 'detached' });
     }
+    await intacto('ver e baixar'); console.log('ok aviso, lista em palavras e cópia sem segredo nos ' + Object.keys(DIZ).length + ' itens; sem sessão não lista');
+    // entrar nos módulos não aplica nada
+    for (const m of ['gel', 'paradas', 'linha', 'equip', 'inic', 'portal']) { await abrir(p, '#/' + m); await quadro(p, m); assert.notEqual(await escopo(p, m), 'real-inicial', m + ': F5 abre no escopo da pasta'); await p.waitForTimeout(700); } await intacto('entrar nos módulos'); console.log('ok F5 no escopo da pasta; nada é aplicado');
+    // já conferi: some nas duas abas e depois do F5; a lista continua em Saúde dos dados; item novo volta a avisar
+    await abrir(p, '#/inicio'); const p2 = await ctx.newPage(); await abrir(p2, '#/inicio'); await linha(p2, 'linha').waitFor({ timeout: 30000 }); await linha(p, 'linha').locator('[data-act=conferi]').click(); await linha(p, 'linha').waitFor({ state: 'detached' }); await linha(p2, 'linha').waitFor({ state: 'detached', timeout: 10000 }); assert.equal(await linha(p2, 'gel').count(), 1); await p2.close();
+    await abrir(p, '#/saude'); await linha(p, 'gel').waitFor({ timeout: 30000 }); assert.equal(await linha(p, 'linha').count(), 0, 'conferido continua conferido'); await p.locator('[data-act=rever]').click(); assert.match(await p.locator('[data-lista=linha]').innerText(), /RESGATE-linha/); await p.keyboard.press('Escape'); await intacto('já conferi');
+    const mexer = x => p.evaluate(async x => { const d = await new Promise(r => { const q = indexedDB.open('vac.app.real-inicial.vac-fila'); q.onsuccess = () => r(q.result); }), t = d.transaction('ops', 'readwrite'), s = t.objectStore('ops'); if (x) s.put({ k: 'linha|zz-novo', pagina: 'linha', qid: 'zz-novo', seq: Date.now() * 1e3, op: { k: 'ponto', it: { id: 'P-NOVO', nome: 'ITEM-NOVO' } } }); else s.delete('linha|zz-novo'); await new Promise(r => { t.oncomplete = r; }); d.close(); }, x);
+    await mexer(true); await abrir(p, '#/inicio'); await linha(p, 'linha').locator('[data-act=ver]').click(); assert.match(await p.locator('[data-lista=linha]').innerText(), /ITEM-NOVO/); await p.keyboard.press('Escape'); await mexer(false); console.log('ok "Já conferi" nas duas abas, rever em Saúde dos dados e item novo');
+    // outra pasta: a conferência é por pasta e a origem aparece
+    await p.evaluate(async () => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Outra-Ficticia'); }); await conectar(p, 'Outra-Ficticia'); await sessao(p); await linha(p, 'linha|outra').getByText('Foram feitas em outra pasta').waitFor({ timeout: 30000 });
+    await p.evaluate(async () => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); }); await conectar(p, 'Somente-Ficticio'); await intacto('trocar de pasta'); console.log('ok outra pasta');
+    // F5 com a pasta fora: volta sozinho (sem F5 e sem clique); o botão também relê a casca
+    for (const m of ['linha', 'gel']) for (const botao of [false, true]) { await sessao(p); await abrir(p, '#/' + m); await quadro(p, m); await p.evaluate(() => localStorage.setItem('T.fora', 'InvalidStateError')); await p.reload(); const t = p.getByRole('button', { name: 'Tentar conexão novamente' }); await t.waitFor({ timeout: 30000 }); await p.evaluate(() => localStorage.removeItem('T.fora')); const t0 = Date.now(); if (botao) await t.click();
+      await p.waitForFunction(m => vacAppHost.canWrite(m), m, { timeout: botao ? 6000 : 20000 }); await quadro(p, m); await t.waitFor({ state: 'detached' }); assert.notEqual(await escopo(p, m), 'real-inicial'); assert.equal(await p.locator('.inline-alert.error').getByText('Falha na leitura').count(), 0); console.log('ok ' + m + ': pasta voltou, ' + (botao ? 'botão' : 'sozinho') + ' em ' + Math.round((Date.now() - t0) / 1000) + ' s'); }
+    // pasta que parece vazia (NotFoundError): o módulo relê quando a casca volta a ler
+    await p.evaluate(() => localStorage.setItem('T.fora', 'NotFoundError')); await p.reload(); await quadro(p, 'gel'); await p.waitForTimeout(1500); await p.evaluate(() => { localStorage.removeItem('T.fora'); window.dispatchEvent(new Event('focus')); }); await p.waitForFunction(() => vacAppHost.canWrite('gel') && document.querySelector('iframe[title="Módulo Gestão de Gel"]').contentWindow.eval('S.lps.size') > 0, null, { timeout: 20000 }); console.log('ok pasta que parecia vazia: o módulo relê');
+    // permissão a pedir: abre no escopo da pasta (só consulta); reconectar com um clique, sem erro
+    await p.evaluate(() => localStorage.setItem('T.perm', 'prompt')); await p.reload(); await quadro(p, 'gel', false); assert.notEqual(await escopo(p, 'gel'), 'real-inicial', 'pasta conhecida sem permissão não abre no provisório'); assert.equal(await p.evaluate(() => vacAppHost.canWrite('gel')), false);
+    await p.locator('[data-act=connect]').filter({ visible: true }).first().click(); await quadro(p, 'gel'); await p.waitForFunction(() => vacAppHost.canWrite('gel'), null, { timeout: 20000 }); assert.equal(await p.locator('.inline-alert').getByText('Contrato indisponível').count(), 0); await intacto('F5 com a pasta fora'); console.log('ok permissão a pedir: escopo da pasta e reconexão');
+    // só módulo que a pessoa pode ver
+    await p.evaluate(async cad => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'), h = await d.getFileHandle('vacutainer-cadastros.json'), c = JSON.parse(await (await h.getFile()).text()), pf = c.perfis.find(x => x.codigo === c.usuarios.find(y => String(y.codigo) === '9099').perfil); (pf.permissoes = pf.permissoes || {}).gel = { ...(pf.permissoes.gel || {}), ver: false }; const w = await h.createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
+    await abrir(p, '#/inicio'); await linha(p, 'paradas').waitFor({ timeout: 30000 }); assert.equal(await linha(p, 'gel').count(), 0, 'módulo que a pessoa não vê não aparece'); console.log('ok permissão de ver');
+    // demonstração: sem aviso
+    await p.goto(u + '?demo=1#/inic'); await p.locator('iframe').first().waitFor({ state: 'attached', timeout: 60000 }); await p.waitForTimeout(1500); assert.equal(await p.locator('.resgate').count(), 0); assert.ok(await guardado(p) === copia); assert.deepEqual(erros, []); console.log('ok demonstração sem aviso');
   } finally { await b?.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

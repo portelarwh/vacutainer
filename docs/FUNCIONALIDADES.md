@@ -16,14 +16,17 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Limites:** plataforma anterior à 3.2.140 mostra a execução montada como "N0" e a soma nas contagens; atualize todos os computadores juntos. O conflito fica no navegador de quem digitou; outra estação pode concluir antes da decisão.
 - **Testes:** `limpeza-montar-executar` e `limpeza-execucao-perda`.
 
-## CASCA-F5 · Recarregar dentro de um módulo e recuperar o que ficou preso · plataforma 3.2.140 (22/12/2026)
+## CASCA-F5 · Recarregar dentro de um módulo e ver o que ficou preso · plataforma 3.2.140 (22/12/2026)
 
 - **Antes:** F5 numa página de módulo abria o quadro no escopo provisório `real-inicial`. O que era lançado ali com a pasta fora não ia para a pasta depois.
-- **Agora:** o módulo abre já com a sessão da pasta.
-- **O que já tinha ficado preso:** ao conectar a pasta, o aviso mostra módulo, quantidade, data e autor, com Recuperar nesta pasta, Baixar cópia e Manter guardado. Nada é aplicado sozinho.
-- **Recuperar** usa a fila normal do módulo, com sessão, permissão e trava entre abas. A cópia só sai do navegador depois de provada na base. Fila com marca de outra pasta não é recuperada.
-- **Limites:** Administração, Waste e Produção guardam a base inteira; se a base mudou depois, resta Baixar cópia. Nos outros módulos, o recuperado pode ficar no lugar de dado mudado depois, e o aviso diz isso. O autor costuma sair como "não registrado".
+- **Agora:** com pasta conhecida, o módulo abre sempre no escopo dela, mesmo sem permissão (aí só consulta, até reconectar).
+- **Pasta fora na hora do F5:** a casca tenta ler de novo a cada 10 s quando a leitura dá erro, ou na releitura de 1 min quando a pasta parece vazia. Quando consegue, o módulo se refaz sozinho. "Tentar conexão novamente" também relê a casca.
+- **O que já tinha ficado preso:** ao conectar a pasta, um aviso mostra por módulo a quantidade, a data e o autor, se houver. Ver o que ficou abre a lista em palavras; Baixar cópia gera um arquivo só para consulta; Já conferi tira o aviso.
+- **Só leitura:** nada é gravado na base nem apagado do navegador. A pessoa confere na pasta e lança de novo o que faltar. Item novo volta a avisar. A lista fica em Saúde dos dados.
+- **Acesso:** a lista e a cópia exigem sessão e mostram só os módulos que a pessoa vê. Senha, hash, sal, chave e token não saem. Anotação pessoal de outra pessoa sai sem o conteúdo.
+- **Limites:** o autor muitas vezes não foi registrado. Administração, Waste e Produção mostram as linhas da auditoria. A lista mostra até 300 linhas por módulo; o resto está na cópia.
 - **Teste:** `casca-resgate`.
+
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
 Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.
