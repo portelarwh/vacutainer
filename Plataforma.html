@@ -42450,6 +42450,8 @@ function cilMesmaTela(){const S=App.cil||{},k=App.tab==='cil'?[S.sub,S.e&amp;&am
 const cilQuadro=()=>{try{const q=window.frameElement;return q&amp;&amp;q.offsetHeight?q:null}catch(e){return null}};
 /* redesenha e devolve o foco ao botão tocado, sem rolar */
 function cilNoLugar(sel){render();const e=$(sel);if(e)e.focus({preventScroll:true})}
+/* mostra o começo de um bloco abaixo das barras fixas; na casca rola a página de fora, porque o quadro ainda não cresceu com o conteúdo novo */
+function cilAoTopo(e){const q=cilQuadro();if(!q)return e.scrollIntoView({block:'start'});const y=q.getBoundingClientRect().top+e.getBoundingClientRect().top+parent.scrollY-180;parent.scrollTo(0,Math.max(0,y))}
 /* barra [data-cilpe] no pé da janela também dentro da casca, onde position:sticky não alcança */
 function cilPe(){const q=cilQuadro();if(!q)return;const v=parent.innerHeight-q.getBoundingClientRect().top;$$('[data-cilpe]').forEach(b=>{b.style.transform='';const x=b.getBoundingClientRect(),c=b.parentElement.getBoundingClientRect(),d=Math.min(x.bottom-v,x.top-c.top);if(d>0)b.style.transform=`translateY(${-d}px)`})}
 try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventListener(e,()=>{if(App.tab==='cil')requestAnimationFrame(cilPe)},{passive:true})}catch(e){}
@@ -42484,7 +42486,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  on('#cilPrevCanc','onclick',()=>{S.prev=null;render()});
  on('#cilPrevAplicar','onclick',()=>{const P=S.prev;if(!P)return;const r=cilCatalogoAplicar(P);if(r===false)return;S.prev=null;S.catAberto=true;render();toast(`Catálogo atualizado: ${r.a} alterado${r.a===1?'':'s'}, ${r.n} novo${r.n===1?'':'s'}${r.f?`, ${r.f} não gravado${r.f===1?'':'s'}`:''}. Baixe a lista de novo para ver os códigos.`,r.f?1:0)});
  on('#cilNovoItem','onclick',()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={};render();const x=$('#cilNfO');if(x)x.focus()});
- $$('[data-cilited]').forEach(b=>b.onclick=()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={id:b.dataset.cilited};render();const f=$('#cilItemForm');if(f)f.scrollIntoView({block:'nearest'})});
+ $$('[data-cilited]').forEach(b=>b.onclick=()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={id:b.dataset.cilited};render();const f=$('#cilItemForm');if(f)cilAoTopo(f)});
  on('#cilItemCanc','onclick',()=>{cilRascFim('item:'+(S.form&amp;&amp;S.form.id||'novo'));S.form=null;render()});
  const por=$('#cilNfPor');if(por){const nv=$('#cilNfNiv'),fl=$('#cilNfFreqL');if(fl)fl.style.display=por.value==='dias'?'':'none';if(nv)nv.onchange=()=>{nv.dataset.tocado='1'};
   por.onchange=()=>{if(fl)fl.style.display=por.value==='dias'?'':'none';if(nv&amp;&amp;!(S.form&amp;&amp;S.form.id)&amp;&amp;nv.dataset.tocado!=='1')nv.value=String({dia:1,semana:2,mes:3,dias:2}[por.value]||1)}}
@@ -65743,8 +65745,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "d4aca275a44ad3a0077914787a7b3b9239162286d230067df931628dc09e43f8",
-      "bytes": 1389580
+      "sha256": "0aca07faa773e917fc5deeea5f66f97cdbf1bb18b8716ffaf626c17dcaa9fcf3",
+      "bytes": 1389916
     },
     {
       "id": "projetos",
@@ -65764,7 +65766,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5cab6cc8147f83e9123db97c4c7c57d45efb5fc16c0bfaa2bf9d1cb1d6d24e49",
+  "enginesSha256": "bfb7b66a8f56b8d8e68b88fe0b2a7f66ffc2d4ba2b7464e348c86eb189465850",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
