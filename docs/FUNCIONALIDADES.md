@@ -21,7 +21,7 @@ Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra es
   - As duas datas são do relógio da pasta. A hora dos computadores não entra na comparação.
   - Se a estação conferiu a pasta mais de 2 min depois de gravar e a alteração estava lá, ela não volta mais sozinha: o que a tirar depois é troca do arquivo, mesmo com data antiga. O computador só mede esse intervalo.
 - **Mudei um registro de outra pessoa e os dois sumiram:** a minha mudança espera até 1 min o registro voltar. Se não voltar, avisa.
-- **Bloqueio que você não viu:** a janela guarda quais bloqueios o barril tinha ao abrir. Qualquer outro conta como novo, sem depender da hora do registro. A retirada e a entrada na linha não entram.
+- **Bloqueio que você não viu:** a janela guarda quais bloqueios o barril tinha ao abrir. Qualquer outro conta como novo, sem depender da hora do registro. A retirada e a entrada na linha não entram; liberar, ou excluir e editar observação, não tira esse bloqueio.
 - **Fila de versão anterior:** entram os registros e só o efeito de cada um; o barril guardado nunca entra inteiro. Retirada ou entrada na linha de barril bloqueado, liberação quando outra pessoa também bloqueou, edição e importação não entram e são avisadas.
 - **Restauração:** coberta por outra estação antes da conferência, a tela avisa em vez de dizer que restaurou.
 - **Gravando…:** durante a gravação, o botão da janela fica desabilitado.
