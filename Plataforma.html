@@ -4588,6 +4588,8 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    if(lida){const r=lida;if(this.pending){if(!this.semMudanca(r.data,r.mod))this.conflito(r.data,r.mod)}
    else if(r.data.rev!==this.B.rev){this.B=this.fix(r.data);this.mod=r.mod;toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}}}
   if(this.formato)throw new Error(this.formato);
+  /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
+  if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);throw new Error(fm)}}
   const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=user();this.B.appVersion=PAGE.versao;
    this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
@@ -5947,6 +5949,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.132',d:'2026-12-22',itens:[
+  ['correção','Linha 2.42.1 no celular: a Rotina com atividade fora da máquina volta a ser enviada pelo menu e a entrar no backup.'],
+  ['correção','Administração: não grava por cima de uma base criada por versão mais nova, mesmo com o número de revisão igual.'],
+  ['melhoria','Atualize o Linha.html de todos os celulares para a 2.42.1.']]},
  {v:'3.2.131',d:'2026-12-21',itens:[
   ['novo','Equipamentos com pai: monte a árvore da linha (ex.: Trayloader › Elevador) na Administração.'],
   ['novo','Cadastros › Equipamentos: vista em árvore com + filho e + componente.'],
@@ -55739,7 +55745,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='2.42.0';
+const VERSAO='2.42.1';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -59389,7 +59395,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='2.42.0';
+const VERSAO='2.42.1';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -59451,13 +59457,17 @@ function contratoManutencao(){
  /* 2.7.0 · Rotina do dia: resumo macro do turno (onde atuou, de que tipo e por quanto tempo). Só minutos > 0 vão no pacote; entra em `rt` do linha-plataforma. */
  const rotTotal=r=>(r.linhas||[]).reduce((s,l)=>s+(Math.max(0,+l.min)||0),0);
  const rotPronta=(r,hoje)=>!!r&amp;&amp;!!r.id&amp;&amp;!!limpo(r.tec)&amp;&amp;(r.linhas||[]).some(l=>Math.max(0,+l.min)>0)&amp;&amp;(!!r.fechada||String(r.data||'')<hoje);
+ /* 2.42.1 · categorias de fora da máquina ficam no contrato: o menu do Linha monta o pacote só com este trecho */
+ const FORA_CATS=[['oficina','Oficina e fabricação','🔩'],['limpeza','Limpeza e organização','🧹'],['treino','Treinamento e reunião','🎓'],['almox','Almoxarifado e deslocamento','📦'],['suporte','Suporte à produção','🤝'],['outros','Outros','⚪']];
+ const foraCats=c=>Array.isArray(c?.foraCats)&amp;&amp;c.foraCats.length?c.foraCats.filter(x=>x&amp;&amp;x.c&amp;&amp;x.n).map(x=>[String(x.c),String(x.n),x.i||'🧰']):FORA_CATS;
+ const foraNome=(k,c)=>(foraCats(c).find(x=>x[0]===k)||FORA_CATS.find(x=>x[0]===k)||[k,String(k||'Fora da máquina')])[1];
  function pacoteRotina(r,c){
   const L=(r.linhas||[]).filter(l=>Math.max(0,+l.min)>0);
   return{a:'rotina',v:1,id:r.id,editadoEm:r.atualizadoEm||'',d:r.data,tec:limpo(r.tec),tecId:r.tecId||'',fechada:!!r.fechada,
-   l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:l.cat?foraNome(l.cat):pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',...(l.cat?{cat:String(l.cat),...(l.ini?{ini:String(l.ini)}:{})}:{}),min:Math.round(+l.min),atId:l.atId||'',...(l.local&amp;&amp;Number.isFinite(+l.local.x)&amp;&amp;Number.isFinite(+l.local.y)?{local:{x:+l.local.x,y:+l.local.y,ponto:String(l.local.ponto||''),mapaRev:String(l.local.mapaRev||'')}}:{}),...(limpo(l.txt)?{txt:limpo(l.txt).slice(0,120)}:{})}}),
+   l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:l.cat?foraNome(l.cat,c):pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',...(l.cat?{cat:String(l.cat),...(l.ini?{ini:String(l.ini)}:{})}:{}),min:Math.round(+l.min),atId:l.atId||'',...(l.local&amp;&amp;Number.isFinite(+l.local.x)&amp;&amp;Number.isFinite(+l.local.y)?{local:{x:+l.local.x,y:+l.local.y,ponto:String(l.local.ponto||''),mapaRev:String(l.local.mapaRev||'')}}:{}),...(limpo(l.txt)?{txt:limpo(l.txt).slice(0,120)}:{})}}),
    tot:rotTotal({linhas:L}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
- return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,pacoteRotina};
+ return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,foraCats,foraNome,pacoteRotina};
 }
 /* MANUTENCAO_CONTRATO */
 const MM=contratoManutencao();
@@ -60223,9 +60233,8 @@ let ROTD='',ROTSEL={ini:'',sug:0,cat:'',txt:''};
 /* 2.33.0 · ATIVIDADE FORA DA MÁQUINA (pedido do responsável, 17/12/2026): solda, fabricar peça, limpar bancada, organizar ferramentas, reunião…
    Linha da Rotina sem equipamento, com categoria (cat), horário de início OBRIGATÓRIO e minutos; conflito de horário com outro atendimento ou atividade é avisado.
    A lista de categorias pode vir do cadastro (CFG.foraCats = [{c,n}]); sem ela vale esta. Na plataforma a linha segue como tipo "outros", sem equipamento (campos novos só somam). */
-const FORA_CATS=[['oficina','Oficina e fabricação','🔩'],['limpeza','Limpeza e organização','🧹'],['treino','Treinamento e reunião','🎓'],['almox','Almoxarifado e deslocamento','📦'],['suporte','Suporte à produção','🤝'],['outros','Outros','⚪']];
-const foraCats=()=>Array.isArray(CFG.foraCats)&amp;&amp;CFG.foraCats.length?CFG.foraCats.filter(x=>x&amp;&amp;x.c&amp;&amp;x.n).map(x=>[String(x.c),String(x.n),x.i||'🧰']):FORA_CATS;
-const foraNome=c=>(foraCats().find(x=>x[0]===c)||FORA_CATS.find(x=>x[0]===c)||[c,String(c||'Fora da máquina')])[1];
+const foraCats=()=>MM.foraCats(CFG);
+const foraNome=c=>MM.foraNome(c,CFG);
 const ROT_TIPOS_DIA=[...ROT_TIPOS,['fora','Fora da máquina','🧰','Fora']];
 const lTipo=l=>l&amp;&amp;l.cat?'fora':(l&amp;&amp;l.tipo)||'outros';
 /* conflito de horário no dia: o que já tem janela (início + minutos) e se sobrepõe à nova; o item ignorado é o que está sendo editado */
@@ -60770,7 +60779,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='2.42.0',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='2.42.1',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -61044,7 +61053,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="c"></main>
 <script>
 (function(){
- const VERSAO='2.42.0',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='2.42.1',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -61412,7 +61421,7 @@ const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 (function(){
- const VERSAO='2.42.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='2.42.1',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  /* CEL-11 (QA 21/12/2026): carimbo com fuso (…Z) vira a data do relógio local antes de cortar; data pura e hora local continuam como vieram */
  const diaLocal=v=>{const t=String(v||'');if(/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(t)){const d=new Date(t);if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}return t.slice(0,10)};
@@ -65457,14 +65466,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "1d41661d5552667cdfe208a1c975abe3eaaf5d1214a31c06a2a063b4f312b971",
-      "bytes": 1616334
+      "sha256": "83cf49185fffed8c331135cd0653da48f41767c891bc0646343910e716d6dbbf",
+      "bytes": 1617014
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "255520a6c1f05563c10e756c550e777b1cda203e2c0f4aefe29912a84f13c81c",
+  "enginesSha256": "2aad5cb9eee0f979c6835727ce27c8b5b0e15d0577c7867009fb3f0b72fabfe3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66146,7 +66155,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.131";
+const VERSION = "3.2.132";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

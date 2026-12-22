@@ -290,3 +290,12 @@ test('Receptor exige as duas propriedades privadas e o token configurado antes d
  cfg.PASTA_ID='teste';assert.equal(enviar('anterior').ok,false);assert.equal(acessos,0);
  assert.equal(enviar('novo').ok,true);assert.equal(acessos,1);
 });
+
+test('Rotina fora da máquina viaja pelo menu do Linha: o contrato da Manutenção se basta sozinho (3.2.132)',()=>{
+ // o lançador avalia só o trecho MANUTENCAO_CONTRATO; antes o nome da categoria ficava fora dele e Enviar falhava com "foraNome is not defined"
+ const localStorage=memoria(),MM=new Function('localStorage',man.split('/* MANUTENCAO_CONTRATO */')[1]+'\nreturn contratoManutencao()')(localStorage);
+ const r={id:'R1',data:'2026-12-12',tec:'Ana',tecId:'1',fechada:true,linhas:[{id:'a',cat:'limpeza',ini:'08:00',min:30,txt:'Bancada'},{id:'b',cat:'nova',min:10},{id:'c',eq:'EQ1',tipo:'preventiva',min:5}]};
+ const l=MM.pacoteRotina(r,{maqs:[{c:'EQ1',n:'Máquina 1'}]}).l;
+ assert.deepEqual(l.map(x=>x.eqn),['Limpeza e organização','nova','Máquina 1']);assert.equal(l[0].cat,'limpeza');assert.equal(l[0].min,30);
+ assert.equal(MM.pacoteRotina(r,{foraCats:[{c:'limpeza',n:'5S'}]}).l[0].eqn,'5S','categoria do cadastro vale também no envio pelo menu');
+});

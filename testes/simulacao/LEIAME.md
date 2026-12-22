@@ -21,7 +21,7 @@ PLATAFORMA_HTML=/tmp/antes.html node testes/simulacao/robo.cjs   # outra versão
 
 - Sai com 1 se algo ficou perdido, duplicado, a mais ou diferente do gabarito.
 - `pessoas` vai de 10 em 10. A mesma semente repete a mesma rodada.
-- O teste `simulacao-gerador` (em `npm run test:unit`) cobre o gerador e a comparação. O robô não roda no CI.
+- O teste `simulacao-gerador` (em `npm run test:unit`) cobre o gerador e a comparação. O robô roda no CI pelo teste `simulacao-linha` (semente padrão).
 
 ## As 10 pessoas
 
