@@ -73,6 +73,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Fila de versão anterior: valor simples da configuração (número, texto) entra por cima do que está na base. O resto não entra e é avisado.
     - Restauração com o Gel fechado em outra estação: ela não recebe o aviso no topo. O barril aparece em Pendências Almox › Confira o barril.
     - Backup que só tem o bloqueio por observação, com reprovação feita depois: o barril continua bloqueado, mas o motivo da reprovação sai sem aparecer na lista.
+    - Bloqueio do SAP que sai na restauração, com o barril ainda bloqueado por outro motivo: não aparece na lista, porque o barril não fica livre. O próximo relatório do SAP traz o status de novo.
     - Restaurar com a pasta fora do ar: o aviso de barril liberado aparece antes de a restauração chegar à pasta.
     - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
     - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
