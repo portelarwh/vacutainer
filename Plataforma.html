@@ -1070,30 +1070,83 @@ const vacBackupRegistro = (() => {
 })();
 
 /* P4 (análise comum 26/11/2026): o que sai da lista ativa da trilha de auditoria vai para um arquivo mensal (JSON por linha) em 00. Backups/<módulo>/,
-   guardado por 12 meses. Melhor esforço: falha aqui não impede a gravação da base (só registra no console). */
+   guardado por 12 meses. Falha aqui não impede a gravação da base.
+   HIST-CAD (22/12/2026): antes, o que não gravava (pasta fora, sessão recusada) só ia para o console e se perdia: a entrada já tinha saído da lista
+   ativa. Agora o lote é guardado no navegador ANTES de tentar (no escopo da pasta, por página e ponto de chamada; um item por lote, sem
+   ler-alterar-gravar entre abas) e só sai depois de gravado. O que ficou é gravado junto na próxima vez e também ao abrir a página. A linha que
+   já está no arquivo não é gravada de novo. Sem espaço no navegador ou com mais de 5.000 linhas esperando, avisa na tela; nada é descartado. */
 const vacHistoricoAuditoria = (() => {
   const RX = /^historico-auditoria_(\d{4}-\d{2})\.jsonl$/, mesDe = e => String((e &amp;&amp; (e.t || e.em)) || '').slice(0, 7) || 'sem-data';
-  let fila = Promise.resolve();
-  function arquivar(pasta, entradas) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
-    const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', () => gravar(pasta, entradas)) : gravar(pasta, entradas)));
+  const PRE = 'vac.historicoAuditoria.pend.', CAMINHOS = 'vac.historicoAuditoria.caminhos', TETO = 5000;
+  const modulo = () => (typeof PAGE !== 'undefined' &amp;&amp; PAGE &amp;&amp; PAGE.id) || '';
+  const chaveDe = pasta => modulo() + '|' + (typeof pasta === 'function' ? String(pasta) : 'pasta');
+  const prefixo = chave => PRE + encodeURIComponent(chave) + '.';
+  function avisar(msg) {
+    console.warn(msg);
+    try { if (typeof vacToast === 'function' &amp;&amp; document.querySelector('#toasts')) return vacToast(msg, true); } catch (e) { }
+    try { const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.className = 'vac-hist-aviso'; d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:520px;padding:10px 14px;border-radius:8px;background:#b42318;color:#fff;font:14px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 12000); } catch (e) { }
+  }
+  function chavesDe(chave) { const p = prefixo(chave), L = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k &amp;&amp; k.startsWith(p)) L.push(k); } } catch (e) { } return L.sort(); }
+  function guardar(chave, entradas) {   /* antes de tentar gravar: um item por lote */
+    const id = prefixo(chave) + Date.now().toString(36).padStart(9, '0') + '-' + String(++seq).padStart(6, '0') + '-' + Math.random().toString(36).slice(2, 6);   /* em ordem de chegada */
+    try { localStorage.setItem(id, JSON.stringify(entradas)); return id; }
+    catch (e) { avisar('Histórico da auditoria: o navegador está sem espaço para guardar ' + entradas.length + ' linha(s) enquanto grava. Se a gravação falhar, elas não ficam guardadas: libere espaço e não feche a página.'); return null; }
+  }
+  const caminhos = () => { try { const o = JSON.parse(localStorage.getItem(CAMINHOS) || '{}'); return o &amp;&amp; typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  async function anotarCaminho(chave, d) {   /* onde fica a pasta de backups desta chave, para tentar de novo ao abrir a página */
+    try { const raiz = structuredClone(await parent.vacAppHost.pasta()), cam = await raiz.resolve(d); if (!cam) return; const C = caminhos(); if (JSON.stringify(C[chave]) !== JSON.stringify(cam)) { C[chave] = cam; localStorage.setItem(CAMINHOS, JSON.stringify(C)); } } catch (e) { }
+  }
+  function processar(chave, pasta, emMemoria, proprio) {   /* leitura + acréscimo + escrita do mesmo mês não podem se sobrepor: fila nesta página e Web Lock entre abas (P2 do Codex) */
+    const tarefa = async () => {
+      const ks = chavesDe(chave), lotes = ks.map(k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
+      const todas = lotes.flat().concat(emMemoria || []);
+      if (!todas.length) return !!proprio;   /* o lote desta chamada já foi gravado por outra (fila ou outra aba) */
+      const r = await gravar(pasta, todas);
+      if (r.d) await anotarCaminho(chave, r.d);
+      if (r.ok) { for (const k of ks) { try { localStorage.removeItem(k); } catch (e) { } } return true; }
+      const n = chavesDe(chave).reduce((s, k) => { try { return s + (JSON.parse(localStorage.getItem(k) || '[]').length || 0); } catch (e) { return s; } }, 0);
+      if (emMemoria &amp;&amp; emMemoria.length) avisar('Histórico da auditoria: ' + emMemoria.length + ' linha(s) não foram gravadas nem guardadas no navegador (sem espaço). Não feche a página e confira a pasta.');
+      else if (n > TETO) avisar('Histórico da auditoria: ' + n + ' linhas esperando gravação na pasta. Confira a conexão com a pasta; nada foi descartado.');
+      return false;
+    };
+    const p = fila.then(() => (typeof navigator !== 'undefined' &amp;&amp; navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac.historico-auditoria', tarefa) : tarefa()));
     fila = p.catch(() => { }); return p;
   }
-  async function gravar(pasta, entradas) {
-    if (!entradas || !entradas.length) return false;
+  let fila = Promise.resolve(), seq = 0;
+  function arquivar(pasta, entradas) {
+    const chave = chaveDe(pasta), L = Array.isArray(entradas) ? entradas : [];
+    const guardado = L.length ? guardar(chave, L) : 'nada';
+    return processar(chave, pasta, guardado ? [] : L, !!(L.length &amp;&amp; guardado));
+  }
+  async function gravar(pasta, entradas) {   /* tudo ou nada; a linha que já está no arquivo do mês não é gravada de novo */
+    let d = null;
     try {
-      const d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) return false;
-      const porMes = new Map(); for (const e of entradas) { const m = mesDe(e); if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(e); }
+      d = typeof pasta === 'function' ? await pasta() : pasta; if (!d) throw new Error('pasta de backups indisponível');
+      const porMes = new Map(); for (const e of entradas) { const m = mesDe(e); if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(JSON.stringify(e)); }
       for (const [mes, L] of porMes) {
         const nome = 'historico-auditoria_' + mes + '.jsonl'; let atual = '';
         try { atual = await (await (await d.getFileHandle(nome)).getFile()).text(); } catch (e) { if (!vacNaoAchou(e)) throw e; }
-        const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(atual + L.map(x => JSON.stringify(x)).join('\n') + '\n'); await w.close();
+        const tem = new Map(); for (const x of atual.split('\n')) if (x) tem.set(x, (tem.get(x) || 0) + 1);
+        const novas = L.filter(x => { const n = tem.get(x) || 0; if (n) { tem.set(x, n - 1); return false; } return true; });   /* juiz do #373: só o que já está no arquivo, na mesma quantidade; repetidas do lote ficam */
+        if (!novas.length) continue;
+        const base = atual &amp;&amp; !atual.endsWith('\n') ? atual + '\n' : atual;
+        const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(base + novas.join('\n') + '\n'); await w.close();
       }
       const h = typeof vacHoje === 'function' ? vacHoje() : new Date().toISOString().slice(0, 10), lim = (+h.slice(0, 4) - 1) + '-' + h.slice(5, 7);
       for await (const [n] of d.entries()) { const m = RX.exec(n); if (m &amp;&amp; m[1] < lim) { try { await d.removeEntry(n); } catch (e) { } } }
-      return true;
-    } catch (e) { console.warn('histórico da auditoria', e); return false; }
+      return { ok: true, d };
+    } catch (e) { console.warn('histórico da auditoria (fica guardado no navegador e é gravado na próxima vez)', e); return { ok: false, d }; }
   }
-  return { arquivar, RX };
+  async function retomar() {   /* ao abrir a página: grava o que ficou guardado, na pasta anotada para cada chave */
+    try {
+      const mod = modulo(); if (!mod || !(typeof parent !== 'undefined' &amp;&amp; parent !== window &amp;&amp; parent.vacAppHost)) return;
+      const pre = PRE + encodeURIComponent(mod + '|'), C = caminhos(), ch = new Set();
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k &amp;&amp; k.startsWith(pre)) ch.add(decodeURIComponent(k.slice(PRE.length, k.lastIndexOf('.')))); }
+      for (const chave of ch) { const cam = C[chave]; if (Array.isArray(cam) &amp;&amp; cam.length) await processar(chave, async () => { let d = structuredClone(await parent.vacAppHost.pasta()); for (const n of cam) d = await d.getDirectoryHandle(n); return d; }, []); }
+    } catch (e) { }
+  }
+  if (typeof window !== 'undefined') setTimeout(retomar, 4000);
+  return { arquivar, retomar, RX };
 })();
 
 function vacRaiz(raiz) {
@@ -6035,6 +6088,10 @@ const NOVIDADES=[
   ['correção','Gel, motivo do bloqueio: editar ou excluir uma observação não faz mais o barril não localizado aparecer também com observação impeditiva. O barril continua bloqueado; só o motivo mostrado muda.'],
   ['correção','Waste, desfazer importação que outra pessoa já desfez ou tirou da base: a tela explica que nada foi desfeito. Antes aparecia um erro técnico.'],
   ['melhoria','Waste, aviso de alteração que saiu da base: a importação aparece com o número da ordem.']]},
+ {v:'3.2.152',d:'2026-12-22',itens:[
+  ['correção','Cadastro sendo gravado por outro módulo no momento da releitura: a plataforma não perde mais a sessão de todos os módulos. Vale o último cadastro lido, por até 2 minutos, com aviso na tela, e a leitura é refeita em 2 segundos.'],
+  ['correção','Histórico da auditoria: quando a gravação no arquivo do histórico falha, a linha que saiu da lista ativa fica guardada no navegador e é gravada na próxima vez ou ao abrir a página. Antes ela se perdia. Pasta fora do ar ao gravar a base ainda não está coberta (HIST-2).'],
+  ['melhoria','Histórico da auditoria: a linha reenviada não é gravada duas vezes no arquivo do mês. Sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa.']]},
  {v:'3.2.150',d:'2026-12-22',itens:[
   ['novo','Linha 360°: painel Equipamentos com busca, árvore e filtro Sem local. Na árvore da Administração, o local na planta e “Ver no mapa” vêm na Entrega 4.'],
   ['novo','Mapa por nível: os subsistemas aparecem ao aproximar; o contorno do pai aproxima nele.'],
@@ -66885,70 +66942,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.17",
-      "sha256": "7ea2230a0a3371242de5be0ad88e3c26495ca0fb2f413e7228dc40c88aa2e69e",
-      "bytes": 2634027
+      "sha256": "036db589b962d473ee35de71e99b62a201f4eb409b9273a8ef341f8e87705e4c",
+      "bytes": 2639858
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.8",
-      "sha256": "8667d6fbe5cd9e1eb4f87a95283a96eba4121b5b9d2bca05e6e5d7ad75985c67",
-      "bytes": 1116299
+      "sha256": "56f961b2ce52bc7846763b8caa7b822fa30876b5f2b8ba81a57daa0b2eee0341",
+      "bytes": 1122130
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "24cd8017adc43c92e96cbc27f8f1a4a806eed727c9cad8c7cf696ab8a2334fea",
-      "bytes": 1742882
+      "sha256": "ffc775bab3a7c9651651d9fb3b7dfe5ac8bd4d995ef6d78918cb6e05db40a9b7",
+      "bytes": 1748713
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "3a09a13f3c3551ada9a803696605c3cf9fedac05fda6630f35aeca619dd77dc0",
-      "bytes": 994992
+      "sha256": "1a17a5fdf134279a69fb0635ddaaba0e27128bc1950c64f2f6d2f5abccd1f096",
+      "bytes": 1000823
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "4e68d474a839a7006feda10063a369f112e7460a6763036fc848a20b7e573aa7",
-      "bytes": 884752
+      "sha256": "9e6c4f7300f6e8872dd9730471965e98572ee34eefb9c7602ec803da580e586d",
+      "bytes": 890583
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "9c0e95f4e7ee7f9f31cd7343e8145b044c166a3918831fe252a6f630fc9525ef",
-      "bytes": 867642
+      "sha256": "3c91ec011e5c51b65d14031fa57f5b54ac21f61f2b310a4b5c010ec044b905c1",
+      "bytes": 873473
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "8cede52cbd4e724334f0ff9bd703b653922d58ad22ec363ce1bf6a28d409a532",
-      "bytes": 1471453
+      "sha256": "ad95c6bbadba8b8fc46c32db362e202a7cfaccd562fdc8900dfe98f89bd5c82f",
+      "bytes": 1477284
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "20ec5c763a2a5e170309fc65ec06dbbed35fa25ff22ce1041fff1e6ee4fae984",
-      "bytes": 713452
+      "sha256": "2d7933118be16ec7bcea893718e80065a0d5f22b0acde78c36eabc11af601c39",
+      "bytes": 719283
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "59ee6526b6c79a26bfdc5cd463ab9620d7af3b1884c35921c0f42ea4ab31af89",
-      "bytes": 1659612
+      "sha256": "30169374cf3b99e1236bb885682d086a9728085b35548f13330871e5d48eb324",
+      "bytes": 1666220
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d6714afe424a2badc5abdfe5df664b1f59c93f71103e5289eabca8fb22542dea",
+  "enginesSha256": "9753cd2843950413cc77e61861782df23349194116be49dd6ae87dc95effb73b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67849,7 +67906,10 @@ function App() {
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
   }, []);
-  const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null);
+  const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null), cadBom = useRef(null), CAD_MANTIDO_MS = 120000;
+  /* HIST-CAD: o mesmo login (ID e hora da entrada em vac.sessao, no escopo da pasta); sair ou entrar de novo não aproveita o cadastro mantido */
+  const [cadMantido, setCadMantido] = useState("");   /* hora do cadastro mantido (HIST-CAD), para o aviso */
+  const loginAtual = () => { try { const s = JSON.parse(localStorage.getItem("vac.app." + session + ".vac.sessao") || "null"); return s &amp;&amp; s.id ? s.id + "|" + (s.em || "") : ""; } catch { return ""; } };
   pastaAgora.current = folder;
   const refresh = useCallback(async () => {
     if (demo) {
@@ -67868,16 +67928,28 @@ function App() {
       const d = await readSources(folder);
       if (!vale()) return;
       setSources(d.sources);
-      setCad(d.cad);
+      /* HIST-CAD (22/12/2026): falha passageira ao ler o cadastro (NotReadableError: o arquivo mudou durante a leitura porque um módulo o
+         gravava; ou prazo esgotado) não é cadastro ausente (contrato 3). Na mesma pasta e com o mesmo login, a casca mantém o último cadastro lido
+         por até 2 min e tenta ler de novo em 2 s; antes ficava sem cadastro, a sessão sumia para todos os módulos e a gravação seguinte (o
+         histórico da auditoria, logo depois do "salvo") era recusada. Ausente, 0 byte, JSON inválido, formato ou versão incompatível e troca de
+         pasta continuam como antes. A leitura boa seguinte vale na hora (perfil revogado ou pessoa desativada perde o acesso como antes). */
+      const login = loginAtual(), bom = cadBom.current, manter = !d.cad &amp;&amp; d.cadPassageiro &amp;&amp; bom &amp;&amp; bom.folder === folder &amp;&amp; bom.login === login &amp;&amp; performance.now() - bom.t <= CAD_MANTIDO_MS;   /* juiz do #373: prazo pelo relógio monotônico; relógio do Windows atrasado não estica os 2 min */
+      /* juiz do #373: o cadastro mantido some depois de um erro que não é passageiro (não volta numa falha passageira seguinte) */
+      cadBom.current = d.cad ? { folder, login, cad: d.cad, em: Date.now(), t: performance.now() } : manter ? bom : null;
+      setCad(manter ? bom.cad : d.cad);
       setUserId(currentUser()?.codigo || "");
       setFolderError(d.cadErro || "");
-      setLeitura((l) => d.cad ? l.falhou ? { falhou: false, volta: l.volta + 1 } : l : l.falhou === true ? l : { ...l, falhou: true });
+      setCadMantido(manter ? new Date(bom.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+      if (manter) setTimeout(() => { if (vale()) refreshRef.current(); }, 2000);
+      setLeitura((l) => d.cad || manter ? l.falhou ? { falhou: false, volta: l.volta + 1 } : l : l.falhou === true ? l : { ...l, falhou: true });
       const pend = await comPrazo(queuePending(session), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), false));
       if (vale()) setDurablePending(pend);
     } catch (e) {
       if (!vale()) return;
       setFolderError(e.message);
       setSources([]);
+      cadBom.current = null;   /* juiz do #373: depois de um erro que não é passageiro, a falha passageira seguinte não devolve o cadastro */
+      setCadMantido("");
       setCad(null);
       setLeitura((l) => l.falhou === "erro" ? l : { ...l, falhou: "erro" });
     } finally {
@@ -67893,7 +67965,10 @@ function App() {
   const debounce = useRef(void 0);
   /* antes dos efeitos dos quadros (filhos): com useEffect, o F5 numa página de módulo criava o módulo ainda no escopo provisório "real-inicial",
      sem a sessão, a fila e os rascunhos desta pasta */
-  useLayoutEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: setCad, sairConsulta: () => sairConsulta(), search: () => {
+  useLayoutEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: (next) => {   /* juiz do #373: cadastro publicado por um módulo deste navegador (revisão igual ou maior) passa a ser o mantido, sem renovar o prazo; a falha passageira seguinte não volta para a revisão anterior */
+        const b = cadBom.current; if (b &amp;&amp; next &amp;&amp; b.folder === folder &amp;&amp; +next.rev >= +b.cad.rev) cadBom.current = { ...b, cad: next };
+        setCad(next);
+      }, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
   }, navigate: (id, tab, hash) => navigate(id, tab, hash), demonstrate: async () => {
@@ -68435,8 +68510,8 @@ function App() {
         ] }),
         folderError &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "inline-alert error", children: [
           "Falha na leitura: ",
-          folderError,
-          ". Os valores anteriores foram retirados da vis\xE3o."
+          String(folderError).replace(/\.+$/, ""),
+          cadMantido ? ". Valendo o cadastro lido \xE0s " + cadMantido + " at\xE9 a pr\xF3xima leitura (no m\xE1ximo 2 min)." : ". Os valores anteriores foram retirados da vis\xE3o."
         ] }),
         !validRange &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert error", children: "A data inicial deve ser anterior ou igual \xE0 data final." }),
         shellTabs &amp;&amp; jsx("div", { className: "page-tabs", children: jsx(ModuleTabs, { tabs: shellTabs.map(([id, label]) => ({ id, label })), active: shellTab[0], onSelect: (id) => navigate(route.page, id === shellTabs[0][0] ? "" : id) }) }),
@@ -69403,7 +69478,7 @@ async function readSources(root) {
       return { id, state: e.name === "NotFoundError" ? "ausente" : "erro", message: e.name === "NotFoundError" ? "Base n\xE3o encontrada." : String(e.message) };
     }
   }));
-  let cad = null, cadErro = "";
+  let cad = null, cadErro = "", cadPassageiro = false;
   try {
     /* E02 · cadastro com 0 bytes (gravação interrompida) conta como ausente, como na Administração: a porta oferece a criação inicial */
     const texto = await lerTextoComPrazo(dir, "vacutainer-cadastros.json");
@@ -69416,9 +69491,12 @@ async function readSources(root) {
       const i = sources.findIndex((s) => s.id === "portal");
       sources[i] = { id: "portal", state: "erro", message: "Cadastro geral: " + String(e.message) };
       cadErro = "Cadastro geral: " + String(e.message);
+      /* HIST-CAD: só a falha de leitura passageira (arquivo mudando durante a leitura, prazo esgotado); JSON inválido e formato ou versão
+         incompatível continuam como hoje */
+      cadPassageiro = e.name === "NotReadableError" || e.name === "TimeoutError";
     }
   }
-  return { sources, cad, cadErro };
+  return { sources, cad, cadErro, cadPassageiro };
 }
 /* 1.8.109 · A17 (auditoria 28/11/2026): hoje e ontem da casca seguem o fuso da planta (parametros.fusoHorario do cadastro), como os motores
    (A04 de 26/11); sem fuso ou com fuso inválido, o do navegador */
