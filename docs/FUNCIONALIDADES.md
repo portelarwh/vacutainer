@@ -16,13 +16,19 @@ Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra es
 - **Rodada de auditoria:** barril no cabeçote e bloqueado por outra estação entra na rodada, porque está lá. O bloqueio continua e o aviso pede para tirar o barril da linha.
 - **Configuração, zonas e plano:** itens diferentes ficam os dois. No plano, cada dia vale inteiro. No mesmo item vale o que já estava gravado, com aviso.
 - **Revisão de 24 h:** se a minha gravação confirmada some da base, há dois caminhos.
-  - **Volta para a fila, uma vez só:** quando há prova de que outra estação leu antes e gravou por cima (`jPorCima`). As três valem juntas: o arquivo foi gravado até 2 min depois da minha confirmação, pela data do próprio arquivo; esta estação nunca viu aquela versão; e não houve restauração nem limpeza no meio.
-  - **Só avisa no topo:** em qualquer outro caso, como backup recolocado, base limpa ou restaurada. Nada é regravado.
+  - **Volta para a fila, uma vez só:** quando há prova de que outra estação leu antes e gravou por cima (`jPorCima`). As três valem juntas: a data do arquivo agora e a data dele na minha gravação diferem até 2 min, para qualquer lado; esta estação nunca viu aquela versão; e não houve restauração nem limpeza no meio.
+  - **Só avisa no topo:** em qualquer outro caso, como backup recolocado, base limpa ou restaurada. Nada é regravado. O aviso traz uma linha por item (barril, ação e hora), com os bloqueios primeiro. "Bloquear de novo" abre a janela normal, preenchida.
+  - As duas datas são do relógio da pasta. A hora dos computadores não entra na conta.
+- **Mudei um registro de outra pessoa e os dois sumiram:** a minha mudança espera até 1 min o registro voltar. Se não voltar, avisa.
+- **Bloqueio trocado:** barril liberado e bloqueado de novo com a janela aberta conta como bloqueio novo.
+- **Fila de versão anterior:** entram os registros e só o efeito de cada um; o barril guardado nunca entra inteiro. Retirada ou entrada na linha de barril bloqueado, liberação de um bloqueio que mudou, edição e importação não entram e são avisadas.
+- **Restauração:** coberta por outra estação antes da conferência, a tela avisa em vez de dizer que restaurou.
+- **Gravando…:** durante a gravação, o botão da janela fica desabilitado.
 - **Plano, configuração, catálogos e reposição nunca voltam sozinhos:** não têm histórico, e o valor antigo pode ter sido escolha de alguém. O aviso diz qual item.
 - **Conferência rápida:** a estação relê a base 4, 15 e 45 s depois de gravar.
 - **Marca de restauração:** vai no fim do `revBy` da base (`quem~marca`) e passa de uma gravação para a outra. Sem campo novo.
 - **Limites:** em [PENDENCIAS](../PENDENCIAS.md), "Gel com duas estações".
-- **Testes:** `gel-duas-estacoes`, `gel-janelas` (32 situações por clique) e `gel-gravou-por-cima`.
+- **Testes:** `gel-duas-estacoes`, `gel-janelas` (32 situações por clique), `gel-gravou-por-cima` e `gel-achados-juiz` (três estações e fila antiga).
 
 ## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
 

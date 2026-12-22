@@ -15,22 +15,22 @@ const isola = E => {
   const q = LockManager.prototype.request; LockManager.prototype.request = function (n, ...x) { return q.call(this, P + n, ...x); };
   const B = window.BroadcastChannel; window.BroadcastChannel = class extends B { constructor(n) { super(P + n); } };
 };
-module.exports = async function duas(rota, titulo, fn) {
+module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações
   const { bases } = await generate(), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), E = [];
   try {
-    for (const nome of ['A', 'B']) {
+    for (const [ix, nome] of nomes.entries()) {
       const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.addInitScript(isola, nome);
-      const fixa = p.clock.setFixedTime.bind(p.clock); let aberta = false; p.clock.setFixedTime = async t => { await fixa(t); if (aberta) await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), +new Date(t)]); };
+      const fixa = p.clock.soDaPagina = p.clock.setFixedTime.bind(p.clock);   /* soDaPagina: relógio de um computador, sem mudar o da pasta */ let aberta = false; p.clock.setFixedTime = async t => { await fixa(t); if (aberta) await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), +new Date(t)]); };
       await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url); aberta = true; await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), Date.parse('2026-11-15T12:00:00Z')]);
       await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
         if (bases) for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
-        window.fixtureDir = dir; window.showDirectoryPicker = async () => root; window.__ler = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); }, { bases: nome === 'A' ? bases : null, files });
+        window.fixtureDir = dir; window.showDirectoryPicker = async () => root; window.__ler = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); }, { bases: ix === 0 ? bases : null, files });
       await p.evaluate(() => { location.hash = '#/oee'; }); await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
       await p.evaluate(n => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', '9099'); localStorage.setItem(x + 'vac.user', 'Pessoa Fictícia ' + n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); }, nome);
       await p.evaluate(r => { location.hash = '#/' + r; }, rota); const f = await require('./quadro-pronto.cjs')(p, titulo); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
       E.push({ nome, p, f, erros });
     }
-    return await fn(E[0], E[1]);
+    return await fn(...E);
   } finally { await b.close(); srv.close(); }
 };

@@ -55,6 +55,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Cópia recolocada à mão até 2 min depois de uma gravação, se esta estação não conhecia aquela versão, pode ser desfeita. Espere 2 min ou use Restaurar pela tela.
     - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
     - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
+    - Fila de versão anterior: mudança de plano, configuração, catálogos e reposição entra como antes, inteira.
     - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
   - **Gel aberto direto em `#/gel`** (recarregar a página nessa tela): a fila pendente não aparece até trocar de tela e voltar. Já era assim.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
