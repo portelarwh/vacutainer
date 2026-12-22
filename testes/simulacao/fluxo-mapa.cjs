@@ -72,7 +72,7 @@ function preparar(pagina, agenda) {
   }
   // gabarito: chave do ponto -> { x, y, nome, fluxo, eqs }. Ponto padrão sem posição gravada não tem x, y conferidos.
   const G = { pontos: {}, sugeridos: [] };
-  for (const p of linha.pontos) G.pontos[p.id] = { ...(p.x != null ? { x: p.x, y: p.y } : {}), nome: p.nome || '', fluxo: p.fluxo || 'comum', eqs: [...(p.equipamentos || [])] };
+  for (const p of linha.pontos) G.pontos[p.id] = { numero: p.numero ?? p.id, ...(p.x != null ? { x: p.x, y: p.y } : {}), nome: p.nome || '', fluxo: p.fluxo || 'comum', eqs: [...(p.equipamentos || [])] };
   for (const { tarefas } of agenda) for (const t of tarefas) if (t.sugeridos) G.sugeridos.push(...t.sugeridos);
   return { bases: d.bases, G };
 }
@@ -80,7 +80,7 @@ function preparar(pagina, agenda) {
 function aplicar(G, t) {
   const tira = c => { for (const p of Object.values(G.pontos)) p.eqs = p.eqs.filter(x => x !== c); };
   const poe = (c, k) => { tira(c); G.pontos[k].eqs.push(c); };
-  const novo = (k, x, y) => { G.pontos[k] = { x: um(x), y: um(y), nome: null, fluxo: 'comum', eqs: [], novo: true }; return k; };
+  const novo = (k, x, y) => { G.pontos[k] = { numero: 1 + Math.max(...Object.values(G.pontos).map(p => +p.numero || 0)), x: um(x), y: um(y), nome: null, fluxo: 'comum', eqs: [], novo: true }; return k; };
   if (t.n === 2) poe(t.alvo, t.variante === 'pino' ? t.ponto : novo('novo:' + t.pre, ...t.xy));
   if (t.n === 3) poe(t.alvo, novo('novo:' + t.pre, G.pontos[t.ponto].x + 2, G.pontos[t.ponto].y + 2));
   if (t.n === 4) G.pontos[t.ponto].x = um(G.pontos[t.ponto].x + 4);
@@ -101,7 +101,7 @@ function comparar(G, R) {
     const r = R.pontos.find(x => chave.get(x) === k);
     if (!r) { D.push({ tipo: 'ponto', de: k, erro: 'perdido' }); continue; }
     if (p.x != null && (Math.abs(p.x - r.x) > tol || Math.abs(p.y - r.y) > tol)) D.push({ tipo: 'ponto', de: k, erro: 'diferente', campo: 'posição', gabarito: [p.x, p.y], gravado: [um(r.x), um(r.y)] });
-    for (const [campo, g] of [['nome', r.nome || ''], ['fluxo', r.fluxo || 'comum']]) { const e = p[campo] ?? `Equipamento ${r.numero}`; if (g !== e) D.push({ tipo: 'ponto', de: k, erro: 'diferente', campo, gabarito: e, gravado: g }); }   // ponto novo: o nome é o padrão do app
+    for (const [campo, g] of [['nome', r.nome || ''], ['fluxo', r.fluxo || 'comum'], ['numero', String(r.numero ?? r.id)]]) { const e = campo === 'numero' ? String(p.numero) : p[campo] ?? `Equipamento ${p.numero}`; if (g !== e) D.push({ tipo: 'ponto', de: k, erro: 'diferente', campo, gabarito: e, gravado: g }); }   // ponto novo: o nome é o padrão do app
   }
   for (const [c, k] of esperado) {
     const L = gravado.get(c);

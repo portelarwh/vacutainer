@@ -680,6 +680,7 @@ const vacMapa = Object.freeze({
   // Menor nível entre os equipamentos conhecidos pela árvore (nivel 0 = desconhecido); sem nenhum, 1.
   nivelPonto(cods,arv){const n=(cods||[]).map(c=>arv.nivel(c)).filter(v=>v>0);return n.length?Math.min(...n):1},
   vertices(pol){return String(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite))},
+  // ponto no polígono, meio aberto: num retângulo, a borda esquerda e a de cima contam como dentro; a direita e a de baixo, fora.
   dentro(x,y,pol){
     const v=vacMapa.vertices(pol);if(v.length<3)return false;
     let d=false;
@@ -41228,18 +41229,22 @@ function ptRascConferir(){const id=ptQuem(),de=App.quem;if(id===de)return;App.qu
 /* o ponto mudou na base depois que o rascunho começou: vale a base até a pessoa escolher. Nome e fluxo sempre; vínculos só no rascunho
    devolvido (na mesma sessão, só a diferença vira vínculo e o que outra estação gravou fica) */
 const ptMesma=(a,b)=>[...a].sort().join()===[...b].sort().join();
-function ptConflitos(){const L=[];for(const[id,v]of Object.entries(App.ptRasc||{})){const p=P(id);if(!p)continue;const q=eqDoPonto(p);
+/* o que a pessoa mudou no rascunho de um ponto, em palavras */
+function ptMeu(v){const mais=v.equipamentos.filter(c=>!v.antes.includes(c)),menos=v.antes.filter(c=>!v.equipamentos.includes(c));
+ return[v.nome!==v.base.nome&amp;&amp;`nome “${v.nome}”`,v.fluxo!==v.base.fluxo&amp;&amp;`fluxo ${FLUXOS[v.fluxo]?FLUXOS[v.fluxo][0]:v.fluxo}`,mais.length&amp;&amp;`vincular ${mais.join(', ')}`,menos.length&amp;&amp;`desvincular ${menos.join(', ')}`].filter(Boolean).join(' · ')||'nada'}
+/* ponto desativado ou removido: não há onde gravar; o rascunho dele sai, com aviso, e as outras linhas seguem */
+function ptSemPonto(id,v){delete App.ptRasc[id];toast(`Ponto ${numeroPonto((Store.data.pontos||[]).find(p=>String(p.id)===id)||{id})} desativado: sua alteração nele não foi gravada (${ptMeu(v)}).`,1)}
+function ptConflitos(){const L=[];for(const[id,v]of Object.entries(App.ptRasc||{})){const p=P(id);if(!p){ptSemPonto(id,v);continue}const q=eqDoPonto(p);
   if(String(p.nome||'')===v.base.nome&amp;&amp;p.fluxo===v.base.fluxo&amp;&amp;(!v.voltou||ptMesma(q.lista,v.antes)))continue;
   if(v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;ptMesma(v.equipamentos,q.lista)&amp;&amp;!q.sugerido)delete App.ptRasc[id];else L.push(id)}
  return L}
 /* "usar o meu": só o que a pessoa mudou é aplicado sobre o que está na base agora */
-function ptUsarMeu(id){const v=App.ptRasc[id],p=P(id),q=eqDoPonto(p),nome=v.nome===v.base.nome?String(p.nome||''):v.nome,fluxo=v.fluxo===v.base.fluxo?p.fluxo:v.fluxo,
+function ptUsarMeu(id){const v=App.ptRasc[id],p=P(id);if(!p)return;const q=eqDoPonto(p),nome=v.nome===v.base.nome?String(p.nome||''):v.nome,fluxo=v.fluxo===v.base.fluxo?p.fluxo:v.fluxo,
   tirou=v.antes.filter(c=>!v.equipamentos.includes(c)),pos=v.equipamentos.filter(c=>!v.antes.includes(c)),equipamentos=q.lista.filter(c=>!tirou.includes(c)).concat(pos.filter(c=>!q.lista.includes(c)));
  if(nome.trim()===String(p.nome||'')&amp;&amp;fluxo===p.fluxo&amp;&amp;ptMesma(equipamentos,q.lista)&amp;&amp;!q.sugerido)delete App.ptRasc[id];
  else App.ptRasc[id]={nome,fluxo,equipamentos,antes:q.lista,grav:Array.isArray(p.equipamentos),base:{nome:String(p.nome||''),fluxo:p.fluxo},voltou:true}}
 function ptConflitosHtml(){const fx=f=>FLUXOS[f]?FLUXOS[f][0]:f||'—',eq=L=>L.length?L.join(', '):'nenhum equipamento';
- return ptConflitos().map(id=>{const v=App.ptRasc[id],p=P(id),mais=v.equipamentos.filter(c=>!v.antes.includes(c)),menos=v.antes.filter(c=>!v.equipamentos.includes(c));
-  const meu=[v.nome!==v.base.nome&amp;&amp;`nome “${v.nome}”`,v.fluxo!==v.base.fluxo&amp;&amp;`fluxo ${fx(v.fluxo)}`,mais.length&amp;&amp;`vincular ${mais.join(', ')}`,menos.length&amp;&amp;`desvincular ${menos.join(', ')}`].filter(Boolean).join(' · ')||'nada';
+ return ptConflitos().map(id=>{const v=App.ptRasc[id],p=P(id),meu=ptMeu(v);
   return`<div class="l3-av" data-ptconf="${esc(id)}"><b>Ponto ${esc(numeroPonto(p))} mudou depois do seu rascunho.</b><br>Na base agora: nome “${esc(p.nome)}” · fluxo ${esc(fx(p.fluxo))} · ${esc(eq(eqDoPonto(p).lista))}<br>Você tinha alterado: ${esc(meu)}<div class="row mt"><button class="b sm" type="button" data-ptbase="${esc(id)}">Manter o da base</button><button class="b sm" type="button" data-ptmeu="${esc(id)}">Usar o meu</button></div></div>`}).join('')}
 function ptBarraTexto(n,c){return n?`${n} ponto(s) alterado(s), ainda não salvo(s)${c?` · ${c} aguardando a sua escolha`:''}`:'Altere os pontos que quiser e salve tudo de uma vez.'}
 function ptBarra(){const c=ptConflitos().length,n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${ptMotivo()}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n>c&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n>c?` (${n-c})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${ptBarraTexto(n,c)}</span></div>`}
@@ -41283,7 +41288,7 @@ async function vincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=
  await avisarGravacao(de?txtMudou(c,de,id):`${c} vinculado ao Ponto ${numeroPonto(p)}.`,[op])}
 async function desvincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id);if(!p||!Array.isArray(p.equipamentos)||!p.equipamentos.some(x=>String(x)===c)||!podeVincular())return;
  const op=opVinculo(c,null,{de:id});render();await avisarGravacao(`${c} desvinculado do Ponto ${numeroPonto(p)}.`,[op])}
-async function gravarSugeridos(){const ids=[...sugestoes()].map(([c,id])=>opVinculo(c,id,{seLivre:true}));if(!ids.length)return;render();await avisarGravacao(`${ids.length} vínculo(s) sugerido(s).`,ids)}
+async function gravarSugeridos(){if(!fmPode('configurar'))return fmSemPerm('configurar');const ids=[...sugestoes()].map(([c,id])=>opVinculo(c,id,{seLivre:true}));if(!ids.length)return;render();await avisarGravacao(`${ids.length} vínculo(s) sugerido(s).`,ids)}
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&amp;&amp;App.cart&amp;&amp;typeof render==='function'){const q=App.cart;App.cart=null;render();const pb=document.querySelector('[data-pin="'+q+'"]');if(pb)pb.focus({preventScroll:true})}});
 /* ---------- leitura das outras páginas (só o exports; regra 1) ---------- */
@@ -43735,7 +43740,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
   on('#cfAreaDes','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');const a=areas().find(x=>x.id===App.areaSel)||areas()[0];if(confirm(`Desativar a área "${a.nome}"? Ela some da planta; nada é apagado.`)){App.areaSel=null;Store.commit({k:'area',it:{id:a.id,ativo:false}})}})}
  /* 1.4.1 · pedido do responsável (22/11/2026): os pontos se editam todos e gravam de uma vez em "Salvar alterações". O que é digitado fica
     num rascunho (App.ptRasc) até gravar ou descartar, mesmo que a tela seja redesenhada (sincronização, outra gravação, troca de aba). */
- $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id),q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
+ $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id);if(!p){if((App.ptRasc||{})[id])ptSemPonto(id,App.ptRasc[id]);else toast('Este ponto foi desativado: a alteração não foi guardada.',1);return render()}const q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
    App.ptRasc=App.ptRasc||{};
    /* antes/grav = o que a pessoa tinha na tela quando começou a mexer: só a diferença vira vínculo (não desfaz o que outra estação gravou) */
    const d0=App.ptRasc[id];v.base=d0?d0.base:{nome:String(p.nome||''),fluxo:p.fluxo};v.voltou=!!(d0&amp;&amp;d0.voltou);v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
@@ -43745,7 +43750,10 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  $$('[data-ptgravar]').forEach(b=>b.onclick=async()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');if(App.ptGravando||!Object.keys(App.ptRasc||{}).length)return;
   if(!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm){const quem=App.quem;App.ptGravando=true;try{await Store.reload()}finally{App.ptGravando=false}if(ptQuem()!==quem||!fmPode('configurar'))return}
   const conf=ptConflitos(),R=App.ptRasc||{},ids=Object.keys(R).filter(id=>!conf.includes(id)),ops=[],mudou=[];
-  if(conf.length)toast(`${conf.length} ponto(s) mudaram na base e não foram gravados: escolha entre o da base e o seu.`,1);if(!ids.length)return render();for(const id of ids){const v=R[id],op={k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo}};Store.commit(op,{silencio:true});ops.push(op.qid);
+  if(conf.length)toast(`${conf.length} ponto(s) mudaram na base e não foram gravados: escolha entre o da base e o seu.`,1);if(!ids.length)return render();for(const id of ids){const v=R[id],it={id};
+  /* só o campo que a pessoa mudou: o outro, mudado por outra estação, não volta atrás quando a fila for gravada */
+  if(v.nome!==v.base.nome&amp;&amp;v.nome.trim())it.nome=v.nome.trim();if(v.fluxo!==v.base.fluxo)it.fluxo=v.fluxo;
+  if(Object.keys(it).length>1){const op={k:'ponto',it};Store.commit(op,{silencio:true});ops.push(op.qid)}
   if(!v.grav)ops.push(opVinculo(null,id));
   for(const c of v.antes)if(!v.equipamentos.includes(c))ops.push(opVinculo(c,null,{de:id}));
   for(const c of v.equipamentos){if(v.grav&amp;&amp;v.antes.includes(c))continue;const de=pontoDoEq(c);if(de&amp;&amp;de!==id)mudou.push(txtMudou(c,de,id));ops.push(opVinculo(c,id))}}
@@ -66521,70 +66529,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.16",
-      "sha256": "711de9780e1781b054dc00dcc1582aef2494b0f40d869ae576b1714f94696be4",
-      "bytes": 2631973
+      "sha256": "89497c3d1ba7a1a473a8c5a0316e0964928ba9f7e82a74393f72335a58bc8746",
+      "bytes": 2632106
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.6",
-      "sha256": "cf338757103bca5bfcc88daa8bdd5dabb84ec03592bd8124f847221e264a5850",
-      "bytes": 1107474
+      "sha256": "93a695062c8db0feee238fdf6ba748854ad698fee12ff56e83ff2d4d227853bb",
+      "bytes": 1107607
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.2",
-      "sha256": "c46096f5b7fe2279bf2c5a3949f7e85b413229aa1b6b0e87e6d2f6880a0bd06a",
-      "bytes": 1714125
+      "sha256": "a487ff40430577fbebd5a2d70a1f1dc4ed4394c32ce42dca92e4b50c3e0ac38f",
+      "bytes": 1714258
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "1a24eb01d6df0b4fccb93afc26ac50e5c1ca271927f09f7d49ca546b681ad15b",
-      "bytes": 994859
+      "sha256": "3a09a13f3c3551ada9a803696605c3cf9fedac05fda6630f35aeca619dd77dc0",
+      "bytes": 994992
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "43988313c883d44dac4e2af77d0dec4cf1793f0d6d09bd21af91a5b4f2a13fae",
-      "bytes": 882893
+      "sha256": "070f3a7778c00d497c0d3f214bcd984cce99d1abec819055f519af4c7b2e11e6",
+      "bytes": 883026
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "2d00ea2f381c7d3a3cbe8655559bbf88243477f75f9d0fae3d18d202dc618685",
-      "bytes": 867509
+      "sha256": "9c0e95f4e7ee7f9f31cd7343e8145b044c166a3918831fe252a6f630fc9525ef",
+      "bytes": 867642
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "3b79e38a8497eb97204ccebc35a1c968d5055996f29ddb9f5698a3f7ee9fc684",
-      "bytes": 1466278
+      "sha256": "7ac4a055774a042583daec96e56a9d313aededd66357283d6d626aea09c76b1e",
+      "bytes": 1467335
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "5aab9f4982290cb6cddc0148bc5e91393481421c5711d175e984630efc7cf581",
-      "bytes": 713319
+      "sha256": "20ec5c763a2a5e170309fc65ec06dbbed35fa25ff22ce1041fff1e6ee4fae984",
+      "bytes": 713452
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.16",
-      "sha256": "7b0f601e743e025feab617187c70b2fa10b2a2a02f26d093aa47c009971191fa",
-      "bytes": 1633234
+      "sha256": "9f21098f764d9eceb9bb037a27e518287882ddb1fcd116323bcde4143874bec8",
+      "bytes": 1633367
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4ed7b29df242a2f3dcf7891a903dd38f3ea9dd59ec6191d597a84071a8dc2b19",
+  "enginesSha256": "9a8f7f651b07485d0b9896f1c8226ca0ecd3411789eb3be6659f8c4bf4ff1460",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

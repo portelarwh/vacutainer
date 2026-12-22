@@ -76,6 +76,9 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       await f.evaluate(async () => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await document.querySelector('[data-ptgravar]').onclick(); });   /* espera a recusa terminar antes de conferir a fila (juiz da rodada 3, m2) */
       assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
       assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
+      await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); return gravarSugeridos(); });
+      assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': "Gravar vínculos sugeridos" chamado direto não grava');
+      assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa nos sugeridos');
       // planta: arrastar com o modo de edição já ligado, salvar e desativar a área
       await f.evaluate(() => { App.edit = true; render(); });
       const pino = f.locator('#cv [data-pin="1"]'); await pino.scrollIntoViewIfNeeded(); const r = await pino.boundingBox();
@@ -200,6 +203,31 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       assert.equal(await gravado('1'), 'Do outro 1');
       assert.notEqual(originais[0], 'Do outro 1');
       ok('rascunho devolvido com ponto mudado: a base vale até a escolha, Salvar não envia, relê antes de gravar e a escolha é respeitada');
+      await c.close();
+    }
+
+    // ponto desativado com rascunho: a alteração dele é deixada, com aviso que a nomeia, e as outras linhas são gravadas (revisão final)
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      const antesErros = erros.length, gravado = async id => (await arquivo(pg)).pontos.find(p => p.id === id);
+      await f.evaluate(() => { Store.commit({ k: 'vinculo', cod: 'EQ90', ponto: '1', base: [] }); render(); }); await quieto(f);
+      await f.locator('tr[data-pt="2"] summary').click(); await f.locator('tr[data-pt="2"] [data-eq][value="EQ90"]').check();
+      await f.fill('tr[data-pt="3"] [data-c=nome]', 'Linha que fica');
+      await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); Store.commit({ k: 'ponto', it: { id: '2', ativo: false } }); }); await quieto(f);
+      await f.locator('[data-ptgravar]').first().click(); await f.waitForTimeout(1200);
+      assert.deepEqual(erros.slice(antesErros), [], 'sem erro de página ao salvar');
+      await quieto(f);
+      assert.equal((await gravado('3'))?.nome, 'Linha que fica', 'as outras linhas são gravadas');
+      assert.ok((await gravado('1')).equipamentos.includes('EQ90'), 'o equipamento não sai do ponto onde está');
+      assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /Ponto 2 desativado: sua alteração nele não foi gravada \(vincular EQ90\)/.test(t)), 'o aviso diz o ponto e o que ficou de fora');
+      assert.equal(await f.evaluate(() => Object.keys(App.ptRasc).length), 0);
+      // o que vai na operação do ponto é só o campo que mudou
+      await f.evaluate(() => { window.__ops = []; const c = Store.commit.bind(Store); Store.commit = (op, o) => { window.__ops.push(JSON.parse(JSON.stringify(op))); return c(op, o); }; });
+      const outroFluxo = await f.locator('tr[data-pt="3"] [data-c=fluxo]').evaluate(x => [...x.options].map(o => o.value).find(v => v !== x.value));
+      await f.selectOption('tr[data-pt="3"] [data-c=fluxo]', outroFluxo); await f.locator('[data-ptgravar]').first().click(); await f.waitForTimeout(700); await quieto(f);
+      assert.deepEqual(await f.evaluate(() => Object.keys(window.__ops.find(o => o.k === 'ponto').it).sort()), ['fluxo', 'id'], 'a operação leva só o campo mudado');
+      ok('ponto desativado com rascunho não trava o Salvar; a operação leva só o campo mudado');
       await c.close();
     }
 
