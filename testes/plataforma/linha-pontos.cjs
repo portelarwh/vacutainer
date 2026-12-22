@@ -117,6 +117,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.click('#cfDesCanc'); assert.deepEqual(await lerArea(),salvo);
     console.log('ok arrastar, desfazer, cancelar, inserir vértice e reabrir o contorno salvo da área');
     await acaoMapa(cv, 'Adicionar equipamento', { x: 45, y: 15 });
+    await f.click('#eqEscolha [data-esc="criar"]');
+    await f.click('#eqEscolha [data-esccriar]');
     const eqPonto = await f.evaluate(() => P(App.sel));
     const adm = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await adm.waitForSelector('#fBox [data-p=nome]');
