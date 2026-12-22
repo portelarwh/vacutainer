@@ -24,6 +24,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 |---|---|---|
 | 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
 | Número livre quando ficar pronta | Administração: cadastro só confirma o que gravou e "salvo" só com prova no arquivo ([#365](https://github.com/portelarwh/vacutainer/pull/365)) | Em revisão |
+| 3.2.141 | Ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (decisão do responsável, 22/12/2026: "Ação suspensa não conta como atrasada") | Em revisão |
 | 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
@@ -43,8 +44,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Backlog técnico da consultoria (sem decisão):**
   - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
+  - **Ações sem o export de Iniciativas** (achado pelo juiz da coordenação na 3.2.141, sem correção): o Quadro de saúde de Equipamentos mostra "Ações 0" quando não há export de Iniciativas, e Equipamentos e Linha 360° montam a lista de ações mesmo com um export sem `acoes`. Ausência não pode virar zero (contrato 1): deveria dizer "sem dado".
   - **Regras e persistência:** UI-07, OEE-10 a 12.
-  - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
