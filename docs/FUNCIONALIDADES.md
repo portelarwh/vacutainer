@@ -30,6 +30,33 @@ Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração; fotos, ficha, celular e análise por área.
 - **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`; simulação `testes/simulacao/fluxo-mapa.cjs`.
 
+## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
+
+Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.
+
+- **Só o que mudou:** a gravação compara o que a pessoa viu com o que ela mudou e aplica só isso sobre a base relida. Vale para barril, evento, configuração, zonas e plano.
+- **Bloqueio:** só sai por liberação, e a liberação só vale para o bloqueio que a pessoa viu.
+- **Recusa, com aviso na janela e o digitado guardado:** retirada ou entrada na linha de barril bloqueado por outra estação; retirada total com outra baixa no mesmo barril; retirada acima do saldo, inclusive quando o SAP baixou o saldo com a janela aberta; o mesmo campo mudado dos dois lados. O aviso diz quem e quando, e tem o botão "Ver barril atual".
+- **Somam:** duas retiradas parciais do mesmo barril, até o saldo.
+- **Mesma baixa regularizada nos dois lados:** grava uma só.
+- **Rodada de auditoria:** barril no cabeçote e bloqueado por outra estação entra na rodada, porque está lá. O bloqueio continua e o aviso pede para tirar o barril da linha.
+- **Configuração, zonas e plano:** itens diferentes ficam os dois. No plano, cada dia vale inteiro. No mesmo item vale o que já estava gravado, com aviso.
+- **Revisão de 24 h:** se a minha gravação confirmada some da base, há dois caminhos.
+  - **Volta para a fila, uma vez só:** quando há prova de que outra estação leu antes e gravou por cima (`jPorCima`). As três valem juntas: a data do arquivo agora e a data dele na minha gravação diferem até 2 min, para qualquer lado; esta estação nunca viu aquela versão; e não houve restauração nem limpeza no meio.
+  - **Só avisa no topo:** em qualquer outro caso, como backup recolocado, base limpa ou restaurada. Nada é regravado. O aviso traz uma linha por item (barril, ação e hora), com os bloqueios primeiro. "Bloquear de novo" abre a janela normal, preenchida.
+  - As duas datas são do relógio da pasta. A hora dos computadores não entra na comparação.
+  - Se a estação conferiu a pasta mais de 2 min depois de gravar e a alteração estava lá, ela não volta mais sozinha: o que a tirar depois é troca do arquivo, mesmo com data antiga. O computador só mede esse intervalo.
+- **Mudei um registro de outra pessoa e os dois sumiram:** a minha mudança espera até 1 min o registro voltar. Se não voltar, avisa.
+- **Bloqueio que você não viu:** a janela guarda quais bloqueios o barril tinha ao abrir. Qualquer outro conta como novo, sem depender da hora do registro. A retirada e a entrada na linha não entram; liberar, ou excluir e editar observação, não tira esse bloqueio.
+- **Fila de versão anterior:** entram os registros e só o efeito de cada um; o barril guardado nunca entra inteiro. Retirada ou entrada na linha de barril bloqueado, liberação quando outra pessoa também bloqueou, edição e importação não entram e são avisadas.
+- **Restauração:** coberta por outra estação antes da conferência, a tela avisa em vez de dizer que restaurou.
+- **Gravando…:** durante a gravação, o botão da janela fica desabilitado.
+- **Plano, configuração, catálogos e reposição nunca voltam sozinhos:** não têm histórico, e o valor antigo pode ter sido escolha de alguém. O aviso diz qual item.
+- **Conferência rápida:** a estação relê a base 4, 15 e 45 s depois de gravar.
+- **Marca de restauração:** vai no fim do `revBy` da base (`quem~marca`) e passa de uma gravação para a outra. Sem campo novo.
+- **Limites:** em [PENDENCIAS](../PENDENCIAS.md), "Gel com duas estações".
+- **Testes:** `gel-duas-estacoes`, `gel-janelas` (32 situações por clique), `gel-gravou-por-cima` e `gel-achados-juiz` (três estações e fila antiga).
+
 ## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
 
 Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).

@@ -22,11 +22,12 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.138 | Gestão de Gel: bloqueio não some com duas estações abertas | Em revisão |
+| 3.2.138 | Gestão de Gel: duas estações no mesmo barril não se desfazem (GEL-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.138.html)) | Pronta; aguarda a vez na fila |
 | 3.2.139 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
 | 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
 | 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
+| Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | 3.2.142 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -47,6 +48,19 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
+  - **Gel com duas estações, limites da 3.2.138:**
+    - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
+    - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso: confira a base antes de restaurar de novo.
+    - Sem prova de gravação por cima, a perda só gera aviso. Vale para quem ficou mais de 2 min sem reler a base (página fechada, por exemplo).
+    - Cópia recolocada à mão pode ser desfeita se tiver data até 2 min da sua gravação, em versão que esta estação não conhecia, e a estação não tiver conferido a pasta depois desses 2 min (página fechada ou computador suspenso). Com a página aberta, espere 3 min; ou use Restaurar pela tela.
+    - Já existia, não alterado: "Desfazer baixa" zera todas as retiradas parciais do barril, não só a última. Passos: duas parciais, 5 kg e 3 kg; desfaça a baixa; o retirado vai a 0 e a de 5 kg continua no histórico. Mudar é regra de consumo; espera decisão do responsável.
+    - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
+    - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
+    - Fila de versão anterior: mudança de plano, configuração, catálogos e reposição entra como antes, inteira.
+    - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
+    - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
+    - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
+  - **Gel aberto direto em `#/gel`** (recarregar a página nessa tela): a fila pendente não aparece até trocar de tela e voltar. Já era assim.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
 **Simulador do Linha e roteiro de implantação (plataforma 3.2.130, mesclado no #346):**
