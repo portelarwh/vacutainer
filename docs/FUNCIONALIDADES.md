@@ -21,6 +21,8 @@ Antes, a conferência olhava só o número da revisão. Duas estações podiam g
 - **Restauração:** confere também o identificador da revisão, não só o número.
 - **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.
 - **Reunião diária:** o botão fica travado até a gravação terminar.
+- **Administração 3.0.19 (plataforma 3.2.145):** navegador sem espaço avisa também na base da Administração; ficha sem alteração pendente volta do conflito com o valor da pasta; o registro automático "Versões das páginas" não entra no aviso.
+- **Casca (`modulo/core/runtime`, 3.2.145):** janela que abre logo depois de outra fechar cancela a volta da rolagem pendente, que tirava o botão da tela.
 - **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes` e `conta`.
 
 ## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)

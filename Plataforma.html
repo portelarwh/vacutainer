@@ -4547,7 +4547,7 @@ const ib=(t,txt)=>`<button type="button" class="ib" data-help="${esc(txt?t+'|'+t
 /* ---------- IndexedDB (cópia local + pasta escolhida) ---------- */
 function makeIDB(name){let p=null;const open=()=>p||(p=new Promise(ok=>{try{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
  return{async get(k){const d=await open();if(!d)return;return new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()})},
-  async set(k,v){const d=await open();if(!d)return;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok();t.onerror=()=>ok()})}}}
+  async set(k,v){const d=await open();if(!d)return;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false)})}}}
 
 /* ---------- base da página na pasta da rede ---------- */
 /* E5 · pasta conectada para a ficha comum (kit) */
@@ -4578,9 +4578,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',some=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte)),fora=new Set(some.map(x=>x.l));
    const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
    for(const x of V)if(!ja.has(x.prova)){ja.add(x.prova);L.push({p:pasta,l:x.prova,t:x.itens[0].em,a:x.itens[0].t})}   /* volta a ser acompanhada, seja de quem for */
-   for(const a of A.slice(-200))if((a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
+   for(const a of A.slice(-200))if(a.a!=='Versões das páginas'&amp;&amp;(a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
    if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
-   await this.idb.set('confirmadas',L.slice(-400));
+   if(await this.idb.set('confirmadas',L.slice(-400))===false)avisoSemCota();
    }catch(e){console.warn('portal perdas',e)}},
  /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
  async gravarConferido(){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.writeRemote();await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
@@ -4856,7 +4856,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.18',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.19',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -6000,7 +6000,9 @@ const NOVIDADES=[
   ['correção','Gestão de Gel, restaurar backup: antes de confirmar, a tela lista os barris bloqueados hoje que o backup libera, com motivo, quem e quando. Antes o bloqueio saía sem aviso.'],
   ['melhoria','Gestão de Gel: depois da restauração, um aviso no topo mostra os barris liberados, também nos outros computadores abertos. Bloquear de novo resolve e tira o aviso.'],
   ['novo','Gestão de Gel, Pendências Almox: lista "Confira o barril", com barris cujo último registro é um bloqueio e que estão liberados hoje. Só mostra, não muda nada.'],
-  ['melhoria','Gestão de Gel: os avisos dizem se foi retirada recusada, com os kg, e se a outra estação só anotou no barril. Alteração à espera de outra estação aparece no topo.']]},
+  ['melhoria','Gestão de Gel: os avisos dizem se foi retirada recusada, com os kg, e se a outra estação só anotou no barril. Alteração à espera de outra estação aparece no topo.'],
+  ['correção','Janela de entrada e de cadastro: em computador lento, o botão não fica mais fora da tela quando uma janela abre logo depois de outra fechar.'],
+  ['correção','Administração, conflito: ao descartar a sua alteração, a ficha volta com o valor que está na pasta. Antes podia mostrar o valor descartado.']]},
  {v:'3.2.143',d:'2026-12-22',itens:[
   ['correção','Administração: com duas estações gravando ao mesmo tempo, "salvo" só aparece se a sua alteração está mesmo no arquivo. Antes ela podia sumir depois do aviso.'],
   ['melhoria','Administração: se outra estação gravar por cima ou alguém recolocar um backup, um aviso mostra o que você gravou e saiu da pasta. Ele fica até você clicar em Entendi. Nada volta sozinho.'],
@@ -7207,6 +7209,8 @@ function cadDocBackup(d){const doc={parametros:d.parametros,gel:d.gel};CAD_ORD.f
 /* ---------- o cadastro: leitura, fila e gravação ---------- */
 const cadAcesso=o=>['usuarios','perfis','seguranca'].includes(o.tipo);
 /* 3.2.143 · o que foi gravado nesta estação e saiu da base da pasta. Fica no alto da página até "Entendi", inclusive depois de recarregar; vale para o cadastro e para a base da Administração */
+/* navegador sem espaço: o que foi gravado não pode ser acompanhado. Um aviso por página aberta, para o cadastro e para a base */
+let semCota=false;const avisoSemCota=()=>{if(semCota)return;semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000,true)};
 const Sumiu={L:[],
  /* ler, mudar e gravar a lista é uma vez só, também entre abas: cadastro e base da Administração podem perder juntos */
  fila(f){return navigator.locks?navigator.locks.request('vac-sumiu',f):(this._q=(this._q||Promise.resolve()).then(f,f))},
@@ -7285,7 +7289,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
     estação gravou por cima, backup recolocado, cadastro recriado), a plataforma só avisa: quem decide se refaz é a pessoa. Nada volta sozinho */
  async lembrar(lote){if(!this.fq)return;const L=lote.filter(o=>o.prova&amp;&amp;o.acao!=='carga'&amp;&amp;o.acao!=='desbloqueio');if(!L.length)return;const x=L.at(-1);
   const ok=await this.fq.confirmar([{id:x.id,qid:x.qid,prova:x.prova,_pasta:await vacOrigemPasta(Store.dir),n:L.length,itens:L.slice(0,50).map(o=>({t:opTxt(o),por:o.por,em:o.em,ac:cadAcesso(o)}))}]);
-  if(!ok&amp;&amp;!this._semCota){this._semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000,true)}},
+  if(!ok)avisoSemCota()},
  /* arquivo da pasta agora, já validado; null se não deu para ler */
  async docPasta(){try{const d=JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());return cadValida(d).length||vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO)?null:d}catch(e){return null}},
  /* uma aba por vez (as abas do mesmo navegador dividem as confirmadas) e sempre contra o arquivo relido agora */
@@ -8318,7 +8322,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
  /* a ficha voltou depois do conflito: o que a pessoa não mudou passa a mostrar o que vale agora; o que ela mudou fica, com o valor de origem dela (se outra pessoa mudou o mesmo campo, salvar abre o conflito) */
- atualizarBase(){if(!this.aberta()||this.novo||!this.dirty)return;const it=cadItem(this.t,this.cod);if(!it)return;const meu=cadDiff(this.orig,cadFinal(this.t,clone(this.W)));let n=0;
+ atualizarBase(){if(!this.aberta()||this.novo)return;if(!this.dirty){const m=$('#fMot'),v=m&amp;&amp;m.value;this.recarregar();if(v&amp;&amp;$('#fMot'))$('#fMot').value=v;return}const it=cadItem(this.t,this.cod);if(!it)return;const meu=cadDiff(this.orig,cadFinal(this.t,clone(this.W)));let n=0;
   for(const k of new Set([...Object.keys(it),...Object.keys(this.orig)]))if(!(k in meu)&amp;&amp;!deq(this.orig[k],it[k])){n++;for(const o of[this.orig,this.W]){if(it[k]===undefined)delete o[k];else o[k]=clone(it[k])}if(k==='dados')this.W._dados=Object.entries(it.dados||{}).map(([k,v])=>({k,v:v==null?'':String(v)}))}
   if(n){const m=$('#fMot'),v=m&amp;&amp;m.value;this.draw();if(v&amp;&amp;$('#fMot'))$('#fMot').value=v}},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
@@ -66423,15 +66427,15 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.18",
-      "sha256": "32bf35ddb8df8f097425dd672053930d7fdd581ded0523482d21d4a9d61fa12c",
-      "bytes": 1651376
+      "version": "3.0.19",
+      "sha256": "100bc08d9ce9f8043fdb7b588e27c234a1d02831c1f442132a58558c647d2aa4",
+      "bytes": 1652062
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0fa9d68dc81fe1d78eaa3bfb06a6b8e9817d40bc76209cb4856d56b142ec37b6",
+  "enginesSha256": "8a3bf46b2abe160ccb79c7bc7d81e3c29d85fef85dc61ece3b67d9ef098f5e0f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66502,7 +66506,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.17","perdas":"3.1.6","gel":"3.0.3","paradas":"3.1.0","equip":"3.8.3","inic":"3.0.0","linha":"3.11.2","projetos":"3.0.0","portal":"3.0.18"};
+const VERSOES = {"oee":"3.1.17","perdas":"3.1.6","gel":"3.0.3","paradas":"3.1.0","equip":"3.8.3","inic":"3.0.0","linha":"3.11.2","projetos":"3.0.0","portal":"3.0.19"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -69167,13 +69171,14 @@ function configureRuntime(demo, folder, identity, c, cb) {
     /* 1.6.0 · a tela não pula para o topo: (1) janela/login aberto guarda a posição e a devolve ao fechar; (2) o quadro só encolhe depois
        de 700 ms com o conteúdo menor (redesenho de gráfico, sincronização com a pasta), senão o navegador corta a rolagem da página */
     const abre = modal &amp;&amp; f.dataset.modal !== "1", fecha = !modal &amp;&amp; f.dataset.modal === "1";
-    if (abre) { f._vacY = scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
+    /* janela reaberta antes de a página voltar: a volta pendente é cancelada (senão o botão da janela nova ficava fora da tela) e vale para o próximo fechamento */
+    if (abre) { const volta = f._vacVolta; if (volta) cancelAnimationFrame(volta.id); f._vacVolta = null; f._vacY = volta ? volta.y : scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
     f.dataset.modal = modal ? "1" : "0";
     clearTimeout(f._vacEncolhe);
     const aplica = (h) => { if (Math.abs(f.clientHeight - h) > 1) f.style.height = h + "px"; };
     if (modal || fecha || height >= f.clientHeight) aplica(height);
     else f._vacEncolhe = setTimeout(() => aplica(height), 700);
-    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; const v = f._vacVolta = { y }; v.id = requestAnimationFrame(() => { f._vacVolta = null; window.scrollTo(0, y); }); }
   }, search: () => callbacks.search(), styles: embeddedCss, ir: (href, origin) => navigateHref(href, origin), href: canonicalHref, demonstrar: () => callbacks.demonstrate(), pasta: async () => {
     if (!root) throw new DOMException("Conecte a pasta no cabe\xE7alho da plataforma.", "AbortError");
     return root;
