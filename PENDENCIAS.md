@@ -57,6 +57,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
     - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
     - Fila de versão anterior: mudança de plano, configuração, catálogos e reposição entra como antes, inteira.
+    - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
+    - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
     - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
   - **Gel aberto direto em `#/gel`** (recarregar a página nessa tela): a fila pendente não aparece até trocar de tela e voltar. Já era assim.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
