@@ -672,6 +672,31 @@ function vacArvore(equipamentos){
   const descendentes=c=>filhos(c).flatMap(x=>[x,...descendentes(x)]);
   return{raizes:()=>[...M.keys()].filter(c=>!P.has(c)),filhos,pai,caminho,nivel:c=>caminho(c).length,descendentes,aviso:c=>A.get(String(c))??null};
 }
+/* Mapa por nível (22/12/2026): regras puras de nível, zoom e contorno, usadas pela Linha 360° (e depois pelo celular). Coordenadas e contorno em % da planta. */
+const vacMapa = Object.freeze({
+  ZOOM:Object.freeze({2:1.5,3:3,4:5}),
+  minZoom(nivel,zMax){return nivel<=1?1:nivel<4?this.ZOOM[nivel]:Math.min(this.ZOOM[4],zMax)},
+  visivel(nivel,zoom,zMax){return zoom>=this.minZoom(nivel,zMax)-1e-9},
+  // Menor nível entre os equipamentos conhecidos pela árvore (nivel 0 = desconhecido); sem nenhum, 1.
+  nivelPonto(cods,arv){const n=(cods||[]).map(c=>arv.nivel(c)).filter(v=>v>0);return n.length?Math.min(...n):1},
+  vertices(pol){return String(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite))},
+  dentro(x,y,pol){
+    const v=this.vertices(pol);if(v.length<3)return false;
+    let d=false;
+    for(let i=0,j=v.length-1;i<v.length;j=i++){const[xi,yi]=v[i],[xj,yj]=v[j];if((yi>y)!==(yj>y)&amp;&amp;x<(xj-xi)*(y-yi)/(yj-yi)+xi)d=!d}
+    return d;
+  },
+  caixa(pol){
+    const v=this.vertices(pol);if(!v.length)return null;
+    const X=v.map(q=>q[0]),Y=v.map(q=>q[1]);
+    return{x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)};
+  },
+  // Zoom e centro que mostram a caixa com 20% de folga; lado 0 conta como 1%.
+  enquadrar({x0,y0,x1,y1},zMax){
+    const z=Math.min(100/(((x1-x0)||1)*1.2),100/(((y1-y0)||1)*1.2));
+    return{z:Math.max(1,Math.min(z,zMax)),x:(x0+x1)/2,y:(y0+y1)/2};
+  }
+});
 /* Desempenho: o texto do cadastro no navegador só é lido de novo (JSON.parse) quando muda; antes cada chamada relia o cadastro inteiro. */
 function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D)return Cad.D;try{const t=localStorage.getItem('vac.cadastros')||'null',c=vacCad.c;if(!c||c.t!==t)vacCad.c={t,v:JSON.parse(t)};return vacCad.c.v}catch(e){return null}}
 /* H01 etapa 1 (27/11/2026) · nomes do sistema e pessoa/perfil atuais: antes copiados, iguais, nos nove motores */
@@ -65410,70 +65435,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "134de996548f1666bd535f9f27a59b0788d034e205c68825203ea3d92c7167e6",
-      "bytes": 2627590
+      "sha256": "ccc7f7695629d491d8347be760fd1a28d279e3fffddfc784cce1036b78da19ec",
+      "bytes": 2629064
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "04f4fdeb5b3bbe3a3bb0b149d860d802ecfe28fe2aa36468c673d8f82554c321",
-      "bytes": 1103462
+      "sha256": "83747dc407306d67f929835801169a926a8920ed33b894fa2992917257b10f43",
+      "bytes": 1104936
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "24d2612b433cf755ecdd7008f1ce8469f03e5a8c29315f6bddaaab35d64ceb84",
-      "bytes": 1670383
+      "sha256": "789a2d385e13ca76b4b9faf2f39dba056258e9974f0abc191fbee4ccb016dd85",
+      "bytes": 1671857
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "864cc24cdebc52874f3087bffc8ba297e094d896dbf929b4e7008d0db3b58a7d",
-      "bytes": 991042
+      "sha256": "fc455d28c4d3d8f6a579be431f0ccfee83a391dbcdce1bc570681044627ff13f",
+      "bytes": 992516
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "bdf1caeece9751db0b7423e8058ef50b6923799017d91b740fe357b9cc7b5d16",
-      "bytes": 879076
+      "sha256": "5d067195cb188e75435274895de49c9a5e9f77a664e52cc9e6e02a97a36b3458",
+      "bytes": 880550
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "111adec1caa1269165b12bd52e3ba6fcbde9e42822b27a96bfbf2cbca7c0ec21",
-      "bytes": 863402
+      "sha256": "865097f4fc13661480e8366c92edbee5a1db22f4647589d2ca6188c42b5d211f",
+      "bytes": 864876
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "59c345ee63b299b794e983c578d6d5eccf58b2786e538e9e2888281d9c52842b",
-      "bytes": 1334490
+      "sha256": "8806805cf552b98b55709287cd13acc46493b495348941a8b337b37a1be31787",
+      "bytes": 1335964
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "0167ed21d67c4b92e874c90f3f95ce3f15ccf5681bbe0357ab3589b091f7d6f3",
-      "bytes": 709502
+      "sha256": "fdfbb18fa056aa8f169ff4148933a723ce2d26545d6c72d3d8e5042f45ddfa50",
+      "bytes": 710976
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "83cf49185fffed8c331135cd0653da48f41767c891bc0646343910e716d6dbbf",
-      "bytes": 1617014
+      "sha256": "9c6c12f122861e2e8789641a4d7fbf734bc2f8b3f89e91ab7e25b5df685f116b",
+      "bytes": 1618488
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2aad5cb9eee0f979c6835727ce27c8b5b0e15d0577c7867009fb3f0b72fabfe3",
+  "enginesSha256": "75d83942b15639faccc77cdf6a526964f0f6d56347240d9cbe4c9d944b29c48e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
