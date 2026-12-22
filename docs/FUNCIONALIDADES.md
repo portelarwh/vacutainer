@@ -7,13 +7,19 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · Linha 360° e Linha do celular (22/12/2026)
 
 - **No máximo duas pílulas ao lado do nome:** OBRIGATÓRIA (vermelho) e um status. Vale o primeiro que couber: NÃO CONFORME (laranja), FEITA (verde), NÃO SE APLICA (cinza), ATRASADA (preto), FICOU DE ONTEM (âmbar), PARA HOJE (azul) ou EM DIA (cinza-claro). A palavra aparece sempre.
-- **Obrigatória** é o item marcado como obrigatório no cadastro (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON) ou o que a cota torna obrigatório naquele dia. Feita, ela continua OBRIGATÓRIA.
-- **ATRASADA** segue a conta do Plano do dia ("N atrasadas"): só cota por semana ou por mês. Item por intervalo ou dia fixo que venceu aparece como PARA HOJE.
+- **Obrigatória** é só o item cadastrado como obrigatório (campo `essencial`, que não mudou de nome na base, no CSV nem no JSON). Feita, continua OBRIGATÓRIA. A "obrigatória hoje" da cota segue como motivo em "Por que".
+- **Prazo em dia útil** (`cilPrazo`, só para a pílula). Item nunca feito não é atrasado: fica PARA HOJE quando vence.
+  - Diária: faltou no último dia útil, FICOU DE ONTEM; em dois ou mais, ATRASADA.
+  - A cada N dias: passou do vencimento, ATRASADA. Vencimento em dia não útil vai para o próximo dia útil.
+  - Dia fixo: a última ocorrência útil passou sem registro, ATRASADA. No próprio dia, PARA HOJE, salvo se a anterior também faltou.
+  - Cota por semana ou mês: como no plano. O total "N atrasadas" conta só a cota, e a tela e a folha dizem isso.
+- **Avaliações do mesmo dia:** vale a mais recente (hora do Feito; fim da execução ou, sem fim, a última gravação ou o início). Sem horário para ordenar, prevalece NÃO CONFORME.
+- **Formulário aberto em outro dia** não mostra prazo, só a obrigatória e a avaliação dele.
 - **Onde:** Plano do dia (junto e por pessoa), execução, montar checklist, itens do nível, Agenda, folhas A4 e tarefas de limpeza dos Formulários. O catálogo e o celular mostram só OBRIGATÓRIA: não têm o status do dia.
 - **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
-- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco.
+- **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A pílula não acrescenta página: é menor, e o nome que abriria outra linha por causa dela sai um pouco menor.
 - **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
-- **Teste:** `limpeza-pilulas`. Ele compara o plano e os exports com a impressão digital da 3.2.148 (`DIGITAL`); recalcule-a quando plano, semente ou export mudarem de propósito.
+- **Teste:** `limpeza-pilulas`. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`); recalcule o que mudar de propósito.
 
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 
