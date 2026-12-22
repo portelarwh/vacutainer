@@ -3,7 +3,8 @@
 //  2. o mapa corrige e vence a pasta; eq:'' é "sem equipamento"; eq:null volta à pasta;
 //  3. o export leva as fotos só com o caminho; pasta não lida sai com fotosPasta:false, sem dono de pasta;
 //  4. sem "configurar" nada é gravado; duas estações não apagam a correção uma da outra;
-//  5. equipamento desativado continua dono; falha de gravação avisa "aguardando gravação".
+//  5. equipamento desativado continua dono; falha de gravação avisa "aguardando gravação";
+//  6. a janela da foto mostra e troca o equipamento; ao colocar foto sem dono, a tela sugere (só grava no clique).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
@@ -26,6 +27,8 @@ async function demonstracao() {
       return { cods: ['EQ10', 'EQ03'].filter(c => codigosCadastro().includes(c)), tray: q(de('EQ10 Tray Loader')), gel: q(de('EQ03 Gel dispensor')), raiz: q(de('')) };
     });
     assert.deepEqual(d, { cods: ['EQ10', 'EQ03'], tray: { eq: 'EQ10', origem: 'pasta' }, gel: { eq: 'EQ03', origem: 'pasta' }, raiz: { eq: '', origem: '' } });
+    const toastDemo = await f.evaluate(() => { const L = [], t = window.toast; window.toast = m => L.push(String(m)); fotoDonoGravar(Fotos.r.itens[0].caminho, 'EQ03'); window.toast = t; return L; });
+    assert.deepEqual(toastDemo, ['Foto ligada a EQ03. Só nesta demonstração.']);
     assert.deepEqual(erros, [], 'sem erro de JavaScript (demonstração)');
     ok('demonstração: a pasta define o dono; foto na raiz fica sem dono');
   } finally { await browser.close(); srv.close(); }
@@ -144,4 +147,166 @@ async function estacoes() {
   });
 }
 
-(async () => { await demonstracao(); await estacoes(); })().catch(e => { console.error(e); process.exit(1); });
+/* Task 3 · a janela da foto mostra e troca o dono; sugestão ao colocar; e a leitura da pasta que chega tarde */
+async function janela() {
+  await duas('linha', 'Módulo Linha 360°', async (A, B) => {
+    const quieto = x => x.f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
+    const reg = a => A.p.evaluate(() => __ler('linha360-base.json')).then(b => (b.fotosDono || []).find(r => r.id === a));
+    await A.p.evaluate(async nomes => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
+      for (const cam of nomes) {
+        const p = cam.split('/'), arq = p.pop(); let d = raiz;
+        for (const n of p) d = await d.getDirectoryHandle(n, { create: true });
+        const w = await (await d.getFileHandle(arq, { create: true })).createWritable(); await w.write('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'); await w.close();
+      }
+    }, [RAIZ, EQ10, OUTRA]);
+    for (const x of [A, B]) {
+      await x.f.waitForFunction(() => Store.perm && Store.dir && !Store.saving && Store.baseFound && fmPode('configurar'), null, { timeout: 60000 });
+      await x.f.evaluate(async () => { await lerFotos(true); App.tab = 'config'; render(); });
+    }
+    const M = A.f.locator('#l3FotoModal'), linha = () => M.locator('[data-fdono]').innerText(), trocar = M.locator('[data-fotoeq]');
+    const abrir = (a, x = A) => x.f.evaluate(a => { document.querySelector('#l3FotoModal [data-fx]')?.click(); verFoto(a); }, a);
+    const focoNoTrocar = () => A.f.evaluate(() => !!document.activeElement?.dataset?.fotoeq);
+
+    // 1 · a linha da janela
+    await abrir(EQ10);
+    assert.equal(await linha(), 'Equipamento: EQ10 · Tray Loader (pela pasta)');
+    assert.equal(await M.locator('[data-fdono] b').innerText(), 'EQ10 · Tray Loader');
+    assert.equal(await trocar.innerText(), 'Trocar');
+    ok('janela da foto: equipamento pela pasta, com Trocar');
+
+    // 2 · Trocar, buscar e escolher; Esc fecha só a escolha
+    await trocar.click();
+    const E = A.f.locator('#fotoEq');
+    assert.equal(await E.getAttribute('role'), 'dialog');
+    const lista = await A.f.evaluate(() => [...document.querySelectorAll('#fotoEq [data-fesc]')].map(b => [b.dataset.fesc, b.innerText.replace(/\s+/g, ' ').trim(), parseInt(b.style.paddingLeft, 10)]));
+    const cad = await A.f.evaluate(() => eqsTodos().filter(e => e.ativo && e.tipo !== 'linha').map(e => [e.codigo, e.codigo + ' · ' + e.nome, 8 + 14 * (arvEq().nivel(e.codigo) - 1)]));
+    assert.deepEqual([...lista].sort(), [...cad].sort(), 'equipamentos ativos, código · nome, recuo pelo nível');
+    assert.equal(await E.locator('[data-fsem]').innerText(), 'Sem equipamento');
+    assert.equal(await E.locator('[data-fvolta]').count(), 0, 'sem correção não há o que desfazer');
+    await E.locator('input').press('Escape');
+    assert.equal(await E.count(), 0); assert.equal(await M.count(), 1, 'o primeiro Esc fecha só a escolha'); assert.ok(await focoNoTrocar(), 'o foco volta ao Trocar');
+    await A.f.locator('#l3FotoModal [data-fotoeq]').press('Escape');
+    assert.equal(await M.count(), 0, 'o segundo Esc fecha a janela');
+    await abrir(EQ10); await trocar.click(); await E.locator('input').fill('EQ01');
+    assert.deepEqual(await A.f.evaluate(() => [...document.querySelectorAll('#fotoEq [data-fesc]')].map(b => b.dataset.fesc)), ['EQ01']);
+    await E.locator('[data-fesc="EQ01"]').click();
+    assert.equal(await E.count(), 0); assert.ok(await focoNoTrocar(), 'o foco volta ao Trocar');
+    const nomeEq01 = await A.f.evaluate(() => eqsTodos().find(e => e.codigo === 'EQ01').nome);
+    assert.equal(await linha(), `Equipamento: EQ01 · ${nomeEq01} (corrigido no mapa por Pessoa Fictícia de Verificação em 15/11 12:00)`);
+    await quieto(A); assert.equal((await reg(EQ10)).eq, 'EQ01');
+    ok('Trocar: busca, escolha e Esc; a janela mostra quem corrigiu e quando, e a base recebe');
+
+    // 3 · Voltar ao da pasta e Sem equipamento
+    await trocar.click(); assert.equal(await E.locator('[data-fvolta]').innerText(), 'Voltar ao da pasta (EQ10)');
+    await E.locator('[data-fvolta]').click();
+    assert.equal(await linha(), 'Equipamento: EQ10 · Tray Loader (pela pasta)'); await quieto(A); assert.equal((await reg(EQ10)).eq, null);
+    await trocar.click(); await E.locator('[data-fsem]').click();
+    assert.equal(await linha(), 'Sem equipamento (corrigido no mapa por Pessoa Fictícia de Verificação em 15/11 12:00)');
+    await abrir(OUTRA); assert.equal(await linha(), 'Sem equipamento');
+    await trocar.click(); await E.locator('[data-fsem]').click(); await trocar.click();
+    assert.equal(await E.locator('[data-fvolta]').innerText(), 'Voltar ao da pasta (sem equipamento)');
+    await E.locator('[data-fvolta]').click(); assert.equal(await linha(), 'Sem equipamento');
+    ok('voltar ao da pasta e "Sem equipamento"');
+
+    // código fora do cadastro
+    await A.f.evaluate(a => fotoDonoGravar(a, 'EQ99'), OUTRA); await abrir(OUTRA);
+    assert.match(await linha(), /^Equipamento: EQ99 \(fora do cadastro\) \(corrigido no mapa por /);
+    await A.f.evaluate(a => fotoDonoGravar(a, null), OUTRA); await quieto(A);
+    ok('código fora do cadastro aparece como tal');
+
+    // 7 · pasta não lida
+    await A.f.evaluate(() => { window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], motivo: 'x' }; });
+    await abrir(OUTRA); assert.equal(await linha(), 'Equipamento: pasta não lida');
+    await A.f.evaluate(a => fotoDonoGravar(a, 'EQ01'), EQ10); await abrir(EQ10);
+    assert.match(await linha(), /^Equipamento: EQ01 · .+ \(corrigido no mapa por /, 'a correção vale mesmo sem a pasta');
+    await trocar.click(); assert.equal(await E.locator('[data-fvolta]').innerText(), 'Voltar ao da pasta', 'sem afirmar o dono pela pasta');
+    await E.locator('input').press('Escape');
+    await A.f.evaluate(a => fotoDonoGravar(a, null), EQ10);
+    await A.f.evaluate(a => colocarFoto(a, [90, 90]), OUTRA);
+    assert.equal(await A.f.locator('#fotoSug').count(), 0, 'pasta não lida: não sei se tem dono, não sugere');
+    await A.f.evaluate(() => { Fotos.r = window.__r; }); await quieto(A);
+    ok('pasta não lida: a janela diz "pasta não lida" e não há sugestão');
+
+    // 8 · equipamento desativado
+    await A.f.evaluate(() => { fotoDonoGravar('IMAGENS/Linha/EQ10 Tray Loader/tray.svg', null); vacCad().equipamentos.find(e => e.codigo === 'EQ10').ativo = false; });
+    await abrir(EQ10); assert.equal(await linha(), 'Equipamento: EQ10 · Tray Loader (desativado) (pela pasta)');
+    await trocar.click(); assert.equal(await E.locator('[data-fesc="EQ10"]').count(), 0, 'desativado não é oferecido');
+    await E.locator('input').press('Escape');
+    await A.f.evaluate(() => { vacCad().equipamentos.find(e => e.codigo === 'EQ10').ativo = true; }); await quieto(A);
+    ok('equipamento desativado continua dono, marcado');
+
+    // 9 · outra estação
+    await B.f.evaluate(a => fotoDonoGravar(a, 'EQ03'), EQ10); await quieto(B);
+    await A.f.evaluate(() => Store.reload()); await abrir(EQ10);
+    assert.match(await linha(), /^Equipamento: EQ03 · .+ \(corrigido no mapa por Pessoa Fictícia de Verificação em 15\/11 12:00\)$/);
+    await A.f.locator('#l3FotoModal [data-fx]').first().click();
+    ok('outra estação: a janela diz quem corrigiu e quando');
+
+    // 5 · sugestão ao colocar
+    // um ponto da planta com quatro equipamentos vinculados: a sugestão mostra só três, na ordem do ponto
+    const alvo = await A.f.evaluate(async () => {
+      const p = pontos().find(p => pontoPerto({ x: p.x, y: p.y })?.id === p.id), outros = eqs().filter(e => e.tipo === 'equipamento' && !['EQ01', 'EQ03', 'EQ10'].includes(e.codigo)).map(e => e.codigo);
+      for (const c of ['EQ01', 'EQ03', 'EQ10', outros[0]]) await vincularEq(c, p.id);
+      const L = eqDoPonto(P(p.id)).lista;
+      return { xy: [p.x, p.y], n: L.length, lista: L.slice(0, 3) };
+    });
+    assert.ok(alvo.n >= 4 && alvo.lista.includes('EQ01'), 'ponto com quatro equipamentos: ' + JSON.stringify(alvo));
+    await quieto(A);
+    const S = A.f.locator('#fotoSug'), botoes = () => A.f.evaluate(() => [...document.querySelectorAll('#fotoSug [data-sugeq]')].map(b => b.dataset.sugeq));
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [RAIZ, alvo.xy]);
+    assert.equal(await S.getAttribute('role'), 'status');
+    assert.match(await S.innerText(), /Foto sem equipamento\. Ligar a:/);
+    assert.deepEqual(await botoes(), alvo.lista);
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [EQ10, alvo.xy]);
+    assert.equal(await S.count(), 0, 'foto com dono não recebe sugestão');
+    await quieto(A); const n = async () => (await A.p.evaluate(() => __ler('linha360-base.json'))).fotosDono.length;
+    // 6 · Agora não
+    const antes = await n();
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [RAIZ, alvo.xy]); await S.getByRole('button', { name: 'Agora não' }).click();
+    assert.equal(await S.count(), 0); await quieto(A); assert.equal(await n(), antes); assert.equal(await reg(RAIZ), undefined);
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [RAIZ, alvo.xy]); await S.locator('[data-sugeq="EQ01"]').click();
+    assert.equal(await S.count(), 0);
+    assert.deepEqual(await dono(A.f, RAIZ), { eq: 'EQ01', origem: 'mapa' }); await quieto(A); assert.equal((await reg(RAIZ)).eq, 'EQ01');
+    ok('sugestão ao colocar foto sem dono: um clique grava; "Agora não" não grava nada');
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [OUTRA, alvo.xy]); assert.equal(await S.count(), 1);
+    await S.waitFor({ state: 'detached', timeout: 20000 });
+    ok('a sugestão fecha sozinha');
+    await quieto(A);
+
+    // Task 2 · uma leitura que falhou não atrasa as gravações seguintes
+    const ms = await A.f.evaluate(async () => { const r = Fotos.r, l = Fotos.lendo; Fotos.r = { ok: false, itens: [] }; Fotos.lendo = new Promise(() => {}); const t = performance.now(); await Store.save(); const d = performance.now() - t; Fotos.r = r; Fotos.lendo = l; return d; });
+    assert.ok(ms < 4000, 'gravação sem esperar a pasta que já falhou: ' + ms);
+    ok('pasta que não lista não atrasa a gravação');
+
+    // Task 2 · a listagem da pasta antiga que termina depois da troca não vale
+    await B.p.evaluate(async () => { const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('Outra-Ficticia', { create: true }); await d.getDirectoryHandle('00. Bases', { create: true }); window.__outra = d; });
+    await B.f.evaluate(() => {
+      const l = vacImagens.listar; vacImagens.listar = () => { vacImagens.listar = l; return new Promise(ok => { window.__solta = () => ok({ ok: true, itens: [{ caminho: 'IMAGENS/Linha/VELHA.svg', nome: 'VELHA.svg', pasta: '' }], pasta: 'IMAGENS/Linha', em: new Date().toISOString() }); }); };
+      window.__velha = lerFotos(true);
+    });
+    const outra = await B.p.evaluateHandle(() => window.__outra);
+    await B.f.evaluate(async () => { const h = await (await window.top.navigator.storage.getDirectory()).getDirectoryHandle('Outra-Ficticia'); await Store.usar(h); await Fotos.lendo; window.__solta(); await window.__velha; });
+    await outra.dispose();
+    assert.equal(await B.f.evaluate(() => Store.dirName), 'Outra-Ficticia');
+    assert.deepEqual(await B.f.evaluate(() => (Fotos.r?.itens || []).map(i => i.caminho)), [], 'o resultado da pasta antiga não vale');
+    ok('troca de pasta: a leitura antiga que chega tarde é descartada');
+
+    // 4 · sem "configurar"
+    await A.f.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('vac.cadastros')); c.usuarios.push({ codigo: '9102', nome: 'Líder Fictício', perfil: 'LIDER', turno: 'T1', ativo: true });
+      localStorage.setItem('vac.cadastros', JSON.stringify(c)); localStorage.setItem('vac.userId', '9102'); localStorage.setItem('vac.user', 'Líder Fictício');
+      localStorage.setItem('vac.sessao', JSON.stringify({ id: '9102', ate: Date.now() + 36e5 })); vacAoTrocarUsuario();
+    });
+    await A.f.waitForFunction(() => !fmPode('configurar'));
+    await abrir(RAIZ);
+    assert.match(await linha(), /^Equipamento: EQ01 · /); assert.equal(await trocar.count(), 0);
+    await A.f.evaluate(a => fotoTrocarEq(a), RAIZ); assert.equal(await A.f.locator('#fotoEq').count(), 0, 'chamada forçada é recusada');
+    ok('sem "configurar": vê o equipamento, sem Trocar');
+
+    assert.deepEqual([...A.erros, ...B.erros], [], 'sem erro de JavaScript');
+    ok('janela da foto sem erro de JavaScript');
+  });
+}
+
+(async () => { await demonstracao(); await estacoes(); await janela(); })().catch(e => { console.error(e); process.exit(1); });

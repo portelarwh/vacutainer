@@ -40462,7 +40462,8 @@ window.VAC_GUIA.inic = {
 #cfMenu{position:fixed;inset:auto;margin:0;max-width:min(320px,100vw);overflow:auto;padding:var(--sp-8,8px)}
 #cfMenu{z-index:1000;display:grid;gap:var(--sp-4,4px)}
 #eqEscolha{position:fixed;inset:auto;margin:0;z-index:1000;width:min(360px,100vw);overflow:auto;padding:var(--sp-8,8px)}
-#eqEscolha input{width:100%}#eqEscolha [role=tabpanel]:not([hidden]){display:grid;gap:var(--sp-8,8px);margin-top:var(--sp-8,8px)}
+#eqEscolha input{width:100%}#fotoEq{position:fixed;margin:0;z-index:1001;width:min(360px,100vw);overflow:auto;padding:var(--sp-8,8px);display:grid;gap:var(--sp-8,8px);align-content:start}#fotoEq input{width:100%}#fotoEq .l3-eqlista{max-height:calc(var(--l3-vh,100vh)*.4)}
+#fotoSug{position:fixed;left:0;right:0;top:0;bottom:0;z-index:999;display:flex;align-items:flex-end;justify-content:center;padding:16px;pointer-events:none}#fotoSug>div{pointer-events:auto;display:flex;flex-wrap:wrap;gap:var(--sp-8,8px);align-items:center;margin:0;box-shadow:0 6px 24px rgba(0,0,0,.3)}#eqEscolha [role=tabpanel]:not([hidden]){display:grid;gap:var(--sp-8,8px);margin-top:var(--sp-8,8px)}
 #cfMenu button{text-align:left}#cfMenu .cf-mg{display:block;margin:6px 2px 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#cfMenu .cf-mg:first-child{margin-top:0}
 .l3-cv{position:relative;width:100%;aspect-ratio:2000/1125;min-width:680px;background:#fff;user-select:none;touch-action:pan-x pan-y}
 .l3-cv > img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -40769,9 +40770,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async pick(){if(!window.showDirectoryPicker){toast('Este navegador não permite acesso à pasta (use Chrome ou Edge).',1);return}
   try{const h=await showDirectoryPicker({id:'vac-sistemas',mode:'readwrite'});await this.usar(h);toast('Pasta conectada: '+h.name)}catch(e){if(e.name!=='AbortError')toast('Não foi possível abrir a pasta: '+e.message,1)}},
  async preparar(){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir)},
- async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;Fotos.r=null;await this.reload();
+ async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);Fotos.r=null;lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);fotosEsquecer();lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
@@ -40797,8 +40798,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
-  try{/* Entrega 3 · a primeira leitura das fotos ainda em andamento entra no export (espera no máximo 5 s) */
-   if(Fotos.lendo&amp;&amp;!Fotos.r?.ok)await Promise.race([Fotos.lendo,new Promise(ok=>setTimeout(ok,5000))]);
+  try{/* Entrega 3 · a primeira leitura das fotos ainda em andamento entra no export (espera no máximo 5 s); pasta que já falhou não atrasa */
+   if(Fotos.lendo&amp;&amp;Fotos.r==null)await Promise.race([Fotos.lendo,new Promise(ok=>setTimeout(ok,5000))]);
    for(let volta=0;volta<5;volta++){
     let fresh;try{await this.preparar();fresh=await this.ler()}catch(e){throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -41064,9 +41065,11 @@ const vacImagens = (() => {
     });
   }
   /* lista as imagens de IMAGENS/<sub> (e das subpastas, até 4 níveis); {ok, itens, motivo, pasta, em} */
+  const vezes = new Map();
   async function listar(raiz, sub = '', o = {}) {
     const cam = ['IMAGENS', ...partes(sub)].join('/');
     if (o.demo) { const r = { ok: true, itens: demo(sub), pasta: cam, em: new Date().toISOString(), demo: true }; lista.set(cam, r); return r; }
+    const vez = (vezes.get(cam) || 0) + 1; vezes.set(cam, vez);
     if (!raiz) return { ok: false, itens: [], pasta: cam, motivo: 'Conecte a pasta da linha para ver as imagens de ' + cam + '.' };
     let base; try { base = await pastaDe(raiz, cam); }
     catch (e) { return { ok: false, itens: [], pasta: cam, motivo: naoAchou(e) ? 'A pasta ' + cam + ' ainda não existe na pasta da linha. Crie a pasta e coloque as fotos nela.' : 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
@@ -41079,7 +41082,7 @@ const vacImagens = (() => {
     }
     try { await anda(base, '', 0); } catch (e) { return { ok: false, itens, pasta: cam, motivo: 'Não consegui ler ' + cam + ' (' + (e.message || e.name) + ').' }; }
     itens.sort((a, b) => a.caminho.localeCompare(b.caminho, 'pt-BR', { numeric: true }));
-    const r = { ok: true, itens, pasta: cam, em: new Date().toISOString() }; lista.set(cam, r); return r;
+    const r = { ok: true, itens, pasta: cam, em: new Date().toISOString() }; if (vezes.get(cam) === vez) lista.set(cam, r); return r;
   }
   const ultima = sub => lista.get(['IMAGENS', ...partes(sub)].join('/')) || null;
   const achar = caminho => { for (const r of lista.values()) { const x = r.itens.find(i => i.caminho === caminho); if (x) return x; } return null; };
@@ -41166,12 +41169,14 @@ const fotosEdita=()=>App.tab==='config'&amp;&amp;App.cfFotos&amp;&amp;!App.desen
 /* modo de exibição (pedido do responsável, 02/12/2026): 'fotos' = miniatura no mapa; 'pinos' = só um pino que abre a foto. Preferência do navegador, não vai para a base. */
 const FOTOS_LS='vac.linha.fotosModo';
 const fotosModoLer=()=>{try{return localStorage.getItem(FOTOS_LS)==='pinos'?'pinos':'fotos'}catch(e){return'fotos'}};
-const Fotos={r:null,lendo:null,filtro:'todas',pasta:'',modo:fotosModoLer()};
+const Fotos={r:null,lendo:null,vez:0,filtro:'todas',pasta:'',modo:fotosModoLer()};
 const fotosMapa=()=>(Store.data.fotos||[]).filter(f=>f.ativo!==false&amp;&amp;f.arq);
 const raizImg=()=>!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm?Store.dir:null;
 const CAM_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>';
-function lerFotos(forcar){if(Fotos.lendo&amp;&amp;!forcar)return Fotos.lendo;Fotos.lendo=(async()=>{try{Fotos.r=await vacImagens.listar(raizImg(),FOTOS_SUB,{demo:!!Store.test})}catch(e){Fotos.r={ok:false,itens:[],pasta:'IMAGENS/'+FOTOS_SUB,motivo:'Não consegui ler a pasta ('+(e.message||e.name)+').'}}
-  Fotos.lendo=null;if(fotosAtivo())telaRedesenhar()})();return Fotos.lendo}
+/* cada leitura leva um número e só a mais nova vale: a listagem da pasta antiga que termina depois da troca é descartada */
+function fotosEsquecer(){Fotos.vez++;Fotos.r=null;Fotos.lendo=null}
+function lerFotos(forcar){if(Fotos.lendo&amp;&amp;!forcar)return Fotos.lendo;const vez=++Fotos.vez;Fotos.lendo=(async()=>{let r;try{r=await vacImagens.listar(raizImg(),FOTOS_SUB,{demo:!!Store.test})}catch(e){r={ok:false,itens:[],pasta:'IMAGENS/'+FOTOS_SUB,motivo:'Não consegui ler a pasta ('+(e.message||e.name)+').'}}
+  if(vez!==Fotos.vez)return Fotos.lendo;Fotos.r=r;Fotos.lendo=null;if(fotosAtivo())telaRedesenhar()})();return Fotos.lendo}
 function fotoGrupos(){const L=fotosMapa(),W=Math.max(680,App.vpW||900)*App.zoom,H=W*Planta.h/Planta.w,rx=60/W*100,ry=60/H*100,G=[];
  for(const f of L){const g=G.find(g=>Math.abs(g.x-f.x)<rx&amp;&amp;Math.abs(g.y-f.y)<ry);if(g){g.L.push(f);g.x=g.L.reduce((s,q)=>s+q.x,0)/g.L.length;g.y=g.L.reduce((s,q)=>s+q.y,0)/g.L.length}else G.push({x:f.x,y:f.y,L:[f]})}
  return G}
@@ -41274,7 +41279,7 @@ function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)retur
  const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length*LW/100,cy=Math.min(...pts.map(q=>q[1]))*LH/100+24;
  return`<polygon class="pcont${mapa?'':' cfg'}" data-pcont="${esc(p.id)}" points="${pontosSvg(pts)}"${mapa?` tabindex="0" role="button" aria-label="${esc('Contorno de '+nome)}"`:''}><title>${esc(nome)}</title></polygon><text class="prot" x="${cx}" y="${cy}" text-anchor="middle">${esc(nome)}</text>`}
 function colocarFoto(arq,xy){if(!fmPode('configurar'))return fmSemPerm('configurar');const f=(Store.data.fotos||[]).find(x=>x.id===arq),ja=f&amp;&amp;f.ativo!==false;
- Store.commit({k:'foto',it:{id:arq,arq,nome:vacImagens.nomeDe(arq),x:xy[0],y:xy[1],ativo:true,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}});toast(ja?'Foto movida':'Foto colocada na planta')}
+ Store.commit({k:'foto',it:{id:arq,arq,nome:vacImagens.nomeDe(arq),x:xy[0],y:xy[1],ativo:true,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}});toast(ja?'Foto movida':'Foto colocada na planta');fotoSugerir(arq,xy)}
 function tirarFoto(id){if(!fmPode('configurar'))return fmSemPerm('configurar');Store.commit({k:'foto',it:{id,ativo:false,tiradaEm:new Date().toISOString(),tiradaPor:user()||'',tiradaPorId:vacPessoa.eu().id||''}});toast('Foto tirada do mapa. O arquivo continua na pasta.')}
 /* Entrega 3 · dono da foto: a pasta define (calculado na leitura, nunca gravado) e o mapa corrige (bloco aditivo "fotosDono", por caminho,
    que vence a pasta). eq:null volta ao dono da pasta; eq:'' é "sem equipamento" de propósito. Sem a pasta lida, não se afirma dono pela pasta. */
@@ -41286,13 +41291,42 @@ function fotoDonoGravar(arq,eq){if(!fmPode('configurar'))return fmSemPerm('confi
  const op={k:'fotoDono',it:{id:arq,arq,eq:eq==null?null:String(eq),em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id||''}};Store.commit(op);
  fotoDonoAvisar(eq==null?'Foto volta ao equipamento da pasta':eq===''?'Foto marcada sem equipamento':'Foto ligada a '+eq,op)}
 /* "gravado" (ponto final) só depois que o Store confirmar, como em avisarGravacao */
-async function fotoDonoAvisar(msg,op){if(Store.test)return toast(msg+'.');toast(msg+', aguardando gravação.');if(!Store.dir||!Store.perm)return;
+async function fotoDonoAvisar(msg,op){if(Store.test)return toast(msg+'. Só nesta demonstração.');toast(msg+', aguardando gravação.');if(!Store.dir||!Store.perm)return;
  const falta=()=>Store.queue.some(o=>o.qid===op.qid);clearTimeout(Store.t);await Store.save();
  for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));if(!falta())toast(msg+'.')}
 /* export aditivo: só o caminho. Pasta não lida (fotosPasta:false): só as fotos que a base conhece, porque ausência não é zero */
 function fotosExport(){const ok=!!Fotos.r?.ok,cods=codigosCadastro(),D=new Map((Store.data.fotosDono||[]).map(r=>[r.id,r])),P=new Map(fotosMapa().map(f=>[f.arq,f]));
  const L=new Set([...(ok?Fotos.r.itens.map(i=>i.caminho):[]),...P.keys(),...[...D].filter(([,r])=>!ok||r.eq!=null).map(([a])=>a)]);
  return{fotosPasta:ok,fotos:[...L].sort().map(arq=>{const d=donoDe(arq,D.get(arq),cods),p=P.get(arq);return{arq,eq:d.eq,origem:d.origem,...(p?{x:p.x,y:p.y}:{})}})}}
+/* Entrega 3 · telas do dono: a linha da janela da foto, a escolha (#fotoEq) e a sugestão ao colocar (#fotoSug). Nada é gravado sem clique. */
+const fotoSemLeitura=d=>!Fotos.r?.ok&amp;&amp;d.origem!=='mapa';
+function fotoDonoHtml(arq){const d=donoFoto(arq),e=d.eq&amp;&amp;eqsTodos().find(x=>x.codigo===d.eq),quem=d.por||d.porId?vacPessoa.nome(d.porId,d.por):'';
+ const de=d.origem==='mapa'?` (corrigido no mapa${quem?' por '+esc(quem):''}${d.em?' em '+esc(brh(d.em)):''})`:d.origem==='pasta'?' (pela pasta)':'';
+ const txt=fotoSemLeitura(d)?'Equipamento: pasta não lida':!d.eq?'Sem equipamento'+de:'Equipamento: '+(e?`<b>${esc(e.codigo+' · '+e.nome)}</b>${e.ativo?'':' (desativado)'}`:`<b>${esc(d.eq)}</b> (fora do cadastro)`)+de;
+ return`<div class="row wf"><span class="small" data-fdono>${txt}</span>${fmPode('configurar')?`<button type="button" class="b sm" data-fotoeq="${esc(arq)}">Trocar</button>`:''}</div>`}
+function fecharFotoEq(volta){const d=$('#fotoEq');if(!d)return;d.remove();if(volta)$('#l3FotoModal [data-fotoeq]')?.focus({preventScroll:true})}
+function fotoTrocarEq(arq){const m=$('#l3FotoModal');if(!m)return;if(!fmPode('configurar'))return fmSemPerm('configurar');fecharFotoEq();
+ const arv=arvEq(),M=new Map(eqs().filter(e=>e.tipo!=='linha').map(e=>[e.codigo,e])),ramo=c=>[c,...arv.filhos(c).flatMap(ramo)],L=arv.raizes().flatMap(ramo).map(c=>M.get(c)).filter(Boolean);
+ const r=(Store.data.fotosDono||[]).find(x=>x.id===arq),corrigida=!!r&amp;&amp;r.eq!=null,pasta=corrigida&amp;&amp;Fotos.r?.ok?donoDe(arq,null,codigosCadastro()).eq:null;
+ const d=document.createElement('div');d.id='fotoEq';d.className='card';d.setAttribute('role','dialog');d.setAttribute('aria-label','Equipamento da foto');
+ d.innerHTML=`<input type="search" placeholder="Código, nome ou apelido" aria-label="Buscar equipamento" autocomplete="off"><div data-fres></div><div class="row wf"><button type="button" class="b sm" data-fsem>Sem equipamento</button>${corrigida?`<button type="button" class="b sm" data-fvolta>Voltar ao da pasta${pasta==null?'':' ('+esc(pasta||'sem equipamento')+')'}</button>`:''}</div>`;
+ m.appendChild(d);
+ const escolher=eq=>{fecharFotoEq();fotoDonoGravar(arq,eq);m.redesenhar();$('[data-fotoeq]',m)?.focus({preventScroll:true})};
+ const busca=$('input',d),lista=()=>{const k=norm(busca.value),R=L.filter(e=>!k||norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k));
+  $('[data-fres]',d).innerHTML=R.length?`<ul class="l3-eqlista">${R.map(e=>`<li><button type="button" data-fesc="${esc(e.codigo)}" style="padding-left:${8+14*(arv.nivel(e.codigo)-1)}px"><span class="code">${esc(e.codigo)}</span> · <span class="n">${esc(e.nome)}</span></button></li>`).join('')}</ul>`:'<p class="small muted" role="status">Nada encontrado.</p>';
+  $$('[data-fesc]',d).forEach(b=>b.onclick=()=>escolher(b.dataset.fesc))};
+ busca.oninput=lista;lista();
+ $('[data-fsem]',d).onclick=()=>escolher('');const v=$('[data-fvolta]',d);if(v)v.onclick=()=>escolher(null);
+ const q=$('[data-fotoeq]',m)?.getBoundingClientRect();posicionar(d,q?q.left:0,q?q.bottom+4:0);
+ busca.focus({preventScroll:true})}
+function fotoSugFechar(){clearTimeout(App.tSug);$('#fotoSug')?.remove()}
+function fotoSugerir(arq,xy){fotoSugFechar();const d=donoFoto(arq);if(d.eq||fotoSemLeitura(d))return;const p=pontoPerto({x:xy[0],y:xy[1]});if(!p)return;
+ const M=new Map(eqs().map(e=>[e.codigo,e])),L=eqDoPonto(p).lista.map(c=>M.get(c)).filter(Boolean).slice(0,3);if(!L.length)return;
+ const el=document.createElement('div');el.id='fotoSug';el.setAttribute('role','status');
+ el.innerHTML=`<div class="card"><span>Foto sem equipamento. Ligar a:</span>${L.map(e=>`<button type="button" class="b sm" data-sugeq="${esc(e.codigo)}">${esc(e.codigo+' · '+e.nome)}</button>`).join('')}<button type="button" class="b sm" data-sugnao>Agora não</button></div>`;
+ document.body.appendChild(el);l3Visivel(el);
+ $$('[data-sugeq]',el).forEach(b=>b.onclick=()=>{fotoSugFechar();fotoDonoGravar(arq,b.dataset.sugeq)});$('[data-sugnao]',el).onclick=fotoSugFechar;
+ App.tSug=setTimeout(fotoSugFechar,15000)}
 /* janelas de foto na parte visível da tela: o quadro da página tem a altura do conteúdo, então "fixo" centralizaria no meio do quadro
    (mesma ideia dos avisos na casca, 1.8.10). Acompanha a rolagem da casca enquanto a janela está aberta. */
 function l3Visivel(el){const pos=()=>{if(!document.body.contains(el))return fim();let t=0,h=innerHeight;try{const fe=window.frameElement;if(fe){const q=fe.getBoundingClientRect();t=Math.max(0,-q.top);h=Math.min(innerHeight-t,parent.innerHeight-Math.max(0,q.top))}}catch(e){}
@@ -41301,19 +41335,21 @@ function l3Visivel(el){const pos=()=>{if(!document.body.contains(el))return fim(
  try{parent.addEventListener('scroll',pos,{passive:true});parent.addEventListener('resize',pos)}catch(e){}addEventListener('resize',pos);pos()}
 function verFoto(id,ids){const L=(ids||[id]).map(i=>{const f=fotosMapa().find(f=>f.id===i);if(f)return f;const img=vacImagens.achar(i);return img&amp;&amp;{arq:i,nome:img.nome}}).filter(Boolean);if(!L.length)return;let k=Math.max(0,L.findIndex(f=>f.id===id));
  let el=$('#l3FotoModal');if(!el){el=document.createElement('div');el.id='l3FotoModal';el.className='l3-fmodal';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);l3Visivel(el)}
- const volta=document.activeElement,tec=e=>{if(e.key==='Escape')fechar();else if(L.length>1&amp;&amp;e.key==='ArrowRight'){k=(k+1)%L.length;des()}else if(L.length>1&amp;&amp;e.key==='ArrowLeft'){k=(k-1+L.length)%L.length;des()}};
+ const volta=document.activeElement,tec=e=>{if($('#fotoEq')){if(e.key==='Escape'){e.preventDefault();fecharFotoEq(true)}return}if(e.key==='Escape')fechar();else if(L.length>1&amp;&amp;e.key==='ArrowRight'){k=(k+1)%L.length;des()}else if(L.length>1&amp;&amp;e.key==='ArrowLeft'){k=(k-1+L.length)%L.length;des()}};
  const fechar=()=>{el.remove();document.removeEventListener('keydown',tec);if(volta&amp;&amp;volta.focus&amp;&amp;document.body.contains(volta))volta.focus()};document.addEventListener('keydown',tec);
  const des=()=>{const f=L[k],p=f.id&amp;&amp;pontoPerto(f),nm=f.nome||vacImagens.nomeDe(f.arq);el.setAttribute('aria-label','Foto '+nm);
-  el.innerHTML=`<div class="l3-fver"><div class="l3-fvh"><div><span class="eb">${f.id?'Foto na planta':'Banco de imagens'}${L.length>1?` · ${k+1} de ${L.length}`:''}</span><h3>${esc(nm)}</h3><p class="small muted"><span class="code">${esc(f.arq)}</span>${p?` · perto do ponto <b>${esc(numeroPonto(p)+' · '+p.nome)}</b>`:''}${f.em?` · colocada em ${esc(brh(f.em))}${f.por||f.porId?' por '+esc(vacPessoa.nome(f.porId,f.por)):''}`:''}</p></div><span class="sp"></span><button class="b sm" data-fx aria-label="Fechar">✕</button></div>
+  el.innerHTML=`<div class="l3-fver"><div class="l3-fvh"><div><span class="eb">${f.id?'Foto na planta':'Banco de imagens'}${L.length>1?` · ${k+1} de ${L.length}`:''}</span><h3>${esc(nm)}</h3><p class="small muted"><span class="code">${esc(f.arq)}</span>${p?` · perto do ponto <b>${esc(numeroPonto(p)+' · '+p.nome)}</b>`:''}${f.em?` · colocada em ${esc(brh(f.em))}${f.por||f.porId?' por '+esc(vacPessoa.nome(f.porId,f.por)):''}`:''}</p>${fotoDonoHtml(f.arq)}</div><span class="sp"></span><button class="b sm" data-fx aria-label="Fechar">✕</button></div>
    <div class="l3-fvi"><img data-vac-img-full="${esc(f.arq)}" alt="${esc(nm)}"><p class="l3-av l3-fvfalta">${ic('alerta','sm')} Não foi possível abrir ${esc(f.arq)}. Confira o arquivo na pasta e atualize o banco.</p></div>
    <div class="row wf">${L.length>1?'<button class="b" data-fant>← Anterior</button><button class="b" data-fprox>Próxima →</button>':''}<span class="sp"></span>${p?`<button class="b" data-fponto="${esc(p.id)}">Ver o ponto ${esc(numeroPonto(p))}</button>`:''}${f.id?'<button class="b" data-flocal>Localizar na planta</button>'+(fotosEdita()?'<button class="b" data-ftirar>Tirar do mapa</button>':''):''}<button class="b pri" data-fx>Fechar</button></div></div>`;
   el.onclick=e=>{if(e.target===el)fechar()};$$('[data-fx]',el).forEach(b=>b.onclick=fechar);
+  const troca=$('[data-fotoeq]',el);if(troca)troca.onclick=()=>fotoTrocarEq(f.arq);
+  el.onpointerdown=e=>{const c=$('#fotoEq');if(c&amp;&amp;!c.contains(e.target))c.remove()};
   const a=$('[data-fant]',el),b=$('[data-fprox]',el);if(a)a.onclick=()=>{k=(k-1+L.length)%L.length;des()};if(b)b.onclick=()=>{k=(k+1)%L.length;des()};
   const local=$('[data-flocal]',el);if(local)local.onclick=()=>{fechar();focar(f.x,f.y,Math.max(App.zoom,2))};
   const tirar=$('[data-ftirar]',el);if(tirar)tirar.onclick=()=>{if(!confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))return;fechar();tirarFoto(f.id)};
   const pp=$('[data-fponto]',el);if(pp)pp.onclick=()=>{fechar();App.sel=pp.dataset.fponto;App.camada='min';render()};
   const im=$('img',el),box=im.parentElement;im.onerror=()=>box.classList.add('falta');vacImagens.preencher(raizImg(),el).then(()=>{if(im.classList.contains('vac-img-falta'))box.classList.add('falta')});const x=$('[data-fx]',el);if(x)x.focus()};
- des()}
+ el.redesenhar=des;des()}
 /* banco com 200+ fotos: so as miniaturas que aparecem na area rolavel sao lidas e reduzidas (como o Explorador do Windows) */
 function lazyMinis(){const g=$('#fGrid');if(!g)return;const L=$$('img[data-lazy-img]',g);if(!L.length)return;
  const carrega=im=>{const c=im.dataset.lazyImg;if(!c)return;im.removeAttribute('data-lazy-img');im.dataset.vacImg=c;vacImagens.preencher(raizImg(),im.parentElement)};
@@ -43973,7 +44009,7 @@ function vacGuiaAba(){return App.tab}
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
- if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(raizImg()&amp;&amp;!Fotos.r)lerFotos();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
+ if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
 
 </script>
 <script>
@@ -66727,8 +66763,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "e2421849eb470071a35dd3b926591cf69d461b1acff396b284ea5f9ba81c8d14",
-      "bytes": 1472444
+      "sha256": "a6db5ef2b8494aa6b97a33ca4bb9103788b8e4e277eed5e823283fe7c28eae92",
+      "bytes": 1477764
     },
     {
       "id": "projetos",
@@ -66748,7 +66784,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "411c905783ededb03f3b8c4089f4fc320feb5acbe05b2fd856a85e9f574d5bdb",
+  "enginesSha256": "43d3b97258334b3802a3507130b55f9d2d604fba077c04af68c3508f5c73cfbb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
