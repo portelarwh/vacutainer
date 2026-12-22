@@ -1,6 +1,6 @@
 # Pasta IMAGENS: banco de imagens, planta e marca
 
-Estado: vigente · atualizado 2026-12-02
+Estado: vigente · atualizado 2026-12-22
 
 Pedido do responsável em 22/11/2026 (plataforma 1.8.51 e 1.8.52). A pasta `IMAGENS` fica na pasta da linha, ao lado do `Plataforma.html`.
 Nada é enviado nem copiado para dentro das bases: a plataforma lê a pasta quando abre, quando você clica em Sincronizar e no botão Atualizar
@@ -26,6 +26,27 @@ Pasta da linha/
 - **Formatos:** JPG, JPEG, PNG, WebP, GIF, SVG, BMP e AVIF.
 - **Quem usa uma foto guarda só o caminho** (`IMAGENS/Linha/x.jpg`). Foto renomeada, movida ou apagada na pasta aparece como "não encontrada"
   (pino vermelho e a lista "No mapa, mas não estão mais na pasta"), sem sumir sem aviso.
+
+## Dono da foto
+
+Cada foto de `IMAGENS/Linha` tem um equipamento dono (Linha 360° 3.13.0). Para definir pela pasta, comece o nome dela pelo código do cadastro,
+seguido de espaço, `_`, `-` ou nada:
+
+```text
+IMAGENS/Linha/
+├── EQ31 Elevador/
+│   ├── frente.jpg          # dono: EQ31
+│   └── detalhes/x.jpg      # dono: EQ31
+├── EQ10 Tray/EQ31_Elevador/a.jpg   # vale a pasta mais funda: EQ31
+├── Antigo EQ31/b.jpg       # sem dono: o nome não começa pelo código
+└── c.jpg                   # sem dono
+```
+
+- Maiúscula e minúscula não importam. `EQ3 Bomba` não é `EQ31`, nem o contrário. Código fora do cadastro não é dono.
+- O que o mapa corrige (janela da foto › **Trocar**) vence a pasta e fica guardado pelo caminho. Renomear ou mover o arquivo deixa a correção antiga órfã; a tela mostra e deixa remover.
+- **Export da Linha** (para a Entrega 4): `fotos: [{arq, eq, origem, x?, y?}]` e `fotosPasta`. `origem` é `pasta`, `mapa` ou vazio.
+  Com `fotosPasta:false` a pasta não foi lida: a lista traz só as fotos conhecidas pela base, e `origem` vazio quer dizer **não sei**, não "sem dono".
+  Export de versão anterior não tem `fotos` nem `fotosPasta`: leia `fotosPasta` primeiro e trate a ausência como desconhecido.
 
 ## Planta da linha (Linha 360°)
 

@@ -4,6 +4,24 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.13.0, plataforma 3.2.152 (22/12/2026)
+
+Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md). Como nomear as pastas: [IMAGENS › Dono da foto](IMAGENS.md#dono-da-foto).
+
+- **Pasta define:** o dono é a pasta mais funda do caminho (em `IMAGENS/Linha`, até 4 níveis) cujo nome começa por um código do cadastro seguido de espaço, `_`, `-` ou fim. Sem diferenciar maiúscula. Vale qualquer equipamento do cadastro, ativo ou desativado. O dono pela pasta é calculado na leitura e nunca gravado.
+- **Mapa corrige e vence a pasta:** bloco aditivo `fotosDono` em `linha360-base.json` (`{k:'fotoDono'}`), por caminho, com `eq`, `em`, `por`, `porId`. `eq` vazio é "sem equipamento" de propósito; `eq` nulo volta ao dono da pasta. Na mesma foto, vale a última gravação.
+- **Permissão:** `configurar`. Sem ela, e na Visão da linha, o dono é só leitura.
+- **Janela da foto:** mostra o equipamento, se veio da pasta ou do mapa (com quem e quando) e, na Configuração, **Trocar**. Desativado aparece como "(desativado)".
+- **Sugestão:** ao colocar na planta uma foto sem dono, a tela oferece até três equipamentos do ponto mais perto. Só grava no clique. Foto marcada "sem equipamento" não recebe sugestão.
+- **Banco e painel:** filtro **Equipamento** (inclui **Sem equipamento**); no painel Equipamentos, **N fotos** abre o banco do equipamento. Na consulta, com um equipamento escolhido, aparecem também as fotos fora da planta.
+- **Foto que saiu da pasta:** a correção fica listada em "Correções de fotos que não estão mais na pasta". Só sai com **Remover** e confirmação.
+- **Pasta não lida:** é "não sei", nunca zero: sem contagem, sem filtro, sem dono pela pasta.
+- **Export:** aditivo, `fotos: [{arq, eq, origem, x?, y?}]` e `fotosPasta`; `exportsVersion` e `schemaVersion` continuam 1. As fotos não entram nas bases: só o caminho.
+- **Aviso de ponto desativado** (ajuste da entrega 2): quando a mesma gravação tira o equipamento de um ponto e o leva a um ponto desativado, a tela diz "ficou sem local".
+- **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
+- **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
+- **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
+
 ## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 
 Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
