@@ -40027,8 +40027,8 @@ window.VAC_GUIA.inic = {
 .l3-mh{display:flex;gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center;flex-wrap:wrap;padding:var(--sp-12,12px) var(--sp-16,16px);border-bottom:1px solid var(--line)}
 .l3-mh h3{margin:0;font-size:17px;font-weight:700}.l3-mh p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
 .l3-cam{display:flex;gap:var(--sp-4,4px);flex-wrap:wrap;padding:var(--sp-8,8px) var(--sp-16,16px);border-bottom:1px solid var(--line);align-items:center}
-.l3-cam button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:var(--sp-4,4px) var(--sp-12,12px);font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
-.l3-cam button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.l3-cam button,.l3-eqf button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:var(--sp-4,4px) var(--sp-12,12px);font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
+.l3-cam button[aria-pressed="true"],.l3-eqf button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .l3-cam label{display:inline-flex;align-items:center;gap:var(--sp-4,4px);font-size:13px;margin-left:var(--sp-4,4px)}
 .l3-vp{overflow:auto;background:var(--surface-3,var(--bg));max-height:78vh}
 #cfMenu{position:fixed;inset:auto;margin:0;max-width:min(320px,100vw);overflow:auto;padding:var(--sp-8,8px)}
@@ -40108,6 +40108,12 @@ img.vac-img-falta{visibility:hidden}
 .l3-leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:var(--sp-4,4px);vertical-align:-1px}
 .l3-fi{position:sticky;top:calc(var(--vds-top,58px) + 10px);display:grid;gap:var(--sp-12,12px);padding:var(--sp-16,16px);max-height:calc(100vh - 90px);overflow:auto}
 @media(max-width:1250px){.l3-fi{position:static;max-height:none}}
+.l3-lado{display:grid;gap:var(--sp-12,12px);align-content:start;min-width:0}.l3-lado>.l3-fi{position:static}
+.l3-eqh{display:flex;gap:var(--sp-8,8px);align-items:center}.l3-eqh h3{flex:1}#eqPainel input{width:100%}.l3-eqf{display:flex;gap:var(--sp-4,4px);flex-wrap:wrap}
+.l3-eqlista{position:relative;list-style:none;margin:0;padding:0;max-height:46vh;overflow:auto;display:grid;align-content:start}
+.l3-eqlista button{display:flex;gap:var(--sp-8,8px);align-items:center;width:100%;min-height:36px;padding:var(--sp-4,4px) var(--sp-8,8px);border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:13px var(--f-body);text-align:left;cursor:pointer}
+.l3-eqlista button:hover{background:rgba(127,127,127,.08)}.l3-eqlista button.on{background:rgba(127,127,127,.16);box-shadow:inset 3px 0 0 var(--accent)}
+.l3-eqlista button .n{flex:1;min-width:0}.l3-eqlista small{color:var(--muted);text-align:right}
 .l3-fi h3{margin:0;font-size:19px;font-weight:750}.l3-fi .eb{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .l3-tl{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-8,8px)}
 .l3-tl>div{border:1px solid var(--line);border-radius:10px;padding:var(--sp-8,8px) var(--sp-8,8px);min-width:0}.l3-tl small{display:block;font-size:12px;color:var(--muted)}.l3-tl b{font-size:19px;font-variant-numeric:tabular-nums}
@@ -40695,12 +40701,55 @@ function focar(x,y,z){App.zoom=+Math.max(1,Math.min(zMax(),z)).toFixed(2);App.ce
 /* mapa por nível: o zoom só esconde ou mostra pinos; em Configuração aparecem todos; o selecionado e os achados pela busca aparecem sempre */
 const nivelDoPonto=p=>vacMapa.nivelPonto(eqDoPonto(p).lista,arvEq());
 const pinoVisivel=(p,modo)=>modo==='config'||p.id===App.sel||!!App.achados?.has(p.id)||vacMapa.visivel(nivelDoPonto(p),App.zoom,zMax());
-/* só conta o filho com pino próprio no mapa (outro ponto, no fluxo filtrado): sem ele, aproximar não mostra nada novo */
-const temFilhos=p=>{const ativos=new Set(eqs().map(e=>e.codigo)),f=new Set(eqDoPonto(p).lista.flatMap(c=>arvEq().filhos(c)).filter(c=>ativos.has(c)));
- return f.size>0&amp;&amp;pontos().some(q=>q.id!==p.id&amp;&amp;(!App.fluxo||q.fluxo===App.fluxo)&amp;&amp;eqDoPonto(q).lista.some(c=>f.has(c)))};
+/* menor nível dos outros pontos (com pino, no fluxo filtrado) que têm um descendente deste; 0 = aproximar não mostra nada novo */
+function nivelFilhos(p){const ativos=new Set(eqs().map(e=>e.codigo)),d=new Set(eqDoPonto(p).lista.flatMap(c=>arvEq().descendentes(c)).filter(c=>ativos.has(c)));
+ const L=d.size?pontos().filter(q=>q.id!==p.id&amp;&amp;(!App.fluxo||q.fluxo===App.fluxo)&amp;&amp;eqDoPonto(q).lista.some(c=>d.has(c))).map(nivelDoPonto):[];return L.length?Math.min(...L):0}
+const temFilhos=p=>nivelFilhos(p)>0;
 /* enquadra o contorno, mas aproxima pelo menos até o nível seguinte aparecer e nunca afasta quem já está mais perto */
 function enquadrarPonto(id){const p=P(id);if(!p)return;const q=vacMapa.enquadrar(vacMapa.caixa(p.pol),zMax());
- focar(q?q.x:p.x,q?q.y:p.y,Math.max(App.zoom,q?q.z:1,vacMapa.minZoom(nivelDoPonto(p)+1,zMax())))}
+ focar(q?q.x:p.x,q?q.y:p.y,Math.max(App.zoom,q?q.z:1,vacMapa.minZoom(Math.max(nivelDoPonto(p)+1,nivelFilhos(p)),zMax())))}
+/* nome no pino: ponto, equipamentos e o caminho acima do primeiro */
+function rotuloPonto(p){const L=eqDoPonto(p).lista,base='Ponto '+numeroPonto(p);if(!L.length)return base+' · '+p.nome;
+ const nome=c=>eqNome(c)||c,pais=arvEq().caminho(L[0]).slice(0,-1).map(nome);
+ return[base,...L.map(c=>(c+' '+eqNome(c)).trim())].join(' · ')+(pais.length?' · '+pais.join(' › '):'')}
+
+/* ---------- painel Equipamentos: achar e ver onde está (só consulta) ---------- */
+const EQ_FILTROS=[['todos','Todos'],['semlocal','Sem local'],['herdado','Sem pino próprio']];
+/* onde está para achar: o vínculo gravado (próprio ou do pai); sem ele, a sugestão do próprio equipamento, marcada como tal */
+function ondeEq(cod,sug=sugestoes()){const l=localDoEq(cod);if(l.ponto)return l;const s=sug.get(String(cod));return s?{ponto:s,herdado:null,sugerido:true}:l}
+/* linhas da lista, na ordem da árvore, já com a busca e o filtro */
+function eqLinhas(){const arv=arvEq(),M=new Map(eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA').map(e=>[e.codigo,e])),sug=sugestoes(),sem=new Set(semLocal()),k=norm(App.eqQ.trim()),R=[];
+ const desce=c=>{const e=M.get(c);if(e&amp;&amp;(!k||norm([c,e.nome,...e.apelidos].join(' ')).includes(k))){const o=ondeEq(c,sug);
+   if(App.eqf==='todos'||(App.eqf==='semlocal'?sem.has(c):!!o.herdado))R.push({cod:c,nome:e.nome,nivel:arv.nivel(c),...o})}
+  arv.filhos(c).forEach(desce)};
+ arv.raizes().forEach(desce);return R}
+const ondeTxt=r=>r.herdado?'dentro de '+(eqNome(r.herdado)||r.herdado):r.ponto?'Ponto '+numeroPonto(P(r.ponto))+(r.sugerido?' · sugerido':''):'sem local';
+/* os pontos do resultado da busca aparecem em qualquer zoom; sem busca, nenhum */
+function acharEq(){App.achados=new Set(App.eqPainel&amp;&amp;App.eqQ.trim()?eqLinhas().map(r=>r.ponto).filter(Boolean):[])}
+const eqBotao=()=>`<button type="button" class="b sm" id="eqPainelAbre" aria-expanded="${App.eqPainel}">Equipamentos</button>`;
+function eqPainelHtml(){const L=eqLinhas();
+ return`<aside class="card l3-fi" id="eqPainel" aria-label="Equipamentos da linha"><div class="l3-eqh"><h3>Equipamentos</h3><button type="button" class="b sm" id="eqPainelFecha" aria-label="Fechar o painel de equipamentos">×</button></div>
+  <input type="search" id="eqBusca" value="${esc(App.eqQ)}" placeholder="Código, nome ou apelido" aria-label="Buscar equipamento" autocomplete="off">
+  <div class="l3-eqf" role="group" aria-label="Filtro da lista">${EQ_FILTROS.map(([k,t])=>`<button type="button" data-eqf="${k}" aria-pressed="${App.eqf===k}">${t}</button>`).join('')}</div>
+  ${L.length?`<ul class="l3-eqlista" id="eqLista">${L.map(r=>`<li><button type="button" data-eqfoco="${esc(r.cod)}"${App.eqDest===r.cod?' class="on" aria-current="true"':''} style="padding-left:${8+14*(r.nivel-1)}px"><span class="code">${esc(r.cod)}</span><span class="n">${esc(r.nome)}</span><small>${esc(ondeTxt(r))}</small></button></li>`).join('')}</ul>`:`<p class="small muted" role="status">${App.eqQ.trim()?`"${esc(App.eqQ)}" não encontrado${App.eqf==='todos'?'':' neste filtro'}.`:'Nenhum equipamento neste filtro.'}</p>`}</aside>`}
+/* leva ao equipamento; nada é gravado. clique = veio da própria lista (mantém busca e filtro) */
+function focarEq(cod,clique){const c=String(cod),e=eqsTodos().find(x=>x.codigo===c),ativo=!!e&amp;&amp;e.ativo,id=ativo?ondeEq(c).ponto:null,p=id?P(id):null;
+ if(App.tab!=='config'){App.tab='mapa';App.edit=false;App.desenho=null;history.replaceState(history.state,'','#aba=mapa')}
+ App.eqPainel=true;App.eqDest=c;App.cart=null;
+ if(!clique){App.eqQ=p?'':c;App.eqf=!p&amp;&amp;ativo&amp;&amp;semLocal().includes(c)?'semlocal':'todos'}
+ if(!p){render();rolarEq(c);return toast(!e?`${c} não encontrado no cadastro.`:!ativo?`${c} está desativado.`:`${c} está sem local na planta.`)}
+ App.sel=p.id;const filtrado=App.tab==='mapa'&amp;&amp;App.fluxo&amp;&amp;p.fluxo!==App.fluxo;if(filtrado)App.fluxo='';
+ enquadrarPonto(p.id);rolarEq(c);
+ const pino=$$('#cv [data-pin]').find(b=>b.dataset.pin===p.id);if(pino)pino.scrollIntoView({block:'center',inline:'center'});
+ if(filtrado)toast(`Filtro de fluxo limpo para mostrar o Ponto ${numeroPonto(p)}.`)}
+function rolarEq(c){const l=$('#eqLista'),b=l&amp;&amp;$$('[data-eqfoco]',l).find(x=>x.dataset.eqfoco===c);if(b)l.scrollTop=b.parentNode.offsetTop-l.clientHeight/2+b.offsetHeight/2}
+function ligarEq(){const abre=$('#eqPainelAbre');if(abre)abre.onclick=()=>{if(App.eqPainel)return fecharEq();App.eqPainel=true;render();const i=$('#eqBusca');i.focus({preventScroll:true});$('#eqPainel').scrollIntoView({block:'nearest'})};
+ const x=$('#eqPainelFecha');if(x)x.onclick=fecharEq;
+ const i=$('#eqBusca');if(i){const busca=e=>{if(e.isComposing)return;if(App.eqQ===i.value)return;App.eqQ=i.value;App.eqDest=null;render()};i.oninput=busca;i.addEventListener('compositionend',busca)}
+ $$('[data-eqf]').forEach(b=>b.onclick=()=>{App.eqf=b.dataset.eqf;render()});
+ $$('[data-eqfoco]').forEach(b=>b.onclick=()=>focarEq(b.dataset.eqfoco,true))}
+function fecharEq(){App.eqPainel=false;App.eqQ='';App.eqf='todos';App.eqDest=null;render()}
+
 /* contorno do equipamento (pontos[].pol): leva o nome do equipamento de menor nível do ponto */
 function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)return'';
  const arv=arvEq(),cod=eqDoPonto(p).lista.slice().sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],nome=(cod&amp;&amp;(eqNome(cod)||cod))||p.nome,mapa=modo==='mapa';
@@ -40837,7 +40886,7 @@ async function lerExt(){if(Store.test||!Store.dir||!Store.perm)return;for(const[
    Ext[k]=v.ok?j.exports:null;Ext.erros[k]=v.ok?'':(nome+': '+(v.motivo||'sem exports'))}catch(e){Ext[k]=null;Ext.erros[k]=nome+': '+(vacNaoAchou(e)?arq+' não está na pasta':'não consegui ler '+arq)}}Ext.em=new Date()}
 
 /* ---------- números do período (nenhum cálculo novo: só somas do que as páginas publicam) ---------- */
-const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null};
+const App={at:{tipos:{emergencia:true,corretiva:true,preventiva:true,melhoria:true},modo:'os',sel:null},tab:'mapa',sel:'1',cart:null,camada:'min',zonas:false,zona:null,fluxo:'',edit:false,posto:'OP1-A',f:{per:'7',de:'',ate:'',turno:'',ordem:''},zoom:1,desenho:null,eqPainel:false,eqQ:'',eqf:'todos',eqDest:null,achados:new Set()};
 function periodo(){const h=hoje(),f=App.f;if(f.per==='p'&amp;&amp;f.de&amp;&amp;f.ate)return[f.de<=f.ate?f.de:f.ate,f.de<=f.ate?f.ate:f.de];if(f.per==='0')return[h,h];if(f.per==='1')return[addDias(h,-1),addDias(h,-1)];if(f.per==='m')return[h.slice(0,8)+'01',h];return[addDias(h,-(+f.per||7)+1),h]}
 /* MOT-02 (consultoria QA, 20/12/2026): minutos de parada = perdas, como no Paradas (utilização, velocidade e qualidade em peças ficam fora) */
 function eventos(){const[de,ate]=periodo(),f=App.f;return((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(e=>!['utilizacao','velocidade','qualidade'].includes(e.classe)&amp;&amp;e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(!f.turno||e.turno===f.turno)&amp;&amp;(!f.ordem||String(e.ordem||'')===f.ordem))}
@@ -42392,7 +42441,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
    const v=N?(a.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0):0,mz=N?Math.max(1,...areas().map(z=>(z.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0))):1,nv=N?nivel(v,mz)[0]:'none',cor={crit:'#C23B3A',warn:'#B26F00',ok:'#14804A',none:'#6F8092'}[nv];
    const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length*LW/100,cy=Math.min(...pts.map(q=>q[1]))*LH/100+34;
    return`<polygon class="zona${App.zona===a.id?' on':''}" data-zona="${esc(a.id)}" points="${pts.map(q=>(q[0]*LW/100)+','+(q[1]*LH/100)).join(' ')}" fill="${cor}" stroke="${cor}" tabindex="0" role="button" aria-label="${esc('Área '+a.nome+(N?': '+fmtCam(k,v):''))}"><title>${esc(a.nome+(N?' · '+camNome(k)+': '+fmtCam(k,v):''))}</title></polygon><text class="zrot" x="${cx}" y="${cy}" text-anchor="middle" fill="${cor}">${esc(a.nome)}</text>`}).join(''):'';
- const cont=modo==='pessoas'?'':pontos().filter(p=>p.pol&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;!(desenho?.alvo==='ponto'&amp;&amp;desenho.id===p.id)).sort((a,b)=>nivelDoPonto(a)-nivelDoPonto(b)).map(p=>contornoHtml(p,modo)).join('');/* o pai é desenhado antes: o contorno do filho fica por cima e recebe o clique */
+ const cont=modo==='pessoas'?'':pontos().filter(p=>p.pol&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;!(desenho?.alvo==='ponto'&amp;&amp;desenho.id===p.id)&amp;&amp;pinoVisivel(p,modo)).sort((a,b)=>nivelDoPonto(a)-nivelDoPonto(b)).map(p=>contornoHtml(p,modo)).join('');/* o pai é desenhado antes: o contorno do filho fica por cima e recebe o clique */
  const forma=desenho?.pts.length>=3?'polygon':'polyline';
  const des=desenho?`<${forma} id="cfPerimetro" class="${forma==='polygon'?'fechado':''}" points="${pontosSvg(desenho.pts)}" fill="none"></${forma}>`:'';
  const arestas=desenho?.ajustar?desenho.pts.map(([x,y],i)=>{
@@ -42402,18 +42451,18 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
  const vertices=desenho?desenho.pts.map(([x,y],i)=>`<button type="button" class="l3-vertice" data-vertice="${i}" style="left:${x}%;top:${y}%" title="Arraste o vértice ${i+1}" aria-label="Vértice ${i+1}, use as setas para mover"></button>`).join(''):'';
  const fl=(modo==='mapa'&amp;&amp;App.camada==='fluxo')?TRAJETOS.filter(t=>!App.fluxo||t[0]===App.fluxo).map(t=>`<polyline class="fl${t[2]?' t':''}" points="${t[1]}" stroke="${FLUXOS[t[0]][1]}"/>`).join(''):'';
  const EN=modo==='mapa'&amp;&amp;ehEst(k)?estadosNum():null;
- const pins=modo==='pessoas'?'':pontos().filter(p=>(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{let cls='info',vl='',tit=p.nome,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
-   if(modo==='mapa'&amp;&amp;(k==='fotos'||k==='atend')){cls='none dim';tit=numeroPonto(p)+' · '+p.nome}
-   else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=Ext.par||k==='os'||k==='ac'?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${numeroPonto(p)} · ${p.nome} · ${camNome(k)}: ${fmtCam(k,v)} (intensidade ${nv[1]})`}
+ const pins=modo==='pessoas'?'':pontos().filter(p=>(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{const rot=rotuloPonto(p);let cls='info',vl='',tit=rot,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
+   if(modo==='mapa'&amp;&amp;(k==='fotos'||k==='atend')){cls='none dim'}
+   else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=Ext.par||k==='os'||k==='ac'?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${rot} · ${camNome(k)}: ${fmtCam(k,v)} (intensidade ${nv[1]})`}
    else if(modo==='mapa'&amp;&amp;ehEst(k)){const e=EN&amp;&amp;EN.R[p.id];
-    if(!e||e.tot<=0){cls='none dim';tit=`${numeroPonto(p)} · ${p.nome} · sem tempo por estado no período`}
+    if(!e||e.tot<=0){cls='none dim';tit=`${rot} · sem tempo por estado no período`}
     else{const v=k==='itp'?e.itp:e.util;
      if(k==='itp'){cls=v==null?'none':v>=ITP_META?'ok':v>=ITP_CRIT?'warn':'crit'}else cls='info';
      if(k!=='est')vl=`<span class="vl">${pctF(v)}</span>`;
      else{const t=e.tot,a=e.P/t*100,b=a+e.D/t*100,c=b+e.B/t*100;estilo=`background:conic-gradient(#1A62E8 0 ${a}%,#C9302F ${a}% ${b}%,#DE5F06 ${b}% ${c}%,#8E96D6 ${c}% 100%);`}
      bd=(EN.gp===p.id?'<span class="l3-bd g" aria-hidden="true">G</span>':'')+(EN.lp===p.id?'<span class="l3-bd l" aria-hidden="true">L</span>':'')+(e.espera?'<span class="l3-bd e" aria-hidden="true">E</span>':'');
-     tit=`${numeroPonto(p)} · ${p.nome} · ITP ${pctF(e.itp)} · utilização ${pctF(e.util)}${EN.gp===p.id?' · gargalo':''}${EN.lp===p.id?' · mais limitante':''}${e.espera?' · perdendo tempo por espera':''} (clique para detalhes)`}}
-   else if(k==='fluxo'&amp;&amp;modo==='mapa'){cls='';tit=`${numeroPonto(p)} · ${p.nome} · fluxo ${FLUXOS[p.fluxo]?FLUXOS[p.fluxo][0]:''}`}
+     tit=`${rot} · ITP ${pctF(e.itp)} · utilização ${pctF(e.util)}${EN.gp===p.id?' · gargalo':''}${EN.lp===p.id?' · mais limitante':''}${e.espera?' · perdendo tempo por espera':''} (clique para detalhes)`}}
+   else if(k==='fluxo'&amp;&amp;modo==='mapa'){cls='';tit=`${rot} · fluxo ${FLUXOS[p.fluxo]?FLUXOS[p.fluxo][0]:''}`}
    const st=(k==='fluxo'&amp;&amp;modo==='mapa'&amp;&amp;FLUXOS[p.fluxo]?`background:${FLUXOS[p.fluxo][1]};`:'')+estilo;
    return`<button type="button" class="l3-pin ${cls}${lv}${App.sel===p.id?' on':''}${App.edit?' edit':''}" data-pin="${esc(p.id)}" style="${st}left:${p.x}%;top:${p.y}%" title="${esc(tit)}" aria-label="${esc(tit)}">${esc(numeroPonto(p))}${vl}${bd}</button>`}).join('');
  const ops=modo==='pessoas'||(modo==='config'&amp;&amp;App.edit)?postos().map(p=>{const tem=turnos().some(t=>(pesNome(p,t.codigo)||'').trim());return`<button type="button" class="l3-op${tem?'':' vago'}${App.posto===p.id?' on':''}" data-posto="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%;background-color:${OP_COR[p.op]||'#6F8092'}" title="${esc(p.id+' · '+(p.area||'')+(tem?'':' · sem pessoa definida'))}">${esc(p.op.replace('OP',''))}</button>`}).join(''):'';
@@ -42504,13 +42553,13 @@ function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=
  ${vacLayout.sec('02','Planta interativa','Escolha a camada; a cor e o número do ponto mostram a intensidade no período')}
  ${ehEst(App.camada)?faixaEst():''}
  <div class="l3-lay${FT||AT?' l3-lay-f':''}"><section class="card l3-map" data-vg-nao><div class="l3-mh"><div><h3>${esc(FT?'Fotos da linha':AT?'Atendimentos por local':App.camada==='fluxo'?'Fluxo produtivo':camNome(App.camada)+' por ponto')}</h3><p>${AT?atSub(de,ate):FT?`Consulta · ${fotosMapa().length} foto(s) colocada(s) na planta. Para montar, use Configuração › Fotos`:App.camada==='fluxo'?'Caminho do produto: comum, EDTA e SST':(ehEst(App.camada)?'Tempo por estado dos equipamentos · clique num ponto para os detalhes':'Valores em '+(App.camada==='min'?'minutos':'quantidade'))+' · '+br(de)+(de!==ate?' a '+br(ate):'')}</p></div><span class="sp"></span>
-   <span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span></div>
+   <span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span>${eqBotao()}</div>
   <div class="l3-cam" role="group" aria-label="Camada da planta">${CAMADAS.concat(CAMADAS_EST,[['fluxo','Fluxo produtivo'],['fotos','Fotos']]).map(c=>`<button type="button" data-cam="${c[0]}" aria-pressed="${App.camada===c[0]}">${esc(c[1])}</button>`).join('')}<label><input type="checkbox" id="cZonas"${App.zonas?' checked':''}> Áreas</label></div>
   ${plantaHtml('mapa',N)}
   ${ehEst(App.camada)&amp;&amp;innerWidth<=760&amp;&amp;App.cart?`<div class="l3-cart-m">${cartaoEst(estadosNum())}</div>`:''}
   <div class="l3-leg">${AT?atLegenda():FT?`<span><i class="l3-lgf"></i>Uma foto (clique para ver)</span><span><i class="l3-lgg"></i>Várias fotos próximas (clique para aproximar)</span><span class="sp"></span><span>Ctrl + roda do mouse aproxima no ponto do cursor${Planta.vetor?' · planta em vetor ('+esc(Planta.origem)+')':' · planta embutida (coloque IMAGENS/PLANTA_BAIXA.SVG para nitidez em qualquer zoom)'}</span>`:App.camada==='fluxo'?Object.values(FLUXOS).map(v=>`<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join(''):App.camada==='itp'?`<span><i style="background:#14804A"></i>ITP na meta (${Math.round(ITP_META*100)}% ou mais)</span><span><i style="background:#B26F00"></i>Abaixo da meta</span><span><i style="background:#C23B3A"></i>Abaixo de ${Math.round(ITP_CRIT*100)}%</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='util'?`<span><i style="background:#1972AE"></i>Utilização = produzindo ÷ tempo total (sem meta)</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='est'?`<span><i style="background:#1A62E8"></i>Produzindo</span><span><i style="background:#C9302F"></i>Parada</span><span><i style="background:#DE5F06"></i>Bloqueada</span><span><i style="background:#8E96D6"></i>Ociosa</span><span class="sp"></span><span>Fatias do anel, a partir do topo.</span>`:`<span><i style="background:#14804A"></i>Intensidade baixa</span><span><i style="background:#B26F00"></i>Média</span><span><i style="background:#C23B3A"></i>Alta</span><span><i style="background:#A8B4C1"></i>Sem registro</span><span class="sp"></span><span>Intensidade relativa ao ponto com o maior valor do período.</span>`}</div>
   ${App.zona&amp;&amp;areas().find(a=>a.id===App.zona)?(()=>{const a=areas().find(x=>x.id===App.zona),s=c=>(a.pts||[]).reduce((t,id)=>t+((N.R[id]||{})[c]||0),0);return`<div class="l3-leg" role="status"><b style="color:var(--ink)">Área: ${esc(a.nome)}</b><span>${nf(s('min'))} min parados</span><span>${nf(s('oc'))} ocorrência(s)</span><span>${nf(s('os'))} OS aberta(s)</span><span>${nf(s('ac'))} ação(ões)</span><span class="sp"></span><span>Pontos: ${(a.pts||[]).map(id=>`<a href="#" data-irp="${esc(id)}">${esc(id)}</a>`).join(' · ')}</span><button class="b sm" id="zLimpa">Limpar área</button></div>`})():''}
- </section>${FT?fotosPainel(true):AT?atPainel():fichaPonto(N)}</div>
+ </section>${(x=>App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${x}</div>`:x)(FT?fotosPainel(true):AT?atPainel():fichaPonto(N))}</div>
  ${vacLayout.sec('03','Análises','Onde o tempo se concentra. Passe o mouse num gráfico para mudar a largura ou a ordem')}
  <div class="l3-g3" id="l3graf">
   <section class="card l3-ch" id="gPonto"><h3>${esc(camNome(k))} por ponto da planta</h3><p class="c-un">Valores em <b>${k==='min'?'minutos':'quantidade'}</b> · barras escuras somam 80% · clique na barra para ver o ponto</p>${barrasH(porP,un,App.sel)}<p class="res">${lider&amp;&amp;lider.v?`Maior concentração: ${esc(lider.l)}, com ${nf(lider.v)} ${un}.`:'Nada localizado no período.'}</p></section>
@@ -42721,13 +42770,13 @@ function ligarContorno(d){
   };
  }
 }
-function vConfig(){const S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().size:0,a=areas().find(x=>x.id===App.areaSel)||areas()[0];
+function vConfig(){const fotos=App.cfFotos&amp;&amp;!App.desenho,comLado=fotos||App.eqPainel,S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().size:0,a=areas().find(x=>x.id===App.areaSel)||areas()[0];
  return`<div class="vk-hd"><div><h2>Configuração</h2><p>Posição e equipamentos de cada ponto, áreas da linha, pasta e base.</p></div></div>
  ${vacLayout.sec('01','Planta','Use o botão direito para adicionar itens ou editar uma área.')}
- ${App.cfFotos&amp;&amp;!App.desenho?'<div class="l3-lay l3-lay-f">':''}<section class="card l3-map" data-vg-nao><div class="l3-cam"><button type="button" id="cfFotos" ${App.desenho?'disabled':''} aria-pressed="${!!App.cfFotos}" title="Banco IMAGENS/Linha ao lado da planta: arraste as fotos até o local">Fotos</button><button type="button" id="cfEdit" ${App.desenho?'disabled':''} aria-pressed="${App.edit}">${App.edit?'Concluir edição das posições':'Editar posições (arrastar)'}</button>
+ ${comLado?`<div class="l3-lay${fotos?' l3-lay-f':''}">`:''}<section class="card l3-map" data-vg-nao><div class="l3-cam"><button type="button" id="cfFotos" ${App.desenho?'disabled':''} aria-pressed="${!!App.cfFotos}" title="Banco IMAGENS/Linha ao lado da planta: arraste as fotos até o local">Fotos</button><button type="button" id="cfEdit" ${App.desenho?'disabled':''} aria-pressed="${App.edit}">${App.edit?'Concluir edição das posições':'Editar posições (arrastar)'}</button>
    <label>Área <select id="cfArea" ${App.desenho?'disabled':''}>${areas().map(x=>`<option value="${esc(x.id)}"${a&amp;&amp;a.id===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
    ${App.desenho?`<button type="button" id="cfDesFim" ${App.desenho.pts.length<3?'disabled':''}>Salvar contorno (${App.desenho.pts.length} pontos)</button><button type="button" id="cfDesVolta" ${App.desenho.historico.length?'':'disabled'}>Desfazer</button><button type="button" id="cfDesCanc">Cancelar</button>`:`${a&amp;&amp;lerVertices(a.pol).length>=3?`<button type="button" id="cfAjustar" ${fmPode('configurar')?'':'disabled'}>Redimensionar área</button>`:''}${a?'<button type="button" id="cfDes">Redesenhar esta área</button>':''}<button type="button" id="cfAreaNova">+ Área</button>`}
-   <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span></div>${plantaHtml('config')}</section>${App.cfFotos&amp;&amp;!App.desenho?fotosPainel(false)+'</div>':''}
+   <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span>${eqBotao()}</div>${plantaHtml('config')}</section>${comLado?(App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${fotos?fotosPainel(false):''}</div>`:fotosPainel(false))+'</div>':''}
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
  <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
@@ -42744,11 +42793,11 @@ function vConfig(){const S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().s
   <div class="row"><button class="b" id="cConn">${S.dir&amp;&amp;!S.perm?'Reconectar a pasta':'Conectar pasta'}</button><button class="b" id="cSave">Sincronizar</button><button class="b" id="cBk">Backup agora</button>${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':'<button class="b" id="cTeste">Ver com dados de demonstração</button>'}</div>
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
-function render(){arvCache=null;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
+function render(){arvCache=null;acharEq();const eb=document.activeElement?.id==='eqBusca'&amp;&amp;[document.activeElement.selectionStart,document.activeElement.selectionEnd],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
- scrollTo(0,sy);ligar();if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
+ scrollTo(0,sy);ligar();ligarEq();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
  if(v2){const w=v2.clientWidth;if(fotosAtivo()&amp;&amp;w&amp;&amp;Math.abs(w-(App.vpW||900))>40){App.vpW=w;return render()}App.vpW=w||App.vpW}}
 function pctDe(e){const r=$('#cv').getBoundingClientRect();return[Math.max(0,Math.min(100,+((e.clientX-r.left)/r.width*100).toFixed(2))),Math.max(0,Math.min(100,+((e.clientY-r.top)/r.height*100).toFixed(2)))]}
 function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').oncontextmenu=menuLocal;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};const av=$('#avConn');if(av)av.onclick=e=>{e.preventDefault();Store.dir?Store.reconnect():Store.pick()};
@@ -42841,14 +42890,17 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 /* o "&amp;eq=" fica no histórico da casca e é reaplicado (voltar do navegador): só vincula com o registro recente da Administração, usado uma vez */
 function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
+ if(k==='foco'){const cod=v.split('&amp;')[0];App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4) */
  if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
+  if(q[0]==='config'&amp;&amp;q.includes('semlocal=1')){App.tab='config';App.eqPainel=true;App.eqQ='';App.eqf='semlocal';App.eqDest=null;history.replaceState(history.state,'','#aba=config');render();const ep=$('#eqPainel');if(ep)ep.scrollIntoView({block:'nearest'});return}
   if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod)&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
  if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
  if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
 window.addEventListener('hashchange',rota);
-PAGE.busca=q=>{const k=norm(q),R=[];for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome+' '+eqDoPonto(p).lista.map(c=>c+' '+eqNome(c)).join(' ')).includes(k))R.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
+PAGE.busca=q=>{const k=norm(q),R=[],sug=sugestoes();for(const e of eqs())if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k)){const o=ondeEq(e.codigo,sug);R.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(o),go:()=>{ir('mapa');focarEq(e.codigo)}})}
+ for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))R.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
 function vacAoTrocarUsuario(){render()}
 function vacGuiaAba(){return App.tab}
@@ -42859,7 +42911,7 @@ function vacGuiaAba(){return App.tab}
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
- if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;ponto=/.test(h0)))rota()})();
+ if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
 
 </script>
 <script>
@@ -65574,8 +65626,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "cefad4cd8fb9237b8d8c53f2ca13f12fdaa4ee1486ca21c5c840f81885cb145f",
-      "bytes": 1347213
+      "sha256": "09e835bf27d483ecdda7134c05ac987f106e2727b2d414d5a15e8d6399f8aa1b",
+      "bytes": 1354564
     },
     {
       "id": "projetos",
@@ -65595,7 +65647,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f0466606b0226f0c0eb25bab7b4d1c720e98fdb346f230b3820291e9108d8fd1",
+  "enginesSha256": "af514d7872e357d8fbeade52b644b0b7dd725fc8b3ad652285b7ccad76ce3195",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

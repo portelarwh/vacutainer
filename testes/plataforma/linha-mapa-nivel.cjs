@@ -154,7 +154,7 @@ const ok = m => console.log('ok ' + m);
     // F4 · contornos aninhados: o do filho (ponto 7, desenhado antes do 9) fica por cima
     await contorno('9', '20,20 70,20 70,70 20,70');
     await contorno('7', '24,24 34,24 34,34 24,34');
-    await f.evaluate(() => { App.sel = '1'; App.zoom = 1; render(); });
+    await f.evaluate(() => { App.sel = '1'; App.zoom = 1.5; render(); });
     assert.deepEqual(await f.locator('#cv .pcont').evaluateAll(L => L.map(e => e.dataset.pcont)), ['9', '7']);
     await f.locator('#cv [data-pcont="7"]').click({ position: { x: 6, y: 6 }, timeout: 5000 });
     const alvo7 = await f.evaluate(() => +Math.max(vacMapa.enquadrar(vacMapa.caixa(P('7').pol), zMax()).z, vacMapa.minZoom(3, zMax())).toFixed(2));
