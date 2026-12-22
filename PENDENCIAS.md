@@ -27,7 +27,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
 | 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
-| Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
+| 3.2.142 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -56,8 +56,17 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 **Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
-- **Pendentes:** entrega 2 (mapa único e por nível), 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
-- **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Entrega 2 (plataforma 3.2.142, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.142.html) e [implantação](homologacao/Implantacao-3.2.142.html)). Antes de instalar, conferir em cada estação se há alteração aguardando.
+- **Pendentes:** entrega 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Ficou da entrega 2:** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Limites da entrega 2:**
+  - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
+  - Na visão V1 (perfil não ADMIN sem visão completa) a Linha 360° abre só a Limpeza, por projeto.
+  - Painel Equipamentos e mapa não ficam lado a lado em 1366 e 1440 px.
+  - O seletor de Área aparece ao desenhar o contorno de um ponto; ponto que mistura ramos enquadra no nível errado; selos G/L somem a 100% (números certos).
+  - Vínculo simultâneo pelo fundo do mapa pode deixar um pino vazio (o equipamento continua em um só ponto).
+  - Reler as fotos ainda redesenha ao voltar com a camada de fotos aberta; menu aberto durante um redesenho adiado age sobre o ponto como estava.
+  - Operação posta na fila antes desta versão por quem não tinha permissão ainda pode ser gravada pelo próximo Sincronizar (homologação, passo de implantação). Alternativa, se o responsável quiser: `porId` na fila.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

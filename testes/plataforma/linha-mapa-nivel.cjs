@@ -22,6 +22,8 @@ const ok = m => console.log('ok ' + m);
       c.equipamentos = c.equipamentos.filter(e => !['EQ01', 'EQ02', 'EQ03'].includes(e.codigo)).concat(
         ['EQ01', 'EQ02', 'EQ03'].map((codigo, i) => ({ codigo, nome: 'Fictício ' + (i + 1), tipo: 'equipamento', ativo: true })));
       vacDemo.salvar('cad', c);
+      // a demonstração já traz vínculos gravados: o teste parte de pontos vazios
+      for (const p of pontos()) Store.commit({ k: 'ponto', it: { id: p.id, equipamentos: [] } }, { silencio: true });
       for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ03', '10']]) Store.commit({ k: 'vinculo', cod, ponto, base: [] });
       ir('mapa');
     });
@@ -174,7 +176,7 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(await f.evaluate(() => [App.zoom, App.sel]), [1, '1']);
     ok('F5 pai cujos filhos não têm pino próprio não aproxima');
     // desfaz o vínculo de teste do ponto 1, que mudaria os valores das camadas
-    await f.evaluate(() => { delete Store.data.pontos.find(p => p.id === '1').equipamentos; render(); });
+    await f.evaluate(() => { Store.data.pontos.find(p => p.id === '1').equipamentos = []; render(); });
 
     // G · as camadas não mudam: só escondem pinos
     const agora = await ler();

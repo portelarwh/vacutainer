@@ -122,6 +122,13 @@ async function COMPLEMENTO([mod, id, desloc]) {
     for (const r of B.rows) { if (r.dEmp != null || r.dSap == null) continue; r.dEstr = r2(r.dSap * 0.4); r.dPreco = r2(r.dSap * 0.1); r.dEmp = r2(r.dSap - r.dEstr - r.dPreco); n++; }
     if (n) renderAll(); return n ? `KKBC: ${n} linha(s) com estrutura, empregado e preço de input (soma = desvio)` : '';
   }
+  if (mod === 'linha') {
+    // entrega 2 da árvore: a demonstração sai como depois de "Gravar vínculos sugeridos" (o mesmo comando do botão)
+    const n = sugestoes().size; if (!n) return '';
+    await gravarSugeridos();
+    if (sugestoes().size) throw new Error('vínculos sugeridos não gravaram: ' + sugestoes().size);
+    return `${n} vínculo(s) sugerido(s) gravado(s) nos pontos da planta`;
+  }
   return '';
 }
 

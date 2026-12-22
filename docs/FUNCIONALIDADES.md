@@ -4,6 +4,32 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.142 (22/12/2026)
+
+Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
+
+- **Vínculo único:** vale o gravado em `pontos[].equipamentos`. Um equipamento fica em um ponto só; vincular a outro tira do anterior, com aviso. `pontoLinha360` e o nome só sugerem; **Gravar vínculos sugeridos** grava num clique.
+- **Níveis:** nível 1 sempre visível; nível 2 a partir de 150%; nível 3 a partir de 300%; nível 4 em diante a partir de 500% (ou do zoom máximo, se menor). O nível do ponto é o menor entre os seus equipamentos. O ponto selecionado, os achados na busca e o focado aparecem sempre.
+- **Contorno:** o equipamento pai pode ter contorno (`pontos[].pol`); clicar aproxima no nível seguinte. O nome do ponto aparece ao passar o mouse, com o caminho na árvore.
+- **Painel Equipamentos:** busca por código, nome ou apelido, árvore, filtros **Sem local** e **Sem pino próprio**. Clicar foca o ponto. Rota `#foco=COD` (na plataforma, `#/linha?rota=foco%3DCOD`); nada é gravado.
+- **Filho sem pino próprio:** herda o local do pai ("dentro de …") e não conta como sem local.
+- **Botão direito (Configuração):** vincular equipamento sem pino próprio, criar novo com o pai sugerido pelo contorno e separar um equipamento num ponto próprio. O cadastro abre na Administração e volta vinculado.
+- **Pendência:** `equipamentoSemLocal` (sev 2) para equipamento ativo sem pino próprio nem ancestral com pino.
+- **Export:** aditivo (`x`, `y`, `pol`, `nivel`, `sugerido`, `semLocal`); `exportsVersion` e `schemaVersion` continuam 1. Nenhuma fórmula mudou.
+- **Permissão:** sem `configurar`, a tabela e a planta da Configuração não gravam nem põem na fila (regra de [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026)). Campos desligados, com o motivo; o rascunho não passa de uma pessoa para outra.
+
+| Perfil | Antes | Depois |
+|---|---|---|
+| Sem `lancar` nem `configurar` (LIDER) | a tabela deixava na fila; o Sincronizar de outra pessoa gravava | nada entra na fila |
+| `lancar` sem `configurar` (TEC) | gravava direto pela tabela ou pela planta | não grava |
+| `configurar` | grava | grava, igual |
+
+- **Fila parada:** alteração que não pôde gravar aparece na tela ("Alteração de <nome> aguardando: <motivo>"), com a cópia de recuperação.
+- **Voltar ao módulo:** não fecha o menu do botão direito nem a lista aberta; a tela só é redesenhada se a base mudou.
+- **Na implantação:** conferir antes, em cada estação, se há alteração aguardando, e atualizar todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento).
+- **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração; fotos, ficha, celular e análise por área.
+- **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`; simulação `testes/simulacao/fluxo-mapa.cjs`.
+
 ## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
 
 Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).
@@ -891,7 +917,7 @@ Com permissão de configurar a Linha 360°, clique com o botão direito no local
 
 A operação `local` em `linha360-base.json` cria o ponto e o registro associado e atualiza a área na mesma operação da fila. A posição usa porcentagens da planta. O número exibido é atribuído ao criar o ponto sobre a base relida. Os vínculos usam o ID estável do ponto.
 
-Em **Adicionar equipamento**, a Administração atribui o código e abre a ficha do cadastro geral. O campo opcional `pontoLinha360` conserva a ligação com a planta. Vínculos escolhidos manualmente em **Pontos e equipamentos** têm precedência. Se o cadastro estiver bloqueado para edição, o ponto continua disponível para concluir o cadastro pela ficha após desbloquear.
+Em **Adicionar equipamento**, a Administração atribui o código e abre a ficha do cadastro geral. O campo opcional `pontoLinha360` só sugere o ponto; o vínculo é o gravado em `pontos[].equipamentos` (EQ-ARV-02). Se o cadastro estiver bloqueado para edição, o ponto continua disponível para concluir o cadastro pela ficha após desbloquear.
 
 Em **Configuração**, selecione a área e escolha **Redimensionar área**, ou use o botão direito sobre ela. Arraste os vértices do contorno existente ou clique numa borda para inserir um vértice. **Desfazer** reverte o último ajuste, **Cancelar** descarta a edição e **Salvar contorno** grava o perímetro. O nome e os pontos operacionais vinculados à área continuam preservados.
 
