@@ -38367,6 +38367,7 @@ table.t tr.on td{background:var(--accent-soft)}
 .sq-gt{margin:var(--sp-12,12px) 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tblw{overflow-x:auto}.pl-t .sq-rn{font-size:15px}.eqi{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}.eqi:focus-visible,.lk:focus-visible,.os-ch:focus-visible{outline:2px solid var(--brand,#1A62E8);outline-offset:2px}.lk{border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:24px}.pb{min-width:120px}.fs-vz{margin-top:var(--sp-8,8px)}
 .os-k{display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;margin-bottom:var(--sp-8,8px)}.os-ch{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:8px 14px;font:600 13px var(--f-body);cursor:pointer}.os-ch b{font:800 20px var(--f-body);color:var(--ink)}.os-ch:hover{border-color:var(--muted)}.os-ch.on{border-color:var(--brand,#1A62E8);box-shadow:inset 0 0 0 1px var(--brand,#1A62E8)}.os-ch.crit b{color:var(--crit)}
+/* MAN-TEMPO */#tpCard .tw+.tw{margin-top:var(--sp-12,12px)}#tpCard th.n{text-align:right}
 .tl-g{display:grid;grid-template-columns:170px minmax(0,1fr);position:relative;margin-top:var(--sp-8,8px)}.tl-l{display:flex;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.tl-l .sq-rn{font-size:13px;text-align:left}.tl-ax{position:relative;height:34px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}.tl-ax span{position:absolute;top:0;transform:translateX(-50%)}.tl-sf{position:absolute;top:14px;height:20px;border-left:2px solid var(--brand,#1A62E8)}.tl-sf b{font-size:11px;color:var(--brand,#1A62E8);padding-left:4px;font-weight:700}
 .tl-t{position:relative;height:30px;border-bottom:1px solid var(--line)}.tl-s{position:absolute;top:6px;height:18px;min-width:3px;border:0;padding:0;border-radius:2px;display:block}button.tl-s{cursor:pointer}button.tl-s::after{content:'';position:absolute;inset:-7px -5px}.tl-s.eP{background:#1A62E8}.tl-s.eD{background:#C9302F}.tl-s.eB{background:repeating-linear-gradient(45deg,#DE5F06 0 4px,#F5A86B 4px 7px)}.tl-s.eO{background:#8E96D6}.tl-s.on{outline:2px solid var(--ink);outline-offset:1px;z-index:2}button.tl-s:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .tl-ov{position:absolute;left:170px;right:0;top:0;bottom:0;pointer-events:none}.tl-gl{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.6}.tl-mk{position:absolute;top:34px;bottom:0;background:rgba(201,48,47,.14);border-left:1px solid #C9302F;border-right:1px solid #C9302F}.tl-pn{margin-top:var(--sp-12,12px)}.tl-ou{list-style:none;padding:0;margin:0;display:grid;gap:6px}
@@ -38530,9 +38531,9 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
   if(i<0)L.push(clone(op.ap));else L[i]=clone(op.ap);
   if(op.propria){
    Object.assign(o.origem.dados,clone(op.dados));o.origem.dados.revisao.gravadaEm=op.em;
-   o.descricao=op.descricao;o.status='concluída';o.concluidaEm=op.ap.em;
+   o.descricao=op.descricao;if(!op.manter){o.status='concluída';o.concluidaEm=op.ap.em}   /* manter: só o conserto do pendente mudou */
   }
-  o.atualizadaEm=op.em;ev({os:o.id,tipo:op.propria?'status':'apontamento',de,para:o.status});
+  o.atualizadaEm=op.em;ev({os:o.id,tipo:op.propria&amp;&amp;!op.manter?'status':'apontamento',de,para:o.status});
  }
  else if(op.k==='pontoCel'){
   let o=D.os.find(x=>x.origem?.ref===op.it.origem.ref);
@@ -38647,6 +38648,28 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* AT-04 · aba aberta na virada do dia: ao voltar, relê e, se o resumo (exports) é de outro dia, grava de novo (mesma regra do init) */
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();render()})}
 
+/* ---------- MAN-TEMPO (pedido do responsável, 22/12/2026) · dois tempos do atendimento ----------
+   Total = início → fim (duracaoMin, como sempre). consertoMin (aditivo, opcional) = o que o técnico disse que foi conserto, no celular. Acompanhamento = total − conserto,
+   sempre calculado aqui, nunca gravado. Sem o dado, ou se ele não couber no total: não informado (null), nunca zero. Não entra nos exports, no MTTR/MTBF nem na Rotina. */
+const minConserto=(v,tot)=>Number.isInteger(v)&amp;&amp;v>=0&amp;&amp;tot!=null&amp;&amp;tot>0&amp;&amp;v<=tot?v:null;
+const tempoCampos=t=>t.total==null?'':'Total '+durM(t.total)+' · '+(t.conserto==null?'Conserto não informado':'Conserto '+durM(t.conserto)+' · Acompanhamento '+durM(t.total-t.conserto));
+const tempoDe=d=>{const total=d&amp;&amp;d.duracaoMin!=null&amp;&amp;+d.duracaoMin>0?Math.round(+d.duracaoMin):null;return{total,conserto:minConserto(d&amp;&amp;d.consertoMin,total)}};
+/* atendimentos do celular de uma OS: o que a criou (origem.dados) e os apontamentos de outros atendimentos (mesma regra do atendimentosMapa, um item por atendimento) */
+function atendimentosDaOS(o){const L=[],og=o.origem||{},d=og.dados||{},proprio=og.tipo==='celular'&amp;&amp;String(og.ref||'').startsWith('celular:')&amp;&amp;!d.osOrigem&amp;&amp;!/:p\d/.test(String(og.ref));
+ if(proprio){const id=String(og.ref).slice(8),a=(o.apontamentos||[]).find(x=>x.id==='ap-'+id);L.push({id,os:o,ini:d.inicio||o.criadaEm||'',tipo:d.tipoCelular||'',tecId:a?a.porId:o.responsavelId,tec:a?a.por:o.responsavel,...tempoDe(d)})}
+ for(const a of o.apontamentos||[]){const c=a.cel;if(!c)continue;const id=String(c.apId||a.id);if(!L.some(x=>x.id===id))L.push({id,os:o,ini:c.ini||a.em||'',tipo:c.tipoCelular||'',tecId:a.porId,tec:a.por,...tempoDe(c)})}
+ return L}
+function atendimentosTempo(D){const v=new Set(),L=[];for(const o of D.os)for(const x of atendimentosDaOS(o))if(!v.has(x.id)){v.add(x.id);L.push(x)}return L}
+/* soma de uma lista: total de todos com fim; conserto, acompanhamento e % só dos que informaram */
+function somaTempos(L){const F=L.filter(x=>x.total!=null),I=F.filter(x=>x.conserto!=null),s=(A,k)=>A.reduce((t,x)=>t+x[k],0),ti=s(I,'total'),c=I.length?s(I,'conserto'):null,sem=F.filter(x=>x.conserto==null);
+ return{n:F.length,aberto:L.length-F.length,total:F.length?s(F,'total'):null,conserto:c,acomp:c==null?null:ti-c,pct:ti>0?c/ti:null,sem:sem.length,semMin:s(sem,'total')}}
+/* uma linha para a lista de OS: um atendimento, os três tempos; vários, a soma e quantos não informaram */
+function tempoOS(o){const L=atendimentosDaOS(o),S=somaTempos(L);if(!S.n)return'';
+ return S.n===1?tempoCampos(L.find(x=>x.total!=null)):S.n+' atendimentos · Total '+durM(S.total)+(S.conserto==null?' · Conserto não informado':' · Conserto '+durM(S.conserto)+' · Acompanhamento '+durM(S.acomp)+(S.sem?' · '+S.sem+(S.sem===1?' não informou':' não informaram'):''))}
+const tempoLin=o=>{const t=tempoOS(o);return t?`<div class="small muted">${esc(t)}</div>`:''};
+function tempoDet(o){const L=atendimentosDaOS(o);if(!L.length)return'';const S=somaTempos(L),v=m=>m==null?'—':durM(m);
+ return`<div class="sec2" id="osTempos"><h4>${L.length>1?'Tempos dos atendimentos ('+L.length+')':'Tempos do atendimento'}</h4><dl class="sq-n"><div><dt>Total</dt><dd>${v(S.total)}</dd></div><div><dt>Conserto</dt><dd>${S.conserto==null&amp;&amp;S.n?'<span class="small muted">não informado</span>':v(S.conserto)}</dd></div><div><dt>Acompanhamento</dt><dd>${v(S.acomp)}</dd></div></dl>${S.conserto!=null&amp;&amp;S.sem?`<div class="small muted">Conserto e acompanhamento só de quem informou: ${S.sem} de ${S.n} não ${S.sem===1?'informou':'informaram'}.</div>`:''}${S.aberto&amp;&amp;S.n?`<div class="small muted">${S.aberto} em aberto, sem hora de fim, fora da soma.</div>`:''}</div>`}
+
 /* ---------- exports (Paradas mostra a OS no evento; Portal: cartão, pendências, Minha fila) ---------- */
 /* 3.2.94 · MAPA-02 (Entrega 3): atendimentos do celular (OS e linhas da Rotina) com o local marcado na planta, para a camada Atendimentos da Linha 360°.
    Aditivo (exportsVersion continua 1). Sem local = local null (a Linha 360° conta em "Sem local no mapa"). OS própria do celular: um item pela origem; OS de
@@ -38698,7 +38721,7 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
 function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
-const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
+const osLinha=(o,h)=>{const at=h?osAtrasadaEm(o,h):osAtrasada(o),n=at?Math.max(1,Math.round((new Date((h||hoje())+'T12:00:00')-new Date(o.programadaPara+'T12:00:00'))/864e5)):0;return`<tr class="clk${App.osSel===o.id?' on':''}" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}</td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}${tempoLin(o)}</td><td>${esc(tpNome(o.tipo))}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span></td><td class="${at?'atr':''}">${br(o.programadaPara)}${at?`<div class="small">há ${n} ${n>1?'dias':'dia'}</div>`:''}</td><td>${esc(nomeOS(o)||'—')}</td><td class="code">${esc(o.sapNota||'')}</td></tr>`};
 /* 1.0.17 · R-02: o responsável é o ID do cadastro; o nome mostrado é o atual */
 /* ANX-05 (consultoria QA, 21/12/2026) · OS nova: o apontamento inicial leva `fotos` e `arq` direto (sem `cel`, que o export de atendimentos conta); apontamento em OS existente: em `cel`. Onde estão as fotos de um atendimento do celular: as fotos ficam só no PDF do técnico (Técnicos/<ID> <nome> no Drive).
    `arq` (nome do PDF, calculado no celular) é aditivo: pacote antigo sem `arq` mostra só "N foto(s) (no PDF)". A pessoa vem do ID (nome atual no cadastro). */
@@ -38892,7 +38915,7 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
    ${F.pareto.length?`<h4 class="small" style="margin:10px 0 4px">Pareto por código · ${esc(F.rot)}</h4><div class="tw"><table class="t" data-eq-pareto><tr><th>Código</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th class="n">% · acumulado</th><th><span class="sr-only">Barra</span></th></tr>${F.pareto.map(x=>`<tr><td class="code">${esc(x.cod)}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td><td class="n">${nf(x.pct*100)} % · ${nf(x.acum*100)} %</td><td class="pb" aria-hidden="true"><span class="gv-b"><i class="eD" style="width:${Math.max(x.min/(F.pareto[0].min||1)*100,2)}%"></i></span></td></tr>`).join('')}</table></div>`:''}
    ${F.porCat.length?`<h4 class="small" style="margin:10px 0 4px">Por catálogo e ordem · ${esc(F.rot)}</h4>${F.tem?'':'<p class="small muted">O Paradas desta pasta ainda não publica o catálogo da parada (precisa do Paradas 1.2.5).</p>'}<div class="tw"><table class="t" data-eq-cat><tr><th>Catálogo</th><th>Ordens (minutos)</th><th class="n">Ocorrências</th><th class="n">Minutos</th></tr>${F.porCat.map(x=>`<tr><td class="code">${x.cat?esc(x.cat):'<span class="muted">sem catálogo</span>'}</td><td>${[...x.ord.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([o,m])=>`<span class="code">${esc(o)}</span>${typeof vacFichaBotao==='function'?' '+vacFichaBotao(o):''} <span class="small muted">${nf(m)} min</span>`).join(' ')||'<span class="muted">—</span>'}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td></tr>`).join('')}</table></div><p class="small muted">Catálogo e ordem: pelo lote digitado no Forms ou pelo trecho do MES no horário da parada (Paradas). "Sem catálogo" = parada sem lote e fora dos trechos.</p>`:''}
    <p class="small muted">É o histórico do que foi apontado no Paradas, não o estado atual da máquina (estado em tempo real só com o MES, na E12).</p>`:`<p class="small muted">${esc(Ext.parErr||'Sem o resumo do Paradas (conecte a pasta).')}</p>`}</div>
-`,cOS=`  <div class="card"><div class="row"><h3 class="ttl2">Ordens de serviço</h3><span class="sp"></span><a class="small" href="#" data-ir="os">Ver todas ›</a></div>${OS.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>O quê</th><th>Situação</th></tr>${OS.slice(0,8).map(o=>`<tr class="clk" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span>${o.programadaPara&amp;&amp;osAberta(o)?` <span class="small${osAtrasada(o)?' atr':''}">${brc(o.programadaPara)}</span>`:''}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma OS deste equipamento.</p>'}</div>
+`,cOS=`  <div class="card"><div class="row"><h3 class="ttl2">Ordens de serviço</h3><span class="sp"></span><a class="small" href="#" data-ir="os">Ver todas ›</a></div>${OS.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>O quê</th><th>Situação</th></tr>${OS.slice(0,8).map(o=>`<tr class="clk" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}${tempoLin(o)}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span>${o.programadaPara&amp;&amp;osAberta(o)?` <span class="small${osAtrasada(o)?' atr':''}">${brc(o.programadaPara)}</span>`:''}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma OS deste equipamento.</p>'}</div>
 `,cTag=` <div class="card"><div class="row"><h3 class="ttl2">TAGs</h3><span class="sp"></span><button class="b sm" id="eqTag">+ TAG</button></div>${tagTabela(T)}</div>
 `,cAn=` <div class="card"><div class="row"><h3 class="ttl2">Anomalias (AM/TPM)</h3></div>${AN.length?`<div class="tw"><table class="t"><tr><th>Quando</th><th>Anomalia</th><th>Quem</th><th>OS</th></tr>${AN.map(a=>`<tr><td>${brh(a.em)}</td><td>${esc(a.descricao)}</td><td>${esc(a.por||'')}</td><td>${a.os?`<a href="#" class="code" data-osir="${esc(a.os)}">${esc(a.os)}</a>`:`<button class="b sm" data-an2os="${esc(a.id)}">Gerar OS</button>`}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma anomalia registrada.</p>'}</div>
 `,cPad=` <div class="card"><div class="row"><h3 class="ttl2">Padrões AM/TPM</h3></div>${PD.length?padTabela(PD):'<div class="vazio">Estrutura pronta: limpeza, inspeção, lubrificação e Center Line, cada ponto com periodicidade, faixa e quem pode executar. <b>Sem conteúdo</b> até a manutenção mandar os padrões técnicos (E13). Nenhum procedimento é inventado aqui.</div>'}</div>
@@ -38934,7 +38957,7 @@ function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a
  <div class="row btns">${ab?OS_ST.filter(s=>OS_ABERTA.includes(s[0])&amp;&amp;s[0]!==o.status).map(s=>`<button class="b sm" data-st="${s[0]}">${s[1]}</button>`).join('')+'<button class="b sm pri" data-st="concluída">Concluir</button><button class="b sm crit" data-st="cancelada">Cancelar</button>':'<button class="b sm" data-st="aberta">Reabrir</button>'}<button class="b sm" data-ed>Editar</button></div>
  <div class="sec2"><h4>Origem</h4><div class="small">${org.tipo==='paradas'?`Evento do Paradas <span class="code">${esc(org.ref||'')}</span>`:org.tipo==='anomalia'?'Anomalia AM/TPM':'Aberta aqui'}${org.resumo?' · '+esc(org.resumo):''}${vacLinkSeguro(org.link)?` · <a href="${esc(vacLinkSeguro(org.link))}">abrir na origem ↗</a>`:''}</div></div>
  <div class="sec2"><h4>Programação</h4><div class="small">Responsável ${esc(nomeOS(o)||'—')} · prioridade ${esc((PRIO.find(x=>x[0]===o.prioridade)||[0,'—'])[1])} · programada ${br(o.programadaPara)}${o.sapNota?` · nota/OS SAP PM <span class="code">${esc(o.sapNota)}</span>`:''}${o.concluidaEm?' · concluída '+brh(o.concluidaEm):''}</div></div>
- <div class="sec2"><h4>Apontamentos</h4>${(o.apontamentos||[]).map(a=>`<div class="small"><span class="muted">${brh(a.em)} ${esc(a.por||'')}</span> ${esc(a.txt)}${fotosOSTxt(a)?` <span class="muted">· ${esc(fotosOSTxt(a))}</span>`:''}</div>`).join('')||'<div class="small muted">—</div>'}<div class="row"><input id="apNovo" placeholder="O que foi feito" style="flex:1"><button class="b sm" id="apAdd">Apontar</button></div></div>
+ ${tempoDet(o)}<div class="sec2"><h4>Apontamentos</h4>${(o.apontamentos||[]).map(a=>`<div class="small"><span class="muted">${brh(a.em)} ${esc(a.por||'')}</span> ${esc(a.txt)}${fotosOSTxt(a)?` <span class="muted">· ${esc(fotosOSTxt(a))}</span>`:''}${a.cel&amp;&amp;tempoCampos(tempoDe(a.cel))?`<div class="muted">${esc(tempoCampos(tempoDe(a.cel)))}</div>`:''}</div>`).join('')||'<div class="small muted">—</div>'}<div class="row"><input id="apNovo" placeholder="O que foi feito" style="flex:1"><button class="b sm" id="apAdd">Apontar</button></div></div>
  <div class="sec2"><h4>Histórico</h4><div class="hist">${ev.map(e=>`<div><span class="muted">${brh(e.em)}</span><span>${e.tipo==='criação'?'aberta':e.tipo==='status'?`${esc(osNome(e.de))} → <b>${esc(osNome(e.para))}</b>`:esc(e.tipo)}${e.por?' · <span class="muted">'+esc(e.por)+'</span>':''}${e.motivo?` <i>(“${esc(e.motivo)}”)</i>`:''}</span></div>`).join('')}</div></div>`}
 function viewTags(){const D=Store.data;return`<div class="row barra"><span class="small muted">${D.tags.filter(t=>t.ativo!==false).length} TAG(s) · cada mudança de nome no MES, tipo ou unidade é uma vigência nova; a antiga continua valendo para as datas dela ${help('TAG (TAG-01, TAG-04): o que é medido, para quê, com que nome no MES, tipo e unidade. A vigência gravada não muda (regra 3): para corrigir, desative e crie outra. Quem ler o MES (E12) usa a vigência da data do fato.')}</span><span class="sp"></span><button class="b pri" id="tagNova">+ TAG</button></div>
  <div class="card">${tagTabela(D.tags.filter(t=>t.ativo!==false).sort((a,b)=>a.codigo.localeCompare(b.codigo)))}</div>`}
@@ -38950,7 +38973,7 @@ function rotFiltradas(){const D=Store.data,F=App.fr,h=hoje(),de=F.de||addDias(h,
  const L=(D.rotinas||[]).filter(r=>r.d>=de&amp;&amp;r.d<=ate&amp;&amp;(!F.tec||rotTec(r).k===F.tec)).sort((a,b)=>b.d.localeCompare(a.d)||String(a.tec).localeCompare(String(b.tec)));
  return{L,de,ate}}
 function viewRot(){const D=Store.data,{L,de,ate}=rotFiltradas(),todas=D.rotinas||[],T=Object.keys(ROT_TIPOS);
- const tecs=new Map();todas.forEach(r=>{const t=rotTec(r);tecs.set(t.k,t.nome)});
+ const tecs=new Map();[...todas,...atendimentosTempo(D)].forEach(r=>{const t=rotTec(r);tecs.set(t.k,t.nome)});
  const tot=L.reduce((s,r)=>s+r.tot,0),porT={},porE=new Map(),porD=[];T.forEach(t=>porT[t]=0);
  for(const r of L){const t=rotTec(r),dia={r,t,por:{}};T.forEach(x=>dia.por[x]=0);for(const l of r.l){const tp=ROT_TIPOS[l.tipo]?l.tipo:'outros';porT[tp]+=l.min;dia.por[tp]+=l.min;
    const cod=l.eq||('n:'+(l.eqn||'—')),cur=eqs().find(e=>String(e.codigo)===String(l.eq)),e=porE.get(cod)||{cod:l.eq,nome:(cur&amp;&amp;cur.nome)||l.eqn||(l.eq?'':'Sem equipamento'),por:{},tot:0};
@@ -38965,7 +38988,23 @@ function viewRot(){const D=Store.data,{L,de,ate}=rotFiltradas(),todas=D.rotinas|
   <div class="rtbar" role="img" aria-label="Tempo por tipo">${barra}</div><div class="small">${T.map(t=>`<span style="margin-right:12px"><span class="rtdot" style="background:${ROT_COR[t]}"></span>${ROT_TIPOS[t]} <b>${hm(porT[t])}</b>${tot?' · '+nf(porT[t]/tot*100)+'%':''}</span>`).join('')}</div></div>
  <div class="card"><h3 class="ttl2">Por equipamento</h3><div class="tw"><table class="t" id="rtEq"><tr><th>Equipamento</th>${head}<th>Total</th></tr>${[...porE.values()].sort((a,b)=>b.tot-a.tot).map(e=>`<tr><td>${[e.cod,e.nome].filter(Boolean).map(esc).join(' · ')}</td>${T.map(t=>`<td>${cel(e.por[t])}</td>`).join('')}<td><b>${hm(e.tot)}</b></td></tr>`).join('')}</table></div></div>
  <div class="card"><h3 class="ttl2">Por dia e técnico</h3><div class="tw"><table class="t" id="rtDia"><tr><th>Dia</th><th>Técnico</th>${head}<th>Total</th><th></th></tr>${porD.map(x=>`<tr><td>${br(x.r.d)}</td><td>${esc(x.t.nome)}</td>${T.map(t=>`<td>${cel(x.por[t])}</td>`).join('')}<td><b>${hm(x.r.tot)}</b></td><td>${x.r.fechada?'':'<span class="pill warn">dia aberto</span>'}</td></tr>`).join('')}</table></div></div>`
- :`<div class="card"><p class="vazio" id="rtVazia">Nenhuma rotina gravada entre ${br(de)} e ${br(ate)}. O técnico envia a rotina pelo app (Linha › Dados e envio › Enviar para a plataforma); depois grave em <b>Caixa do celular</b>.</p></div>`}${rapCard()}`}
+ :`<div class="card"><p class="vazio" id="rtVazia">Nenhuma rotina gravada entre ${br(de)} e ${br(ate)}. O técnico envia a rotina pelo app (Linha › Dados e envio › Enviar para a plataforma); depois grave em <b>Caixa do celular</b>.</p></div>`}${tempoCard()}${rapCard()}`}
+/* MAN-TEMPO · resumo dos tempos dos atendimentos do celular que estão nas OS, por equipamento, técnico (ID) e tipo; mesmos filtros de período (dia do início) e técnico.
+   É outro recorte: não soma com a Rotina nem com os rápidos. */
+function tempoCard(){const D=Store.data,F=App.fr,h=hoje(),de=F.de||addDias(h,-6),ate=F.ate||h,
+  L=atendimentosTempo(D).filter(x=>{const d=String(x.ini||'').slice(0,10);return d>=de&amp;&amp;d<=ate&amp;&amp;(!F.tec||rotTec(x).k===F.tec)}),S=somaTempos(L),v=m=>m==null?'—':durM(m),pc=x=>x==null?'—':nf(x*100)+'%';
+ const tit=`<h3 class="ttl2">Tempo dos atendimentos ${help('Atendimentos do app Manutenção que estão nas OS. Tempo total = início até o fim. Conserto = o que o técnico informou no celular. Acompanhamento = total menos conserto. Conserto, acompanhamento e % somam só quem informou; os outros aparecem em Não informaram e nunca contam como zero. Não muda MTTR, MTBF nem OEE e não soma com a Rotina do dia.')}</h3>`;
+ if(!L.length)return`<div class="card" id="tpCard">${tit}<p class="vazio" id="tpVazio">Nenhum atendimento do celular nas OS entre ${br(de)} e ${br(ate)}.</p></div>`;
+ const ab=S.aberto?`<p class="small muted">${S.aberto} em aberto, sem hora de fim: fora da soma.</p>`:'';
+ if(!S.n)return`<div class="card" id="tpCard">${tit}${ab}</div>`;
+ const grupo=(id,rot,chave)=>{const G=new Map();for(const x of L){if(x.total==null)continue;const[k,n]=chave(x),g=G.get(k)||{n,L:[]};g.L.push(x);G.set(k,g)}
+  return`<div class="tw"><table class="t" id="${id}"><thead><tr><th>${rot}</th><th class="n">Atendimentos</th><th class="n">Total</th><th class="n">Conserto</th><th class="n">Acompanhamento</th><th class="n">% de conserto</th><th class="n">Não informaram</th></tr></thead><tbody>${[...G.values()].map(g=>({n:g.n,s:somaTempos(g.L)})).sort((a,b)=>b.s.total-a.s.total||a.n.localeCompare(b.n)).map(({n,s})=>`<tr><td>${esc(n)}</td><td class="n">${s.n}</td><td class="n"><b>${v(s.total)}</b></td><td class="n">${v(s.conserto)}</td><td class="n">${v(s.acomp)}</td><td class="n">${pc(s.pct)}</td><td class="n">${s.sem} de ${s.n}${s.sem?' · '+v(s.semMin):''}</td></tr>`).join('')}</tbody></table></div>`};
+ return`<div class="card" id="tpCard">${tit}
+  <div class="rtk" id="tpKpi">${[['Atendimentos',S.n],['Tempo total',v(S.total)],['Conserto',v(S.conserto)],['Acompanhamento',v(S.acomp)],['% de conserto',pc(S.pct)],['Não informaram',S.sem]].map(([a,b])=>`<div><span class="small muted">${a}</span><b>${b}</b></div>`).join('')}</div>
+  <p class="small muted">Conserto, acompanhamento e % só dos atendimentos que informaram o conserto.</p>${ab}
+  ${grupo('tpEq','Equipamento',x=>{const c=String(x.os.equipamento||''),n=eqNome(c);return[c,[c,n&amp;&amp;n!==c?n:''].filter(Boolean).join(' · ')||'—']})}
+  ${grupo('tpTec','Técnico',x=>{const t=rotTec(x);return[t.k,t.nome]})}
+  ${grupo('tpTipo','Tipo',x=>[ROT_TIPOS[x.tipo]?x.tipo:'',ROT_TIPOS[x.tipo]||'Sem tipo'])}</div>`}
 /* 3.2.103 · Atendimentos ⚡ rápidos (app Manutenção 2.33.0): só soma visitas e minutos gravados em `rapidos` (mesmos filtros de período e técnico da Rotina). Não cria OS,
    não calcula OEE nem parada e não soma com a Rotina nem com a OS. Técnico = ID do cadastro quando houver; o nome mostrado é o atual. */
 function rapFiltrados(){const D=Store.data,F=App.fr,h=hoje(),de=F.de||addDias(h,-6),ate=F.ate||h;
@@ -39072,37 +39111,43 @@ const EqImp={
   const propria=!!(ja&amp;&amp;!origem&amp;&amp;ja.origem?.ref===ref);
   const anterior=propria?ja.origem.dados?.revisao:ap?.cel?.revisao;
   const revisao=this.revisao(P);
+  /* MAN-TEMPO · o mesmo atendimento, mais novo, com só o conserto diferente: atualiza também na OS do ponto e no pendente, sem mexer na situação */
+  const soConserto=!!anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;this.semConserto(anterior.conteudo)===this.semConserto(revisao.conteudo)&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em);
+  const manter=!!(ja&amp;&amp;soConserto&amp;&amp;P.sit!=='concluida'&amp;&amp;String(ja.equipamento)===String(P.eq)&amp;&amp;(!propria||(ja.atualizadaEm||'')===(anterior.gravadaEm||'')));
   let corrigir=false;
   if(ja&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='concluída':ap?.cel?.sit==='concluida')){
    const igual=anterior?anterior.conteudo===revisao.conteudo:
     (propria?ja.descricao===this.detalhe(P)&amp;&amp;ja.origem.dados?.fim===P.fim&amp;&amp;JSON.stringify(ja.origem.dados?.pecasT||[])===JSON.stringify(P.pecasT||[]):ap.txt===this.apontamento({P,tec,apId}).txt&amp;&amp;ap.cel.fim===P.fim);
    if(!igual){
     const maisNova=anterior&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em);
-    if(!maisNova||origem||String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')){
+    if(!maisNova||origem&amp;&amp;!soConserto||String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')){
      bloq=true;av.push('Correção divergente ou OS alterada na plataforma. Confira a revisão manualmente.');
     }else corrigir=true;
    }
   }
-  const concluir=corrigir||!!(ja&amp;&amp;!origem&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='aberta'||!!ja.origem.dados?.motivoPend:ap?.cel?.sit==='pendente'));
-  if(concluir&amp;&amp;!corrigir&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||ja.atualizadaEm))){
+  const concluir=corrigir||manter||!!(ja&amp;&amp;!origem&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='aberta'||!!ja.origem.dados?.motivoPend:ap?.cel?.sit==='pendente'));
+  if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')))){
    bloq=true;av.push('OS alterada na plataforma. Confira manualmente antes de concluir.');
   }
-  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,propria}},
+  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,propria}},
  revisao(P){
   const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P;   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
   return {em:editadoEm||'',conteudo:JSON.stringify(dados)};
  },
+ semConserto(c){try{const{conserto,...r}=JSON.parse(c);return JSON.stringify(r)}catch(e){return c}},
+ /* conserto do pacote, conferido contra o total; não informado fica sem a chave (registro igual ao de antes) */
+ consertoCel(P){const c=P.conserto,t=P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):0;return Number.isInteger(c)&amp;&amp;c>=0&amp;&amp;t>0&amp;&amp;c<=t?{consertoMin:c}:{}},
  faltaPts(X){return X.pts.filter(q=>!q.ja||q.erro||!q.ja.origem?.dados?.osOrigem)},
  podeGravar(X){return !X.bloq&amp;&amp;!!(X.e||X.alvo||X.ja)&amp;&amp;(!X.ja||X.concluir||this.faltaPts(X).length>0)},
  detalhe(P){const L=[];if(P.osm)L.push('OSM: '+P.osm);if(P.eqNovo&amp;&amp;P.eqNovo.nome)L.push('Equipamento informado pelo técnico: '+P.eqNovo.nome+(P.eqNovo.onde?' ('+P.eqNovo.onde+')':''));if(P.sint)L.push('Sintoma: '+P.sint);if(P.causa)L.push('Causa: '+P.causa);if(P.acao)L.push('Ação: '+P.acao);if((P.pecas||[]).length)L.push('Peças: '+P.pecas.join('; '));
   if(P.sit==='pendente'&amp;&amp;P.motivoPend)L.push('Pendente: '+({peca:'aguardando peça',parada:'aguardando parada',terceiro:'aguardando terceiro',outro:'outro motivo'}[P.motivoPend]||P.motivoPend));if(Array.isArray(P.pontos)&amp;&amp;P.pontos.length)L.push('Pontos a corrigir: '+P.pontos.map(x=>x?.desc).filter(Boolean).join('; '));
   if(P.tipo)L.push('Tipo: '+(CEL_TIPO[P.tipo]||P.tipo));if(P.cond)L.push('Durante o serviço: '+(CEL_COND[P.cond]||P.cond));
-  L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${P.dur!=null?' · '+P.dur+' min':''}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
+  L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${P.dur!=null?' · '+P.dur+' min':''}${(c=>c==null?'':' · conserto '+durM(c)+' · acompanhamento '+durM(Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000)-c))(this.consertoCel(P).consertoMin)}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
  prevHtml(X){const P=X.P,n=X.pts.filter(q=>!q.ja&amp;&amp;!q.erro).length;return`<div class="aviso-dup" ${X.ja||X.av.length?'':'style="display:none"'}>${X.ja?`<b>Já importado:</b> ${esc(X.ja.id)} · ${esc(X.ja.titulo)}`:''}${X.av.map(a=>`<div>${esc(a)}</div>`).join('')}</div>
   ${X.alvo&amp;&amp;!X.ja&amp;&amp;!X.bloq?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Apontamento na ${esc(X.alvo.id)}</b> · ${esc(X.alvo.titulo||'')} (${esc(osNome(X.alvo.status))}). ${X.origem&amp;&amp;P.sit==='concluida'?'Conclui a OS do ponto se estiver aberta.':'Mantém a situação da OS.'}${(P.fotos||[]).length?` ${P.fotos.length} ${P.fotos.length>1?'fotos':'foto'} ficam no PDF do técnico.`:''}</div>`:''}
   ${P.eqNovo?`<div class="aviso-dup" style="background:var(--warn-bg,#fff4e0);color:inherit"><b>Equipamento informado pelo técnico:</b> ${esc(P.eqNovo.nome||'')}${P.eqNovo.onde?' · '+esc(P.eqNovo.onde):''}${P.validado?' · <b>validado pelo ADM</b>':''}</div>`:''}
   <div class="fgrid"><div><span class="small muted">Equipamento</span><div><b>${esc(P.eq||'—')}</b> · ${esc(X.e?X.e.nome:P.eqn||'')}</div></div>${P.osm?`<div><span class="small muted">OSM</span><div><b>${esc(P.osm)}</b></div></div>`:''}<div><span class="small muted">Técnico</span><div><b>${esc((X.tec&amp;&amp;X.tec.nome)||P.tec||'—')}</b>${P.tecId?' (ID '+esc(P.tecId)+')':''}</div></div>
-  <div><span class="small muted">${P.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha'}</span><div>${esc(P.mfn||'—')}${P.mf?' ['+esc(P.mf)+']':''}</div></div><div><span class="small muted">Situação</span><div>${P.sit==='concluida'?'Concluído → OS concluída':'Pendente → OS aberta'}${P.parou?' · <b>parou a linha</b>':''}</div></div>${P.tipo?`<div><span class="small muted">Tipo</span><div>${esc(CEL_TIPO[P.tipo]||P.tipo)} → OS ${esc(celTipoOS(P))}</div></div>`:''}${P.cond?`<div><span class="small muted">Durante o serviço</span><div>${esc(CEL_COND[P.cond]||P.cond)}</div></div>`:''}</div>
+  <div><span class="small muted">${P.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha'}</span><div>${esc(P.mfn||'—')}${P.mf?' ['+esc(P.mf)+']':''}</div></div>${(t=>t?`<div><span class="small muted">Tempos</span><div>${esc(t)}</div></div>`:'')(tempoCampos(tempoDe({duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,...this.consertoCel(P)})))}<div><span class="small muted">Situação</span><div>${P.sit==='concluida'?'Concluído → OS concluída':'Pendente → OS aberta'}${P.parou?' · <b>parou a linha</b>':''}</div></div>${P.tipo?`<div><span class="small muted">Tipo</span><div>${esc(CEL_TIPO[P.tipo]||P.tipo)} → OS ${esc(celTipoOS(P))}</div></div>`:''}${P.cond?`<div><span class="small muted">Durante o serviço</span><div>${esc(CEL_COND[P.cond]||P.cond)}</div></div>`:''}</div>
   ${(X.pts||[]).length?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Pontos a corrigir${n?' → '+n+' OS nova'+(n>1?'s':''):''}</b>${X.pts.map(q=>`<div>${q.ja?'✓ já criada: '+esc(q.ja.id)+' · ':''}${esc((q.e?q.e.nome:q.pt.eq)||'')} · ${esc(CEL_TIPO[q.pt.tipo]||q.pt.tipo||'')} · ${esc(q.pt.desc)}</div>`).join('')}</div>`:''}
   <pre class="small" style="white-space:pre-wrap;background:var(--surface-2,#f4f6f8);padding:8px;border-radius:8px;margin-top:8px">${esc(this.detalhe(P))}</pre>`},
  aplicar(P){return this.gravar(P).id},
@@ -39144,9 +39189,10 @@ const EqImp={
   const P=X.P,nomeT=(X.tec?.nome)||P.tec||'',fotos=(P.fotos||[]).map(f=>({etq:String(f.etq||''),leg:String(f.leg||'')}));
   const txt=[(P.sit==='concluida'?'Concluído':'Pendente')+' no celular',P.sint?'Sintoma: '+P.sint:'',P.causa?'Causa: '+P.causa:'',P.acao?'Ação: '+P.acao:'',(P.pecas||[]).length?'Peças: '+P.pecas.join('; '):''].filter(Boolean).join(' · ');
   return{id:'ap-'+X.apId,em:new Date(P.fim||P.ini||Date.now()).toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt,
-   cel:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),pecasT:P.pecasT||[],apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos,...(fotos.length&amp;&amp;P.arq?{arq:arqPdfSeguro(P.arq)}:{})}};
+   cel:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),pecasT:P.pecasT||[],apId:X.apId,sit:P.sit||'',ini:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,...this.consertoCel(P),parouLinha:!!P.parou,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',fotos,...(fotos.length&amp;&amp;P.arq?{arq:arqPdfSeguro(P.arq)}:{})}};
  },
  gravarPontoAtendido(X){
+  if(X.concluir)return this.aplicar1(X);   /* só o conserto mudou */
   if(X.ja)return X.ja.id;
   if(!X.alvo&amp;&amp;!X.e)throw new Error(X.av.join(' '));
   const P=X.P,pai=X.origem.atendimento;
@@ -39158,9 +39204,9 @@ const EqImp={
   if(X.bloq)throw Error(X.av.join(' '));
   if(X.concluir){
    const ap=this.apontamento(X),duracaoMin=Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000);
-   ap.cel.duracaoMin=duracaoMin;
-   Store.commit({k:'fimCel',ac:X.ja.id,antes:JSON.stringify(X.ja),propria:X.propria,ap,descricao:this.detalhe(P),
-    dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),inicio:P.ini,fim:P.fim,duracaoMin,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:'',comPend:!!P.comPend}});
+   ap.cel.duracaoMin=duracaoMin;const cons=this.consertoCel(P),tinha=X.propria&amp;&amp;X.ja.origem?.dados?.consertoMin!=null;
+   Store.commit({k:'fimCel',ac:X.ja.id,antes:JSON.stringify(X.ja),propria:X.propria,ap,descricao:this.detalhe(P),...(X.manter?{manter:true}:{}),
+    dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),inicio:P.ini,fim:P.fim,duracaoMin,...(tinha?{consertoMin:null}:{}),...cons,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:X.manter?P.motivoPend||'':'',comPend:!!P.comPend}});
    return X.ja.id
   }
   if(X.ja)return X.ja.id;
@@ -39168,7 +39214,7 @@ const EqImp={
   if(!X.e)throw new Error(X.av.join(' '));const iso=s=>s?new Date(s).toISOString():null,nomeT=(X.tec&amp;&amp;X.tec.nome)||P.tec||'',fotosP=(P.fotos||[]).map(f=>({etq:String(f.etq||''),leg:String(f.leg||'')}));
   const conc=P.sit==='concluida',it={id:novoId('OS'),equipamento:String(P.eq),tipo:celTipoOS(P),titulo:((P.mfn?P.mfn+': ':'')+(P.sint||P.acao||'atendimento do celular')).slice(0,120),descricao:this.detalhe(P),
    responsavel:nomeT,responsavelId:X.tec?String(X.tec.codigo):(P.tecId||null),prioridade:celPrio(P),programadaPara:null,sapNota:null,status:conc?'concluída':'aberta',concluidaEm:conc?iso(P.fim):null,
-   origem:{tipo:'celular',ref:'celular:'+P.id,resumo:'App Manutenção · '+brh(P.ini),dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),osm:P.osm||null,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',parouLinha:!!P.parou,inicio:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:P.motivoPend||'',comPend:!!P.comPend}},
+   origem:{tipo:'celular',ref:'celular:'+P.id,resumo:'App Manutenção · '+brh(P.ini),dados:{...(this.mapaCel(P)||{}),revisao:this.revisao(P),osm:P.osm||null,tipoCelular:P.tipo||null,condicao:P.cond||null,modoFalha:P.mf||null,modoFalhaNome:P.mfn||'',parouLinha:!!P.parou,inicio:P.ini||null,fim:P.fim||null,duracaoMin:P.fim&amp;&amp;P.ini?Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000):null,...this.consertoCel(P),pecas:P.pecas||[],pecasT:P.pecasT||[],motivoPend:P.motivoPend||'',comPend:!!P.comPend}},
    criadaEm:iso(P.ini)||new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:P.acao||fotosP.length?[{id:'ap-'+P.id,em:iso(P.fim)||iso(P.ini)||new Date().toISOString(),por:nomeT,porId:X.tec?String(X.tec.codigo):(P.tecId||''),txt:P.acao?'Ação: '+P.acao+((P.pecas||[]).length?' · Peças: '+P.pecas.join('; '):''):'Atendimento registrado no celular',...(fotosP.length?{fotos:fotosP,...(P.arq?{arq:arqPdfSeguro(P.arq)}:{})}:{})}]:[]};
   Store.commit({k:'os',it});return it.id},
  /* 3.2.66 · ROT-01 (Rotina do dia, app Manutenção 2.7.0): resumo macro do turno do técnico (onde atuou, tipo e tempo). Grava só em `rotinas`
@@ -57877,6 +57923,8 @@ body:has(.selbar){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 /* 2.25.0 · duração do atendimento */
 .dch{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.dch .chip{padding:0 6px}.dlin{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;color:var(--mut)}.dlin b{color:var(--ink)}
 .dmin{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}.dmin .in{max-width:110px;text-align:center}
+/* MAN-TEMPO · conserto */
+.cons{display:flex;flex-wrap:wrap;gap:8px}.cons .chip{flex:1 1 auto;padding:0 12px;white-space:nowrap}.cerr{color:var(--crit);font-size:14px;line-height:1.35}.cerr[hidden]{display:none}.constxt{font-size:14px;line-height:1.4}.constxt span{white-space:nowrap}.constxt b{color:var(--ink)}#cons .dmin{margin-top:6px}.constxt,.consd{font-weight:400}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:3px;gap:3px}
 .seg button{min-height:48px;border:0;border-radius:9px;background:transparent;font-weight:700;color:var(--mut)}.seg button.on{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .muted{color:var(--mut)}.small{font-size:14px}.tn{font-variant-numeric:tabular-nums}
@@ -60409,6 +60457,12 @@ function contratoManutencao(){
  const prov=c=>{if(!/^PROV-/.test(String(c||'')))return null;try{const e=((JSON.parse(localStorage.getItem('linha.ajustes')||'{}')||{}).equip||[]).find(x=>x&amp;&amp;x.c===c);if(e)return{c,n:limpo(e.n),onde:limpo(e.onde)}}catch(x){}return{c,n:c,onde:''}};
  const condicao=a=>a.cond||(a.parou?'linha':'');
  const duracao=a=>a.ini&amp;&amp;a.fim?Math.round((new Date(a.fim)-new Date(a.ini))/60000):null;
+ /* MAN-TEMPO (pedido do responsável, 22/12/2026) · dois tempos: total (início → fim, como sempre) e conserto. a.conserto = minutos, 'tudo' (segue o total) ou ausente
+    (não informado). Acompanhamento = total − conserto, só na leitura. Não vale (fica não informado) sem fim, no rápido ou maior que o total. */
+ function tempos(a){
+  const t=duracao(a),c=a.conserto,ok=t!=null&amp;&amp;t>0&amp;&amp;a.porte!=='rapido',min=Number.isInteger(c)&amp;&amp;c>=0,n=!ok?null:c==='tudo'?t:min&amp;&amp;c<=t?c:null;
+  return{total:t,pede:ok,conserto:n,acomp:n==null?null:t-n,passou:ok&amp;&amp;min&amp;&amp;c>t?c:null};
+ }
  const origensAtivas=a=>a.sit==='concluida'&amp;&amp;!!a.comPend;
  const pontos=a=>origensAtivas(a)?(a.pontos||[]).filter(x=>x.id&amp;&amp;limpo(x.desc)):[];
  const pecas=a=>a.troca?(a.pecasT||[]).filter(p=>limpo(p.cod)||limpo(p.desc)).map(p=>({cod:limpo(p.cod),desc:limpo(p.desc),qtd:Number(p.qtd)})):[];
@@ -60436,9 +60490,9 @@ function contratoManutencao(){
   return f;
  }
  function pacote(a,c,lista){
-  const pv=prov(a.eq),m=pv?null:(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista);
+  const pv=prov(a.eq),m=pv?null:(c.maqs||[]).find(x=>x.c===a.eq),f=(c.modos||[]).find(x=>x.c===a.mf),o=origem(a,lista),cons=tempos(a).conserto;
   return{a:'manutencao',v:1,id:a.id,editadoEm:a.atualizadoEm||a.fim||'',apId:a.id,...(a.osm&amp;&amp;limpo(a.osmNum)?{osm:limpo(a.osmNum)}:{}),eq:pv?'':a.eq,eqn:pv?pv.n:m?.n||(a.eqNovo?limpo(a.eqTxt):''),...(pv?{eqNovo:{nome:pv.n,onde:pv.onde,prov:pv.c}}:a.eqNovo&amp;&amp;!m?{eqNovo:{nome:limpo(a.eqTxt),onde:limpo(a.eqOnde)}}:{}),mf:a.mf==='_'?'':a.mf,mfn:a.mf==='_'?a.mfTxt:(f?.n||''),
-   parou:condicao(a)==='linha',tipo:a.tipo||'',...(a.porte==='rapido'?{porte:'rapido'}:{}),cond:condicao(a),ini:a.ini,fim:a.fim||'',dur:duracao(a),
+   parou:condicao(a)==='linha',tipo:a.tipo||'',...(a.porte==='rapido'?{porte:'rapido'}:{}),cond:condicao(a),ini:a.ini,fim:a.fim||'',dur:duracao(a),...(cons==null?{}:{conserto:cons}),
    sint:a.sint,causa:a.causa,acao:a.acao,pecas:String(a.pecas||'').split('\n').map(limpo).filter(Boolean),pecasT:pecas(a),
    pontos:pontos(a).map(x=>({id:x.id,eq:x.eq||a.eq,tipo:x.tipo||'corretiva',desc:limpo(x.desc)})),
    comPend:origensAtivas(a),motivoPend:a.sit==='pendente'?a.motivoPend||'':'',sit:a.sit,tec:a.tec,tecId:a.tecId||'',
@@ -60458,7 +60512,7 @@ function contratoManutencao(){
    l:L.map(l=>{const pv=prov(l.eq),m=(c.maqs||[]).find(x=>x.c===l.eq);return{id:l.id,eq:l.eq||'',eqn:l.cat?foraNome(l.cat,c):pv?pv.n:m?.n||limpo(l.eqn),tipo:l.tipo||'outros',...(l.cat?{cat:String(l.cat),...(l.ini?{ini:String(l.ini)}:{})}:{}),min:Math.round(+l.min),atId:l.atId||'',...(l.local&amp;&amp;Number.isFinite(+l.local.x)&amp;&amp;Number.isFinite(+l.local.y)?{local:{x:+l.local.x,y:+l.local.y,ponto:String(l.local.ponto||''),mapaRev:String(l.local.mapaRev||'')}}:{}),...(limpo(l.txt)?{txt:limpo(l.txt).slice(0,120)}:{})}}),
    tot:rotTotal({linhas:L}),cr:c.rev||0,cadRev:c.fonte?.cadRev??null};
  }
- return{condicao,duracao,origem,pontos,faltas,pacote,rotTotal,rotPronta,foraCats,foraNome,pacoteRotina};
+ return{condicao,duracao,tempos,origem,pontos,faltas,pacote,rotTotal,rotPronta,foraCats,foraNome,pacoteRotina};
 }
 /* MANUTENCAO_CONTRATO */
 const MM=contratoManutencao();
@@ -60548,6 +60602,22 @@ function durHtml(a){const m=durMin(a),ok=m!=null&amp;&amp;m>=0,md=tempoModo(),fu
   <label class="dmin">Outro tempo<input class="in" id="durMin" type="number" min="1" max="1440" inputmode="numeric" placeholder="min" value="${ok&amp;&amp;!DL.includes(m)?m:''}">minutos</label>`
   :`<div class="dmin" style="display:grid;grid-template-columns:1fr auto;gap:8px"><label class="f">Terminou às<input class="in" type="datetime-local" id="fim" value="${esc(a.fim)}"></label><button type="button" class="btn" id="fimAgora" style="align-self:end">Agora</button></div>`}
   <div class="dlin" id="dlin">${a.fim?`<b class="tn">${hmIso(a.ini)}</b> → <b class="tn">${hmIso(a.fim)}</b> · <b>${ok?rotHm(m):'—'}</b>${fut?' · <span style="color:var(--warn,#c98a00)">termina depois de agora: confira o início</span>':''}`:`<b class="tn">${hmIso(a.ini)}</b> → <b>sem ${md==='dur'?'duração':'fim'}</b>`}</div>`}
+/* MAN-TEMPO · "Quanto tempo foi conserto?": um toque resolve; só opções menores que o total; tocar de novo desfaz. CONS guarda o que é só da tela (Outro aberto, aviso). */
+const CONS={id:'',outro:false,erro:''},CONS_OP=[15,30,45,60];
+const temposTxt=(a,semTotal)=>{const t=MM.tempos(a);return!t.pede?'':(semTotal?'':'Total '+rotHm(t.total)+' · ')+(t.conserto==null?'Conserto não informado':'Conserto '+rotHm(t.conserto)+' · Acompanhamento '+rotHm(t.acomp))};
+const consTxtHtml=a=>{const t=MM.tempos(a);return`<span>Total <b class="tn">${rotHm(t.total)}</b></span> · <span>Conserto <b class="tn">${t.conserto==null?'não informado':rotHm(t.conserto)}</b></span>${t.conserto==null?'':` · <span>Acompanhamento <b class="tn">${rotHm(t.acomp)}</b></span>`}`};
+const consErro=a=>{const t=MM.tempos(a);return t.passou!=null?`O conserto de ${rotHm(t.passou)} é maior que o total (${rotHm(t.total)}). Informe de novo.`:CONS.id===a.id?CONS.erro:''};
+const consOutro=a=>{const c=a.conserto,t=MM.tempos(a);return(CONS.id===a.id&amp;&amp;CONS.outro)||(t.conserto!=null&amp;&amp;c!=='tudo'&amp;&amp;c!==0&amp;&amp;!(CONS_OP.includes(c)&amp;&amp;c<t.total))};
+const consChips=a=>{const t=MM.tempos(a),ou=consOutro(a),c=t.conserto==null?null:a.conserto,ch=(v,n,on)=>`<button type="button" class="chip${on?' on':''}" data-cons="${v}" aria-pressed="${!!on}">${n}</button>`;
+ return`<div class="cons" role="group" aria-label="Quanto tempo foi conserto?" data-esc>${ch('tudo','Todo o tempo',!ou&amp;&amp;c==='tudo')}${ch(0,'Só acompanhei',!ou&amp;&amp;c===0)}${CONS_OP.filter(v=>v<t.total).map(v=>ch(v,rotHm(v),!ou&amp;&amp;c===v)).join('')}${ch('outro','Outro',ou)}</div>`};
+function consHtml(a){if(a.porte==='rapido')return'';const t=MM.tempos(a),e=consErro(a),ou=consOutro(a);
+ return`<div class="fl" id="cons">Quanto tempo foi conserto?${!t.pede?'<span class="small consd">Informe a duração para dizer quanto foi conserto.</span>':`${consChips(a)}
+  ${ou?`<label class="dmin">Conserto<input class="in" id="consMin" type="number" min="0" max="${t.total}" step="1" inputmode="numeric" placeholder="min" aria-describedby="consErro" value="${t.conserto!=null&amp;&amp;a.conserto!=='tudo'?t.conserto:''}">minutos</label>`:''}
+  <div class="cerr" id="consErro" role="alert"${e?'':' hidden'}>${esc(e)}</div>
+  <div class="constxt" id="consTxt">${consTxtHtml(a)}</div>`}</div>`}
+/* lembrete do passo 3: só no concluído, com intervenção, que ainda não informou; não impede salvar nem enviar */
+const consFalta=a=>{const t=MM.tempos(a);return a.sit==='concluida'&amp;&amp;t.pede&amp;&amp;t.conserto==null};
+const consLemHtml=a=>consFalta(a)?`<div class="card sc" id="consLem" data-p="3"><h2>Quanto tempo foi conserto?</h2>${consChips(a)}<p class="small muted" style="margin:10px 0 0">Total ${rotHm(MM.tempos(a).total)}. O resto conta como acompanhamento. Pode salvar sem informar.</p></div>`:'';
 /* fim = início + duração */
 function aplicaDur(a,min){if(!(Number.isInteger(min)&amp;&amp;min>0&amp;&amp;min<=1440))return false;if(!a.ini||!Number.isFinite(Date.parse(a.ini)))a.ini=agoraLocal();a.fim=isoMais(a.ini,min);return true}
 /* 0.5 · fotos da atividade (07/12/2026): o técnico anexa fotos ao atendimento (câmera ou galeria), sem sinal. O texto fica no localStorage;
@@ -60617,8 +60687,9 @@ const recHtml=(a,k)=>{const L=recentes(a,k);if(!L.length)return'';const nome=c=>
 const lpz=v=>String(v??'').trim();
 const resumoInner=a=>{const mq=maq(a.eq),ti=TIPOS.find(x=>x[0]===a.tipo),cd=CONDS.find(x=>x[0]===condDe(a)),m=durMin(a),np=a.troca?(a.pecasT||[]).filter(p=>lpz(p.cod)||lpz(p.desc)).length:0;
  const l1=[a.eq?(mq?mq.n:(a.eqNovo&amp;&amp;a.eqTxt?a.eqTxt:a.eq)):'',ti?ti[1]:'',cd?cd[1]:''].filter(Boolean).join(' · ')||'Equipamento e tipo ainda não escolhidos (passos 1 e 2)';
- const l2=[hmIso(a.ini)+' → '+(a.fim?hmIso(a.fim):'sem fim'),m!=null&amp;&amp;m>=0?fmtDur(m):'',np?np+(np>1?' peças':' peça'):''].filter(Boolean).join(' · ');
- return`<b>Resumo</b><p>${esc(l1)}</p><p>${esc(l2)}</p>`};
+ const l2=[hmIso(a.ini)+' → '+(a.fim?hmIso(a.fim):'sem fim'),m!=null&amp;&amp;m>=0?fmtDur(m):'',np?np+(np>1?' peças':' peça'):''].filter(Boolean).join(' · '),l3=temposTxt(a,true);
+ return`<b>Resumo</b><p>${esc(l1)}</p><p>${esc(l2)}</p>${l3?`
+<p>${esc(l3)}</p>`:''}`};
 const resumoHtml=a=>`<section class="resumo" id="resumo" data-p="3" aria-label="Resumo do atendimento">${resumoInner(a)}</section>`;
 /* 2.37.1 · modo de falha: todos os modos viram botões (os mais usados primeiro); a lista continua na página, escondida, e guarda o valor */
 const mfChips=a=>{const nm=a.tipo==='melhoria'?'Tipo de melhoria':'Modo de falha',cont=new Map();for(const x of AT){if(x.id===a.id||!x.mf)continue;cont.set(x.mf,(cont.get(x.mf)||0)+1)}
@@ -60780,7 +60851,7 @@ const tipoNome=a=>{const t=TIPOS.find(x=>x[0]===a.tipo);return t?t[1]:'—'},con
 function relModelo(a){const m=maq(a.eq),f=modo(a.mf),mfn=a.mf==='_'?a.mfTxt:(f?f.n:'');
  return{titulo:'Relatório de atendimento',parcial:a.sit==='pendente'||!a.fim,osId:a.osId||'',osm:a.osm?String(a.osmNum||'').trim():'',chamado:a.osId?'':'Chamado '+idCurto(a),eq:a.eq||'',eqn:V(eqNome(a)),tec:V(a.tec),ini:a.ini||'',fim:a.fim||'',sit:a.sit,
   situacao:sitTxt(a),quando:(a.ini?brh(a.ini):'—')+(a.fim?' até '+brh(a.fim):' · em andamento')+(durMin(a)==null?'':' · '+(durMin(a)>=0?fmtDur(durMin(a)):'—')),   /* ANX-09/12: mesma regra do resumo (fmtDur; fim antes do início = —) */   /* sem seta: o PDF usa a fonte padrão (WinAnsi) */
-  modo:V(mfn),parou:condDe(a)==='linha',tipo:tipoNome(a),cond:condNome(a),sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
+  tempos:temposTxt(a),modo:V(mfn),parou:condDe(a)==='linha',tipo:tipoNome(a),cond:condNome(a),sint:V(a.sint),causa:V(a.causa),acao:V(a.acao),pecas:String(a.pecas||'').split('\n').map(x=>x.trim()).filter(Boolean),obs:String(a.obs||'').trim(),
   fotos:(a.fotos||[]).map(x=>({id:x.id,etq:x.etq,leg:x.leg||'',w:x.w||4,h:x.h||3,...(x.marcas&amp;&amp;x.marcas.length?{marcas:x.marcas}:{})})),arq:nomeRelatorio(a)}}
 const jsPdf=()=>{try{if(window.VAC_LINHA_JSPDF){const c=window.VAC_LINHA_JSPDF();if(c)return c}}catch(e){}return(window.jspdf&amp;&amp;window.jspdf.jsPDF)||null};
 /* botão que gera o PDF: mostra "Gerando…" e não deixa tocar duas vezes */
@@ -60831,13 +60902,13 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
   lin(['Equipamento','Início','Fim','Min','Tipo','Condição','Situação'],true,[91,107,120]);
   for(const r of D.rows)lin([r.eqn,r.a.ini?brh(r.a.ini):'—',r.a.fim?brh(r.a.fim):'em andamento',r.min==null?'—':r.min,tipoNome(r.a),({linha:'Linha parada',equip:'Equip. parado',roda:'Rodando'}[r.cond]||'—'),r.a.sit==='concluida'?'Concluído':'Pendente'],false,[20,32,43]);
   y+=1;doc.line(M,y,W-M,y);y+=3;
-  T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);{const cs=D.cond.filter(c=>c[1]>0).map(c=>cNomePdf(c[0])+': '+fmtDur(c[1]));if(D.condSem>0)cs.push('Sem condição: '+fmtDur(D.condSem));if(cs.length)T(cs.join(' · '),10);const tg=D.grupos.filter(g=>g.min!=null).map(g=>g.n+': '+fmtDur(g.min));if(tg.length)T(tg.join(' · '),10);if(D.plan!=null)T('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%',10)}
+  T('Total: '+(D.totK==null?'—':fmtDur(D.totK))+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':''),11,true);if(D.consTxt||D.consSem)T(D.consTxt||'Conserto não informado',10);{const cs=D.cond.filter(c=>c[1]>0).map(c=>cNomePdf(c[0])+': '+fmtDur(c[1]));if(D.condSem>0)cs.push('Sem condição: '+fmtDur(D.condSem));if(cs.length)T(cs.join(' · '),10);const tg=D.grupos.filter(g=>g.min!=null).map(g=>g.n+': '+fmtDur(g.min));if(tg.length)T(tg.join(' · '),10);if(D.plan!=null)T('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%',10)}
   T('Concluídos: '+D.nConc+' · Pendentes: '+D.nPend,10)};
  const corpo=async R=>{
  T(PDF_MARCA,8.5,true,[47,111,224]);T(R.titulo,17,true);T((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''),12,true,[47,111,224]);T(CFG.linha||'Linha',9,false,[91,107,120]);
  if(R.parcial){doc.setFillColor(224,164,58);doc.roundedRect(W-M-36,M,36,8,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(42,29,0);doc.text('PARCIAL',W-M-18,M+5.6,{align:'center'})}
  y+=2;doc.setDrawColor(213,220,226);doc.line(M,y,W-M,y);y+=3;
- KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);KV('Situação',R.situacao);KV('Tipo',R.tipo);KV('Durante o serviço',R.cond);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
+ KV('Equipamento',R.eqn);KV('Técnico',R.tec);KV('Horários',R.quando);if(R.tempos)KV('Tempos',R.tempos);KV('Situação',R.situacao);KV('Tipo',R.tipo);KV('Durante o serviço',R.cond);KV('Modo de falha',R.modo+(R.parou?' · parou a linha':''));
  H2('Sintoma');T(R.sint);H2('Causa');T(R.causa);H2('Atividade executada');T(R.acao);H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—');if(R.obs){H2('Observação');T(R.obs)}
  if(R.fotos.length){if(y+2.5+11*PT*1.3+50+9>H-M-6)nova();H2('Fotos ('+R.fotos.length+')');const gap=4,cw=(CW-2*gap)/3,ch=50;   /* ANX-11: o título vai junto com a 1ª linha de fotos */
   for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3);doc.setFont('helvetica','normal');doc.setFontSize(8);
@@ -60913,7 +60984,7 @@ async function pngRelatorio(a){const R=relModelo(a),W=1080,M=48,CW=W-2*M,FN='sys
   T(PDF_MARCA,24,true,'#2f6fe0');T(R.titulo,48,true,'#14202b');T((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''),34,true,'#2f6fe0');T(CFG.linha||'Linha',26,false,'#5b6b78');
   if(R.parcial&amp;&amp;D){dc.fillStyle='#e0a43a';dc.fillRect(W-M-180,M,180,50);dc.fillStyle='#2a1d00';dc.font='700 30px '+FN;dc.textBaseline='middle';dc.textAlign='center';dc.fillText('PARCIAL',W-M-90,M+26);dc.textAlign='left'}
   HR();
-  for(const [k,v] of [['Equipamento',R.eqn],['Técnico',R.tec],['Horários',R.quando],['Situação',R.situacao],['Tipo',R.tipo],['Durante o serviço',R.cond],['Modo de falha',R.modo+(R.parou?' · parou a linha':'')]]){const y0=y;T(k,26,false,'#5b6b78',M,270);const y1=y;y=y0;T(v,30,true,'#14202b',M+290,CW-290);y=Math.max(y,y1)+6}
+  for(const [k,v] of [['Equipamento',R.eqn],['Técnico',R.tec],['Horários',R.quando],...(R.tempos?[['Tempos',R.tempos]]:[]),['Situação',R.situacao],['Tipo',R.tipo],['Durante o serviço',R.cond],['Modo de falha',R.modo+(R.parou?' · parou a linha':'')]]){const y0=y;T(k,26,false,'#5b6b78',M,270);const y1=y;y=y0;T(v,30,true,'#14202b',M+290,CW-290);y=Math.max(y,y1)+6}
   HR();H2('Sintoma');T(R.sint,30,false,'#14202b');H2('Causa');T(R.causa,30,false,'#14202b');H2('Atividade executada');T(R.acao,30,false,'#14202b');H2('Peças');T(R.pecas.length?R.pecas.map(x=>'• '+x).join('\n'):'—',30,false,'#14202b');if(R.obs){H2('Observação');T(R.obs,30,false,'#14202b')}
   if(R.fotos.length){HR();H2('Fotos ('+R.fotos.length+')');const gap=20,cw=Math.floor((CW-2*gap)/3),ch=300;
    for(let i=0;i<R.fotos.length;i+=3){const row=R.fotos.slice(i,i+3),caps=row.map(f=>quebra(f.etq+(f.leg?' · '+f.leg:''),22,false,cw).slice(0,3)),capH=Math.max(...caps.map(c=>c.length))*30+8;
@@ -60933,7 +61004,7 @@ async function baixarPdf(a){const f=await arquivoPdf(a);if(!f)return imprimirRel
 /* o mesmo desenho da prévia (.rl); na prévia as fotos entram depois, pelo id; na impressão vão como data URL */
 const relHtml=(R,urls,ed,id)=>{const E=()=>ed?`<a class="ed" href="#at/${esc(id)}">✎ Editar</a>`:'',img=(f,i)=>`<div><img ${urls[i]?`src="${urls[i]}"`:`data-f="${esc(f.id)}"`} alt="${esc(f.etq)}"><small><b>${esc(f.etq)}</b>${f.leg?' · '+esc(f.leg):''}</small></div>`;
  return`<div class="rl">${R.parcial?'<div class="band">PARCIAL</div>':''}<div><div class="rs" style="font-weight:800;color:#2f6fe0;letter-spacing:.04em;font-size:11px">${esc(PDF_MARCA)}</div><h3>${esc(R.titulo)}</h3><div class="rs">${esc((R.osId?osTxt(R.osId):R.chamado)+(R.osm?' · OSM '+R.osm:''))} · ${esc(CFG.linha||'Linha')}</div>${R.parcial?'<div class="rs" style="color:#a86f00;font-weight:700">Atendimento em aberto. Este relatório é parcial.</div>':''}</div><hr>
- <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b><span>Situação</span><b>${esc(R.situacao)}</b><span>Tipo</span><b>${esc(R.tipo)}</b><span>Durante o serviço</span><b>${esc(R.cond)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
+ <div class="tt">Dados${E()}</div><div class="kv"><span>Equipamento</span><b>${esc(R.eqn)}</b><span>Técnico</span><b>${esc(R.tec)}</b><span>Horários</span><b>${esc(R.quando)}</b>${R.tempos?`<span>Tempos</span><b>${esc(R.tempos)}</b>`:''}<span>Situação</span><b>${esc(R.situacao)}</b><span>Tipo</span><b>${esc(R.tipo)}</b><span>Durante o serviço</span><b>${esc(R.cond)}</b><span>Modo de falha</span><b>${esc(R.modo)}${R.parou?' · parou a linha':''}</b></div><hr>
  <div class="tt">Atividade executada${E()}</div><div class="pre"><b>Sintoma:</b> ${esc(R.sint)}</div><div class="pre"><b>Causa:</b> ${esc(R.causa)}</div><div class="pre"><b>Ação:</b> ${esc(R.acao)}</div>
  <div class="tt">Peças${E()}</div><div>${R.pecas.length?R.pecas.map(x=>'• '+esc(x)).join('<br>'):'—'}</div>${R.obs?`<div class="pre"><b>Obs.:</b> ${esc(R.obs)}</div>`:''}
  ${R.fotos.length?`<hr><div class="tt">Fotos (${R.fotos.length})${E()}</div><div class="ph3">${R.fotos.map(img).join('')}</div>`:''}
@@ -60967,8 +61038,10 @@ function resumoDados(L0){const L=ordenaIni(L0),rows=L.map(a=>{return{a,eqn:V(eqN
  dias=[...new Set(L.map(a=>String(a.ini||'').slice(0,10)).filter(Boolean))].sort(),tecs=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))],totK=soma(rows),
  grupos=TIPOS_ALL.map(t=>{const R=rows.filter(r=>r.t===t[0]);return{k:t[0],n:t[1],e:t[2],rows:R,min:soma(R)}}).filter(g=>g.rows.length),
  cond=['linha','equip','roda'].map(c=>[c,mins(rows.filter(r=>r.cond===c))]),condSem=mins(rows.filter(r=>!r.cond)),
+ tp=L.map(MM.tempos).filter(t=>t.pede),tc=tp.filter(t=>t.conserto!=null),consSem=tp.length-tc.length,
+ consTxt=tc.length?'Conserto: '+fmtDur(tc.reduce((s,t)=>s+t.conserto,0))+' · Acompanhamento: '+fmtDur(tc.reduce((s,t)=>s+t.acomp,0))+(consSem?' ('+consSem+(consSem===1?' não informou)':' não informaram)'):''):'',
  plan=!rows.some(r=>r.t==='sem'&amp;&amp;r.min!=null)&amp;&amp;totK?Math.round((totK-mins(rows.filter(r=>r.t==='emergencia')))/totK*100):null,nConc=L.filter(a=>a.sit==='concluida').length;
- return{L,rows,grupos,cond,condSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
+ return{L,rows,grupos,cond,condSem,consTxt,consSem,plan,emergPct:plan==null?null:100-plan,dias,tecTxt:tecs.join(', ')||'—',dataTxt:!dias.length?'—':dias.length===1?brd(dias[0]):brd(dias[0]).slice(0,5)+' a '+brd(dias[dias.length-1]),
   totK,nAb:rows.filter(r=>r.min==null).length,par:cond[0][1],nConc,nPend:L.length-nConc}}
 /* 2.13.0 · nome do PDF do resumo com palavras curtas (pedido do responsável, 14/12/2026): 2026-12-08_MANUT. VACT_5 ATEND.pdf.
    "Linha" sai do nome; o nome da linha que começa com VACUT vira VACT; outras palavras longas ficam com 4 letras; número da linha vira L3. */
@@ -60988,8 +61061,8 @@ function waGrade(C,R,foot){const tx=v=>v==null||v===''?'-':String(v),H=C.map(c=>
 function waFalha(r,n,fmt,multi,pt){const a=r.a,f=waFaixa(a,multi),eq=wa1(r.eqn),emo=cEmo(r.cond),mfn=a.mf==='_'?a.mfTxt:(modo(a.mf)||{}).n;
  if(fmt!=='completo'){const sint=wa1(a.sint);if(pt)return'• *'+eq+'* · '+f+(emo?' '+emo:'')+(sint?'\n'+cut(sint):'');
   const info=[r.t!=='sem'?tInfo(r.t)[1]:'',cTxt(r.cond)].filter(Boolean).join(' · ');return n+') '+tInfo(r.t)[2]+' *'+eq+'* · '+f+(emo?' '+emo:'')+(info?'\n'+info:'')+(sint?'\n'+cut(sint):'')}
- const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · '+wa1(osTxt(a.osId)):'')+(a.osm&amp;&amp;String(a.osmNum||'').trim()?' · OSM '+wa1(String(a.osmNum).trim()):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
- if(tp)L.push('*Tipo:* '+tp);
+ const L=['*'+(pt?'•':n+')')+' '+eq+'*'+(a.osId?' · '+wa1(osTxt(a.osId)):'')+(a.osm&amp;&amp;String(a.osmNum||'').trim()?' · OSM '+wa1(String(a.osmNum).trim()):''),'🕒 '+f+(r.min!=null?' · '+fmtDur(r.min):'')],ct=temposTxt(a,true),tp=[r.t!=='sem'?tInfo(r.t)[2]+' '+tInfo(r.t)[1]:'',r.cond?emo+' '+cTxt(r.cond):''].filter(Boolean).join(' · ');
+ if(ct)L.push(ct);if(tp)L.push('*Tipo:* '+tp);
  for(const [k,v] of [['Falha',wa1(mfn)],['Sintoma',waL(a.sint)],['Causa',waL(a.causa)],['Ação',waL(a.acao)],['Peças',String(a.pecas||'').split('\n').map(wa1).filter(Boolean).join(', ')],['Obs.',waL(a.obs)]])if(v)L.push('*'+k+':* '+v);
  const pts=MM.pontos(a).map(x=>wa1(x.desc)).filter(Boolean);if(pts.length)L.push('*A corrigir:* '+pts.join('; '));L.push(a.sit==='concluida'?'✅ Concluído'+(a.comPend?' · 🆕 com pendência':''):'⏳ Pendente'+(a.motivoPend?' · '+motivoNome(a.motivoPend).toLowerCase():''));return L.join('\n')}
 /* o = {fmt:'resumo'|'completo', org:'auto'|'tipo'|'hora', so:'' (tudo) | chave do tipo (uma mensagem só desse tipo)} */
@@ -60999,7 +61072,7 @@ function txtResumo(L0,o){o=o||{};const fmt=o.fmt||'resumo',L=L0.filter(a=>!o.so|
  const tab=pt?waGrade([['TIPO','e'],['QTD','d'],['MIN','d']],D.grupos.map(g=>[g.n,g.rows.length,g.min]),['TOTAL',n,D.totK]):waGrade([['EQUIPAMENTO','e'],['MIN','d']],D.rows.map(r=>[r.eqn,r.min]),['TOTAL',D.totK]);
  const sep=fmt==='completo'?'\n\n':'\n',corpo=pt?D.grupos.map(g=>g.e+' *'+g.n.toUpperCase()+'* · '+g.rows.length+' · '+(g.min==null?'—':fmtDur(g.min))+'\n'+g.rows.map((r,i)=>waFalha(r,i+1,fmt,multi,true)).join(sep)).join('\n\n'):'*FALHAS*\n'+D.rows.map((r,i)=>waFalha(r,i+1,fmt,multi,false)).join(sep);
  const t=['⏱ *Total: '+(D.totK==null?'—':fmtDur(D.totK))+'*'+(D.nAb?' ('+D.nAb+' em aberto, fora do total)':'')],cs=D.cond.filter(c=>c[1]>0).map(c=>cEmo(c[0])+' '+cNome(c[0])+': '+fmtDur(c[1]));
- if(D.condSem>0)cs.push('❔ Sem condição: '+fmtDur(D.condSem));if(cs.length)t.push(cs.join(' · '));if(D.plan!=null&amp;&amp;!o.so)t.push('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%');
+ if(D.consTxt)t.push(D.consTxt);if(D.condSem>0)cs.push('❔ Sem condição: '+fmtDur(D.condSem));if(cs.length)t.push(cs.join(' · '));if(D.plan!=null&amp;&amp;!o.so)t.push('Planejado: '+D.plan+'% · Emergência: '+D.emergPct+'%');
  const st=[D.nConc?'✅ '+D.nConc+(D.nConc===1?' concluído':' concluídos'):'',D.nPend?'⏳ '+D.nPend+(D.nPend===1?' pendente':' pendentes'):''].filter(Boolean).join(' · ');if(st)t.push(st);t.push(PDFLINHA);
  let txt=[cab,tab,corpo,t.join('\n')].join('\n\n'),cortado=false;if(txt.length>WA_MAX){const c=txt.slice(0,WA_MAX);txt=c.slice(0,c.lastIndexOf('\n'))+'\n… (continua no PDF)\n\n'+PDFLINHA;cortado=true}
  return{txt,cortado}}
@@ -61416,6 +61489,8 @@ function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),
  mm.sort((a,b)=>((a.sit==='pendente')===(b.sit==='pendente')?String(b.ini).localeCompare(String(a.ini)):a.sit==='pendente'?-1:1));
  return{mt:mt.slice(0,2),mm,rt}}
 /* 2.28.0 · linhas da passagem de turno e da Equipe: em andamento (_andamento, item ainda incompleto no celular de quem lançou) ganha o selo */
+/* MAN-TEMPO · conserto e acompanhamento do atendimento recebido (pacote): sem o dado, "não informado"; rápido não tem */
+const ptCons=x=>{if(x.porte==='rapido')return[];const ok=ptN(x.dur)&amp;&amp;Number.isInteger(x.conserto)&amp;&amp;x.conserto>=0&amp;&amp;x.conserto<=+x.dur;return[['Conserto',ok?ptInt(x.conserto)+' min':ptN(x.dur)?'não informado':'—'],['Acompanhamento',ok?ptInt(x.dur-x.conserto)+' min':'—']]};
 const ptAnd='<span class="andm">em andamento</span>';
 function ptItens(S){const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
  return[...S.mm.map(x=>it('mm',x,esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x._andamento?ptAnd:x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
@@ -61458,7 +61533,7 @@ async function eqCarregar(){const box=$('#eqLista'),G=window.VAC_GESTAO;if(!box|
  $$('[data-pt]',box).forEach(b=>b.onclick=()=>ptFicha(b.dataset.pt))}
 function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);let x=null;for(const D of PTD){x=((D.equipe||{})[k]||[]).find(y=>String(y.id)===id);if(x)break}if(!x)return;
  const kv=L=>`<table class="pttb">${L.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>`,pes=(n,i)=>n?esc(n)+(i?' · ID '+esc(i):' · sem ID'):'—',tx=(t,v)=>v?`<h3>${t}</h3><p>${esc(v)}</p>`:'';let h='';
- if(k==='mm')h=`<h2>${ptV(x.eqn||x.eq)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Tipo',ptV(x.tipo)],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':ptV(x.sit)],['Início',x.ini?esc(brh(x.ini)):'—'],['Fim',x.fim?esc(brh(x.fim)):'—'],['Duração',ptN(x.dur)?ptInt(x.dur)+' min':'—'],['OSM',ptV(x.osm)],['Modo de falha',ptV(x.mfn)]])
+ if(k==='mm')h=`<h2>${ptV(x.eqn||x.eq)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Tipo',ptV(x.tipo)],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':ptV(x.sit)],['Início',x.ini?esc(brh(x.ini)):'—'],['Fim',x.fim?esc(brh(x.fim)):'—'],['Duração',ptN(x.dur)?ptInt(x.dur)+' min':'—'],...ptCons(x),['OSM',ptV(x.osm)],['Modo de falha',ptV(x.mfn)]])
   +tx('Pendência',x.motivoPend)+tx('Sintoma',x.sint)+tx('Causa',x.causa)+tx('Ação',x.acao)+(Array.isArray(x.pecas)&amp;&amp;x.pecas.length?`<h3>Peças</h3><p>${x.pecas.map(esc).join('<br>')}</p>`:'')+tx('Observações',x.obs);
  else if(k==='rt')h=`<h2>Rotina · ${ptV(x.tec)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Total',ptN(x.tot)?rotHm(x.tot):'—']])+((x.l||[]).length?kv(x.l.map(l=>[esc(l.eqn||l.eq||'—')+' · '+esc(l.tipo||''),ptN(l.min)?ptInt(l.min)+' min':'—'])):'');
  else h=`<h2>Operação · ${ptV(x.t)}</h2>`+kv([['Operador',pes(x.op,x.opId)],['Ordem',ptV(x.o)],['Produção',ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'],['Scrap',ptN(x.st)?ptInt(x.st):'—'],['Situação',x.f?'Fechado':'Aberto']])
@@ -61487,7 +61562,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
  <div class="card" data-p="2"><h2>Tipo e tempo</h2><div style="display:grid;gap:10px">
   <div class="fl">Tipo do atendimento<div class="tg" id="tipo" role="group" aria-label="Tipo do atendimento" data-esc>${TIPOS.map(t=>`<button type="button" data-tipo="${t[0]}" class="pt t-${t[0]}${a.tipo===t[0]?' on':''}" aria-pressed="${a.tipo===t[0]}"><i>${a.tipo===t[0]?'✓':''}</i>${t[1]}<small>${t[3]}</small></button>`).join('')}</div></div>
   <div class="fl">Durante o serviço<div class="tg3" id="cond" role="group" aria-label="Durante o serviço" data-esc>${CONDS.map(c=>`<button type="button" data-cond="${c[0]}" class="pt c-${c[0]}${condDe(a)===c[0]?' on':''}" aria-pressed="${condDe(a)===c[0]}"><i>${condDe(a)===c[0]?'✓':''}</i>${c[1]}</button>`).join('')}</div></div>
-  ${durHtml(a)}</div></div>
+  ${durHtml(a)}${consHtml(a)}</div></div>
  <div class="card so-r" data-p="3"><h2>O que foi feito</h2><div class="chips" id="feito" role="group" aria-label="O que foi feito" data-esc>${['Reset / rearme','Ajuste','Orientei o operador','Limpeza rápida'].map(t=>`<button type="button" class="chip${a.acao===t?' on':''}" data-feito="${esc(t)}">${t}</button>`).join('')}</div><label class="f" style="margin-top:8px">Ou escreva em poucas palavras<input class="in" id="acaoR" maxlength="120" autocomplete="off" value="${esc(a.acao)}"></label></div>
  <div class="card sc" data-p="3"><h2>O que aconteceu</h2><div style="display:grid;gap:10px">
   <label class="f"><span class="lh">Sintoma (o que foi visto)${micBtn('sint')}</span><textarea class="in" id="sint" rows="2">${esc(a.sint)}&lt;/textarea></label>
@@ -61502,7 +61577,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   <button type="button" data-s3="cpend" class="${a.sit==='concluida'&amp;&amp;a.comPend?'on g':''}">${a.sit==='concluida'&amp;&amp;a.comPend?'✓ ':''}Concluída · com pendência<small>Fiz a ordem, mas vi outro ponto. Gera uma nova ordem.</small></button></div>
   ${a.sit==='pendente'?`<div class="fl" style="margin-top:12px">Por que ficou pendente?<div class="chips" id="motivo" style="margin-top:6px" role="group" aria-label="Por que ficou pendente?" data-esc>${MOTIVOS.map(m=>`<button type="button" class="chip${a.motivoPend===m[0]?' on':''}" data-mot="${m[0]}">${m[1]}</button>`).join('')}</div></div>`:''}
   ${a.sit==='concluida'&amp;&amp;a.comPend?`<div class="fl" style="margin-top:12px">Pontos a corrigir${(a.pontos||[]).map((x,i)=>{const mq=maq(x.eq),ti=TIPOS.find(t=>t[0]===x.tipo);return`<div class="ptl"><div><b>${ti?`<span class="tdot t-${ti[0]}" aria-hidden="true"></span>`:''}${esc(mq?mq.n:x.eq)}</b><span>${esc(x.desc)}${pontoAtendido(atendimentoPonto(a,x))?' · já atendido':''}</span></div><button type="button" class="ic" data-ptedit="${i}" aria-label="Editar ponto">✎</button><button type="button" class="ic" data-ptdel="${i}" aria-label="Apagar ponto">🗑</button></div>`}).join('')}<button type="button" class="btn blk" id="ptAdd" style="margin-top:8px">+ Novo ponto a corrigir</button></div>`:''}</div>
- ${PAS?resumoHtml(a)+'<button type="button" class="btn blk" id="bVolta3" data-p="3">‹ Voltar: Tipo e tempo</button>':''}<button class="btn blk" id="del" data-p="3" style="color:var(--crit)">Apagar este atendimento</button>${PAS?'<button type="button" class="ptog pfim" id="passosTog">Ver tudo numa tela</button>':''}</main>${PAS?barraPassos(a):barraHtml()}`}
+ ${PAS?consLemHtml(a)+resumoHtml(a)+'<button type="button" class="btn blk" id="bVolta3" data-p="3">‹ Voltar: Tipo e tempo</button>':''}<button class="btn blk" id="del" data-p="3" style="color:var(--crit)">Apagar este atendimento</button>${PAS?'<button type="button" class="ptog pfim" id="passosTog">Ver tudo numa tela</button>':''}</main>${PAS?barraPassos(a):barraHtml()}`}
 function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>{const ok=salvar();passosAtualiza(a);return ok},rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LS.set('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LS.set('tec',a.tec);LS.set('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LS.set('tec',a.tec);LS.set('tecId','');sv()};
@@ -61522,9 +61597,17 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $$('[data-tm]').forEach(b=>b.onclick=()=>{LS.set('tempoModo',b.dataset.tm);rr()});
  $$('[data-dur]').forEach(b=>b.onclick=()=>{if(aplicaDur(a,+b.dataset.dur))rr()});
  const dm=$('#durMin');if(dm)dm.onchange=e=>{if(e.target.value==='')return;if(!aplicaDur(a,Number(e.target.value)))return toast('Digite os minutos (de 1 a 1440).');rr()};
+ /* MAN-TEMPO · conserto: os botões (passo 2 e lembrete do passo 3) e os minutos livres, gravados enquanto digita */
+ if(CONS.id!==a.id)Object.assign(CONS,{id:a.id,outro:false,erro:''});
+ $$('[data-cons]').forEach(b=>b.onclick=()=>{const v=b.dataset.cons,lig=b.classList.contains('on'),lem=!!b.closest('#consLem');CONS.erro='';CONS.outro=v==='outro'&amp;&amp;!lig;
+  if(lig||(v==='outro'&amp;&amp;!Number.isInteger(MM.tempos(a).passou==null?a.conserto:null)))delete a.conserto;else if(v!=='outro')a.conserto=v==='tudo'?v:+v;
+  if(lem&amp;&amp;v==='outro')PASSO=2;rr();if(CONS.outro){const i=$('#consMin');if(i)i.focus()}});
+ const cm=$('#consMin');if(cm)cm.oninput=()=>{const t=MM.tempos(a),n=cm.value===''?null:Number(cm.value),ok=Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=t.total;CONS.outro=true;if(ok)a.conserto=n;else delete a.conserto;
+  CONS.erro=ok||(n==null&amp;&amp;!cm.validity.badInput)?'':n>t.total?`O conserto de ${rotHm(n)} é maior que o total (${rotHm(t.total)}). Informe até ${rotHm(t.total)}.`:'Digite os minutos em número inteiro, a partir de 0.';
+  sv();const e=$('#consErro');e.textContent=CONS.erro;e.hidden=!CONS.erro;$('#consTxt').innerHTML=consTxtHtml(a)};
  const fa=$('#fimAgora');if(fa)fa.onclick=()=>{a.fim=agoraLocal();if(!a.ini||a.ini>a.fim)a.ini=a.fim;rr()};
  /* o app já grava a cada campo; Salvar confirma, diz o que falta e volta à lista. Enviar continua à parte. */
- const bs=$('#bSalvar');if(bs)bs.onclick=()=>{if(!salvar())return;const f=MM.faltas(a),cf=conflitosAt(a),av=cf.length?' ⚠ Conflito de horário com '+conflitoTxt(cf)+'.':'';ir('inicio');if(f.length)toast('Salvo no celular. Falta: '+f.join(', ')+'.'+av,{txt:'Completar',fn:()=>ir('at/'+a.id),ms:av?10000:7000});else toast('Salvo no celular. Completo.'+av,{ms:av?10000:undefined})};
+ const bs=$('#bSalvar');if(bs)bs.onclick=()=>{if(!salvar())return;const f=MM.faltas(a),cf=conflitosAt(a),av=cf.length?' ⚠ Conflito de horário com '+conflitoTxt(cf)+'.':'';ir('inicio');if(f.length)toast('Salvo no celular. Falta: '+f.join(', ')+'.'+av,{txt:'Completar',fn:()=>ir('at/'+a.id),ms:av?10000:7000});else if(consFalta(a))toast('Salvo no celular. Completo. Conserto não informado.'+av,{txt:'Informar',fn:()=>{PASSO_ID=a.id;PASSO=2;PECA_ED=-1;TUDO=false;ir('at/'+a.id)},ms:av?10000:7000});else toast('Salvo no celular. Completo.'+av,{ms:av?10000:undefined})};
  for(const k of['sint','causa','acao','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
  $$('[data-mic]').forEach(b=>b.onclick=()=>ditar(b.dataset.mic,a,b));
  /* 0.9 · situação em 3 opções; atendimento já enviado que muda de situação volta à lista do Enviar (a plataforma não duplica pelo apId) */
@@ -61819,9 +61902,12 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  /* 2.22.0 · ajustes do ADM: a correção fica por cima do original (que não muda); eq corrigido mostra o nome do cadastro ou do provisório */
  const AJU=()=>G&amp;&amp;G.ajustes?G.ajustes():{equip:[],cor:{}},eqNome=c=>{const m=(G&amp;&amp;G.maqs?G.maqs():[]).find(x=>x.c===c);if(m)return m.n;const p=AJU().equip.find(x=>x.c===c);return p?p.n+' (provisório)':c};
  function vis(k,x){const r=AJU().cor[k+':'+x.id];if(!r||!r.c)return x;const c=r.c,y={...x,_cor:r,_orig:x};for(const f of Object.keys(c))y[f]=c[f];if(c.eq!=null)y.eqn=eqNome(c.eq);return y}
+ /* MAN-TEMPO · conserto informado pelo técnico; acompanhamento = duração − conserto, só na leitura. Sem o dado: "não informado"; rápido e em aberto não mostram na lista */
+ const cons=x=>x.porte!=='rapido'&amp;&amp;num(x.dur)&amp;&amp;Number.isInteger(x.conserto)&amp;&amp;x.conserto>=0&amp;&amp;x.conserto<=+x.dur?x.conserto:null;
+ const consLin=x=>x.porte==='rapido'||x._andamento||!num(x.dur)?'':cons(x)==null?' · conserto não informado':' · conserto '+int(cons(x))+' min · acompanhamento '+int(x.dur-cons(x))+' min';
  function item(k,x0,desde){const x=vis(k,x0),ds=desde?' desde '+esc(desde):'',a=`class="it ${k==='mt'?'op':k}" data-ficha="${k}:${esc(x.id)}"`;
   if(k==='mt')return`<button ${a}><b>${esc(x.t||'Turno')} · ${esc(x.op||'Sem operador')}</b><span class="n">${tem(x.s)?int(soma(x.s))+(x.u?' '+esc(x.u):''):'—'}</span><em>${(x.p||[]).length?int(minPar(x))+' min de parada · ':''}${x._andamento?'em andamento'+ds:x.f?'fechado':'aberto'}${x._ap?' · '+esc(x._ap):''}</em></button>`;
-  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${x.porte==='rapido'?'rápido':esc(x.tipo||'')}${x._andamento?' · em andamento'+ds:x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}</em></button>`;
+  if(k==='mm')return`<button ${a}><b>${esc(x.eqn||x.eq||'Equipamento')}</b><span class="n">${num(x.dur)?int(x.dur)+' min':'—'}</span><em>${esc(x.tec||'Sem técnico')} · ${esc(hm(x.ini))} · ${x.porte==='rapido'?'rápido':esc(x.tipo||'')}${x._andamento?' · em andamento'+ds:x.sit?' · '+esc(x.sit):''}${x.osm?' · OSM '+esc(x.osm):''}${consLin(x)}</em></button>`;
   return`<button ${a}><b>${esc(x.tec||'Sem técnico')}</b><span class="n">${num(x.tot)?int(x.tot)+' min':'—'}</span><em>Rotina · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · em andamento'+ds:x.fechada?' · fechada':''}</em></button>`}
  const eqD=D=>{const Q=D&amp;&amp;D.equipe||{};return{mt:(Q.mt||[]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t))),mm:(Q.mm||[]).slice().sort((a,b)=>(!!b._andamento-!!a._andamento)||String(a.ini).localeCompare(String(b.ini))),rt:Q.rt||[]}};
  /* Observação QA 21/12/2026: no dia de hoje, o que começou ontem e ainda está em andamento (ex.: atendimento das 23:31 à 01:31) aparece também, marcado
@@ -61892,7 +61978,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
     +(sq.length?`<h3>Scrap por máquina</h3><table class="tb"><tr><th>Máquina</th><th>Qtd</th></tr>${sq.map(s=>`<tr><td>${esc(s[1]||s[0]||'')}</td><td>${int(s[2])}</td></tr>`).join('')}</table>`:'')
     +bloco('Observação',x.n)}
   else if(k==='mm'){const pc=Array.isArray(x.pecas)?x.pecas:[],ft=(x.fotos||[]).length;
-   h=`<h2>${an('eq',vv(x.eqn||x.eq))}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],...(x.porte==='rapido'?[['Porte','Rápido']]:[]),['Tipo',an('tipo',vv(x.tipo))],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],['OSM',an('osm',vv(x.osm))],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',an('mfn',vv(x.mfn))],['Código',/^PROV-/.test(String(x.eq||''))?'provisório':vv(x.eq)]])
+   h=`<h2>${an('eq',vv(x.eqn||x.eq))}</h2>`+kv([['Técnico',pessoa(x.tec,x.tecId)],...(x.porte==='rapido'?[['Porte','Rápido']]:[]),['Tipo',an('tipo',vv(x.tipo))],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':vv(x.sit)],['Início',x.ini?esc(hora(x.ini)):'—'],['Fim',x.fim?esc(hora(x.fim)):'—'],['Duração',num(x.dur)?int(x.dur)+' min':'—'],...(x.porte==='rapido'?[]:[['Conserto',cons(x)!=null?int(cons(x))+' min':num(x.dur)?'não informado':'—'],['Acompanhamento',cons(x)!=null?int(x.dur-cons(x))+' min':'—']]),['OSM',an('osm',vv(x.osm))],['Linha parou',x.parou==null?'—':x.parou?'Sim':'Não'],['Modo de falha',an('mfn',vv(x.mfn))],['Código',/^PROV-/.test(String(x.eq||''))?'provisório':vv(x.eq)]])
     +bloco('Sintoma',x.sint,an('sint',''))+bloco('Causa',x.causa,an('causa',''))+bloco('Ação',x.acao,an('acao',''))+(pc.length?`<h3>Peças</h3><p class="tx">${pc.map(esc).join('\n')}</p>`:'')+bloco('Pendência',x.motivoPend)+bloco('Observações',x.obs,an('obs',''))
     +(ft?`<p class="msg">${ft} foto${ft===1?'':'s'} no celular do técnico</p>`:'')}
   else{const L=x.l||[];
@@ -66468,8 +66554,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.3",
-      "sha256": "ea9653b702916a4e8d9811602faba847c520be2f699e2dbd02589c934e706939",
-      "bytes": 882057
+      "sha256": "c4322120edf6e36779988f8d0770ad754ab936aac26f211f8bc530711423b91d",
+      "bytes": 890695
     },
     {
       "id": "inic",
@@ -66503,7 +66589,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b5b583cfe2a92351205e213d31d3a93591ec97efefefacbe5f0aaa183102a201",
+  "enginesSha256": "762f234a12ddfef8b041894227cf6f99b2151f2f520cda3e82f623f281c9bfa9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
