@@ -16,7 +16,7 @@ Antes, a conferência olhava só o número da revisão. Duas estações podiam g
 - **Voltou ao arquivo por outra estação:** o aviso daquela alteração sai sozinho e ela continua acompanhada.
 - **Reunião diária:** a auditoria e o aviso dizem qual item, decisão ou ação (até 60 letras).
 - **Lote com conflito descartado:** a tela diz quantas foram gravadas e qual foi descartada.
-- **Conflito com a ficha aberta:** espera, e abre quando a pessoa fecha a janela ou tenta salvar. Se for da gravação que ela acabou de pedir, abre na hora. Nos dois casos a ficha volta com o que foi digitado.
+- **Conflito com a ficha aberta:** espera, e abre quando a pessoa fecha a janela ou tenta salvar. Se for da gravação que ela acabou de pedir, abre na hora. Nos dois casos, o que estava sendo digitado e ainda não tinha sido salvo volta na ficha; os outros campos mostram o que vale na pasta. O que já tinha sido salvo aparece só na janela do conflito.
 - **Conflito em vigência:** a janela diz qual vigência de outra pessoa "Aplicar a minha" remove.
 - **Restauração:** confere também o identificador da revisão, não só o número.
 - **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.

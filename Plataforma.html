@@ -4574,9 +4574,10 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  mesma(d){const u=x=>JSON.stringify((x.audit||[]).at(-1)||null);return d.rev===this.B.rev&amp;&amp;u(d)===u(this.B)},
  /* minhas linhas de auditoria já confirmadas nesta pasta (24 h). Se sumirem da base, outra estação gravou por cima ou um backup foi recolocado:
     aqui não dá para refazer sozinho (a alteração não é uma operação), então avisa o que sumiu, uma vez */
- async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{await Sumiu.voltou('Administração',this.B.audit);const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
+ async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{const V=await Sumiu.voltou('Administração',this.B.audit);const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
    const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',some=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte)),fora=new Set(some.map(x=>x.l));
    const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
+   for(const x of V)if(!ja.has(x.prova)){ja.add(x.prova);L.push({p:pasta,l:x.prova,t:x.itens[0].em,a:x.itens[0].t})}   /* volta a ser acompanhada, seja de quem for */
    for(const a of A.slice(-200))if((a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
    if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
    await this.idb.set('confirmadas',L.slice(-400));
@@ -7198,9 +7199,12 @@ function cadDocBackup(d){const doc={parametros:d.parametros,gel:d.gel};CAD_ORD.f
 /* ---------- o cadastro: leitura, fila e gravação ---------- */
 const cadAcesso=o=>['usuarios','perfis','seguranca'].includes(o.tipo);
 /* 3.2.143 · o que foi gravado nesta estação e saiu da base da pasta. Fica no alto da página até "Entendi", inclusive depois de recarregar; vale para o cadastro e para a base da Administração */
-const Sumiu={L:[],async ler(){try{this.L=(await Store.idb.get('sumiu'))||[]}catch(e){}this.mostra()},
- async junta(X){const L=(await Store.idb.get('sumiu').catch(()=>null))||this.L,ja=new Set(L.map(x=>x.id));this.L=L.concat(X.filter(x=>!ja.has(x.id)).map(x=>({...x,viu:isoLocal()}))).slice(-200);this.mostra();await Store.idb.set('sumiu',this.L)},
- async ok(ids){this.L=((await Store.idb.get('sumiu').catch(()=>null))||this.L).filter(x=>!ids.has(x.id));this.mostra();await Store.idb.set('sumiu',this.L)},
+const Sumiu={L:[],
+ /* ler, mudar e gravar a lista é uma vez só, também entre abas: cadastro e base da Administração podem perder juntos */
+ fila(f){return navigator.locks?navigator.locks.request('vac-sumiu',f):(this._q=(this._q||Promise.resolve()).then(f,f))},
+ async ler(){try{this.L=(await Store.idb.get('sumiu'))||[]}catch(e){}this.mostra()},
+ junta(X){return this.fila(async()=>{const L=(await Store.idb.get('sumiu').catch(()=>null))||this.L,ja=new Set(L.map(x=>x.id));this.L=L.concat(X.filter(x=>!ja.has(x.id)).map(x=>({...x,viu:isoLocal()}))).slice(-200);this.mostra();await Store.idb.set('sumiu',this.L)})},
+ ok(ids){return this.fila(async()=>{this.L=((await Store.idb.get('sumiu').catch(()=>null))||this.L).filter(x=>!ids.has(x.id));this.mostra();await Store.idb.set('sumiu',this.L)})},
  /* outra estação gravou a partir da versão que tinha a alteração: ela voltou ao arquivo e o aviso não vale mais */
  async voltou(onde,A){const V=this.L.filter(x=>x.onde===onde&amp;&amp;x.prova);if(!V.length)return[];const T=new Set((A||[]).map(a=>JSON.stringify(a))),R=V.filter(x=>T.has(x.prova));if(R.length)await this.ok(new Set(R.map(x=>x.id)));return R},
  mostra(){let el=$('#sumiu');if(!this.L.length||Store.mode==='teste'){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='sumiu';el.className='note e';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
@@ -7347,7 +7351,7 @@ const Cad={_vez:0,_vista:0,base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
    if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
-   if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);this.render();
+   if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);Ficha.atualizarBase();this.render();
     const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
     const g=this.gravar();for(const x of L)this.confirmar(g,x.msg,x).then(e=>x.depois&amp;&amp;x.depois(e))}else this.conflitosAbrir()}},
  forcar(c){const o=this.fila.find(x=>x.id===c.op.id);if(!o)return;
@@ -8305,6 +8309,10 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(Cad.status==='conflito'||Cad.fila.length)return toast('Há alteração do cadastro ainda sem gravar: resolva aqui antes de voltar ao mapa.',7000,true);
   vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
+ /* a ficha voltou depois do conflito: o que a pessoa não mudou passa a mostrar o que vale agora; o que ela mudou fica, com o valor de origem dela (se outra pessoa mudou o mesmo campo, salvar abre o conflito) */
+ atualizarBase(){if(!this.aberta()||this.novo||!this.dirty)return;const it=cadItem(this.t,this.cod);if(!it)return;const meu=cadDiff(this.orig,cadFinal(this.t,clone(this.W)));let n=0;
+  for(const k of new Set([...Object.keys(it),...Object.keys(this.orig)]))if(!(k in meu)&amp;&amp;!deq(this.orig[k],it[k])){n++;for(const o of[this.orig,this.W]){if(it[k]===undefined)delete o[k];else o[k]=clone(it[k])}if(k==='dados')this.W._dados=Object.entries(it.dados||{}).map(([k,v])=>({k,v:v==null?'':String(v)}))}
+  if(n){const m=$('#fMot'),v=m&amp;&amp;m.value;this.draw();if(v&amp;&amp;$('#fMot'))$('#fMot').value=v}},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
  draw(){const box=$('#fBox');if(!box||!this.t)return;box.innerHTML=this.html();this.wire(box)},
  html(){const t=this.t,T=CAD_T[t],W=this.W,D=Cad.D,at=this.novo||cadAtivo(t,W,D),e=this.edit;
@@ -66351,14 +66359,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.17",
-      "sha256": "c48d32c2434ea23197ed92fd6015bd424ce8ffea14a89828087bbff58cd40868",
-      "bytes": 1648223
+      "sha256": "610979b837b02f6de5fd0e99bb7bc8893600b09dec0404c4ee702b58e24d1d1a",
+      "bytes": 1649514
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "713dbf18f6154b2b47e4c276c7ac6dbfd1b52e760955e0024ea4617b300fb6f9",
+  "enginesSha256": "3a6d14ec41ee6667f2b8ce29ddf1c7bed2f2bcdd146e6e4ee7422987c93fb6e1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

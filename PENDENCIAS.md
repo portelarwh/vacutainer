@@ -52,6 +52,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Alteração feita sem a pasta e ainda não gravada vai para a pasta conectada depois, mesmo que seja outra. Já era assim: confira a pasta antes de reconectar.
     - Parâmetro digitado direto na página, com um conflito esperando: ao salvar, o conflito abre e o campo volta ao valor antigo. Digite de novo. Já era assim.
     - "Recriar cadastro" coberto por outra estação não gera aviso.
+    - Conflito da própria gravação com outra janela aberta (importação, senha): só a ficha com alteração volta depois; as outras precisam ser abertas de novo. Já era assim.
+    - Conflito aberto por cima de uma ficha e troca do endereço da página para outra ficha: o conflito fica vazio. Feche a janela; ele abre de novo ao editar.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
     - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.143 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
