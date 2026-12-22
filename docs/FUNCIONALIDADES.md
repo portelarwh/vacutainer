@@ -8,13 +8,14 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.
 
-- **Esperam a confirmação, como as horas:** scrap do Lançar meu turno (`#opScrap`), quantidade real da ordem no Plano do mês (`[data-ord]`) e observação do lote (`[data-lnote]`) entraram em `CAMPOS_LANC`. Nada é gravado no meio da digitação; Tab ou Enter grava o valor inteiro.
+- **Esperam a confirmação, como as horas:** scrap e observação do Lançar meu turno (`#opScrap`, `#opNote`; antes eram substituídos sem aviso quando a outra estação gravava: agora o dela fica, o digitado fica no campo e o aviso pede confirmação, como `d-note` e `ps-note`), quantidade real da ordem no Plano do mês (`[data-ord]`) e observação do lote (`[data-lnote]`) entraram em `CAMPOS_LANC`. Nada é gravado no meio da digitação; Tab ou Enter grava o valor inteiro.
 - **Formulário que só grava no botão:** minutos da hora extra e Segurança e qualidade (`CAMPOS_RASCUNHO`). O redesenho espera a digitação; se a tela é refeita (troca forçada depois de 15 s), o que estava preenchido (inclusive "Sim" e a quantidade) e o foco voltam.
-- **Foco sem `data-fk`:** o campo em foco volta pelo atributo de dados ou pelo `id`.
+- **Foco sem `data-fk`:** o campo em foco volta pelo atributo de dados ou pelo `id`; também o botão em que o Tab parou depois da hora (Registrar parada, `data-addev`), quando a gravação termina ou é recusada com o arquivo fora.
+- **Pergunta "Criar base":** enquanto está aberta, a página confere a pasta a cada 1,5 s; se o arquivo voltou (ou a releitura já leu a base), fecha sozinha e a conexão (inclusive a da casca, `vacPagina.conectar`) lê a base existente. "Criar" nesse instante não regrava: `Store.connect` só cria quando o arquivo continua ausente.
 - **Quadro de scrap:** guarda o scrap que mostrou ao abrir. Se outra estação gravou outro scrap no turno (ou no catálogo) depois disso, Gravar avisa com os dois totais e não grava; Gravar de novo grava o que está no quadro.
 - **Chave da tela:** calculada já com a aba do grupo (Lotes abre em Ordens); antes o 1º redesenho parecia troca de tela.
 - **Fora:** sem mudança de fórmula, meta ou formato da base. Virada do dia e Observação ficaram como estavam.
-- **Testes:** `producao-redesenho-formularios` (casos 1 a 4, vermelhos em 3.2.169), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
+- **Testes:** `producao-redesenho-formularios` (casos 1 a 8; 1, 1b, 2, 3, 4, 5, 6, 7, 7b e 8 vermelhos em 3.2.169; 3b e 8b guardam o que já valia), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
 
 ## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 

@@ -4,6 +4,9 @@
 //   2 Segurança e qualidade, quantidade (type=number): "Sim", "3", a outra estação grava, troca forçada da tela → 3 e "Sim" continuam
 //   3 Quadro de scrap: abre com o scrap gravado, a outra estação grava outro, Gravar avisa e não grava; Gravar de novo grava o do quadro
 //   4 Plano do mês, quantidade real da ordem: "1", a outra estação grava, "2" + Tab → 12 mil; nada gravado no meio da digitação
+//   5 e 6 Lançar meu turno, observação e scrap: a outra grava enquanto se digita → o dela fica, o digitado fica no campo, aviso
+//   7 Tab depois da hora: o foco fica no botão seguinte quando a gravação termina; 7b também com o arquivo fora (gravação recusada)
+//   8 arquivo da base fora: a pergunta "Criar base" fecha sozinha quando o arquivo volta; 8b "Criar" nesse instante não regrava
 // Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -93,6 +96,65 @@ duas(async ({ A, B, erros, arquivo }) => {
   await A.keyboard.type('2'); await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
   const fim = await qReal();
   caso(meio === q0 && fim === 12000, '4 ordem: "1", a outra estação grava, "2" + Tab → 12 mil, sem gravar 1 mil no meio (' + JSON.stringify({ q0, meio, fim }) + ')');
+
+  // 5 e 6 Lançar meu turno: observação (op-note) e scrap (op-scrap) não são substituídos sem aviso quando a outra estação grava enquanto se digita
+  const dd = await A.f.evaluate(() => curDay().date), sh0 = await A.f.evaluate(() => curDay().shifts[0].shiftId), ps0 = await A.f.evaluate(() => curDay().shifts[0].id);
+  const turnoBase = async () => (await base()).productionDays.find(d => d.id === dia).shifts.find(p => p.id === ps0);
+  const avisos = () => A.f.evaluate(() => [...document.querySelectorAll('.toast,#toast,[role="alert"]')].map(e => e.textContent).join(' | '));
+  const op = async (n, sel, campo, vB, digita, esperaB, rot) => {
+    await reler(B); await A.f.evaluate(([d, sh]) => { App.opSel = { date: d, shiftId: sh }; App.route = 'shift'; renderNow(); }, [dd, sh0]); await A.f.waitForTimeout(400);
+    if (!(await A.f.$(sel))) { console.log('aviso: ' + sel + ' fora da tela; caso ' + n + ' não roda'); return; }
+    await A.f.evaluate(() => document.querySelectorAll('.toast,#toast [role="status"]').forEach(t => t.remove()));
+    await A.f.click(sel); await A.keyboard.press('Control+A'); await A.keyboard.type(digita);
+    await B.f.evaluate(([d, p, c, v]) => Actions.setShiftField(d, p, c, v), [dia, ps0, campo, vB]); await grava(B); await reler(A);
+    await A.keyboard.press('Tab'); await A.f.waitForTimeout(800); await grava(A);
+    const v = (await turnoBase())[campo], campoA = await A.f.evaluate(s => document.querySelector(s) && document.querySelector(s).value, sel), av = await avisos();
+    caso(v === esperaB && campoA === digita && new RegExp('Outra estação gravou [^|]* em ' + rot).test(av), n + ' Lançar meu turno, ' + campo + ': a outra estação grava ' + JSON.stringify(vB) + ' enquanto se digita ' + JSON.stringify(digita) + ': o dela fica na base, o digitado fica no campo e o aviso pede confirmação (' + JSON.stringify({ v, campoA, av: av.slice(0, 120) }) + ')');
+    await A.f.evaluate(s => { const e = document.querySelector(s); if (e) { e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); e.blur(); } }, sel); await A.f.waitForTimeout(300);
+  };
+  await op(5, '#opNote', 'note', 'Nota da estação B', 'Nota de A', 'Nota da estação B', 'Observação do turno');
+  await op(6, '#opScrap', 'scrap', 77, '55', 77, 'Scrap do turno');
+
+  // 7 Tab depois da hora: o foco fica no elemento seguinte (botão Registrar parada) quando a gravação termina, e também quando é recusada com o arquivo fora
+  await lancamento();
+  const t7 = turnos[0]; await abrirTurno(A, t7);
+  const horas = await A.f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t7);
+  const chaveFoco = () => A.f.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return 'body'; return e.tagName + ':' + JSON.stringify(Object.assign({}, e.dataset)); });
+  for (const [n7, fora] of [['7', false], ['7b', true]]) {
+    await reler(A); await lancamento(); await abrirTurno(A, t7);
+    if (fora) await A.f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); window.__txt7 = await (await (await bd.getFileHandle('oee-vacutainer-base.json')).getFile()).text(); await bd.removeEntry('oee-vacutainer-base.json'); });
+    const h = horas[n7 === '7' ? 2 : 3];
+    await A.f.locator(`input[data-good="${h}"]`).click(); await A.keyboard.press('Control+A'); await A.keyboard.type(fora ? '6' : '5'); await A.keyboard.press('Tab');
+    const k0 = await chaveFoco();
+    await A.f.waitForFunction(f => f ? Store.S.status === 'erro' : !Store.S.dirty && !Store.S.saving, fora, { timeout: 20000 }).catch(() => { });
+    await A.f.waitForTimeout(500);
+    const k1 = await chaveFoco(), val = await A.f.evaluate(h => document.querySelector(`input[data-good="${h}"]`).value, h), st = await A.f.evaluate(() => Store.S.status);
+    caso(k0 !== 'body' && k1 === k0 && val === (fora ? '6' : '5'), n7 + ' Tab depois da hora' + (fora ? ' com o arquivo fora (gravação recusada)' : '') + ': o foco continua no elemento seguinte e o digitado fica (' + JSON.stringify({ k0: k0.slice(0, 80), k1: k1.slice(0, 80), val, st }) + ')');
+    if (fora) { await A.f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'), w = await (await bd.getFileHandle('oee-vacutainer-base.json', { create: true })).createWritable(); await w.write(window.__txt7); await w.close(); });
+      await A.f.evaluate(() => Store.flush().catch(() => { })); await A.f.waitForTimeout(1500); await A.f.evaluate(() => document.activeElement && document.activeElement.blur()); }
+  }
+
+  // 8 sem o arquivo da base, a pergunta "Criar base" fecha sozinha quando o arquivo volta; a conexão da casca termina e nada é regravado
+  const tiraBase = () => A.f.evaluate(async () => { await Store.flush().catch(() => { }); const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); window.__txt8 = await (await (await bd.getFileHandle('oee-vacutainer-base.json')).getFile()).text(); await bd.removeEntry('oee-vacutainer-base.json');
+    window.__c8 = vacPagina.conectar(dir).then(() => 'terminou', e => 'erro: ' + e.message); });
+  const poeBase = () => A.f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'), w = await (await bd.getFileHandle('oee-vacutainer-base.json', { create: true })).createWritable(); await w.write(window.__txt8); await w.close(); });
+  const lerTxt = () => A.f.evaluate(async () => { const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases'); return (await (await bd.getFileHandle('oee-vacutainer-base.json')).getFile()).text(); });
+  await tiraBase();
+  const perg = await A.f.locator('#cOk').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await poeBase();
+  const fechou = await A.f.waitForFunction(() => !document.querySelector('#cOk'), null, { timeout: 10000 }).then(() => true, () => false);
+  const r8 = await A.f.evaluate(() => Promise.race([window.__c8, new Promise(r => setTimeout(() => r('presa'), 3000))]));
+  const con8 = await A.f.evaluate(() => typeof vacPagina.conectado === 'function' ? vacPagina.conectado() : Store.S.mode === 'pasta');
+  const igual8 = (await lerTxt()) === (await A.f.evaluate(() => window.__txt8));
+  caso(perg && fechou && r8 === 'terminou' && con8 && igual8, '8 arquivo da base fora: a pergunta "Criar base" aparece; o arquivo volta e ela fecha sozinha, a conexão termina e a base não é regravada (' + JSON.stringify({ perg, fechou, r8, con8, igual8 }) + ')');
+  if (!fechou) await A.f.evaluate(() => document.querySelectorAll('.overlay [data-close]').forEach(b => b.click()));
+  // 8b "Criar" no instante em que o arquivo volta nunca regrava a base
+  await A.f.waitForTimeout(500); await tiraBase();
+  const perg2 = await A.f.locator('#cOk').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await poeBase(); if (await A.f.$('#cOk')) await A.f.click('#cOk').catch(() => { });
+  const r8b = await A.f.evaluate(() => Promise.race([window.__c8, new Promise(r => setTimeout(() => r('presa'), 8000))]));
+  const t8b = await lerTxt(), igual8b = t8b === (await A.f.evaluate(() => window.__txt8)), dias8b = JSON.parse(t8b).productionDays.length;
+  caso(perg2 && r8b === 'terminou' && igual8b, '8b "Criar" no instante em que o arquivo volta: a base existente é lida, não regravada (' + JSON.stringify({ perg2, r8b, igual8b, dias8b }) + ')');
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
