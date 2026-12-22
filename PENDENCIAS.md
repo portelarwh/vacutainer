@@ -22,11 +22,9 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.139 | Contratos 9 e 5: backups da Linha 360° e das ordens em Versões; escala de gravidade do Waste (tela igual) | Em revisão |
-| Número livre quando ficar pronta | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
-| 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
-| 3.2.141 | Produção: lançamento não some com duas estações abertas | PR em rascunho (PROD-CONF) |
-| Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
+| 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
+| Número livre quando ficar pronta | Administração: cadastro só confirma o que gravou e "salvo" só com prova no arquivo ([#365](https://github.com/portelarwh/vacutainer/pull/365)) | Em revisão |
+| 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
@@ -95,6 +93,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 **Iniciativas: prazos lidos por outras páginas (MOT-13, 22/12/2026)**
 - Export gravado por versão anterior à 3.2.136 mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em". Some quando Iniciativas gravar de novo.
 - Prazo gravado com data que não existe (ex.: 2026-13-45) faria o resumo de Iniciativas falhar. Formulários e importação já recusam. Só a ação vinda da Reunião diária confere apenas o formato, e lá o campo é de data. Sem caso conhecido; reforçar se aparecer.
+
+**Aviso do que ficou preso no F5, limites aceitos (22/12/2026, 3.2.140):** "Já conferi" vale para todas as pessoas do mesmo navegador (a lista continua em Saúde dos dados); sem login, o aviso "Entre com o seu ID" não pode ser dispensado; com muitos módulos presos ele fica alto no celular.
 
 **Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real: os números mudam com a hora em que roda (plano, projeção, MTBF, dias do SQDCP) e, de madrugada, o cenário sai sem os estados dos equipamentos. No #364 isso reprovou 7 testes (`newsletter`, `equip-viz`, `equip-planta`, `equip-linha-tempo`, `linha-estados`, `paradas-janela`, `casca-fuso-foco`). Até corrigir, não refazer o cenário só por subir versão de módulo (a demonstração aceita `appVersion` anterior, o que vale é `exportsVersion`); quando precisar, rodar durante o dia e conferir com esses testes.
 
