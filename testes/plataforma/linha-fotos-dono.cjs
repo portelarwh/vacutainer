@@ -501,6 +501,16 @@ async function banco() {
     assert.equal(await lista.locator('li').count(), 1); assert.equal(await reg(ORF), null); assert.equal(await reg(VAZIA), '');
     ok('correções órfãs: listadas com quem e quando; só o clique em Remover tira');
 
+    // celular (360 px): um caminho comprido quebra a linha; nada sai da tela e o Remover continua alcançável
+    const LONGA = 'IMAGENS/Linha/Antiga/IMG_20261222_143512_frente_do_elevador_da_linha_de_tubos.jpg';
+    await page.setViewportSize({ width: 360, height: 780 });
+    await f.evaluate(a => { fotoDonoGravar(a, 'EQ10'); render(); }, LONGA);
+    await lista.locator('li', { hasText: LONGA }).waitFor();
+    assert.deepEqual(await f.evaluate(() => [...document.querySelectorAll('[data-forfas], [data-forfas] *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth).map(e => e.tagName)), [], 'órfãs dentro da tela');
+    await f.evaluate(a => { fotoDonoGravar(a, null); render(); }, LONGA);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    ok('360 px: a lista de correções órfãs cabe na tela');
+
     // foto corrigida que saiu da pasta: a janela diz que não encontrou e mantém o dono corrigido
     await f.evaluate(a => verFoto(fotosMapa().find(x => x.arq === a).id), PLANTA);
     const janela = f.locator('#l3FotoModal');
