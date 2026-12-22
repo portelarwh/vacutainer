@@ -46,7 +46,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **Regras e persistência:** UI-07, OEE-10 a 12.
-  - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
+  - **Ação suspensa contada como atrasada** (reproduzido na tela em 22/12/2026): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Na demonstração, suspendendo a AC-T-0153: SQDCP "Ações atrasadas" fica 2 (regra: 1), EQ01 1 (regra: 0), Linha 360° 1 (regra: 0). Correção pronta em PR rascunho (regra única `vacInicNoDia` nas três telas, teste `acao-suspensa-atrasada`); **falta o responsável decidir**, porque muda o número do SQDCP.
+  - **Teste `minha-area` intermitente (CI do #364, 22/12/2026):** pegava o quadro de Iniciativas antes de a casca posicionar a aba inicial; a casca desfazia a troca para a Minha área e o teste lia a aba Ações. Corrigido no mesmo PR rascunho: espera o quadro pronto (`quadro-pronto.cjs`), sem afrouxar a conferência.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.

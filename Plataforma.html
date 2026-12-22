@@ -10385,6 +10385,9 @@ nav.vtabs .tabs{scroll-padding-left:12px}
 </style>
 @@vac:comum/visual@@
 @@vac:comum/bases@@
+<script>/* regra única de atrasada de Iniciativas no dia da leitura (MOT-13): a suspensa não conta */
+@@vac:modulo/core/inic-no-dia@@
+</script>
 </head>
 <body>
 <a href="#main" class="sr">Ir para o conteúdo</a>
@@ -24622,8 +24625,9 @@ const Sqdcp = (() => {
         ret.valor = ex.estoque &amp;&amp; Number.isFinite(ex.estoque.disponivelKg) ? ex.estoque.disponivelKg : null;
         ret.nota = 'Posição atual da base; não representa saldo histórico na data escolhida.';
       } else {
-        const ac = (ex.acoes || []).filter(a => a.status !== 'concluída' &amp;&amp; a.status !== 'cancelada' &amp;&amp; (key[0] === 'S' ? (a.origem || {}).tipo === 'osm' : true));
-        const list = c.id === 'atrasadas' ? ac.filter(a => a.prazo &amp;&amp; a.prazo < U.today()) : ac;
+        /* atrasada no dia da leitura pela regra única de Iniciativas (modulo/core/inic-no-dia): aberta, não suspensa, prazo antes de hoje */
+        const ac = ((vacInicNoDia(ex, U.today()) || {}).acoes || []).filter(a => a &amp;&amp; a.status !== 'concluída' &amp;&amp; a.status !== 'cancelada' &amp;&amp; (key[0] === 'S' ? (a.origem || {}).tipo === 'osm' : true));
+        const list = c.id === 'atrasadas' ? ac.filter(a => a.atrasada) : ac;
         ret.valor = list.length; ret.nota = 'Posição atual da base; prazos comparados com ' + U.brDate(U.today()) + '.';
         ret.itens = list.slice().sort((a, b) => String(a.prazo || '9999').localeCompare(String(b.prazo || '9999'))).map(a => [a.titulo, a.responsavel || 'Sem responsável', a.prazo ? U.brDate(a.prazo) : 'Sem prazo']);
       }
@@ -38152,6 +38156,9 @@ table.t tr.on td{background:var(--accent-soft)}
 </style>
 @@vac:comum/visual@@
 @@vac:comum/bases@@
+<script>/* regra única de atrasada de Iniciativas no dia da leitura (MOT-13): a suspensa não conta */
+@@vac:modulo/core/inic-no-dia@@
+</script>
 </head>
 <body>
 <!-- vac-cabecalho v2 · barra do sistema (igual em todas) + cabeçalho da página + abas -->
@@ -38221,7 +38228,9 @@ document.addEventListener('click',e=>{const h=e.target.closest('.help');$$('.pop
 const Logo={apply(){const im=$('#brandLogo');if(!im)return;const src=LS.get('vac.logo',null)||'Logo.png';im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};im.src=src}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
+const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10)
+/* ações de Iniciativas com "atrasada" no dia da leitura, pela regra única (modulo/core/inic-no-dia): a suspensa não conta */
+const iniDia=(d=hoje())=>((Ext.ini&amp;&amp;vacInicNoDia(Ext.ini,d))||{}).acoes||[];
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const br=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}/${m[1]}`:'—'};
 const brc=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}`:'—'};
@@ -38464,7 +38473,7 @@ function nomeOS(o){return o&amp;&amp;(o.responsavel||o.responsavelId)?vacPessoa.
 const osTabela=(L,h)=>L.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>Equipamento</th><th>O quê</th><th>Tipo</th><th>Situação</th><th>Programada</th><th>Responsável</th><th>Nota SAP</th></tr>${L.slice(0,App.limOS||100).map(o=>osLinha(o,h)).join('')}</table></div>${L.length>(App.limOS||100)?`<p class="small" style="text-align:center"><button type="button" class="b" data-mais="os">Mostrar mais ${Math.min(100,L.length-(App.limOS||100))} (${L.length-(App.limOS||100)} restantes de ${L.length})</button></p>`:''}`:'<p class="small muted">Nenhuma OS.</p>';
 
 /* 1.0.21 · EQP-01: ações abertas de Iniciativas ligadas ao equipamento (vínculo por código), do prazo mais curto ao mais longo; o título abre a ação */
-function acoesDoEq(e){const I=Ext.ini,hd=`<div class="row"><h3 class="ttl2">Ações</h3><span class="pill">Iniciativas / Ações</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div>`;
+function acoesDoEq(e){const I=Ext.ini&amp;&amp;vacInicNoDia(Ext.ini,hoje()),hd=`<div class="row"><h3 class="ttl2">Ações</h3><span class="pill">Iniciativas / Ações</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div>`;
  if(!I)return`<div class="card">${hd}<p class="small muted">${esc(Ext.iniErr||'Sem o resumo de Iniciativas nesta pasta.')}</p></div>`;
  const L=(I.acoes||[]).filter(a=>!['concluída','cancelada'].includes(a.status)&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
  return`<div class="card">${hd}${L.length?`<div class="tw"><table class="t"><tr><th>Ação</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr>${L.map(a=>`<tr><td><a href="${esc(sysHrefDe('inic','acao='+a.id))}">${esc(a.titulo)}</a></td><td>${esc(a.responsavel||'sem responsável')}</td><td>${a.prazo?esc(String(a.prazo).split('-').reverse().join('/')):'—'}${a.atrasada?' <b style="color:var(--crit)">atrasada</b>':''}</td><td>${esc(a.status)}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma ação aberta ligada a este equipamento.</p>'}</div>`}
@@ -38507,7 +38516,7 @@ function estEq(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!ex||!A
 function saudeEq(e,est,h0,j0){const c=est&amp;&amp;est.R[e.codigo],[de,ate]=j0||spJanela(),h=h0||hoje(),m=[];let nv='ok';
  const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(x=>parPerda(x)&amp;&amp;x.equipamento===e.codigo&amp;&amp;x.dia>=de&amp;&amp;x.dia<=ate),nP=ev.reduce((t,x)=>t+(+x.ocorrencias||1),0),minP=ev.reduce((t,x)=>t+(+x.minutos||0),0);
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)),osAtr=os.filter(o=>osAtrasadaEm(o,h)).length;
- const ac=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)),acAtr=ac.filter(a=>a.atrasada||(a.prazo&amp;&amp;a.prazo<h)).length;
+ const ac=iniDia(h).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)),acAtr=ac.filter(a=>a.atrasada).length;
  if(c&amp;&amp;c.itp!=null){if(c.itp<ITP_CRIT){nv='crit';m.push('ITP '+pctF(c.itp)+', meta '+Math.round(ITP_META*100)+'%')}else if(c.itp<ITP_META){nv='warn';m.push('ITP '+pctF(c.itp)+', meta '+Math.round(ITP_META*100)+'%')}}
  if(osAtr){if(nv==='ok')nv='warn';m.push(osAtr+(osAtr>1?' OS atrasadas':' OS atrasada'))}
  if(acAtr){if(nv==='ok')nv='warn';m.push(acAtr+(acAtr>1?' ações atrasadas':' ação atrasada'))}
@@ -38540,14 +38549,14 @@ function gaveta(est,L){const x=L.find(y=>y.e.codigo===App.gav);if(!x)return'';co
  const gl=Object.entries(g).sort((a,b)=>b[1].m-a[1].m).slice(0,5),mx=gl.length?gl[0][1].m||1:1;
  const par=gl.length?gl.map(([k,o])=>`<li><span class="gv-pt"><span>${esc(k)}</span><b>${durM(o.m)}</b></span><span class="gv-b"><i class="eD" style="width:${Math.max(o.m/mx*100,2)}%"></i></span><small class="muted">${o.n} ${o.n>1?'ocorrências':'ocorrência'}</small></li>`).join(''):'<li class="muted">Sem paradas no período.</li>';
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)).sort((a,b)=>(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999')).slice(0,4),
-  ac=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).slice(0,4);
+  ac=iniDia(h).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).slice(0,4);
  return`<aside class="gav" role="dialog" aria-label="Ficha de ${esc(e.nome||e.codigo)}"><div class="gv-h"><div><span class="code">${esc(e.codigo)}</span><h3>${esc(e.nome||e.codigo)}</h3></div><span class="pill ${pc}">${x.rot}</span>${est&amp;&amp;est.ge===e.codigo?'<span class="pill crit">Gargalo</span>':''}${est&amp;&amp;est.le===e.codigo?'<span class="pill warn">Mais limitante</span>':''}<span class="sp"></span><button type="button" class="b sm" id="gvX" aria-label="Fechar a ficha">✕</button></div>
   <div class="gv-a"><a class="b pri" href="${esc(hrefParadas(e.codigo,de,ate))}">Abrir no Paradas</a><button type="button" class="b" data-gvos="${esc(e.codigo)}">+ Abrir OS</button>${pontosDe(e.codigo).length?`<a class="b" href="${esc(hrefPlanta(App.cam,pontosDe(e.codigo)[0].id))}">Ver na planta</a>`:''}<button type="button" class="b" data-eqficha="${esc(e.codigo)}">Ficha completa</button></div>
   <ul class="sq-p">${x.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
   <h4>Para onde foi o tempo <small class="muted">${br(de)}${de!==ate?' a '+br(ate):''}</small></h4>${cas}
   <h4>Paradas ${x.nP?`· ${x.nP} (${durM(x.minP)})`:''}</h4><ul class="gv-par">${par}</ul>
   <div class="gv-2"><div><h4>Ordens de serviço · ${x.os}</h4>${os.length?`<ul class="gv-ls">${os.map(o=>`<li><span class="code">${esc(o.id)}</span> ${esc(o.titulo)}<small class="${osAtrasadaEm(o,h)?'atr':'muted'}">${esc(osNome(o.status))}${o.programadaPara?' · '+brc(o.programadaPara):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma OS aberta.</p>'}<a class="small" href="#" data-eqos="${esc(e.codigo)}">Ver todas ›</a></div>
-  <div><h4>Ações · ${x.ac}</h4>${ac.length?`<ul class="gv-ls">${ac.map(a=>`<li>${esc(a.titulo||a.descricao||a.id||'')}<small class="${(a.atrasada||(a.prazo&amp;&amp;a.prazo<h))?'atr':'muted'}">${esc(a.responsavel||'sem responsável')}${a.prazo?' · '+brc(a.prazo):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma ação aberta.</p>'}<a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div></div></aside>`}
+  <div><h4>Ações · ${x.ac}</h4>${ac.length?`<ul class="gv-ls">${ac.map(a=>`<li>${esc(a.titulo||a.descricao||a.id||'')}<small class="${a.atrasada?'atr':'muted'}">${esc(a.responsavel||'sem responsável')}${a.prazo?' · '+brc(a.prazo):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma ação aberta.</p>'}<a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div></div></aside>`}
 function vizDiag(est,L){const f=v=>Math.round(v*100);
  const R=[['ITP (índice de tempo produtivo)','Produzindo ÷ (produzindo + parada). Bloqueada e ociosa não entram. Responde: quando a máquina podia produzir, quanto produziu?'],['Utilização','Produzindo ÷ tempo total, com bloqueada e ociosa dentro do total. Responde: de todo o período, quanto a máquina produziu? É o que o OEE da linha enxerga.'],['Gargalo do período',`A máquina com o menor ITP, entre as que ficaram ativas (produzindo + parada) em pelo menos ${f(ATIVO_MIN)}% do tempo. Mesmo descontando bloqueada e ociosa, foi a que menos produziu.`],['Equipamento mais limitante','A máquina cujas paradas coincidiram com mais tempo de outras bloqueadas ou ociosas (minutos-máquina). Responde "quem mais travou a linha"; o gargalo responde "quem menos produziu". Podem ser máquinas diferentes.'],['Perdendo tempo por espera',`ITP igual ou acima de ${f(ITP_META)}% e utilização abaixo de ${f(UTIL_ESPERA)}%: a máquina funcionou bem quando pôde, mas ficou bloqueada ou ociosa. A perda vem de outro ponto da linha. Não é gargalo.`],['Saúde',`Crítica: ITP abaixo de ${f(ITP_CRIT)}%. Atenção: ITP abaixo de ${f(ITP_META)}%, OS ou ação atrasada, ou 5 paradas ou mais no período. Máquina sem tempo por estado é avaliada só por OS, ações e paradas.`]];
  const fonte=!Ext.oee?(Ext.oeeErr||'A Produção não foi lida nesta pasta.'):!est?'A Produção ainda não publicou o tempo por estado dos equipamentos.':`Lido da Produção: últimos ${est.dias} dias dos dias lançados, só dentro dos turnos produtivos.`;
@@ -38637,7 +38646,7 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
  const F=falhas(e.codigo),OS=D.os.filter(o=>o.equipamento===e.codigo).sort((a,b)=>(osAberta(b)-osAberta(a))||String(b.criadaEm).localeCompare(String(a.criadaEm))),T=D.tags.filter(t=>t.equipamento===e.codigo&amp;&amp;t.ativo!==false),PD=D.padroes.filter(p=>p.equipamento===e.codigo&amp;&amp;p.ativo!==false),AN=D.anomalias.filter(a=>a.equipamento===e.codigo).sort((a,b)=>String(b.em).localeCompare(String(a.em)));
 
  const SX=saudeEq(e,est0,hj0,jn0),[de0,ate0]=jn0,h0=hj0,osAb=OS.filter(osAberta),osAt=osAb.filter(o=>osAtrasadaEm(o,h0)),anSem=AN.filter(a=>!a.os),
-  acAt=((Ext.ini&amp;&amp;Ext.ini.acoes)||[]).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))&amp;&amp;(a.atrasada||(a.prazo&amp;&amp;a.prazo<h0)));
+  acAt=iniDia(h0).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))&amp;&amp;a.atrasada);
  const cFal=`  <div class="card"><div class="row"><h3 class="ttl2">Falhas</h3><span class="pill">histórico · Paradas</span><span class="sp"></span><a class="small" href="${esc(hrefParadas(e.codigo,de0,ate0))}">Ver as paradas do período ›</a></div>
    ${F?`<div class="tw"><table class="t"><tr><th>Período</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th>Maior código</th></tr>${F.lin.map(([d,n,m,c])=>`<tr><td>${esc(d)}</td><td class="n">${nf(n)}</td><td class="n">${nf(m)}</td><td class="code">${esc(c)}</td></tr>`).join('')}</table></div>
    ${F.mes.length?`<p class="small muted">Por mês (MTBF / MTTR do Paradas): ${F.mes.map(x=>`${esc(String(x.mes).split('-').reverse().join('/'))} ${nf(x.minutos)} min${x.mtbfH!=null?' · MTBF '+nf(x.mtbfH,1)+' h':''}${x.mttrMin!=null?' · MTTR '+nf(x.mttrMin)+' min':''}`).join(' | ')}</p>`:''}
@@ -40465,6 +40474,9 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 </style>
 @@vac:comum/visual@@
 @@vac:comum/bases@@
+<script>/* regra única de atrasada de Iniciativas no dia da leitura (MOT-13): a suspensa não conta */
+@@vac:modulo/core/inic-no-dia@@
+</script>
 </head>
 <body>
 <!-- vac-cabecalho v2 · barra do sistema (igual em todas) + cabeçalho da página + abas -->
@@ -40532,7 +40544,9 @@ document.addEventListener('click',e=>{const h=e.target.closest('.help');$$('.pop
 const Logo={apply(){const im=$('#brandLogo');if(!im)return;const src=LS.get('vac.logo',null)||'Logo.png';im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};im.src=src}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
+const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10)
+/* ações de Iniciativas com "atrasada" no dia da leitura, pela regra única (modulo/core/inic-no-dia): a suspensa não conta */
+const inicDia=(d=hoje())=>((Ext.inic&amp;&amp;vacInicNoDia(Ext.inic,d))||{}).acoes||[];
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const br=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}/${m[1]}`:'—'};
 const brc=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}`:'—'};
@@ -41056,8 +41070,8 @@ const acAberta=a=>!/conclu|cancel/i.test(a.status||'');
 function numeros(){const m=mapaEq(),R={},z=()=>({min:0,oc:0,queb:0,os:0,osAtr:0,ac:0,acAtr:0});for(const p of pontos())R[p.id]=z();const fora=z();fora.eq=new Set();
  for(const e of eventos()){const k=m[String(e.equipamento)],r=k?R[k]:fora;if(!k)fora.eq.add(String(e.equipamento||'(sem equipamento)'));r.min+=+e.minutos||0;r.oc+=+e.ocorrencias||1;if(e.classe==='quebra')r.queb+=+e.ocorrencias||1}
  const h=hoje();for(const o of((Ext.equip&amp;&amp;Ext.equip.os)||[]).filter(o=>!/conclu|cancel/i.test(o.status||''))){const k=m[String(o.equipamento)];if(k){R[k].os++;if(o.programadaPara&amp;&amp;o.programadaPara<h)R[k].osAtr++}}
- for(const a of((Ext.inic&amp;&amp;Ext.inic.acoes)||[]).filter(acAberta)){const ks=new Set();for(const v of a.vinculos||[]){if(v.tipo==='equipamento'&amp;&amp;m[String(v.cod)])ks.add(m[String(v.cod)]);if(v.tipo==='ponto'&amp;&amp;R[String(v.cod)])ks.add(String(v.cod))}
-  for(const k of ks){R[k].ac++;if(a.atrasada||(a.prazo&amp;&amp;a.prazo<h))R[k].acAtr++}}
+ for(const a of inicDia(h).filter(acAberta)){const ks=new Set();for(const v of a.vinculos||[]){if(v.tipo==='equipamento'&amp;&amp;m[String(v.cod)])ks.add(m[String(v.cod)]);if(v.tipo==='ponto'&amp;&amp;R[String(v.cod)])ks.add(String(v.cod))}
+  for(const k of ks){R[k].ac++;if(a.atrasada)R[k].acAtr++}}
  const tot=z();for(const k in R)for(const c in tot)tot[c]+=R[k][c];return{R,tot,fora}}
 const CAMADAS=[['min','Tempo parado','min'],['oc','Ocorrências',''],['queb','Quebras',''],['os','OS abertas',''],['ac','Ações abertas',''],['atend','Atendimentos','']];
 /* EST-EQ (02/12/2026): camadas ITP, Utilização e Estado, lidas de Produção › exports.estadosEquipamento (nada de OEE é recalculado aqui).
@@ -42922,7 +42936,7 @@ function chipsHtml(){const C=chipsAtivos();return C.length?`<div class="l3-chips
 async function emailLinha(){const N=numeros(),T=N.tot,[de,ate]=periodo(),per=br(de)+(de!==ate?' a '+br(ate):''),oa=ordemAtual(),m=mapaEq();
  const top=pontos().map(p=>({p,v:N.R[p.id].min})).filter(x=>x.v).sort((a,b)=>b.v-a.v),tm=T.min+N.fora.min,atr=T.osAtr+T.acAtr;
  const evs=eventos().slice().sort((a,b)=>(+b.minutos||0)-(+a.minutos||0)).slice(0,5).map(e=>{const p=P(m[String(e.equipamento)]);return`${br(e.dia)} ${e.turno||''} · ${p?p.nome:(e.equipamento||'sem equipamento')} · ${e.descricao||e.codigo||''} · ${nf(e.minutos)} min${e.ordem?' · ordem '+e.ordem:''}`});
- const acs=((Ext.inic&amp;&amp;Ext.inic.acoes)||[]).filter(acAberta).sort((a,b)=>String(a.prazo||'9').localeCompare(String(b.prazo||'9'))).slice(0,5).map(a=>`${a.id} · ${a.titulo} · ${a.responsavel||'sem responsável'} · prazo ${br(a.prazo)}${a.atrasada||(a.prazo&amp;&amp;a.prazo<hoje())?' (atrasada)':''}`);
+ const acs=inicDia().filter(acAberta).sort((a,b)=>String(a.prazo||'9').localeCompare(String(b.prazo||'9'))).slice(0,5).map(a=>`${a.id} · ${a.titulo} · ${a.responsavel||'sem responsável'} · prazo ${br(a.prazo)}${a.atrasada?' (atrasada)':''}`);
  const resumo=[];if(chipsAtivos().length)resumo.push({rot:'Filtros',txt:chipsAtivos().map(c=>c[1]).join(' · ')+'.'});resumo.push({rot:'Resultado',txt:Ext.par?`${nf(tm)} min de parada em ${nf(T.oc+N.fora.oc)} ocorrência(s), ${nf(T.queb+N.fora.queb)} quebra(s).`:'Paradas não lido: sem dados de tempo parado.'});
  if(oa)resumo.push({rot:'Ordem',txt:`Em produção: ordem ${oa.ordem}, lote ${oa.lote||'—'}, catálogo ${oa.catalogo||'—'}.`});
  if(top[0])resumo.push({rot:'Onde',txt:`${numeroPonto(top[0].p)} · ${top[0].p.nome} concentra ${nf(top[0].v)} min (${T.min?(top[0].v/T.min*100).toFixed(0):0}% do tempo localizado na planta)${top[1]?`; em seguida ${top[1].p.nome}, com ${nf(top[1].v)} min`:''}.`});
@@ -65964,8 +65978,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.16",
-      "sha256": "b43cc69015b8dac6d1c27a7e13e5768fe345b5904dff1b99a0959f0f69cb2703",
-      "bytes": 2629120
+      "sha256": "c81dda518d926fbf61ad39eda00c23c83c16b6e71ef9213553b127245309a74d",
+      "bytes": 2630904
     },
     {
       "id": "perdas",
@@ -65992,8 +66006,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "cecade261f5beae7c55f4bab7835eb4550374e149a81c7d7a3f592ee913b3672",
-      "bytes": 880040
+      "sha256": "ff193d0ceea41f7c1fc008aea4d15bba9240429b0f9f77bd3af03a886d82ddf0",
+      "bytes": 881765
     },
     {
       "id": "inic",
@@ -66006,8 +66020,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.0",
-      "sha256": "394407694850d36b8eb032803372289fb922fff6cab6320d99d11dc3c31de0df",
-      "bytes": 1390814
+      "sha256": "ebe4cef3510e68e96c29d1c98d2ed1ff2421ce6af9654c80acdfe3159d66261b",
+      "bytes": 1392552
     },
     {
       "id": "projetos",
@@ -66027,7 +66041,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b27a3461392e6549d36e6a7eba3322d1a7e9b7c9cd520ac24747b6ffa922567d",
+  "enginesSha256": "161a04bfa3d749f6e85dc3778f0bf7a554b418e67b4758adfc517c064c09ccec",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
