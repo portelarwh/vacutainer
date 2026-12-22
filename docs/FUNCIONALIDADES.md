@@ -19,7 +19,11 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **PDF, imagem, prévia, WhatsApp, Equipe e Indicadores** mostram os três tempos.
 - **Equipamentos:** prévia da importação, lista de OS, detalhe da OS e cada apontamento. Vale para OS nova, apontamento em OS existente e OS dos pontos.
 - **Resumo:** Rotinas do dia › Tempo dos atendimentos, por equipamento, técnico (ID) e tipo. Conserto, acompanhamento e % só de quem informou, com quantos não informaram. Atendimento sem fim fica fora da soma. Não soma com a Rotina nem com os rápidos.
-- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. OS alterada na plataforma continua pedindo conferência. Cópia mais velha não volta atrás.
+- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. Cópia mais velha não volta atrás. A mesma correção vinda de duas estações entra uma vez só.
+- **Correção que não entra sozinha** (OS mexida na plataforma, ou total e conserto mudados juntos num pendente): a caixa avisa "Confira a revisão manualmente" e bloqueia o botão. Nunca diz "já é a OS" para uma correção que não gravou.
+- **Conserto de outro atendimento na mesma OS** não conta como OS alterada, então não trava a conclusão.
+- **De quem é o tempo:** de quem atendeu (ID), mesmo que o responsável da OS mude depois.
+- **Gravado por plataforma anterior:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), com a mesma conferência contra o total.
 - **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
 - **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
 
