@@ -4,6 +4,20 @@ Estado: vigente · atualizado 2026-12-21
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQ-ARV-01 · Árvore de equipamentos no cadastro · plataforma 3.2.131 (21/12/2026)
+
+Entrega 1 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
+
+- **Campo:** Administração › Equipamentos › **Equipamento pai** (`pai`, código). Opcional e aditivo; `schemaVersion` do cadastro continua 2. Sem pai em nenhum equipamento, nada muda.
+- **Regras:** recusa o próprio, ciclo e pai inexistente. A LINHA não tem pai nem é pai. Pai desativado é recusado só ao definir ou trocar.
+- **Planilha:** o pai é conferido no estado resultante do lote.
+- **Nível:** calculado pela profundidade, nunca gravado (`vacArvore`, comum/bases).
+- **Árvore:** seletor Lista | Árvore, com **+ filho** e **+ componente**. A escolha fica no navegador. Pai ausente, desativado ou ciclo já gravado: o item sobe para a raiz, com aviso.
+- **Ficha:** caminho com links e lista de filhos.
+- **Inativar ou Substituir código de um pai:** a confirmação lista os filhos ativos. Eles não são reescritos.
+- **Fora desta entrega:** mapa, fotos, celular e análise por área. Nenhuma fórmula ou export mudou.
+- **Testes:** `vac-arvore` e `eq-arvore`.
+
 ## SIM-LIN-01 · Simulador do Linha na Administração · plataforma 3.2.130, Linha 2.42.0 (21/12/2026)
 
 Testar o Linha no computador, sem celular e sem gravar nas bases.

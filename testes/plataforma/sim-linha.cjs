@@ -202,7 +202,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const antigo = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Linha</title></head><body><div id="vl">Linha antigo · versão 2.0.0</div><script>localStorage.setItem("linha.velho","1")<\/script></body></html>';
     await adm2.evaluate(async t => { await SimLinha.fechar(); window.__dir = Store.dir; Store.dir = { kind: 'directory', name: 'Pasta fictícia', getFileHandle: async n => { if (n !== 'Linha.html') throw new DOMException('não existe', 'NotFoundError'); return { getFile: async () => new File([t], 'Linha.html', { type: 'text/html' }) }; } }; App.show('cad'); }, antigo);
     await adm2.click('#simAbrir'); await adm2.waitForSelector('[data-simqual="pasta"]', { timeout: 15000 });
-    await adm2.click('[data-simqual="pasta"]'); await adm2.evaluate(() => SimLinha.pronto);
+    await adm2.click('[data-simqual="pasta"]'); await adm2.waitForFunction(() => SimLinha.estado.qual === 'pasta', null, { timeout: 15000 }); await adm2.evaluate(() => SimLinha.pronto);   // o clique é assíncrono: antes da troca, pronto ainda é o da montagem anterior
     const lp = await (await adm2.locator('#simLinhaFrame').elementHandle()).contentFrame(); assert.match(await lp.locator('#vl').innerText(), /Linha antigo/);
     assert.ok(await adm2.locator('#simDia').isDisabled() && await adm2.locator('#simArq').isDisabled(), 'transmissão desabilitada no Linha antigo');
     assert.match(await adm2.locator('#simTx').innerText(), /Este Linha é antigo: transmissão só pelo QR real/);

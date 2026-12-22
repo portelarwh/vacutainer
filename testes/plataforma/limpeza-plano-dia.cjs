@@ -27,7 +27,8 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
     await f.waitForSelector('#ficha');
-    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
+    // a partida do módulo ainda pode redesenhar e voltar a aba: repete ir('cil') até ela ficar (intermitente no CI)
+    await f.waitForFunction(() => { if (document.querySelector('#cilNova')) return true; ir('cil'); return false; }, null, { polling: 500, timeout: 60000 });
 
     // 1) semente v1.4 e tempo pela equipe
     assert.equal(fonte.versao, '1.4'); assert.equal(fonte.itens.length, 91);

@@ -1,6 +1,6 @@
 # Escopo combinado · Equipamentos, Linha 360° e Newsletter (matriz de rastreio)
 
-Estado: vigente · atualizado 2026-12-03
+Estado: vigente · atualizado 2026-12-21
 
 Criado em 03/12/2026, depois que se constatou que parte do desenho combinado para Equipamentos (seletor de visualizações, ficha única) não tinha sido construída. Esta é a lista única do que foi pedido e combinado, linha por linha, com o estado real **conferido no código da main** e o teste que prova. Regra daqui em diante: nenhuma entrega é dada como concluída sem que cada linha desta matriz esteja **Entregue** (com teste) ou **Adiado por decisão** (com data e quem decidiu). Toda PR de Equipamentos atualiza este arquivo.
 
@@ -97,6 +97,19 @@ Mockup v5: **quatro visões sobre a mesma ficha**, com topo fixo e ficha única.
 |---|---|---|
 | X-01 | Outras abas de Equipamentos: ficha (#248) e Ordens de serviço com faixa de prazos (3.6.0, `equip-os-prazos`) | Entregue |
 | X-02 | `base-limpa-formato` corrigido (relógio e texto do aviso) | Entregue (#247) |
+
+## H. Árvore de equipamentos e mapa único (21/12/2026)
+
+Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
+
+| ID | Entrega | Estado | Onde / teste |
+|---|---|---|---|
+| AR-01 | Árvore no cadastro: Equipamento pai, vista em árvore, + filho, + componente, caminho e filhos na ficha | Entregue (3.2.131) | `motor/portal`, `vacArvore`; `vac-arvore`, `eq-arvore` |
+| AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Pendente | |
+| AR-03 | Fotos ligadas ao equipamento | Pendente | |
+| AR-04 | Ficha do equipamento › Mapa | Pendente | |
+| AR-05 | Celular: cadastro de campo | Pendente | |
+| AR-06 | Análise por área | Pendente | |
 
 ## Rota de implementação (ordem)
 
