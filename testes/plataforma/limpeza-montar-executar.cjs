@@ -8,7 +8,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), pasta = require('./pasta-ficticia.cjs');
 const txt = (f, s) => f.$eval(s, e => e.textContent.replace(/\s+/g, ' ').trim()), cards = f => f.$$eval('#cilItens [data-cili]', L => L.map(x => x.dataset.cili)), lista = f => f.$$eval('#cilMt [data-mtl]', L => L.map(x => x.dataset.mtl));
-const abrir = async (f, page) => { await f.waitForSelector('#ficha,.cil-subs'); await f.evaluate(() => { window.print = () => {}; }); await page.evaluate(() => { location.hash = '#/linha?tab=cil'; }); await f.click('[data-cilsub="montar"]'); await f.waitForSelector('#cilMt'); };
+const abrir = async (f, page) => { await f.waitForSelector('#ficha,.cil-subs'); await f.evaluate(() => { window.print = () => {}; }); for (let i = 0; i < 8 && !(await f.isVisible('.cil-subs')); i++) { await page.evaluate(k => { location.hash = k ? '#/linha?tab=mapa' : '#/linha?tab=cil'; }, i % 2); await page.waitForTimeout(500); } await f.click('[data-cilsub="montar"]'); await f.waitForSelector('#cilMt'); };
 const metro = async f => { await f.click('[data-mtc="metro|1"]'); await f.click('[data-mtc="metro|2"]'); };
 const av = (f, id, v) => f.click(`[data-cilav="${id}"][data-v="${v}"]`), todos = async (f, v = 'ok') => { for (const id of await cards(f)) if (await f.locator(`[data-cilav="${id}"][aria-checked="true"]`).count() === 0) await av(f, id, v); };
 // o leitor não guarda campo vazio de item (como já fazia): observação em branco e ausente são a mesma coisa

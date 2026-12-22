@@ -4,6 +4,25 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
+
+Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.
+
+- **Causa:** no Chrome, se a base é gravada entre `getFile()` e `.text()`, a leitura dá `NotReadableError`. A casca mostrava "Erro a conferir" até a leitura seguinte.
+- **Regra:** `lerTextoFirme` lê de novo só em `NotReadableError`, até 3 vezes (150, 300 e 450 ms), pegando o arquivo de novo a cada vez, dentro do prazo de abertura. Outro erro sobe na hora.
+- **Recusa que continua:** segue como erro ("Erro a conferir"). Arquivo ausente e arquivo inválido não mudam.
+- **Teste:** `casca-leitura-firme`.
+
+## ADM-CONFIRMA · Administração só confirma o que está na pasta · plataforma 3.2.133 (22/12/2026)
+
+Vale para a base da Administração (`portal-base.json`). Nenhuma fórmula, permissão ou estrutura de base mudou. O cadastro (`vacutainer-cadastros.json`) tem fila própria e fica para uma entrega seguinte.
+
+- **Mensagem de sucesso:** `Store.confirmar` só diz "gravada" ou "salvo" quando a alteração está na pasta. Se a pasta falhou, fica só o aviso de falha. Sem pasta, diz que ficou neste computador. Vale para Reunião diária, Módulos, Links, Frequências e Logo.
+- **Reunião diária:** decisão ou ação de um item que saiu da base é recusada (`reuItem`). O texto digitado continua na tela.
+- **Com alteração por gravar neste computador:** a base é relida logo antes de gravar, até 3 vezes. Se outra estação gravou, segue o caminho de conflito: baixa a cópia `_NAO-GRAVADO` com a pendência e a alteração nova, e grava só a alteração nova sobre a base atual.
+- **Base de versão mais nova:** recusa antes do conflito, com um aviso só. A pendência continua no computador.
+- **Testes:** `adm-base-recusada` e `adm-confirmacao-real` (cliques reais).
+
 ## ROT-FORA-ENV e ADM-FORMATO · Rotina fora da máquina no envio e versão da base na Administração · plataforma 3.2.132, Linha 2.42.1 (22/12/2026)
 
 Duas correções. Nenhuma fórmula, formato de pacote ou estrutura de base mudou.

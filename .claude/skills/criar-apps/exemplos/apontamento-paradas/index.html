@@ -238,6 +238,15 @@ const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 
 /* ---------- persistência ---------- */
 const K='app:'+APP.chave;
+/* config vem de fora (backup, base antiga): só entra chave conhecida e valor válido; o resto fica no padrão */
+function limparConfig(c,padrao){
+ const o={...padrao};if(!c||typeof c!=='object')return o;
+ const em=(k,vals)=>{if(vals.includes(c[k]))o[k]=c[k]};
+ em('tema',['claro','escuro']);em('perfil',['industrial','pessoal']);
+ if(typeof c.linha==='string'&&c.linha.trim())o.linha=c.linha;   /* linha fora da lista atual é mantida: trocar em silêncio gravaria a parada na linha errada */
+ for(const k of['por','endpoint'])if(typeof c[k]==='string')o[k]=c[k];
+ return o;
+}
 const Store={
  ler(){
   let bruto;
@@ -247,10 +256,13 @@ const Store={
   try{
    const db=JSON.parse(bruto);
    if(db.schemaVersion!==APP.schemaVersion)return{estado:'versao',msg:'Base de versão diferente. Abre só para consulta: exporte o backup e comece uma base nova.',db};
-   db.config={...novo().config,...(db.config||{})};
+   if(!Array.isArray(db.eventos)||!db.eventos.every(e=>e&&typeof e==='object'))throw new Error('sem eventos');
+   db.config=limparConfig(db.config,novo().config);
    return{estado:'ok',db};
-  }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado. Restaure um backup em Ajustes.'}}
+  }catch(e){return{estado:'erro',msg:'Base ilegível. Nada foi apagado. Restaure um backup abaixo.',ilegivel:bruto,novo:novo()}}
  },
+ /* recuperação: guarda o conteúdo ilegível antes de gravar o backup por cima */
+ guardarIlegivel(bruto){try{if(Object.keys(localStorage).some(k=>k.startsWith(K+':ilegivel:')&&localStorage.getItem(k)===bruto))return true;localStorage.setItem(K+':ilegivel:'+Date.now(),bruto);return true}catch(e){return false}},
  gravar(db){try{localStorage.setItem(K,JSON.stringify(db));return true}catch(e){return false}}
 };
 
@@ -335,7 +347,7 @@ function telaHist(){
  const l=daLinha();
  if(!l.length)return `<div class="vazio card"><p><b>Sem histórico ainda.</b></p></div>`;
  const g={};l.forEach(p=>{(g[`${p.diaTurno}|${p.turno}`]??=[]).push(p)});
- return Object.keys(g).sort().reverse().map(k=>{const[d,t]=k.split('|');return `<h2>${dmy(d)} · turno ${esc(t)}</h2><ul class="lista">${g[k].slice().reverse().map(p=>linhaParada(p,true)).join('')}</ul>`}).join('');
+ return Object.keys(g).sort().reverse().map(k=>{const[d,t]=k.split('|');return `<h2>${esc(dmy(d))} · turno ${esc(t)}</h2><ul class="lista">${g[k].slice().reverse().map(p=>linhaParada(p,true)).join('')}</ul>`}).join('');
 }
 function telaAjustes(){
  const c=S.db.config;
@@ -362,7 +374,7 @@ function desenhar(){
  }
  const pL=$('#p-linha'),pH=$('#p-hist'),pA=$('#p-ajus'),ac=$('#acao');
  if(S.estado==='carregando'){pL.innerHTML='<div class="esq"></div>';return}
- if(S.estado==='erro'){pL.innerHTML=`<div class="erro" role="alert"><p><b>Não foi possível abrir os dados.</b></p><p>${esc(S.msg)}</p></div>`;ac.disabled=true;ac.textContent='Indisponível';return}
+ if(S.estado==='erro'){pL.innerHTML=`<div class="erro" role="alert"><p><b>Não foi possível abrir os dados.</b></p><p>${esc(S.msg)}</p></div>${S.ilegivel==null?'':`<div class="card"><div class="seg"><button class="btn" id="imp">${ico('subir')}Restaurar backup</button><button class="btn" id="exp-ilegivel">${ico('baixar')}Baixar cópia ilegível</button></div></div>`}`;pL.hidden=false;ac.disabled=true;ac.textContent='Indisponível';return}
  const ab=aberta();
  ac.disabled=S.estado!=='ok';
  ac.id='acao';ac.dataset.modo=ab?'retomar':'parar';
@@ -442,10 +454,21 @@ function restaurar(texto){
  let j;try{j=JSON.parse(texto)}catch(e){aviso('Arquivo inválido: não é um backup JSON.',null,true);return}
  if(j?.schemaVersion!==APP.schemaVersion||!Array.isArray(j.eventos)){aviso('Backup de outra versão ou de outro app. Nada foi alterado.',null,true);return}
  const ok=j.eventos.filter(e=>e&&e.id&&e.tipo&&e.parada_id&&e.em&&typeof e.em==='string'&&!isNaN(Date.parse(e.em)));
+ const recupera=S.estado==='erro';
+ if(recupera){
+  if(S.ilegivel==null){aviso('O armazenamento deste aparelho não está disponível.',null,true);return}
+  if(!ok.length){aviso('Backup sem registros completos. Nada foi alterado.',null,true);return}
+  if(localStorage.getItem(K)!==S.ilegivel){aviso('A base mudou em outra aba. Recarregue a página antes de restaurar.',null,true);return}
+  if(!Store.guardarIlegivel(S.ilegivel)){aviso('Sem espaço para guardar a cópia ilegível. Nada foi alterado.',null,true);return}
+  const db={...S.novo,config:limparConfig(j.config,S.novo.config)};
+  S.estado='ok';S.db=db;S.aba='linha';
+ }
  const tem=new Set(S.db.eventos.map(e=>e.id));
- const novos=ok.filter(e=>!tem.has(e.id));
+ const novos=ok.filter(e=>!tem.has(e.id)&&tem.add(e.id));
  const db=structuredClone(S.db);novos.forEach(e=>db.eventos.push({...e,sync:e.sync||'pendente'}));
- if(salvar(db))aviso(`Restaurado: ${novos.length} registro(s) novo(s), ${ok.length-novos.length} já existiam, ${j.eventos.length-ok.length} ignorado(s) por estarem incompletos.`);
+ if(!salvar(db)){if(recupera){S.estado='erro';S.db=null;desenhar()}return}
+ S.ilegivel=null;
+ aviso(`Restaurado: ${novos.length} registro(s) novo(s), ${ok.length-novos.length} já existiam, ${j.eventos.length-ok.length} ignorado(s) por estarem incompletos.`);
 }
 
 /* ---------- eventos da tela ---------- */
@@ -464,6 +487,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='env-agora'){S.erroEnvio=false;enviar().then(()=>aviso(S.erroEnvio?'Sem conexão com o servidor. Os registros continuam no aparelho.':pendentes()?'Configure o endereço do servidor para enviar.':'Tudo enviado.',null,S.erroEnvio))}
  else if(t.id==='exp-csv')baixar(`paradas-${APP.versao}.csv`,'text/csv;charset=utf-8',csv());
  else if(t.id==='exp-json')baixar(`paradas-backup.json`,'application/json',JSON.stringify(S.db,null,2));
+ else if(t.id==='exp-ilegivel')baixar('paradas-ilegivel.txt','text/plain;charset=utf-8',S.ilegivel);
  else if(t.id==='imp')$('#arq').click();
 });
 $('#arq').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(restaurar).catch(()=>aviso('Não foi possível ler o arquivo.',null,true));e.target.value=''});
@@ -472,7 +496,7 @@ $('#arq').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f
 (function iniciarApp(){
  desenhar();
  const r=Store.ler();
- S.estado=r.estado;S.msg=r.msg||'';S.db=r.db||null;
+ S.estado=r.estado;S.msg=r.msg||'';S.db=r.db||null;S.ilegivel=r.ilegivel??null;S.novo=r.novo||null;
  desenhar();
  enviar();
  setInterval(()=>{const p=S.db&&aberta();const el=$('#cron');if(p&&el)el.textContent=mmss(agora()-new Date(p.inicio))},500);
