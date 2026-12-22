@@ -25,10 +25,9 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     // segunda-feira, 07/12/2026, 02:30: ainda é o 3º turno de domingo, 06/12
     await page.clock.setFixedTime(new Date('2026-12-07T02:30:00'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await (await page.locator('iframe[title="Módulo Linha 360°"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    // a partida do módulo ainda pode redesenhar e voltar a aba: repete ir('cil') até ela ficar (intermitente no CI)
-    await f.waitForFunction(() => { if (document.querySelector('#cilNova')) return true; ir('cil'); return false; }, null, { polling: 500, timeout: 60000 });
+    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
     // 1) semente v1.4 e tempo pela equipe
     assert.equal(fonte.versao, '1.4'); assert.equal(fonte.itens.length, 91);
