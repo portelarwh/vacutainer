@@ -11,10 +11,10 @@ const ARQUIVOS = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', 
 const INICIO = '<textarea data-vac-source="dados/cenario" spellcheck="false">';
 const i0 = html.indexOf(INICIO) + INICIO.length, { bases } = JSON.parse(html.slice(i0, html.indexOf('</textarea>', i0)).replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
 // PROC configura; LIDER não grava na Linha 360°; TEC grava (lança) mas não configura. Todos com a visão completa, para ver o mapa.
-const quem = { PROC: { id: '9101', nome: 'Processo Fictício' }, LIDER: { id: '9102', nome: 'Líder Fictício' }, TEC: { id: '9103', nome: 'Técnico Fictício' } };
+const quem = { PROC: { id: '9101', nome: 'Processo Fictício' }, LIDER: { id: '9102', nome: 'Líder Fictício' }, TEC: { id: '9103', nome: 'Técnico Fictício' }, PROC2: { id: '9104', nome: 'Outro Processo Fictício' } };
 for (const [perfil, p] of Object.entries(quem)) {
-  bases.cad.perfis.find(x => x.codigo === perfil).visao = 'completa';
-  bases.cad.usuarios.push({ codigo: p.id, nome: p.nome, perfil, turno: 'T1', ativo: true, paginaInicial: '(do perfil)' });
+  bases.cad.perfis.find(x => x.codigo === perfil.replace(/\d+$/, '')).visao = 'completa';
+  bases.cad.usuarios.push({ codigo: p.id, nome: p.nome, perfil: perfil.replace(/\d+$/, ''), turno: 'T1', ativo: true, paginaInicial: '(do perfil)' });
 }
 bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 'equipamento', ativo: true });
 
@@ -59,13 +59,15 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       const antes = planta(await arquivo(pg));
       await f.locator('#main h2').first().click(); await f.waitForTimeout(1500);   // foco no módulo antes de mexer na tabela
       const botoes = f.locator('[data-ptgravar]');
-      await f.locator('tr[data-pt="1"] summary').click(); await f.check('tr[data-pt="1"] [data-eq][value="EQ90"]');
-      await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome sem permissão');
+      const travas = await f.evaluate(() => [...document.querySelectorAll('tr[data-pt] input, tr[data-pt] select')].map(x => x.disabled && /não permite/.test(x.title)));
+      assert.ok(travas.length > 20 && travas.every(Boolean), perfil + ': nome, fluxo e caixas desabilitados, com o motivo');
       for (let i = 0; i < 2; i++) {
         assert.equal(await botoes.nth(i).isDisabled(), true, perfil + ': "Salvar alterações" desabilitado');
         assert.match(await botoes.nth(i).getAttribute('title') || '', /não permite/, perfil + ': o botão diz por quê');
       }
-      // o clique também é recusado (permissão que caiu com a tela já desenhada)
+      // o clique também é recusado (permissão que caiu com a tela já desenhada: quem pode digitou, a sessão trocou sem redesenhar)
+      await entrar(pg, quem.PROC); await f.evaluate(() => vacAoTrocarUsuario());
+      await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome sem permissão'); await entrar(pg, quem[perfil]);
       await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('[data-ptgravar]').onclick(); });
       assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
       assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
@@ -84,11 +86,45 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       assert.equal(planta(depois), antes, perfil + ': o Sincronizar de quem pode não grava nada da outra pessoa');
       assert.ok(!depois.auditoria.some(a => a.por === quem[perfil].nome || a.por === quem[perfil].id), perfil + ': sem autoria na auditoria');
       // e quem pode continua gravando pelo mesmo botão
-      await f.evaluate(() => { App.ptRasc = {}; render(); });
       await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome com permissão'); await f.locator('[data-ptgravar]').first().click(); await quieto(f);
       await f.waitForTimeout(500);
       assert.equal((await arquivo(pg)).pontos.find(p => p.id === '1').nome, 'Nome com permissão');
       ok(`B1 ${perfil} sem "configurar": botão desabilitado com o motivo, clique recusado, fila vazia e base intacta`);
+      await c.close();
+    }
+
+    // o rascunho da tabela não passa de uma pessoa para outra
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      const nome = f.locator('tr[data-pt="1"] [data-c=nome]'), original = await nome.inputValue();
+      const trocar = async p => { await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); await entrar(pg, p); await f.evaluate(() => vacAoTrocarUsuario()); };
+      const avisou = async () => (await f.locator('#toasts .toast').allInnerTexts()).some(t => /descartad/i.test(t));
+      await nome.fill('Rascunho do processo'); await trocar(quem.PROC);
+      assert.equal(await nome.inputValue(), 'Rascunho do processo', 'a mesma pessoa mantém o que digitou');
+      for (const outra of [quem.PROC2, quem.LIDER]) {
+        await trocar(quem.PROC); await nome.fill('Rascunho do processo'); await trocar(outra);
+        assert.equal(await nome.inputValue(), original, outra.nome + ': não vê o rascunho do outro');
+        assert.equal(await f.evaluate(() => Object.keys(App.ptRasc || {}).length), 0);
+        assert.equal(await f.locator('[data-ptgravar]').first().isDisabled(), true);
+        assert.ok(await avisou(), outra.nome + ': aviso de rascunho descartado');
+      }
+      ok('o rascunho da tabela é descartado, com aviso, quando outra pessoa entra');
+      await c.close();
+    }
+
+    // alteração recusada que ficou na fila da estação (como a versão anterior deixava): aparece com quem fez e por quê
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      await entrar(pg, quem.LIDER); await f.evaluate(() => vacAoTrocarUsuario());
+      await f.evaluate(() => Store.commit({ k: 'ponto', it: { id: '1', nome: 'Deixado na fila' } }));
+      await f.waitForFunction(() => Store.lastErr && !Store.saving && Store.queue.length === 1, null, { timeout: 20000 });
+      const aviso = f.locator('#l3Fila [data-fila]');
+      await aviso.waitFor({ state: 'visible' });
+      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: sem permissão de configurar');
+      assert.equal(await f.locator('#l3Fila [data-vac-recuperacao]').isVisible(), true, 'a cópia de recuperação continua oferecida');
+      ok('alteração que ficou na fila aparece na tela com quem fez, o motivo e a cópia de recuperação');
       await c.close();
     }
 
@@ -123,6 +159,22 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
     await f.waitForFunction(() => document.querySelector('tr[data-pt="3"] [data-c=nome]').value === 'Outra estação', null, { timeout: 5000 });
     assert.equal(await f.locator('tr[data-pt="2"] details').getAttribute('open'), '', 'o redesenho mantém a linha aberta');
     ok('B2 com gravação de outra estação, a tela se atualiza depois que o menu fecha e a linha continua aberta');
+
+    // o redesenho adiado não tira o foco do que a ação do menu acabou de focar
+    const gravarOutra = nome => pg.evaluate(async nome => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'), fh = await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('linha360-base.json');
+      const b = JSON.parse(await (await fh.getFile()).text()); b.rev++; b.revId = 'r-' + nome; b.pontos.find(p => p.id === '3').nome = nome;
+      const w = await fh.createWritable(); await w.write(JSON.stringify(b)); await w.close();
+    }, nome);
+    const focado = () => f.evaluate(() => { const a = document.activeElement; return [a.closest('tr[data-pt]')?.dataset.pt, a.dataset.c || (a.matches('[data-eq]') ? 'eq' : a.tagName)]; });
+    for (const [acao, esperado] of [['Detalhes do ponto 1', ['1', 'nome']], ['Vincular equipamentos do cadastro', ['1', 'eq']]]) {
+      await sair(); await gravarOutra(acao);
+      await f.locator('#cv [data-pin="1"]').click({ button: 'right' }); await f.waitForTimeout(2000);
+      await f.locator('#cfMenu').getByRole('button', { name: acao, exact: true }).click(); await f.waitForTimeout(1500);
+      assert.equal(await f.evaluate(() => document.querySelector('tr[data-pt="3"] [data-c=nome]').value), acao, 'o redesenho adiado aconteceu');
+      assert.deepEqual(await focado(), esperado, acao + ': o foco continua');
+    }
+    ok('o redesenho adiado mantém o foco que a ação do menu deu');
     await c.close();
     assert.deepEqual(erros, []);
   } finally { await browser.close(); srv.close(); }

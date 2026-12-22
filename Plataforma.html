@@ -40418,9 +40418,24 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 function telaRetrato(){const S=Store;return JSON.stringify([S.data.rev,S.data.revId,S.queue.length,S.sumiu,S.baseFound,S.readErr,S.lastErr,Ext.par,Ext.oee,Ext.equip,Ext.inic,Ext.erros,typeof vacCad==='function'?vacCad():null,hoje(),turnoAgora(),Math.floor(Date.now()/36e5)])}
 /* redesenho que não vem de um gesto da pessoa: espera o menu ou a escolha fecharem e mantém abertas as linhas da tabela */
 function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')){App.tRedesenho=setTimeout(telaRedesenhar,500);return}
- const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt));render();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true}
+ const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;render();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
+ const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}}
+/* como achar de novo, depois do redesenho, o que estava com o foco */
+function telaSeletor(a){if(!a||a===document.body)return'';if(a.id)return'#'+CSS.escape(a.id);const q=v=>'"'+CSS.escape(v)+'"',tr=a.closest('tr[data-pt]');
+ if(tr)return`tr[data-pt=${q(tr.dataset.pt)}] `+(a.dataset.c?`[data-c=${q(a.dataset.c)}]`:a.matches('[data-eq]')?`[data-eq][value=${q(a.value)}]`:'summary');
+ if(a.dataset.pin)return`[data-pin=${q(a.dataset.pin)}]`;
+ return a.name&amp;&amp;a.form&amp;&amp;a.form.id?`#${a.form.id} [name=${q(a.name)}]`+(a.type==='checkbox'?`[value=${q(a.value)}]`:''):''}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato();Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();if(telaRetrato()===antes)topo();else telaRedesenhar()})}
 
+/* o que ficou na fila sem gravar aparece na área visível do módulo (dentro da plataforma o cabeçalho com as pílulas fica oculto),
+   com quem fez e o motivo; nada é apagado e a saída é a cópia de recuperação do kit */
+const FILA_CONFIGURAR=['ponto','vinculo','area','local','foto','chk'];
+function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m)return;let el=$('#l3Fila');
+ if(S.test||!erro||!S.queue.length){el?.remove();return}
+ if(S.saving)return;
+ const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada',FILA_CONFIGURAR.includes(op.k)&amp;&amp;!fmPode('configurar')?'sem permissão de configurar':erro]);G.set(k,(G.get(k)||0)+1)}
+ if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
+ el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando: ${esc(motivo)}</p>`}).join('')+vacRecuperacaoBotao(S)}
 function topo(){cilMtAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -40429,7 +40444,7 @@ function topo(){cilMtAviso();const el=$('#stBase');if(!el)return;const S=Store,n
  if(S.sumiu)h+=` <span class="pill crit" title="${esc(S.readErr)}">base sumiu da pasta</span> <button class="b sm" id="tRecriar">Recriar a base</button> <button class="b sm" id="tOutra">Escolher outra pasta</button>`;
  else if(S.readErr||S.lastErr)h+=` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span> ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
- h+=vacRecuperacaoBotao(S);el.innerHTML=h;const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
+ h+=vacRecuperacaoBotao(S);el.innerHTML=h;filaAviso();const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 
 /* =====================================================================================
    Linha 360° · planta interativa da linha Vacutainer (1.0.0, 12/11/2026). Fontes em fontes/linha360/ (build.py monta a página).
@@ -40922,7 +40937,11 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
   vacImagens.preencher(raizImg(),el)};
  des()}
 /* 1.4.1 · barra de gravação dos pontos (em cima e embaixo da tabela) */
-function ptBarra(){const n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${esc(typeof vacTravas!=='undefined'?vacTravas.motivo('configurar'):'Seu perfil não permite configurar nesta página.')}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
+const ptMotivo=()=>esc(typeof vacTravas!=='undefined'?vacTravas.motivo('configurar'):'Seu perfil não permite configurar nesta página.');
+/* o rascunho da tabela é de quem digitou: outra pessoa não o herda nem o grava com o próprio nome */
+const ptQuem=()=>{try{return localStorage.getItem('vac.userId')||''}catch(e){return''}};
+function ptRascConferir(){const id=ptQuem();if(!id||id===App.ptRascDe||!Object.keys(App.ptRasc||{}).length)return;App.ptRasc={};toast('Alterações dos pontos não salvas por outra pessoa foram descartadas.',1)}
+function ptBarra(){const n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${ptMotivo()}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
 function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n||!fmPode('configurar');b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
 function eqsTodos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360,pai:e.pai,tipo:e.tipo,ativo:e.ativo!==false})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqs=()=>eqsTodos().filter(e=>e.ativo);
@@ -43154,7 +43173,7 @@ function ligarContorno(d){
   };
  }
 }
-function vConfig(){const fotos=App.cfFotos&amp;&amp;!App.desenho,comLado=fotos||App.eqPainel,S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().size:0,a=areas().find(x=>x.id===App.areaSel)||areas()[0];
+function vConfig(){const ro=fmPode('configurar')?'':` disabled title="${ptMotivo()}"`,fotos=App.cfFotos&amp;&amp;!App.desenho,comLado=fotos||App.eqPainel,S=Store,E=eqs(),nSug=fmPode('configurar')?sugestoes().size:0,a=areas().find(x=>x.id===App.areaSel)||areas()[0];
  return`<div class="vk-hd"><div><h2>Configuração</h2><p>Posição e equipamentos de cada ponto, áreas da linha, pasta e base.</p></div></div>
  ${vacLayout.sec('01','Planta','Use o botão direito para adicionar itens ou editar uma área.')}
  ${comLado?`<div class="l3-lay${fotos?' l3-lay-f':''}">`:''}<section class="card l3-map" data-vg-nao><div class="l3-cam"><button type="button" id="cfFotos" ${App.desenho?'disabled':''} aria-pressed="${!!App.cfFotos}" title="Banco IMAGENS/Linha ao lado da planta: arraste as fotos até o local">Fotos</button><button type="button" id="cfEdit" ${App.desenho?'disabled':''} aria-pressed="${App.edit}">${App.edit?'Concluir edição das posições':'Editar posições (arrastar)'}</button>
@@ -43168,16 +43187,16 @@ function vConfig(){const fotos=App.cfFotos&amp;&amp;!App.desenho,comLado=fotos||
  <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><button class="b${vacCelCaixa.pendentes('md').length?' p':''}" type="button" id="modelosProp">Propostas na caixa (${vacCelCaixa.pendentes('md').length})</button><span class="small muted">Versão ${Math.round(+cilBloco(Store.data).rev)||0} dos modelos · perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
  ${ptBarra()}
- <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome" maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
-   <td><select data-c="fluxo" aria-label="Fluxo do ponto ${esc(numeroPonto(p))}">${Object.entries(FLUXOS).map(([c,v])=>`<option value="${c}"${fx===c?' selected':''}>${v[0]}</option>`).join('')}</select></td>
-   <td><details class="l3-ms"><summary>${L.length?L.map(c=>`<span class="code">${esc(c)}</span> ${esc(eqNome(c))}`).join(' · '):'<span class="muted">nenhum equipamento</span>'}${q.sugerido&amp;&amp;!d?' <span class="pill warn" title="Sugerido pelo nome; salve para confirmar">sugerido</span>':''} <span class="small muted">· alterar</span></summary><span class="l3-eqs">${E.map(e=>`<label title="${esc(e.nome)}"><input type="checkbox" data-eq value="${esc(e.codigo)}"${L.includes(e.codigo)?' checked':''}> ${esc(e.codigo)} ${esc(e.nome)}</label>`).join('')||'<span class="muted small">sem cadastro</span>'}</span></details></td></tr>`}).join('')}</tbody></table></div>
+ <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome"${ro} maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
+   <td><select data-c="fluxo"${ro} aria-label="Fluxo do ponto ${esc(numeroPonto(p))}">${Object.entries(FLUXOS).map(([c,v])=>`<option value="${c}"${fx===c?' selected':''}>${v[0]}</option>`).join('')}</select></td>
+   <td><details class="l3-ms"><summary>${L.length?L.map(c=>`<span class="code">${esc(c)}</span> ${esc(eqNome(c))}`).join(' · '):'<span class="muted">nenhum equipamento</span>'}${q.sugerido&amp;&amp;!d?' <span class="pill warn" title="Sugerido pelo nome; salve para confirmar">sugerido</span>':''} <span class="small muted">· alterar</span></summary><span class="l3-eqs">${E.map(e=>`<label title="${esc(e.nome)}"><input type="checkbox" data-eq${ro} value="${esc(e.codigo)}"${L.includes(e.codigo)?' checked':''}> ${esc(e.codigo)} ${esc(e.nome)}</label>`).join('')||'<span class="muted small">sem cadastro</span>'}</span></details></td></tr>`}).join('')}</tbody></table></div>
  ${ptBarra()}
  ${vacLayout.sec('03','Pasta e base','Onde a página grava')}
  <div class="card"><p>${S.test?'Modo de teste: nada é gravado.':S.dir?`Pasta <b>${esc(S.dirName)}</b> · base <span class="code">00. Bases/${esc(PAGE.baseFile)}</span> · rev ${S.data.rev||0}`:'Sem pasta conectada: as alterações ficam neste navegador até conectar.'}</p>
   <div class="row"><button class="b" id="cConn">${S.dir&amp;&amp;!S.perm?'Reconectar a pasta':'Conectar pasta'}</button><button class="b" id="cSave">Sincronizar</button><button class="b" id="cBk">Backup agora</button>${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':'<button class="b" id="cTeste">Ver com dados de demonstração</button>'}</div>
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
-function render(){arvCache=nomeCache=null;App._renders++;prepararEq();cilRascLer();const fa=document.activeElement,eb=fa?.id==='eqBusca'&amp;&amp;[fa.selectionStart,fa.selectionEnd],ef=['eqfoco','eqf'].find(k=>fa?.dataset?.[k]!=null),ev=ef&amp;&amp;fa.dataset[ef],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
+function render(){clearTimeout(App.tRedesenho);arvCache=nomeCache=null;App._renders++;prepararEq();cilRascLer();const fa=document.activeElement,eb=fa?.id==='eqBusca'&amp;&amp;[fa.selectionStart,fa.selectionEnd],ef=['eqfoco','eqf'].find(k=>fa?.dataset?.[k]!=null),ev=ef&amp;&amp;fa.dataset[ef],el=$('#eqLista')?.scrollTop;topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
@@ -43238,7 +43257,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  /* 1.4.1 · pedido do responsável (22/11/2026): os pontos se editam todos e gravam de uma vez em "Salvar alterações". O que é digitado fica
     num rascunho (App.ptRasc) até gravar ou descartar, mesmo que a tela seja redesenhada (sincronização, outra gravação, troca de aba). */
  $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id),q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
-   App.ptRasc=App.ptRasc||{};
+   App.ptRasc=App.ptRasc||{};if(!Object.keys(App.ptRasc).length)App.ptRascDe=ptQuem();
    /* antes/grav = o que a pessoa tinha na tela quando começou a mexer: só a diferença vira vínculo (não desfaz o que outra estação gravou) */
    const d0=App.ptRasc[id];v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
    const caixas=new Set($$('[data-eq]',tr).map(i=>i.value));v.equipamentos=v.antes.filter(c=>!caixas.has(c)||v.equipamentos.includes(c)).concat(v.equipamentos.filter(c=>!v.antes.includes(c)));
@@ -43289,7 +43308,8 @@ PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  /* número de ponto digitado: os pontos vêm primeiro (o exato no topo) */
  const num=p=>norm(p.txt.split(' · ')[0])===k,R=PT.some(num)?[...PT.filter(num),...PT.filter(p=>!num(p)),...E]:[...E,...PT];
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
-function vacAoTrocarUsuario(){cilLer();render()}
+/* sai do campo da tabela antes: removido no redesenho, ele dispararia o change e refaria o rascunho já descartado */
+function vacAoTrocarUsuario(){cilLer();const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();render()}
 function vacGuiaAba(){return App.tab}
 (async()=>{applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
@@ -66013,8 +66033,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.0",
-      "sha256": "793bed98cc7265e002a34cb602bfc772cf043d01a76de367387dcb8cf7bed1e5",
-      "bytes": 1421164
+      "sha256": "1acf58f85d819991b13747a5563bdf3da36465b36eb0339f9d7232dd2b914fe7",
+      "bytes": 1423815
     },
     {
       "id": "projetos",
@@ -66034,7 +66054,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "092e0c34b531f23dafceebc5934427c70b29c5dee85dce9afc6d04a5a41ef186",
+  "enginesSha256": "4365085222bb7d4bc6aee7f369f9f94ae7c0dd2f8bc167faf3ffc34cc04cd5ff",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
