@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.138 (22/12/2026)
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.141 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
 
@@ -16,6 +16,36 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 - **Parada aberta com dado antigo:** o modal de parada grava só o que foi mudado nele; o que outra pessoa mudou na mesma parada fica. Os dois mudaram o mesmo campo (o tempo conta como um só): aviso com o valor dela no modal, o digitado continua e uma segunda gravação mantém o seu sem desfazer o que a outra pessoa mudou em outro campo. Parada excluída noutra estação: aviso no modal, nada gravado nela.
 - **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
 - **Testes:** `producao-confirmacao` (casos A a L e P, peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+
+## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
+
+Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).
+
+- **Agrupar por:** Categoria (padrão), Equipamento, Frequência ou Responsável, com as mesmas opções na lista do nível, na folha A4, no papel por pessoa, no catálogo e na ordem do CSV. É preferência de tela: não vai para a base.
+- **Por equipamento:** abertura (SEG-01 a SEG-04), equipamentos, demais gerais e fechamento (GMP-01 a GMP-05 e REG-01). O item geral nunca some da lista.
+- **Cadeado pessoal:** a folha de cada pessoa com atividade de bloqueio traz a linha do SEG-02, sem somar minutos nem mudar a divisão.
+- **Montar checklist** (subaba): escolha por equipamento e nível, ou uma atividade por vez. N1, N2 e N3 são independentes; a tela avisa quando o N1 ficou de fora. A ordem muda por arrasto, botões ou teclado, com Desfazer.
+- **Base fixa:** SEG-01 a SEG-03, GMP-01 a GMP-05 e REG-01 entram sempre e não saem da lista.
+- **Folha A4:** sai na ordem montada e diz "Parcial": não cumpre o nível da linha. Salvar e imprimir não registram execução.
+- **Base:** bloco aditivo `cil.montados`, operação `{k:'cil', t:'mont'}`. `schemaVersion` e `exportsVersion` não mudam. A lista guarda o código e a chave do item, não o texto. Nada se apaga: desativa.
+- **Duas pessoas no mesmo checklist:** a segunda versão vira cópia "(conflito)" e a tela avisa. "Salvo na base" só aparece com a gravação confirmada; antes disso, a tela diz que está na fila.
+- **Permissão:** salvar para todos pede `configurar`; montar e imprimir, `lancar`.
+- **Rolagem:** tocar em um botão da aba não volta a página ao topo. Editar um item mostra o título do formulário.
+- **Limites:** executar o checklist montado na tela fica para a entrega seguinte. Duplicar fixa o nome sugerido. O pacote do celular não leva os montados.
+- **Testes:** `limpeza-por-equipamento` e `limpeza-montar`.
+
+## MOT-13 · Iniciativas: ação vencida sem nova gravação · plataforma 3.2.136 (22/12/2026)
+
+Antes, a ação só virava "vencida" quando alguém gravava em Iniciativas. Sem gravação, continuava como "a vencer" nas outras telas. A regra de vencida não mudou: ação aberta, não suspensa, com prazo antes de hoje.
+
+- **Iniciativas:** publica junto a pendência vencida (`acaoVencida`), que passa a valer no dia seguinte ao prazo (`aPartirDe`), como Waste e Equipamentos já faziam. Sem campo novo no formato.
+- **Quem lê:** da mesma ação, a vencida substitui a "a vencer", sem contar duas vezes. Vale para Administração, casca e ferramenta de conferência.
+- **Regra única (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`):** marca de atrasada e os números "Ações abertas" e "Vencem em 7 dias" valem no dia da leitura (dia da planta). A Administração e a casca usam a mesma função: Visão geral, Pendências, Reunião diária, selo da Visão da linha e Resumo da linha (tela, CSV, HTML e PDF) contam o mesmo.
+- **Nunca menos atrasadas que o publicado** para uma ação ainda aberta. O critério foi definido pela coordenação das entregas, por delegação do responsável.
+- **Export sem a lista de ações:** na Administração os dois números de prazo ficam sem valor ("sem dado" e "—"); na casca a fonte aparece como não disponível. Nunca zero.
+- **Verificar pasta:** usa o dia da planta (`parametros.fusoHorario`); sem fuso no cadastro, o do aparelho.
+- **Limite:** export gravado por versão anterior mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em" até Iniciativas gravar de novo.
+- **Testes:** `inic-virada-prazo`, `inic-resumo-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
 
 ## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
 

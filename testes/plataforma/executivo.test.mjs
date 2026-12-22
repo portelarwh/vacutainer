@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {executiveView,productionView} from '../../.test-cache/modulo/core/data.mjs';
+import {executiveView,productionView,definirFuso} from '../../.test-cache/modulo/core/data.mjs';
 import helpers from '../../scripts/html.cjs';
 const bases=JSON.parse(helpers.current().text('dados/cenario')).bases;
 const source=(id,exports)=>({id,state:'ok',exports});
@@ -47,10 +47,19 @@ test('reportes parciais não afirmam zero e QNs não são somadas entre dias',()
  ex.sqdcp.ate='2026-11-10';ex.sqdcp.turnos.push({...ex.sqdcp.turnos[0],dia:'2026-11-10'});
  v=executiveView(s,day,'2026-11-10','');assert.equal(v.quality.quantity,null);assert.equal(v.quality.positive,true);
 });
-test('Planner usa atraso publicado e ID para mostrar a posição atual, independente da janela de produção',()=>{
+test('Planner usa atraso no dia da leitura e ID para mostrar a posição atual, independente da janela de produção',()=>{
  const s=demo(),snapshot=JSON.stringify(s),a=executiveView(s,day,day,''),b=executiveView(s,'2025-01-01','2025-01-02','');
- assert.deepEqual(a.actions,b.actions);assert.equal(a.overdue,s[2].exports.acoes.filter(a=>a.atrasada&&!['concluída','cancelada'].includes(a.status)).length);
+ assert.deepEqual(a.actions,b.actions);const hj=new Date().toLocaleDateString('en-CA');
+ assert.equal(a.overdue,s[2].exports.acoes.filter(a=>!['concluída','cancelada'].includes(a.status)&&(a.atrasada||(a.status!=='suspensa'&&a.prazo&&a.prazo<hj))).length);
  assert.equal(JSON.stringify(s),snapshot,'consulta não modifica exports');
+});
+test('MOT-13: selo de ações vencidas vira na virada do dia da planta, com o mesmo export',t=>{
+ const ac=(id,prazo,status='a fazer',atrasada=false)=>({id,titulo:id,status,prazo,atrasada}),s=[source('inic',{acoes:[ac('A','2026-11-28'),ac('B','2026-12-20'),ac('C','2026-11-28','suspensa'),ac('D','2026-11-28','concluída'),ac('E','2026-11-28','cancelada'),ac('F',null),ac('G','2026-12-25','a fazer',true)]})],antes=JSON.stringify(s);
+ definirFuso('America/Sao_Paulo');t.after(()=>definirFuso(null));
+ const em=iso=>{t.mock.timers.reset();t.mock.timers.enable({apis:['Date'],now:new Date(iso)});return executiveView(s,'2026-11-01','2026-11-27','')};
+ assert.equal(em('2026-11-29T02:59:00Z').overdue,1,'28/11 23:59 na planta: só a publicada');
+ const v=em('2026-11-29T03:01:00Z');assert.equal(v.overdue,2,'29/11 00:01 na planta');assert.deepEqual(v.actions.filter(a=>a.atrasada).map(a=>a.id),['A','G'],'a publicada como atrasada continua contando, mesmo com prazo futuro');
+ assert.equal(JSON.stringify(s),antes,'consulta não modifica exports');
 });
 test('equipamentos com zeros permanecem distintos e sem vínculo não ganha equipamento inventado',()=>{
  const s=[source('paradas',{eventos:[{dia:day,minutos:5,equipamento:'001'},{dia:day,minutos:9,equipamento:'1'},{dia:day,minutos:2}],eventosCobertura:{de:day,ate:day}})];
