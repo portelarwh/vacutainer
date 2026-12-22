@@ -538,11 +538,15 @@ function vacPodeComum(cadastro, usuario, modulo, acao = 'ver') {
   if (!perfil || !perfil.permissoes || !perfil.permissoes[alvo]) return true;
   return perfil.permissoes[alvo][acao] !== false;
 }
-/* CIL-08 (decisão do responsável, 22/12/2026: "Líder pode arrastar") · quem muda o dia de uma atividade da limpeza no calendário: o Líder e quem configura a Linha 360°.
-   É só essa operação: o Líder não ganha `lancar` nem `configurar` nessa página. */
+/* CIL-08 (decisão do responsável, 22/12/2026: "Líder pode arrastar"; Supervisor também, na mesma data) · quem muda o dia de uma atividade da limpeza no calendário: Líder, Supervisor e quem configura a Linha 360°.
+   É só essa operação: Líder e Supervisor não ganham `lancar` nem `configurar` nessa página. */
 function vacPodeMoverLimpeza(cadastro, usuario) {
   if (!cadastro || !usuario || usuario.ativo === false) return false;
-  return usuario.perfil === 'LIDER' &amp;&amp; vacPodeComum(cadastro, usuario, 'linha', 'ver') || vacPodeComum(cadastro, usuario, 'linha', 'configurar');
+  return ['LIDER', 'SUP'].includes(usuario.perfil) &amp;&amp; vacPodeComum(cadastro, usuario, 'linha', 'ver') || vacPodeComum(cadastro, usuario, 'linha', 'configurar');
+}
+/* CIL-08 (decisão do responsável, 22/12/2026) · quem puxa o dia para Montar checklist sem `lancar`: o Líder. A lista é só da tela (ajustar e imprimir); salvar e executar continuam com `configurar` e `lancar`. */
+function vacPodePuxarLimpeza(cadastro, usuario) {
+  return !!cadastro &amp;&amp; !!usuario &amp;&amp; usuario.ativo !== false &amp;&amp; usuario.perfil === 'LIDER' &amp;&amp; vacPodeComum(cadastro, usuario, 'linha', 'ver');
 }
 
 /* Demonstração integrada, incorporada em cada HTML pelos builds. Nenhuma dependência de servidor.
@@ -2976,7 +2980,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('.vk-mais
    Identifica, não é cofre (registro 5.4/A07): a proteção real é a permissão da pasta. A Linha 360° usa as permissões do módulo
    Equipamentos (VAC_PODE_MOD), com os botões dela própria (plataforma 1.7.1, opção A do responsável). */
 /* A regra compartilhada é incorporada em vac-bases, antes do código de cada motor. */
-const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar' };
+const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar', montar: 'montar o checklist da limpeza' };
 const VAC_PODE_MAPA = {
   oee: {
     lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar',
@@ -3016,14 +3020,15 @@ const VAC_PODE_MAPA = {
 /* Linha 360°: lançar = rotina do turno (marcar e desfazer checklist, pessoa do posto); configurar = planta (posições, áreas, pontos e
    equipamentos) e cadastro de checklist. */
 VAC_PODE_MAPA.linha = {
-  lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-mt-ed],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"],#cilCalPux',
+  lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"]',
+  montar: '[data-mt-ed],#cilCalPux',
   fechar: '#fmConfirmar,#fmDevolver,#fmReabrir,#cilReabrir',
   configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,[data-ptsalvar],#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
 };
 /* 1.4.0 · FORM-01: formulários. configurar = criar, editar e emitir o formulário (como o cadastro de checklist); lancar = avaliar
    OK/NC/N/A e marcar como executado (rotina do turno); fechar = confirmar, devolver para ajuste ou reabrir. As gravações conferem
    a mesma permissão (fmGravar). */
-function vacPodeAqui(fn) { if (window.__vacEmbedded &amp;&amp; !(typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) &amp;&amp; !['ver','exportar'].includes(fn) &amp;&amp; !vacLogin.sessao()) return false; if (typeof vacPode !== 'function' || typeof PAGE === 'undefined' || !PAGE) return true; try { return vacPode(VAC_PODE_MOD[PAGE.id] || PAGE.id, fn); } catch (e) { return true; } }
+function vacPodeAqui(fn) { if (fn === 'montar') return vacPodeAqui('lancar') || !!(!window.__vacEmbedded || (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) || vacLogin.sessao()) &amp;&amp; vacPodePuxarLimpeza(vacCad(), vacUsuario()); if (window.__vacEmbedded &amp;&amp; !(typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) &amp;&amp; !['ver','exportar'].includes(fn) &amp;&amp; !vacLogin.sessao()) return false; if (typeof vacPode !== 'function' || typeof PAGE === 'undefined' || !PAGE) return true; try { return vacPode(VAC_PODE_MOD[PAGE.id] || PAGE.id, fn); } catch (e) { return true; } }
 const vacTravas = (() => {
   let agendado = 0;
   const motivo = fn => { let p = null; try { p = typeof vacPerfil === 'function' ? vacPerfil() : null; } catch (e) { } return `Seu perfil${p &amp;&amp; p.nome ? ' (' + p.nome + ')' : ''} não permite ${VAC_PODE_TXT[fn] || fn} nesta página. Quem muda o perfil é o administrador, na Administração.`; };
@@ -6177,8 +6182,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.165',d:'2026-12-22',itens:[
   ['novo','Limpeza, Agenda: calendário por semana ou por mês. Cada dia mostra as atividades, os minutos e a capacidade da equipe, com filtro por equipamento, nível e categoria.'],
-  ['novo','Limpeza, mudar o dia: arraste a atividade no calendário ou toque nela e escolha o dia. A semanal muda dentro da semana, a quinzenal na quinzena e a mensal no mês. A de cada N dias muda só daquela vez. Líder e quem configura a limpeza podem mudar.'],
-  ['novo','Limpeza, puxar o dia: leva para o checklist todas as atividades planejadas para o dia escolhido.'],
+  ['novo','Limpeza, mudar o dia: arraste a atividade no calendário ou toque nela e escolha o dia. A semanal muda dentro da semana, a quinzenal na quinzena e a mensal no mês. A de cada N dias muda só daquela vez. Líder, Supervisor e quem configura a limpeza podem mudar.'],
+  ['novo','Limpeza, puxar o dia: leva para o checklist todas as atividades planejadas para o dia escolhido. O Líder também pode puxar, ajustar a lista e imprimir; executar e salvar para todos não mudam de perfil.'],
   ['novo','Limpeza, frequência por quinzena: de 1 a 15 e de 16 ao fim do mês.'],
   ['correção','Limpeza: quando a frequência de uma atividade muda, a tela mostra a frequência atual, e não a antiga.'],
   ['correção','Linha 360°: quem só consulta não vê mais "Gravação pendente" sem ter nada para gravar.'],
@@ -43320,7 +43325,7 @@ function cilMovSolto(i,u,ref,MV){if(!MV.size)return null;const fixo=i.diaSemana!
  return{m,venc:ref>=m.dia&amp;&amp;!(fixo&amp;&amp;u&amp;&amp;u>=m.de)}}
 /* dia fixo feito em outro dia por escolha: para o prazo da semana seguinte, conta como feito no dia fixo */
 function cilUltMov(i,u,MV){if(!u||i.diaSemana==null||!MV||!MV.size)return u;const de=cilPeriodo(u,'semana').de,o=cilSomaDia(de,(i.diaSemana+6)%7);return cilMovDe(MV,i,de,1)&amp;&amp;o>u?o:u}
-/* permissão: Líder e quem configura. cilSoMover: quem, nesta página, só pode isso (o Store grava só estas operações) */
+/* permissão: Líder, Supervisor e quem configura. cilSoMover: quem, nesta página, só pode isso (o Store grava só estas operações) */
 const cilOpMover=o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='mover';
 function cilPodeMover(){if(fmPode('configurar'))return true;if(window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo)&amp;&amp;!vacLogin.sessao())return false;return vacPodeMoverLimpeza(vacCad(),vacUsuario())}
 const cilGrava=()=>['lancar','fechar','importar','excluir','configurar'].some(fmPode),cilSoMover=()=>!cilGrava()&amp;&amp;cilPodeMover();
@@ -43328,7 +43333,7 @@ const cilGrava=()=>['lancar','fechar','importar','excluir','configurar'].some(fm
 function cilMoverAplicar(D,C,op){const it=op.it,nao=t=>{op.motivo=t;return false};delete op.motivo;delete op.sobre;
  if(!it||!it.item||!cilEhDia(it.dia)||it.id!==[it.item,it.periodo,it.de,it.n].join('|'))return nao('mudança incompleta');
  const cad=vacCad(),autor=cad&amp;&amp;(cad.usuarios||[]).find(u=>String(u.codigo)===String(it.porId||''));
- if(cad&amp;&amp;!(autor?vacPodeMoverLimpeza(cad,autor):!it.porId&amp;&amp;!(window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo))))return nao('só o Líder e quem configura mudam o dia');
+ if(cad&amp;&amp;!(autor?vacPodeMoverLimpeza(cad,autor):!it.porId&amp;&amp;!(window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo))))return nao('só Líder, Supervisor e quem configura mudam o dia');
  const L=Array.isArray(C.movidas)?C.movidas:[],k=L.findIndex(x=>x&amp;&amp;x.id===it.id),a=L[k];
  if(a&amp;&amp;a.em===it.em&amp;&amp;a.porId===it.porId)return;
  if(a&amp;&amp;String(a.em)>String(it.em))return nao((cilPes(a.porId,a.por)||'outra pessoa')+(a.ativo===false?' desfez a mudança depois':' escolheu '+cilDM(a.dia)+' depois'));
@@ -43449,7 +43454,7 @@ function cilCalJan(){const ag=cilAg(),ref=(App.cil.plano||(App.cil.plano=cilPlan
 function cilCalFim(){const ref=cilCalJan().ref,lim=cilSomaDia(ref,62);if(cilAg().periodo!=='mes')return cilPeriodo(lim,'semana').ate;const P=cilPeriodo(lim,'mes'),a=cilPeriodo(cilSomaDia(P.de,-1),'semana').ate;return a>=lim?a:cilPeriodo(P.ate,'semana').ate}
 function cilCalAgora(){const J=cilCalJan();return cilCal(J.ref,J.de,J.ate)}
 /* muda (ou, com dia null, desfaz) sobre o calendário recalculado agora; grava uma operação e só diz "Gravado" depois da confirmação */
-function cilMover(key,dia){if(!cilPodeMover()){toast('Só o Líder e quem configura a Linha 360° mudam o dia; nada foi gravado.',1);return false}
+function cilMover(key,dia){if(!cilPodeMover()){toast('Só Líder, Supervisor e quem configura a Linha 360° mudam o dia; nada foi gravado.',1);return false}
  const R=cilCalAgora(),c=R.dias.flatMap(x=>x.L).find(x=>x.key===key&amp;&amp;x.tipo&amp;&amp;!x.porque);if(!c){toast('Esta atividade mudou na base. Confira o calendário.',1);render();return false}
  if(dia){if(dia===c.dia)return false;const er=cilMovMotivo(c,dia,R);if(er){toast(er,1);return false}if(!cilDiaUtil(dia)&amp;&amp;!confirm(`${cilData(dia)} (${CIL_DIAS[cilDow(dia)]}) não tem turno. Colocar ${c.i.id} nesse dia mesmo assim?`))return false}else if(!c.m)return false;
  const id=[c.i.id,c.tipo,c.de,c.n].join('|'),L=cilBloco(Store.data).movidas,a=Array.isArray(L)?L.find(x=>x.id===id):null,eu=vacPessoa.eu(),em=new Date(Math.max(Date.now(),a&amp;&amp;Date.parse(a.em)+1||0)).toISOString();
@@ -43477,7 +43482,7 @@ function cilCalHtml(){const{ag,J,R}=cilCalDados(),mes=ag.periodo==='mes',EP=cilE
  <div class="row wf cil-bar cil-calb"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Período">${[['semana','Semana'],['mes','Mês']].map(([k,t])=>`<button type="button" role="radio" class="fm-sb${ag.periodo===k?' on':''}" data-cilagper="${k}" aria-checked="${ag.periodo===k}">${t}</button>`).join('')}</span>
   <span class="row"><button type="button" class="b" data-calnav="-1" aria-label="${mes?'Mês':'Semana'} anterior">‹</button><b class="cil-caln" aria-live="polite">${esc(nome)}</b><button type="button" class="b" data-calnav="1" aria-label="${mes?'Próximo mês':'Próxima semana'}"${J.ate>=cilSomaDia(J.ref,62)?' disabled':''}>›</button>${ag.ini?'<button type="button" class="b" data-calnav="0">Voltar ao plano</button>':''}</span>
   <label class="small">Equipamento <select data-calf="eq">${op('','Todos',ag.eq)}${eqs.map(e=>op(e,e,ag.eq)).join('')}</select></label><label class="small">Nível <select data-calf="niv">${op('','Todos',ag.niv)}${[1,2,3].map(n=>op(n,'Nível '+n,ag.niv)).join('')}</select></label><label class="small">Categoria <select data-calf="cat">${op('','Todas',ag.cat)}${cilCats().map(c=>op(c.id,c.nome,ag.cat)).join('')}</select></label></div>
- <p class="small muted" id="cilCalAjuda">${pode?'Arraste a atividade com o mouse, ou toque nela para escolher o dia.':'Só consulta: o Líder e quem configura a Linha 360° mudam o dia.'}${fil?' Com filtro, quantidade e tempo contam só o que aparece.':''}${R.semDia?` ${R.semDia} por troca de catálogo entram no dia da troca.`:''}</p>
+ <p class="small muted" id="cilCalAjuda">${pode?'Arraste a atividade com o mouse, ou toque nela para escolher o dia.':'Só consulta: Líder, Supervisor e quem configura a Linha 360° mudam o dia.'}${fil?' Com filtro, quantidade e tempo contam só o que aparece.':''}${R.semDia?` ${R.semDia} por troca de catálogo entram no dia da troca.`:''}</p>
  <p class="small muted" id="cilCalFim">O calendário calcula até ${cilData(R.fim)}.${R.depois.length?` Vence${R.depois.length===1?'':'m'} depois: ${R.depois.slice(0,8).map(x=>`${esc(x.i.id)} (${esc(cilFreqTxt({...x.i,freqTxt:''}).toLowerCase())}, ${cilData(x.dia)})`).join(', ')}${R.depois.length>8?' e mais '+(R.depois.length-8):''}.`:''}</p>
  ${J.ref!==R.agora?`<p class="note w small" id="cilCalRef">O plano está em ${cilData(J.ref)}; hoje é ${cilData(R.agora)}. <button type="button" class="b sm" id="cilCalHoje">Usar hoje</button></p>`:''}
  <div class="cil-cal ${mes?'mes':'sem'}">${mes?`<div class="cil-calh" aria-hidden="true">${[1,2,3,4,5,6,0].map(d=>`<span>${CIL_DIAS[d].slice(0,3)}</span>`).join('')}</div>`:''}${R.dias.map(dia).join('')}</div>
@@ -43489,10 +43494,10 @@ function cilCalDiaHtml(x,R,J,EP,pode){const cap=R.capDia,ag=cilAg(),lin=(c,i)=>`
  ${x.diarias.length?`<details id="cilCalDiarias"${ag.ab?' open':''}><summary>${x.diarias.length} diária${x.diarias.length===1?'':'s'} · ${cilHm(cilCalMin(x.diarias))}</summary><ul class="cil-call">${x.diarias.map(i=>lin(null,i)).join('')}</ul></details>`:''}</div>`}
 /* puxar o dia: diárias, movidas e calculadas do dia; no dia do plano, também o que ficou de ontem. O já feito fica de fora. Vai para Montar checklist, sem gravar */
 function cilPuxarIds(dia){const J=cilCalJan(),R=cilCal(J.ref,dia,dia),x=R.dias[0],ja=i=>dia<=J.ref&amp;&amp;R.H[i.id]&amp;&amp;R.H[i.id].has(dia);return[...new Set([...x.diarias,...x.L.filter(c=>c.k!=='feito').map(c=>c.i),...(dia===J.ref?R.ficou:[])].filter(i=>!ja(i)).map(i=>i.id))]}
-function cilPuxar(dia){if(!cilPode('lancar'))return fmSemPerm('lancar');const ids=cilPuxarIds(dia);if(!ids.length)return toast('Nada a fazer em '+cilData(dia)+'.');if(!cilMtLargar())return;
+function cilPuxar(dia){if(!cilPode('montar'))return fmSemPerm('montar');const ids=cilPuxarIds(dia);if(!ids.length)return toast('Nada a fazer em '+cilData(dia)+'.');if(!cilMtLargar())return;
  cilMtAbrir([]);App.cil.sub='montar';render();cilMtMudar(M=>{cilMtPor(M,ids);M.lado='lista'});cilMt().volta=[];cilMtDesenha();scrollTo(0,0);toast(`${ids.length} atividade${ids.length===1?'':'s'} de ${cilData(dia)} no checklist.`)}
 /* escolher o dia (toque, clique ou Enter): botões com os dias possíveis */
-function cilMovAbre(key,dia){$('#cilMovDlg')?.remove();const R=cilCalAgora(),c=R.dias.flatMap(x=>x.L).find(x=>x.key===key&amp;&amp;x.dia===dia);if(!c)return render();const pode=cilPodeMover(),i=c.i,EP=cilEstados(R.ref),por=!pode?'Só o Líder e quem configura a Linha 360° mudam o dia.':c.porque||(c.tipo?'':'Atividade de todo dia não muda de dia.');
+function cilMovAbre(key,dia){$('#cilMovDlg')?.remove();const R=cilCalAgora(),c=R.dias.flatMap(x=>x.L).find(x=>x.key===key&amp;&amp;x.dia===dia);if(!c)return render();const pode=cilPodeMover(),i=c.i,EP=cilEstados(R.ref),por=!pode?'Só Líder, Supervisor e quem configura a Linha 360° mudam o dia.':c.porque||(c.tipo?'':'Atividade de todo dia não muda de dia.');
  let R2=R,ops='';let fimTxt='';if(!por){const lim=cilCalFim(),fim=c.max<lim?c.max:lim;if(c.max>lim)fimTxt=` O calendário calcula até ${cilData(lim)}.`;if(c.min<=fim){R2=cilCal(R.ref,c.min,fim);ops=R2.dias.map(x=>{const er=cilMovMotivo(c,x.dia,R2),at=x.dia===c.dia;return`<button type="button" class="b cil-mvd${at?' at':''}" data-movd="${x.dia}"${er||at?' disabled':''}${er?` title="${esc(er)}"`:''}><b>${esc(CIL_DIAS[cilDow(x.dia)].slice(0,3))} ${cilDM(x.dia)}</b><small>${at?'dia atual':er?'já tem':`${x.L.length+x.diarias.length} ativ. · ${cilHm(cilCalMin(x.L)+cilCalMin(x.diarias))}`}${x.util?'':' · sem turno'}</small></button>`}).join('')}
   if(!ops)ops='<p class="small">Não sobra dia neste período.</p>'}
  const bg=document.createElement('div'),jan=c.tipo&amp;&amp;c.min<=c.max?` de ${cilDM(c.min)} a ${cilDM(c.max)}`:'';bg.id='cilMovDlg';bg.className='l3-mapaenv';
@@ -44401,7 +44406,7 @@ function cilMtPor(M,ids){const cat=cilMtCat(),cmp=(a,b)=>a.o-b.o||a.n.localeComp
  for(const i of ids.filter(id=>!M.L.includes(id)).map(cat).map((i,k)=>({i,k,f:cilFase(i)})).sort((a,b)=>cmp(a.f,b.f)||a.i.nivel-b.i.nivel||a.k-b.k)){let p=-1;const F=M.L.map(id=>cilFase(cat(id)));F.forEach((f,k)=>{if(f.k===i.f.k)p=k});
   if(p>=0)p++;else{p=F.findIndex(f=>cmp(f,i.f)>0);if(p<0)p=M.L.length}M.L.splice(p,0,i.i.id)}}
 /* toda mudança da lista passa aqui: permissão, Desfazer e base fixa (entra com a 1ª escolha e sai com a última) */
-function cilMtMudar(f,fala){if(!cilPode('lancar'))return fmSemPerm('lancar');const M=cilMt(),a={L:M.L.slice()};f(M);
+function cilMtMudar(f,fala){if(!cilPode('montar'))return fmSemPerm('montar');const M=cilMt(),a={L:M.L.slice()};f(M);
  if(M.L.some(id=>!cilFixa(id)))cilMtPor(M,cilItens().map(i=>i.id).filter(cilFixa));else M.L=[];
  cilMtChv(M);M.volta.push(a);if(M.volta.length>40)M.volta.shift();M.erro='';cilMtDesenha();const v=$('#cilMtVivo');if(v)v.textContent=fala||`${M.L.length} atividades na lista`;return true}
 /* opções da célula (equipamento × nível): as ativas, sem a base fixa */
@@ -44522,9 +44527,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&amp;&amp;ev.tar
  if(d.mtaz)return void CIL_MT_AV[d.mtaz]();if(d.mtup)return cilMtMover(d.mtup,M.L.indexOf(d.mtup)-1);if(d.mtdn)return cilMtMover(d.mtdn,M.L.indexOf(d.mtdn)+1);if(d.mtrm)return void cilMtMudar(M=>{M.L=M.L.filter(x=>x!==d.mtrm)},d.mtrm+' retirado');
  if(d.mtbl){const[k,s]=d.mtbl.split('|').map(Number);return void cilMtMudar(M=>{const B=cilMtBlocos(M.L.map(cilMtCat()));if(!B[k+s])return;[B[k],B[k+s]]=[B[k+s],B[k]];M.L=B.flatMap(x=>x.L.map(i=>i.id))},'Bloco movido')}
  if(d.mtat)return void cilMtAtivar(d.mtat,d.ver);
- if(d.mtsa){const m=cilMontados().find(x=>x.id===b.closest('[data-mts]').dataset.mts);if(!m)return;const ids=m.itens.map(i=>i.id);if(d.mtsa==='executar')return void cilMtExecutar(ids,m.nome,m.id);if(d.mtsa==='imprimir')return void cilMtImprimir(ids,m.nome,M.pessoas);if(d.mtsa==='duplicar'&amp;&amp;!cilPode('lancar'))return void fmSemPerm('lancar');if(!cilMtLargar())return;cilMtAbrir(ids,m,d.mtsa==='duplicar');cilMtDesenha();return scrollTo(0,0)}
+ if(d.mtsa){const m=cilMontados().find(x=>x.id===b.closest('[data-mts]').dataset.mts);if(!m)return;const ids=m.itens.map(i=>i.id);if(d.mtsa==='executar')return void cilMtExecutar(ids,m.nome,m.id);if(d.mtsa==='imprimir')return void cilMtImprimir(ids,m.nome,M.pessoas);if(d.mtsa==='duplicar'&amp;&amp;!cilPode('montar'))return void fmSemPerm('montar');if(!cilMtLargar())return;cilMtAbrir(ids,m,d.mtsa==='duplicar');cilMtDesenha();return scrollTo(0,0)}
  switch(b.id){case'cilMtSalvar':cilMtSalvar();break;case'cilMtNovo':if(M.id&amp;&amp;norm(cilMtNome(M))===norm((cilMontados().find(m=>m.id===M.id)||{}).nome))M.nome=cilMtSuf(cilMtNome(M),' (cópia)');cilMtSalvar(true);break;case'cilMtImp':cilMtImprimir(M.L,cilMtNome(M),M.pessoas);break;case'cilMtExec':cilMtExecutar(M.L,cilMtNome(M).trim(),cilMtSujo()?'':M.id);break;
-  case'cilMtDesf':{if(!cilPode('lancar'))return void fmSemPerm('lancar');const a=M.volta.pop();if(a){M.L=a.L;M.erro='';cilMtDesenha()}break}case'cilMtLimpar':if(cilMtLargar()){cilMtAbrir([]);cilMtDesenha()}break;case'cilMtInat':M.inat=!M.inat;cilMtDesenha()}});
+  case'cilMtDesf':{if(!cilPode('montar'))return void fmSemPerm('montar');const a=M.volta.pop();if(a){M.L=a.L;M.erro='';cilMtDesenha()}break}case'cilMtLimpar':if(cilMtLargar()){cilMtAbrir([]);cilMtDesenha()}break;case'cilMtInat':M.inat=!M.inat;cilMtDesenha()}});
 document.addEventListener('change',ev=>{const t=ev.target;if(!t.closest||!t.closest('#cilMt'))return;if(t.dataset.mtit){const id=t.dataset.mtit;if(cilMtMudar(M=>{if(M.L.includes(id))M.L=M.L.filter(x=>x!==id);else cilMtPor(M,[id])})===false)t.checked=!t.checked}
  if(t.id==='cilMtTempo'){cilMt().tempo=Math.max(5,Math.min(600,Math.round(+t.value||120)));cilMtDesenha()}});
 document.addEventListener('input',ev=>{const t=ev.target,M=App.cil&amp;&amp;App.cil.mont;if(!M)return;if(t.id==='cilMtQ'){M.q=t.value;cilMtDesenha()}
@@ -67990,70 +67995,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "ee1e956d8202a82460f096e0a52eb5e02b18c5578d2f8e6ec487dff71a15cce6",
-      "bytes": 2692597
+      "sha256": "6d1a1fb2e3c15061169a5b99804a9eb0f271889a3a37a4baff94f580ccbbf4e3",
+      "bytes": 2693337
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.9",
-      "sha256": "8a8397552a256ea6dd52a09cdbbedb4325aceaa947aa96e10446935d86aca766",
-      "bytes": 1134508
+      "sha256": "52c2433085f26d7f9de50cb5ab0a7dcd482b44590d4a031e85f1a4e92ce25f8c",
+      "bytes": 1135248
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.4",
-      "sha256": "e591b5952f5242bd9d3271ba6a850862091e5645d572856274842c66c6db41cc",
-      "bytes": 1762069
+      "sha256": "a8146dfd022300b2d87677db4f94260a701882ae4119afde48947f1c0cee9e21",
+      "bytes": 1762809
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "9f4c3145b2958437a2c4179017eb7daaafa61337b931888ed687af31cd63f58d",
-      "bytes": 1012278
+      "sha256": "8aa895cb029fac617af077313258aefbea1d65f10b6a030082f8251716f7c14b",
+      "bytes": 1013018
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "05caca057d15f956e7bd02dc3a874271e2de109d56999d7657819d1d5c1a5a89",
-      "bytes": 913593
+      "sha256": "e4854e043d89ef4c834278a369c29715f1b127b70f5c33f570b4859b29883a9d",
+      "bytes": 914333
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "7d0d361e7f80370330893be74aff3cadd8bd2fa9c4089115520fdf0bbd20b666",
-      "bytes": 884919
+      "sha256": "0baa8a79be070e7ac834a4ff47ebf2b7bf832fb111df310916e4741315cb5a75",
+      "bytes": 885659
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.15.0",
-      "sha256": "ad98fa59ee3ecb77b3bb7618c6860108dc563f4bb1ace4177920aa6bf16886b6",
-      "bytes": 1562630
+      "sha256": "fda12d2d00327caac0cc4a18466a6f437ae6ab0ca9976d8624c05c4482eb7b2b",
+      "bytes": 1563422
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "cfd8b7aab560178747f9f920f4daa8162e25004ecbb4abc31c0f877007c955e9",
-      "bytes": 730374
+      "sha256": "11533cf3b3f0b95bd826bb0d51e5404faee8275c688d23319c1b24bb0bf182f0",
+      "bytes": 731114
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "2d6e2e9c2781cb8953b389e849c4274809c8d8f476d1c09102188851ab74d281",
-      "bytes": 1687680
+      "sha256": "e50928b36702d746a0a07cf8b6081baabda6b7ef8a80b8123669729f7383d2e7",
+      "bytes": 1688540
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1658ca2b95a4c54d6c81c1a61d852864a23668d8ec3ef9e968b8ca05f7771de0",
+  "enginesSha256": "e928542088e3eb4521ca86c7d8f3d66a557bd2bfcf353c4e8dbf6384120579c7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -72125,11 +72130,11 @@ function vacPodeComum(cadastro, usuario, modulo, acao = "ver") {
   if (!perfil || !perfil.permissoes || !perfil.permissoes[alvo]) return true;
   return perfil.permissoes[alvo][acao] !== false;
 }
-/* CIL-08 (decisão do responsável, 22/12/2026: "Líder pode arrastar") · quem muda o dia de uma atividade da limpeza no calendário: o Líder e quem configura a Linha 360°.
-   É só essa operação: o Líder não ganha `lancar` nem `configurar` nessa página. */
+/* CIL-08 (decisão do responsável, 22/12/2026: "Líder pode arrastar"; Supervisor também, na mesma data) · quem muda o dia de uma atividade da limpeza no calendário: Líder, Supervisor e quem configura a Linha 360°.
+   É só essa operação: Líder e Supervisor não ganham `lancar` nem `configurar` nessa página. */
 function vacPodeMoverLimpeza(cadastro, usuario) {
   if (!cadastro || !usuario || usuario.ativo === false) return false;
-  return usuario.perfil === 'LIDER' &amp;&amp; vacPodeComum(cadastro, usuario, 'linha', 'ver') || vacPodeComum(cadastro, usuario, 'linha', 'configurar');
+  return ['LIDER', 'SUP'].includes(usuario.perfil) &amp;&amp; vacPodeComum(cadastro, usuario, 'linha', 'ver') || vacPodeComum(cadastro, usuario, 'linha', 'configurar');
 }
 export {
   VAC_PODE_MOD,

@@ -62,7 +62,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Quinzena (`periodo: 'quinzena'`):** 1 a 15 e 16 ao fim do mês. Grava `freq` 15, e a versão anterior lê como "a cada 15 dias". "A cada 15 dias" continua existindo.
 - **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
 - **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
-- **Permissão:** Líder e quem tem `configurar`; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
+- **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
 - **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
 - **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
 
@@ -1209,9 +1209,11 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 
 `VAC_PODE_MAPA.linha` (comum/interface) passa a listar os botões da própria Linha 360°; antes apontava para os de Equipamentos, que não existem na página, e nada ficava desligado na tela (a gravação já era barrada pela casca). A permissão continua sendo a do módulo `equip` (`VAC_PODE_MOD`); nenhum perfil ou ação nova no Portal. Opção A do responsável: **lançar** = marcar e desfazer checklist e salvar o posto; **configurar** = editar posições, desenhar e salvar áreas, salvar pontos e equipamentos, cadastrar, editar e desativar checklist. Sem sessão na plataforma, tudo desligado. Teste: `testes/tpermissoes.js` (telas Checklists, Pessoas e postos, Configuração e Piloto).
 
-**Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar").** Movem e desfazem o perfil `LIDER` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
+**Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
 
-**O que a casca deixa o Líder gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
+**Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
 - `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
 - em `00. Backups/Linha360/`: o backup do dia (cópia exata da base, sem trocar o que já existe), o registro de backup (uma linha nova) e o histórico da auditoria (só acréscimo).
 

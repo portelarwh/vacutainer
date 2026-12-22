@@ -18,9 +18,9 @@ test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam
 });
 test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpeza passa pela conferência", () => {
   const p = (x) => ({ equip: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false, ...x } });
-  const cad = { usuarios: [{ codigo: "1", perfil: "LIDER" }, { codigo: "2", perfil: "TEC" }, { codigo: "3", perfil: "PROC" }], perfis: [{ codigo: "LIDER", permissoes: p() }, { codigo: "TEC", permissoes: p({ lancar: true }) }, { codigo: "PROC", permissoes: p({ configurar: true }) }] };
+  const cad = { usuarios: [{ codigo: "1", perfil: "LIDER" }, { codigo: "2", perfil: "TEC" }, { codigo: "3", perfil: "PROC" }, { codigo: "4", perfil: "SUP" }, { codigo: "5", perfil: "OPER" }], perfis: [{ codigo: "SUP", permissoes: p() }, { codigo: "OPER", permissoes: p() }, { codigo: "LIDER", permissoes: p() }, { codigo: "TEC", permissoes: p({ lancar: true }) }, { codigo: "PROC", permissoes: p({ configurar: true }) }] };
   const st = (id) => ({ getItem: (k) => ({ "vac.userId": id, "vac.sessao": JSON.stringify({ id, ate: Date.now() + 6e4 }) })[k] || null });
-  assert.deepEqual(["1", "2", "3"].map((id) => [mayWrite(st(id), cad, "linha"), soMudaLimpeza(st(id), cad)]), [[false, true], [true, false], [true, false]]);
+  assert.deepEqual(["1", "2", "3", "4", "5"].map((id) => [mayWrite(st(id), cad, "linha"), soMudaLimpeza(st(id), cad)]), [[false, true], [true, false], [true, false], [false, true], [false, false]]);
   const d = new Date(2026, 11, 9), B = "00. Backups/Linha360/";
   assert.deepEqual(["00. Bases/linha360-base.json", B + "linha360-base_2026-12-09.json", B + "registro-backup-abc.log", B + "historico-auditoria_2026-11.jsonl"].map((c) => limpezaArquivo(c, d)), ["base", "backup", "registro", "historico"]);
   for (const c of ["00. Bases/portal-base.json", "00. Bases/vacutainer-cadastros.json", B + "linha360-base_2026-12-08.json", "Formularios/F9/a.jpg", "linha360-base.json", "00. Backups/Cadastros/registro-backup-abc.log"]) assert.equal(limpezaArquivo(c, d), "", c);
