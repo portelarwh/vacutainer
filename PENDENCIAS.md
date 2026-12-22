@@ -103,6 +103,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Criado pelo mapa e a Linha só aberta mais de 60 s depois: o equipamento novo fica como "sugerido".
   - Enquanto os vínculos sugeridos não são gravados, o desenho da tela fica lento com cadastro grande.
   - A lista de ações de "configurar" do kit comum ainda cita `[data-ptsalvar]`, que não existe mais (o botão é `[data-ptgravar]`; a Linha 360° confere a permissão no próprio módulo).
+  - Estação antiga (Linha 3.11.2) na mesma pasta pode deixar um equipamento em dois pontos, e o export sem `semLocal`, até a versão nova gravar.
+  - Arrastar um pino com o dedo rola a página (já existia).
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
