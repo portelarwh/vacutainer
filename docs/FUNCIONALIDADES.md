@@ -4,6 +4,15 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LER-FIRME · Leitura da base durante uma gravação · plataforma 3.2.134 (22/12/2026)
+
+Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula, formato de base ou export mudou.
+
+- **Causa:** no Chrome, se a base é gravada entre `getFile()` e `.text()`, a leitura dá `NotReadableError`. A casca mostrava "Erro a conferir" até a leitura seguinte.
+- **Regra:** `lerTextoFirme` lê de novo só em `NotReadableError`, até 3 vezes (150, 300 e 450 ms), pegando o arquivo de novo a cada vez, dentro do prazo de abertura. Outro erro sobe na hora.
+- **Recusa que continua:** segue como erro ("Erro a conferir"). Arquivo ausente e arquivo inválido não mudam.
+- **Teste:** `casca-leitura-firme`.
+
 ## ADM-CONFIRMA · Administração só confirma o que está na pasta · plataforma 3.2.133 (22/12/2026)
 
 Vale para a base da Administração (`portal-base.json`). Nenhuma fórmula, permissão ou estrutura de base mudou. O cadastro (`vacutainer-cadastros.json`) tem fila própria e fica para uma entrega seguinte.

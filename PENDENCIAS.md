@@ -16,20 +16,19 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.133 e Linha 2.42.1 ([#356](https://github.com/portelarwh/vacutainer/pull/356), 22/12/2026): Administração só confirma o que está na pasta (ADM-CONFIRMA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.133.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.134 e Linha 2.42.1 ([#355](https://github.com/portelarwh/vacutainer/pull/355), 22/12/2026): fim do falso "Erro a conferir" ao ler a base durante uma gravação (LER-FIRME em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.134.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.134 | Casca: fim do falso "Erro a conferir" ao ler a base durante uma gravação ([#355](https://github.com/portelarwh/vacutainer/pull/355)) | Código pronto; falta fechar a versão |
 | 3.2.135 | Casca: hora da planta em qualquer fuso (VL-8) e releitura por foco limitada a 1,5 s (CTRP-05) | Código pronto; falta fechar a versão |
 | 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13) | Código pronto; falta fechar a versão |
 | 3.2.137 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
-Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353)) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
+Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
 **Consultoria de QA (20 e 21/12/2026), concluída no #342:**
 - Rodadas 1, 2 e 3, decisões de 21/12 e os 8 ajustes do Linha 2.42.0 pedidos pelo responsável. Cada correção tem teste.
