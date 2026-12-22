@@ -16,13 +16,12 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.134 e Linha 2.42.1 ([#355](https://github.com/portelarwh/vacutainer/pull/355), 22/12/2026): fim do falso "Erro a conferir" ao ler a base durante uma gravação (LER-FIRME em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.134.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.135 e Linha 2.42.1 (22/12/2026): hora da planta na casca em qualquer fuso e releitura por foco limitada a 1,5 s (FUSO-FONTES e CTRP-05 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.135.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.135 | Casca: hora da planta em qualquer fuso (VL-8) e releitura por foco limitada a 1,5 s (CTRP-05) | Código pronto; falta fechar a versão |
 | 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13) | Código pronto; falta fechar a versão |
 | 3.2.137 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
