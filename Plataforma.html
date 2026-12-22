@@ -5958,7 +5958,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'3.2.135',d:'2026-12-22',itens:[
   ['correção','Visão da linha: a demonstração abre com o mesmo OEE em qualquer fuso do computador (antes, em Tóquio, aparecia "—").'],
-  ['correção','"Publicação das fontes" e o status da página mostram a hora da planta, não a do computador.'],
+  ['correção','"Publicação das fontes", o status da página, a Saúde dos dados e o "Gerado em" do resumo exportado mostram o dia e a hora da planta, não os do computador.'],
   ['melhoria','Voltar para a janela relê as bases no máximo a cada 1,5 s. Gravação feita em outro computador aparece logo depois; o botão Atualizar relê na hora.']]},
  {v:'3.2.134',d:'2026-12-22',itens:[
   ['correção','Base gravada no mesmo instante em que a plataforma a lê não aparece mais como "Erro a conferir": a plataforma lê de novo.']]},
@@ -65485,14 +65485,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "2eae4d8e5282483ede7771fb2e892ea5bef26529153b7945ef9f9743b3e21aee",
-      "bytes": 1620524
+      "sha256": "fbd6e1708e28ab5687a60dfd2f7942fff7990ce89b6b653ac1b23a917983dfa2",
+      "bytes": 1620588
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6b281a6c22ef11f5436237a95b1b00ec9d598c16e16579c2bf6671041eed6290",
+  "enginesSha256": "8ad142d2fd86d1ff5121e9753d26da7fd537b4349c8ef3f84a7512d52b9cae02",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66473,7 +66473,7 @@ function App() {
        intervalo de 1 min continuam relendo na hora */
     let ultFoco = 0, focoT = 0;
     const focus = () => {
-      const falta = 1500 - (Date.now() - ultFoco);
+      const falta = Math.min(1500, 1500 - (Date.now() - ultFoco));   /* teto: relógio do computador atrasado depois de aberto não adia a releitura além da janela */
       if (falta > 0) { if (!focoT) focoT = setTimeout(() => { focoT = 0; ultFoco = Date.now(); refreshRef.current(); }, falta); return; }
       ultFoco = Date.now(); refreshRef.current();
     };
@@ -66706,7 +66706,7 @@ function App() {
   }
   function reportHtml(executiveOnly = false) {
     const reportTitle = executiveOnly === true ? 'Resumo executivo da fábrica' : 'Resumo da linha';
-    return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>' + reportTitle + '</title><base href="' + document.baseURI.replace(/["<>]/g, "") + '"><style>' + marcaCss + brandCss + 'body{font:15px/1.5 var(--f-body);color:var(--ink);background:var(--surface);padding:24px}h1{font:300 32px var(--f-display);color:var(--heading)}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--bd-navy);color:white}td:nth-child(3),th:nth-child(3){text-align:right}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style><img src="' + MARCA_LOGO.claro + '" alt="" height="40" style="float:right" onerror="this.remove()"><h1>Vacutainer \xB7 ' + reportTitle + '</h1><p>' + esc(rangeLabel) + (demo ? " \xB7 DADOS FICT\xCDCIOS" : "") + "</p><p>Produ\xE7\xE3o: recorte selecionado. Demais fontes: refer\xEAncia e granularidade publicadas por cada m\xF3dulo.</p><table><thead><tr><th>M\xF3dulo</th><th>Indicador</th><th>Valor</th><th>Refer\xEAncia</th></tr></thead><tbody>" + reportRows(executiveOnly === true).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table><p>Gerado em " + esc((/* @__PURE__ */ new Date()).toLocaleString("pt-BR")) + ". Fontes ausentes n\xE3o s\xE3o consideradas zero.</p></html>";
+    return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>' + reportTitle + '</title><base href="' + document.baseURI.replace(/["<>]/g, "") + '"><style>' + marcaCss + brandCss + 'body{font:15px/1.5 var(--f-body);color:var(--ink);background:var(--surface);padding:24px}h1{font:300 32px var(--f-display);color:var(--heading)}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--bd-navy);color:white}td:nth-child(3),th:nth-child(3){text-align:right}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style><img src="' + MARCA_LOGO.claro + '" alt="" height="40" style="float:right" onerror="this.remove()"><h1>Vacutainer \xB7 ' + reportTitle + '</h1><p>' + esc(rangeLabel) + (demo ? " \xB7 DADOS FICT\xCDCIOS" : "") + "</p><p>Produ\xE7\xE3o: recorte selecionado. Demais fontes: refer\xEAncia e granularidade publicadas por cada m\xF3dulo.</p><table><thead><tr><th>M\xF3dulo</th><th>Indicador</th><th>Valor</th><th>Refer\xEAncia</th></tr></thead><tbody>" + reportRows(executiveOnly === true).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table><p>Gerado em " + esc(quandoPlanta(Date.now()) || "") + ". Fontes ausentes n\xE3o s\xE3o consideradas zero.</p></html>";
   }
   function print(executiveOnly = false) {
     const w = window.open("", "_blank");
@@ -67022,7 +67022,7 @@ function App() {
                   /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("strong", { children: m.name }) }),
                   /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(Badge, { tone: s?.state === "ok" ? "green" : s?.state === "erro" || s?.state === "incompativel" ? "red" : "neutral", children: s?.state || "n\xE3o lido" }) }),
                   /* @__PURE__ */ jsx("td", { children: s?.revision ?? "\u2014" }),
-                  /* @__PURE__ */ jsx("td", { children: date(s?.updated) }),
+                  /* @__PURE__ */ jsx("td", { children: s?.updated ? quandoPlanta(s.updated, { dateStyle: "short" }) || "\u2014" : "\u2014" }),   /* FUSO-FONTES: dia da planta, como o Status */
                   /* @__PURE__ */ jsx("td", { children: s?.message || "Resumo publicado pelo m\xF3dulo; aus\xEAncia n\xE3o equivale a zero." })
                 ] }, m.id);
               }) })

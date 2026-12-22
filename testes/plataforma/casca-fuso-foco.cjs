@@ -1,10 +1,11 @@
 // FUSO-FONTES e CTRP-05 (22/12/2026), casca.
 // (1) A demonstração abre igual com o aparelho em Brasília, Los Angeles e Tóquio: o cenário da casca anda no dia da planta (fuso do cadastro), como o
 //     dos módulos. Antes, em Tóquio depois da meia-noite local, a casca ficava um dia à frente e a Visão da linha mostrava OEE "—" (0 de 69 reportes).
-//     "Publicação das fontes" mostra a hora da planta, não a do aparelho.
+//     "Publicação das fontes", a coluna "Atualização publicada" da Saúde dos dados e o "Gerado em" do resumo exportado usam o dia e a hora da planta.
 // (2) Aparelho em Tóquio: saindo da demonstração e trocando de pasta, cadastro sem fuso ou com fuso inválido mostra a hora do aparelho, sem herdar o
 //     fuso anterior nem quebrar a tela. O foco relê as bases no máximo a cada 1,5 s, como os módulos; foco dentro da janela vira uma releitura única no
 //     fim dela (gravação de outra estação aparece sem esperar o intervalo de 1 min); o botão Atualizar relê na hora.
+//     Relógio do computador atrasado depois de aberto não adia a releitura do foco além da janela.
 //     O temporizador do foco é limpo na desmontagem (o efeito só desmonta ao fechar a página; conferido no código).
 // Pasta fictícia em OPFS e dados fictícios.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), generate = require('./generate-fixtures.cjs');
@@ -24,13 +25,23 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       await p.waitForFunction(() => /Publicação das fontes: Produção \d/.test(document.body.innerText), null, { timeout: 30000 });
       const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
       vis[tz] = { oee: (t.match(/OEE publicado (\S+)/) || [])[1], reportes: (t.match(/(\d+ de \d+) reportes/) || [])[1], pub: (t.match(/Publicação das fontes: ([^·]+·[^C]+?) Conferir/) || [])[1] };
+      /* "Gerado em" do resumo exportado (janela de impressão trocada por uma que só guarda o HTML) */
+      await p.evaluate(() => { window.open = () => ({ document: { write: h => { window.__rel = h; }, close() { } }, focus() { }, print() { } }); });
+      await p.getByRole('button', { name: 'Exportar resumo' }).click();
+      vis[tz].gerado = await p.evaluate(() => (String(window.__rel || '').match(/Gerado em ([^.<]+)\./) || [])[1]);
+      /* Saúde dos dados › Fontes e revisões: coluna "Atualização publicada" de cada fonte */
+      await p.evaluate(() => { location.hash = '#/saude'; }); await p.getByText('Atualização publicada').first().waitFor({ timeout: 30000 });
+      vis[tz].saude = await p.evaluate(() => { const T = [...document.querySelectorAll('table')].find(t => /Atualização publicada/.test(t.innerText)), H = [...T.querySelectorAll('thead th')].map(th => th.innerText.trim()), i = H.indexOf('Atualização publicada');
+        return [...T.querySelectorAll('tbody tr')].map(r => r.cells[0].innerText.trim() + ' ' + r.cells[i].innerText.trim()).join(' | '); });
       assert.deepEqual(erros, [], tz + ': sem erro de JavaScript');
       await ctx.close();
     }
     const sp = vis['America/Sao_Paulo'];
     assert.ok(sp.oee && sp.oee !== '—' && sp.reportes, 'Brasília abre com OEE publicado: ' + JSON.stringify(sp));
     for (const tz of ['America/Los_Angeles', 'Asia/Tokyo']) assert.deepEqual(vis[tz], sp, `${tz}: a Visão da linha é a mesma de Brasília (dia e hora da planta): ` + JSON.stringify(vis));
-    console.log(`ok demonstração igual em Brasília, Los Angeles e Tóquio: OEE ${sp.oee}, ${sp.reportes} reportes, publicação ${sp.pub.trim()}`);
+    assert.match(sp.gerado || '', /^27\/11\/2026, 13:00/, 'resumo exportado: "Gerado em" na hora da planta: ' + sp.gerado);
+    assert.match(sp.saude || '', /Produção 26\/11\/2026/, 'Saúde dos dados: dia da planta (como o Status): ' + sp.saude);
+    console.log(`ok demonstração igual em Brasília, Los Angeles e Tóquio: OEE ${sp.oee}, ${sp.reportes} reportes, publicação ${sp.pub.trim()}, resumo gerado em ${sp.gerado}, Saúde dos dados ${sp.saude.slice(0, 60)}…`);
 
     // 2) aparelho em Tóquio: saída da demonstração, troca de pasta, cadastro sem fuso ou com fuso inválido, e foco
     const cache = await generate();
@@ -100,6 +111,16 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     await p.locator('.heading-actions').getByRole('button', { name: 'Atualizar' }).click();
     await p.waitForFunction(n => window.__lidasT.length > n, n0, { timeout: 1000 });
     console.log('ok Atualizar relê na hora, mesmo logo depois de um foco');
+    // relógio do computador atrasado 1 min depois de aberto: a releitura do foco não fica adiada além da janela de 1,5 s
+    await p.waitForTimeout(2000); n0 = await lidas(); await foco(); await p.waitForFunction(n => window.__lidasT.length > n, n0, { timeout: 10000 });
+    await p.waitForTimeout(1000); n0 = await lidas();   /* sem releitura pendente */
+    await p.evaluate(() => { const real = Date.now.bind(Date); window.__dateNowReal = real; Date.now = () => real() - 60000; });
+    try {
+      await foco(); await p.waitForTimeout(100); await foco();
+      const ok = await p.waitForFunction(n => window.__lidasT.length > n, n0, { timeout: 4000 }).then(() => true, () => false);
+      assert.ok(ok, 'relógio atrasado: o foco relê em até 1,5 s, sem esperar o relógio alcançar a última leitura');
+    } finally { await p.evaluate(() => { Date.now = window.__dateNowReal; }); }
+    console.log('ok relógio do computador atrasado: o foco relê dentro da janela de 1,5 s');
 
     // C com fuso inválido depois de A: não quebra e não herda o fuso de A
     await abrirPasta('Pasta-Fuso-Invalido');
