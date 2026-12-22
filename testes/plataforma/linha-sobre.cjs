@@ -79,7 +79,7 @@ async function demonstracao(browser, base) {
 
   // B · Mover ponto (com configurar): só o ponto focado; clique duplo não grava
   await f.evaluate(() => { window.__ops = []; const c = Store.commit; Store.commit = function (op, o) { window.__ops.push(JSON.parse(JSON.stringify(op))); return c.call(this, op, o); }; });
-  const ops = () => f.evaluate(() => window.__ops.map(o => o.k + ':' + (o.it ? o.it.id : o.cod) + (o.sobre ? ':sobre' : '')));
+  const ops = () => f.evaluate(() => window.__ops.map(o => o.k + ':' + (o.it ? o.it.id : o.cod) + (o.viaSobre ? ':sobre' : '')));
   await arrastar(page, f, '#cv [data-pin="7"]', 50, 30);
   assert.deepEqual(await ops(), [], 'sem Mover ponto o pino não arrasta');
   await f.click('[data-sobre-mover]');
@@ -116,7 +116,7 @@ async function demonstracao(browser, base) {
   await f.evaluate(() => { App.sobreMov = false; sobreColocar(); });
   assert.equal(await f.evaluate(() => App.sobreCol), false, 'Colocar forçado recusado');
   assert.deepEqual(await ops(), [], 'nada na fila');
-  assert.equal(await f.evaluate(() => applyOp(JSON.parse(JSON.stringify(Store.data)), { k: 'ponto', it: { id: '7', x: 1, y: 1 }, sobre: 1 })), false, 'applyOp recusa sem configurar');
+  assert.equal(await f.evaluate(() => applyOp(JSON.parse(JSON.stringify(Store.data)), { k: 'ponto', it: { id: '7', x: 1, y: 1 }, viaSobre: 1 })), false, 'applyOp recusa sem configurar');
   await f.evaluate(() => { window.vacPodeAqui = window.__pode; render(); });
   assert.equal(await f.locator('[data-sobre-mover]').count(), 1);
   ok('C sem configurar: consulta; arrasto, sobreMover() e sobreColocar() forçados recusados com fmSemPerm; applyOp recusa');
@@ -379,7 +379,7 @@ async function pasta() {
     ok('L4 falha de gravação: avisa, fica pendente, fechar não perde a fila e grava depois');
     // permissão conferida também na aplicação da fila
     const antes = JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX));
-    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, sobre: 1 }, { silencio: true }); clearTimeout(Store.t); window.__pode = window.vacPodeAqui; window.vacPodeAqui = () => false;
+    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, viaSobre: 1 }, { silencio: true }); clearTimeout(Store.t); window.__pode = window.vacPodeAqui; /* só sem "configurar": sem nenhuma gravação, a fila da limpeza (CIL-08) espera quem pode */ window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn);
       window.__avisos = []; await Store.save(); window.vacPodeAqui = window.__pode; }, PX);
     assert.equal(JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX)), antes, 'a base não muda');
     assert.equal(await A.f.evaluate(() => Store.queue.length), 0);

@@ -529,6 +529,11 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.45.0 · frequência por quinzena no checklist (22/12/2026)
+
+- **Checklist e formulários:** a atividade da limpeza com frequência por quinzena (1 a 15 e 16 ao fim do mês) aparece como "por quinzena" e o celular ADM pode propor essa frequência. No Linha 2.44.0 ou anterior ela aparece como "a cada 15 dias". Regra em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CIL-08.
+- Dados, propostas e envio não mudam de formato.
+
 ## Linha 2.44.0 · OBRIGATÓRIA em vermelho no checklist (22/12/2026)
 
 - **Checklist e formulários:** a atividade de limpeza cadastrada como obrigatória mostra a pílula OBRIGATÓRIA em vermelho. A situação do dia (ATRASADA, PARA HOJE) aparece só na plataforma. Regra em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › LIMP-PIL.
