@@ -66,6 +66,10 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
       await espera(1500);
       const durante = await f.evaluate(() => { const a = document.activeElement; return { foco: !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.isConnected, mesmo: !!a && a.hasAttribute('data-campo-teste'), valor: a && a.value }; });   /* o Gel redesenha sozinho e repõe o foco e o texto num campo novo */
       assert.ok(durante.foco && durante.valor === digitado, nome + ': ' + campo + ' continua com o foco e o texto durante a virada: ' + JSON.stringify(durante));
+      /* o texto não volta todo marcado: a tecla seguinte se soma ao que foi digitado (com tudo marcado, ficaria só o 1) */
+      await p.keyboard.type('1'); await espera(300);
+      const tecla = await f.evaluate(() => document.activeElement?.value || '');
+      assert.ok(tecla.length >= digitado.length && tecla !== '1', nome + ': a tecla depois da virada não apaga o texto: ' + JSON.stringify({ digitado, tecla }));
       await p.keyboard.press('Escape'); await f.click('body', { position: { x: 3, y: 3 } }).catch(() => { }); await f.evaluate(() => document.activeElement?.blur()); await espera(2500);
       assert.ok(await f.evaluate(() => [...document.querySelectorAll('body *')].filter(e => !e.hasAttribute('data-velho') && e.offsetParent).length) >= 5, nome + ': redesenhada quando o foco saiu');
       assert.deepEqual(erros, [], nome + ': sem erro de JavaScript');
