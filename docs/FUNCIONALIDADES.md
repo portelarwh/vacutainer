@@ -20,7 +20,32 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Registro concluído ou cancelado** mostra a avaliação, sem status de prazo. Folha em branco, sem data, traz só a obrigatória do cadastro.
 - **Papel:** OBRIGATÓRIA com contorno, ATRASADA preenchida; distinguem-se em preto e branco. A folha com pílulas nunca tem mais páginas que sem elas (`cilPilAjusta`): a linha que criaria outra folha sai compacta e, em último caso, sem o status e com OBRIG. em texto pequeno. No celular (até 600 px), a pílula fica inteira, em linha própria na montagem.
 - **Só aparência.** Plano, ordem, cota, capacidade, permissão, base e exports não mudam, e nada bloqueia o envio. Uma função só: `cilPilulas` (estado por `cilEstados`).
-- **Teste:** `limpeza-pilulas`, inteiro em duas fontes. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.152); recalcule o que mudar de propósito.
+- **Teste:** `limpeza-pilulas`, inteiro em duas fontes. Compara semente, plano e exports com a 3.2.148, um valor para cada (`DIGITAL`; conferido também na 3.2.154); recalcule o que mudar de propósito.
+
+## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
+
+Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
+
+- **Total:** início até o fim, como sempre (`dur` no celular, `duracaoMin` na base). Nome, conta e quem usa não mudaram.
+- **Conserto:** campo novo e opcional, em minutos (`conserto` no pacote, `consertoMin` em Equipamentos).
+- **Acompanhamento:** total menos conserto. Calculado na leitura; nunca digitado nem gravado.
+- **Celular, passo "Tipo e tempo":** "Quanto tempo foi conserto?" com Todo o tempo, Só acompanhei (zero), 15, 30, 45 min, 1h e Outro. Só aparecem opções menores que o total. Tocar de novo desfaz.
+- **Todo o tempo** acompanha o total quando ele muda.
+- **Não informado** nunca vira zero nem "todo o tempo". Não impede salvar nem enviar. No concluído, o último passo lembra e um toque preenche.
+- **Maior que o total:** não entra, e a tela explica. Se o início ou o fim mudarem e o conserto não couber, o app avisa e pede de novo; até lá, conta como não informado.
+- **Sem a pergunta:** atendimento em aberto (falta o total) e atendimento rápido.
+- **PDF, imagem, prévia, WhatsApp, Equipe e Indicadores** mostram os três tempos.
+- **Equipamentos:** prévia da importação, lista de OS, detalhe da OS e cada apontamento. Vale para OS nova, apontamento em OS existente e OS dos pontos.
+- **Resumo:** Rotinas do dia › Tempo dos atendimentos, por equipamento, técnico (ID) e tipo. Conserto, acompanhamento e % só de quem informou, com quantos não informaram. Atendimento sem fim fica fora da soma. Não soma com a Rotina nem com os rápidos.
+- **Reenvio:** o mesmo atendimento com o conserto corrigido atualiza a OS, sem duplicar e sem mudar a situação dela. Cópia mais velha não volta atrás. A mesma correção vinda de duas estações entra uma vez só.
+- **Correção que não entra sozinha** (OS mexida na plataforma, ou total e conserto mudados juntos num pendente): a caixa avisa "O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão. Ajuste a OS aqui e tire o item em Importações › 07 (Remover)." e bloqueia o botão. Nunca diz "já é a OS" para uma correção que não gravou.
+- **Com ponto a corrigir novo** e a OS mexida na plataforma: os pontos entram, e o item fica "Com problema" dizendo que a mudança na OS não foi aplicada.
+- **Conserto de outro atendimento na mesma OS** não conta como OS alterada, então não trava a conclusão.
+- **De quem é o tempo:** de quem atendeu (ID), mesmo que o responsável da OS mude depois.
+- **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
+- **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
+- **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
+- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
