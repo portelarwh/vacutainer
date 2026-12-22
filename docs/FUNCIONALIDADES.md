@@ -82,6 +82,19 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
 
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
+
+Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
+
+- **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
+- **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
+- **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
+- **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
+- **Confira o barril** (Pendências Almox, `bloqConferir`): barris do estoque cujo último registro é um bloqueio, sem liberação depois, e que estão liberados. Só leitura, fora do total de pendências. Cobre quem estava com a página fechada.
+- **Textos:** retirada recusada diz o tipo e os kg; liberação recusada diz se a outra estação só anotou; alteração à espera de outra estação aparece no topo.
+- **Fila de versão anterior:** dia de produção, plano, catálogos, reposição e item composto da configuração não entram por cima de valor diferente na base. Aparece aviso.
+- **Testes:** `gel-restaura` (três estações, sem limpar a base antes) e `gel-confira-barril`.
+
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 
 Antes, cada gravação mandava o barril inteiro como estava na tela. Se outra estação tivesse mudado o barril nesse meio tempo, a mudança dela sumia, inclusive bloqueio de qualidade. Nenhuma fórmula, regra de consumo, formato de base ou export mudou.
