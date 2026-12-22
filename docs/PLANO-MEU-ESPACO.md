@@ -1,13 +1,13 @@
 # Meu espaço (gestão individual de atividades): análise do protótipo My Workspace e proposta de integração
 
-Estado: proposta · atualizado 2026-11-29
+Estado: histórico · atualizado 2026-12-22
 
 28/11/2026 · Fontes analisadas:
 - `my-workspace.html`: protótipo de 88 KB, entregue pelo responsável e mantido fora do repositório;
 - `my-workspace-especificacao.md`;
 - a primeira versão já feita na plataforma: Iniciativas › Minha área (ATV-PES, plataforma 1.8.114).
 
-Nada disto foi implementado além do ATV-PES. As decisões abertas estão no fim.
+Plano concluído: fases 1 a 6 feitas (ver o fim deste arquivo e [FUNCIONALIDADES](FUNCIONALIDADES.md), seção MEU-ESPACO). O texto abaixo é o plano original, de 28/11/2026.
 
 ## 1. Onde a plataforma já resolve o que o protótipo refaz
 
