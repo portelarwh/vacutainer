@@ -102,7 +102,7 @@ Depois da tabela: **decisões que só o responsável toma** (conflito com contra
 ## Cadência (para não poluir de novo)
 
 - **Todo PR que mexe em `.md`:** rodar o script; não aumentar o número de erros nem de avisos.
-- **Toda versão nova:** conferir `package.json`, `CLAUDE.md` (contagem de suítes) e `NOVIDADES`.
+- **Toda versão nova:** conferir `package.json`, `NOVIDADES` e o número de suítes em `testes/tudo.js` (o `CLAUDE.md` não guarda esse número).
 - **Mensal:** rodar o roteiro completo e arquivar o que virou histórico.
 - **Doc novo:** só com dono, estado e link no `COMECE-AQUI`.
 

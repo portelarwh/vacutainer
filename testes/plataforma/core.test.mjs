@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { sourceFrom, productionView, readSources, searchOrders, csvCell, addDays, periodRange, definirFuso, executiveView } from "../../.test-cache/modulo/core/data.mjs";
+import { pending, sourceFrom, productionView, readSources, searchOrders, csvCell, addDays, periodRange, definirFuso, executiveView } from "../../.test-cache/modulo/core/data.mjs";
 test("exports desconhecidos e n\xFAmeros inv\xE1lidos n\xE3o viram zero", () => {
   assert.equal(sourceFrom("oee", { exports: { exportsVersion: 2, porDia: [], porMes: [] } }).state, "incompativel");
   assert.equal(sourceFrom("oee", { exports: { exportsVersion: 1, porDia: [{ dia: "2026-01-01", boa: "123abc" }], porMes: [] } }).state, "incompativel");
@@ -82,12 +82,21 @@ test("ORD-CHAVE (28/11/2026): a mesma ordem com e sem zeros à esquerda é uma o
 });
 test("ST-PRIO: crítica vem antes de alta nas ações abertas; em validação e suspensa contam como abertas", () => {
   const acoes = [
-    { id: "A1", status: "a fazer", prioridade: "alta", prazo: "2026-12-01" },
-    { id: "A2", status: "em validação", prioridade: "critica", prazo: "2026-12-05" },
+    { id: "A1", status: "a fazer", prioridade: "alta", prazo: "2999-12-01" },
+    { id: "A2", status: "em validação", prioridade: "critica", prazo: "2999-12-05" },
     { id: "A3", status: "suspensa", prioridade: "media", prazo: "2026-11-01", atrasada: false },
     { id: "A4", status: "concluída", prioridade: "critica" }
   ];
   const v = executiveView([{ id: "inic", state: "ok", exports: { exportsVersion: 1, acoes } }], "2026-11-28", "2026-11-28", "", null);
   assert.deepEqual(v.actions.map(a => a.id), ["A2", "A1", "A3"]);
   assert.equal(v.overdue, 0);
+});
+
+test("MOT-13: na casca, a ação vencida substitui a \"a vencer\" da mesma ação", () => {
+  const src = (pendencias) => [{ id: "inic", state: "ok", exports: { pendencias } }];
+  const v = { tipo: "acaoVencida", id: "AC-1", sev: 1, txt: "v", aPartirDe: "2000-01-02" }, a = { tipo: "acaoAVencer", id: "AC-1", sev: 2, txt: "a", aPartirDe: "2000-01-01" }, s = { tipo: "semResponsavel", id: "AC-1", sev: 2, txt: "s" };
+  assert.deepEqual(pending(src([a, v, s])).map((p) => p.tipo), ["acaoVencida", "semResponsavel"]);
+  assert.deepEqual(pending(src([a, { ...v, aPartirDe: "2999-01-01" }])).map((p) => p.tipo), ["acaoAVencer"]);
+  assert.deepEqual(pending(src([a, { ...v, id: "AC-2" }])).map((p) => p.tipo), ["acaoVencida", "acaoAVencer"], "ações diferentes não se anulam");
+  assert.deepEqual(pending(src([{ ...a, prazo: "2026-12-10" }, { ...v, prazo: "2026-11-28" }])).map((p) => p.tipo), ["acaoVencida", "acaoAVencer"], "mesmo id com outro prazo: as duas aparecem");
 });

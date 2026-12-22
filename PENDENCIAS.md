@@ -16,17 +16,17 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.135 e Linha 2.42.1 (22/12/2026): hora da planta na casca em qualquer fuso e releitura por foco limitada a 1,5 s (FUSO-FONTES e CTRP-05 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.135.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.137 e Linha 2.42.1 (22/12/2026): limpeza por equipamento e Montar checklist (CIL-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.137.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.136 | Iniciativas: ação vencida aparece sem nova gravação (MOT-13) | Código pronto; falta fechar a versão |
-| 3.2.137 | Gestão de Gel: bloqueio não some com duas estações abertas | Código pronto, em revisão |
-| 3.2.138 | Limpeza por equipamento e Montar checklist (CIL-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronto; em CI |
+| 3.2.138 | Gestão de Gel: bloqueio não some com duas estações abertas | Em revisão |
 | 3.2.139 | Administração: cadastro só confirma o que gravou | Código pronto; falta fechar a versão |
-| Seguinte ao CIL-06 | Executar na tela o checklist montado, com regra parcial | Em desenvolvimento |
+| 3.2.140 | Administração: "salvo" só com prova da própria gravação no arquivo | Em revisão |
+| 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
+| Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -45,6 +45,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Casca, prazo de 15 s:** se o módulo demora mais que isso para abrir, ele aparece antes de a aba ser posicionada e um clique nesse intervalo pode ser desfeito (lido no código, não reproduzido).
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **Regras e persistência:** UI-07, OEE-10 a 12.
+  - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
@@ -59,7 +60,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
-**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html) e [3.2.133](homologacao/Homologacao-3.2.133.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
+**Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
 
 **Branches sem PR**
 
@@ -76,6 +77,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 | Travamento ao trocar de aba (plataforma 3.2.27) | Arquivar histórico por ano só com autorização explícita |
 | Plataforma atual avaliação | Motivos de parada, SCRAP e login por crachá (desenho da tela do operador pronto) |
 | Vibe coding toolkit setup | Gerar o PDF de um formulário real da Linha 360° e informar o tamanho |
+
+**Iniciativas: prazos lidos por outras páginas (MOT-13, 22/12/2026)**
+- Export gravado por versão anterior à 3.2.136 mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em". Some quando Iniciativas gravar de novo.
+- Prazo gravado com data que não existe (ex.: 2026-13-45) faria o resumo de Iniciativas falhar. Formulários e importação já recusam. Só a ação vinda da Reunião diária confere apenas o formato, e lá o campo é de data. Sem caso conhecido; reforçar se aparecer.
+
+**Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real. Rodado logo depois da meia-noite, o cenário sai sem os estados dos equipamentos e o teste `newsletter` reprova. Até corrigir, rodar durante o dia e conferir com `newsletter`.
 
 **Decisões que esperam o responsável**
 
@@ -182,6 +189,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 | E12 | Aguardando material/decisão | **O que é:** ligar o MES/SQL à plataforma para cronologia por equipamento (início e fim de produção e paradas) e conciliar com os apontamentos manuais. **Falta:** amostras do SQL/MES e as regras de conciliação; destrava a conexão direta da TL-03 e o conteúdo MES de Equipamentos. | Responsável pelo MES e operação |
 | MOD-FASE2 | P2 | Aberto (fase 1 pronta: plataforma 3.2.109, Linha 2.36.0), aguardando o responsável | **O que é:** execução do checklist e dos formulários no celular, no lugar do papel. **O que a fase 1 já entrega:** editor do ADM (perguntas, categorias, Center Line, modelos de formulário), proposta e aprovação na plataforma, versão oficial pelo Drive e QR ([CELULAR/LEIAME.md](CELULAR/LEIAME.md) › Checklist e formulários). **Falta (fase 2):** plano do dia no celular, itens OK/NOK/N/A, foto antes/depois com marcação (seta, quadrado), **carimbo** ao salvar (ID do cadastro + data/hora + código do conteúdo; sem PIN nem desenho), emitir o A4 a partir do modelo, validades e autoclave. **Antes de começar:** o responsável homologa a fase 1 no celular real. | Responsável |
 | CIL-EVOL | P2 | Parcial (fases 1 a 3 e 5 feitas; falta a fase 4 e validar estimativas) | **O que é:** evolução pedida em 02/12/2026, especificada em [ESPECIFICACAO-PLATAFORMA](docs/checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md). **Feito:** campos novos, Plano do dia, desafios, validades, autoclave e impressão/exports na plataforma 3.2.11. **Falta:** (1) ler a troca de catálogo da Produção para puxar as tarefas de troca (hoje é a caixa manual "hoje tem troca de catálogo"); (2) vínculo completo com o cadastro de equipamentos (TULLIP aparece ambígua e fica no texto; criar apelidos no Portal); (3) validar com Manutenção, Processo e Qualidade todos os valores marcados com ~ (tempos, frequências, criticidade, efetividade, pessoas, bloqueios e ferramentas); (4) pesos do Plano do dia (0,40 atraso, 0,30 criticidade, 0,30 efetividade) a confirmar. | Claude / responsável |
+| DOC-GUIA | Aguardando decisão | **O que é:** `docs/guia-prompts.html`, página com prompts prontos para pedir tarefas aos agentes (da tarefa simples à auditoria completa), criada por uma sessão do Claude no PR #345 (21/12/2026). Não é produto e fica fora das exceções de HTML do `CLAUDE.md`; nenhum `.md` cita o arquivo. **Falta:** decidir se fica (registrar como exceção) ou sai. | Responsável |
 | CIL-AUDIT | P2 | Aberto, aguardando o OK do responsável (auditoria de 03/12/2026) | **O que é:** auditoria do chat contra o código da main (plataforma 3.2.16). Tudo o que foi aprovado está no código, exceto 4 itens. **Falta (em ordem):** (1) **Setup da Kallfass** ausente: a foto do checklist atual tem 2 setups no fim (Packout e Kallfass) e a semente tem só `PKT-02`; incluir `KAL-04` (evento troca, ~15 min estimado) em `docs/checklist-3-niveis/itens.json` e na `CIL_SEMENTE` (muda as somas 375/595/1130 e os testes; conferir base com catálogo já gravado). (2) **Pesos do Plano do dia** só em `CIL_PESOS` fixo; falta tela de pesos (atraso, criticidade, efetividade, soma = 1) em campo aditivo do bloco `cil`. (3) **Troca de catálogo**: falta ler da Produção (só leitura; export ausente não vira "sem troca", contrato 1); hoje só a caixa manual no plano. (4) **Vínculo com o cadastro** parcial: a TULLIP é ambígua (Tullip A e B) e fica como texto; criar apelidos no Portal e seletor manual. **Teste:** `limpeza-3-niveis`, `limpeza-plano-dia` (casos novos). Não implementar antes do OK do responsável. | Claude / responsável |
 | CIL-NOMES | Decidido (02/12/2026); vínculo por leitura feito na 3.2.9 | **O que é:** nomes do checklist atual do 3º turno. **Decisão do responsável:** Gel machine = Gel dosador; Cap placer e Metro (com lubrificador de rolhas e dinossauro) = Metro; Label printer é equipamento já cadastrado; TULLIP é o todo e a Herma é subequipamento dela; Packout é a área de finalização completa e a Kallfass é um dos equipamentos que faz o shrink; o reservatório da lavagem de bicos é dos Sprays. Já aplicado em `itens.json` 1.3 (hierarquia). **Plataforma 3.2.9:** cada atividade liga ao equipamento do cadastro só por leitura (nome ou apelido normalizado; ambíguo, como TULLIP com Tullip A e B, fica no texto) ou pelo seletor "Equipamento do cadastro" gravado na base da Linha 360°. **Falta:** conferir os apelidos no cadastro (Administração) para a correspondência automática. | Claude / responsável |
 | CIL-SETUP | Parcial (02/12/2026) | **O que é:** setup e desafios do checklist atual. **Decidido:** setup de cada equipamento é a preparação dele para rodar bem; o setup da Produção captura o tempo geral da linha (o tempo do setup dos equipamentos faz parte dele, sem somar duas vezes); cada desafio tem tempo máximo de 10 min. **Falta (os campos ficam em branco na plataforma):** a peça-desafio e o limite de aceitação dos desafios de visão, metal, vácuo e draw; o procedimento de autoclavagem (ciclo e validade das peças); e confirmar o que "desvios" da TULLIP inclui. | Processo e Qualidade |

@@ -1,5 +1,7 @@
 # Mapa de fluxo, comunicação e integridade
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 ## Fronteiras
 
 ```mermaid

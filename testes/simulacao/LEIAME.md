@@ -10,6 +10,7 @@ Gerador e robô do [ROTEIRO-AGENTES](../../docs/auditoria/ROTEIRO-AGENTES.md). S
 | `robo.cjs` | Roda tudo e compara o que foi gravado com o gabarito. |
 | `celular.cjs` | Usa o app Linha pela tela, como a pessoa. |
 | `plataforma.cjs` | Gera o Linha, recebe os envios, grava em Produção e Equipamentos e lê o resultado. |
+| `fluxo-equipamentos.cjs` | Fluxo da árvore de equipamentos (Administração › Cadastros), com as mesmas pessoas; `--antes` para a versão anterior. Roda à mão, fora do CI. |
 
 ## Usar
 
@@ -36,7 +37,7 @@ Metade usa tela de 412 px e metade de 320 px. Todas em navegador Chromium.
 
 ## Outro fluxo com as mesmas pessoas
 
-Crie um arquivo próprio, por exemplo `fluxo-equipamentos.cjs`, sem mudar o gerador:
+Crie um arquivo próprio, como o `fluxo-equipamentos.cjs`, sem mudar o gerador:
 
 ```js
 const { gerar, sorteio } = require('./gerador.cjs'), { cadastroDe, comPessoas } = require('./plataforma.cjs');

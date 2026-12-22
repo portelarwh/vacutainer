@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.138 (22/12/2026)
+## CIL-06 · Limpeza por equipamento e checklist montado · Linha 360° 3.11.0, plataforma 3.2.137 (22/12/2026)
 
 Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipamento, reorganizar as atividades e montar um checklist específico. Decisões em [desenho](superpowers/specs/2026-12-22-checklist-limpeza-montado-design.md).
 
@@ -20,6 +20,19 @@ Pedido do responsável: ao escolher N1, N2 ou N3, separar também por equipament
 - **Rolagem:** tocar em um botão da aba não volta a página ao topo. Editar um item mostra o título do formulário.
 - **Limites:** executar o checklist montado na tela fica para a entrega seguinte. Duplicar fixa o nome sugerido. O pacote do celular não leva os montados.
 - **Testes:** `limpeza-por-equipamento` e `limpeza-montar`.
+
+## MOT-13 · Iniciativas: ação vencida sem nova gravação · plataforma 3.2.136 (22/12/2026)
+
+Antes, a ação só virava "vencida" quando alguém gravava em Iniciativas. Sem gravação, continuava como "a vencer" nas outras telas. A regra de vencida não mudou: ação aberta, não suspensa, com prazo antes de hoje.
+
+- **Iniciativas:** publica junto a pendência vencida (`acaoVencida`), que passa a valer no dia seguinte ao prazo (`aPartirDe`), como Waste e Equipamentos já faziam. Sem campo novo no formato.
+- **Quem lê:** da mesma ação, a vencida substitui a "a vencer", sem contar duas vezes. Vale para Administração, casca e ferramenta de conferência.
+- **Regra única (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`):** marca de atrasada e os números "Ações abertas" e "Vencem em 7 dias" valem no dia da leitura (dia da planta). A Administração e a casca usam a mesma função: Visão geral, Pendências, Reunião diária, selo da Visão da linha e Resumo da linha (tela, CSV, HTML e PDF) contam o mesmo.
+- **Nunca menos atrasadas que o publicado** para uma ação ainda aberta. O critério foi definido pela coordenação das entregas, por delegação do responsável.
+- **Export sem a lista de ações:** na Administração os dois números de prazo ficam sem valor ("sem dado" e "—"); na casca a fonte aparece como não disponível. Nunca zero.
+- **Verificar pasta:** usa o dia da planta (`parametros.fusoHorario`); sem fuso no cadastro, o do aparelho.
+- **Limite:** export gravado por versão anterior mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em" até Iniciativas gravar de novo.
+- **Testes:** `inic-virada-prazo`, `inic-resumo-prazo`, `core`, `executivo` e `ferramentas-auditoria`.
 
 ## FUSO-FONTES e CTRP-05 · Hora da planta na casca e releitura por foco · plataforma 3.2.135 (22/12/2026)
 
@@ -444,7 +457,7 @@ Pedido do responsável: cadastrar cada atividade uma vez, só com a frequência 
 - **Estado:** por pessoa, `localStorage` `vac.casca.menuRecolhido` ("1" recolhido, "0" expandido; padrão expandido). Chave própria, separada de `vac.sidebarCollapsed` das páginas avulsas dos módulos. No celular o menu continua o de sempre.
 - **Só layout:** nada de número, filtro, rota ou permissão muda. Teste: `testes/plataforma/menu-recolhivel.cjs`.
 
-## CIL-03 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
+## CIL-05 · Impressão do plano e lista de itens em CSV · plataforma 3.2.61, Linha 360° 3.6.0 (11/12/2026)
 
 Pedido do responsável: escolher se o plano sai num papel só ou em papéis separados por pessoa; baixar os 91 itens e enviar atualizações ou itens novos.
 - **Impressão (Plano do dia):** seletor **Impressão** ao lado de Imprimir / PDF: "Tudo no mesmo papel" ou "Um papel por pessoa (N)" (N = Pessoas disponíveis). Só decide a folha; a tela e a divisão (`cilDividir`) seguem como antes. Sem escolha, segue o campo "Ver na tela um checklist por pessoa". JSON e CSV não mudam.
@@ -929,7 +942,7 @@ Plano, decisões e fases: [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md).
 - **1.8.120 · fase 5:** decisões registradas no projeto (quem decidiu pelo ID) e entregas com métrica (antes, depois, unidade, fonte; operação `pjItem`), portfólio de entregas em Projetos com diferença depois − antes e totais por unidade (sem unidade não soma; número inválido recusado), decisões e entregas no relatório do projeto; diário de trabalho (Minha área › Diário) e nota privada na ação no bloco pessoal (decisão 2: filtro por pessoa, sem cifra), fora de relatórios, busca e exports. Teste `meu-espaco-f5`.
 - **1.8.121 · fase 6:** evidência como arquivo na pasta da rede (`Iniciativas/Anexos/<ação>/`, sem sobrescrever: nome_2), a base guarda só a referência (caminho, nome, tamanho, tipo); prévia só de PDF, imagem e texto com o tipo fixado (C24), o resto é baixado; arquivo que sumiu avisa; limite de 20 MB; sem pasta (consulta ou demonstração) o botão fica desligado. Teste `meu-espaco-f6`. Com isso as fases 0 a 6 do plano estão feitas; seguem para a homologação com dados reais (H03).
 
-## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.9.0, plataforma 3.2.109, Linha 2.36.0 (18/12/2026)
+## MOD-01 · Modelos de checklist e formulários editados no celular ADM · Linha 360° 3.10.0, plataforma 3.2.109, Linha 2.36.0 (18/12/2026)
 
 Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o ADM edita os modelos no celular, a plataforma aprova, e a versão oficial chega a todos os celulares. Execução, foto, marcação e carimbo ficam na fase 2 ([PENDENCIAS](../PENDENCIAS.md)). Fluxo e quem vê o quê: [CELULAR/LEIAME.md › Checklist e formulários](../CELULAR/LEIAME.md).
 

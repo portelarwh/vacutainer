@@ -1,5 +1,7 @@
 # Auditoria integral do Vacutainer
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 ## Escopo e método
 
 Base operacional: `08afedb02ca0deb76ff8d864f663097e2f8ff960`, equivalente à `main` remota consultada em 05/12/2026. Branch local: `auditoria/integral-2026-12-05`. Esta fase documenta evidências e executa verificações com dados fictícios. O código operacional, as fórmulas, as bases, o histórico e os backups ficam preservados.
