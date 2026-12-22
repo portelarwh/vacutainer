@@ -5,7 +5,7 @@
 //     sai no molde do Outlook e na impressão;
 //  4. o líder (ADMIN/LIDER) vê o resumo da equipe da mesma área, sem o título da atividade pessoal dos outros.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')); const quadro = require('./quadro-pronto.cjs');
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
   let browser;
@@ -14,7 +14,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Sao_Paulo' }), p = await ctx.newPage(), erros = [];
     p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.clock.setFixedTime(new Date('2026-11-27T10:00:00-03:00'));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/inic');
-    const f = await (await p.locator('iframe[title="Módulo Iniciativas / Ações"]').elementHandle({ timeout: 60000 })).contentFrame();
+    /* espera a casca posicionar a aba inicial (iframe sem 'abrindo'): antes disso a troca para a Minha área podia ser desfeita depois de conferida (falha do CI em 22/12/2026, #364) */
+    const f = await quadro(p, 'Módulo Iniciativas / Ações');
     await f.waitForFunction(() => window.vacPagina && vacPagina.pronto(), null, { timeout: 60000 });
     const entrar = id => f.evaluate(i => { window.__eu0 = window.__eu0 || vacPessoa.eu; vacPessoa.eu = () => ({ id: i, nome: i ? vacPessoa.nome(i, '') : '' }); ir('eu'); }, id);   /* a demonstração fixa a pessoa; aqui ela troca */
 
