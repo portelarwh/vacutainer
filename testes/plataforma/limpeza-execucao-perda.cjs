@@ -6,9 +6,14 @@
 //  4. "concluída" e "salva" só com prova na base; na fila, a tela, a lista e o papel dizem "na fila";
 //  7. os formulários de posto, checklist e área também mantêm o digitado ao voltar à janela;
 //  5. papel do nível: "Itens NOK" na ordem da tela; 6. cartão sem ponto solto antes do nível.
+//  8. conflito que chega durante a digitação não troca o campo; salvar com o conflito aberto não grava aquele campo; só o botão resolve;
+//  9. trocar de pessoa fecha a execução e guarda o digitado com o ID de quem digitou; a montagem também não passa para a outra pessoa;
+// 10. "concluída" e "cancelada" só com a base assim, mesmo com outra estação gravando no meio;
+// 11. OK/NOK/NA também vai para o rascunho; sem espaço no navegador o digitado fica na tela, com aviso; a lista diz por que não concluiu;
+// 12. fila de versão anterior (execução inteira) não reabre nem passa por cima do que mudou depois dela.
 // PLAT=arquivo escolhe outro HTML, SO=1,2 escolhe as partes e MODOS=nivel,montado os modos (para provar que falha no código anterior).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(process.env.PLAT || path.resolve(__dirname, '../../Plataforma.html')), SO = (process.env.SO || '1,2,3,4,5,6,7').split(','), MODOS = (process.env.MODOS || 'nivel,montado').split(',');
+const html = fs.readFileSync(process.env.PLAT || path.resolve(__dirname, '../../Plataforma.html')), SO = (process.env.SO || '1,2,3,4,5,6,7,8,9,10,11,12').split(','), MODOS = (process.env.MODOS || 'nivel,montado').split(',');
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const espera = async (fn, m) => { let u; for (let i = 0; i < 60; i++) { try { u = await fn(); if (u) return u; } catch (e) { u = e; } await new Promise(r => setTimeout(r, 200)); } throw Error('não aconteceu: ' + m + ' · ' + u); };
 const av = (f, id, v) => f.click(`[data-cilav="${id}"][data-v="${v}"]`), obs = (f, id, t) => f.fill(`[data-cilobs="${id}"]`, t), marc = (f, id) => f.locator(`[data-cilav="${id}"][aria-checked="true"]`).evaluateAll(L => L.map(x => x.dataset.v).join());
@@ -16,7 +21,7 @@ const av = (f, id, v) => f.click(`[data-cilav="${id}"][data-v="${v}"]`), obs = (
 async function estacao(browser, url, bases, disco, [id, nome]) {
   const ctx = await browser.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), s = { p, erros: [], dlg: [], fora: false, ctx };
   p.on('pageerror', e => s.erros.push(e.message)); p.on('dialog', d => { s.dlg.push([d.type(), d.message()]); d.accept().catch(() => {}); });
-  await ctx.exposeFunction('__le', () => s.fora ? null : disco.txt); await ctx.exposeFunction('__gr', t => { if (s.fora) return false; disco.txt = t; return true; });
+  await ctx.exposeFunction('__le', () => s.fora ? null : disco.txt); await ctx.exposeFunction('__gr', async t => { if (s.fora) return false; if (s.lento) await new Promise(r => setTimeout(r, s.lento)); disco.txt = t; return true; });
   await ctx.addInitScript(() => { const F = FileSystemFileHandle.prototype, g = F.getFile, c = F.createWritable, N = 'linha360-base.json';
     F.getFile = async function () { if (this.name !== N) return g.call(this); const t = await window.__le(); if (t == null) throw new DOMException('pasta fora (fictícia)', 'NotReadableError'); return new File([t], N); };
     F.createWritable = async function (...a) { if (this.name !== N) return c.apply(this, a); const L = []; return { write: async x => { L.push(typeof x === 'string' ? x : await new Blob([x]).text()); }, close: async () => { if (!(await window.__gr(L.join('')))) throw new DOMException('pasta fora (fictícia)', 'NotReadableError'); }, abort() {} }; }; });
@@ -100,6 +105,67 @@ const papel = f => f.evaluate(() => document.querySelector('#fmPrint').textConte
       }
       if (SO.includes('5') && modo === 'nivel') { id = await A.nova(modo); for (const i of ['QUA-02', 'REG-01', 'MET-04', 'LIM-01']) { await av(q, i, 'nok'); await obs(q, i, 'x'); } await q.click('#cilImpE'); assert.match(await papel(q), /OS\/anomalia ?LIM-01, MET-04, QUA-02, REG-01/); }
       if (SO.includes('6')) { if (modo === 'montado') { id = await A.nova(modo); assert.match((await q.textContent('[data-cili="MET-02"] .cil-t .small')).trim(), /^N1 · 10 min/); } }
+      const muda = (id, f) => { const b = base(); b.rev++; b.revId = 'm' + b.rev + Math.random(); f(b.cil.execucoes.find(x => x.id === id), b); disco.txt = JSON.stringify(b); }, O = '[data-cilobs="MET-04"]', K = 'itens|MET-04|obs', cq = k => q.locator(`[data-cilcfk="${k}"]`), sq = () => q.click('#cilSalvar').then(() => A.p.waitForTimeout(1300));
+      const obsBase = (id, v) => muda(id, e => { e.itens['MET-04'] = { ...(e.itens['MET-04'] || {}), obs: v }; });
+      if (SO.includes('8')) {
+        id = await A.nova(modo); await A.salva(); await q.click(O); await A.p.keyboard.type('vazamento '); obsBase(id, 'da base'); await A.volta(); await A.p.keyboard.type('no trilho', { delay: 40 }); await A.p.waitForTimeout(500);
+        assert.equal(await q.inputValue(O), 'vazamento no trilho', modo + ': o campo em foco não muda durante a digitação'); assert.match(await cq(K).textContent(), /da base[\s\S]*vazamento no trilho/);
+        await sq(); assert.equal(X(id).itens['MET-04'].obs, 'da base', 'salvar com o conflito aberto não grava o campo'); assert.equal(await q.inputValue(O), 'vazamento no trilho');
+        await av(q, 'MET-02', 'ok'); await obs(q, 'MET-04', 'vazamento 2'); await sq(); assert.deepEqual([X(id).itens['MET-02'].v, X(id).itens['MET-04'].obs, await q.inputValue(O), await cq(K).count()], ['ok', 'da base', 'vazamento 2', 1], 'grava o resto e o conflito continua');
+        await A.completa(); await q.click('#cilConcluir'); await A.p.waitForTimeout(800); assert.equal(X(id).status, 'aberta', 'não conclui com conflito aberto');
+        await cq(K).locator('[data-cilcf="meu"]').click(); assert.equal(await q.inputValue(O), 'vazamento 2'); await A.salva(); assert.equal(X(id).itens['MET-04'].obs, 'vazamento 2'); assert.equal(await q.locator('[data-cilcfk]').count(), 0);
+        // em foco e sem mexer: não muda na mão da pessoa; entra ao sair do campo e salvar não desfaz o da base
+        await q.click(O); obsBase(id, 'mais nova'); await A.volta(); assert.equal(await q.inputValue(O), 'vazamento 2'); await q.click('#cilAnom'); await A.p.waitForTimeout(900); assert.equal(await q.inputValue(O), 'mais nova'); await sq(); assert.equal(X(id).itens['MET-04'].obs, 'mais nova');
+        // salvar e seguir digitando no mesmo campo
+        await obs(q, 'MET-04', 'minha'); obsBase(id, 'base 2'); A.lento = 500; await q.evaluate(() => document.querySelector('#cilSalvar').click()); await q.click(O); await A.p.keyboard.press('End'); await A.p.keyboard.type(' e mais', { delay: 120 }); await A.p.waitForTimeout(1500); A.lento = 0;
+        assert.deepEqual([await q.inputValue(O), X(id).itens['MET-04'].obs, await cq(K).count()], ['minha e mais', 'base 2', 1], 'salvar e seguir digitando'); assert.match(await cq(K).textContent(), /base 2[\s\S]*minha e mais/);
+        await cq(K).locator('[data-cilcf="dela"]').click(); assert.equal(await q.inputValue(O), 'base 2'); await q.click('#cilVolta');
+      }
+      if (SO.includes('9')) {
+        const troca = (i, n) => q.evaluate(([i, n]) => { for (const [k, v] of [['vac.userId', i], ['vac.user', n]]) v ? localStorage.setItem(k, v) : localStorage.removeItem(k); if (i) localStorage.setItem('vac.sessao', JSON.stringify({ id: i, ate: Date.now() + 36e5 })); else localStorage.removeItem('vac.sessao'); vacAoTrocarUsuario(n); }, [i, n]);
+        const eu = ['9099', 'Pessoa Fictícia de Verificação'], outra = await q.evaluate(() => { const u = vacPessoa.lista().find(u => u.ativo !== false && String(u.codigo) !== '9099' && vacPodeComum(vacCad(), u, 'linha', 'lancar')); return [String(u.codigo), u.nome]; });
+        for (const passo of ['direto', 'saindo']) {
+          id = await A.nova(modo); await A.salva(); await q.evaluate(() => { cilMtAbrir([]); App.cil.mont.L = ['MET-02']; }); await obs(q, 'MET-04', 'SEGREDO DE A'); if (passo === 'saindo') await troca('', ''); await troca(...outra);
+          const st = await q.evaluate(() => [vacPessoa.eu().id, App.cil.e && App.cil.e.id, Object.keys(cilRs()).length, (App.cil.mont ? cilMt().L : []).length, !!document.querySelector('#cilRasc')]); assert.deepEqual(st, [outra[0], null, 0, 0, false], modo + ': ' + passo + ', nada da pessoa anterior passa para a nova');
+          await q.click('[data-cilsub="exec"]'); await q.click(`[data-cilab="${id}"]`); assert.equal(await q.inputValue(O), ''); await av(q, 'MET-02', 'ok'); await A.salva(); assert.ok(!JSON.stringify(X(id)).includes('SEGREDO')); await q.click('#cilVolta');
+          await troca(...eu); assert.equal(await q.evaluate(() => cilMt().L.join()), 'MET-02'); await q.click('[data-cilsub="exec"]'); await q.click(`[data-cilrc="usar"][data-id="${id}"]`); assert.equal(await q.inputValue(O), 'SEGREDO DE A', 'volta para quem digitou'); await A.salva(); await q.click('#cilVolta');
+        }
+        // a sessão vence: a mesma pessoa entrando de novo continua de onde estava
+        id = await A.nova(modo); await A.salva(); await obs(q, 'MET-04', 'continua'); await q.evaluate(() => localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: 1 }))); await troca(...eu); assert.equal(await q.inputValue(O), 'continua'); await A.salva(); assert.equal(X(id).itens['MET-04'].obs, 'continua'); await q.click('#cilVolta');
+      }
+      if (SO.includes('10')) {
+        // a 1ª gravação da operação é atropelada por outra que já a contém: a prova é relida com a operação na auditoria
+        const corrida = x => x.evaluate(() => { const o = Store.escrever; let n = 0; Store.escrever = async function (y, d, nm) { await o.call(this, y, d, nm); if (!d && !n++) { const z = clone(y); z.rev++; z.revId = 'corrida' + Math.random(); await o.call(this, z); Store.escrever = o; } }; });
+        id = await A.nova(modo); await A.completa(); await A.salva(); await A.toasts(); muda(id, e => { e.itens['MET-02'] = { v: 'nok', obs: 'grave' }; }); await corrida(q); await q.click('#cilConcluir'); await A.p.waitForTimeout(2000); let T = await A.toasts();
+        assert.equal(X(id).status, 'aberta'); assert.ok(!T.some(t => /^Execução (concluída|salva)/.test(t)), 'não diz concluída com a base aberta: ' + T.join(' | ')); assert.ok(T.some(t => /não foi concluída/.test(t)), T.join(' | '));
+        // cancelar em B enquanto A conclui
+        await A.abre(id); await A.completa(); await A.salva(); await B.abre(id); await B.toasts(); await q.click('#cilConcluir'); await espera(() => X(id).status === 'concluida', 'concluir'); await corrida(g); await g.click('#cilCanc'); await B.p.waitForTimeout(2200); T = await B.toasts();
+        assert.equal(X(id).status, 'concluida'); assert.ok(!T.some(t => /^Execução cancelada/.test(t)), T.join(' | ')); assert.ok(T.some(t => /não foi cancelada/.test(t)), 'B é avisado: ' + T.join(' | ')); assert.match(await g.textContent('#cilRasc'), /Não foi cancelada: já estava concluída por outra pessoa/);
+        // os dois no mesmo instante: quem não entrou fica sabendo
+        id = await A.nova(modo); await A.completa(); await A.salva(); await B.abre(id); await A.toasts(); await B.toasts(); await Promise.all([q.click('#cilConcluir'), g.click('#cilCanc')]); await espera(() => X(id).status !== 'aberta', 'fechar'); await B.p.waitForTimeout(6500); const fim = X(id).status, [ta, tb] = [await A.toasts(), await B.toasts()];
+        assert.ok((fim === 'concluida' ? tb : ta).some(t => /não foi (concluída|cancelada)/.test(t)), fim + ' A: ' + ta.join(' | ') + ' B: ' + tb.join(' | '));
+      }
+      if (SO.includes('11')) {
+        id = await A.nova(modo); await A.salva(); await av(q, 'MET-03', 'nok'); await A.p.waitForTimeout(500); assert.equal(await q.evaluate(id => ((cilRs(id).meu || {})['itens|MET-03|v']) || '', id), 'nok', 'tocar em NOK já guarda o rascunho'); await A.toasts();
+        await q.evaluate(() => { const s = Storage.prototype.setItem; window.__s = s; Storage.prototype.setItem = function (k, v) { if (/cil\.rasc/.test(k)) throw new DOMException('cheio (fictício)', 'QuotaExceededError'); return s.call(this, k, v); }; });
+        await q.click(O); await A.p.keyboard.type('sem espaço'); await A.p.waitForTimeout(500); let T = await A.toasts(); assert.equal(T.filter(t => /Sem espaço neste navegador/.test(t)).length, 1, T.join(' | ')); assert.match(await q.textContent('#cilSt'), /Sem espaço/);
+        muda(id, e => { e.itens['MET-04'] = { obs: 'da base' }; }); await sq(); T = await A.toasts(); assert.ok(!T.some(t => /[Vv]eja na execução/.test(t)), T.join(' | ')); assert.equal(await q.inputValue(O), 'sem espaço', 'o digitado continua na tela'); assert.equal(await cq(K).count(), 1);
+        await q.evaluate(() => { Storage.prototype.setItem = window.__s; }); await cq(K).locator('[data-cilcf="meu"]').click(); await A.salva(); assert.equal(X(id).itens['MET-04'].obs, 'sem espaço');
+        await A.completa(); await A.salva(); muda(id, e => { e.itens['MET-02'] = { v: 'nok', obs: 'grave' }; }); await q.click('#cilConcluir'); await A.p.waitForTimeout(1300); assert.match(await q.textContent('#cilRasc'), /outra pessoa mudou; confira e conclua de novo/);
+      }
+      if (SO.includes('12')) {
+        id = await A.nova(modo); await A.salva(); await q.click('#cilVolta');
+        const r = await q.evaluate(() => { const D = clone(Store.data), nv = (id, x) => { D.cil.execucoes.push({ id, nivel: 1, dia: '2026-12-01', turno: 'T1', inicio: '2026-12-01T08:00', status: 'aberta', itens: { 'MET-02': { v: 'ok', obs: 'da base' } }, cl: {}, equipe: 3, atualizadoEm: '2026-12-10T10:00:00.000Z', ...x }); return D.cil.execucoes.at(-1); };
+          const op = (e, em, it) => { const o = { k: 'cil', t: 'exec', id: 'op' + Math.random(), em, it: { ...clone(e), itens: { 'MET-02': { v: 'nok', obs: 'velha' }, 'MET-03': { v: 'ok', obs: 'só na fila' } }, ...it } }; applyOp(D, o); return o; };
+          const f = nv('EX-F1', { status: 'concluida', concluidaEm: '2026-12-09T10:00:00.000Z' }), a = op(f, '2026-12-11T10:00:00.000Z', { status: 'aberta' }); const c = nv('EX-C1', { status: 'cancelada' }); applyOp(D, { k: 'cil', t: 'exec', id: 'opr', em: '2026-12-11T10:00:00.000Z', it: { id: 'EX-C1', status: 'aberta' } });
+          const d = nv('EX-D1'), b = op(d, '2026-12-09T10:00:00.000Z', { status: 'concluida' }), s0 = nv('EX-S1'); op(s0, '2026-12-11T10:00:00.000Z'); const s = D.cil.execucoes.find(x => x.id === 'EX-S1');
+          return { f: [f.status, f.itens['MET-02'].v, !!(f.itens['MET-03'] || {}).v, Object.keys(a.conf || {}).length > 1], c: c.status, d: [d.status, d.itens['MET-02'].v, d.itens['MET-02'].obs, (d.itens['MET-03'] || {}).obs, Object.keys(b.conf || {}).sort()], s: [s.itens['MET-02'].obs, s.itens['MET-03'].obs] }; });
+        assert.deepEqual(r, { f: ['concluida', 'ok', false, true], c: 'cancelada', d: ['aberta', 'ok', 'da base', 'só na fila', ['#', 'itens|MET-02|obs', 'itens|MET-02|v']], s: ['velha', 'só na fila'] });
+        // pela fila de verdade: o que não entrou aparece para a pessoa
+        id = await A.nova(modo); await av(q, 'MET-02', 'nok'); await obs(q, 'MET-02', 'da base'); await A.salva(); await q.evaluate(async id => { const it = clone(cilExecs().find(x => x.id === id)); it.itens['MET-02'] = { v: 'ok', obs: 'fila antiga' }; it.itens['MET-03'] = { v: 'ok' }; App.cil.e = null; Store.commit({ k: 'cil', t: 'exec', it }, { silencio: true }); const o = Store.queue.at(-1); o.em = '2026-01-01T00:00:00.000Z'; clearTimeout(Store.t); await Store.save(); }, id); await A.p.waitForTimeout(800);
+        assert.deepEqual([X(id).itens['MET-02'].v, X(id).itens['MET-02'].obs, X(id).itens['MET-03'].v], ['nok', 'da base', 'ok']); await A.abre(id); assert.match(await cq('itens|MET-02|obs').textContent(), /da base[\s\S]*fila antiga/); await q.click('#cilVolta');
+      }
+      /* os avisos deixados de propósito pelas partes 10 a 12 não entram na conta do modo seguinte */ await q.evaluate(() => localStorage.removeItem('linha.cil.rasc'));
       console.log('ok ' + modo);
     }
     if (SO.includes('7')) {

@@ -40460,7 +40460,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -41574,12 +41574,12 @@ function cilAplicar(D,op){cilEqM=null;if(!D.cil||typeof D.cil!=='object'||Array.
   if(!a){const id=cilProxId(C,it.cat);a={...clone(it),id,criado:true};C.itens.push(a);if(!C.seq||typeof C.seq!=='object'||Array.isArray(C.seq))C.seq={};C.seq[it.cat]=Math.max(+C.seq[it.cat]||0,+id.split('-').pop())}
   it.id=a.id;hist(a.id);return}
  if(op.t==='item'&amp;&amp;op.it&amp;&amp;op.it.chave){const a=C.itens.find(x=>x&amp;&amp;x.chave===op.it.chave);if(!a)return;op.it.id=a.id}
- if(op.t==='mont')return cilMtAplicar(C,op);if(op.t==='exec'&amp;&amp;op.de)return op.it&amp;&amp;op.it.id!=null?cilExecAplicar(D,C,op):undefined;
+ if(op.t==='mont')return cilMtAplicar(C,op);if(op.t==='exec'&amp;&amp;(op.de||op.it&amp;&amp;op.it.id!=null&amp;&amp;!op.atual&amp;&amp;op.id&amp;&amp;op.em&amp;&amp;cilExecVelha(D,C,op)))return op.de&amp;&amp;op.it&amp;&amp;op.it.id!=null?cilExecAplicar(D,C,op):undefined;
  const L={item:C.itens,cl:C.centerline,exec:C.execucoes,feito:C.feitos,val:C.validades,auto:C.autoclave}[op.t];if(!L||!op.it||op.it.id==null)return;const it=clone(op.it),i=L.findIndex(x=>x.id===it.id);if(op.t==='exec')cilExecRenum(it,C.itens);
  if(i<0)L.push(it);else{const a=L[i],n={...a,...it};if(op.t==='exec')for(const m of['itens','cl'])if(a[m]||it[m])n[m]={...(a[m]||{}),...(it[m]||{})};L[i]=n}
  hist(op.t==='item'&amp;&amp;op.it.chave?it.id:'')}
 const cilPode=fn=>fmPode(fn);
-function cilCommit(t,it,h,msg){const op={k:'cil',t,it:clone(it)};if(h)op.h=clone(h);Store.commit(op);if(msg)toast(msg);return true}
+function cilCommit(t,it,h,msg){const op={k:'cil',t,it:clone(it),...(t==='exec'?{atual:1}:{})};if(h)op.h=clone(h);Store.commit(op);if(msg)toast(msg);return true}
 /* resumo de uma execução: avaliados, OK, NOK, NA, % OK (OK ÷ (OK + NOK); NA fica de fora), Center Line fora da faixa */
 function cilResumo(e,D){const L=cilItensExec(e,D),I=e.itens||{},v=i=>(I[i.id]||{}).v||'';const ok=L.filter(i=>v(i)==='ok').length,nok=L.filter(i=>v(i)==='nok').length,na=L.filter(i=>v(i)==='na').length;
  const clf=Object.values(e.cl||{}).filter(x=>x&amp;&amp;x.fora).length,Q=L.filter(i=>i.cat==='QUA'),eqp=Math.max(1,+e.equipe||CIL_SEMENTE.equipeReferencia||3);
@@ -42423,8 +42423,17 @@ const cilExecK=(k,t)=>k.replace(/^itens\|([^|]+)/,(m,id)=>'itens|'+t(id));
 /* última gravação desta execução, pela auditoria da base */
 const cilExecQuem=(id,D)=>{const a=((D||Store.data).auditoria||[]).filter(x=>x&amp;&amp;x.k==='cil'&amp;&amp;x.ref===id).pop();return a?{por:a.por||'',em:a.em||''}:{}};
 const cilFechada=e=>!!e.status&amp;&amp;e.status!=='aberta';
-function cilExecAplicar(D,C,op){const it=clone(op.it),t=cilExecRenum(it,C.itens);op.conf={};if(op.id&amp;&amp;(D.auditoria||[]).some(x=>x&amp;&amp;x.id===op.id))return;   /* já está nesta base: não aplica de novo por cima do que veio depois */
- const a=C.execucoes.find(x=>x.id===it.id),st=op.st;if(!a){if(st!=='aberta')C.execucoes.push(it);return}const fech=cilFechada(a),q=cilExecQuem(it.id,D);
+/* fila de versão anterior (execução inteira, sem de): nunca reabre a concluída ou cancelada; se a execução mudou na base depois de a operação
+   ter sido criada, só preenche campo vazio e o resto vira conflito. true = resolvida aqui; false = aplica inteira, como antes. */
+function cilExecVelha(D,C,op){const a=C.execucoes.find(x=>x.id===op.it.id),A=D.auditoria||[];if(!a)return false;if(op.id&amp;&amp;A.some(x=>x&amp;&amp;x.id===op.id))return true;
+ const fech=cilFechada(a),dep=[a.atualizadoEm,...A.filter(x=>x&amp;&amp;x.k==='cil'&amp;&amp;x.ref===a.id).map(x=>x.em)].some(x=>x&amp;&amp;op.em&amp;&amp;x>op.em);op.conf={};if(!fech&amp;&amp;!dep)return false;
+ const it=clone(op.it),q=cilExecQuem(a.id,D),B=cilExecCampos(a),st=it.status;cilExecRenum(it,C.itens);const M=cilExecCampos(it);if(!it.equipe)delete M.equipe;
+ for(const k of Object.keys(M)){if((op.ign||[]).includes(k)||cilIgual(k,M[k],B[k]))continue;if(!fech&amp;&amp;(B[k]===undefined||k==='equipe'&amp;&amp;!a.equipe))cilExecPor(a,k,M[k]);else op.conf[k]={meu:M[k],dela:B[k]??'',...q}}
+ if(st&amp;&amp;st!==(a.status||'aberta')&amp;&amp;(st!=='aberta'||!op.it.itens))op.conf['#']={meu:st,dela:a.status||'aberta',...q};return true}
+function cilExecAplicar(D,C,op){const it=clone(op.it),t=cilExecRenum(it,C.itens),a=C.execucoes.find(x=>x.id===it.id),st=op.st;
+ /* já está nesta base: não aplica de novo por cima do que veio depois, e o que não entrou (op.conf) continua valendo */
+ if(op.id&amp;&amp;(D.auditoria||[]).some(x=>x&amp;&amp;x.id===op.id)){op.conf=op.conf||{};if(a&amp;&amp;cilFechada({status:st})&amp;&amp;a.status!==st&amp;&amp;!op.conf['#'])op.conf['#']={meu:st,dela:a.status||'aberta',...cilExecQuem(it.id,D)};return}
+ op.conf={};if(!a){if(st!=='aberta')C.execucoes.push(it);return}const fech=cilFechada(a),q=cilExecQuem(it.id,D);
  if(st==='aberta'){if(fech){if((a.concluidaEm||'')===(op.de.concluidaEm||''))Object.assign(a,it);else op.conf['#']={meu:st,dela:a.status,...q}}return}
  const M=cilExecCampos(it),A=cilExecCampos(a);let n=0;
  for(const k0 of Object.keys(op.de)){const k=cilExecK(k0,t);if((op.ign||[]).includes(k))continue;if(cilIgual(k,M[k],A[k])){if(k.startsWith('cl|')&amp;&amp;M[k]&amp;&amp;!fech)cilExecPor(a,k,M[k]);continue}
@@ -42435,51 +42444,72 @@ function cilExecAplicar(D,C,op){const it=clone(op.it),t=cilExecRenum(it,C.itens)
  if(st==='concluida'&amp;&amp;(cf||cilExecDif(cilExecCampos(a),M).length)){op.conf['#']={meu:st,dela:'aberta',...q};return}
  for(const k of CIL_EM)if(it[k]!==undefined)a[k]=it[k]}
 /* neste navegador, por pasta, pessoa e execução: rascunho não salvo (novo = nunca salva; de/meu = campos mudados) e o que não entrou (conf) */
-const cilRsDemo={},cilRsK=()=>[Store.origem||'',vacPessoa.eu().id||'-'].join('|');
-function cilRs(id,f){const T=Store.test?cilRsDemo:LS.get('linha.cil.rasc',{})||{},K=cilRsK(),P=T[K]||{};if(id==null)return P;const r=P[id]||{};if(!f)return r;f(r);
- for(const k of['de','meu','conf'])if(r[k]&amp;&amp;!Object.keys(r[k]).length)delete r[k];if(!r.meu)delete r.de;if(r.novo||r.meu||r.conf)P[id]=r;else delete P[id];if(Object.keys(P).length)T[K]=P;else delete T[K];if(!Store.test)LS.set('linha.cil.rasc',T);return r}
+const cilRsDemo={},cilRsK=()=>[Store.origem||'',(cilComo??vacPessoa.eu().id)||'-'].join('|');
+let cilComo=null,cilRsMem=null;   /* cilComo: pessoa anterior, ao guardar na troca; cilRsMem: rascunhos só nesta página, quando o navegador não tem espaço */
+function cilRsGrava(T){try{localStorage.setItem('linha.cil.rasc',JSON.stringify(T));cilRsMem=null}catch(e){if(!cilRsMem)toast('Sem espaço neste navegador: o rascunho não ficou guardado. O que você digitou continua na tela; salve antes de sair desta página.',1);cilRsMem=T}}
+function cilRs(id,f){const T=Store.test?cilRsDemo:cilRsMem||LS.get('linha.cil.rasc',{})||{},K=cilRsK(),P=T[K]||{};if(id==null)return P;const r=P[id]||{};if(!f)return r;f(r);
+ for(const k of['de','meu','conf'])if(r[k]&amp;&amp;!Object.keys(r[k]).length)delete r[k];if(!r.meu)delete r.de;if(r.novo||r.meu||r.conf)P[id]=r;else delete P[id];if(Object.keys(P).length)T[K]=P;else delete T[K];if(!Store.test)cilRsGrava(T);return r}
 const cilExecSujo=()=>{const S=App.cil,e=S&amp;&amp;S.e;return!!e&amp;&amp;!cilFechada(e)&amp;&amp;(e.novo?!!S.sujo:cilExecDif(cilExecCampos(e),(S.lido||{}).f||cilExecCampos(e)).length>0)};
-function cilRascSalva(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||cilFechada(e)||!cilPode('lancar'))return;cilLer();if(!e.novo&amp;&amp;!S.lido)return;
- cilRs(e.id,r=>{delete r.novo;if(e.novo){if(S.sujo)r.novo=clone(e)}else{const P=S.pend||{},L=S.lido.f,M=cilExecCampos(e);r.de={...P.de};r.meu={...P.meu};for(const k of cilExecDif(M,L)){r.de[k]=L[k]??'';r.meu[k]=M[k]??''}}
+function cilRascSalva(){if(cilComo==null)cilTroca();const S=App.cil,e=S&amp;&amp;S.e;if(!e||cilFechada(e)||cilComo==null&amp;&amp;!cilPode('lancar'))return;cilLer();if(!e.novo&amp;&amp;!S.lido)return;
+ cilRs(e.id,r=>{delete r.novo;if(e.novo){if(S.sujo)r.novo=clone(e)}else{const P=S.pend||{},L=S.lido.f,M=cilExecCampos(e);r.de={...P.de};r.meu={...P.meu};for(const k of cilExecDif(M,L)){if((r.conf||{})[k]){r.conf[k]={...r.conf[k],meu:M[k]??''};continue}r.de[k]=L[k]??'';r.meu[k]=M[k]??''}}
   r.nome=cilMontada(e)?e.nome:'Nível '+e.nivel;r.em=new Date().toISOString();if(cilMontada(e))r.chv=Object.fromEntries(e.lista.filter(i=>i.chave).map(i=>[i.id,i.chave]))})}
 const cilRascFora=id=>cilRs(id,r=>{for(const k of['novo','de','meu'])delete r[k]});
-/* a tela aberta acompanha a base: campo não mexido aqui segue a base; mexido nas duas para valores diferentes vira conflito */
-function cilExecSegue(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||e.novo)return;const b=cilExecs().find(x=>x.id===e.id);if(!b)return;const B=cilExecCampos(b);if(!S.lido||S.lido.id!==e.id)S.lido={id:e.id,f:B,st:b.status};
- const t=cilExecRenum(e,cilBloco(Store.data).itens),L=Object.fromEntries(Object.entries(S.lido.f).map(([k,v])=>[cilExecK(k,t),v])),M=cilExecCampos(e),fech=cilFechada(b),cf={},q=cilExecQuem(e.id);if(b.status===S.lido.st&amp;&amp;!cilExecDif(B,L).length){S.lido.f=L;return}
- for(const k of new Set([...Object.keys(B),...Object.keys(L),...Object.keys(M)])){if(cilIgual(k,M[k],B[k]))continue;if(!cilIgual(k,M[k],L[k])){if(!fech&amp;&amp;cilIgual(k,B[k],L[k]))continue;cf[k]={meu:M[k]??'',dela:B[k]??'',...q}}cilExecPor(e,k,B[k])}
- for(const k of CIL_EM)if(k!=='equipe'){if(b[k]===undefined)delete e[k];else e[k]=clone(b[k])}S.lido={id:e.id,f:B,st:b.status};const n=Object.keys(cf).length;
- if(n){cilRs(e.id,r=>{r.conf={...r.conf,...cf}});toast(fech?`A execução ${e.id} já foi ${b.status==='cancelada'?'cancelada':'concluída'}. O que você digitou não entrou e está na tela.`:'Outra pessoa mudou o mesmo campo. Os dois valores estão na tela para você decidir.',1)}S.sujo=cilExecSujo();cilRascSalva()}
+/* campo de digitar em foco, com o nome usado em cilExecCampos */
+function cilCampoFoco(){const a=document.activeElement;if(!a||!a.closest||!a.closest('#main'))return'';const d=a.dataset,N={cilIni:'quando',cilTurno:'quando',cilFim:'fim',cilPonto:'ponto',cilPosto:'posto',cilExec:'executor',cilVer:'verificador',cilEqp:'equipe',cilAnom:'anomalias'};
+ if(d.cilv)return'cl|'+d.cilv;for(const[k,c]of[['cilobs','obs'],['cilos','os'],['cilqv','valor'],['cilqp','peca'],['cilqt','tempo'],['cilqver','ver']])if(d[k])return`itens|${d[k]}|${c}`;return N[a.id]||''}
+/* a tela aberta acompanha a base, sem trocar o campo em foco nem o que foi digitado e não salvo: mudado nas duas para valores diferentes vira conflito,
+   o digitado fica no campo e a base só muda depois de um dos botões. A avaliação (OK, NOK, NA) mostra a da base e guarda a daqui no aviso. Devolve quantos campos da base entraram agora na tela. */
+function cilExecSegue(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||e.novo)return 0;const b=cilExecs().find(x=>x.id===e.id);if(!b)return 0;const B=cilExecCampos(b);if(!S.lido||S.lido.id!==e.id)S.lido={id:e.id,f:B,st:b.status};
+ const t=cilExecRenum(e,cilBloco(Store.data).itens),L=Object.fromEntries(Object.entries(S.lido.f).map(([k,v])=>[cilExecK(k,t),v])),M=cilExecCampos(e),fech=cilFechada(b),cf={},q=cilExecQuem(e.id);if(b.status===S.lido.st&amp;&amp;!cilExecDif(B,L).length){S.lido.f=L;return 0}
+ const ab=cilRs(e.id).conf||{},foco=cilCampoFoco(),F={...B};let n=0,veio=0;S.adiado='';
+ for(const k of new Set([...Object.keys(B),...Object.keys(L),...Object.keys(M)])){if(cilIgual(k,M[k],B[k]))continue;const mx=!cilIgual(k,M[k],L[k]),igB=cilIgual(k,B[k],L[k]);if(mx&amp;&amp;igB&amp;&amp;!fech)continue;
+  if(!mx&amp;&amp;!ab[k]&amp;&amp;!fech&amp;&amp;k===foco){if(L[k]===undefined)delete F[k];else F[k]=L[k];S.adiado=k;continue}   /* em foco e ainda não mexido: entra quando sair do campo */
+  const meu=mx||(!!ab[k]&amp;&amp;cilIgual(k,M[k],ab[k].meu));if(mx||ab[k]){const nv=!ab[k]||!cilIgual(k,ab[k].dela,B[k]);cf[k]={...(nv?q:ab[k]),meu:meu?M[k]??'':ab[k].meu,dela:B[k]??''};if(nv)n++;if(!fech&amp;&amp;meu&amp;&amp;!(k.endsWith('|v')&amp;&amp;!(mx&amp;&amp;ab[k])))continue}
+  cilExecPor(e,k,B[k]);veio++}
+ for(const k of CIL_EM)if(k!=='equipe'){if(b[k]===undefined)delete e[k];else e[k]=clone(b[k])}S.lido={id:e.id,f:F,st:b.status};
+ if(Object.keys(cf).length)cilRs(e.id,r=>{r.conf={...r.conf,...cf}});if(n)toast(fech?`A execução ${e.id} já foi ${b.status==='cancelada'?'cancelada':'concluída'}. O que você digitou não entrou e está na tela.`:'Outra pessoa mudou o mesmo campo. Os dois valores estão na tela para você decidir.',1);
+ S.sujo=cilExecSujo();cilRascSalva();return veio}
+document.addEventListener('focusout',()=>{if(App.cil&amp;&amp;App.cil.adiado)setTimeout(()=>{const S=App.cil;if(App.tab!=='cil'||!S.e||!S.adiado||cilCampoFoco()===S.adiado)return;const v=cilFoco();render();v()},400)});
 /* resultado das operações: na releitura registra os conflitos; depois da gravação confirmada (gravou), diz o que entrou */
-function cilExecConfere(ops,gravou){let muda=false;for(const o of ops||[]){if(!o||o.k!=='cil'||o.t!=='exec'||!o.de)continue;const id=o.it.id,cf=o.conf||{},n=Object.keys(cf).filter(k=>k!=='#').length,x=cf['#'],b=cilExecs().find(e=>e.id===id)||o.it;
-  if(Object.keys(cf).length||cilRs(id).conf){cilRs(id,r=>{r.conf={...r.conf};for(const k of Object.keys(o.de))if(!cf[k])delete r.conf[k];if(o.st)delete r.conf['#'];Object.assign(r.conf,clone(cf))});muda=true}
-  if(gravou)toast(x?cilConfFim(id,x):n?`${n} campo${n>1?'s':''} da execução ${id} não ${n>1?'entraram':'entrou'}: outra pessoa ${cilFechada(b)?'já fechou a execução':'mudou antes'}. Veja na execução.`:cilExecFeito(b,o.st),!!(x||n))}
+function cilExecConfere(ops,gravou){let muda=false;for(const o of ops||[]){if(!o||o.k!=='cil'||o.t!=='exec'||!o.de&amp;&amp;!o.conf)continue;const outro=o.quem!=null&amp;&amp;o.quem!==vacPessoa.eu().id;cilComo=outro?o.quem:null;const id=o.it.id,cf=o.conf||{},n=Object.keys(cf).filter(k=>k!=='#').length,x=cf['#'],b=cilExecs().find(e=>e.id===id)||o.it;
+  if(Object.keys(cf).length||cilRs(id).conf){cilRs(id,r=>{r.conf={...r.conf};for(const k of Object.keys(o.de||{}))if(!cf[k]&amp;&amp;!(o.ign||[]).includes(k))delete r.conf[k];if(o.st)delete r.conf['#'];Object.assign(r.conf,clone(cf))});muda=true}
+  const pd=Object.keys(cilRs(id).conf||{}).filter(k=>k!=='#').length;cilComo=null;if(!gravou)continue;
+  /* concluir ou cancelar junto com outra estação: relê pouco depois; se a dela gravou por cima, a operação volta para a fila (R-01) e a pessoa é avisada */
+  if(o.st&amp;&amp;!x&amp;&amp;!Store.test)setTimeout(async()=>{const S=Store;if(S.saving||!S.dir||!S.perm)return;try{if(await S.perdidas(await S.ler()))S.save()}catch(e){}},3000);
+  if(outro){if(x||n)toast(`Parte do que outra pessoa salvou na execução ${id} não entrou: a base tinha mudado antes. Ficou guardado para ela neste navegador.`,1);continue}
+  const ond=cilRsMem?' Sem espaço no navegador: o que você digitou está só nesta página aberta.':' Veja na execução.';
+  toast(x?cilConfFim(id,x):n?`${n} campo${n>1?'s':''} da execução ${id} não ${n>1?'entraram':'entrou'}: outra pessoa ${cilFechada(b)?'já fechou a execução':'mudou antes'}.${ond}`:pd&amp;&amp;!cilFechada(b)?`Execução salva, menos ${pd} campo${pd>1?'s':''} para você decidir.`:cilExecFeito(b,o.st),!!(x||n||pd&amp;&amp;!cilFechada(b)))}
  if(muda&amp;&amp;App.tab==='cil'){const v=cilFoco();render();v()}}
 const cilConfFim=(id,x)=>`A execução ${id} não foi ${{concluida:'concluída',cancelada:'cancelada',aberta:'reaberta'}[x.meu]||'gravada'}: ${cilFechada({status:x.dela})?'já estava '+(x.dela==='cancelada'?'cancelada':'concluída')+' por outra pessoa':'outra pessoa mudou algo que você ainda não tinha visto'}. Confira antes de tentar de novo.`;
 const cilExecFeito=(e,st)=>({concluida:'Execução concluída'+(cilNaoConta(e).length?'. Itens gerais e liberação valem só para este checklist, não para a linha.':''),cancelada:'Execução cancelada',aberta:'Execução reaberta'})[st]||'Execução salva';
 /* gravação: só diz que gravou com a prova na base (cilExecConfere); até lá, a execução aparece "na fila" */
 const cilNaFila=id=>!Store.test&amp;&amp;!!id&amp;&amp;Store.queue.some(o=>o.k==='cil'&amp;&amp;o.t==='exec'&amp;&amp;o.it&amp;&amp;o.it.id===id);
 const cilFilaSelo=e=>`<span class="pill warn" data-cilfila="${esc(e.id)}"${cilNaFila(e.id)?'':' hidden'}>na fila</span>`;
-function cilExecEstado(){const e=App.cil.e,fila=cilNaFila(e.id);if(e.novo)return['none','Ainda não salva.'];if(cilExecSujo())return['none','Mudanças ainda não salvas.'+(fila?' A gravação anterior está na fila.':'')];if(Store.test)return['info','Demonstração: nada vai para a base.'];
+function cilExecEstado(){const e=App.cil.e,fila=cilNaFila(e.id);if(e.novo)return['none','Ainda não salva.'];if(cilExecSujo())return['none','Mudanças ainda não salvas.'+(cilRsMem?' Sem espaço neste navegador: salve antes de sair.':'')+(fila?' A gravação anterior está na fila.':'')];if(Store.test)return['info','Demonstração: nada vai para a base.'];
  if(!fila)return Store.baseFound&amp;&amp;!Store.readErr?['ok','Gravada na base.']:['',''];const er=Store.readErr||Store.lastErr;
  return['warn',!Store.dir||!Store.perm?'Na fila deste navegador: a pasta não está conectada. Será gravada quando ela voltar.':er&amp;&amp;!Store.saving?'Na fila deste navegador: '+er+'.':'Na fila: gravando na base…']}
-function cilExecAviso(){const S=App.cil;if(!S||App.tab!=='cil')return;$$('[data-cilfila]').forEach(x=>{x.hidden=!cilNaFila(x.dataset.cilfila)});const s=$('#cilSt');if(s&amp;&amp;S.e){const[c,t]=cilExecEstado();s.className='cil-mst '+c;if(s.textContent!==t)s.textContent=t}}
-function cilExecGravar(it,de,st){const op={k:'cil',t:'exec',it:clone(it),de,...(st?{st}:{})};Store.commit(op,{silencio:true});
+function cilExecAviso(){const S=App.cil;if(!S||App.tab!=='cil')return;$$('[data-cilfila]').forEach(x=>{x.hidden=!cilNaFila(x.dataset.cilfila)});const s=$('#cilSt');if(s&amp;&amp;S.e){const[c,t]=cilExecEstado();s.className='cil-mst '+c;if(s.textContent!==t)s.textContent=t}
+ if(S.e){const C=cilRs(S.e.id).conf||{};$$('[data-cilmeu]').forEach(x=>{const c=C[x.dataset.cilmeu],h=c&amp;&amp;cilConfVal(x.dataset.cilmeu,c.meu);if(h&amp;&amp;x.innerHTML!==h)x.innerHTML=h})}}
+function cilExecGravar(it,de,st){const op={k:'cil',t:'exec',it:clone(it),de,quem:vacPessoa.eu().id||'',...(st?{st}:{})};Store.commit(op,{silencio:true});
  if(Store.test){const m=cilExecFeito(it,st);toast(m+(m.endsWith('.')?'':'.')+' Só nesta demonstração.')}else{toast(Store.dir&amp;&amp;Store.perm?'Gravando a execução na base…':'Execução na fila deste navegador: a pasta não está conectada. Será gravada quando ela voltar.');clearTimeout(Store.t);Store.save()}return true}
 /* o que não entrou: valor da base, quem e quando, e o digitado */
 function cilConfVal(k,v){if(v===''||v==null)return'<i>em branco</i>';const c=k.split('|')[2]||k;return esc(k.startsWith('cl|')?v[0]:c==='v'?String(v).toUpperCase():k==='quando'?cilHora(v[0])+' · '+fmTurnoNome(v[1]):Array.isArray(v)?cilPes(v[0],v[1]):k==='fim'?cilHora(v):k==='linhaToda'?'sim':k==='ponto'&amp;&amp;P(v)?P(v).nome:v)}
 const cilConfNome=(k,e)=>{const[g,id,c]=k.split('|');return g==='itens'?id+' · '+CIL_IK[c]:g==='cl'?'Center Line · '+((cilCLExec(e).find(x=>x.id===id)||{}).parametro||id):CIL_EK[k]||k};
 function cilConfLin(k,c,e){const q=c.por||c.em?` (${esc([c.por,c.em?brh(c.em):''].filter(Boolean).join(', '))})`:'',bt=(v,t)=>`<button type="button" class="b" data-cilcf="${v}" data-k="${esc(k)}">${t}</button>`;
  if(k==='#')return`<div class="cil-conf" data-cilcfk="#"><p>${esc(cilConfFim(e.id,c))}${q}</p>${bt('dela','Entendi')}</div>`;
- return`<div class="cil-conf" data-cilcfk="${esc(k)}"><p><b>${esc(cilConfNome(k,e))}</b> Na base: <b>${cilConfVal(k,c.dela)}</b>${q}. Você digitou: <b>${cilConfVal(k,c.meu)}</b>.</p>${cilFechada(e)?bt('dela','Descartar o meu'):bt('meu','Usar o meu')+bt('dela','Ficar com o da base')}</div>`}
+ return`<div class="cil-conf" data-cilcfk="${esc(k)}"><p><b>${esc(cilConfNome(k,e))}</b> Na base: <b>${cilConfVal(k,c.dela)}</b>${q}. Você digitou: <b data-cilmeu="${esc(k)}">${cilConfVal(k,c.meu)}</b>.</p>${cilFechada(e)?bt('dela','Descartar o meu'):bt('meu','Usar o meu')+bt('dela','Ficar com o da base')}</div>`}
 function cilConfHtml(e,item){const C=cilRs(e.id).conf||{},fech=cilFechada(e),no=k=>!fech&amp;&amp;k.startsWith('itens|')&amp;&amp;cilItensExec(e).some(i=>i.id===k.split('|')[1]),K=Object.keys(C);
  if(item)return K.filter(k=>no(k)&amp;&amp;k.split('|')[1]===item).map(k=>cilConfLin(k,C[k],e)).join('');if(!K.length)return'';const I=[...new Set(K.filter(no).map(k=>k.split('|')[1]))];
- return`<div class="card cil-confs" id="cilConfs" role="alert"><b>${fech?'Digitado aqui e não gravado':'Mudado por você e por outra pessoa'}</b>${fech?`<p>Esta execução já está ${e.status==='cancelada'?'cancelada':'concluída'}.${e.status==='concluida'?' Para usar o que você digitou, use Reabrir.':''}</p>`:''}${I.length?`<p>Decida em: ${esc(I.join(', '))}.</p>`:''}${K.filter(k=>!no(k)).map(k=>cilConfLin(k,C[k],e)).join('')}</div>`}
+ return`<div class="card cil-confs" id="cilConfs" role="alert"><b>${fech?'Digitado aqui e não gravado':'Mudado por você e por outra pessoa'}</b>${fech?`<p>Esta execução já está ${e.status==='cancelada'?'cancelada':'concluída'}.${e.status==='concluida'?' Para usar o que você digitou, use Reabrir.':''}</p>`:K.some(k=>k!=='#')?'<p>Estes campos só são gravados depois que você decidir.</p>':''}${I.length?`<p>Decida em: ${esc(I.join(', '))}.</p>`:''}${K.filter(k=>!no(k)).map(k=>cilConfLin(k,C[k],e)).join('')}</div>`}
 function cilConfDecide(k,meu){const e=App.cil.e;if(!cilPode('lancar'))return fmSemPerm('lancar');cilLer();const c=(cilRs(e.id).conf||{})[k];if(!c)return;if(meu&amp;&amp;cilFechada(e))return;
- for(const o of Store.queue)if(o.k==='cil'&amp;&amp;o.t==='exec'&amp;&amp;o.it.id===e.id&amp;&amp;o.conf&amp;&amp;o.conf[k])(o.ign=o.ign||[]).push(k);Store.cache();cilRs(e.id,r=>{delete r.conf[k]});if(meu){cilExecPor(e,k,c.meu);App.cil.sujo=true}render()}
+ for(const o of Store.queue)if(o.k==='cil'&amp;&amp;o.t==='exec'&amp;&amp;o.it.id===e.id&amp;&amp;o.conf&amp;&amp;o.conf[k])(o.ign=o.ign||[]).push(k);Store.cache();cilRs(e.id,r=>{delete r.conf[k]});const L=(App.cil.lido||{}).f,F=cilExecCampos(e);
+ if(k!=='#'&amp;&amp;!cilFechada(e)){if(!meu){const b=cilExecs().find(x=>x.id===e.id);cilExecPor(e,k,b?cilExecCampos(b)[k]:c.dela)}else{if(!L||cilIgual(k,F[k],L[k]))cilExecPor(e,k,c.meu);App.cil.sujo=true}}render()}
 /* rascunhos deste navegador: oferecidos na entrada da aba e na própria execução */
 function cilRascDe(id,r,b){if(r.novo&amp;&amp;!b)return'novo';const M=r.meu||(r.novo?cilExecCampos(r.novo):{}),B=b?cilExecCampos(b):null;return B&amp;&amp;Object.keys(M).some(k=>!cilIgual(k,M[k],B[k]))?'meu':''}
+function cilListaConf(C){const x=C['#'],n=Object.keys(C).filter(k=>k!=='#').length,f=x&amp;&amp;{concluida:'concluída',cancelada:'cancelada',aberta:'reaberta'}[x.meu];
+ return[x?cilFechada({status:x.dela})?`Não foi ${f}: já estava ${x.dela==='cancelada'?'cancelada':'concluída'} por outra pessoa.`:`Não foi ${f}: outra pessoa mudou; confira e ${{concluida:'conclua',cancelada:'cancele',aberta:'reabra'}[x.meu]} de novo.`:'',n?`${n} campo${n>1?'s':''} para decidir: outra pessoa mudou antes.`:''].filter(Boolean).join(' ')}
 function cilRascHtml(){const S=App.cil,L=[];for(const[id,r]of Object.entries(cilRs())){if(S.e&amp;&amp;(S.e.id!==id||!S.pend))continue;const b=cilExecs().find(x=>x.id===id),t=cilRascDe(id,r,b),n=Object.keys(r.conf||{}).length;if(!t&amp;&amp;(!n||!b||S.e))continue;
-  L.push(`<div class="cil-conf"><p><b>${esc(id)}</b> · ${esc(r.nome||(b?cilMontada(b)?b.nome:'Nível '+b.nivel:''))}. ${t?`Há mudanças não salvas${r.em?' de '+esc(brh(r.em)):''}${t==='novo'?' (execução ainda não gravada)':''}.`:`${n} campo${n>1?'s':''} para decidir: outra pessoa mudou antes.`}</p>${t?`<button type="button" class="b" data-cilrc="usar" data-id="${esc(id)}">Recuperar</button><button type="button" class="b" data-cilrc="fora" data-id="${esc(id)}">Descartar</button>`:`<button type="button" class="b" data-cilab="${esc(id)}">Abrir</button>`}</div>`)}
+  L.push(`<div class="cil-conf"><p><b>${esc(id)}</b> · ${esc(r.nome||(b?cilMontada(b)?b.nome:'Nível '+b.nivel:''))}. ${t?`Há mudanças não salvas${r.em?' de '+esc(brh(r.em)):''}${t==='novo'?' (execução ainda não gravada)':''}.`:cilListaConf(r.conf)}</p>${t?`<button type="button" class="b" data-cilrc="usar" data-id="${esc(id)}">Recuperar</button><button type="button" class="b" data-cilrc="fora" data-id="${esc(id)}">Descartar</button>`:`<button type="button" class="b" data-cilab="${esc(id)}">Abrir</button>`}</div>`)}
  return L.length?`<div class="card cil-confs" id="cilRasc" role="status"><b>Guardado só neste navegador</b>${L.join('')}</div>`:''}
 function cilExecAbrir(e){const S=App.cil,r=cilRs(e.id);S.e=clone(e);S.lido=null;S.sujo=false;S.pend=cilRascDe(e.id,r,e)?{de:r.de||{},meu:r.meu||cilExecCampos(r.novo)}:null;if(!cilMontada(e))S.nivel=+e.nivel||1}
 /* recupera sem passar por cima da base: campo que mudou na base depois do rascunho vira conflito */
@@ -42489,22 +42519,27 @@ function cilRascUsar(id){if(!cilPode('lancar'))return fmSemPerm('lancar');const 
  S.pend=null;S.sujo=cilExecSujo();cilRs(id,x=>{delete x.novo;delete x.meu;x.conf={...x.conf,...cf}});cilRascSalva();render();toast(Object.keys(cf).length?'Rascunho recuperado. Parte mudou na base: decida campo a campo.':'Rascunho recuperado. Confira e salve.',Object.keys(cf).length>0)}
 /* redesenho que a pessoa não pediu (voltar à janela, gravação): devolve o foco e o cursor ao campo */
 function cilFoco(){const a=document.activeElement;if(!a||!a.closest||!a.closest('#main'))return()=>{};const fm=a.closest('form');const d=[...a.attributes].filter(x=>x.name.startsWith('data-cil')||x.name==='data-v'),s=a.getAttribute('id')?'#'+CSS.escape(a.getAttribute('id')):fm&amp;&amp;a.name?`#${fm.getAttribute('id')} [name="${CSS.escape(a.name)}"]`+(a.type==='checkbox'?`[value="${CSS.escape(a.value)}"]`:''):d.map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join('');let i=null;try{i=[a.selectionStart,a.selectionEnd]}catch(e){}
- return()=>{const n=s&amp;&amp;$(s);if(!n||n===document.activeElement)return;n.focus({preventScroll:true});if(i&amp;&amp;i[0]!=null)try{n.setSelectionRange(...i)}catch(e){}}}
+ return()=>{const n=s&amp;&amp;$(s);if(!n||n===document.activeElement)return;if(n.tagName===a.tagName&amp;&amp;a.type!=='checkbox'&amp;&amp;n.value!==a.value&amp;&amp;n.value===a.value.trim())n.value=a.value;n.focus({preventScroll:true});if(i&amp;&amp;i[0]!=null)try{n.setSelectionRange(...i)}catch(e){}}}
 /* ao voltar à janela, os formulários de posto, checklist e área mantêm o que foi digitado e ainda não salvo (só o campo mexido) */
 function telaGuarda(){const foco=cilFoco(),F=['#fPosto','#fChk','#fArea'].map(q=>$(q)).filter(Boolean).map(f=>[f.getAttribute('id'),[...f.elements].filter(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)&amp;&amp;(x.type==='hidden'||(x.type==='checkbox'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?x.selectedIndex!==Math.max(0,[...x.options].findIndex(o=>o.defaultSelected)):x.value!==x.defaultValue))).map(x=>[x.name,x.value,x.checked,x.type==='checkbox'])]),
   b=$('#chkSalvar'),d=$('#chkDesativar'),bt=b&amp;&amp;[b.textContent,d.hidden];
  return()=>{for(const[id,L]of F){const f=$('#'+id);if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}foco()}}
-let cilRascT=0;for(const ev of['input','change'])document.addEventListener(ev,x=>{if(App.tab==='cil'&amp;&amp;App.cil&amp;&amp;App.cil.e&amp;&amp;x.target.closest&amp;&amp;x.target.closest('#main')){clearTimeout(cilRascT);cilRascT=setTimeout(()=>{cilRascSalva();cilExecAviso()},300)}});
-window.addEventListener('pagehide',()=>cilRascSalva());window.addEventListener('beforeunload',ev=>{cilRascSalva();if(cilExecSujo()){ev.preventDefault();ev.returnValue=''}});
-function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');const S=App.cil,e=S.e;cilLer();cilExecSegue();if(cilFechada(e)){render();return false}
- if(st==='concluida'){if(Object.keys(cilRs(e.id).conf||{}).some(k=>k!=='#')){render();return toast('Decida os campos mudados por você e por outra pessoa antes de concluir.',1),false}const er=cilValidar(e);if(er)return toast(er,1),false}
+let cilRascT=0;for(const ev of['input','change'])document.addEventListener(ev,x=>{if(App.tab==='cil'&amp;&amp;App.cil&amp;&amp;App.cil.e&amp;&amp;x.target.closest&amp;&amp;x.target.closest('#main')){cilRascJa()}});
+function cilRascJa(){clearTimeout(cilRascT);cilRascT=setTimeout(()=>{cilRascSalva();cilExecAviso()},300)}
+window.addEventListener('pagehide',()=>cilRascSalva());window.addEventListener('beforeunload',ev=>{cilRascSalva();if(cilExecSujo()||cilRsMem){ev.preventDefault();ev.returnValue=''}});
+function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');cilTroca();const S=App.cil,e=S.e;if(!e)return render(),false;cilLer();const veio=cilExecSegue();if(cilFechada(e)){render();return false}
+ const C=e.novo?{}:cilRs(e.id).conf||{},ab=Object.keys(C).filter(k=>k!=='#');
+ if(st==='concluida'){if(ab.length){render();return toast('Decida os campos mudados por você e por outra pessoa antes de concluir.',1),false}if(veio){render();return toast(`A execução ${e.id} não foi concluída: outra pessoa mudou algo agora. Confira e conclua de novo.`,1),false}const er=cilValidar(e);if(er)return toast(er,1),false}
  const eu=vacPessoa.eu(),it={...e};delete it.novo;it.atualizadoEm=new Date().toISOString();
  /* concluída ou cancelada guarda o catálogo avaliado (nome, tempo, critério): mudar o catálogo depois não muda esta execução */
  if(st==='concluida'||st==='cancelada'){it.catalogo=cilFoto(e);it.previstoMin=it.catalogo.reduce((s,i)=>s+i.min,0);it.equipe=Math.max(1,+e.equipe||CIL_SEMENTE.equipeReferencia||3);it.tempoEquipeMin=Math.round(cilTempoEq(it.catalogo,it.equipe))}
  if(st==='concluida'){it.status='concluida';it.concluidaEm=it.atualizadoEm;it.concluidaPorId=eu.id||'';it.concluidaPor=eu.nome||user()||''}
  if(st==='cancelada'){it.status='cancelada';it.canceladaEm=it.atualizadoEm;it.canceladaPorId=eu.id||'';it.canceladaPor=eu.nome||user()||''}
- const M=cilExecCampos(it),L=e.novo?{}:S.lido.f,de={};for(const k of new Set([...Object.keys(M),...Object.keys(L)]))if(e.novo||JSON.stringify(M[k]??'')!==JSON.stringify(L[k]??''))de[k]=L[k]??'';
- e.novo=false;Object.assign(e,clone(it));S.lido={id:e.id,f:M,st:it.status};S.sujo=false;cilExecGravar(it,de,st);cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));render();return true}
+ const M=cilExecCampos(it),L=e.novo?{}:S.lido.f,de={};for(const k of new Set([...Object.keys(M),...Object.keys(L)]))if(e.novo||!C[k]&amp;&amp;JSON.stringify(M[k]??'')!==JSON.stringify(L[k]??''))de[k]=L[k]??'';
+ /* campo com conflito aberto não é gravado: espera um dos botões */
+ if(ab.length&amp;&amp;!st&amp;&amp;!Object.keys(de).length){cilRascSalva();render();return toast('Nada foi gravado: decida antes os campos mudados por você e por outra pessoa.',1),false}
+ const f={...M};for(const k of ab)if(L[k]===undefined)delete f[k];else f[k]=L[k];
+ e.novo=false;Object.assign(e,clone(it));S.lido={id:e.id,f,st:it.status};S.sujo=false;cilExecGravar(it,de,st);cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));if(ab.length)cilRascSalva();render();return true}
 function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configurar');const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
  const grava=(t,id,atual,novo,extra)=>{const mudou={};for(const k of Object.keys(novo))if(String(atual[k]??'')!==String(novo[k]??''))mudou[k]=[atual[k]??'',novo[k]];if(!Object.keys(mudou).length)return;n++;
   Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true})};
@@ -42762,13 +42797,13 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  $$('[data-cilab]').forEach(b=>b.onclick=()=>{const e=cilExecs().find(x=>x.id===b.dataset.cilab);if(!e)return;cilExecAbrir(e);render();cilAoTopo($('#main .vk-hd'))});
  if(!S.e)return;const e=S.e;$$('#main input,#main select,#main textarea').forEach(x=>{x._v=x.type==='checkbox'?x.checked:x.value});
  $$('[data-cilcf]').forEach(b=>b.onclick=()=>cilConfDecide(b.dataset.k,b.dataset.cilcf==='meu'));
- on('#cilVolta','onclick',()=>{cilLer();if(cilExecSujo()&amp;&amp;!confirm('Sair sem salvar esta execução?'))return;cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));S.e=null;S.pend=null;S.sujo=false;render()});
+ on('#cilVolta','onclick',()=>{cilLer();if(cilExecSujo()&amp;&amp;!confirm('Sair sem salvar esta execução?'))return;cilRascSalva();cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));S.e=null;S.pend=null;S.sujo=false;render()});
  on('#cilImpE','onclick',()=>{cilLer();cilImprimir(e)});on('#cilJson','onclick',()=>{cilLer();cilExpJson(e)});on('#cilCsv','onclick',()=>{cilLer();cilExpCsv(e)});
  on('#cilSalvar','onclick',()=>cilSalvar());on('#cilConcluir','onclick',()=>{if(cilSalvar('concluida')){S.e=null;render()}});
  on('#cilCanc','onclick',()=>{if(confirm('Cancelar esta execução? Ela continua guardada, só para consulta.')&amp;&amp;cilSalvar('cancelada')){S.e=null;render()}});
  on('#cilReabrir','onclick',()=>{if(!cilPode('fechar'))return fmSemPerm('fechar');if(!confirm('Reabrir esta execução para corrigir?'))return;cilExecGravar({id:e.id,status:'aberta',concluidaEm:null,concluidaPorId:'',concluidaPor:''},{concluidaEm:e.concluidaEm||''},'aberta');render()});
  if(e.status!=='aberta')return;
- $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
+ $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;cilRascJa();cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
  on('#cilLToda','onchange',()=>{cilLer();S.sujo=true});
  ['#cilIni','#cilFim','#cilTurno','#cilPonto'].forEach(s=>on(s,'onchange',()=>{const ini0=e.inicio;cilLer();if(s==='#cilIni'&amp;&amp;e.inicio&amp;&amp;e.inicio!==ini0){const t=turnoEm(e.inicio);if(t){e.turno=t.turno;e.dia=t.dia}}S.sujo=true;render()}));
  ['#cilExec','#cilVer'].forEach(s=>on(s,'onchange',()=>{cilLer();S.sujo=true;render()}));
@@ -43190,7 +43225,7 @@ function vConfig(){const S=Store,E=eqs(),a=areas().find(x=>x.id===App.areaSel)||
   <div class="row"><button class="b" id="cConn">${S.dir&amp;&amp;!S.perm?'Reconectar a pasta':'Conectar pasta'}</button><button class="b" id="cSave">Sincronizar</button><button class="b" id="cBk">Backup agora</button>${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':'<button class="b" id="cTeste">Ver com dados de demonstração</button>'}</div>
   <p class="small muted mt">Só esta página grava em ${esc(PAGE.baseFile)}. Paradas, ordens de serviço, ações e a ordem em produção são lidas das páginas donas (Paradas, Equipamentos, Iniciativas e Produção) e nunca copiadas para cá.</p></div>`}
 
-function render(){cilRascLer();if(App.cil&amp;&amp;App.cil.e){cilLer();cilExecSegue()}topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
+function render(){cilTroca();cilRascLer();if(App.cil&amp;&amp;App.cil.e){cilLer();cilExecSegue()}topo();const nv=$('#nav');if(nv)nv.innerHTML=navHtml();const m=$('#main');const sy=scrollY;const vp=$('.l3-vp'),sl=vp?[vp.scrollLeft,vp.scrollTop]:null;
  m.innerHTML=App.tab==='pessoas'?vPessoas():App.tab==='checklists'?vChecklists():App.tab==='form'?vForm():App.tab==='cil'?vCil():App.tab==='config'?vConfig():vMapa();const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
@@ -43283,12 +43318,18 @@ function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('=
 window.addEventListener('hashchange',rota);
 PAGE.busca=q=>{const k=norm(q),R=[];for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome+' '+eqDoPonto(p).lista.map(c=>c+' '+eqNome(c)).join(' ')).includes(k))R.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
-function vacAoTrocarUsuario(){cilLer();render()}
+function vacAoTrocarUsuario(){render()}
+/* outra pessoa entrou (ou saiu, ou a sessão venceu): a execução aberta fecha e o que não foi salvo fica como rascunho de quem digitou, com o ID dela;
+   a montagem e as caixas do catálogo em edição também saem da tela e voltam quando ela entrar de novo (só nesta página) */
+function cilTroca(){const S=App.cil;if(!S)return;const u=vacPessoa.eu(),id=u.id||(u.nome?'~'+u.nome:''),ant=S.dono;if(ant===id)return;S.dono=id;if(ant==null)return;const G=S.deQuem||(S.deQuem={}),K=['mont','rasc','form','valTroca'];
+ if(ant){cilRascLer();G[ant]=Object.fromEntries(K.map(k=>[k,S[k]]));if(S.e){const x=S.e.id,sj=cilFechada(S.e)?false:(cilComo=ant[0]==='~'?'':ant,cilRascSalva(),cilComo=null,S.sujo||!S.e.novo&amp;&amp;cilExecSujo());S.e=S.pend=S.lido=null;S.sujo=false;S.adiado='';if(sj)toast(`A execução ${x} foi fechada na troca de usuário. O que não foi salvo ficou guardado para quem digitou.`)}
+  $$('[data-cilrasc]').forEach(c=>{delete c.dataset.cilrasc});for(const k of K)delete S[k]}
+ if(G[id]&amp;&amp;(ant||!cilMtSujo())){Object.assign(S,G[id]);delete G[id]}}
 function vacGuiaAba(){return App.tab}
 (async()=>{applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
  $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();await Store.reload();await Store.save();render();toast('Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
- window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){cilLer();render()}});
+ window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){const v=cilFoco();render();v()}if(e.key==='vac.userId'&amp;&amp;App.cil&amp;&amp;App.cil.dono!=null)render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
@@ -66035,8 +66076,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.0",
-      "sha256": "12a51fd4cec80a4ce53e04699f4a6c2a353005b06e0b776d0c94c910274aacd3",
-      "bytes": 1429117
+      "sha256": "88a782c153795f543d99704fa6c7abcba83daf248d62af4947cf14e566b0a579",
+      "bytes": 1436551
     },
     {
       "id": "projetos",
@@ -66056,7 +66097,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "40e3d150e141e4b88c6c4b551cacb8b81edd5974ab818041f41f034dce18dba6",
+  "enginesSha256": "af1e6714ab06c411eff20b0065d5d1ae42145227eea19bacc41b403e66e73c0f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
