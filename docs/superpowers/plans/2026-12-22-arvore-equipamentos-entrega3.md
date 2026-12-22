@@ -31,7 +31,7 @@
 2. Equipamento desativado: a foto continua com dono e mostra "EQ31 (desativado)", nunca "Sem dono" (Tarefas 2 e 3).
 3. Foto renomeada ou movida fora do app: a correção antiga fica órfã; a tela mostra e deixa remover, sem apagar sozinha (Tarefa 4).
 4. Duas estações trocando o dono da mesma foto: vale a última, a tela mostra quem e quando; falha de gravação avisa (Tarefas 2 e 3).
-5. Base com `fotosDono` aberta e gravada pela versão anterior (f16c466): provar que o bloco não some; se sumir, dizer na implantação (Tarefa 2).
+5. Base com `fotosDono` aberta e gravada pelas versões anteriores (main 3.2.143 da6d1d2 e f16c466): provar que o bloco não some; se sumir, dizer na implantação (Tarefa 2).
 6. Pasta não lida: "não sei", nunca 0 fotos. Medir a leitura com 1.000 fotos em 4 níveis, sem travar a abertura (Tarefa 2).
 7. Export só por acréscimo; Equipamentos e o Linha no celular ignoram sem erro (Tarefa 2).
 8. Juiz por tarefa; PR só depois do mapa (#354) na main. Número da plataforma: o próximo livre, confirmado pelo chat.
@@ -170,7 +170,7 @@ test('donoPasta: pasta mais funda que começa por código', () => {
   10. `tirarFoto` of the photo corrected in step 2 → `donoFoto` still `{eq:'EQ01', origem:'mapa'}`.
   11. No page error (`pageerror` empty).
 - [ ] **Step 1b: Proofs that are not permanent tests** (record commands and numbers in the report; scripts go in the scratchpad, not in the repo):
-  - **Condição 5:** a test folder whose `linha360-base.json` has a `fotosDono` block, opened by the previous version (`git show f16c466:Plataforma.html > <scratch>/antiga.html`, run with `PLATAFORMA_HTML`), with one change saved (for example, rename a ponto) → reread the file: `fotosDono` still there, same records. If it disappears, say so in the report (it goes to the implantação in Task 5).
+  - **Condição 5:** a test folder whose `linha360-base.json` has a `fotosDono` block, opened by each previous version: the main the stations may have open, 3.2.143 (`git show da6d1d2:Plataforma.html > <scratch>/antiga-main.html`), and the map delivery (`git show f16c466:Plataforma.html > <scratch>/antiga-mapa.html`); run each with `PLATAFORMA_HTML`, with one change saved (for example, rename a ponto) → reread the file: `fotosDono` still there, same records. If it disappears, say so in the report (it goes to the implantação in Task 5).
   - **Condição 6:** a real folder with 1.000 small images in 4 levels under `IMAGENS/Linha` (for example 10 × 10 × 10 folders). Measure the time until `vacPagina.pronto()` with and without those images, and the time `lerFotos()` takes to finish. Expected: opening is not delayed by more than 300 ms (the listing runs after it), and the listing finishes in under 5 s. Record the numbers. If this fails, stop and report BLOCKED with the numbers.
   - **Condição 7:** `npm run test:celular` and the Equipamentos tests that read the Linha export (`node testes/tequip.js` and `grep -l "Ext.linha\|linha360" testes/plataforma/*.cjs` for the ones touching Equipamentos) exit 0 with the new export. Also check, by reading the code, that the phone map package (Linha 360° › Enviar mapa ao celular) does not copy `fotos` or that the phone ignores the extra field.
 - [ ] **Step 2: Run and see it fail.** Run: `node testes/plataforma/linha-fotos-dono.cjs`. Expected: FAIL with `donoFoto is not defined`.
