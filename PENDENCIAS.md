@@ -26,6 +26,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.143 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.143.html)) | Em revisão no PR |
 | 3.2.141 | Ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (decisão do responsável, 22/12/2026: "Ação suspensa não conta como atrasada") | Em revisão |
 | 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
+| 3.2.149 | Gestão de Gel: restauração mostra como cada barril fica e avisa quem libera (GEL-RESTAURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.149.html)) | Em revisão |
 | 3.2.148 | Waste: dois computadores gravando juntos não se apagam mais em silêncio (WASTE-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.148.html)) | Em revisão |
 | 3.2.145 | Gestão de Gel: restaurar backup mostra os bloqueios que ele libera; lista "Confira o barril" (GEL-RESTAURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.145.html)) | Em revisão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
@@ -73,8 +74,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Fila de versão anterior: valor simples da configuração (número, texto) entra por cima do que está na base. O resto não entra e é avisado.
     - Restauração com o Gel fechado em outra estação: ela não recebe o aviso no topo. O barril aparece em Pendências Almox › Confira o barril.
     - Backup que só tem o bloqueio por observação, com reprovação feita depois: o barril continua bloqueado, mas o motivo da reprovação sai sem aparecer na lista.
-    - Bloqueio do SAP que sai na restauração, com o barril ainda bloqueado por outro motivo: não aparece na lista, porque o barril não fica livre. O próximo relatório do SAP traz o status de novo.
-    - Restaurar com a pasta fora do ar: o aviso de barril liberado aparece antes de a restauração chegar à pasta.
+    - Bloqueio repetido com liberação no meio (duas estações): o barril fica livre e quem bloqueou é avisado. Decisão do responsável: o segundo bloqueio deve valer sozinho?
+    - Restaurar com a pasta fora do ar: a tela diz que ainda não entrou e a restauração espera na fila. O aviso no topo desta estação não aparece quando ela entra; o barril aparece em "Confira o barril".
     - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
     - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
     - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.

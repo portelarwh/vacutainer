@@ -101,13 +101,15 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
-## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145 e 3.2.149, Gel 3.0.4 (22/12/2026)
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
 - **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
-- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril", se o barril ficar livre de tudo. Um relatório mais novo com o barril livre tira o aviso.
-- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila. Com a pasta fora do ar, diz que ainda não entrou.
+- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril". Vale para o barril que voltou ao estoque já bloqueado (o texto do registro de retorno traz o status). Um relatório mais novo com o barril livre tira o aviso.
+- **Só um dos bloqueios sai:** a lista e o aviso dizem que o barril continua bloqueado e por quê. Quem libera o outro bloqueio vê na janela o bloqueio do SAP que se perdeu.
+- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila; a tela volta ao que era, mesmo se a pasta não responder. Com a pasta fora do ar, diz que ainda não entrou e a restauração fica na fila. Sem sessão e com a pasta fora, também fica na fila e entra depois do login.
+- **Bloqueio repetido que não valeu:** o barril já estava bloqueado, a pessoa bloqueou de novo e outra estação liberou antes de a gravação chegar. O registro entra no histórico, o barril fica livre e quem bloqueou é avisado, com "Bloquear de novo".
 - **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
 - **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
 - **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
