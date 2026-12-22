@@ -5963,7 +5963,8 @@ const NOVIDADES=[
   ['correção','Produção: duas estações lançando ao mesmo tempo não perdem mais lançamentos. "Salvo" só aparece com a gravação conferida; o que outra estação gravou por cima volta para a fila e é gravado de novo, com aviso.'],
   ['correção','Produção: quando as duas estações mudam o mesmo campo, nada é gravado por cima em silêncio. O aviso mostra o que a outra pessoa gravou e o que você digitou continua na tela.'],
   ['correção','Produção: parada aberta com dado antigo grava só o que você mudou; o que outra pessoa mudou na mesma parada fica.'],
-  ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.']]},
+  ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.'],
+  ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.137',d:'2026-12-22',itens:[
   ['novo','Limpeza e organização › Montar checklist: escolha por equipamento e por nível (N1, N2, N3), ponha na ordem que quiser, salve com nome, reuse e imprima.'],
   ['melhoria','Limpeza e organização: a lista do nível (N1, N2, N3) e o catálogo também agrupam por equipamento. A impressão sai do mesmo jeito.'],
@@ -11796,6 +11797,7 @@ const Store = (() => {
     const snap = U.clone(S.db);
     let r, ap;
     const quem = quemAgora();
+    try { S.focoConfirmado = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { }   /* o campo que confirmou não é "digitado" no redesenho */
     try { ap = aplicaOp(S.db, fn, { quem, semReserva: true }); r = ap.r; }
     catch (e) { S.db = snap; Engine.bumpConfig(); emit('data'); throw e; }
     if (!ap.ids.length &amp;&amp; S.mode === 'pasta') {   /* PROD-CONF: sem registro próprio; se nada mudou, não há o que gravar nem auditar */
@@ -15034,7 +15036,7 @@ function renderNow() {
   /* PROD-CONF: redesenho com um campo de texto em edição (digitado e ainda não confirmado): o digitado fica no campo, não volta ao valor
      gravado (releitura de outra estação, aviso, relógio). Confirmado ou Esc: o campo já é igual ao gravado e nada muda. */
   const texto = ae &amp;&amp; (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|file|range|color)$/i.test(ae.type)));   /* lista não tem "digitado" */
-  const digitado = fk &amp;&amp; texto &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue) ? ae.value : null, origAnt = digitado != null ? ae.dataset.orig : undefined;
+  const digitado = fk &amp;&amp; texto &amp;&amp; ae !== Store.S.focoConfirmado &amp;&amp; ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue) ? ae.value : null, origAnt = digitado != null ? ae.dataset.orig : undefined;
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -15050,7 +15052,7 @@ function renderNow() {
     else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
-  const want = digitado != null ? fk : (App.nextFocus || fk); App.nextFocus = null;   /* PROD-CONF: digitando, o foco fica onde se digita (pedido de foco antigo não tira) */
+  const want = App.nextFocus || fk; App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
   if (want) { const el = document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { if (digitado != null &amp;&amp; want === fk &amp;&amp; 'value' in el &amp;&amp; el.value !== digitado) { if (origAnt != null &amp;&amp; el.dataset.orig != null &amp;&amp; el.dataset.orig !== origAnt &amp;&amp; el.dataset.good) { const iv = db().productionDays.flatMap(x => x.shifts.flatMap(s => s.intervals)).find(i => i.id === el.dataset.good); if (iv) avisoHoraFora(iv, digitado); } el.value = digitado; el.classList.add('dirty'); } el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; want === fk) { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
@@ -15914,8 +15916,8 @@ function hhLigar(root, day) {
     if (horaMudouFora(inp, day.id)) return false;
     if (focusNext) App.nextFocus = focusNext;
     const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good);
-    if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
-    run(() => Actions.setIv(day.id, inp.dataset.good, 'good', v));
+    if ((iv.good == null ? null : iv.good) === v) { if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
+    run(() => { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; });   /* PROD-CONF: confirmado = não é mais "digitado"; se falhar, continua */
     return true;
   };
   bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
@@ -17391,8 +17393,8 @@ App.views.shift = {
       if (horaMudouFora(inp, day.id)) return;
       if (next) App.nextFocus = next;
       const iv = ps.intervals.find(i => i.id === inp.dataset.good);
-      if ((iv.good == null ? null : iv.good) === v) { if (next) { const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
-      run(() => Actions.setIv(day.id, inp.dataset.good, 'good', v));
+      if ((iv.good == null ? null : iv.good) === v) { if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
+      run(() => { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; });
     };
     bindQtyPreview(root, 'input[data-good]', i => ivMaxQ(day, i.dataset.good));
     root.querySelectorAll('input[data-good]').forEach(inp => {
@@ -65929,8 +65931,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "c70d660842a357c78dfa72ffde6dcf7a088ebdaa9370681e4cfaf7b136682eee",
-      "bytes": 2652742
+      "sha256": "effe56400ddec1079d262e3350ac7ae0f6a96c3d2878ab5ec99d59ed43a4734d",
+      "bytes": 2653096
     },
     {
       "id": "perdas",
@@ -65985,14 +65987,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "d9b125f58e1741d123920e5125135f14cec80943a343c2b545828eedf11aa761",
-      "bytes": 1625253
+      "sha256": "72055df467d0a80aa4aa9027bb585c133027fbce4688d0b683374df69edd0933",
+      "bytes": 1625429
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "492f7fbca37754166f849f1bae23edd3e11beb8b5a23655c352fadbb58d351c0",
+  "enginesSha256": "5656c418a0436ce65f4cce0ab770983c902fe6db172256cb7bf38b143d24843e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -68634,13 +68636,18 @@ function configureRuntime(demo, folder, identity, c, cb) {
     /* 1.6.0 · a tela não pula para o topo: (1) janela/login aberto guarda a posição e a devolve ao fechar; (2) o quadro só encolhe depois
        de 700 ms com o conteúdo menor (redesenho de gráfico, sincronização com a pasta), senão o navegador corta a rolagem da página */
     const abre = modal &amp;&amp; f.dataset.modal !== "1", fecha = !modal &amp;&amp; f.dataset.modal === "1";
-    if (abre) { f._vacY = scrollY; window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }
+    /* C-JAN (22/12/2026): janela que abre logo depois de outra fechar cancela a volta da rolagem ainda pendente (senão ela desfaz esta
+       rolagem e o rodapé da janela fica fora da tela) e guarda a posição de antes da primeira janela */
+    if (abre) { if (f._vacVoltaRaf) { cancelAnimationFrame(f._vacVoltaRaf); f._vacVoltaRaf = 0; } f._vacY = f._vacVolta != null ? f._vacVolta : scrollY; f._vacVolta = null; }
     f.dataset.modal = modal ? "1" : "0";
     clearTimeout(f._vacEncolhe);
     const aplica = (h) => { if (Math.abs(f.clientHeight - h) > 1) f.style.height = h + "px"; };
     if (modal || fecha || height >= f.clientHeight) aplica(height);
     else f._vacEncolhe = setTimeout(() => aplica(height), 700);
-    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    /* C-JAN: a rolagem até o quadro vem depois de ele ter a altura da janela (página curta antes cortava a rolagem) e de novo no quadro
+       seguinte, com a página já medida */
+    if (abre) { const vai = () => { if (f.dataset.modal === "1") window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }; vai(); requestAnimationFrame(vai); }
+    if (fecha &amp;&amp; f._vacY != null) { const y = f._vacY; f._vacY = null; f._vacVolta = y; f._vacVoltaRaf = requestAnimationFrame(() => { f._vacVoltaRaf = 0; f._vacVolta = null; window.scrollTo(0, y); }); }
   }, search: () => callbacks.search(), styles: embeddedCss, ir: (href, origin) => navigateHref(href, origin), href: canonicalHref, demonstrar: () => callbacks.demonstrate(), pasta: async () => {
     if (!root) throw new DOMException("Conecte a pasta no cabe\xE7alho da plataforma.", "AbortError");
     return root;
