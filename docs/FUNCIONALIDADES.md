@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.158 (22/12/2026)
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.159 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
 
@@ -18,7 +18,7 @@ Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `
 - **Alterações só deste navegador:** a pendência guardada fora da pasta (modo local, arquivo ou "aguardando") é oferecida ao ler a pasta ("Alterações não gravadas encontradas") só para exportar ou descartar, nunca para gravar por cima da base da pasta. Antes era ignorada e a edição seguinte na pasta a sobrescrevia.
 - **Testes:** `testes/plataforma/producao-abre.cjs` (recusa única, recusa que continua sem e com cópia, arquivo intacto, pendência local) e `producao-abre-juiz.cjs` (0 byte depois de 8 recusas, 0 byte na abertura, ausência que continua, clique duplo, modo sem piscar, flush em "aguardando", primeira conexão e troca de pasta, importações bloqueadas, período mantido, JSON inválido).
 
-## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.155 (22/12/2026)
+## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.158 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
 
@@ -32,6 +32,31 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 - **Redesenho dos 15 s (4ª e 5ª devoluções do juiz):** com um campo de lançamento em edição (`emEdicao`), o "change" e a saída do campo que o navegador dispara ao trocar a tela (com o valor que o redesenho repôs) não chegam a ouvinte nenhum (`App.desenhando`, ligado só nesse caso). O redesenho nunca grava nem troca o que a pessoa digitou (hora, scrap do dia e responsável do turno; teste `producao-redesenho`). Nos campos fora de `CAMPOS_LANC` (scrap e observação do Lançar meu turno, quantidade real da ordem, observação do lote) nada muda em relação à main: o "change" da troca da tela continua salvando o digitado (teste `producao-redesenho-outros`; limite em PROD-REDESENHO-OUTROS).
 - **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
 - **Testes:** `producao-confirmacao` (casos A a Y, P = peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) `producao-tela-antiga` (abono, registro do dia, exclusão e releitura com a hora em edição), `producao-tela-juiz` (colar, Enter depois do aviso, terceiro valor, 15 s, troca de dia, peças), `producao-tela-edicao` (por teclado: Enter em sequência, número pela metade, observação e scrap do dia, Tab e Enter com a outra estação) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+## HIST-2 · Linha cortada da trilha nunca se perde · plataforma 3.2.157 (22/12/2026)
+
+Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadastro, Ordens, Waste 3.000, Paradas, Equipamentos, Iniciativas e Linha 360° 5.000) só ia para `historico-auditoria_AAAA-MM.jsonl` depois do "salvo". Pasta fora do ar ao gravar, releitura de confirmação que falhava ou página fechada no meio perdiam a linha sem aviso. Fórmulas, bases e exports não mudam.
+
+- **Guardada antes de gravar a base (`vacHistoricoAuditoria.preparar`):** as linhas cortadas vão para o navegador, no escopo da pasta, antes da gravação da base, também com a página sem a pasta (Waste e Administração em modo local). O lote fica como "não confirmado".
+- **Confirmada (`confirmar`):** depois do "salvo", o lote é gravado no arquivo do mês e sai do navegador.
+- **Não confirmado (pasta fora do ar, releitura que falhou, página fechada):** resolvido pela base. Linha que já não está na lista ativa vai para o histórico. Linha que continua na lista ativa fica guardada (a gravação não aconteceu). Base que não pôde ser lida mantém o lote.
+- **Nova tentativa:** ao abrir a página (4 s), depois de sincronizar uma alteração pendente (Waste e Administração) e a cada 30 s, dobrando até 10 min, a partir do momento em que o lote é guardado.
+- **Fonte com nome fixo:** cada página registra a sua (`base`, `cadastro`, `ordens`) com a pasta de backup e a lista ativa. Os lotes guardados pela 3.2.152 são adotados ao abrir a página.
+- **Sem repetir:** grava só as cópias que faltam no arquivo do mês. A mesma linha em dois lotes (duas tentativas da mesma gravação) conta pela maior quantidade de um lote, não pela soma. Consequência aceita: duas linhas idênticas de verdade, cortadas em gravações diferentes, entram uma vez.
+- **Duas estações no mesmo arquivo do mês:** depois de gravar, relê o arquivo. O lote só sai do navegador numa conferência seguinte, 15 s ou mais depois (pelo relógio do computador ou da página, o que vencer primeiro), que acha as linhas lá. Se outra estação leu o arquivo antes e gravou depois, apagando a linha, ela é gravada de novo. Fica só o risco de a outra estação levar mais de 15 s entre ler e gravar o arquivo.
+- **Muitos lotes:** as chaves são lidas numa passada só. 2.000 lotes são gravados sem travar a tela.
+- **Sem espaço no navegador:** o lote fica na memória da página, com aviso, e segue as mesmas regras enquanto ela estiver aberta. Com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Base que não pôde ser lida:** o lote não confirmado continua guardado; o motivo vai para o console.
+- **Retenção de 12 meses:** linha de mês anterior ao limite não é gravada (o arquivo seria apagado pela limpeza) e conta como resolvida; o lote sai. O mês do limite fica. Linha sem data vai para `historico-auditoria_sem-data.jsonl`.
+- **Navegador totalmente cheio:** a hora da conferência fica na página; o lote gravado sai na conferência seguinte.
+- **Riscos que ficam:** HIST-3 em [PENDENCIAS](../PENDENCIAS.md).
+- **Cadastro mantido (HIST-CAD):** os 2 min contam pelo relógio que vencer primeiro, o monotônico do navegador ou o do computador. Computador suspenso não estica o prazo.
+- **Teste:** `historico-auditoria-lotes` (pasta fora do ar e sincronização no Waste; releitura de confirmação que falha nas Iniciativas; página fechada depois de gravar o cadastro; Waste sem a pasta desde o começo; mesma linha em dois lotes; outra estação no mesmo arquivo do mês, antes e depois da releitura; navegador sem espaço e totalmente cheio; linha além de 12 meses, lote misto, mês do limite e sem data; 2.000 lotes) e `historico-cadastro-releitura` (A11 computador suspenso; lote da 3.2.152 adotado).
+
+## BASE-VAZIA · Base nova da Administração com o resumo · plataforma 3.2.157 (22/12/2026)
+
+- A base que a Administração cria (pasta nova ou arquivo de 0 bytes) já sai com o resumo (`exports`), como em toda gravação.
+- Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
+- **Teste:** `base-vazia`.
 
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 
@@ -71,7 +96,7 @@ Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca
 - **Sem repetir:** a linha reenviada que já está no arquivo do mês não é gravada de novo (na mesma quantidade; duas linhas iguais do mesmo lote ficam as duas). Autor e hora ficam os originais.
 - **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
 - **Prazo:** contado pelo relógio monotônico do navegador; relógio do computador atrasado não estica os 2 min.
-- **Ainda não vale:** pasta fora do ar ao gravar a base no Waste e na Administração, releitura de confirmação que falha (Iniciativas) e página fechada entre gravar o cadastro e arquivar: a linha cortada ainda se perde. Ver HIST-2 em [PENDENCIAS](../PENDENCIAS.md).
+- **Prazo e lotes:** a partir da 3.2.157 valem as regras da [HIST-2](#hist-2--linha-cortada-da-trilha-nunca-se-perde--plataforma-32157-22122026).
 - **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; revisão gravada neste navegador; pasta recusada; relógio atrasado; outro login; histórico recusado, preso no meio, repetido, com linhas iguais no lote e retomado noutra aba).
 ## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 
