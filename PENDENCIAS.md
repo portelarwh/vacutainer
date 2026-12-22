@@ -16,15 +16,15 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.139 e Linha 2.42.1 (22/12/2026): backups da Linha 360° e das ordens em Versões e escala de gravidade do Waste (BKP-09 e WST-05 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.139.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
+**Versão atual (main):** plataforma 3.2.140 e Linha 2.42.1 (22/12/2026): executar o checklist montado e ver o que ficou preso no F5 (CIL-07 e CASCA-F5 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.140.html)). O Linha não mudou: vale a [implantação da 3.2.132](homologacao/Implantacao-3.2.132.html).
 
 **Fila de entregas (22/12/2026).** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.140 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.140.html)) | Em revisão no PR |
+| 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
+| 3.2.143 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.143.html)) | Em revisão no PR |
 | 3.2.141 | Produção: lançamento não some com duas estações abertas | Em revisão |
-| Número livre quando ficar pronta | Limpeza: executar na tela o checklist montado e não perder avaliação com duas estações | Em desenvolvimento |
 | Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
@@ -46,16 +46,15 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Regras e persistência:** UI-07, OEE-10 a 12.
   - **Ação suspensa contada como atrasada** (lido no código na 3.2.136, falta reproduzir na tela): SQDCP da Produção, Linha 360° e resumos de Equipamentos contam a suspensa com prazo passado; Iniciativas não conta. A tabela Ações da ficha do equipamento usa a marca gravada, não a do dia. Mudar altera número do SQDCP: mostrar antes e depois antes de corrigir.
   - **Riscos de concorrência:** PER-02 e PER-03.
-  - **Administração com duas estações, limites da 3.2.140:**
+  - **Administração com duas estações, limites da 3.2.143:**
     - O aviso de que algo saiu da pasta depende de a estação que gravou abrir a Administração de novo em até 24 h, no mesmo navegador.
-    - Estação com versão anterior à 3.2.140 continua gravando sem a prova; atualize todas.
+    - Estação com versão anterior à 3.2.143 continua gravando sem a prova; atualize todas.
     - Alteração feita sem a pasta e ainda não gravada vai para a pasta conectada depois, mesmo que seja outra. Já era assim: confira a pasta antes de reconectar.
     - Parâmetro digitado direto na página, com um conflito esperando: ao salvar, o conflito abre e o campo volta ao valor antigo. Digite de novo. Já era assim.
     - "Recriar cadastro" coberto por outra estação não gera aviso.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
-  - **Administração, defeitos que já existiam** (achados na revisão da 3.2.140; não corrigidos):
-    - Fila do cadastro parada depois de F5 na Administração. Passos: pasta fora do ar; mude um parâmetro; F5 com a Administração aberta e a permissão da pasta já concedida. A tela mostra "salvo" e nada é gravado; a alteração continua no navegador. Saída: abra pelo Início e espere a pasta conectar.
-    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.140 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
+  - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
+    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.143 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
     - Alteração do administrador parada na fila (pasta fora do ar) impede outra pessoa de criar a própria senha no mesmo computador até a pasta voltar.
     - Espera decisão do responsável. Desbloqueio do cadastro só vai para a auditoria quando a pessoa está fora da lista de editores. Passos: Segurança › Editores com o seu nome; bloqueie; desbloqueie com a senha; abra Auditoria: não há linha.
     - Espera decisão do responsável. Frequência das importações não exige permissão no assunto Sistema. Passos: perfil que edita outro assunto e só vê Sistema; abra Importações, mude uma frequência e salve: grava.
@@ -106,6 +105,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 **Iniciativas: prazos lidos por outras páginas (MOT-13, 22/12/2026)**
 - Export gravado por versão anterior à 3.2.136 mostra as atrasadas certas no cartão, mas nas Pendências elas seguem como "vence em". Some quando Iniciativas gravar de novo.
 - Prazo gravado com data que não existe (ex.: 2026-13-45) faria o resumo de Iniciativas falhar. Formulários e importação já recusam. Só a ação vinda da Reunião diária confere apenas o formato, e lá o campo é de data. Sem caso conhecido; reforçar se aparecer.
+
+**Aviso do que ficou preso no F5, limites aceitos (22/12/2026, 3.2.140):** "Já conferi" vale para todas as pessoas do mesmo navegador (a lista continua em Saúde dos dados); sem login, o aviso "Entre com o seu ID" não pode ser dispensado; com muitos módulos presos ele fica alto no celular.
 
 **Gerador da demonstração depende da hora (22/12/2026):** `node scripts/cenario-demo.cjs --gravar` usa o relógio real: os números mudam com a hora em que roda (plano, projeção, MTBF, dias do SQDCP) e, de madrugada, o cenário sai sem os estados dos equipamentos. No #364 isso reprovou 7 testes (`newsletter`, `equip-viz`, `equip-planta`, `equip-linha-tempo`, `linha-estados`, `paradas-janela`, `casca-fuso-foco`). Até corrigir, não refazer o cenário só por subir versão de módulo (a demonstração aceita `appVersion` anterior, o que vale é `exportsVersion`); quando precisar, rodar durante o dia e conferir com esses testes.
 
