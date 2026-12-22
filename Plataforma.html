@@ -28643,27 +28643,27 @@ function renderAcoes(){
  $$('#tblAcoes tr.click').forEach(tr=>tr.onclick=()=>actionForm(tr.dataset.id));
 }
 function qualityIssues(){
- const rows=vigRows();const ords=aggOrders(rows);const out=[];const add=(sev,tit,txt,list)=>out.push({sev,tit,txt,list});
- {const vd=validacaoDoc();if(vd.div)add(2,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
+ const rows=vigRows();const ords=aggOrders(rows);const out=[];/* contrato 5: sev 1 = urgente (vermelho), 2 = atenção (amarelo), 0 = só informativo */const add=(sev,tit,txt,list)=>out.push({sev,tit,txt,list});
+ {const vd=validacaoDoc();if(vd.div)add(1,'Validação oficial do Waste Report',`${vd.div} divergência(s) acima de ± 0,01 nas conferências do documento (MUV, Real vs Teórico, Efeito preço, Desvio quantidade). Detalhe no quadro Validações oficiais.`,[...new Set(vd.V.flatMap(v=>v.div.map(d=>d.ordem)))])}
  /* 3.2.29 · WASTE-FIX: "Desvio do SAP diferente do calculado" saiu: é a V2 (Real vs Teórico × desvio do SAP) com tolerância maior e contava a mesma divergência duas vezes */
- const sc=signCheck(rows);if(sc.inv)add(1,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
- {const nbm=vigRowsAll0().filter(r=>!rowBRL(r)&amp;&amp;!exclMap().has(r.ordem));if(nbm.length)add(2,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): ficam FORA de todas as somas, sem conversão pela cotação. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
-  const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;vigRowsAll0().some(r=>!r.moeda))add(2,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL, a menos que a base guardasse outra moeda padrão: nesse caso ficam fora das somas até reimportar em BRL.`,[...new Set(vigRowsAll0().filter(r=>!r.moeda).map(r=>r.ordem))])}
- const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(2,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
- const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(1,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
- const np=ords.filter(o=>!o.prod);if(np.length)add(1,'Ordens sem material produzido',`${np.length} ordens sem catálogo: ficam fora do Pareto por catálogo.`,np.map(o=>o.ordem));
+ const sc=signCheck(rows);if(sc.inv)add(2,'Sinal do SAP invertido',`Em ${sc.inv} de ${sc.n} linhas o desvio do SAP tem sinal contrário a real − meta. A análise usa o calculado (positivo = perda).`,[]);
+ {const nbm=vigRowsAll0().filter(r=>!rowBRL(r)&amp;&amp;!exclMap().has(r.ordem));if(nbm.length)add(1,'Linhas em moeda diferente de BRL',`${fmtN(nbm.length)} linhas gravadas em ${[...new Set(nbm.map(moedaRow))].join(', ')} (importadas antes do bloqueio de moeda): ficam FORA de todas as somas, sem conversão pela cotação. Reimporte a KKBC_ORD em BRL.`,[...new Set(nbm.map(r=>r.ordem))]);
+  const mp=B.config&amp;&amp;B.config.moedaPadrao;if(mp&amp;&amp;mp!=='BRL'&amp;&amp;vigRowsAll0().some(r=>!r.moeda))add(1,'Moeda padrão antiga ignorada',`A Configuração guardava "${mp}" como moeda das importações sem a coluna Moeda. Esse campo saiu: linhas antigas sem moeda são lidas como BRL, a menos que a base guardasse outra moeda padrão: nesse caso ficam fora das somas até reimportar em BRL.`,[...new Set(vigRowsAll0().filter(r=>!r.moeda).map(r=>r.ordem))])}
+ const nb=rows.filter(r=>(r.cT===0||r.cT==null)&amp;&amp;r.cR&amp;&amp;!isDelivery(r));if(nb.length)add(1,'Consumo sem base teórica',`${nb.length} linhas com custo real e sem custo meta (componente fora da estrutura ou BOM desatualizada).`,[...new Set(nb.map(r=>r.ordem))]);
+ const nq=ords.filter(o=>o.qEnt==null);if(nq.length)add(2,'Ordens sem quantidade entregue',`${nq.length} ordens sem quantidade entregue: a perda por milhão não é calculada para elas. Inclua a coluna "Quantidade entregue" na extração.`,nq.map(o=>o.ordem));
+ const np=ords.filter(o=>!o.prod);if(np.length)add(2,'Ordens sem material produzido',`${np.length} ordens sem catálogo: ficam fora do Pareto por catálogo.`,np.map(o=>o.ordem));
  const un=new Map();rows.forEach(r=>{if(!r.comp)return;const s=un.get(r.comp)||new Set();s.add(r.un||'');un.set(r.comp,s)});const mu=[...un].filter(([,s])=>s.size>1);
- if(mu.length)add(2,'Componente com mais de uma unidade',`${mu.length} componentes aparecem com unidades diferentes; as quantidades não são somadas entre unidades: ${mu.slice(0,8).map(([c,s])=>c+' ('+[...s].join('/')+')').join(', ')}.`,[]);
- const ab=ords.filter(o=>o.aberta);if(ab.length)add(1,'Ordens abertas',`${ab.length} ordens ainda abertas pelo status: valores provisórios.`,ab.map(o=>o.ordem));
- const sem=ords.filter(o=>o.lvl>=2&amp;&amp;!causeOf(o.ordem));if(sem.length)add(2,'Ordens altas/críticas sem causa',`${sem.length} ordens com nível alto ou crítico sem causa registrada.`,sem.map(o=>o.ordem));
+ if(mu.length)add(1,'Componente com mais de uma unidade',`${mu.length} componentes aparecem com unidades diferentes; as quantidades não são somadas entre unidades: ${mu.slice(0,8).map(([c,s])=>c+' ('+[...s].join('/')+')').join(', ')}.`,[]);
+ const ab=ords.filter(o=>o.aberta);if(ab.length)add(2,'Ordens abertas',`${ab.length} ordens ainda abertas pelo status: valores provisórios.`,ab.map(o=>o.ordem));
+ const sem=ords.filter(o=>o.lvl>=2&amp;&amp;!causeOf(o.ordem));if(sem.length)add(1,'Ordens altas/críticas sem causa',`${sem.length} ordens com nível alto ou crítico sem causa registrada.`,sem.map(o=>o.ordem));
  const ex=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;(i.extras||[]).length);const exc=[...new Set(ex.flatMap(i=>i.extras))];if(exc.length)add(0,'Colunas não usadas',`Colunas guardadas sem uso na análise: ${exc.slice(0,20).join(', ')}. Mapeie em Configuração › Nomes de cabeçalho se alguma for útil.`,[]);
- const rj=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;i.rejeitadas);if(rj.length)add(1,'Linhas rejeitadas na importação',`${sum(rj,i=>i.rejeitadas)} linhas rejeitadas em ${rj.length} importações (ver Histórico).`,[]);
- const lastPer=allPers().slice(-1)[0];if(lastPer&amp;&amp;lastPer<addM(curM(),-1))add(1,'Importação atrasada',`Último mês importado: ${fmtM(lastPer)}.`,[]);
+ const rj=B.imports.filter(i=>i.status!=='cancelado'&amp;&amp;i.rejeitadas);if(rj.length)add(2,'Linhas rejeitadas na importação',`${sum(rj,i=>i.rejeitadas)} linhas rejeitadas em ${rj.length} importações (ver Histórico).`,[]);
+ const lastPer=allPers().slice(-1)[0];if(lastPer&amp;&amp;lastPer<addM(curM(),-1))add(2,'Importação atrasada',`Último mês importado: ${fmtM(lastPer)}.`,[]);
  /* QW7 (crítica visual): perda sem causa registrada (em R$ e % da perda) e meta de perda cadastrada */
  {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(!(o.mDesf>0))continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
-  if(vSem>0&amp;&amp;perdaTot>0)add(1,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
-  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(1,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
- return out.sort((a,b)=>b.sev-a.sev)}
+  if(vSem>0&amp;&amp;perdaTot>0)add(2,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
+  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(2,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
+ return out.sort((a,b)=>(a.sev||3)-(b.sev||3))}
 /* 1.13.0 · VAL-DOC: quatro validações obrigatórias do documento "Validação Dashboard Waste", em TODAS as linhas importadas vigentes (valores originais, sem conversão de moeda), tolerância ± 0,01.
    V1 MUV = Estrutura + Empregado · V2 Real vs Teórico = Real − Teórico (confere com o desvio do SAP) · V3 Efeito preço = Real vs Teórico − MUV · V4 Desvio quantidade = Qtd real − Qtd teórica (confere com a coluna do SAP).
    "sem dado" = a coluna necessária não veio na importação: não é divergência, mas a validação não pôde ser feita. */
@@ -28725,7 +28725,7 @@ function renderQualidade(){const q=qualityIssues();
  {const ok=QUAL_CHECAGENS.filter(([t])=>!q.some(x=>x.tit===t)),lastP=allPers().slice(-1)[0],rows=vigRows(),ords=aggOrders(rows);
   $('#qResumo')&amp;&amp;($('#qResumo').innerHTML=`<p class="small muted" style="margin:0 0 8px">Verificado agora, sobre ${fmtN(ords.length)} ordens e ${fmtN(rows.length)} linhas${lastP?' · último mês importado: '+fmtM(lastP):''}. <b>${QUAL_CHECAGENS.length-ok.length}</b> de ${QUAL_CHECAGENS.length} checagens com pendência.</p>`);
   $('#qOk')&amp;&amp;($('#qOk').innerHTML=ok.length?`<details class="small" style="margin-top:8px"><summary>Checagens sem pendência (${ok.length})</summary><ul style="margin:6px 0 0;padding-left:18px">${ok.map(([,n])=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:'')}
- $('#qList').innerHTML=validacaoHtml(true)+(q.length?q.map(x=>`<div class="note ${x.sev===2?'e':x.sev===1?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>')}
+ $('#qList').innerHTML=validacaoHtml(true)+(q.length?q.map(x=>`<div class="note ${x.sev===1?'e':x.sev===2?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>')}
 /* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
 function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
 function renderFechamento(){
@@ -28868,7 +28868,7 @@ function faltaRender(){const el=$('#faltaBox');if(!el)return;const L=faltaKKBC()
   <div style="margin-top:4px">${Object.entries(per).sort((a,b)=>a[0]<b[0]?1:-1).map(([p,n])=>`<span class="tag">${esc(fmtML(p))}${p===curM()?' (atual)':''}: ${fmtN(n)}</span>`).join(' ')}</div>
   <details style="margin-top:4px"><summary>Ver as ordens</summary><div style="max-height:180px;overflow:auto">${L.slice(0,800).map(o=>`<span class="pill crit mono" title="${esc(fmtML(o.per)+' · '+[...o.fontes].join(' e '))}">${esc(o.ordem)}</span>`).join(' ')}${L.length>800?' …':''}</div><button class="b sm" id="faltaCp" type="button">Copiar as ordens (uma por linha)</button></details></div>`;
  const b=$('#faltaCp');if(b)b.onclick=()=>{navigator.clipboard.writeText(L.map(o=>o.ordem).join('\n')).then(()=>toast('Ordens copiadas.'),()=>toast('Não foi possível copiar.'))}}
-function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{reimpMoedaRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===2).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
+function renderAll(){wcLimpa();renderMeta();renderTab(curTab());try{reimpRender()}catch(e){console.warn(e)}try{reimpMoedaRender()}catch(e){console.warn(e)}try{faltaRender()}catch(e){console.warn(e)}const q=vigRows().length?qualityIssues().filter(x=>x.sev===1).length:0;moedaSegRender();$('#bdQ').hidden=!q;$('#bdQ').textContent=q}
 
 /* ===================== EVENTOS ===================== */
 /* 1.8.27 · IMP-06/WST-02: a aba Importar leva ao Portal › Importação › Waste; a tela abre direto por #aba=importar (o botão do Portal) */
@@ -65724,8 +65724,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "37fb94e129208f485cb706e1978e37aedc4ccafb99a66353c56799a7f76c1fa6",
-      "bytes": 1104404
+      "sha256": "4c5995b6c987c44b060ed20a2e3df2be21f4e3e80920578290835c23bd3edf7d",
+      "bytes": 1104504
     },
     {
       "id": "gel",
@@ -65780,7 +65780,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "34148e4b22fde6e3da13eb7b87b5291ed4818c42aac10bff1267727dfa063fed",
+  "enginesSha256": "b414f11dc486fc123db9a3129d5fda305bd981a0eace65d348b99019fbe25b1d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
