@@ -84,6 +84,38 @@ const ord = L => [...L].sort(), OPCOES = [['cat', 'Categoria'], ['equip', 'Equip
     await f.selectOption('#cilGrupoN', 'equip'); await larg('tela inicial por equipamento');
     console.log('ok N2 por equipamento: METRO com 7 itens; 65 itens nos 4 agrupamentos em lista, folha e papel por pessoa; cadeado por pessoa');
 
+    // 6) o que foi digitado e não salvo fica em qualquer redesenho da aba; salvar ou cancelar é que descarta
+    const min = '[data-cilit="MET-02"] [data-c="min"]', pend = () => f.$eval('#cilCatNs', e => e.textContent); await f.click('#cilCat summary'); await f.fill(min, '77');
+    for (const [s, v] of [['#cilGrupoN', 'resp'], ['#cilCatGrupo', 'equip'], ['#cilImpModoE', 'pessoas']]) { await f.selectOption(s, v); assert.equal(await f.inputValue(min), '77', s + ' não perde o tempo digitado'); assert.match(await pend(), /1 campo alterado e não salvo/); }
+    await f.click('#cilNovoItem'); await f.fill('#cilNfO', 'Item digitado'); await f.selectOption('#cilNfPor', 'dias'); await f.check('[data-cilnfbl]');
+    await f.selectOption('#cilGrupoN', 'equip'); await f.click('[data-cilniv="1"]'); await f.click('[data-cilsub="tempos"]'); await f.click('[data-cilsub="exec"]'); await f.click('[data-cilniv="2"]');
+    assert.deepEqual(await f.evaluate(m => [document.querySelector('#cilNfO').value, document.querySelector('#cilNfPor').value, document.querySelector('#cilNfFreqL').style.display, document.querySelector('[data-cilnfbl]').checked, document.querySelector(m).value], min), ['Item digitado', 'dias', '', true, '77'], 'novo item, nível e subaba');
+    await f.click('#cilItemCanc'); await f.click('#cilNovoItem'); assert.equal(await f.inputValue('#cilNfO'), '', 'cancelar descarta'); await f.click('#cilItemCanc'); assert.equal(await base(), antes);
+    await f.click('#cilCatSalvar'); assert.equal(await f.inputValue(min), '77'); assert.equal(await pend(), '', 'salvo não fica pendente'); await f.fill(min, '10'); await f.click('#cilCatSalvar'); assert.equal(await f.evaluate(() => cilItens().find(i => i.id === 'MET-02').min), 10); await f.click('#cilCat summary');
+    await f.click('[data-cilsub="val"]'); await f.fill('#cilVaComp', 'Seringa'); await f.fill('#cilAuCiclo', 'C-9'); await f.fill('#cilAuCarga', 'Bicos'); await f.fill('#cilVaIni', '2026-12-01'); await f.fill('#cilVaVal', '2027-01-01'); await f.click('#cilValSalvar');
+    assert.deepEqual(await f.evaluate(() => [document.querySelector('#cilVaComp').value, document.querySelector('#cilAuCiclo').value]), ['', 'C-9'], 'salvar a validade não apaga a autoclave digitada'); await f.click('[data-cilsub="exec"]'); await f.selectOption('#cilImpModoE', 'junto');
+    console.log('ok digitado e não salvo fica ao redesenhar');
+
+    // 8) grupo não parte entre colunas; o grande (gerais) vira faixa própria
+    for (const w of [1440, 1024]) for (const n of [1, 2, 3]) { await page.setViewportSize({ width: w, height: 1000 }); await f.click(`[data-cilniv="${n}"]`);
+      assert.deepEqual(await f.$$eval('#cilNivLista .cil-g:not(.larga)', L => L.filter(x => { const h = x.querySelector('h4').getBoundingClientRect(); return [...x.querySelectorAll('li')].some(l => Math.abs(l.getBoundingClientRect().left - h.left) > 2); }).map(x => x.querySelector('h4').textContent)), [], `${w} N${n}: grupo partido`);
+      assert.ok(await f.$$eval('#cilNivLista .cil-g', L => L.every(x => x.classList.contains('larga') === (x.querySelectorAll('li').length > 10))));
+      assert.ok(await f.$$eval('#cilNivLista .cil-g.larga', L => L.every(x => x.getBoundingClientRect().width > document.querySelector('#cilNivLista .cil-gs').clientWidth - 2)), 'faixa na largura toda'); }
+    await page.setViewportSize({ width: 1440, height: 1000 }); await f.click('[data-cilniv="2"]');
+
+    // 9) equipamento escrito como código do cadastro cai no grupo do texto, sem mudar o dado; dois textos no mesmo código: não junta
+    const codg = await f.evaluate(() => { const D = Store.data, a = clone(D), g = () => cilAgrupar(cilItens(), 'equip').filter(x => /METRO|EQ04/.test(x.rot)).map(x => [x.rot, x.L.map(i => i.id)]); const x = { cat: 'LIM', como: 'Pano', crit: 'Limpo', resp: 'Operador', min: 5, nivel: 1, gmp: false };
+      const k = cilCriarItem({ ...x, o: 'Pelo código', equip: 'EQ04' }), it = cilItens().find(i => i.chave === k), um = g(), eq = it.equip; const n = eqs().find(e => e.codigo === 'EQ04').nome; let dois = null; if (norm(n) !== 'metro') { cilCriarItem({ ...x, o: 'Pelo nome', equip: n }); dois = g(); } Store.data = a; cilEqM = null; render(); return { um, id: it.id, eq, dois }; });
+    assert.equal(codg.um.length, 1); assert.match(codg.um[0][0], /^METRO · EQ04$/); assert.ok(codg.um[0][1].includes(codg.id)); assert.equal(codg.eq, 'EQ04', 'o dado gravado não muda'); if (codg.dois) assert.ok(codg.dois.some(x => /^EQ04/.test(x[0])), 'sem correspondência única, fica separado');
+
+    // 10) papel por pessoa: equipamento com mais de uma pessoa diz a parte e com quem
+    const dv = await f.evaluate(() => { App.cil.catGrupo = 'equip'; const r = []; for (const [n, q] of [[2, 4], [3, 3], [2, 3]]) { const e = { nivel: n, itens: {}, cl: {}, equipe: q }, P = cilDividir({ ess: cilItensExec(e), esc: [] }, q, 'equip'), d = document.createElement('div'); d.innerHTML = cilFolhasNivelPessoas(e, q);
+      const tit = []; for (const pg of d.querySelectorAll('.fm-pg')) { if (pg.querySelector('.fm-dados')) tit.push([]); tit.at(-1).push(...[...pg.querySelectorAll('.fm-sec')].map(x => x.textContent.replace(/\s+/g, ' '))); }
+      const de = {}; P.forEach((X, k) => new Set(X.L.map(t => t.i.equip)).forEach(q => { if (q !== 'GERAL') (de[q] = de[q] || []).push(k); })); r.push({ tit, de }); } return r; });
+    let part = 0; for (const { tit, de } of dv) for (const [q, L] of Object.entries(de)) L.forEach((k, j) => { const t = tit[k].find(x => x.includes(q + ' ·') || x.includes(q)); if (L.length < 2) return assert.doesNotMatch(t, /parte/); part++; assert.ok(t.includes(`parte ${j + 1} de ${L.length}, com `), t); for (const o of L) if (o !== k) assert.ok(t.includes('Pessoa ' + (o + 1)), t); });
+    assert.ok(part >= 4, 'há equipamento dividido para provar'); assert.ok(dv[0].de.METRO.length > 1, 'METRO dividida no N2 com 4 pessoas');
+    console.log('ok colunas, código do cadastro e parte de cada pessoa');
+
     // 4) execução: trocar no meio
     await f.click('#cilNova'); await f.waitForSelector('#cilItens');
     assert.equal(await f.inputValue('#cilGrupoE'), 'equip', 'a execução abre no agrupamento escolhido'); assert.deepEqual(await opcoes('#cilGrupoE'), OPCOES);
