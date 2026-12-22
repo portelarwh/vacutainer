@@ -5974,7 +5974,7 @@ const NOVIDADES=[
   ['correção','Produção: abono, registro do dia e exclusão com a tela antiga também não passam por cima do que a outra estação mudou, e o número que você está digitando não volta ao valor antigo quando a tela se atualiza.'],
   ['correção','Produção: enquanto você digita um número ou uma observação, a tela não se atualiza nem grava o número pela metade; se outra estação gravou no mesmo campo, ao confirmar aparece o valor dela e o seu, e nada é gravado por cima sem você confirmar de novo.'],
   ['correção','Produção: colar várias horas não apaga o que outra estação gravou; o aviso diz quais horas e colar de novo grava. O campo avisado fica marcado ("Não gravado · Enter grava · Esc desfaz") e, com o foco esquecido num campo, a tela se atualiza em 15 s sem perder o que você digitou.'],
-  ['correção','Ao conectar de novo a mesma pasta, o módulo volta a abrir (antes a tela podia ficar vazia).'],
+  ['correção','Trocar pasta escolhendo a mesma pasta volta a abrir o módulo (antes a página podia ficar vazia). O que estava guardado no navegador continua e é oferecido para gravar.'],
   ['correção','Janela que abre logo depois de outra fechar (cartão do turno e scrap, por exemplo) fica inteira na tela: o botão Gravar não fica mais escondido embaixo.']]},
  {v:'3.2.140',d:'2026-12-22',itens:[
   ['novo','Limpeza e organização › Montar checklist: toque em Executar para fazer na tela o checklist montado. Ele é parcial: não conta como N1, N2 ou N3 da linha.'],
@@ -66596,14 +66596,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.16",
-      "sha256": "f5555812d5840fd5dbb326c9d599232de9d8318380d0eb3cf488edc563f1b696",
-      "bytes": 1630109
+      "sha256": "c6a635d87b7d25e5be605644abd2af2a6fa3391bf3bb31c37b339c79d3c1ae55",
+      "bytes": 1630187
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0b8352a0d5a0ff7a2e1ce96ff587034a49a200f0fcdf787352e79627cf901970",
+  "enginesSha256": "ad2c9005a6c76c4d7ff355bf64c1da2c2fef6c5725c6af4db7d17b5154e342f8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -67401,7 +67401,7 @@ function routeFromHash() {
   return normalizeRoute({ page: path || "inicio", tab: p.get("tab") || "", hash: p.get("rota") || "" });
 }
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
   const [pendDialog, setPendDialog] = useState(null), [resgate, setResgate] = useState([]), [verResgate, setVerResgate] = useState(null), [leitura, setLeitura] = useState({ falhou: false, volta: 0 });
@@ -67664,8 +67664,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (current &amp;&amp; restaurado) setVisited((v) => v.includes(current.id) ? v : [...v, current.id]);
-    /* folder: conectar a mesma pasta já lembrada não muda a sessão, mas zera os quadros; sem ele o módulo ficava sem quadro */
-  }, [current?.id, session, restaurado, folder]);
+    /* conexoes: escolher de novo a mesma pasta não muda a sessão (nem, às vezes, o objeto da pasta), mas zera os quadros; sem ele o módulo ficava sem quadro */
+  }, [current?.id, session, restaurado, conexoes]);
   /* o Portal trocou de aba por conta própria (ex.: "Ver todas"): a página e a aba da casca acompanham */
   const ultAba = useRef("");
   useEffect(() => {
@@ -67798,6 +67798,7 @@ function App() {
       await saveHandle(h);
       await dbSet("scope", id);
       setVisited([]);
+      setConexoes((n) => n + 1);
       frames.clear();
       setStatuses({});
       setSession(id);
