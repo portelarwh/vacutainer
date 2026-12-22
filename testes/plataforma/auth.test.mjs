@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sessionUser, mayWrite } from "../../.test-cache/modulo/core/auth.mjs";
+import { sessionUser, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere } from "../../.test-cache/modulo/core/auth.mjs";
 test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam escrita", () => {
   const cad = { usuarios: [{ codigo: "01", perfil: "CONSULTA" }, { codigo: "02", perfil: "LIDER" }], perfis: [{ codigo: "CONSULTA", permissoes: { oee: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false } } }, { codigo: "LIDER", permissoes: { oee: { ver: true, lancar: true } } }] };
   const values = {};
@@ -15,4 +15,19 @@ test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam
   assert.equal(mayWrite(storage, cad, "oee"), true);
   values["vac.sessao"] = JSON.stringify({ id: "02", ate: 1 });
   assert.equal(mayWrite(storage, cad, "oee"), false);
+});
+test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpeza passa pela conferência", () => {
+  const p = (x) => ({ equip: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false, ...x } });
+  const cad = { usuarios: [{ codigo: "1", perfil: "LIDER" }, { codigo: "2", perfil: "TEC" }, { codigo: "3", perfil: "PROC" }, { codigo: "4", perfil: "SUP" }, { codigo: "5", perfil: "OPER" }], perfis: [{ codigo: "SUP", permissoes: p() }, { codigo: "OPER", permissoes: p() }, { codigo: "LIDER", permissoes: p() }, { codigo: "TEC", permissoes: p({ lancar: true }) }, { codigo: "PROC", permissoes: p({ configurar: true }) }] };
+  const st = (id) => ({ getItem: (k) => ({ "vac.userId": id, "vac.sessao": JSON.stringify({ id, ate: Date.now() + 6e4 }) })[k] || null });
+  assert.deepEqual(["1", "2", "3", "4", "5"].map((id) => [mayWrite(st(id), cad, "linha"), soMudaLimpeza(st(id), cad)]), [[false, true], [true, false], [true, false], [false, true], [false, false]]);
+  const d = new Date(2026, 11, 9), B = "00. Backups/Linha360/";
+  assert.deepEqual(["00. Bases/linha360-base.json", B + "linha360-base_2026-12-09.json", B + "registro-backup-abc.log", B + "historico-auditoria_2026-11.jsonl"].map((c) => limpezaArquivo(c, d)), ["base", "backup", "registro", "historico"]);
+  for (const c of ["00. Bases/portal-base.json", "00. Bases/vacutainer-cadastros.json", B + "linha360-base_2026-12-08.json", "Formularios/F9/a.jpg", "linha360-base.json", "00. Backups/Cadastros/registro-backup-abc.log"]) assert.equal(limpezaArquivo(c, d), "", c);
+  const id = "LIM-09|semana|2026-12-07|1", m = { id, item: "LIM-09", periodo: "semana", de: "2026-12-07", n: 1, dia: "2026-12-11", ativo: true, porId: "1" };
+  const A = { rev: 4, revId: "a", appVersion: "3.14.0", pontos: [{ id: "P1" }], cil: { feitos: [] }, auditoria: [{ id: "x", k: "ponto" }] }, o = { cad, usuario: cad.usuarios[0], versao: "3.14.0", nome: "r.log" };
+  const vai = (fn) => { const D = structuredClone(A); D.rev = 5; D.revId = "b"; D.exports = {}; D.cil.movidas = [{ ...m }]; D.auditoria.push({ id: "y", k: "cil", ref: id }); fn?.(D); return limpezaConfere("base", JSON.stringify(A), JSON.stringify(D), o); };
+  assert.equal(vai(), ""); assert.equal(vai((D) => { D.rev = 6; }), "mudou"); assert.equal(vai((D) => { D.areas = []; D.cil.itens = []; }), "");
+  for (const fn of [(D) => { D.pontos = []; }, (D) => { delete D.pontos; }, (D) => { D.cil.feitos.push({}); }, (D) => { D.cil.itens = [{ id: "LIM-09", ativo: false }]; }, (D) => { D.auditoria.shift(); }, (D) => { D.auditoria.pop(); }, (D) => { D.auditoria.push({ k: "ponto", ref: "P1" }); }, (D) => { D.cil.movidas[0].porId = "2"; }, (D) => { D.cil.movidas.push({ ...m }); }, (D) => { D.appVersion = "9.9.9"; }, (D) => { D.cil = null; }]) assert.notEqual(vai(fn), "", String(fn));
+  assert.equal(limpezaConfere("backup", "", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "", "{}", { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "{}", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), "");
 });

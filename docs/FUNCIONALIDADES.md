@@ -4,19 +4,22 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · Gestão de Gel e Waste (22/12/2026)
+## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.167, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
 Antes, a tela era refeita quando chegava dado de outra estação ou quando a gravação própria terminava. No Simulador do Gel, o campo refeito gravava o número como estava, pela metade. No Waste, o texto sumia da tela.
 
 - **Gel, campos do Simulador:** plano em barris e em tubos, barris de gel produzidos e de REMIX por dia, parâmetros desses barris (kg, validade e atraso) e lote planejado. Nada é gravado antes de sair do campo ou de apertar Enter. Quem está digitando mantém o texto, o foco e o cursor.
-- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Com o foco num campo sem nada digitado, a tela se atualiza na hora. O clique em andamento não se perde.
+- **Gel, atualização adiada:** o dado novo já está na memória e a tela se atualiza ao sair do campo. Enquanto espera, aparece "Há dados novos. A tela se atualiza quando você sair do campo.". Com o foco num campo sem nada digitado, a tela se atualiza na hora; o valor continua marcado, então digitar substitui. O clique em andamento não se perde.
 - **Gel, registro de produção:** o que foi preenchido e ainda não salvo continua. Se outra estação gravou o mesmo dia, Salvar não cobre o que ela gravou.
 - **Waste:** filtros, busca, relatório por ordem e Configurações mantêm texto e foco. Vale até salvar ou trocar de aba. Cada Salvar grava os valores do momento do clique e só do seu bloco.
 - **Waste, salvar:** o botão fica travado até a gravação terminar, então o segundo clique não grava de novo. Recarregar ou fechar a página durante a gravação pede confirmação.
+- **Mesmo campo em duas estações, Gel:** no plano, nos barris por dia, nos parâmetros e no lote do Simulador, fica o que a outra estação gravou primeiro, com aviso. Digitar de novo grava o seu.
+- **Mesmo campo em duas estações, Waste › Configuração:** Salvar mostra o valor da pasta e o seu, e pergunta. OK grava o seu; Cancelar não grava nada e mantém o seu texto na tela. Campo que você não mexeu fica como está na pasta.
+- **Busca e filtros:** ir logo para outro campo não puxa mais o foco de volta.
 - **Gel, Liberar barril:** sem permissão para gravar, o botão fica travado e mostra o motivo.
-- **Teste:** `gel-digitacao`, `waste-digitacao` e `waste-salvar`.
+- **Teste:** `gel-digitacao`, `waste-digitacao`, `waste-salvar`, `campo-preenchido` e `mesmo-campo`.
 
-## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · Gestão de Gel e Waste (22/12/2026)
+## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · plataforma 3.2.167, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
 Antes, com a leitura recusada por um instante, a página seguia com a cópia do navegador, editável, e não voltava sozinha.
 
@@ -26,6 +29,28 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Base que voltou depois do OK em "Criar a base?":** o aviso "O arquivo da base voltou" só aparece quando a leitura seguinte dá certo.
 - **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
 - **Teste:** `abre-recusa` e `base-ok-cria`.
+
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
+
+Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
+
+- **Leitura firme:** a leitura da base (`oee-vacutainer-base.json`) e dos arquivos irmãos lidos com rigor (`ordens-base.json`) repete só a recusa passageira (`NotReadableError`, arquivo que mudou entre pegar e ler) até 3 vezes (150, 300 e 450 ms), como o LER-FIRME da casca (`lerFirme`).
+- **Recusa que continua:** com a pasta conectada, a Produção nunca abre a base vazia editável "só neste navegador". Fica aguardando a pasta, com a cópia do navegador se houver (senão sem dados), sem edição, com o aviso "A pasta está conectada, mas não deixou ler a base da Produção" e o botão "Ler de novo agora". Lê de novo sozinha em 2, 4 e 8 s e depois a cada 15 s. Sem permissão da pasta, mostra o aviso de reconectar.
+- **Falha não é ausência:** só "arquivo não existe" conta como pasta sem base. A recusa de leitura nunca cria nem regrava a base.
+- **Ler antes de mudar (devolução do juiz):** `Store.connect` lê a base antes de mudar o modo. Enquanto lê, a página continua no modo de antes (em "aguardando", sem edição); erro de leitura ou de escrita não muda nada. `Religa` faz uma releitura por vez: clique duplo em "Ler de novo agora" ou o clique junto com a releitura automática usam a mesma.
+- **Nunca criar sozinha:** arquivo ausente ou de 0 byte na abertura, na releitura ou na pasta lembrada não cria a base (antes a base da pasta virava vazia v1 ou era regravada com a cópia velha do navegador). A página fica aguardando, confere de novo sozinha e avisa "o arquivo da base da Produção não está na pasta ou está vazio", com os backups de `00. Backups/OEE` se houver. Só a pessoa cria: botão "Criar base nova nesta pasta…" com confirmação, ou a pasta escolhida agora sem a base (relida 3 vezes antes de perguntar, como antes).
+- **Gravar sobre a base já lida (P0):** se esta página já leu ou gravou a base e, ao salvar, o arquivo aparece ausente ou com 0 byte, `flush` relê 3 vezes (0,4 s) e, se não voltar, não grava: avisa, guarda o digitado neste navegador e tenta de novo em 15 s; quando o arquivo volta, grava sobre a versão da outra estação (`lerConhecida`; também em restaurar backup e importar a base JSON). Antes gravava a versão 1 por cima (versão 5 virava 1 e o dado da outra estação sumia). Criar a base pedida pela pessoa relê depois do OK, dentro da trava da gravação, e só cria se o arquivo continuar ausente.
+- **Leitor único (2ª devolução do juiz):** `lerConhecido` trata "arquivo já lido nesta página que aparece ausente ou com 0 byte" como falha de leitura em todos os caminhos: gravar, restaurar backup (o "antes" sai da pasta, nunca da memória), importar JSON, backup manual (recusa sem a base lida), criar (relê 3 vezes depois do OK), Ordens (`Ord.gravar` não apaga a competência da outra estação; `Ord.carregar` diz "não consegui ler" ou, depois de 3 leituras sem o arquivo, "não está na pasta ou está vazio", nunca "ainda não existe"; só depois dessa conferência a gravação volta a criar o arquivo, como já era) e o cadastro (recusa nunca vira "não encontrado").
+- **Criar a base:** um diálogo só (`confirmaCriarBase`) em Conectar pasta e no aviso de arquivo ausente, com o alerta de pasta já usada e os backups. A pendência de antes não é apagada: é oferecida depois de criar. Cópia do navegador de versão anterior não vira a base criada: nasce vazia (contrato 10). Sem sessão, o aviso continua de arquivo ausente e a mensagem diz que o motivo é a sessão.
+- **Pendência protegida:** ao ir para "aguardando", o digitado ainda não gravado é guardado com o modo de antes; em "aguardando" nada troca a pendência guardada. O aviso de alterações feitas fora da pasta lista data, linha e turno do que foi digitado.
+- **Período e conexões:** quando a pasta volta, a casca chama de novo com o mesmo contexto e o período escolhido na página (ex.: "7 dias") continua. Duas conexões ao mesmo tempo: só a mais recente muda a página e a pasta lembrada; a releitura automática nunca passa à frente de Conectar pasta (com o diálogo de criar aberto, confirmar continua criando).
+- **Conectar e trocar de pasta:** primeira conexão, troca de pasta e a pasta entregue pela casca (`connectFolder`) com a leitura recusada ficam aguardando a pasta escolhida, sem edição, e leem sozinhas, como a abertura (antes: base vazia, local e editável, ou a pasta anterior).
+- **Sem gravar nem importar sem ler:** em "aguardando", `flush` não grava na pasta (guarda neste navegador); importar a base JSON (`replaceWithImported`) e o MB51/Ordens (`Ord.gravar`) são recusados ("A base da Produção ainda não foi lida na pasta… Nada foi gravado."). O aviso diz o motivo: recusa de leitura, arquivo ausente ou conteúdo que não abre (JSON inválido, versão mais nova); a Visão geral mostra "ainda não foi lida" em vez de "Sem lançamentos no período".
+- **Alterações só deste navegador:** a pendência guardada fora da pasta (modo local, arquivo ou "aguardando") é oferecida ao ler a pasta ("Alterações não gravadas encontradas") só para exportar ou descartar, nunca para gravar por cima da base da pasta. Antes era ignorada e a edição seguinte na pasta a sobrescrevia.
+- **Testes:** `producao-abre-juiz-2.cjs` (2ª devolução: casos 10 a 26, cada um vermelho no código anterior, mais duas abas, pasta nova com cópia, base de versão anterior, 360/390 px com DejaVu e CPU 4x); `testes/plataforma/producao-abre.cjs` (recusa única, recusa que continua sem e com cópia, arquivo intacto, pendência local) e `producao-abre-juiz.cjs` (0 byte depois de 8 recusas, 0 byte na abertura, ausência que continua, clique duplo, modo sem piscar, flush em "aguardando", primeira conexão e troca de pasta, importações bloqueadas, período mantido, JSON inválido).
+- **Período ao reconectar:** só a reconexão automática (a pasta voltou) mantém o período escolhido na página; clique na aba, volta de outro módulo, troca de período e virada do dia aplicam o período da plataforma, e o Lançamento volta para o dia dela (`religou` em `routeEngine` › `vacPagina.ir`).
+- **Ordens antes de criar:** `Ord.gravar` lê o arquivo 3 vezes a mais antes de criá-lo, mesmo sem leitura boa nesta página; já lido e ausente é falha; ausente com a cópia deste navegador na tela pede confirmação (testes `producao-abre-juiz-2` 14b e 14c; `tordens` caso 9 continua: apagado de propósito e conferido, cria).
+- **Número marcado pelo Tab:** quando a tela se redesenha com o foco num campo, o valor que estava todo marcado (ou o campo vazio) volta todo marcado; o cursor no meio do que se digita volta à mesma posição, mesmo que a tela passe por um valor intermediário antes de o digitado ser gravado (`selDe`; testes `producao-tab-marcado` e `producao-redesenho-outros`: a observação do turno sai "Falta de rolha", não mais "lhaFalta de ro").
 
 ## BASE-OK-CRIA · Arquivo que some por um instante não vira base nova · plataforma 3.2.162, Waste 3.1.8, Administração 3.0.20 (22/12/2026)
 
@@ -73,6 +98,21 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
+
+## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+
+- **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
+- **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
+- **Mudar o dia:** arrastar com o mouse, ou tocar (clicar, Enter) e escolher. Semanal e dia fixo só na semana, quinzenal na quinzena, mensal no mês. "A cada N dias" muda só aquela vez, até a véspera da próxima. Diária, obrigatória e feita não mudam; a de dia fixo já feita na semana também não. Fora disso não solta e a tela diz por quê. Dia sem turno pede confirmação.
+- **O dia escolhido vence o cálculo** e não anda as outras atividades. No dia, entra no plano com prioridade. Se passar sem ser feita, fica para hoje até ser feita ou o período acabar. "Voltar ao dia calculado" desfaz. Na janela, título e botões ficam sempre à vista e os dias rolam no meio. Uma atrasada continua ATRASADA depois de mudar de dia.
+- **Puxar o dia:** leva para Montar checklist as diárias, movidas e calculadas; no dia do plano, também o que ficou de ontem. O já feito fica de fora. No formulário, "Trazer o que vence hoje" segue o dia escolhido, mas não traz a que ficou de ontem e foi recalculada para outro dia.
+- **Texto da frequência:** o da semente ("Semanal") só aparece enquanto a frequência é a dela; se mudou, aparece a atual. No calendário, texto próprio digitado vem entre parênteses, depois da frequência que conta.
+- **Quinzena (`periodo: 'quinzena'`):** 1 a 15 e 16 ao fim do mês. Grava `freq` 15, e a versão anterior lê como "a cada 15 dias". "A cada 15 dias" continua existindo.
+- **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
+- **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
+- **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
+- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
+- **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
 
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
@@ -1216,6 +1256,16 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 ## Permissões da Linha 360° · plataforma 1.7.1 (17/11/2026)
 
 `VAC_PODE_MAPA.linha` (comum/interface) passa a listar os botões da própria Linha 360°; antes apontava para os de Equipamentos, que não existem na página, e nada ficava desligado na tela (a gravação já era barrada pela casca). A permissão continua sendo a do módulo `equip` (`VAC_PODE_MOD`); nenhum perfil ou ação nova no Portal. Opção A do responsável: **lançar** = marcar e desfazer checklist e salvar o posto; **configurar** = editar posições, desenhar e salvar áreas, salvar pontos e equipamentos, cadastrar, editar e desativar checklist. Sem sessão na plataforma, tudo desligado. Teste: `testes/tpermissoes.js` (telas Checklists, Pessoas e postos, Configuração e Piloto).
+
+**Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
+
+**Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
+- `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
+- em `00. Backups/Linha360/`: o backup do dia (cópia exata da base, sem trocar o que já existe), o registro de backup (uma linha nova) e o histórico da auditoria (só acréscimo).
+
+Apagar arquivo é recusado, então a retenção de backups espera quem grava a página. Se outra estação grava no meio, a página relê e aplica de novo. O conteúdo do resumo (`exports`) não é recalculado pela casca. Quem não pode gravar e não tem pendência não vê mais "Gravação pendente" ao abrir.
 
 ## Linha 360° 1.2.0 · Piloto de consulta (17/11/2026) · encerrado
 

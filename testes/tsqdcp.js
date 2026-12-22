@@ -170,7 +170,7 @@ const srv = require('../scripts/servidor-testes.cjs').server();
       document.querySelectorAll('.overlay').forEach(o => o.remove());
       Store.S.db = Model.ensure(snap); Store.S.user = 'Verificação SQDCP';
       const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('SQDCP', { create: true });
-      await Store.connect(FolderBackend(d), { ask: false });
+      await Store.connect(FolderBackend(d), { ask: false, criar: true });   /* pasta nova: a base é criada com a cópia em memória (criar é pedido explícito desde a PROD-ABRE) */
       const day = db().productionDays[0];
       Actions.setShiftSQDCP(day.id, day.shifts[0].id, { acidente: { resposta: 'nao' }, qn: { resposta: 'sim', quantidade: 1, numeros: ['0000999'] } });
       await Store.flush();
