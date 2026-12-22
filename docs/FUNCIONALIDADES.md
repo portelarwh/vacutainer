@@ -84,6 +84,20 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
 
+## WASTE-JUNTO · Waste com dois computadores na mesma pasta · plataforma 3.2.148, Waste 3.1.7 (22/12/2026)
+
+Antes, o Waste comparava só o número da revisão. Duas estações podiam gravar a mesma revisão com conteúdo diferente: cada uma achava que estava atualizada, e a gravação seguinte apagava a alteração da outra, sem aviso. Fórmulas, exports e formato da base não mudaram.
+
+- **Identidade da base (`marca`):** revisão, última linha da auditoria, tamanho e último item das listas. Nenhum campo novo na base.
+- **Base diferente na pasta:** a página adota a da pasta e reaplica só a operação em curso.
+- **Mesmo milissegundo (`horaNova`):** cada linha nova da auditoria tem hora própria.
+- **Aviso (`Sumiu`):** o que foi gravado neste navegador nos últimos 7 dias e saiu da base aparece no alto, com a ação, o detalhe, quem e quando, até "Entendi". Vale por pasta. "Entendi" de outra pessoa não apaga o aviso de quem gravou. Nada volta sozinho.
+- **Guardado no navegador:** só a linha da auditoria e o código do item. Sem espaço, a página avisa.
+- **Sem aviso falso:** linha arquivada pelo corte da auditoria e restauração feita pela própria pessoa.
+- **Fechar mês:** se os números mudaram na pasta depois da confirmação, nada é fechado.
+- **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
+- **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
+
 ## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
