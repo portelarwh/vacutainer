@@ -119,13 +119,16 @@ const PREP = async () => {
   });
   ok(!r.leg && r.mod === '{"modulo":true}', 'backups: só o do módulo (00. Backups/OEE); o do local antigo (00. Backups/) não é mais lido (base limpa)');
 
-  // 9. arquivo realmente ausente: a gravação cria (decisão explícita, com aviso)
+  // 9. arquivo realmente ausente: a gravação cria (decisão explícita, com aviso). PROD-ABRE (juiz, 22/12/2026): com a cópia deste
+  //    navegador na tela, recriar pede confirmação antes (aqui confirmada)
   r = await p.evaluate(async () => {
     const d = await navigator.storage.getDirectory(); const bd = await d.getDirectoryHandle('00. Bases'); await bd.removeEntry('ordens-base.json');
-    Ord.carregado = false; await Ord.carregar(true); const fonte = Ord.fonte; __muda('2027-02'); await Ord.gravar('2027-02', 'importação');
-    const t = JSON.parse(await __ler()); return { fonte, tem: !!t.competencias['2027-02'] };
+    Ord.carregado = false; await Ord.carregar(true); const fonte = Ord.fonte; __muda('2027-02');
+    let perguntou = false; const t0 = setInterval(() => { const b = document.querySelector('#cOk'); if (b) { perguntou = true; b.click(); clearInterval(t0); } }, 50);
+    try { await Ord.gravar('2027-02', 'importação'); } finally { clearInterval(t0); }
+    const t = JSON.parse(await __ler()); return { fonte, tem: !!t.competencias['2027-02'], perguntou };
   });
-  ok(r.tem && (r.fonte === 'ausente' || r.fonte === 'cache'), `arquivo inexistente: carregar sem erro (${r.fonte}) e a gravação cria o arquivo`);
+  ok(r.tem && (r.fonte === 'ausente' || (r.fonte === 'cache' && r.perguntou)), `arquivo inexistente: carregar sem erro (${r.fonte}), ${r.perguntou ? 'pergunta e ' : ''}a gravação cria o arquivo`);
 
   await b.close(); srv.close();
   console.log(errs.length ? `\n${errs.length} falha(s)` : '\nsem erros'); process.exit(errs.length ? 1 : 0);
