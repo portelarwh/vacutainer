@@ -3208,13 +3208,29 @@ window.vacPagina = (() => {
   /* NAV-04-B (22/12/2026): só o período da casca mudou (outro período escolhido ou a virada do dia), com a mesma aba e o mesmo endereço:
      o módulo recebe o período sem ser reposicionado, e a aba que ele abriu sozinho (atalho, "Ver todas") continua na tela.
      Só a Produção usa o período da casca; nos outros módulos não há o que aplicar. */
+  /* NAV-04-B · período com um campo de lançamento em edição (emEdicao da Produção, PROD-CONF): o período fica pendente e é aplicado quando
+     a edição acaba (sair do campo, Escape ou desfazer o digitado). Assim o número digitado é confirmado no dia que estava na tela, não no
+     dia novo. Foco esquecido no campo: aplica 15 s depois da última digitação, como o redesenho adiado. */
+  let periodoPend = null, periodoT = 0;
+  const editando = () => typeof emEdicao === 'function' &amp;&amp; emEdicao();
   function periodo(contexto) {
     if (!contexto || id() !== 'oee') return;
+    if (editando()) { periodoPend = contexto; periodoPrazo(); return; }
+    aplicarPeriodo(contexto);
+  }
+  function periodoPrazo() { clearTimeout(periodoT); periodoT = setTimeout(() => { periodoT = 0; if (periodoPend) aplicarPeriodo(periodoPend); }, 15000); }
+  function aplicarPeriodo(contexto) {
+    periodoPend = null; clearTimeout(periodoT); periodoT = 0;
     Object.assign(App.filters, { from: contexto.from, to: contexto.to }); App.filters.shiftId = (db().shifts.find(s => s.code === contexto.turno) || {}).id || '';
     if (['launch','hourly'].includes(App.route)) App.sel.date = contexto.to;
     renderNow();
   }
+  const periodoFim = () => setTimeout(() => { if (periodoPend &amp;&amp; !editando()) aplicarPeriodo(periodoPend); }, 0);   /* depois do "change" que grava o digitado */
+  document.addEventListener('focusout', periodoFim, true);
+  document.addEventListener('keyup', e => { if (periodoPend &amp;&amp; e.key === 'Escape') periodoFim(); }, true);
+  document.addEventListener('input', () => { if (periodoPend) { periodoPrazo(); periodoFim(); } }, true);
   function irAgora(aba, hash, contexto) {
+    if (contexto) { periodoPend = null; clearTimeout(periodoT); periodoT = 0; }   /* NAV-04-B: o período que chega com a aba é o mais novo; o pendente, mais velho, não volta depois */
     if (hash) {
       location.hash = hash;
       if (typeof cadRota === 'function') cadRota();
@@ -6167,6 +6183,10 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'3.2.164',d:'2026-12-22',itens:[
+  ['correção','Navegação: na virada do dia, a aba aberta por dentro do módulo (Configuração pela barra lateral da Administração, um atalho da Produção) continua na tela. Antes voltava para a aba escolhida no topo.'],
+  ['melhoria','Produção: se o dia vira enquanto você digita um lançamento, a tela espera. O número é gravado no dia que estava na tela e o período novo entra quando você sai do campo (Tab, Enter ou Esc).'],
+  ['correção','Menus Mais e TV: o menu recém-aberto não fecha mais sozinho com uma rolagem que já vinha acontecendo (toque no tablet durante a rolagem). Rolar a página de verdade continua fechando.']]},
  {v:'3.2.161',d:'2026-12-22',itens:[
   ['correção','Produção: a tela que se atualiza sozinha depois de 15 s parado não grava mais por cima da outra estação um valor que você não digitou, e o que você digitou continua no campo.'],
   ['correção','Produção: duas estações lançando ao mesmo tempo não perdem mais lançamentos. "Salvo" só aparece com a gravação conferida; o que outra estação gravou por cima volta para a fila e é gravado de novo, com aviso.'],
@@ -67666,70 +67686,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.18",
-      "sha256": "e54dd7cb6d2844cb59f5c578310a592d09ad5a4bc184fa8a47ac76afdae23a53",
-      "bytes": 2689331
+      "sha256": "d5e74e169e7d922ebcaa10241d3123129c1a74f4b57e9e7601fb67c123c26f6d",
+      "bytes": 2690828
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.7",
-      "sha256": "8d036a9e5e6e70a8d8f4ffa4fd44819d1b4671f2af78c25fd2c0afc983d144fe",
-      "bytes": 1129832
+      "sha256": "24f23979a7bc0828de16851357852743104867b059af126584cd7f348bfb83f1",
+      "bytes": 1131329
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.3",
-      "sha256": "22bd1b3ee6d145269bef0ede01c4a9512cbceb5b01759e0b8edfae94606bf70e",
-      "bytes": 1739837
+      "sha256": "02a712fa36fbea19ee46eb880ec74a4adfa0496de90145f1a346658521a47049",
+      "bytes": 1741334
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "7932eade140be313b2646155fe9bbe9509981ef937359f697cb8da4f30816355",
-      "bytes": 1009012
+      "sha256": "b4476058887f24a2c6d600c94c04585180b49efae5e4fb66b9e628db001204cd",
+      "bytes": 1010509
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "c38c2cfc25dc6231c676f20401d0c4cc95f151d6dda9d44572061659e76d634e",
-      "bytes": 910327
+      "sha256": "8e5316e5a24700777526743b2aa21ae5bfab33ee0d7570925a336475ee18655b",
+      "bytes": 911824
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "ebc8e720d81686ed2e9e52660dd122c53e08ff942e41784a60013e283de0c3a0",
-      "bytes": 881653
+      "sha256": "04e3fd7e9e64ab36c717294ccf3a10cda6a8c9a08c0d3c424df210751eaef417",
+      "bytes": 883150
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "19716f277ba2d8cb80e1eadebc213ef0894b27b9ed7daad072fbc7d3b194df2c",
-      "bytes": 1519004
+      "sha256": "b5910c0237d13842cf381f8833cf1522cec2858a5d03fb74ed5370e29c51176f",
+      "bytes": 1520501
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "659fb45085ad0bd2eea6da529fb61cf7c619fc32a40bc11a6b34a0d955308442",
-      "bytes": 727108
+      "sha256": "3088eae59f7effc475e5baff112b2e0307010b968be4b055b328a76760641e51",
+      "bytes": 728605
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.19",
-      "sha256": "cd2d6cc1d386196d0f02aa691922fbcfce094698b52ee97d8779d2dd111836df",
-      "bytes": 1679711
+      "sha256": "d88b886b332d9d451480aa09dc2c8bd37006f191d019ea1a7d68232690b91998",
+      "bytes": 1681897
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a25377a039deca8b37dfefe6d1a7f5f94d53df61d609a8b553cf4932938b2823",
+  "enginesSha256": "1ff924a8bbae78fadc5a4f1aec1f4791d7b613d5cb0397feb5d5c28e91a64355",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -68413,7 +68433,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.161";
+const VERSION = "3.2.164";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

@@ -4,6 +4,19 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.164 (22/12/2026)
+
+| O quê | Como é |
+|---|---|
+| Só o período mudou | A casca manda o período (`vacPagina.periodo`) e não reposiciona o módulo. A aba aberta por dentro (barra lateral da Administração, atalho da Produção) continua. |
+| Aba, endereço ou pasta mudaram | A casca reposiciona o módulo na aba dela, como antes. |
+| Lançamento em edição | Na Produção, com um campo de lançamento digitado e não confirmado (`emEdicao`, PROD-CONF), o período fica pendente. Ele entra quando a edição acaba (Tab, Enter, Esc, clique fora) ou 15 s depois da última digitação. O número é gravado no dia que estava na tela. |
+| Período com a aba | Um período que chega junto com a troca de aba descarta o pendente, que é mais velho. |
+| Menus Mais e TV | Fecham na rolagem só se o botão que os abriu saiu do lugar. |
+| Limite | Dentro de um módulo, a casca vê o dia novo no próximo redesenho dela (até cerca de 1 min). Pergunta em [PENDENCIAS](../PENDENCIAS.md). |
+
+Testes: `nav04b-periodo-aba`, `nav04b-periodo-edicao` (clique e teclado, pasta fictícia, virada do dia pelo relógio) e `menu-rolagem`.
+
 ## PROD-CONF · Confirmação da gravação na Produção com duas estações · plataforma 3.2.161 (22/12/2026)
 
 Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, turno, madrugada, OEE, formato de base ou export mudou; nenhum campo novo na base.
