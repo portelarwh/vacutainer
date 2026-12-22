@@ -4,7 +4,8 @@
 //  3. o export leva as fotos só com o caminho; pasta não lida sai com fotosPasta:false, sem dono de pasta;
 //  4. sem "configurar" nada é gravado; duas estações não apagam a correção uma da outra;
 //  5. equipamento desativado continua dono; falha de gravação avisa "aguardando gravação";
-//  6. a janela da foto mostra e troca o equipamento; ao colocar foto sem dono, a tela sugere (só grava no clique).
+//  6. a janela da foto mostra e troca o equipamento; ao colocar foto sem dono, a tela sugere (só grava no clique);
+//  7. o banco filtra por equipamento, o painel Equipamentos conta as fotos e as correções órfãs saem só com clique.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
@@ -274,6 +275,46 @@ async function janela() {
     ok('a sugestão fecha sozinha');
     await quieto(A);
 
+    // a escolha explícita no mapa ("sem equipamento") vence a sugestão
+    await A.f.evaluate(a => fotoDonoGravar(a, ''), EQ10);
+    await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [EQ10, alvo.xy]);
+    assert.equal(await S.count(), 0, '"sem equipamento" de propósito não recebe sugestão');
+    await A.f.evaluate(a => fotoDonoGravar(a, null), EQ10);
+    ok('correção do mapa: sem sugestão');
+
+    // os botões da sugestão não ficam na tela depois de redesenhar ou trocar de aba
+    for (const troca of ['render()', "ir('cil')"]) {
+      await A.f.evaluate(([a, xy]) => colocarFoto(a, xy), [OUTRA, alvo.xy]); assert.equal(await S.count(), 1);
+      await A.f.evaluate(troca); assert.equal(await S.count(), 0, 'sugestão fora depois de ' + troca);
+    }
+    await A.f.evaluate(() => ir('config'));
+    ok('redesenhar ou trocar de aba tira a sugestão');
+    await quieto(A);
+
+    // Visão da linha é consulta: sem Trocar
+    await A.f.evaluate(() => ir('mapa')); await abrir(EQ10);
+    assert.match(await linha(), /^Equipamento: /); assert.equal(await trocar.count(), 0, 'Visão da linha: sem Trocar');
+    await A.f.evaluate(a => fotoTrocarEq(a), EQ10); assert.equal(await A.f.locator('#fotoEq').count(), 0, 'chamada forçada na consulta');
+    await A.f.locator('#l3FotoModal [data-fx]').first().click(); await A.f.evaluate(() => ir('config'));
+    ok('Visão da linha: a janela mostra o equipamento, sem Trocar');
+
+    // leitura em andamento não é "pasta não lida"
+    await A.f.evaluate(() => { window.__r = Fotos.r; window.__l = Fotos.lendo; Fotos.r = null; Fotos.lendo = new Promise(() => {}); });
+    await A.f.evaluate(() => { document.querySelector('#l3FotoModal [data-fx]')?.click(); verFoto(fotosMapa()[0].id); });
+    assert.equal(await linha(), 'Equipamento: lendo a pasta…');
+    await A.f.evaluate(() => { Fotos.r = window.__r; Fotos.lendo = window.__l; document.querySelector('#l3FotoModal [data-fx]').click(); });
+    ok('leitura em andamento: "lendo a pasta…"');
+
+    // o item LINHA não é oferecido, seja qual for a caixa ou o tipo
+    await A.f.evaluate(() => {
+      window.__eqs = window.eqs; window.eqs = () => [...window.__eqs(), { codigo: 'Linha', nome: 'Linha fictícia', tipo: 'equipamento', ativo: true, apelidos: [] }];
+    });
+    await abrir(EQ10); await trocar.click();
+    assert.ok(await E.locator('[data-fesc]').count() > 0);
+    assert.equal(await E.locator('[data-fesc="Linha"]').count(), 0, 'LINHA fora da escolha');
+    await E.locator('input').press('Escape'); await A.f.evaluate(() => { window.eqs = window.__eqs; document.querySelector('#l3FotoModal [data-fx]').click(); });
+    ok('a escolha não oferece o item LINHA');
+
     // Task 2 · uma leitura que falhou não atrasa as gravações seguintes
     const ms = await A.f.evaluate(async () => { const r = Fotos.r, l = Fotos.lendo; Fotos.r = { ok: false, itens: [] }; Fotos.lendo = new Promise(() => {}); const t = performance.now(); await Store.save(); const d = performance.now() - t; Fotos.r = r; Fotos.lendo = l; return d; });
     assert.ok(ms < 4000, 'gravação sem esperar a pasta que já falhou: ' + ms);
@@ -309,4 +350,102 @@ async function janela() {
   });
 }
 
-(async () => { await demonstracao(); await estacoes(); await janela(); })().catch(e => { console.error(e); process.exit(1); });
+/* Task 4 · banco por equipamento, contagem no painel Equipamentos e correções órfãs */
+async function banco() {
+  const srv = http.createServer((q, r) => { if (/^\/(IMAGENS|Marca)\//.test(decodeURIComponent(q.url))) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch(require('./chromium.cjs')()), erros = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); page.on('pageerror', e => erros.push(e.message));
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
+    const f = await quadro(page, 'Módulo Linha 360°');
+    await f.waitForSelector('#cv');
+    const fotos = f.locator('#fGrid [data-fimg]'), sel = f.locator('#fEq'), bt = c => f.locator(`[data-eqfotos="${c}"]`);
+    const opcoes = () => sel.locator('option').allInnerTexts();
+    const buscar = async c => { await f.locator('#eqBusca').fill(c); await f.waitForFunction(c => eqRows.length && eqRows.every(r => r.cod.startsWith(c)), c); };
+
+    // o painel pede a leitura da pasta mesmo sem abrir o banco
+    await f.evaluate(() => { App.tab = 'config'; render(); }); await f.click('#eqPainelAbre');
+    await bt('EQ10').waitFor();
+    ok('painel: a contagem aparece sem abrir o banco antes');
+
+    // 1 · filtro
+    await f.click('#cfFotos'); await f.waitForSelector('#fGrid [data-fimg]');
+    assert.equal(await sel.getAttribute('aria-label'), 'Equipamento');
+    let o = await opcoes();
+    assert.equal(o[0], 'Todos os equipamentos'); assert.equal(o[1], 'Sem equipamento (6)'); assert.ok(o.includes('EQ10 · Tray Loader (1)'), o.join(' | '));
+    const cods = o.slice(2).map(t => t.split(' ')[0]); assert.deepEqual(cods, [...cods].sort(), 'ordem por código');
+    await sel.selectOption('EQ10');
+    assert.equal(await fotos.count(), 1); assert.equal(await f.locator('#fGrid .l3-fdono').innerText(), 'EQ10');
+    await sel.selectOption('-');
+    assert.equal(await fotos.count(), 6); assert.equal(await f.locator('#fGrid .l3-fdono').count(), 0, 'sem dono não leva selo');
+    ok('banco: filtro por equipamento e selo do dono');
+
+    // 2 · junto com "Não colocadas" e a subpasta
+    const n = () => f.evaluate(() => Fotos.r.itens.filter(i => (!Fotos.pasta || i.pasta === Fotos.pasta) && (Fotos.eq === '' || donoFoto(i.caminho).eq === (Fotos.eq === '-' ? '' : Fotos.eq)) && (Fotos.filtro !== 'nao' || !fotosMapa().some(x => x.arq === i.caminho))).length);
+    await f.evaluate(() => colocarFoto(Fotos.r.itens.find(i => !donoFoto(i.caminho).eq).caminho, [40, 40]));
+    await f.click('[data-ffil="nao"]'); assert.equal(await fotos.count(), 5); assert.equal(await n(), 5);
+    assert.equal(await f.locator('[data-ffil="todas"]').innerText(), 'Todas (6)');
+    // subpasta com nome (a raiz tem o mesmo valor de "Todas"): a do EQ03 não tem foto sem dono; com o EQ03 escolhido, tem uma
+    await f.selectOption('#fPasta', 'EQ03 Gel dispensor'); assert.equal(await n(), 0); assert.equal(await fotos.count(), 0);
+    await sel.selectOption('EQ03'); assert.equal(await n(), 1); assert.equal(await fotos.count(), 1);
+    await sel.selectOption('EQ10'); assert.equal(await fotos.count(), 0, 'subpasta de fora do EQ10');
+    await f.selectOption('#fPasta', 'EQ10 Tray Loader'); assert.equal(await fotos.count(), 1);
+    ok('banco: o filtro combina com "Não colocadas" e a subpasta');
+
+    // 3 · painel
+    await sel.selectOption('');
+    await buscar('EQ10'); assert.equal(await bt('EQ10').innerText(), '1 foto');
+    assert.equal(await bt('EQ10').getAttribute('aria-label'), 'Ver 1 foto de EQ10');
+    assert.equal(await f.evaluate(() => document.querySelectorAll('#eqLista button button').length), 0);
+    await bt('EQ10').click();
+    assert.equal(await sel.inputValue(), 'EQ10'); assert.equal(await fotos.count(), 1, 'subpasta e "Não colocadas" anteriores não escondem');
+    assert.equal(await f.evaluate(() => App.tab + ':' + !!App.cfFotos), 'config:true');
+    assert.deepEqual(await f.evaluate(() => fotosDoEq('EQ10')), await f.evaluate(() => Fotos.r.itens.filter(i => i.pasta === 'EQ10 Tray Loader').map(i => i.caminho)));
+    // fora da Configuração: camada Fotos da Visão da linha, só consulta, com as fotos do equipamento mesmo fora da planta
+    await f.evaluate(() => ir('mapa')); await buscar('EQ10'); await bt('EQ10').click();
+    assert.equal(await f.evaluate(() => App.tab + ':' + App.camada), 'mapa:fotos');
+    assert.equal(await sel.inputValue(), 'EQ10'); assert.equal(await fotos.count(), 1);
+    assert.equal(await fotos.getAttribute('draggable'), 'false');
+    await sel.selectOption(''); assert.equal(await fotos.count(), 1, 'consulta sem filtro: só as colocadas');
+    ok('painel: "N fotos" abre o banco do equipamento, na Configuração ou na Visão da linha');
+
+    // 4 · pasta não lida
+    await f.evaluate(() => { window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
+    assert.equal(await f.locator('[data-eqfotos]').count(), 0); assert.equal(await sel.count(), 0, 'sem filtro que diria 0');
+    assert.deepEqual(await f.evaluate(() => fotosDoEq('EQ10')), []);
+    await f.evaluate(() => { Fotos.r = window.__r; ir('config'); });
+    ok('pasta não lida: nenhuma contagem');
+
+    // 5 · a correção entra na conta
+    await f.evaluate(() => fotoDonoGravar(Fotos.r.itens.find(i => i.pasta === '' && !fotosMapa().some(x => x.arq === i.caminho)).caminho, 'EQ10'));
+    await f.evaluate(() => { if (!App.cfFotos) document.querySelector('#cfFotos').click(); });
+    await buscar('EQ10'); assert.equal(await bt('EQ10').innerText(), '2 fotos');
+    assert.ok((await opcoes()).includes('EQ10 · Tray Loader (2)'));
+    ok('correção no mapa muda o painel e o filtro');
+
+    // 6 · correções órfãs
+    const ORF = 'IMAGENS/Linha/Antiga/sumiu.jpg', VAZIA = 'IMAGENS/Linha/Antiga/vazia.jpg', NULA = 'IMAGENS/Linha/Antiga/nula.jpg', PLANTA = 'IMAGENS/Linha/Antiga/na-planta.jpg';
+    const lista = f.locator('[data-forfas]');
+    assert.equal(await lista.count(), 0);
+    await f.evaluate(([a, b, c, d]) => { fotoDonoGravar(a, 'EQ10'); fotoDonoGravar(b, ''); fotoDonoGravar(c, null); fotoDonoGravar(d, 'EQ10'); colocarFoto(d, [70, 70]); }, [ORF, VAZIA, NULA, PLANTA]);
+    assert.match(await f.locator('.l3-banco').innerText(), /Correções de fotos que não estão mais na pasta/);
+    assert.equal(await lista.locator('li').count(), 2, 'nem a de eq nulo nem a que está na planta');
+    assert.match(await lista.locator('li', { hasText: ORF }).innerText(), /sumiu\.jpg\s+EQ10 · por .+ em \d\d\/\d\d \d\d:\d\d\s+Remover/);
+    assert.match(await lista.locator('li', { hasText: VAZIA }).innerText(), /sem equipamento · por /);
+    await f.evaluate(() => { window.__p = window.vacPodeAqui; window.vacPodeAqui = () => false; render(); });
+    assert.equal(await lista.locator('li').count(), 2); assert.equal(await lista.locator('button').count(), 0, 'Remover só com "configurar"');
+    await f.evaluate(() => { window.vacPodeAqui = window.__p; window.__r = Fotos.r; Fotos.r = { ok: false, itens: [], motivo: 'x', pasta: 'IMAGENS/Linha' }; render(); });
+    assert.equal(await lista.count(), 0, 'pasta não lida: não se sabe o que sumiu');
+    await f.evaluate(() => { Fotos.r = window.__r; render(); });
+    const reg = a => f.evaluate(a => Store.data.fotosDono.find(r => r.id === a).eq, a);
+    assert.equal(await reg(ORF), 'EQ10', 'nada sai sem clique');
+    await lista.locator('li', { hasText: ORF }).getByRole('button', { name: 'Remover' }).click();
+    assert.equal(await lista.locator('li').count(), 1); assert.equal(await reg(ORF), null); assert.equal(await reg(VAZIA), '');
+    ok('correções órfãs: listadas com quem e quando; só o clique em Remover tira');
+
+    assert.deepEqual(erros, [], 'sem erro de JavaScript (banco)');
+  } finally { await browser.close(); srv.close(); }
+}
+
+(async () => { await demonstracao(); await estacoes(); await janela(); await banco(); })().catch(e => { console.error(e); process.exit(1); });
