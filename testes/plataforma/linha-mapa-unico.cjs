@@ -172,6 +172,26 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await l.evaluate(() => App.sel), pj);
     ok('J equipamento criado no mapa nasce com o pai sugerido e volta vinculado ao ponto');
 
+    // J2 · o endereço da volta fica no histórico da casca: aplicado de novo, não refaz o vínculo
+    await l.evaluate(c => vincularEq(c, '7'), fj.cod);
+    await l.evaluate(() => vacIrPortal('cadastros'));
+    await nova.waitForFunction(() => !location.hash.includes('linha'));
+    await l.evaluate(() => { window.__voltas.length = 0; });
+    for (let i = 0; i < 4 && !(await l.evaluate(() => window.__voltas.some(h => h.includes('eq=')))); i++) {
+      await nova.evaluate(() => history.back());
+      await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')), null, { timeout: 3000 }).catch(() => { });
+    }
+    await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')));
+    assert.equal(await l.evaluate(c => pontoDoEq(c), fj.cod), '7', 'voltar do navegador não move o equipamento de volta');
+    await l.evaluate(async ([c, id]) => {
+      await desvincularEq(c, '7');
+      document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
+      history.replaceState(history.state, '', '#aba=config&ponto=' + id + '&eq=' + c); rota();
+    }, [fj.cod, pj]);
+    assert.equal(await l.evaluate(c => pontoDoEq(c), fj.cod), null, 'desvinculado continua desvinculado');
+    assert.deepEqual((await l.locator('#toasts .toast').allInnerTexts()).filter(t => /vinculado|saiu do/.test(t)), []);
+    ok('J2 o vínculo da volta vale uma vez: reaplicar o endereço não grava nem avisa');
+
     // K · pela ficha nova: salvar vincula
     await novaFicha();
     const pk = await criar([50, 50]);
@@ -202,7 +222,25 @@ const ok = m => console.log('ok ' + m);
     await adm.waitForFunction(() => Ficha.aberta() && Ficha.W.pontoLinha360 === 'ptficticio01');
     assert.equal((await daficha()).pai, null);
     await fechar();
-    ok('L fechar sem salvar não grava vínculo nem leva &eq; pai que não existe no cadastro não entra');
+    // pai inativo vindo no pedido também fica de fora
+    await novaFicha();
+    await adm.evaluate(() => Cad.D.equipamentos.push({ codigo: 'EQ96', nome: 'Fictício inativo', tipo: 'equipamento', ativo: false }));
+    await l.evaluate(() => {
+      localStorage.setItem('linha.criarEquipamento', JSON.stringify({ ponto: 'ptficticio02', usuario: localStorage.getItem('vac.userId'), em: Date.now(), voltar: 'aba=config', pai: 'EQ96' }));
+      vacIrPortal('cadastros/equipamentos/planta/ptficticio02/Ficticio');
+    });
+    await adm.waitForFunction(() => Ficha.aberta() && Ficha.W.pontoLinha360 === 'ptficticio02');
+    assert.equal((await daficha()).pai, null);
+    await fechar();
+    // contorno de um ponto só com sugestão (sem vínculo gravado) não sugere pai
+    const sug = await l.evaluate(() => {
+      const p = Store.data.pontos.find(q => q.id === '9'), antes = p.equipamentos;
+      delete p.equipamentos;
+      const r = { sugeridos: eqDoPonto(P('9')).lista.length, pai: paiNoContorno(50, 50) };
+      p.equipamentos = antes; return r;
+    });
+    assert.ok(sug.sugeridos > 0); assert.equal(sug.pai, null);
+    ok('L fechar sem salvar não grava vínculo nem leva &eq; pai inexistente, inativo ou só sugerido não entra');
 
     // M · correções da tarefa anterior
     const m1 = await l.evaluate(async () => {

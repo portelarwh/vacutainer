@@ -7297,8 +7297,8 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
    const item=Object.assign(cadModelo(sec),preset);
    if(criar&amp;&amp;vacPodeAqui('configurar')&amp;&amp;Cad.podeEditarAssunto(admAssuntoDe(sec),true)&amp;&amp;!cadValidarItem(sec,item,Cad.D,{novo:true}).length){
     Cad.op({acao:'criação',tipo:sec,codigo:item.codigo,item,origem:'Linha 360°',motivo:null});
-    Ficha.abrir(sec,item.codigo,{voltar,criado:item.codigo});
-   }else Ficha.abrir(sec,null,{novo:true,preset,voltar,criado:true});
+    Ficha.abrir(sec,item.codigo,{voltar:voltar&amp;&amp;voltar+'&amp;eq=?'});
+   }else Ficha.abrir(sec,null,{novo:true,preset,voltar:voltar&amp;&amp;voltar+'&amp;eq=?'});
   }
   return true;
  }
@@ -8174,10 +8174,10 @@ const pget=(o,p)=>String(p).split('.').reduce((a,k)=>a==null?a:a[k],o);
 function pset(o,p,v){const ks=String(p).split('.');let a=o;for(let i=0;i<ks.length-1;i++){if(a[ks[i]]==null)a[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{};a=a[ks[i]]}a[ks[ks.length-1]]=v}
 const inpRaw=(p,k,v,e,extra='')=>k==='bool'?`<input type="checkbox" data-p="${p}" data-k="bool" ${v?'checked':''}${e?'':' disabled'}>`:`<input ${k==='num'||k==='int'?`type="number" step="${k==='int'?1:'any'}"`:''} data-p="${p}" data-k="${k==='num'||k==='int'?k:'txt'}" value="${esc(v??'')}"${e?'':' disabled'} ${extra}>`;
 const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'}><option value=""></option>${opts.map(x=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(p==='paginaInicial'?rotuloInicial(x):x)}</option>`).join('')}${v&amp;&amp;!opts.map(String).includes(String(v))?`<option selected>${esc(v)}</option>`:''}</select>`;
-const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,criado:null,   /* criado a partir do mapa: código, ou true enquanto a ficha nova não foi salva */
+const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
- abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null,criado=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar){this.voltar=voltar;this.criado=criado}else if(!this.aberta())this.voltar=this.criado=null;else if(this.criado===true)this.criado=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
+ abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
   const it=novo?null:cadItem(t,cod);if(!novo&amp;&amp;!it)return toast('Não encontrei '+cod+' em '+CAD_T[t].nome+'.',4000,true);
   this.t=t;this.novo=novo;this.cod=novo?null:String(cod);this.orig=it?clone(it):null;this.W=novo?Object.assign(cadModelo(t),preset||{}):clone(it);if(novo&amp;&amp;Array.isArray(this.W.vigencias))this.W.vigencias.forEach(v=>{v._nova=true;v.criadoPor=user()||null;v.criadoEm=isoLocal();v.origem=v.origem||'cadastro manual'});this.prep();this.dirty=false;
   if(Cad.ui.sec!==t){Cad.ui.sec=t;App.render()}this.mostrar()},
@@ -8186,10 +8186,12 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  mostrar(){this.edit=Ficha.pode(true);Modal.open('<div class="form" id="fBox"></div>');Modal.owner='ficha';
   Modal.guard=()=>!this.dirty||confirm('Descartar as alterações desta ficha?');Modal.onClose=()=>{this.t=null;this.dirty=false;cadHash();this.irVoltar()};cadHash(this.novo?null:this.cod);this.draw()},
  /* 3.2.110 · volta para a página de origem (Linha 360° › Configuração) só depois de gravar: trocar de página no meio da gravação perderia a fila */
- async irVoltar(){let v=this.voltar;const c=this.criado;this.voltar=this.criado=null;if(!v)return;const t0=Date.now();
+ async irVoltar(){let v=this.voltar;this.voltar=null;if(!v)return;const t0=Date.now();
   while((Cad.gravando||Cad.fila.length)&amp;&amp;Cad.status!=='conflito'&amp;&amp;Date.now()-t0<20000)await sleep(150);
   if(Cad.status==='conflito'||Cad.fila.length)return toast('Há alteração do cadastro ainda sem gravar: resolva aqui antes de voltar ao mapa.',7000,true);
-  if(typeof c==='string'&amp;&amp;cadItem('equipamentos',c))v+='&amp;eq='+encodeURIComponent(c);
+  /* "&amp;eq=?" (criação pelo mapa): o equipamento ativo deste ponto; nenhum ou mais de um, sem vínculo. O registro vale um único vínculo na Linha. */
+  if(v.endsWith('&amp;eq=?')){v=v.slice(0,-5);const ponto=v.split('&amp;ponto=')[1],L=Cad.D.equipamentos.filter(e=>e.pontoLinha360===ponto&amp;&amp;cadAtivo('equipamentos',e,Cad.D));
+   if(L.length===1){try{localStorage.setItem('linha.vinculoCriado',JSON.stringify({cod:L[0].codigo,ponto,t:Date.now()}))}catch(e){}v+='&amp;eq='+encodeURIComponent(L[0].codigo)}}
   vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
@@ -8409,7 +8411,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    /* 1.9.52: sem confirmação; quem estava na posição e os seguintes andam +1 */}
   const extra=EqOrd.ops(emp,`posição ${W.posicao} dada a ${String(W[k])}`);
   let ok;
-  if(this.novo){this.cod=String(W[k]);this.novo=false;if(this.criado===true&amp;&amp;t==='equipamentos')this.criado=this.cod;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
+  if(this.novo){this.cod=String(W[k]);this.novo=false;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
   else{const mud=cadDiff(this.orig,W);if(!Object.keys(mud).length){this.dirty=false;if(this.voltar)return Modal.close(true);return toast('Nada mudou.')}
    if(cadMudaPassado(t,this.orig,W)&amp;&amp;!mot){this.erro('Informe o <b>motivo</b>: a alteração muda uma vigência que já valeu (antes de hoje).');$('#fMot').focus();return}
    ok=Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
@@ -42569,10 +42571,10 @@ function criarLocal(tipo,xy,area,alvo){
  if(tipo==='equipamento')abrirEquipamento(P(id),xy);
  else toast(rotulo+' adicionado. Abra os detalhes pelo ponto '+numeroPonto(P(id))+'.');
 }
-/* pai sugerido: o equipamento de menor nível do ponto cujo contorno contém o clique; em contornos aninhados, vale o menor deles */
+/* pai sugerido: o equipamento de menor nível com vínculo gravado no ponto cujo contorno contém o clique; em contornos aninhados, vale o menor deles */
 function paiNoContorno(x,y){let pai=null,area=Infinity;const ativos=new Set(eqs().map(e=>e.codigo)),arv=arvEq();
  for(const p of pontos()){if(!p.pol||!vacMapa.dentro(x,y,p.pol))continue;
-  const cod=eqDoPonto(p).lista.filter(c=>ativos.has(c)).sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],c=vacMapa.caixa(p.pol),a=(c.x1-c.x0)*(c.y1-c.y0);
+  const cod=(p.equipamentos||[]).map(String).filter(c=>ativos.has(c)).sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],c=vacMapa.caixa(p.pol),a=(c.x1-c.x0)*(c.y1-c.y0);
   if(cod&amp;&amp;a<area){pai=cod;area=a}}
  return pai}
 function abrirEquipamento(p,xy=[p.x,p.y]){
@@ -42813,9 +42815,11 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
  if(!$('.testbar'))document.body.insertAdjacentHTML('afterbegin','<div class="testbar">Modo de teste · dados fictícios · nada é gravado · <a href="#" id="tbSair">sair</a></div>');$('#tbSair').onclick=e=>{e.preventDefault();location.hash='';location.reload()};render()}
 
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
+/* o "&amp;eq=" fica no histórico da casca e é reaplicado (voltar do navegador): só vincula com o registro recente da Administração, usado uma vez */
+function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
  if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
-  if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
+  if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod)&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
  if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
@@ -65547,8 +65551,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "5f72ecb9e32eb37ed111ab12ff2a65de8dd0ede5b9aec44d400c224f5f16e480",
-      "bytes": 1343168
+      "sha256": "10acedfc90fade3734f80b56351d161a4e250a59cc007af70146cee4ab01ade7",
+      "bytes": 1343647
     },
     {
       "id": "projetos",
@@ -65561,14 +65565,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "bc461d2a77ddd1c27a4431fac2f5f391fdeb989b927ed10d32ffe5964e9be8a5",
-      "bytes": 1619227
+      "sha256": "19d3cdba167d0c33f744a461a45a00d3e7bd5914c19196568bf8b7a81f0dde37",
+      "bytes": 1619370
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a8dbf7846e6a114844f6df1d5e1111aa0e7455aaedc38a735014296edce5b694",
+  "enginesSha256": "684225adc4d2d196dd20a34bdb490c5df229d1030361ccc06f7ef2851138d209",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
