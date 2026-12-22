@@ -41034,6 +41034,16 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 .cil-d2{grid-template-rows:6mm 6mm minmax(0,1fr)!important;gap:2mm!important}
 .cil-cad{display:grid;grid-template-columns:13mm minmax(0,1fr) auto auto;gap:3mm;align-items:center;border:.3mm solid var(--o);border-left-width:1.2mm;border-radius:1.6mm;padding:1.6mm 3mm;margin-bottom:4mm;font-size:8.6pt;flex:none}
 .cil-tx span{line-height:1.2}
+/* Entrega 4 · modo sobre (#foco=COD&amp;sobre=1): a faixa do equipamento e a planta; o resto da Visão da linha e as saídas ficam escondidos */
+body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
+body.l3-sobre .l3-vp{max-height:calc(100vh - 24px)}body.l3-sobre #l3Sobre .b,body.l3-sobre .l3-fmodal .b{min-height:44px;min-width:44px}
+.l3-sobre-fx{display:grid;gap:var(--sp-8,8px);margin:0 0 var(--sp-12,12px);min-width:0}.l3-sobre-cab{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-start}
+.l3-sobre-id{min-width:0;flex:1 1 220px}.l3-sobre-id h3,.l3-sobre-id p{margin:2px 0;overflow-wrap:anywhere}.l3-sobre-acoes{gap:var(--sp-8,8px)}
+.l3-sobre-fotos{min-width:0}.l3-sobre-fotos>.row{gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center}.l3-sobre-ch{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.l3-sobre-fl{list-style:none;margin:var(--sp-8,8px) 0 0;padding:0 0 4px;display:flex;gap:var(--sp-8,8px);overflow-x:auto;max-width:100%}.l3-sobre-fl li{display:grid;gap:4px;flex:0 0 132px;align-content:start}
+.l3-sobre-foto{display:grid;gap:2px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;min-height:44px;font:inherit;min-width:0}
+.l3-sobre-foto img{width:100%;height:80px;object-fit:cover;border-radius:6px;background:var(--surface-3,var(--bg))}.l3-sobre-foto span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cv.l3-colocar{cursor:crosshair}#cv [data-pin].l3-mover{cursor:move;outline:3px dashed var(--accent,#1F6FE5);outline-offset:3px}
 @media print{.l3-cam,.l3-lk,.filters{display:none!important}.l3-vp{max-height:none;overflow:visible}.l3-fi{position:static;max-height:none}}
 </style>
 @@vac:comum/visual@@
@@ -41317,6 +41327,9 @@ function vinculoAplicar(D,op){
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
+ /* Entrega 4 · modo sobre: mover e colocar exigem "configurar" também ao aplicar a fila (sessão que mudou antes de gravar); colocar não cria
+    um segundo ponto se outra estação já pôs o equipamento num ponto (soSemLocal) */
+ if(op.sobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil')cilAplicar(D,op)
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
@@ -41552,7 +41565,7 @@ const CAM_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 /* cada leitura leva um número e só a mais nova vale: a listagem da pasta antiga que termina depois da troca é descartada */
 function fotosEsquecer(){Fotos.vez++;Fotos.r=null;Fotos.lendo=null}
 function lerFotos(forcar){if(Fotos.lendo&amp;&amp;!forcar)return Fotos.lendo;const vez=++Fotos.vez;Fotos.lendo=(async()=>{let r;try{r=await vacImagens.listar(raizImg(),FOTOS_SUB,{demo:!!Store.test})}catch(e){r={ok:false,itens:[],pasta:'IMAGENS/'+FOTOS_SUB,motivo:'Não consegui ler a pasta ('+(e.message||e.name)+').'}}
-  if(vez!==Fotos.vez)return Fotos.lendo;Fotos.r=r;Fotos.lendo=null;if(fotosAtivo())telaRedesenhar();else eqListaRefazer();if(!$('#fotoEq'))$('#l3FotoModal')?.redesenhar?.()})();return Fotos.lendo}   /* com a escolha Trocar aberta a janela não é redesenhada: ficam o texto digitado e o foco */
+  if(vez!==Fotos.vez)return Fotos.lendo;Fotos.r=r;Fotos.lendo=null;if(fotosAtivo())telaRedesenhar();else eqListaRefazer();sobreRefazer();if(!$('#fotoEq'))$('#l3FotoModal')?.redesenhar?.()})();return Fotos.lendo}   /* com a escolha Trocar aberta a janela não é redesenhada: ficam o texto digitado e o foco */
 function fotoGrupos(){const L=fotosMapa(),W=Math.max(680,App.vpW||900)*App.zoom,H=W*Planta.h/Planta.w,rx=60/W*100,ry=60/H*100,G=[];
  for(const f of L){const g=G.find(g=>Math.abs(g.x-f.x)<rx&amp;&amp;Math.abs(g.y-f.y)<ry);if(g){g.L.push(f);g.x=g.L.reduce((s,q)=>s+q.x,0)/g.L.length;g.y=g.L.reduce((s,q)=>s+q.y,0)/g.L.length}else G.push({x:f.x,y:f.y,L:[f]})}
  return G}
@@ -41750,7 +41763,7 @@ function verFoto(id,ids){const L=(ids||[id]).map(i=>{const f=fotosMapa().find(f=
   const troca=$('[data-fotoeq]',el);if(troca)troca.onclick=()=>fotoTrocarEq(f.arq);
   el.onpointerdown=e=>{const c=$('#fotoEq');if(c&amp;&amp;!c.contains(e.target))c.remove()};
   const a=$('[data-fant]',el),b=$('[data-fprox]',el);if(a)a.onclick=()=>{k=(k-1+L.length)%L.length;des()};if(b)b.onclick=()=>{k=(k+1)%L.length;des()};
-  const local=$('[data-flocal]',el);if(local)local.onclick=()=>{fechar();focar(f.x,f.y,Math.max(App.zoom,2))};
+  const local=$('[data-flocal]',el);if(local)local.onclick=()=>{fechar();if(App.sobre)return sobreLocalizar(f);focar(f.x,f.y,Math.max(App.zoom,2))};
   const tirar=$('[data-ftirar]',el);if(tirar)tirar.onclick=()=>{if(!confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))return;fechar();tirarFoto(f.id)};
   const pp=$('[data-fponto]',el);if(pp)pp.onclick=()=>{fechar();App.sel=pp.dataset.fponto;App.camada='min';render()};
   const im=$('img',el),box=im.parentElement;im.onerror=()=>box.classList.add('falta');vacImagens.preencher(raizImg(),el).then(()=>{if(im.classList.contains('vac-img-falta'))box.classList.add('falta')});const x=$('[data-fx]',el);if(x)x.focus()};
@@ -41876,11 +41889,11 @@ function avisoInativo(id,cods,antes){const G=new Map();for(const c of cods){cons
 /* depois de cada gravação confirmada (inclusive a fila reaplicada depois do F5): diz o que foi recusado ao ser aplicado sobre a base
    (ponto que outra estação desativou) e redesenha a tela. Vínculo recusado que outro do mesmo lote substituiu não é avisado */
 function pontoConfere(recusadas,ops,antes){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
- for(const o of recusadas){if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+ let semPerm=false;for(const o of recusadas){if(o.sobre){rec.add(o.qid);if(!fmPode('configurar'))semPerm=true;continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
- for(const[id,L]of V)avisoInativo(id,L,antes);telaRedesenhar()}
+ for(const[id,L]of V)avisoInativo(id,L,antes);if(semPerm)fmSemPerm('configurar');telaRedesenhar()}
 /* só diz "Gravado" depois que a operação saiu da fila, o que o Store só faz após reler a base e confirmar */
 async function avisarGravacao(msg,ids){
  if(Store.test)return toast(msg+' Modo de teste: nada é gravado.');
@@ -43914,7 +43927,8 @@ const ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
 /* 1.3.0 · o Piloto de consulta (1.2.0) foi incorporado à ficha do ponto da Visão da linha e retirado; o link antigo (#aba=piloto) abre a Visão da linha */
 const abaOk=t=>ABAS.some(a=>a[0]===t);
 function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
-function ir(tab){if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
+/* Entrega 4 · outra aba tira o modo sobre; a que a casca entrega junto com a rota sobre=1 (vacPagina.ir: rota() e depois ir(aba)) não */
+function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dados", nunca como zero.</p>`}
@@ -44201,8 +44215,8 @@ function posicionar(el,x,y){
 /* ponto novo ao lado de outro (2% da planta), sem sair do desenho */
 const aoLado=p=>[p.x,p.y].map(v=>Math.max(0,Math.min(100,+(+v+2).toFixed(2))));
 /* ponto de equipamento ainda sem vínculo; quem chama vincula em seguida pela op vinculo (um ponto por equipamento) */
-function criarPonto(xy,area,fluxo){const id=uid('pt');
- Store.commit({k:'local',it:{id},ponto:{id,x:xy[0],y:xy[1],fluxo:fluxo||'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area,registro:null},{silencio:true});
+function criarPonto(xy,area,fluxo,extra){const id=uid('pt');
+ Store.commit({k:'local',it:{id},ponto:{id,x:xy[0],y:xy[1],fluxo:fluxo||'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area,registro:null,...extra},{silencio:true});
  return id}
 async function separarEq(cod,p,area){if(!podeVincular())return;if(!P(p.id)){avisoInativo(p.id,[cod]);return render()}const id=criarPonto(aoLado(p),area,p.fluxo);App.sel=id;App.edit=true;App.cfFotos=false;await vincularEq(cod,id)}
 /* candidatos a vincular (sem pino próprio): os descendentes do equipamento do pino clicado e do pai do contorno, depois os sem local
@@ -44391,7 +44405,7 @@ function render(){clearTimeout(App.tRedesenho);fotoSugFechar();arvCache=nomeCach
 const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
- if(sy||!cilMesmaTela())scrollTo(0,sy);ligar();ligarEq();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
+ if(sy||!cilMesmaTela())scrollTo(0,sy);ligar();ligarEq();sobreTela();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
  if(v2){const w=v2.clientWidth;if(fotosAtivo()&amp;&amp;w&amp;&amp;Math.abs(w-(App.vpW||900))>40){App.vpW=w;return render()}App.vpW=w||App.vpW}}
 function pctDe(e){const r=$('#cv').getBoundingClientRect();return[Math.max(0,Math.min(100,+((e.clientX-r.left)/r.width*100).toFixed(2))),Math.max(0,Math.min(100,+((e.clientY-r.top)/r.height*100).toFixed(2)))]}
 function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').oncontextmenu=menuLocal;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};const av=$('#avConn');if(av)av.onclick=e=>{e.preventDefault();Store.dir?Store.reconnect():Store.pick()};
@@ -44494,7 +44508,8 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 /* o "&amp;eq=" fica no histórico da casca e é reaplicado (voltar do navegador): só vincula com o registro recente da Administração, usado uma vez */
 function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
- if(k==='foco'){const cod=v.split('&amp;')[0];App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4) */
+ const sb=k==='foco'&amp;&amp;v.split('&amp;').includes('sobre=1');if(App.sobre&amp;&amp;!sb)sobreSair();   /* outra rota tira o modo sobre e devolve o que ele guardou */
+ if(k==='foco'){const cod=v.split('&amp;')[0];if(sb&amp;&amp;cod)return sobreEntrar(cod);App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4, sobreEntrar) */
  if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
   if(q[0]==='config'&amp;&amp;q.includes('semlocal=1')){App.tab='config';App.eqPainel=true;App.eqQ='';App.eqf='semlocal';App.eqDest=null;history.replaceState(history.state,'','#aba=config');render();const ep=$('#eqPainel');if(ep)ep.scrollIntoView({block:'nearest'});return}
   if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;!P(pv)&amp;&amp;cod&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv);if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod)&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
@@ -44502,7 +44517,126 @@ function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('=
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
  if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
-window.addEventListener('hashchange',rota);
+/* Entrega 4 · no modo sobre, hashchange atrasado (a rota já foi aplicada e o endereço trocado por replaceState) não tira o modo sobre */
+window.addEventListener('hashchange',e=>{if(App.sobre&amp;&amp;e.newURL&amp;&amp;new URL(e.newURL).hash!==location.hash)return;rota()});
+/* ---------- Entrega 4 · modo sobre: #foco=COD&amp;sobre=1 (a Linha 360° aberta pela casca por cima da ficha do Equipamentos) ----------
+   Faixa do equipamento (#l3Sobre) acima da planta: código, nome, caminho na árvore, local, Mover ponto, Colocar no mapa e as fotos (com a chave
+   das fotos dos filhos). Ao entrar guarda a aba, os filtros, o painel e o que estava digitado na tela; ao sair (vacAoSairSobre, outra rota ou o
+   menu) devolve tudo. Nenhuma base muda: mover e colocar gravam pelas operações de sempre ({k:'ponto'}; {k:'local'} + {k:'vinculo'}), marcadas
+   com sobre:1 e só com "configurar", conferido também ao aplicar a fila (applyOp). Dentro da sobreposição o endereço muda só por replaceState
+   (o Voltar da casca fica a um passo) e o Esc fecha uma coisa por vez; com nada aberto, pede à casca para fechar. */
+const SOBRE_APP=['tab','sel','zoom','camada','fluxo','zona','zonas','cart','eqPainel','eqQ','eqf','eqDest','edit','desenho','cfFotos','fotoAlvo'];
+const sobreCasca=()=>{try{const H=parent!==window&amp;&amp;parent.vacAppHost;return H&amp;&amp;H.sobre?.()?.id==='linha'?H:null}catch(e){return null}};
+/* campo mudado pela pessoa (valor diferente do desenhado): guardado pelo seletor estável da tela (telaSeletor) */
+const sobreMudou=x=>x.type==='checkbox'||x.type==='radio'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?[...x.options].some(o=>o.selected!==o.defaultSelected):x.value!==x.defaultValue;
+function sobreGuardar(){const campos=$$('#main input,#main textarea,#main select').filter(x=>x.type!=='hidden'&amp;&amp;x.type!=='file'&amp;&amp;sobreMudou(x)).map(x=>[telaSeletor(x),x.type==='checkbox'||x.type==='radio'?x.checked:x.value]).filter(c=>c[0]);
+ return{app:Object.fromEntries(SOBRE_APP.map(k=>[k,App[k]])),f:{...App.f},fotos:{eq:Fotos.eq,pasta:Fotos.pasta,filtro:Fotos.filtro,busca:Fotos.busca},campos}}
+/* devolve o digitado que o redesenho não trouxe (o que a própria aba guarda, como o formulário e a limpeza, já volta pelo estado dela) */
+function sobreCampos(L){for(const[s,v]of L||[]){let x=null;try{x=$(s)}catch(e){}if(!x||sobreMudou(x))continue;if(x.type==='checkbox'||x.type==='radio')x.checked=v;else x.value=v}}
+function sobreJanelas(){$('#fotoEq')?.remove();$('#l3FotoModal [data-fx]')?.click();$('#l3FotoModal')?.remove();fecharEscolha();$('#cfMenu')?.remove();fotoSugFechar()}
+const sobrePonto=()=>{const o=ondeEq(App.sobre);return o.ponto&amp;&amp;!o.herdado?o.ponto:null};   /* ponto próprio (gravado ou sugerido); herdado é o do pai */
+function sobreEntrar(cod){const c=String(cod);
+ if(!App.sobre){App.sobreAntes=sobreGuardar();App.sobreOps=new Set()}
+ sobreJanelas();App.sobre=c;App.sobreMov=App.sobreCol=App.sobreFilhos=false;App.sobreNovo=true;queueMicrotask(()=>{App.sobreNovo=false});
+ App.tab='mapa';App.edit=false;App.desenho=null;App.cfFotos=false;App.fotoAlvo=null;App.cart=null;App.camada='min';
+ if(!Fotos.r&amp;&amp;!Fotos.lendo)lerFotos();
+ focarEq(c);scrollTo(0,0);sobreCentrar();sobreConferir()}
+function sobreSair(){if(!App.sobre)return false;const A=App.sobreAntes||{};sobreJanelas();
+ App.sobre=null;App.sobreAntes=null;App.sobreMov=App.sobreCol=App.sobreFilhos=false;App.sobreVez=(App.sobreVez||0)+1;document.body.classList.remove('l3-sobre');
+ if(A.app)Object.assign(App,A.app);if(A.f)App.f=A.f;if(A.fotos)Object.assign(Fotos,A.fotos);
+ const h='#aba='+App.tab;if(location.hash!==h)history.replaceState(history.state,'',h);
+ /* o scrollTo(0,0) do render sobe também a janela da casca (NAV-03); ao fechar, o quadro já está escondido e a janela fica onde estava */
+ const pj=(()=>{try{return parent!==window?[parent,parent.scrollX,parent.scrollY]:null}catch(e){return null}})();
+ render();if(pj&amp;&amp;(pj[0].scrollX!==pj[1]||pj[0].scrollY!==pj[2]))pj[0].scrollTo(pj[1],pj[2]);sobreCampos(A.campos);return true}
+/* a casca fechou a sobreposição (Fechar, Esc, Voltar, menu, troca de pasta ou sessão): a fila fica como está */
+function vacAoSairSobre(){sobreSair()}
+/* o elemento (pino ou foto) no meio da parte visível da planta; rolar = traz a planta para o alto do quadro quando ela quase não aparece */
+function sobreCentrar(el,rolar){const vp=$('.l3-vp');el=el||pinoDoMapa(App.sel);if(!vp||!el)return;let r=vp.getBoundingClientRect();
+ if(rolar&amp;&amp;Math.min(r.bottom,innerHeight)-Math.max(r.top,0)<160){scrollBy(0,r.top);r=vp.getBoundingClientRect()}
+ const q=el.getBoundingClientRect(),top=Math.max(r.top,0),bot=Math.min(r.bottom,innerHeight);vp.scrollLeft+=q.left+q.width/2-(r.left+r.width/2);if(bot>top)vp.scrollTop+=q.top+q.height/2-(top+bot)/2;
+ if(!sobreCasca())el.scrollIntoView({block:'center',inline:'nearest'})}   /* rota direta (sem a sobreposição): quem rola é a janela da casca */
+/* Linha 360° sem pasta, base mais nova que o motor, de versão anterior ou com erro: a sobreposição diz o motivo e fecha (nunca fica em branco) */
+function sobreMotivo(H,semPasta){if(Store.test)return'';const pol=H.policy?.('linha'),erro=String((pol&amp;&amp;pol.readOnly&amp;&amp;pol.reason)||Store.readErr||'');
+ if(/mais nova/i.test(erro))return'Linha 360°: base mais nova que esta versão; abra só para consulta pela Linha 360°.';
+ if(/versão anterior/i.test(erro))return'Linha 360°: base de versão anterior. Comece uma base nova nesta pasta.';
+ if(Store.sumiu)return'Linha 360°: a base sumiu da pasta. Abra a Linha 360° pelo menu para recriar.';
+ if(erro)return'Linha 360°: não consegui ler a base. Abra a Linha 360° pelo menu para ver o motivo.';
+ if(Store.dir&amp;&amp;Store.perm)return Store.baseFound?'':null;
+ return semPasta?'Linha 360°: sem a pasta conectada. Conecte a pasta para ver o mapa.':null}
+async function sobreConferir(){const H=sobreCasca();if(!H)return;const vez=App.sobreVez=(App.sobreVez||0)+1;let semPasta=false;
+ if(!Store.test)try{await H.pasta()}catch(e){semPasta=true}
+ for(let i=0;i<75;i++){if(vez!==App.sobreVez||!App.sobre||!sobreCasca())return;const m=sobreMotivo(H,semPasta);if(m==='')return;if(m)return H.fecharSobre(m);await new Promise(r=>setTimeout(r,200))}
+ if(vez===App.sobreVez&amp;&amp;App.sobre&amp;&amp;sobreCasca())H.fecharSobre('Linha 360°: a pasta não respondeu. Abra a Linha 360° pelo menu para ver o motivo.')}
+/* fotos do equipamento (pela pasta e pelas correções do mapa); com a chave, também as dos descendentes, cada uma com o código */
+function sobreFotosLista(){const c=App.sobre,L=App.sobreFilhos?[c,...arvEq().descendentes(c)]:[c];return L.flatMap(x=>fotosDoEq(x).map(arq=>({arq,eq:x})))}
+const sobreFotoId=arq=>(fotosMapa().find(f=>f.arq===arq)||{}).id||arq;
+function sobreFotosHtml(){const r=Fotos.r,chave=arvEq().filhos(App.sobre).length?`<label class="small l3-sobre-ch"><input type="checkbox" data-sobre-filhos${App.sobreFilhos?' checked':''}> Incluir as fotos dos filhos</label>`:'';
+ if(!r||!r.ok)return`<div class="l3-sobre-fotos" id="l3SobreFotos"><div class="row wf"><b class="small">Fotos</b><span class="small muted" role="status">${r?'pasta não lida':'lendo a pasta…'}</span>${chave}</div></div>`;   /* "não sei" não é zero */
+ const L=sobreFotosLista(),M=new Set(fotosMapa().map(f=>f.arq));
+ return`<div class="l3-sobre-fotos" id="l3SobreFotos"><div class="row wf"><b class="small">Fotos</b><span class="small muted">${L.length} foto${L.length===1?'':'s'}</span>${chave}</div>
+  ${L.length?`<ul class="l3-sobre-fl">${L.map(({arq,eq})=>{const nm=vacImagens.achar(arq)?.nome||vacImagens.nomeDe(arq),u=vacImagens.pronta(arq);return`<li><button type="button" class="l3-sobre-foto" data-sobre-foto="${esc(arq)}" title="${esc(arq)}" aria-label="${esc('Ver a foto '+nm+' de '+eq)}"><img data-vac-img="${esc(arq)}"${u?` src="${esc(u)}"`:''} alt=""><span>${esc(nm)}</span><small class="code">${esc(eq)}</small></button>${M.has(arq)?`<button type="button" class="b sm" data-sobre-local="${esc(arq)}">Localizar na planta</button>`:''}</li>`}).join('')}</ul>`:`<p class="small muted">Nenhuma foto ${App.sobreFilhos?'deste equipamento nem dos filhos':'deste equipamento'} na pasta.</p>`}</div>`}
+function sobreHtml(){const c=App.sobre,e=eqsTodos().find(x=>x.codigo===c),ativo=!!e&amp;&amp;e.ativo,o=ativo?ondeEq(c):{},p=o.ponto?P(o.ponto):null,pode=fmPode('configurar');
+ const nome=x=>(eqsTodos().find(y=>y.codigo===x)||{}).nome||x,cam=e?arvEq().caminho(c).map(nome).join(' › '):'';
+ const pend=!Store.test&amp;&amp;Store.queue.some(q=>App.sobreOps&amp;&amp;App.sobreOps.has(q.qid)),onde=!e?'não encontrado no cadastro':!ativo?'desativado':ondeTxt(o);
+ const mover=pode&amp;&amp;!!p&amp;&amp;!o.herdado,colocar=pode&amp;&amp;ativo&amp;&amp;(!p||!!o.herdado);
+ const aviso=App.sobreCol?`Clique na planta onde fica ${c}. Esc cancela.`:App.sobreMov&amp;&amp;p?`Arraste o Ponto ${numeroPonto(p)} até o lugar certo. Esc encerra.`:ativo&amp;&amp;!p?`${c} está sem local na planta.${pode?' Use Colocar no mapa.':''}`:'';
+ return`<section class="card l3-sobre-fx" id="l3Sobre" aria-labelledby="l3SobreT">
+  <div class="l3-sobre-cab"><div class="l3-sobre-id"><span class="eb">Equipamento em foco</span><h3 id="l3SobreT" tabindex="-1"><span class="code">${esc(c)}</span> ${esc(e?e.nome:'')}</h3>${cam&amp;&amp;cam!==(e&amp;&amp;e.nome)?`<p class="small muted" data-sobre-cam>${esc(cam)}</p>`:''}
+   <p class="small" data-sobre-onde>Local: <b>${esc(onde)}</b>${pend?' <span class="pill warn">aguardando gravação</span>':''}</p></div>
+   ${mover||colocar?`<div class="row wf l3-sobre-acoes">${mover?`<button type="button" class="b${App.sobreMov?' pri':''}" data-sobre-mover aria-pressed="${!!App.sobreMov}">${App.sobreMov?'Concluir':'Mover ponto'}</button>`:''}${colocar?`<button type="button" class="b${App.sobreCol?' pri':''}" data-sobre-colocar aria-pressed="${!!App.sobreCol}">${App.sobreCol?'Cancelar':'Colocar no mapa'}</button>`:''}</div>`:''}</div>
+  ${aviso?`<p class="l3-av small" role="status">${ic('info','sm')} ${esc(aviso)}</p>`:''}
+  ${sobreFotosHtml()}</section>`}
+/* chamada pelo render(): só no modo sobre e na Visão da linha */
+function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreFaixaLigar();sobreMapaLigar()}
+/* só a faixa (fotos lidas, gravação confirmada, chave dos filhos): a planta e o foco ficam */
+function sobreRefazer(){const s=$('#l3Sobre');if(!App.sobre||!s)return;const a=document.activeElement,t=a&amp;&amp;s.contains(a)&amp;&amp;[...a.attributes].find(x=>x.name.startsWith('data-sobre-'));
+ s.outerHTML=sobreHtml();sobreFaixaLigar();if(t)$(`[${t.name}${t.value?`="${CSS.escape(t.value)}"`:''}]`)?.focus({preventScroll:true})}
+function sobreFaixaLigar(){const s=$('#l3Sobre');if(!s)return;
+ const mv=$('[data-sobre-mover]',s);if(mv)mv.onclick=()=>{sobreMover();$('[data-sobre-mover]')?.focus({preventScroll:true})};
+ const cl=$('[data-sobre-colocar]',s);if(cl)cl.onclick=()=>{sobreColocar();$('[data-sobre-colocar]')?.focus({preventScroll:true})};
+ const ch=$('[data-sobre-filhos]',s);if(ch)ch.onchange=()=>{App.sobreFilhos=ch.checked;sobreRefazer()};
+ $$('[data-sobre-foto]',s).forEach(b=>b.onclick=()=>verFoto(sobreFotoId(b.dataset.sobreFoto),$$('[data-sobre-foto]',$('#l3Sobre')).map(x=>sobreFotoId(x.dataset.sobreFoto))));
+ $$('[data-sobre-local]',s).forEach(b=>b.onclick=()=>{const f=fotosMapa().find(x=>x.arq===b.dataset.sobreLocal);if(f)sobreLocalizar(f)});
+ vacImagens.preencher(raizImg(),s)}
+/* Localizar na planta: a camada Fotos mostra a foto; aproxima e põe no meio da parte visível */
+function sobreLocalizar(f){App.camada='fotos';focar(f.x,f.y,Math.max(App.zoom,2));sobreCentrar($$('#cv [data-foto]').find(b=>b.dataset.foto===f.id),true)}
+function sobreMapaLigar(){const cv=$('#cv');if(!cv)return;
+ const vp=$('.l3-vp'),alt=Math.min(innerHeight,(()=>{try{return parent.innerHeight}catch(e){return innerHeight}})());if(vp)vp.style.maxHeight=Math.max(220,Math.min(alt-60,innerHeight-(vp.getBoundingClientRect().top+scrollY)-8))+'px';   /* a planta cabe no quadro abaixo da faixa: o ponto focado fica à vista */
+ if(App.sobreCol){cv.classList.add('l3-colocar');cv.addEventListener('click',e=>{if(!App.sobreCol)return;e.preventDefault();e.stopPropagation();sobreColocarEm(pctDe(e),e.target.closest?.('[data-zona]')?.dataset.zona||null)},true)}
+ const id=App.sobreMov&amp;&amp;sobrePonto(),pin=id&amp;&amp;pinoDoMapa(id);if(!pin)return;pin.classList.add('l3-mover');
+ pin.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();pin.setPointerCapture(e.pointerId);let xy=null;pin.onpointermove=ev=>{xy=pctDe(ev);pin.style.left=xy[0]+'%';pin.style.top=xy[1]+'%'};
+  pin.onpointerup=()=>{pin.onpointermove=pin.onpointerup=null;if(!xy)return;App.sobreArr=Date.now();sobreMoverPara(id,xy)}};
+ const clique=pin.onclick;pin.onclick=e=>{if(Date.now()-(App.sobreArr||0)<400)return;if(clique)clique.call(pin,e)}}
+function sobreMover(){if(!App.sobre)return;if(!fmPode('configurar'))return fmSemPerm('configurar');const id=sobrePonto();if(!id)return toast(`${App.sobre} não tem ponto próprio na planta.`,1);
+ App.sobreMov=!App.sobreMov;App.sobreCol=false;App.sel=id;render()}
+function sobreColocar(){if(!App.sobre)return;if(!fmPode('configurar'))return fmSemPerm('configurar');if(sobrePonto()||!eqs().some(e=>e.codigo===App.sobre))return toast(`${App.sobre} já tem ponto na planta ou não está ativo no cadastro.`,1);
+ App.sobreCol=!App.sobreCol;App.sobreMov=false;render()}
+function sobreMoverPara(id,xy){if(!fmPode('configurar')){render();return fmSemPerm('configurar')}const p=P(id);if(!p){render();return toast(`Ponto ${numInativo(id)} desativado: nada foi gravado.`,1)}
+ const op={k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]},sobre:1};Store.commit(op,{silencio:true});(App.sobreOps||(App.sobreOps=new Set())).add(op.qid);render();
+ avisarGravacao(`Ponto ${numeroPonto(p)} movido.`,[op.qid]).then(sobreRefazer)}
+/* o ponto nasce com o equipamento (criarPonto + vínculo seLivre); outra estação que já o colocou vence: a op do ponto é recusada (soSemLocal) */
+async function sobreColocarEm(xy,area){const c=App.sobre;App.sobreCol=false;
+ if(!fmPode('configurar')){render();return fmSemPerm('configurar')}
+ if(sobrePonto()||!eqs().some(e=>e.codigo===c)){render();return toast(`${c} já tem ponto na planta.`,1)}
+ const id=criarPonto(xy,area,'comum',{sobre:1,soSemLocal:c}),q1=(Store.queue.find(q=>q.k==='local'&amp;&amp;q.it&amp;&amp;q.it.id===id)||{}).qid,q2=opVinculo(c,id,{seLivre:true,sobre:1}),ids=[q1,q2];
+ const S=App.sobreOps||(App.sobreOps=new Set());ids.forEach(q=>S.add(q));App.sel=id;render();sobreCentrar();
+ const msg=`${c} colocado no Ponto ${numeroPonto(P(id))}.`;if(Store.test)return toast(msg+' Modo de teste: nada é gravado.');
+ toast(msg+' Aguardando gravação.');if(!Store.dir||!Store.perm)return;
+ const falta=()=>Store.queue.some(o=>ids.includes(o.qid));clearTimeout(Store.t);await Store.save();
+ for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));
+ const d=pontoDoEq(c);if(falta())toast(msg+' Ainda não gravado.',1);else if(d&amp;&amp;d!==id){if(App.sobre===c)App.sel=d;toast(`${c} já tinha sido colocado no Ponto ${numeroPonto(P(d))} por outra estação; nenhum ponto novo foi criado.`,1);render()}else toast(msg+' Gravado.');
+ sobreRefazer()}
+/* Esc (fase de captura): primeiro o que está aberto dentro da Linha 360°, uma coisa por Esc; com nada aberto, a casca fecha a sobreposição */
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented)return;const H=sobreCasca();if(!H)return;
+ if($('#l3FotoModal,#fmBancoModal,#fotoEq,#eqEscolha,#cfMenu,[aria-modal="true"]')||App.cart||(typeof cilMtArr!=='undefined'&amp;&amp;cilMtArr))return;   /* cada um fecha com o próprio Esc */
+ const a=document.activeElement;if(a&amp;&amp;a.type==='search'&amp;&amp;a.value)return;   /* o navegador limpa a busca */
+ e.preventDefault();e.stopPropagation();
+ if($('#fotoSug'))return fotoSugFechar();
+ if(App.sobre&amp;&amp;App.sobreCol){App.sobreCol=false;render();return $('[data-sobre-colocar]')?.focus({preventScroll:true})}
+ if(App.sobre&amp;&amp;App.sobreMov){App.sobreMov=false;render();return $('[data-sobre-mover]')?.focus({preventScroll:true})}
+ H.fecharSobre()},true);
+/* no modo sobre, o link interno (#aba=…) troca o endereço sem nova entrada no histórico */
+window.addEventListener('click',e=>{if(!App.sobre||e.defaultPrevented||e.button)return;const a=e.target.closest?.('a[href^="#"]');if(!a||a.target)return;const h=a.getAttribute('href');if(h==='#')return;e.preventDefault();history.replaceState(history.state,'',h);rota()});
 PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  for(const e of eqs()){if(E.length>=12)break;if(e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'&amp;&amp;norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k))E.push({tipo:'Equipamento',txt:e.codigo+' · '+e.nome,sub:'Linha 360° · '+ondeTxt(ondeEq(e.codigo,sug,pino)),go:()=>{App.tab='mapa';focarEq(e.codigo)}})}
  for(const p of pontos())if(norm(numeroPonto(p)+' '+p.nome).includes(k))PT.push({tipo:'Ponto da linha',txt:numeroPonto(p)+' · '+p.nome,sub:'Linha 360° · planta',go:()=>{App.sel=p.id;ir('mapa')}});
@@ -67340,8 +67474,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.14.0",
-      "sha256": "352d4de00f1944a15c543e0926e692cd65a5f44587b6018355bceaab609f2e64",
-      "bytes": 1518296
+      "sha256": "a3bacf743e7f78b913e0d7e1704d23621d097d632ec0b18dabe88083e584931d",
+      "bytes": 1537633
     },
     {
       "id": "projetos",
@@ -67361,7 +67495,7 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d268412fb3dd97aa310ea643a6dcc12c2040e2bb992d6eefb809625cacd3a079",
+  "enginesSha256": "fee6c112a853ece23f5f36b82b6820e568b3fadb0cb99d89df0377e72cc08ac6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
