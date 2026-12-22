@@ -1248,6 +1248,13 @@ const vacFila = (() => {
       const velhas = L.filter(r => r._c < lim).concat(L.filter(r => r._c >= lim).sort((a, b) => b._c - a._c).slice(2000));
       if (velhas.length) { await tx('conf', 'readwrite', s => { for (const r of velhas) s.delete(r.k); }); const v = new Set(velhas.map(r => r.k)); L = L.filter(r => !v.has(r.k)); }
       return L.map(r => Object.assign(r.op, { qid: r.qid, _c: r._c })); } catch (e) { return []; } });
+    /* RESGATE (22/12/2026) · operação guardada fora desta pasta entra na fila com uma marca na MESMA transação: se o navegador cair no meio, a nova tentativa
+       não a aplica duas vezes (Gel e cadastro não guardam na base o id da operação). Volta os qids que entraram agora, ou null se falhar. */
+    F.resgatar = ops => serie(async () => { try { const d = await abre(), novas = [];
+      return await new Promise((ok, no) => { const t = d.transaction(['ops', 'conf'], 'readwrite'), O = t.objectStore('ops'), C = t.objectStore('conf');
+        for (const r of ops.map(reg)) { const g = C.get(r.k); g.onsuccess = () => { if (g.result) return; O.put(r); C.put({ k: r.k, pagina, qid: r.qid, _c: Date.now(), op: {}, resgatada: true }); novas.push(r.qid); }; }
+        t.oncomplete = () => ok(novas); t.onerror = t.onabort = () => no(t.error || new Error('transação abortada')); }); } catch (e) { falhou(e); return null; } });
+    F.naFila = () => serie(async () => (await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina))))).map(r => r.qid));
     F.esquecer = qids => serie(async () => { try { await tx('conf', 'readwrite', s => { for (const id of qids || []) s.delete(pagina + '|' + id); }); } catch (e) { } });
     return F;
   }
@@ -2535,17 +2542,19 @@ const vacLogin = (() => {
     ls('vac.login.ultimo.' + u.codigo, iso()); const E = lj('vac.login.erros', {}); delete E[u.codigo]; ls('vac.login.erros', JSON.stringify(E));
     avisar(u.nome); return ult;
   }
+  let gravando = 0;   /* a tela da conta só fecha depois da gravação confirmada, mesmo que outro quadro avise da sessão ou do cadastro no meio */
   async function gravarConta(u, operacao, abrir = true) {
     const chaves = ['vac.sessao','vac.user','vac.userId','vac.perfil'];
     const anterior = chaves.map(k => lg(k));
-    const ultimo = abrir ? abrirSessao(u) : lg('vac.login.ultimo.' + u.codigo);
+    gravando++;
     try {
+      const ultimo = abrir ? abrirSessao(u) : lg('vac.login.ultimo.' + u.codigo);
       if (window.__vacEmbedded) await window.vacPagina.executarContaPropria(String(u.codigo), operacao);
       else await operacao();
       return ultimo;
     } catch (erro) {
       chaves.forEach((k,i) => ls(k, anterior[i])); avisar(anterior[1] || ''); throw erro;
-    }
+    } finally { gravando--; }
   }
   function sair() { for (const k of ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil']) ls(k, null); avisar(''); fechar(); abrir(); }
   /* ---- quando não aparece ---- */
@@ -2724,6 +2733,7 @@ const vacLogin = (() => {
   }
   /* ---- ciclo: abre quando falta sessão; fecha sozinho se outra aba entrou ---- */
   function checar() {
+    if (el &amp;&amp; gravando) return;
     if (el) { if (dispensado() || (consulta() &amp;&amp; !modo.pedido) || (sessao() &amp;&amp; !modo.trocar)) fechar(); else if (el.dataset.passo === 'semcad' &amp;&amp; cad()) passoId(); return; }
     if (!dispensado() &amp;&amp; !consulta() &amp;&amp; !sessao()) abrir();
   }
@@ -3201,7 +3211,107 @@ window.vacPagina = (() => {
       }
     } finally { conta = null; }
   }
-  return { pronto, pendente, conectado, conectar, ir: irAba, abas, comandos,
+  /* RESGATE (22/12/2026) · recebe da casca o que ficou guardado fora da pasta (ver modulo/core/scopes) e o põe na gravação NORMAL deste módulo: releitura,
+     backup, fila e confirmação. Volta { ok, feitas, motivo }: feitas = ids (ou true, na cópia inteira) que a RELEITURA da base provou; só esses a
+     casca solta. Repetir não grava duas vezes. Nunca sobrescreve o que outra estação gravou na cópia inteira (Administração, Waste, Produção). */
+  const OUTRA_PASTA = 'Estas alterações vieram de outra pasta. Conecte a pasta de origem para recuperá-las; nada foi alterado.';
+  const MUDOU = 'A base desta pasta mudou depois destas alterações. Gravar por cima apagaria o trabalho de outra pessoa: baixe a cópia e confira. Nada foi alterado.';
+  async function recuperar(pacote) {
+    const p = JSON.parse(JSON.stringify(pacote)), nao = motivo => ({ ok: false, feitas: [], motivo });
+    if (!window.__vacEmbedded || vacDemo.ativo) return nao('Indisponível na demonstração.');
+    if (!conectado() || pendente()) return nao('O módulo ainda está gravando ou tem um formulário aberto. Termine e tente de novo.');
+    if (!parent.vacAppHost.canWrite(id())) return nao((parent.vacAppHost.policy(id()) || {}).reason || 'Entre com o ID e a senha de uma pessoa com permissão para gravar neste módulo.');
+    try { return await (p.pagina === 'oee' ? resgOee(p) : p.pagina === 'ordens' ? resgOrdens(p) : p.tipo === 'base' ? resgBase(p) : p.pagina === 'gel' ? resgGel(p) : p.pagina === 'portal-cad' ? resgCadastro(p) : resgFila(p)); }
+    catch (e) { return nao(e.message || String(e)); }
+  }
+  const resgEspera = async (fn, ms = 60000) => { for (const ate = Date.now() + ms; !fn() &amp;&amp; Date.now() < ate;) await new Promise(r => setTimeout(r, 150)); };
+  const resgFim = (ids, feitas, motivo) => ({ ok: feitas.length === ids.length, feitas, motivo: feitas.length === ids.length ? '' : 'Ainda não foi confirmado na pasta' + (motivo ? ' (' + motivo + ')' : '') + '. As alterações estão na fila deste módulo, e a cópia continua guardada até a confirmação.' });
+  /* Paradas, Equipamentos, Iniciativas, Linha 360°: a auditoria da base guarda o id de cada operação */
+  async function resgFila(p) {
+    const ids = p.ops.map(o => o.qid || o.id), ler = async () => { const r = id() === 'paradas' ? await Store.findBase() : await Store.ler(); return new Set((((r &amp;&amp; r.obj) || r || {}).auditoria || []).map(a => a.id)); };
+    await Store.preparar();
+    if (Store.sumiu || !Store.baseFound) throw new Error('A base deste módulo não está na pasta.');
+    const la = await ler(), na = new Set(Store.queue.map(o => o.qid || o.id)), novas = p.ops.filter(o => !la.has(o.qid || o.id) &amp;&amp; !na.has(o.qid || o.id)).map(o => ({ ...o, _pasta: Store.origem }));
+    if (novas.length) { Store.queue = novas.concat(Store.queue); Store.cache(); await Store.save(); await resgEspera(() => !Store.saving &amp;&amp; !Store.again); if (id() === 'paradas') App.render(); else render(); }
+    const fim = novas.length ? await ler() : la;
+    return resgFim(ids, ids.filter(x => fim.has(x)), Store.lastErr);
+  }
+  async function resgGel(p) {
+    const F = vacFila('gel'), ids = p.ops.map(o => o.qid);
+    if (!FS.on) throw new Error('A base do Gel não está aberta.');
+    if (p.trilha.length &amp;&amp; !p.trilha.some(x => S.events.some(e => e.id === x))) throw new Error(OUTRA_PASTA);
+    const novas = await F.resgatar(p.ops); if (!novas) throw new Error(F.erro);
+    for (const o of p.ops) if (novas.includes(o.qid)) { F.meus.add('gel|' + o.qid); applyLocal(o); FS.pending.push(o); }
+    if (novas.length) { await fsFlush(); await resgEspera(() => !FS.busy); render(); }
+    const resto = new Set(await F.naFila()); return resgFim(ids, ids.filter(x => !resto.has(x)), FS.err);
+  }
+  async function resgCadastro(p) {
+    const F = Cad.fq, ids = p.ops.map(o => o.qid || o.id), ch = a => JSON.stringify([a.em, a.por, a.acao, a.tipo, a.codigo, a.campo]);
+    if (!Cad.podeEditar(true)) throw new Error(Cad._m);
+    const pf = perfilAtual(Cad.D), nega = p.ops.flatMap(admAssuntosOp).find(a => Cad.nivelAssunto(pf, a) !== 'editar');
+    if (nega) throw new Error('Seu perfil só consulta o assunto ' + ((ADM_ASSUNTOS.find(a => a.id === nega) || {}).nome || nega) + '; nada foi gravado.');
+    if (p.trilha.length &amp;&amp; !(Cad.base.auditoria || []).some(a => ch(a) === ch(p.trilha[0]))) throw new Error(OUTRA_PASTA);
+    const novas = await F.resgatar(p.ops.map(o => Object.assign(o, { qid: o.qid || o.id }))); if (!novas) throw new Error(F.erro);
+    if (novas.length) {
+      const L = p.ops.filter(o => novas.includes(o.qid)); L.forEach(o => F.meus.add('portal-cad|' + o.qid));
+      Cad.fila = L.concat(Cad.fila); Cad.recompute(); if (Cad.status === 'salvo') Cad.status = 'pendente'; await Cad.gravar(); await resgEspera(() => !Cad.gravando);
+    }
+    const resto = new Set(await F.naFila()); return resgFim(ids, ids.filter(x => !resto.has(x)), Cad.status === 'conflito' ? 'o cadastro mudou depois; decida na janela do conflito' : Cad.err);
+  }
+  /* cópia inteira da Administração e do Waste: só entra se a base da pasta ainda é a revisão de onde a cópia partiu, na mesma trilha de auditoria */
+  const resgMarca = a => JSON.stringify([a.t, a.u, a.uid, a.a, a.d]);
+  function resgSituacao(copia, atual, de) {
+    const C = (copia.audit || []).map(resgMarca), A = (atual.audit || []).map(resgMarca), c = new Set(C);
+    if (C.length &amp;&amp; A.includes(C[C.length - 1])) return 'gravada';
+    if (A.length &amp;&amp; !c.has(A[A.length - 1]) &amp;&amp; (atual.rev === de || !A.some(x => c.has(x)))) return 'outra';
+    return atual.rev === de ? 'pode' : 'mudou';
+  }
+  async function resgBase(p) {
+    const adm = p.pagina === 'portal', E = adm ? Store : ST, db = adm ? Store.idb : IDB, ler = async () => (await (adm ? Store.readRemote() : readRemote())).data;
+    const fm = d => vacFormatoBase(d, adm ? 'portal-base' : 'perdas-base', 1);
+    const ver = await vacEditarBase(p.pagina, async () => {
+      const atual = await ler(), f = fm(atual) || fm(p.base); if (f) throw new Error(f);
+      const s = resgSituacao(p.base, atual, p.de);
+      if (s === 'pode') { await db.set('base', p.base); await db.set('pending', { p: true, from: p.de, aba: vacFila(p.pagina).aba }); }
+      return s;
+    }, () => E.pending);
+    if (ver === 'outra') throw new Error(OUTRA_PASTA);
+    if (ver === 'mudou') throw new Error(MUDOU);
+    if (ver === 'pode') { await (adm ? Store.sync(true) : syncNow(true)); if (adm) App.afterChange(); else renderAll(); }
+    const ok = resgSituacao(p.base, await ler(), p.de) === 'gravada'; return ok ? { ok, feitas: true, motivo: '' } : resgFim([1], [], E.err);
+  }
+  async function resgOee(p) {
+    const S = Store.S, P = p.pend, trilha = P.db.auditLog || [], ult = trilha[trilha.length - 1];
+    const gravada = () => !!ult &amp;&amp; !S.dirty &amp;&amp; (S.db.auditLog || []).some(a => a.id === ult.id &amp;&amp; a.ts === ult.ts);
+    const v = await Store.checkExternal(); if (!['same', 'reloaded'].includes(v)) throw new Error(S.error || 'A base da pasta não respondeu.');
+    const f = S.formato || vacFormatoBase(P.db, undefined, SCHEMA_VERSION); if (f) throw new Error(f);
+    if (S.access === 'read') throw new Error('A pasta está em modo somente leitura.');
+    if (P.baseId !== S.db.baseId) throw new Error(OUTRA_PASTA);
+    if (!gravada()) {
+      if (P.baseVersion !== S.baseVersion) throw new Error(MUDOU);
+      try { await Store.applyPending(P); } catch (e) { return resgFim([1], [], S.error || e.message); }
+      renderNow(); await Store.checkExternal();
+    }
+    return gravada() || (!ult &amp;&amp; !S.dirty) ? { ok: true, feitas: true, motivo: '' } : resgFim([1], [], S.error);
+  }
+  async function resgOrdens(p) {
+    if (!Ord.podeImportar()) throw new Error('Seu perfil não importa ordens de produção.');
+    await Ord.carregar(true); if (Ord.pend) throw new Error('Há uma alteração de ordens pendente nesta pasta. Grave-a antes.');
+    if (Ord.formato || (Ord.fonte !== 'pasta' &amp;&amp; Ord.fonte !== 'ausente')) throw new Error(Ord.err || 'A base de ordens não está na pasta.');
+    const ch = a => a.em + '|' + a.acao + '|' + a.por, minhas = new Set((p.pend.aud || []).map(ch)), antigas = (p.base.auditoria || []).filter(a => !minhas.has(ch(a)));
+    if (Ord.fonte === 'ausente' &amp;&amp; antigas.length) throw new Error('A base de ordens não está na pasta.');
+    const gravada = () => { const A = new Set((Ord.B.auditoria || []).map(ch)); return minhas.size ? [...minhas].every(x => A.has(x)) : p.pend.comps.every(c => JSON.stringify(Ord.B.competencias[c]) === JSON.stringify(p.base.competencias[c])); };
+    if (!gravada()) {
+      if (antigas.length &amp;&amp; !(Ord.B.auditoria || []).some(a => ch(a) === ch(antigas[antigas.length - 1]))) throw new Error(OUTRA_PASTA);
+      if ((Ord.B.auditoria || []).some(a => p.pend.comps.includes(a.comp) &amp;&amp; a.em > (p.pend.em || ''))) throw new Error(MUDOU);
+      for (const c of p.pend.comps) { const m = p.base.competencias[c]; if (m) Ord.B.competencias[c] = m; else delete Ord.B.competencias[c]; }
+      Ord.audPend = p.pend.aud || []; Ord.B.auditoria = ordJuntaAud(Ord.B.auditoria, Ord.audPend);
+      try { await Ord.gravar(p.pend.comps, p.pend.motivo); } catch (e) { return resgFim([1], [], e.message); }
+      await Ord.carregar(true); renderNow();
+    }
+    return !Ord.pend &amp;&amp; gravada() ? { ok: true, feitas: true, motivo: '' } : resgFim([1], [], Ord.err);
+  }
+  return { pronto, pendente, conectado, conectar, ir: irAba, abas, comandos, recuperar,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -64663,6 +64773,34 @@ td strong {
   align-items:center;
   gap:var(--sp-12,12px)
 }
+.resgate {
+  flex-direction:column;
+  align-items:stretch
+}
+.resgate p,.resgate ul {
+  margin:0;
+  padding:0;
+  color:var(--ink)
+}
+.resgate li {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--sp-8,8px);
+  padding:var(--sp-8,8px) 0;
+  border-top:1px solid var(--line)
+}
+.resgate li>span {
+  flex:1 1 260px
+}
+.resgate em {
+  display:block;
+  font-style:normal;
+  color:var(--warn)
+}
+.resgate>.button {
+  align-self:flex-start
+}
 .inline-alert.error {
   background:var(--crit-bg);
   color:var(--crit);
@@ -65855,70 +65993,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "7818a69c9f78e8de80fb8f13b89c123d772fca23057de884cd542756b1fecb44",
-      "bytes": 2627723
+      "sha256": "3df85f28c9c358cfc2a4aa43e70c572bb0c19699d6a96820bf53a092c4e4da54",
+      "bytes": 2638412
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "e4699a8315378a61b6ede96811f923bc4ba2df8ecdfa6948e22cc56adfdc05b0",
-      "bytes": 1103595
+      "sha256": "7a0ef14ac7a27c2fa557e61e48cbced0901fc07d1def11c78d5c25df5eff45a7",
+      "bytes": 1114284
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "422fc0a432e857e0c3d8c2f171ac809dc99e193f12c6a010aada7834651e0a06",
-      "bytes": 1670516
+      "sha256": "fb958ff284faeb000f81b6c92d2e50ee6b018bd46e2918ade0ebdf9593de56a2",
+      "bytes": 1681205
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "b3a31bdf881f41b70c93a0a008d25410b6fa0b5bf173937f5c695f64bcc59288",
-      "bytes": 991175
+      "sha256": "8b86252dc775ae9509c9d5d716f412d39052d258bb62c430df5344b46ed6ce21",
+      "bytes": 1001864
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "788cf5bfdc2f1f4aaf61516d8e67777e9a0fa2c05269878f92bc2702308a5fb5",
-      "bytes": 879209
+      "sha256": "fc7454b82cccdf2c3572d4c5446dd061ae22bd9eb3387121cfd06545fcc1eef4",
+      "bytes": 889898
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "90e85ad5281fbbd766be20748fa6700e4ffccb02f67ab9cf283ba6b75a1e7089",
-      "bytes": 863535
+      "sha256": "d19ec8c9fef2b67475a867813ab341a6d5b455ac593b575720384b8b3003afcf",
+      "bytes": 874224
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.11.0",
-      "sha256": "a2de91b4ffcd32b8d80de206e99e335994fa2322b5aad08916dce9f9017eb8ff",
-      "bytes": 1418428
+      "sha256": "12a51fd4cec80a4ce53e04699f4a6c2a353005b06e0b776d0c94c910274aacd3",
+      "bytes": 1429117
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "657d607bae6e9970852c513c6e8f18e79b9b62c870bd1b23f352b01487944e58",
-      "bytes": 709635
+      "sha256": "ccf097aa38a64b8e83db48e5028375d0e90c8f0d62b766d88c46bbd8515ca4fd",
+      "bytes": 720324
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "a60f1af3db26edbc9aa8f7f45e4314679dae33f7b8f5bf409d37bc99f8669523",
-      "bytes": 1621187
+      "sha256": "28d7ed94c8c96b0ccedad0c5012a006be12ba6d42bc0c4517636840af84e447b",
+      "bytes": 1631876
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e8f4a02e991422c2dba60b5518c25cc28bd8da1f8607207bc619c5de4f6e9f08",
+  "enginesSha256": "40e3d150e141e4b88c6c4b551cacb8b81edd5974ab818041f41f034dce18dba6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -66591,7 +66729,7 @@ mostrarRef();
 <textarea data-vac-source="modulo/App" spellcheck="false">import { Fragment, jsx, jsxs } from "vac:vendor/react";
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
-import { rememberFolder, queuePending, queueDetail } from "vac:modulo/core/scopes";
+import { rememberFolder, queuePending, queueDetail, listarProvisorias, soltarProvisorias, comTravaDoResgate } from "vac:modulo/core/scopes";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
@@ -66717,7 +66855,7 @@ function App() {
   const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
-  const [pendDialog, setPendDialog] = useState(null);
+  const [pendDialog, setPendDialog] = useState(null), [resgate, setResgate] = useState([]), [resgatando, setResgatando] = useState(""), [resgateMotivo, setResgateMotivo] = useState({});
   /* 1.8.9 · tela de entrada: ao abrir, a plataforma só aparece depois do login (ID e senha, pelo vacLogin da Administração) ou de
      "Entrar só para consulta" (vale nesta aba; nada é gravado). Fundo: Marca/login.png ou login.svg desfocado; sem arquivo, o azul da marca.
      Fora: demonstração e testes automáticos (mesma regra do vacLogin: navigator.webdriver, salvo vac.login.forcar = 1). */
@@ -66894,6 +67032,63 @@ function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+  /* RESGATE (22/12/2026) · alterações que ficaram guardadas fora da pasta (F5 numa página de módulo, até a 3.2.137): avisa ao abrir com a pasta
+     conectada. Nada é aplicado sozinho; "Manter guardado" some com o aviso só até a plataforma ser aberta de novo. */
+  const listarResgate = useCallback(async () => {
+    if (demo || !folder || session === "real-inicial") return setResgate([]);
+    let adiadas = "";
+    try {
+      adiadas = sessionStorage.getItem("vac.resgate.manter") || "";
+    } catch {
+    }
+    const itens = await listarProvisorias(folder);
+    if (pastaAgora.current === folder) setResgate(itens.filter((i) => !adiadas.includes("\n" + i.id + "@" + i.em + "\n")));
+  }, [demo, folder, session]);
+  useEffect(() => {
+    const ler = () => listarResgate().catch((e) => console.warn("resgate", e));
+    ler();
+    const t = setTimeout(ler, 21e3);   /* página antiga que acabou de fechar ainda parece aberta por até 20 s */
+    return () => clearTimeout(t);
+  }, [listarResgate]);
+  function manterGuardado(itens) {
+    try {
+      sessionStorage.setItem("vac.resgate.manter", (sessionStorage.getItem("vac.resgate.manter") || "") + itens.map((i) => "\n" + i.id + "@" + i.em + "\n").join(""));
+    } catch {
+    }
+    setResgate((l) => l.filter((i) => !itens.includes(i)));
+  }
+  async function recuperar(item) {
+    const nome = moduleOf(item.modulo)?.name || item.modulo, dizer = (txt) => setResgateMotivo((m) => ({ ...m, [item.id]: txt }));
+    if (!currentUser()) return dizer("Entre com o seu ID e a sua senha para recuperar.");
+    dizer("");
+    setResgatando(item.id);
+    try {
+      await comTravaDoResgate(item.id, async () => {
+        const atual = (await listarProvisorias(folder)).find((i) => i.id === item.id);   /* outra aba pode ter recuperado enquanto o aviso estava aberto */
+        if (!atual) return setMessage(nome + ": estas altera\xE7\xF5es j\xE1 foram recuperadas.");
+        if (atual.aberta) throw new Error("Outra aba ainda est\xE1 com estas altera\xE7\xF5es abertas. Feche-a e tente de novo.");
+        if (atual.origem === false) throw new Error("Conecte a pasta de origem para recuperar.");
+        navigate(item.modulo);
+        let api = null;
+        for (const ate = Date.now() + 6e4; ; await new Promise((ok) => setTimeout(ok, 300))) {
+          if (pastaAgora.current !== folder) throw new Error("A pasta foi trocada. Tente de novo.");
+          api = frames.get(item.modulo)?.contentWindow?.vacPagina;
+          if (api?.pronto() &amp;&amp; api.conectado() &amp;&amp; !api.pendente()) break;
+          if (Date.now() > ate) throw new Error("O m\xF3dulo n\xE3o ficou pronto (gravando, sem a pasta ou com um formul\xE1rio aberto). Tente de novo.");
+        }
+        const r = await api.recuperar(atual.pacote);
+        await soltarProvisorias(atual, r.feitas);
+        if (!r.ok) throw new Error(r.motivo);
+        setMessage(nome + ": altera\xE7\xF5es recuperadas e conferidas na pasta.");
+      });
+    } catch (e) {
+      dizer(e.message || String(e));
+    } finally {
+      setResgatando("");
+      listarResgate().catch((e) => console.warn("resgate", e));
+      refreshRef.current();
+    }
+  }
   useEffect(() => {
     const timer = setInterval(() => refreshRef.current(), 6e4);
     /* CTRP-05 (22/12/2026): o foco relê as bases no máximo a cada 1,5 s, como os módulos (vacAoVoltar); antes, cada foco relia tudo. Foco dentro da janela não
@@ -67337,6 +67532,22 @@ function App() {
           ] })
         ] }),
         durablePending &amp;&amp; !demo &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "H\xE1 fila pendente nesta pasta ou falha ao consult\xE1-la. Abra o m\xF3dulo respons\xE1vel e confira a grava\xE7\xE3o antes de trocar de pasta." }),
+        !porta &amp;&amp; resgate.length > 0 &amp;&amp; jsxs("section", { className: "inline-alert resgate", role: "region", "aria-label": "Altera\xE7\xF5es guardadas neste computador", children: [
+          jsx("b", { children: "H\xE1 altera\xE7\xF5es guardadas neste computador que n\xE3o est\xE3o na pasta" }),
+          jsx("p", { children: "Elas foram feitas com a pasta fora e ficaram separadas depois que a p\xE1gina foi recarregada. Recupere somente se foram feitas para a pasta " + folder?.name + ". Se a mesma informa\xE7\xE3o mudou depois na pasta, a recuperada pode ficar no lugar dela." }),
+          jsx("ul", { children: resgate.map((i) => jsxs("li", { "data-resgate": i.id, children: [
+            jsxs("span", { children: [
+              jsx("b", { children: (moduleOf(i.modulo)?.name || i.modulo) + (i.extra ? " \xB7 " + i.extra : "") }),
+              " \xB7 " + i.quantidade + (i.quantidade === 1 ? " altera\xE7\xE3o" : " altera\xE7\xF5es") + " \xB7 " + (i.em &amp;&amp; quandoPlanta(i.em, { dateStyle: "short", timeStyle: "short" }) || "data n\xE3o registrada") + " \xB7 " + (i.por.length ? "por " + i.por.join(", ") : "autor n\xE3o registrado"),
+              i.origem === false &amp;&amp; jsx("em", { children: "Vieram de outra pasta. Conecte a pasta de origem para recuperar." }),
+              i.origem === null &amp;&amp; jsx("em", { children: "N\xE3o registraram de que pasta vieram." }),
+              resgateMotivo[i.id] &amp;&amp; jsx("em", { role: "alert", children: resgateMotivo[i.id] })
+            ] }),
+            i.origem !== false &amp;&amp; jsx(Button, { primary: true, "data-act": "recuperar", disabled: !!resgatando, onClick: () => recuperar(i), children: resgatando === i.id ? "Recuperando\u2026" : "Recuperar nesta pasta" }),
+            jsx(Button, { "data-act": "copia", onClick: () => download(new Blob([JSON.stringify(i.pacote, null, 1)], { type: "application/json" }), "recuperacao-" + i.modulo + "-" + today() + ".json"), children: "Baixar c\xF3pia" })
+          ] }, i.id)) }),
+          jsx(Button, { "data-act": "manter", disabled: !!resgatando, onClick: () => manterGuardado(resgate), children: "Manter guardado" })
+        ] }),
         folderError &amp;&amp; /* @__PURE__ */ jsxs("div", { className: "inline-alert error", children: [
           "Falha na leitura: ",
           folderError,
@@ -69344,7 +69555,183 @@ async function queueDetail(scope, storage = localStorage, read = pendingByDataba
     return { itens, erro: e.message || "falha ao consultar a fila" };
   }
 }
+/* RESGATE (22/12/2026) · até a 3.2.137, recarregar (F5) numa página de módulo abria o módulo no escopo provisório "real-inicial". O que foi alterado ali com a
+   pasta fora ficou guardado neste navegador, fora do alcance da página aberta no escopo da pasta. A casca só lista e avisa: quem recupera é a
+   pessoa, um módulo por vez, pela gravação normal do módulo (vacPagina.recuperar). A cópia daqui só sai depois de provada na base. Sessão e
+   rascunho não entram. */
+const PROVISORIO = "vac.app.real-inicial.";
+const DA_FILA = { paradas: "paradas", equip: "equip", inic: "inic", linha: "linha", gel: "gel", "portal-cad": "portal" };
+const pedir = (r) => new Promise((ok, no) => {
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+async function comBanco(banco, fn) {
+  const nome = PROVISORIO + banco;
+  if (!(await indexedDB.databases()).some((i) => i.name === nome)) return null;
+  const db = await pedir(indexedDB.open(nome));
+  try {
+    return await fn(db);
+  } finally {
+    db.close();
+  }
+}
+const lerChave = (banco, store, chave) => comBanco(banco, (db) => db.objectStoreNames.contains(store) ? pedir(db.transaction(store).objectStore(store).get(chave)) : null);
+/* troca o valor guardado só se ele ainda for o que foi recuperado; tudo na mesma transação */
+const trocarChave = (banco, store, chave, novo) => comBanco(banco, (db) => new Promise((ok, no) => {
+  const t = db.transaction(store, "readwrite"), s = t.objectStore(store), r = s.get(chave);
+  r.onsuccess = () => {
+    const v = novo(r.result);
+    if (v === void 0) return;
+    if (v === null) s.delete(chave);
+    else s.put(v, chave);
+  };
+  t.oncomplete = () => ok(true);
+  t.onerror = t.onabort = () => no(t.error);
+}));
+/* a pasta de onde veio a operação (_pasta) é a conectada? true, false ou null (a operação não registrou a pasta) */
+async function mesmaPasta(origem, folder) {
+  if (!origem) return null;
+  try {
+    if (origem.startsWith("opfs:")) return origem === "opfs:" + JSON.stringify(await (await navigator.storage.getDirectory()).resolve(folder));
+    const reg = await lerChave("vac-origens", "pastas", origem);
+    return !!(reg &amp;&amp; await folder.isSameEntry(reg.handle));
+  } catch {
+    return false;
+  }
+}
+const idOp = (o) => String(o &amp;&amp; (o.qid || o.id) || "");
+async function filasProvisorias() {
+  const regs = [], junta = (pagina, op, seq, onde) => {
+    if (op &amp;&amp; idOp(op)) regs.push({ pagina, op, seq: +seq || 0, onde });
+  };
+  for (const r of await comBanco("vac-fila", (db) => pedir(db.transaction("ops").objectStore("ops").getAll())) || []) junta(r.pagina, { ...r.op, qid: r.qid, _seq: r.seq }, r.seq, { fila: r.k });
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k.startsWith(PROVISORIO)) continue;
+    const nome = k.slice(PROVISORIO.length), m = /^(inic|equip|paradas|linha)\.fila\.reserva$/.exec(nome);
+    if (nome.startsWith("vac.reserva.")) {
+      const x = JSON.parse(localStorage.getItem(k) || "null");
+      if (x) junta(x.pagina, x.op, x.op &amp;&amp; x.op._seq, { ls: k });
+    } else if (m) for (const op of JSON.parse(localStorage.getItem(k) || "[]") || []) junta(m[1], op, op &amp;&amp; op._seq, { lsLista: k });
+  }
+  for (const [pagina, banco, store, chave] of [["gel", "fifo-fs", "h", "fsPending.reserva"], ["portal-cad", "vac-portal", "kv", "cadFila"], ["portal-cad", "vac-portal", "kv", "cadFila.reserva"]])
+    for (const op of await lerChave(banco, store, chave) || []) junta(pagina, op, op &amp;&amp; op._seq, { banco, store, chave });
+  return regs;
+}
+/* página do escopo provisório ainda aberta em outra aba: quem cuida da fila é ela */
+function provisoriaAberta(pagina) {
+  const p = PROVISORIO + "vac.aba." + pagina + ".";
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith(p)) try {
+      if (Date.now() - (+JSON.parse(localStorage.getItem(k)).t || 0) < 2e4) return true;
+    } catch {
+    }
+  }
+  return false;
+}
+async function lerDaPasta(folder, arquivo) {
+  let dir = folder;
+  try {
+    dir = await folder.getDirectoryHandle("00. Bases");
+  } catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+  }
+  return JSON.parse(await (await (await dir.getFileHandle(arquivo)).getFile()).text());
+}
+/* itens guardados: { id, modulo, extra, quantidade, em, por[], origem: true | false | null, aberta, pacote (vai para o módulo), onde } */
+async function listarProvisorias(folder) {
+  const itens = [], grupos = /* @__PURE__ */ new Map();
+  for (const r of await filasProvisorias()) {
+    if (!DA_FILA[r.pagina]) continue;
+    const origem = await mesmaPasta(r.op._pasta, folder), id = r.pagina + (origem === false ? "|outra" : "");
+    if (!grupos.has(id)) grupos.set(id, { id, pagina: r.pagina, origem: true, ops: /* @__PURE__ */ new Map(), onde: [] });
+    const g = grupos.get(id);
+    if (origem !== true) g.origem = origem;
+    g.onde.push({ ...r.onde, qid: idOp(r.op) });
+    if (!g.ops.has(idOp(r.op))) g.ops.set(idOp(r.op), r);
+  }
+  for (const g of grupos.values()) {
+    const L = [...g.ops.values()].sort((a, b) => a.seq - b.seq), ops = L.map((r) => r.op), pacote = { tipo: "fila", pagina: g.pagina, ops };
+    if (g.pagina === "portal-cad") pacote.trilha = ((await lerChave("vac-portal", "kv", "cad"))?.auditoria || []).slice(-1);
+    if (g.pagina === "gel") {
+      const novos = new Set(ops.flatMap((o) => (o.events || []).map((e) => e.id)));
+      let copia = null;
+      try {
+        copia = JSON.parse(await lerChave("fifo-fs", "h", "data") || "null");
+      } catch {
+      }
+      pacote.trilha = (copia?.events || []).map((e) => e.id).filter((x) => !novos.has(x)).slice(-50);
+    }
+    const quando = ops.map((o) => o.em).concat(L.filter((r) => !r.op.em &amp;&amp; r.seq).map((r) => new Date(r.seq / 1e3).toISOString())).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
+    itens.push({ id: g.id, modulo: DA_FILA[g.pagina], extra: g.pagina === "portal-cad" ? "cadastro" : "", quantidade: ops.length, em: quando[quando.length - 1] || "", por: [...new Set(ops.map((o) => o.por).filter(Boolean))], origem: g.origem, aberta: provisoriaAberta(g.pagina), pacote, onde: g.onde });
+  }
+  /* páginas que guardam a base inteira com a revisão de onde ela partiu */
+  for (const [pagina, banco] of [["portal", "vac-portal"], ["perdas", "perdas-ordem"]]) {
+    const pend = await lerChave(banco, "kv", "pending");
+    if (!pend || !pend.p) continue;
+    const base = await lerChave(banco, "kv", "base");
+    if (!base) continue;
+    const n = Math.max(1, (+base.rev || 0) - (+pend.from || 0)), novas = (base.audit || []).slice(-n);
+    itens.push({ id: pagina, modulo: pagina, extra: "", quantidade: n, em: base.updatedAt || novas[novas.length - 1]?.t || "", por: [...new Set(novas.map((a) => a.u).filter(Boolean))], origem: null, aberta: provisoriaAberta(pagina), pacote: { tipo: "base", pagina, base, de: +pend.from || 0 }, onde: { banco, chave: "pending", rev: base.rev } });
+  }
+  const pend = await lerChave("oee-vacutainer-app", "kv", "pending");
+  if (pend &amp;&amp; pend.db) {
+    let origem = null, naBase = /* @__PURE__ */ new Set();
+    try {
+      const base = await lerDaPasta(folder, "oee-vacutainer-base.json");
+      origem = base.baseId === pend.baseId;
+      naBase = new Set((base.auditLog || []).map((a) => a.id));
+    } catch {
+    }
+    const novas = (pend.db.auditLog || []).filter((a) => a.dbVersion > (+pend.baseVersion || 0) &amp;&amp; !naBase.has(a.id));
+    itens.push({ id: "oee", modulo: "oee", extra: "", quantidade: novas.length || 1, em: pend.at || "", por: [...new Set(novas.map((a) => a.user).filter((u) => u &amp;&amp; u !== "Sem nome"))], origem, aberta: false, pacote: { tipo: "base", pagina: "oee", pend }, onde: { banco: "oee-vacutainer-app", chave: "pending", at: pend.at } });
+  }
+  const ord = await lerChave("oee-vacutainer-app", "kv", "ordens.pend"), copia = ord &amp;&amp; ord.comps?.length ? await lerChave("oee-vacutainer-app", "kv", "ordens") : null;
+  if (copia) itens.push({ id: "ordens", modulo: "oee", extra: "ordens de produ\xE7\xE3o", quantidade: ord.comps.length, em: ord.em || "", por: [...new Set((ord.aud || []).map((a) => a.por).filter((u) => u &amp;&amp; u !== "Sem nome"))], origem: null, aberta: false, pacote: { tipo: "base", pagina: "ordens", pend: ord, base: copia }, onde: { banco: "oee-vacutainer-app", chave: "ordens.pend", em: ord.em, n: ord.comps.length } });
+  return itens;
+}
+/* tira do escopo provisório só o que o módulo provou estar na base (feitas = ids das operações, ou true para a cópia inteira) */
+async function soltarProvisorias(item, feitas) {
+  if (item.pacote.tipo === "base") {
+    const o = item.onde;
+    if (feitas !== true) return;
+    if (o.rev !== void 0 &amp;&amp; (await lerChave(o.banco, "kv", "base"))?.rev !== o.rev) return;
+    await trocarChave(o.banco, "kv", o.chave, (v) => !v ? void 0 : o.rev !== void 0 ? { ...v, p: false } : o.at !== void 0 ? v.at === o.at ? null : void 0 : v.em === o.em &amp;&amp; v.comps.length === o.n ? null : void 0);
+    return;
+  }
+  const ok = new Set(feitas || []), ondes = item.onde.filter((x) => ok.has(x.qid)), semFeitas = (L) => {
+    const r = (L || []).filter((o) => !ok.has(idOp(o)));
+    return r.length ? r : null;
+  };
+  const chaves = ondes.filter((x) => x.fila).map((x) => x.fila);
+  if (chaves.length) await comBanco("vac-fila", (db) => new Promise((sim, no) => {
+    const t = db.transaction("ops", "readwrite");
+    for (const k of chaves) t.objectStore("ops").delete(k);
+    t.oncomplete = sim;
+    t.onerror = t.onabort = () => no(t.error);
+  }));
+  for (const x of ondes) {
+    if (x.ls) localStorage.removeItem(x.ls);
+    else if (x.lsLista) {
+      const r = semFeitas(JSON.parse(localStorage.getItem(x.lsLista) || "[]"));
+      if (r) localStorage.setItem(x.lsLista, JSON.stringify(r));
+      else localStorage.removeItem(x.lsLista);
+    } else if (x.banco) await trocarChave(x.banco, x.store, x.chave, semFeitas);
+  }
+}
+/* um só recupera por vez neste navegador (abas e janelas); sem Web Locks não recupera */
+async function comTravaDoResgate(id, fn) {
+  if (!navigator.locks) throw new Error("Este navegador n\xE3o oferece prote\xE7\xE3o entre abas. Use Chrome ou Edge atualizado.");
+  return navigator.locks.request("vac-resgate-" + id, { ifAvailable: true }, (trava) => {
+    if (!trava) throw new Error("Outra aba j\xE1 est\xE1 recuperando estas altera\xE7\xF5es. Espere terminar.");
+    return fn();
+  });
+}
 export {
+  comTravaDoResgate,
+  listarProvisorias,
+  soltarProvisorias,
   queueDetail,
   queuePending,
   rememberFolder,
