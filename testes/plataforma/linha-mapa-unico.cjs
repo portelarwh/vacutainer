@@ -187,7 +187,7 @@ const ok = m => console.log('ok ' + m);
     await l.waitForFunction(() => window.__voltas.some(h => h.includes('eq=')) && !/eq=/.test(location.hash));
     await l.waitForTimeout(1000);
     assert.equal(await l.evaluate(() => !!document.querySelector('#cfMenu')), false, 'a volta redesenhou a tela');
-    assert.equal(await l.evaluate(c => pontoDoEq(c), fj.cod), '7', 'voltar do navegador não move o equipamento de volta');
+    assert.equal(await l.evaluate(c => pontoDoEq(c), fj.cod), '7', 'o endereço da volta aplicado de novo não move o equipamento de volta');
     await l.evaluate(async ([c, id]) => {
       await desvincularEq(c, '7');
       document.querySelectorAll('#toasts .toast').forEach(t => t.remove());

@@ -24,15 +24,17 @@ Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 | `lancar` sem `configurar` (TEC) | gravava direto pela tabela ou pela planta | não grava |
 | `configurar` | grava | grava, igual |
 
-- **Fila parada:** alteração que não pôde gravar aparece na tela ("Alteração de <nome> aguardando: <motivo>"), com a cópia de recuperação.
+- **Fila parada:** alteração que não pôde gravar aparece na tela ("Alteração de <nome> aguardando (não gravou: <erro>)"), com a cópia de recuperação.
 - **Voltar ao módulo** (foco de volta ou **Atualizar**): a base é relida e a tela só é redesenhada se mudou algo do que ela mostra: a base (revisão), a fila, o estado de leitura ou de erro, os dados lidos de Paradas, Produção, Equipamentos e Iniciativas, o cadastro, o dia, o turno ou a hora cheia. Com o menu ou a escolha abertos, ou um contorno em desenho, o redesenho espera; linhas abertas e o foco são mantidos.
-- **Rascunho dos pontos:** o que foi digitado e não salvo fica guardado por pessoa. Se outra entrar (**Trocar usuário**), vê o gravado; o rascunho volta só para quem digitou. Recarregar ou fechar a página perde o rascunho.
+- **Rascunho dos pontos:** o que foi digitado e não salvo fica guardado por pessoa, só na memória da tela. Se outra entrar (**Trocar usuário**), vê o gravado; o rascunho volta só para quem digitou, com aviso. Recarregar ou fechar a página perde o rascunho.
+- **Ponto que mudou na base:** se nome ou fluxo (no rascunho devolvido, também os vínculos) mudaram depois do começo do rascunho, a linha mostra a base e um quadro pede **Manter o da base** ou **Usar o meu** (aplica só o que a pessoa alterou). Sem escolha, **Salvar alterações** não envia o ponto; antes de gravar, a pasta é relida e a conferência é refeita.
+- **Troca de pessoa:** o modo de edição e o contorno em desenho são encerrados, com aviso.
 - **Contorno em desenho:** o mapa não se move (nada que mude a altura acima da planta entra na tela até salvar ou cancelar).
 - **Na implantação,** em cada estação, antes de alguém entrar com ID na 3.2.142, e todas juntas (operações no formato antigo não seguem a regra de um ponto por equipamento):
   1. Na versão instalada, sem abrir a Linha 360°: botão do usuário › **Sair**; feche todas as abas.
   2. Abra a 3.2.142 e use **Entrar só para consulta**. Se abrir com alguém dentro, não abra a Linha 360°: **Sair** primeiro.
   3. Administração › **Versões das páginas**, linha Linha 360°, coluna **Pendentes neste navegador**. Com 0, pronto.
-  4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando: <motivo>" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
+  4. Acima de 0: abra a Linha 360°, ainda sem entrar. A faixa "Alteração de <nome> aguardando (não gravou: <erro>)" mostra quem e por quê; **Baixar cópia de recuperação**. Sem a faixa, feche todas as abas, espere 1 minuto e repita.
   5. Fale com quem fez antes de alguém com permissão entrar. A alteração é gravada quando quem pode abrir a Linha 360° nessa estação (às vezes só na abertura seguinte, depois de 1 minuto com as abas fechadas); não há botão de descartar. Se não deveria valer, corrija o ponto na tela depois.
 - **Fora desta entrega:** local na planta e "Ver no mapa" na árvore da Administração (vêm na Entrega 4); fotos, ficha, celular e análise por área.
 - **Testes:** `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao`; simulação `testes/simulacao/fluxo-mapa.cjs`.

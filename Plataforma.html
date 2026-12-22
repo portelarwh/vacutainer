@@ -5997,6 +5997,7 @@ const NOVIDADES=[
   ['correção','Linha 360°: voltar ao módulo não fecha o menu do botão direito nem a lista aberta.'],
   ['correção','Linha 360°: alteração parada na fila aparece na tela, com o motivo e a cópia de recuperação.'],
   ['correção','Linha 360°: o que foi digitado nos pontos e não salvo fica guardado por pessoa e volta só para quem digitou.'],
+  ['melhoria','Linha 360°: se o ponto mudou enquanto seu rascunho estava guardado, você escolhe entre o da base e o seu.'],
   ['correção','Linha 360°: o mapa não se move enquanto você desenha um contorno.']]},
  {v:'3.2.138',d:'2026-12-22',itens:[
   ['correção','Gestão de Gel: barril bloqueado por uma pessoa continua bloqueado quando outra, em outro computador, salva algo no mesmo barril. Antes o bloqueio podia sumir sem aviso.'],
@@ -40685,7 +40686,7 @@ function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m|
  if(S.saving)return;
  const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
- el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando: ${esc(motivo)}</p>`}).join('')+vacRecuperacaoBotao(S)}
+ el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')+vacRecuperacaoBotao(S)}
 function topo(){cilMtAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length;let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -41190,13 +41191,33 @@ async function fmBanco(entregar){let el=$('#fmBancoModal');if(el)el.remove();el=
 const ptMotivo=()=>esc(typeof vacTravas!=='undefined'?vacTravas.motivo('configurar'):'Seu perfil não permite configurar nesta página.');
 /* o rascunho da tabela é de quem digitou: outra pessoa não o herda nem o grava com o próprio nome */
 const ptQuem=()=>{try{return localStorage.getItem('vac.userId')||''}catch(e){return''}};
-function ptRascConferir(){const id=ptQuem(),de=App.quem;if(id===de)return;App.quem=id;
+function ptRascConferir(){const id=ptQuem(),de=App.quem;if(id===de)return;App.quem=id;   /* a segunda chamada para a mesma pessoa não faz nada */
  const G=App.ptGuardado||(App.ptGuardado={});
- if(de&amp;&amp;Object.keys(App.ptRasc||{}).length){G[de]=App.ptRasc;toast('Alterações dos pontos não salvas ficaram guardadas para quem as digitou.',1)}
- App.ptRasc=(id&amp;&amp;G[id])||{};delete G[id];
+ if(de&amp;&amp;Object.keys(App.ptRasc||{}).length){G[de]=App.ptRasc;toast('Alterações dos pontos não salvas ficam guardadas só nesta tela para quem as digitou; se a página for fechada, elas se perdem.',1)}
+ App.ptRasc=(id&amp;&amp;G[id])||{};delete G[id];for(const v of Object.values(App.ptRasc))v.voltou=true;
+ const conf=ptConflitos(),n=Object.keys(App.ptRasc).length;
+ if(n)toast(`Seu rascunho voltou: ${n} ponto(s). Ele fica só nesta tela: se a página for fechada, ele se perde.${conf.length?` ${conf.length} mudou(aram) na base: escolha em Pontos e equipamentos.`:''}`,conf.length?1:0);
+ if(App.desenho)toast('Contorno em desenho cancelado: outra pessoa entrou.',1);else if(App.edit)toast('Edição da planta encerrada: outra pessoa entrou.',1);
  App.edit=false;App.desenho=null;App.fotoAlvo=null;$('#cfMenu')?.remove();fecharEscolha()}
-function ptBarra(){const n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${ptMotivo()}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n?` (${n})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.'}</span></div>`}
-function ptBarraAtualiza(){const n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=!n||!fmPode('configurar');b.textContent='Salvar alterações'+(n?` (${n})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=n?`${n} ponto(s) alterado(s), ainda não salvo(s)`:'Altere os pontos que quiser e salve tudo de uma vez.')}
+/* o ponto mudou na base depois que o rascunho começou: vale a base até a pessoa escolher. Nome e fluxo sempre; vínculos só no rascunho
+   devolvido (na mesma sessão, só a diferença vira vínculo e o que outra estação gravou fica) */
+const ptMesma=(a,b)=>[...a].sort().join()===[...b].sort().join();
+function ptConflitos(){const L=[];for(const[id,v]of Object.entries(App.ptRasc||{})){const p=P(id);if(!p)continue;const q=eqDoPonto(p);
+  if(String(p.nome||'')===v.base.nome&amp;&amp;p.fluxo===v.base.fluxo&amp;&amp;(!v.voltou||ptMesma(q.lista,v.antes)))continue;
+  if(v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;ptMesma(v.equipamentos,q.lista)&amp;&amp;!q.sugerido)delete App.ptRasc[id];else L.push(id)}
+ return L}
+/* "usar o meu": só o que a pessoa mudou é aplicado sobre o que está na base agora */
+function ptUsarMeu(id){const v=App.ptRasc[id],p=P(id),q=eqDoPonto(p),nome=v.nome===v.base.nome?String(p.nome||''):v.nome,fluxo=v.fluxo===v.base.fluxo?p.fluxo:v.fluxo,
+  tirou=v.antes.filter(c=>!v.equipamentos.includes(c)),pos=v.equipamentos.filter(c=>!v.antes.includes(c)),equipamentos=q.lista.filter(c=>!tirou.includes(c)).concat(pos.filter(c=>!q.lista.includes(c)));
+ if(nome.trim()===String(p.nome||'')&amp;&amp;fluxo===p.fluxo&amp;&amp;ptMesma(equipamentos,q.lista)&amp;&amp;!q.sugerido)delete App.ptRasc[id];
+ else App.ptRasc[id]={nome,fluxo,equipamentos,antes:q.lista,grav:Array.isArray(p.equipamentos),base:{nome:String(p.nome||''),fluxo:p.fluxo},voltou:true}}
+function ptConflitosHtml(){const fx=f=>FLUXOS[f]?FLUXOS[f][0]:f||'—',eq=L=>L.length?L.join(', '):'nenhum equipamento';
+ return ptConflitos().map(id=>{const v=App.ptRasc[id],p=P(id),mais=v.equipamentos.filter(c=>!v.antes.includes(c)),menos=v.antes.filter(c=>!v.equipamentos.includes(c));
+  const meu=[v.nome!==v.base.nome&amp;&amp;`nome “${v.nome}”`,v.fluxo!==v.base.fluxo&amp;&amp;`fluxo ${fx(v.fluxo)}`,mais.length&amp;&amp;`vincular ${mais.join(', ')}`,menos.length&amp;&amp;`desvincular ${menos.join(', ')}`].filter(Boolean).join(' · ')||'nada';
+  return`<div class="l3-av" data-ptconf="${esc(id)}"><b>Ponto ${esc(numeroPonto(p))} mudou depois do seu rascunho.</b><br>Na base agora: nome “${esc(p.nome)}” · fluxo ${esc(fx(p.fluxo))} · ${esc(eq(eqDoPonto(p).lista))}<br>Você tinha alterado: ${esc(meu)}<div class="row mt"><button class="b sm" type="button" data-ptbase="${esc(id)}">Manter o da base</button><button class="b sm" type="button" data-ptmeu="${esc(id)}">Usar o meu</button></div></div>`}).join('')}
+function ptBarraTexto(n,c){return n?`${n} ponto(s) alterado(s), ainda não salvo(s)${c?` · ${c} aguardando a sua escolha`:''}`:'Altere os pontos que quiser e salve tudo de uma vez.'}
+function ptBarra(){const c=ptConflitos().length,n=Object.keys(App.ptRasc||{}).length,pode=fmPode('configurar'),trava=pode?'':` aria-disabled="true" title="${ptMotivo()}"`;return`<div class="row wf mt l3-ptbar"><button class="b pri" data-ptgravar ${n>c&amp;&amp;pode?'':'disabled'}${trava}>Salvar alterações${n>c?` (${n-c})`:''}</button><button class="b" data-ptdesc ${n?'':'disabled'}>Descartar alterações</button><span class="small muted" data-ptn>${ptBarraTexto(n,c)}</span></div>`}
+function ptBarraAtualiza(){const c=ptConflitos().length,n=Object.keys(App.ptRasc||{}).length;$$('[data-ptgravar]').forEach(b=>{b.disabled=n<=c||!fmPode('configurar');b.textContent='Salvar alterações'+(n>c?` (${n-c})`:'')});$$('[data-ptdesc]').forEach(b=>b.disabled=!n);$$('[data-ptn]').forEach(x=>x.textContent=ptBarraTexto(n,c))}
 function eqsTodos(){const c=typeof vacCad==='function'?vacCad():null;return((c&amp;&amp;c.equipamentos)||[]).map(e=>({codigo:String(e.codigo),nome:e.nome||'',apelidos:vacApelidos(e),pontoLinha360:e.pontoLinha360,pai:e.pai,tipo:e.tipo,ativo:e.ativo!==false})).sort((a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true}))}
 const eqs=()=>eqsTodos().filter(e=>e.ativo);
 /* árvore do cadastro: montada uma vez por desenho da tela (e a cada export) */
@@ -43259,7 +43280,9 @@ function abrirEquipamento(p,xy=[p.x,p.y]){
 /* menu e escolha do botão direito: ficam na parte visível da página, mesmo com o quadro rolado pela casca */
 function posicionar(el,x,y){
  const r=el.getBoundingClientRect(),frame=window.frameElement?.getBoundingClientRect();
- const topo=frame?Math.max(0,-frame.top):0,fim=frame?Math.min(innerHeight,parent.innerHeight-frame.top):innerHeight;
+/* a casca tem barras fixas no alto (--vac-topo-fixo): o que abre no quadro começa abaixo delas */
+ let fixo=0;try{fixo=parseFloat(parent.getComputedStyle(parent.document.documentElement).getPropertyValue('--vac-topo-fixo'))||0}catch(e){}
+ const topo=frame?Math.max(0,fixo-frame.top):0,fim=frame?Math.min(innerHeight,parent.innerHeight-frame.top):innerHeight;
  el.style.maxHeight=Math.max(80,fim-topo-8)+'px';
  el.style.left=Math.max(0,Math.min(x,innerWidth-r.width))+'px';
  el.style.top=Math.max(topo,Math.min(y,fim-r.height))+'px';
@@ -43440,10 +43463,11 @@ function vConfig(){const ro=fmPode('configurar')?'':` disabled title="${ptMotivo
  ${nSug?`<div class="row wf mt"><button class="b" type="button" id="cfGravarSug">Gravar vínculos sugeridos (${nSug})</button><span class="small muted">Os equipamentos sugeridos pelo cadastro e pelo nome passam a valer como vínculo do ponto.</span></div>`:''}
  <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><button class="b${vacCelCaixa.pendentes('md').length?' p':''}" type="button" id="modelosProp">Propostas na caixa (${vacCelCaixa.pendentes('md').length})</button><span class="small muted">Versão ${Math.round(+cilBloco(Store.data).rev)||0} dos modelos · perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
+ ${ptConflitosHtml()}
  ${ptBarra()}
- <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),d=(App.ptRasc||{})[p.id],nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome"${ro} maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
-   <td><select data-c="fluxo"${ro} aria-label="Fluxo do ponto ${esc(numeroPonto(p))}">${Object.entries(FLUXOS).map(([c,v])=>`<option value="${c}"${fx===c?' selected':''}>${v[0]}</option>`).join('')}</select></td>
-   <td><details class="l3-ms"><summary>${L.length?L.map(c=>`<span class="code">${esc(c)}</span> ${esc(eqNome(c))}`).join(' · '):'<span class="muted">nenhum equipamento</span>'}${q.sugerido&amp;&amp;!d?' <span class="pill warn" title="Sugerido pelo nome; salve para confirmar">sugerido</span>':''} <span class="small muted">· alterar</span></summary><span class="l3-eqs">${E.map(e=>`<label title="${esc(e.nome)}"><input type="checkbox" data-eq${ro} value="${esc(e.codigo)}"${L.includes(e.codigo)?' checked':''}> ${esc(e.codigo)} ${esc(e.nome)}</label>`).join('')||'<span class="muted small">sem cadastro</span>'}</span></details></td></tr>`}).join('')}</tbody></table></div>
+ <div class="tw"><table class="t"><thead><tr><th scope="col">Ponto</th><th scope="col">Nome</th><th scope="col">Fluxo</th><th scope="col">Equipamentos do cadastro</th></tr></thead><tbody>${pontos().map(p=>{const q=eqDoPonto(p),escolher=ptConflitos().includes(p.id),d=escolher?null:(App.ptRasc||{})[p.id],tv=escolher?' disabled title="Escolha acima: manter o da base ou usar o meu"':ro,nm=d?d.nome:p.nome,fx=d?d.fluxo:p.fluxo,L=d?d.equipamentos:q.lista;return`<tr data-pt="${esc(p.id)}"${d?' class="l3-sujo"':''}><td class="code">${esc(numeroPonto(p))}</td><td><input data-c="nome"${tv} maxlength="60" value="${esc(nm)}" aria-label="Nome do ponto ${esc(numeroPonto(p))}"></td>
+   <td><select data-c="fluxo"${tv} aria-label="Fluxo do ponto ${esc(numeroPonto(p))}">${Object.entries(FLUXOS).map(([c,v])=>`<option value="${c}"${fx===c?' selected':''}>${v[0]}</option>`).join('')}</select></td>
+   <td><details class="l3-ms"><summary>${L.length?L.map(c=>`<span class="code">${esc(c)}</span> ${esc(eqNome(c))}`).join(' · '):'<span class="muted">nenhum equipamento</span>'}${q.sugerido&amp;&amp;!d?' <span class="pill warn" title="Sugerido pelo nome; salve para confirmar">sugerido</span>':''} <span class="small muted">· alterar</span></summary><span class="l3-eqs">${E.map(e=>`<label title="${esc(e.nome)}"><input type="checkbox" data-eq${tv} value="${esc(e.codigo)}"${L.includes(e.codigo)?' checked':''}> ${esc(e.codigo)} ${esc(e.nome)}</label>`).join('')||'<span class="muted small">sem cadastro</span>'}</span></details></td></tr>`}).join('')}</tbody></table></div>
  ${ptBarra()}
  ${vacLayout.sec('03','Pasta e base','Onde a página grava')}
  <div class="card"><p>${S.test?'Modo de teste: nada é gravado.':S.dir?`Pasta <b>${esc(S.dirName)}</b> · base <span class="code">00. Bases/${esc(PAGE.baseFile)}</span> · rev ${S.data.rev||0}`:'Sem pasta conectada: as alterações ficam neste navegador até conectar.'}</p>
@@ -43515,18 +43539,22 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  $$('tr[data-pt]').forEach(tr=>{const id=tr.dataset.pt,ler=()=>{const p=P(id),q=eqDoPonto(p),v={nome:$('[data-c=nome]',tr).value,fluxo:$('[data-c=fluxo]',tr).value,equipamentos:$$('[data-eq]:checked',tr).map(i=>i.value)};
    App.ptRasc=App.ptRasc||{};
    /* antes/grav = o que a pessoa tinha na tela quando começou a mexer: só a diferença vira vínculo (não desfaz o que outra estação gravou) */
-   const d0=App.ptRasc[id];v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
+   const d0=App.ptRasc[id];v.base=d0?d0.base:{nome:String(p.nome||''),fluxo:p.fluxo};v.voltou=!!(d0&amp;&amp;d0.voltou);v.antes=d0?d0.antes:q.lista;v.grav=d0?d0.grav:Array.isArray(p.equipamentos);
    const caixas=new Set($$('[data-eq]',tr).map(i=>i.value));v.equipamentos=v.antes.filter(c=>!caixas.has(c)||v.equipamentos.includes(c)).concat(v.equipamentos.filter(c=>!v.antes.includes(c)));
    const igual=v.nome.trim()===String(p.nome||'')&amp;&amp;v.fluxo===p.fluxo&amp;&amp;[...v.equipamentos].sort().join()===[...q.lista].sort().join()&amp;&amp;!q.sugerido;if(igual)delete App.ptRasc[id];else App.ptRasc[id]=v;tr.classList.toggle('l3-sujo',!igual);ptBarraAtualiza()};
   tr.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',ler);x.addEventListener('change',ler)})});
- $$('[data-ptgravar]').forEach(b=>b.onclick=()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');const R=App.ptRasc||{},ids=Object.keys(R);if(!ids.length)return;const ops=[],mudou=[];for(const id of ids){const v=R[id],op={k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo}};Store.commit(op,{silencio:true});ops.push(op.qid);
+ $$('[data-ptgravar]').forEach(b=>b.onclick=async()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');if(App.ptGravando||!Object.keys(App.ptRasc||{}).length)return;
+  if(!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm){const quem=App.quem;App.ptGravando=true;try{await Store.reload()}finally{App.ptGravando=false}if(ptQuem()!==quem||!fmPode('configurar'))return}
+  const conf=ptConflitos(),R=App.ptRasc||{},ids=Object.keys(R).filter(id=>!conf.includes(id)),ops=[],mudou=[];
+  if(conf.length)toast(`${conf.length} ponto(s) mudaram na base e não foram gravados: escolha entre o da base e o seu.`,1);if(!ids.length)return render();for(const id of ids){const v=R[id],op={k:'ponto',it:{id,nome:v.nome.trim()||P(id).nome,fluxo:v.fluxo}};Store.commit(op,{silencio:true});ops.push(op.qid);
   if(!v.grav)ops.push(opVinculo(null,id));
   for(const c of v.antes)if(!v.equipamentos.includes(c))ops.push(opVinculo(c,null,{de:id}));
   for(const c of v.equipamentos){if(v.grav&amp;&amp;v.antes.includes(c))continue;const de=pontoDoEq(c);if(de&amp;&amp;de!==id)mudou.push(txtMudou(c,de,id));ops.push(opVinculo(c,id))}}
-  App.ptRasc={};render();avisarGravacao([...mudou,`${ids.length} ponto(s) alterado(s).`].join(' '),ops)});
+  for(const id of ids)delete R[id];render();avisarGravacao([...mudou,`${ids.length} ponto(s) alterado(s).`].join(' '),ops)});
  on('#cfGravarSug','onclick',()=>{if(fmPode('configurar'))gravarSugeridos()});
  {const mb=document.getElementById('mapaEnv');if(mb)mb.onclick=()=>MapaEnv.abrir()}
  {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir();const mp=document.getElementById('modelosProp');if(mp)mp.onclick=()=>ModProp.abrir()}
+ $$('[data-ptbase]').forEach(b=>b.onclick=()=>{delete App.ptRasc[b.dataset.ptbase];render()});$$('[data-ptmeu]').forEach(b=>b.onclick=()=>{ptUsarMeu(b.dataset.ptmeu);render()});
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
@@ -66291,8 +66319,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.12.0",
-      "sha256": "bcfe45452a9ce8b930d2f1f92237f4fd1c1ae867134e1d5e686f55630d3cda01",
-      "bytes": 1425507
+      "sha256": "e188e513442e27edc5e6fabf55e5d238baba007f9da3f10ed3977343d0bf5968",
+      "bytes": 1429738
     },
     {
       "id": "projetos",
@@ -66305,14 +66333,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "746f9fdaa23d5579b1d31de1d947b98f4c77782cc199e2dad559e5ec8575d572",
-      "bytes": 1630081
+      "sha256": "9a2ef9b77b9a20b1fb0fb5fdb8c26f14503a9485eb54a88b959f7978f9d8f9ed",
+      "bytes": 1630207
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9f945ba91ad3952f85f2a112f9ba439dc5ff7687ac3f0dbbfcc487b3607ebe3b",
+  "enginesSha256": "b3446eee4d85d7581245c2ece8f69cadf26d15b62696b4fd866b944314b2d40a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

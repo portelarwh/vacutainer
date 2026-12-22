@@ -69,6 +69,10 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       await entrar(pg, quem.PROC); await f.evaluate(() => vacAoTrocarUsuario());
       await f.fill('tr[data-pt="1"] [data-c=nome]', 'Nome sem permissão'); await entrar(pg, quem[perfil]);
       await f.waitForFunction(id => App.quem === id, quem[perfil].id);   // a troca chega sozinha, pelo "storage"
+      // há rascunho de quem não pode (campo reabilitado à força): o clique tem o que recusar
+      await f.evaluate(() => { document.querySelector('tr[data-pt="2"] [data-c=nome]').disabled = false; });
+      await f.fill('tr[data-pt="2"] [data-c=nome]', 'Forçado');
+      assert.equal(await f.evaluate(() => Object.keys(App.ptRasc).length), 1);
       await f.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); document.querySelector('[data-ptgravar]').onclick(); });
       assert.ok((await f.locator('#toasts .toast').allInnerTexts()).some(t => /não permite/.test(t)), perfil + ': aviso de recusa');
       assert.equal(await f.evaluate(() => Store.queue.length), 0, perfil + ': nada na fila pela tabela');
@@ -139,9 +143,61 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       // desenho de contorno aberto também é fechado
       await pg.evaluate(() => { location.hash = '#/portal'; }); await pelaAdm(quem.PROC); await voltar();
       await f.evaluate(() => iniciarContorno(P('1'), false, 'ponto'));
+      // o aviso sai com o quadro escondido (a pessoa está na Administração): registra o que foi avisado
+      await f.evaluate(() => { window.__avisos = []; const t = window.toast; window.toast = (m, e) => { window.__avisos.push(m); return t(m, e); }; });
       await pg.evaluate(() => { location.hash = '#/portal'; }); await pelaAdm(quem.PROC2); await voltar();
       assert.equal(await f.evaluate(() => App.desenho), null, 'o desenho fecha na troca de pessoa');
+      assert.ok((await f.evaluate(() => window.__avisos)).includes('Contorno em desenho cancelado: outra pessoa entrou.'), 'aviso de contorno cancelado');
       ok('login pelo quadro do Portal: rascunho não passa para o outro, edição fecha e Salvar segue a permissão de quem entrou');
+      await c.close();
+    }
+
+    // o rascunho que volta não passa por cima do que outra pessoa gravou: a pessoa escolhe, ponto a ponto
+    {
+      const { c, pg, f } = await abrir(quem.PROC);
+      await config(pg, f);
+      const campo = n => f.locator('tr[data-pt="' + n + '"] [data-c=nome]'), gravado = async n => (await arquivo(pg)).pontos.find(p => p.id === n)?.nome;
+      const salvar = async () => { await f.locator('[data-ptgravar]').first().click(); await f.waitForTimeout(700); await quieto(f); };
+      const trocar = async p => { await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove())); await entrar(pg, p); await f.evaluate(() => vacAoTrocarUsuario()); await f.waitForFunction(id => App.quem === id, p.id); };
+      const toasts = async () => (await f.locator('#toasts .toast').allInnerTexts()).join(' | ');
+      const originais = [await campo('1').inputValue(), await campo('2').inputValue()];
+      await campo('1').fill('Meu 1'); await campo('2').fill('Meu 2'); await campo('3').fill('Meu 3');
+      await trocar(quem.PROC2);
+      await campo('1').fill('Do outro 1'); await campo('2').fill('Do outro 2'); await salvar();
+      assert.equal(await gravado('1'), 'Do outro 1');
+      await trocar(quem.PROC);
+      // duas chamadas para a mesma pessoa (dois ouvintes) não apagam nem guardam de novo o rascunho
+      await f.evaluate(() => { vacAoTrocarUsuario(); vacAoTrocarUsuario(); });
+      assert.deepEqual(await f.evaluate(() => [App.quem, Object.keys(App.ptRasc).sort(), Object.keys(App.ptGuardado)]), [quem.PROC.id, ['1', '2', '3'], []]);
+      assert.match(await toasts(), /Seu rascunho voltou: 3 ponto\(s\).*se a página for fechada/);
+      assert.equal(await f.locator('[data-ptconf]').count(), 2);
+      const texto = await f.locator('[data-ptconf="1"]').innerText();
+      assert.match(texto, /Ponto .*mudou depois do seu rascunho/); assert.match(texto, /Na base agora: nome “Do outro 1”/); assert.match(texto, /Você tinha alterado: nome “Meu 1”/);
+      assert.equal(await campo('1').inputValue(), 'Do outro 1', 'até escolher, vale a base');
+      assert.equal(await campo('1').isDisabled(), true);
+      assert.equal(await campo('3').inputValue(), 'Meu 3', 'o ponto que não mudou volta como estava');
+      assert.match(await f.locator('[data-ptgravar]').first().innerText(), /\(1\)/);
+      await salvar();
+      assert.deepEqual([await gravado('1'), await gravado('2'), await gravado('3')], ['Do outro 1', 'Do outro 2', 'Meu 3'], 'Salvar não envia o que está sem escolha');
+      assert.equal(await f.locator('[data-ptconf]').count(), 2);
+      await f.locator('[data-ptconf="1"] [data-ptbase]').click();
+      await f.locator('[data-ptconf="2"] [data-ptmeu]').click();
+      assert.equal(await f.locator('[data-ptconf]').count(), 0);
+      assert.equal(await campo('1').inputValue(), 'Do outro 1'); assert.equal(await campo('2').inputValue(), 'Meu 2');
+      // entre a escolha e o Salvar, outra estação grava de novo o mesmo ponto: o conflito volta e nada é gravado por cima
+      await pg.evaluate(async () => {
+        const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'), fh = await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('linha360-base.json');
+        const b = JSON.parse(await (await fh.getFile()).text()); b.rev++; b.revId = 'r-depois'; b.pontos.find(p => p.id === '2').nome = 'Terceira estação';
+        const w = await fh.createWritable(); await w.write(JSON.stringify(b)); await w.close();
+      });
+      await salvar();
+      assert.equal(await gravado('2'), 'Terceira estação', 'Salvar relê antes de gravar');
+      assert.match(await f.locator('[data-ptconf="2"]').innerText(), /Na base agora: nome “Terceira estação”[\s\S]*Você tinha alterado: nome “Meu 2”/);
+      await f.locator('[data-ptconf="2"] [data-ptmeu]').click(); await salvar();
+      assert.equal(await gravado('2'), 'Meu 2');
+      assert.equal(await gravado('1'), 'Do outro 1');
+      assert.notEqual(originais[0], 'Do outro 1');
+      ok('rascunho devolvido com ponto mudado: a base vale até a escolha, Salvar não envia, relê antes de gravar e a escolha é respeitada');
       await c.close();
     }
 
@@ -155,10 +211,10 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       const aviso = f.locator('#l3Fila [data-fila]');
       await aviso.waitFor({ state: 'visible' });
       const erro = await f.evaluate(() => Store.lastErr);
-      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: não gravou: ' + erro);
+      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando (não gravou: ' + erro + ')');
       // o motivo é o erro que houve, mesmo para quem vê sem poder configurar
       await f.evaluate(() => { Store.lastErr = 'não consegui ler a base antes de gravar (disco fictício); nada foi gravado'; topo(); });
-      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando: não gravou: não consegui ler a base antes de gravar (disco fictício); nada foi gravado');
+      assert.equal((await aviso.innerText()).trim(), 'Alteração de Líder Fictício aguardando (não gravou: não consegui ler a base antes de gravar (disco fictício); nada foi gravado)');
       console.log('   erro da recusa: ' + erro);
       assert.equal(await f.locator('#l3Fila [data-vac-recuperacao]').isVisible(), true, 'a cópia de recuperação continua oferecida');
       ok('alteração que ficou na fila aparece na tela com quem fez, o motivo e a cópia de recuperação');

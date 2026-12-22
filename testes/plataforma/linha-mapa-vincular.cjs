@@ -39,10 +39,20 @@ const ok = m => console.log('ok ' + m);
       const r = cv.getBoundingClientRect();
       cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width * px / 100, clientY: r.top + r.height * py / 100 }));
     }, [x, y]);
-    // o menu é fixo no quadro, que é mais alto que a janela: parte do topo da casca, para ele não abrir sob a barra de abas
-    const noPino = async id => { await page.evaluate(() => scrollTo(0, 0)); await f.locator('#cv [data-pin="' + id + '"]').click({ button: 'right' }); };
+    const noPino = id => f.locator('#cv [data-pin="' + id + '"]').click({ button: 'right' });
     const acao = nome => menu.getByRole('button', { name: nome, exact: true }).click();
     const foco = () => f.evaluate(() => document.activeElement.id || document.activeElement.dataset.pin || document.activeElement.dataset.esc || document.activeElement.tagName);
+
+    // H0 · com a casca rolada e o ponto na parte de baixo da tela, o menu (alto) começa abaixo das barras fixas dela
+    for (const y of [0, 300]) {
+      await page.evaluate(v => scrollTo(0, v), y);
+      await f.evaluate(() => { const b = document.querySelector('#cv [data-pin="2"]'), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 })); });
+      const barra = await page.evaluate(() => Math.round(document.querySelector('.module-toolbar').getBoundingClientRect().bottom)), m = await menu.boundingBox();
+      assert.ok(m.y >= barra, `menu em ${Math.round(m.y)}, altura ${Math.round(m.height)}, sob a barra da casca (${barra}) com a rolagem em ${y}`);
+      await page.keyboard.press('Escape');
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    ok('H0 o menu do botão direito não abre sob as barras fixas da casca');
 
     // H1 · fundo: vincular um existente sem local
     const antes = await f.evaluate(() => pontos().length);
