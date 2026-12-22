@@ -4,6 +4,20 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## MOT-13B · Ação suspensa não conta como atrasada fora de Iniciativas · Produção 3.1.17, Equipamentos 3.8.3, Linha 360° 3.11.2, Administração 3.0.17, plataforma 3.2.141 (22/12/2026)
+
+Decisão do responsável (22/12/2026): "Ação suspensa não conta como atrasada". A regra já era essa (ST-PRIO, 1.8.115) e já valia em Iniciativas, na Visão geral e Reunião diária da Administração e na casca. Quatro telas refaziam "prazo antes de hoje" e contavam a suspensa.
+
+- **Agora usam a regra única** (`vacInicNoDia`, bloco `modulo/core/inic-no-dia`, incluído em cada motor): atrasada = aberta, não suspensa, prazo antes do dia da leitura.
+  - Produção › SQDCP: cartão "Ações atrasadas — posição atual".
+  - Equipamentos: Quadro de saúde, ficha e tabela Ações do equipamento (esta usava a marca do dia do export; passa a valer o dia da leitura).
+  - Linha 360°: ações atrasadas por ponto da planta e na lista de ações.
+  - Administração › Pendências e ações: grupo Atrasadas e número da aba (itens seus atrasados) usam a marca da ação; a suspensa fica no grupo Suspensas, com "prazo dd/mm" e sem "venceu". Pendências publicadas pelas páginas continuam pelo prazo, como antes.
+- **Efeito:** o número de atrasadas pode cair nessas telas; só saem as suspensas com prazo vencido. Exemplo da demonstração (22/12), suspendendo a AC-T-0153: SQDCP 2 → 1, EQ01 1 → 0, Linha 360° 1 → 0.
+- Nenhum formato de base ou export muda. O cenário da demonstração não muda.
+- A suspensa continua entre as abertas (demonstração: SQDCP "Ações abertas" 6 e Linha 360° 3, antes e depois).
+- **Testes:** `acao-suspensa-atrasada` (mede na tela, antes e depois; na versão anterior, com a suspensa, fica 2, 1 e 1) e `fila-suspensa`.
+
 ## CIL-07 · Executar o checklist montado e não perder avaliação · Linha 360° 3.11.1, plataforma 3.2.140 (22/12/2026)
 
 - **Executar:** o checklist montado abre na tela com a lista congelada daquele momento. Mudar o checklist depois não muda a execução aberta.
