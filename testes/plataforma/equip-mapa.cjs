@@ -273,9 +273,12 @@ async function pasta() {
     const base0 = await ler();
     const X = await fe.evaluate(sl => eqs().map(e => e.codigo).find(c => sl.includes(c)), (base0.exports.semLocal || []).map(String));
     assert.ok(X, 'um equipamento sem local no export');
-    /* a casca entrega a rota inicial (aba Quadro) depois de conectar a pasta: abrir a ficha só depois de ela chegar */
-    await fe.waitForFunction(() => App.tab === 'saude' && !!document.querySelector('#nav [data-t="equip"]'), null, { timeout: 15000 }); await A.p.waitForTimeout(1500);
-    await fe.evaluate(c => { App.eq = c; App.fsub = 'visao'; ir('equip'); }, X);
+    /* a casca entrega a rota de novo quando fica sabendo que a pasta conectou (no ciclo de aviso do módulo, alguns segundos depois numa
+       máquina carregada): a ficha é aberta pela aba da casca (#/equip?tab=equip), e essa entrega cai na mesma aba. Antes, uma espera fixa de
+       1,5 s e ir('equip') por dentro: a entrega atrasada voltava ao Quadro e a ficha não aparecia (Task 4, 1 vez em 8) */
+    await fe.waitForFunction(() => App.tab === 'saude' && !!document.querySelector('#nav [data-t="equip"]'), null, { timeout: 15000 });
+    await fe.evaluate(c => { App.eq = c; App.fsub = 'visao'; }, X);
+    await A.p.evaluate(() => { location.hash = '#/equip?tab=equip'; });
     await fe.locator('.ficha [data-mapa-de="ficha"]').waitFor();
     assert.match(await regiaoTxt(), /sem local no mapa/);
     const indisponivel = async (tipo, re) => {
@@ -331,6 +334,18 @@ async function pasta() {
     await focoEm(A.p, fe, '#eqQ');
     assert.ok(await fe.evaluate(() => window.__voltou) >= 1, 'releu a pasta de novo');
     const e1 = await estado(); assert.deepEqual([e1.q, e1.cur], ['EQ', 1], 'texto e cursor do campo em digitação');
+    /* a ordem que fazia a parte P falhar às vezes (Task 4): a releitura da pasta (vacAoVoltar, disparada pelo foco que a casca devolve ao quadro)
+       termina antes da releitura do mapa (vacAoFecharSobre). Com a sobreposição aberta o quadro de baixo é inerte e o campo perde o foco; o
+       redesenho troca o campo e a casca focava o campo novo pelo seletor, com o cursor no início. Aqui a ordem é forçada (mapa 600 ms mais lento) */
+    await fe.evaluate(() => { const q = document.querySelector('#eqQ'); q.focus(); q.setSelectionRange(1, 1); window.__voltou = 0; window.__ordem = [];
+      const rl = relerLinha, rg = renderGuardando; window.__desfaz = () => { relerLinha = rl; renderGuardando = rg; }; relerLinha = function () { window.__ordem.push('mapa'); return new Promise(ok => setTimeout(ok, 600)).then(() => rl.apply(this, arguments)); };
+      renderGuardando = function () { window.__ordem.push('pasta'); return rg.apply(this, arguments); }; });
+    await andar(); await fe.evaluate(() => document.querySelector('.ficha [data-mapa-de="ficha"]').click()); await aberta(lf, Y); await A.p.waitForTimeout(500);
+    await fecharBotao(A.p); await fechada(A.p);
+    await focoEm(A.p, fe, '#eqQ');
+    assert.deepEqual(await fe.evaluate(() => window.__ordem), ['mapa', 'pasta'], 'a pasta foi relida enquanto o mapa ainda era lido');
+    const e2 = await estado(); assert.deepEqual([e2.q, e2.cur], ['EQ', 1], 'texto e cursor do campo, com o campo redesenhado antes de o foco voltar');
+    await fe.evaluate(() => window.__desfaz());
     await fe.evaluate(() => { App.f.q = ''; render(); });
     await A.p.setViewportSize({ width: 1440, height: 900 });
     ok('P condição 1 no modo pasta, relógio andando: a releitura ao voltar o foco não tira o foco do Mapa nem do campo, nem o texto, o cursor e a rolagem da lista');
@@ -376,7 +391,9 @@ async function montarVolume(browser, url, bases) {
 async function abrirFicha(p, url, alvo) {
   const t0 = Date.now();
   await p.goto(url + '#/equip'); const fe = await quadro(p, EQUIP);
-  await fe.waitForFunction(() => window.vacPagina?.pronto() && typeof App !== 'undefined' && !!Ext.lin, null, { timeout: 60000 });
+  await fe.waitForFunction(() => window.vacPagina?.pronto() && typeof App !== 'undefined' && !!Ext.lin, null, { timeout: 60000 }).catch(async e => {   /* diz o estado, se não chegar */
+    const st = await fe.evaluate(() => [!!window.vacPagina?.pronto(), typeof App, typeof Ext !== 'undefined' && Ext.linErr, typeof Store !== 'undefined' && [Store.perm, !!Store.dir, Store.baseFound, Store.readErr]]).catch(x => x.message);
+    throw new Error('quadro do Equipamentos sem o export da Linha 360°: ' + JSON.stringify(st) + ' · ' + e.message); });
   const tQuadro = Date.now() - t0;
   await fe.evaluate(c => { App.eq = c; App.fsub = 'visao'; ir('equip'); }, alvo);
   await fe.waitForFunction(() => { const g = document.querySelector('#eqGal'); if (!document.querySelector('.ficha')) return false; if (!g) return true;

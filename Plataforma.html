@@ -42060,6 +42060,9 @@ const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k=
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  /* Entrega 4 · modo sobre: mover e colocar exigem "configurar" também ao aplicar a fila (sessão que mudou antes de gravar); colocar não cria
     um segundo ponto se outra estação já pôs o equipamento num ponto (soSemLocal) */
+ /* fila guardada antes da troca de nome (Task 4): a marca do modo sobre era sobre:1 (número) e vale como viaSobre, com as mesmas regras; o op.sobre
+    da limpeza é um objeto e só vai em operações 'cil' */
+ if(op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}
  if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
@@ -68439,8 +68442,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "6e5096a53c3b33f5618389da721cf5dc54074183ae0a61e5ec8d50ba85de1e71",
-      "bytes": 1619681
+      "sha256": "7adaf100bd5037ea6ec2771a326560308db6a134669d434a1b07eb61cbe3d068",
+      "bytes": 1619956
     },
     {
       "id": "projetos",
@@ -68460,7 +68463,7 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "69f490dd2adbb375d0c9e45437f2aae5de139de50068f1cb63644511402d58d6",
+  "enginesSha256": "e64837766ccaec05c32ab831fd9c49039345f587959f52b5cd83657a529907a4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -69734,13 +69737,15 @@ function App() {
     const atual = sobreRef.current;
     if (atual &amp;&amp; (atual.id !== id || atual.hash === hash)) return false;
     if (!atual) {
-      let no = null, sel = "";
+      let no = null, sel = "", cur = null;
       try {
         no = frames.get(origem)?.contentDocument?.activeElement || null;
         if (!no || no === no.ownerDocument.body) no = null;
         else sel = no.id ? "#" + CSS.escape(no.id) : (() => { const d = [...no.attributes].filter((a) => a.name.startsWith("data-")).map((a) => "[" + a.name + '="' + CSS.escape(a.value) + '"]').join(""); return d ? no.tagName.toLowerCase() + d : ""; })();
-      } catch (e) { no = null; }
-      sobreFoco.current = { no, sel };
+        /* campo em digitação: o cursor vai junto (o módulo pode redesenhar o campo antes de o foco voltar; ver focar) */
+        if (no &amp;&amp; typeof no.selectionStart === "number") cur = { valor: no.value, ini: no.selectionStart, fim: no.selectionEnd, dir: no.selectionDirection };
+      } catch (e) { no = null; cur = null; }
+      sobreFoco.current = { no, sel, cur };
       sobreChave.current = novaChave();
       guardarPosicao(); restaurando = 0;
       if (voltaSobre.current) pushSobre.current = true;   /* o Voltar de um fechamento anterior ainda não aconteceu: a entrada entra depois dele */
@@ -69835,6 +69840,9 @@ function App() {
         fo.focus({ preventScroll: true });
         const alvo = v.no?.isConnected ? v.no : v.sel ? d?.querySelector(v.sel) : null;
         alvo?.focus({ preventScroll: true });
+        /* o módulo redesenhou o campo enquanto a sobreposição estava aberta ou logo depois (releitura ao voltar o foco): o campo novo, com o
+           mesmo texto, recebe o cursor de antes (sem isso, o foco por código põe o cursor no início) */
+        if (alvo &amp;&amp; alvo !== v.no &amp;&amp; v.cur &amp;&amp; alvo.value === v.cur.valor) try { alvo.setSelectionRange(v.cur.ini, v.cur.fim, v.cur.dir); } catch (e) { }
       } catch (e) { }
     };
     if (visivel()) try { fo.focus({ preventScroll: true }); } catch (e) { }
