@@ -21,6 +21,8 @@ Antes, a conferência olhava só o número da revisão. Duas estações podiam g
 - **Restauração:** confere também o identificador da revisão, não só o número.
 - **Base da Administração:** segunda alteração feita sem a pasta, depois de a conferência da primeira falhar, é gravada junto.
 - **Reunião diária:** o botão fica travado até a gravação terminar.
+- **Administração 3.0.19 (plataforma 3.2.145):** navegador sem espaço avisa também na base da Administração; ficha sem alteração pendente volta do conflito com o valor da pasta; o registro automático "Versões das páginas" não entra no aviso.
+- **Casca (`modulo/core/runtime`, 3.2.145):** janela que abre logo depois de outra fechar cancela a volta da rolagem pendente, que tirava o botão da tela.
 - **Testes:** `cad-prova-gravacao`, `cad-perdidas-24h`, `adm-prova-gravacao`, `adm-duas-estacoes` e `conta`.
 
 ## ADM-CONFIRMA · Administração: "salvo" só depois de gravar · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
@@ -81,6 +83,21 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
+
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145, Gel 3.0.3 (22/12/2026)
+
+Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
+
+- **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
+- **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril", se o barril ficar livre de tudo. Um relatório mais novo com o barril livre tira o aviso.
+- **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila. Com a pasta fora do ar, diz que ainda não entrou.
+- **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
+- **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
+- **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
+- **Confira o barril** (Pendências Almox, `bloqConferir`): barris do estoque cujo último registro é um bloqueio, sem liberação depois, e que estão liberados. Só leitura, fora do total de pendências. Cobre quem estava com a página fechada.
+- **Textos:** retirada recusada diz o tipo e os kg; liberação recusada diz se a outra estação só anotou; alteração à espera de outra estação aparece no topo.
+- **Fila de versão anterior:** dia de produção, plano, catálogos, reposição e item composto da configuração não entram por cima de valor diferente na base. Aparece aviso.
+- **Testes:** `gel-restaura` (três estações, sem limpar a base antes) e `gel-confira-barril`.
 
 ## GEL-JUNTO · Gestão de Gel: duas estações no mesmo barril · plataforma 3.2.138, Gel 3.0.2 (22/12/2026)
 

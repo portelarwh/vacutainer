@@ -26,7 +26,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.143 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.143.html)) | Em revisão no PR |
 | 3.2.141 | Ação suspensa não conta como atrasada no SQDCP, Equipamentos, Linha 360° e Pendências e ações (decisão do responsável, 22/12/2026: "Ação suspensa não conta como atrasada") | Em revisão |
 | 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
-| Número livre quando ficar pronta | Gestão de Gel: lista, só de leitura, dos barris que podem ter perdido o bloqueio antes da 3.2.138 | Pronta; falta fechar a versão |
+| 3.2.145 | Gestão de Gel: restaurar backup mostra os bloqueios que ele libera; lista "Confira o barril" (GEL-RESTAURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.145.html)) | Em revisão |
 | Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -69,7 +69,11 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Já existia, não alterado: "Desfazer baixa" zera todas as retiradas parciais do barril, não só a última. Passos: duas parciais, 5 kg e 3 kg; desfaça a baixa; o retirado vai a 0 e a de 5 kg continua no histórico. Mudar é regra de consumo; espera decisão do responsável.
     - Pasta sincronizada: a data do arquivo pode vir do relógio de quem gravou. Computador com hora errada pode fazer a perda só avisar ou, mais raro, desfazer uma cópia recolocada.
     - Plano, configuração, catálogos e reposição nunca voltam sozinhos; o aviso também aparece se um colega voltou ao valor antigo de propósito.
-    - Fila de versão anterior: mudança de plano, configuração, catálogos e reposição entra como antes, inteira.
+    - Fila de versão anterior: valor simples da configuração (número, texto) entra por cima do que está na base. O resto não entra e é avisado.
+    - Restauração com o Gel fechado em outra estação: ela não recebe o aviso no topo. O barril aparece em Pendências Almox › Confira o barril.
+    - Backup que só tem o bloqueio por observação, com reprovação feita depois: o barril continua bloqueado, mas o motivo da reprovação sai sem aparecer na lista.
+    - Bloqueio do SAP que sai na restauração, com o barril ainda bloqueado por outro motivo: não aparece na lista, porque o barril não fica livre. O próximo relatório do SAP traz o status de novo.
+    - Restaurar com a pasta fora do ar: o aviso de barril liberado aparece antes de a restauração chegar à pasta.
     - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
     - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
     - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
