@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.166 (22/12/2026)
+## PROD-ABRE · Abertura da Produção com a leitura da base recusada · plataforma 3.2.169 (22/12/2026)
 
 Vale para a abertura e a conexão da Produção (`motor/oee`: `FolderBackend`, `Store.connect`, `boot`, `Religa`). Nenhuma fórmula, turno, OEE, formato de base ou export mudou.
 
@@ -73,7 +73,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
-## CIL-08 · Calendário da limpeza · entrega A · plataforma 3.2.165, Linha 360° 3.15.0, Linha 2.45.0 (22/12/2026)
+## CIL-08 · Calendário da limpeza · entregas A (3.2.165) e B (plataforma 3.2.168, Linha 360° 3.16.0) (22/12/2026)
 
 - **Agenda:** calendário Semana ou Mês com todas as frequências; diárias e obrigatórias resumidas ("42 diárias"). Cada dia mostra quantidade e minutos contra a capacidade do Plano do dia. Filtros por equipamento, nível e categoria. A tabela por atividade e o cumprimento continuam embaixo. O calendário calcula até cerca de 2 meses depois do plano: a tela mostra a data final e lista o que vence depois dela (ex.: a cada 90 dias).
 - **O que é calculado:** a data é a do Plano do dia (início do turno). O dia do plano mostra o mesmo que o plano. Os dias seguintes são projeção, supondo o plano cumprido; nada disso é gravado. Troca de catálogo só entra no dia da troca.
@@ -85,8 +85,23 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Base:** bloco aditivo `cil.movidas`, com `{id, item, periodo, de, n, dia, era, sig, atrasada, por, porId, em, ativo}`; `schemaVersion` continua 1. `de` é o começo do período ou, em "a cada N dias", a última feita; `n`, qual das vezes do período; `sig`, a frequência na hora. Frequência mudada, período acabado ou item desativado: a mudança fica guardada e não vale.
 - **Gravação:** operação `{k:'cil', t:'mover'}`. Ao aplicar sobre a base relida, confere de novo autor, item, frequência, período, se já foi feita e quem mudou por último. Vale a última; quem passa por cima da escolha de outro é avisado. Recusa sempre avisa o motivo.
 - **Permissão:** mudam o dia Líder, Supervisor e quem tem `configurar`. Puxam o dia quem tem `lancar` e o Líder; ver [Permissões da Linha 360°](#permissões-da-linha-360--plataforma-171-17112026).
-- **Fica para a entrega B:** a pergunta "todas de ontem foram feitas?", motivos e Pareto.
 - **Testes:** `limpeza-calendario` e `limpeza-calendario-estacoes`.
+
+### Entrega B · "Ontem, todas foram feitas?" (22/12/2026)
+
+- **Pergunta** no alto da Limpeza, em todas as partes: "Ontem, N atividades. Todas foram feitas?". Sim, todas (e confirmar: 2 toques), Faltou alguma ou Agora não. No celular (até 600 px) aparecem só a pergunta, Sim, todas e Responder, que abre o resto. Agora não grava nada e deixa um aviso com Responder, até o dia seguinte, neste navegador.
+- **Qual dia:** hoje é a data do Plano do dia (início do turno). Às 02:00, no 3º turno, ontem é o dia anterior ao do turno. Pergunta dias úteis, ou não úteis com atividade de dia fixo ou escolhida para eles; um por vez, do mais antigo, até 7 para trás. Os anteriores são só contados. Começa no primeiro registro da limpeza; sem registro nenhum, só o último dia útil. Não diária feita num dia seguinte não é perguntada. Item criado na plataforma só entra a partir do dia (turno) em que foi criado.
+- **O que entra:** só o que não tinha registro no dia. Fica como feito naquele dia, com "Confirmada no dia seguinte por X em ...". O já registrado não muda.
+- **Selo GMP (decisão do responsável, 22/12/2026):** o Sim marca também as atividades com selo GMP (`gmp`), que ficam como confirmadas no dia seguinte. As que pedem mais de uma pessoa também entram.
+- **Registro próprio:** o Sim não marca as categorias QUA, CL e GMP (segunda pessoa); o que pede medida, valor, foto, ciclo ou assinatura; o que manda registrar (como TUL-03, GEL-D2, INS-08 e LUB-04); bloqueio de energia (SEG-02, SEG-03, SEG-04 e LIM-15); e a não conforme em aberto. A regra lê o texto do item e fica só em `CIL_UM`, sem mudar o cadastro. O bloqueio marcado apenas no campo Bloqueio do cadastro não tira do Sim. A tela diz quantas são e abre uma execução parcial com a data daquele dia (Registrar uma a uma). Dia em que só faltam estas não gera pergunta.
+- **Faltou alguma:** toque nas não feitas, com motivo (sem tempo, máquina rodando, faltou material, faltou pessoa, equipamento com defeito, outro com texto) e destino. Fazer hoje entra em Puxar o dia e não muda o plano. Escolher dia usa a janela e as regras do calendário e é do Líder, do Supervisor e de quem configura. Quem só lança deixa "Escolher dia" na resposta; o botão aparece para eles no resumo, por 7 dias. OS ou ação são links; nada é criado sozinho.
+- **Depois de responder:** o resumo fica no cartão. Corrigir resposta vale para os últimos 7 dias (as de outros dias ficam recolhidas) e só desmarca o que aquela resposta confirmou. A linha da auditoria guarda a resposta em `det` e, ao corrigir, o antes e o depois ("antes: sim, 37; depois: parcial, 36, LIM-02 não feita").
+- **Permissão:** a de lançar limpeza. Quem não lança vê os números e não responde nem corrige; Líder e Supervisor têm ali só o Escolher o dia.
+- **Base:** bloco aditivo `cil.respostas` `[{id, dia, resp, feitas, nao:[{item, motivo, txt, destino, para}], respondidaEm, por, porId, em}]`, uma por dia. O confirmado é um `cil.feitos` comum (`item|dia|`) com `confirmadaEm` igual a `em`; marcado de novo à mão, deixa de ser confirmação.
+- **Gravação:** operação `{k:'cil', t:'resposta'}`, conferida de novo na base relida. Quem chega depois não grava por cima e vê a resposta do outro. Item registrado, avaliado, não conforme ou desmarcado depois fica como estava. A confirmação nunca vence um NÃO CONFORME do mesmo dia, mesmo que ele chegue depois: o histórico e o cumprimento deixam de contar a atividade como feita naquele dia.
+- **Cumprimento** (Agenda): a conta e os exports não mudaram. A tela ganhou filtros por equipamento e nível e as colunas Na hora e Confirmadas depois, que somam as cumpridas.
+- **Por que não foi feito** (Agenda): Pareto dos motivos por semana ou mês, atual ou anterior, com os mesmos filtros. Conta a não feita no dia dela, mesmo que tenha sido feita depois.
+- **Testes:** `limpeza-ontem`, `limpeza-ontem-estacoes` e `limpeza-ontem-ajustes`.
 
 ## LIMP-PIL · Pílulas de obrigatória e de status na limpeza · plataforma 3.2.159, Linha 360° 3.13.0, Linha 2.44.0 (22/12/2026)
 
@@ -1234,6 +1249,8 @@ Tokens `--sp-4` … `--sp-32` em `css/brand` (regras em `docs/DESIGN_SYSTEM.md`,
 **Mudar o dia da limpeza (CIL-08, decisão do responsável, 22/12/2026: "Líder pode arrastar"; o Supervisor também, na mesma data).** Movem e desfazem os perfis `LIDER` e `SUP` e quem tem `configurar` (`vacPodeMoverLimpeza`). Operador, Técnico, Qualidade e os demais só veem, mesmo com `lancar`. O Líder não ganha `lancar` nem `configurar`: criar, editar, desativar e mudar frequência continuam só com `configurar`. Da fila do Líder só sai a mudança de dia; o resto espera quem pode, e ele não cria nem recria a base. A regra vale também ao aplicar a fila, pelo autor da mudança.
 
 **Puxar o dia (mesma decisão).** O Líder puxa o dia para Montar checklist, ajusta a lista e imprime (`vacPodePuxarLimpeza`, permissão `montar` da página, que também vale para quem tem `lancar`). A lista fica só na tela: executar continua com `lancar` e salvar para todos, com `configurar`. O Supervisor não puxa.
+
+**O que a casca confere na gravação do Líder e do Supervisor (`limpezaConfere`).** Só os campos conhecidos da mudança, com tamanho limitado; o dia dentro do período; a hora até 10 min à frente do relógio da estação (ou logo depois da escolha anterior). Mudança de outra pessoa só sai se estiver na fila deste navegador, igual à de lá e com o nome dela na mudança e na auditoria; `revBy` é sempre de quem está na sessão. O resumo (`exports`) nulo, com forma ou campo desconhecido é recusado; pontos, áreas e postos batem com a base e com as contagens. **Não é conferido:** atrasadas e pendências da limpeza, formulários, checklists, fotos e nomes do cadastro dentro do resumo, que dependem do cálculo da página; a próxima gravação de quem lança refaz tudo. A pessoa é conferida pelo ID: se o nome mudou no cadastro com a mudança ainda na fila, ela grava com o nome que tinha. Só é recusado o nome de outra pessoa do cadastro.
 
 **O que a casca deixa o Líder e o Supervisor gravar** (`soMudaLimpeza`, `limpezaArquivo` e `limpezaConfere`, em `modulo/core/auth`; `mayWrite` continua falso para ele). Só na Linha 360° e só estes arquivos, conferidos contra o que está na pasta:
 - `linha360-base.json`: só podem mudar `cil.movidas` (sem apagar nenhuma, com autor que pode mover e linha na auditoria), linhas novas na auditoria, revisão, carimbos e o resumo (`exports`);
