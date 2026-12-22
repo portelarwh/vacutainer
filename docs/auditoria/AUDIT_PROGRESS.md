@@ -1,5 +1,7 @@
 # Progresso e retomada
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 ## Etapa 1 · Contexto e linha de base
 
 - Checkout limpo e SHA conferido com `git ls-remote origin refs/heads/main`. Branch dedicada criada a partir de `08afedb`.

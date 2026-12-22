@@ -1,5 +1,7 @@
 # Achados da auditoria
 
+Estado: histórico · atualizado 2026-12-22 · auditoria da revisão 3.2.27 (base `08afedb`, 11/12/2026)
+
 Base `08afedb`. “Reproduzido” refere-se a dados fictícios no Chromium local, ao diagnóstico estático executado ou à ferramenta indicada. “Condição de aceite” identifica uma garantia que depende de evidência externa. As linhas apontam para o HTML da revisão auditada. Nenhum P0 foi demonstrado nesta fase. Os P1 de dados e liberação permanecem abertos.
 
 | ID e classe | Evidência, localização e causa provável | Impacto e módulos | Recomendação, risco e teste de aceite |
