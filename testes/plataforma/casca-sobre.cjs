@@ -89,6 +89,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos', HASH = 'foc
     assert.ok(await f.evaluate(() => !!document.activeElement?.matches(window.__sel)), 'foco volta ao botão que abriu (redesenhado: pelo seletor)');
     assert.ok(await page.locator('iframe[title="' + LINHA + '"]').evaluate(i => !!i.closest('section').hidden), 'quadro da Linha 360° volta a ficar escondido');
     assert.equal(await quadros(page), 2, 'o quadro da Linha 360° é reaproveitado');
+    assert.ok(await page.evaluate(() => history.length) <= h0 + 1, 'fechar tira a entrada da sobreposição (no máximo uma a mais que ao abrir a página)');
     console.log('ok clique duplo em Fechar: um fechamento, mesmo ponto, foco no botão de origem');
 
     // 6) Esc na barra fecha; Esc pedido pela Linha 360° (fecharSobre) fecha; motivo vira aviso
@@ -107,17 +108,63 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos', HASH = 'foc
     assert.ok(await page.locator('iframe[title="' + EQUIP + '"]').isVisible(), 'Equipamentos visível');
     console.log('ok Voltar do navegador fecha a sobreposição e fica no Equipamentos');
 
+    // 7b) o Equipamentos redesenha dentro de vacAoFecharSobre (síncrono e por promessa): o foco volta ao botão que abriu, depois do redesenho
+    const focoNoBotao = () => f.evaluate(() => !!document.activeElement?.matches(window.__sel) && document.activeElement.isConnected);
+    for (const modo of ['sincrono', 'promessa']) {
+      await f.evaluate(m => { window.__redesenhou = 0; window.vacAoFecharSobre = id => { window.__fechou.push(id);
+        if (m === 'sincrono') { render(); window.__redesenhou++; return; }
+        return new Promise(ok => setTimeout(() => { render(); window.__redesenhou++; ok(); }, 300)); }; document.querySelector(window.__sel).focus(); }, modo);
+      await abrir(page); await linhaPronta(page); await fechar.click(); await fechada(page);
+      await f.waitForFunction(() => window.__redesenhou === 1, null, { timeout: 5000 }); await page.waitForTimeout(400);
+      assert.ok(await focoNoBotao(), 'foco no botão que abriu depois do redesenho (' + modo + ')');
+      assert.equal(await page.evaluate(t => document.activeElement?.title, EQUIP), EQUIP);
+      console.log('ok foco devolvido depois do redesenho em vacAoFecharSobre (' + modo + ')');
+    }
+    await f.evaluate(() => { window.vacAoFecharSobre = id => window.__fechou.push(id); });
+
+    // 7c) com a sobreposição aberta, conexão ou período que mudam não reentregam a rota; hash novo entrega uma vez; ao fechar, vacAoSairSobre() uma vez no quadro sobreposto
+    await abrir(page); let fs = await linhaPronta(page); await page.waitForTimeout(400);
+    await fs.evaluate(() => { window.__ir = []; window.__saiu = 0; const o = window.vacPagina.ir; window.vacPagina.ir = (...a) => { window.__ir.push(a[1] || ''); return o.apply(window.vacPagina, a); }; window.vacAoSairSobre = () => { window.__saiu++; }; });
+    for (const c of [true, false, true]) { await page.evaluate(c => window.vacAppHost.status('linha', { ready: true, pending: false, connected: c }), c); await page.waitForTimeout(150); }
+    await page.waitForTimeout(2200);   /* o módulo também se informa a cada 1,8 s */
+    assert.deepEqual(await fs.evaluate(() => window.__ir), [], 'conexão que muda não reentrega a rota');
+    assert.equal(await page.evaluate(() => window.vacAppHost.sobrepor('linha', 'foco=EQ03&sobre=1', 'equip')), true, 'hash novo troca a rota');
+    await fs.waitForFunction(() => window.__ir.length === 1, null, { timeout: 5000 }); await page.waitForTimeout(400);
+    assert.deepEqual(await fs.evaluate(() => window.__ir), ['#foco=EQ03&sobre=1'], 'hash novo entregue uma vez');
+    await fechar.dblclick(); await fechada(page); await page.waitForTimeout(400);
+    assert.equal(await fs.evaluate(() => window.__saiu), 1, 'vacAoSairSobre uma vez no quadro sobreposto');
+    console.log('ok rota entregue uma vez por hash; vacAoSairSobre ao fechar');
+
+    // 7d) entrada criada dentro do quadro (location.hash na Linha 360°): Fechar e Voltar continuam um passo por vez, sem sair de #/equip nem pular módulo
+    await abrir(page); fs = await linhaPronta(page);
+    await fs.evaluate(() => { location.hash = '#aba=config'; }); await page.waitForTimeout(300);
+    await fechar.click(); await fechada(page); await page.waitForTimeout(500);
+    assert.match(await page.evaluate(() => location.hash), /^#\/equip/, 'Fechar com entrada do quadro fica em #/equip');
+    assert.equal(await page.evaluate(() => !!history.state?.vacSobre), false, 'a entrada da sobreposição saiu');
+    await abrir(page); fs = await linhaPronta(page);
+    await fs.evaluate(() => { location.hash = '#aba=config'; }); await page.waitForTimeout(300);
+    await page.evaluate(() => history.back()); await page.waitForTimeout(600);
+    assert.ok(await sobre(page), '1º Voltar desfaz só a entrada do quadro');
+    await page.evaluate(() => history.back()); await fechada(page); await page.waitForTimeout(300);
+    assert.match(await page.evaluate(() => location.hash), /^#\/equip/, '2º Voltar fecha e fica em #/equip');
+    await page.locator('nav[aria-label="Navegação principal"] button[aria-label="Paradas"]').click(); await page.waitForFunction(() => location.hash.startsWith('#/paradas'), null, { timeout: 5000 });
+    await page.evaluate(() => history.back()); await page.waitForFunction(() => location.hash.startsWith('#/equip'), null, { timeout: 5000 });
+    assert.equal(await page.locator('.module-sobre').count(), 0);
+    await page.locator('nav[aria-label="Navegação principal"] button[aria-label="Equipamentos"]').click(); await page.waitForTimeout(300);
+    console.log('ok entrada criada dentro do quadro: Fechar e Voltar um passo por vez, sem pular módulo');
+
     // 8) 10 ciclos de abrir e fechar: histórico, quadros e ouvintes não acumulam; cada fechamento avisa uma vez
     await f.evaluate(() => { window.__fechou = []; });
+    const h1 = await page.evaluate(() => history.length), q1 = await quadros(page);
     await abrir(page); await linhaPronta(page); await fechar.click(); await fechada(page); await page.waitForTimeout(2000);   /* o Voltar repõe a rolagem por até 1,5 s (ouvintes temporários) */
     const ref = await page.evaluate(() => ({ h: history.length, o: window.__ouv }));
     for (let i = 0; i < 10; i++) { await abrir(page); await page.locator('.module-sobre').waitFor(); if (i % 2) await fechar.click(); else await page.evaluate(() => history.back()); await fechada(page); }
     await page.waitForTimeout(2000);
     const dep = await page.evaluate(() => ({ h: history.length, o: window.__ouv }));
     assert.equal(dep.h, ref.h, 'history.length estável');
-    assert.ok(dep.h <= h0 + 1, 'no máximo uma entrada a mais que ao abrir a página: ' + h0 + ' → ' + dep.h);
+    assert.ok(dep.h <= h1 + 1, 'no máximo uma entrada a mais que antes dos ciclos: ' + h1 + ' → ' + dep.h);
     assert.equal(dep.o, ref.o, 'ouvintes da janela não acumulam');
-    assert.equal(await quadros(page), 2, 'quadros não acumulam');
+    assert.equal(await quadros(page), q1, 'quadros não acumulam');
     assert.equal((await f.evaluate(() => window.__fechou)).length, 11, 'um aviso por fechamento');
     assert.match(await page.evaluate(() => location.hash), /^#\/equip/);
     console.log('ok 10 ciclos: histórico, ouvintes e quadros estáveis');
@@ -155,6 +202,19 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos', HASH = 'foc
     assert.equal(await page.locator('.module-sobre').count(), 0, 'nada aparece');
     assert.match(await toast(page), /perfil/i, 'o aviso diz por quê');
     console.log('ok perfil sem acesso: sobrepor devolve false e nada aparece');
+    await ctx.close();
+
+    // 12b) sem a API Navigation: Fechar com entrada criada dentro do quadro não trava a navegação da casca (guarda de 1 s)
+    ({ ctx, page, f } = await novo({ width: 1280, height: 900 }, () => { if (window === top) Object.defineProperty(window, 'navigation', { value: undefined, configurable: true }); }));
+    assert.equal(await page.evaluate(() => window.navigation), undefined);
+    await abrir(page); let fn = await linhaPronta(page);
+    await fn.evaluate(() => { location.hash = '#aba=config'; }); await page.waitForTimeout(300);
+    await page.locator('.module-sobre .sobre-fechar').click(); await fechada(page);
+    await page.locator('nav[aria-label="Navegação principal"] button[aria-label="Paradas"]').click();
+    await page.waitForFunction(() => location.hash.startsWith('#/paradas'), null, { timeout: 4000 });
+    await page.evaluate(() => history.back()); await page.waitForFunction(() => location.hash.startsWith('#/equip'), null, { timeout: 5000 });
+    assert.equal(await page.locator('.module-sobre').count(), 0);
+    console.log('ok sem a API Navigation: a navegação da casca segue depois de fechar');
     await ctx.close();
 
     // 13) 360x640 com DejaVu: a barra cabe sem rolagem lateral, Fechar com 44 px; a sobreposição cobre a largura
