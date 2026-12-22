@@ -681,13 +681,13 @@ const vacMapa = Object.freeze({
   nivelPonto(cods,arv){const n=(cods||[]).map(c=>arv.nivel(c)).filter(v=>v>0);return n.length?Math.min(...n):1},
   vertices(pol){return String(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite))},
   dentro(x,y,pol){
-    const v=this.vertices(pol);if(v.length<3)return false;
+    const v=vacMapa.vertices(pol);if(v.length<3)return false;
     let d=false;
     for(let i=0,j=v.length-1;i<v.length;j=i++){const[xi,yi]=v[i],[xj,yj]=v[j];if((yi>y)!==(yj>y)&amp;&amp;x<(xj-xi)*(y-yi)/(yj-yi)+xi)d=!d}
     return d;
   },
   caixa(pol){
-    const v=this.vertices(pol);if(!v.length)return null;
+    const v=vacMapa.vertices(pol);if(!v.length)return null;
     const X=v.map(q=>q[0]),Y=v.map(q=>q[1]);
     return{x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)};
   },
@@ -7284,6 +7284,7 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
  if(Cad.ui.sec==='gel'&amp;&amp;p[1]==='locais')setTimeout(()=>{const x=$('#gelLoc');if(x){x.scrollIntoView({block:'start'});x.classList.add('eq-real');setTimeout(()=>x.classList.remove('eq-real'),2200)}},80);   /* 1.9.51 */
  if(sec==='equipamentos'&amp;&amp;p[1]==='planta'&amp;&amp;/^pt[a-z0-9]{8,30}$/.test(p[2]||'')){
   if(!Cad.D){toast('Carregue o cadastro para abrir a ficha do equipamento.',5000,true);return true}
+  if(Ficha.aberta()&amp;&amp;Ficha.voltar&amp;&amp;Ficha.W.pontoLinha360===p[2])return true;   /* rota repetida: o pedido já foi consumido e a ficha aberta guarda o pai e a volta */
   const existente=Cad.D.equipamentos.find(e=>e.pontoLinha360===p[2]);
   /* 3.2.110 · pedido vindo da Linha 360° (botão direito no mapa): depois de salvar ou fechar a ficha, volta para o mapa */
   let pedido;try{pedido=JSON.parse(localStorage.getItem('linha.criarEquipamento'));if(pedido?.ponto===p[2])localStorage.removeItem('linha.criarEquipamento')}catch(e){}
@@ -7292,11 +7293,12 @@ function cadRota(){const raw=location.hash.slice(1);if(/^reuniao=/.test(raw)){le
   else{
    const preset={codigo:EqMes.proximo(Cad.D,[]),nome:String(p[3]||'Equipamento').slice(0,60),pontoLinha360:p[2]};
    const criar=pedido?.ponto===p[2]&amp;&amp;pedido.usuario===localStorage.getItem('vac.userId')&amp;&amp;Date.now()-pedido.em>=0&amp;&amp;Date.now()-pedido.em<60000;
+   if(criar&amp;&amp;pedido.pai&amp;&amp;Cad.D.equipamentos.some(e=>e.codigo===pedido.pai&amp;&amp;cadAtivo(sec,e,Cad.D)))preset.pai=pedido.pai;
    const item=Object.assign(cadModelo(sec),preset);
    if(criar&amp;&amp;vacPodeAqui('configurar')&amp;&amp;Cad.podeEditarAssunto(admAssuntoDe(sec),true)&amp;&amp;!cadValidarItem(sec,item,Cad.D,{novo:true}).length){
     Cad.op({acao:'criação',tipo:sec,codigo:item.codigo,item,origem:'Linha 360°',motivo:null});
-    Ficha.abrir(sec,item.codigo,{voltar});
-   }else Ficha.abrir(sec,null,{novo:true,preset,voltar});
+    Ficha.abrir(sec,item.codigo,{voltar,criado:item.codigo});
+   }else Ficha.abrir(sec,null,{novo:true,preset,voltar,criado:true});
   }
   return true;
  }
@@ -8172,10 +8174,10 @@ const pget=(o,p)=>String(p).split('.').reduce((a,k)=>a==null?a:a[k],o);
 function pset(o,p,v){const ks=String(p).split('.');let a=o;for(let i=0;i<ks.length-1;i++){if(a[ks[i]]==null)a[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{};a=a[ks[i]]}a[ks[ks.length-1]]=v}
 const inpRaw=(p,k,v,e,extra='')=>k==='bool'?`<input type="checkbox" data-p="${p}" data-k="bool" ${v?'checked':''}${e?'':' disabled'}>`:`<input ${k==='num'||k==='int'?`type="number" step="${k==='int'?1:'any'}"`:''} data-p="${p}" data-k="${k==='num'||k==='int'?k:'txt'}" value="${esc(v??'')}"${e?'':' disabled'} ${extra}>`;
 const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'}><option value=""></option>${opts.map(x=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(p==='paginaInicial'?rotuloInicial(x):x)}</option>`).join('')}${v&amp;&amp;!opts.map(String).includes(String(v))?`<option selected>${esc(v)}</option>`:''}</select>`;
-const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
+const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,criado:null,   /* criado a partir do mapa: código, ou true enquanto a ficha nova não foi salva */
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
- abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
+ abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null,criado=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar){this.voltar=voltar;this.criado=criado}else if(!this.aberta())this.voltar=this.criado=null;else if(this.criado===true)this.criado=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
   const it=novo?null:cadItem(t,cod);if(!novo&amp;&amp;!it)return toast('Não encontrei '+cod+' em '+CAD_T[t].nome+'.',4000,true);
   this.t=t;this.novo=novo;this.cod=novo?null:String(cod);this.orig=it?clone(it):null;this.W=novo?Object.assign(cadModelo(t),preset||{}):clone(it);if(novo&amp;&amp;Array.isArray(this.W.vigencias))this.W.vigencias.forEach(v=>{v._nova=true;v.criadoPor=user()||null;v.criadoEm=isoLocal();v.origem=v.origem||'cadastro manual'});this.prep();this.dirty=false;
   if(Cad.ui.sec!==t){Cad.ui.sec=t;App.render()}this.mostrar()},
@@ -8184,9 +8186,10 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  mostrar(){this.edit=Ficha.pode(true);Modal.open('<div class="form" id="fBox"></div>');Modal.owner='ficha';
   Modal.guard=()=>!this.dirty||confirm('Descartar as alterações desta ficha?');Modal.onClose=()=>{this.t=null;this.dirty=false;cadHash();this.irVoltar()};cadHash(this.novo?null:this.cod);this.draw()},
  /* 3.2.110 · volta para a página de origem (Linha 360° › Configuração) só depois de gravar: trocar de página no meio da gravação perderia a fila */
- async irVoltar(){const v=this.voltar;this.voltar=null;if(!v)return;const t0=Date.now();
+ async irVoltar(){let v=this.voltar;const c=this.criado;this.voltar=this.criado=null;if(!v)return;const t0=Date.now();
   while((Cad.gravando||Cad.fila.length)&amp;&amp;Cad.status!=='conflito'&amp;&amp;Date.now()-t0<20000)await sleep(150);
   if(Cad.status==='conflito'||Cad.fila.length)return toast('Há alteração do cadastro ainda sem gravar: resolva aqui antes de voltar ao mapa.',7000,true);
+  if(typeof c==='string'&amp;&amp;cadItem('equipamentos',c))v+='&amp;eq='+encodeURIComponent(c);
   vacIrLinha(v)},
  reabrir(){if(this.t)this.mostrar()},
  recarregar(){const it=cadItem(this.t,this.cod);if(!it)return;this.orig=clone(it);this.W=clone(it);this.prep();this.dirty=false;this.edit=Ficha.pode(true);cadHash(this.cod);this.draw()},
@@ -8406,7 +8409,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    /* 1.9.52: sem confirmação; quem estava na posição e os seguintes andam +1 */}
   const extra=EqOrd.ops(emp,`posição ${W.posicao} dada a ${String(W[k])}`);
   let ok;
-  if(this.novo){this.cod=String(W[k]);this.novo=false;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
+  if(this.novo){this.cod=String(W[k]);this.novo=false;if(this.criado===true&amp;&amp;t==='equipamentos')this.criado=this.cod;ok=Cad.ops([{acao:'criação',tipo:t,codigo:this.cod,item:W,motivo:mot||null},...extra])}
   else{const mud=cadDiff(this.orig,W);if(!Object.keys(mud).length){this.dirty=false;if(this.voltar)return Modal.close(true);return toast('Nada mudou.')}
    if(cadMudaPassado(t,this.orig,W)&amp;&amp;!mot){this.erro('Informe o <b>motivo</b>: a alteração muda uma vigência que já valeu (antes de hoje).');$('#fMot').focus();return}
    ok=Cad.ops([{acao:'edição',tipo:t,codigo:this.cod,mudancas:mud,motivo:mot||null},...extra])}
@@ -40317,7 +40320,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op)}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[];   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -40424,6 +40427,8 @@ function vinculoAplicar(D,op){
  if(!Array.isArray(p.equipamentos))p.equipamentos=(op.base||[]).map(String).filter(c=>!D.pontos.some(q=>q.ativo!==false&amp;&amp;tem(q,c)));
  if(cod&amp;&amp;!tem(p,cod))p.equipamentos=[...p.equipamentos,cod];
 }
+/* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
+const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto')up(D.pontos,op.it);else if(op.k==='vinculo')vinculoAplicar(D,op);else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='cil')cilAplicar(D,op)
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
@@ -40795,11 +40800,13 @@ async function avisarGravacao(msg,ids){
  const falta=()=>Store.queue.some(o=>ids.includes(o.qid));
  clearTimeout(Store.t);await Store.save();
  for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));
- if(!falta())toast(msg+' Gravado.')}
-async function vincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id),de=pontoDoEq(c);if(!p||de===id)return;
- const q=eqDoPonto(p),op=opVinculo(c,id,q.sugerido?{base:q.lista}:{});render();
+ toast(msg+(falta()?' Ainda não gravado.':' Gravado.'))}
+const podeVincular=()=>fmPode('configurar')||(toast('Sem permissão para configurar a linha.'),false);
+async function vincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id),de=pontoDoEq(c);if(!p||de===id||!podeVincular())return;
+ /* das sugestões do ponto, só ficam as que são dele: a repetida em outro ponto pertence ao primeiro */
+ const q=eqDoPonto(p),dono=q.sugerido&amp;&amp;sugestoes(),op=opVinculo(c,id,q.sugerido?{base:q.lista.filter(x=>dono.get(x)===id)}:{});render();
  await avisarGravacao(de?txtMudou(c,de,id):`${c} vinculado ao Ponto ${numeroPonto(p)}.`,[op])}
-async function desvincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id);if(!p||!Array.isArray(p.equipamentos)||!p.equipamentos.some(x=>String(x)===c))return;
+async function desvincularEq(cod,pontoId){const c=String(cod),id=String(pontoId),p=P(id);if(!p||!Array.isArray(p.equipamentos)||!p.equipamentos.some(x=>String(x)===c)||!podeVincular())return;
  const op=opVinculo(c,null,{de:id});render();await avisarGravacao(`${c} desvinculado do Ponto ${numeroPonto(p)}.`,[op])}
 async function gravarSugeridos(){const ids=[...sugestoes()].map(([c,id])=>opVinculo(c,id,{seLivre:true}));if(!ids.length)return;render();await avisarGravacao(`${ids.length} vínculo(s) sugerido(s).`,ids)}
 
@@ -42559,12 +42566,18 @@ function criarLocal(tipo,xy,area,alvo){
  }
  App.sel=id;
  Store.commit({k:'local',it:{id},ponto,rotulo,area,registro});
- if(tipo==='equipamento')abrirEquipamento(P(id));
+ if(tipo==='equipamento')abrirEquipamento(P(id),xy);
  else toast(rotulo+' adicionado. Abra os detalhes pelo ponto '+numeroPonto(P(id))+'.');
 }
-function abrirEquipamento(p){
+/* pai sugerido: o equipamento de menor nível do ponto cujo contorno contém o clique; em contornos aninhados, vale o menor deles */
+function paiNoContorno(x,y){let pai=null,area=Infinity;const ativos=new Set(eqs().map(e=>e.codigo)),arv=arvEq();
+ for(const p of pontos()){if(!p.pol||!vacMapa.dentro(x,y,p.pol))continue;
+  const cod=eqDoPonto(p).lista.filter(c=>ativos.has(c)).sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],c=vacMapa.caixa(p.pol),a=(c.x1-c.x0)*(c.y1-c.y0);
+  if(cod&amp;&amp;a<area){pai=cod;area=a}}
+ return pai}
+function abrirEquipamento(p,xy=[p.x,p.y]){
  // Pedido explícito, na mesma pasta e sessão. Um endereço salvo apenas abre a ficha.
- try{localStorage.setItem('linha.criarEquipamento',JSON.stringify({ponto:p.id,usuario:localStorage.getItem('vac.userId'),em:Date.now(),voltar:'aba=config'}))}catch(e){}
+ try{localStorage.setItem('linha.criarEquipamento',JSON.stringify({ponto:p.id,usuario:localStorage.getItem('vac.userId'),em:Date.now(),voltar:'aba=config',pai:paiNoContorno(xy[0],xy[1])}))}catch(e){}
  vacIrPortal('cadastros/equipamentos/planta/'+encodeURIComponent(p.id)+'/'+encodeURIComponent(p.nome));
 }
 document.addEventListener('pointerdown',e=>{const menu=$('#cfMenu');if(menu&amp;&amp;!menu.contains(e.target))menu.remove()});
@@ -42592,7 +42605,7 @@ function menuLocal(e){
   acao('Detalhes do ponto '+numeroPonto(p),()=>{const row=$$('tr[data-pt]').find(r=>r.dataset.pt===p.id);$('[data-c=nome]',row).focus()});
   const codigos=eqDoPonto(p).lista;
   for(const cod of codigos)acao('Detalhes do equipamento '+cod,()=>vacIrPortal('cadastros/equipamentos/'+encodeURIComponent(cod)));
-  if(p.tipo==='equipamento'&amp;&amp;!codigos.length)acao('Cadastrar equipamento deste ponto',()=>abrirEquipamento(p));
+  if(p.tipo==='equipamento'&amp;&amp;!codigos.length)acao('Cadastrar equipamento deste ponto',()=>abrirEquipamento(p,xy));
   for(const c of chkAtivos().filter(q=>q.ponto===p.id))acao('Detalhes · '+c.titulo,()=>{ir('checklists');$$('[data-chked]').find(b=>b.dataset.chked===c.id)?.click()});
   for(const f of fmLista().filter(q=>q.ponto===p.id||(q.pontos||[]).includes(p.id)))acao('Detalhes · '+f.titulo,()=>{
    if(App.fm?.sujo&amp;&amp;!confirm('Descartar as alterações do formulário aberto?'))return;
@@ -42801,8 +42814,8 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
 function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
- if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'';   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
-  if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0])}return render()}}
+ if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
+  if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
  if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
  if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
@@ -65492,70 +65505,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.15",
-      "sha256": "694c7336d5da869dcc4e09d3c31e93ee6d5090de3e772f51d95b4c8e0e830875",
-      "bytes": 2629113
+      "sha256": "6dc48451379ce93f0a2cdeb377fc52d3aeb50b0b6ffe3d18226a815971a6dbe0",
+      "bytes": 2629119
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.5",
-      "sha256": "723962641366cd40c90017f9de89c752cc44796d59ae0856658560afab8ff5af",
-      "bytes": 1104985
+      "sha256": "549d0803620ba073fc8db302f817f8b36576023331c772cfe2ec5bd72d3e88cf",
+      "bytes": 1104991
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.1",
-      "sha256": "06d040ebe7bef029475b6dbe8cc5ec95c615926a84ffec907636ffbb52bce888",
-      "bytes": 1671906
+      "sha256": "2b206e785474896974855e2582d62ba220c82e429a5dfc37de16dfe5270210c5",
+      "bytes": 1671912
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "84fbcca9ceb4e9c6f8dd7b2077b14c5e5be200b16a89ca03dbd00e475c8c2535",
-      "bytes": 992565
+      "sha256": "0f7bcb567c87830f15a1e43edb174b5c556dc6f7b02591f8768f252dd62f3d27",
+      "bytes": 992571
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.8.2",
-      "sha256": "4fe691e860d5fa1c6a6d2af9a73d08a0bec4db8d2713fd8c9029d604fb1345e3",
-      "bytes": 880599
+      "sha256": "b107850141402862fc9432ba55972ab2671a980345431e1b1b0bc263e134ee22",
+      "bytes": 880605
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "2efa5bfa50441514b908b2d358cd0b4a10e07b7fdb1b325e31b9d061d9200fc4",
-      "bytes": 864925
+      "sha256": "cf68aca6ee8e20af9ef198a11a9ae1f73d555e8b10a1bc8043d6a2df6d48bf39",
+      "bytes": 864931
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "c757c45a39b4c29cbc8c69a2a937d437e8029082c24fe83296177468b22343e1",
-      "bytes": 1341932
+      "sha256": "5f72ecb9e32eb37ed111ab12ff2a65de8dd0ede5b9aec44d400c224f5f16e480",
+      "bytes": 1343168
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "21f00656d74d394de470f698a05441859f289847c2850842eab44d06ad6d6aab",
-      "bytes": 711025
+      "sha256": "37bf64a2e0478b0c461ad55e9dece257e4e93dece76967013c350792cca21f52",
+      "bytes": 711031
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.15",
-      "sha256": "fb6a3a9f28c4da67ed48565e25f729c2167237f867dbbb0a89fe750ed918aaf7",
-      "bytes": 1618537
+      "sha256": "bc461d2a77ddd1c27a4431fac2f5f391fdeb989b927ed10d32ffe5964e9be8a5",
+      "bytes": 1619227
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "93aeec5ab52c832600279093c6093abaa89b363ac379de134762bdd86317883b",
+  "enginesSha256": "a8dbf7846e6a114844f6df1d5e1111aa0e7455aaedc38a735014296edce5b694",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

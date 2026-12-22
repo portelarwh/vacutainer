@@ -127,6 +127,116 @@ const ok = m => console.log('ok ' + m);
     assert.ok((await toasts()).some(t => /Gravado/.test(t)), (await toasts()).join(' | '));
     ok('H aviso diz "aguardando gravação" até a base confirmar');
 
+    // I a L · criar a partir do mapa volta com o código e o pai sugerido (aba nova: a parte H trocou o Store.save)
+    const nova = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    nova.on('pageerror', e => erros.push(e.message)); nova.on('dialog', d => d.accept());
+    await nova.clock.setFixedTime(new Date('2026-11-19T10:00:00'));
+    await nova.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
+    const quadro = require('./quadro-pronto.cjs');
+    const l = await quadro(nova, 'Módulo Linha 360°');
+    await l.waitForSelector('#ficha');
+    await l.evaluate(() => vacIrPortal('cadastros'));
+    const adm = await quadro(nova, 'Módulo Administração');
+    await adm.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D);
+    await adm.evaluate(() => vacIrLinha('aba=config'));
+    await l.waitForFunction(() => App.tab === 'config');
+    // EQ01 no ponto 9, com contorno: é o pai sugerido de quem for criado dentro dele
+    await l.evaluate(async () => { await vincularEq('EQ01', '9'); Store.commit({ k: 'ponto', it: { id: '9', equipamentos: ['EQ01'], pol: '40,40 60,40 60,60 40,60' } }); });
+    assert.deepEqual(await l.evaluate(() => [paiNoContorno(50, 50), paiNoContorno(10, 10)]), ['EQ01', null]);
+    ok('I o pai sugerido é o do contorno onde se clicou');
+    const codigos = () => adm.evaluate(() => Cad.D.equipamentos.map(e => e.codigo));
+    const criar = async xy => {
+      await l.evaluate(() => ir('config'));
+      const ponto = await l.evaluate(c => { criarLocal('equipamento', c, null); return App.sel; }, xy);
+      await adm.waitForFunction(() => Ficha.aberta());
+      return ponto;
+    };
+    // endereços com que a Administração devolve para o mapa
+    await l.evaluate(() => { window.__voltas = []; addEventListener('hashchange', e => window.__voltas.push(new URL(e.newURL).hash), true); });
+    const fechar = async () => {
+      await l.evaluate(() => { window.__voltas.length = 0; });
+      await adm.evaluate(() => Modal.close());
+      await l.waitForFunction(() => window.__voltas.some(h => h.includes('aba=config&ponto=')));
+      return l.evaluate(() => window.__voltas.join(' '));
+    };
+    const daficha = () => adm.evaluate(() => ({ novo: Ficha.novo, cod: Ficha.cod, pai: Ficha.W.pai || null, ponto: Ficha.W.pontoLinha360 }));
+    const novaFicha = () => adm.evaluate(() => { const real = window.__validar || (window.__validar = cadValidarItem); let n = 0; window.cadValidarItem = (...a) => n++ ? real(...a) : ['ficha']; });
+
+    // J · criação direta: fechar a ficha volta ao mapa já vinculado
+    const antesJ = await codigos();
+    const pj = await criar([50, 50]);
+    const fj = await daficha();
+    assert.equal(fj.novo, false); assert.equal(fj.pai, 'EQ01'); assert.ok(!antesJ.includes(fj.cod));
+    assert.ok((await fechar()).includes('&eq=' + fj.cod));
+    await l.waitForFunction(([c, id]) => pontoDoEq(c) === id, [fj.cod, pj]);
+    assert.equal(await l.evaluate(() => App.sel), pj);
+    ok('J equipamento criado no mapa nasce com o pai sugerido e volta vinculado ao ponto');
+
+    // K · pela ficha nova: salvar vincula
+    await novaFicha();
+    const pk = await criar([50, 50]);
+    const fk = await daficha();
+    assert.equal(fk.novo, true); assert.equal(fk.pai, 'EQ01');
+    await adm.click('#fSalvar');
+    const codK = await adm.evaluate(() => Ficha.cod);
+    await l.waitForFunction(([c, id]) => pontoDoEq(c) === id, [codK, pk]);
+    assert.equal(await adm.evaluate(c => cadItem('equipamentos', c).pai, codK), 'EQ01');
+    ok('K criado pela ficha: pai gravado e vínculo feito na volta');
+
+    // L · fechar sem salvar não grava vínculo; pai inexistente ou inativo fica de fora
+    await l.evaluate(() => Store.commit({ k: 'vinculo', cod: 'EQ99', ponto: '9', base: [] }));
+    await l.evaluate(() => desvincularEq('EQ01', '9'));
+    await novaFicha();
+    const antesL = await codigos();
+    const pl = await criar([50, 50]);
+    assert.equal((await daficha()).pai, null);
+    assert.ok(!(await fechar()).includes('eq='));
+    assert.deepEqual(await codigos(), antesL);
+    assert.equal(await l.evaluate(id => (P(id).equipamentos || []).length, pl), 0);
+    // a Administração também recusa um pai que não está ativo no cadastro, mesmo que venha no pedido
+    await novaFicha();
+    await l.evaluate(() => {
+      localStorage.setItem('linha.criarEquipamento', JSON.stringify({ ponto: 'ptficticio01', usuario: localStorage.getItem('vac.userId'), em: Date.now(), voltar: 'aba=config', pai: 'EQ99' }));
+      vacIrPortal('cadastros/equipamentos/planta/ptficticio01/Ficticio');
+    });
+    await adm.waitForFunction(() => Ficha.aberta() && Ficha.W.pontoLinha360 === 'ptficticio01');
+    assert.equal((await daficha()).pai, null);
+    await fechar();
+    ok('L fechar sem salvar não grava vínculo nem leva &eq; pai que não existe no cadastro não entra');
+
+    // M · correções da tarefa anterior
+    const m1 = await l.evaluate(async () => {
+      for (const p of Store.data.pontos) delete p.equipamentos;
+      const c = JSON.parse(JSON.stringify(vacCad()));
+      c.equipamentos.push({ codigo: 'EQ98', nome: 'Fictício repetido', tipo: 'equipamento', ativo: true }, { codigo: 'EQ97', nome: 'Fictício novato', tipo: 'equipamento', ativo: true });
+      vacDemo.salvar('cad', c);
+      for (const id of ['7', '9']) Store.commit({ k: 'ponto', it: { id, chaves: ['fictício repetido'] } });
+      const sug9 = eqDoPonto(P('9')).lista.includes('EQ98'), dono = sugestoes().get('EQ98');
+      await vincularEq('EQ97', '9');
+      return { sug9, dono, lista: P('9').equipamentos };
+    });
+    assert.equal(m1.sug9, true); assert.equal(m1.dono, '7');
+    assert.ok(m1.lista.includes('EQ97') && !m1.lista.includes('EQ98'), JSON.stringify(m1.lista));
+    ok('M1 vincular só leva as sugestões que são daquele ponto');
+    const m4 = await l.evaluate(async () => {
+      const real = window.vacPodeAqui, n = Store.queue.length;
+      window.vacPodeAqui = () => false;
+      await vincularEq('EQ98', '7'); await desvincularEq('EQ97', '9');
+      window.vacPodeAqui = real;
+      return { fila: Store.queue.length - n, a: pontoDoEq('EQ98'), b: pontoDoEq('EQ97') };
+    });
+    assert.deepEqual(m4, { fila: 0, a: null, b: '9' });
+    assert.ok((await l.locator('#toasts .toast').allInnerTexts()).some(t => t.includes('Sem permissão')));
+    ok('M4 sem permissão, vincular e desvincular não gravam');
+    assert.equal(await l.evaluate(() => refOp({ k: 'vinculo', cod: null, ponto: '7' })), '7');
+    await l.evaluate(async () => {
+      document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
+      Store.test = false; Store.dir = {}; Store.perm = true; Store.save = async () => { };
+      await vincularEq('EQ98', '7');
+    });
+    assert.ok((await l.locator('#toasts .toast').allInnerTexts()).some(t => t.includes('Ainda não gravado.')));
+    ok('M6 auditoria do ponto sem equipamento aponta o ponto; desistência da espera avisa "Ainda não gravado."');
+
     // F
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     ok('sem erro de JavaScript');

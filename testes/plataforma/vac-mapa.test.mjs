@@ -78,3 +78,10 @@ test('minZoom e visivel não dependem de this; enquadrar sem caixa é null', () 
   assert.equal(visivel(3, 3, 8), true);
   assert.equal(m.enquadrar(null, 8), null);
 });
+
+test('dentro e caixa não dependem de this', () => {
+  const {vacMapa: m} = api();
+  const {dentro, caixa} = m;
+  assert.equal(dentro(50, 50, Q), true);
+  assert.deepEqual(j(caixa(Q)), {x0: 40, y0: 40, x1: 60, y1: 60});
+});
