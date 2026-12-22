@@ -29,6 +29,21 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
 - **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
 
+## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
+
+Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
+
+- **Falha passageira (casca, `cadPassageiro`):** só `NotReadableError` e `TimeoutError`. Na mesma pasta e com o mesmo login (ID e hora da entrada), vale o último cadastro lido por até 2 min. Se um módulo deste navegador publicou revisão mais nova, vale ela; nunca volta para uma revisão anterior. A leitura é refeita em 2 s. Aviso na tela: "Valendo o cadastro lido às HH:MM".
+- **Como antes:** cadastro ausente, de 0 byte, JSON inválido, formato ou versão incompatível, troca de pasta, outro login e mais de 2 min sem leitura boa: a casca fica sem cadastro. Depois de um desses erros, a falha passageira seguinte também fica sem cadastro.
+- **Leitura boa:** vale na hora. Pessoa desativada ou perfil revogado noutra estação perde o acesso na primeira leitura boa.
+- **Sem mudança:** a trava do módulo dono do cadastro e a releitura antes de gravar.
+- **Histórico guardado antes de gravar no arquivo do mês (`vacHistoricoAuditoria`):** depois que a base foi gravada, cada lote vai para o navegador antes da tentativa, um item por lote, no escopo da pasta, por página e ponto de chamada. Sai só depois de gravado no arquivo do mês.
+- **Nova tentativa:** na próxima gravação do histórico e ao abrir a página (pasta anotada para cada chave).
+- **Sem repetir:** a linha reenviada que já está no arquivo do mês não é gravada de novo (na mesma quantidade; duas linhas iguais do mesmo lote ficam as duas). Autor e hora ficam os originais.
+- **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
+- **Prazo:** contado pelo relógio monotônico do navegador; relógio do computador atrasado não estica os 2 min.
+- **Ainda não vale:** pasta fora do ar ao gravar a base no Waste e na Administração, releitura de confirmação que falha (Iniciativas) e página fechada entre gravar o cadastro e arquivar: a linha cortada ainda se perde. Ver HIST-2 em [PENDENCIAS](../PENDENCIAS.md).
+- **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; revisão gravada neste navegador; pasta recusada; relógio atrasado; outro login; histórico recusado, preso no meio, repetido, com linhas iguais no lote e retomado noutra aba).
 ## EQ-ARV-02 · Mapa único e por nível · Linha 360° 3.12.0, plataforma 3.2.150 (22/12/2026)
 
 Entrega 2 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
