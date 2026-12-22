@@ -28,7 +28,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.142 | Produção: lançamento não some com duas estações abertas | Em revisão |
 | 3.2.148 | Waste: dois computadores gravando juntos não se apagam mais em silêncio (WASTE-JUNTO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.148.html)) | Em revisão |
 | 3.2.145 | Gestão de Gel: restaurar backup mostra os bloqueios que ele libera; lista "Confira o barril" (GEL-RESTAURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.145.html)) | Em revisão |
-| Número livre quando ficar pronta | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Em desenvolvimento |
+| 3.2.150 | Árvore de equipamentos, entrega 2: mapa único e por nível ([#354](https://github.com/portelarwh/vacutainer/pull/354)) | Pronta, em revisão |
+| 3.2.154 | Manutenção: tempo total e tempo de conserto no atendimento, com o Linha 2.43.0 (MAN-TEMPO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.154.html) e [implantação](homologacao/Implantacao-3.2.154.html)) | Em revisão |
 | Seguintes | Árvore, entregas 3 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -36,7 +37,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 **Consultoria de QA (20 e 21/12/2026), concluída no #342:**
 - Rodadas 1, 2 e 3, decisões de 21/12 e os 8 ajustes do Linha 2.42.0 pedidos pelo responsável. Cada correção tem teste.
 - Detalhes em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md) e [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
-- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.1 (primeiro o do ADM) e rodar a homologação mínima.
+- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.1, ou direto para a 2.43.0 depois do merge da 3.2.154 (primeiro o do ADM) e rodar a homologação mínima.
 - **Decisões da consultoria que esperam o responsável** (regra atual mantida até lá):
   - **OEE e Produção:** OEE-02, OEE-07, OEE-05, OEE-03b, OEE-04, OEE-01b, OEE-06b.
   - **Waste, Paradas e Equipamentos:** MOT-06, MOT-07, MOT-11.
@@ -88,8 +89,25 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 **Árvore de equipamentos (plataforma 3.2.131, mesclada no #348):** a entrega 1 (cadastro) está pronta, sem homologação (EQ-ARV-01 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist 3.2.131](homologacao/Homologacao-3.2.131.html)). Desenho: [árvore e mapa único](docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md).
 
-- **Pendentes:** entrega 2 (mapa único e por nível), 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
-- **Passou da entrega 1 para a 2:** em cada nó da árvore, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
+- **Pendentes:** entrega 3 (fotos por equipamento), 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Limites da entrega 2:**
+  - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
+  - Na visão V1 (perfil não ADMIN sem visão completa) a Linha 360° abre só a Limpeza, por projeto.
+  - Painel Equipamentos e mapa não ficam lado a lado em 1366 e 1440 px.
+  - O seletor de Área aparece ao desenhar o contorno de um ponto; ponto que mistura ramos enquadra no nível errado; selos G/L somem a 100% (números certos).
+  - Vínculo simultâneo pelo fundo do mapa pode deixar um pino vazio (o equipamento continua em um só ponto).
+  - Reler as fotos ainda redesenha ao voltar com a camada de fotos aberta; menu aberto durante um redesenho adiado age sobre o ponto como estava.
+  - Rascunho com escolha (juiz da rodada 3): o quadro do conflito não diz em que ponto está agora um equipamento que outra estação levou; na mesma sessão a lista de vínculos da linha com rascunho fica a do começo até salvar.
+  - Operação posta na fila antes desta versão por quem não tinha permissão ainda pode ser gravada pelo próximo Sincronizar (homologação, passo de implantação). Alternativa, se o responsável quiser: `porId` na fila.
+  - Criado pelo mapa, se dois ou mais equipamentos ativos têm o mesmo `pontoLinha360`, a volta não vincula nenhum.
+  - Criado pelo mapa e a Linha só aberta mais de 60 s depois: o equipamento novo fica como "sugerido".
+  - Enquanto os vínculos sugeridos não são gravados, o desenho da tela fica lento com cadastro grande.
+  - A lista de ações de "configurar" do kit comum ainda cita `[data-ptsalvar]`, que não existe mais (o botão é `[data-ptgravar]`; a Linha 360° confere a permissão no próprio módulo).
+  - Estação antiga (Linha 3.11.2) na mesma pasta pode deixar um equipamento em dois pontos, e o export sem `semLocal`, até a versão nova gravar.
+  - Arrastar um pino com o dedo rola a página (já existia).
+  - Ponto desativado por outra estação: o vínculo recusado continua na auditoria como `vinculo`; nome/fluxo editado na fila entra no ponto desativado sem aviso; separar só recusa quando a tela já sabe que a origem está desativada; contorno de área desativada nesse meio tempo ainda é gravado.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).
@@ -130,7 +148,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 | ID | Prioridade | Estado | O que é e o que falta | Responsável |
 |---|---|---|---|---|
 | LANC-REVER | P2 | Pendente de teste | **O que é:** Lançamento › Produção registrada no servidor: botão **Rever lançamento** ao lado de "Dados conferidos", que reabre a revisão com todas as horas e deixa editar a produção lançada (valor digitado passa por `Actions.setIv`: limite de capacidade e auditoria de hora a hora; só o aceito do servidor fica como servidor confirmado). **Falta:** conferir no navegador com dia real (hora que confere, hora com diferença, dia fechado, turno lançado pelo total); decidir se as paradas também devem ser editáveis nessa tela; entrada em Administração › Novidades quando a versão da plataforma subir. | Responsável |
-| MAN-TEMPO | P1 | Pronto, aguardando conferência | **O que é:** dois tempos no atendimento da Manutenção: total e conserto; o acompanhamento é a diferença. No celular, em Equipamentos e nos Indicadores. **Falta:** o responsável conferir num celular real e na pasta da linha, com um atendimento corrigido e reenviado. **Ainda não existe:** digitar o tempo de conserto na OS pela plataforma. Ver [FUNCIONALIDADES › MAN-TEMPO](docs/FUNCIONALIDADES.md). |
+| MAN-TEMPO | P1 | Pronto, aguardando conferência (plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0) | **O que é:** dois tempos no atendimento da Manutenção: total e conserto; o acompanhamento é a diferença. No celular, em Equipamentos e nos Indicadores. **Falta:** o responsável conferir num celular real e na pasta da linha, com um atendimento corrigido e reenviado. **Ainda não existe:** digitar o tempo de conserto na OS pela plataforma. Ver [FUNCIONALIDADES › MAN-TEMPO](docs/FUNCIONALIDADES.md). |
 | BLOCO-3 | P1 | Pronto, aguardando conferência (plataforma 1.8.66, Produção 2.6.47) | **O que é:** a Produção não guarda mais os cadastros: linhas, equipamentos, famílias, catálogos, turnos, metas e códigos de parada vêm só da Administração (`ProdCad`, em memória); sem cadastro ela avisa e não calcula. Fórmulas e cálculos não mudaram (`prod-numeros`). **Falta:** numa pasta nova, criar o cadastro na Administração (inclusive as metas de OEE, os turnos e os códigos de parada) e conferir a Produção lendo tudo dele; a Produção usa o ponto de medição `LINHA` se o cadastro não tiver um equipamento de papel `oee`. | Responsável |
 | BLOCO-3B | P1 | Pronto, aguardando conferência (plataforma 1.8.67, Produção 2.6.48, Administração 1.9.86) | **O que é:** as configurações que a Produção guardava (unidade, setor, fuso, planta do SAP, modo da Performance, cobertura/divergência, pendências, servidor, hora extra, dias do plano, Problemas de QN, lista de usuários) passaram para a Administração (Parâmetros › Produção e Parâmetros gerais); a Produção só lê, não grava cópia. Números iguais (`prod-numeros`). **Autorizados em 26/11/2026** (ver CONTRATO7-AUT): tags (`TAGS_PADRAO`, decisão 5), vigência/descrição das paradas (decisão 7) e logo único (Sistema › Marca). **Continua sem autorização:** `DEFAULT_CAUSAS`/`DEFAULT_TIPOS` do Paradas (classificação) e abono padrão por dia (`abDefault`). Ver [bloco3b](docs/superpowers/plans/2026-11-25-bloco3b-configuracoes-execucao.md) e [FUNCIONALIDADES › Bloco 3b](docs/FUNCIONALIDADES.md). |
 | CARGA-TAB | P1 | Pronto, aguardando conferência (plataforma 1.8.68) | **O que é:** carga por tabela (⇩ Modelo e ⇧ Importar planilha) em 10 tabelas do cadastro, e o abono padrão por dia passou para a Administração. **Falta:** conferir com as planilhas reais do responsável (colunas dos modelos), e a carga da BOM pela CS12 (já existe). Ver [FUNCIONALIDADES › Carga por tabela](docs/FUNCIONALIDADES.md). |

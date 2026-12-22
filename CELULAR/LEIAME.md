@@ -529,6 +529,13 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.43.0 · tempo de conserto no atendimento (22/12/2026)
+
+- **Novo:** na Manutenção, logo abaixo da duração, "Quanto tempo foi conserto?". O resto do total é acompanhamento. Detalhes em [Tempo do atendimento](#app-manutenção-man-01-22112026) e em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › MAN-TEMPO.
+- **Indicadores e Equipe** mostram os três tempos.
+- **O que já estava no celular não muda:** atendimento antigo abre como "não informado" e o pacote dele sai igual.
+- Testes: `man-conserto` e `man-tempos`.
+
 ## Linha 2.42.1 · rotina fora da máquina no envio (22/12/2026)
 
 - **Correção:** a Rotina com atividade fora da máquina volta a sair em Enviar para a plataforma e no backup. As categorias passaram para o trecho `MANUTENCAO_CONTRATO`, o único que o menu do Linha avalia.
@@ -615,7 +622,7 @@ Bloco `celular/manutencao`, no mesmo molde do Meu Turno, para o técnico registr
 
 **Tempo do atendimento e Salvar (Linha 2.25.0 · plataforma 3.2.88):** "Começou às" fica sempre à vista (linha do tempo do técnico). O tempo fecha por **Duração** (15 min a 4h ou outro tempo; fim = início + duração) ou por **Hora do fim** (duração = fim − início, botão Agora); cada técnico escolhe e o celular lembra (`mm.tempoModo`). Fim depois de agora gera aviso. O pacote segue com `ini`, `fim` e `dur`. **💾 Salvar** na barra grava no celular, volta à lista e diz o que falta (Completar) ou "Completo"; não envia. Teste: `man-duracao`.
 
-**Quanto tempo foi conserto (MAN-TEMPO, 22/12/2026):** logo abaixo da duração, um toque diz quanto do total foi conserto (Todo o tempo, Só acompanhei, 15, 30, 45 min, 1h ou Outro); o resto é acompanhamento. O pacote ganha `conserto` (minutos) só quando o técnico informa; `ini`, `fim` e `dur` não mudam. Não informar não impede salvar nem enviar. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › MAN-TEMPO. Teste: `man-conserto`.
+**Quanto tempo foi conserto (MAN-TEMPO, Linha 2.43.0, 22/12/2026):** logo abaixo da duração, um toque diz quanto do total foi conserto (Todo o tempo, Só acompanhei, 15, 30, 45 min, 1h ou Outro); o resto é acompanhamento. O pacote ganha `conserto` (minutos) só quando o técnico informa; `ini`, `fim` e `dur` não mudam. Não informar não impede salvar nem enviar. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › MAN-TEMPO. Teste: `man-conserto`.
 
 **Seleção em lote (Linha 2.26.0 · entregue na versão 3.2.89):** com atendimentos marcados na lista, a barra mostra "N selecionados", ✕ Limpar, **Enviar** (WhatsApp, PDF e PNG dos marcados), **Plataforma** (volta ao menu e abre o Enviar para a plataforma só com os marcados; incompleto aparece com o que falta e fica fora do QR) e **🗑** (apaga só deste celular; avisa os já enviados à plataforma; Desfazer por 8 s). Sem nada marcado, a barra é "Resumo WhatsApp · hoje". Teste: `man-lote`.
 Teste: `man-celular`.
