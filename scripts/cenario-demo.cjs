@@ -3,6 +3,9 @@
 // exports, e devolve as datas ao dia de referência do cenário. Não usa base real; não muda regra.
 // node scripts/cenario-demo.cjs            → mostra o que muda
 // node scripts/cenario-demo.cjs --gravar   → grava o bloco e atualiza os metadados
+// Mudança só da Linha 360° (3.2.150): o --gravar refaz o cenário inteiro e, pela data, mexe em resumos de outros
+// módulos (planoMes, datas do SQDCP, estadosEquipamento). Guarde o bloco anterior, rode o --gravar, copie só
+// bases.linha do resultado para o anterior, devolva com scripts/bloco.mjs e rode npm run atualizar:metadados.
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const H = require('./html.cjs'); const { server } = require('./servidor-testes.cjs');
@@ -121,6 +124,13 @@ async function COMPLEMENTO([mod, id, desloc]) {
     const r2 = x => Math.round(x * 100) / 100; let n = 0;
     for (const r of B.rows) { if (r.dEmp != null || r.dSap == null) continue; r.dEstr = r2(r.dSap * 0.4); r.dPreco = r2(r.dSap * 0.1); r.dEmp = r2(r.dSap - r.dEstr - r.dPreco); n++; }
     if (n) renderAll(); return n ? `KKBC: ${n} linha(s) com estrutura, empregado e preço de input (soma = desvio)` : '';
+  }
+  if (mod === 'linha') {
+    // entrega 2 da árvore: a demonstração sai como depois de "Gravar vínculos sugeridos" (o mesmo comando do botão)
+    const n = sugestoes().size; if (!n) return '';
+    await gravarSugeridos();
+    if (sugestoes().size) throw new Error('vínculos sugeridos não gravaram: ' + sugestoes().size);
+    return `${n} vínculo(s) sugerido(s) gravado(s) nos pontos da planta`;
   }
   return '';
 }
