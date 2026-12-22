@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'], METRO = ['MET-02', 'MET-03', 'MET-04', 'LUR-01', 'MET-05', 'LUR-02', 'MET-01'];
 const lista = f => f.$$eval('#cilMt [data-mtl]', L => L.map(x => x.dataset.mtl)), txt = (f, s) => f.$eval(s, e => e.textContent.replace(/\s+/g, ' ').trim());
 // a aba abre pela rota da casca, como no uso real: ela é quem manda na aba do quadro
-const abrir = async (f, page) => { await f.waitForSelector('#ficha,.cil-subs'); await f.evaluate(() => { window.print = () => {}; }); await page.evaluate(() => { location.hash = '#/linha?tab=cil'; }); await f.click('[data-cilsub="montar"]'); await f.waitForSelector('#cilMt'); };
+const abrir = async (f, page) => { await f.waitForSelector('#ficha,.cil-subs'); await f.evaluate(() => { window.print = () => {}; }); for (let i = 0; i < 8 && !(await f.isVisible('.cil-subs')); i++) { await page.evaluate(k => { location.hash = k ? '#/linha?tab=mapa' : '#/linha?tab=cil'; }, i % 2); await page.waitForTimeout(500); } await f.click('[data-cilsub="montar"]'); await f.waitForSelector('#cilMt'); };
 const metro = async f => { await f.click('[data-mtc="metro|1"]'); await f.click('[data-mtc="metro|2"]'); };
 const papel = f => f.evaluate(() => [...document.querySelectorAll('#fmPrint .fm-pg')].map(p => { const pr = document.querySelector('#fmPrint'); pr.style.display = 'block'; const r = { t: p.textContent.replace(/\s+/g, ' '), ids: [...p.querySelectorAll('.cil-fl .cil-cod')].map(x => x.textContent), larg: p.scrollWidth <= p.clientWidth, corpo: p.querySelector('.fm-corpo').scrollHeight <= p.querySelector('.fm-corpo').clientHeight + 1, cad: p.querySelectorAll('.cil-cad').length, cort: [...p.querySelectorAll('.fm-reg,.fm-c,.fm-c b,.cil-dg')].filter(x => x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1).map(x => x.textContent) }; pr.style.display = ''; return r; }));
 
@@ -96,6 +96,55 @@ async function demonstracao() {
   } finally { if (browser) await browser.close(); srv.close(); }
 }
 
+// devolução da Entrega 2: uma pessoa só não gera conflito, renumeração, fila, nomes, versão não vista e conflito tardio
+async function devolvidos() {
+  const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome); console.error('FALHOU ' + nome + ': ' + e.message.split('\n').slice(0, 12).join(' ')); } };
+  await pasta('linha', 'Módulo Linha 360°', async (f, p, erros) => {
+    const arq = () => p.evaluate(async () => JSON.parse(await (await (await window.fixtureDir.getFileHandle('linha360-base.json')).getFile()).text())), escrever = o => p.evaluate(async o => { const w = await (await window.fixtureDir.getFileHandle('linha360-base.json')).createWritable(); await w.write(JSON.stringify(o)); await w.close(); }, o);
+    const st = re => f.waitForFunction(re => new RegExp(re).test(document.querySelector('#cilMtSt')?.textContent || ''), re, { timeout: 8000 }), salvos = () => f.click('[data-mtv="salvos"]'), mont = async () => (await arq()).cil.montados, zera = async () => { await f.evaluate(async () => { Store.perm = true; await Store.reload(); await Store.save(); cilMtAbrir([]); cilMt().inat = false; cilMtDesenha(); }); };
+    const outra = async fn => { const b = await arq(); fn(b); b.rev++; b.revId = 'o' + Math.random(); await escrever(b); }, relê = () => f.evaluate(async () => { await Store.reload(); await Store.save(); render(); });
+    const novo = async nome => { await zera(); await metro(f); await f.fill('#cilMtNome', nome); await f.click('#cilMtSalvar'); await st('Salvo na base'); return (await mont()).find(m => m.nome === nome).id; };
+    await abrir(f, p);
+    await caso('1 desativar e reativar o próprio checklist não vira conflito', async () => {
+      const id = await novo('Um só'); await salvos(); await f.click(`[data-mtat="${id}"]`); await st('Desativado na base'); await f.click('#cilMtInat'); await f.click(`[data-mtat="${id}"]`); await st('Reativado na base'); await f.click('#cilMtInat'); await f.click('[data-mtv="montar"]'); assert.equal(await f.locator('[data-mtav="mudou"]').count(), 0);
+      await f.click('[data-mtdn="MET-02"]'); await f.click('#cilMtSalvar'); await st('Salvo na base'); assert.equal((await mont()).length, 1); await salvos(); await f.click(`[data-mtat="${id}"]`); await st('Desativado na base'); await f.click('[data-mtv="montar"]'); await f.click('[data-mtdn="MET-02"]'); await f.click('#cilMtSalvar'); await st('Salvo na base'); assert.equal((await mont()).length, 1);
+    });
+    await caso('2 item criado e renumerado: a lista em edição segue a atividade, também no Desfazer', async () => {
+      await zera(); await f.evaluate(() => { Store.perm = false; }); const cria = o => f.evaluate(o => { const k = cilCriarItem({ cat: 'LIM', o, como: 'Pano', crit: 'Limpo', resp: 'Operador', min: 5, nivel: 1, gmp: false, equip: 'METRO' }); render(); return [k, cilItens().find(i => i.chave === k).id]; }, o); const [k, id] = await cria('Item daqui'); await metro(f); assert.ok((await lista(f)).includes(id)); await f.click(`[data-mtdn="${id}"]`);
+      await outra(b => { b.cil.itens.push({ id, chave: 'k-outra', cat: 'LIM', o: 'Item da outra estação', como: 'Pano', crit: 'Limpo', resp: 'Operador', min: 9, nivel: 1, gmp: false, equip: 'GERAL', ativo: true, criado: true }); b.cil.seq = { LIM: +id.split('-')[1] }; }); await f.evaluate(() => { Store.perm = true; }); await relê();
+      const id2 = await f.evaluate(k => cilItens().find(i => i.chave === k).id, k); assert.notEqual(id2, id); let L = await lista(f); assert.ok(L.includes(id2) && !L.includes(id), 'lista: ' + L); assert.match(await txt(f, `[data-mtl="${id2}"]`), /Item daqui/); await f.click('#cilMtDesf'); L = await lista(f); assert.ok(L.includes(id2) && !L.includes(id), 'desfazer');
+      await f.fill('#cilMtNome', 'Renumerado'); await f.click('#cilMtSalvar'); await st('Salvo na base'); assert.deepEqual((await mont()).find(m => m.nome === 'Renumerado').itens.find(i => i.chave), { id: id2, chave: k });
+    });
+    await caso('3 reaberto com a gravação na fila diz que está na fila', async () => {
+      const id = await novo('Da fila'); await f.evaluate(() => { Store.perm = false; }); await f.click('[data-mtdn="MET-02"]'); await f.click('#cilMtSalvar'); await st('fila'); await f.click('#cilMtLimpar'); await salvos(); await f.click(`[data-mts="${id}"] [data-mtsa="editar"]`); assert.match(await txt(f, '#cilMtSt'), /fila/); assert.equal(await f.getAttribute('#cilMtSt', 'class'), 'cil-mst warn');
+      await f.evaluate(async () => { Store.perm = true; await Store.reload(); await Store.save(); }); await st('Salvo na base');
+    });
+    await caso('4 nome sugerido continua sugestão depois de salvar e reabrir; Desfazer não mexe no digitado', async () => {
+      await zera(); await metro(f); await f.click('#cilMtSalvar'); await st('Salvo na base'); const id = (await mont()).find(m => m.nome === 'METRO · N1+N2').id; await f.click('#cilMtLimpar'); await salvos(); await f.click(`[data-mts="${id}"] [data-mtsa="editar"]`); await f.click('[data-mtc="sprays|2"]'); assert.equal(await f.inputValue('#cilMtNome'), 'METRO + SPRAYS · N1+N2');
+      await f.fill('#cilMtNome', 'Meu nome à mão'); await f.click('#cilMtDesf'); assert.equal(await f.inputValue('#cilMtNome'), 'Meu nome à mão'); assert.ok(!(await lista(f)).includes('SPR-02'));
+    });
+    await caso('5 desativar uma versão que a pessoa não viu não desativa: avisa e mostra a atual', async () => {
+      const id = await novo('Não vista'); await salvos(); await outra(b => { const m = b.cil.montados.find(m => m.id === id); m.itens = m.itens.slice(0, 12); m.atualizadoEm = '2026-12-20T10:00:00.000Z'; m.atualizadoPor = 'Pessoa Dois (TESTE)'; m.atualizadoPorId = ''; m.versoes = [...m.versoes, 'x5']; });
+      await f.click(`[data-mtat="${id}"]`); await st('Nada foi desativado'); assert.match(await txt(f, '#cilMtSt'), /Pessoa Dois/); let m = (await mont()).find(m => m.id === id); assert.equal(m.ativo, true); assert.equal(m.itens.length, 12); assert.match(await txt(f, `[data-mts="${id}"]`), /12 atividades/); await f.click(`[data-mtat="${id}"]`); await st('Desativado na base'); assert.equal((await mont()).find(m => m.id === id).ativo, false, 'depois de ver, desativa');
+    });
+    await caso('7 nome de 60 letras: cópia e conflito cabem no limite e regravam', async () => {
+      const N = 'Limpeza completa da METRO e do Cap Placer no 3º turno sábado'.padEnd(60, 'x'), id = await novo(N); await f.click('#cilMtNovo'); await st('Salvo na base'); let L = await mont(); assert.ok(L.some(m => / \(cópia\)$/.test(m.nome) && m.nome.length === 60)); await salvos(); await f.click(`[data-mts="${id}"] [data-mtsa="duplicar"]`); assert.match(await f.inputValue('#cilMtNome'), /^.{52} \(cópia\)$/); await zera(); await salvos(); await f.click(`[data-mts="${id}"] [data-mtsa="editar"]`);
+      await outra(b => { const m = b.cil.montados.find(m => m.id === id); m.atualizadoEm = '2026-12-20T11:00:00.000Z'; m.versoes = [...m.versoes, 'x7']; }); await f.click('[data-mtdn="MET-03"]'); await f.click('#cilMtSalvar'); await st('\\(conflito\\)'); const c = (await mont()).find(m => m.conflitoDe === id); assert.match(c.nome, / \(conflito\)$/); assert.ok(c.nome.length <= 60); await f.click('[data-mtdn="MET-02"]'); await f.click('#cilMtSalvar'); await st('Salvo na base'); assert.equal((await mont()).filter(m => m.conflitoDe === id).length, 1);
+    });
+    await caso('8 gravação simultânea: confirmada e depois virada em conflito, a tela diz', async () => {
+      const id = await novo('Ao mesmo tempo'), antes = await arq(); await f.click('[data-mtdn="MET-02"]'); const minha = await lista(f); await f.click('#cilMtSalvar'); await st('Salvo na base');
+      const m = antes.cil.montados.find(m => m.id === id); m.itens = m.itens.slice(0, 13); m.atualizadoEm = '2026-12-20T12:00:00.000Z'; m.versoes = [...m.versoes, 'x8']; antes.rev = (await arq()).rev; antes.revId = 'x8'; await escrever(antes); await relê(); await relê();
+      const L = await mont(), c = L.find(m => m.conflitoDe === id); assert.ok(c, 'a minha versão volta como cópia'); assert.deepEqual(c.itens.map(i => i.id), minha); assert.equal(L.find(m => m.id === id).itens.length, 13); await st('conflito'); assert.match(await txt(f, '#cilMtSt'), /Ao mesmo tempo \(conflito\)/);
+    });
+    await caso('9 sem sessão, Desfazer não muda a lista; nome largo cabe na A4', async () => {
+      await zera(); await metro(f); await f.fill('#cilMtNome', 'W'.repeat(60)); await f.click('#cilMtImp'); for (const x of await papel(f)) assert.deepEqual(x.cort, []);
+      const fora = await f.evaluate(() => { const pr = document.querySelector('#fmPrint'); pr.style.display = 'block'; const r = [...pr.querySelectorAll('.fm-pg')].flatMap(g => { const w = g.getBoundingClientRect(); return [...g.querySelectorAll('.fm-reg,.fm-reg>*,.fm-cont,.fm-cont *')].filter(x => { const q = x.getBoundingClientRect(), a = x.closest('.fm-reg,.fm-cont').getBoundingClientRect(); return q.right > w.right - 30 || q.right > a.right + 1 || q.bottom > a.bottom + 1.5 || q.top < a.top - 1.5; }).map(x => x.textContent.slice(0, 60)); }); pr.style.display = ''; return r; }); assert.deepEqual(fora, []);
+      const n = (await lista(f)).length; await f.evaluate(() => { window.__p = window.vacPodeAqui; window.vacPodeAqui = () => false; document.querySelector('#cilMtDesf').disabled = false; document.querySelector('#cilMtDesf').click(); }); const n2 = (await lista(f)).length; await f.evaluate(() => { window.vacPodeAqui = window.__p; }); assert.equal(n2, n); assert.ok(await f.$eval('#cilMtDesf', e => e.matches('[data-mt-ed]')), 'travado sem sessão');
+    });
+    assert.deepEqual(erros, [], erros.join(' | '));
+  }); assert.deepEqual(falhas, []);
+}
+
 async function comPasta() {
   await pasta('linha', 'Módulo Linha 360°', async (f, p, erros) => {
     const arq = () => p.evaluate(async () => JSON.parse(await (await (await window.fixtureDir.getFileHandle('linha360-base.json')).getFile()).text()));
@@ -142,4 +191,4 @@ async function comPasta() {
     assert.deepEqual(erros, [], erros.join(' | ')); console.log('ok montar na pasta: recarregar, conflito em cópia, atividade desativada e nova, pasta fora na fila');
   });
 }
-(async () => { await demonstracao(); await comPasta(); console.log('ok limpeza-montar'); })().catch(e => { console.error(e); process.exit(1); });
+(async () => { await demonstracao(); await comPasta(); await devolvidos(); console.log('ok limpeza-montar'); })().catch(e => { console.error(e); process.exit(1); });
