@@ -16,14 +16,16 @@ const ok = m => console.log('ok ' + m);
     const quadro = require('./quadro-pronto.cjs');
     const f = await quadro(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    // EQ01 (ponto 9, com contorno) > EQ03 (sem pino próprio); EQ02 e EQ04 juntos no ponto 7; EQ30 e EQ31 sem local; ponto 1 vazio.
+    // EQ01 (ponto 9, com contorno) > EQ03 (sem pino próprio); EQ06 (ponto 2, sem contorno) > EQ07 (sem pino próprio);
+    // EQ02 e EQ04 juntos no ponto 7; EQ30 e EQ31 sem local; ponto 1 vazio.
     await f.evaluate(() => {
       const c = JSON.parse(JSON.stringify(vacCad())), eq = (codigo, nome, pai) => ({ codigo, nome, tipo: 'equipamento', ativo: true, pai });
       c.equipamentos = [eq('EQ01', 'Elevador fictício'), eq('EQ02', 'Talha fictícia'), eq('EQ03', 'Sensor fictício', 'EQ01'),
-        eq('EQ04', 'Bomba fictícia'), eq('EQ30', 'Prensa fictícia'), eq('EQ31', 'Serra fictícia')];
+        eq('EQ04', 'Bomba fictícia'), eq('EQ30', 'Prensa fictícia'), eq('EQ31', 'Serra fictícia'),
+        eq('EQ06', 'Forno fictício'), eq('EQ07', 'Porta fictícia', 'EQ06')];
       vacDemo.salvar('cad', c);
       for (const p of pontos()) Store.commit({ k: 'ponto', it: { id: p.id, equipamentos: [] } }, { silencio: true });
-      for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ04', '7']]) Store.commit({ k: 'vinculo', cod, ponto, base: [] });
+      for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ04', '7'], ['EQ06', '2']]) Store.commit({ k: 'vinculo', cod, ponto, base: [] });
       const q = P('9');
       Store.commit({ k: 'ponto', it: { id: '9', pol: [[-8, -8], [8, -8], [8, 8], [-8, 8]].map(d => (q.x + d[0]) + ',' + (q.y + d[1])).join(' ') } });
       ir('config');
@@ -50,7 +52,7 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await aba('criar').innerText(), 'Criar novo');
     assert.equal(await aba('vincular').getAttribute('aria-selected'), 'true');
     assert.equal(await f.evaluate(() => pontos().length), antes, 'abrir a escolha não cria nada');
-    assert.deepEqual(await opcoes(), ['EQ30', 'EQ31'], 'filho de equipamento com pino herda o local e não entra fora do contorno');
+    assert.deepEqual(await opcoes(), ['EQ30', 'EQ31', 'EQ03', 'EQ07'], 'sem local primeiro; depois os que só herdam o local do pai');
     await aba('vincular').focus(); await page.keyboard.press('ArrowRight');
     assert.equal(await foco(), 'escT-criar'); assert.equal(await aba('criar').getAttribute('aria-selected'), 'true');
     await page.keyboard.press('ArrowLeft'); assert.equal(await foco(), 'escT-vincular');
@@ -71,9 +73,39 @@ const ok = m => console.log('ok ' + m);
     // H2 · dentro do contorno do pai, os filhos dele vêm primeiro
     const [qx, qy] = await f.evaluate(() => [P('9').x, P('9').y]);
     await fundo(qx - 6, qy + 6); await acao('Adicionar equipamento');
-    assert.deepEqual(await opcoes(), ['EQ03', 'EQ31']);
+    assert.deepEqual(await opcoes(), ['EQ03', 'EQ31', 'EQ07']);
     await page.keyboard.press('Escape');
     ok('H2 dentro do contorno o primeiro da lista é um filho do pai');
+
+    // I1 · no pino do pai sem contorno, o filho sem pino próprio vem primeiro
+    const detalhe = cod => f.locator('#eqEscolha [data-escod="' + cod + '"] small').innerText();
+    const n2 = await f.evaluate(() => 'Ponto ' + numeroPonto(P('2')));
+    await noPino('2'); await acao('Adicionar equipamento a este ponto');
+    assert.deepEqual(await opcoes(), ['EQ07', 'EQ31', 'EQ03']);
+    assert.equal(await detalhe('EQ07'), 'dentro de EQ06 · ' + n2);
+    await f.click('#eqEscolha [data-escod="EQ07"]');
+    assert.deepEqual(await f.evaluate(() => [pontoDoEq('EQ07'), localDoEq('EQ07').herdado]), ['2', null]);
+    await fundo(30, 80); await acao('Adicionar equipamento');
+    assert.equal(await detalhe('EQ03'), 'dentro de EQ01 · ' + await f.evaluate(() => 'Ponto ' + numeroPonto(P('9'))));
+    const ni = await f.evaluate(() => pontos().length);
+    await f.click('#eqEscolha [data-escod="EQ03"]');
+    assert.deepEqual(await f.evaluate(() => [P(App.sel).equipamentos, pontos().length]), [['EQ03'], ni + 1]);
+    await f.evaluate(() => desvincularEq('EQ03', App.sel));
+    ok('I1 filho que só herda o local é oferecido, primeiro no pino do pai, e ganha pino próprio');
+
+    // m1 · permissão perdida com a escolha aberta: nada é gravado
+    const gravado = () => f.evaluate(() => [pontos().length, JSON.stringify(Store.data.pontos)]);
+    for (const clique of [() => f.click('#eqEscolha [data-escod="EQ31"]'), async () => { await aba('criar').click(); await f.click('#eqEscolha [data-esccriar]'); }]) {
+      await f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+      await fundo(30, 80); await acao('Adicionar equipamento');
+      const antesP = await gravado();
+      await f.evaluate(() => { window.__pode = window.vacPodeAqui; window.vacPodeAqui = () => false; });
+      await clique();
+      assert.deepEqual(await gravado(), antesP);
+      assert.ok((await f.locator('#toasts .toast').count()) > 0, 'avisa que não há permissão');
+      await f.evaluate(() => { window.vacPodeAqui = window.__pode; });
+    }
+    ok('m1 sem permissão, a escolha já aberta não grava nada e avisa');
 
     // no ponto: um só "adicionar", e "Separar" só com 2 ou mais
     await noPino('9');

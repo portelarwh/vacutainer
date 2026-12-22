@@ -42701,17 +42701,19 @@ function criarPonto(xy,area,fluxo){const id=uid('pt');
  Store.commit({k:'local',it:{id},ponto:{id,x:xy[0],y:xy[1],fluxo:fluxo||'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area,registro:null},{silencio:true});
  return id}
 async function separarEq(cod,p,area){if(!podeVincular())return;const id=criarPonto(aoLado(p),area,p.fluxo);App.sel=id;App.edit=true;App.cfFotos=false;await vincularEq(cod,id)}
-/* candidatos a vincular: os filhos do pai do contorno sem pino próprio (hoje herdam o local dele) e depois os sem local */
-function candidatosEq(x,y){const pai=paiNoContorno(x,y),M=new Map(eqs().map(e=>[e.codigo,e])),pino=pinoGravado();
- const filhos=pai?arvEq().filhos(pai).filter(c=>M.get(c)?.tipo==='equipamento'&amp;&amp;!pino(c)):[];
- return[...new Set([...filhos,...semLocal(pino)])].map(c=>({...M.get(c),dentro:filhos.includes(c)?pai:null}))}
+/* candidatos a vincular (sem pino próprio): os descendentes do equipamento do pino clicado e do pai do contorno, depois os sem local
+   e por fim os que só herdam o local de um ancestral (com o pai e o ponto de onde herdam) */
+function candidatosEq(x,y,p){const M=new Map(eqs().map(e=>[e.codigo,e])),pino=pinoGravado(),arv=arvEq(),livre=c=>M.get(c)?.tipo==='equipamento'&amp;&amp;!pino(c),
+  pais=[...(p?eqDoPonto(p).lista:[]),paiNoContorno(x,y)].filter(Boolean),perto=pais.flatMap(c=>arv.descendentes(c)),herdados=[...M.keys()].filter(c=>localDoEq(c,pino).herdado);
+ return[...new Set([...perto,...semLocal(pino),...herdados])].filter(livre).map(c=>{const l=localDoEq(c,pino);
+  return{...M.get(c),dentro:l.herdado?'dentro de '+l.herdado+' · Ponto '+numeroPonto(P(l.ponto)):''}})}
 const pinoDoMapa=id=>$$('#cv [data-pin]').find(b=>b.dataset.pin===id);
 function fecharEscolha(volta){const d=$('#eqEscolha');if(!d)return;d.remove();
  if(volta)(pinoDoMapa(d.dataset.pin)||$('#cv'))?.focus({preventScroll:true})}
 /* "Adicionar equipamento": vincular um já cadastrado ou criar um novo; nada é gravado até a pessoa escolher */
 function escolherEq(xy,area,p,cx,cy){
  fecharEscolha();
- const L=candidatosEq(xy[0],xy[1]);
+ const L=candidatosEq(xy[0],xy[1],p);
  /* só um ponto de equipamento ainda vazio recebe o novo cadastro nele mesmo; ocupado, o novo ganha um ponto ao lado */
  const vazio=!!p&amp;&amp;(!p.tipo||p.tipo==='equipamento')&amp;&amp;!eqDoPonto(p).lista.length&amp;&amp;!eqsTodos().some(e=>e.pontoLinha360===p.id);
  const d=document.createElement('div');d.id='eqEscolha';d.className='card';if(p)d.dataset.pin=p.id;
@@ -42724,7 +42726,7 @@ function escolherEq(xy,area,p,cx,cy){
  const busca=$('input',d),podeAgora=()=>fmPode('configurar')||(fmSemPerm('configurar'),false);
  const escolher=cod=>{fecharEscolha();if(!podeAgora())return;const id=p?p.id:criarPonto(xy,area);App.sel=id;vincularEq(cod,id);pinoDoMapa(id)?.focus({preventScroll:true})};
  const lista=()=>{const k=norm(busca.value),R=L.filter(e=>!k||norm([e.codigo,e.nome,...e.apelidos].join(' ')).includes(k));
-  $('#escRes',d).innerHTML=R.length?`<ul class="l3-eqlista">${R.map(e=>`<li><button type="button" data-escod="${esc(e.codigo)}"><span class="code">${esc(e.codigo)}</span><span class="n">${esc(e.nome)}</span>${e.dentro?`<small>dentro de ${esc(eqNome(e.dentro)||e.dentro)}</small>`:''}</button></li>`).join('')}</ul>`:`<p class="small muted" role="status">${L.length?'Nada encontrado.':'Nenhum equipamento sem local.'}</p>`;
+  $('#escRes',d).innerHTML=R.length?`<ul class="l3-eqlista">${R.map(e=>`<li><button type="button" data-escod="${esc(e.codigo)}"><span class="code">${esc(e.codigo)}</span><span class="n">${esc(e.nome)}</span>${e.dentro?`<small>${esc(e.dentro)}</small>`:''}</button></li>`).join('')}</ul>`:`<p class="small muted" role="status">${L.length?'Nada encontrado.':'Nenhum equipamento sem ponto próprio.'}</p>`;
   $$('[data-escod]',d).forEach(b=>b.onclick=()=>escolher(b.dataset.escod))};
  busca.oninput=lista;lista();
  const tabs=$$('[role=tab]',d),abrir=t=>{for(const x of tabs){const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$('#escP-'+x.dataset.esc,d).hidden=!on}};
@@ -65714,8 +65716,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "e4156b6ad744e29c4831f903e1dbc4de3f07a9abb4ee94ac420488cc9dd7d121",
-      "bytes": 1362950
+      "sha256": "31aa9ec5d6ae59b44a8fa20cd3d091627ec0b17dc47935a732524b81fa5fef14",
+      "bytes": 1363267
     },
     {
       "id": "projetos",
@@ -65735,7 +65737,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "963eaad978d66356d36c7b72857014faf79671a6205e10c24bd564002bceaa99",
+  "enginesSha256": "e1ed10f9e8b69c37d72e520cd8229dd93f078340f929748b9e058b9cc961ddf5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
