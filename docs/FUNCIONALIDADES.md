@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## MOT-13B · Ação suspensa não conta como atrasada fora de Iniciativas · Produção 3.1.17, Equipamentos 3.8.3, Linha 360° 3.11.2, plataforma 3.2.141 (22/12/2026)
+## MOT-13B · Ação suspensa não conta como atrasada fora de Iniciativas · Produção 3.1.17, Equipamentos 3.8.3, Linha 360° 3.11.2, Administração 3.0.17, plataforma 3.2.141 (22/12/2026)
 
 Decisão do responsável (22/12/2026): "Ação suspensa não conta como atrasada". A regra já era essa (ST-PRIO, 1.8.115) e já valia em Iniciativas, na Visão geral e Reunião diária da Administração e na casca. Quatro telas refaziam "prazo antes de hoje" e contavam a suspensa.
 
