@@ -195,4 +195,20 @@ async function comPasta() {
     assert.deepEqual(erros, [], erros.join(' | ')); console.log('ok montar na pasta: recarregar, conflito em cópia, atividade desativada e nova, pasta fora na fila');
   });
 }
-(async () => { await demonstracao(); await comPasta(); await devolvidos(); console.log('ok limpeza-montar'); })().catch(e => { console.error(e); process.exit(1); });
+// Editar um item lá embaixo no catálogo mostra o título do formulário, abaixo das barras fixas (a página não volta mais ao topo sozinha)
+async function editarNoFim() {
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); let browser;
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
+    for (const w of [1440, 1024, 390]) {
+      const page = await (await browser.newContext({ viewport: { width: w, height: 800 } })).newPage(); await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
+      const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await abrir(f, page); await f.click('[data-cilsub="exec"]'); await f.evaluate(() => { document.querySelector('#cilCat').open = true; });
+      await f.click('[data-cilited="REG-01"]'); await f.waitForSelector('#cilItemForm h3');
+      const topo = () => f.evaluate(() => Math.round(document.querySelector('#cilItemForm h3').getBoundingClientRect().top + frameElement.getBoundingClientRect().top));
+      await page.waitForFunction(() => { const q = document.querySelector('iframe[title="Módulo Linha 360°"]'), h = q.contentDocument.querySelector('#cilItemForm h3'), t = h.getBoundingClientRect().top + q.getBoundingClientRect().top; return t > 165 && t < 400; }, null, { timeout: 5000 }).catch(async () => assert.fail(`${w}: título "Editar item" fora da vista, em ${await topo()} px`));
+      assert.match(await txt(f, '#cilItemForm h3'), /REG-01/); await page.context().close();
+    }
+    console.log('ok editar no fim do catálogo: título à vista em 1440, 1024 e 390');
+  } finally { if (browser) await browser.close(); srv.close(); }
+}
+(async () => { await editarNoFim(); await demonstracao(); await comPasta(); await devolvidos(); console.log('ok limpeza-montar'); })().catch(e => { console.error(e); process.exit(1); });
