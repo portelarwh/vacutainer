@@ -84,7 +84,7 @@ const ok = m => console.log('ok ' + m);
     // E · desenhar o contorno do pai
     const zonas = await f.locator('#cv .zona').count();
     await pino('9').click();
-    await f.locator('#cfMenu button', { hasText: /^Desenhar contorno$/ }).click();
+    await f.locator('#cfMenu button', { hasText: /^Desenhar contorno do equipamento$/ }).click();
     assert.equal(await f.evaluate(() => App.desenho.alvo), 'ponto');
     assert.equal(await f.locator('#cv .zona').count(), zonas, 'as áreas continuam desenhadas');
     const cantos = await f.evaluate(() => { const p = P('9'); return [[-6, -6], [6, -6], [6, 6], [-6, 6]].map(d => [p.x + d[0], p.y + d[1]]); });
@@ -99,8 +99,10 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(salvo.p.equipamentos, ['EQ01'], 'o vínculo não muda');
     assert.equal(await f.locator('#cv [data-pcont="9"]').count(), 1);
     await pino('9').click();
-    assert.equal(await f.locator('#cfMenu button', { hasText: /^Desenhar contorno$/ }).count(), 0);
-    assert.ok(await f.locator('#cfMenu button', { hasText: 'Redesenhar contorno' }).count() >= 1);
+    assert.equal(await f.locator('#cfMenu button', { hasText: /^Desenhar contorno do equipamento$/ }).count(), 0);
+    assert.equal(await f.locator('#cfMenu button', { hasText: /^Redesenhar contorno do equipamento$/ }).count(), 1);
+    const rotulos = await f.locator('#cfMenu button').allInnerTexts();
+    assert.equal(rotulos.length, new Set(rotulos).size, 'menu sem rótulos repetidos: ' + rotulos.join(' | '));
     await f.press('#cfMenu button >> nth=0', 'Escape');
     await f.evaluate(() => ir('mapa'));
     await zoom(1);
@@ -126,6 +128,53 @@ const ok = m => console.log('ok ' + m);
     await zoom(1); await pino('1').click();
     assert.deepEqual(await f.evaluate(() => [App.zoom, App.sel]), [1, '1']);
     ok('F contorno e pino do pai selecionam e aproximam; os outros pinos só selecionam');
+
+    // F2 · contorno grande: o clique aproxima pelo menos até o nível seguinte aparecer
+    const contorno = (id, pol) => f.evaluate(([i, v]) => Store.commit({ k: 'ponto', it: { id: i, pol: v } }), [id, pol]);
+    const clicarCont = id => f.locator('#cv [data-pcont="' + id + '"]').click({ position: { x: 6, y: 6 } });
+    await contorno('9', '5,5 75,5 75,75 5,75');
+    await zoom(1);
+    await clicarCont('9');
+    assert.equal(await f.evaluate(() => App.zoom), 1.5);
+    assert.equal(await pino('7').count(), 1, 'filho visível com contorno de 70% da planta');
+    await contorno('7', '30,30 40,30 40,60 30,60');
+    await f.evaluate(() => { App.sel = '1'; App.zoom = 1.5; render(); });
+    assert.equal(await pino('10').count(), 0);
+    await pino('7').click();
+    assert.equal(await f.evaluate(() => App.zoom), 3);
+    assert.equal(await pino('10').count(), 1, 'neto visível com contorno de nível 2 de 30% de altura');
+    ok('F2 o clique no pai mostra o nível seguinte mesmo com contorno grande');
+
+    // F3 · já mais perto que o alvo: o clique não afasta
+    await zoom(4);
+    await clicarCont('9');
+    assert.deepEqual(await f.evaluate(() => [App.zoom, App.sel]), [4, '9']);
+    ok('F3 clicar no contorno com zoom maior que o do enquadramento mantém o zoom');
+
+    // F4 · contornos aninhados: o do filho (ponto 7, desenhado antes do 9) fica por cima
+    await contorno('9', '20,20 70,20 70,70 20,70');
+    await contorno('7', '24,24 34,24 34,34 24,34');
+    await f.evaluate(() => { App.sel = '1'; App.zoom = 1; render(); });
+    assert.deepEqual(await f.locator('#cv .pcont').evaluateAll(L => L.map(e => e.dataset.pcont)), ['9', '7']);
+    await f.locator('#cv [data-pcont="7"]').click({ position: { x: 6, y: 6 }, timeout: 5000 });
+    const alvo7 = await f.evaluate(() => +Math.max(vacMapa.enquadrar(vacMapa.caixa(P('7').pol), zMax()).z, vacMapa.minZoom(3, zMax())).toFixed(2));
+    assert.deepEqual(await f.evaluate(() => [App.sel, App.zoom]), ['7', alvo7]);
+    ok('F4 o contorno do filho dentro do contorno do pai é clicável e enquadra o filho');
+
+    // F5 · filho sem pino próprio: não há o que mostrar, o clique só seleciona
+    await f.evaluate(() => {
+      const c = JSON.parse(JSON.stringify(vacCad()));
+      c.equipamentos.push({ codigo: 'EQ88', nome: 'Fictício sozinho', tipo: 'equipamento', ativo: true },
+        { codigo: 'EQ89', nome: 'Fictício sem pino', tipo: 'equipamento', ativo: true, pai: 'EQ88' });
+      vacDemo.salvar('cad', c);
+      Store.commit({ k: 'vinculo', cod: 'EQ88', ponto: '1', base: [] });
+      App.sel = '9'; App.zoom = 1; render();
+    });
+    await pino('1').click();
+    assert.deepEqual(await f.evaluate(() => [App.zoom, App.sel]), [1, '1']);
+    ok('F5 pai cujos filhos não têm pino próprio não aproxima');
+    // desfaz o vínculo de teste do ponto 1, que mudaria os valores das camadas
+    await f.evaluate(() => { delete Store.data.pontos.find(p => p.id === '1').equipamentos; render(); });
 
     // G · as camadas não mudam: só escondem pinos
     const agora = await ler();

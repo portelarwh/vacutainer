@@ -40695,9 +40695,12 @@ function focar(x,y,z){App.zoom=+Math.max(1,Math.min(zMax(),z)).toFixed(2);App.ce
 /* mapa por nível: o zoom só esconde ou mostra pinos; em Configuração aparecem todos; o selecionado e os achados pela busca aparecem sempre */
 const nivelDoPonto=p=>vacMapa.nivelPonto(eqDoPonto(p).lista,arvEq());
 const pinoVisivel=(p,modo)=>modo==='config'||p.id===App.sel||!!App.achados?.has(p.id)||vacMapa.visivel(nivelDoPonto(p),App.zoom,zMax());
-const temFilhos=p=>{const ativos=new Set(eqs().map(e=>e.codigo));return eqDoPonto(p).lista.some(c=>arvEq().filhos(c).some(f=>ativos.has(f)))};
+/* só conta o filho com pino próprio no mapa (outro ponto, no fluxo filtrado): sem ele, aproximar não mostra nada novo */
+const temFilhos=p=>{const ativos=new Set(eqs().map(e=>e.codigo)),f=new Set(eqDoPonto(p).lista.flatMap(c=>arvEq().filhos(c)).filter(c=>ativos.has(c)));
+ return f.size>0&amp;&amp;pontos().some(q=>q.id!==p.id&amp;&amp;(!App.fluxo||q.fluxo===App.fluxo)&amp;&amp;eqDoPonto(q).lista.some(c=>f.has(c)))};
+/* enquadra o contorno, mas aproxima pelo menos até o nível seguinte aparecer e nunca afasta quem já está mais perto */
 function enquadrarPonto(id){const p=P(id);if(!p)return;const q=vacMapa.enquadrar(vacMapa.caixa(p.pol),zMax());
- if(q)focar(q.x,q.y,q.z);else focar(p.x,p.y,vacMapa.minZoom(nivelDoPonto(p)+1,zMax()))}
+ focar(q?q.x:p.x,q?q.y:p.y,Math.max(App.zoom,q?q.z:1,vacMapa.minZoom(nivelDoPonto(p)+1,zMax())))}
 /* contorno do equipamento (pontos[].pol): leva o nome do equipamento de menor nível do ponto */
 function contornoHtml(p,modo){const pts=lerVertices(p.pol);if(pts.length<3)return'';
  const arv=arvEq(),cod=eqDoPonto(p).lista.slice().sort((a,b)=>arv.nivel(a)-arv.nivel(b))[0],nome=(cod&amp;&amp;(eqNome(cod)||cod))||p.nome,mapa=modo==='mapa';
@@ -42389,7 +42392,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
    const v=N?(a.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0):0,mz=N?Math.max(1,...areas().map(z=>(z.pts||[]).reduce((s,id)=>s+((N.R[id]||{})[k]||0),0))):1,nv=N?nivel(v,mz)[0]:'none',cor={crit:'#C23B3A',warn:'#B26F00',ok:'#14804A',none:'#6F8092'}[nv];
    const cx=pts.reduce((s,q)=>s+q[0],0)/pts.length*LW/100,cy=Math.min(...pts.map(q=>q[1]))*LH/100+34;
    return`<polygon class="zona${App.zona===a.id?' on':''}" data-zona="${esc(a.id)}" points="${pts.map(q=>(q[0]*LW/100)+','+(q[1]*LH/100)).join(' ')}" fill="${cor}" stroke="${cor}" tabindex="0" role="button" aria-label="${esc('Área '+a.nome+(N?': '+fmtCam(k,v):''))}"><title>${esc(a.nome+(N?' · '+camNome(k)+': '+fmtCam(k,v):''))}</title></polygon><text class="zrot" x="${cx}" y="${cy}" text-anchor="middle" fill="${cor}">${esc(a.nome)}</text>`}).join(''):'';
- const cont=modo==='pessoas'?'':pontos().filter(p=>p.pol&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;!(desenho?.alvo==='ponto'&amp;&amp;desenho.id===p.id)).map(p=>contornoHtml(p,modo)).join('');
+ const cont=modo==='pessoas'?'':pontos().filter(p=>p.pol&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;!(desenho?.alvo==='ponto'&amp;&amp;desenho.id===p.id)).sort((a,b)=>nivelDoPonto(a)-nivelDoPonto(b)).map(p=>contornoHtml(p,modo)).join('');/* o pai é desenhado antes: o contorno do filho fica por cima e recebe o clique */
  const forma=desenho?.pts.length>=3?'polygon':'polyline';
  const des=desenho?`<${forma} id="cfPerimetro" class="${forma==='polygon'?'fechado':''}" points="${pontosSvg(desenho.pts)}" fill="none"></${forma}>`:'';
  const arestas=desenho?.ajustar?desenho.pts.map(([x,y],i)=>{
@@ -42630,7 +42633,7 @@ function menuLocal(e){
   });
   acao('Renomear ponto',()=>{const n=(prompt('Nome do ponto '+numeroPonto(p)+':',p.nome)||'').trim();if(n&amp;&amp;n!==p.nome){Store.commit({k:'ponto',it:{id:p.id,nome:n.slice(0,60)}});toast('Ponto renomeado')}});
   acao('Vincular equipamentos do cadastro',()=>{const row=$$('tr[data-pt]').find(r=>r.dataset.pt===p.id);if(!row)return;const d=$('details',row);if(d)d.open=true;row.scrollIntoView({block:'center'});$('[data-eq]',row)?.focus()});
-  acao(lerVertices(p.pol).length>=3?'Redesenhar contorno':'Desenhar contorno',()=>iniciarContorno(p,false,'ponto'));
+  acao(lerVertices(p.pol).length>=3?'Redesenhar contorno do equipamento':'Desenhar contorno do equipamento',()=>iniciarContorno(p,false,'ponto'));
   acao('Mover este ponto (arrastar)',()=>{App.edit=true;App.cfFotos=false;render();toast('Arraste o ponto '+numeroPonto(p)+' até o lugar certo')});
   acao('Ver o ponto na Visão da linha',()=>{App.sel=p.id;ir('mapa')});
   acao('Novo formulário neste ponto',()=>criarLocal('form',xy,area,p));
@@ -65571,8 +65574,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.10.2",
-      "sha256": "6716a192619207d7d68b7ab7237807075934b7b2c5d83bc75a3c339577dd6407",
-      "bytes": 1346665
+      "sha256": "cefad4cd8fb9237b8d8c53f2ca13f12fdaa4ee1486ca21c5c840f81885cb145f",
+      "bytes": 1347213
     },
     {
       "id": "projetos",
@@ -65592,7 +65595,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1c6f86dc6aca76fe459c6a8633b0257da6cec3f838a2dc0198006e3a5bd2b9e6",
+  "enginesSha256": "f0466606b0226f0c0eb25bab7b4d1c720e98fdb346f230b3820291e9108d8fd1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
