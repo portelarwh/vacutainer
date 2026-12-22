@@ -36,6 +36,11 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const r4 = await f.evaluate(() => { const b = CIL_SEMENTE.itens.find(i => i.id === 'LIM-06'), it = (id, criadoEm) => ({ ...b, id, o: id, ativo: true, criado: true, periodo: 'dia', ...(criadoEm ? { criadoEm } : {}) }), D = T.base({ itens: [it('LIM-91', '2026-12-09T13:00:00.000Z'), it('LIM-92', '2026-12-08T13:00:00.000Z'), it('LIM-93'), it('LIM-94', '2026-12-09T04:00:00.000Z'), it('LIM-95', '2026-12-09T13:00:00.000Z')] }); D.cil.feitos.push(T.fe('LIM-95', '2026-12-08'));
       const x = cilOntDia('2026-12-08', D), p = x.pend.map(i => i.id); applyOp(D, T.resp('2026-12-08', { feitas: ['LIM-91', 'LIM-92'] })); return [['LIM-91', 'LIM-92', 'LIM-93', 'LIM-94'].map(id => p.includes(id)), x.feitas.some(i => i.id === 'LIM-95'), D.cil.respostas[0].feitas]; });
     assert.deepEqual(r4, [[false, true, true, true], true, ['LIM-92']], 'criado hoje fica fora; ontem, sem a data ou de madrugada (01:00, turno de ontem) entra'); ok('item criado hoje não entra na pergunta de ontem');
+
+    // 6) foco depois de confirmar pelo teclado
+    await poe(f, [['SEG-01', D]]); await espera(); await f.focus('[data-cilont="sim"]'); await page.keyboard.press('Enter'); await espera(); assert.equal(await f.evaluate(() => document.activeElement.dataset.cilont), 'confirmar'); await page.keyboard.press('Enter'); await espera(); assert.equal(await f.evaluate(() => (Store.data.cil.respostas || []).length), 1);
+    const foco = () => f.evaluate(() => [document.activeElement.tagName, document.activeElement.parentElement.dataset.cilontab]); assert.deepEqual(await foco(), ['SUMMARY', D]); await new Promise(r => setTimeout(r, 1500)); assert.deepEqual(await foco(), ['SUMMARY', D], 'a gravação não tira o foco');
+    await poe(f, [['SEG-01', '2026-12-07']]); await toca(f, '[data-cilont="sim"]'); await espera(); await page.keyboard.press('Enter'); await espera(); assert.deepEqual(await foco(), ['SUMMARY', '2026-12-07'], 'com outro dia a perguntar, também'); ok('depois de confirmar, o foco vai para o resumo da resposta');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
   } finally { await browser?.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
