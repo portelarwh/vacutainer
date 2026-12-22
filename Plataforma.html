@@ -67461,6 +67461,8 @@ function App() {
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
   }, []);
   const leituraN = useRef(0), emLeitura = useRef(0), pastaAgora = useRef(null), cadBom = useRef(null), CAD_MANTIDO_MS = 120000;
+  /* HIST-CAD: o mesmo login (ID e hora da entrada em vac.sessao, no escopo da pasta); sair ou entrar de novo não aproveita o cadastro mantido */
+  const loginAtual = () => { try { const s = JSON.parse(localStorage.getItem("vac.app." + session + ".vac.sessao") || "null"); return s &amp;&amp; s.id ? s.id + "|" + (s.em || "") : ""; } catch { return ""; } };
   pastaAgora.current = folder;
   const refresh = useCallback(async () => {
     if (demo) {
@@ -67480,12 +67482,13 @@ function App() {
       if (!vale()) return;
       setSources(d.sources);
       /* HIST-CAD (22/12/2026): falha passageira ao ler o cadastro (NotReadableError: o arquivo mudou durante a leitura porque um módulo o
-         gravava; ou prazo esgotado) não é cadastro ausente (contrato 3). Na mesma pasta e na mesma sessão, a casca mantém o último cadastro lido
+         gravava; ou prazo esgotado) não é cadastro ausente (contrato 3). Na mesma pasta e com o mesmo login, a casca mantém o último cadastro lido
          por até 2 min e tenta ler de novo em 2 s; antes ficava sem cadastro, a sessão sumia para todos os módulos e a gravação seguinte (o
          histórico da auditoria, logo depois do "salvo") era recusada. Ausente, 0 byte, JSON inválido, formato ou versão incompatível e troca de
          pasta continuam como antes. A leitura boa seguinte vale na hora (perfil revogado ou pessoa desativada perde o acesso como antes). */
-      const bom = cadBom.current, manter = !d.cad &amp;&amp; d.cadPassageiro &amp;&amp; bom &amp;&amp; bom.folder === folder &amp;&amp; bom.session === session &amp;&amp; Date.now() - bom.em <= CAD_MANTIDO_MS;
-      if (d.cad) cadBom.current = { folder, session, cad: d.cad, em: Date.now() };
+      const login = loginAtual(), bom = cadBom.current, manter = !d.cad &amp;&amp; d.cadPassageiro &amp;&amp; bom &amp;&amp; bom.folder === folder &amp;&amp; bom.login === login &amp;&amp; Date.now() - bom.em <= CAD_MANTIDO_MS;
+      /* juiz do #373: o cadastro mantido some depois de um erro que não é passageiro (não volta numa falha passageira seguinte) */
+      cadBom.current = d.cad ? { folder, login, cad: d.cad, em: Date.now() } : manter ? bom : null;
       setCad(manter ? bom.cad : d.cad);
       setUserId(currentUser()?.codigo || "");
       setFolderError(d.cadErro ? d.cadErro + (manter ? " Valendo o cadastro lido às " + new Date(bom.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + " até a próxima leitura (no máximo 2 min)." : "") : "");
@@ -67512,7 +67515,10 @@ function App() {
   const debounce = useRef(void 0);
   /* antes dos efeitos dos quadros (filhos): com useEffect, o F5 numa página de módulo criava o módulo ainda no escopo provisório "real-inicial",
      sem a sessão, a fila e os rascunhos desta pasta */
-  useLayoutEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: setCad, sairConsulta: () => sairConsulta(), search: () => {
+  useLayoutEffect(() => configureRuntime(demo, folder, session, cad, { cadastro: (next) => {   /* juiz do #373: cadastro publicado por um módulo deste navegador (revisão igual ou maior) passa a ser o mantido, sem renovar o prazo; a falha passageira seguinte não volta para a revisão anterior */
+        const b = cadBom.current; if (b &amp;&amp; next &amp;&amp; b.folder === folder &amp;&amp; +next.rev >= +b.cad.rev) cadBom.current = { ...b, cad: next };
+        setCad(next);
+      }, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
   }, navigate: (id, tab, hash) => navigate(id, tab, hash), demonstrate: async () => {

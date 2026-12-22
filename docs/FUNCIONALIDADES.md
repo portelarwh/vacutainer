@@ -8,8 +8,8 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca ficava sem cadastro: todos os módulos perdiam a permissão de gravar até a leitura boa seguinte. A gravação do histórico da auditoria, feita logo depois do "salvo", era recusada e a linha se perdia. Fórmulas, bases e exports não mudam.
 
-- **Falha passageira (casca, `cadPassageiro`):** só `NotReadableError` e `TimeoutError`. Na mesma pasta e na mesma sessão, vale o último cadastro lido por até 2 min. A leitura é refeita em 2 s. Aviso na tela: "Valendo o cadastro lido às HH:MM".
-- **Como antes:** cadastro ausente, de 0 byte, JSON inválido, formato ou versão incompatível, troca de pasta, outra sessão e mais de 2 min sem leitura boa: a casca fica sem cadastro.
+- **Falha passageira (casca, `cadPassageiro`):** só `NotReadableError` e `TimeoutError`. Na mesma pasta e com o mesmo login (ID e hora da entrada), vale o último cadastro lido por até 2 min. Se um módulo deste navegador publicou revisão mais nova, vale ela; nunca volta para uma revisão anterior. A leitura é refeita em 2 s. Aviso na tela: "Valendo o cadastro lido às HH:MM".
+- **Como antes:** cadastro ausente, de 0 byte, JSON inválido, formato ou versão incompatível, troca de pasta, outro login e mais de 2 min sem leitura boa: a casca fica sem cadastro. Depois de um desses erros, a falha passageira seguinte também fica sem cadastro.
 - **Leitura boa:** vale na hora. Pessoa desativada ou perfil revogado noutra estação perde o acesso na primeira leitura boa.
 - **Sem mudança:** a trava do módulo dono do cadastro e a releitura antes de gravar.
 - **Histórico guardado antes de gravar (`vacHistoricoAuditoria`):** cada lote vai para o navegador antes da tentativa, um item por lote, no escopo da pasta, por página e ponto de chamada. Sai só depois de gravado no arquivo do mês.
@@ -17,7 +17,7 @@ Antes, se a releitura do cadastro falhava enquanto um módulo o gravava, a casca
 - **Sem repetir:** a linha que já está no arquivo do mês não é gravada de novo. Autor e hora ficam os originais.
 - **Aviso:** sem espaço no navegador ou com mais de 5.000 linhas esperando, a tela avisa. Nada é descartado.
 - **Limite:** duas linhas idênticas (mesmo texto JSON) contam como uma.
-- **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; histórico recusado, preso no meio, repetido e retomado noutra aba).
+- **Teste:** `historico-cadastro-releitura` (recusa injetada na leitura do cadastro; pessoa desativada; JSON inválido; 2 min; revisão gravada neste navegador; outro login; histórico recusado, preso no meio, repetido e retomado noutra aba).
 
 ## ADM-PROVA · Administração: "salvo" com prova no arquivo · plataforma 3.2.143, Administração 3.0.18 (22/12/2026)
 

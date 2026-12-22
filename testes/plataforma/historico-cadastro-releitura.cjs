@@ -81,6 +81,38 @@ const ESPERA = { timeout: 60000 };
     await releitura(false, () => !!vacAppHost.usuario);
     console.log('ok A6 JSON inválido continua sem cadastro (só a falha passageira mantém)');
 
+    /* A7 (juiz). gravação neste navegador (revisão nova publicada) e releitura com falha: não volta para a revisão anterior */
+    const revArq = async () => p.evaluate(async () => JSON.parse(await (await window.__getFile.call(await window.__cadArq())).text()).rev);
+    const r7a = await revArq();
+    await p.evaluate(() => { window.__recusas = 0; window.__recusar = true; });
+    const s7 = await f.evaluate(async () => { const L0 = Cad.D.linhas[0]; await Cad.ops([{ acao: 'edição', tipo: 'linhas', codigo: L0.codigo, mudancas: { nome: { antes: L0.nome, depois: L0.nome + ' 2' } }, motivo: 'teste A7' }]); for (let i = 0; i < 60 && Cad.status !== 'salvo'; i++) await new Promise(r => setTimeout(r, 250)); return Cad.status; });
+    await p.waitForFunction(() => window.__recusas >= 4 && /Valendo o cadastro lido/.test((document.querySelector('.inline-alert.error') || {}).textContent || ''), null, ESPERA);
+    const r7 = await revArq(), a7 = await estado();
+    assert.equal(s7, 'salvo'); assert.ok(r7 > r7a, 'gravou revisão nova: ' + r7a + ' → ' + r7);
+    assert.equal(a7.rev, r7, 'mantém a revisão gravada neste navegador, não a anterior: ' + JSON.stringify(a7) + ' arquivo ' + r7);
+    await releitura(false, () => !!vacAppHost.cadastro && !document.querySelector('.inline-alert.error'));
+    console.log('ok A7 gravação neste navegador e falha na releitura: mantém a revisão nova (' + r7 + ')');
+
+    /* A8 (juiz). erro que não é passageiro e depois falha passageira: continua sem cadastro */
+    await p.evaluate(() => window.__gravarCad('{"schema":"vac-cadastros",'));
+    await releitura(false, () => !vacAppHost.cadastro);
+    await p.evaluate(t => window.__gravarCad(t), await p.evaluate(async () => { const doc = JSON.parse(localStorage.getItem('vac.app.' + vacAppHost.scope + '.vac.cadastros') || 'null'); return JSON.stringify(doc); }));
+    const a8 = await releitura(true, () => window.__recusas >= 4);
+    await p.waitForTimeout(300);
+    assert.equal((await estado()).rev, null, 'depois de JSON inválido, a falha passageira não traz o cadastro antigo de volta: ' + JSON.stringify(a8));
+    await releitura(false, () => !!vacAppHost.usuario);
+    console.log('ok A8 erro não passageiro seguido de falha passageira: sem cadastro');
+
+    /* A9. outro login (entrada nova) durante a falha: não aproveita o cadastro mantido */
+    await releitura(false, () => !!vacAppHost.usuario && !document.querySelector('.inline-alert.error'));
+    const kS = await p.evaluate(() => 'vac.app.' + vacAppHost.scope + '.vac.sessao'), sess = await p.evaluate(k => localStorage.getItem(k), kS);
+    await p.evaluate(([k, v]) => { const o = JSON.parse(v); o.em = '2026-11-15T12:59:00'; localStorage.setItem(k, JSON.stringify(o)); }, [kS, sess]);
+    const a9 = await releitura(true, () => window.__recusas >= 4 && !vacAppHost.cadastro);
+    assert.equal(a9.rev, null, 'outro login: sem cadastro mantido: ' + JSON.stringify(a9));
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [kS, sess]);
+    await releitura(false, () => !!vacAppHost.usuario);
+    console.log('ok A9 outra entrada (login) durante a falha: sem cadastro mantido');
+
     /* B. histórico: guardado no navegador antes de gravar, sai só depois de gravado; sem repetir; ao abrir a página; por pasta e página */
     const b = await f.evaluate(async () => {
       const pasta = () => Store.sub(CAD_BKP, true), mes = 'historico-auditoria_2026-07.jsonl';
