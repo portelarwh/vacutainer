@@ -1,6 +1,6 @@
 # Pendências atuais · Vacutainer
 
-Estado: vigente · atualizado 2026-12-21
+Estado: vigente · atualizado 2026-12-22
 
 Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
@@ -16,17 +16,20 @@ Atualizado em 08/12/2026. Só itens em aberto: o que está pronto e conferido sa
 
 Local único para acompanhar o que está em andamento. Atualizado em 21/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.129 e Linha 2.42.0, mescladas no #342 em 21/12/2026.
+**Versão atual (main):** plataforma 3.2.131 (#348) e Linha 2.42.0, em 22/12/2026. A 3.2.132 com o Linha 2.42.1 está em PR rascunho: corrige a rotina fora da máquina no envio e a versão da base na Administração ([checklist](homologacao/Homologacao-3.2.132.html), [implantação](homologacao/Implantacao-3.2.132.html)).
 
 **Consultoria de QA (20 e 21/12/2026), concluída no #342:**
 - Rodadas 1, 2 e 3, decisões de 21/12 e os 8 ajustes do Linha 2.42.0 pedidos pelo responsável. Cada correção tem teste.
 - Detalhes em [RELATORIO_CONSULTORIA](RELATORIO_CONSULTORIA.md) e [CONSULTORIA_PROGRESSO](CONSULTORIA_PROGRESSO.md).
-- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.0 (primeiro o do ADM), republicar a página do Linha e rodar a homologação mínima.
+- **Falta do responsável:** implantar o receptor v6 (RECEPTOR-V6), atualizar o Linha.html dos celulares para a 2.42.1, depois do merge da 3.2.132 (primeiro o do ADM), republicar a página do Linha e rodar a homologação mínima.
 - **Decisões da consultoria que esperam o responsável** (regra atual mantida até lá):
   - **OEE e Produção:** OEE-02, OEE-07, OEE-05, OEE-03b, OEE-04, OEE-01b, OEE-06b.
   - **Waste, Paradas e Equipamentos:** MOT-06, MOT-07, MOT-11.
   - **Concorrência:** PER-08 (edição por campo; hoje vale a última gravação).
   - **Linha:** ANX-06 (PDF antigo no Drive), REP-10 (token de leitura na página), CEL-05 (fuso da planta no celular).
+- **Administração, `Store._commit` (achado do juiz da 3.2.132, sem decisão):**
+  - com pendência local, a releitura logo antes de gravar é pulada; uma base mais nova que chegue nesse instante ainda seria sobrescrita (janela muito curta, já existia);
+  - gravação recusada em "Salvar módulos" avisa na tela, mas deixa erro no console.
 - **Backlog técnico da consultoria (sem decisão):**
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **Regras e persistência:** MOT-13 (pendência "a vencer" só vira "vencida" com nova gravação), UI-07, OEE-10 a 12.

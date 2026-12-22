@@ -31,7 +31,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1');
     await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
     await page.evaluate(() => { location.hash = '#/oee?tab=launch'; });
-    const quadro = async () => { const f = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const quadro = async () => { const f = await require('./quadro-pronto.cjs')(page, 'Módulo Produção');
       await f.waitForFunction(() => window.vacPagina?.pronto() && typeof GelDia !== 'undefined', null, { timeout: 60000 }); return f; };
     let o = await quadro();
 
@@ -128,7 +128,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
 
     // (f) Gestão de Gel › programação em tubos sem vigência de perdas: aviso, sem erro de JavaScript
     await page.evaluate(() => { location.hash = '#/gel'; });
-    const g = await (await page.locator('iframe[title="Módulo Gestão de Gel"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const g = await require('./quadro-pronto.cjs')(page, 'Módulo Gestão de Gel');
     await g.waitForFunction(() => typeof S !== 'undefined' && S && S.config && typeof render === 'function', null, { timeout: 60000 });
     const f = await g.evaluate(async () => {
       const cad = vacCad(), orig = JSON.stringify(cad.parametros.gel || {});
@@ -241,7 +241,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
 
     // (g) Administração: portal-base e cadastro de versão anterior
     {
-      const adm = async () => { const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+      const adm = async () => { const f = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
         await f.waitForFunction(() => typeof Cad !== 'undefined' && Cad.D && typeof Store !== 'undefined' && Store.B, null, { timeout: 60000 }); return f; };
       await page.evaluate(() => { location.hash = '#/portal'; });
       let a = await adm();

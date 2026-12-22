@@ -24,7 +24,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await page.clock.setFixedTime(hoje); await page.goto(base + '?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
     await page.evaluate(() => { location.hash = '#/importacoes'; }); await page.locator('.import-row').first().waitFor();
     await page.locator('.import-row', { hasText: 'Importação via celular' }).getByRole('button').click();
-    const adm = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const adm = await require('./quadro-pronto.cjs')(page, 'Módulo Administração');
     await adm.waitForSelector('#impCel', { timeout: 30000 }); await adm.evaluate(() => localStorage.removeItem(vacCelCaixa.chave()));
 
     // 1) caixa
@@ -43,7 +43,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
 
     // 2) Equipamentos grava
     await adm.click('[data-impir="cel-rotina"]');
-    const eq = await (await page.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const eq = await require('./quadro-pronto.cjs')(page, 'Módulo Equipamentos');
     await eq.waitForSelector('#cxRot', { timeout: 30000 });
     const nOS = await eq.evaluate(() => Store.data.os.length);
     assert.equal(await eq.evaluate(() => 'rotinas' in Store.data), false, 'base sem a chave até gravar a primeira rotina');

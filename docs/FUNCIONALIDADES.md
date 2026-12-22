@@ -1,8 +1,17 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-21
+Estado: vigente · atualizado 2026-12-22
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## ROT-FORA-ENV e ADM-FORMATO · Rotina fora da máquina no envio e versão da base na Administração · plataforma 3.2.132, Linha 2.42.1 (22/12/2026)
+
+Duas correções. Nenhuma fórmula, formato de pacote ou estrutura de base mudou.
+
+- **Rotina fora da máquina:** Enviar para a plataforma e o backup montam o pacote só com o trecho `MANUTENCAO_CONTRATO`. As categorias (`FORA_CATS`, `foraCats`, `foraNome`) agora ficam nesse trecho. Antes, Gerar QR falhava com `foraNome is not defined`.
+- **Regra:** o que `contratoManutencao()` usa fica dentro do trecho.
+- **Administração:** a gravação comum (`Store._commit`) confere a versão da base da pasta, como a sincronização já fazia. Base de outra versão com a mesma revisão não é sobrescrita; a pendência continua no computador.
+- **Testes:** `linha-revisao`, `persistencia-concorrencia` e `simulacao-linha` (10 pessoas no Linha, no CI).
 
 ## EQ-ARV-01 · Árvore de equipamentos no cadastro · plataforma 3.2.131 (21/12/2026)
 

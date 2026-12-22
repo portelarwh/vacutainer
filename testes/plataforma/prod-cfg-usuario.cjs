@@ -15,7 +15,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     page.on('pageerror', e => erros.push(e.message));
     page.on('console', m => { if (m.type() === 'error') erros.push(m.text().split('\n')[0]); });
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/oee?tab=config');
-    const f = await (await page.locator('iframe[title="Módulo Produção"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Produção');
     await f.waitForFunction(() => window.vacPagina && vacPagina.pronto() && App.route === 'config', null, { timeout: 60000 });
     await f.click('.cfg nav [data-sec="usuario"]');
     await f.waitForSelector('.cfg #uChange', { timeout: 10000 });
