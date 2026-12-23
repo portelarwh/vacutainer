@@ -6279,6 +6279,7 @@ const NOVIDADES=[
   ['correção','Produção: o que foi preenchido e não salvo volta marcado "Preenchido e não salvo", com Descartar. Sair ou entrar outra pessoa (ou trocar de pasta) descarta o preenchido da tela: quem entra não vê nem grava o de outra pessoa.'],
   ['correção','Produção: o que se digita em segurança e qualidade enquanto o Salvar grava não se perde, e o Salvar seguinte não acusa outra estação.'],
   ['correção','Produção: Concluir turno com segurança e qualidade não salva mostra o que será gravado e só grava ao concluir, relendo a pasta. F5 ou fechar a página com algo preenchido pergunta antes de sair.'],
+  ['correção','Produção, Relatórios: o comentário e o resumo escritos e não salvos não se perdem mais ao mudar o período ou quando a tela se refaz. Ficam como rascunho daquele relatório, marcados, até salvar ou descartar; Salvar avisa se outra estação salvou outro comentário.'],
  ]},
  {v:'3.2.173',d:'2026-12-23',itens:[
   ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
@@ -16174,7 +16175,7 @@ function bindGlobal() {
   Help.bind();
   window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); render(); } });
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
-  window.addEventListener('beforeunload', e => { if (Store.S.dirty &amp;&amp; Store.S.mode !== 'local') { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
   Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
@@ -20187,16 +20188,22 @@ App.views.reports = {
     if (R.type === 'stops' || R.type === 'view') par += `<label class="f"><span>De</span><input type="date" id="rpFrom" value="${R.from}"></label><label class="f"><span>Até</span><input type="date" id="rpTo" value="${R.to}"></label>`;
     if (R.type === 'tables') par += RpTab.params(R);   /* 2.4.42 */
     const M = rpModel(R); App.rep.model = M;
-    if (R.sumKey !== M.key) { R.sumKey = M.key; R.summary = null; }
-    const note = (d.reportNotes || []).find(n => n.key === M.key &amp;&amp; !n.deleted);
+    /* RP-RASC (juiz, 22/12/2026): o comentário e o resumo editados ficam como rascunho de cada relatório (tipo e período) até salvar ou
+       descartar. Antes, sair do campo e mudar o período (ou o dia virar) apagava o que foi escrito sem aviso. Só nesta sessão da página e só da
+       pessoa e da pasta em que foi escrito: outro usuário (ou sair da sessão) e outra pasta começam sem rascunho. */
+    const dono = rpDono();
+    if (!App.rpRasc || App.rpRasc.dono !== dono) { App.rpRasc = { dono, nota: {}, resumo: {}, ini: {} }; App.rpUlt = null; }
+    const RS = App.rpRasc;
+    if (R.sumKey !== M.key) { R.sumKey = M.key; R.summary = RS.resumo[M.key] != null ? RS.resumo[M.key] : null; }
+    const note = (d.reportNotes || []).find(n => n.key === M.key &amp;&amp; !n.deleted), notaBase = note ? note.text : '', notaTxt = RS.nota[M.key] != null ? RS.nota[M.key] : notaBase;
     let h = `<div class="rp-types" role="tablist">${RP_TYPES.map(([k, l, q]) => `<button type="button" class="rp-type" role="tab" aria-selected="${R.type === k}" data-rpt="${k}"><b>${esc(l)}</b><span>${esc(q)}</span></button>`).join('')}</div>`;
     if (systems().some(x => x.id === 'gel' &amp;&amp; !x.oculto)) { const [ga, gb] = rpPeriodo(R); h += `<div class="rp-gel" role="group" aria-label="Gestão de Gel"><b class="small">Gestão de Gel</b>${GelTurno.relLinks(ga, gb)}<span class="small muted">${U.brDate(ga)}${gb !== ga ? ' a ' + U.brDate(gb) : ''} · abre o relatório da Gestão de Gel</span></div>`; }
     h += `<div class="filters rp-bar"><div class="row">${par}<span class="spacer"></span>${ib('reports')}
       <button class="btn sm primary" id="rpPdf">${I.down} PDF</button><button class="btn sm" id="rpXls">${I.down} Excel</button><button class="btn sm" id="rpTxt">Copiar texto</button><button class="btn sm" id="rpOut">Copiar para Outlook</button>${EmailDia.vale(R.type) ? '<button class="btn sm" id="rpItens" title="Escolher e ordenar o que vai no e-mail, com prévia. Fica gravado neste computador.">Itens do e-mail</button>' : ''}<button class="btn sm" id="rpPrint">${I.print} Imprimir</button></div>
       <div class="row small" style="margin-top:6px"><label class="chk"><input type="checkbox" id="rpImg" ${App.prefs.rpImg === false ? '' : 'checked'}> gráficos como imagem no e-mail</label>${R.type === 'day' || R.type === 'shift' ? `<label class="chk" title="Desmarcado: relatório só de performance"><input type="checkbox" id="rpSQ" ${RelSQ.incluir() ? 'checked' : ''}> incluir Segurança e Qualidade</label>` : ''}<span class="muted">O que está na prévia é o que sai no PDF, no Excel e no e-mail.</span></div></div>`;
     h += `<div class="grid g2 section" style="align-items:start"><section class="card"><header><h3>Resumo</h3><button class="btn xs" id="rpReset" ${R.summary == null ? 'disabled' : ''}>Refazer automático</button></header><p class="q">Gerado dos números do relatório. Pode editar à vontade antes de enviar.</p><textarea id="rpSum" rows="8" class="rp-ta">${esc(R.summary == null ? M.auto : R.summary)}&lt;/textarea></section>
-      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}</header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" aria-label="Comentário ou análise do relatório" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(note ? note.text : '')}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
-    h += `<article class="rp-doc section" id="rpDoc">${rpDocHtml(M, R.summary == null ? M.auto : R.summary, note ? note.text : '')}</article>`;
+      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}<span class="small rp-rasc" id="rpRasc" role="status"${notaTxt !== notaBase ? '' : ' hidden'}>Rascunho não salvo <button type="button" class="btn xs" id="rpNoteDesc">Descartar</button></span></header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" aria-label="Comentário ou análise do relatório" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(notaTxt)}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
+    h += `<article class="rp-doc section" id="rpDoc">${rpDocHtml(M, R.summary == null ? M.auto : R.summary, notaTxt)}</article>`;
     return h;
   },
   mount(root) {
@@ -20207,22 +20214,41 @@ App.views.reports = {
     bind('#rpDate', 'date'); bind('#rpPs', 'psId'); bind('#rpMonth', 'month'); bind('#rpView', 'view'); bind('#rpFrom', 'from'); bind('#rpTo', 'to');
     const w = q('#rpWeek'); if (w) w.onchange = () => { if (w.value) { R.week = U.weekStart(w.value); re(); } };
     root.querySelectorAll('[data-rpw]').forEach(b => b.onclick = () => { R.week = U.addDays(R.week, +b.dataset.rpw); re(); });
-    const sum = q('#rpSum'); sum.oninput = () => { R.summary = sum.value; const p = q('#rpDoc .rp-sum'); if (p) p.innerHTML = rpParas(sum.value); q('#rpReset').disabled = false; };
-    q('#rpReset').onclick = () => { R.summary = null; re(); };
-    const note = q('#rpNote'); note.oninput = () => { const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); } };
-    q('#rpNoteSave').onclick = () => run(() => { Actions.saveReportNote(App.rep.model.key, note.value); re(); }, 'Comentário salvo.');
+    const RS = App.rpRasc, chave = App.rep.model.key;
+    { const ant = App.rpUlt; App.rpUlt = chave; if (ant &amp;&amp; ant !== chave &amp;&amp; RS &amp;&amp; RS.nota[ant] != null) toast('O comentário escrito no relatório anterior não foi salvo: ficou como rascunho e volta quando você abrir aquele relatório e período de novo.'); }
+    const sum = q('#rpSum'); sum.oninput = () => { R.summary = sum.value; RS.resumo[chave] = sum.value; const p = q('#rpDoc .rp-sum'); if (p) p.innerHTML = rpParas(sum.value); q('#rpReset').disabled = false; };
+    q('#rpReset').onclick = () => { R.summary = null; delete RS.resumo[chave]; re(); };
+    const note = q('#rpNote'), marca = q('#rpRasc'), salvo = () => { const n = (db().reportNotes || []).find(x => x.key === chave &amp;&amp; !x.deleted); return n ? n.text : ''; };
+    const meuRS = () => RS === App.rpRasc &amp;&amp; RS.dono === rpDono();   /* a pessoa ou a pasta mudou com a tela aberta: o texto na tela não é de quem está agora */
+    note.oninput = () => { if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
+      if (note.value === salvo()) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = salvo(); RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
+    { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
+    /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
+       salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
+    q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value;
+      if (!meuRS()) { re(); throw new Error('A pessoa ou a pasta mudou com o relatório aberto: nada foi salvo. O relatório foi aberto de novo com o comentário salvo.'); }
+      if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
+      const agora = salvo(), ini = RS.ini[chave];
+      if (ini != null &amp;&amp; agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
+        throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
+      Actions.saveReportNote(chave, meu); delete RS.nota[chave]; delete RS.ini[chave]; re(); }, 'Comentário salvo.');
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
     { const sq = q('#rpSQ'); if (sq) sq.onchange = e => { App.prefs.rpSQ = e.target.checked; savePrefs(); R.summary = null; re(); }; }
-    const cur = () => ({ M: App.rep.model, sum: sum.value, note: note.value, doc: q('#rpDoc') });
+    /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
+    let avisou = 0; const avisaRasc = () => { if (RS.nota[chave] != null &amp;&amp; Date.now() - avisou > 4000) avisou = Date.now(), toast('O comentário que saiu não está salvo na base: use "Salvar comentário" para guardá-lo.'); };
+    const cur = () => (avisaRasc(), { M: App.rep.model, sum: sum.value, note: note.value, doc: q('#rpDoc') });
     q('#rpPdf').onclick = () => run(async () => { const c = cur(); await rpPdf(c); Actions.logExport(`Relatório PDF: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'PDF gerado.');
     q('#rpXls').onclick = () => run(async () => { const c = cur(); await rpXlsx(c); Actions.logExport(`Relatório Excel: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'Excel gerado.');
     q('#rpTxt').onclick = () => run(async () => { const c = cur(); await rpCopy(null, EmailDia.vale(R.type) ? EmailDia.texto(c) : rpText(c)); }, 'Texto copiado. Cole no WhatsApp, Teams ou e-mail.');
     q('#rpOut').onclick = () => run(async () => { const c = cur(), novo = EmailDia.vale(R.type) ? await EmailDia.html(c, q('#rpImg').checked) : null;   /* 2.4.66: turno e dia no e-mail novo */
       if (novo) await rpCopy(novo, EmailDia.texto(c)); else await rpCopy(await rpOutlookHtml(c, q('#rpImg').checked), rpText(c)); }, 'Copiado. No Outlook, abra um novo e-mail e cole (Ctrl+V).');
     { const it = q('#rpItens'); if (it) it.onclick = () => EmailDia.abrir(cur, () => q('#rpImg').checked); }
-    q('#rpPrint').onclick = () => { document.body.classList.add('printing-report'); const off = () => { document.body.classList.remove('printing-report'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print(); setTimeout(off, 2000); };
+    q('#rpPrint').onclick = () => { avisaRasc(); document.body.classList.add('printing-report'); const off = () => { document.body.classList.remove('printing-report'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print(); setTimeout(off, 2000); };
   }
 };
+/* RP-RASC: dono do rascunho do relatório = pessoa (ID do cadastro, ou nome) e pasta conectada */
+function rpDono() { const S = Store.S; return (S.user || '') + '|' + (S.backend ? S.backend.name : (App.rpRasc ? App.rpRasc.dono.split('|').slice(1).join('|') : '')); }   /* S.quem não: muda durante a reaplicação da fila */
+const rpTemRasc = () => !!(App.rpRasc &amp;&amp; App.rpRasc.dono === rpDono() &amp;&amp; Object.keys(App.rpRasc.nota).length);
 const rpParas = t => String(t || '').split(/\n+/).filter(s => s.trim()).map(s => `<p>${esc(s)}</p>`).join('');
 function rpDocHtml(M, sum, note) {
   const logo = Logo.src();
@@ -68819,8 +68845,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "dc489ec6ab476480e57eb29d1f261623885f9705f56b212918ddbbd6272d8c91",
-      "bytes": 2745385
+      "sha256": "7db3fab2c9f28203fea5cbb2d72933ce7299de1d42917d4bb8880ab854e752e2",
+      "bytes": 2749366
     },
     {
       "id": "perdas",
@@ -68875,14 +68901,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "1edaa7ef4e940c82616d62efe245d7e26aa82e8c2c7637e7281b7cdab9b7efb8",
-      "bytes": 1705294
+      "sha256": "5bced8001df0fb1b02ae2af74479d36433f79b44d17b1fd1f2eb4998a3a45c3b",
+      "bytes": 1705588
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5f77402fe0cee74706f5a318459ecb65c0977e6371d4063131a4532e4df978ca",
+  "enginesSha256": "36bea72783df5173f37dc880cd4d583c37d502bf7609c41e9e7eec3faf8a7b3e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
