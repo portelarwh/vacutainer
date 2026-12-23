@@ -74,11 +74,12 @@ const manifesto = { name: 'Linha no celular', short_name: 'Linha', start_url: '.
 // rede primeiro (busca a versão nova quando há internet) e, sem rede, o que ficou guardado.
 // A22 (auditoria 28/11/2026): no GitHub Pages a origem é a mesma para todos os sites do usuário, então a ativação só apaga os caches deste app
 // (linha-*); só resposta 200 da própria origem vai para o cache (um 503 não substitui a cópia boa); a página (index.html) só responde por
-// navegação, nunca no lugar de ícone, manifesto ou outro arquivo
+// navegação, nunca no lugar de ícone, manifesto ou outro arquivo. 3.2.178 · LINHA-INICIO: versao.json vai sempre direto à rede, sem cópia
+// guardada: "Verificar agora" só diz "em dia" com o site respondendo agora (cópia velha com o site fora diria "em dia" e apagaria o aviso de versão nova)
 const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest',${ICONES.map(f=>"'"+f+"'").join(',')}];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^linha-/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('/versao.json'))return;
  const guardada=()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('index.html'):Response.error()));
  e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type==='basic'){const c=r.clone();caches.open(C).then(x=>x.put(e.request,c))}else if(!r.ok)return guardada().then(g=>g.type==='error'?r:g);return r}).catch(guardada))});
 `;

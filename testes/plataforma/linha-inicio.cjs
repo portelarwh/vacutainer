@@ -55,7 +55,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
     const meta = JSON.parse(app.match(/const VAC_MODS=\/\*MODS\*\/([\s\S]*?)\/\*MODS\*\//)[1]).meta;
     assert.match(String(meta.versao), /^\d+\.\d+\.\d+$/, 'o Linha.html leva a versão da plataforma');
     const celular = async (w, h, o = {}) => {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: o.dpr || 1, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       await ctx.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push('celular: ' + e.message));
@@ -68,8 +68,13 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
 
     for (const [rot, css] of [['letra do sistema', ''], ['DejaVu Sans (CI)', DEJAVU]]) {
       await caso(`cabe sem rolagem com cadastro, Dia, turno aberto, atendimento atrasado e 4 módulos (${rot})`, async () => {
-        for (const [w, h] of TAM) { const { ctx, p } = await celular(w, h, { css }); const m = await p.evaluate(medir); await ctx.close();
-          const t = `${w}×${h}`;
+        for (const [w, h, dpr] of [...TAM, [360, 640, 2]]) { const { ctx, p } = await celular(w, h, { css, dpr }); const m = await p.evaluate(medir);
+          // o título fica em uma linha, com folga para a letra de outro aparelho (no CI a DejaVu quebrava em 2 linhas a 1 px do limite)
+          const ti = await p.evaluate(() => { const h = document.querySelector('header.cab h1'), r = document.createRange(); r.selectNodeContents(h);
+            return { linhas: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), folga: Math.floor(h.clientWidth - r.getBoundingClientRect().width) }; });
+          await ctx.close();
+          const t = `${w}×${h}${dpr ? ' DPR ' + dpr : ''}`;
+          assert.equal(ti.linhas, 1, t + ' título em uma linha'); assert.ok(ti.folga >= 10, t + ' folga do título ' + ti.folga + ' px');
           assert.equal(m.mods, 4, t + ' 4 módulos'); assert.ok(m.dia && m.dados && m.lem, t + ' Dia, Dados e envio e Abrir direto');
           assert.match(m.op, /Turno aberto · 3 de 8 horas/, t + ' turno aberto'); assert.match(m.man, /1 para fechar · 1 atrasado/, t + ' atendimento atrasado');
           assert.ok(m.alt <= m.tela, `${t}: rola ${m.alt - m.tela} px`); assert.equal(m.lat, 0, t + ' sem rolagem lateral');
@@ -83,6 +88,15 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
       });
     }
 
+    await caso('um aviso só (Drive desligado ou fila de PDFs) não faz rolar em 360×640, com a letra do sistema e com DejaVu', async () => {
+      for (const css of ['', DEJAVU]) for (const qual of ['drive', 'fila']) {
+        const { ctx, p } = await celular(360, 640, { css, semente: qual === 'drive' ? { ...SEMENTE, 'linha.bk': JSON.stringify({ ok: '2026-11-19' }) } : SEMENTE });
+        if (qual === 'fila') await p.evaluate(() => { const fa = document.getElementById('filaAlerta'); fa.textContent = '51 PDF(s) esperando envio ao Drive, 51 há mais de 30 dias. Veja em Dados e envio.'; fa.hidden = false; });   // o texto mais longo do filaAlerta
+        else await p.locator('#bkAviso').waitFor();
+        const m = await p.evaluate(medir); await ctx.close(); const t = (css ? 'DejaVu ' : 'sistema ') + qual;
+        assert.ok(m.alt <= m.tela, `${t}: rola ${m.alt - m.tela} px`); assert.deepEqual(m.corte, [], t + ' nada cortado');
+      }
+    });
     await caso('pílula da versão no canto superior direito: 12 px semibold, números tabulares, contraste ≥ 4,5:1, toque de 44 px', async () => {
       const { ctx, p } = await celular(390, 844);
       const v = await p.evaluate(() => { const b = document.getElementById('ver'), cab = document.querySelector('.cab'), c = getComputedStyle(b), a = getComputedStyle(b, '::after'), r = b.getBoundingClientRect(), rc = cab.getBoundingClientRect();
