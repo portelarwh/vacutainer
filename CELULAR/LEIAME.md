@@ -529,6 +529,16 @@ Etapa 3 da proposta aprovada. Só layout: nenhum número, fórmula, meta ou regr
 - **Rodapé:** "Dados só neste celular · versão X" nos dois; o texto sobre QR e arquivo foi para Ajustes › Sobre este celular.
 - Teste: `ini-igual`. `bk-celular` agora abre o ⚙ antes de usar os botões.
 
+## Linha 2.46.0 · tela inicial sem rolagem e versão na pílula (plataforma 3.2.178, 23/12/2026)
+
+- **Sem rolagem:** a tela inicial cabe em 360×640, 390×664 (Chrome com barra), 390×844 e 412×915, com cadastro, Dia, turno aberto, atendimento atrasado, 4 módulos, Dados e envio e "Abrir direto". Cabeçalho mais baixo, cartões pela altura da tela (`dvh`), "Abrir direto" no fim. Alvos de 48 px ou mais e texto de 12 px ou mais.
+- **Nada cortado:** com avisos juntos, letra ampliada, 320 px ou tela deitada, a página rola. As reticências que cortavam o estado do módulo em tela baixa saíram.
+- **Versão na pílula:** "v2.46.0" no canto superior direito do cabeçalho, no lugar do rodapé. O toque abre **Sobre a versão** (Voltar do Android fecha): Linha, plataforma (publicada em, ou arquivo gerado em), cadastro (data e rev), modelos do checklist (rev) e última verificação. O que não existe não aparece. "Os dados ficam neste celular" continua ali.
+- **Verificar agora (página publicada):** lê `versao.json` do próprio site, sem recarregar. Com versão nova, a pílula ganha um ponto e a folha mostra **Atualizar agora**, que é o único botão que recarrega. Sem internet, diz que não dá para verificar. Ao abrir o menu com internet, verifica sozinho, no máximo a cada 12 h. No Linha.html por arquivo, diz que a versão nova vem num arquivo novo da Administração.
+- **Aviso sem cadastro:** "Sem cadastro da linha: receba em Dados e envio › Atualizar cadastro ou dia." A tela de receber continua com o passo da plataforma.
+- O Linha.html gerado pela Administração leva a versão da plataforma (`meta.versao`); a página publicada leva a data da versão da plataforma (`meta.publicadoEm`, da 1ª entrada de Novidades), para sair igual a cada montagem. Dados, pacotes e envio não mudam.
+- Teste: `linha-inicio`. Regra em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › LINHA-INICIO.
+
 ## Linha 2.45.0 · frequência por quinzena no checklist (22/12/2026)
 
 - **Checklist e formulários:** a atividade da limpeza com frequência por quinzena (1 a 15 e 16 ao fim do mês) aparece como "por quinzena" e o celular ADM pode propor essa frequência. No Linha 2.44.0 ou anterior ela aparece como "a cada 15 dias". Regra em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CIL-08.

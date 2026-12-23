@@ -15,6 +15,9 @@ const H = require('./html.cjs');
 const arquivo = process.argv[2] === '--arquivo';
 const saida = path.resolve(arquivo ? (process.argv[3] || 'CELULAR/gerado/Linha.html') : (process.argv[2] || '_site'));
 const app = H.load(), texto = id => app.text(id);
+// 3.2.178 · LINHA-INICIO: "Sobre a versão" mostra a data da versão da plataforma (1ª entrada de Novidades). É uma data, não o instante da montagem:
+// a página sai igual a cada montagem (app-cel-padrao). versao.json leva também o instante da publicação (geradoEm), lido pelo Verificar agora.
+const publicadoEm = (texto('motor/portal').match(/const NOVIDADES=\[\s*\{v:'[^']+',d:'(\d{4}-\d{2}-\d{2})'/) || [])[1] || '';
 const versao = (texto('modulo/App').match(/const VERSION = "([^"]+)"/) || texto('dados/manifesto').match(/"version":\s*"([^"]+)"/) || [])[1] || 'dev';
 
 const troca = (t, de, para, nome) => { if (t.split(de).length !== 2) throw new Error('marcador não encontrado (uma vez) em ' + nome + ': ' + de.slice(0, 50)); return t.replace(de, () => para); };
@@ -28,7 +31,7 @@ const seg = x => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '
 const op = neutro(texto('celular/meu-turno'), 'meu-turno'), man = neutro(texto('celular/manutencao'), 'manutencao');
 if (!/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(op) || !/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(man)) throw new Error('os apps devem sair sem cadastro embutido');
 let h = texto('celular/linha');
-h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('celular/gestao'), chk: texto('celular/checklist'), meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true }), versao } }) + '/*MODS*/', 'linha');
+h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('celular/gestao'), chk: texto('celular/checklist'), meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true, ...(publicadoEm ? { publicadoEm } : {}) }), versao } }) + '/*MODS*/', 'linha');
 h = troca(h, '/*JSQR*/null/*JSQR*/', '/*JSQR*/' + seg(texto('biblioteca/jsqr')) + '/*JSQR*/', 'linha');
 h = troca(h, '/*JSPDF*/null/*JSPDF*/', '/*JSPDF*/' + seg(texto('biblioteca/jspdf')) + '/*JSPDF*/', 'linha');   // relatório em PDF da Manutenção
 h = troca(h, '/*MARCAS*/null/*MARCAS*/', '/*MARCAS*/' + seg(texto('comum/marcas')) + '/*MARCAS*/', 'linha');   // paleta e desenho das marcas na foto (MARCAS-01)

@@ -31,9 +31,9 @@ const png = f => { const b = fs.readFileSync(f); assert.equal(b.slice(1, 4).toSt
     assert.equal(await logo.getAttribute('alt'), 'Logo BD');
     assert.ok(await logo.evaluate(i => i.complete && i.naturalWidth === 128), 'a logo carregou (128 px embutida)');
     const bx = await logo.boundingBox(), larg = await m.evaluate(() => document.documentElement.scrollWidth);
-    assert.deepEqual([Math.round(bx.width), Math.round(bx.height)], [60, 60]); assert.ok(larg <= 360, 'nada alarga a tela de 360 px: ' + larg);
+    const [lw, lh] = [Math.round(bx.width), Math.round(bx.height)]; assert.ok(lw === lh && lw >= 40 && lw <= 52, 'logo quadrada de 40 a 52 px (Linha 2.46.0, LINHA-INICIO: segue a altura da tela): ' + lw + '×' + lh); assert.ok(larg <= 360, 'nada alarga a tela de 360 px: ' + larg);
     const h1 = await m.locator('header.cab h1').boundingBox(); assert.ok(h1.x >= bx.x + bx.width, 'o título fica ao lado da logo, sem sobrepor');
-    console.log('ok menu: a logo BD (60 px) ao lado do título, inteira, sem alargar a tela de 360 px');
+    console.log('ok menu: a logo BD (40 a 52 px) ao lado do título, inteira, sem alargar a tela de 360 px');
     // com a página aberta uma vez, o service worker guarda os ícones e o app abre sem internet
     await m.evaluate(async () => { await navigator.serviceWorker.ready; });
     await m.reload(); await m.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
