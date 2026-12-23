@@ -60134,7 +60134,13 @@ function manterHoraVisivel(){
 (window.visualViewport||window).addEventListener('resize',()=>requestAnimationFrame(manterHoraVisivel));
 window.addEventListener('hashchange',render);
 function tabs(rota){$('#tabs').innerHTML=ROTAS.map(([k,t,i])=>`<a href="#${k}" class="${rota.startsWith(k)?'on':''}"><i>${i}</i>${t}</a>`).join('');$('#tabs').hidden=rota==='turno'}
-function render(){if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
+/* o desenho pedido pelo change de um campo espera o toque em curso; com a pessoa em outro campo, ou com folha aberta, espera também. Qualquer render() no meio já serve (ver render) */
+const emUso=()=>{const e=document.activeElement;return!!document.querySelector('.modal,.ov,#vw,#naoJuntou,[aria-modal="true"]')||!!e&amp;&amp;e.matches('#app textarea,#app select,#app input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')};
+const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
+/* a tela só é refeita quando o dedo sai: até lá os botões seguem com o registro de antes. O mesmo registro é atualizado no lugar, para o toque valer nele e não numa cópia solta */
+function vivos(V,B,N){const um=L=>{const m=new Map();for(const x of L)if(x&amp;&amp;x.id)m.set(x.id,m.has(x.id)?null:x);return m},v=um(V),b=um(B),q=um(N);
+ return N.map(n=>{const o=n&amp;&amp;q.get(n.id)&amp;&amp;v.get(n.id);if(!o)return n;if(JSON.stringify(b.get(n.id))!==JSON.stringify(n)){for(const c of Object.keys(o))delete o[c];Object.assign(o,n)}return o})}
+function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
  ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);scrollTo(0,0)}
 const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
@@ -60373,7 +60379,7 @@ function travaTurno(T){if(!trava(T))return;const cala=(s,P)=>{for(const e of $$(
  cala('[data-tc],[data-addp],[data-delp],[data-sm],[data-antcat],#foto,#descartar,#opvolta');cala('[data-real],#scT,[data-scm],#gA,[data-sg],#obs,[data-ant]',e=>e.value!=='');
  if(String(T.operador||'').trim())cala('#op');const f=$('#foto');if(f&amp;&amp;f.parentElement)f.parentElement.style.opacity='.5'}
 function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>{if(!soConc())LS.set(k,v)};   /* só para concluir: quem assina o próximo turno não muda */
- if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT(T.id);etLive(T,resumo(T))},rr=()=>{salvarT(T.id);if(RECUSOU)return;const y=scrollY;render();scrollTo(0,y)};
+ if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT(T.id);etLive(T,resumo(T))},rr=campo=>{salvarT(T.id);if(RECUSOU)return;if(campo===1){if(depoisDoToque()){pinta();barra()}return}const y=scrollY;render();scrollTo(0,y)};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&amp;&amp;!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(seqDe(T).find(x=>x.c===T.turno));T.slots=intervalos(T.tSnap).map(s=>({...s,real:null,par:[]}));rr()});
  if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LSt('operadorId','')}rr();if(OPLISTA==='txt')setTimeout(()=>{const i=$('#op');if(i)i.focus()},0);return}
   const x=soConc()?[VAC_LINHA.eu()].find(e=>e.id===v):acharP(v);if(soConc()&amp;&amp;!x)return rr();if(soConc()&amp;&amp;!confirm('Registrar este turno em nome de '+x.n+'?\n\nDepois não dá para trocar aqui.'))return rr();T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LSt('operador',T.operador);LSt('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LSt('operador',T.operador);LSt('operadorId','');sv()};
@@ -60383,7 +60389,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  $$('[data-ant]').forEach(i=>{i.oninput=()=>i.setCustomValidity('');i.onchange=()=>{const k=i.dataset.ant,v=i.value.trim();
   /* 2.40.2 · M4: inteiro (milhares, como no quadro); inválido não vira zero nem vazio */
   if(v&amp;&amp;!(/^\d+$/.test(v)&amp;&amp;Number.isSafeInteger(Number(v)))){i.setCustomValidity('Digite só números inteiros, sem sinal.');i.reportValidity();return}
-  i.setCustomValidity('');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Number(v)});rr()}});
+  i.setCustomValidity('');T.ant=T.ant||{};fixa(k,{boa:v===''?null:Number(v)});rr(1)}});
  $$('[data-antcat]').forEach(s=>s.onchange=()=>{const k=s.dataset.antcat;T.ant=T.ant||{};fixa(k,{cat:s.value,snap:null});rr()});
  /* 1.1 · Opção A (escolha do responsável, 07/12/2026): Próx./Enter grava a hora e vai para a próxima hora vazia, sem fechar o teclado;
     tocar em outra hora também grava e mantém o foco nela. A parada fica para depois, no ⏱ da linha. */
@@ -60419,7 +60425,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  $$('[data-real]').forEach(i=>{
   i.oninput=()=>{parar(i);if(!validarHora(i)){pinta();return}marca(i,'ed');pinta({i:+i.dataset.real,v:lerV(i)});svStatus(null);PEND.set(i,setTimeout(()=>salvaJa(i),700))};
   const limpa=i=>{if(!Number.isNaN(lerV(i))){marca(i,'');pinta();svStatus()}};
-  i.onchange=()=>{parar(i);if(!i.isConnected)return;if(!validarHora(i)){i.reportValidity();return}if(!grava(i)){limpa(i);return}setTimeout(()=>{const a=document.activeElement,k=a&amp;&amp;a.dataset?a.dataset.real:null;rr();if(k!=null)foca(k)},0)};
+  i.onchange=()=>{parar(i);if(!i.isConnected)return;if(!validarHora(i)){i.reportValidity();return}if(!grava(i)){limpa(i);return}setTimeout(()=>{const a=document.activeElement,k=a&amp;&amp;a.dataset?a.dataset.real:null;if(k!=null){rr();foca(k)}else{rr(1);if(i.isConnected&amp;&amp;!RECUSOU){marca(i,'');avisa(i)}}},0)};
   i.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();parar(i);if(!validarHora(i)){i.reportValidity();return}const k=+i.dataset.real,mud=grava(i),nx=prox(k);if(mud)rr();else limpa(i);
    if(nx>=0)foca(nx);else{const a=document.activeElement;if(a&amp;&amp;a.blur)a.blur();toast(T.slots.some(s=>s.real==null)?'Fim da lista. Ainda há hora sem produção acima.':'Horas lançadas. Paradas no ⏱ de cada hora.')}}});
  $$('[data-addp]').forEach(b=>b.onclick=()=>parada(T,+b.dataset.addp,rr));
@@ -60432,7 +60438,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
   if(txt&amp;&amp;(!(inteiro?/^\d+$/:/^\d+(?:[.,]\d+)?$/).test(txt)||milhar||!Number.isFinite(v)||(inteiro&amp;&amp;!Number.isSafeInteger(v)))){
    el.setCustomValidity(inteiro?'Informe tubos inteiros, só números (sem ponto, vírgula ou sinal).':milhar?'Use vírgula para decimal (ex.: 1,25). Ponto com 3 dígitos parece milhar.':'Informe um peso positivo ou zero.');el.reportValidity();return
   }
-  el.setCustomValidity('');if(v==null&amp;&amp;trava(T))return rr();grava(v);rr()
+  el.setCustomValidity('');if(v==null&amp;&amp;trava(T))return rr(1);grava(v);rr(1)
  };el.oninput=()=>el.setCustomValidity('')};
  numero($('#scT'),true,v=>T.scrapTotal=v);
  $$('[data-scm]').forEach(i=>numero(i,true,v=>{if(v==null)delete T.scrapMaq[i.dataset.scm];else T.scrapMaq[i.dataset.scm]=v}));
@@ -60775,7 +60781,7 @@ function ligHist(){comum();
   else{const m=H.mes||h.slice(0,7),[Y,M]=m.split('-').map(Number),u=m+'-'+pad(new Date(Y,M,0).getDate());H.sem=domingoDe(u>h?h:u);H.cal=''}render()};
  const mIr=$('#mIr');if(mIr)mIr.onclick=()=>ir('turno');$$('[data-htc]').forEach(b=>b.onclick=()=>{H.tc=b.dataset.htc;render()});
  $$('[data-per]').forEach(b=>b.onclick=()=>{const h=hojeISO();H.ate=h;H.de=b.dataset.per==='m'?h.slice(0,8)+'01':addDias(h,-(+b.dataset.per)+1);render()});
- $('#hde').onchange=e=>{H.de=e.target.value;render()};$('#hate').onchange=e=>{H.ate=e.target.value;render()};
+ $('#hde').onchange=e=>{H.de=e.target.value;depoisDoToque()};$('#hate').onchange=e=>{H.ate=e.target.value;depoisDoToque()};
  const w=$('#pWa');if(w)w.onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent(txtPeriodo());const p=$('#pPdf');if(p)p.onclick=()=>pdfBotao(async()=>pdfPeriodo(),nomePdfPadrao(`periodo-${H.de}-a-${H.ate}`),()=>imprimirPeriodo());
  $('#exp').onclick=exportarTurnos;
  $('#imp').onchange=async e=>{const arq=e.target.files[0];e.target.value='';if(!arq)return;if(soConc())return toast(VAC_LINHA.motivo('turno novo'));let j;
@@ -60948,7 +60954,7 @@ addEventListener('storage',e=>{
  const ae=document.activeElement;if(document.querySelector('.modal,[aria-modal="true"]')||(ae&amp;&amp;/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return;   /* a próxima gravação confere a versão */
  let tT,tA,nT,nA;try{tT=localStorage.getItem('mt.turnos');tA=localStorage.getItem('mt.alteracoes');nT=JSON.parse(tT||'[]');nA=JSON.parse(tA||'[]')}catch(x){return conflito()}
  if(!Array.isArray(nT)||!nT.every(turnoValido)||!Array.isArray(nA))return conflito();
- TURNOS=nT;baseTurnos=tT;ALT=nA;baseALT=tA;render()
+ TURNOS=vivos(TURNOS,base,nT);baseTurnos=tT;ALT=nA;baseALT=tA;/* com o dedo na tela, o desenho espera ele sair */{const f=()=>{if(!document.getElementById('naoJuntou'))render()};window.VAC_AVISO?window.VAC_AVISO.semDedo('abas',f):f()}
 });
 /* ============================ partida ============================ */
 temaAplica();try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',temaAplica)}catch(e){}
@@ -63657,6 +63663,9 @@ function vivos(V,B,N){const um=L=>{const m=new Map();for(const x of L)if(x&amp;&
  return N.map(n=>{const o=n&amp;&amp;q.get(n.id)&amp;&amp;v.get(n.id);if(!o)return n;if(JSON.stringify(b.get(n.id))!==JSON.stringify(n)){for(const c of Object.keys(o))delete o[c];Object.assign(o,n)}return o})}
 /* AVISO-MAN · o que chega de outra aba espera o dedo sair da tela: refazer no meio do toque tira o botão de baixo do dedo */
 function semDedo(k,f){window.VAC_AVISO?window.VAC_AVISO.semDedo(k,f):f()}
+/* o desenho pedido pelo change de um campo espera o toque em curso; com a pessoa em outro campo, ou com folha aberta, espera também. Qualquer render() no meio já serve (ver render) */
+const emUso=()=>{const e=document.activeElement;return!!document.querySelector('.modal,.ov,#vw,#naoJuntou,[aria-modal="true"]')||!!e&amp;&amp;e.matches('#app textarea,#app select,#app input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')};
+const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
 /* módulo aberto só para concluir: id = o registro que a pessoa mexeu. Se a mudança dele não vale, volta ao gravado na memória, nada é gravado e o aviso aparece; o texto digitado
    continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa.
    DESFEITO = o que voltou ao gravado, com o antes e o depois, para quem chamou avisar. ANTIGA = imagem trocada antes de o registro ser gravado: se a troca não vale, volta. */
@@ -64414,7 +64423,7 @@ const ROTAS=[['inicio','Início',ICO_INICIO],['atender','Atender',ICO_CHAVE],['h
 function tabs(rota){const t=$('#tabs');if(!t)return;const atual=rota==='hist'?'hist':rota==='ajustes'?'ajustes':(rota===''||rota==='inicio')?'inicio':'';t.hidden=!['','inicio','hist','equipe','ajustes'].includes(rota);
  t.innerHTML=ROTAS.map(([k,n,i])=>k==='atender'?`<button type="button" data-tab="atender"><i>${i}</i>${n}</button>`:`<a href="#${k}" data-tab="${k}" class="${atual===k?'on':''}"${atual===k?' aria-current="page"':''}><i>${i}</i>${n}</a>`).join('');
  const b=$('[data-tab="atender"]',t);if(b){b.onclick=atenderNovo;const s=soConcluir();b.style.opacity=s?'.5':'';if(s)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')}}   /* só para concluir: apagado, e o toque diz o motivo */
-function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');tabs(rota);pararMic();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
+function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');tabs(rota);pararMic();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
  a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():rota==='ajustes'?vAjustes():rota==='falta'?vFalta():vInicio();({falta:ligFalta,at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe,ajustes:ligAjustes}[rota]||ligInicio)(arg);scrollTo(0,0)}
 /* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
    Para o dia corrido: o técnico não abre uma OS por item. A Rotina é o resumo macro do turno: cada linha é ONDE atuou (equipamento), o TIPO (os da OSM +
@@ -64512,7 +64521,7 @@ function rotPendencias(r,d){const L=[],tot=diaTotal(diaItens(d)),liv=AT.filter(a
  if(tot<ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+' de '+rotHm(ROT_TURNO_MIN)+'.');else if(tot>ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+': passou do turno ('+rotHm(ROT_TURNO_MIN)+').');return L}
 function ligRot(){comum();const d=rotDia();if(soConcluir())ROTD=d;const hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
  $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
- const rt=$('#rtec');if(rt)rt.onchange=()=>{const e=euLinha();if(e){const x=rt.tagName==='SELECT'?acharP(rt.value):{id:'',n:rt.value.trim()};rotNomePor(d,x);return rr()}if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
+ const rt=$('#rtec');if(rt)rt.onchange=()=>{const e=euLinha();if(e){const x=rt.tagName==='SELECT'?acharP(rt.value):{id:'',n:rt.value.trim()};rotNomePor(d,x);return depoisDoToque()}if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}depoisDoToque()};
  const rx=$('#rNomeX');if(rx)rx.onclick=()=>{rotNomePor(d,null);rr()};
  {const nm=$('#rNaMaq');if(nm)nm.onclick=atenderNovo}$$('[data-rcat]').forEach(b=>b.onclick=()=>{ROTSEL.cat=ROTSEL.cat===b.dataset.rcat?'':b.dataset.rcat;rr()});const rtx=$('#rTxt');if(rtx)rtx.oninput=()=>{ROTSEL.txt=rtx.value};
  const ri=$('#rIni');if(ri)ri.onchange=()=>{ROTSEL.ini=ri.value||''};
@@ -64786,14 +64795,14 @@ function travaAt(a){const t=trava(a);if(!t)return;const M='#app main button,#app
  travaTela(a,'[data-porte],#bFoto,#add,#bGal,#outra,#fotoCam,#fotoGal,[data-troca],[data-osm],#pAdd,[data-pdel],[data-pler],#ptAdd,[data-ptdel],#del,#tecvolta');
  if(!a.local)travaTela(a,'#mpBt');if(a.conserto==null)travaTela(a,'[data-cons],#consMin');if(!(a.pontos||[]).length)travaTela(a,'[data-s3="cpend"]');
  for(const k of['sint','causa','obs'])if(!a[k])travaTela(a,'#'+k+',[data-mic="'+k+'"]');travaTela(a,'#osId,#eqOnde,[data-pf]',e=>e.value!=='');travaTela(a,'[data-pmic]')}
-function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=salvar(a.id),k=$('#meuOk');passosAtualiza(a);if(k&amp;&amp;!assumiuJa(a))k.remove();return ok},rr=()=>{salvar(a.id);if(RECUSOU)return;const y=scrollY;render();scrollTo(0,y)};
+function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=salvar(a.id),k=$('#meuOk');passosAtualiza(a);if(k&amp;&amp;!assumiuJa(a))k.remove();return ok},rr=campo=>{salvar(a.id);if(RECUSOU)return;if(campo===1)return depoisDoToque();const y=scrollY;render();scrollTo(0,y)};
  travaAt(a);ligAssumir(a);const LSt=(k,v)=>{if(!soConcluir())LS.set(k,v)};   /* só para concluir: quem assina o próximo atendimento não muda */
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LSt('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LSt('tec',a.tec);LSt('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LSt('tec',a.tec);LSt('tecId','');sv()};
  const tv=$('#tecvolta');if(tv)tv.onclick=()=>{TECLISTA='';a.tec='';a.tecId='';rr()};
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(!trava(a)&amp;&amp;a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
  $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
- $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr();$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
+ $('#osId').oninput=e=>{a.osId=e.target.value.trim();sv()};$('#osId').onchange=()=>rr(1);$('#mf').onchange=e=>{a.mf=e.target.value;rr()};const mt=$('#mfTxt');if(mt)mt.oninput=()=>{a.mfTxt=mt.value;sv()};
  const mb=$('#mpBt');if(mb)mb.onclick=async()=>{const t=await mapaTentar();if(!t.pr)return toast(t.msg);const pr=t.pr;
   abrirMapa({titulo:'Local do atendimento',pronto:pr,local:a.local,ult:LS.get('localUlt',null),eqAtual:a.eq,aoFim:(loc,ex)=>{if(ex.cancel)return;if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq&amp;&amp;!a.eq&amp;&amp;!a.eqNovo)a.eq=ex.eq}else delete a.local;rr()}})};
  $$('[data-porte]').forEach(b=>b.onclick=()=>{const rap=b.dataset.porte==='rapido';if(rap===(a.porte==='rapido'))return;
@@ -64801,11 +64810,11 @@ function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=
  $$('[data-feito]').forEach(b=>b.onclick=()=>{a.acao=a.acao===b.dataset.feito?'':b.dataset.feito;rr()});const ar=$('#acaoR');if(ar)ar.oninput=()=>{a.acao=ar.value;sv()};
  $$('[data-tipo]').forEach(b=>b.onclick=()=>{a.tipo=a.tipo===b.dataset.tipo?'':b.dataset.tipo;rr()});
  $$('[data-cond]').forEach(b=>b.onclick=()=>{const c=condDe(a)===b.dataset.cond?'':b.dataset.cond;a.cond=c;a.parou=c==='linha';rr()});/* 2.25.0 · no modo Duração, mudar o início leva o fim junto (a duração fica) */
- $('#ini').onchange=e=>{const m=durMin(a);a.ini=e.target.value;if(tempoModo()==='dur'&amp;&amp;m>0&amp;&amp;a.ini)a.fim=isoMais(a.ini,m);rr()};const fi=$('#fim');if(fi)fi.onchange=e=>{a.fim=e.target.value;rr()};
+ $('#ini').onchange=e=>{const m=durMin(a);a.ini=e.target.value;if(tempoModo()==='dur'&amp;&amp;m>0&amp;&amp;a.ini)a.fim=isoMais(a.ini,m);rr(1)};const fi=$('#fim');if(fi)fi.onchange=e=>{a.fim=e.target.value;rr(1)};
  /* 2.25.0 · duração e Salvar */
  $$('[data-tm]').forEach(b=>b.onclick=()=>{LS.set('tempoModo',b.dataset.tm);rr()});
  $$('[data-dur]').forEach(b=>b.onclick=()=>{if(aplicaDur(a,+b.dataset.dur))rr()});
- const dm=$('#durMin');if(dm)dm.onchange=e=>{if(e.target.value==='')return;if(!aplicaDur(a,Number(e.target.value)))return toast('Digite os minutos (de 1 a 1440).');rr()};
+ const dm=$('#durMin');if(dm)dm.onchange=e=>{if(e.target.value==='')return;if(!aplicaDur(a,Number(e.target.value)))return toast('Digite os minutos (de 1 a 1440).');rr(1)};
  /* MAN-TEMPO · conserto: os botões (passo 2 e lembrete do passo 3) e os minutos livres, gravados enquanto digita */
  if(CONS.id!==a.id)Object.assign(CONS,{id:a.id,outro:false,erro:''});
  $$('[data-cons]').forEach(b=>b.onclick=()=>{const v=b.dataset.cons,lig=b.classList.contains('on'),lem=!!b.closest('#consLem');CONS.erro='';CONS.outro=v==='outro'&amp;&amp;!lig;
@@ -66895,19 +66904,22 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     ja=h!=='antes'||agora>=(R.horarios(janela,{...man,on:true,antes:true})[0]||{}).de,fase=ha&amp;&amp;man.on!==false&amp;&amp;ja&amp;&amp;(h==='sem'||man[h]!==false)?h:'';
    return{agora,eu,turno,man,janela,itens,grupos,dados,fase}},
   /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por pessoa e horário: linha.av.vistos = {[ID|dia|turno|horário]:em} */
-  VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout','scroll','pointerdown','pointerup','pointercancel'],
+  VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout','scroll','pointerdown','pointerup','pointercancel','click'],
   /* a conta é refeita a cada batida, ao voltar ao app, ao gravar (bkItensAgendar), ao trocar de pessoa e quando outra aba grava. A faixa só muda de lugar (por) ao trocar de tela e ao entrar e sair de um campo */
   ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);for(const e of this.EV)window.removeEventListener(e,a.ev)}const vai=()=>{try{this.tick()}catch(e){}},
-    ev=e=>{const t=e.type;if(t==='scroll')this.viu();else if(t==='pointerdown'){this.dedo=true;clearTimeout(this.tD);this.tD=setTimeout(()=>this.largou(),3e4)}else if(t==='pointerup'||t==='pointercancel')this.largou();else if(t==='visibilitychange'&amp;&amp;document.visibilityState==='hidden'){if(this.dedo)this.largou()}   /* trocou de aplicativo com o dedo na tela: o aviso de que saiu não chega */
-     else if(t==='focusin'||t==='focusout'||t==='hashchange')setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0);   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
+    ev=e=>{const t=e.type;if(t==='scroll')this.viu();else if(t==='click')this.clicou=true;else if(t==='pointerdown'){this.dedo=true;this.clicou=false;clearTimeout(this.tD);this.tD=setTimeout(()=>this.largou(),3e4)}else if(t==='pointerup'||t==='pointercancel')this.largou();else if(t==='visibilitychange'&amp;&amp;document.visibilityState==='hidden'){if(this.dedo)this.largou()}   /* trocou de aplicativo com o dedo na tela: o aviso de que saiu não chega */
+     else if(t==='focusin'||t==='focusout'||t==='hashchange'){if(t==='focusout'&amp;&amp;!this.dedo&amp;&amp;!this.tS&amp;&amp;this.fila.size)this.largou();setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0)}   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.eu)$/.test(e.key))this.logo()};
    this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
    let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
   /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
      e roda quando o dedo sai, quando a página fica oculta, ou 30 s depois de encostar, porque o navegador pode nunca avisar que saiu */
-  dedo:false,fila:new Map(),tD:0,tS:0,semDedo(k,f){if(this.dedo)this.fila.set(k,f);else f()},
-  largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{if(this.dedo)return;const L=[...this.fila.values()];this.fila.clear();for(const f of L)try{f()}catch(e){}},350)},
+  dedo:false,clicou:false,fila:new Map(),tD:0,tS:0,semDedo(k,f){if(this.dedo)this.fila.set(k,f);else f()},
+  /* o change de um campo sai entre apertar e soltar (mouse) ou logo depois de soltar, antes do clique (toque): o desenho que ele pede espera até o clique, ou os 350 ms de quem soltou sem clicar. f(true) = agora, sem toque;
+     na fila, f() que devolve false (a pessoa já está em outro campo, ou há folha aberta) fica para o próximo toque ou para quando ela sair do campo. Devolve true se ficou na fila */
+  semToque(k,f){if(!this.dedo&amp;&amp;(!this.tS||this.clicou)){f(true);return false}this.fila.set(k,f);return true},
+  largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{this.tS=0;if(this.dedo)return;const L=[...this.fila];this.fila.clear();for(const[k,f]of L)try{if(f()===false&amp;&amp;!this.fila.has(k))this.fila.set(k,f)}catch(e){}},350)},
   logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
   tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
