@@ -3294,6 +3294,7 @@ window.vacPagina = (() => {
      registro, o texto não vai para ele: um aviso mostra o que ficou de fora. Nada é gravado aqui. O Waste tem guarda própria (guardaCampos,
      em renderAll). A Produção fica como está. */
   const tocados = new Map(), CAMPO = 'input,textarea,select', FORA = /^(file|button|submit|reset|image|hidden|radio)$/i;
+  const SECRETO = e => e.type === 'password' || /password|one-time/.test(e.getAttribute('autocomplete') || '');   /* senha e chave: só se sabe que algo foi digitado; o valor nunca é guardado nem reposto, mesmo com o campo mostrado como texto */
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
   const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
@@ -3312,17 +3313,19 @@ window.vacPagina = (() => {
   }
   const mesmaCena = (a, b) => !!b &amp;&amp; a.length === b.length &amp;&amp; a.every((x, i) => [].concat(x).some(v => [].concat(b[i]).includes(v)));
   let ultCampo = null;
-  document.addEventListener('focusin', e => { const c = e.target; if (c.matches &amp;&amp; c.matches(CAMPO)) ultCampo = { c, v: lerCampo(c) }; }, true);
+  document.addEventListener('focusin', e => { const c = e.target; if (c.matches &amp;&amp; c.matches(CAMPO) &amp;&amp; !SECRETO(c)) ultCampo = { c, v: lerCampo(c) }; }, true);
   document.addEventListener('input', e => {
     const c = e.target; if (!c.matches || !c.matches(CAMPO) || FORA.test(c.type) || c.dataset.vdfTexto) return;
-    const t = tocados.get(c); if (t) { t.v = lerCampo(c); return; }
+    const t = tocados.get(c); if (t) { if (!t.segredo) t.v = lerCampo(c); return; }
     const k = sigCampo(c), irmaos = [...document.querySelectorAll(CAMPO)].filter(x => sigCampo(x) === k);
+    if (SECRETO(c)) return tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: '(senha)', v0: '', segredo: true });
     tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
      e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
      (só o registro novo entrou), então a comparação é pelas escolhas da página */
-  const marcaGravado = () => { for (const [c, t] of tocados) if (c.isConnected) t.s = lerCampo(c); };
+  /* cartao = o formulário que foi salvo: o que está nele foi entregue e não volta, só o que for digitado depois */
+  const marcaGravado = cartao => { for (const [c, t] of [...tocados]) if (c.isConnected) { const meu = cartao &amp;&amp; cartao.contains(c); if (t.segredo) { if (meu) tocados.delete(c); continue; } t.s = lerCampo(c); if (meu) t.v0 = t.s; } };
   function guardaDigitado(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
     const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
@@ -3332,20 +3335,21 @@ window.vacPagina = (() => {
         tocados.delete(c); const l = antes.get(t.k); e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
         if (!e || lerCampo(e) !== t.v || tocados.has(e)) continue; tocados.set(e, t);
       }
+      if (t.segredo) { if (e.value) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ senha: e.type === 'password', k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
       if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
       for (const [j, x] of L.entries()) {
-        const l = m.get(x.k); if (!l || l.length !== x.n) { fora.push(x); continue; }
+        const l = m.get(x.k); if (x.segredo || !l || l.length !== x.n) { fora.push(x); continue; }
         const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; (!gravou || x.v === x.s)) continue;
         if (!mesmaCena(x.cena, cenas[j])) { fora.push(x); continue; }
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
         tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0 }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
-      const T = fora.map(x => x.senha ? '(senha)' : typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
+      const T = fora.map(x => typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
       poeFoco();
     };
@@ -7765,7 +7769,9 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
   const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
-  const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';this.render();return this.gravar()},
+  const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
+  /* o formulário salvo deixa de estar em edição e é redesenhado já com o valor novo (a próxima gravação dele parte daqui); o que está pela metade em outro cartão continua */
+  const c=salvoEm.c;salvoEm.c=null;if(App.tab==='cad'&amp;&amp;c&amp;&amp;c.isConnected&amp;&amp;!campoEmUso()){c.querySelectorAll('input,select,textarea').forEach(e=>{e._dig=false});if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado(c);App.refaz()}else this.render();return this.gravar()},
  /* 3.2.143 · prova de que a MINHA gravação está no arquivo: a última linha de auditoria dela (o.prova, só na fila deste navegador). O arquivo é gravado
     inteiro, então uma linha prova o lote. Vale também se outra estação já gravou a partir da minha; revisão maior sozinha não prova nada */
  provadas(ops,doc){if(!ops.some(o=>o.prova))return[];const A=new Set((doc.auditoria||[]).map(a=>JSON.stringify(a)));return ops.filter(o=>o.prova&amp;&amp;A.has(o.prova))},
@@ -10043,7 +10049,7 @@ function wireGelPar(P,pe){const box=$('#gelPar');if(!box||!pe)return;const W=Par
     if(!isFinite(R[k])||R[k]<=0||(int&amp;&amp;!Number.isInteger(R[k]))||(max&amp;&amp;R[k]>max))return toast(rotulo+': informe um número maior que zero'+(int?' (inteiro)':'')+(max?' e até '+max:'')+'.',6000,true)}
    if(Object.keys(R).length)G.ritmo=R;else delete G.ritmo;
    if(G.scrapBase==null)delete G.scrapBase;else if(!isFinite(G.scrapBase)||G.scrapBase<1)return toast('Indicador de scrap: informe um número a partir de 1.',6000,true)}
-  if(deq(G0,G))return toast('Nada mudou.');const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});if(r===false)return;ParGel.W=null;App.render();Cad.confirmar(r,'Motivos e parâmetros do gel salvos.')}}
+  if(deq(G0,G))return toast('Nada mudou.');const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});if(r===false)return;ParGel.W=null;App.refaz();Cad.confirmar(r,'Motivos e parâmetros do gel salvos.')}}
 function vacQtdModo(){try{const v=localStorage.getItem('vac.qtd');return v==='abs'?'abs':'unit'}catch(e){return'unit'}}
 function parComputadorHtml(){const u=user(),q=vacQtdModo();
  return`<div class="card form" id="parPc" style="margin-top:14px"><h3>Neste computador ${ib('Neste computador','Preferências deste navegador, sem senha e sem revisão do cadastro: valem para todas as páginas abertas aqui. Não mudam as bases nem os outros computadores.')}</h3>
@@ -10271,7 +10277,12 @@ function exitTest(){if(Store.mode!=='teste'&amp;&amp;!MOD.teste)return;document.
 /* ---------- início ---------- */
 /* ADM-DIGITA (22/12/2026): formulário de configuração alterado e ainda não salvo também conta como edição, mesmo com o foco fora dele: a leitura automática não redesenha por cima. A marca some ao salvar ou trocar de aba, porque a tela é refeita */
 document.addEventListener('input',e=>{const t=e.target;if(t.closest&amp;&amp;t.closest('#main #impCfg,#main .card.form,#main .reu-lay'))t._dig=true},true);
-const emEdicao=()=>{const a=document.activeElement;return!!(a&amp;&amp;/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&amp;&amp;a.closest('#main'))||[...document.querySelectorAll('#main #impCfg :is(input,select),#main .card.form :is(input,select,textarea),#main .reu-lay :is(input,select,textarea)')].some(e=>e._dig&amp;&amp;(!e.closest('.reu-lay')||e.value!==e.defaultValue))/* pauta da Reunião: item, decisão ou ação digitada e não gravada; apagou o texto, deixa de contar */};
+/* cartão do botão que a pessoa acabou de apertar */
+const salvoEm={c:null};
+document.addEventListener('click',e=>{const b=e.target.closest&amp;&amp;e.target.closest('button');salvoEm.c=b?b.closest('#main .card.form'):null},true);
+document.addEventListener('input',()=>{salvoEm.c=null},true);
+const campoEmUso=()=>{const a=document.activeElement;return!!(a&amp;&amp;/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&amp;&amp;a.closest('#main'))};
+const emEdicao=()=>campoEmUso()||[...document.querySelectorAll('#main #impCfg :is(input,select),#main .card.form :is(input,select,textarea),#main .reu-lay :is(input,select,textarea)')].some(e=>e._dig&amp;&amp;(!e.closest('.reu-lay')||e.value!==e.defaultValue))/* pauta da Reunião: item, decisão ou ação digitada e não gravada; apagou o texto, deixa de contar */;
 (async function(){wireTop();if(vacDemo.ativo){await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));iniciarDemoPortal();return}await Store.init();await Cad.init();await Sumiu.ler();document.addEventListener('visibilitychange',()=>{if(!document.hidden)Sumiu.ler()});
  /* C1 · estado de alteração pendente desta aba, para a trava da 2ª aba (vacGuardaAba) */
  setInterval(()=>{try{vacFila('portal').marcarPendente(Store.mode!=='teste'&amp;&amp;!!Store.pending)}catch(e){}},2000);if(Store.mode!=='teste'&amp;&amp;irPaginaInicial())return;
@@ -68726,70 +68737,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "51f8da424800e86a1e9395a3aff1ac36e370805e1c598d3dd8d16cbc01b63e9b",
-      "bytes": 2733935
+      "sha256": "174cb91f480e3b905a7c0fcec98861d186e2d88b2a52855720e9eaba38365dea",
+      "bytes": 2734645
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.11",
-      "sha256": "3d4d4292efc6e6ca213e7c1cf939d523468de352e96d4930f10ce2a4d428bbad",
-      "bytes": 1162155
+      "sha256": "7834e7b02e3cdac515fd93414f7e8e4e3825ebc4ce2b1e8158bb560ef17d4a20",
+      "bytes": 1162865
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.5",
-      "sha256": "56ffcbe15110bc87754e1f18efc675bd54074604381d5b2f33a10d36f80ec105",
-      "bytes": 1790540
+      "sha256": "3cfe5a10d0d5183259c68b10ad2a4bf41fe84f55a7b171bbead2dceaf0976521",
+      "bytes": 1791250
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "de979bbaeac7245c519a22a353631e2afffc0b27052941f6ad7b803042446365",
-      "bytes": 1030633
+      "sha256": "1f84577b8d4a249e081f089dc4bb6b97afc6ef844e8c907c4b8cf98fcd0d9eb9",
+      "bytes": 1031343
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "375f607d22a929fd6dd69bf95f66e130b7b911984223656b05bf1164d82ab16d",
-      "bytes": 931948
+      "sha256": "ff473c340df38663afbd7182a145ee4bb64dae793d8c607a4443db19923a2cc3",
+      "bytes": 932658
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "440c4b170b17ec21067367eee4bcf0accd8c57111c1709e7a7a0b563a5b962ba",
-      "bytes": 903274
+      "sha256": "5f8d20402e7c6ff4595243fbbc78db44e42ae23f3a39a660c3cfc5c7609eb3e2",
+      "bytes": 903984
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "123d1f380122ff3a7dc334ea6343b88fe4ed3898c90de761ca592829a8972c19",
-      "bytes": 1617238
+      "sha256": "ab98b65265fef10854486576bfc5203d5c18111fadbaf2e3f2d1316054cb6913",
+      "bytes": 1617948
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "e50b4d4c8754fa71c281d30b1d3f84d1e6774dd8d8968ee4faacc371ad01e8e5",
-      "bytes": 748729
+      "sha256": "20fd78a90c8e07d663b1bbb57687f1108588330a2a6495a8cc84cfd057a573cf",
+      "bytes": 749439
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "c81bff71fa09a8c48f65f212281e90409955e4c75c09ddb41cdac5ae2f953345",
-      "bytes": 1718942
+      "sha256": "5d96af0f564c9ce7eaa8d5da218ed3ae1f8c6f68047578dfa73c58b7c5cb25f9",
+      "bytes": 1720405
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ffd95b17eeeb84c3459a30f84c3d4b2234fd182ea207d0ea32d568370e4c370e",
+  "enginesSha256": "ae65399f992b12050c5db00909c309af10ffcc259ac2ebe3e5aa636913117663",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
