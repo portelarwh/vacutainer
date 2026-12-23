@@ -12,10 +12,12 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const aba = async t => { await A.f.evaluate(t => showTab(t), t); await A.p.waitForTimeout(80); };
     const abas = { painel: ['fProd', 'fComp', 'fBusca', 'tBusca'], importar: ['impOrd', 'impTxt'], relatorios: ['rOrd'], config: ['cfgUser', 'cfgGrupos', 'thFinAt', 'thPctCrit', 'thPiso', 'cfgMeta', 'cfgAlias', 'cfgTipos', 'cfgCausas'] };
     for (const [t, L] of Object.entries(abas)) for (const id of L) await caso(`${t} › ${id}: texto e foco ficam`, async () => {
+      if (id === 'cfgUser') await A.f.evaluate(() => { window.__ses = ['vac.userId', 'vac.sessao'].map(k => [k, localStorage.getItem(k)]); __ses.forEach(([k]) => localStorage.removeItem(k)); });   // SESSAO-NOME: "Seu nome" só se digita sem sessão
       await aba(t); const e = A.f.locator('#' + id); assert.ok(await e.isVisible() && await e.isEnabled(), 'campo não aparece');
       await e.focus(); await A.p.keyboard.press('Control+End'); await A.p.keyboard.type('7'); await outra(); await A.p.keyboard.type('8'); await A.p.waitForTimeout(450); await outra(); await A.p.keyboard.type('9');
       const r = await A.f.evaluate(id => { const e = document.getElementById(id); return [e.value.slice(-3), document.activeElement === e]; }, id); assert.deepEqual(r, ['789', true]);
       await A.p.waitForTimeout(450); if (t === 'painel') { await e.fill(''); await A.p.waitForTimeout(450); } await A.f.evaluate(() => document.activeElement.blur());
+      if (id === 'cfgUser') await A.f.evaluate(() => { __ses.forEach(([k, v]) => localStorage.setItem(k, v)); showTab('config'); });
     });
     await caso('salvar grava o que estava na tela e o campo volta a seguir a base', async () => {
       await aba('config'); await A.f.fill('#cfgTipos', 'tipo novo'); await A.f.fill('#thPiso', '777'); await outra();

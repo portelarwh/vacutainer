@@ -8,17 +8,20 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port + '/';
     browser = await chromium.launch(require('./chromium.cjs')());
-    for (const ms of [0, 40, 80, 120]) {
+    for (const ms of [0, 40, 80, 120, 'logo após desenhar']) {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage();
       await p.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort()); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+      if (typeof ms !== 'number') await p.addInitScript(() => { if (window !== top) { const r = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => { setTimeout(() => r(f), 250); return 1; }; } });   // atrasa só a 1ª conta: a saída cai entre o desenho e ela (sem isso, 11 em 72 saídas)
       await p.goto(base + '?demo=1#/oee'); const fo = await require('./quadro-pronto.cjs')(p, 'Módulo Produção'); await fo.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
       await p.evaluate(() => { location.hash = '#/perdas'; });
-      await p.waitForTimeout(ms); await p.evaluate(() => { location.hash = '#/oee'; });   // sai durante a 1ª abertura
+      if (typeof ms === 'number') await p.waitForTimeout(ms);
+      else await p.evaluate(() => new Promise(ok => { const i = setInterval(() => { try { if (document.querySelector('iframe[title="Módulo Waste"]').contentWindow.eval('ABRE.em > 0')) { clearInterval(i); ok(); } } catch (e) { } }, 4); }));   // desenhou visível; a conta dos cartões cai com o quadro escondido
+      await p.evaluate(() => { location.hash = '#/oee'; });   // sai durante a 1ª abertura
       const h = await p.locator('iframe[title="Módulo Waste"]').elementHandle({ timeout: 60000 }), fw = await h.contentFrame();
       await fw.waitForFunction(() => typeof ABRE !== 'undefined' && !ABRE.on && ABRE.em > 0, null, { timeout: 60000, polling: 20 });   // a 1ª visita desenhou, escondida
-      await p.evaluate(() => { location.hash = '#/perdas'; }); await p.waitForTimeout(2500);
+      if (typeof ms !== 'number') await p.waitForTimeout(400); await p.evaluate(() => { location.hash = '#/perdas'; }); await p.waitForTimeout(typeof ms === 'number' ? 2500 : 1500);
       const txt = await fw.evaluate(() => [...document.querySelectorAll('.vg-exib-b')].filter(b => b.offsetParent).map(b => b.textContent.trim()));
-      if (!txt.length || txt.some(t => /· 0 de 0/.test(t))) falhas.push(`saiu ${ms} ms depois de abrir: ${JSON.stringify(txt)}`); else console.log(`ok saiu ${ms} ms depois de abrir: ${txt.join(' | ')}`);
+      if (!txt.length || txt.some(t => /· 0 de 0/.test(t))) falhas.push(`saiu ${ms}${typeof ms === 'number' ? ' ms depois de abrir' : ''}: ${JSON.stringify(txt)}`); else console.log(`ok saiu ${ms}${typeof ms === 'number' ? ' ms depois de abrir' : ''}: ${txt.join(' | ')}`);
       await ctx.close();
     }
     { // EXIB-ESCONDIDO (juiz do #399, raro: 1 em 26 saídas aos 120 ms): a pílula contada com o quadro já escondido, antes de os cartões
