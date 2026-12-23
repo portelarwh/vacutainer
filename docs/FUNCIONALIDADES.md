@@ -17,6 +17,20 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
   - **Ausência não vira zero (contrato 1):** na Linha 360°, o resumo da área e o pino dizem "sem dado" quando a página de origem não foi lida (`fonteCam`: Paradas para tempo, ocorrências e quebras; Equipamentos para OS; Iniciativas para ações). No Equipamentos, o quadro e a gaveta dizem "Paradas: sem dado" sem o resumo do Paradas. A Linha 360° passa a usar exatamente "sem dado". Teste `linha-ausencia-sem-dado`.
   - **Sessão guardada na partida da casca:** o `setUserId` depois da leitura do cadastro via o runtime ainda sem o cadastro novo, e a pessoa só aparecia na consulta de 1 s. Até lá valia a visão V1: a Linha 360° mostrava Limpeza e pulava para a Planta. Agora um `useLayoutEffect` logo depois do que configura o runtime (mesmas dependências) lê a pessoa, com a mesma regra de sessão (sessão vencida continua sem pessoa). Depois de um clique ou tecla, a aba padrão em uso fica fixa na página (`abaFixa`): a sessão que chega depois não troca a aba nem perde o digitado. Teste `linha-sessao-guardada`.
 
+## SESSAO-NOME · Nome de quem entrou · plataforma 3.2.190, Produção 3.1.21, Gel 3.0.7, Waste 3.1.14, Paradas 3.1.1, Administração 3.0.22 (23/12/2026)
+
+Antes, digitar outro nome trocava o nome da sessão e mantinha o ID. A auditoria e o registro de backup saíam com o nome de uma pessoa e o ID de outra.
+
+- **Com sessão:** o nome vem do cadastro, pelo ID. "Seu nome", na Configuração do Waste e de Paradas, só pode ser lido e diz de onde vem.
+- **Sem sessão:** vale o nome digitado, e o ID e o perfil antigos saem do navegador.
+- **Gel:** o campo Responsável guarda a última pessoa digitada só para ele. O cabeçalho e o PDF seguem com quem entrou.
+- **Administração, "Esqueci a senha":** a auditoria e o campo "alterada por" registram quem está na sessão.
+- **Nome diferente do cadastro no navegador:** trocado numa versão anterior ou pessoa renomeada na Administração. Com sessão válida, volta ao nome do ID ao abrir a página e quando o cadastro muda, em todos os módulos.
+- **Sessão sem nome guardado:** as páginas usam o nome do cadastro e não perguntam "Seu nome".
+- **Código (comum/bases):** `vacNomeLivre` grava o nome digitado fora do login; `vacNomeIguala` acerta o nome guardado.
+- **Limite:** registro já gravado com o nome trocado não é corrigido.
+- **Teste:** `sessao-nome`.
+
 ## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.182, Produção 3.1.20 (23/12/2026)
 
 Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.
@@ -63,6 +77,7 @@ Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Admin
 - **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
 - **Campo Responsável já preenchido:** traz a última pessoa usada neste login; se ninguém digitou ainda, a pessoa da sessão. Nome e ID ficam guardados juntos: sem mexer no campo, o registro sai com o nome que ele mostra e o ID dessa pessoa. Isso vale também com nome repetido e depois do F5. Fora do cadastro continua sem ID.
 - **Trocar a pessoa da sessão:** o campo volta a trazer quem entrou.
+- **Nome da sessão:** digitar outra pessoa no Gel não muda quem está na sessão (ver SESSAO-NOME).
 - **Nome que passou a ser de outra pessoa:** o nome digitado vale para quem tem esse nome hoje no cadastro. A cópia de um registro mantém o ID que já tinha.
 - **Registro de produção e seu evento:** saem sempre com a mesma pessoa.
 - **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
