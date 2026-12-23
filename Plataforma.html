@@ -65334,12 +65334,16 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  }
  /* LINHA_DRIVE_PRIVADO */
  let bkAviso='';
+ /* 2.46.0 · LINHA-INICIO: no menu, a forma curta do aviso (o detalhe fica em Dados e envio e em Configurar backup, que mostram o texto completo) */
+ const bkAvisoCurto=a=>({'Não foi possível ler a configuração do Drive. Confira o armazenamento e a configuração antes de enviar.':'Não deu para ler a configuração do Drive. Veja em Dados e envio.',
+  'Não foi possível salvar a configuração do Drive. Verifique o espaço, reabra o app e confira o backup.':'Não deu para salvar a configuração do Drive. Veja em Dados e envio.',
+  'Backup do Drive desligado. Este aparelho já enviou arquivos, mas não tem configuração salva. Receba o QR privado ou abra Dados e envio › Configurar backup.':'Backup do Drive desligado neste aparelho. Configure em Dados e envio.'})[a]||a;
  const bkUrlOk=u=>/^https:\/\/script\.google\.com\/./.test(u);
  function bkLocal(){
   try{const s=localStorage.getItem('linha.backup');if(s===null)return null;
    const c=JSON.parse(s);if(c&amp;&amp;typeof c==='object'&amp;&amp;!Array.isArray(c))return c
   }catch(e){}
-  bkAviso='Não deu para ler a configuração do Drive. Veja em Dados e envio.';return{}
+  bkAviso='Não foi possível ler a configuração do Drive. Confira o armazenamento e a configuração antes de enviar.';return{}
  }
  const bkCfg=()=>{const c=bkLocal()||{};return{url:String(c.url||'').trim(),token:String(c.token||'').trim(),ap:String(c.ap||'').trim(),auto:c.auto!==false,arq:c.arq!==false,metaEm:String(c.metaEm||'')}};
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
@@ -65347,7 +65351,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   try{const s=JSON.stringify(c);localStorage.setItem('linha.backup',s);
    if(localStorage.getItem('linha.backup')===s){bkAviso='';return true}
   }catch(e){}
-  bkAviso='Não deu para salvar a configuração do Drive. Veja em Dados e envio.';return false
+  bkAviso='Não foi possível salvar a configuração do Drive. Verifique o espaço, reabra o app e confira o backup.';return false
  }
  // Retirar a credencial de cadastros antigos antes de retransmitir.
  const metaPublica=m=>{const {bk,drivePrivado,...publica}=m||{};return publica};
@@ -65368,7 +65372,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   bkPadrao();
   const local=bkLocal(),m=lerLS('linha.meta',null),b=m?.bk;
   if(!b||bkAviso){
-   if(!bkAviso&amp;&amp;local===null&amp;&amp;lerLS(BKE,null)?.ok)bkAviso='Backup do Drive desligado neste aparelho. Configure em Dados e envio.';
+   if(!bkAviso&amp;&amp;local===null&amp;&amp;lerLS(BKE,null)?.ok)bkAviso='Backup do Drive desligado. Este aparelho já enviou arquivos, mas não tem configuração salva. Receba o QR privado ou abra Dados e envio › Configurar backup.';
    return
   }
   if(local===null&amp;&amp;bkUrlOk(b.url)&amp;&amp;b.token&amp;&amp;!bkGravar({url:b.url,token:b.token,auto:true,arq:true,ap:'',metaEm:m.geradoEm||''}))return;
@@ -65519,16 +65523,18 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  }
  /* 2.10.0 · a fila não descarta nada (decisão do responsável, 13/12/2026): passando de 50 PDFs ou com PDF de mais de 30 dias, avisa no menu e em Dados e envio */
  const FILA_ALERTA_N=50,FILA_ALERTA_DIAS=30;
- async function filaAlerta(){
+ const qtdPdf=n=>n===1?'1 PDF':n+' PDFs';
+ async function filaAlerta(curto){   /* curto: no menu (o detalhe fica em Dados e envio) */
   const L=await filaTodos(),velhos=L.filter(x=>Date.now()-(+x.em||0)>FILA_ALERTA_DIAS*864e5).length;
   if(L.length<=FILA_ALERTA_N&amp;&amp;!velhos)return '';
-  return L.length+' PDF(s) esperando envio ao Drive'+(velhos?', '+velhos+' há mais de '+FILA_ALERTA_DIAS+' dias':'')+'. Veja em Dados e envio.';
+  const q=qtdPdf(L.length)+' esperando envio ao Drive'+(velhos?', '+velhos+' há mais de '+FILA_ALERTA_DIAS+' dias':'');
+  return curto?q+'. Veja em Dados e envio.':'Há '+q+'. A memória do celular pode lotar: confira o sinal e o backup em Dados e envio, ou salve as cópias.';
  }
  async function verFila(el){
   try{
    const L=await filaTodos(),fora=L.filter(x=>x.destino!==bkCfg().url),al=await filaAlerta();
    if(!L.length){el.hidden=true;return}
-   el.textContent=(al||L.length+' PDF(s) aguardando envio.')+(fora.length?' '+fora.length+' de outro destino ou sem vínculo. Restaure o destino original ou salve as cópias.':'');
+   el.textContent=(al||qtdPdf(L.length)+' aguardando envio.')+(fora.length?' '+fora.length+' de outro destino ou sem vínculo. Restaure o destino original ou salve as cópias.':'');
    for(const it of fora){
     const b=document.createElement('button');b.className='bt';b.textContent='Salvar cópia de '+it.nome;
     b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(it.blob);a.download=it.nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};el.append(b)
@@ -65777,7 +65783,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    return m}};
  function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad(),pend=ok?dadosPend():0;
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub">Escolha o módulo</p></div>${VER.pilula()}</header>
-   ${bkAviso?'<div class="aviso" id="bkAviso" role="alert">'+esc(bkAviso)+'</div>':''}
+   ${bkAviso?'<div class="aviso" id="bkAviso" role="alert">'+esc(bkAvisoCurto(bkAviso))+'</div>':''}
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Sem cadastro da linha: receba em Dados e envio › Atualizar cadastro ou dia.</div>':''}
    <div class="mods2">${M.op?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
@@ -65785,7 +65791,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    ${M.ges?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px k"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}
    ${M.chk?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px k"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
-   ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações, ontem</span></div></button>`:''}
+   ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:var(--ok)">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
    <div class="aviso" id="filaAlerta" hidden></div>
    <label class="lembra"><input type="checkbox" id="lem"${lem?' checked':''}> Abrir direto no último módulo usado</label>`:''}`;
@@ -65794,7 +65800,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'');
   const pv=document.getElementById('ver');if(pv)pv.onclick=()=>VER.folha();VER.auto();
   selo();persistir();
-  const fa=document.getElementById('filaAlerta');if(fa)filaAlerta().then(t=>{if(t){fa.textContent=t;fa.hidden=false}}).catch(()=>{})}
+  const fa=document.getElementById('filaAlerta');if(fa)filaAlerta(true).then(t=>{if(t){fa.textContent=t;fa.hidden=false}}).catch(()=>{})}
  /* CEL-08 (QA 21/12/2026): no menu, a folha (Dados e envio, backup) e as telas de dentro (Receber, Transmissão, Enviar, Dia) ganham uma entrada no histórico.
     O Voltar do Android fecha a de cima pelo botão dela (Cancelar ou Voltar, que também desliga a câmera) em vez de sair do app. Dentro de um módulo vale o NAV. */
  const CAMADA={pulo:false,minha:false,   /* minha: a entrada vacCam de cima foi posta por esta página (depois de recarregar, a que sobrou só é limpa) */

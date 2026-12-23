@@ -93,7 +93,13 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
         const { ctx, p } = await celular(360, 640, { css, semente: qual === 'drive' ? { ...SEMENTE, 'linha.bk': JSON.stringify({ ok: '2026-11-19' }) } : SEMENTE });
         if (qual === 'fila') await p.evaluate(() => { const fa = document.getElementById('filaAlerta'); fa.textContent = '51 PDF(s) esperando envio ao Drive, 51 há mais de 30 dias. Veja em Dados e envio.'; fa.hidden = false; });   // o texto mais longo do filaAlerta
         else await p.locator('#bkAviso').waitFor();
-        const m = await p.evaluate(medir); await ctx.close(); const t = (css ? 'DejaVu ' : 'sistema ') + qual;
+        const m = await p.evaluate(medir);
+        if (qual === 'drive' && !css) {   // no menu a forma curta; em Configurar backup, o texto completo (QR privado)
+          assert.equal(await p.locator('#bkAviso').innerText(), 'Backup do Drive desligado neste aparelho. Configure em Dados e envio.');
+          await p.click('#dados'); await p.click('#bkCfg'); await p.locator('#bkLocal').waitFor();
+          assert.match(await p.locator('#bkLocal').innerText(), /^Backup do Drive desligado\. Este aparelho já enviou arquivos, mas não tem configuração salva\. Receba o QR privado/);
+        }
+        await ctx.close(); const t = (css ? 'DejaVu ' : 'sistema ') + qual;
         assert.ok(m.alt <= m.tela, `${t}: rola ${m.alt - m.tela} px`); assert.deepEqual(m.corte, [], t + ' nada cortado');
       }
     });
