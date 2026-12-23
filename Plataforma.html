@@ -45098,7 +45098,7 @@ function cilLerJson(txt){let o;try{o=JSON.parse(txt)}catch(e){return{erro:'O arq
   n.catalogo=cilListaLer(e.catalogo);
   if(e.previstoMin!=null)n.previstoMin=n.catalogo.reduce((s,i)=>s+i.min,0)}n.cl=e.cl&amp;&amp;typeof e.cl==='object'&amp;&amp;!Array.isArray(e.cl)?clone(e.cl):{};if(!CIL_ST[n.status])n.status='aberta';if(cel)cilCelLer(e,n);return{e:n}}
 /* ---------- checklist por turno: o documento preenchido no celular (linha-checklist) vira execução montada (23/12/2026) ----------
-   cilDeTurno(doc, ref) é puro (ref = dia de hoje, só para avisar de dia no futuro): volta {e, avisos, faltas, totais, verif} ou {erro}. As contas de quem vale, conferência e NOK são as do celular (celular/turno-regras).
+   cilDeTurno(doc, ref) é puro (ref = dia de hoje, só para avisar de dia no futuro): volta {e, avisos, faltas, totais, verificado, verif} ou {erro}. As contas de quem vale, conferência e NOK são as do celular (celular/turno-regras).
    A execução é parcial (nível 0): conta por atividade, nunca cumpre N1, N2 ou N3. O código dela é o do checklist, então o mesmo não entra duas vezes.
    Campos aditivos da execução: origemCelular, origemRev, origemSel (retrato do que foi importado, para saber se mudou aqui), importadoEm e importadoPorId,
    avulsas, atrasadas, pedidos, faltas e avisosCelular; por item (e Center Line): porId, em, confId, confEm, tambemIds, resId, resEm, eraNok, nokObs, fotos, semFoto e vCel.
@@ -45159,8 +45159,8 @@ function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avis
  if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
  if(e.atrasadas.length)avisos.push(`${e.atrasadas.length} resposta${e.atrasadas.length===1?' chegou':'s chegaram'} depois e não ${e.atrasadas.length===1?'muda':'mudam'} o resultado.`);if(fotos)avisos.push(`Foto no Drive, pasta Checklist/turno/${doc.id}.`);
  e.avisosCelular=avisos.map(a=>a.slice(0,400)).slice(0,20);
- /* totais: os das regras, sem ajuste aqui. verif: quem fez a verificação independente (GMP-05); [] = pendente; null = fora do checklist */
- return{e,avisos,faltas,totais:S.totais,verif:!lista.some(i=>i.id==='GMP-05')?null:(itens['GMP-05']||{}).v==='ok'?[...new Set(conf.map(x=>x[1].porId))]:[]}}
+ /* totais, verificado (true, false ou 'parcial') e verif (verificadoPor): os das regras, sem ajuste aqui. verif null = a verificação independente (GMP-05) não faz parte do checklist */
+ return{e,avisos,faltas,totais:S.totais,verificado:S.verificado,verif:lista.some(i=>i.id==='GMP-05')?S.verificadoPor:null}}
 /* retrato do que se edita na execução: diferente do guardado na importação = mudou na plataforma */
 function cilTurnoSel(e){const M=cilExecCampos(e),t=JSON.stringify([e.status||'aberta',Object.keys(M).sort().map(k=>[k,M[k]])]);let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(36)+'-'+t.length}
 function cilTurnoCompara(atual,nova){if(!atual)return'nova';if(!atual.origemCelular||atual.origemCelular!==nova.origemCelular)return'editada';const a=+atual.origemRev||0,n=+nova.origemRev||0;return n===a?'igual':n<a?'mais-velha':atual.origemSel===cilTurnoSel(atual)?'mais-nova':'editada'}
@@ -45194,11 +45194,12 @@ const CIL_CEL_ST={nova:['ok','Nova'],igual:['none','Já está na plataforma'],'m
 function cilCelDifHtml(a,x){const n=cilTurnoJunta(a,x.e),M=cilExecCampos(n),A=cilExecCampos(a),K=cilExecDif(M,A),st=e=>(CIL_ST[e.status]||CIL_ST.aberta)[0],L=[];if(st(a)!==st(n))L.push(['Situação',esc(st(a)),esc(st(n))]);
  for(const[k,t]of[['atrasadas','Respostas que chegaram depois'],['pedidos','Pedidos de ação e OS'],['avulsas','Perguntas avulsas respondidas']]){const q=e=>(e[k]||[]).filter(y=>k!=='avulsas'||y.v).length;if(q(a)!==q(n))L.push([t,q(a),q(n)])}for(const k of K.slice(0,20))L.push([esc(cilConfNome(k,n)),cilConfVal(k,A[k]),cilConfVal(k,M[k])]);
  return`<div class="tw"><table class="t cil-celdif"><thead><tr><th scope="col">O que muda</th><th scope="col">Na plataforma</th><th scope="col">No celular</th></tr></thead><tbody>${L.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td></tr>`).join('')||'<tr><td colspan="3">Nenhum resultado muda; só o registro do celular é atualizado.</td></tr>'}</tbody></table></div>${K.length>20?`<p class="small muted">E mais ${K.length-20} campos.</p>`:''}`}
+const cilCelVerif=x=>{const q=`<b>${esc(x.verif.map(cilCelPes).join(' e '))}</b>`;return x.verificado===true?q:x.verificado==='parcial'?`<b>parcial</b>, por ${q}. Ainda falta conferir.`:'<b>pendente</b>'};
 function cilCelPrevHtml(){const P=App.cil.celPrev;if(!P)return'';const pl=cilPode('lancar'),q=(n,a,b)=>`${n} ${n===1?a:b}`;let n=0;
  const li=P.L.map((x,k)=>{if(!x.e)return`<li data-celarq="erro"><div class="row wf cil-bar"><b>${esc(x.arq)}</b><span class="pill crit">${x.rep?'Repetido':'Não entra'}</span></div><p>${esc(x.erro)}.</p></li>`;const s=cilCelSit(x),e=x.e,T=x.totais,[c,t]=CIL_CEL_ST[s.st];if(s.entra)n++;
   return`<li data-celarq="${esc(e.id)}" data-celst="${s.st}"><div class="row wf cil-bar"><b>${esc(e.nome)}</b><span class="pill ${c}">${t}</span>${cilFilaSelo(e)}<span class="sp"></span><span class="small muted">${esc(x.arq)}</span></div>
    <p>${cilData(e.dia)} · ${esc(fmTurnoNome(e.turno))} · ${e.status==='concluida'?'concluído por '+esc(cilCelPes(e.concluidaPorId)):'<b>entra em andamento</b>'}</p>
-   <p><b>${T.ok}</b> OK · <b${T.nok?' class="cil-mcrit"':''}>${T.nok}</b> NOK · <b>${T.na}</b> NA · <b>${T.valor}</b> ${T.valor===1?'medida ou texto':'medidas e textos'} · <b>${x.faltas.length}</b> sem resposta${cilForaSelo(e)}</p>${x.verif?`<p>Verificação independente: <b>${x.verif.length?esc(x.verif.map(cilCelPes).join(' e ')):'pendente'}</b></p>`:''}
+   <p><b>${T.ok}</b> OK · <b${T.nok?' class="cil-mcrit"':''}>${T.nok}</b> NOK · <b>${T.na}</b> NA · <b>${T.valor}</b> ${T.valor===1?'medida ou texto':'medidas e textos'} · <b>${x.faltas.length}</b> sem resposta${cilForaSelo(e)}</p>${x.verif?`<p>Verificação independente: ${cilCelVerif(x)}</p>`:''}
    ${x.avisos.length?`<ul class="cil-celav">${x.avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}${s.st==='mais-nova'||s.st==='editada'?cilCelDifHtml(s.a,x):''}
    ${s.st==='editada'?`<p>A execução foi mudada na plataforma depois de importada. Sem marcar, fica como está.</p>${x.mudou?'<p role="status" data-celmudou><span class="pill warn">Mudou de novo</span> A execução mudou depois que você marcou. Confira a diferença e marque outra vez.</p>':''}${!pl?'':s.fechar?'<p class="small muted">Já está fechada aqui: substituir pede Fechar / reabrir em Equipamentos.</p>':`<label class="cil-ltoda"><input type="checkbox" data-celsub="${k}"${x.subst?' checked':''}><span><b>Substituir pela do celular</b><small>Ponto, posto, anomalias e nº da OS continuam os da plataforma.</small></span></label>`}`:''}</li>`}).join('');
  return`<section class="card cil-cel" id="cilCelPrev" tabindex="-1" aria-label="Prévia dos checklists do celular"><h3>Checklists do celular</h3><p class="small muted">${q(P.L.length,'arquivo aberto','arquivos abertos')}. Confira antes de importar.</p><ul class="cil-cell">${li}</ul>
@@ -71072,8 +71073,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "7199b0936c4749efdb00d714a0eee27fcbbe4411e3951237f49ac5d19506a0b2",
-      "bytes": 1695870
+      "sha256": "df85ce8bba4bbcb449a323a9251a92f61ae8fe10b880235fb7296d0f40d83a42",
+      "bytes": 1696044
     },
     {
       "id": "projetos",
@@ -71093,7 +71094,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "51230913c6da565d18db4b43b890c7f5aee452a4bca210460ff09ced1ae2c5a9",
+  "enginesSha256": "154116240326ba619fdd986550faee46ef3c0e31963dbb092fa07cfafbe54329",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
