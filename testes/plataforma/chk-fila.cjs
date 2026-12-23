@@ -73,7 +73,12 @@ comLinha(async ({ browser, base, pagina, REGRAS, drive, celular, aba, ate, pront
       ok('confirmação perdida não duplica; a fila atravessa recarga, módulo, pessoa e token');
 
       // tenta de novo sozinho, sem ninguém tocar
-      await m.abre(); await m.clock.runFor(1500); D.modo = 'cai'; await m.t('evento', 'chk-1', R_OK('GMP-01')); await m.t('sincronizar'); D.modo = ''; assert.equal(await m.t('pendentes'), 1); await m.clock.runFor(300e3); await ate(async () => await m.t('pendentes') === 0, 'nova tentativa pelo relógio');
+      await m.abre(); await m.clock.runFor(1500); D.modo = 'cai'; await m.t('evento', 'chk-1', R_OK('GMP-01')); await m.t('sincronizar'); D.modo = ''; assert.equal(await m.t('pendentes'), 1); 
+      // 1 s por vez, com uma ida à rede entre eles: no salto único de 300 s, os prazos de 30 e 40 s dos pedidos venciam antes de o receptor simulado responder.
+      // O índice dos modelos fica sem resposta de propósito: a busca de modelos não pode segurar a fila. São no máximo 120 s (30, 60 e 120, conforme as falhas)
+      let preso = 0; D.antes = async o => { if (o.nome === 'indice.json') { preso++; await new Promise(r => setTimeout(r, 4000)); } };
+      let seg = 0; for (; seg < 300 && await m.t('pendentes'); seg++) { await m.clock.runFor(1000); await m.evaluate(() => fetch(location.href).then(r => r.text()).then(() => 0)); } D.antes = null;
+      assert.equal(await m.t('pendentes'), 0, 'nova tentativa pelo relógio'); assert.ok(seg <= 125, 'a fila sai na hora marcada: ' + seg + ' s'); assert.ok(preso > 0, 'havia busca de modelos no meio');
       ok('com rede e falha, tenta de novo sozinho'); await m.context().close(); }
 
     // 6. recusados e erros do receptor
