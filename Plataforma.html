@@ -63692,7 +63692,7 @@ function avFolha(id){const a=AT.find(x=>String(x.id)===id),J=AV_J;if(!a||!J)retu
   f();avGrava(id,{dia:J.dia,turno:J.turno,motivo:mot,txt,porId:String(a.tecId||''),em:new Date().toISOString()})}}
 /* outra aba marcou ou desfez: a lista acompanha, sem fechar folha nem tirar o foco de um campo */
 addEventListener('storage',e=>{if(e.key==='mm.continua'&amp;&amp;location.hash==='#falta'&amp;&amp;!document.querySelector('.modal,.ov')){const y=scrollY;render();scrollTo(0,y)}});
-window.VAC_MAN_AVISO={resumo:avR,abrir(){ir('falta')}};
+window.VAC_MAN_AVISO={resumo:avR,abrir(){ir('falta')},atualizar(){const b=$('#avBox');if(!b)return;const h=avCard();if(b.innerHTML!==h){b.innerHTML=h;b.hidden=!h;avLiga()}}};
 /* 2.21.0 · Passagem de turno (pedido do responsável, 15/12/2026): o técnico vê o que o outro turno fez nas últimas 24 h, só leitura, com os
    dias da Gestão (window.VAC_GESTAO, publicados pelo celular ADM no Drive): atendimentos e rotinas dos colegas (os dele ficam de fora pelo ID,
    nunca pelo nome) e os turnos da Operação (produção e paradas). Pendente primeiro. Nada é recalculado além de somar o hora a hora do turno. */
@@ -63704,11 +63704,15 @@ let PT_REC=LS.get('ptRec',false)===true;
 const ptCab=t=>`<h2 class="ptcab" role="button" tabindex="0" aria-expanded="${!PT_REC}">${t}<span class="sp"></span><i class="chv" aria-hidden="true">${PT_REC?'▸':'▾'}</i></h2>`;
 function ptLiga(box){const h=$('.ptcab',box);if(!h)return;const tg=()=>{PT_REC=!PT_REC;LS.set('ptRec',PT_REC);box.classList.toggle('rec',PT_REC);h.setAttribute('aria-expanded',String(!PT_REC));const c=$('.chv',h);if(c)c.textContent=PT_REC?'▸':'▾'};h.onclick=tg;h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}}
 const ptLoc=iso=>{const d=new Date(iso);return isNaN(d)?'':pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+/* AVISO-MAN · o que o colega deixou para o próximo turno: a marca "Continua" ou o motivo que o atendimento pendente já tem. Só enquanto está aberto */
+const ptMot=x=>{const R=window.VAC_AVISOS_REGRAS;if(!R||!(x.sit==='pendente'||!x.fim||x._andamento))return'';return(x._continua&amp;&amp;typeof x._continua==='object'?R.motivoTxt(x._continua):'')||R.motivoPendTxt(x)};
+/* aparece por 24 h depois da marca (ou da última edição do pendente com motivo), mesmo que tenha começado antes */
+const ptCont24=(x,lim)=>!!ptMot(x)&amp;&amp;Date.parse(x._continua&amp;&amp;x._continua.em||x.editadoEm||'')>=lim;
 function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),oIso=ontem.getFullYear()+'-'+pad(ontem.getMonth()+1)+'-'+pad(ontem.getDate()),meu=String(LS.get('tecId','')||'');
  const mt=[],mm=[],rt=[],outro=x=>!(meu&amp;&amp;String(x.tecId||'')===meu);
- for(const D of dias){if(String(D.dia)<oIso)continue;const Q=D.equipe||{};
+ for(const D of dias){const Q=D.equipe||{};if(String(D.dia)<oIso){for(const x of Q.mm||[])if(x&amp;&amp;x.id&amp;&amp;outro(x)&amp;&amp;ptCont24(x,lim))mm.push(x);continue}
   for(const x of Q.mt||[])if(x&amp;&amp;x.id)mt.push(x);
-  for(const x of Q.mm||[]){const t=Date.parse(x&amp;&amp;x.ini||'');if(x&amp;&amp;x.id&amp;&amp;outro(x)&amp;&amp;t>=lim&amp;&amp;t<=agora+36e5)mm.push(x)}
+  for(const x of Q.mm||[]){const t=Date.parse(x&amp;&amp;x.ini||'');if(x&amp;&amp;x.id&amp;&amp;outro(x)&amp;&amp;(t>=lim&amp;&amp;t<=agora+36e5||ptCont24(x,lim)))mm.push(x)}
   for(const x of Q.rt||[])if(x&amp;&amp;x.id&amp;&amp;outro(x)&amp;&amp;String(x.d||D.dia)>=oIso)rt.push(x)}
  mt.sort((a,b)=>(String(b.d)+String(b.t)).localeCompare(String(a.d)+String(a.t)));
  mm.sort((a,b)=>((a.sit==='pendente')===(b.sit==='pendente')?String(b.ini).localeCompare(String(a.ini)):a.sit==='pendente'?-1:1));
@@ -63718,7 +63722,7 @@ function ptSel(dias){const agora=Date.now(),lim=agora-864e5,ontem=new Date(lim),
 const ptCons=x=>{if(x.porte==='rapido')return[];const ok=ptN(x.dur)&amp;&amp;Number.isInteger(x.conserto)&amp;&amp;x.conserto>=0&amp;&amp;x.conserto<=+x.dur;return[['Conserto',ok?ptInt(x.conserto)+' min':ptN(x.dur)?'não informado':'—'],['Acompanhamento',ok?ptInt(x.dur-x.conserto)+' min':'—']]};
 const ptAnd='<span class="andm">em andamento</span>';
 function ptItens(S){const it=(k,x,b,s)=>`<button class="it" data-pt="${k}:${esc(x.id)}"><div><b>${b}</b><span>${s}</span></div><i>›</i></button>`;
- return[...S.mm.map(x=>it('mm',x,esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x._andamento?ptAnd:x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend?' — '+esc(x.motivoPend):''):'concluído'}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
+ return[...S.mm.map(x=>it('mm',x,esc(x.eqn||x.eq||'Equipamento'),`${esc(x.tec||'Sem técnico')} · ${esc(brh(x.ini))} · ${esc(x.tipo||'')} · ${x._andamento?ptAnd:x.sit==='pendente'?'<b>pendente</b>'+(x.motivoPend&amp;&amp;!ptMot(x)?' — '+esc(x.motivoPend):''):'concluído'}${ptMot(x)?' <span class="andm">continua</span> · '+esc(ptMot(x)):''}${ptN(x.dur)?' · '+ptInt(x.dur)+' min':''}`)),
   ...S.rt.map(x=>it('rt',x,'Rotina · '+esc(x.tec||'Sem técnico'),`${ptN(x.tot)?rotHm(x.tot):'—'} · ${(x.l||[]).length} atividade${(x.l||[]).length===1?'':'s'}${x._andamento?' · '+ptAnd:''}`)),
   ...S.mt.map(x=>it('mt',x,'Operação · '+esc(x.t||'Turno')+' · '+esc(x.op||'Sem operador'),`${ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'} · ${(x.p||[]).length?ptInt(ptPar(x))+' min de parada':'sem parada'} · ${x._andamento?ptAnd:x.f?'fechado':'aberto'}`))]}
 async function ptCarregar(){const box=$('#ttAnt'),G=window.VAC_GESTAO;if(!box||!G)return;ptLiga(box);let dias=[];try{dias=await G.dias()}catch(e){}
@@ -63759,7 +63763,7 @@ async function eqCarregar(){const box=$('#eqLista'),G=window.VAC_GESTAO;if(!box|
 function ptFicha(ch){const j=ch.indexOf(':'),k=ch.slice(0,j),id=ch.slice(j+1);let x=null;for(const D of PTD){x=((D.equipe||{})[k]||[]).find(y=>String(y.id)===id);if(x)break}if(!x)return;
  const kv=L=>`<table class="pttb">${L.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>`,pes=(n,i)=>n?esc(n)+(i?' · ID '+esc(i):' · sem ID'):'—',tx=(t,v)=>v?`<h3>${t}</h3><p>${esc(v)}</p>`:'';let h='';
  if(k==='mm')h=`<h2>${ptV(x.eqn||x.eq)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Tipo',ptV(x.tipo)],['Situação',x._andamento?'Em andamento · ainda não completado no celular':x.sit==='pendente'?'Pendente':x.sit==='concluida'?'Concluída':ptV(x.sit)],['Início',x.ini?esc(brh(x.ini)):'—'],['Fim',x.fim?esc(brh(x.fim)):'—'],['Duração',ptN(x.dur)?ptInt(x.dur)+' min':'—'],...ptCons(x),['OSM',ptV(x.osm)],['Modo de falha',ptV(x.mfn)]])
-  +tx('Pendência',x.motivoPend)+tx('Sintoma',x.sint)+tx('Causa',x.causa)+tx('Ação',x.acao)+(Array.isArray(x.pecas)&amp;&amp;x.pecas.length?`<h3>Peças</h3><p>${x.pecas.map(esc).join('<br>')}</p>`:'')+tx('Observações',x.obs);
+  +tx('Continua no próximo turno',x._continua?ptMot(x):'')+tx('Pendência',motivoNome(x.motivoPend)||x.motivoPend)+tx('Sintoma',x.sint)+tx('Causa',x.causa)+tx('Ação',x.acao)+(Array.isArray(x.pecas)&amp;&amp;x.pecas.length?`<h3>Peças</h3><p>${x.pecas.map(esc).join('<br>')}</p>`:'')+tx('Observações',x.obs);
  else if(k==='rt')h=`<h2>Rotina · ${ptV(x.tec)}</h2>`+kv([['Técnico',pes(x.tec,x.tecId)],['Total',ptN(x.tot)?rotHm(x.tot):'—']])+((x.l||[]).length?kv(x.l.map(l=>[esc(l.eqn||l.eq||'—')+' · '+esc(l.tipo||''),ptN(l.min)?ptInt(l.min)+' min':'—'])):'');
  else h=`<h2>Operação · ${ptV(x.t)}</h2>`+kv([['Operador',pes(x.op,x.opId)],['Ordem',ptV(x.o)],['Produção',ptN(ptProd(x))?ptInt(ptProd(x))+(x.u?' '+esc(x.u):''):'—'],['Scrap',ptN(x.st)?ptInt(x.st):'—'],['Situação',x.f?'Fechado':'Aberto']])
   +((x.p||[]).length?'<h3>Paradas</h3>'+kv(x.p.map(p=>[esc(p[0]||'')+' · '+esc(p[5]||p[4]||'Máquina')+' · '+esc(p[3]||p[2]||'Parada')+(p[6]?'<br><small>'+esc(p[6])+'</small>':''),ptN(p[1])?ptInt(p[1])+' min':'—'])):'')+tx('Observação',x.n);
@@ -64240,6 +64244,10 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  function vindosDeOntem(D){if(D.dia!==isoLocal(new Date()))return[];const O=DIAS.find(d=>d.dia===ontemDe(D.dia));if(!O)return[];const Q=eqD(O);
   return['mt','mm','rt'].flatMap(k=>Q[k].filter(x=>vis(k,x)._andamento).map(x=>{const t=iniMs(k,x,O);
    return item(k,x,t==null?br(O.dia):k==='rt'?br(O.dia):new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''))}))}
+ /* AVISO-MAN (23/12/2026) · o que ficou aberto no turno de cada técnico; a conta é do Linha (VAC_AVISO), aqui só a tela. Sem dado, diz que não tem: nunca 0 */
+ function ficouAberto(D){const A=window.VAC_AVISO;if(!A||!A.equipeDia||!window.VAC_AVISOS_REGRAS)return'';let L;try{L=A.equipeDia(D.dia,DIAS)}catch(e){return''}
+  const pl=(n,a,b)=>n?[n+' '+(n>1?b:a)]:[],lin=p=>[p.n,...pl(p.at,'atendimento','atendimentos'),...(p.rotina>1?[p.rotina+' rotinas abertas']:p.rotina?['rotina aberta']:[]),...pl(p.continua,'continua','continuam')].join(' · ');
+  return`<div class="eq" id="gesAberto"><h2>Ficou aberto no turno</h2>${!L?'<div class="vazio">Sem dados da equipe.</div>':L.length?L.map(g=>`<div class="it mm"><b>${esc(g.turno)}</b>${g.pessoas.map(p=>`<em>${esc(lin(p))}</em>`).join('')}</div>`).join(''):'<div class="vazio">Nada aberto nos turnos que já terminaram.</div>'}</div>`}
  function equipe(D){const Q=eqD(D),V=vindosDeOntem(D);
   if(!Q.mt.length&amp;&amp;!Q.mm.length&amp;&amp;!Q.rt.length&amp;&amp;!V.length)return'<div class="vazio" id="gesEquipe">Nenhum apontamento da equipe neste dia.</div>';
   const L=k=>Q[k].map(x=>item(k,x)).join('');
@@ -64270,7 +64278,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   if(!D){el.innerHTML=cab+`<div class="vazio" id="gesVazio">Nenhum dado ainda. ${conectado?'Toque em Atualizar agora para buscar os indicadores.':'Receba os indicadores pelo QR da plataforma ou configure o Drive.'}</div>`+pe;return ligar()}
   el.innerHTML=cab+`<div class="seg" role="tablist"><button id="gesTabResumo" class="${aba==='resumo'?'on':''}" role="tab">Resumo</button><button id="gesTabEquipe" class="${aba==='equipe'?'on':''}" role="tab">Equipe</button><button id="gesTabHist" class="${aba==='hist'?'on':''}" role="tab">Histórico</button></div>
    ${aba==='hist'?historico():`<div class="nav"><button id="gesAnt" aria-label="Dia anterior"${i>=DIAS.length-1?' disabled':''}>‹</button><b id="gesDia">${esc(sem(D.dia))} ${esc(br(D.dia))}</b><button id="gesProx" aria-label="Dia seguinte"${i<=0?' disabled':''}>›</button></div>
-   ${aba==='resumo'?resumo(D):equipe(D)}`}`+pe;ligar()}
+   ${aba==='resumo'?resumo(D):ficouAberto(D)+equipe(D)}`}`+pe;ligar()}
  /* camada por cima da tela (lista do dia ou ficha); o Voltar do lançador fecha a de cima primeiro */
  function camada(id,h,fecha){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh" id="${id}" role="dialog" aria-modal="true">${h}<button class="bt" id="${fecha}">Fechar</button></div>`;
   document.body.appendChild(o);const f=()=>o.remove();o.onclick=e=>{if(e.target===o)return f();const b=e.target.closest('[data-ficha]');if(b)ficha(b.dataset.ficha)};o.querySelector('#'+fecha).onclick=f;return o}
@@ -65877,7 +65885,8 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
  const AVISO={K:'mm.continua',regras:()=>window.VAC_AVISOS_REGRAS||null,lista:k=>{const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
   jl(d){d=new Date(d);return isNaN(d)?'':hojeISO(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes())},
   eu:()=>ls.get('linha.eu').trim()||String(lerLS('mm.tecId','')??'').trim(),
-  turno(id){for(const L of[PERF.gente(),PERF.cfgDe('man').pessoas,PERF.cfgDe('op').pessoas]){const x=(Array.isArray(L)?L:[]).find(p=>p&amp;&amp;String(p.id)===id);if(x&amp;&amp;x.t)return String(x.t)}return''},
+  /* turno (t) e nome (n) da pessoa no cadastro que este celular tem */
+  cad(id,c){for(const L of[PERF.gente(),PERF.cfgDe('man').pessoas,PERF.cfgDe('op').pessoas]){const x=(Array.isArray(L)?L:[]).find(p=>p&amp;&amp;String(p.id)===id);if(x&amp;&amp;x[c])return String(x[c])}return''},turno(id){return this.cad(id,'t')},
   man(){const a=lerLS('linha.avisos',null)||{};return{...this.regras().PADRAO.man,...((a.ev||{}).man||{})}},
   marcas(){const m=lerLS(this.K,null),lim=Date.now()-7*864e5,o={};for(const[k,v]of Object.entries(m&amp;&amp;typeof m==='object'&amp;&amp;!Array.isArray(m)?m:{}))if(v&amp;&amp;Date.parse(v.em)>=lim)o[k]=v;return o},
   /* relê antes de gravar: outra aba pode ter marcado outro atendimento. m nulo desfaz */
@@ -65893,10 +65902,43 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     grupos=R.abertos({itens,porId:eu,janela}),s=R.abertos({itens:itens.filter(x=>x.k==='mm'&amp;&amp;!x.tecId.trim()).map(x=>({...x,tecId:'-'})),porId:'-',janela:null});grupos.semId=[...s.fechar,...s.falta,...s.motivo];
    const dados={fechar:grupos.fechar.length,falta:grupos.falta.length,rotina:grupos.rotina.length},ha=dados.fechar+dados.falta+dados.rotina>0,h=!janela?'sem':agora<janela.fim?'antes':'depois',
     ja=h!=='antes'||agora>=(R.horarios(janela,{...man,on:true,antes:true})[0]||{}).de,fase=ha&amp;&amp;man.on!==false&amp;&amp;ja&amp;&amp;(h==='sem'||man[h]!==false)?h:'';
-   return{agora,eu,man,janela,itens,grupos,dados,fase}}};
+   return{agora,eu,man,janela,itens,grupos,dados,fase}},
+  /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por horário (linha.av.vistos) */
+  VIS:'linha.av.vistos',vez:null,
+  ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);window.removeEventListener('visibilitychange',a.vis)}const vai=()=>{try{this.tick()}catch(e){}},vis=()=>{if(document.visibilityState==='visible')vai()};
+   window.__avGat={vis,t:setInterval(vai,60000),j:setTimeout(vai,800)};window.addEventListener('visibilitychange',vis);if(this.vez)this.faixa();
+   let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
+   const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
+  tick(){const r=this.resumo();if(!r)return;this.guardar(r);
+   const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
+   try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
+   const ha=r.dados.fechar+r.dados.falta+r.dados.rotina>0;if(this.vez&amp;&amp;!ha)this.tirar();
+   if(document.visibilityState!=='visible'||!M.man||!PERF.ve('man'))return;
+   const V=lerLS(this.VIS,null),v=V&amp;&amp;typeof V==='object'?V:{},pre=r.janela?r.janela.dia+'|'+r.janela.turno+'|':'',d=this.regras().decide({janela:r.janela,man:r.man,agora:r.agora,abertos:r.grupos,contato:null,enviados:Object.keys(v).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length))});
+   if(!d.enviar)return;const lim=Date.now()-7*864e5,n={};for(const k in v)if(Date.parse(v[k])>=lim)n[k]=v[k];n[pre+d.h]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}
+   this.vez=this.regras().texto('man',{h:d.h,...r.dados}).corpo;this.faixa()},
+  tirar(){this.vez=null;const f=document.getElementById('avFaixa');if(f)f.remove()},
+  /* a faixa não é folha nem tira o foco de quem está digitando; fica até tocar, ou até fechar tudo. No menu vai embaixo, para não cobrir os módulos */
+  faixa(){const v=document.getElementById('avFaixa');if(v)v.remove();const d=document.createElement('div'),b=document.getElementById('vacBar'),bt='min-height:48px;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';d.id='avFaixa';d.setAttribute('role','status');
+   d.style.cssText='position:fixed;left:8px;right:8px;'+(b?'top:calc(67px + env(safe-area-inset-top))':'bottom:calc(8px + env(safe-area-inset-bottom))')+';z-index:14;box-sizing:border-box;max-width:640px;margin:0 auto;background:#162033;color:#fff;border:1px solid #e0a43a;border-radius:12px;padding:12px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px #0007;display:grid;gap:10px';
+   d.innerHTML='<span>'+esc(this.vez)+'</span><div style="display:flex;gap:8px"><button type="button" id="avVer" style="'+bt+'flex:1;border:0;background:#e0a43a;color:#14202b">Ver lista</button><button type="button" id="avFecha" style="'+bt+'border:1px solid #6b7a90;background:transparent;color:#fff">Fechar</button></div>';
+   document.body.appendChild(d);d.querySelector('#avFecha').onclick=()=>this.tirar();
+   d.querySelector('#avVer').onclick=()=>{this.tirar();if(window.VAC_MAN_AVISO)return window.VAC_MAN_AVISO.abrir();try{sessionStorage.setItem('linha.av.abrir','1')}catch(e){}if(window.VAC_LINHA)window.VAC_LINHA.ir('man');else abrir('man')}},
+  /* resumo no aparelho (IndexedDB linha-avisos › local › man), para o texto do aviso com o app fechado. Não sai do celular. Sem pessoa identificada, sem número (nulo, nunca 0) */
+  async guardar(r){const j=r.janela||{},n=v=>r.eu?v:null,o={porId:r.eu,dia:j.dia||'',turno:j.turno||'',ini:j.ini||'',fim:j.fim||'',fechar:n(r.dados.fechar),falta:n(r.dados.falta),rotina:n(r.dados.rotina),em:new Date().toISOString()};
+   try{const db=await(this.DB||(this.DB=new Promise((ok,no)=>{const q=indexedDB.open('linha-avisos',1);q.onupgradeneeded=()=>q.result.createObjectStore('local');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})));db.transaction('local','readwrite').objectStore('local').put(o,'man')}catch(e){this.DB=null}},
+  /* Indicadores › Equipe: o que continua aberto do turno de cada técnico no dia (turno do cadastro, pelo ID). O item da madrugada é do dia em que o turno começou.
+     Só turno que já terminou. nulo = sem dados da equipe (o dia guardado nasce com listas vazias: quem diz que chegou é equipeEm) */
+  equipeDia(dia,DIAS){const R=this.regras(),D=DIAS.find(d=>d.dia===dia);if(!R||!D||!D.equipe||!D.equipeEm)return null;const agora=this.jl(new Date()),J=PERF.cfgDe('op').jornadas,G=new Map(),prox=DIAS.find(d=>d.dia===addDias(dia,1));
+   const doDia=(k,x,d)=>{const id=String(x.tecId||'').trim(),turno=id?this.turno(id):'',em=k==='mm'?String(x.ini||''):String(x._criadaEm||'')||d+'T12:00',w=turno?R.janela({jornadas:J,turno,agora:em}):null,no=!!w&amp;&amp;(d===w.dia||d===w.fim.slice(0,10)&amp;&amp;(k==='mm'||em<w.fim));
+    if((no?w.dia:d)!==dia||no&amp;&amp;w.fim>agora)return;const c=x._continua,it={k,id:'x',tecId:'p',ini:k==='mm'?em:'',fim:x.fim||'',sit:x.sit,falta:!!x._andamento,d:no?w.dia:d,fechada:!!x.fechada,criadaEm:'',motivoPend:x.motivoPend,continua:c||null},
+     r=R.abertos({itens:[it],porId:'p',janela:no?w:null}),q=['fechar','falta'].some(g=>r[g].length)?(c&amp;&amp;!no?'continua':'at'):r.rotina.length?'rotina':r.continua.length||r.motivo.length?'continua':'';if(!q)return;
+    const g=!turno?'Sem turno no cadastro':no?turno:'Fora do turno',P=G.get(g)||G.set(g,new Map()).get(g),n=this.cad(id,'n')||String(x.tec||'').trim()||'ID '+id,p=P.get(id)||P.set(id,{id,n:id?n:'Sem técnico identificado',at:0,rotina:0,continua:0}).get(id);p[q]++};
+   for(const E of[D,prox])for(const k of['mm','rt'])for(const x of(E&amp;&amp;E.equipe&amp;&amp;Array.isArray(E.equipe[k])?E.equipe[k]:[]))if(x&amp;&amp;x.id)doDia(k,x,E.dia);
+   const fim=g=>/^(Sem|Fora) /.test(g)?1:0;return[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}};
  window.VAC_AVISO=AVISO;
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
- function bkAutoLigar(){const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
+ function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
   window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
   window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar,erro:()=>BKO.erro};setTimeout(()=>bkTick(true),1200)}
@@ -66006,7 +66048,9 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   for(const x of Array.isArray(A)?A:[]){if(!x||!(x.sit==='pendente'||(x.ini&amp;&amp;!x.fim)))continue;n++;const t=Date.parse(x.ini);if(diaLocal(x.ini||x.criadoEm||'')<hoje||(Number.isFinite(t)&amp;&amp;agora-t>12*36e5))at++}
   return{n,at}};
  const abertosTurnos=()=>{const T=lerLS('mt.turnos',[]);return(Array.isArray(T)?T:[]).filter(x=>x&amp;&amp;!x.fechado&amp;&amp;Array.isArray(x.slots))},abertoTurno=()=>abertosTurnos().slice(-1)[0]||null;
- const stMan=()=>{const o=abertoMM();return o.n?o.n+' para fechar'+(o.at?' · '+o.at+(o.at>1?' atrasados':' atrasado'):''):''};
+ /* AVISO-MAN · perto do fim do turno, o botão diz até quando; o número não muda */
+ const fimTurno=()=>{try{const r=AVISO.resumo();return r&amp;&amp;r.fase==='antes'?' · turno até '+r.janela.fim.slice(11):''}catch(e){return''}};
+ const stMan=()=>{const o=abertoMM();return o.n?o.n+' para fechar'+(o.at?' · '+o.at+(o.at>1?' atrasados':' atrasado'):fimTurno()):''};
  /* CEL-10 (QA 21/12/2026): com dado guardado em qualquer módulo, pede ao navegador armazenamento persistente (uma vez): com pouco espaço, o Android não apaga turnos e fotos */
  const persistir=()=>{try{if(ls.get('linha.persist')==='1'||!navigator.storage||!navigator.storage.persist)return;
   if(!['mt.turnos','mm.atend','mm.rotinas'].some(k=>{const v=lerLS(k,[]);return Array.isArray(v)&amp;&amp;v.length}))return;ls.set('linha.persist','1');navigator.storage.persist().catch(()=>{})}catch(e){}};
