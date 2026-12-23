@@ -42929,6 +42929,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async preparar(){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir)},
  async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
+  /* só a página aberta oferece criar a base: na sobreposição (ou fechada no meio da leitura) nada é perguntado nem criado; a conexão fica para quando a Linha 360° for aberta (pastaRetomar) */
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu&amp;&amp;!paginaAberta()){const H=sobreCasca(),m=H&amp;&amp;sobreMotivo(H);Object.assign(this,antes);this.pastaAdiada=h;fotosEsquecer();if(H)H.fecharSobre(m);return}
   if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);fotosEsquecer();lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
@@ -46194,7 +46196,7 @@ const ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
 const abaOk=t=>ABAS.some(a=>a[0]===t);
 function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
 /* Entrega 4 · outra aba tira o modo sobre; a que a casca entrega junto com a rota sobre=1 (vacPagina.ir: rota() e depois ir(aba)) não */
-function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
+function ir(tab){pastaRetomar();if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dados", nunca como zero.</p>`}
@@ -46777,7 +46779,7 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
 /* o "&amp;eq=" fica no histórico da casca e é reaplicado (voltar do navegador): só vincula com o registro recente da Administração, usado uma vez */
 function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
-function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);
+function rota(){const h=location.hash.slice(1);if(!h)return;pastaRetomar();const i=h.indexOf('='),k=i<0?h:h.slice(0,i);
  /* rodada final da entrega 4: separa os parâmetros pelo &amp; do endereço e só depois decodifica cada valor (um código com &amp; ou % não se parte) */
  const dec=x=>{try{return decodeURIComponent(x)}catch(e){return x}},q=(i<0?'':h.slice(i+1)).split('&amp;').map((x,j)=>{const n=j?x.indexOf('='):-1;return n<0?dec(x):x.slice(0,n+1)+dec(x.slice(n+1))}),v=q.length===1?q[0]:'';
  const sb=k==='foco'&amp;&amp;q.slice(1).includes('sobre=1');if(App.sobre&amp;&amp;!sb)sobreSair();   /* outra rota tira o modo sobre e devolve o que ele guardou */
@@ -46798,6 +46800,9 @@ window.addEventListener('hashchange',e=>{if(App.sobre&amp;&amp;e.newURL&amp;&amp
    com viaSobre:1 (não confundir com op.sobre da limpeza) e só com "configurar", conferido também ao aplicar a fila (applyOp). Dentro da sobreposição o endereço muda só por replaceState
    (o Voltar da casca fica a um passo) e o Esc fecha uma coisa por vez; com nada aberto, pede à casca para fechar. */
 const SOBRE_APP=['tab','sel','zoom','camada','fluxo','zona','zonas','cart','eqPainel','eqQ','eqf','eqDest','edit','desenho','cfFotos','fotoAlvo'];
+/* a Linha 360° é a página à vista (fora da plataforma, sempre); atrás de outra página ou por cima dela (sobreposição), não */
+const paginaAberta=()=>{try{return parent===window||!sobreCasca()&amp;&amp;!window.frameElement?.closest('[hidden]')}catch(e){return true}};
+function pastaRetomar(){const h=Store.pastaAdiada;if(!h||!paginaAberta()&amp;&amp;!sobreCasca())return;Store.pastaAdiada=null;Store.usar(h).catch(e=>toast('Não foi possível abrir a pasta: '+e.message,1))}
 const sobreCasca=()=>{try{const H=parent!==window&amp;&amp;parent.vacAppHost;return H&amp;&amp;H.sobre?.()?.id==='linha'?H:null}catch(e){return null}};
 /* campo mudado pela pessoa (valor diferente do desenhado): guardado pelo seletor estável da tela (telaSeletor) */
 const sobreMudou=x=>x.type==='checkbox'||x.type==='radio'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?[...x.options].some(o=>o.selected!==o.defaultSelected):x.value!==x.defaultValue;
@@ -71174,8 +71179,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "13d4250bc9527edf1ff68dfe8366bb6bbd351abd0c6ef66bdf629cb6d8256734",
-      "bytes": 1698873
+      "sha256": "46cb12e852cdd2fd2f0f7ac9fa1fea7dbe8d28f1a12721e1d33d436ab7f401f9",
+      "bytes": 1699770
     },
     {
       "id": "projetos",
@@ -71195,7 +71200,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2cfea241b87306307acd58111b6ce2ab0344afb81b422ce7158bef6bc67c8a3a",
+  "enginesSha256": "426d49103ad5ee632c0a4301449570b9da7bb7367ce5753d33eeed7160347854",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

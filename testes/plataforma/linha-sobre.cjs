@@ -462,7 +462,7 @@ async function pasta() {
     const b1 = await ler(A.p), q1 = b1.pontos.find(p => p.id === PX);
     assert.deepEqual([q1.x, q1.y], [JSON.parse(antes).x, JSON.parse(antes).y], 'o Mover ponto não entra sem configurar');
     assert.ok(b1.pontos.some(p => p.id !== PX && p.nome === 'Renomeado na espera'), 'o resto da fila grava');
-    assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && /77/.test(JSON.stringify(a))) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
+    assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && a.ref === String(PX)) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
     assert.deepEqual(await A.f.evaluate(() => Store.queue.map(o => [o.k, o.it.x, !!o.viaSobre])), [['ponto', 77, true]], 'o Mover ponto continua na fila');
     assert.match(await avisos(A.f), /aguardando/); assert.doesNotMatch(await avisos(A.f), /não permite/);
     await A.f.evaluate(async () => { await Store.save(); }); assert.equal(await A.f.evaluate(() => Store.queue.length), 1, 'outra gravação sem configurar: continua esperando');
@@ -480,19 +480,31 @@ async function pasta() {
 }
 
 // M · base mais nova que o motor ou de versão anterior: a sobreposição diz o motivo e fecha
-async function versao(tipo) {
+// 'sem-lento': o fechamento demora e a casca conecta o módulo com a sobreposição ainda aberta (às vezes ela chega antes do módulo): não pode perguntar se cria a base, só fechar com o motivo
+async function versao(caso) {
+  const tipo = caso.split('-')[0];
   await duas('equip', EQUIP, async A => {
+    const perguntas = []; A.p.on('dialog', d => perguntas.push(d.message()));
+    if (caso === 'sem-lento') await A.p.evaluate(() => {   // a casca refaz o vacAppHost: a trava do fechar acompanha
+      let solto = false, H = window.vacAppHost; const pend = [], trava = x => { const f = x.fecharSobre; x.fecharSobre = m => { if (solto) f(m); else pend.push(() => f(m)); }; return x; }; trava(H);
+      Object.defineProperty(window, 'vacAppHost', { configurable: true, get: () => H, set: x => { H = trava(x); } }); window.__soltaFechar = () => { solto = true; pend[0]?.(); }; });
     await A.p.evaluate(async t => { const h = await window.fixtureDir.getFileHandle('linha360-base.json'), b = JSON.parse(await (await h.getFile()).text());
       if (t === 'sem') return window.fixtureDir.removeEntry('linha360-base.json');
       if (t === 'nova') b.appVersion = '99.0.0'; else delete b.schemaVersion;
       const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, tipo);
     const t0 = Date.now();
     assert.equal(await sobrepor(A.p, 'foco=EQ01&sobre=1'), true);
+    if (caso === 'sem-lento') { const q = await (await A.p.waitForSelector('iframe[title="Módulo Linha 360°"]', { state: 'attached' })).contentFrame(); await q.waitForFunction(() => window.vacPagina?.pronto() && App.sobre && Store.lidoDir && (Store.pastaAdiada || Store.perm) && !vacPagina.pendente()); await q.evaluate(async () => { await vacPagina.conectar(await parent.vacAppHost.safeFolder('linha')); }); await A.p.evaluate(() => window.__soltaFechar()); }
     await fechada(A.p);
-    assert.match(await A.p.locator('.toast').first().textContent({ timeout: 8000 }), { nova: /Linha 360°: base mais nova que esta versão/, anterior: /Linha 360°: base de versão anterior/, sem: /Linha 360°: esta pasta ainda não tem a base da Linha 360°/ }[tipo]);
+    await A.p.locator('.toast', { hasText: { nova: /Linha 360°: base mais nova que esta versão/, anterior: /Linha 360°: base de versão anterior/, sem: /Linha 360°: esta pasta ainda não tem a base da Linha 360°/ }[tipo] }).first().waitFor({ timeout: 8000 });   // o aviso de antes pode estar ainda na tela
     assert.ok(Date.now() - t0 < 8000, 'fecha logo, sem esperar o tempo esgotado: ' + (Date.now() - t0) + ' ms');
-    if (tipo === 'sem') assert.equal(await A.p.evaluate(() => window.fixtureDir.getFileHandle('linha360-base.json').then(() => true, () => false)), false, 'nenhuma base criada');
-    ok('M ' + { nova: 'base mais nova que o motor', anterior: 'base de versão anterior', sem: 'pasta sem a base da Linha 360°' }[tipo] + ': fecha logo e diz o motivo');
+    if (tipo === 'sem') assert.equal(await A.p.evaluate(() => window.fixtureDir.getFileHandle('linha360-base.json').then(() => true, () => false)), false, 'nenhuma base criada'); assert.deepEqual(perguntas.filter(t => /Criar a base/.test(t)), [], 'não pergunta se cria a base');
+    if (caso === 'sem-lento') {   // aberta pelo menu, a Linha 360° pergunta e cria
+      await A.p.evaluate(() => { location.hash = '#/linha'; }); const t = Date.now(), n = () => perguntas.filter(x => /Criar a base/.test(x)).length; while (!n() && Date.now() - t < 20000) await A.p.waitForTimeout(100);
+      assert.equal(n(), 1, 'pelo menu, pergunta uma vez'); const l = await require('./quadro-pronto.cjs')(A.p, 'Módulo Linha 360°'); await l.waitForFunction(() => Store.baseFound && vacPagina.conectado());
+      assert.equal((await A.p.evaluate(() => window.__ler('linha360-base.json'))).schemaVersion > 0, true);
+    }
+    ok('M ' + { nova: 'base mais nova que o motor', anterior: 'base de versão anterior', sem: 'pasta sem a base da Linha 360°' }[tipo] + (caso === tipo ? '' : ', com o fechamento atrasado') + ': fecha logo e diz o motivo');
   }, ['A']);
 }
 
@@ -509,5 +521,5 @@ async function versao(tipo) {
     if (faz('sem')) await semPastaConectada(browser, base);
   } finally { if (browser) await browser.close(); srv.close(); }
   if (faz('pasta')) await pasta();
-  if (faz('versao')) { await versao('nova'); await versao('anterior'); await versao('sem'); }
+  if (faz('versao')) { await versao('nova'); await versao('anterior'); await versao('sem'); await versao('sem-lento'); }
 })().catch(e => { console.error(e); process.exit(1); });
