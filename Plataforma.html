@@ -42382,7 +42382,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
     /* rodada final da entrega 4 · Mover ponto e Colocar no mapa (modo sobre) esperam na fila quem pode configurar, como a CIL-08: quem não pode
        grava o resto da fila; nada é recusado nem sai da fila, e a auditoria só registra o que valeu */
-    if(n&amp;&amp;this.queue.every(sobreEspera)){if(fresh){this.data=completar(fresh);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op))}this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}
+    const E0=sobreEsperam(this.queue);if(n&amp;&amp;this.queue.every(o=>E0.has(o))){if(fresh){this.data=completar(fresh);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op))}this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     /* CIL-08 · quem só muda o dia da limpeza (Líder) grava só isso, e só numa base que já existe; o resto da fila espera quem pode */
     const soMover=cilSoMover();
@@ -42390,7 +42390,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!sobreEspera(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
    
     ops.filter(op=>!(op.viaSobre&amp;&amp;recusadas.includes(op))).forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op),...(op.det?{det:op.det}:{})}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
@@ -42402,8 +42402,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila){const rv=recusadas.filter(o=>o.viaSobre);this.fila.confirmar(ops.filter(o=>!rv.includes(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas,ops,comLocal);
-    if(!this.queue.some(o=>!sobreEspera(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}this.again=false}
-   if(this.queue.some(o=>!sobreEspera(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+    const E1=sobreEsperam(this.queue);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}this.again=false}
+   if(this.queue.some(o=>!sobreEsperam(this.queue).has(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
   }catch(e){this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d})}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir})}},
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(cilSoMover())return fmSemPerm('lancar');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
@@ -42539,13 +42539,14 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
  /* fila guardada antes da troca de nome (Task 4): a marca do modo sobre era sobre:1 (número) e vale como viaSobre, com as mesmas regras; o op.sobre
     da limpeza é um objeto e só vai em operações 'cil' */
  if(op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}
- if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
+ if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
  return D}
 const junta=(base,pad)=>{const m=new Map(pad.map(x=>[x.id,{...x}]));for(const x of base||[])m.set(x.id,{...(m.get(x.id)||{}),...x});return[...m.values()].filter(x=>x.ativo!==false)};
 const numeroPonto=p=>p.numero||p.id;
+const temXY=p=>!!p&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;isFinite(p.x)&amp;&amp;isFinite(p.y);   /* fix-ordem: ponto sem posição não vira pino (nada de left:undefined%) */
 /* 3.2.93 · MAPA-01 (Entrega 2): manda ao celular os pontos da planta (em % do desenho) e os equipamentos de cada um, para o técnico apontar onde está
    ao abrir um atendimento ou uma linha da Rotina. Pacote `linha-mapa` v1, em QR por partes (MT1, o mesmo formato do cadastro) ou arquivo. Só leitura:
    nada é gravado na base desta página. */
@@ -43000,7 +43001,18 @@ function avisoInativo(id,cods,antes){const G=new Map();for(const c of cods){cons
 /* operação do modo sobre (viaSobre; a marca antiga sobre:1 também) que espera na fila alguém que pode configurar */
 const SOBRE_ESPERA='Mover ponto e Colocar no mapa esperam alguém que pode configurar a Linha 360°';
 function sobreEspera(op){if(op&amp;&amp;op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}return!!(op&amp;&amp;op.viaSobre)&amp;&amp;!fmPode('configurar')}
-function sobreEsperaAviso(){const n=Store.queue.filter(sobreEspera).length;if(n&amp;&amp;App.sobreEsperaN!==n)toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${SOBRE_ESPERA}.`,1);App.sobreEsperaN=n}
+/* fix-ordem (rodada final): o que espera não é passado para trás. Depois de uma operação que espera, as seguintes do mesmo ponto ou do mesmo
+   equipamento esperam junto, na ordem (inclusive as que usam o ponto criado por ela: vínculo, foto do equipamento, área); as independentes seguem */
+function opChaves(o){const P=[],C=[],ad=(L,v)=>{if(v!=null&amp;&amp;v!=='')L.push(String(v))},it=o&amp;&amp;o.it||{};
+ if(o.k==='ponto'){ad(P,it.id);(it.equipamentos||[]).forEach(c=>ad(C,c))}
+ else if(o.k==='local'){ad(P,it.id);ad(P,o.ponto&amp;&amp;o.ponto.id);ad(C,o.soSemLocal);((o.ponto&amp;&amp;o.ponto.equipamentos)||[]).forEach(c=>ad(C,c))}
+ else if(o.k==='vinculo'){ad(P,o.ponto);ad(P,o.de);ad(C,o.cod)}
+ else if(o.k==='fotoDono')ad(C,it.eq);
+ else if(o.k==='area')(it.pts||[]).forEach(x=>ad(P,x));
+ return[P,C]}
+function sobreEsperam(Q){const E=new Set(),P=new Set(),C=new Set();
+ for(const o of Q||[]){const[p,c]=opChaves(o);if(sobreEspera(o)||p.some(x=>P.has(x))||c.some(x=>C.has(x))){E.add(o);p.forEach(x=>P.add(x));c.forEach(x=>C.add(x))}}return E}
+function sobreEsperaAviso(){const n=sobreEsperam(Store.queue).size;if(n&amp;&amp;App.sobreEsperaN!==n)toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${SOBRE_ESPERA}.`,1);App.sobreEsperaN=n}
 function pontoConfere(recusadas,ops,antes){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  let semPerm=false;for(const o of recusadas){if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
   if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c);if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
@@ -45439,7 +45451,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
  const vertices=desenho?desenho.pts.map(([x,y],i)=>`<button type="button" class="l3-vertice" data-vertice="${i}" style="left:${x}%;top:${y}%" title="Arraste o vértice ${i+1}" aria-label="Vértice ${i+1}, use as setas para mover"></button>`).join(''):'';
  const fl=(modo==='mapa'&amp;&amp;App.camada==='fluxo')?TRAJETOS.filter(t=>!App.fluxo||t[0]===App.fluxo).map(t=>`<polyline class="fl${t[2]?' t':''}" points="${t[1]}" stroke="${FLUXOS[t[0]][1]}"/>`).join(''):'';
  const EN=modo==='mapa'&amp;&amp;ehEst(k)?estadosNum():null;
- const pins=modo==='pessoas'?'':pontos().filter(p=>(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{const rot=rotuloPonto(p);let cls='info',vl='',tit=rot,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
+ const pins=modo==='pessoas'?'':pontos().filter(p=>temXY(p)&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{const rot=rotuloPonto(p);let cls='info',vl='',tit=rot,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
    if(modo==='mapa'&amp;&amp;(k==='fotos'||k==='atend')){cls='none dim'}
    else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=Ext.par||k==='os'||k==='ac'?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${rot} · ${camNome(k)}: ${fmtCam(k,v)} (intensidade ${nv[1]})`}
    else if(modo==='mapa'&amp;&amp;ehEst(k)){const e=EN&amp;&amp;EN.R[p.id];
@@ -45594,6 +45606,10 @@ function aplicarLocal(D,op){
   const numero=1+Math.max(0,...PONTOS_PADRAO.concat(D.pontos).map(q=>Number(q.numero||q.id)||0));
   p={...op.ponto,numero,nome:op.rotulo+' '+numero};
   D.pontos.push(p);
+ }else if(op.ponto &amp;&amp; !temXY(p) &amp;&amp; !PONTOS_PADRAO.some(q=>q.id===p.id)){   /* fix-ordem: ponto que já existe sem posição (gravado fora de ordem): completa */
+  for(const k of Object.keys(op.ponto))if(p[k]==null)p[k]=clone(op.ponto[k]);
+  if(p.numero==null)p.numero=1+Math.max(0,...PONTOS_PADRAO.concat(D.pontos).map(q=>Number(q.numero||q.id)||0));
+  if(!p.nome)p.nome=op.rotulo+' '+p.numero;
  }
  if(p &amp;&amp; op.area){
   const a=junta(D.areas,AREAS_PADRAO).find(q=>q.id===op.area);
@@ -46034,7 +46050,7 @@ function sobreHtml(){const c=App.sobre,e=eqsTodos().find(x=>x.codigo===c),ativo=
 function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreSemLinks(m);sobreFaixaLigar();sobreMapaLigar();
  /* rodada final: o ponto focado volta à vista depois de Mover ponto e de soltar o arrasto (sempre) e de um redesenho (fotos que chegaram, outra
     estação), este só enquanto a pessoa não mexeu no mapa nem rolou; nunca durante o arrasto */
- const fc=App.sobreCentrar==='forca';App.sobreCentrar=null;if(!App.sobreArrasto&amp;&amp;(fc||!App.sobreMexeu))sobreCentrar(null,true,true)}
+ const fc=App.sobreCentrar==='forca';App.sobreCentrar=null;if(!App.sobreArrasto&amp;&amp;(fc||!App.sobreMexeu))sobreCentrar(null,true,true);App.sobreArrasto=false}   /* o redesenho troca o pino: um arrasto que estava no meio acabou (o pino novo não tem os ouvintes do antigo) */
 function sobreMexeu(){if(App.sobre)App.sobreMexeu=true}
 /* no modo sobre as outras abas não abrem: o link #aba=… vira o próprio rótulo em texto (a frase continua inteira) */
 function sobreSemLinks(m){$$('a[href^="#aba="]',m).forEach(a=>{const t=document.createElement('b');t.className='l3-sobre-rot';t.textContent=a.textContent;a.replaceWith(t)})}
@@ -68941,8 +68957,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "63c8dd55bfca23225d816beb7ffe6259a3aa557bddfab63482ba9ed361c90907",
-      "bytes": 1634733
+      "sha256": "e9f807df3b2d9160d900811286d4c675814ce3d7e966403fef9650c8755113d3",
+      "bytes": 1636572
     },
     {
       "id": "projetos",
@@ -68962,7 +68978,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e9ae3c6ec4944c5d0f8767dae9c72feca86ee75e4564cbcc35b36a6bd07f9663",
+  "enginesSha256": "b74c2ed0e1d91220f8511238f96092ab14b19aafc6be7e5fe5c2ac1b464b90ce",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

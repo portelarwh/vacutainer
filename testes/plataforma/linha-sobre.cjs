@@ -334,6 +334,12 @@ async function vista(browser, base) {
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 12, b.y + b.height / 2 + 8, { steps: 4 }); await page.mouse.up();
       await page.waitForTimeout(500);
       const d = await visto(g); assert.ok(d.ok, w + 'x' + h + ' ' + cod + ': ponto à vista depois de arrastar ' + JSON.stringify(d));
+      if (w === 1366 && cod === 'EQ02') {   /* rodada final (fix-ordem, baixo): redesenho no meio do arrasto não deixa a marca de arrasto ligada */
+        if (!(await g.evaluate(() => App.sobreMov))) { await g.evaluate(() => document.querySelector('[data-sobre-mover]').click()); await page.waitForTimeout(300); }
+        await g.evaluate(() => { const pin = document.querySelector('#cv [data-pin="' + sobrePonto() + '"]'); pin.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 7, bubbles: true })); });
+        assert.equal(await g.evaluate(() => App.sobreArrasto), true, 'arrasto começou'); await g.evaluate(() => render());
+        assert.equal(await g.evaluate(() => App.sobreArrasto), false, 'redesenho no meio do arrasto: a marca de arrasto não fica ligada');
+      }
       // a pessoa rola a planta; um redesenho não puxa de volta
       const vb = await g.evaluate(() => { const r = document.querySelector('.l3-vp').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top, 0) + 20 }; }), fr = await page.locator('.module-sobre iframe').boundingBox();
       await page.mouse.move(fr.x + vb.x, fr.y + vb.y); await page.mouse.wheel(0, 60);
@@ -451,11 +457,11 @@ async function pasta() {
     // permissão conferida também na aplicação da fila (rodada final, E3): sem "configurar", o Mover ponto ESPERA na fila quem pode; o resto grava;
     // a auditoria não registra o que não valeu; com "configurar", grava
     const antes = JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX)), aud0 = (await ler(A.p)).auditoria.length;
-    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, viaSobre: 1 }, { silencio: true }); Store.commit({ k: 'ponto', it: { id, nome: 'Renomeado na espera' } }, { silencio: true }); clearTimeout(Store.t); window.__pode = window.vacPodeAqui; window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn);
+    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, viaSobre: 1 }, { silencio: true }); Store.commit({ k: 'ponto', it: { id: pontos().find(p => p.id !== id).id, nome: 'Renomeado na espera' } }, { silencio: true });   /* outro ponto: independente (a do mesmo ponto espera junto: linha-sobre-colisao d) */ clearTimeout(Store.t); window.__pode = window.vacPodeAqui; window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn);
       window.__avisos = []; await Store.save(); }, PX);
     const b1 = await ler(A.p), q1 = b1.pontos.find(p => p.id === PX);
     assert.deepEqual([q1.x, q1.y], [JSON.parse(antes).x, JSON.parse(antes).y], 'o Mover ponto não entra sem configurar');
-    assert.equal(q1.nome, 'Renomeado na espera', 'o resto da fila grava');
+    assert.ok(b1.pontos.some(p => p.id !== PX && p.nome === 'Renomeado na espera'), 'o resto da fila grava');
     assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && /77/.test(JSON.stringify(a))) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
     assert.deepEqual(await A.f.evaluate(() => Store.queue.map(o => [o.k, o.it.x, !!o.viaSobre])), [['ponto', 77, true]], 'o Mover ponto continua na fila');
     assert.match(await avisos(A.f), /aguardando/); assert.doesNotMatch(await avisos(A.f), /não permite/);

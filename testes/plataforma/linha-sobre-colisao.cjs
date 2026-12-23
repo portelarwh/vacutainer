@@ -180,6 +180,80 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       ok('c4 R-01 intacto: a alteração apagada por outra estação volta e grava de novo');
       await c.close();
     }
+    // d) rodada final (fix-ordem): o que espera não é passado para trás. Depois de uma operação que espera (modo sobre, sem "configurar"), as
+    //    seguintes do mesmo ponto ou do mesmo equipamento esperam junto, em ordem (também as que dependem do ponto novo); as independentes gravam
+    const colocar = (cod, pt, x = 40, y = 40) => [{ k: 'local', it: { id: pt }, ponto: { id: pt, x, y, fluxo: 'comum', tipo: 'equipamento', equipamentos: [] }, rotulo: 'Equipamento', area: null, registro: null, viaSobre: 1, soSemLocal: cod },
+      { k: 'vinculo', cod, ponto: pt, seLivre: true, viaSobre: 1 }];
+    const semXY = b => b.pontos.filter(p => /^pt/.test(p.id) && !(Number.isFinite(p.x) && Number.isFinite(p.y))).map(p => p.id);   /* os pontos de fábrica guardam só o que mudou; o criado na planta precisa da posição */
+    const pinoRuim = async f => { await f.evaluate(() => { App.camada = 'equip'; ir('mapa'); }); await f.waitForSelector('#cv [data-pin]'); return f.evaluate(() => [...document.querySelectorAll('#cv [data-pin]')].some(b => /undefined|NaN/.test(b.getAttribute('style') || ''))); };
+    {
+      const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      const b0 = await ler(pg), [P3, P4] = ['4', '5'];
+      const o3 = b0.pontos.find(p => p.id === P3), o4 = b0.pontos.find(p => p.id === P4);
+      const ops = [
+        ...colocar('EQ11', 'pt-a'), { k: 'ponto', it: { id: 'pt-a', nome: 'Bandejas' } },                              // a) colocar pelo Mapa; renomear em Configuração
+        { k: 'ponto', it: { id: P3, x: 10, y: 10 }, viaSobre: 1 }, { k: 'ponto', it: { id: P3, x: 20, y: 20 } },        // b) mover pelo Mapa; depois em Configuração
+        { k: 'ponto', it: { id: P4, x: 31, y: 31 }, viaSobre: 1 }, { k: 'ponto', it: { id: P4, nome: 'Três' } }, { k: 'ponto', it: { id: P4, x: 33, y: 33 } },   // três do mesmo ponto
+        { k: 'vinculo', cod: 'EQ14', ponto: 'pt-a' }, { k: 'fotoDono', it: { id: 'Linha/fic-eq11.jpg', arq: 'Linha/fic-eq11.jpg', eq: 'EQ11' } },          // dependem do ponto novo / do equipamento
+        { k: 'ponto', it: { id: '1', nome: 'Independente' } }];                                                           // independente
+      const chave = o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod);
+      assert.ok(await injeta(f, ops), 'fila durável');
+      await outra(pg, (b, id) => { const p = b.pontos.find(p => p.id === id); p.nome = 'Da outra'; p.obs = 'da outra estação'; }, P3);   // outra estação muda o mesmo ponto durante a espera
+      const espera = async () => { await f.waitForFunction(() => !Store.saving && /esperam/.test(Store.lastErr || ''), null, { timeout: 20000 }); };
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await espera();
+      const confere = async rotulo => {
+        const b = await ler(pg), p3 = b.pontos.find(p => p.id === P3), p4 = b.pontos.find(p => p.id === P4);
+        assert.deepEqual(semXY(b), [], rotulo + ': nenhum ponto sem posição na base');
+        assert.ok(!b.pontos.some(p => p.id === 'pt-a'), rotulo + ': o ponto do Colocar no mapa não nasce sem a operação que o cria');
+        assert.deepEqual([p3.x, p3.y, p3.nome, p3.obs], [o3.x, o3.y, 'Da outra', 'da outra estação'], rotulo + ': b) o mover em Configuração não passa na frente');
+        assert.deepEqual([p4.x, p4.y, p4.nome], [o4.x, o4.y, o4.nome], rotulo + ': as três do mesmo ponto esperam juntas');
+        assert.ok(!b.pontos.some(p => (p.equipamentos || []).map(String).includes('EQ14')) && !(b.fotosDono || []).some(x => x.eq === 'EQ11'), rotulo + ': o que depende do ponto novo ou do equipamento espera');
+        assert.equal(b.pontos.find(p => p.id === '1').nome, 'Independente', rotulo + ': a independente grava');
+        assert.deepEqual(await f.evaluate(() => Store.queue.map(o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod))), ops.slice(0, -1).map(chave), rotulo + ': a fila fica na ordem');
+        assert.equal(await pinoRuim(f), false, rotulo + ': nenhum pino sem posição');
+      };
+      await confere('Técnico');
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await espera(); await confere('Técnico depois do F5');
+      ok('d sem configurar: a operação que espera segura as seguintes do mesmo ponto e do mesmo equipamento, em ordem, também depois do F5; a independente grava; outra estação muda o ponto no meio');
+      await entrar(pg, 'PROC'); await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      const b = await ler(pg), pa = b.pontos.find(p => p.id === 'pt-a'), p3 = b.pontos.find(p => p.id === P3), p4 = b.pontos.find(p => p.id === P4);
+      assert.deepEqual([pa.x, pa.y, pa.nome], [40, 40, 'Bandejas'], 'a) o ponto nasce com a posição e o nome novo');
+      assert.deepEqual((pa.equipamentos || []).map(String).sort(), ['EQ11', 'EQ14'], 'vínculos no ponto novo');
+      assert.deepEqual([p3.x, p3.y, p3.nome, p3.obs], [20, 20, 'Da outra', 'da outra estação'], 'b) vale a última posição; o que a outra estação mudou fica');
+      assert.deepEqual([p4.x, p4.y, p4.nome], [33, 33, 'Três'], 'três em ordem');
+      assert.ok((b.fotosDono || []).some(x => x.eq === 'EQ11'), 'a foto do EQ11 grava');
+      assert.deepEqual(semXY(b), []);
+      assert.deepEqual([await f.evaluate(() => Store.queue.length), await f.evaluate(async () => Store.perdidas(await Store.ler()))], [0, 0]);
+      ok('d com configurar: grava tudo na ordem; o ponto novo tem posição e nome; vale a última posição');
+      await c.close();
+    }
+    // e) ponto sem posição na base (gravado por uma versão anterior): não vira pino; o Colocar no mapa completa a posição. E o Colocar que já chegou
+    //    à base e continua na fila (releitura falhou) não é recusado pelo próprio ponto (rodada final, Minor 1 da re-revisão do zumbi)
+    {
+      const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      await outra(pg, b => { b.pontos.push({ id: 'pt-z', nome: 'Nu', equipamentos: [] }); });
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      assert.equal(await pinoRuim(f), false, 'ponto sem posição não vira pino');
+      assert.ok(await injeta(f, colocar('EQ15', 'pt-z', 44, 45))); await f.evaluate(() => Store.save()); await quieto(f);
+      const z = (await ler(pg)).pontos.find(p => p.id === 'pt-z');
+      assert.deepEqual([z.x, z.y, z.nome, (z.equipamentos || []).map(String)], [44, 45, 'Nu', ['EQ15']], 'aplicarLocal completa a posição do ponto que já existe');
+      ok('e ponto sem posição: não vira pino; o Colocar no mapa completa a posição');
+      const n0 = (await ler(pg)).pontos.length; await avisos(f);
+      assert.ok(await injeta(f, colocar('EQ16', 'pt-m')));
+      await f.evaluate(() => { const L = Store.ler, E = Store.escrever; window.__ler = L; window.__esc2 = E; let depois = false;
+        Store.escrever = async function (obj, dir, nome) { const r = await E.apply(this, arguments); if (!dir && !nome) depois = true; return r; };
+        let uma = true; Store.ler = async function () { if (depois && uma) { uma = false; throw new Error('releitura falhou'); } depois = false; return L.apply(this, arguments); }; });   /* só a 1ª releitura depois de gravar falha */
+      await f.evaluate(() => Store.save()); await quieto(f);
+      await f.evaluate(() => { Store.ler = window.__ler; Store.escrever = window.__esc2; });
+      const b = await ler(pg), av = await avisos(f);
+      assert.ok(!av.some(t => /não gravad/.test(t)), 'sem aviso falso de recusa: ' + av.join(' | '));
+      assert.equal(b.pontos.length, n0 + 1, 'um ponto só');
+      assert.deepEqual(b.pontos.filter(p => (p.equipamentos || []).map(String).includes('EQ16')).map(p => p.id), ['pt-m']);
+      assert.ok(await f.evaluate(async () => (await Store.fila.confirmadas()).some(o => o.k === 'local' && o.soSemLocal === 'EQ16')), 'o Colocar fica entre as confirmadas (R-01)');
+      assert.equal(await f.evaluate(() => Store.queue.length), 0);
+      ok('e Colocar que já chegou à base e é aplicado de novo: não é recusado pelo próprio ponto; fica confirmado');
+      await c.close();
+    }
     assert.deepEqual(erros, []); assert.deepEqual(externos, []);
     console.log('linha-sobre-colisao: ok');
   } finally { await browser.close(); srv.close(); }
