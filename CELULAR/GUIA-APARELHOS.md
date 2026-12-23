@@ -11,7 +11,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 - **Não imprima nem mande em grupo o QR privado.** Ele leva os nomes da equipe, à vista, e a chave do Drive, protegida por um código. Quem tiver o QR e o código grava no seu Drive.
 - **A chave do Drive também liga o backup automático** do celular, a cada 30 minutos com o app aberto.
 - **Checklist montado e não enviado tem prazo.** Se o dia do turno passou há mais de 6 dias, o app recusa: "O dia do turno está fora do período aceito." Respostas de um checklist já enviado não têm esse prazo.
-- **Ainda não há aviso com o app fechado.** Para ver um checklist novo, a pessoa abre o Linha.
+- **Ainda não há aviso com o app fechado.** Para ver um checklist novo, a pessoa abre o Linha. O aviso de fim de turno da Manutenção também só aparece com o app aberto.
 
 ## 1. Resumo
 
@@ -20,6 +20,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 | Turnos, produtos, equipamentos, paradas | Sim | Sim |
 | Pessoas (ID, nome, turno, perfil) | Sim | Sim |
 | Perfis e módulos de cada um | Sim | Sim |
+| Opção do aviso 1 hora depois do turno (Manutenção) | Sim | Sim |
 | Link e chave do Drive | Sim, com código | Não |
 | Modelos do checklist | Não, mas chegam sozinhos do Drive logo depois | Não |
 
@@ -44,6 +45,14 @@ O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 
 4. Toque em **Salvar alterações**. Repita nos outros perfis.
 5. Abra **Administração › Usuários**. Confira o nome, o **Perfil** e o **Turno** de cada pessoa. Falta alguém: **+ Novo usuário**.
 6. Confira se quem cuidará do celular ADM tem o perfil **ADMIN**.
+
+**Avisos na Manutenção.** Com o app aberto, o Linha lembra o técnico do que falta fechar 30 minutos antes do fim do turno e 1 hora depois. O de 1 hora depois pode ser desligado, para todos os celulares:
+
+1. Abra **Administração › Apps de celular** e vá até **Avisos na Manutenção**.
+2. Desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e toque em **Salvar aviso da Manutenção**.
+3. Decida antes de gerar os QR. Se mudar depois, leia o QR comum em cada celular da Manutenção.
+
+O horário vem do **Turno** da pessoa e da jornada do cadastro. Sem turno, não há aviso.
 
 O perfil organiza a tela. Não é senha e não protege informação.
 
@@ -157,6 +166,7 @@ Use o celular ADM, o de um líder e o de um operador. Inclua um iPhone, se a equ
 9. No computador, abra **Linha 360° › Limpeza e organização › Execuções e catálogo** e use **Importar do celular**. Confira a prévia e toque em **Importar 1 checklist**. Precisa de **Lançar / editar** em Equipamentos; Liderança e Supervisor não vêm com essa permissão.
 10. Compare OK, NOK e o nome de quem conferiu com os do celular.
 11. No fim do turno, confira o Drive: respostas e backup chegaram.
+12. Se houver um técnico no piloto, ele deixa um atendimento aberto e o app na tela. Nos 30 minutos finais do turno, deve aparecer a faixa com o botão **Ver lista**.
 
 **A plataforma não lê o Drive sozinha.** Sem os passos 8 e 9, o resultado fica só no celular e no Drive. Depois de importar, não volte a plataforma para uma versão anterior: ela pode apagar o NOK do Center Line ao editar a execução.
 
@@ -191,6 +201,7 @@ Só leve aos demais celulares depois de um turno sem perda.
 | "Este ID não é ADM na plataforma." | Confira o perfil ADMIN na Administração e leia o cadastro novo. |
 | "Seu perfil não envia checklist" | Marque **Envia checklist para o turno** no perfil. Atualize o ADM e depois este celular. |
 | "Seu perfil não tem módulo no celular. Peça à Administração." | Marque ao menos um módulo no perfil e leia o cadastro novo. |
+| O aviso de fim de turno não aparece | Confira o **Turno** da pessoa em Usuários, se há algo aberto no nome dela e se o app estava aberto. A faixa sai só até 30 minutos depois da hora. |
 | O nome da pessoa não está na lista | Confira o usuário na Administração e leia o cadastro novo. |
 
 ## 8. Celular perdido, trocado ou de quem saiu
