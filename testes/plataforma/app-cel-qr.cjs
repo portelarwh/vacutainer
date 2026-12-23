@@ -92,7 +92,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.click('#trocaMod'); await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 });
     assert.match(await m.locator('header .sub').innerText(), /Operação e Manutenção · cadastro de \d\d\/\d\d\/\d{4}/);
-    await m.click('#volta'); assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
+    const cadVer = async p => { await p.click('#ver'); await p.locator('#bkm #verT').waitFor(); const t = await p.locator('#bkm .vinfo').innerText(); await p.click('#verFecha'); return t; };   // 2.46.0 · LINHA-INICIO: cadastro na folha "Sobre a versão"
+    await m.click('#volta'); assert.match(await cadVer(m), /Cadastro\s+\d\d\/\d\d\/\d{4} · rev \d+/);
     // arquivo que não é cadastro: avisa e não grava
     await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":"outra-coisa"}') });
     await m.waitForFunction(() => /não é o cadastro nem o dia da linha/.test(document.getElementById('st').textContent), null, { timeout: 10000 });

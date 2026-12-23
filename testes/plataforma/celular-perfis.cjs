@@ -52,6 +52,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
       sou: async id => { await m.locator(`#pfLista [data-pf="${id}"]`).click(); await m.locator('#bkm #pfSim').click(); }, voltar: async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); },
       reabre: async () => { const n = await ctx.newPage(); n.on('pageerror', e => erros.push('celular: ' + e.message)); n.on('dialog', d => d.accept()); await m.close(); Object.assign(n, fabrica(n, ctx)); await n.abre(); return n; } });
     const TODOS = ['op', 'man', 'ges', 'chk'];
+    const versao = async m => { await m.click('#ver'); await m.locator('#bkm #verT').waitFor(); const t = await m.locator('#bkm .vinfo').innerText(); await m.click('#verFecha'); return t; };   // LINHA-INICIO: a versão saiu do rodapé para a pílula
 
     // A) app gerado por plataforma antiga (sem gente): igual a hoje; o cadastro novo recebido pela tela traz as pessoas e pergunta
     app = ANTIGO; let m = await celular(); await m.abre(); await m.menu();
@@ -122,7 +123,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
     // F) perfil fora do cadastro e perfil sem módulo
     m = await celular({ ls: { 'linha.eu': '0705' } }); await m.abre(); await m.menu(); assert.deepEqual(await m.mods(), TODOS); assert.equal(await m.sub(), 'Rui Fictício · Perfil não encontrado · 3º Turno'); assert.equal(await m.evaluate(() => VAC_PERF.envia()), false); await m.context().close();
     m = await celular({ ls: { 'linha.eu': '0704' } }); await m.abre(); await m.menu(); assert.deepEqual(await m.mods(), []); assert.match(await m.locator('#pfAviso').innerText(), /Seu perfil não tem módulo no celular\. Peça à Administração\./);
-    assert.equal(await m.sub(), 'Nei Fictício · Visitante'); await m.click('#dados'); await m.locator('#envp').waitFor(); await m.voltar(); assert.equal(await m.locator('#bkm').count(), 0); assert.match(await m.locator('.rod').innerText(), /Linha no celular \d/); await m.context().close();
+    assert.equal(await m.sub(), 'Nei Fictício · Visitante'); await m.click('#dados'); await m.locator('#envp').waitFor(); await m.voltar(); assert.equal(await m.locator('#bkm').count(), 0); assert.match(await versao(m), /Linha no celular\s+\d/); await m.context().close();
     ok('perfil fora do cadastro vê tudo e não envia; perfil sem módulo vê o aviso e Dados e envio');
 
     // G) módulo escondido com dado não enviado: aviso, bolinha, Enviar e Drive; a lista de pessoas nunca sai
@@ -151,7 +152,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
     // I) um módulo só: abre direto uma vez por abertura; Home e recarga ficam no menu
     m = await celular({ ls: { 'linha.eu': '0701', 'linha.modulo.lembrar': '1' } }); await m.abre(); await m.locator('#vacHome').waitFor(); assert.equal(await m.evaluate(() => VAC_LINHA.modulo), 'chk');
     await m.click('#vacHome'); await m.menu(); await m.waitForTimeout(500); assert.deepEqual(await m.mods(), ['chk']); assert.equal(await m.sub(), 'Bia Fictícia · Operador II · 1º Turno');
-    await m.click('#dados'); await m.locator('#pfTroca').waitFor(); await m.click('#dFecha'); assert.match(await m.locator('.rod').innerText(), /Linha no celular \d/);
+    await m.click('#dados'); await m.locator('#pfTroca').waitFor(); await m.click('#dFecha'); assert.match(await versao(m), /Linha no celular\s+\d/);
     await m.reload(); await m.menu(); await m.waitForTimeout(400); assert.equal(await m.evaluate(() => !!window.VAC_LINHA), false, 'recarregar não reabre');
     await m.click('[data-m="chk"]'); await m.locator('#vacHome').waitFor(); await m.voltar(); await m.menu(); await m.waitForTimeout(400); assert.equal(await m.evaluate(() => !!window.VAC_LINHA), false, 'Voltar do Android fica no menu');
     m = await m.reabre(); await m.locator('#vacHome').waitFor(); await m.context().close();

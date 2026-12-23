@@ -43,6 +43,21 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
 - **Teste:** `abre-recusa` e `base-ok-cria`.
 
+## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
+
+Pedido do responsável: "Faça a primeira página caber sem rolagem. Deixe a informação da versão dentro de uma pílula no canto superior, semelhante ao Crono Máquina. Ao clicar na versão pode mostrar mais detalhes."
+
+| O quê | Como é |
+|---|---|
+| Caber | Sem rolagem em 360×640, 390×664, 390×844 e 412×915 no uso normal (cadastro, Dia, turno aberto, atendimento atrasado, 4 módulos, Dados e envio, "Abrir direto"), com a letra do sistema e com a DejaVu do CI. Reduz espaço, não informação. |
+| Rolar | Com avisos juntos, letra ampliada, 320 px ou tela deitada, a página rola. Nada é cortado nem escondido; a página não usa overflow hidden. |
+| Pílula | "v2.46.0" no canto superior direito do cabeçalho: borda 1 px, raio 999 px, 12 px semibold, números tabulares, contraste de 4,5:1 ou mais sobre o azul, toque de 44 px. Com versão nova, ganha um ponto e o texto acessível diz "há versão nova". |
+| Sobre a versão | Folha com Linha, plataforma (publicada em, ou arquivo gerado em), cadastro (data e rev), modelos do checklist (rev), última verificação e "Os dados ficam neste celular". Só o que existe aparece; ausência não vira zero. Fechar e o Voltar do Android fecham. |
+| Verificar agora | Só na página publicada: lê `versao.json` do site, nunca recarrega. Sem internet, ou no Linha.html por arquivo, diz que não dá para verificar. Só "Atualizar agora", tocado pela pessoa, recarrega. Verificação sozinha ao abrir o menu com internet, no máximo a cada 12 h. |
+| Não muda | Regras, contagens, cores de estado, bases, pacotes e o modo com um módulo só. |
+
+Teste: `linha-inicio` (4 tamanhos, com e sem cadastro, as duas letras; pílula, folha, Voltar, sem rede, versão nova; 320 px, letra a 130% e tela deitada rolam sem corte).
+
 ## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
 
 | O quê | Como é |
