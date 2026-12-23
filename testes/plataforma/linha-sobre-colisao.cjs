@@ -15,6 +15,7 @@ const INICIO = '<textarea data-vac-source="dados/cenario" spellcheck="false">', 
 const quem = { LIDER: ['9201', 'Líder Fictício'], PROC: ['9202', 'Processo Fictício'], TEC: ['9203', 'Técnico Fictício'] };
 for (const [perfil, [codigo, nome]] of Object.entries(quem)) bases.cad.usuarios.push({ codigo, nome, perfil, turno: 'T1', ativo: true, paginaInicial: '(do perfil)' });
 bases.linha.cil = { feitos: [] };
+const SO = process.env.COLISAO_SO, faz = k => !SO || SO.split(',').includes(k);   /* só umas partes (depuração): a,b,c,d,e,f,g,h */
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.split('?')[0] === '/' ? html : ''); });
@@ -36,7 +37,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
   const avisos = f => f.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast')].map(x => x.textContent); document.querySelectorAll('#toasts .toast').forEach(x => x.remove()); return t; });
   try {
     // a) Líder: 1ª gravação falha com op.sobre da limpeza na fila; a nova tentativa grava (página normal e modo sobre)
-    {
+    if (faz('a')) {
       const { c, pg } = await abrir('LIDER'); let f = await linha(pg, base + '#/linha');
       assert.deepEqual(await f.evaluate(() => [fmPode('configurar'), cilSoMover()]), [false, true], 'Líder: sem configurar, só muda o dia');
       await f.evaluate(() => { ir('cil'); App.cil.sub = 'agenda'; render(); }); await f.waitForSelector('#cilCal');
@@ -81,7 +82,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
     // b) fila guardada antes da troca de nome: operação do modo sobre com sobre:1 (número)
     const injeta = (f, ops) => f.evaluate(async ops => { clearTimeout(Store.t); for (const o of ops) { o._pasta = Store.origem || ''; o.id = o.qid = uid('op'); o.em = new Date().toISOString(); o.por = user() || ''; Store.queue.push(o); } Store.cache();
       for (let i = 0; i < 50; i++) { const m = await Store.fila.minhas(); if (ops.every(o => (m || []).some(x => x.qid === o.qid && x.sobre === o.sobre))) return true; await new Promise(r => setTimeout(r, 100)); } return false; }, ops);
-    {
+    if (faz('b')) {
       const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha');
       assert.deepEqual(await f.evaluate(() => [fmPode('configurar'), cilGrava()]), [false, true], 'Técnico: grava, sem configurar');
       const b0 = await ler(pg), p2 = b0.pontos.find(p => p.id === '2'), p1 = b0.pontos.find(p => p.id === '1');
@@ -109,7 +110,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       ok('b sem configurar: a operação antiga do modo sobre (sobre:1) espera na fila, com um aviso; o resto da fila grava e a auditoria só registra o que valeu; quem pode configurar grava depois');
       await c.close();
     }
-    {
+    if (faz('b')) {
       const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha');
       assert.equal(await f.evaluate(() => fmPode('configurar')), true, 'Processo configura');
       const n0 = (await ler(pg)).pontos.length;
@@ -135,7 +136,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
     }
     // c) rodada final (Important 1): recusada no modo sobre, com "configurar", sai da fila durável e das confirmadas (R-01 não a devolve); aviso de qual
     //    operação não valeu; a perdida de verdade continua voltando; espera (sem configurar) não é recusa (ver b)
-    {
+    if (faz('c')) {
       const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
       const perd = () => f.evaluate(async () => Store.perdidas(await Store.ler())), conf = () => f.evaluate(async () => (await Store.fila.confirmadas()).filter(o => o.viaSobre && (o.k === 'local' || o.cod === 'EQ92')).length);   /* as recusadas (o vínculo seLivre do Colocar valeu sem mudar nada: fica, está na auditoria) */
       const colocar = (cod, pt) => [{ k: 'local', it: { id: pt }, ponto: { id: pt, x: 40, y: 40, fluxo: 'comum', tipo: 'equipamento', equipamentos: [] }, rotulo: 'Equipamento', area: null, registro: null, viaSobre: 1, soSemLocal: cod },
@@ -186,7 +187,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       { k: 'vinculo', cod, ponto: pt, seLivre: true, viaSobre: 1 }];
     const semXY = b => b.pontos.filter(p => /^pt/.test(p.id) && !(Number.isFinite(p.x) && Number.isFinite(p.y))).map(p => p.id);   /* os pontos de fábrica guardam só o que mudou; o criado na planta precisa da posição */
     const pinoRuim = async f => { await f.evaluate(() => { App.camada = 'equip'; ir('mapa'); }); await f.waitForSelector('#cv [data-pin]'); return f.evaluate(() => [...document.querySelectorAll('#cv [data-pin]')].some(b => /undefined|NaN/.test(b.getAttribute('style') || ''))); };
-    {
+    if (faz('d')) {
       const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
       const b0 = await ler(pg), [P3, P4] = ['4', '5'];
       const o3 = b0.pontos.find(p => p.id === P3), o4 = b0.pontos.find(p => p.id === P4);
@@ -229,7 +230,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
     }
     // e) ponto sem posição na base (gravado por uma versão anterior): não vira pino; o Colocar no mapa completa a posição. E o Colocar que já chegou
     //    à base e continua na fila (releitura falhou) não é recusado pelo próprio ponto (rodada final, Minor 1 da re-revisão do zumbi)
-    {
+    if (faz('e')) {
       const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
       await outra(pg, b => { b.pontos.push({ id: 'pt-z', nome: 'Nu', equipamentos: [] }); });
       await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
@@ -252,6 +253,93 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       assert.ok(await f.evaluate(async () => (await Store.fila.confirmadas()).some(o => o.k === 'local' && o.soSemLocal === 'EQ16')), 'o Colocar fica entre as confirmadas (R-01)');
       assert.equal(await f.evaluate(() => Store.queue.length), 0);
       ok('e Colocar que já chegou à base e é aplicado de novo: não é recusado pelo próprio ponto; fica confirmado');
+      await c.close();
+    }
+    // f) re-revisão de 7d0d507 (Minor 1; caso (a) do juiz, regressão de 7d0d507): a correção do dono da foto espera junto pela chave da foto, não só
+    //    pelo equipamento. Base ilegível para o ADM: Colocar EQ11 (espera), foto F ligada ao EQ11 (espera pelo EQ11), depois corrigida para o EQ12, e a
+    //    foto G ligada ao EQ11 e de volta ao dono da pasta (null). Entra o Técnico, a base volta: esperam junto. O ADM volta: grava na ordem e cada
+    //    foto fica com o ÚLTIMO dono
+    if (faz('f')) {
+      const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      const F = 'Linha/fic-f.jpg', G = 'Linha/fic-g.jpg', dono = (id, eq) => ({ k: 'fotoDono', it: { id, arq: id, eq } });
+      const ops = [...colocar('EQ11', 'pt-f'), dono(F, 'EQ11'), dono(G, 'EQ11'), dono(F, 'EQ12'), dono(G, null), { k: 'ponto', it: { id: '1', nome: 'Independente f' } }];
+      const chave = o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod);
+      assert.ok(await injeta(f, ops), 'fila durável');
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await f.waitForFunction(() => !Store.saving && /esperam/.test(Store.lastErr || ''), null, { timeout: 20000 });
+      const b0 = await ler(pg);
+      assert.deepEqual((b0.fotosDono || []).filter(x => x.id === F || x.id === G), [], 'Técnico: as correções das fotos F e G esperam junto (nenhuma passa na frente)');
+      assert.equal(b0.pontos.find(p => p.id === '1').nome, 'Independente f', 'a independente grava');
+      assert.deepEqual(await f.evaluate(() => Store.queue.map(o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod))), ops.slice(0, -1).map(chave), 'a fila fica na ordem');
+      await entrar(pg, 'PROC'); await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      const b = await ler(pg), d = id => (b.fotosDono || []).find(x => x.id === id);
+      assert.deepEqual([d(F) && d(F).eq, d(G) && d(G).eq], ['EQ12', null], 'com configurar, grava na ordem: F fica com o EQ12 e G com o dono da pasta (o último dono)');
+      assert.deepEqual([await f.evaluate(() => Store.queue.length), await f.evaluate(async () => Store.perdidas(await Store.ler()))], [0, 0]);
+      ok('f a correção do dono da foto espera junto pela chave da foto; com configurar, cada foto fica com o último dono');
+      await c.close();
+    }
+    // g) re-revisão de 7d0d507 (Minor 2): o id da área é chave. Caso (b) do juiz: com o ponto 11 movido pelo Mapa (espera), a área Rotulagem salva
+    //    como "Primeiro nome" com 9, 10 e 11 (espera pelo ponto 11) e depois como "Segundo nome" sem ponto: espera junto; vale o segundo. E o ponto novo
+    //    do Colocar na área Montagem, desmarcado dela depois, espera junto; quem pode configurar grava na ordem e ele fica fora da Montagem
+    if (faz('g')) {
+      const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      const [loc, vin] = colocar('EQ15', 'pt-g'); loc.area = 'montagem';
+      const ops = [{ k: 'ponto', it: { id: '11', x: 27, y: 27 }, viaSobre: 1 }, { k: 'area', it: { id: 'rotulagem', nome: 'Primeiro nome', pts: ['9', '10', '11'] } }, { k: 'area', it: { id: 'rotulagem', nome: 'Segundo nome', pts: [] } },
+        loc, vin, { k: 'area', it: { id: 'montagem', nome: 'Montagem e fechamento', pts: ['6', '7', '8'] } },
+        { k: 'ponto', it: { id: '1', nome: 'Independente g' } }];
+      const chave = o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod);
+      assert.ok(await injeta(f, ops), 'fila durável');
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await f.waitForFunction(() => !Store.saving && /esperam/.test(Store.lastErr || ''), null, { timeout: 20000 });
+      const b0 = await ler(pg), a0 = id => (b0.areas || []).find(a => a.id === id);
+      assert.ok(!a0('rotulagem'), 'Técnico: a Rotulagem salva sem ponto espera junto com a que esperava: ' + JSON.stringify(a0('rotulagem')));
+      assert.ok(!a0('montagem'), 'Técnico: o ponto novo desmarcado da Montagem espera junto: ' + JSON.stringify(a0('montagem')));
+      assert.equal(b0.pontos.find(p => p.id === '1').nome, 'Independente g', 'a independente grava');
+      assert.deepEqual(await f.evaluate(() => Store.queue.map(o => o.k + ':' + (o.it && o.it.id || o.ponto || '') + ':' + JSON.stringify(o.it || o.cod))), ops.slice(0, -1).map(chave), 'a fila fica na ordem');
+      await entrar(pg, 'PROC'); await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      const b = await ler(pg), a = id => (b.areas || []).find(x => x.id === id), pg1 = b.pontos.find(p => p.id === 'pt-g'), p11 = b.pontos.find(p => p.id === '11');
+      assert.deepEqual([p11.x, p11.y], [27, 27], 'o ponto 11 movido grava');
+      assert.deepEqual([a('rotulagem').nome, a('rotulagem').pts], ['Segundo nome', []], 'caso (b): fica a segunda (Segundo nome, sem ponto)');
+      assert.ok(pg1 && Number.isFinite(pg1.x) && (pg1.equipamentos || []).map(String).includes('EQ15'), 'o ponto novo nasce com posição e o EQ15');
+      assert.deepEqual(a('montagem').pts, ['6', '7', '8'], 'ordem final: o ponto novo fica fora da Montagem (vale o desmarcar, que veio depois)');
+      assert.deepEqual([await f.evaluate(() => Store.queue.length), await f.evaluate(async () => Store.perdidas(await Store.ler()))], [0, 0]);
+      ok('g o id da área é chave: a área salva sem ponto e o desmarcar do ponto novo esperam junto; com configurar, vale a ordem');
+      await c.close();
+    }
+    // h) nota da re-revisão de 7d0d507: duas estações, o Colocar no mapa desta é recusado (a outra já pôs o EQ94 no Ponto 1). As operações que vinham
+    //    atrás dele no mesmo ponto (renomear, vínculo do EQ14) saem junto, com aviso: nada de ponto ativo sem posição na base nem no export, e o EQ14 não
+    //    vai para um ponto invisível. A correção do dono da foto do EQ94 não é do ponto e grava. perdidas() fica em 0; a perda de verdade ainda volta
+    if (faz('h')) {
+      const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      const grava = async () => { await f.evaluate(() => Store.save()); await quieto(f); };
+      const perd = () => f.evaluate(async () => Store.perdidas(await Store.ler()));
+      const F = 'Linha/fic-h.jpg', b0 = await ler(pg), [EQV, onde14] = await f.evaluate(() => { const p = pontos().find(p => p.id !== '1' && eqDoPonto(p).lista.length); return [eqDoPonto(p).lista[0], pontos().filter(q => eqDoPonto(q).lista.includes(eqDoPonto(p).lista[0])).map(q => q.id)]; });
+      assert.equal(onde14.length, 1, 'o equipamento do vínculo está num ponto: ' + EQV + ' ' + onde14);
+      await outra(pg, b => { const p = b.pontos.find(p => p.id === '1'); p.equipamentos = [...(p.equipamentos || []), 'EQ94']; });
+      await avisos(f);
+      assert.ok(await injeta(f, [...colocar('EQ94', 'pt-r'), { k: 'ponto', it: { id: 'pt-r', nome: 'Renomeado' } }, { k: 'vinculo', cod: EQV, ponto: 'pt-r' },
+        { k: 'fotoDono', it: { id: F, arq: F, eq: 'EQ94' } }, { k: 'ponto', it: { id: '1', nome: 'Independente h' } }]));
+      await grava();
+      const b = await ler(pg), av = await avisos(f);
+      assert.deepEqual(semXY(b), [], 'nenhum ponto ativo sem posição na base: ' + JSON.stringify(b.pontos.filter(p => /^pt/.test(p.id))));
+      assert.ok(!b.pontos.some(p => p.id === 'pt-r'), 'o ponto recusado não nasce (nem sem posição)');
+      assert.deepEqual((b.exports.pontos || []).filter(p => !(Number.isFinite(p.x) && Number.isFinite(p.y))).map(p => p.id), [], 'nenhum ponto sem posição no export');
+      assert.deepEqual(b.exports.pontos.filter(p => (p.equipamentos || []).map(String).includes(EQV)).map(p => p.id), onde14, EQV + ' continua onde estava (não vai para um ponto invisível)');
+      assert.equal(((b.fotosDono || []).find(x => x.id === F) || {}).eq, 'EQ94', 'a correção do dono da foto (não é do ponto) grava');
+      assert.equal(b.pontos.find(p => p.id === '1').nome, 'Independente h', 'a independente grava');
+      assert.ok(!b.auditoria.slice(b0.auditoria.length).some(a => a.k === 'ponto' && a.ref === 'pt-r'), 'a auditoria não registra o que saiu junto');
+      assert.ok(av.some(t => /EQ94/.test(t) && /não gravad/.test(t) && /outra estação/i.test(t) && /2 alterações desse ponto/.test(t)), 'aviso: o Colocar recusado e as 2 alterações que saíram junto: ' + av.join(' | '));
+      assert.deepEqual([await perd(), await f.evaluate(() => Store.queue.length)], [0, 0], 'perdidas() fica em 0; fila vazia');
+      const fixo = JSON.stringify((await ler(pg)).pontos); await grava();
+      assert.deepEqual([await perd(), await f.evaluate(() => Store.queue.length)], [0, 0], 'uma gravação a mais não traz nada de volta');
+      assert.equal(JSON.stringify((await ler(pg)).pontos), fixo, 'a base não muda');
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await pg.waitForTimeout(1500); await quieto(f);
+      assert.deepEqual([await perd(), await f.evaluate(() => Store.queue.length)], [0, 0], 'depois do F5 nada volta');
+      assert.equal(JSON.stringify((await ler(pg)).pontos), fixo, 'a base não muda depois do F5');
+      // R-01 intacto
+      const id = await f.evaluate(() => { Store.commit({ k: 'ponto', it: { id: '1', nome: 'Nome que some h' } }, { silencio: true }); clearTimeout(Store.t); return Store.queue[Store.queue.length - 1].id; });
+      await grava(); await outra(pg, (b, id) => { b.pontos.find(p => p.id === '1').nome = 'Por cima'; b.auditoria = b.auditoria.filter(a => a.id !== id); }, id);
+      assert.equal(await perd(), 1, 'a perdida de verdade volta para a fila'); await grava();
+      assert.equal((await ler(pg)).pontos.find(p => p.id === '1').nome, 'Nome que some h', 'e grava de novo'); assert.equal(await perd(), 0);
+      ok('h Colocar recusado (outra estação): renomear e vínculo do mesmo ponto saem junto, com aviso; sem ponto sem posição na base nem no export; R-01 intacto');
       await c.close();
     }
     assert.deepEqual(erros, []); assert.deepEqual(externos, []);

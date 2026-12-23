@@ -42390,9 +42390,10 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
+     fora=new Set([...recusadas.filter(o=>o.viaSobre),...recusadas.filter(o=>pontoNaoNasceu(D,o))]);   /* A0: as do ponto que não nasceu saem junto com a recusada */
    
-    ops.filter(op=>!(op.viaSobre&amp;&amp;recusadas.includes(op))).forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op),...(op.det?{det:op.det}:{})}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
+    ops.filter(op=>!fora.has(op)).forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op),...(op.det?{det:op.det}:{})}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -42400,8 +42401,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    if(this.fila){const rv=recusadas.filter(o=>o.viaSobre);this.fila.confirmar(ops.filter(o=>!rv.includes(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
-    const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas,ops,comLocal);
+    if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
+    const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas,ops,comLocal,D);
     const E1=sobreEsperam(this.queue);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}this.again=false}
    if(this.queue.some(o=>!sobreEsperam(this.queue).has(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
   }catch(e){this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -42519,6 +42520,10 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
                     "cil" não entra no vazio: nasce na 1ª operação; h = registro da edição do catálogo (de → para), uma vez por id
                     3.2.0 · t = 'novo' (item criado aqui, pela chave; o código <CAT>-101… é dado na aplicação sobre a base mais nova)
                     CIL-08 · t = 'mover' (dia escolhido no calendário, bloco aditivo cil.movidas); devolve false quando recusada, com op.motivo */
+/* A0 · ponto criado na planta (não de fábrica) que não está na base: o Colocar que o criaria foi recusado (outra estação colocou primeiro) ou não chegou.
+   As operações dele (renomear, contorno, vínculo) não criam um ponto sem posição: saem junto com a recusada */
+const pontoAlvo=op=>op.k==='ponto'?op.it&amp;&amp;op.it.id:op.k==='vinculo'?op.ponto:null;
+const pontoNaoNasceu=(D,op)=>{const id=pontoAlvo(op);return id!=null&amp;&amp;!PONTOS_PADRAO.some(q=>String(q.id)===String(id))&amp;&amp;!(D.pontos||[]).some(p=>String(p.id)===String(id))};
 const pontoInativo=(D,id)=>(D.pontos||[]).some(p=>String(p.id)===String(id)&amp;&amp;p.ativo===false);
 function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
@@ -42540,6 +42545,7 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
     da limpeza é um objeto e só vai em operações 'cil' */
  if(op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}
  if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
+ if(pontoNaoNasceu(D,op))return false;   /* A0: renomear, contorno ou vínculo de um ponto que não está na base (o Colocar que o criaria foi recusado) */
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='feito'){const f=D.feitos.find(x=>x.id===op.it.id);if(f)Object.assign(f,clone(op.it),{anulado:false});else D.feitos.push(clone(op.it))}
  else if(op.k==='desfeito'){/* 1.7.2 · A12 (auditoria 28/11/2026): o commit troca op.id pelo id da operação; a marcação desfeita vai em op.alvo */const f=D.feitos.find(x=>x.id===(op.alvo||op.id));if(f){f.anulado=true;f.anuladoEm=op.em;f.anuladoPor=op.por}}
@@ -43003,22 +43009,36 @@ const SOBRE_ESPERA='Mover ponto e Colocar no mapa esperam alguém que pode confi
 function sobreEspera(op){if(op&amp;&amp;op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}return!!(op&amp;&amp;op.viaSobre)&amp;&amp;!fmPode('configurar')}
 /* fix-ordem (rodada final): o que espera não é passado para trás. Depois de uma operação que espera, as seguintes do mesmo ponto ou do mesmo
    equipamento esperam junto, na ordem (inclusive as que usam o ponto criado por ela: vínculo, foto do equipamento, área); as independentes seguem */
-function opChaves(o){const P=[],C=[],ad=(L,v)=>{if(v!=null&amp;&amp;v!=='')L.push(String(v))},it=o&amp;&amp;o.it||{};
- if(o.k==='ponto'){ad(P,it.id);(it.equipamentos||[]).forEach(c=>ad(C,c))}
- else if(o.k==='local'){ad(P,it.id);ad(P,o.ponto&amp;&amp;o.ponto.id);ad(C,o.soSemLocal);((o.ponto&amp;&amp;o.ponto.equipamentos)||[]).forEach(c=>ad(C,c))}
- else if(o.k==='vinculo'){ad(P,o.ponto);ad(P,o.de);ad(C,o.cod)}
- else if(o.k==='fotoDono')ad(C,it.eq);
- else if(o.k==='area')(it.pts||[]).forEach(x=>ad(P,x));
- return[P,C]}
-function sobreEsperam(Q){const E=new Set(),P=new Set(),C=new Set();
- for(const o of Q||[]){const[p,c]=opChaves(o);if(sobreEspera(o)||p.some(x=>P.has(x))||c.some(x=>C.has(x))){E.add(o);p.forEach(x=>P.add(x));c.forEach(x=>C.add(x))}}return E}
+/* A0 (re-revisão de 7d0d507): toda operação leva a chave do próprio registro (tipo + id), além das do ponto e do equipamento de que depende;
+   assim nenhum tipo fica sem chave (a correção do dono da foto pela foto, a área pelo id, também a área do Colocar e o registro que ele cria) */
+function opChaves(o){const K=[],ad=(t,v)=>{if(v!=null&amp;&amp;v!=='')K.push(t+':'+v)},it=o&amp;&amp;o.it||{},pt=v=>ad('ponto',v),eq=v=>ad('eq',v);if(!o)return K;
+ if(o.k==='ponto'){pt(it.id);(it.equipamentos||[]).forEach(eq)}
+ else if(o.k==='local'){pt(it.id);pt(o.ponto&amp;&amp;o.ponto.id);eq(o.soSemLocal);((o.ponto&amp;&amp;o.ponto.equipamentos)||[]).forEach(eq);ad('area',o.area);if(o.registro)K.push(...opChaves(o.registro))}
+ else if(o.k==='vinculo'){pt(o.ponto);pt(o.de);eq(o.cod)}
+ else if(o.k==='area'){ad('area',it.id);(it.pts||[]).forEach(pt)}
+ else if(o.k==='posto')ad('posto',it.id);
+ else if(o.k==='chk')ad('chk',it.id);
+ else if(o.k==='form')ad(o.t==='modelo'?'modelo':'form',it.id);
+ else if(o.k==='foto')ad('foto',it.id);
+ else if(o.k==='fotoDono'){ad('fotoDono',it.id);eq(it.eq)}
+ else if(o.k==='cil')ad('cil.'+(o.t||''),it.id);
+ else if(o.k==='feito')ad('feito',it.id);
+ else if(o.k==='desfeito')ad('feito',o.alvo);
+ return K}
+function sobreEsperam(Q){const E=new Set(),K=new Set();
+ for(const o of Q||[]){const k=opChaves(o);if(sobreEspera(o)||k.some(x=>K.has(x))){E.add(o);k.forEach(x=>K.add(x))}}return E}
 function sobreEsperaAviso(){const n=sobreEsperam(Store.queue).size;if(n&amp;&amp;App.sobreEsperaN!==n)toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${SOBRE_ESPERA}.`,1);App.sobreEsperaN=n}
-function pontoConfere(recusadas,ops,antes){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
- let semPerm=false;for(const o of recusadas){if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
-  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c);if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+function pontoConfere(recusadas,ops,antes,D){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+ /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
+ const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
+ for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
+ const junto=id=>{const n=J.get(String(id));if(!n)return'';J.delete(String(id));return n>1?` ${n} alterações desse ponto também não foram gravadas.`:' 1 alteração desse ponto também não foi gravada.'};
+ let semPerm=false;for(const o of recusadas){if(D&amp;&amp;pontoNaoNasceu(D,o))continue;if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
+  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c);if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
+ for(const n of J.values())toast(`${n>1?n+' alterações de um ponto que não está na base não foram gravadas':'1 alteração de um ponto que não está na base não foi gravada'}: o ponto não foi criado.`,1);
  for(const[id,L]of V)avisoInativo(id,L,antes);if(semPerm)fmSemPerm('configurar');telaRedesenhar()}
 /* só diz "Gravado" depois que a operação saiu da fila, o que o Store só faz após reler a base e confirmar */
 async function avisarGravacao(msg,ids){
@@ -68957,8 +68977,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "e9f807df3b2d9160d900811286d4c675814ce3d7e966403fef9650c8755113d3",
-      "bytes": 1636572
+      "sha256": "57fe487d4858b59f2105a27c2faf05d89a7ef58cbe8f03e15ade0ce364785397",
+      "bytes": 1638997
     },
     {
       "id": "projetos",
@@ -68978,7 +68998,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b74c2ed0e1d91220f8511238f96092ab14b19aafc6be7e5fe5c2ac1b464b90ce",
+  "enginesSha256": "bec52cd83d504e31481189da6b492022df05636fd2217f493e3c9269bcd0da84",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
