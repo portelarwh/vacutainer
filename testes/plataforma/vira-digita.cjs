@@ -4,7 +4,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), 
 let dia = 15;   /* contado desde 01/11/2026, passa para dezembro sozinho */
 const data = d => new Date(Date.UTC(2026, 10, d)).toISOString().slice(0, 10);
 const vira = f => { dia++; return f.evaluate(d => { document.querySelectorAll('body *').forEach(e => { e.__velho = 1; }); vacPagina.periodo({ from: '2026-11-01', to: d, turno: '' }, ''); }, data(dia)); };
-const digita = async (A, s, t) => { const l = A.f.locator(s); await l.scrollIntoViewIfNeeded(); await l.click(); await A.p.keyboard.press('Control+A'); await A.p.keyboard.type(t); };
+const digita = async (A, s, t) => { const l = A.f.locator(s); await l.click();   /* o click rola a tela e procura o campo de novo se a página o trocou; a rolagem avulsa não procurava */ await A.p.keyboard.press('Control+A'); await A.p.keyboard.type(t); };
 const sai = async A => { await A.f.evaluate(() => document.activeElement.blur()); await A.p.waitForTimeout(500); };
 const valor = (A, s) => A.f.locator(s).inputValue();
 /* aperta o botão com o campo ainda em uso, o dia vira com o botão apertado e ele só é solto 700 ms depois */

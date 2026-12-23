@@ -24,6 +24,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 |---|---|---|
 | 3.2.180 | Waste 3.1.13: só a leitura mais nova vale, item que saiu da base não é auditado e tipo de item segue o cadastro (WASTE-LEITURA, WASTE-ITEM, WASTE-TIPOS; [checklist](homologacao/Homologacao-3.2.180.html)) | Em revisão |
 | 3.2.183 | Administração: pasta que recusa a leitura trava a edição, configuração em gravação pede confirmação antes de sair e troca de pasta sempre conecta a página nova; texto não salvo continua no campo na virada do dia (ABRE-OUTROS e VIRA-DIGITA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.183.html)) | Em revisão |
+| 3.2.188 | Administração: conflito que não tira vigência de outra pessoa, desbloqueio sempre na auditoria e Frequências pelo assunto Sistema; página que não rola sozinha (ADM-VIGENCIA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.188.html)) | Em revisão |
 | 3.2.184 | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa, com Equipamentos 3.10.0 e Linha 360° 3.17.0 (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.184.html)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 

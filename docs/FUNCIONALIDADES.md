@@ -95,6 +95,14 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22 (23/12/2026)
+
+- **Conflito em vigências (contrato 2):** se a alteração de uma pessoa tiraria ou desfaria a vigência que outra gravou, a janela diz de quem é e não oferece "Aplicar a minha". Descartar e fazer de novo mantém as duas. Se as duas pessoas mudaram a mesma vigência, quem grava decide.
+- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada.
+- **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
+- **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Se quase nada do conteúdo ficaria à vista, encolhe tudo, como antes.
+- Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`.
+
 ## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.183 (23/12/2026)
 
 - **Antes:** com o foco já fora do campo, a mudança de período ou a virada do dia redesenhava a página e apagava o que não tinha sido salvo. Conferido campo a campo na demonstração: Waste (Configurações e Relatórios), Administração (Parâmetros, Importação, Sistema, Apps, Segurança, Reunião), Linha 360° (Pessoas, Verificações, Configurações), Gel (Quando termino?) e Paradas (busca de código). Equipamentos e Iniciativas não perderam nada nos campos fora de janela.
@@ -594,6 +602,8 @@ Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula,
 - **Regra:** `lerTextoFirme` lê de novo só em `NotReadableError`, até 3 vezes (150, 300 e 450 ms), pegando o arquivo de novo a cada vez, dentro do prazo de abertura. Outro erro sobe na hora.
 - **Recusa que continua:** segue como erro ("Erro a conferir"). Arquivo ausente e arquivo inválido não mudam.
 - **Teste:** `casca-leitura-firme`.
+- **3.2.184, conferência de versão (`protectFolder`):** usa a mesma leitura firme. Antes, uma recusa só ao criar o módulo ou ao conectar deixava a página sem a pasta até o clique em "Tentar conexão novamente". Teste: `casca-versao-firme`.
+- **3.2.184, versões das páginas:** a Administração só grava o histórico das versões quando quem está na sessão pode gravar (`vacAppHost.canWrite`). Sem sessão, nada fica pendente e o registro entra na conferência seguinte (5 min ou Sincronizar). Teste: `adm-versoes-sessao`.
 
 ## ADM-CONFIRMA · Administração só confirma o que está na pasta · plataforma 3.2.133 (22/12/2026)
 
