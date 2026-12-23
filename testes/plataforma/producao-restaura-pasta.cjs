@@ -72,6 +72,18 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.match(av, /restaurado na pasta em que o Restaurar começou/, 'não disse onde restaurou: ' + av);
       const dA = await f.evaluate(() => __lerDe(__rawA)); assert.ok(marcas(dA).includes('marca-backup-de-A'), 'a pasta A não recebeu o backup: ' + marcas(dA));
     });
+    await caso('lançar durante o Restaurar é recusado com aviso; nada some calado', async () => {
+      await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
+      await f.locator('#rsOk').waitFor({ timeout: 15000 });
+      await f.evaluate(() => { window.__soltaW = null; window.__noW = false; const p = new Promise(r => { window.__soltaW = r; }); const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (this.name === 'oee-vacutainer-base.json') { FileSystemFileHandle.prototype.createWritable = o; window.__noW = true; await p; } return o.apply(this, a); }; __av.length = 0; });
+      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
+      const r = await f.evaluate(() => { try { Store.mutate((db, audit) => { audit({ action: 'marca-durante', entity: 'base', entityId: '', field: '', before: '', after: '' }); }); return 'aceitou'; } catch (e) { return e.message; } });
+      await f.evaluate(() => __soltaW()); await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
+      assert.match(r, /Restauração de backup em andamento/, 'a edição durante o Restaurar foi aceita (e some no fim): ' + r);
+      assert.equal(await f.evaluate(() => Store.S.restaurando), false, 'a trava ficou ligada depois do Restaurar');
+      assert.equal(await f.evaluate(() => { try { Store.mutate(() => {}); return 'ok'; } catch (e) { return e.message; } }), 'ok', 'depois do Restaurar a edição continua bloqueada');
+    });
     await caso('sem troca de pasta, Restaurar restaura o backup na mesma pasta', async () => {
       await abreLista(); await A.p.waitForTimeout(1500); await abreLista(); await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; __av.length = 0; b.click(); return true; }, null, { timeout: 15000 }); await confirma();   // a lista é redesenhada quando a pasta volta
       await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });

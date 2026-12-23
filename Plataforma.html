@@ -6511,7 +6511,7 @@ const NOVIDADES=[
   ['melhoria','Waste: se você e outra estação mudaram o mesmo campo, nada é gravado; o formulário fica aberto com o que você digitou, mostra o valor da outra estação e quem mudou, e você escolhe "Ficar com o meu" ou "Usar o da outra estação". Se o formulário tinha sido fechado durante a gravação, ele volta com a escolha.'],
   ['correção','Waste: numa ação concluída sem data de conclusão, Salvar sem mexer não grava nem põe a data de hoje.'],
   ['correção','Waste: se a pessoa da sessão troca no meio de uma gravação, fecha só o formulário de onde saiu o clique; o que a pessoa que entrou abriu continua aberto.'],
-  ['correção','Produção: Restaurar backup com a pasta trocada na gravação final grava só na pasta em que começou e diz isso; nada fica pendente na pasta nova. Antes dizia "Backup restaurado." sem ter restaurado. Com conflito de gravação aberto ou alteração ainda não gravada, o Restaurar recusa e não apaga nada.'],
+  ['correção','Produção: Restaurar backup com a pasta trocada na gravação final grava só na pasta em que começou e diz isso; nada fica pendente na pasta nova. Antes dizia "Backup restaurado." sem ter restaurado. Com conflito de gravação aberto ou alteração ainda não gravada, o Restaurar recusa e não apaga nada; durante o Restaurar, lançar é recusado com aviso.'],
   ['melhoria','Administração: "Restaurar cópia" diz que restaurou quando dá certo.'],
   ['correção','Linha 360°: o botão "Descartar as que esperam o ponto" no aviso da fila não é mais recriado a cada tentativa de gravar; o toque não se perde.']]},
  {v:'3.2.185',d:'2026-12-23',itens:[
@@ -12729,6 +12729,7 @@ const Store = (() => {
     if (S.mode === 'aguardando') { emit('need-permission'); throw new Error('Reconecte a pasta da rede para editar. Os dados exibidos são a cópia de recuperação deste navegador.'); }
     if (S.access === 'read' &amp;&amp; S.mode === 'pasta') { emit('readonly'); throw new Error('A base está em modo somente leitura: não há permissão de gravação na pasta.'); }
     if (S.conflict) { emit('conflict'); throw new Error('A base externa foi alterada depois da última leitura. Recarregue os dados antes de salvar.'); }
+    if (S.restaurando) throw new Error('Restauração de backup em andamento: espere terminar para editar. Nada foi gravado.');
     // se a alteração falhar no meio, nada do que ela mudou fica na base
     const snap = U.clone(S.db);
     let r, ap;
@@ -13066,7 +13067,10 @@ const Store = (() => {
     await mudou();
     /* juiz próprio: com conflito aberto ou alteração que não gravou, restaurar apagaria essas alterações sem cópia e deixaria a tela incoerente */
     if (S.conflict) throw new Error('Há um conflito de gravação aberto nesta página. Resolva o conflito (ou baixe as alterações) antes de restaurar. Nada foi restaurado.');
-    if (S.dirty) throw new Error('Há alteração desta página que ainda não foi gravada na pasta. Espere gravar antes de restaurar. Nada foi restaurado.');
+    if (S.dirty &amp;&amp; !S.formato) throw new Error('Há alteração desta página que ainda não foi gravada na pasta. Espere gravar antes de restaurar. Nada foi restaurado.');   /* com base de versão anterior nada grava: o Restaurar é a saída (o digitado fica na cópia de recuperação) */
+    /* juiz próprio: enquanto restaura, nada é editável (antes, o que se lançava durante a leitura, a cópia e a gravação sumia calado no fim) */
+    S.restaurando = true; emit('data');
+    try {
     const text = await be.readBackup(name);
     await mudou();
     const rdb = Model.parseBaseText(text);
@@ -13074,7 +13078,7 @@ const Store = (() => {
     /* RESTAURA-FLUSH (juiz do #399, 23/12/2026): a base restaurada é gravada direto na pasta da lista (be), na fila de gravação, e conferida
        na releitura dessa pasta. A tela só passa a mostrar o backup se ele foi gravado nela e a pasta conectada continua a mesma. Antes, o
        flush final gravava na pasta conectada no fim (troca no meio: "Backup restaurado." sem restaurar, e pendência na pasta nova) */
-    return serial(async () => {
+    return await serial(async () => {
       const ext = await lerConhecida(be);   /* PROD-ABRE (P0) */
       if (!ext) throw new Error('A base da Produção não foi lida na pasta: nada foi restaurado.');
       await mudou();
@@ -13101,6 +13105,7 @@ const Store = (() => {
       await saveCache(); await IDB.del('pending'); setStatus('salvo'); emit('data');
       return { ok: true };
     });
+    } finally { S.restaurando = false; emit('data'); }
   }
   async function replaceWithImported(text, reason) {
     const idb = Model.parseBaseText(text, undefined, { strict: true });
@@ -30174,7 +30179,7 @@ function poeValor(el,val){if(!el)return;val=val==null?'':String(val);if(el.tagNa
 function mostraConflito(bt,e,campos,viu,viuF,ler){const vv=x=>x==null||x===''?'(vazio)':/^\d{4}-\d\d-\d\d$/.test(x)?fmtD(x):String(x);
  /* juiz próprio: o formulário foi trocado no meio da gravação: avisa (antes nada aparecia e o texto sumia calado); só escondido (×, Esc): volta à tela com a escolha */
  if(!bt||!bt.isConnected){toast('Outra estação mudou o mesmo campo enquanto você gravava: nada foi gravado. Abra de novo para conferir e escolher.',15000);return}
- {const m=bt.closest('.modal');if(m&amp;&amp;!m.classList.contains('on')){m.classList.add('on');toast('Outra estação mudou o mesmo campo: nada foi gravado. O formulário voltou para você escolher.',9000)}}
+ {const m=bt.closest('.modal');if(m&amp;&amp;!m.classList.contains('on')){if(typeof Modal!=='undefined'&amp;&amp;Modal.close)Modal.close();m.classList.add('on');toast('Outra estação mudou o mesmo campo: nada foi gravado. O formulário voltou para você escolher.',9000)}}
  let n=$('#formConf');if(!n){n=document.createElement('div');n.id='formConf';n.className='note w';n.setAttribute('role','alert');bt.before(n)}
  const fmt=c=>c.ks.map(k=>vv(c.outro[k])).join(' / '),meu=g=>g.map(k=>vv(ler()[k])).join(' / '),autor=c=>(c.ultima?'última alteração: ':'')+(c.quem?esc(c.quem):'outra estação')+(c.em?' em '+fmtDT(c.em):'');
  n.innerHTML='<p><b>Enquanto você editava, outra estação mudou o mesmo campo. Nada foi gravado.</b> Escolha o que fica em cada um e toque em Salvar.</p>'+e.lista.map((c,i)=>'<p data-cf="'+i+'"><b>'+esc(c.ks.map(k=>campos[k][1]).join(' / '))+':</b> a outra estação gravou «'+esc(fmt(c))+'» ('+autor(c)+'); o seu: «'+esc(meu(c.ks))+'». <button class="b sm" data-cf-meu="'+i+'">Ficar com o meu</button> <button class="b sm" data-cf-outro="'+i+'">Usar o da outra estação</button></p>').join('');
@@ -69935,15 +69940,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.22",
-      "sha256": "d11f298135d160899ba612b61fcff28ab9d1fce69f42028d44058024a12b3bb3",
-      "bytes": 2783985
+      "sha256": "9a6cfaa80579e7997eaa6912b893943aee0b1f0dadb15a698ea09ccb213d18d1",
+      "bytes": 2784508
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.16",
-      "sha256": "841e6225a15600d63ad345eabaa2ce90d19121ef9f5722ed6440605bd23bc446",
-      "bytes": 1192394
+      "sha256": "6e696e5043ccab5961669ad09e5766191845e30844cd1b6fb4daba3e10f5a661",
+      "bytes": 1192451
     },
     {
       "id": "gel",
@@ -69991,14 +69996,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "ea7e482a7a4495e03c3759733158a7e2c80c30f45d5d8d3f2211344b41be43c4",
-      "bytes": 1753654
+      "sha256": "3b7619c24d8f7fa42a3b315731dd445a09664bfc92dc38dedb7c6c4c66146643",
+      "bytes": 1753706
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b0a5b1e7fb369e68bed4f90414248733a4d34077acef9966d98c0c9b9c318b78",
+  "enginesSha256": "2b025e363988b3b8fcc4488291e4e21517d432c9add1bb8a11a8c9de6405b296",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

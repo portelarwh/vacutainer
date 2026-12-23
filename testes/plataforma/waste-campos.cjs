@@ -88,12 +88,14 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const lento = () => f.evaluate(() => { const o = commitBase; window.__solta = null; const p = new Promise(r => { window.__solta = r; }); commitBase = async (...a) => { commitBase = o; await p; return o(...a); }; });
     await caso('conflito com o formulário fechado (Esc) durante a gravação: o formulário volta com a escolha e o que digitei, com aviso', async () => {
       const id = await cm(); await abreCm(id); await f.fill('#cmTxt', 'V2 meu'); await lento(); await f.click('#cmSave');
-      await f.evaluate(() => $('#mForm').classList.remove('on')); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.evaluate(() => { $('#mForm').classList.remove('on'); Modal.open('<p>relatório</p>'); }); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
       await f.evaluate(() => __solta()); await f.waitForTimeout(400);
       assert.equal((await item('comments', id)).texto, 'V1 de outra estação'); assert.equal(await aberto(), true, 'o formulário não voltou');
+      assert.equal(await f.evaluate(() => !!document.querySelector('#coreModal.on')), false, 'o formulário voltou atrás do relatório');
       assert.equal(await f.inputValue('#cmTxt'), 'V2 meu'); assert.match(await f.locator('#formConf').innerText(), /V1 de outra estação/); assert.match(await toast(), /nada foi gravado/i);
     });
     await caso('conflito com outro formulário aberto no lugar durante a gravação: avisa que nada foi gravado', async () => {
+      await f.evaluate(() => Modal.close());   // se o caso anterior falhou, o relatório não tampa os próximos
       const id = await cm(); await abreCm(id); await f.fill('#cmTxt', 'V2 meu'); await lento(); await f.click('#cmSave');
       await f.evaluate(o => commentForm(o, ''), ordem); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
       await f.evaluate(() => __solta()); await f.waitForTimeout(400);

@@ -30,6 +30,13 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     assert.match(await f.evaluate(() => __av.join(' | ')), /conflito de gravação aberto[\s\S]*Nada foi restaurado/);
     assert.equal(await f.evaluate(async () => JSON.stringify((JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text())).auditLog.map(a => a.id))), antes, 'restaurou com conflito aberto');
     await f.evaluate(() => { Store.S.conflict = null; });
+    // base de versão anterior com digitação local ainda não gravada: o Restaurar é a saída e não pede para "esperar gravar" (nada grava nesse estado)
+    await f.evaluate(() => { Store.S.formato = 'Base de versão anterior. Comece uma base nova nesta pasta.'; Store.S.dirty = true; __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('#rsOk').waitFor({ timeout: 15000 }); await f.evaluate(() => document.querySelector('#rsOk').click());
+    await f.waitForFunction(() => __av.some(x => /Backup restaurado|Espere gravar/.test(x)), null, { timeout: 20000 });
+    assert.match(await f.evaluate(() => __av.join(' | ')), /Backup restaurado/, 'base de versão anterior: o Restaurar ficou recusando');
+    assert.equal(await f.evaluate(() => Store.S.formato || ''), '');
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     console.log('ok producao-restaura-info');
   }, ['A']);
