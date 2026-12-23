@@ -42,6 +42,33 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       const d1 = await ler(); assert.equal(d1.comments.find(c => c.id === id).excluidoPor, por, 'trocou quem excluiu'); assert.equal(d1.audit.length, aud0, 'auditou de novo');
       assert.match(await av(A), /já foi excluído por outra estação/);
     });
+    // gravação lenta de A: a leitura da base espera o teste soltar (dá tempo de fechar o formulário e abrir outro)
+    const segura = () => A.f.evaluate(() => { const o = readRemote; window.__solta = null; const p = new Promise(r => { window.__solta = r; }); readRemote = async (...a) => { readRemote = o; await p; return o(...a); }; });
+    const solta = () => A.f.evaluate(() => window.__solta && window.__solta());
+    const abreY = async idY => { await A.f.evaluate(() => document.querySelector('#mForm [data-close]').click()); await A.f.evaluate(([o, id]) => commentForm(o, '', id), [ordem, idY]); };
+    await caso('X já excluído, gravação lenta, A fecha e abre Y: o aviso não vai para Y e salvar Y edita Y (nada sobrescrito)', async () => {
+      const idX = await novo('x-4'), idY = await novo('y-4');
+      await A.f.evaluate(([o, id]) => commentForm(o, '', id), [ordem, idX]); await A.f.fill('#cmTxt', 'texto de X');
+      await excluiPeloBotao(B, idX); await av(B);
+      await segura(); await A.f.evaluate(() => { document.querySelector('#cmSave').click(); });
+      await abreY(idY); await A.f.fill('#cmTxt', 'texto de Y'); await solta(); await A.f.waitForFunction(() => __av.length && !(ST.gravando > 0)); await A.p.waitForTimeout(300);
+      assert.equal(await A.f.evaluate(() => document.getElementById('mForm').classList.contains('on')), true, 'o formulário de Y foi fechado');
+      assert.equal((await A.f.locator('#cmSave').innerText()).trim(), 'Salvar', 'o botão de Y virou "salvar como novo"'); assert.equal(await A.f.locator('#formSaiu').count(), 0, 'o aviso de X apareceu em Y');
+      assert.match(await A.f.locator('#mFormBody h3').innerText(), /^Editar comentário/); assert.equal(await A.f.inputValue('#cmTxt'), 'texto de Y');
+      const d0 = await ler(); await A.f.click('#cmSave'); await A.f.waitForFunction(() => !document.getElementById('mForm').classList.contains('on'));
+      const d = await ler(); assert.equal(d.comments.find(c => c.id === idY).texto, 'texto de Y', 'Y não foi editado'); assert.equal(d.comments.find(c => c.id === idX).texto, 'x-4');
+      assert.equal(d.comments.length, d0.comments.length, 'criou comentário novo em vez de editar Y'); assert.equal(d.audit.at(-1).a, 'Comentário editado');
+    });
+    await caso('gravação lenta de X que dá certo não fecha o formulário de Y aberto no meio', async () => {
+      const idX = await novo('x-5'), idY = await novo('y-5');
+      await A.f.evaluate(([o, id]) => commentForm(o, '', id), [ordem, idX]); await A.f.fill('#cmTxt', 'X editado');
+      await segura(); await A.f.evaluate(() => { document.querySelector('#cmSave').click(); });
+      await abreY(idY); await A.f.fill('#cmTxt', 'Y digitando'); await solta(); await A.f.waitForFunction(() => !(ST.gravando > 0)); await A.p.waitForTimeout(300);
+      assert.equal((await ler()).comments.find(c => c.id === idX).texto, 'X editado');
+      assert.equal(await A.f.evaluate(() => document.getElementById('mForm').classList.contains('on')), true, 'o fim da gravação de X fechou o formulário de Y');
+      assert.equal(await A.f.inputValue('#cmTxt'), 'Y digitando');
+      await A.f.evaluate(() => document.querySelector('#mForm [data-close]').click());
+    });
     await caso('sem corrida, editar e excluir continuam gravando e auditando', async () => {
       const id = await novo('original-3');
       await A.f.evaluate(([o, id]) => commentForm(o, '', id), [ordem, id]); await A.f.fill('#cmTxt', 'editado'); await A.f.click('#cmSave');

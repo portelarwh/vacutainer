@@ -29461,20 +29461,21 @@ function commentForm(ordem,comp,id){
  <label>Comentário<textarea id="cmTxt" rows="5" style="font-family:inherit">${esc(c?.texto||'')}&lt;/textarea></label>
  <button class="b p" id="cmSave">Salvar</button></div>`;
  $('#cmCausa').onchange=()=>$('#cmSub').innerHTML=causaOpts().sub($('#cmCausa').value);
- $('#cmSave').onclick=async()=>{const txt=$('#cmTxt').value.trim();if(!txt&amp;&amp;!$('#cmCausa').value){toast('Escreva o comentário ou escolha a causa.');return}
+ $('#cmSave').onclick=async()=>{const bt=$('#cmSave'),txt=$('#cmTxt').value.trim();if(!txt&amp;&amp;!$('#cmCausa').value){toast('Escreva o comentário ou escolha a causa.');return}
   if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
   const v={comp:$('#cmComp').value,tipo:$('#cmTipo').value,causa:$('#cmCausa').value,sub:$('#cmSub').value,texto:txt};
   if(!await gravaItem(ed?'Comentário editado':'Comentário',b=>{if(ed){const x=b.comments.find(y=>y.id===id);if(!x||x.ativo===false)throw SAIU;{x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});Object.assign(x,v,{alteradoEm:nowISO(),alteradoPor:user(),alteradoPorId:vacPessoa.eu().id})}}
    else b.comments.push({id:uid(),ordem,...v,user:user(),userId:vacPessoa.eu().id,data:nowISO(),ativo:true})},`ordem ${ordem}`,'Este comentário não está mais na base da pasta: outra estação o excluiu ou restaurou um backup. Nada foi gravado.')){   /* 1.12.10 · R-02: autor pelo ID */
    /* WASTE-ITEM · o formulário fica aberto com o texto: a pessoa copia ou salva como comentário novo */
-   ed=false;formSaiu('cmSave','Este comentário foi excluído por outra estação (ou saiu num backup restaurado). O texto continua aqui: copie ou salve como comentário novo.','Salvar como comentário novo');return}
-  $('#mForm').classList.remove('on');openOrder(ordem)};
+   if(bt.isConnected){ed=false;formSaiu(bt,'Este comentário foi excluído por outra estação (ou saiu num backup restaurado). O texto continua aqui: copie ou salve como comentário novo.','Salvar como comentário novo')}return}
+  if(bt.isConnected){$('#mForm').classList.remove('on');openOrder(ordem)}};   /* WASTE-FORM-OUTRO: outro formulário aberto durante a gravação não é fechado */
  $('#mForm').classList.add('on');
 }
 /* WASTE-ITEM · o item mexido saiu da base da pasta (outra estação excluiu, reabriu ou restaurou um backup): nada é gravado nem auditado; a pessoa é avisada.
    Mesmo jeito do desfazer importação (undoImport) e do fechar mês (closeMonth): a mudança lança SAIU depois de reler a base */
 const SAIU=new Error('item saiu da base');
-function formSaiu(bt,txt,rot){const b=$('#'+bt);if(!b)return;let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
+/* WASTE-FORM-OUTRO (23/12/2026): recebe o botão guardado no clique; se outro formulário foi aberto no meio (o botão saiu da página), não mexe */
+function formSaiu(b,txt,rot){if(!b||!b.isConnected)return;let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
  const h=$('#mFormBody h3');if(h)h.textContent=h.textContent.replace(/^Editar (comentário|ação)/,(m,x)=>x==='ação'?'Nova ação':'Novo comentário')}
 async function gravaItem(label,mut,det,aviso){try{await commit(label,mut,det);return true}catch(e){if(e!==SAIU)throw e;renderAll();toast(aviso,9000);return false}}
 async function delComment(id){const c=B.comments.find(x=>x.id===id);if(!c||!confirm('Excluir este comentário? Ele continua guardado no histórico.'))return;
@@ -29499,12 +29500,12 @@ function actionForm(id,ordem){
  <label>Evidência / observação<textarea id="acObs" rows="2" style="font-family:inherit">${esc(a?.obs||'')}&lt;/textarea></label>
  <button class="b p" id="acSave">Salvar</button> ${a?'<span class="muted small">Aberta em '+fmtD(a.abertura)+' por '+esc(a.user||'')+'</span>':''}</div>`;
  $('#acOrd').oninput=()=>{const o=cleanOrd($('#acOrd').value);$('#acCompL').innerHTML=optsComp(ordsL.some(x=>x.ordem===o)?o:'')};
- $('#acSave').onclick=async()=>{const v={ordem:cleanOrd($('#acOrd').value)||$('#acOrd').value.trim(),comp:$('#acComp').value.trim(),desc:$('#acDesc').value.trim(),causa:$('#acCausa').value,status:$('#acSt').value,resp:$('#acResp').value.trim(),area:$('#acArea').value.trim(),prazo:$('#acPrazo').value,conclusao:$('#acConc').value,econ:$('#acEcon').value===''?null:+$('#acEcon').value,pri:$('#acPri').value,obs:$('#acObs').value.trim()};
+ $('#acSave').onclick=async()=>{const bt=$('#acSave'),v={ordem:cleanOrd($('#acOrd').value)||$('#acOrd').value.trim(),comp:$('#acComp').value.trim(),desc:$('#acDesc').value.trim(),causa:$('#acCausa').value,status:$('#acSt').value,resp:$('#acResp').value.trim(),area:$('#acArea').value.trim(),prazo:$('#acPrazo').value,conclusao:$('#acConc').value,econ:$('#acEcon').value===''?null:+$('#acEcon').value,pri:$('#acPri').value,obs:$('#acObs').value.trim()};
   if(!v.desc){toast('Descreva a ação.');return}if(DONE_AC.slice(0,3).includes(v.status)&amp;&amp;!v.conclusao)v.conclusao=todayISO();
   if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
   if(!await gravaItem(ed?'Ação editada':'Ação criada',b=>{if(ed){const x=b.actions.find(y=>y.id===id);if(!x)throw SAIU;{x.hist=x.hist||[];x.hist.push({data:nowISO(),user:user(),status:x.status,prazo:x.prazo});Object.assign(x,v)}}else b.actions.push({id:uid(),...v,abertura:todayISO(),user:user()})},v.desc.slice(0,60),'Esta ação não está mais na base da pasta: outra estação restaurou um backup sem ela. Nada foi gravado.')){
-   ed=false;formSaiu('acSave','Esta ação saiu da base da pasta (backup restaurado por outra estação). O que você escreveu continua aqui: copie ou salve como ação nova.','Salvar como ação nova');return}
-  $('#mForm').classList.remove('on');if(CUR_ORD)openOrder(CUR_ORD)};
+   if(bt.isConnected){ed=false;formSaiu(bt,'Esta ação saiu da base da pasta (backup restaurado por outra estação). O que você escreveu continua aqui: copie ou salve como ação nova.','Salvar como ação nova')}return}
+  if(bt.isConnected){$('#mForm').classList.remove('on');if(CUR_ORD)openOrder(CUR_ORD)}};
  $('#mForm').classList.add('on');
 }
 
@@ -30199,28 +30200,38 @@ $('#btnPasta').onclick=async()=>{if(!window.showDirectoryPicker){alert('Este nav
  try{const d=await window.showDirectoryPicker({mode:'readwrite',id:'perdas'});if(await connectDir(d,{ask:true})){await IDB.set('dir',d);ST.handleWaiting=false;renderAll();renderEntrada();toast('Pasta conectada.')}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}};
 $('#btnBaixar').onclick=()=>downloadJSON(B,`perdas-base_copia_${todayISO()}.json`);
 /* restaurar: sempre grava antes o _antes-restaurar_ em PAGE.backupDir */
-async function restoreBase(d,nome){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
+/* RESTAURA-PASTA (23/12/2026): a pasta em que o Restaurar começou vai até o fim. Se a pasta conectada muda depois da leitura do arquivo,
+   da confirmação, da cópia "antes" ou na gravação (conferido dentro da trava), nada é restaurado: a base de uma pasta não vai para outra. */
+const PASTA_MUDOU=new Error('a pasta mudou');
+async function mesmaPasta(a,b){if(a===b)return true;if(!a||!b||typeof a.isSameEntry!=='function')return false;try{return await a.isSameEntry(b)}catch(e){return false}}
+async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
  const fm=fmtPerdas(d);if(fm)throw new Error(fm);if(vacEspera.avisa())return false;
+ const confere=async()=>{if(ST.mode!=='pasta')return true;if(await mesmaPasta(ST.dir,pasta)){pasta=ST.dir;return true}toast('A pasta conectada mudou durante a restauração. Nada foi restaurado.',9000);try{renderBackups()}catch(e){}return false};
+ if(!await confere())return false;
  if(!confirm(`Substituir a base atual (rev ${B.rev}) pela cópia "${nome}" (rev ${d.rev})? Antes, a base atual é salva em ${PAGE.backupDir}.`))return false;
- if(ST.mode==='pasta'){try{await writeFile(await subDir(PAGE.backupDir),bkNome('antes'),JSON.stringify(B))}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}}
- await commit(RESTAURA,b=>{const keep=b.rev,n=fixBase(d);for(const k in n)b[k]=n[k];b.rev=keep},nome);return true}
+ if(!await confere())return false;
+ if(ST.mode==='pasta'){const atual=JSON.stringify(B);try{await writeFile(await subDir(PAGE.backupDir,true,pasta),bkNome('antes'),atual)}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}
+  if(!await confere())return false}
+ for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)b[k]=n[k];b.rev=keep},nome);return true}
+  catch(e){if(e!==PASTA_MUDOU)throw e;if(i||!await confere())return false}}}   /* a mesma pasta reconectada (outro objeto) tenta uma vez de novo */
 $('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(await restoreBase(d,f.name))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
 /* lista dos backups desta página: PAGE.backupDir e os antigos soltos em 00. Backups (selo "local antigo") */
 let BK=[];
 async function listBackups(pasta=ST.dir){const out=[];const base=PAGE.baseFile.replace(/\.json$/i,'');
- const scan=async(path,antigo)=>{let d;try{d=await subDir(path,false,pasta)}catch(e){return}for await(const[n,h]of d.entries()){if(h.kind!=='file'||!n.startsWith(base+'_')||!/\.json$/i.test(n))continue;try{const f=await h.getFile();out.push({nome:n,h,mod:f.lastModified,size:f.size,antigo,pasta:path})}catch(e){}}};
+ const scan=async(path,antigo)=>{let d;try{d=await subDir(path,false,pasta)}catch(e){if(vacNaoAchou(e))return;throw e}   /* pasta de backups que não existe = nenhum backup; outro erro aparece */for await(const[n,h]of d.entries()){if(h.kind!=='file'||!n.startsWith(base+'_')||!/\.json$/i.test(n))continue;try{const f=await h.getFile();out.push({nome:n,h,mod:f.lastModified,size:f.size,antigo,pasta:path})}catch(e){}}};
  await scan(PAGE.backupDir,false);await scan(DIR_BKP,true);return out.sort((a,b)=>b.mod-a.mod)}
 async function renderBackups(){const el=$('#bkList');if(!el)return;
  if(ST.mode!=='pasta'){el.innerHTML=`<p class="small muted">${ST.mode==='teste'?'Modo de teste: sem backups.':'Conecte a pasta da rede para ver os backups.'}</p>`;return}
  el.innerHTML='<p class="small muted">Lendo…</p>';
  /* WASTE-BK-PASTA · a lista é da pasta em que a leitura começou: se a pasta mudou no meio, lê a nova; o Restaurar confere a pasta antes de usar o arquivo */
- const pasta=ST.dir;let L=[];try{L=await listBackups(pasta)}catch(e){L=[]}if(pasta!==ST.dir)return renderBackups();BK=L;
+ const pasta=ST.dir;let L=[],erro='';try{L=await listBackups(pasta)}catch(e){L=[];erro=e.message||String(e)}if(pasta!==ST.dir)return renderBackups();BK=L;
+ if(erro){el.innerHTML=`<p class="small" style="color:var(--bad,#b42318)">Não consegui ler a lista de backups em <b>${esc(PAGE.backupDir)}/</b> (${esc(erro)}). Confira a pasta e tente de novo.</p>`;return}
  const novos=BK.filter(x=>!x.antigo),ult=novos[0];
  el.innerHTML=`<p class="small">${ult?`Último backup em <b>${esc(PAGE.backupDir)}/</b>: ${esc(ult.nome)} · ${fmtDT(new Date(ult.mod).toISOString())}`:`Nenhum backup ainda em <b>${esc(PAGE.backupDir)}/</b>. O primeiro é feito na primeira gravação do dia ou pelo botão Backup.`}</p>
  ${BK.length?`<div class="tw" style="max-height:260px"><table><tr><th>Arquivo</th><th>Data</th><th class="n">Tamanho</th><th></th></tr>${BK.slice(0,80).map((x,i)=>`<tr><td class="small">${esc(x.nome)}${x.antigo?' <span class="tag o" title="Arquivo antigo, solto em '+esc(DIR_BKP)+'/. Nada novo é gravado ali.">local antigo</span>':''}</td><td class="small">${fmtDT(new Date(x.mod).toISOString())}</td><td class="n small">${fmtN(x.size/1024,0)} KB</td><td style="white-space:nowrap"><button class="b sm" data-bkd="${i}">⇩ Baixar</button> <button class="b sm" data-bkr="${i}">Restaurar</button></td></tr>`).join('')}</table></div>`:''}`;
- const mudou=()=>{if(pasta===ST.dir)return false;toast('A pasta conectada mudou: a lista de backups foi lida de novo. Nada foi restaurado.',8000);renderBackups();return true};
- $$('[data-bkd]').forEach(b=>b.onclick=async()=>{if(mudou())return;const x=L[+b.dataset.bkd];const f=await x.h.getFile();downloadBlob(f,x.nome)});
- $$('[data-bkr]').forEach(b=>b.onclick=async()=>{if(mudou())return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await (await x.h.getFile()).text());if(await restoreBase(d,x.nome)){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
+ const mudou=async(o)=>{if(await mesmaPasta(ST.dir,pasta))return false;toast('A pasta conectada mudou: a lista de backups foi lida de novo. Nada foi '+o+'.',8000);renderBackups();return true};
+ $$('[data-bkd]').forEach(b=>b.onclick=async()=>{if(await mudou('baixado'))return;const x=L[+b.dataset.bkd];const f=await x.h.getFile();downloadBlob(f,x.nome)});
+ $$('[data-bkr]').forEach(b=>b.onclick=async()=>{if(await mudou('restaurado'))return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await (await x.h.getFile()).text());if(await restoreBase(d,x.nome,pasta)){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
 $('#btnTeste').onclick=()=>vacDemo.entrar();
 wireCabecalho();
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/ordem=([^&amp;]+)/);if(m&amp;&amp;decodeURIComponent(m[1])!==CUR_ORD)openOrder(decodeURIComponent(m[1]));const a=location.hash.match(/aba=(\w+)/);if(a&amp;&amp;$('#t-'+a[1]))showTab(a[1]);kkbcPedLer();if(location.hash==='#tv'&amp;&amp;!TV.on)startTV()});
@@ -68654,8 +68665,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.13",
-      "sha256": "9e8f0975524badb123d68607623d055776e876a822d408603c7f0cbabbd24d35",
-      "bytes": 1157105
+      "sha256": "48014467ee9eec19e19c5079ae6fe46d966e997a0ff735b44b14d0741015f156",
+      "bytes": 1158961
     },
     {
       "id": "gel",
@@ -68710,7 +68721,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "deaa10485902b5e6d231c5414b08027078f5cbc0de4182119a5b208c9be0afa4",
+  "enginesSha256": "60d72ce0fbc746aff04b2cf4fd5ecc5da86be502eb7a97fb7449f7b6cf58b851",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

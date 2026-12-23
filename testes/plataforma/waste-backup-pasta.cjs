@@ -52,6 +52,22 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         document.querySelector('[data-bkr]').click(); await new Promise(r => setTimeout(r, 150)); Object.assign(ST, __S0); return [...__rest]; });
       assert.equal(r.length, 1); assert.match(r[0], /pasta-C/);
     });
+    await caso('a mesma pasta reconectada (outro objeto) não é recusada: Restaurar usa o arquivo da lista', async () => {
+      const r = await f.evaluate(async () => { const a = __pasta('D'); a.isSameEntry = async o => o === a || o.__de === a; ST.mode = 'pasta'; ST.dir = a; await renderBackups(); __rest.length = 0; __av.length = 0;
+        const b = __pasta('D'); b.__de = a; b.isSameEntry = async o => o === b || o === a; ST.dir = b;
+        document.querySelector('[data-bkr]').click(); await new Promise(r => setTimeout(r, 150)); Object.assign(ST, __S0); return { rest: [...__rest], av: __av.join(' | ') }; });
+      assert.equal(r.rest.length, 1, 'recusou a mesma pasta: ' + r.av); assert.doesNotMatch(r.av, /pasta conectada mudou/);
+    });
+    await caso('Baixar com a pasta trocada: "Nada foi baixado"', async () => {
+      const r = await f.evaluate(async () => { ST.mode = 'pasta'; ST.dir = __pasta('E'); await renderBackups(); ST.dir = __pasta('F'); __av.length = 0;
+        document.querySelector('[data-bkd]').click(); await new Promise(r => setTimeout(r, 150)); Object.assign(ST, __S0); return __av.join(' | '); });
+      assert.match(r, /pasta conectada mudou[\s\S]*Nada foi baixado/);
+    });
+    await caso('falha ao ler a pasta de backups não diz "Nenhum backup ainda"', async () => {
+      const r = await f.evaluate(async () => { const p = __pasta('G'); p.getDirectoryHandle = async () => { const e = new Error('acesso negado'); e.name = 'NotAllowedError'; throw e; };
+        ST.mode = 'pasta'; ST.dir = p; await renderBackups(); const t = document.getElementById('bkList').innerText; Object.assign(ST, __S0); return t; });
+      assert.doesNotMatch(r, /Nenhum backup ainda/); assert.match(r, /Não consegui ler a lista de backups[\s\S]*acesso negado/);
+    });
     await f.evaluate(() => { Object.assign(ST, __S0); restoreBase = __restOrig; });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
