@@ -20,7 +20,13 @@ const P = 'Pasta-Abre', M = {
     await ctx.addInitScript(() => { if (window === top) return; const F = FileSystemFileHandle.prototype, g = F.getFile, w = F.createWritable, k = (n, d) => { try { return sessionStorage.getItem(n) || d; } catch (e) { return d; } };
       window.__lidas = 0; F.getFile = function () { if (this.name === k('__arq') && window.__lenta) { __lidas++; const eu = this, a = arguments; return new Promise(r => setTimeout(r, window.__lenta)).then(() => window.__falha ? Promise.reject(new DOMException('fora (teste)', 'NotAllowedError')) : g.apply(eu, a)); } const n = +k('__f', 0); if (n > 0 && this.name === k('__arq')) { sessionStorage.setItem('__f', n - 1); return Promise.reject(new DOMException('mudou (teste)', 'NotReadableError')); } return g.apply(this, arguments); };
       F.createWritable = function () { if (k('__w') && this.name === k('__arq')) return Promise.reject(new DOMException('sem gravar (teste)', 'NoModificationAllowedError')); return w.apply(this, arguments); };
-      window.__av = []; new MutationObserver(() => { for (const t of document.querySelectorAll('#toast,.toast,#toasts>*')) { const s = t.innerText.trim(); if (s && !__av.includes(s)) __av.push(s); } }).observe(document, { subtree: true, childList: true, characterData: true }); });
+      window.__av = [];
+      /* o quadro nasce como about:blank e o módulo entra na mesma janela, com outro document. Sob carga o script de início às vezes não roda de
+         novo no document novo: o observador ficava no document antigo e não via aviso nenhum (abre-recusa J, 23/12/2026). __avLiga prende o
+         observador ao document atual; quadro() chama ao achar o módulo. */
+      const varre = () => { for (const t of document.querySelectorAll('#toast,.toast,#toasts>*')) { const s = t.innerText.trim(); if (s && !__av.includes(s)) __av.push(s); } };
+      window.__avLiga = () => { if (window.__avDoc !== document) { window.__avDoc = document; new MutationObserver(varre).observe(document, { subtree: true, childList: true, characterData: true }); } varre(); };
+      __avLiga(); });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('download', d => baixados.push(d.suggestedFilename())); p.on('dialog', d => d.accept().catch(() => { }));
     await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url);
     await p.evaluate(async ({ bases, files, P }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle(P, { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true }); for (const [i, f] of Object.entries(files)) { if (!bases[i]) continue; const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(JSON.stringify(bases[i])); await w.close(); } window.showDirectoryPicker = async () => r; }, { bases, files, P });
@@ -28,7 +34,7 @@ const P = 'Pasta-Abre', M = {
       for (let i = 0; ; i++) try { return await (await h.getFile()).text(); } catch (e) { if (e.name !== 'NotReadableError' || i > 50) throw e; await new Promise(r => setTimeout(r, 40)); } /* o arquivo foi trocado entre abrir e ler: a página ainda estava gravando */ }, { P, a: arq });
     const poe = t => p.evaluate(async ({ P, a, t }) => { const w = await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(P)).getDirectoryHandle('00. Bases')).getFileHandle(a)).createWritable(); await w.write(t); await w.close(); }, { P, a: arq, t });
     const recusa = n => p.evaluate(({ a, n }) => { sessionStorage.setItem('__arq', a); sessionStorage.setItem('__f', n); }, { a: arq, n });
-    const quadro = async () => { for (let i = 0; i < 160; i++) { for (const f of p.frames().slice(1)) try { if (await f.evaluate(k => eval(k) === 'function' && !!vacPagina.pronto(), m.eh)) return f; } catch (e) { } await p.waitForTimeout(250); } throw Error('o módulo não abriu'); };
+    const quadro = async () => { for (let i = 0; i < 160; i++) { for (const f of p.frames().slice(1)) try { if (await f.evaluate(k => eval(k) === 'function' && !!vacPagina.pronto(), m.eh)) { await f.evaluate(() => window.__avLiga()); return f; } } catch (e) { } await p.waitForTimeout(250); } throw Error('o módulo não abriu'); };
     const abre = async n => { await recusa(n); await p.goto(url + '#/' + id); await p.reload(); return quadro(); }, est = f => f.evaluate(m.est);
     const naPasta = async (f, ms = 20000) => { for (let i = 0; i < ms / 200; i++) { if ((await est(f)).modo === m.ok && !(await f.evaluate(() => vacPagina.pendente()))) return true; await p.waitForTimeout(200); } return false; };
     const trava = f => f.waitForFunction(() => !!document.querySelector('#vacEspera'), null, { timeout: 12000 });

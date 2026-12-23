@@ -10,13 +10,19 @@ const isola = E => {
   window.__hora = (real, t) => { const h = JSON.parse(g.call(cru, '__horas') || '[]'); if (!h.length || h.at(-1)[1] !== t) s.call(cru, '__horas', JSON.stringify(h.concat([[real, t]]))); };
   const L = x => { const o = []; for (let i = 0; i < len.call(x); i++) { const c = k.call(x, i); if (c.startsWith(P)) o.push(c); } return o; };
   S.getItem = function (c) { return g.call(this, P + c); }; S.setItem = function (c, v) { return s.call(this, P + c, v); }; S.removeItem = function (c) { return r.call(this, P + c); };
-  S.key = function (i) { const c = L(this)[i]; return c == null ? null : c.slice(P.length); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
+  S.key = function (i) { const c = L(this)[i]; return c == null ? null : c.slice(P.length); };
+  // Object.keys(localStorage) (usado pelo quadro de cada módulo para length, key e chaves) também vê só as chaves desta estação, sem o prefixo.
+  // Antes via as chaves cruas ("A::…"): no quadro, localStorage.length era 0 e vacFila(…).reservas() voltava vazia.
+  const ok = Object.keys; Object.keys = function (o) { return o instanceof Storage ? L(o).map(c => c.slice(P.length)) : ok(o); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
   const o = IDBFactory.prototype.open, d = IDBFactory.prototype.deleteDatabase; IDBFactory.prototype.open = function (n, ...x) { return o.call(this, P + n, ...x); }; IDBFactory.prototype.deleteDatabase = function (n) { return d.call(this, P + n); };
   const q = LockManager.prototype.request; LockManager.prototype.request = function (n, ...x) { return q.call(this, P + n, ...x); };
   const B = window.BroadcastChannel; window.BroadcastChannel = class extends B { constructor(n) { super(P + n); } };
 };
 module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações
-  const { bases } = await generate(), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  const { bases: B0 } = await generate(), bases = structuredClone(B0), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  // cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME). Nomes iguais = a mesma pessoa.
+  const pessoas = [...new Set(nomes)], id = n => String(9099 - 10 * pessoas.indexOf(n)), eu = bases.cad.usuarios.find(u => u.codigo === '9099');
+  for (const n of pessoas) if (id(n) !== '9099') bases.cad.usuarios.push({ ...eu, codigo: id(n), nome: 'Pessoa Fictícia ' + n }); eu.nome = 'Pessoa Fictícia ' + pessoas[0];
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), E = [];
   try {
     for (const [ix, nome] of nomes.entries()) {
@@ -27,7 +33,7 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
         if (bases) for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
         window.fixtureDir = dir; window.showDirectoryPicker = async () => root; window.__ler = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); }, { bases: ix === 0 ? bases : null, files });
       await p.evaluate(() => { location.hash = '#/oee'; }); await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
-      await p.evaluate(n => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', '9099'); localStorage.setItem(x + 'vac.user', 'Pessoa Fictícia ' + n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); }, nome);
+      await p.evaluate(([n, id]) => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', 'Pessoa Fictícia ' + n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); }, [nome, id(nome)]);
       await p.evaluate(r => { location.hash = '#/' + r; }, rota); const f = await require('./quadro-pronto.cjs')(p, titulo); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
       E.push({ nome, p, f, erros });
     }
