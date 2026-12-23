@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PACOTE-A · Ações sem dado, alvos de 24 px, Formulários A4 em 360 px e A4 do Montar sem corte · plataforma 3.2.189, Equipamentos 3.11.0, Linha 360° 3.18.0 (23/12/2026)
+
+- **A1 · Ações sem o resumo de Iniciativas (contrato 1):** no Equipamentos, sem `iniciativas-base.json` (ausente, com erro ou de versão anterior) Ações diz "sem dado" no cartão do Quadro, na gaveta (com o motivo, no lugar de "Nenhuma ação aberta.") e na ficha (`saudeEq` dá `ac:null`). Na Linha 360°, a camada Ações abertas e o resumo da área dizem "sem dados". Com o resumo lido e nenhuma ação, 0. Teste `equip-acoes-sem-dado`.
+- **A2 · Formulários A4 em 360 px:** o filtro (`#fmFiltro`) encolhe com a barra (`min-width:0`, `max-width:100%`); sem rolagem lateral em 360x640, 390x844 e 1366x768 com a DejaVu. Teste `form-360`.
+- **A3 · Alvos de 24 px no Equipamentos (WCAG 2.5.8):** botões, links, abas e campos com pelo menos 24 px de área de clique em todas as abas, visualizações do Quadro, seções da ficha, OS, gaveta, parada marcada e janela Abrir OS, em 1366x768 e 390x844. Só a área cresce (altura mínima, bloco em linha); a parada curta da Linha do tempo ganha 24 px de largura de clique sem mudar a barra; o botão do calendário dos campos de data (comum/interface) tem 24 px em todas as páginas. Ficam de fora só os links no meio de frase (exceção "inline"). Teste `equip-alvos-24`.
+- **A4 · A4 do Montar checklist sem corte:** a faixa "mensagem do nível · Previsto …" quebra a mensagem em até duas linhas e mantém o Previsto inteiro; antes era uma linha só, medida pela largura da Arial, e com a DejaVu o Previsto saía do papel. Teste `limpeza-montar-papel-fontes` (9 fontes).
+- **A4b · Testes com pasta fictícia:** a ajuda `pasta-ficticia` só entrega o quadro depois de a casca mostrar a pessoa; antes, a casca ainda sem perfil abria a Linha 360° na aba da visão V1 (Limpeza) e a levava à Planta quando a sessão chegava. Teste `pasta-ficticia-sessao`.
+
 ## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.182, Produção 3.1.20 (23/12/2026)
 
 Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.
