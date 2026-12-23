@@ -3401,8 +3401,9 @@ window.vacPagina = (() => {
      em renderAll). A Produção fica como está. */
   const tocados = new Map(), CAMPO = 'input,textarea,select', FORA = /^(file|button|submit|reset|image|hidden|radio)$/i;
   const SECRETO = e => e.type === 'password' || /password|one-time/.test(e.getAttribute('autocomplete') || '');   /* senha e chave: só se sabe que algo foi digitado; o valor nunca é guardado nem reposto, mesmo com o campo mostrado como texto */
+  const TEXTO = e => e.tagName === 'TEXTAREA' || /^(text|number|tel|email|url)$/.test(e.type);   /* data, lista, busca e caixa de marcar mudam com o período: sem aviso */
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
-  const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
+  const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
   /* de quem é o campo: a escolha da página (App, ui, Cad.ui, Reu, com o que há dentro delas), os botões e linhas marcados, as datas e listas à volta dele (as de outro cartão só valem para o cartão delas),
      os títulos e as datas escritas no cartão e o texto da linha da tabela. Mudou qualquer um = outro registro. data-vira-caixa: data que só vale para a própria caixa */
@@ -3425,6 +3426,9 @@ window.vacPagina = (() => {
     const t = tocados.get(c); if (t) { if (!t.segredo) t.v = lerCampo(c); return; }
     const k = sigCampo(c), irmaos = [...document.querySelectorAll(CAMPO)].filter(x => sigCampo(x) === k);
     if (SECRETO(c)) return tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: '(senha)', v0: '', segredo: true });
+    /* a página se redesenhou no meio da digitação e passou o texto para este campo novo: o valor de antes é o do campo antigo, não o pedaço já digitado */
+    const i = irmaos.indexOf(c), velho = ultCampo &amp;&amp; ultCampo.c === c ? [...tocados].find(([x, u]) => !x.isConnected &amp;&amp; !u.segredo &amp;&amp; u.k === k &amp;&amp; u.i === i &amp;&amp; u.n === irmaos.length &amp;&amp; u.v === ultCampo.v &amp;&amp; (c.type === 'checkbox' ? c.defaultChecked : c.defaultValue) !== u.v) : null;
+    if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); return tocados.set(c, velho[1]); }
     tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
@@ -3447,16 +3451,19 @@ window.vacPagina = (() => {
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
-      if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
+      if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], outro = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
       for (const [j, x] of L.entries()) {
         const l = m.get(x.k); if (x.segredo || !l || l.length !== x.n) { fora.push(x); continue; }
-        const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; (!gravou || x.v === x.s)) continue;
+        const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; gravou &amp;&amp; x.v === x.s) continue;
+        if (veio !== x.v0 &amp;&amp; !gravou) { if (TEXTO(e)) outro.push(x); continue; }   /* outra estação (ou a própria página) mudou o valor: fica o novo, com aviso do que a pessoa tinha digitado */
         if (!mesmaCena(x.cena, cenas[j])) { fora.push(x); continue; }
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
         tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0 }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
       const T = fora.map(x => typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
+      const O = outro.map(x => String(x.v).trim()).filter(Boolean);
+      if (O.length &amp;&amp; typeof toast === 'function') toast('O valor deste campo mudou na pasta. O que você digitou e não salvou não foi levado: "' + O.join('" · "').slice(0, 300) + '"', 15000);
       poeFoco();
     };
   }
@@ -6143,6 +6150,9 @@ const Vers={dados:null,busy:false,cache:{},
   for(const r of L){if(r.html)atual[r.id+'|html']={v:r.html.v,mod:r.html.mod,arq:r.html.arq,nome:r.nome,tipo:'HTML'};if(r.base&amp;&amp;r.base.app)atual[r.id+'|base']={v:r.base.app,mod:null,arq:r.base.arq,nome:r.nome,tipo:'base gravada pela versão'}}
   const dif=ult=>Object.entries(atual).filter(([k,x])=>{const u=ult[k];return!u||u.v!==x.v||(x.tipo==='HTML'&amp;&amp;u.mod!==x.mod)||u.arq!==x.arq});
   if(!dif((CFGP().versoes||{}).ult||{}).length)return;
+  /* ADM-VERSOES-SESSAO (23/12/2026): gravação automática só com quem pode gravar na sessão. Sem sessão (ou só consulta) ela era recusada e ficava uma
+     pendência que ninguém fez, com aviso, bloqueando a troca de pasta; agora o histórico entra na conferência seguinte (a cada 5 min ou em Sincronizar) */
+  try{const h=window.parent!==window&amp;&amp;parent.vacAppHost;if(h&amp;&amp;h.canWrite&amp;&amp;!h.canWrite(PAGE.id))return}catch(e){}
   await Store.commit('Versões das páginas',b=>{const V=b.config.versoes=b.config.versoes||{ult:{},log:[]};V.ult=V.ult||{};V.log=V.log||[];
    for(const[k,x]of dif(V.ult)){const u=V.ult[k];V.log.push({em:nowISO(),id:k.split('|')[0],pagina:x.nome,tipo:x.tipo,arquivo:x.arq,de:u?u.v:null,para:x.v,arquivoDe:u&amp;&amp;u.mod?new Date(u.mod).toISOString():null,arquivoPara:x.mod?new Date(x.mod).toISOString():null,por:user()});V.ult[k]={v:x.v,mod:x.mod,arq:x.arq}}
    if(V.log.length>500)V.log.splice(0,V.log.length-500)},'')},
@@ -6469,6 +6479,10 @@ const NOVIDADES=[
   ['novo','Linha 360° por cima: equipamento sem local mostra o aviso, sem nenhum ponto marcado. Colocar no mapa e Mover ponto são para quem pode configurar a Linha 360°; os outros só consultam.'],
   ['melhoria','Gaveta do Quadro de equipamentos: botão Mapa.'],
   ['melhoria','O que estava sendo digitado na ficha continua no lugar, com o cursor, ao fechar o Mapa.'],
+  ['correção','Abrir a Administração sem ninguém na sessão não deixa mais uma alteração pendente que ninguém fez nem bloqueia a troca de pasta.'],
+  ['correção','Se a pasta recusa uma leitura por um instante ao abrir uma página, a plataforma lê de novo sozinha, sem pedir "Tentar conexão novamente".'],
+  ['correção','Linha 360°: o texto digitado não some sem aviso se a página se atualiza no meio da digitação e o dia vira.'],
+  ['melhoria','Linha 360°: "Descartar as que esperam o ponto" aparece na plataforma, mostra de quem é cada alteração, e cada pessoa descarta só as suas.'],
  ]},
  {v:'3.2.183',d:'2026-12-23',itens:[
   ['correção','Administração: se a pasta recusa a leitura da base ou do cadastro, a página avisa, trava a edição e volta sozinha quando a pasta responde.'],
@@ -42925,7 +42939,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     cima depois da nossa releitura. Voltam para a fila (as operações são idempotentes) e a página avisa. */
  async perdidas(base){if(!base||!this.fila)return 0;const todas=await this.fila.confirmadas(864e5);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=ordenarFila(todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem));   /* classe da fila: as confirmadas vêm do IndexedDB na ordem do qid; voltam na ordem em que foram feitas */if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
-  this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue));this.cache();return L.length},
+  this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>({...o,_conf:_c})).concat(this.queue));   /* _conf: quando foi confirmada (o prazo da espera conta daí) */this.cache();return L.length},
  /* classe da fila (#386): operação da fila que a base já registra na auditoria já foi gravada (a confirmação se perdeu: a página fechou entre a
     gravação e o IndexedDB). Sai da fila e é confirmada; aplicada de novo, voltaria atrás o que foi feito depois dela */
  jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;o.k!=='cil'&amp;&amp;ids.has(o.id));if(!J.length)return 0;   /* limpeza (cil) fora: a reaplicação dela mostra o conflito (op.conf) */
@@ -42934,11 +42948,11 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     alteração que espera um ponto criado na planta que não está na base e cujo Colocar não vem antes na fila sai da fila, sem auditoria,
     com aviso que diz o quê e por quê, quando (1) o Colocar desse ponto foi recusado nesta pasta, neste lote ou antes (registro durável,
     pontoRecusado); (2) é vínculo e um vínculo posterior do MESMO equipamento a um ponto que existe o substitui; (3) passou 24 h desde que
-    foi feita (a janela do R-01, em que quem criou o ponto o traria de volta). Antes disso, a pessoa vê o selo e pode descartar já
+    foi feita, ou, se voltou pelo R-01, desde que foi confirmada (a janela do R-01, em que quem criou o ponto o traria de volta). Antes disso, a pessoa vê o selo e pode descartar já
     ("Descartar as que esperam o ponto", com lista e confirmação). */
  esperaSaida(base){const W=esperaPonto(base,this.queue);if(!W.size)return 0;const rec=pontosRecusados(this.origem),agora=Date.now(),fora=new Map();
   for(const o of W){const id=String(pontoAlvo(o)),i=this.queue.indexOf(o);
-   const motivo=rec[id]?'recusado':o.k==='vinculo'&amp;&amp;this.queue.slice(i+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===String(o.cod)&amp;&amp;!pontoNaoNasceu(base,x))?'substituido':agora-Date.parse(o.em||0)>=864e5?'prazo':null;
+   const motivo=rec[id]?'recusado':o.k==='vinculo'&amp;&amp;this.queue.slice(i+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===String(o.cod)&amp;&amp;!pontoNaoNasceu(base,x))?'substituido':agora-Math.max(Date.parse(o.em||0)||0,+o._conf||0)>=864e5?'prazo':null;
    if(motivo)fora.set(o,motivo)}
   return this.descartarEspera(fora)},
  descartarEspera(fora){if(!fora.size)return 0;const rec=App.recusados||(App.recusados=new Set()),G=new Map();
@@ -42951,10 +42965,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   return fora.size},
  /* o botão do selo "aguardando o ponto voltar": lista o que espera e descarta só isso, com confirmação */
  descartarAsQueEsperam(){const W=[...esperaPonto(this.data,this.queue)];if(!W.length)return;
-  const L=W.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)).join('\n');
-  if(!confirm(`Descartar ${W.length>1?'as '+W.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.`))return;
-  this.descartarEspera(new Map(W.map(o=>[o,'manual'])));this.lastErr='';topo();render();this.save()},
- commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+  /* contrato 8: cada um descarta as suas (comparação pelo ID); as de outra pessoa pedem "configurar"; a confirmação mostra o autor (nome atual) */
+  const pode=fmPode('configurar'),D=pode?W:W.filter(opMinha),F=W.filter(o=>!D.includes(o)),autor=o=>vacPessoa.nome(o.porId,o.por)||'pessoa não identificada',
+   nomes=L=>[...new Set(L.map(autor))].join(', ');
+  if(!D.length)return toast(`${F.length>1?'As '+F.length+' alterações que esperam o ponto são':'A alteração que espera o ponto é'} de ${nomes(F)}: descartar a de outra pessoa exige permissão para configurar a Linha 360°.`,1);
+  const L=D.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)+' (de '+autor(o)+')').join('\n');
+  if(!confirm(`Descartar ${D.length>1?'as '+D.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.${F.length?`\n\n${F.length>1?F.length+' alterações':'1 alteração'} de ${nomes(F)} ${F.length>1?'ficam':'fica'} na fila: descartar a de outra pessoa exige permissão para configurar.`:''}`))return;
+  this.descartarEspera(new Map(D.map(o=>[o,'manual'])));if(!F.length)this.lastErr='';topo();render();this.save()},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -43026,7 +43044,10 @@ function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m|
  if(S.saving)return;
  const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
- el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')+vacRecuperacaoBotao(S)}
+ el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')
+  /* a casca esconde o cabeçalho (#stBase): o botão do selo "aguardando o ponto voltar" fica também aqui */
+  +(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA?`<p><button class="b sm" id="l3DescEspera" title="${esc(PONTO_ESPERA_DICA)}">Descartar as que esperam o ponto</button></p>`:'')+vacRecuperacaoBotao(S);
+ const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
 function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -43632,6 +43653,8 @@ function seqFila(){const u=+LS.get('linha.seq',0)||0,v=Math.max(Date.now()*1000,
 function pontosRecusados(origem){const m=LS.get('linha.pontosRecusados',{})||{};return m[origem||'']||{}}
 function pontoRecusado(origem,ids){if(!ids||!ids.length)return;const m=LS.get('linha.pontosRecusados',{})||{},o=m[origem||'']||{},lim=Date.now()-7*864e5;
  for(const id of ids)o[String(id)]=new Date().toISOString();for(const k of Object.keys(o))if(Date.parse(o[k])<lim)delete o[k];m[origem||'']=o;LS.set('linha.pontosRecusados',m)}
+/* a alteração é de quem está na sessão: pelo ID gravado com ela (sem ID, não é ligada a ninguém pelo nome) */
+const opMinha=o=>{const id=vacPessoa.eu().id;return!!id&amp;&amp;(String(o.porId||'')===String(id)||String((o.it&amp;&amp;o.it.porId)||'')===String(id))};
 const rotuloAusente=(D,id)=>{const p=((D&amp;&amp;D.pontos)||[]).find(x=>String(x.id)===String(id));return p&amp;&amp;p.numero?'Ponto '+p.numero:'ponto novo '+id};
 const motivoEspera=Q=>(Q||[]).some(sobreEspera)?SOBRE_ESPERA:PONTO_ESPERA;
 function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).size;if(n&amp;&amp;App.sobreEsperaN!==n){const m=motivoEspera(Store.queue);toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${m}.${m===PONTO_ESPERA?' '+PONTO_ESPERA_DICA:''}`,1)};App.sobreEsperaN=n}
@@ -69819,70 +69842,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "fb19b25520321385180fb179b49b20810ea64de80ef59e74dd00268448533a1f",
-      "bytes": 2776869
+      "sha256": "7f49f0da9132c46c22bfcaee261cc3ffada0b2a39d67ec84ffbecbc34a80f9d9",
+      "bytes": 2778069
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.13",
-      "sha256": "6503b55f3d6a69ca37fd103237172b9d2a247af845b2c580e2220f03a5c90649",
-      "bytes": 1178797
+      "sha256": "0b04788177a3a1d8cef04aed99b7243b4ec1025731a6cda1418a1f1bbb9e49fa",
+      "bytes": 1179997
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "e1e293439884304180637ef3f5e4745be676d0ef4eda002cf1150a736f4a75ec",
-      "bytes": 1820679
+      "sha256": "6213c4b340120ee9e84f839ee093d54fa930787a596d0fcd1b5eea3a84b6bb45",
+      "bytes": 1821879
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "42f337ac809e52585ead3c14cd644373b9144ef6ef35c72ba47fb375e64731ec",
-      "bytes": 1041228
+      "sha256": "d48072211971718362f3d19c47ef52ace16b0bb29a3b18b58c02208db58b6bf3",
+      "bytes": 1042428
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.10.0",
-      "sha256": "8a4d3459ca6d54ac6cf3db76b3bef97e6915b026914b373fb50304f7a351ae25",
-      "bytes": 952138
+      "sha256": "7d9a2a7f8b6825e5ede1ea659cad422507c7b3350695296162b058fcbf312aad",
+      "bytes": 953338
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "3b0d11c2115e4ce52e12f1bfc4d6063994d920acc9705afabbcf2ec211232c26",
-      "bytes": 913869
+      "sha256": "1038f98880295337f101122a623e266860a32fd198d5456ba19dfb552b0feb6e",
+      "bytes": 915069
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "79f868625f55bff806c46f574a23da550f0dd3bb54e225d822f9e0159dbcd075",
-      "bytes": 1658252
+      "sha256": "f0acacd6273ddf3a12409cb9a5c6352aeaca905ea0ca676f193042c959884f1c",
+      "bytes": 1661081
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b17f6a1452a872c1032dc5d70b90fcbbb5b8b321f94ff953de72edade79d1616",
-      "bytes": 759324
+      "sha256": "c7778f9f0b6225ac724e331b45b446dc5c5ddb9c7cbb3dd56b9e9274b1886e04",
+      "bytes": 760524
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "fd183de54437668f602a32071d55930a5d2a093629f5b0966861b776067bae0d",
-      "bytes": 1746676
+      "sha256": "d33d41f9a1e27a2e1ed0412c24eb7b0b5345d26765c31de23a1681dfd920aa70",
+      "bytes": 1748918
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "95cfcafb54d4f9fd20c3e3f9c09f6eca9f725181261ced952cf1f99580e43d89",
+  "enginesSha256": "6eb3307fdaf6da160d0b544be9de7bff6c45979c2cc12347390d7369c12e7a87",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -72564,7 +72587,8 @@ export {
 </textarea>
 
 <!-- modulo/core/compatibility -->
-<textarea data-vac-source="modulo/core/compatibility" spellcheck="false">function compareVersions(a, b) {
+<textarea data-vac-source="modulo/core/compatibility" spellcheck="false">import { lerTextoFirme } from "vac:modulo/core/data";
+function compareVersions(a, b) {
   const parts = (v) => {
     if (!/^\d+(\.\d+)*$/.test(v)) throw new Error("Vers\xE3o inv\xE1lida: " + v);
     return v.split(".").map(Number);
@@ -72584,7 +72608,9 @@ async function protectFolder(root, files, version, canWrite = () => true) {
   for (const file of typeof files === "string" ? [files] : files) {
     try {
       /* E02 · arquivo com 0 bytes não tem versão a comparar: o leitor do próprio motor decide (o cadastro vazio conta como ausente) */
-      const texto = await (await (await dir.getFileHandle(file)).getFile()).text();
+      /* CASCA-VERSAO-FIRME (23/12/2026): arquivo que mudou durante a leitura (NotReadableError) é lido de novo, como nas outras leituras da casca.
+         Antes, uma recusa só nesta conferência deixava o módulo sem abrir ou sem a pasta até alguém clicar em "Tentar conexão novamente" */
+      const texto = await lerTextoFirme(dir, file);
       if (texto === "") continue;
       const base = JSON.parse(texto);
       const v = base.appVersion || base.applicationVersion || base.exports?.appVersion;
@@ -72925,6 +72951,7 @@ export {
   productionView,
   readSources,
   comPrazo,
+  lerTextoFirme,
   abrindoArqs,
   saveHandle,
   searchOrders,
