@@ -58,6 +58,12 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
       assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    await caso('pasta fora durante o Restaurar: avisa que nada foi restaurado', async () => {
+      await abreLista(); await f.evaluate(() => { window.__fbO = Store.findBase; Store.findBase = async function () { throw new Error('a pasta não respondeu'); }; __av.length = 0; });
+      await clica('[data-br$="_teste.json"]'); await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }).catch(() => {});
+      const av = await f.evaluate(() => { Store.findBase = __fbO; return __av.join(' | '); });
+      assert.match(av, /Nada foi restaurado/, 'sem aviso: ' + av);
+    });
     await caso('Baixar com a pasta trocada depois da lista: "Nada foi baixado"', async () => {
       await abreLista(); await f.evaluate(async () => { window.__bt = document.querySelector('[data-bd$="_teste.json"]'); await Store.usar(await __dirB()); __av.length = 0; window.__baixou = 0; const c = URL.createObjectURL; URL.createObjectURL = (...a) => { __baixou++; return c(...a); }; });
       await f.evaluate(() => __bt.click()); await espera();   // o clique chega antes de a lista ser redesenhada com a pasta nova

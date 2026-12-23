@@ -75,6 +75,16 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok((b.audit || []).some(x => x.a === 'marca-B-gravou') && b.config.lembrete === 'gravado pela outra estação', 'o dado da outra estação sumiu da base · ' + av);
       assert.notEqual(b.config.avisoDias, 66, 'restaurou por cima'); assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    await caso('Restaurar cópia com alteração própria ainda não gravada: diz que é dela; nada é restaurado', async () => {
+      await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
+      const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 44; return JSON.stringify(b); });
+      await f.evaluate(() => { Store.pending = true; __av.length = 0; });
+      await f.locator('#cRest').setInputFiles({ name: 'portal-base_copia4.json', mimeType: 'application/json', buffer: Buffer.from(copia) });
+      await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(500);
+      const av = await f.evaluate(() => __av.join(' | ')); await f.evaluate(() => { Store.pending = false; });
+      assert.doesNotMatch(av, /Outra estação gravou agora/, av); assert.match(av, /alteração desta página ainda não gravada/, av);
+      assert.notEqual((await f.evaluate(() => __lerDe(__rawA, PAGE.baseFile))).config.avisoDias, 44, 'restaurou com alteração pendente');
+    });
     await caso('Restaurar cópia sem troca de pasta: restaura e diz que restaurou', async () => {
       await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
       const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 55; return JSON.stringify(b); });
