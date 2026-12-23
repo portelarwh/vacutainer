@@ -17,8 +17,8 @@ const documento = (x = {}) => ({ a: 'linha-checklist', v: 1, id: ID, nome: 'Metr
 let n = 0;
 const ev = (x = {}) => ({ id: 'ev-' + (++n), em: iso(T0), seq: n, ...x });
 // receptor com cadastro publicado; pede(acao, chk, porId, extra) manda como o celular
-function novo({ cadastro = true, enviado = false } = {}) {
-  const R = receptor(P, { agora: T0 }), pede = (acao, chk, porId = 'L1', x = {}) => R.post({ token: 'grava', acao, aparelho: 'ap-' + porId, porId, enviadoEm: iso(R.sim.agora), chk, ...x });
+function novo({ cadastro = true, enviado = false, fonte } = {}) {
+  const R = receptor(P, { agora: T0, fonte }), pede = (acao, chk, porId = 'L1', x = {}) => R.post({ token: 'grava', acao, aparelho: 'ap-' + porId, porId, enviadoEm: iso(R.sim.agora), chk, ...x });
   if (cadastro) certo(pede('chkCadastro', { cadastro: { rev: 3, geradoEm: iso(T0 - 1000), gente: GENTE } }));
   if (enviado) certo(pede('chkEnviar', { documento: documento() }));
   return { ...R, pede, doc: (id = ID) => R.json(TURNO + id + '.json'), indice: () => R.json(TURNO + 'indice.json') };
@@ -81,8 +81,8 @@ test('chkCadastro: guarda só ids, turno, perfil e enviar; recusa o mais antigo'
   assert.equal(nega(cad(iso(T0 - 1), GENTE), 'conflito').geradoEm, iso(T0));
   const g = R.sim.gravacoes.length; assert.equal(certo(R.pede('chkCadastro', { cadastro: { rev: 1, geradoEm: iso(T0), gente: R.json('Checklist/cadastro.json').gente } })).repetido, true); assert.equal(R.sim.gravacoes.length, g);
   for (const c of [{}, { rev: 1, geradoEm: 'ontem', gente: GENTE }, { rev: 1, geradoEm: iso(T0), gente: [] }, { rev: 'x', geradoEm: iso(T0), gente: GENTE }, { rev: 1, geradoEm: iso(T0), gente: [{ id: '' }] }, { rev: 1, geradoEm: iso(T0), gente: [{ id: 'a' }, { id: 'a' }] }, { rev: 1, geradoEm: iso(T0), gente: [{ id: 'a@b.c' }] }, { rev: 1, geradoEm: iso(T0 + 3 * 864e5), gente: GENTE }]) nega(R.pede('chkCadastro', { cadastro: c }), 'invalido', JSON.stringify(c));
-  R.arquivo('Checklist/cadastro.json').c = '{quebrado'; nega(cad(iso(T0 + 5), GENTE), 'ilegivel'); assert.equal(R.arquivo('Checklist/cadastro.json').c, '{quebrado');
-  nega(R.pede('chkEnviar', { documento: documento() }), 'ilegivel', 'cadastro ilegível não libera nem vira sem cadastro');
+  R.arquivo('Checklist/cadastro.json').c = '{quebrado'; nega(R.pede('chkEnviar', { documento: documento() }), 'ilegivel', 'cadastro ilegível não libera nem vira sem cadastro');
+  certo(cad(iso(T0 - 5000), GENTE), 'o cadastro é derivado: publicar de novo conserta'); assert.equal(R.json('Checklist/cadastro.json').gente.length, GENTE.length); certo(R.pede('chkEnviar', { documento: documento() }));
 });
 
 test('chkEnviar: grava documento e índice; permissão, id, um por dia e turno', () => {
@@ -170,7 +170,7 @@ test('documento ilegível, de outro formato ou vazio nunca é recriado', () => {
 
 test('chkLista: abertos sempre, dias pedidos, filtro por pessoa, 60 dias; índice ausente ou ilegível é refeito dos documentos', () => {
   const R = novo(); assert.deepEqual(certo(R.pede('chkLista', { dias: 7 })).itens, []); assert.equal(R.pasta('Checklist/turno'), null, 'listar não cria pasta');
-  certo(R.pede('chkEnviar', { documento: documento({ id: 'velho', dia: '2026-12-01' }) })); certo(R.pede('chkEnviar', { documento: documento({ id: 'vencido', dia: '2026-12-02' }) })); certo(R.pede('chkEditar', { id: 'velho', evento: ev({ base: 1, cancelar: true }) })); certo(R.pede('chkEnviar', { documento: documento({ pessoas: ['P3'] }) }));
+  R.sim.agora = Date.parse('2026-12-02T12:00:00Z'); certo(R.pede('chkEnviar', { documento: documento({ id: 'velho', dia: '2026-12-01' }) })); certo(R.pede('chkEnviar', { documento: documento({ id: 'vencido', dia: '2026-12-02' }) })); certo(R.pede('chkEditar', { id: 'velho', evento: ev({ base: 1, cancelar: true }) })); R.sim.agora = T0; certo(R.pede('chkEnviar', { documento: documento({ pessoas: ['P3'] }) }));
   const ids = (x, porId) => certo(R.pede('chkLista', x, porId)).itens.map(i => i.id);
   R.sim.uso.trava = 0; assert.deepEqual(ids({ dias: 7 }), [ID, 'vencido'], 'cancelado antigo sai, aberto antigo fica'); assert.deepEqual(ids({ dias: 40 }), [ID, 'vencido', 'velho']); assert.deepEqual(ids({}), [ID, 'vencido']); assert.deepEqual(ids({ porId: 'P3' }), [ID]); assert.equal(R.sim.uso.trava, 0);
   const itens = R.indice().itens;
@@ -200,6 +200,62 @@ test('chkModelos: guarda códigos, com revisão; um líder não muda nem apaga o
   for (const x of [{ id: 'a/b' }, { nome: 'ab' }, { modo: 'x' }, { celulas: [], avulsas: [] }, { celulas: [{ eq: '', nivel: 1 }] }, { celulas: [{ eq: 'A', nivel: 9 }] }, { avulsas: [{ id: 'a', texto: '', tipo: 'oknok' }] }, { tirar: 'x' }, { ordem: [{}] }]) nega(salva({ id: 'mod-3', ...x }), 'invalido', JSON.stringify(x));
   nega(R.pede('chkModelos', {}), 'invalido'); nega(R.pede('chkModelos', { apagar: 'mod-1', rev: 1 }), 'conflito'); certo(R.pede('chkModelos', { apagar: 'mod-1', rev: 2 })); assert.equal(certo(R.pede('chkModelos', { apagar: 'mod-1', rev: 2 })).repetido, true); assert.deepEqual(le().modelos.map(x => x.id), ['mod-2']);
   R.arquivo('Checklist/modelos-turno.json').c = '{x'; nega(salva(), 'ilegivel'); nega(R.pede('chkModelos', { ler: true }), 'ilegivel'); assert.equal(R.arquivo('Checklist/modelos-turno.json').c, '{x');
+});
+
+// ---- revisão de 23/12/2026 ----
+const quebra = R => (alvo, op = null) => { R.sim.falha = alvo && ((o, nome) => { if (nome === alvo && (!op || o === op)) throw new Error('Drive fora'); }); };
+test('revisão I1: índice que falhou e cache perdido não deixam abrir outro checklist no mesmo dia e turno', () => {
+  const R = novo(), falha = quebra(R); certo(R.pede('chkEnviar', { documento: documento({ id: 'manha', turno: '1' }) }));
+  falha('indice.json'); nega(R.pede('chkEnviar', { documento: documento() }), 'falha'); falha(null); R.sim.cache.clear(); assert.equal(R.indice().itens[ID], undefined);
+  assert.equal(nega(R.pede('chkEnviar', { documento: documento({ id: 'chk-2', criadoPorId: 'L2' }) }, 'L2'), 'ja-existe').id, ID); assert.equal(R.doc('chk-2'), null);
+  certo(R.pede('chkEnviar', { documento: documento({ id: 'chk-4', turno: '2' }) })); assert.deepEqual(Object.keys(R.indice().itens).sort(), [ID, 'chk-4', 'manha'].sort(), 'o esquecido volta ao índice');
+});
+
+test('revisão I2: evento que lança vira invalido só para ele; os bons entram', () => {
+  const gs = readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8'), alvo = 'function aplicar(doc, evento, op) {'; assert.equal(gs.split(alvo).length, 2);
+  const R = novo({ enviado: true, fonte: gs.replace(alvo, alvo + " if (evento && evento.item === 'BOMBA') throw new TypeError('quebrou');") });
+  const r = certo(R.pede('chkResponder', { id: ID, eventos: [ev({ item: 'MET-01', v: 'ok' }), ev({ item: 'BOMBA', v: 'ok' }), ev({ item: 'MET-02', v: 'ok', porId: { toString: 1, valueOf: 1 } }), ev({ item: 'av-1', v: 'ok' })] }, 'P1'));
+  assert.deepEqual(r.resultados.map(x => x.erro || 'ok'), ['ok', 'invalido', 'invalido', 'ok']); assert.deepEqual(R.doc().respostas.map(x => x.item), ['MET-01', 'av-1']); assert.equal(r.rev, 3);
+  nega(R.pede('chkGrupo', { id: ID, evento: ev({ item: 'BOMBA', grupo: 'g1' }) }, 'P1'), 'invalido');
+});
+
+test('revisão M1: se a revisão antiga não sai do cache, nada é gravado; ler e gravar o cache podem falhar', () => {
+  const R = novo({ enviado: true }), g = R.sim.gravacoes.length; R.sim.falhaCache = op => { if (op === 'remove') throw new Error('cache fora'); };
+  assert.equal(nega(responde(R, 'P1', 'MET-01'), 'falha').tentar, true); assert.equal(R.sim.gravacoes.length, g); assert.equal(R.doc().rev, 1);
+  R.sim.falhaCache = op => { if (op !== 'remove') throw new Error('cache fora'); }; certo(responde(R, 'P1', 'MET-01')); assert.equal(certo(R.pede('chkLer', { id: ID, rev: 1 }, 'P2')).rev, 2);
+  assert.match(readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8'), /const CHK_CACHE_S = 300;/);
+});
+
+test('revisão M2: documento sem uma das listas é ilegível e fica como está', () => {
+  for (const k of ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos', 'pessoas']) {
+    const R = novo({ enviado: true }), arq = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(arq.c); delete d[k]; arq.c = JSON.stringify(d); const antes = arq.c; R.sim.cache.clear();
+    nega(R.pede('chkLer', { id: ID, rev: 0 }), 'ilegivel', k); nega(responde(R, 'P1', 'MET-01'), 'ilegivel', k); assert.equal(arq.c, antes);
+  }
+});
+
+test('revisão M3: documento consertado sai de ilegiveis na edição e no reenvio', () => {
+  for (const acerta of [R => R.pede('chkEditar', { id: ID, evento: ev({ base: 1, nome: 'Nome novo' }) }), R => R.pede('chkEnviar', { documento: documento() })]) {
+    const R = novo({ enviado: true }), arq = R.arquivo(TURNO + ID + '.json'), bom = arq.c; arq.c = '{x'; R.arquivo(TURNO + 'indice.json').setTrashed(true);
+    assert.deepEqual(certo(R.pede('chkLista', {})).ilegiveis, [ID]); arq.c = bom; certo(acerta(R)); const l = certo(R.pede('chkLista', {})); assert.deepEqual(l.ilegiveis, []); assert.deepEqual(l.itens.map(i => i.id), [ID]);
+  }
+});
+
+test('revisão M5: edição que passa do limite é recusada; resposta e cancelamento nunca são barrados pelo tamanho', () => {
+  const R = novo({ enviado: true }), g = R.sim.gravacoes.length, inclui = como => R.pede('chkEditar', { id: ID, evento: ev({ base: 1, incluir: { itens: [it('MET-09', { como })] } }) });
+  nega(inclui('x'.repeat(1100000)), 'grande'); assert.equal(R.sim.gravacoes.length, g); assert.equal(R.doc().rev, 1);
+  const arq = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(arq.c); d.lista[0].como = 'x'.repeat(1100000); arq.c = JSON.stringify(d);
+  nega(inclui('curto'), 'grande'); certo(responde(R, 'P1', 'MET-01')); assert.equal(R.doc().respostas.length, 1); certo(R.pede('chkEditar', { id: ID, evento: ev({ base: 1, cancelar: true }) }));
+});
+
+test('revisão M6: dia só de 7 dias atrás até 31 à frente pelo relógio do receptor; o reenvio antigo continua valendo', () => {
+  const R = novo(), envia = (dia, id) => R.pede('chkEnviar', { documento: documento({ id, dia }) });   // T0 = 24/12
+  for (const dia of ['2026-12-16', '2027-01-25', '2099-01-01']) assert.equal(nega(envia(dia, 'fora'), 'invalido', dia).campo, 'dia'); assert.equal(R.doc('fora'), null);
+  certo(envia('2026-12-17', 'antes')); certo(envia('2027-01-24', 'depois')); R.sim.agora += 20 * 864e5; assert.equal(certo(envia('2026-12-17', 'antes')).repetido, true);
+});
+
+test('revisão M7: a lista sai mesmo se o índice refeito não puder ser gravado', () => {
+  const R = novo({ enviado: true }); R.arquivo(TURNO + 'indice.json').setTrashed(true); quebra(R)('indice.json');
+  assert.deepEqual(certo(R.pede('chkLista', {})).itens.map(i => i.id), [ID]); assert.equal(R.indice(), null); R.sim.falha = null; certo(R.pede('chkLista', {})); assert.ok(R.indice().itens[ID]);
 });
 
 test('seis celulares, 100 rodadas intercaladas com falhas e confirmações perdidas: cada resposta entra uma única vez', () => {

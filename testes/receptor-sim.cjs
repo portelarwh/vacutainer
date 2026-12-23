@@ -25,17 +25,18 @@ function pastaEm(raiz, caminho) { let p = raiz; for (const n of String(caminho |
 function arquivoEm(raiz, caminho) { const i = caminho.lastIndexOf('/'), p = pastaEm(raiz, i < 0 ? '' : caminho.slice(0, i)); return p && p.arquivos.find(a => a.nome === caminho.slice(i + 1) && !a.lixo) || null; }
 
 /* op (tudo opcional): agora = ms do relógio do Apps Script (muda por R.sim.agora; sem ele vale o relógio real); fonte = outro código .gs.
-   R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome) lança para simular Drive fora; travaOcupada = waitLock estoura;
+   R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome) e falhaCache(op, chave) lançam para simular Drive ou cache fora; travaOcupada = waitLock estoura;
    gravacoes = [{ op, nome, comTrava }] */
 function receptor(props, op = {}) {
-  const sim = { agora: op.agora == null ? null : +op.agora, uso: { trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, travaOcupada: false, gravacoes: [] };
+  const sim = { agora: op.agora == null ? null : +op.agora, uso: { trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaCache: null, travaOcupada: false, gravacoes: [] };
   let presa = false;
+  const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
   const raiz = drive({ hora: sim.agora == null ? null : () => sim.agora, antes: (o, nome) => { if (sim.falha) sim.falha(o, nome); sim.gravacoes.push({ op: o, nome, comTrava: presa }); } });
   const ctx = {
     DriveApp: { getFolderById: () => raiz },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => { sim.uso.propriedade++; return props[k] ?? null; }, getProperties: () => { sim.uso.propriedades++; return { ...props }; } }) },
     LockService: { getScriptLock: () => ({ waitLock() { sim.uso.trava++; if (sim.travaOcupada) throw new Error('Lock timeout: another process was holding the lock for too long.'); presa = true; }, releaseLock() { presa = false; } }) },
-    CacheService: { getScriptCache: () => ({ get: k => sim.cache.get(k) ?? null, put: (k, v) => { sim.cache.set(k, String(v)); }, remove: k => { sim.cache.delete(k); } }) },
+    CacheService: { getScriptCache: () => ({ get: k => { cacheAntes('get', k); return sim.cache.get(k) ?? null; }, put: (k, v) => { cacheAntes('put', k); sim.cache.set(k, String(v)); }, remove: k => { cacheAntes('remove', k); sim.cache.delete(k); } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
     Utilities: { newBlob: (bytes, tipo, nome) => ({ bytes, tipo, nome, getBytes: () => bytes }), base64Decode: b => [...Buffer.from(String(b), 'base64')], base64Encode: bytes => Buffer.from(bytes).toString('base64'),
       // v6 · como no Apps Script: bytes com sinal (-128..127); o texto e a chave em UTF-8

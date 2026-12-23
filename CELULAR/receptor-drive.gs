@@ -318,13 +318,13 @@ function saida(o) {
 
 /* ---- v7 · checklist por turno ----
  * Checklist/turno/<id>.json (documento), Checklist/turno/indice.json, Checklist/turno/<id>/<foto>, Checklist/cadastro.json e Checklist/modelos-turno.json.
- * O documento só muda por eventos com id único, aplicados pelas regras abaixo, sempre com a trava. JSON ilegível nunca é recriado. */
+ * O documento só muda por eventos com id único, aplicados pelas regras abaixo, sempre com a trava. JSON ilegível nunca é recriado, salvo o índice e o cadastro, que são derivados. */
 const CHK_PASTA = 'Checklist', CHK_TURNO = 'turno', CHK_INDICE = 'indice.json', CHK_CADASTRO = 'cadastro.json', CHK_MODELOS = 'modelos-turno.json';
 const CHK_DIAS = 60;                    // dias guardados no índice (os arquivos ficam)
 const CHK_EVENTOS = 50;                 // respostas por pedido
 const CHK_MAX_DOC = 1024 * 1024;        // checklist enviado
 const CHK_MAX_FOTO = 1.5 * 1024 * 1024; // foto, em bytes
-const CHK_CACHE_S = 1800;               // a revisão fica 30 min no cache; sem ela, o documento é lido
+const CHK_CACHE_S = 300;                // a revisão fica 5 min no cache; sem ela, o documento é lido
 const CHK_COD = /^[A-Za-z0-9][\w.-]{0,59}$/;
 const CHK_EVENTO = { chkGrupo: 'grupo', chkResolver: 'resolver', chkConferir: 'conferir', chkConcluir: 'concluir', chkEditar: 'editar' };
 const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'image/png' }, { ext: '.webp', tipo: 'image/webp' }];
@@ -388,7 +388,7 @@ function chkAbre(pasta, nome, serve) {
 }
 function chkAbreDoc(pasta, id) {
   return chkAbre(pasta, id + '.json', function (o) {
-    return o.a === 'linha-checklist' && +o.v === 1 && o.id === id && Number.isInteger(o.rev) && ['lista', 'cl', 'avulsas', 'grupos', 'respostas', 'passos'].every(function (k) { return Array.isArray(o[k]); });
+    return o.a === 'linha-checklist' && +o.v === 1 && o.id === id && Number.isInteger(o.rev) && ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos', 'pessoas'].every(function (k) { return Array.isArray(o[k]); });
   });
 }
 function chkGente(c) {
@@ -400,16 +400,17 @@ function chkGente(c) {
 function chkResumo(o) {
   return { id: o.id, nome: o.nome, dia: o.dia, turno: o.turno, prazo: o.prazo, modo: o.modo, status: o.status, pessoas: o.pessoas, criadoPorId: o.criadoPorId, concluidaPorId: o.concluidaPorId || '', concluidaEm: o.concluidaEm || '' };
 }
-// só com a trava; { I, antes }: antes = texto do que está gravado, para gravar só se mudou
-function chkIndice(c, pasta) {
+// só com a trava; { I, antes }: antes = texto do que está gravado, para gravar só se mudou.
+// conferir = procura também arquivo da pasta que não está no índice (gravação que parou no meio e cache perdido)
+function chkIndice(c, pasta, conferir) {
   const r = chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); });
   const I = r.doc || { a: 'linha-checklist-indice', v: 1, em: '', itens: {}, ilegiveis: [] }, antes = r.doc ? canon([I.itens, I.ilegiveis]) : '';
   if (!Array.isArray(I.ilegiveis)) I.ilegiveis = [];
   const ids = [];
   if (r.doc) String(chkCache('get', 'chk:sujo') || '').split('|').filter(chkId).forEach(function (id) { ids.push(id); });
-  else {
+  if (!r.doc || conferir) {
     const it = pasta.getFiles(), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
-    while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && f.getLastUpdated().getTime() >= lim) ids.push(id); }
+    while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim) ids.push(id); }
   }
   ids.forEach(function (id) {
     const o = chkAbreDoc(pasta, id);
@@ -418,23 +419,29 @@ function chkIndice(c, pasta) {
   });
   return { I: I, antes: antes };
 }
+function chkIndicePoe(ind, doc) {
+  ind.I.itens[doc.id] = chkResumo(doc);
+  ind.I.ilegiveis = ind.I.ilegiveis.filter(function (x) { return x !== doc.id; });
+}
 function chkIndiceGrava(c, pasta, ind) {
   const lim = chkAntes(c.agora, CHK_DIAS), T = ind.I.itens;
   Object.keys(T).forEach(function (id) { if (String(T[id].dia) < lim) delete T[id]; });
   if (canon([T, ind.I.ilegiveis]) !== ind.antes) { ind.I.em = c.agora; gravaJson(pasta, CHK_INDICE, ind.I); }
   chkCache('remove', 'chk:sujo');
 }
-// documento, índice (se o resumo mudou) e revisão no cache, nessa ordem; a revisão antiga sai do cache antes
+// documento, índice (se o resumo mudou) e revisão no cache, nessa ordem. A revisão antiga sai do cache antes: se não sair, nada é gravado,
+// senão os outros celulares leriam "sem mudança"
 function chkGrava(c, pasta, doc, ind) {
   if (ind) chkCache('put', 'chk:sujo', String(chkCache('get', 'chk:sujo') || '').split('|').filter(function (x) { return x && x !== doc.id; }).concat(doc.id).join('|'));
-  chkCache('remove', 'chk:rev:' + doc.id);
+  CacheService.getScriptCache().remove('chk:rev:' + doc.id);
   gravaJson(pasta, doc.id + '.json', doc);
-  if (ind) { ind.I.itens[doc.id] = chkResumo(doc); chkIndiceGrava(c, pasta, ind); }
+  if (ind) { chkIndicePoe(ind, doc); chkIndiceGrava(c, pasta, ind); }
   chkCache('put', 'chk:rev:' + doc.id, String(doc.rev));
 }
 
 /* ---- ações ---- */
-// chk: { documento }
+// chk: { documento }. O reenvio responde ok com o status atual, que pode ser 'cancelado' ou 'concluido': a tela olha o status.
+// Um por dia e turno depende de o Drive já mostrar o arquivo recém-criado por outro celular: medir no piloto
 function chkEnviar(c) {
   const e = c.p.documento;
   if (!chkObj(e)) return chkNao('invalido', { campo: 'documento' });
@@ -457,8 +464,9 @@ function chkEnviar(c) {
   if (cad.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
   const r = c.regras.validarEnvio(e, { agora: c.agora, gente: cad.doc ? cad.doc.gente : null });
   if (!r.ok) return r;
+  if (r.doc.dia < chkAntes(c.agora, 7) || r.doc.dia > chkAntes(c.agora, -31)) return chkNao('invalido', { campo: 'dia' });   // celular com data errada
   pasta = pasta || chkPasta(c, true, true);
-  const ind = chkIndice(c, pasta), T = ind.I.itens;
+  const ind = chkIndice(c, pasta, true), T = ind.I.itens;
   for (const id of Object.keys(T)) {    // um por dia e turno; cancelado não conta
     if (id === e.id || T[id].dia !== r.doc.dia || chkTxt(T[id].turno) !== r.doc.turno || T[id].status === 'cancelado') continue;
     const o = chkAbreDoc(pasta, id);    // o índice pode estar atrasado: vale o documento
@@ -473,7 +481,7 @@ function chkEnviar(c) {
 // no reenvio: a gravação anterior pode ter parado entre o documento e o índice
 function chkAcertaIndice(c, pasta, doc) {
   const ind = chkIndice(c, pasta);
-  ind.I.itens[doc.id] = chkResumo(doc);
+  chkIndicePoe(ind, doc);
   chkIndiceGrava(c, pasta, ind);
 }
 
@@ -482,7 +490,12 @@ function chkLista(c) {
   const pasta = chkPasta(c, true), dias = Math.min(CHK_DIAS, Math.max(1, Math.floor(+c.p.dias) || 7)), lim = chkAntes(c.agora, dias + 1), quem = chkTxt(c.p.porId);
   if (!pasta) return { itens: [], ilegiveis: [] };
   let I = chkCache('get', 'chk:sujo') ? null : chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); }).doc;
-  if (!I) { chkTrava(c); const ind = chkIndice(c, pasta); chkIndiceGrava(c, pasta, ind); I = ind.I; }
+  if (!I) {
+    chkTrava(c);
+    const ind = chkIndice(c, pasta);
+    I = ind.I;
+    try { chkIndiceGrava(c, pasta, ind); } catch (x) { /* a lista está certa; o próximo pedido tenta gravar o índice */ }
+  }
   const itens = Object.keys(I.itens).map(function (id) { return I.itens[id]; }).filter(function (i) {
     return (i.dia >= lim || i.status === 'aberto' || i.status === 'aguardando-conferencia') && (!quem || i.criadoPorId === quem || i.pessoas.indexOf(quem) >= 0);
   }).sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : String(b.prazo).localeCompare(String(a.prazo)); });
@@ -508,7 +521,7 @@ function chkAplica(c, id, eventos, acao) {
   if (o.erro) return { erro: o.erro };
   const cad = chkGente(c), gente = cad.doc ? cad.doc.gente : null;   // cadastro com problema não segura resposta: só enviar e editar dependem dele
   let doc = o.doc, mudou = false, repetido = false;
-  const resultados = eventos.map(function (x) {
+  const um = function (x) {
     const e = Object.assign({}, chkObj(x) ? x : {}), idEv = e.id == null ? '' : e.id;
     if (e.acao != null && e.acao !== acao) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'acao' }));
     // autor e aparelho de quem respondeu, mesmo que outra pessoa esteja usando o celular na hora do envio; a hora de envio é a deste pedido
@@ -516,7 +529,12 @@ function chkAplica(c, id, eventos, acao) {
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
     doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
     return Object.assign({ id: idEv }, r.resultado);
+  };
+  const resultados = eventos.map(function (x) {   // evento malformado não segura os outros
+    try { return um(x); } catch (err) { return Object.assign({ id: chkObj(x) && x.id != null ? x.id : '' }, chkNao('invalido', { campo: 'evento' })); }
   });
+  // só a inclusão de perguntas tem limite: resposta e cancelamento nunca são barrados pelo tamanho
+  if (mudou && acao === 'editar' && eventos[0].incluir != null && eventos[0].cancelar !== true && JSON.stringify(doc).length > CHK_MAX_DOC) return { erro: 'grande' };
   if (mudou) chkGrava(c, pasta, doc, canon(chkResumo(o.doc)) !== canon(chkResumo(doc)) ? chkIndice(c, pasta) : null);
   if (repetido) chkAcertaIndice(c, pasta, doc);
   return { doc: doc, resultados: resultados };
@@ -631,8 +649,7 @@ function chkCadastro(c) {
   if (ids.some(function (i) { return !/^[^@]{1,40}$/.test(i); }) || new Set(ids).size < ids.length) return ruim('gente');
   chkTrava(c);
   const r = chkGente(c);
-  if (r.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
-  if (r.doc) {
+  if (r.doc) {                          // ilegível é trocado: o cadastro é derivado da plataforma. Isso nunca vale para o documento do checklist
     const dif = Date.parse(e.geradoEm) - Date.parse(r.doc.geradoEm);
     if (dif < 0 || (dif === 0 && e.rev < r.doc.rev)) return chkNao('conflito', { rev: r.doc.rev, geradoEm: r.doc.geradoEm });
     if (dif === 0 && e.rev === r.doc.rev && canon(gente) === canon(r.doc.gente)) return { rev: e.rev, geradoEm: r.doc.geradoEm, pessoas: gente.length, repetido: true };
