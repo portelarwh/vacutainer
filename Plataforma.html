@@ -63577,8 +63577,10 @@ addEventListener('storage',e=>{
  const ae=document.activeElement;if(document.querySelector('.modal,.ov,[aria-modal="true"]')||(ae&amp;&amp;/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return;   /* a próxima gravação confere a versão */
  try{const tA=localStorage.getItem('mm.atend'),tR=localStorage.getItem('mm.rotinas'),nA=JSON.parse(tA||'[]'),nR=JSON.parse(tR||'[]');if(!Array.isArray(nA)||!Array.isArray(nR))return avisoMM();
   AT=nA;ROT=nR;BASEM.atend=tA;BASEM.rotinas=tR;gravados=new Map(AT.map(a=>[a.id,conteudoAt(a)]))}catch(x){return avisoMM()}
- render()
+ semDedo('abas',render)
 });
+/* AVISO-MAN · o que chega de outra aba espera o dedo sair da tela: refazer no meio do toque tira o botão de baixo do dedo */
+function semDedo(k,f){window.VAC_AVISO?window.VAC_AVISO.semDedo(k,f):f()}
 function salvar(){
  if(!versaoMM('atend'))return false;
  const atuais=new Map(AT.map(a=>[a.id,conteudoAt(a)]));
@@ -64535,7 +64537,7 @@ function avFolha(id){const a=AT.find(x=>String(x.id)===id),R=AV_R;if(!a||!R||!R.
  $('#avSim',d).onclick=()=>{const txt=$('#avTxt',d).value.trim().slice(0,60);if(!mot)return erro('Escolha o motivo.');if(mot==='outro'&amp;&amp;!txt)return erro('Escreva o motivo.');
   f();avGrava(id,{dia:J.dia,turno:J.turno,motivo:mot,txt,porId:String(a.tecId||''),em:new Date().toISOString()})}}
 /* outra aba marcou ou desfez: a lista acompanha, sem fechar folha nem tirar o foco de um campo */
-addEventListener('storage',e=>{if(e.key==='mm.continua'&amp;&amp;location.hash==='#falta'&amp;&amp;!document.querySelector('.modal,.ov')){const y=scrollY;render();scrollTo(0,y)}});
+addEventListener('storage',e=>{if(e.key==='mm.continua')semDedo('continua',()=>{if(location.hash==='#falta'&amp;&amp;!document.querySelector('.modal,.ov')){const y=scrollY;render();scrollTo(0,y)}})});
 window.VAC_MAN_AVISO={resumo:avR,abrir(){ir('falta')},atualizar(){const b=$('#avBox');if(!b)return;const h=avCard();if(b.innerHTML!==h){b.innerHTML=h;b.hidden=!h;avLiga()}}};
 /* 2.21.0 · Passagem de turno (pedido do responsável, 15/12/2026): o técnico vê o que o outro turno fez nas últimas 24 h, só leitura, com os
    dias da Gestão (window.VAC_GESTAO, publicados pelo celular ADM no Drive): atendimentos e rotinas dos colegas (os dele ficam de fora pelo ID,
@@ -66753,16 +66755,20 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     ja=h!=='antes'||agora>=(R.horarios(janela,{...man,on:true,antes:true})[0]||{}).de,fase=ha&amp;&amp;man.on!==false&amp;&amp;ja&amp;&amp;(h==='sem'||man[h]!==false)?h:'';
    return{agora,eu,turno,man,janela,itens,grupos,dados,fase}},
   /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por pessoa e horário: linha.av.vistos = {[ID|dia|turno|horário]:em} */
-  VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout','scroll'],
+  VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout','scroll','pointerdown','pointerup','pointercancel'],
   /* a conta é refeita a cada batida, ao voltar ao app, ao gravar (bkItensAgendar), ao trocar de pessoa e quando outra aba grava. A faixa só muda de lugar (por) ao trocar de tela e ao entrar e sair de um campo */
   ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);for(const e of this.EV)window.removeEventListener(e,a.ev)}const vai=()=>{try{this.tick()}catch(e){}},
-    ev=e=>{const t=e.type;if(t==='scroll')this.viu();else if(t==='focusin'||t==='focusout'||t==='hashchange')setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0);   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
+    ev=e=>{const t=e.type;if(t==='scroll')this.viu();else if(t==='pointerdown'){this.dedo=true;clearTimeout(this.tD);this.tD=setTimeout(()=>this.largou(),3e4)}else if(t==='pointerup'||t==='pointercancel')this.largou();else if(t==='focusin'||t==='focusout'||t==='hashchange')setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0);   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.eu)$/.test(e.key))this.logo()};
-   window.__avGat={ev,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
+   this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
    let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
+  /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
+     e roda quando o dedo sai, ou 30 s depois de encostar, porque o navegador pode nunca avisar que saiu */
+  dedo:false,fila:new Map(),tD:0,tS:0,semDedo(k,f){if(this.dedo)this.fila.set(k,f);else f()},
+  largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{if(this.dedo)return;const L=[...this.fila.values()];this.fila.clear();for(const f of L)try{f()}catch(e){}},350)},
   logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
-  tick(){const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
+  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
    /* a faixa é da pessoa, do turno e do horário em que saiu: mudou um deles, acabou o "terminando" ou não há mais nada aberto, ela some; senão, os números de agora */
@@ -66780,7 +66786,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   tirar(){this.vez=null;this.por()},
   /* a faixa entra no fluxo da tela e empurra o conteúdo, nunca cobre: no alto do módulo, abaixo da barra; no menu, embaixo dos botões, numa linha e no lugar do "Abrir direto", que volta quando ela sai: o menu continua sem rolagem. Fica de fora com um campo em foco,
      no Início da Manutenção com o card do turno e na lista, que já dizem o mesmo */
-  por(){let v=document.getElementById('avFaixa');const ae=document.activeElement,vl=document.querySelector('#vl:has(>.mods2)'),b=document.getElementById('vacBar'),
+  por(){if(this.dedo)return this.semDedo('por',()=>this.por());let v=document.getElementById('avFaixa');const ae=document.activeElement,vl=document.querySelector('#vl:has(>.mods2)'),b=document.getElementById('vacBar'),
     campo=!!ae&amp;&amp;ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]),textarea,select');
    if(!this.vez||campo||!(b||vl)||document.getElementById('avCard')||document.getElementById('avLista')){if(v)v.remove();return}
    if(v){const t=v.firstChild;if(t.textContent!==this.vez.txt)t.textContent=this.vez.txt;this.viu();return}
