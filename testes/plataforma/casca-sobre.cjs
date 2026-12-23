@@ -4,7 +4,7 @@
 // quadro (condição 2), histórico/ouvintes/quadros estáveis em 10 ciclos (condição 5), foco preso, título acessível, Fechar com 44 px
 // e 360x640 com DejaVu (condição 6). Dados fictícios (demonstração); sem internet.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos', HASH = 'foco=EQ02&sobre=1';
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
@@ -238,6 +238,33 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos', HASH = 'foc
     assert.deepEqual(await equipInerte(page), { inert: false, hidden: false }, 'Equipamentos volta a responder');
     console.log('ok quadro que não abre: a sobreposição diz o motivo e fecha');
     await ctx.close();
+
+    // rodada final (D): em 1440 px, com e sem barra de rolagem visível, o topo e a sobreposição vão até a borda e nada embaixo muda de largura
+    for (const barra of [false, true]) {
+      const b2 = barra ? await chromium.launch(require('./chromium.cjs')({ ignoreDefaultArgs: ['--hide-scrollbars'] })) : browser;
+      const ctx = await b2.newContext({ viewport: { width: 1440, height: barra ? 500 : 1000 } });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
+      const page = await ctx.newPage(); page.on('pageerror', e => erros.push(e.message));
+      await page.goto(base + '/?demo=1#/equip?tab=equip');
+      const f = await require('./quadro-pronto.cjs')(page, EQUIP);
+      await f.waitForFunction(() => typeof App !== 'undefined' && App.tab === 'equip' && !!document.querySelector('.ficha'), null, { timeout: 60000 });
+      await page.waitForTimeout(1500);
+      const med = () => page.evaluate(() => { const R = e => e ? e.getBoundingClientRect() : null, tb = document.querySelector('.topbar'), so = document.querySelector('.module-sobre');
+        return { w: innerWidth, barra: innerWidth - document.documentElement.clientWidth, topo: Math.round(R(tb).right), conteudo: [...tb.children].map(c => Math.round(R(c).right)).join(','),
+          equip: Math.round(R(document.querySelector('iframe[title="Módulo Equipamentos"]')).width), sobre: so ? Math.round(R(so).right) : null }; });
+      const m0 = await med();
+      if (barra) assert.ok(m0.barra > 0, 'a página tem barra de rolagem visível: ' + JSON.stringify(m0));
+      await abrir(page); await page.locator('.module-sobre iframe:not(.abrindo)').waitFor({ timeout: 60000 }); await page.waitForTimeout(800);
+      const m1 = await med();
+      assert.equal(m1.sobre, m1.w, 'a sobreposição vai até a borda: ' + JSON.stringify(m1));
+      assert.equal(m1.topo, m1.w, 'o topo vai até a borda: ' + JSON.stringify(m1));
+      assert.deepEqual([m1.conteudo, m1.equip], [m0.conteudo, m0.equip], 'busca, botões do topo e o Equipamentos não mudam de lugar nem de largura');
+      await page.locator('.module-sobre .sobre-fechar').click(); await fechada(page); await page.waitForTimeout(300);
+      const m2 = await med();
+      assert.deepEqual([m2.topo, m2.conteudo, m2.equip, m2.barra], [m0.topo, m0.conteudo, m0.equip, m0.barra], 'ao fechar, tudo como antes');
+      console.log('ok 1440 px ' + (barra ? 'com' : 'sem') + ' barra de rolagem: topo e sobreposição até a borda, sem faixa vazia nem salto de largura');
+      await ctx.close(); if (barra) await b2.close();
+    }
 
     assert.deepEqual(erros.filter(e => !/vacPagina/.test(e)), [], 'sem erro de JavaScript');
     assert.deepEqual(externos, [], 'sem pedido à internet');

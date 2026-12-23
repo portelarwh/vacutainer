@@ -68827,7 +68827,11 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
 /* Entrega 4 · sobreposição de um módulo (Mapa da ficha do Equipamentos): o quadro já existente da Linha 360° fica fixo por cima da área de
    conteúdo, abaixo do topo da casca e à direita do menu; acima da barra do módulo e abaixo do menu do celular, dos menus de comando e das janelas.
    Sem animação de entrada; a janela da casca não rola enquanto ela está aberta. Só posição: nada muda no conteúdo dos módulos. */
-html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
+html.vac-sobre { overflow:hidden; }
+/* rodada final: no lugar da barra de rolagem que some (--vac-barra, medida ao abrir; 0 sem barra) a área da casca guarda a mesma largura, e o
+   topo e a sobreposição vão até a borda da tela (antes, scrollbar-gutter deixava uma faixa vazia à direita, também sem barra de rolagem) */
+html.vac-sobre .main-shell { padding-right:var(--vac-barra,0px); }
+html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-right:var(--vac-barra,0px) solid var(--surface); }
 .module-frame.module-sobre { position:fixed; top:var(--vac-sobre-topo,56px); left:var(--vac-sobre-esq,0px); right:0; bottom:0; z-index:25; display:flex; flex-direction:column; min-width:0; background:var(--bg); border-left:1px solid var(--line); animation:none!important; }
 .module-sobre .sobre-barra { flex:none; display:flex; align-items:center; gap:var(--sp-12,12px); min-width:0; min-height:52px; padding:var(--sp-4,4px) var(--sp-12,12px) var(--sp-4,4px) var(--sp-16,16px); background:var(--surface); border-bottom:1px solid var(--line); }
 .module-sobre .sobre-barra h2 { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; line-height:1.2; color:var(--heading,var(--ink)); }
@@ -70404,12 +70408,12 @@ function App() {
   /* Entrega 4 · com a sobreposição aberta: ela fica entre o topo da casca e o fim da tela, à direita do menu, a janela da casca não rola e o topo fixo
      (que a Linha 360° usa para rolar até uma janela) é o começo do quadro sobreposto; ao fechar volta a medida normal */
   useEffect(() => { const t = document.querySelector(".module-toolbar"), raiz = document.documentElement, so = sobre ? document.querySelector(".module-sobre") : null; if (!t &amp;&amp; !so) { raiz.style.removeProperty("--vac-topo-fixo"); return; }
-    if (so) raiz.classList.add("vac-sobre");
+    if (so &amp;&amp; !raiz.classList.contains("vac-sobre")) { raiz.style.setProperty("--vac-barra", Math.max(0, innerWidth - raiz.clientWidth) + "px"); raiz.classList.add("vac-sobre"); }   /* largura da barra de rolagem que some (rodada final) */
     const medir = () => { const tb = document.querySelector(".topbar"), topo = tb?.offsetHeight || 56;
       if (so) { const ms = document.querySelector(".main-shell"); raiz.style.setProperty("--vac-sobre-topo", Math.max(0, Math.round(tb ? tb.getBoundingClientRect().bottom : topo)) + "px"); raiz.style.setProperty("--vac-sobre-esq", Math.max(0, Math.round(ms ? ms.getBoundingClientRect().left : 0)) + "px"); raiz.style.setProperty("--vac-topo-fixo", Math.round(so.getBoundingClientRect().top + (so.querySelector(".sobre-barra")?.offsetHeight || 0)) + "px"); return; }
       raiz.style.setProperty("--vac-topo-fixo", (getComputedStyle(t).position === "sticky" ? topo + t.offsetHeight : topo) + 8 + "px"); };
     medir(); const ro = new ResizeObserver(medir); for (const x of so ? [document.querySelector(".topbar"), document.querySelector(".main-shell"), so] : [t]) if (x) ro.observe(x); window.addEventListener("resize", medir);
-    return () => { ro.disconnect(); window.removeEventListener("resize", medir); if (so) { raiz.classList.remove("vac-sobre"); raiz.style.removeProperty("--vac-sobre-topo"); raiz.style.removeProperty("--vac-sobre-esq"); } }; }, [current?.id, !!sobre]);
+    return () => { ro.disconnect(); window.removeEventListener("resize", medir); if (so) { raiz.classList.remove("vac-sobre"); raiz.style.removeProperty("--vac-barra"); raiz.style.removeProperty("--vac-sobre-topo"); raiz.style.removeProperty("--vac-sobre-esq"); } }; }, [current?.id, !!sobre]);
   const statusCurrent=current?statuses[current.id]:null;
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
