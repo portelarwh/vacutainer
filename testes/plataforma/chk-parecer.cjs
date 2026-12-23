@@ -1,6 +1,7 @@
 // Checklist por turno: correções do parecer da montagem (23/12/2026), no celular e contra o receptor v7 em Node.
 //  I1 vai ao Drive o que a confirmação mostrou; turno que acabou ou pessoa que mudou pede nova conferência;
 //  I2 o Voltar do Android fecha só a folha; I3 abrir Editar sem mudar nada não vira rascunho; I4 modelo diz o que saiu do catálogo;
+//  N1 na aba Perguntas o Voltar fecha só a ficha ou o formulário; N2 turno que acabou com envio sem resposta não diz que nada foi enviado;
 //  M1 a M9 toque duplo, sem atividade, Continuar, rodapé da folha, redividir, nome do Drive, troca de pessoa, foco e textos.
 require('./chk-telas-base.cjs')('chk-parecer', ({ assert, ok, ate, cabe, celular, pronto, monta, envia, passo, cel, GENTE, MODELOS, volta }) => {
   const ov = m => m.locator('.ov'), relogio = async (D, m, iso) => { D.R.sim.agora = Date.parse(iso); await m.clock.setSystemTime(new Date(iso)); };
@@ -23,6 +24,26 @@ require('./chk-telas-base.cjs')('chk-parecer', ({ assert, ok, ate, cabe, celular
     async mudou() {
       const { D, m } = await pronto(); await monta(m); await m.a('enviar').click(); await ov(m).waitFor(); await m.evaluate(() => { const g = JSON.parse(localStorage.getItem('linha.gente')); g.geradoEm = '2026-12-23T23:00:00.000Z'; g.gente.push({ id: 'P9', n: 'Rui Fictício', t: '3', p: 'OPER' }); localStorage.setItem('linha.gente', JSON.stringify(g)); });
       await m.a('mandar').click(); await m.locator('#tnMudou').waitFor(); assert.match(await m.locator('#tnMudou').innerText(), /Rui Fictício/); assert.deepEqual(D.ids(), []); await cabe(m, 'mudou'); await m.t('sincronizar'); await m.a('mandar').click(); await m.diz(/^Enviado/); assert.ok(D.doc(D.ids()[0]).pessoas.includes('P9')); await m.context().close(); ok('I1 pessoa que entrou com a confirmação aberta: mostra e pede de novo'); },
+
+    // N1: líder, operador e ADM; ficha de cada aba, editar e formulários novos (com texto), sempre em #perguntas
+    async perguntas() {
+      const form = { ...MODELOS, form: { modelos: [{ id: 'MOD-1', nome: 'Ronda', tipo: 'checklist', freq: 'dia', ativo: true, tarefas: [{ id: 't1', txt: 'Olhar' }] }] } };
+      for (const eu of ['L2', 'P1', 'L1']) {
+        const { m } = eu === 'L1' ? await pronto({ ls: { 'linha.modelos': form } }) : { m: await celular((await pronto()).D, { eu, ls: { 'linha.modelos': form } }) }, abre = async (s, x) => { await m.locator(s).first().click(); await volta(m, eu + ' ' + x); assert.equal(await m.rota(), '#perguntas'); assert.ok(await m.locator('#ckCab').isVisible(), 'continua em Perguntas'); };
+        await m.locator('[data-a="aba"][data-k="perg"], [data-a="perguntas"]').first().click(); await m.locator('#ckCab').waitFor(); await m.fill('#ckBusca', 'met-0'); await m.locator('[data-ckit="MET-02"]').waitFor();
+        await abre('[data-ckit="MET-02"]', 'ficha'); assert.equal(await m.inputValue('#ckBusca'), 'met-0', 'a busca fica'); await abre('[data-ckit="MET-02"]', 'ficha de novo');
+        // fechar pelo botão não deixa sobra: o Voltar seguinte anda uma tela
+        await m.locator('[data-ckit="MET-02"]').click(); await m.click('#ckFecha'); await m.locator('.ov').waitFor({ state: 'detached' });
+        if (eu === 'L1') { await m.locator('[data-ckit="MET-02"]').click(); await abre('#ckEd', 'Editar pergunta'); await m.click('#ckNovaPerg'); await m.fill('#f_o', 'Texto digitado'); await volta(m, 'Nova pergunta'); assert.equal(await m.locator('#ckRasc').innerText(), 'Rascunho (0)', 'nada foi guardado'); await abre('#ckNovaCat', 'Nova categoria'); await abre('#ckRasc', 'Rascunho'); } else assert.equal(await m.locator('[data-ck-adm]').count(), 0);
+        await m.click('[data-ckaba="cl"]'); await abre('[data-ckcl]', 'Center Line'); await m.click('[data-ckaba="form"]'); await abre('[data-ckform]', 'modelo de formulário'); if (eu === 'L1') await abre('#ckNovoForm', 'Novo modelo');
+        await m.goBack(); await m.h('Checklist'); assert.notEqual(await m.rota(), '#perguntas'); assert.equal(await m.locator('#ckCab, .ov').count(), 0); await m.goBack(); await m.locator('#dados').waitFor(); await m.context().close(); }
+      ok('N1 na aba Perguntas o Voltar fecha só a ficha ou o formulário: líder, operador e ADM'); },
+
+    async acabouSemResposta() {
+      const { D, m } = await pronto(); await monta(m); await m.fill('#tnHora', '06:30'); await relogio(D, m, '2026-12-24T08:58:00Z'); D.modo = 'perde'; await envia(m); await m.diz(/^Não enviado/); D.modo = ''; assert.equal(D.ids().length, 1, 'o Drive gravou'); await relogio(D, m, '2026-12-24T09:02:00Z'); await m.a('enviar').click(); await ov(m).filter({ hasText: 'já acabou' }).waitFor();
+      const t = await ov(m).innerText(); assert.doesNotMatch(t, /Nada foi enviado/); assert.match(t, /último envio não foi confirmado e pode ter chegado ao Drive/); await cabe(m, 'acabou sem resposta'); await m.locator('.ov [data-a="diaMantem"]').click(); await ov(m).filter({ hasText: 'Enviar ao' }).waitFor();
+      // o mesmo vale quando o que mudou aparece na confirmação
+      await m.evaluate(() => { const g = JSON.parse(localStorage.getItem('linha.gente')); g.geradoEm = '2026-12-23T23:00:00.000Z'; g.gente.push({ id: 'P9', n: 'Rui Fictício', t: '3', p: 'OPER' }); localStorage.setItem('linha.gente', JSON.stringify(g)); }); await m.a('mandar').click(); const u = await m.locator('#tnMudou').innerText(); assert.match(u, /Rui Fictício/); assert.doesNotMatch(u, /Nada foi enviado/); assert.match(u, /pode ter chegado/); await m.a('mandar').click(); await ov(m).filter({ hasText: 'já chegou' }).waitFor(); assert.equal(D.ids().length, 1, 'não duplica'); await m.context().close(); ok('N2 turno acabou com envio sem resposta: diz que pode ter chegado'); },
 
     async edicao() {
       const { D, m } = await pronto(); await monta(m); await envia(m); await m.diz(/^Enviado/); const id = D.ids()[0], ras = c => c.evaluate(() => JSON.parse(localStorage.getItem('linha.turno.rasc.' + localStorage.getItem('linha.eu')) || 'null')), abre = async c => { await c.a('abrir', `[data-id="${id}"]`).click(); await c.locator('#tnDoc').waitFor(); await ate(() => c.a('editar').isEnabled(), 'editar'); await c.a('editar').click(); await c.h('Editar'); };
