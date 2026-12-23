@@ -48,6 +48,12 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     const r = await f.evaluate(() => ({ tab: App.tab, sub: App.cil && App.cil.sub, q: document.querySelector('#cilMtQ')?.value ?? null }));
     assert.deepEqual(r, { tab: 'cil', sub: 'montar', q: 'dinoss' }, 'depois do clique a aba não muda sozinha quando a pessoa entra, e o digitado fica');
     console.log('ok depois de clicar em Limpeza › Montar, a chegada da sessão não troca a aba e a busca digitada continua');
+    // 3 · saiu da página e voltou, já com a pessoa de visão completa: vale a aba padrão dela (a aba fixada pelo clique é só daquela visita)
+    await p.evaluate(() => { location.hash = '#/oee'; }); await (await require('./quadro-pronto.cjs')(p, 'Módulo Produção')).waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
+    await p.evaluate(() => { location.hash = '#/linha'; });
+    const g = await require('./quadro-pronto.cjs')(p, 'Módulo Linha 360°'); await g.waitForFunction(() => App.tab === 'mapa', null, { timeout: 10000 }).catch(() => {});
+    assert.equal(await g.evaluate(() => App.tab), 'mapa', 'ao sair da página e voltar, a aba padrão da pessoa atual vale de novo');
+    console.log('ok sair da página e voltar: abre na aba padrão da pessoa atual');
     assert.deepEqual(erros, []);
     console.log('linha-sessao-guardada: ok');
   } catch (e) { console.error('FALHA linha-sessao-guardada:', e.message || e); process.exitCode = 1; }

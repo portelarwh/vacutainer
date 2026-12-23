@@ -71166,10 +71166,10 @@ function App() {
     if (d) { if (route.page !== d[0] || shellTab?.[0] !== d[1]) navigate(d[0], d[1]); }
     else if (embedded) navigate("portal", a);
   }, [statuses.portal?.info?.aba]);
-  useEffect(() => { abaFixa.current = {}; }, [folder, session]);
+  useEffect(() => { abaFixa.current = {}; }, [folder, session, route.page]);   /* vale só para a visita: sair da página (ou trocar de pasta) volta à aba padrão de quem está na sessão */
   useEffect(() => {   /* item 4: clique ou tecla da pessoa fixa a aba padrão em uso (ver abaFixa) */
     const marca = () => { const v = abaVista.current; if (v &amp;&amp; !abaFixa.current[v.id]) abaFixa.current[v.id] = v.tab; }, ligadas = new WeakSet();
-    const liga = (w) => { if (!w || ligadas.has(w)) return; ligadas.add(w); try { w.addEventListener("pointerdown", marca, true); w.addEventListener("keydown", marca, true); } catch { } };
+    const liga = (w) => { try { if (!w || ligadas.has(w.document)) return; ligadas.add(w.document); w.addEventListener("pointerdown", marca, true); w.addEventListener("keydown", marca, true); } catch { } };
     liga(window); const t = setInterval(() => { for (const f of frames.values()) liga(f.contentWindow); }, 250);
     return () => { clearInterval(t); window.removeEventListener("pointerdown", marca, true); window.removeEventListener("keydown", marca, true); };
   }, []);
