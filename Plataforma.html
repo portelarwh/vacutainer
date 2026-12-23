@@ -65259,7 +65259,8 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* TURNO_VIRADA · a mesma regra de jornada() e turnoAgora() da Operação (celular/meu-turno): o turno que cruza a meia-noite é do dia em que começou.
     O teste chk-enviar compara as duas. CT = configuração dos turnos (mt.cfg) */
  const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,addDias=(dia,n)=>{const d=new Date(dia+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)},hm=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
- const cfgT=()=>{const c=ler('mt.cfg',null);return c&amp;&amp;(Array.isArray(c.jornadas)||(Array.isArray(c.turnos)&amp;&amp;c.turnos.length))?c:{turnos:P.turnosEmb()}};
+ /* a configuração é a que a Operação usa (recebida ou embutida, a mais nova); sem turnos nela, vale a embutida */
+ const cfgT=()=>{const vale=c=>c&amp;&amp;(Array.isArray(c.jornadas)||(Array.isArray(c.turnos)&amp;&amp;c.turnos.length)),c=P.cfgDe('op'),e=P.emb.op;return vale(c)?c:vale(e)?e:{turnos:[]}};
  function jornada(CT,data){if(!CT.jornadas){const v=(Array.isArray(CT.turnosVig)?CT.turnosVig:[]).filter(x=>x&amp;&amp;x.de<=data&amp;&amp;Array.isArray(x.turnos)&amp;&amp;x.turnos.length).sort((a,b)=>a.de<b.de?-1:1).pop();return v?v.turnos:CT.turnos||[]}
   const s=new Date(data+'T12:00:00').getDay();return CT.jornadas.filter(t=>t.de<=data&amp;&amp;(!t.ate||data<=t.ate)&amp;&amp;(!t.dias.length||t.dias.includes(s)))}
  const fimT=t=>{const a=hm(t.i),b=hm(t.f);return b+(b<=a?1440:0)};

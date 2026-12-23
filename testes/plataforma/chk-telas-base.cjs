@@ -28,9 +28,9 @@ module.exports = async function rodar(nome, monta) {
         if (D.foto && o.acao === 'chkFoto' && !o.chk.ler) return r.fulfill({ json: { ok: false, v: 7, erro: 'grande' } });
         const j = R.post(o); return D.modo === 'perde' && o.acao === 'chkEnviar' ? r.abort() : r.fulfill({ json: j }); };
       D.acoes = () => D.pedidos.map(o => o.acao).filter(a => /^chk/.test(a)); D.ids = () => ((R.pasta('Checklist/turno') || {}).arquivos || []).map(a => a.nome).filter(n => n !== 'indice.json').map(n => n.replace('.json', '')); D.doc = id => R.json('Checklist/turno/' + id + '.json'); return D; };
-    const celular = async (D, { eu = 'L1', adm = eu === 'L1', w = 390, h = 844, ls = {}, agora = T0 } = {}) => {
+    const celular = async (D, { eu = 'L1', adm = eu === 'L1', w = 390, h = 844, ls = {}, agora = T0, html = null } = {}) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });
-      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.request().url() === RX ? D.rota(r) : (externos.push(r.request().url()), r.abort())); await ctx.clock.install({ time: new Date(agora) });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.request().url() === RX ? D.rota(r) : (externos.push(r.request().url()), r.abort())); if (html) await ctx.route('**/Linha.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); await ctx.clock.install({ time: new Date(agora) });
       const S = { 'linha.instalado': '1', 'linha.eu': eu, 'linha.gente': GENTE, 'linha.modelos': MODELOS, 'mt.cfg': { rev: 9e15, linha: 'Linha Fictícia', turnos: TURNOS, cats: [], maqs: [] }, 'linha.backup': { url: RX, token: 'grava-ficticio', auto: true, arq: true }, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: GENTE.geradoEm, cadRev: 7, adms: ['L1'] }, ...(adm ? { 'linha.gestao.adm': '1', 'linha.gestao.admId': 'L1' } : {}), ...ls };
       await ctx.addInitScript(s => { if (localStorage.getItem('teste')) return; localStorage.setItem('teste', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, S);
       const m = await ctx.newPage(); m.setDefaultTimeout(8000); m.on('pageerror', e => erros.push(e.message));

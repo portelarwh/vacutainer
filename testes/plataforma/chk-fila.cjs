@@ -73,7 +73,8 @@ comLinha(async ({ browser, base, pagina, REGRAS, drive, celular, aba, ate, pront
       ok('confirmação perdida não duplica; a fila atravessa recarga, módulo, pessoa e token');
 
       // tenta de novo sozinho, sem ninguém tocar
-      await m.abre(); await m.clock.runFor(1500); D.modo = 'cai'; await m.t('evento', 'chk-1', R_OK('GMP-01')); await m.t('sincronizar'); D.modo = ''; assert.equal(await m.t('pendentes'), 1); await m.clock.runFor(300e3); await ate(async () => await m.t('pendentes') === 0, 'nova tentativa pelo relógio');
+      await m.abre(); await m.clock.runFor(1500); D.modo = 'cai'; await m.t('evento', 'chk-1', R_OK('GMP-01')); await m.t('sincronizar'); D.modo = ''; assert.equal(await m.t('pendentes'), 1); // o relógio anda de segundo em segundo, com pausa real: de uma vez só, ele vence o prazo do pedido que ainda está no ar
+      for (let i = 0; i < 300 && await m.t('pendentes'); i++) { await m.clock.runFor(1000); await new Promise(r => setTimeout(r, 12)); } assert.equal(await m.t('pendentes'), 0, 'nova tentativa pelo relógio, em até 5 minutos');
       ok('com rede e falha, tenta de novo sozinho'); await m.context().close(); }
 
     // 6. recusados e erros do receptor
