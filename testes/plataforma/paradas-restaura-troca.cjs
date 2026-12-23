@@ -29,7 +29,9 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const restaurou = d => ((d && d.auditoria) || []).some(a => a.acao === 'restauração');
     const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); console.log('VERMELHO ' + nome); } };
     const abreLista = async () => { await f.evaluate(() => { App.tab = 'config'; App.render(); }); await f.locator('[data-br$="_teste.json"]').waitFor({ timeout: 20000 }); };
-    const restaurar = async (nf, nh = 0) => { await abreLista(); await f.evaluate(([n, h]) => { __av.length = 0; window.__nf = n; window.__nh = h; document.querySelector('[data-br$="_teste.json"]').click(); }, [nf, nh]);
+    const restaurar = async (nf, nh = 0) => { await abreLista();
+      /* a casca pode redesenhar a tela ao conectar e a lista fica vazia por um instante: espera o botão e clica no mesmo passo */
+      await f.waitForFunction(([n, h]) => { const b = document.querySelector('[data-br$="_teste.json"]'); if (!b) return false; __av.length = 0; window.__nf = n; window.__nh = h; b.click(); return true; }, [nf, nh], { timeout: 20000 });
       await f.waitForFunction(() => __av.some(x => /Restaurado|Nada foi restaurado/.test(x)), null, { timeout: 20000 }).catch(() => {});
       return f.evaluate(() => { const r = { av: __av.join(' | '), sobrou: __nf + __nh }; window.__nf = 0; window.__nh = 0; return r; }); };
 
