@@ -39,3 +39,10 @@ test('atualização de metadados recusa JavaScript quebrado e não reescreve o a
   assert.throws(()=>updateMetadata(broken),/JavaScript inválido/);
   assert.equal(readFileSync(helpers.FILE,'utf8'),before);
 });
+test('package.json, package-lock.json e a plataforma têm a mesma versão',()=>{
+  const ler=f=>JSON.parse(readFileSync(path.join(helpers.ROOT,f),'utf8')),V=[...app.html.matchAll(/^const VERSION = "([\d.]+)";/gm)].map(m=>m[1]);
+  assert.equal(V.length,1,'uma versão da plataforma no Plataforma.html');
+  const trava=ler('package-lock.json');
+  assert.deepEqual({'package.json':ler('package.json').version,'package-lock.json':trava.version,'package-lock.json › packages':trava.packages[''].version},
+    {'package.json':V[0],'package-lock.json':V[0],'package-lock.json › packages':V[0]});
+});
