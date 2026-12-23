@@ -92,7 +92,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.click('#trocaMod'); await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 });
     assert.match(await m.locator('header .sub').innerText(), /Operação e Manutenção · cadastro de \d\d\/\d\d\/\d{4}/);
-    await m.click('#volta'); await m.click('#canc'); /* cadastro novo pergunta quem usa o celular: Agora não */ assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
+    await m.click('#volta'); assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
     // arquivo que não é cadastro: avisa e não grava
     await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":"outra-coisa"}') });
     await m.waitForFunction(() => /não é o cadastro nem o dia da linha/.test(document.getElementById('st').textContent), null, { timeout: 10000 });

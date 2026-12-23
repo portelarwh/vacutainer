@@ -64611,6 +64611,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 #pfBusca{background:var(--sf)}
 .pfp{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg)}.pfp .bt{width:100%}
 .pfq{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;font-size:15px;overflow-wrap:anywhere}.pfq .bt{min-height:44px;padding:0 16px}
+html:has(.pfp){scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}.pfh:focus{outline:none}.pfv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .pfa p{margin:0}.pfa p+p{margin-top:6px}
 </style>
 </head>
@@ -64652,6 +64653,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
+ /* cadastro n mais antigo que o a deste celular: revisão primeiro; sem revisão em n, a data. Vale para o cadastro e para a lista de pessoas (PERF) */
+ const cadVelho=(n,a)=>{const v=x=>x!=null&amp;&amp;x!==''&amp;&amp;isFinite(x)?+x:null,x=v(n.cadRev),y=v(a.cadRev);return x!=null&amp;&amp;y!=null&amp;&amp;x<y||x==null&amp;&amp;!!n.geradoEm&amp;&amp;!!a.geradoEm&amp;&amp;String(n.geradoEm)<String(a.geradoEm)};
  /* abrir um módulo: substitui esta página pelo app escolhido (o mesmo HTML do app separado); só um módulo por carregamento */
  /* 2.18.0 · Voltar (pedido do responsável, 15/12/2026): o Voltar do Android não fecha o app no meio de um módulo. O histórico fica
     [base do menu, topo do módulo, telas…]; cada tela ganha o número da profundidade (vacD). Voltar = uma tela antes; no topo, volta à base,
@@ -64686,7 +64689,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
  function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
-   ir(m){try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
+   ir(m){if(M[m]&amp;&amp;!PERF.ve(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
    trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
   document.open();document.write(h);document.close();NAV.ligar(NOMES[id]||'');bkAutoLigar()}
@@ -65009,9 +65012,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!o||o.a!=='linha-cadastro'||!(o.op||o.man))throw new Error('Este QR ou arquivo não é o cadastro nem o dia da linha, nem a gestão, nem a lista de OS, nem dados de um colega.');
    /* 0.5 · A19 (auditoria 28/11/2026): cadastro mais antigo que o deste celular não substitui o mais novo (nem os metadados dele) */
    const ant=metaAtual(),nr=x=>x!=null&amp;&amp;x!==''&amp;&amp;isFinite(x)?+x:null,m=o.meta||{};
-   if((nr(m.cadRev)!=null&amp;&amp;nr(ant.cadRev)!=null&amp;&amp;nr(m.cadRev)<nr(ant.cadRev))||(nr(m.cadRev)==null&amp;&amp;m.geradoEm&amp;&amp;ant.geradoEm&amp;&amp;String(m.geradoEm)<String(ant.geradoEm)))
+   if(cadVelho(m,ant))
     throw new Error('Este cadastro'+(nr(m.cadRev)!=null?' (rev '+m.cadRev+')':'')+' é mais antigo que o deste celular'+(nr(ant.cadRev)!=null?' (rev '+ant.cadRev+')':'')+'. Nada foi trocado.');
-   PERF.guardar(o,o.genteEm||m.geradoEm);   /* pacote sem gente (plataforma antiga) mantém a guardada */
+   PERF.guardar(o,o.genteEm!=null?{geradoEm:o.genteEm,cadRev:o.genteRev}:m);   /* pacote sem gente (plataforma antiga) mantém a guardada */
    const ok=[];if(o.op){localStorage.setItem('mt.cfg',JSON.stringify(o.op));ok.push('Operação')}if(o.man){localStorage.setItem('mm.cfg',JSON.stringify(o.man));ok.push('Manutenção')}
    localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));return ok}
  };
@@ -65098,7 +65101,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt,mm,rt}},
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;
-   const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm}return o},   /* genteEm: a gente pode ser de um cadastro anterior ao de meta */
+   const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
   mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm)||(o.rt!=null&amp;&amp;!Array.isArray(o.rt)))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
    {const bt=o.mt.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;!turnoOk(t)).length,ba=o.mm.filter(a=>a&amp;&amp;a.id&amp;&amp;!atOk(a)).length;
     if(bt||ba)throw new Error('Os dados do colega vieram com formato inválido ('+[bt?bt+' turno(s)':'',ba?ba+' atendimento(s)':''].filter(Boolean).join(' e ')+'). Nada foi recebido. Atualize o Linha dos dois celulares e transmita de novo.')}
@@ -65409,8 +65412,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   let x='Automático a cada '+BK_AUTO_MIN+' min · '+(s.em?'último envio '+(s.ok===hojeISO()?'hoje às '+bkHM(s.em):'em '+br(s.ok)+' às '+bkHM(s.em)):'ainda não enviado')+'.';
   if(a.falha&amp;&amp;a.falha>String(s.em||''))x+=' A última tentativa falhou ('+(a.erro||'sem motivo')+').';return x+falha}
  const bkStatus=()=>{const e=document.getElementById('bkst');if(e)e.textContent=bkTextoStatus();if(document.getElementById('dados'))menu()};
- function bkModal(h){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='pwa';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
-  m.innerHTML=`<div class="pwa-c bksh">${h}</div>`;const b=m.querySelector('button');if(b)b.focus();return m}
+ /* op (opcional): nome = id do título que dá nome à folha; esc = o que a tecla Esc faz. Sem op, como sempre */
+ function bkModal(h,op){let m=document.getElementById('bkm');if(!m){m=document.createElement('div');m.id='bkm';m.className='pwa';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
+  m.innerHTML=`<div class="pwa-c bksh">${h}</div>`;if(op&amp;&amp;op.nome)m.setAttribute('aria-labelledby',op.nome);else m.removeAttribute('aria-labelledby');m.onkeydown=op&amp;&amp;op.esc?e=>{if(e.key==='Escape'){e.preventDefault();op.esc()}}:null;const b=m.querySelector('button');if(b)b.focus();return m}
  const bkFecha=()=>{BKS.todos=false;const m=document.getElementById('bkm');if(m)m.remove()};
  function bkTela(est,x){x=x||{};
   const T={
@@ -65553,18 +65557,24 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const BKI={t:0,outra:false};
  function bkItemSub(k,p){const n=k==='mt'?p.op:p.tec,i=k==='mt'?p.opId:p.tecId,quem=(i?bkArqNome(String(i),20)+' ':'')+(bkPessoa(n)||(k==='mt'?'Sem operador':'Sem tecnico'));return(k==='mt'?'Operação/':'Técnicos/')+quem}
  /* CEL-02 (consultoria QA, 20/12/2026): lista local ilegível (JSON inválido ou que não é lista) não vira "apagado" no Drive; ausência continua sendo lista vazia */
+ const bkItemDe=(k,x,Cm,Cq,A,h)=>k==='mt'?{k,id:String(x.id),dia:x.data,completo:!!x.fechado,p:pacMT(x,Cm)}:k==='mm'?{k,id:String(x.id),dia:diaAt(x),completo:!envIncompleto(x),p:MM.pacote(x,Cq,A)}:{k,id:String(x.id),dia:x.data,completo:!!MM.rotPronta(x,h),p:MM.pacoteRotina(x,Cq)};
+ const bkItemEnv=(c,x)=>{const ch=x.k+':'+x.id,nome=bkArqNome('item-'+x.k+'-'+(bkSlug(x.id,40)||'sem-id'),120)+'.json',sub=bkItemSub(x.k,x.p),ed=String(x.p.editadoEm||'');return{x,ch,nome,sub,ed,h:bkHash(c.url+JSON.stringify([x.k,x.dia,x.completo,{...x.p,cr:0,cadRev:0},sub,nome]))}};
+ /* onde está o item, para o aviso do menu: 'no' = esta versão já está no Drive (item enviado ou backup depois da última edição);
+    'vai' = o envio automático ainda leva (ligado, últimos 7 dias; em andamento só com receptor que recebe itens); '' = só neste celular */
+ function bkOnde(k,o){try{const c=bkCfg(),h=hojeISO();if(!bkAtivo())return'';const A=lerLS('mm.atend',[]),y=bkItemEnv(c,bkItemDe(k,o,lerLS('mt.cfg',null)||{},lerLS('mm.cfg',null)||{},Array.isArray(A)?A:[],h)),x=y.x,m=(lerLS('linha.bk.itens',null)||{})[y.ch],E=bkEstado(),
+    dentro=(d,ate)=>!!d&amp;&amp;d>=addDias(ate,-6)&amp;&amp;d<=ate;
+   if(m&amp;&amp;(m.h===y.h||m.ed&amp;&amp;m.ed===y.ed&amp;&amp;m.u===bkHash(c.url))||x.completo&amp;&amp;y.ed&amp;&amp;E.ok&amp;&amp;Date.parse(y.ed)<=Date.parse(E.em)&amp;&amp;dentro(x.dia,E.ok))return'no';
+   const cap=lerLS('linha.bk.cap',null)||{};return c.auto&amp;&amp;dentro(x.dia,h)&amp;&amp;(x.completo||c.arq&amp;&amp;cap.sub===true&amp;&amp;cap.url===c.url)?'vai':''}catch(e){return''}}
  function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,ruins=new Set(),
    lista=(k,tipo)=>{let v=null;try{const t=localStorage.getItem(k);if(t==null)return[];v=JSON.parse(t)}catch(e){ruins.add(tipo);return[]}if(!Array.isArray(v)){ruins.add(tipo);return[]}return v},
    T0=lista('mt.turnos','mt'),A0=lista('mm.atend','mm'),R0=lista('mm.rotinas','rt'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[];
-  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{L.push({k:'mm',id:String(a.id),dia:d,completo:!envIncompleto(a),p:MM.pacote(a,Cq,A)})}catch(e){}}
-  for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{L.push({k:'rt',id:String(r.id),dia:r.data,completo:!!MM.rotPronta(r,h),p:MM.pacoteRotina(r,Cq)})}catch(e){}}
-  for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push({k:'mt',id:String(t.id),dia:t.data,completo:!!t.fechado,p:pacMT(t,Cm)})}catch(e){}}
+  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{L.push(bkItemDe('mm',a,Cm,Cq,A,h))}catch(e){}}
+  for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{L.push(bkItemDe('rt',r,Cm,Cq,A,h))}catch(e){}}
+  for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push(bkItemDe('mt',t,Cm,Cq,A,h))}catch(e){}}
   return{L,ids,ruins}}
  async function bkItens(){const c=bkCfg();if(!bkAtivo()||!c.arq||navigator.onLine===false)return;if(BKO.ocupado){BKI.outra=true;return}
   const mapa=lerLS('linha.bk.itens',null)||{},{L,ids,ruins}=bkItensLista(),pend=[],grava=()=>{try{localStorage.setItem('linha.bk.itens',JSON.stringify(mapa))}catch(e){}};
-  for(const x of L){const ch=x.k+':'+x.id,nome=bkArqNome('item-'+x.k+'-'+(bkSlug(x.id,40)||'sem-id'),120)+'.json',sub=bkItemSub(x.k,x.p),ed=String(x.p.editadoEm||''),
-    h=bkHash(c.url+JSON.stringify([x.k,x.dia,x.completo,{...x.p,cr:0,cadRev:0},sub,nome]));
-   if(!mapa[ch]||mapa[ch].h!==h)pend.push({x,ch,nome,sub,ed,h})}
+  for(const x of L){const y=bkItemEnv(c,x);if(!mapa[y.ch]||mapa[y.ch].h!==y.h)pend.push(y)}
   const apag=Object.keys(mapa).filter(ch=>!ids.has(ch)&amp;&amp;!ruins.has(ch.slice(0,ch.indexOf(':'))));
   if(!pend.length&amp;&amp;!apag.length){BKO.erro='';return}
   BKO.ocupado=true;let n=0,q=40;
@@ -65578,7 +65588,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     if(ant&amp;&amp;ant.nome&amp;&amp;ant.sub&amp;&amp;ant.sub!==y.sub&amp;&amp;+cap.v>=4)await bkPost({nome:ant.nome,sub:ant.sub,item:{k:y.x.k,id:y.x.id,apagado:true}},40000,c.url);   /* pasta mudou (nome da pessoa): o arquivo antigo vai para o lixo; se falhar, o novo sai do mesmo jeito */
     const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
     const r=await bkPost({nome:y.nome,sub:y.sub,conteudo:JSON.stringify(corpo),tipo:'application/json',item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed}},40000,c.url);
-    if(!r.ok){BKO.erro=r.erro;if(r.token||++seg>=3)break;continue}seg=0;mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub};n++;grava()}}
+    if(!r.ok){BKO.erro=r.erro;if(r.token||++seg>=3)break;continue}seg=0;mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub,ed:y.ed,u:bkHash(c.url)};n++;grava()}}
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
@@ -65641,7 +65651,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const semCadDe=m=>!!(M.meta?.site||M.meta?.exigeCadastro)&amp;&amp;!ls.get(m==='man'?'mm.cfg':'mt.cfg'),semCad=()=>['op','man'].some(m=>!!M[m]&amp;&amp;PERF.ve(m)&amp;&amp;semCadDe(m));
  /* 2.6.0 · "Dados e envio": enviar para a plataforma, backup (7 dias ou histórico completo), transmissão, atualizar cadastro ou dia e configurar backup ficam numa folha só,
     para o menu caber na tela sem rolagem (pedido do responsável, 11/12/2026). A bolinha mostra o que está pendente. */
- const dadosNovos=()=>{try{const I=envItens(false);return I.mt.length+I.mm.filter(a=>!envIncompleto(a)).length+I.alt.length+I.rt.length}catch(e){return 0}};
+ /* o que falta enviar à plataforma: a mesma lista para a bolinha e para o aviso de módulo escondido (PERF) */
+ const dadosPendItens=()=>{const I=envItens(false);return{mt:I.mt,mm:I.mm.filter(a=>!envIncompleto(a)),alt:I.alt,rt:I.rt}};
+ const dadosNovos=()=>{try{const I=dadosPendItens();return I.mt.length+I.mm.length+I.alt.length+I.rt.length}catch(e){return 0}};
  const dadosBkDevido=()=>{if(!bkAtivo())return false;if(!bkCfg().auto)return bkEstado().ok!==hojeISO();const a=lerLS('linha.bk.auto',null)||{};return!!(a.falha&amp;&amp;a.falha>String(bkEstado().em||''))};
  const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0);
  const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
@@ -65725,20 +65737,21 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const KPI='<svg class="kpi" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 27h22"/><rect x="7" y="19" width="4" height="8" rx="1" fill="currentColor" stroke="none" opacity=".55"/><rect x="14" y="15" width="4" height="12" rx="1" fill="currentColor" stroke="none" opacity=".75"/><rect x="21" y="10" width="4" height="17" rx="1" fill="currentColor" stroke="none"/><path d="M6 15l7-5 5 3 9-8"/><path d="M21 5h6v6"/></svg>';
  /* 23/12/2026 · módulos do Linha por perfil. O cadastro da plataforma traz `gente` ({id,n,t,p}) e `perfis` ({c,n,celular:{op,man,ges,chk,enviar}}), guardados em
     linha.gente; linha.eu é o ID de quem usa este celular e linha.eu.depois='1' diz que a pessoa escolheu Agora não. Sem gente, sem pessoa ou com perfil fora
-    do cadastro, os quatro módulos aparecem. Só organiza a tela, não é trava de segurança. linha.gente nunca vai ao Drive nem a relatório; só a transmissão
+    do cadastro, os quatro módulos aparecem. Quem usa também assina: ao confirmar, os registros novos saem em nome dela (mt.operador, mm.tec). Só organiza a tela, não é trava de segurança. linha.gente nunca vai ao Drive nem a relatório; só a transmissão
     do cadastro entre celulares a leva. */
  const PERF={K:'linha.gente',MODS:['op','man','ges','chk'],
   sa:s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),
-  limpa(o,em){const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
-   return{geradoEm:s(em),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
+  limpa(o,em,rev){o=o&amp;&amp;typeof o==='object'?o:{};const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
+   return{geradoEm:s(em),...(rev!=null&amp;&amp;rev!==''&amp;&amp;isFinite(rev)?{cadRev:+rev}:{}),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
     perfis:L(o.perfis).filter(x=>s(x.c)).map(x=>{const c=x.celular||{};return{c:s(x.c),n:s(x.n)||s(x.c),celular:{...Object.fromEntries(this.MODS.map(k=>[k,c[k]!==false])),enviar:c.enviar===true}}})}},
-  base(){const g=lerLS(this.K,null);return g&amp;&amp;Array.isArray(g.gente)&amp;&amp;Array.isArray(g.perfis)?g:this.limpa(M,(M.meta||{}).geradoEm)},
-  /* vale a mais nova; cadastro novo volta a perguntar a quem tinha escolhido Agora não */
-  guardar(o,em){if(!Array.isArray(o.gente))return;const n=this.limpa(o,em),a=lerLS(this.K,null);
-   if(a&amp;&amp;a.geradoEm&amp;&amp;n.geradoEm&amp;&amp;n.geradoEm<a.geradoEm)return;
-   localStorage.setItem(this.K,JSON.stringify(n));if(a)localStorage.removeItem('linha.eu.depois')},
+  /* a lista guardada, sempre conferida (conteúdo ruim conta como não guardado); refaz a leitura só quando o texto muda */
+  guardada(){let t='';try{t=localStorage.getItem(this.K)||''}catch(e){}if(t!==this._t){let g=null;try{g=JSON.parse(t||'null')}catch(e){}this._t=t;this._g=g&amp;&amp;Array.isArray(g.gente)?this.limpa(g,g.geradoEm,g.cadRev):null}return this._g},
+  base(){return this.guardada()||(this._m||(this._m=this.limpa(M,(M.meta||{}).geradoEm,(M.meta||{}).cadRev)))},
+  /* mesma regra de aceite do cadastro (cadVelho); outra data volta a perguntar a quem tinha escolhido Agora não */
+  guardar(o,m){if(!Array.isArray(o.gente))return;const n=this.limpa(o,m.geradoEm,m.cadRev),a=this.guardada();if(a&amp;&amp;cadVelho(n,a))return;
+   localStorage.setItem(this.K,JSON.stringify(n));if(a&amp;&amp;a.geradoEm!==n.geradoEm)localStorage.removeItem('linha.eu.depois')},
   /* a gente embutida no Linha.html gerado, quando é mais nova que a guardada */
-  iniciar(){const a=lerLS(this.K,null),em=String((M.meta||{}).geradoEm||'');if(Array.isArray(M.gente)&amp;&amp;(!a||em>String(a.geradoEm||'')))try{this.guardar(M,em)}catch(e){}},
+  iniciar(){try{const a=this.guardada(),m=M.meta||{};if(Array.isArray(M.gente)&amp;&amp;(!a||cadVelho(a,m)||!cadVelho(m,a)&amp;&amp;String(m.geradoEm||'')>a.geradoEm))this.guardar(M,m)}catch(e){}},
   gente(){return this.base().gente},
   turno(t){return this.gente().filter(x=>x.t===String(t??''))},
   eu(){const id=ls.get('linha.eu').trim();if(!id)return null;const b=this.base(),g=b.gente.find(x=>x.id===id);return g?{...g,perfil:b.perfis.find(x=>x.c===g.p)||null}:null},
@@ -65748,44 +65761,68 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   visiveis(){return this.MODS.filter(k=>M[k]&amp;&amp;this.ve(k))},
   /* o único módulo do perfil: abre direto uma vez por abertura do app (abrir() marca linha.aberto) */
   so(){let ja='';try{ja=sessionStorage.getItem('linha.aberto')}catch(e){}const v=this.eu()&amp;&amp;!ja?this.visiveis():[];return v.length===1?v[0]:''},
-  /* nome do turno: cadastro recebido (mt.cfg) ou o embutido no HTML da Operação; sem nome, o código */
-  turnosEmb(){if(!this._te){this._te=[];try{const c=JSON.parse(M.op.split('/*CFG*/')[1]);if(c&amp;&amp;Array.isArray(c.turnos))this._te=c.turnos}catch(e){}}return this._te},
-  nTurno(t){if(!t)return'';const L=(lerLS('mt.cfg',null)||{}).turnos;return((Array.isArray(L)&amp;&amp;L.length?L:this.turnosEmb()).find(x=>x&amp;&amp;String(x.c)===t)||{}).n||t},
+  /* configuração que o módulo usa: a recebida ou a embutida nele, a mesma escolha que ele faz ao abrir */
+  emb:{},cfgDe(m){if(!(m in this.emb)){this.emb[m]=null;try{this.emb[m]=JSON.parse(M[m].split('/*CFG*/')[1])}catch(e){}}const l=lerLS(m==='op'?'mt.cfg':'mm.cfg',null),e=this.emb[m];return(e&amp;&amp;(!l||(l.rev||0)<(e.rev||0))?e:l)||{}},
+  nTurno(t){if(!t)return'';const L=this.cfgDe('op').turnos;return String(((Array.isArray(L)?L:[]).find(x=>x&amp;&amp;String(x.c)===t)||{}).n||t)},
+  /* onde cada módulo guarda quem assina o próximo registro (nome e ID, em JSON; vazios = ainda não escolhido, e o módulo pergunta) */
+  ASS:{op:['mt.operador','mt.operadorId'],man:['mm.tec','mm.tecId']},
+  naLista(m,id){const L=this.cfgDe(m).pessoas;return(Array.isArray(L)?L:[]).find(x=>x&amp;&amp;String(x.id)===id)||null},
+  /* grava quem usa e quem assina juntos: ou tudo ou nada. Turnos, atendimentos e rotinas existentes não são tocados */
+  assinar(id){const N={'linha.eu':id},V={};for(const m of['op','man'])if(M[m]){const x=this.naLista(m,id),[n,i]=this.ASS[m];N[n]=JSON.stringify(x?String(x.n||''):'');N[i]=JSON.stringify(x?String(x.id):'')}
+   try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');return true}
+   catch(e){for(const k in V)try{if(V[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,V[k])}catch(x){}return false}},
+  regs(k){const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
+  nomeDe(id,n){return(this.gente().find(x=>x.id===id)||{}).n||String(n||'').trim()||(id?'ID '+id:'sem nome')},
+  emAberto:a=>a.sit==='pendente'||!!a.ini&amp;&amp;!a.fim,
+  /* turno e atendimento abertos que não são de quem está se identificando (pelo ID) */
+  deOutros(id){const q=(L,u,p,n,i)=>{const R=L.filter(x=>String(x[i]??'').trim()!==id);return R.length?bkPlural(R.length,u,p)+' ('+[...new Set(R.map(x=>this.nomeDe(String(x[i]??'').trim(),x[n])))].join(', ')+')':''};
+   return[q(this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos','operador','operadorId'),q(this.regs('mm.atend').filter(this.emAberto),'atendimento','atendimentos','tec','tecId')].filter(Boolean).join(' e ')},
+  /* a pessoa escolheu outro nome dentro do módulo: vale o do módulo, e o menu diz */
+  outroNome(e){return['op','man'].filter(m=>M[m]&amp;&amp;this.ve(m)).map(m=>{const[n,i]=this.ASS[m].map(k=>String(lerLS(k,'')??'').trim());return i&amp;&amp;i!==e.id||!i&amp;&amp;n?NOMES[m]+' está com '+this.nomeDe(i,n)+(i?'':' (sem ID)')+'.':''}).filter(Boolean)},
   nPerfil(g){return(this.base().perfis.find(x=>x.c===g.p)||{}).n||'Perfil não encontrado'},
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
-  /* avisos do menu: perfil sem módulo e o que ficou guardado num módulo que não aparece */
-  avisos(){const e=this.eu(),t=[];if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push('Seu perfil não tem módulo no celular. Peça à Administração.');
-   const L=k=>{const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},diz=(a,b,mod)=>{const n=a+b;if(!n)return;const f=!a,s=n>1?'s':'',o=f?'a':'o';
-     t.push('Há '+[a?bkPlural(a,mod==='op'?'turno':'atendimento',mod==='op'?'turnos':'atendimentos'):'',b?bkPlural(b,'rotina','rotinas'):''].filter(Boolean).join(' e ')+' não enviad'+o+s+' de '+NOMES[mod]+'. '+(n>1?(f?'Elas':'Eles')+' seguem':(f?'Ela':'Ele')+' segue')+' guardad'+o+s+(bkAtivo()?' e '+(n>1?'vão':'vai')+' para o Drive.':' neste celular. O backup do Drive está desligado.'))};
-   if(!this.ve('op'))diz(L('mt.turnos').filter(x=>!x.fechado||!x.enviadoEm||altDepois(x)).length,0,'op');
-   if(!this.ve('man'))diz(L('mm.atend').filter(x=>!x.enviado||x.sit==='pendente'||x.ini&amp;&amp;!x.fim).length,L('mm.rotinas').filter(x=>!x.enviado&amp;&amp;(x.linhas||[]).length).length,'man');
+  /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
+  avisos(){let t=[];try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push('Seu perfil não tem módulo no celular. Peça à Administração.');
+    t=[...t,...this.outroNome(e),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>this.presos(m))]}catch(x){}
    return t.length?'<div class="aviso pfa" id="pfAviso">'+t.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':''},
+  /* pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
+  presos(mod){const P=dadosPendItens(),fora=(L,p)=>L.filter(x=>!p.includes(x)&amp;&amp;!p.some(y=>y.id===x.id)),
+    pend=mod==='op'?[['mt',P.mt,'turno','turnos'],['',P.alt,'turno apagado','turnos apagados']]:[['mm',P.mm,'atendimento','atendimentos'],['rt',P.rt,'rotina','rotinas']],
+    ab=mod==='op'?[['mt',this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos']]:[['mm',fora(this.regs('mm.atend').filter(x=>this.emAberto(x)||!x.enviado),P.mm),'atendimento','atendimentos'],['rt',fora(this.regs('mm.rotinas').filter(x=>!x.enviado&amp;&amp;Array.isArray(x.linhas)&amp;&amp;x.linhas.length),P.rt),'rotina','rotinas']];
+   const diz=(G,aberto,onde)=>{const C=G.map(([k,L,u,p])=>[L.filter(x=>(k?bkOnde(k,x):'')===onde).length,u,p]).filter(x=>x[0]),n=C.reduce((s,x)=>s+x[0],0);if(!n)return'';
+     const s=n>1?'s':'',g=C.every(x=>x[1]==='rotina')?'a':'o',q='Há '+C.map(x=>bkPlural(...x)).join(' e ');
+     if(onde==='no')return aberto?q+' abert'+g+s+' de '+NOMES[mod]+', já no Drive.':q+' de '+NOMES[mod]+' já no Drive. Para a plataforma, use Dados e envio.';
+     return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular. Use Dados e envio.')};
+   return[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).filter(Boolean)},
   foraDoPerfil(m){bkToast('Seu perfil não mostra '+NOMES[m]+' neste celular.')},
   /* linha de Dados e envio */
   linha(){if(!this.gente().length)return'';const e=this.eu();return`<div class="pfq"><span>Quem usa: <b>${esc(e?e.n:'não informado')}</b></span><button class="bt" id="pfTroca">${e?'Trocar':'Informar'}</button></div>`},
   ligarLinha(m){const b=m.querySelector('#pfTroca');if(b)b.onclick=()=>{if(!this.eu()){bkFecha();return this.tela(true)}
-   const c=bkModal('<h2>Trocar quem usa este celular?</h2><p>Mudam só os módulos que aparecem. Turnos e atendimentos continuam guardados neste celular.</p><button class="bt pri" id="pfSim">Trocar</button><button class="bt" id="canc">Cancelar</button>');
-   c.querySelector('#pfSim').onclick=()=>{bkFecha();this.tela(true)};c.querySelector('#canc').onclick=bkFecha}},
+   const c=bkModal('<h2 id="pfNome">Trocar quem usa este celular?</h2><p>Mudam os módulos que aparecem e o nome dos próximos registros. O que já foi lançado não muda.</p><button class="bt pri" id="pfSim">Trocar</button><button class="bt" id="canc">Cancelar</button>',{nome:'pfNome',esc:()=>sai()}),sai=()=>{bkFecha();this.foco('#dados')};
+   c.querySelector('#pfSim').onclick=()=>{bkFecha();this.tela(true)};c.querySelector('#canc').onclick=sai}},
+  foco(s){const b=typeof s==='string'?document.querySelector(s):s;if(b&amp;&amp;b.isConnected)b.focus()},
   det(g){return[this.nPerfil(g),this.nTurno(g.t),'ID '+g.id].filter(Boolean).join(' · ')},
   item(g,eu){return`<button type="button" class="pfi${eu&amp;&amp;eu.id===g.id?' on':''}" data-pf="${esc(g.id)}"><b>${esc(g.n)}</b><span>${eu&amp;&amp;eu.id===g.id?'Em uso · ':''}${esc(this.det(g))}</span></button>`},
   lista(q,eu){const P=this.sa(q).split(/\s+/).filter(Boolean),G=this.gente().filter(g=>{const x=this.sa(g.n+' '+g.id);return P.every(p=>x.includes(p))}),T=[...new Set(G.map(g=>g.t))].sort((a,b)=>!a-!b||a.localeCompare(b,'pt-BR',{numeric:true}));
    return T.map(t=>`<section><h2>${esc(this.nTurno(t)||'Sem turno')}</h2>${G.filter(g=>g.t===t).map(g=>this.item(g,eu)).join('')}</section>`).join('')||'<p class="sub">Nenhum nome encontrado. Confira com a Administração.</p>'},
   /* troca: aberta por Dados e envio (Cancelar não muda nada); sem troca, é a pergunta da abertura (Agora não mostra tudo e não insiste) */
   tela(troca){pararTx();const el=document.getElementById('vl'),eu=this.eu(),G=this.gente(),ids=[lerLS('mt.operadorId',''),lerLS('mm.tecId','')].map(x=>String(x??'').trim()),sug=eu?null:ids.map(i=>i&amp;&amp;G.find(g=>g.id===i)).find(Boolean);
-   el.innerHTML=`<header><h1>Quem usa este celular?</h1><p class="sub">Toque no seu nome. O menu mostra os módulos do seu perfil.</p></header>
+   el.innerHTML=`<header><h1 class="pfh" tabindex="-1">Quem usa este celular?</h1><p class="sub">Toque no seu nome. O menu mostra os módulos do seu perfil.</p></header>
    ${sug?`<div class="pfs"><strong>É você?</strong>${this.item(sug)}</div>`:''}
-   <input class="bkin" id="pfBusca" type="search" autocomplete="off" placeholder="Buscar por nome" aria-label="Buscar por nome">
+   <input class="bkin" id="pfBusca" type="search" autocomplete="off" placeholder="Buscar por nome" aria-label="Buscar por nome" aria-controls="pfLista"><p class="pfv" id="pfQtd" role="status" aria-live="polite"></p>
    <div class="pf" id="pfLista">${this.lista('',eu)}</div>
    <div class="pfp"><button class="bt" id="canc">${troca?'Cancelar':'Agora não'}</button></div>`;
-   const b=document.getElementById('pfBusca');b.oninput=()=>{document.getElementById('pfLista').innerHTML=this.lista(b.value,eu)};
-   el.querySelectorAll('.pfs,#pfLista').forEach(x=>x.onclick=ev=>{const i=ev.target.closest('[data-pf]');if(i)this.confirmar(i.dataset.pf,troca)});
-   document.getElementById('canc').onclick=()=>{if(!troca)ls.set('linha.eu.depois','1');this.fim(troca)};scrollTo(0,0)},
-  confirmar(id,troca){const g=this.gente().find(x=>x.id===id);if(!g)return;
-   const m=bkModal(`<h2>${esc(g.n)}</h2><p>${esc(this.det(g))}</p><p>É você quem usa este celular?</p><button class="bt pri" id="pfSim">Sim, sou eu</button><button class="bt" id="canc">Voltar</button>`);
-   m.querySelector('#canc').onclick=bkFecha;
-   m.querySelector('#pfSim').onclick=()=>{ls.set('linha.eu',g.id);try{localStorage.removeItem('linha.eu.depois')}catch(e){}bkFecha();this.fim(troca)}},
+   const b=document.getElementById('pfBusca');b.oninput=()=>{const l=document.getElementById('pfLista');l.innerHTML=this.lista(b.value,eu);const n=l.querySelectorAll('[data-pf]').length;document.getElementById('pfQtd').textContent=!b.value.trim()?'':n?bkPlural(n,'pessoa encontrada','pessoas encontradas'):'Nenhuma pessoa encontrada'};
+   el.querySelectorAll('.pfs,#pfLista').forEach(x=>x.onclick=ev=>{const i=ev.target.closest('[data-pf]');if(i)this.confirmar(i.dataset.pf,troca,i)});
+   document.getElementById('canc').onclick=()=>{if(!troca)ls.set('linha.eu.depois','1');this.fim(troca)};scrollTo(0,0);el.querySelector('h1').focus({preventScroll:true})},
+  confirmar(id,troca,de){const g=this.gente().find(x=>x.id===id);if(!g)return;const c=(this.base().perfis.find(x=>x.c===g.p)||{}).celular||{},V=['op','man'].filter(m=>M[m]&amp;&amp;c[m]!==false),pede=V.filter(m=>!this.naLista(m,id)),ab=this.deOutros(id),sai=()=>{bkFecha();this.foco(de)};
+   const m=bkModal(`<h2 id="pfNome">${esc(g.n)}</h2><p>${esc(this.det(g))}</p><p>É você quem usa este celular?</p><p>${V.length&amp;&amp;pede.length===V.length?'':'Os próximos registros saem em nome de '+esc(g.n)+'. '}O que já foi lançado não muda.</p>
+    ${pede.map(k=>`<p>${NOMES[k]} vai pedir o nome: ${esc(g.n)} não está na lista dela.</p>`).join('')}${ab?`<p><b>Em aberto, de outra pessoa:</b> ${esc(ab)}.</p>`:''}<p id="pfErro" role="alert"></p>
+    <button class="bt pri" id="pfSim">Sim, sou eu</button><button class="bt" id="canc">Voltar</button>`,{nome:'pfNome',esc:sai});
+   m.querySelector('#canc').onclick=sai;
+   m.querySelector('#pfSim').onclick=()=>{if(!this.assinar(g.id)){m.querySelector('#pfErro').textContent='Não gravou neste celular (memória cheia?). Nada mudou.';return}bkFecha();this.fim(troca)}},
   /* volta ao menu e, na abertura, segue como sempre: módulo direto ou popup do backup. Espera a entrada do histórico desta tela sair (CAMADA) antes de abrir o módulo */
-  fim(troca){menu();if(troca)return;const u=destino();if(!u)return bkTalvez();let n=0;
+  fim(troca){menu();if(troca)return this.foco('#dados');const u=destino();if(!u)return bkTalvez();let n=0;
    const f=()=>{if(window.VAC_LINHA||CAMADA.aberta())return;if(history.state&amp;&amp;history.state.vacCam&amp;&amp;n++<40)return setTimeout(f,30);ls.set(K,u);abrir(u)};setTimeout(f,0)}
  };
  window.VAC_PERF=PERF;

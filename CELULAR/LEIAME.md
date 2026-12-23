@@ -31,15 +31,15 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 
 **Identificar, em cada celular:**
 
-1. Ao abrir ou receber cadastro novo, o app pergunta **Quem usa este celular?** Toque no nome (há busca por nome ou ID), confira o ID e confirme.
-2. **Agora não** mostra todos os módulos. O app pergunta de novo só quando chegar um cadastro novo.
-3. Para mudar depois: **Dados e envio › Quem usa › Trocar** (ou **Informar**). Turnos e atendimentos continuam no celular.
+1. Ao abrir ou receber cadastro novo, o app pergunta **Quem usa este celular?** Toque no nome (há busca por nome ou ID), confira o ID e confirme. A partir daí, os registros novos da Operação e da Manutenção saem em nome dessa pessoa. Se ela não está na lista de um módulo, ele pede o nome.
+2. **Agora não** mostra todos os módulos. Não muda quem assina. O app pergunta de novo só quando chegar um cadastro com outra data.
+3. Para mudar depois: **Dados e envio › Quem usa › Trocar** (ou **Informar**). Mudam os módulos e o nome dos próximos registros. O que já foi lançado, aberto ou fechado, não muda de dono. Se alguém escolher outro nome dentro do módulo, vale o do módulo e o menu avisa.
 
 **Bom saber:**
 
 - **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não.
 - Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo. Quem saiu do cadastro é perguntado de novo.
-- Módulo escondido com turno ou atendimento não enviado: o menu avisa, ele continua nos pendentes e segue no backup, se o Drive estiver ligado.
+- Módulo escondido com turno ou atendimento não enviado: o menu avisa e ele continua nos pendentes. O aviso só diz que vai para o Drive quando o envio automático está ligado e o registro é dos últimos 7 dias; senão, use Dados e envio.
 - Perfil com um módulo só abre direto nele. Home volta ao menu.
 - **Operador II:** crie o perfil com um código que contenha `OPER` (ex.: `OPER2`). Sem isso, e sem "Produção" na área, a pessoa sai da lista principal da Operação e só aparece em "Não estou na lista".
 - O cadastro no celular leva ID, nome, turno e perfil das pessoas ativas, nunca e-mail ou senha. A página publicada não leva ninguém, e a lista não vai ao Drive. Quem repassa o cadastro (QR ou `.json`) repassa a lista junto.

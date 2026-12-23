@@ -3,7 +3,7 @@
 //  1. linha.gente: vale a mais nova (embutida ou recebida); pacote sem gente mantém a guardada; a transmissão entre celulares repassa; nada vai ao Drive;
 //  2. "Quem usa este celular?": aparece ao abrir, agrupa por turno, busca sem acento, sugere o operador ou técnico, confirma; Agora não mostra tudo e
 //     só volta com cadastro novo; quem saiu do cadastro é perguntado de novo; o Voltar do Android fecha por camada; 150 pessoas em 360 px;
-//  3. Dados e envio: Quem usa e Trocar, sem tocar em mt. e mm.;
+//  3. Dados e envio: Quem usa e Trocar; ao confirmar, os registros NOVOS saem em nome da pessoa (mt.operador, mm.tec), o que já foi lançado não muda;
 //  4. módulos visíveis: cartões, último módulo, linha.ir, linha.receber e aviso de falta de cadastro; perfil sem módulo e perfil fora do cadastro;
 //  5. módulo escondido com dado não enviado: aviso, bolinha, Enviar e Drive continuam;
 //  6. um módulo só abre direto uma vez por abertura; Home fica no menu.
@@ -19,7 +19,7 @@ const u = (codigo, nome, perfil, turno) => ({ codigo, nome, perfil, turno, email
 const PESSOAS = [u('0701', 'Bia Fictícia', 'OPER2', 'T1'), u('0702', 'Átila Fictício', 'OPER', 'T1'), u('0703', 'Lia Fictícia', 'LIDER', 'T2'), u('0704', 'Nei Fictício', 'NADA', null), u('0705', 'Rui Fictício', 'VELHO', 'T3'),
   u('0706', 'José Homônimo Fictício', 'OPER', 'T1'), u('0707', 'José Homônimo Fictício', 'LIDER', 'T2')];
 const TURNO = (id, x = {}) => ({ id, data: DIA, turno: 'T1', operador: 'Ana', operadorId: '', cat: 'C1', lote: 'L1', op: '', fechado: false, slots: [{ de: '06:00', ate: '07:00', real: 40, par: [] }], scrapModo: 'total', scrapTotal: 0, scrapMaq: {}, gel: { itens: {} }, obs: '', ...x });
-const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '', mfTxt: 'x', parou: false, tipo: 'corretiva', cond: 'linha', ini: DIA + 'T08:00', fim: DIA + 'T08:30', sint: 's', causa: 'c', acao: 'a', pecas: '', sit: 'concluida', obs: '', fotos: [], criadoEm: DIA + 'T11:00:00.000Z', enviado: false };
+const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x', parou: false, tipo: 'corretiva', cond: 'linha', ini: DIA + 'T08:00', fim: DIA + 'T08:30', sint: 's', causa: 'c', acao: 'a', pecas: '', sit: 'concluida', obs: '', fotos: [], criadoEm: DIA + 'T11:00:00.000Z', enviado: false };
 (async () => {
   let app = '';
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Linha') ? app : html); });
@@ -65,7 +65,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '', mfTxt: 'x',
     await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(G2.pac)) });
     await m.locator('#volta').click(); await m.pergunta();
     assert.ok(!/email|intruso/.test(await m.ls('linha.gente')), 'só ID, nome, turno e perfil ficam guardados');
-    assert.deepEqual(Object.keys(JSON.parse(await m.ls('linha.gente'))), ['geradoEm', 'gente', 'perfis']);
+    assert.deepEqual(Object.keys(JSON.parse(await m.ls('linha.gente'))), ['geradoEm', 'cadRev', 'gente', 'perfis']);
     // Agora não: todos os módulos, sem insistir; cadastro sem gente mantém a lista e não pergunta; cadastro novo pergunta
     await m.click('#canc'); await m.menu(); assert.deepEqual(await m.mods(), TODOS); assert.equal(await m.ls('linha.eu.depois'), '1');
     m = await m.reabre(); await m.menu(); assert.equal(await m.locator('#pfBusca').count(), 0, 'Agora não não insiste');
@@ -105,14 +105,14 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '', mfTxt: 'x',
     assert.deepEqual(await m.evaluate(() => { const { perfil, ...e } = VAC_PERF.eu(); return [e, perfil.c, VAC_PERF.envia(), VAC_PERF.turno('T1').map(x => x.id).sort()]; }), [{ id: '0702', n: 'Átila Fictício', t: 'T1', p: 'OPER' }, 'OPER', false, ['0701', '0702', '0706']]);
     ok('identificação: turnos, busca sem acento, homônimos, sugestão, confirmação e Voltar do Android');
 
-    // D) trocar: confirma, não mexe em mt. nem mm.; Cancelar não muda nada
-    const foto = () => m.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /^m[tm]\./.test(k)).sort())); const antes = await foto();
+    // D) trocar: confirma, não mexe no que já foi lançado; Cancelar não muda nada (quem assina os próximos: caso I1)
+    const foto = () => m.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /^m[tm]\./.test(k) && !/^(mt\.operador|mm\.tec)(Id)?$/.test(k)).sort())); const antes = await foto();
     await m.click('#dados'); assert.match(await m.locator('.pfq').innerText(), /Quem usa: Átila Fictício/); await m.click('#pfTroca'); assert.match(await m.locator('#bkm').innerText(), /Trocar quem usa este celular\?/);
     await m.click('#bkm #canc'); assert.equal(await m.ls('linha.eu'), '0702');
     await m.click('#dados'); await m.click('#pfTroca'); await m.click('#bkm #pfSim'); await m.pergunta(); assert.equal(await m.locator('.pfs').count(), 0); assert.match(await m.locator('.pfi.on').innerText(), /Átila[\s\S]*Em uso/);
     await m.click('#canc'); await m.menu(); assert.equal(await m.ls('linha.eu'), '0702'); assert.equal(await m.ls('linha.eu.depois'), null, 'Cancelar não é Agora não');
     await m.click('#dados'); await m.click('#pfTroca'); await m.click('#bkm #pfSim'); await m.sou('0703'); await m.menu();
-    assert.deepEqual(await m.mods(), TODOS); assert.equal(await m.sub(), 'Lia Fictícia · Líder · 2º Turno'); assert.equal(await m.evaluate(() => VAC_PERF.envia()), true); assert.equal(await foto(), antes, 'mt. e mm. intactos');
+    assert.deepEqual(await m.mods(), TODOS); assert.equal(await m.sub(), 'Lia Fictícia · Líder · 2º Turno'); assert.equal(await m.evaluate(() => VAC_PERF.envia()), true); assert.equal(await foto(), antes, 'turnos, atendimentos e configuração intactos');
     ok('Trocar: pede confirmação, Cancelar não muda, turnos e operador da Operação continuam');
 
     // E) saiu do cadastro: volta a perguntar, sem travar
@@ -129,13 +129,14 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '', mfTxt: 'x',
     const rede = [], fechado = TURNO('t2', { fechado: true, fechadoEm: DIA + 'T12:00:00.000Z' }), semDrive = { 'linha.eu': '0701', 'mt.turnos': [TURNO('t1')], 'mm.atend': [ATEND, { ...ATEND, id: 'at2' }] };
     m = await celular({ ls: { ...semDrive, 'linha.backup': '{"url":"","token":"","ap":""}' } }); await m.abre(); await m.locator('#vacHome').click(); await m.menu();
     const av = (await m.locator('#pfAviso').innerText()).replace(/\s+/g, ' ');
-    assert.match(av, /Há 1 turno não enviado de Operação\. Ele segue guardado neste celular\. O backup do Drive está desligado\./); assert.match(av, /Há 2 atendimentos não enviados de Manutenção\. Eles seguem guardados neste celular\./); await m.context().close();
+    assert.match(av, /Há 1 turno aberto de Operação\. Segue guardado neste celular\. Use Dados e envio\./); assert.match(av, /Há 2 atendimentos não enviados de Manutenção\. Seguem guardados neste celular\. Use Dados e envio\./); assert.equal(await m.locator('#dados .dbad').innerText(), '2', 'a bolinha conta os mesmos 2 (turno aberto não se envia)'); await m.context().close();
     m = await celular({ rede, ls: { 'linha.eu': '0701', 'mt.turnos': [fechado], 'linha.backup': { url: URL_RX, token: 'token-ficticio', ap: 'cel1' } } }); await m.abre(); await m.locator('#vacHome').click(); await m.menu();
     assert.match(await m.locator('#pfAviso').innerText(), /^Há 1 turno não enviado de Operação\. Ele segue guardado e vai para o Drive\.$/); assert.equal(await m.locator('#dados .dbad').innerText(), '1');
     await m.click('#dados'); await m.click('#envp'); assert.match(await m.locator('#vl').innerText(), /Operação · 1 turno/i); await m.locator('#volta, #canc').first().click();
     for (let i = 0; i < 80 && !(rede.some(x => /backup-linha-/.test(x)) && rede.some(x => /item-mt-/.test(x))); i++) { await m.clock.runFor(1000); await m.waitForTimeout(100); }
     assert.ok(rede.some(x => /backup-linha-/.test(x) && x.includes('t2')) && rede.some(x => /item-mt-/.test(x)), 'turno do módulo escondido foi ao Drive');
-    for (const x of rede) assert.ok(!/Fictíci|"gente"|"perfis"/.test(x), 'pessoas não vão ao Drive: ' + x.slice(0, 200)); await m.context().close();
+    for (const x of rede) assert.ok(!/Fictíci|"gente"|"perfis"/.test(x), 'pessoas não vão ao Drive: ' + x.slice(0, 200));
+    await m.reload(); await m.menu(); assert.match(await m.locator('#pfAviso').innerText(), /^Há 1 turno de Operação já no Drive\. Para a plataforma, use Dados e envio\.$/, 'o que já está no Drive não aparece como não enviado'); assert.equal(await m.locator('#dados .dbad').innerText(), '1', 'e a contagem continua a mesma'); await m.context().close();
     ok('módulo escondido: aviso, pendentes, Enviar e Drive continuam; a lista de pessoas não sai do celular');
 
     // H) último módulo, linha.ir, linha.receber e falta de cadastro respeitam o perfil
@@ -169,9 +170,67 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '', mfTxt: 'x',
       await m.fill('#pfBusca', 'elisangela 14'); assert.equal(await m.locator('#pfLista [data-pf]').count(), (await m.locator('#pfLista [data-pf] b').allInnerTexts()).filter(x => /Elisângela/.test(x)).length); assert.ok(await m.locator('#pfLista [data-pf]').count() > 0); await m.context().close(); }
     ok('150 pessoas em 360 px, claro e escuro');
 
+    // K) revisão de 23/12/2026: cada caso roda até o fim e as falhas saem juntas
+    const falhas = [], caso = async (n, fn) => { try { await fn(); ok(n); } catch (e) { falhas.push(n); console.log('FALHA ' + n + ' · ' + String(e.message).split('\n').slice(0, 6).join(' ').slice(0, 400)); } };
+    const G6 = await gera('14:00', [...PESSOAS, u('0708', 'Téo Fictício', 'TEC', 'T1')], [...PERFIS, { codigo: 'TEC', nome: 'Técnico', celular: cel(false, true, false, false), ativo: true }], 55), quem = m => m.evaluate(() => ['mt.operador', 'mt.operadorId', 'mm.tec', 'mm.tecId'].map(k => JSON.parse(localStorage.getItem(k))));
+    const trocar = async (m, id) => { await m.click('#dados'); await m.click('#pfTroca'); if (await m.locator('#bkm #pfSim').count()) await m.click('#bkm #pfSim'); await m.pergunta(); await m.locator(`#pfLista [data-pf="${id}"]`).click(); return (await m.locator('#bkm').innerText()).replace(/\s+/g, ' '); };
+    const aviso = async m => (await m.locator('#pfAviso').count()) ? (await m.locator('#pfAviso').innerText()).replace(/\s+/g, ' ') : '';
+    const deAtila = { 'linha.eu.depois': '1', 'mt.operador': '"Átila Fictício"', 'mt.operadorId': '"0702"', 'mm.tec': '"Téo Fictício"', 'mm.tecId': '"0708"', 'linha.modulo': 'op' };
+
+    await caso('I1 quem usa assina os próximos; o que já foi lançado não muda de dono', async () => { app = G6.html;
+      const velhos = { 'mt.turnos': [TURNO('t1', { operador: 'Átila Fictício', operadorId: '0702' }), TURNO('t0', { fechado: true, operador: 'Átila Fictício', operadorId: '0702' })], 'mm.atend': [{ ...ATEND, id: 'ab1', fim: '', tec: 'Téo Fictício', tecId: '0708' }], 'mm.rotinas': [{ id: 'r1', data: DIA, tec: 'Téo Fictício', tecId: '0708', linhas: [{ id: 'l1', cat: 'limpeza', min: 10, ini: '08:00' }], fechada: false, enviado: false }] };
+      const m = await celular({ ls: { ...deAtila, ...velhos } }); await m.abre(); await m.menu(); const antes = await m.evaluate(() => ['mt.turnos', 'mm.atend', 'mm.rotinas'].map(k => localStorage.getItem(k)));
+      const tx = await trocar(m, '0703'); assert.match(tx, /Os próximos registros saem em nome de Lia Fictícia\. O que já foi lançado não muda\./);
+      assert.match(tx, /Manutenção vai pedir o nome: Lia Fictícia não está na lista dela\./); assert.match(tx, /Em aberto, de outra pessoa: 1 turno \(Átila Fictício\) e 1 atendimento \(Téo Fictício\)\./);
+      await m.click('#bkm #canc'); assert.deepEqual(await quem(m), ['Átila Fictício', '0702', 'Téo Fictício', '0708'], 'Voltar não troca'); await m.locator('#pfLista [data-pf="0703"]').click(); await m.click('#bkm #pfSim'); await m.menu();
+      assert.deepEqual(await quem(m), ['Lia Fictícia', '0703', '', ''], 'operadora na lista; técnico volta a não escolhido');
+      assert.deepEqual(await m.evaluate(() => ['mt.turnos', 'mm.atend', 'mm.rotinas'].map(k => localStorage.getItem(k))), antes, 'registros existentes iguais'); assert.doesNotMatch(await aviso(m), /está com/);
+      // a Manutenção trata "não escolhido": abre, e o atendimento novo pede o nome
+      await m.click('[data-m="man"]'); await m.click('#novo'); await m.locator('#eq').waitFor({ state: 'attached' }); const at = await m.evaluate(() => { const a = AT.find(x => x.id !== 'ab1'); return [a.tec, a.tecId]; }); assert.deepEqual(at, ['', '']);
+      await m.evaluate(() => { location.hash = '#rot'; }); await m.locator('#rtec').waitFor(); assert.match(await m.locator('#rtec').innerText(), /escolha seu nome/); await m.context().close(); });
+    await caso('I1 turno novo sai em nome de quem usa; quem não está em lista nenhuma é perguntado', async () => { app = G6.html;
+      const m = await celular({ ls: { ...deAtila, 'mt.turnos': [] } }); await m.abre(); await m.menu(); await trocar(m, '0706'); await m.click('#bkm #pfSim'); await m.menu(); await m.click('[data-m="op"]'); await m.click('#lancar'); await m.waitForFunction(() => JSON.parse(localStorage.getItem('mt.turnos') || '[]').length === 1);
+      assert.deepEqual(await m.evaluate(() => { const t = JSON.parse(localStorage.getItem('mt.turnos'))[0]; return [t.operador, t.operadorId]; }), ['José Homônimo Fictício', '0706']);
+      // escolher outro operador dentro do módulo é respeitado, e o menu avisa
+      await m.evaluate(() => { LS.set('operador', 'Átila Fictício'); LS.set('operadorId', '0702'); }); await m.click('#vacHome'); await m.menu(); assert.match(await aviso(m), /Operação está com Átila Fictício\./);
+      const tx = await trocar(m, '0705'); assert.doesNotMatch(tx, /saem em nome/); assert.match(tx, /Operação vai pedir o nome[\s\S]*Manutenção vai pedir o nome/); await m.click('#bkm #pfSim'); await m.menu(); assert.deepEqual(await quem(m), ['', '', '', '']);
+      await m.evaluate(() => localStorage.setItem('mt.turnos', '[]')); await m.reload(); await m.menu(); await m.click('[data-m="op"]'); await m.click('#lancar'); await m.waitForFunction(() => JSON.parse(localStorage.getItem('mt.turnos')).length === 1); assert.equal(await m.evaluate(() => JSON.parse(localStorage.getItem('mt.turnos'))[0].operadorId), ''); await m.context().close(); });
+    await caso('I1 Agora não não mexe em nada; sem espaço, nada fica pela metade', async () => { app = G6.html; const { 'linha.eu.depois': _, ...semDepois } = deAtila;
+      const m = await celular({ ls: semDepois }); await m.abre(); await m.pergunta(); await m.click('#canc'); await m.menu(); assert.deepEqual(await quem(m), ['Átila Fictício', '0702', 'Téo Fictício', '0708']);
+      await trocar(m, '0703'); await m.evaluate(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'linha.eu') throw new DOMException('cheio', 'QuotaExceededError'); return s.call(this, k, v); }; });
+      await m.click('#bkm #pfSim'); assert.match(await m.locator('#bkm').innerText(), /Não gravou neste celular/); assert.deepEqual(await quem(m), ['Átila Fictício', '0702', 'Téo Fictício', '0708']); assert.equal(await m.ls('linha.eu'), null); await m.context().close(); });
+    await caso('I2 só promete o Drive para o que entra na janela de envio, com o automático ligado', async () => { app = G1.html; const drive = x => ({ url: URL_RX, token: 'token-ficticio', ap: 'cel1', ...x }), fe = (id, data) => TURNO(id, { data, fechado: true, fechadoEm: data + 'T12:00:00.000Z' });
+      const ver = async (turnos, cfg) => { const m = await celular({ rede: [], ls: { 'linha.eu': '0702', 'mm.atend': turnos.a || [], 'mt.turnos': [], 'linha.backup': cfg, 'linha.bk.auto': { tent: DIA + 'T13:19:00.000Z' } } }); await m.abre(); await m.menu(); const t = await aviso(m); await m.context().close(); return t; };
+      const novo = ATEND, velho = { ...novo, id: 'v1', ini: '2026-11-10T08:00', fim: '2026-11-10T08:30' };
+      assert.match(await ver({ a: [novo] }, drive({})), /Há 1 atendimento não enviado de Manutenção\. Ele segue guardado e vai para o Drive\./);
+      assert.match(await ver({ a: [velho] }, drive({})), /Há 1 atendimento não enviado de Manutenção\. Segue guardado neste celular\. Use Dados e envio\./, 'fora dos 7 dias');
+      assert.match(await ver({ a: [novo] }, drive({ auto: false })), /Segue guardado neste celular\. Use Dados e envio\./, 'automático desligado');
+      const dois = await ver({ a: [novo, velho] }, drive({})); assert.match(dois, /vai para o Drive/); assert.match(dois, /Use Dados e envio/); });
+    await caso('M1 e M5 Agora não só volta com outra data; a lista segue a regra do cadastro (revisão, depois data)', async () => { app = G1.html;
+      const m = await celular(); await m.abre(); await m.pergunta(); await m.click('#canc'); await m.menu(); await m.evaluate(o => VAC_LINHA_QR.aplicar(o), G1.pac); await m.evaluate(o => VAC_LINHA_QR.aplicar(o), G1.pac);
+      assert.equal(await m.ls('linha.eu.depois'), '1', 'o mesmo cadastro de novo não pergunta'); await m.evaluate(o => VAC_LINHA_QR.aplicar(o), G2.pac); assert.equal(await m.ls('linha.eu.depois'), null);
+      // revisão maior com relógio atrasado: o cadastro é aceito e a lista também
+      const at = JSON.parse(JSON.stringify(G3.pac)); at.meta.geradoEm = DIA + 'T01:00:00.000Z'; at.gente = at.gente.slice(0, 2); await m.evaluate(o => VAC_LINHA_QR.aplicar(o), at); assert.equal(JSON.parse(await m.ls('linha.gente')).gente.length, 2, 'cadRev decide antes da data');
+      // lista transmitida mais velha que a daqui, com cadastro mais novo: a lista não volta
+      const tx = { ...at, meta: { ...at.meta, cadRev: 60 }, gente: at.gente.slice(0, 1), genteEm: DIA + 'T23:00:00.000Z', genteRev: 40 }; await m.evaluate(o => VAC_LINHA_QR.aplicar(o), tx); assert.equal(JSON.parse(await m.ls('linha.gente')).gente.length, 2); await m.context().close(); });
+    await caso('M2 conteúdo ruim guardado nunca impede o app de abrir', async () => { app = ANTIGO;
+      for (const [g, x] of [['{"gente":[null,3,{"id":"0702"},{"id":"9","p":"P"}],"perfis":[null,{"c":"P"},{"c":"Q","celular":"x"}]}', { 'linha.eu': '9' }], ['{"gente":{"a":1},"perfis":5}', {}], ['[[', {}], ['"texto"', { 'linha.eu': '{}' }], ['{"gente":[{"id":"9","p":"P"}],"perfis":[{"c":"P","celular":{"op":false,"man":false}}]}', { 'linha.eu': '9', 'mt.turnos': '[{"id":"a"},{"id":"b","fechado":true,"slots":7,"data":5},4]', 'mm.atend': '[{"id":"c","ini":7},{"id":"d","fotos":3}]', 'mm.rotinas': '{"a":1}', 'mt.cfg': '{"turnos":4,"pessoas":{}}' }]]) {
+        const m = await celular({ ls: { 'linha.gente': g, ...x } }); await m.abre(); await m.locator('.mods2, #pfBusca').first().waitFor({ state: 'attached', timeout: 8000 }); if (await m.locator('#pfBusca').count()) { await m.click('#canc'); await m.menu(); } await m.locator('#dados').click(); await m.locator('#envp').waitFor(); await m.context().close(); } });
+    await caso('M3 pedido de módulo escondido avisa sem sair do módulo', async () => { app = G1.html; const m = await celular({ ls: { 'linha.eu': '0702' } }); await m.abre(); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); await m.evaluate(() => { window.__fica = 1; VAC_LINHA.ir('ges'); }); await m.waitForTimeout(400);
+      assert.equal(await m.evaluate(() => window.__fica), 1, 'continua na Operação'); assert.match(await m.locator('.bktoast').first().innerText(), /não mostra Indicadores/); await m.context().close(); });
+    await caso('M6 foco, leitor de tela, Esc e rolagem', async () => { app = G5.html; const m = await celular({ w: 360, h: 640, ls: { 'linha.eu.depois': '1' } }); await m.abre(); await m.menu(); await m.click('#dados'); await m.click('#pfTroca'); await m.pergunta();
+      assert.equal(await m.evaluate(() => document.activeElement.textContent), 'Quem usa este celular?', 'foco no título'); await m.fill('#pfBusca', 'fontana'); const q = await m.locator('#pfLista [data-pf]').count();
+      assert.equal(await m.locator('#vl [role="status"]').innerText(), q + ' pessoas encontradas'); await m.fill('#pfBusca', 'zzz'); assert.equal(await m.locator('#vl [role="status"]').innerText(), 'Nenhuma pessoa encontrada'); await m.fill('#pfBusca', '');
+      const cob = await m.evaluate(() => { const L = [...document.querySelectorAll('#pfLista [data-pf]')], c = document.querySelector('.pfp'); return L.slice(0, 40).filter(b => { b.focus(); return b.getBoundingClientRect().bottom > c.getBoundingClientRect().top + 1; }).length; }); assert.equal(cob, 0, 'nome com foco nunca fica atrás do botão fixo');
+      await m.locator('#pfLista [data-pf="10003"]').click(); const d = m.locator('#bkm'); assert.equal(await d.evaluate(e => (document.getElementById(e.getAttribute('aria-labelledby')) || {}).textContent), await m.locator('#pfLista [data-pf="10003"] b').innerText(), 'nome acessível');
+      await m.keyboard.press('Escape'); assert.equal(await d.count(), 0, 'Esc fecha'); assert.equal(await m.evaluate(() => document.activeElement.dataset.pf), '10003', 'foco volta ao nome'); await m.click('#canc'); await m.menu(); assert.equal(await m.evaluate(() => document.activeElement.id), 'dados', 'e, ao sair, a Dados e envio');
+      await m.click('#dados'); assert.equal(await m.locator('#bkm').getAttribute('aria-labelledby'), null, 'as outras folhas continuam como eram'); await m.context().close(); });
+    assert.deepEqual(falhas, [], falhas.length + ' caso(s) da revisão falharam');
+
     if (process.env.CAPTURAS) { app = G1.html; fs.mkdirSync(process.env.CAPTURAS, { recursive: true });
       for (const tema of ['light', 'dark']) { const t = tema === 'dark' ? 'escuro' : 'claro', shot = (m, n) => m.screenshot({ path: path.join(process.env.CAPTURAS, n + '-' + t + '.png') });
         m = await celular({ tema, ls: { 'mm.tecId': '"0702"' } }); await m.abre(); await m.pergunta(); await shot(m, 'identificacao'); await m.locator('.pfs [data-pf]').click(); await shot(m, 'confirmacao'); await m.context().close();
+        app = G6.html; m = await celular({ tema, ls: { ...deAtila, 'mt.turnos': [TURNO('t1', { operador: 'Átila Fictício', operadorId: '0702' })] } }); await m.abre(); await m.menu(); await trocar(m, '0703'); await shot(m, 'confirmacao-troca'); await m.click('#bkm #pfSim'); await m.menu(); await m.evaluate(() => { localStorage.setItem('mt.operador', '"Átila Fictício"'); localStorage.setItem('mt.operadorId', '"0702"'); }); await m.reload(); await m.menu(); await shot(m, 'menu-outro-nome'); await m.context().close(); app = G1.html;
         for (const [n, id] of [['1', '0701'], ['2', '0702'], ['4', '0703'], ['0', '0704']]) { m = await celular({ tema, ls: { 'linha.eu': id, ...(n === '1' ? { 'mt.turnos': [TURNO('t1')] } : {}) } }); await m.abre(); if (n === '1') await m.locator('#vacHome').click(); await m.menu(); await m.waitForTimeout(300); await shot(m, 'menu-' + n); if (n === '2') { await m.click('#dados'); await m.waitForTimeout(200); await shot(m, 'dados-e-envio'); } await m.context().close(); } } }
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
   } finally { if (browser) await browser.close(); srv.close(); }

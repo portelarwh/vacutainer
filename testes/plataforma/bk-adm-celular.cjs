@@ -67,7 +67,7 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await c.evaluate(()=>JSON.parse(localStorage.getItem('linha.backup')).token),TOKEN1);
     assert.ok(await c.evaluate(()=>!JSON.parse(localStorage.getItem('linha.meta')).bk));
     ok('QR privado da Administração, código incorreto sem gravação, código correto ativa o Drive, JSON sem segredo');
-    await c.click('#volta');await c.click('#canc');await c.click('#dados');await c.click('#tx');await c.click('#txEnv');   // cadastro novo pergunta quem usa o celular: Agora não
+    await c.click('#volta');await c.click('#dados');await c.click('#tx');await c.click('#txEnv');
     await c.click('#txDrive');await c.waitForSelector('#qr svg');
     const A=c, B=await browser.newPage({...devices['Pixel 7']});
     await B.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
