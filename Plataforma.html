@@ -8505,8 +8505,9 @@ const MT_APP={
  ALERTA_PADRAO:{horaPct:150,scrapPct:2.5},
  alertas(D){const a=((D.parametros||{}).celular||{}).alertas||{},n=v=>{const x=+v;return v!=null&amp;&amp;v!==''&amp;&amp;x>0?x:null};return{horaPct:n(a.horaPct)??this.ALERTA_PADRAO.horaPct,scrapPct:n(a.scrapPct)??this.ALERTA_PADRAO.scrapPct}},
  /* 23/12/2026 · avisos ao técnico no Linha (parametros.celular.avisos = {man:{depois}}, aditivo; o formato completo está na parte B do plano
-    2026-12-23-linha-avisos). Só vai ao celular quando foi configurado: sem o campo, vale o padrão do app, tudo ligado. */
- avisosCel(D){const m=(((D.parametros||{}).celular||{}).avisos||{}).man;return m&amp;&amp;typeof m.depois==='boolean'?{avisos:{v:1,ev:{man:{depois:m.depois}}}}:{}},
+    2026-12-23-linha-avisos). Vai sempre ao celular com o valor em vigor (sem o campo, ligado): restaurar uma cópia
+    anterior à escolha também religa o celular. Pacote de plataforma antiga, sem avisos, mantém o que o celular tem. */
+ avisosCel(D){const m=(((D.parametros||{}).celular||{}).avisos||{}).man;return{avisos:{v:1,ev:{man:{depois:m?.depois!==false}}}}},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
@@ -67091,7 +67092,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    if(cadVelho(m,ant))
     throw new Error('Este cadastro'+(nr(m.cadRev)!=null?' (rev '+m.cadRev+')':'')+' é mais antigo que o deste celular'+(nr(ant.cadRev)!=null?' (rev '+ant.cadRev+')':'')+'. Nada foi trocado.');
    PERF.guardar(o,o.genteEm!=null?{geradoEm:o.genteEm,cadRev:o.genteRev}:m);   /* pacote sem gente (plataforma antiga) mantém a guardada */
-   AVISO.receber(o.avisos,o.avisos?.geradoEm?o.avisos:m);   /* sem avisos (plataforma antiga ou nunca configurado) mantém os guardados */
+   AVISO.receber(o.avisos,o.avisos?.geradoEm?o.avisos:m);   /* sem avisos (plataforma antiga) mantém os guardados */
    const ok=[];if(o.op){localStorage.setItem('mt.cfg',JSON.stringify(o.op));ok.push('Operação')}if(o.man){localStorage.setItem('mm.cfg',JSON.stringify(o.man));ok.push('Manutenção')}
    localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));PERF.nomes();return ok}
  };
@@ -71150,14 +71151,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.28",
-      "sha256": "dd59d1c4b41799edd353c188e825df07be14d54ec812afec634b15367b3c15bb",
-      "bytes": 1803001
+      "sha256": "88de29275853732b8be6b1fff938c23c294e61f5bab5997cd41e49dcfe26e247",
+      "bytes": 1803090
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "71f7fcf3ea74943553b64b443d17bf17c17db2dc8e51ce26e9715a1272010edc",
+  "enginesSha256": "962fb60ffcca24e65b0d07c7338055c2dcc0967d45525636cf9e8ee172985d20",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
