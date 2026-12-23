@@ -6377,7 +6377,7 @@ const NOVIDADES=[
   ['novo','Equipamentos, ficha do equipamento: o botão Mapa abre a Linha 360° por cima, com o ponto do equipamento em destaque. Fechar, Esc ou Voltar voltam à ficha.'],
   ['novo','Equipamentos: a ficha mostra o caminho na árvore (pai e filhos) e o local na planta.'],
   ['novo','Equipamentos: galeria com as fotos do equipamento e, se quiser, dos filhos. Clique numa foto para abrir.'],
-  ['novo','Linha 360° por cima: equipamento sem local mostra o aviso e o botão Colocar no mapa, sem nenhum ponto marcado; quem configura também pode usar Mover ponto.'],
+  ['novo','Linha 360° por cima: equipamento sem local mostra o aviso, sem nenhum ponto marcado. Colocar no mapa e Mover ponto são para quem pode configurar a Linha 360°; os outros só consultam.'],
   ['melhoria','Gaveta do Quadro de equipamentos: botão Mapa.'],
   ['melhoria','O que estava sendo digitado na ficha continua no lugar, com o cursor, ao fechar o Mapa.'],
  ]},
@@ -40231,7 +40231,8 @@ function galPreencher(){const g=$('#eqGal');if(!g||!g.querySelector('img[data-va
 function galTroca(){const k=App.tab==='equip'&amp;&amp;App.eq?App.eq:null;if((App.galEq&amp;&amp;App.galEq!==k)||(App.galDir!==undefined&amp;&amp;App.galDir!==Store.dir))vacImagens.esquecer();App.galEq=k;App.galDir=Store.dir}
 function galAtualizar(){const g=$('#eqGal');if(g&amp;&amp;App.eq){g.outerHTML=mapaGal(App.eq);galPreencher()}}
 /* ao fechar a sobreposição (casca): relê o export da Linha 360° e troca só o local e a galeria (na ficha); nas outras abas, redesenha (sem campos de texto) */
-function mapaAtualizar(){if(App.tab!=='equip')return render();const t=$('[data-eqmapa="topo"]');if(t&amp;&amp;App.eq)t.outerHTML=mapaTopo(App.eq);galAtualizar()}
+function mapaAtualizar(){if(App.tab!=='equip')return renderGuardando();   /* gaveta e listas do Quadro: rolagem e foco ficam */
+const t=$('[data-eqmapa="topo"]');if(t&amp;&amp;App.eq)t.outerHTML=mapaTopo(App.eq);galAtualizar()}
 async function relerLinha(){if(Store.test){if(vacDemo.ativo){Ext.lin=vacDemo.exports('linha');Ext.linErr=''}return}await Store.lerLinha()}
 window.vacAoFecharSobre=id=>{if(id&amp;&amp;id!=='linha')return;vacImagens.esquecer();return relerLinha().then(mapaAtualizar,e=>{console.warn('vacAoFecharSobre',e);mapaAtualizar()})};
 const corItp=v=>v==null?'':v>=ITP_META?'ok':v>=ITP_CRIT?'warn':'crit';
@@ -40298,7 +40299,7 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
  const CORPO={visao:cAt+cFalRes+mapaGal(e.codigo)+cVaz,falhas:cFal,os:cOS,an:cAn,tag:cTag,ac:acoesDoEq(e),pad:cPad}[App.fsub];
  return`<div class="lay2">${lista}<div class="ficha">
  <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)} <span class="pill ${SX.nv==='crit'?'crit':SX.nv==='warn'?'warn':'ok'}">${SX.rot}</span>${est0&amp;&amp;est0.ge===e.codigo?' <span class="pill crit">Gargalo</span>':''}${est0&amp;&amp;est0.le===e.codigo?' <span class="pill warn">Mais limitante</span>':''}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div>${mapaTopo(e.codigo)}</div><span class="sp"></span>${botaoMapa(e.codigo,'ficha')}<a class="b" href="${esc(hrefParadas(e.codigo,de0,ate0))}">Abrir no Paradas</a><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
- <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span></div>
+ <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta ›</a></div>
   ${SX.c?barraEst(SX.c):''}
   <dl class="sq-n fs-n"><div><dt>ITP</dt><dd class="g">${pctF(SX.c&amp;&amp;SX.c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(SX.c&amp;&amp;SX.c.util)}</dd></div><div><dt>Parado</dt><dd>${SX.c?durM(SX.c.D):'—'}</dd></div><div><dt>Paradas</dt><dd>${SX.nP}${SX.nP?' · '+durM(SX.minP):''}</dd></div><div class="${SX.osAtr?'atr':''}"><dt>OS abertas</dt><dd>${SX.os}${SX.osAtr?' ('+SX.osAtr+' atras.)':''}</dd></div><div class="${SX.acAtr?'atr':''}"><dt>Ações</dt><dd>${SX.ac}${SX.acAtr?' ('+SX.acAtr+' atras.)':''}</dd></div></dl>
   <ul class="sq-p">${SX.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
@@ -45984,7 +45985,7 @@ function sobreFotosHtml(){const r=Fotos.r,chave=arvEq().filhos(App.sobre).length
   ${L.length?`<ul class="l3-sobre-fl">${L.map(({arq,eq})=>{const nm=vacImagens.achar(arq)?.nome||vacImagens.nomeDe(arq),u=vacImagens.pronta(arq);return`<li><button type="button" class="l3-sobre-foto" data-sobre-foto="${esc(arq)}" title="${esc(arq)}" aria-label="${esc('Ver a foto '+nm+' de '+eq)}"><img data-vac-img="${esc(arq)}"${u?` src="${esc(u)}"`:''} alt=""><span>${esc(nm)}</span><small class="code">${esc(eq)}</small></button>${M.has(arq)?`<button type="button" class="b sm" data-sobre-local="${esc(arq)}">Localizar na planta</button>`:''}</li>`}).join('')}</ul>`:`<p class="small muted">Nenhuma foto ${App.sobreFilhos?'deste equipamento nem dos filhos':'deste equipamento'} na pasta.</p>`}</div>`}
 function sobreHtml(){const c=App.sobre,e=eqsTodos().find(x=>x.codigo===c),ativo=!!e&amp;&amp;e.ativo,o=ativo?ondeEq(c):{},p=o.ponto?P(o.ponto):null,pode=fmPode('configurar');
  const nome=x=>(eqsTodos().find(y=>y.codigo===x)||{}).nome||x,cam=e?arvEq().caminho(c).map(nome).join(' › '):'';
- const pend=!Store.test&amp;&amp;Store.queue.some(q=>App.sobreOps&amp;&amp;App.sobreOps.has(q.qid)),onde=!e?'não encontrado no cadastro':!ativo?'desativado':ondeTxt(o);
+ const pend=!Store.test&amp;&amp;Store.queue.some(q=>App.sobreOps&amp;&amp;App.sobreOps.has(q.qid)),onde=!e?'não encontrado no cadastro':!ativo?'desativado':p&amp;&amp;!o.herdado?'Ponto '+numeroPonto(p)+(p.nome?' · '+p.nome:'')+(o.sugerido?' · sugerido':''):o.herdado?ondeTxt(o):'sem local no mapa';   /* o mesmo texto da ficha do Equipamentos */
  const mover=pode&amp;&amp;!!p&amp;&amp;!o.herdado,colocar=pode&amp;&amp;ativo&amp;&amp;(!p||!!o.herdado);
  const aviso=App.sobreCol?`Clique na planta onde fica ${c}. Esc cancela.`:App.sobreMov&amp;&amp;p?`Arraste o Ponto ${numeroPonto(p)} até o lugar certo. Esc encerra.`:ativo&amp;&amp;!p?`${c} está sem local na planta.${pode?' Use Colocar no mapa.':''}`:'';
  return`<section class="card l3-sobre-fx" id="l3Sobre" aria-labelledby="l3SobreT">
@@ -68877,8 +68878,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.10.0",
-      "sha256": "e0e4d28ac18f8b5955ad930aff3322dee85216b59b0622c62f6973577bbdb72c",
-      "bytes": 941424
+      "sha256": "ed33139365b4e0af58a0702f56e296ed314b27a21c673f1159956010c3972e04",
+      "bytes": 941599
     },
     {
       "id": "inic",
@@ -68891,8 +68892,8 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "e4aaa421c7916826dcda09bc550f53a76a04e793ddcbc018b9c25101d0227365",
-      "bytes": 1630444
+      "sha256": "d38bc1fa3b916a93a285b0d6e63f9374aa50109137221172dbb9a62ddd85452f",
+      "bytes": 1630616
     },
     {
       "id": "projetos",
@@ -68905,14 +68906,14 @@ html.vac-sobre { overflow:hidden; scrollbar-gutter:stable; }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "7c91ec4d5a087d3e9df3c63ae21de601f769954830535fa3c033ffe01cd7d2f8",
-      "bytes": 1712912
+      "sha256": "ebad1460894edcaf632c22d37bab4c667b6d34ebae50ef7957153a13386d2de9",
+      "bytes": 1712940
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c0a6279848740a75dc2b4832bfd5d4839f88be4003617382ec280360470c62ea",
+  "enginesSha256": "2e2e05c11a8574f26f1a149536c9fd8049e7aab9574483f69de0fb869ecb3a9b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -71162,7 +71163,7 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   useEffect(() => { if (chave &amp;&amp; erroQuadro) falhou.current?.(erroQuadro); }, [chave, erroQuadro]);
   useEffect(() => {
     if (!chave || status?.ready) return;
-    const t = setTimeout(() => falhou.current?.((moduleOf(id)?.name || "O m\xF3dulo") + " n\xE3o abriu em 15 s. Tente de novo."), PRAZO_ABRIR);
+    const t = setTimeout(() => falhou.current?.((moduleOf(id)?.name || "O m\xF3dulo") + " n\xE3o abriu em " + Math.round(PRAZO_ABRIR / 1e3) + " s. Tente de novo."), PRAZO_ABRIR);
     return () => clearTimeout(t);
   }, [chave, !!status?.ready]);
   useEffect(() => {

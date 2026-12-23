@@ -127,10 +127,20 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Arrastar um pino de foto não mostra sugestão.
   - A região de aviso da sugestão pode não ser anunciada por leitor de tela.
   - O dono pela pasta ordena os códigos a cada foto (cerca de 26 ms por contagem com 1.000 fotos e 313 códigos); suficiente hoje.
-  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente (a Entrega 4 precisa tratar).
+  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente; na ficha do Equipamentos (Entrega 4), a galeria mostra a miniatura como não encontrada.
   - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
   - Se a última gravação foi da versão anterior, a estação que volta para ela com correção de dono na fila perde essa correção sem aviso. Se a versão nova já gravou, a anterior abre só para leitura e retém a fila (ver o roteiro de implantação).
   - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
+  - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
+  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a ficha do Equipamentos, Entrega 4, lê `fotosPasta` e mostra "pasta não lida").
+  - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
+  - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
+  - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
+  - O foco no botão "N fotos" se perde quando o painel é redesenhado.
+  - A nota da consulta "Com um equipamento escolhido…" aparece também com "Sem equipamento" e com a pasta não lida.
+  - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
+  - Clique duplo numa escolha do Trocar grava uma vez só, mas o segundo clique pode fechar a janela da foto.
+  - Tela de 360x640 com a página no topo: a janela da foto abre quase toda abaixo da dobra; role a página (vem de antes desta entrega). O seletor Trocar desliza a casca até o quadro.
 - **Limites da entrega 4:**
   - Sem a API Navigation (navegador que não seja Chrome ou Edge), reabrir o Mapa logo depois de fechar pode deixar um passo a mais no Voltar.
   - Entrar ou sair da sessão não fecha o Mapa (igual à página normal).
@@ -140,16 +150,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Depois de uma gravação lenta, o aviso do "Colocar no mapa" aparece na Linha 360° já fechada.
   - Ponto criado pelo "Colocar no mapa" aparece na ficha pelo nome do equipamento, não pelo número (o export não traz o número).
   - Em 360x640, a janela da foto cabe na tela com o Mapa aberto; na página normal da Linha 360° continua abaixo da dobra (limite da entrega 3, acima).
-  - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
-  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
-  - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
-  - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
-  - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
-  - O foco no botão "N fotos" se perde quando o painel é redesenhado.
-  - A nota da consulta "Com um equipamento escolhido…" aparece também com "Sem equipamento" e com a pasta não lida.
-  - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
-  - Clique duplo numa escolha do Trocar grava uma vez só, mas o segundo clique pode fechar a janela da foto.
-  - Tela de 360x640 com a página no topo: a janela da foto abre quase toda abaixo da dobra; role a página (vem de antes desta entrega). O seletor Trocar desliza a casca até o quadro.
+  - Logo depois de conectar a pasta, uma aba aberta por dentro de um módulo pode voltar à aba escolhida no topo (a casca reentrega a rota ao saber da conexão). Vem de antes desta entrega.
+  - Depois de recarregar a página (F5) com o Mapa aberto, o primeiro Voltar não muda nada.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

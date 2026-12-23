@@ -8,7 +8,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 const ok = m => console.log('ok ' + m);
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
-// virada do dia (NAV-04-B, main 5948577) com o Mapa aberto: às 23:58 de 22/12 abre o Mapa; o relógio passa da meia-noite com a
+// virada do dia (NAV-04-B, main 5948577) com o Mapa aberto: às 23:57 de 22/12 abre o Mapa; o relógio passa da meia-noite com a
 // sobreposição aberta; depois Voltar e, no outro ciclo, Fechar. O período escolhido (preset e, no Personalizado, De, Até e turno) e a aba
 // do Equipamentos continuam; nenhuma rota reentregue ao Equipamentos nem à Linha 360° por cima; o dia novo chega ao Equipamentos só como
 // período (vacPagina.periodo), sem tirá-lo da ficha.

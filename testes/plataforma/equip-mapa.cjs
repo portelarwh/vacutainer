@@ -70,11 +70,13 @@ async function demonstracao(browser, base) {
   assert.equal(await fe.locator('.gav button[data-mapa="EQ04"][data-mapa-de="gav"]').count(), 1, 'gaveta de equipamento sem local também tem Mapa');
   await fe.evaluate(() => { App.gav = null; App.eq = 'EQ02'; App.fsub = 'visao'; ir('equip'); });
   assert.equal(await fe.locator('.ficha button[data-mapa="EQ02"][data-mapa-de="ficha"]').innerText(), 'Mapa');
-  assert.doesNotMatch(await fe.locator('.ficha').innerText(), /Ver na planta/);
+  /* o "Ver na planta" do equipamento saiu (é o Mapa); fica só o da camada ITP, na linha do período (como na main) */
+  const vp = await fe.evaluate(() => [...document.querySelectorAll('.ficha a')].filter(a => /Ver na planta/.test(a.textContent)).map(a => decodeURIComponent(a.getAttribute('href'))));
+  assert.equal(vp.length, 1, 'um "Ver na planta" na ficha: ' + JSON.stringify(vp)); assert.match(vp[0], /camada=itp/); assert.doesNotMatch(vp[0], /foco=|ponto=/);
   await fe.evaluate(() => { App.eq = 'EQ04'; render(); });
   assert.equal(await fe.locator('.ficha button[data-mapa="EQ04"][data-mapa-de="ficha"]').count(), 1, 'ficha de equipamento sem local também tem Mapa');
   assert.match(await regiao(fe), /sem local no mapa/);
-  ok('A botão Mapa na gaveta e na ficha (com e sem local); "Ver na planta" saiu das duas');
+  ok('A botão Mapa na gaveta e na ficha (com e sem local); "Ver na planta" do equipamento saiu das duas; o da camada ITP fica na ficha');
 
   // B · caminho na árvore (pai do cadastro); sem pai, só o próprio; local pelo export
   await fe.evaluate(() => { App.eq = 'EQ02'; render(); });
@@ -133,6 +135,9 @@ async function demonstracao(browser, base) {
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   await aberta(f, 'EQ02');
   assert.deepEqual(await page.evaluate(() => window.vacAppHost.sobre()), { id: 'linha', hash: 'foco=EQ02&sobre=1', origem: 'equip' }, 'uma sobreposição, focada na EQ02');
+  /* rodada final: o local diz o mesmo na faixa da Linha 360° e na ficha */
+  const locF = await fe.evaluate(() => document.querySelector('[data-eqlocal] b')?.textContent), locL = await f.evaluate(() => document.querySelector('[data-sobre-onde] b')?.textContent);
+  assert.match(locF, /^Ponto \d+ · /, 'ficha: ' + locF); assert.equal(locL, locF, 'faixa e ficha com o mesmo local');
   await f.click('[data-sobre-mover]'); await arrastar(page, f, '#cv [data-pin="7"]', 50, 30);
   if (await f.evaluate(() => App.sobreMov)) await f.click('[data-sobre-mover]');
   await fecharBotao(page); await fechada(page);
@@ -162,6 +167,15 @@ async function demonstracao(browser, base) {
   await focoEm(page, fe, '.gav button[data-mapa="EQ02"][data-mapa-de="gav"]');
   assert.deepEqual(await fe.evaluate(() => [App.tab, App.gav]), ['saude', 'EQ02']);
   ok('G Mapa da gaveta: Esc fecha e o foco volta ao Mapa da gaveta, com a gaveta aberta');
+  /* rodada final (M3): fechar o Mapa da gaveta não leva a gaveta ao topo (renderGuardando, não render) */
+  await fe.evaluate(() => { const st = document.createElement('style'); st.id = 'tGav'; st.textContent = '.gav{max-height:300px!important;overflow:auto!important}'; document.head.appendChild(st); });   /* gaveta com rolagem própria (tela baixa) */
+  await fe.locator('.gav [data-mapa-de="gav"]').focus(); await page.keyboard.press('Enter'); await aberta(f, 'EQ02');
+  const topo = await fe.evaluate(() => { const g = document.querySelector('.gav'); g.scrollTop = 120; return g.scrollTop; });
+  assert.ok(topo > 50, 'a gaveta rola: ' + topo);
+  await page.keyboard.press('Escape'); await fechada(page); await page.waitForTimeout(400);
+  assert.equal(await fe.evaluate(() => document.querySelector('.gav').scrollTop), topo, 'a rolagem da gaveta fica ao fechar o Mapa');
+  await fe.evaluate(() => document.getElementById('tGav').remove());
+  ok('G rolagem da gaveta mantida ao fechar o Mapa');
 
   // H · condição 1 · nada digitado se perde: OS em preenchimento (foco no campo) e o filtro digitado
   await fe.evaluate(() => { App.gav = null; App.eq = 'EQ02'; App.fsub = 'visao'; ir('equip'); });
