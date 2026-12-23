@@ -25,6 +25,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await ctx.close();
     const celular = async (w, h, opt = {}) => {
       const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', colorScheme: opt.escuro ? 'dark' : 'light' });
+      await c.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
       await c.clock.setFixedTime(new Date('2026-12-18T10:20:00-03:00'));
       await c.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       if (opt.ls) await c.addInitScript(s => { try { if (!sessionStorage.getItem('semeado')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); sessionStorage.setItem('semeado', '1'); } } catch (e) { /* quadro sem armazenamento */ } }, opt.ls);

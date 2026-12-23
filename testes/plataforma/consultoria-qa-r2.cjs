@@ -42,6 +42,7 @@ async function appCelular(browser) {
 async function celular(browser, base, init) {
   const externos = [], erros = [];
   const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: TZ, locale: 'pt-BR' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])(?!script\.google\.com\/macros\/s\/FICTICIO)/, r => { externos.push(r.request().url()); r.abort(); });
   await ctx.clock.install({ time: new Date('2026-12-18T10:20:00-03:00') });
   const m = await ctx.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
