@@ -114,8 +114,17 @@ const srv = require('../scripts/servidor-testes.cjs').server();
     ok(!await p.locator('#sdOk').count(), 'operador não conclui com QN não informada');
     await p.locator('.sq-ocorrencias [data-sq-resp="qn"]').selectOption('nao');
     await p.locator('#opDone').click();
-    ok(await p.locator('#sdOk').count() === 1 && await p.evaluate(() => db().productionDays[0].shifts[0].sqdcp.qn.resposta === 'nao'), 'Concluir salva as respostas preenchidas e abre a conferência');
+    /* 2ª devolução do juiz do #385 (23/12/2026): o clique em Concluir não grava mais; a confirmação mostra o que será gravado, Voltar não
+       grava e Concluir grava (relendo a pasta) antes de concluir. Antes: "Concluir salva as respostas preenchidas e abre a conferência". */
+    const qnDe = () => p.evaluate(() => { const q = (db().productionDays[0].shifts[0].sqdcp || {}).qn; return q ? q.resposta : null; });
+    const conf = await p.locator('.overlay').innerText();
+    ok(await p.locator('#sdOk').count() === 1 && /valor não salvo/.test(conf) && /QN não houve/.test(conf) && (await qnDe()) !== 'nao', 'Concluir abre a conferência dizendo o que será gravado, sem gravar ainda');
     await p.locator('.overlay [data-close]').first().click();
+    ok((await qnDe()) !== 'nao', 'Voltar na conferência não grava as respostas');
+    await p.locator('#opDone').click();
+    await p.locator('#sdOk').click(); await p.waitForFunction(() => { const q = (db().productionDays[0].shifts[0].sqdcp || {}).qn; return q && q.resposta === 'nao'; }, null, { timeout: 10000 }).catch(() => { });
+    ok((await qnDe()) === 'nao', 'Concluir na conferência grava as respostas preenchidas');
+    await p.evaluate(() => { db().productionDays[0].shifts[0].status = 'em lançamento'; });
     // Travas de fechamento e perfil.
     const trava = await p.evaluate(() => {
       const d = db().productionDays[0], ps = d.shifts[0]; ps.status = 'fechado';
