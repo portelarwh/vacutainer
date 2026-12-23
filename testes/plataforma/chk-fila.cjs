@@ -8,56 +8,9 @@
 //  6. recusado não trava os outros, fica visível com o motivo e pode ser refeito; erro do receptor segura a fila;
 //  7. foto: a resposta segue antes, 1280 px, e a foto espera a vez; 8. duas abas não enviam em dobro; 9. cancelado, já existe e modelos.
 // Relógio do celular controlado, dados e token fictícios, sem internet.
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
-const { receptor } = require('../receptor-sim.cjs'), H = require('../../scripts/html.cjs');
-const ok = m => console.log('ok ' + m), RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', SITE = path.resolve(__dirname, '../../scripts/celular-site.mjs');
-const T0 = Date.parse('2026-12-24T01:00:00Z');   // 22:00 do dia 23, 3º turno
-const perfil = (c, enviar) => ({ c, n: c, celular: { op: true, man: true, ges: true, chk: true, enviar } });
-const GENTE = { geradoEm: '2026-12-23T12:00:00.000Z', perfis: [perfil('OPER', false), perfil('LID', true)],
-  gente: [{ id: 'P1', n: 'Ana Fictícia', t: '3', p: 'OPER' }, { id: 'P2', n: 'Beto Fictício', t: '3', p: 'OPER' }, { id: 'L1', n: 'Lia Fictícia', t: '3', p: 'LID' }] };
-const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
-const DOC = (id, x = {}) => ({ a: 'linha-checklist', v: 1, id, nome: 'Metro do turno', dia: '2026-12-23', turno: '3', prazo: '2026-12-24T05:00:00-03:00', modo: 'livre', criadoEm: '2026-12-24T00:59:00Z', pessoas: ['P1', 'P2'],
-  lista: BASE.concat('MET-01', 'MET-02', 'MET-03').map(i => ({ id: i, cat: i.slice(0, 3), o: 'Atividade ' + i, min: 5, nivel: 1, equip: 'METRO', gmp: false })), ...x });
+const path = require('path'), assert = require('assert/strict'), { comLinha, ok, DOC, GENTE, R_OK } = require('./chk-fila-base.cjs');
 
-(async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'chk-fila-')), env = { ...process.env, LINHA_DRIVE_TOKEN: 'token-gravacao-ficticio', LINHA_DRIVE_URL: '', LINHA_DRIVE_TOKEN_LEITURA: '' };
-  execFileSync(process.execPath, [SITE, tmp], { stdio: 'pipe', env }); execFileSync(process.execPath, [SITE, '--arquivo', path.join(tmp, 'Linha.html')], { stdio: 'pipe', env });
-  const LINHA = fs.readFileSync(path.join(tmp, 'Linha.html')), pagina = fs.readFileSync(path.join(tmp, 'index.html'), 'utf8'); fs.rmSync(tmp, { recursive: true, force: true });
-  const PLATAFORMA = fs.readFileSync(H.FILE), REGRAS = H.current().text('celular/turno-regras');
-  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Linha') ? LINHA : PLATAFORMA); });
-  let browser;
-  try {
-    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
-    const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [];
-
-    // Drive novo com receptor v7; modo: '' normal, 'cai' (não chega), 'perde' (grava e a resposta se perde), 'semLer' (só a leitura falha), 'v6' (sem checklist)
-    const drive = () => {
-      const props = { TOKEN: 'grava-ficticio', PASTA_ID: 'pasta-ficticia' }, R = receptor(props, { agora: T0 }), D = { R, props, modo: '', pedidos: [] };
-      D.rota = async r => { const q = r.request(), post = q.method() === 'POST', o = post ? JSON.parse(q.postData()) : null;
-        if (D.modo === 'cai' || (D.modo === 'semLer' && post && o.acao === 'chkLer')) return r.abort(); if (post) D.pedidos.push(o);
-        if (!post) { const g = R.get(); if (D.modo === 'v6') { delete g.chk; g.v = 6; } return r.fulfill({ json: g }); }
-        if (D.antes) await D.antes(o);
-        const j = R.post(o); if (D.modo === 'perde' && /^chk(Responder|Grupo|Enviar)$/.test(o.acao)) return r.abort(); return r.fulfill({ json: j }); };
-      D.acoes = () => D.pedidos.map(o => o.acao).filter(a => /^chk/.test(a)); D.doc = id => R.json('Checklist/turno/' + id + '.json'); return D; };
-    const celular = async (D, { eu = 'P1', adm = false, ls = {} } = {}) => {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });
-      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.request().url() === RX ? D.rota(r) : (externos.push(r.request().url()), r.abort()));
-      await ctx.clock.install({ time: new Date(T0) });
-      const S = { 'linha.instalado': '1', 'linha.eu': eu, 'linha.gente': GENTE, 'linha.backup': { url: RX, token: 'grava-ficticio', auto: true, arq: true }, 'linha.meta': { linha: 'Linha Fictícia', geradoEm: GENTE.geradoEm, cadRev: 7, adms: ['L1'] }, ...(adm ? { 'linha.gestao.adm': '1', 'linha.gestao.admId': 'L1' } : {}), ...ls };
-      await ctx.addInitScript(s => { if (localStorage.getItem('teste')) return; localStorage.setItem('teste', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, S);
-      return aba(ctx); };
-    const aba = async ctx => {
-      const m = await ctx.newPage(); m.on('pageerror', e => erros.push(e.message)); m.on('dialog', d => d.accept());
-      // t('nome', ...args): chama a API e volta o resultado, ou {recusou, motivo} quando ela rejeita
-      m.t = (f, ...a) => m.evaluate(async ([f, a]) => { try { const r = await VAC_LINHA_TURNO[f](...a); return r === undefined ? null : r; } catch (e) { return { recusou: e.erro || String(e), motivo: e.message }; } }, [f, a]);
-      m.sit = async (id, item) => m.evaluate(async ([id, item]) => VAC_TURNO_REGRAS.situacao(await VAC_LINHA_TURNO.abrir(id)).porItem[item], [id, item]);
-      m.abre = async () => { await m.goto(base + '/Linha.html'); await m.locator('#dados').waitFor(); }; await m.abre(); return m; };
-    const ate = async (f, oque) => { for (let i = 0; i < 400; i++) { if (await f()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail('não aconteceu: ' + oque); };
-    const R_OK = (item, x = {}) => ({ acao: 'responder', item, v: 'ok', ...x }), respostas = (D, id = 'chk-1') => D.doc(id).respostas.map(r => r.item + ':' + r.v + ':' + r.porId);
-    // Drive com cadastro publicado e checklists enviados pela líder
-    const pronto = async (...ids) => { const D = drive(), l = await celular(D, { eu: 'L1', adm: true }); let k = 0;
-      for (const id of ids) { const r = await l.t('enviarDoc', DOC(id, { turno: String(3 - k++) })); assert.equal(r.ok, true, JSON.stringify(r)); } return { D, l }; };
-
+comLinha(async ({ browser, base, pagina, REGRAS, drive, celular, aba, ate, pronto, respostas }) => {
     // 1. montagem
     assert.ok(!/token-gravacao-ficticio|grava-ficticio|Fictíci/.test(pagina) && !/VAC_LINHA_PADRAO=\{/.test(pagina) && !/"gente":/.test(pagina), 'página pública sem token e sem gente');
     const embutida = h => { const M = '/*REGRAS*/', i = h.indexOf(M) + M.length; assert.ok(i > M.length, 'marcador das regras no lançador'); return JSON.parse(h.slice(i, h.indexOf(M, i)).replace(/\\u003c/g, '<')); };
@@ -174,7 +127,4 @@ const DOC = (id, x = {}) => ({ a: 'linha-checklist', v: 1, id, nome: 'Metro do t
       assert.deepEqual(D.doc('chk-1').respostas.map(r => r.seq), [1, 2, 3, 4]); assert.equal(await a.t('pendentes'), 0);
       const avisos = await a.evaluate(async () => { const L = [], para = VAC_LINHA_TURNO.ouvir(x => L.push(x.id)); await VAC_LINHA_TURNO.evento('chk-1', { acao: 'responder', item: 'SEG-02', v: 'ok' }); await VAC_LINHA_TURNO.sincronizar('chk-1'); para(); const n = L.length; await VAC_LINHA_TURNO.evento('chk-1', { acao: 'responder', item: 'SEG-03', v: 'ok' }); await VAC_LINHA_TURNO.sincronizar('chk-1'); return [n > 0, L.length === n, L[0]]; });
       assert.deepEqual(avisos, [true, true, 'chk-1']); await a.context().close(); ok('duas abas não enviam em dobro; ouvir avisa e para'); }
-
-    assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
-  } finally { if (browser) await browser.close(); srv.close(); }
-})().catch(e => { console.error(e); process.exit(1); });
+}).catch(e => { console.error(e); process.exit(1); });

@@ -66452,23 +66452,24 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     - confirmado espera a cópia nova chegar antes de sair, para a resposta não sumir da tela no meio. */
  const REG=(()=>{try{return VAC_REGRAS_TXT?new Function(VAC_REGRAS_TXT+'\nreturn contratoTurno()')():null}catch(e){return null}})();
  window.VAC_TURNO_REGRAS=REG;
- const TURNO={DB:null,q:Object.assign({n:0,r:0},lerLS('linha.turno.n',null)),ouvem:new Set(),prox:null,atual:Promise.resolve(),espera:0,t:0,erroUlt:'',LOTE:50,
+ const TURNO={DB:null,q:Object.assign({n:0,r:0},lerLS('linha.turno.n',null)),ouvem:new Set(),prox:null,atual:Promise.resolve(),espera:0,t:0,rodando:false,erroUlt:'',LOTE:50,DIA:864e5,
   ACAO:{responder:'chkResponder',grupo:'chkGrupo',resolver:'chkResolver',conferir:'chkConferir',concluir:'chkConcluir',editar:'chkEditar'},
-  /* mantêm na fila; os de PARA valem para o receptor inteiro e encerram a rodada */
-  RETEM:['rede','resposta','ocupado','falha','ilegivel','versao','token','leitura-apenas','config','ausente','receptor','desligado','regras'],
-  PARA:['rede','resposta','ocupado','token','leitura-apenas','config','receptor','desligado','regras'],
+  /* mantêm na fila. PARA vale para o receptor inteiro e encerra a rodada; LENTO encerra só aquele checklist ou foto, e dois seguidos encerram a rodada */
+  RETEM:['rede','resposta','prazo','armazenamento','ocupado','falha','ilegivel','versao','token','leitura-apenas','config','ausente','receptor','desligado','regras'],
+  PARA:['rede','ocupado','token','leitura-apenas','config','receptor','desligado','regras'],
+  LENTO:['resposta','prazo'],
   MOT:{'sem-pessoa':'Informe quem usa este celular em Dados e envio.',receptor:'O receptor do Drive precisa ser atualizado para a versão 7.',desligado:'Este celular não está ligado ao Drive. Receba o QR privado da plataforma.',
-   regras:'Este app está desatualizado para este checklist. Atualize o app.',rede:'Sem conexão com o Drive.',resposta:'O Drive não confirmou. O app tenta de novo.',ocupado:'O Drive está ocupado. O app tenta de novo.',falha:'O Drive não gravou. O app tenta de novo.',
+   regras:'Este app está desatualizado para este checklist. Atualize o app.',rede:'Sem conexão com o Drive.',resposta:'O Drive não confirmou. O app tenta de novo.',prazo:'O Drive demorou demais. O app tenta de novo.',ocupado:'O Drive está ocupado. O app tenta de novo.',falha:'O Drive não gravou. O app tenta de novo.',
    ilegivel:'O arquivo no Drive está ilegível. Avise a Administração.',versao:'O receptor do Drive está mais antigo que o checklist. Avise a Administração.',token:'O receptor não aceitou o token. Receba o QR privado de novo.',
    'leitura-apenas':'O token deste celular é só de leitura. Receba o QR privado da plataforma.',config:'O receptor está sem a pasta do Drive configurada.',ausente:'O checklist não foi encontrado no Drive.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',
-   obs:'Falta a observação. Escreva o que mudou e envie de novo.','obs-longa':'A observação passa de 300 letras.',foto:'Falta a foto ou o motivo de não ter foto.','foto-ilegivel':'Não foi possível ler esta foto. Use JPG ou PNG.',valor:'Valor inválido ou em branco.',tempo:'Tempo inválido.',
+   obs:'Falta a observação. Escreva o que mudou e envie de novo.','obs-longa':'A observação passa de 300 letras.',foto:'Falta a foto ou o motivo de não ter foto.','foto-repetida':'Já existe outra foto com este código. Tire a foto de novo.','foto-ilegivel':'Não foi possível ler esta foto. Use JPG ou PNG.',valor:'Valor inválido ou em branco.',tempo:'Tempo inválido.',
    invalido:'O registro não foi aceito.',conflito:'O checklist mudou antes deste envio. Confira e faça de novo.',cancelado:'O checklist foi cancelado.','ja-existe':'Já existe um checklist para este dia e turno.','ja-concluido':'O checklist já foi concluído.',
    pessoa:'Pessoa fora do cadastro.',item:'Esta pergunta não está mais no checklist.',conferencia:'Esta pergunta é preenchida pela conferência.',desatualizado:'Chegou resposta nova. Confira de novo.','sem-divergencia':'Esta divergência já foi resolvida.',
    'sem-resposta':'A pergunta ainda não tem resposta.','propria-resposta':'Quem fez não confere o próprio item.',divergente:'Há respostas diferentes para resolver.','falta-motivo':'Falta o motivo do que não foi feito.','falta-conferir':'Falta conferir.','linha-toda':'Responda se a linha toda foi limpa.',
-   'sem-cadastro':'O cadastro do checklist ainda não foi publicado. Abra o Linha no celular ADM.','sem-permissao':'Seu perfil não permite esta ação.',respondida:'A pergunta já foi respondida e não pode sair.','base-fixa':'Esta pergunta é obrigatória.',vazio:'O checklist ficou sem perguntas.',grande:'O conteúdo passou do tamanho permitido.'},
-  motivo(e){return this.MOT[e]||'O Drive não aceitou ('+String(e||'sem motivo').slice(0,40)+').'},
+   'sem-cadastro':'O cadastro do checklist não está no Drive. Abra o Linha no celular ADM com internet.','sem-permissao':'Seu perfil não permite esta ação.',respondida:'A pergunta já foi respondida e não pode sair.','base-fixa':'Esta pergunta é obrigatória.',vazio:'O checklist ficou sem perguntas.',grande:'O conteúdo passou do tamanho permitido.'},
+  motivo(e,tipo){return this.MOT[tipo==='foto'&amp;&amp;e==='conflito'?'foto-repetida':e]||'O Drive não aceitou ('+String(e||'sem motivo').slice(0,40)+').'},
   falha(erro,x){return Object.assign(new Error(this.motivo(erro)),{erro},x)},
-  nao(erro,x){return{...x,ok:false,erro,motivo:this.motivo(erro)}},
+  nao(erro,x){const{motivoCad,...y}=x||{};return{...y,ok:false,erro,motivo:this.motivo(motivoCad?'sem-cadastro':erro)}},
   cod(p){const b=crypto.getRandomValues(new Uint8Array(16));return p+'-'+[...b].map(x=>x.toString(16).padStart(2,'0')).join('')},
 
   /* ---- guarda local ---- */
@@ -66476,7 +66477,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    r.onupgradeneeded=()=>{for(const s of['docs','fila','fotos'])r.result.createObjectStore(s,{keyPath:'id'});r.result.createObjectStore('conf',{keyPath:'k'})};
    r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();this.DB=null};ok(r.result)};r.onerror=()=>no(r.error)}).catch(e=>{this.DB=null;throw e}))},
   /* fn(S,q): S('fila') é a coleção e q(pedido) espera o resultado. Tudo numa transação só: se fn falhar, nada fica gravado */
-  async tx(modo,fn){const db=await this.db();return new Promise((ok,no)=>{let v,err;const t=db.transaction(['docs','fila','fotos','conf'],modo,{durability:modo==='readwrite'?'strict':'default'}),
+  async tx(modo,fn){try{return await this.txCrua(modo,fn)}catch(e){throw e&amp;&amp;e.erro?e:this.falha('armazenamento',{causa:e})}},
+  async txCrua(modo,fn){const db=await this.db();return new Promise((ok,no)=>{let v,err;const t=db.transaction(['docs','fila','fotos','conf'],modo,{durability:modo==='readwrite'?'strict':'default'}),
     q=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
    t.oncomplete=()=>ok(v);t.onabort=()=>no(err||t.error||new Error('gravação interrompida'));
    Promise.resolve(fn(s=>t.objectStore(s),q)).then(x=>{v=x},e=>{err=e;try{t.abort()}catch(x){no(e)}})})},
@@ -66497,9 +66499,12 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* ---- receptor ---- */
   async post(acao,chk,porId,ap,ms=40000){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);let j=null;
    try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao,aparelho:ap||'',porId:String(porId||''),enviadoEm:new Date().toISOString(),chk}),redirect:'follow',cache:'no-store',signal:ctl.signal});
-    try{j=await r.json()}catch(e){return{ok:false,erro:ctl.signal.aborted?'rede':'resposta',tentar:true}}}
-   catch(e){return{ok:false,erro:'rede',tentar:true}}finally{clearTimeout(t)}
-   return j&amp;&amp;typeof j==='object'&amp;&amp;(j.ok===true||j.erro)?j:{ok:false,erro:'resposta',tentar:true}},
+    try{j=await r.json()}catch(e){return{ok:false,erro:ctl.signal.aborted?'prazo':'resposta',tentar:true}}}
+   catch(e){return{ok:false,erro:ctl.signal.aborted?'prazo':'rede',tentar:true}}finally{clearTimeout(t)}
+   if(!j||typeof j!=='object'||!(j.ok===true||j.erro))return{ok:false,erro:'resposta',tentar:true};
+   /* toda resposta chk* da v7 traz v, menos config; sem v é um receptor anterior, que não conhece a ação: esquece o que se sabia dele e segura a fila */
+   if(!(+j.v>=7)&amp;&amp;!['config','token'].includes(j.erro)){try{localStorage.removeItem('linha.bk.cap')}catch(e){}return{ok:false,erro:'receptor',tentar:true}}
+   return j},
   /* o receptor sabe checklist? Sem sinal vale o que já se sabia dele. forca=false aceita a consulta guardada */
   async capaz(forca=true){const nao=e=>this.nao(e);if(!REG)return nao('regras');if(!bkAtivo())return nao('desligado');
    const s=lerLS('linha.bk.cap',null)||{},sabe=s.url===bkCfg().url&amp;&amp;s.chk===true,sim={ok:true,motivo:''};
@@ -66510,17 +66515,21 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* baixa o que mudou, junta e tira da fila os confirmados que a cópia já traz */
   async baixar(id){const a=await this.tx('readonly',(S,q)=>q(S('docs').get(id))),rev=a?a.rev:0,j=await this.pede('chkLer',{id,rev});
    if(!j.ok)return this.nao(j.erro);if(j.id!==id||(!j.semMudanca&amp;&amp;!(j.doc&amp;&amp;j.doc.id===id)))return this.nao('resposta');
-   const mudou=await this.tx('readwrite',async(S,q)=>{let d=await q(S('docs').get(id)),n=null;
+   let parte=false;const mudou=await this.tx('readwrite',async(S,q)=>{let d=await q(S('docs').get(id)),n=null;
     if(j.doc)n=!d||(j.completo&amp;&amp;!(d.rev>rev&amp;&amp;d.rev>j.rev))?j.doc:REG.juntar(d,j.doc);   /* outra aba pode ter trazido uma mais nova no meio */
     const muda=!!n&amp;&amp;(!d||n.rev!==d.rev);if(n){d=n;S('docs').put(d)}
     const voltou=!!j.completo&amp;&amp;rev>j.rev;   /* Drive restaurado para antes: o confirmado que esperava a cópia vai de novo, com o mesmo id */
-    for(const x of await q(S('fila').getAll()))if(x.chk===id&amp;&amp;x.est==='confirmado'&amp;&amp;d){if(x.rev<=d.rev)S('fila').delete(x.id);else if(voltou)S('fila').put({...x,est:'fila'})}return muda});
-   if(mudou)this.avisar(id);return{ok:true,mudou}},
+    for(const x of await q(S('fila').getAll()))if(x.chk===id&amp;&amp;x.est==='confirmado'&amp;&amp;d){if(x.rev<=d.rev){S('fila').delete(x.id);
+      /* conferência aceita em parte: o que ficou de fora vira um recusado, comparando com o que o Drive guardou (vale também quando a confirmação se perdeu) */
+      const c=x.ev.acao==='conferir'&amp;&amp;d.conferencias.find(c=>c.id===x.id),fora=c?x.ev.itens.filter(i=>!c.itens.includes(i)):[];
+      if(fora.length){parte=true;S('fila').put({...x,id:x.id+'-parte',ev:{...x.ev,itens:fora},est:'recusado',erro:'desatualizado',resultado:{ok:false,erro:'desatualizado',itens:fora},recusadoEm:new Date().toISOString()})}}
+     else if(voltou)S('fila').put({...x,est:'fila'})}return muda});
+   if(parte)await this.contar();if(mudou||parte)this.avisar(id);return{ok:true,mudou}},
 
   /* ---- fila ---- */
   /* grava o evento com o autor e a hora de agora; volta o id. Recusa na hora o que as regras já recusam com o que o celular tem */
   async evento(id,ev){const eu=PERF.eu();if(!eu)throw this.falha('sem-pessoa');if(!REG)throw this.falha('regras');
-   const s=lerLS('linha.bk.cap',null)||{};if(s.url===bkCfg().url&amp;&amp;s.ok===true&amp;&amp;s.chk===false)throw this.falha('receptor');
+   const s=lerLS('linha.bk.cap',null)||{};if(s.url===bkCfg().url&amp;&amp;s.ok===true&amp;&amp;s.chk===false&amp;&amp;!(await this.capaz()).ok)throw this.falha('receptor');   /* pergunta de novo: pode ter sido atualizado */
    const{substitui,...campos}=JSON.parse(JSON.stringify(ev||{})),em=new Date().toISOString();if(!Object.hasOwn(this.ACAO,String(campos.acao)))throw this.falha('invalido');
    const novo={...campos,id:this.cod('ev'),porId:String(eu.id),em};let recusa=null;
    await this.tx('readwrite',async(S,q)=>{const[ap0,doc,F]=await Promise.all([q(S('conf').get('aparelho')),q(S('docs').get(id)),q(S('fila').getAll())]),ap=ap0||{k:'aparelho',id:this.cod('cel'),seq:0};
@@ -66534,87 +66543,107 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   reduzir(f,max=1280,q=.7){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image(),ruim=()=>{URL.revokeObjectURL(u);no(this.falha('foto-ilegivel'))};
    im.onerror=ruim;im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas'),g=c.getContext('2d');if(!(k>0))return ruim();
     c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);b?ok(b):ruim()},'image/jpeg',q)};im.src=u})},
-  async foto(id,fotoId,blob){const eu=PERF.eu();if(!eu)throw this.falha('sem-pessoa');if(!/^[A-Za-z0-9][\w.-]{0,59}$/.test(String(fotoId||'')))throw this.falha('invalido');const b=await this.reduzir(blob);
-   await this.tx('readwrite',S=>{S('fotos').put({id:String(fotoId),chk:String(id),porId:String(eu.id),em:new Date().toISOString(),seq:Date.now(),blob:b,est:'fila',tent:0,erro:''})}).catch(e=>{throw this.falha('armazenamento',{causa:e})});
+  async foto(id,fotoId,blob){const eu=PERF.eu();if(!eu)throw this.falha('sem-pessoa');if(!/^[A-Za-z0-9][\w.-]{0,59}$/.test(String(fotoId||'')))throw this.falha('invalido');if(!(blob instanceof Blob))throw this.falha('foto-ilegivel');const b=await this.reduzir(blob);
+   await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(String(fotoId)));if(x&amp;&amp;x.est==='fila')throw this.falha('foto-repetida');S('fotos').put({id:String(fotoId),chk:String(id),porId:String(eu.id),em:new Date().toISOString(),seq:Date.now(),blob:b,est:'fila',tent:0,erro:''})});
    this.persistir();this.mudou(id);this.esvaziar();return String(fotoId)},
   /* a foto deste celular ou a do Drive; null = ainda não chegou */
-  async verFoto(id,fotoId){const f=await this.tx('readonly',(S,q)=>q(S('fotos').get(fotoId)));if(f)return f.blob;const j=await this.pede('chkFoto',{id,fotoId,ler:true},null,90000);
+  async verFoto(id,fotoId){const f=await this.tx('readonly',(S,q)=>q(S('fotos').get(fotoId))).catch(()=>null);if(f)return f.blob;const j=await this.pede('chkFoto',{id,fotoId,ler:true},null,90000);
    if(j.erro==='ausente')return null;if(!j.ok||!j.b64)throw this.falha(j.erro||'resposta');return new Blob([Uint8Array.from(atob(j.b64),c=>c.charCodeAt(0))],{type:j.tipo||'image/jpeg'})},
 
   /* uma rodada por vez neste celular (Web Lock entre abas). Quem chama durante uma rodada espera a próxima, que relê a fila */
-  esvaziar(){if(this.prox)return this.prox;const p=this.atual.then(()=>{this.prox=null;const f=()=>this.rodada();return globalThis.navigator?.locks?.request?navigator.locks.request('linha-turno-fila',f):f()})
-    .catch(()=>({erro:'armazenamento'})).then(async r=>{this.erroUlt=r.erro||'';await this.contar().catch(()=>{});this.agendar(r);return r});
+  esvaziar(){if(this.prox)return this.prox;const p=this.atual.then(()=>{this.prox=null;this.rodando=true;const f=()=>this.rodada();return globalThis.navigator?.locks?.request?navigator.locks.request('linha-turno-fila',f):f()})
+    .catch(()=>({erro:'armazenamento'})).then(async r=>{this.rodando=false;this.erroUlt=r.erro||'';await this.contar().catch(()=>{});this.agendar(r);return r});
    this.prox=p;this.atual=p;return p},
   /* sobrou algo na fila: tenta de novo em 30 s, dobrando até 5 min; sem sinal, espera o aviso de rede */
-  agendar(r){clearTimeout(this.t);if(r.feitos)this.espera=0;if(!this.q.n||navigator.onLine===false||!bkAtivo())return;this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.t=setTimeout(()=>this.esvaziar(),this.espera)},
+  agendar(r){clearTimeout(this.t);this.t=0;if(r.cadastro)return void this.esvaziar();if(r.feitos)this.espera=0;if(!this.q.n||navigator.onLine===false||!bkAtivo())return;this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.t=setTimeout(()=>{this.t=0;this.esvaziar()},this.espera)},
   async rodada(){const R={feitos:0,erro:''},[F,P,ap]=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll()),q(S('conf').get('aparelho'))])),cad=this.cadDevido(),
     L=this.ordem(F.filter(x=>x.est==='fila')),fotos=this.ordem(P.filter(x=>x.est==='fila')),orfaos=new Set(F.filter(x=>x.est==='confirmado').map(x=>x.chk));
    if(!L.length&amp;&amp;!fotos.length&amp;&amp;!cad&amp;&amp;!orfaos.size)return R;
    if(navigator.onLine===false)return{...R,erro:'rede'};const c=await this.capaz(false);if(!c.ok)return{...R,erro:c.erro};
    const para=e=>{if(e)R.erro=e;return this.PARA.includes(e)};
    if(cad&amp;&amp;para(await this.publicar(cad,ap)))return R;
-   for(const id of new Set(L.map(x=>x.chk))){const M=L.filter(x=>x.chk===id);let i=0,erro='';
-    while(i<M.length&amp;&amp;!erro){let k=i+1;if(M[i].ev.acao==='responder')while(k<M.length&amp;&amp;k-i<this.LOTE&amp;&amp;M[k].ev.acao==='responder')k++;
-     const r=await this.mandar(id,M.slice(i,k));R.feitos+=r.feitos;erro=r.erro;i=k}
-    orfaos.delete(id);if(!this.PARA.includes(erro))await this.baixar(id);   /* também depois de recusa: a cópia deste celular pode estar velha */
-    this.avisar(id);if(para(erro))return R}
-   for(const id of orfaos)await this.baixar(id);
-   for(const f of fotos){const j=await this.post('chkFoto',{id:f.chk,fotoId:f.id,b64:await blobB64(f.blob)},f.porId,ap&amp;&amp;ap.id,90000),ok=j.ok===true&amp;&amp;j.fotoId===f.id,erro=ok?'':j.ok?'resposta':j.erro;
-    await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(f.id));if(!x)return;if(ok)S('fotos').delete(f.id);else S('fotos').put({...x,erro,tent:x.tent+1,est:j.tentar||this.RETEM.includes(erro)?'fila':'recusado'})});
-    if(ok)R.feitos++;this.avisar(f.chk);if(para(erro))return R}
+   /* um grupo por checklist e um por foto. Quem falhou menos vai antes, para o que está preso não ser sempre o primeiro; no empate, resposta antes de foto */
+   const grupos=[...[...new Set(L.map(x=>x.chk))].map(id=>{const M=L.filter(x=>x.chk===id);return{tent:M[0].tent,vai:()=>this.mandarChk(id,M,R)}}),...fotos.map(f=>({tent:f.tent,vai:()=>this.mandarFoto(f,ap,R)}))].sort((a,b)=>a.tent-b.tent);
+   let seguidas=0;for(const g of grupos){const e=await g.vai();if(para(e))return R;seguidas=this.LENTO.includes(e)?seguidas+1:0;if(seguidas>1)return R}
+   for(const x of L)orfaos.delete(x.chk);for(const id of orfaos)await this.baixar(id).catch(()=>{});
    return R},
+  /* os eventos de um checklist, na ordem, até acabar ou falhar; volta o erro que segurou */
+  async mandarChk(id,M,R){let i=0,erro='';
+   while(i<M.length&amp;&amp;!erro){let k=i+1;if(M[i].ev.acao==='responder')while(k<M.length&amp;&amp;k-i<this.LOTE&amp;&amp;M[k].ev.acao==='responder')k++;
+    const r=await this.mandar(id,M.slice(i,k));R.feitos+=r.feitos;if(r.cadastro)R.cadastro=true;erro=r.erro;i=k;if(r.mudou)this.avisar(id)}
+   if(!this.PARA.includes(erro)&amp;&amp;!this.LENTO.includes(erro))await this.baixar(id).catch(()=>{});   /* também depois de recusa: a cópia deste celular pode estar velha */
+   return erro},
+  async mandarFoto(f,ap,R){const j=await this.post('chkFoto',{id:f.chk,fotoId:f.id,b64:await blobB64(f.blob)},f.porId,ap&amp;&amp;ap.id,90000),ok=j.ok===true&amp;&amp;j.fotoId===f.id,erro=ok?'':j.ok?'resposta':j.erro,fica=!ok&amp;&amp;(j.tentar||this.RETEM.includes(erro));
+   if(ok)R.feitos++;
+   const mudou=await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(f.id));if(!x||x.seq!==f.seq)return false;if(ok)S('fotos').delete(f.id);else S('fotos').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado'});return ok||x.erro!==erro}).catch(()=>false);
+   if(mudou)this.avisar(f.chk);return fica?erro:''},
+  /* desde quando o checklist não está no Drive; falha sem resposta não muda o que se sabia */
+  tropeco(x,erro){return{erro,tent:x.tent+1,ausenteDesde:erro==='ausente'?x.ausenteDesde||new Date().toISOString():this.PARA.includes(erro)||this.LENTO.includes(erro)?x.ausenteDesde||'':''}},
+  podeDescartar(x){return x.est==='fila'&amp;&amp;x.erro==='ausente'&amp;&amp;!!x.ausenteDesde&amp;&amp;Date.now()-Date.parse(x.ausenteDesde)>=this.DIA},
   /* um lote de respostas ou um evento só. Cada evento é julgado pelo próprio resultado; sem resultado com o mesmo id, continua na fila */
   async mandar(id,M){const acao=M[0].ev.acao,lote=acao==='responder',ev=M.map(x=>x.ev),j=await this.post(this.ACAO[acao],lote?{id,eventos:ev}:{id,evento:ev[0]},ev[0].porId,ev[0].aparelho),
-    res=new Map((lote?Array.isArray(j.resultados)?j.resultados:[]:j.resultado?[j.resultado]:[]).map(r=>[r.id,r])),geral=!res.size&amp;&amp;!j.ok&amp;&amp;!j.tentar&amp;&amp;['invalido','grande'].includes(j.erro),O={feitos:0,erro:''};
-   await this.tx('readwrite',async(S,q)=>{for(const m of M){const x=await q(S('fila').get(m.id)),r=res.get(m.id)||(geral?{ok:false,erro:j.erro,campo:j.campo}:null);if(!x)continue;
-     if(r&amp;&amp;r.ok===true&amp;&amp;j.ok===true){S('fila').put({...x,est:'confirmado',rev:+j.rev||0,erro:''});O.feitos++;continue}
-     const erro=r?r.ok?'resposta':String(r.erro||'resposta'):j.ok?'resposta':j.erro,fica=!r||r.tentar||this.RETEM.includes(erro);
-     if(fica)O.erro=O.erro||erro;S('fila').put({...x,est:fica?'fila':'recusado',erro,tent:x.tent+1,...(fica?{}:{resultado:r,recusadoEm:new Date().toISOString()})})}});
-   return O},
+    res=new Map((lote?Array.isArray(j.resultados)?j.resultados:[]:j.resultado?[j.resultado]:[]).map(r=>[r.id,r])),geral=!res.size&amp;&amp;!j.ok&amp;&amp;!j.tentar&amp;&amp;['invalido','grande'].includes(j.erro),O={feitos:0,erro:'',mudou:false,cadastro:false};
+   try{await this.tx('readwrite',async(S,q)=>{for(const m of M){const x=await q(S('fila').get(m.id)),r=res.get(m.id)||(geral?{ok:false,erro:j.erro,campo:j.campo}:null);if(!x)continue;
+     if(r&amp;&amp;r.ok===true&amp;&amp;j.ok===true){S('fila').put({...x,est:'confirmado',rev:+j.rev||0,erro:'',ausenteDesde:''});O.feitos++;O.mudou=true;continue}
+     const erro=r?r.ok?'resposta':String(r.erro||'resposta'):j.ok?'resposta':j.erro,publica=erro==='sem-cadastro'&amp;&amp;GD.adm()&amp;&amp;!x.republicou,fica=!r||r.tentar||publica||this.RETEM.includes(erro);
+     if(publica)O.cadastro=true;if(fica)O.erro=O.erro||erro;if(!fica||x.erro!==erro)O.mudou=true;S('fila').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado',...(publica?{republicou:true}:{}),...(fica?{}:{resultado:r,recusadoEm:new Date().toISOString()})})}})}
+   catch(e){return{feitos:0,erro:'armazenamento',mudou:false}}   /* sem espaço: nada saiu da fila e o reenvio é repetido no Drive; as fotos seguem e liberam espaço */
+   if(O.cadastro)this.esquecerCad();return O},
 
   /* ---- cadastro do checklist: Checklist/cadastro.json, publicado pelo celular ADM só com ID, turno, perfil e se envia; nunca o nome ---- */
   cadDevido(){if(!GD.adm())return null;const gente=this.cad();if(!gente)return null;const v=metaAtual().cadRev,rev=Number.isInteger(+v)&amp;&amp;+v>=0?+v:0,h=bkHash(JSON.stringify([bkCfg().url,rev,gente]));
-   return(lerLS('linha.turno.cad',null)||{}).h===h?null:{h,cadastro:{rev,geradoEm:PERF.base().geradoEm||new Date().toISOString(),gente}}},
+   /* igual ao último: publica de novo só depois de 1 dia, para o caso de o arquivo ter sumido do Drive (o receptor não grava se já estiver igual) */
+   const c=lerLS('linha.turno.cad',null)||{};return c.h===h&amp;&amp;Math.abs(Date.now()-Date.parse(c.em))<this.DIA?null:{h,cadastro:{rev,geradoEm:PERF.base().geradoEm||new Date().toISOString(),gente}}},
   async publicar(p,ap){const j=await this.post('chkCadastro',{cadastro:p.cadastro},ls.get('linha.gestao.admId'),ap&amp;&amp;ap.id),ok=j.ok===true&amp;&amp;j.rev===p.cadastro.rev,mais=j.erro==='conflito',erro=ok||mais?'':j.ok?'resposta':j.erro;   /* conflito: outro ADM já publicou um mais novo */
-   try{localStorage.setItem('linha.turno.cad',JSON.stringify(erro?{...lerLS('linha.turno.cad',null),erro}:{h:p.h,em:new Date().toISOString()}))}catch(e){}return erro},
+   try{localStorage.setItem('linha.turno.cad',JSON.stringify(erro&amp;&amp;this.RETEM.includes(erro)?{...lerLS('linha.turno.cad',null),erro}:{h:p.h,em:new Date().toISOString(),erro}))}catch(e){}return erro},
+  esquecerCad(){try{localStorage.removeItem('linha.turno.cad')}catch(e){}},
+  /* o Drive está sem o cadastro (ou com ele ilegível): no ADM, publica e repete o pedido uma vez */
+  async comCadastro(pedido){const falta=j=>j.erro==='sem-cadastro'||(j.erro==='ilegivel'&amp;&amp;j.arquivo==='cadastro.json');let j=await pedido();if(falta(j)&amp;&amp;GD.adm()){this.esquecerCad();await this.esvaziar();j=await pedido()}
+   return falta(j)?{...j,motivoCad:true}:j},
 
   /* ---- o que as telas usam ---- */
   async sincronizar(id){const r=await this.esvaziar();let b={ok:true};if(id&amp;&amp;!this.PARA.includes(r.erro))b=await this.baixar(id).catch(()=>this.nao('armazenamento'));const erro=r.erro||b.erro||'';
-   return{ok:!erro,erro,motivo:erro?this.motivo(erro):'',pendentes:await this.pendentes(id)}},
-  async abrir(id){let d=await this.visao(id);if(d){this.sincronizar(id);return d}const r=await this.baixar(id);if(!r.ok)throw this.falha(r.erro);return this.visao(id)},
+   return{ok:!erro,erro,motivo:erro?this.motivo(erro):'',pendentes:await this.pendentes(id).catch(()=>this.q.n)}},
+  /* atualiza por trás sem furar a espera entre tentativas: pode ser chamada de dentro de ouvir */
+  async abrir(id){let d=await this.visao(id);if(d){if(this.q.n&amp;&amp;!this.t&amp;&amp;!this.rodando)this.esvaziar();this.baixar(id).catch(()=>{});return d}const r=await this.baixar(id);if(!r.ok)throw this.falha(r.erro);return this.visao(id)},
   /* a última lista do Drive; sem conexão, a guardada, com offline, motivo e em (quando foi lida) no próprio array */
-  async lista(){const j=await this.pede('chkLista',{dias:7}),ok=j.ok===true&amp;&amp;Array.isArray(j.itens),g=ok?{k:'lista',em:new Date().toISOString(),itens:j.itens,ilegiveis:j.ilegiveis||[]}:await this.conf('lista')||{itens:[],ilegiveis:[],em:''};
+  async lista(){const j=await this.pede('chkLista',{dias:7}),ok=j.ok===true&amp;&amp;Array.isArray(j.itens),g=ok?{k:'lista',em:new Date().toISOString(),itens:j.itens,ilegiveis:j.ilegiveis||[]}:await this.conf('lista').catch(()=>null)||{itens:[],ilegiveis:[],em:''};
    const[D,F,P]=await this.tx(ok?'readwrite':'readonly',async(S,q)=>{const t=await Promise.all(['docs','fila','fotos'].map(s=>q(S(s).getAll())));if(ok){S('conf').put(g);
-     const usa=new Set([...g.itens,...t[1].map(x=>({id:x.chk})),...t[2].map(x=>({id:x.chk}))].map(x=>x.id)),lim=addDias(hojeISO(),-15);for(const d of t[0])if(!usa.has(d.id)&amp;&amp;d.dia<lim)S('docs').delete(d.id)}return t});
+     const usa=new Set([...g.itens,...t[1].map(x=>({id:x.chk})),...t[2].map(x=>({id:x.chk}))].map(x=>x.id)),lim=addDias(hojeISO(),-15);for(const d of t[0])if(!usa.has(d.id)&amp;&amp;d.dia<lim)S('docs').delete(d.id)}return t}).catch(()=>[[],[],[]]);
    const L=g.itens.map(x=>({...x}));for(const d of D)if(!L.some(x=>x.id===d.id)&amp;&amp;[...F,...P].some(x=>x.chk===d.id))L.push({id:d.id,nome:d.nome,dia:d.dia,turno:d.turno,prazo:d.prazo,modo:d.modo,status:d.status,pessoas:d.pessoas,criadoPorId:d.criadoPorId,concluidaPorId:d.concluidaPorId||'',concluidaEm:d.concluidaEm||''});
    const n=(id,e)=>[...F,...P].filter(x=>x.chk===id&amp;&amp;x.est===e).length;for(const x of L){x.pendentes=n(x.id,'fila');x.recusados=n(x.id,'recusado')}
    return Object.assign(L,{em:g.em,ilegiveis:g.ilegiveis,offline:!ok,erro:ok?'':j.erro||'resposta',motivo:ok?'':this.motivo(j.erro||'resposta')})},
   /* só com rede e sem fila: quem chama guarda o rascunho e manda o MESMO documento de novo se não vier ok. status pode voltar cancelado ou concluido no reenvio */
   async enviarDoc(doc){const eu=PERF.eu();if(!eu)return this.nao('sem-pessoa');const c=await this.capaz();if(!c.ok)return c;if(this.cadDevido())await this.esvaziar();
-   const d={...doc,criadoPorId:doc.criadoPorId||String(eu.id)},j=await this.pede('chkEnviar',{documento:d},d.criadoPorId,60000);
+   const d={...doc,criadoPorId:doc.criadoPorId||String(eu.id)},j=await this.comCadastro(()=>this.pede('chkEnviar',{documento:d},d.criadoPorId,60000));
    if(j.ok!==true)return this.nao(j.erro||'resposta',j);if(j.id!==d.id||!j.rev)return this.nao('resposta',{tentar:true});
    await this.baixar(d.id).catch(()=>{});this.avisar(d.id);return{ok:true,id:j.id,rev:j.rev,status:j.status,repetido:!!j.repetido}},
   async pendentes(id){const T=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll())]));return T.flat().filter(x=>x.est==='fila'&amp;&amp;(!id||x.chk===id)).length},
-  /* tudo o que está na fila ou foi recusado, na ordem: {id,chk,tipo,est,erro,motivo,porId,em,ev?,resultado?} */
-  async fila(id){const[F,P]=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll())])),v=(x,tipo,y)=>({id:x.id,chk:x.chk,tipo,est:x.est,erro:x.erro,motivo:x.erro?this.motivo(x.erro):'',...y});
+  /* tudo o que está na fila ou foi recusado, na ordem: {id,chk,tipo,est,erro,motivo,podeDescartar,porId,em,ev?,resultado?} */
+  async fila(id){const[F,P]=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll())])),v=(x,tipo,y)=>({id:x.id,chk:x.chk,tipo,est:x.est,erro:x.erro,motivo:x.erro?this.motivo(x.erro,tipo):'',podeDescartar:x.est==='recusado'||this.podeDescartar(x),...y});
    return[...this.ordem(F).filter(x=>x.est!=='confirmado').map(x=>v(x,'evento',{porId:x.ev.porId,em:x.ev.em,ev:x.ev,resultado:x.resultado})),...this.ordem(P).map(x=>v(x,'foto',{porId:x.porId,em:x.em}))].filter(x=>!id||x.chk===id)},
   async recusados(id){return(await this.fila(id)).filter(x=>x.est==='recusado')},
-  /* a pessoa viu o motivo; só apaga o que foi recusado */
-  async descartar(regId){const chk=await this.tx('readwrite',async(S,q)=>{for(const s of['fila','fotos']){const x=await q(S(s).get(regId));if(x&amp;&amp;x.est==='recusado'){S(s).delete(regId);return x.chk}}return''});if(chk)await this.mudou(chk);return!!chk},
-  async modelos(){const j=await this.pede('chkModelos',{ler:true}),ok=j.ok===true&amp;&amp;Array.isArray(j.modelos),g=ok?{k:'modelos',modelos:j.modelos}:await this.conf('modelos');if(ok)await this.tx('readwrite',S=>{S('conf').put(g)});
+  /* apaga o recusado que a pessoa já viu. O que está na fila só sai com {confirmado:true} e depois de 24 h com o checklist fora do Drive */
+  async descartar(regId,op){const chk=await this.tx('readwrite',async(S,q)=>{for(const s of['fila','fotos']){const x=await q(S(s).get(regId));if(x&amp;&amp;(x.est==='recusado'||(op&amp;&amp;op.confirmado===true&amp;&amp;this.podeDescartar(x)))){S(s).delete(regId);return x.chk}}return''});if(chk)await this.mudou(chk);return!!chk},
+  async modelos(){const j=await this.pede('chkModelos',{ler:true}),ok=j.ok===true&amp;&amp;Array.isArray(j.modelos),g=ok?{k:'modelos',modelos:j.modelos}:await this.conf('modelos').catch(()=>null);if(ok)await this.tx('readwrite',S=>{S('conf').put(g)}).catch(()=>{});
    return Object.assign([...(g?g.modelos:[])],{offline:!ok,erro:ok?'':j.erro||'resposta',motivo:ok?'':this.motivo(j.erro||'resposta')})},
-  async modelo(chk,campo){if(!PERF.eu())return this.nao('sem-pessoa');const j=await this.pede('chkModelos',chk);return j.ok===true&amp;&amp;j[campo]?{ok:true,[campo]:j[campo],repetido:!!j.repetido}:this.nao(j.ok?'resposta':j.erro,j)},
+  async modelo(chk,campo){if(!PERF.eu())return this.nao('sem-pessoa');const j=await this.comCadastro(()=>this.pede('chkModelos',chk));return j.ok===true&amp;&amp;j[campo]?{ok:true,[campo]:j[campo],repetido:!!j.repetido}:this.nao(j.ok?'resposta':j.erro,j)},
   ouvir(f){this.ouvem.add(f);return()=>{this.ouvem.delete(f)}},
 
   /* ---- Dados e envio ---- */
   resumo(){const{n,r}=this.q;return(n?[n+' do checklist para enviar']:[]).concat(r?[bkPlural(r,'recusado','recusados')+' no checklist']:[])},
   async info(el){let L=[],D=[];try{L=await this.fila();D=await this.tx('readonly',(S,q)=>q(S('docs').getAll()))}catch(e){return}if(!el.isConnected)return;
-   const P=L.filter(x=>x.est==='fila'),X=L.filter(x=>x.est==='recusado'),nome=id=>(D.find(d=>d.id===id)||{}).nome||'Checklist',quem=id=>(PERF.gente().find(g=>g.id===id)||{}).n||'ID '+id,cad=GD.adm()&amp;&amp;(lerLS('linha.turno.cad',null)||{}).erro;
+   const P=L.filter(x=>x.est==='fila'),X=L.filter(x=>x.est==='recusado'),V=P.filter(x=>x.podeDescartar),nome=id=>(D.find(d=>d.id===id)||{}).nome||'Checklist',quem=id=>(PERF.gente().find(g=>g.id===id)||{}).n||'ID '+id,cad=GD.adm()&amp;&amp;(lerLS('linha.turno.cad',null)||{}).erro,
+    oque=x=>x.tipo==='foto'?'foto':x.ev.item||(x.ev.itens||[]).join(', '),caixa=(x,k,tit,txt,bot)=>`<div class="aviso" data-turno-${k}="${esc(x.id)}"><p><b>${tit}</b> · ${esc(nome(x.chk))}${oque(x)?' · '+esc(oque(x)):''} · ${esc(quem(x.porId))}</p><p>${esc(txt)}</p>${bot?`<button class="bt" style="width:100%">${bot}</button>`:''}</div>`;
    el.hidden=!P.length&amp;&amp;!X.length&amp;&amp;!cad;el.innerHTML=(P.length?`<p id="turnoN">Checklist do turno: <b>${P.length} para enviar</b>.${this.erroUlt?' '+esc(this.motivo(this.erroUlt)):''}</p><button class="bt" id="turnoVai" style="width:100%">Enviar agora</button>`:'')+
-    X.map(x=>`<div class="aviso" data-turno-recusado="${esc(x.id)}"><p><b>Não aceito pelo Drive</b> · ${esc(nome(x.chk))}${x.tipo==='foto'?' · foto':x.ev.item?' · '+esc(x.ev.item):''} · ${esc(quem(x.porId))}</p><p>${esc(x.motivo)}</p><button class="bt" style="width:100%">Entendi</button></div>`).join('')+
+    X.map(x=>x.tipo==='evento'&amp;&amp;x.erro==='obs'?caixa(x,'recusado','Não aceito pelo Drive','Falta a observação. Abra o checklist para escrever e enviar de novo.'):caixa(x,'recusado',(x.ev||{}).acao==='conferir'?'Conferência não aceita':'Não aceito pelo Drive',x.motivo,'Entendi')).join('')+
+    V.map(x=>caixa(x,'descarta','Não enviado há mais de 24 h',x.motivo,'Descartar')).join('')+
     (cad?`<p id="turnoCad">O cadastro do checklist não foi publicado. ${esc(this.motivo(cad))}</p>`:'');
    const b=el.querySelector('#turnoVai');if(b)b.onclick=()=>{b.disabled=true;b.textContent='Enviando…';this.esvaziar()};
-   el.querySelectorAll('[data-turno-recusado] button').forEach(b=>b.onclick=()=>this.descartar(b.parentElement.dataset.turnoRecusado))},
+   /* diz o que será apagado antes de apagar */
+   const v={ok:'OK',nok:'NOK',na:'N/A'},texto=x=>{const e=x.ev||{},de=' de '+quem(x.porId)+', em '+nome(x.chk);if(x.tipo==='foto')return'Apagar deste celular a foto'+de+'? Ela não está no Drive e não volta.';
+     if(e.acao==='conferir')return'Apagar este aviso? '+oque(x)+' continua sem conferência'+de+'.';return'Apagar deste celular '+(e.acao==='responder'?'a resposta '+(v[e.v]||'')+' em '+oque(x):'este registro'+(oque(x)?' de '+oque(x):''))+de+'? '+(e.obs?'Observação: "'+e.obs+'". ':'')+'O Drive não gravou.'};
+   el.querySelectorAll('[data-turno-recusado] button,[data-turno-descarta] button').forEach(b=>b.onclick=()=>{const s=b.parentElement.dataset,x=L.find(x=>x.id===(s.turnoRecusado||s.turnoDescarta));if(x&amp;&amp;confirm(texto(x)))this.descartar(x.id,{confirmado:true})})},
   /* chamado ao abrir, ao voltar, ao recuperar o sinal e a cada 10 min (bkTick), e ao receber cadastro */
   tick(){this.espera=0;return this.esvaziar()}
  };
