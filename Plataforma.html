@@ -63957,6 +63957,105 @@ pdfAutoAgendar(6000);
 </body>
 </html>
 </textarea>
+<!-- celular/avisos-regras -->
+<textarea data-vac-source="celular/avisos-regras" spellcheck="false">/* Avisos do Linha · regras puras, iguais no celular e no receptor do Drive (Apps Script V8).
+   Sem tela, rede ou relógio: a hora entra por parâmetro, sempre local, em texto AAAA-MM-DDTHH:MM. Pessoa sempre pelo ID.
+   Lembrete ao técnico (man): o que ficou aberto no turno dele, antes do fim e depois do fim. */
+function contratoAvisos() {
+  const VERSAO = 1, FOLGA = 120, DURA = 30;   // FOLGA: o turno já conta 2 h antes de começar; DURA: tempo em que o lembrete de depois ainda sai
+  const PADRAO = { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false } };
+  /* "Continua no próximo turno" (mm.continua) e o motivo que o atendimento pendente já guarda (motivoPend, os mesmos códigos de MM.faltas) */
+  const MOTIVOS = [['peca', 'Aguardando peça'], ['parada', 'Parada da linha'], ['terceiro', 'Terceiro'], ['turno', 'Passado ao próximo turno'], ['outro', 'Outro']];
+  const PEND = { peca: 'Aguardando peça', parada: 'Aguardando parada', terceiro: 'Aguardando terceiro', outro: 'Outro' }, MOTIVOS_PEND = Object.keys(PEND);
+
+  const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [];
+  const p2 = n => String(n).padStart(2, '0');
+  const ms = t => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(txt(t)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : NaN; };
+  const jlo = n => { const d = new Date(n); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + 'T' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+  const mais = (t, min) => jlo(ms(t) + min * 60000), dia = t => txt(t).slice(0, 10);
+  const hm = s => { const m = /^(\d{1,2}):(\d\d)/.exec(txt(s)); return m ? +m[1] * 60 + +m[2] : null; };
+
+  /* inícios do turno na data, pela vigência e pelo dia da semana; fim menor ou igual ao início termina no dia seguinte */
+  function turnosDe(jornadas, turno, d) {
+    const sem = new Date(ms(d)).getUTCDay();
+    return lst(jornadas).filter(j => j &amp;&amp; txt(j.c) === turno &amp;&amp; (!j.de || j.de <= d) &amp;&amp; (!j.ate || d <= j.ate) &amp;&amp; (!lst(j.dias).length || lst(j.dias).map(Number).includes(sem)))
+      .map(j => { const a = hm(j.i), b = hm(j.f); return a == null || b == null ? null : { dia: d, turno, ini: mais(d, a), fim: mais(d, b + (b <= a ? 1440 : 0)) }; }).filter(Boolean);
+  }
+  /* o turno mais recente da pessoa que já começou (ou começa em até 2 h), até 7 dias para trás */
+  function janela(o) {
+    const turno = txt(o &amp;&amp; o.turno), agora = txt(o &amp;&amp; o.agora); if (!turno || !Number.isFinite(ms(agora))) return null;
+    const hoje = dia(agora), em = n => turnosDe(o.jornadas, turno, dia(mais(hoje, n * 1440))); let w = null;
+    for (let n = 1; n >= -7 &amp;&amp; !w; n--) for (const t of em(n)) if (mais(t.ini, -FOLGA) <= agora &amp;&amp; (!w || t.ini > w.ini)) w = t;
+    if (!w) return null;
+    let prox = ''; for (let n = -7; n <= 14 &amp;&amp; !prox; n++) for (const t of em(n)) if (t.ini > w.ini &amp;&amp; (!prox || t.ini < prox)) prox = t.ini;
+    return { dia: w.dia, turno: w.turno, ini: w.ini, fim: w.fim, prox };
+  }
+
+  const motivoPend = x => { const m = txt(x &amp;&amp; x.motivoPend); return x &amp;&amp; x.sit === 'pendente' &amp;&amp; MOTIVOS_PEND.includes(m) ? m : ''; };
+  /* continua, com motivo em texto: da marca (c) ou do próprio atendimento pendente (x) */
+  const motivoTxt = c => { const k = txt(c &amp;&amp; c.motivo), n = (MOTIVOS.find(m => m[0] === k) || [])[1] || '', t = txt(c &amp;&amp; c.txt); return n &amp;&amp; t ? n + ' · ' + t : n || t; };
+  const motivoPendTxt = x => PEND[motivoPend(x)] || '';
+
+  /* o que a pessoa tem aberto, por grupo. Item sem ID de técnico ou de outra pessoa fica fora.
+     motivo = pendente que já diz por que ficou pendente: vale como "continua" e não entra no aviso. antes = de turnos anteriores. */
+  function abertos(o) {
+    const r = { fechar: [], falta: [], rotina: [], continua: [], motivo: [], antes: [] }, eu = txt(o &amp;&amp; o.porId), w = (o &amp;&amp; o.janela) || null; if (!eu) return r;
+    const desde = w &amp;&amp; mais(w.ini, -FOLGA);
+    for (const x of lst(o.itens)) {
+      if (!x || !txt(x.id) || txt(x.tecId) !== eu) continue;
+      const c = x.continua, marcado = !!(w &amp;&amp; c &amp;&amp; c.dia === w.dia &amp;&amp; txt(c.turno) === w.turno);
+      if (x.k === 'rt') {
+        if (x.fechada) continue;
+        if (marcado) r.continua.push(x.id);
+        else if (!w || x.d === w.dia) r.rotina.push(x.id);
+        else if (x.d < w.dia) r.antes.push(x.id);
+        else if (x.d === dia(w.fim) &amp;&amp; txt(x.criadaEm) &amp;&amp; x.criadaEm < w.fim) r.rotina.push(x.id);   // turno que cruza a meia-noite: o app abre outra rotina na data nova
+        continue;
+      }
+      const g = x.sit === 'pendente' || (x.ini &amp;&amp; !x.fim) ? 'fechar' : x.fim &amp;&amp; x.falta ? 'falta' : ''; if (!g) continue;
+      const quando = txt(x.ini) || txt(x.criadaEm);
+      r[marcado ? 'continua' : motivoPend(x) ? 'motivo' : w &amp;&amp; quando &amp;&amp; quando < desde ? 'antes' : g].push(x.id);
+    }
+    return r;
+  }
+
+  const minutos = (v, padrao) => v != null &amp;&amp; v !== '' &amp;&amp; Number.isFinite(+v) &amp;&amp; +v > 0 ? +v : padrao;
+  const faixas = (w, man) => { const m = man || {}; return !w ? [] : [
+    { h: 'antes', de: mais(w.fim, -minutos(m.antesMin, PADRAO.man.antesMin)), ate: w.fim, on: m.antes !== false },
+    { h: 'depois', de: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin)), ate: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin) + DURA), on: m.depois !== false }]; };
+  /* só os horários ligados */
+  const horarios = (w, man) => man &amp;&amp; man.on === false ? [] : faixas(w, man).filter(f => f.on).map(f => ({ h: f.h, de: f.de, ate: f.ate }));
+
+  function decide(o) {
+    const nao = (motivo, h) => ({ h: h || '', enviar: false, generico: false, motivo }), w = o.janela, man = o.man || PADRAO.man, a = o.abertos || {};
+    if (man.on === false) return nao('desligado');
+    if (!w) return nao('sem-turno');
+    const f = faixas(w, man).find(x => o.agora >= x.de &amp;&amp; o.agora <= x.ate);
+    if (!f) return nao('fora-de-hora');
+    if (!f.on) return nao('desligado', f.h);
+    if (lst(o.enviados).includes(f.h)) return nao('ja-enviado', f.h);
+    if (['fechar', 'falta', 'rotina'].some(k => lst(a[k]).length)) return { h: f.h, enviar: true, generico: false, motivo: 'aberto' };
+    const c = o.contato, sabe = c &amp;&amp; txt(c.em) >= mais(w.ini, -FOLGA) &amp;&amp; typeof c.fila === 'number';   // fila ausente é não saber, não é zero
+    if (!sabe) return nao('sem-contato', f.h);
+    return c.fila > 0 ? { h: f.h, enviar: true, generico: true, motivo: 'fila' } : nao('nada-aberto', f.h);
+  }
+
+  /* partes do texto: grupo zerado ou sem número não aparece */
+  function partes(d) {
+    const n = k => { const v = d &amp;&amp; d[k]; return typeof v === 'number' &amp;&amp; v > 0 ? v : 0; }, r = [];
+    if (n('fechar')) r.push(n('fechar') + ' para fechar');
+    if (n('falta')) r.push(n('falta') + ' com dado faltando');
+    if (n('rotina')) r.push(n('rotina') > 1 ? n('rotina') + ' rotinas abertas' : 'rotina aberta');
+    return r;
+  }
+  function texto(ev, d) {
+    if (ev !== 'man') return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
+    const p = partes(d);
+    return { titulo: 'Atendimentos do turno', corpo: p.length ? (d.h === 'depois' ? 'Turno terminou: ' : 'Turno terminando: ') + p.join(', ') + '.' : 'Confira os atendimentos do turno no Linha.' };
+  }
+  return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
+}
+</textarea>
 <!-- celular/gestao -->
 <textarea data-vac-source="celular/gestao" spellcheck="false"><!doctype html>
 <html lang="pt-BR">
@@ -64732,8 +64831,11 @@ const VAC_MODS=/*MODS*/null/*MODS*/;
 const VAC_JSQR=/*JSQR*/null/*JSQR*/;
 const VAC_JSPDF=/*JSPDF*/null/*JSPDF*/;
 const VAC_MARCAS_TXT=/*MARCAS*/null/*MARCAS*/;
+const VAC_AVREGRAS=/*AVREGRAS*/null/*AVREGRAS*/;
 /* 2.29.0 · bloco comum/marcas (paleta e desenho das marcas): define window.VAC_MARCAS antes dos módulos; o módulo Manutenção só mostra Marcar se ele existir */
 if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
+/* avisos · regras do lembrete ao técnico (celular/avisos-regras), as mesmas do receptor; sem o bloco, o app fica como antes */
+if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nreturn contratoAvisos()')()}catch(e){}}
 (function(){
  const VERSAO='2.47.0',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
