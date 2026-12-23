@@ -1,8 +1,20 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular (23/12/2026)
+
+O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAME.md › Módulos por perfil](../CELULAR/LEIAME.md).
+
+- **Cadastro:** campo aditivo `perfis[].celular = {op, man, ges, chk, enviar}`; `schemaVersion` não muda. O campo só é gravado quando alguém muda uma caixa, sempre com os cinco valores.
+- **Sem o campo:** os quatro módulos aparecem e só os códigos `LIDER`, `SUP` e `ADMIN` (exatos, em maiúscula ou minúscula) enviam checklist. Substituir o código de um perfil grava no novo o que valia no antigo.
+- **Envia checklist para o turno:** já é gravado e levado ao celular, mas ainda não muda nenhuma tela. O envio entra com o checklist por turno (MOD-FASE2 em [PENDENCIAS](../PENDENCIAS.md)).
+- **Pacote:** `linha-cadastro` e o Linha.html gerado levam `gente` (`id`, `n`, `t`, `p`) e `perfis` (`c`, `n`, `celular`), só ativos. Nunca vão e-mail, senha ou área, nem nada disso na página pública. Com 150 pessoas fictícias, o cadastro passou de 6 para 8 QR.
+- **No celular:** `linha.gente` guarda a lista mais nova, `linha.eu` o ID escolhido e `linha.eu.depois` o Agora não. Pacote sem `gente` mantém a lista guardada; cadastro mais antigo é recusado. A pessoa é sempre o ID: homônimos se distinguem por ele.
+- **Limite:** organiza a tela, não é trava de segurança.
+- **Testes:** `celular-perfis-adm`, `celular-perfis`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
 
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 

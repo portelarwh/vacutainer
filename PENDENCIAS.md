@@ -1,6 +1,6 @@
 # Pendências atuais · Vacutainer
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git e em docs/FUNCIONALIDADES.md). Este arquivo é a fonte única do **estado** das entregas. O [plano](docs/PLANO-DE-MELHORIAS.md) define a ordem e os critérios de aceite, usando os mesmos IDs. Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) só volta com fato novo.
 
@@ -317,6 +317,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 
 | ID | Estado | O que é e o que falta | Responsável |
 |---|---|---|---|
+| CEL-PERFIL | Pendente de teste | **O que é:** cada celular mostra só os módulos do perfil de quem o usa ([CELULAR/LEIAME.md](CELULAR/LEIAME.md) › Módulos por perfil). **Falta:** criar o perfil Operador II (código com `OPER`), marcar os módulos de cada perfil, mandar o cadastro e conferir em celulares reais, Android e iPhone. | Responsável |
 | H03 | Pendente de teste | **O que é:** conferir com dados reais as telas de uso diário. **Falta:** testar a área dos usuários, as bases da pasta, criar ação a partir de Paradas, configuração e corte do gel, scrap no turno e Resumo do dia. | Liderança e operação |
 | H04 | Pendente de teste | **O que é:** conferir os fluxos de abertura e fechamento com dados reais. **Falta:** testar a primeira conexão e a sincronização do cadastro, fechar e reabrir turno e dia, turno não produtivo habilitado pontualmente e produção fora do turno. | Operação e PCP |
 | H05 | Pendente de teste | **O que é:** conferir as saídas impressas e por e-mail. **Falta:** testar impressora, PDF, SQDCP em uma A4 paisagem e as imagens no Outlook desktop e web. | Usuários dos relatórios |

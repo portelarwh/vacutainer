@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção, Gestão e Checklist)
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -18,6 +18,33 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 6. **Zerar** limpa só o celular simulado e a caixa fictícia.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
+
+## Módulos por perfil (23/12/2026)
+
+Cada celular mostra só os módulos do perfil de quem o usa.
+
+**Configurar, na plataforma:**
+
+1. Administração › Perfis e permissões › abra o perfil › **No celular**. Marque os módulos e, se for o caso, **Envia checklist para o turno**. Salve.
+2. Confira o perfil e o turno de cada pessoa em Usuários.
+3. Administração › Apps de celular › **Enviar cadastro ao celular (QR)**, ou gere o Linha.html de novo. A mudança só vale no celular depois disso.
+
+**Identificar, em cada celular:**
+
+1. Ao abrir ou receber cadastro novo, o app pergunta **Quem usa este celular?** Toque no nome (há busca por nome ou ID), confira o ID e confirme.
+2. **Agora não** mostra todos os módulos. O app pergunta de novo só quando chegar um cadastro novo.
+3. Para mudar depois: **Dados e envio › Quem usa › Trocar** (ou **Informar**). Turnos e atendimentos continuam no celular.
+
+**Bom saber:**
+
+- **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não.
+- Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo. Quem saiu do cadastro é perguntado de novo.
+- Módulo escondido com turno ou atendimento não enviado: o menu avisa, ele continua nos pendentes e segue no backup, se o Drive estiver ligado.
+- Perfil com um módulo só abre direto nele. Home volta ao menu.
+- **Operador II:** crie o perfil com um código que contenha `OPER` (ex.: `OPER2`). Sem isso, e sem "Produção" na área, a pessoa sai da lista principal da Operação e só aparece em "Não estou na lista".
+- O cadastro no celular leva ID, nome, turno e perfil das pessoas ativas, nunca e-mail ou senha. A página publicada não leva ninguém, e a lista não vai ao Drive. Quem repassa o cadastro (QR ou `.json`) repassa a lista junto.
+
+Regras e testes: docs/FUNCIONALIDADES.md › CEL-PERFIL.
 
 ## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
 
