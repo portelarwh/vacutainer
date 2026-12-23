@@ -1,4 +1,4 @@
-// ABRE-OUTROS (22/12/2026): a pasta recusa a leitura da base (NotReadableError) ao abrir a Gestão de Gel e o Waste.
+// ABRE-OUTROS (22/12/2026): a pasta recusa a leitura da base (NotReadableError) ao abrir a Gestão de Gel, o Waste e a Administração.
 // Antes: seguiam com a cópia do navegador, editáveis, sem voltar sozinhos; no Gel o que fosse digitado sumia ao recarregar.
 // Por módulo: A recusa passageira abre normal; B recusa que continua trava a edição, avisa e volta sozinha; C o mesmo sem cópia no navegador;
 // D "Ler de novo agora" e "Reconectar"; E pendência guardada: entra se a base não mudou e vira cópia baixada se mudou (Waste e Administração);
@@ -9,7 +9,8 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const P = 'Pasta-Abre', M = {
   gel: { con: h => fsUse(h), base: () => FS.base, db: /fifo-fs$/, ok: 'file', eh: 'typeof fsBoot', est: () => ({ modo: S.mode, n: S.lps.size }), edita: async t => { const l = [...S.lps.values()][0], ch = newCh(); ch.lps.set.push({ ...l, note: t }); await backend.commit(ch); } },
-  perdas: { con: h => connectDir(h), base: () => ST.dir, db: /perdas-ordem$/, ok: 'pasta', eh: 'typeof connectBase', est: () => ({ modo: ST.mode, n: B.rows.length, pend: ST.pending }), edita: async t => { await commit(t, b => { b.zzTeste = t; }); } } };
+  perdas: { con: h => connectDir(h), base: () => ST.dir, db: /perdas-ordem$/, ok: 'pasta', eh: 'typeof connectBase', est: () => ({ modo: ST.mode, n: B.rows.length, pend: ST.pending }), edita: async t => { await commit(t, b => { b.zzTeste = t; }); } },
+  portal: { con: h => Store.connect(h), base: () => Store.dir, db: /portal/, ok: 'pasta', eh: 'typeof Store!=="undefined"&&typeof Store._connect', est: () => ({ modo: Store.mode, n: Store.B.audit.length, pend: Store.pending }), edita: async t => { await Store.commit(t, b => { b.zzTeste = t; }); } } };
 (async () => {
   const { bases } = await generate(), html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), falhas = [];
@@ -23,7 +24,8 @@ const P = 'Pasta-Abre', M = {
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('download', d => baixados.push(d.suggestedFilename())); p.on('dialog', d => d.accept().catch(() => { }));
     await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url);
     await p.evaluate(async ({ bases, files, P }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle(P, { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true }); for (const [i, f] of Object.entries(files)) { if (!bases[i]) continue; const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(JSON.stringify(bases[i])); await w.close(); } window.showDirectoryPicker = async () => r; }, { bases, files, P });
-    const arq = files[id], ler = () => p.evaluate(async ({ P, a }) => (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(P)).getDirectoryHandle('00. Bases')).getFileHandle(a)).getFile()).text(), { P, a: arq });
+    const arq = files[id], ler = () => p.evaluate(async ({ P, a }) => { const h = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(P)).getDirectoryHandle('00. Bases')).getFileHandle(a);
+      for (let i = 0; ; i++) try { return await (await h.getFile()).text(); } catch (e) { if (e.name !== 'NotReadableError' || i > 50) throw e; await new Promise(r => setTimeout(r, 40)); } /* o arquivo foi trocado entre abrir e ler: a página ainda estava gravando */ }, { P, a: arq });
     const poe = t => p.evaluate(async ({ P, a, t }) => { const w = await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(P)).getDirectoryHandle('00. Bases')).getFileHandle(a)).createWritable(); await w.write(t); await w.close(); }, { P, a: arq, t });
     const recusa = n => p.evaluate(({ a, n }) => { sessionStorage.setItem('__arq', a); sessionStorage.setItem('__f', n); }, { a: arq, n });
     const quadro = async () => { for (let i = 0; i < 160; i++) { for (const f of p.frames().slice(1)) try { if (await f.evaluate(k => eval(k) === 'function' && !!vacPagina.pronto(), m.eh)) return f; } catch (e) { } await p.waitForTimeout(250); } throw Error('o módulo não abriu'); };
