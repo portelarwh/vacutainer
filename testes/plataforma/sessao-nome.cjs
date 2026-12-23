@@ -50,6 +50,9 @@ const A = 'Pessoa Fictícia de Verificação', IDA = '9099', B = 'Bruno Fictíci
 
     // 6. "Esqueci a senha" do cadastro: o nome digitado não troca quem entrou (a operação é só observada; nada é gravado)
     const s = await ir('portal', 'Módulo Administração'); await s.evaluate(() => { const op = Cad.op; Cad.op = o => { window.__op = o; Cad.op = op; return false; }; cadEsqueci(); });
+    // a janela põe o foco no 1º campo 40 ms depois de abrir; quem já está em outro campo não perde o foco (a senha digitada caía em "Seu nome", que é visível: CI de 23/12/2026)
+    confere('a janela de senha não tira o foco de quem já digita', await s.evaluate(async () => { Modal.close(true); cadEsqueci(); document.querySelector('#pwN').focus(); await new Promise(r => setTimeout(r, 300)); return document.activeElement.id; }), 'pwN');
+    confere('sem ninguém digitando, o foco vai para o 1º campo', await s.evaluate(async () => { Modal.close(true); cadEsqueci(); await new Promise(r => setTimeout(r, 300)); return document.activeElement.id; }), 'pwNome2');
     for (const [id, v] of [['pwNome2', B], ['pwN', 'Ficticia91'], ['pwN2', 'Ficticia91'], ['pwConf', 'REDEFINIR']]) await s.locator('#' + id).fill(v);
     await s.locator('#pwOk').click(); await ate(s, () => window.__op).catch(async e => { console.error('estado na falha', JSON.stringify(await s.evaluate(() => ({ err: document.querySelector('#coreModal')?.innerText?.slice(-300), fonte: Cad.fonte, st: Cad.status, fila: Cad.fila.length, g: Cad.gravando, tr: !!Store.troca, m: Cad._m })))); throw e; }); confere('sessão depois do "Esqueci a senha"', await ls(), [A, IDA]); confere('senha redefinida por', await s.evaluate(() => __op.mudancas.alteradaPor.depois), A); await s.evaluate(() => Modal.close(true)); await volta();
 

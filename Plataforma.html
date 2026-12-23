@@ -6511,6 +6511,8 @@ const NOVIDADES=[
   ['correção','Waste e Paradas, Configuração: com alguém na sessão, "Seu nome" mostra o nome do cadastro e só pode ser lido. Sem sessão, continua aberto.'],
   ['correção','Administração, "Esqueci a senha": o nome digitado não troca mais quem entrou; a auditoria registra a pessoa da sessão.'],
   ['correção','Nome antigo ou trocado que ficou no navegador volta sozinho ao nome do cadastro, também depois de renomear a pessoa na Administração. Registros antigos não mudam.'],
+  ['correção','Administração, janelas de senha: o cursor não volta mais para o 1º campo com você já digitando em outro. A senha podia cair em "Seu nome", que é visível.'],
+  ['correção','Paradas: aberta em Configuração com a pasta lenta, continua em Configuração. Voltava sozinha para a Visão geral.'],
  ]},
  {v:'3.2.189',d:'2026-12-23',itens:[
   ['correção','Equipamentos: sem o resumo de Iniciativas na pasta, Ações mostra "sem dado" no cartão, na gaveta e na ficha, com o motivo, em vez de 0. A Linha 360° faz o mesmo na camada Ações abertas e no resumo da área.'],
@@ -9412,7 +9414,7 @@ const audRow=a=>`<tr><td class="small" style="white-space:nowrap">${fmtDT(a.em)}
 /* ---------- senha ---------- */
 function cadSenhaModal(titulo,corpo,campos,ok){const mb=Modal.open(`<h2>${titulo}</h2><div class="form" style="margin-top:10px">${corpo||''}${campos.map(([id,lab,ty])=>`<label>${lab}<input id="${id}" type="${ty||'password'}" autocomplete="off"></label>`).join('')}<div id="pwErr"></div><div style="display:flex;gap:8px;margin-top:6px"><button class="b p" id="pwOk">Confirmar</button><button class="b" id="pwCanc">Cancelar</button></div></div>`,{wide:false});
  const err=m=>{$('#pwErr').innerHTML=m?`<p class="bad small">${m}</p>`:''};const go=async()=>{const v=Object.fromEntries(campos.map(([id])=>[id,$('#'+id).value]));try{await ok(v,err)}catch(e){err(esc(e.message||e))}};
- $('#pwOk').onclick=go;$('#pwCanc').onclick=()=>Modal.close();mb.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')go()});setTimeout(()=>{const f=mb.querySelector('input');if(f)f.focus()},40)}
+ $('#pwOk').onclick=go;$('#pwCanc').onclick=()=>Modal.close();mb.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')go()});setTimeout(()=>{const f=mb.querySelector('input');if(f&amp;&amp;!mb.contains(document.activeElement))f.focus()},40)}
 const nomeCampo=()=>user()?[]:[['pwNome','Seu nome (fica na auditoria)','text']];
 const pegaNome=(v,err)=>{if(user())return true;const n=(v.pwNome||'').trim();if(!n){err('Informe seu nome.');return false}vacNomeLivre(n);renderTop();return true};
 /* por que a senha não libera a edição agora: a casca não deixa esta pessoa gravar a Administração (a linha do desbloqueio ficaria presa na fila e travaria o primeiro
@@ -40292,8 +40294,8 @@ async function iniciar(){applyTheme();wireCabecalho();$('#btnTheme').onclick=cyc
  $('#sairTeste').onclick=e=>{e.preventDefault();location.hash='';location.reload()};
  /* 1.0.25 · IMP-06: a aba Importar leva ao Portal › Importação › Paradas; a tela abre direto por #aba=importar (o botão do Portal) */
 $$('#nav [data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='importar'&amp;&amp;typeof vacIrImportacao==='function'?vacIrImportacao('paradas'):App.go(b.dataset.t));
- if(vacDemo.ativo){Store.test=true;vacDemo.registrar('paradas',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.cad=vacDemo.ler('cad');Ext.cadFonte='teste';Ext.cadRev=Ext.cad.rev;Ext.oee=vacDemo.exports('oee');Ext.oeeOk=!!Ext.oee;Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Cad.build();App.render()});vacDemo.publicar('paradas')}else{await Store.init();await Ext.load()}F.init();App.go('geral');
- {const ai=typeof vacAbaInicial==='function'?vacAbaInicial('paradas'):null;if(ai){const[k,v]=ai.split('=');if(k==='aba'&amp;&amp;VIEWS[v])App.go(v)}}   /* 1.0.11 · aba inicial do perfil */
+ if(vacDemo.ativo){Store.test=true;vacDemo.registrar('paradas',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.cad=vacDemo.ler('cad');Ext.cadFonte='teste';Ext.cadRev=Ext.cad.rev;Ext.oee=vacDemo.exports('oee');Ext.oeeOk=!!Ext.oee;Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Cad.build();App.render()});vacDemo.publicar('paradas')}else{await Store.init();await Ext.load()}F.init();/* PAR-ABA-LENTA (23/12/2026): com a leitura lenta a casca já pôs a aba pedida; a abertura redesenha a que está na tela, em vez de voltar à Visão geral */const pedida=App.tab!=='geral';App.go(App.tab);
+ {const ai=!pedida&amp;&amp;typeof vacAbaInicial==='function'?vacAbaInicial('paradas'):null;if(ai){const[k,v]=ai.split('=');if(k==='aba'&amp;&amp;VIEWS[v])App.go(v)}}   /* 1.0.11 · aba inicial do perfil */
  rota();window.addEventListener('hashchange',rota);
  setInterval(()=>{if(!document.hidden)vacAoVoltar()},60000);
  window.addEventListener('beforeunload',e=>{if(Store.queue.length&amp;&amp;Store.dir&amp;&amp;Store.perm){e.preventDefault();e.returnValue=''}})}
@@ -69992,8 +69994,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "fb84d88f72b2b871d760b4d874b8c27d3d995b9a9d65608c3c0d0f2f3bf005df",
-      "bytes": 1048175
+      "sha256": "c4ee333508a4b0ea14084b40e27197e88943a8d41ae75c7a056e18f8565c3095",
+      "bytes": 1048374
     },
     {
       "id": "equip",
@@ -70027,14 +70029,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "ef18352d33c4d59e889947558563dd658d4e714242559bfdc8f6e5063d319a0c",
-      "bytes": 1765770
+      "sha256": "bdee566cc96bfa516d342999b8da770e8f7826af782561e15dcc7e348415ac9f",
+      "bytes": 1766128
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c72baccde3a169e7b69bd8ffcdf3c748ba37b196c3bd805829f1223cba9e1c6d",
+  "enginesSha256": "96500266b2b24cfedd732d6c7d16265c1f5a969a66a26579701dd756d2eba0b3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
