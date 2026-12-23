@@ -383,6 +383,9 @@ async function pasta() {
     ok('P condição 1 no modo pasta, relógio andando: a releitura ao voltar o foco não tira o foco do Mapa nem do campo, nem o texto, o cursor e a rolagem da lista');
     // export ausente
     await A.p.evaluate(() => window.fixtureDir.removeEntry('linha360-base.json')); await lf.evaluate(() => vacAoVoltar());
+    /* 3.2.198: a releitura da Linha 360° termina antes do Mapa (o leitor confere de novo um arquivo que não acha, 50 ms). Sem esperar, o Mapa
+       podia abrir ainda com a base de antes na Linha 360° e não fechar: o caso é "export ausente", não a corrida com a releitura */
+    await lf.waitForFunction(() => !Store.baseFound, null, { timeout: 10000 });
     await indisponivel('L3 export ausente', /Linha 360°: (esta pasta ainda não tem a base|a base sumiu da pasta)/);
     assert.deepEqual(A.erros, []);
   }, ['A']);
