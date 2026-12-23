@@ -481,19 +481,25 @@ async function pasta() {
 }
 
 // M · base mais nova que o motor ou de versão anterior: a sobreposição diz o motivo e fecha
-async function versao(tipo) {
+async function versao(tipo, tarde) {
   await duas('equip', EQUIP, async A => {
     await A.p.evaluate(async t => { const h = await window.fixtureDir.getFileHandle('linha360-base.json'), b = JSON.parse(await (await h.getFile()).text());
       if (t === 'sem') return window.fixtureDir.removeEntry('linha360-base.json');
       if (t === 'nova') b.appVersion = '99.0.0'; else delete b.schemaVersion;
       const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, tipo);
+    /* SOBRE-CRIA · 'tarde': a casca conecta a pasta antes de o módulo achar a pasta guardada (IndexedDB lento, CI de 23/12/2026): perguntava se criava a base e a sobreposição ficava aberta */
+    const perguntas = []; A.p.on('dialog', d => perguntas.push(d.message()));
+    if (tarde) await A.p.context().addInitScript(() => { if (window === top) return; window.addEventListener('DOMContentLoaded', () => { if (typeof sobreConferir === 'undefined') return;
+      const g = IDB.get; IDB.get = async function (k) { if (k === 'pasta') await new Promise(r => setTimeout(r, 6000)); return g.apply(this, arguments); }; }, { capture: true, once: true }); });
     const t0 = Date.now();
     assert.equal(await sobrepor(A.p, 'foco=EQ01&sobre=1'), true);
     await fechada(A.p);
     assert.match(await A.p.locator('.toast').first().textContent({ timeout: 8000 }), { nova: /Linha 360°: base mais nova que esta versão/, anterior: /Linha 360°: base de versão anterior/, sem: /Linha 360°: esta pasta ainda não tem a base da Linha 360°/ }[tipo]);
     assert.ok(Date.now() - t0 < 8000, 'fecha logo, sem esperar o tempo esgotado: ' + (Date.now() - t0) + ' ms');
+    if (tarde) await A.p.waitForTimeout(1500);
+    assert.deepEqual(perguntas, [], 'a sobreposição não pergunta se cria a base');
     if (tipo === 'sem') assert.equal(await A.p.evaluate(() => window.fixtureDir.getFileHandle('linha360-base.json').then(() => true, () => false)), false, 'nenhuma base criada');
-    ok('M ' + { nova: 'base mais nova que o motor', anterior: 'base de versão anterior', sem: 'pasta sem a base da Linha 360°' }[tipo] + ': fecha logo e diz o motivo');
+    ok('M ' + { nova: 'base mais nova que o motor', anterior: 'base de versão anterior', sem: 'pasta sem a base da Linha 360°' }[tipo] + (tarde ? ', conectada pela casca' : '') + ': fecha logo e diz o motivo');
   }, ['A']);
 }
 
@@ -510,5 +516,5 @@ async function versao(tipo) {
     if (faz('sem')) await semPastaConectada(browser, base);
   } finally { if (browser) await browser.close(); srv.close(); }
   if (faz('pasta')) await pasta();
-  if (faz('versao')) { await versao('nova'); await versao('anterior'); await versao('sem'); }
+  if (faz('versao')) { await versao('nova'); await versao('anterior'); await versao('sem'); await versao('sem', true); }
 })().catch(e => { console.error(e); process.exit(1); });

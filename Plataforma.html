@@ -6513,6 +6513,7 @@ const NOVIDADES=[
   ['correção','Nome antigo ou trocado que ficou no navegador volta sozinho ao nome do cadastro, também depois de renomear a pessoa na Administração. Registros antigos não mudam.'],
   ['correção','Administração, janelas de senha: o cursor não volta mais para o 1º campo com você já digitando em outro. A senha podia cair em "Seu nome", que é visível.'],
   ['correção','Paradas: aberta em Configuração com a pasta lenta, continua em Configuração. Voltava sozinha para a Visão geral.'],
+  ['correção','Equipamentos, Mapa: numa pasta sem a base da Linha 360°, o mapa sempre fecha e diz o motivo. Às vezes perguntava se criava a base e ficava aberto.'],
  ]},
  {v:'3.2.189',d:'2026-12-23',itens:[
   ['correção','Equipamentos: sem o resumo de Iniciativas na pasta, Ações mostra "sem dado" no cartão, na gaveta e na ficha, com o motivo, em vez de 0. A Linha 360° faz o mesmo na camada Ações abertas e no resumo da área.'],
@@ -43088,7 +43089,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async preparar(){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir)},
  async usar(h){await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);fotosEsquecer();lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(sobreCasca()){render();return}   /* SOBRE-CRIA (23/12/2026): no Mapa aberto por cima da ficha não pergunta nem cria; sobreConferir diz o motivo e fecha */
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);fotosEsquecer();lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
@@ -70015,8 +70017,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "6d668ece4542bbe8b04910b31068f73e6c826aabc362ed2cf1a67ee946257ede",
-      "bytes": 1668743
+      "sha256": "dba639019c94a490665aa158fb1ec05bf2d568b581b24a10e8a619fa0236415e",
+      "bytes": 1668905
     },
     {
       "id": "projetos",
@@ -70029,14 +70031,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "bdee566cc96bfa516d342999b8da770e8f7826af782561e15dcc7e348415ac9f",
-      "bytes": 1766128
+      "sha256": "27e28eef1a5ae21a44b2b81eb61e93ebddf22205fff6d020bcbc73e33830aac7",
+      "bytes": 1766297
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "96500266b2b24cfedd732d6c7d16265c1f5a969a66a26579701dd756d2eba0b3",
+  "enginesSha256": "cd63cab5b44e12ed59c42e2da4e9dbe53794aff691ff77296bfa95eb5170883e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
