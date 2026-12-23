@@ -60,10 +60,10 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Conflito aberto por cima de uma ficha e troca do endereço da página para outra ficha: o conflito fica vazio. Feche a janela; ele abre de novo ao editar.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
-    - Conflito em vigências (Gel, turnos, metas, preços, câmbio, BOM e demais cadastros com vigência): "Aplicar a minha" troca a lista inteira e tira a vigência que outra pessoa criou. A 3.2.143 avisa qual sai e de quem é. Falta acrescentar em vez de trocar, ou recusar por sobreposição (contrato 2).
+    - Em revisão (3.2.188): no conflito em vigências, "Aplicar a minha" não é oferecido quando tiraria a vigência da outra pessoa; descarte a sua e faça de novo.
     - Alteração do administrador parada na fila (pasta fora do ar) impede outra pessoa de criar a própria senha no mesmo computador até a pasta voltar.
-    - Espera decisão do responsável. Desbloqueio do cadastro só vai para a auditoria quando a pessoa está fora da lista de editores. Passos: Segurança › Editores com o seu nome; bloqueie; desbloqueie com a senha; abra Auditoria: não há linha.
-    - Espera decisão do responsável. Frequência das importações não exige permissão no assunto Sistema. Passos: perfil que edita outro assunto e só vê Sistema; abra Importações, mude uma frequência e salve: grava.
+    - Em revisão (3.2.188): todo desbloqueio com senha vai para a auditoria. Decidido pela coordenação em 23/12/2026, responsável informado.
+    - Em revisão (3.2.188): Frequências de importação exigem permissão de editar o assunto Sistema. Decidido pela coordenação em 23/12/2026, responsável informado.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
     - Restaurar backup ou limpar a base substitui a base inteira. Se outra estação gravar por cima, só aparece aviso: confira a base antes de restaurar de novo.
