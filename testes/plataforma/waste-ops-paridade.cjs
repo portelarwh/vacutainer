@@ -17,6 +17,7 @@ function normaliza(d) {
   const fotos = [];
   await duas('perdas', 'Módulo Waste', async ({ p, f, erros }) => {
     await f.waitForFunction(() => ST.mode === 'pasta');
+    await f.evaluate(async () => { await vacFicha.carregar(true); await WAc.ler(); });   // as ações de Iniciativas entram nos exports (acoesAbertas): lidas antes de começar, para a base não depender do tempo
     const ler = () => p.evaluate(() => __ler('perdas-base.json'));
     await f.evaluate(() => { window.prompt = () => 'conferência'; window.confirm = () => true; downloadJSON = () => {}; window.__esp = async () => { for (let i = 0; i < 200 && (ST.gravando || 0) > 0; i++) await new Promise(r => setTimeout(r, 20)); };
       window.__imp = async (t, per) => { showTab('importar'); document.querySelector('#impPer').value = per; document.querySelector('#impTxt').value = t; await interpretPaste(); for (let i = 0; i < 100 && !document.querySelector('#btnDoImp'); i++) await new Promise(r => setTimeout(r, 20)); for (const c of document.querySelectorAll('#impPrev input[type=checkbox]')) c.checked = true; await doImport(); }; });
