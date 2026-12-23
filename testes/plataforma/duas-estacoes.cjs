@@ -10,7 +10,10 @@ const isola = E => {
   window.__hora = (real, t) => { const h = JSON.parse(g.call(cru, '__horas') || '[]'); if (!h.length || h.at(-1)[1] !== t) s.call(cru, '__horas', JSON.stringify(h.concat([[real, t]]))); };
   const L = x => { const o = []; for (let i = 0; i < len.call(x); i++) { const c = k.call(x, i); if (c.startsWith(P)) o.push(c); } return o; };
   S.getItem = function (c) { return g.call(this, P + c); }; S.setItem = function (c, v) { return s.call(this, P + c, v); }; S.removeItem = function (c) { return r.call(this, P + c); };
-  S.key = function (i) { const c = L(this)[i]; return c == null ? null : c.slice(P.length); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
+  S.key = function (i) { const c = L(this)[i]; return c == null ? null : c.slice(P.length); };
+  // Object.keys(localStorage) (usado pelo quadro de cada módulo para length, key e chaves) também vê só as chaves desta estação, sem o prefixo.
+  // Antes via as chaves cruas ("A::…"): no quadro, localStorage.length era 0 e vacFila(…).reservas() voltava vazia.
+  const ok = Object.keys; Object.keys = function (o) { return o instanceof Storage ? L(o).map(c => c.slice(P.length)) : ok(o); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
   const o = IDBFactory.prototype.open, d = IDBFactory.prototype.deleteDatabase; IDBFactory.prototype.open = function (n, ...x) { return o.call(this, P + n, ...x); }; IDBFactory.prototype.deleteDatabase = function (n) { return d.call(this, P + n); };
   const q = LockManager.prototype.request; LockManager.prototype.request = function (n, ...x) { return q.call(this, P + n, ...x); };
   const B = window.BroadcastChannel; window.BroadcastChannel = class extends B { constructor(n) { super(P + n); } };
