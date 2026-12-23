@@ -4,7 +4,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), 
 let dia = 15;   /* contado desde 01/11/2026, passa para dezembro sozinho */
 const data = d => new Date(Date.UTC(2026, 10, d)).toISOString().slice(0, 10);
 const vira = f => { dia++; return f.evaluate(d => { document.querySelectorAll('body *').forEach(e => { e.__velho = 1; }); vacPagina.periodo({ from: '2026-11-01', to: d, turno: '' }, ''); }, data(dia)); };
-const digita = async (A, s, t) => { const l = A.f.locator(s); await l.scrollIntoViewIfNeeded(); await l.click(); await A.p.keyboard.press('Control+A'); await A.p.keyboard.type(t); };
+const digita = async (A, s, t) => { const l = A.f.locator(s); await l.click();   /* o click rola a tela e procura o campo de novo se a página o trocou; a rolagem avulsa não procurava */ await A.p.keyboard.press('Control+A'); await A.p.keyboard.type(t); };
 const sai = async A => { await A.f.evaluate(() => document.activeElement.blur()); await A.p.waitForTimeout(500); };
 const valor = (A, s) => A.f.locator(s).inputValue();
 /* aperta o botão com o campo ainda em uso, o dia vira com o botão apertado e ele só é solto 700 ms depois */
@@ -68,6 +68,7 @@ const ate = async (f, q) => { let v; for (let i = 0; i < 60; i++) { v = await f(
       await A.f.evaluate(o => { const r = render; render = function () { App.posto = o; render = r; return r.apply(this, arguments); }; }, o); await vira(A.f); assert.notEqual(await A.f.evaluate(() => App.posto), de); assert.equal(await valor(A, s), '', 'o texto foi para outro posto'); await A.f.evaluate(p => { App.posto = p; render(); }, de); await A.p.waitForTimeout(300); });
     /* a guarda própria da Linha 360° passa o texto para um campo novo; a virada depois disso também não apaga */
     if (id === 'linha') await caso(nome + ': fica também depois de a própria página se redesenhar', async () => { await digita(A, s, t + ' 2'); await sai(A); await A.f.evaluate(() => telaRedesenhar()); assert.equal(await valor(A, s), t + ' 2', 'já perdia antes da virada'); await vira(A.f); assert.equal(await valor(A, s), t + ' 2'); });
+    if (id === 'linha') await caso(nome + ': a página se redesenha no meio da digitação e a virada depois não apaga', async () => { await A.f.evaluate(() => render()); await digita(A, s, t.slice(0, 3)); await A.f.evaluate(s => { document.querySelector(s).__antes = 1; telaRedesenhar(); }, s); assert.equal(await A.f.evaluate(s => !!document.querySelector(s).__antes, s), false, 'não redesenhou'); await A.p.keyboard.type(t.slice(3)); assert.equal(await valor(A, s), t, 'a digitação parou no redesenho'); await sai(A); await vira(A.f); assert.equal(await valor(A, s), t); });
     assert.deepEqual(A.erros, []);
   }, ['A']);
   if (falhas.length) process.exitCode = 1; else console.log('ok vira-digita');
