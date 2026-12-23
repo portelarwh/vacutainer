@@ -66147,7 +66147,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':''))).join('')}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
    ${I.mt.length+I.mm.length+I.alt.length+I.rt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
-   ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
+   ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: ${esc(PERF.caminho('op','feche o turno na Operação.'))}</p>`:''}
+   ${I.mm.some(envIncompleto)&amp;&amp;!PERF.ve('man')?`<p class="sub">Atendimento com "Falta na Manutenção" não vai: ${esc(PERF.caminho('man',''))}</p>`:''}
    ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s), ${S.mm.length} atendimento(s) e ${S.rt.length} rotina(s)${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
    <button class="bt" id="volta">Voltar</button>`;
   el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ENVP.todos=b.dataset.ev==='todos';ENVP.fora.clear();ENVP.so=null;enviar()});
@@ -66741,8 +66742,11 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    const diz=(G,aberto,onde)=>{const C=G.map(([k,L,u,p])=>[L.filter(x=>(k?bkOnde(k,x):'')===onde).length,u,p]).filter(x=>x[0]),n=C.reduce((s,x)=>s+x[0],0);if(!n)return'';
      const s=n>1?'s':'',g=C.every(x=>x[1]==='rotina')?'a':'o',q='Há '+C.map(x=>bkPlural(...x)).join(' e ');
      if(onde==='no')return aberto?q+' abert'+g+s+' de '+NOMES[mod]+', já no Drive.':q+' de '+NOMES[mod]+' já no Drive. Para a plataforma, use Dados e envio.';
-     return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular. Use Dados e envio.')};
+     return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular.'+(aberto?'':' Use Dados e envio.'))};
    return[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).concat(this.deQuem(mod,tudo.map(([k,L,...r])=>[L.filter(x=>alheio(k,x)).map(x=>A.find(a=>a.k===k&amp;&amp;a.x.id===x.id)),...r]).filter(x=>x[0].length))).filter(Boolean)},
+  /* como concluir o que está aberto no módulo, do jeito que esta pessoa consegue; visto = texto para quem vê o módulo */
+  caminho(m,visto){if(this.ve(m))return visto;if(this.conclui(m))return'no menu, toque em Abrir para concluir.';
+   return this.abertos(m).every(a=>this.gente().some(x=>x.id===a.dono))?'quem lançou se identifica em Dados e envio › Trocar.':'peça a quem vê '+NOMES[m]+' no perfil.'},
   /* aberto de outra pessoa: só ela conclui, com o nome dela em Trocar. Quem não está mais na lista não tem como se identificar */
   deQuem(mod,G){const L=G.flatMap(x=>x[0]);if(!L.length)return'';const s=L.length>1?'s':'',g=G.every(x=>x[1]==='rotina')?'a':'o',D=[...new Set(L.map(a=>a.dono))],na=D.every(d=>this.gente().some(x=>x.id===d));
    return'Há '+G.map(([l,u,p])=>bkPlural(l.length,u,p)).join(' e ')+' abert'+g+s+' de '+NOMES[mod]+', de '+D.map(d=>this.nomeDe(d,L.find(a=>a.dono===d).n)).join(' e ')+'. Para concluir, '+(na?(D.length>1?'cada pessoa':'essa pessoa')+' se identifica em Dados e envio › Trocar.':'peça a quem vê '+NOMES[mod]+' no perfil.')},
