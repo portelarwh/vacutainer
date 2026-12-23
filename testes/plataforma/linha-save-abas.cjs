@@ -4,6 +4,7 @@
 // Rodada 2 (juiz da coordenação): (1) a aba que espera a trava há mais de 30 s não fica em "gravando" sem aviso: a alteração fica na fila, o aviso
 // fixo pede para fechar ou recarregar a outra aba e a gravação é tentada de novo sozinha; (2) Paradas: o Restaurar entra na mesma trava (a outra aba,
 // prestes a escrever, apagava a restauração); (3) nenhuma pergunta "Vincular e gravar?" com a trava na mão (preparar() roda de novo dentro do laço).
+// Rodada 3: (4) AbortError da própria escrita não é "outra aba"; (5) 3ª pergunta seguida dá texto para a pessoa; (a) Restaurar com a trava ocupada não se repete.
 // Uso: node linha-save-abas.cjs [linha|paradas|equip|inic]
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const so = process.argv[2], falhas = [];
@@ -71,6 +72,26 @@ const M = {
         assert.ok(tem(await ler(), 'B4'), '(1) não tentou de novo sozinha depois que a outra aba soltou');
         assert.equal(await B.f.evaluate(() => !!document.querySelector('#vacSemVinculo,#l3Fila')), false, '(1) o aviso não sumiu depois de gravar');
         await B.f.evaluate(() => { window.__vacTravaMs = 0; });
+        // (4) rodada 3: a escrita da base falha com AbortError, sem outra aba: mostra o motivo real e não reescreve a cada segundo
+        await B.f.evaluate(`(() => { window.__escritas = 0; const k = Store.writeJSON ? 'writeJSON' : 'escrever', o = Store[k], base = k === 'writeJSON' ? a => a[0] === PAGE.baseFile : a => !a[1] && !a[2];
+          window.__repoe = () => { Store[k] = o; }; Store[k] = async function (...a) { if (base(a)) { window.__escritas++; throw new DOMException('A escrita foi interrompida (teste)', 'AbortError'); } return o.apply(this, a); };
+          clearTimeout(Store.t); Store.commit((${m.op})('B6')); clearTimeout(Store.t); void Store.save(); })()`);
+        await B.p.waitForTimeout(6000);
+        const r4 = await B.f.evaluate(() => ({ n: window.__escritas, err: Store.lastErr || '', q: Store.queue.length }));
+        assert.doesNotMatch(r4.err, /Outra aba/, '(4) o AbortError da escrita virou "outra aba gravando": ' + JSON.stringify(r4));
+        assert.match(r4.err, /interrompida/, '(4) sem o motivo real: ' + JSON.stringify(r4));
+        assert.ok(r4.n <= 2, '(4) reescreveu sozinha a cada segundo: ' + JSON.stringify(r4));
+        assert.ok(r4.q >= 1, '(4) a alteração saiu da fila');
+        await B.f.evaluate(() => { window.__repoe(); clearTimeout(Store.t); void Store.save(); }); await parado(B);
+        // (5) rodada 3: a pergunta surge de novo dentro da trava 3 vezes seguidas: texto para a pessoa, não o interno; a alteração fica na fila
+        await B.f.evaluate(`(() => { const o = Store.preparar; window.__repoeP = () => { Store.preparar = o; }; Store.preparar = async function (s) { if (s) throw Object.assign(new Error('pergunta interna (teste)'), { vacPerguntar: true }); return o.call(this, s); };
+          clearTimeout(Store.t); Store.commit((${m.op})('B7')); clearTimeout(Store.t); void Store.save(); })()`);
+        await B.f.waitForFunction(() => !Store.saving && !!Store.lastErr, null, { timeout: 20000 }); await B.p.waitForTimeout(500);
+        const r5 = await B.f.evaluate(() => ({ err: Store.lastErr, q: Store.queue.length, faixa: (document.querySelector('#vacSemVinculo,#l3Fila') || {}).textContent || '' }));
+        assert.equal(r5.err, 'Há alterações esperando a sua resposta. Grave de novo para responder.', '(5) texto: ' + JSON.stringify(r5));
+        assert.ok(r5.q >= 1, '(5) a alteração saiu da fila');
+        assert.ok(r5.faixa.includes('Há alterações esperando a sua resposta'), '(5) sem aviso fixo: ' + r5.faixa);
+        await B.f.evaluate(() => { window.__repoeP(); clearTimeout(Store.t); void Store.save(); }); await parado(B);
         // (2) Paradas: Restaurar na aba A enquanto a B está prestes a escrever; a restauração não pode sumir
         if (id === 'paradas') {
           const NB = 'paradas-base_2026-12-01_teste-abas.json';
@@ -82,6 +103,16 @@ const M = {
           await A.p.waitForTimeout(2500); await solta();
           await A.f.evaluate(() => window.__rest); await parado(B);
           assert.equal((await ler()).config.zzRestaurado, 'SIM', '(2) a outra aba apagou a restauração (Restaurar fora da trava)');
+          // (a) rodada 3: Restaurar com a trava ocupada por outra aba não é repetido sozinho e diz isso
+          const NB2 = 'paradas-base_2026-12-02_teste-abas.json';
+          await A.f.evaluate(async nb => { const r = await Store.findBase(), o = JSON.parse(JSON.stringify(r.obj)); o.config.zzRestaurado2 = 'SIM'; await Store.writeJSON(nb, o, await Store.sub(PAGE.backupDir, true)); }, NB2);
+          await A.f.evaluate(async () => { window.__soltaTrava = null; const o = await vacOrigemPasta(Store.dir); navigator.locks.request('vac-gravar|' + PAGE.id + '|' + (o || '?'), () => new Promise(r => { window.__soltaTrava = r; })); });
+          await A.f.waitForFunction(() => typeof window.__soltaTrava === 'function', null, { timeout: 10000 });
+          const ra = await B.f.evaluate(async nb => { window.__vacTravaMs = 2500; try { const L = await Store.listBackups(); await Store.restaurar(L.find(x => x.nome === nb)); return 'restaurou'; } catch (e) { return e.message; } finally { window.__vacTravaMs = 0; } }, NB2);
+          await A.f.evaluate(() => window.__soltaTrava()); await A.p.waitForTimeout(3000);
+          assert.match(ra, /Outra aba desta página está gravando há mais de 30 s[\s\S]*Nada foi restaurado\. Tente de novo\./, '(a) texto do Restaurar: ' + ra);
+          assert.doesNotMatch(ra, /tentada de novo sozinha/, '(a) promete repetir sozinho: ' + ra);
+          assert.equal((await ler()).config.zzRestaurado2, undefined, '(a) restaurou sozinho depois');
         }
         assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
         console.log('ok ' + id);

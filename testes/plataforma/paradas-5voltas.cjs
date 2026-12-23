@@ -17,6 +17,9 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     assert.ok(r.q >= 1, 'a alteração saiu da fila sem confirmação');
     assert.ok(/não foi confirmada depois de 5 tentativas/.test(r.err), 'a pendência ficou sem mensagem: ' + JSON.stringify(r));
     assert.ok(/gravação pendente|erro/i.test(r.topo), 'o topo não mostra a pendência: ' + r.topo);
+    // rodada 3: dentro da plataforma o topo do módulo fica oculto; o motivo aparece na faixa fixa
+    await f.waitForTimeout(300); const faixa = await f.evaluate(() => (document.querySelector('#vacSemVinculo') || {}).textContent || '');
+    assert.ok(/não foi confirmada depois de 5 tentativas/.test(faixa), 'a faixa fixa não mostra o motivo: ' + faixa);
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
   }, ['A']);
   console.log('ok paradas-5voltas');
