@@ -60151,6 +60151,8 @@ window.addEventListener('hashchange',render);
 function tabs(rota){$('#tabs').innerHTML=ROTAS.map(([k,t,i])=>`<a href="#${k}" class="${rota.startsWith(k)?'on':''}"><i>${i}</i>${t}</a>`).join('');$('#tabs').hidden=rota==='turno'}
 /* o desenho pedido pelo change de um campo espera o toque em curso; com a pessoa em outro campo, ou com folha aberta, espera também. Qualquer render() no meio já serve (ver render) */
 const emUso=()=>{const e=document.activeElement;return!!document.querySelector('.modal,.ov,#vw,#naoJuntou,[aria-modal="true"]')||!!e&amp;&amp;e.matches('#app textarea,#app select,#app input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')};
+/* foco pedido depois de redesenhar: se nesse meio tempo a pessoa já entrou em outro campo, o foco fica onde ela está */
+const focaDepois=acha=>setTimeout(()=>{const a=document.activeElement;if(a&amp;&amp;a!==document.body&amp;&amp;a.matches('input,textarea,select'))return;const e=acha();if(e)e.focus()},0);
 const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
 function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
@@ -60393,7 +60395,7 @@ function travaTurno(T){if(!trava(T))return;const cala=(s,P)=>{for(const e of $$(
 function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>{if(!soConc())LS.set(k,v)};   /* só para concluir: quem assina o próximo turno não muda */
  if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT(T.id);etLive(T,resumo(T))},rr=campo=>{const ok=salvarT(T.id);if(RECUSOU)return false;if(campo===1){if(depoisDoToque()){pinta();barra()}return ok}const y=scrollY;render();scrollTo(0,y);return ok};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&amp;&amp;!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(seqDe(T).find(x=>x.c===T.turno));T.slots=intervalos(T.tSnap).map(s=>({...s,real:null,par:[]}));rr()});
- if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LSt('operadorId','')}rr();if(OPLISTA==='txt')setTimeout(()=>{const i=$('#op');if(i)i.focus()},0);return}
+ if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LSt('operadorId','')}rr();if(OPLISTA==='txt')focaDepois(()=>$('#op'));return}
   const x=soConc()?[VAC_LINHA.eu()].find(e=>e.id===v):acharP(v);if(soConc()&amp;&amp;!x)return rr();if(soConc()&amp;&amp;!confirm('Registrar este turno em nome de '+x.n+'?\n\nDepois não dá para trocar aqui.'))return rr();T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LSt('operador',T.operador);LSt('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LSt('operador',T.operador);LSt('operadorId','');sv()};
  const opv=$('#opvolta');if(opv)opv.onclick=()=>{OPLISTA='';T.operador='';T.operadorId='';rr()};$('#lote').oninput=e=>{T.lote=e.target.value.trim();const o=ordensDia(T.data).find(x=>x.lote===T.lote);if(o&amp;&amp;o.ordem&amp;&amp;!T.op){T.op=o.ordem;const n=$('#opn');if(n)n.value=o.ordem}sv()};$('#opn').oninput=e=>{T.op=e.target.value.trim();sv()};
  $('#cat').onchange=e=>{T.cat=e.target.value;T.catSnap=fotoCat(cat(T.cat));rr()};
@@ -60437,7 +60439,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  $$('[data-real]').forEach(i=>{
   i.oninput=()=>{parar(i);if(!validarHora(i)){pinta();return}marca(i,'ed');pinta({i:+i.dataset.real,v:lerV(i)});svStatus(null);PEND.set(i,setTimeout(()=>salvaJa(i),700))};
   const limpa=i=>{if(!Number.isNaN(lerV(i))){marca(i,'');pinta();svStatus()}};
-  i.onchange=()=>{parar(i);if(!i.isConnected)return;if(!validarHora(i)){i.reportValidity();return}if(!grava(i)){limpa(i);return}setTimeout(()=>{const a=document.activeElement,k=a&amp;&amp;a.dataset?a.dataset.real:null;if(k!=null){rr();foca(k)}else{rr(1);if(i.isConnected&amp;&amp;!RECUSOU){marca(i,'');avisa(i)}}},0)};
+  i.onchange=()=>{parar(i);if(!i.isConnected)return;if(!validarHora(i)){i.reportValidity();return}if(!grava(i)){limpa(i);return}setTimeout(()=>{const a=document.activeElement,k=a&amp;&amp;a.dataset?a.dataset.real:null;if(k!=null&amp;&amp;PEND.has(a))salvaJa(i);/* já digitando na outra hora: grava sem refazer a tela */else if(k!=null){rr();foca(k)}else{rr(1);if(i.isConnected&amp;&amp;!RECUSOU){marca(i,'');avisa(i)}}},0)};
   i.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();parar(i);if(!validarHora(i)){i.reportValidity();return}const k=+i.dataset.real,mud=grava(i),nx=prox(k);if(mud)rr();else limpa(i);
    if(nx>=0)foca(nx);else{const a=document.activeElement;if(a&amp;&amp;a.blur)a.blur();toast(T.slots.some(s=>s.real==null)?'Fim da lista. Ainda há hora sem produção acima.':'Horas lançadas. Paradas no ⏱ de cada hora.')}}});
  $$('[data-addp]').forEach(b=>b.onclick=()=>parada(T,+b.dataset.addp,rr));
@@ -63699,6 +63701,8 @@ addEventListener('storage',e=>{
 function semDedo(k,f){window.VAC_AVISO?window.VAC_AVISO.semDedo(k,f):f()}
 /* o desenho pedido pelo change de um campo espera o toque em curso; com a pessoa em outro campo, ou com folha aberta, espera também. Qualquer render() no meio já serve (ver render) */
 const emUso=()=>{const e=document.activeElement;return!!document.querySelector('.modal,.ov,#vw,#naoJuntou,[aria-modal="true"]')||!!e&amp;&amp;e.matches('#app textarea,#app select,#app input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')};
+/* foco pedido depois de redesenhar: se nesse meio tempo a pessoa já entrou em outro campo, o foco fica onde ela está */
+const focaDepois=acha=>setTimeout(()=>{const a=document.activeElement;if(a&amp;&amp;a!==document.body&amp;&amp;a.matches('input,textarea,select'))return;const e=acha();if(e)e.focus()},0);
 const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
 /* módulo aberto só para concluir: id = o registro que a pessoa mexeu. Se a mudança dele não vale, volta ao gravado na memória, nada é gravado e o aviso aparece; o texto digitado
    continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa.
@@ -63961,11 +63965,11 @@ function abrirMarcas(a,i){const V=window.VAC_MARCAS,f=(a.fotos||[])[i];if(!V||!f
   const s=sel(),box=$('#mkSelBox');box.hidden=!s;if(s&amp;&amp;document.activeElement!==$('#mkTxt'))$('#mkTxt').value=s.txt||''};
  sv.onpointerdown=e=>{const g=e.target.closest&amp;&amp;e.target.closest('[data-mk]');if(g&amp;&amp;MK.ferr!=='numero'&amp;&amp;!e.shiftKey){MK.sel=g.dataset.mk;MK.rec=true;desenhar();return}
   e.preventDefault();const[x1,y1]=pc(e),m=nova(x1,y1);
-  if(MK.ferr==='numero'){MK.marcas.push(m);MK.sel=m.id;MK.rec=false;desenhar();setTimeout(()=>{const t=$('#mkTxt');if(t)t.focus()},0);return}
+  if(MK.ferr==='numero'){MK.marcas.push(m);MK.sel=m.id;MK.rec=false;desenhar();focaDepois(()=>$('#mkTxt'));return}
   try{sv.setPointerCapture(e.pointerId)}catch(x){}
   MK.marcas.push(m);const fim=()=>{sv.onpointermove=sv.onpointerup=sv.onpointercancel=null};
   sv.onpointermove=ev=>{[m.x2,m.y2]=pc(ev);desenhar()};
-  sv.onpointerup=()=>{fim();if(Math.hypot(m.x2-m.x1,m.y2-m.y1)<1.2){if(m.t==='seta'){m.x1=Math.max(0,m.x2-8);m.y1=Math.max(0,m.y2-8)}else{m.x2=Math.min(100,m.x1+10);m.y2=Math.min(100,m.y1+10)}}MK.sel=m.id;MK.rec=false;desenhar();setTimeout(()=>{const t=$('#mkTxt');if(t)t.focus()},0)};
+  sv.onpointerup=()=>{fim();if(Math.hypot(m.x2-m.x1,m.y2-m.y1)<1.2){if(m.t==='seta'){m.x1=Math.max(0,m.x2-8);m.y1=Math.max(0,m.y2-8)}else{m.x2=Math.min(100,m.x1+10);m.y2=Math.min(100,m.y1+10)}}MK.sel=m.id;MK.rec=false;desenhar();focaDepois(()=>$('#mkTxt'))};
   sv.onpointercancel=()=>{fim();MK.marcas=MK.marcas.filter(x=>x!==m);if(MK.sel===m.id)MK.sel=null;desenhar()}};
  $$('[data-mkferr]',d).forEach(b=>b.onclick=()=>{MK.ferr=b.dataset.mkferr;desenhar()});
  $$('[data-mkcor]',d).forEach(b=>b.onclick=()=>{MK.cor=b.dataset.mkcor;const s=sel();if(s&amp;&amp;MK.rec){s.tp=MK.cor;s.c=V.cor(MK.cor)}desenhar()});   /* a cor vale para as próximas; recolore a marca só quando ela foi escolhida por toque */
@@ -64848,7 +64852,7 @@ function travaAt(a){const t=trava(a);if(!t)return;const M='#app main button,#app
  for(const k of['sint','causa','obs'])if(!a[k])travaTela(a,'#'+k+',[data-mic="'+k+'"]');travaTela(a,'#osId,#eqOnde,[data-pf]',e=>e.value!=='');travaTela(a,'[data-pmic]')}
 function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=salvar(a.id),k=$('#meuOk');passosAtualiza(a);if(k&amp;&amp;!assumiuJa(a))k.remove();return ok},rr=campo=>{salvar(a.id);if(RECUSOU)return;if(campo===1)return depoisDoToque();const y=scrollY;render();scrollTo(0,y)};
  travaAt(a);ligAssumir(a);const LSt=(k,v)=>{if(!soConcluir())LS.set(k,v)};   /* só para concluir: quem assina o próximo atendimento não muda */
- const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LSt('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
+ const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LSt('tecId','')}rr();if(TECLISTA==='txt')focaDepois(()=>$('#tec'));return}
   const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LSt('tec',a.tec);LSt('tecId',a.tecId);sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LSt('tec',a.tec);LSt('tecId','');sv()};
  const tv=$('#tecvolta');if(tv)tv.onclick=()=>{TECLISTA='';a.tec='';a.tecId='';rr()};
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(!trava(a)&amp;&amp;a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
@@ -64892,7 +64896,7 @@ function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=
  $$('[data-troca]').forEach(b=>b.onclick=()=>{a.troca=b.dataset.troca==='1';if(a.troca&amp;&amp;!(a.pecasT||[]).length)a.pecasT=[{cod:'',desc:'',qtd:1}];sincPecas(a);rr()});
  $$('[data-pi]').forEach(row=>{const i=+row.dataset.pi,p=a.pecasT[i];$$('[data-pf]',row).forEach(inp=>inp.oninput=()=>{const k=inp.dataset.pf;p[k]=k==='qtd'&amp;&amp;inp.value!==''?Number(inp.value):inp.value;sincPecas(a);sv()})});
  $$('[data-pdel]').forEach(b=>b.onclick=()=>{a.pecasT.splice(+b.dataset.pdel,1);PECA_ED=-1;sincPecas(a);rr()});$$('[data-pedit]').forEach(b=>b.onclick=()=>{PECA_ED=+b.dataset.pedit;rr()});
- const pd=$('#pAdd');if(pd)pd.onclick=()=>{a.pecasT.push({cod:'',desc:'',qtd:1});PECA_ED=a.pecasT.length-1;sincPecas(a);rr();setTimeout(()=>{const L=$$('[data-pf=cod]');if(L.length)L[L.length-1].focus()},0)};
+ const pd=$('#pAdd');if(pd)pd.onclick=()=>{a.pecasT.push({cod:'',desc:'',qtd:1});PECA_ED=a.pecasT.length-1;sincPecas(a);rr();focaDepois(()=>$$('[data-pf=cod]').at(-1))};
  $$('[data-pler]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pler,p=a.pecasT[i],era=JSON.stringify(p);lerCodigo(cod=>{if(sumiu(a))return;if((a.pecasT||[])[i]!==p||JSON.stringify(p)!==era)return toast('A peça mudou. Leia o código de novo.');p.cod=cod;PECA_ED=i;sincPecas(a);rr();toast('Código lido: '+cod)})});
  $$('[data-pmic]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pmic,el=$('[data-pi="'+i+'"] [data-pf=desc]');ditarEl(el,b,v=>{a.pecasT[i].desc=v;sincPecas(a);sv()})});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
