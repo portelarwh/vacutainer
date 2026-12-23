@@ -65557,7 +65557,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
      cf.hidden=!a;if(a&amp;&amp;cf.getAttribute('href')!==a.getAttribute('href'))cf.setAttribute('href',a.getAttribute('href'))};
    const app=document.getElementById('app');if(app)new MutationObserver(sinc).observe(app,{childList:true});sinc()}};
  const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
- function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,
+ function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}if(id==='chk'&amp;&amp;!MD.oficial())setTimeout(()=>GD.modelos(),0);window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
    ir(m){try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
    trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
@@ -65715,17 +65715,15 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
      é juntado (parte mais nova vale) e não é apagado. O índice diz quem publicou; outro ADM nas últimas 6 h gera aviso. */
-  async baixar(tok){const c=this.cfg(),x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||c.tok);if(!x)return 0;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
-   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');
+  async indice(tok){const x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||this.cfg().tok);if(!x)return null;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
+   if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');return I},
+  async baixar(tok){const c=this.cfg(),I=await this.indice(tok);if(!I)return 0;
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
    if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
     if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
-   /* Checklist e formulários: baixa só quando o hash md do índice muda; vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais antigo adota o do Drive (e não publica por cima),
-      com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro) */
-   if(I.md&amp;&amp;I.md.h&amp;&amp;I.md.h!==ls.get('linha.gestao.mdh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'modelos.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
-    try{if(R){const nv=MD.normalizar(R),a=MD.oficial();if(!a||MD.maisNovo(nv,a)){localStorage.setItem(MD.K,JSON.stringify(nv));ls.set('linha.gestao.mdPend','');ls.set('linha.gestao.mdh',I.md.h)}else if(ls.get('linha.gestao.mdPend')!=='1')ls.set('linha.gestao.mdh',I.md.h);MD.erro=''}}catch(e){MD.erro=e.message}}
+   await this.baixarModelos(I,tok);
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
     const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
@@ -65734,6 +65732,24 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
    this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
+  /* Checklist e formulários: baixa só quando o hash md do índice muda (ou se o aparelho está sem modelos); vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais
+     antigo adota o do Drive (e não publica por cima), com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro).
+     Devolve true quando o aparelho ficou conferido com o Drive. */
+  async baixarModelos(I,tok){if(!I.md||!I.md.h)return false;
+   if(I.md.h!==ls.get('linha.gestao.mdh')||!MD.oficial()){const z=await this.post({acao:'ler',sub:'Gestao',nome:'modelos.json'},tok||this.cfg().tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
+    try{if(!R)return false;const nv=MD.normalizar(R),a=MD.oficial();if(!a||MD.maisNovo(nv,a)){localStorage.setItem(MD.K,JSON.stringify(nv));ls.set('linha.gestao.mdPend','');ls.set('linha.gestao.mdh',I.md.h)}else if(ls.get('linha.gestao.mdPend')!=='1')ls.set('linha.gestao.mdh',I.md.h);MD.erro=''}catch(e){MD.erro=e.message;return false}}
+   this.mdMarca(0);return true},
+  /* Modelos sem depender dos Indicadores: só leitura, ao gravar a configuração do Drive, ao abrir o app e ao entrar no Checklist sem modelos. Com modelos no aparelho,
+     no máximo 1 vez a cada 6 h; sem eles, na hora, e a espera dobra a cada tentativa sem resultado (1 min até 1 h). Falha não aparece na tela;
+     tela escondida não consulta.
+     linha.modelos.auto = {d: destino, em, falhas}; destino ou chave nova começa do zero. A tentativa é marcada antes do pedido: vale também entre abas. */
+  mdDest(){const c=this.cfg();return bkHash(c.url+'\n'+c.tok)},
+  mdMarca(falhas){ls.set('linha.modelos.auto',JSON.stringify({d:this.mdDest(),em:Date.now(),falhas}))},
+  async modelos(gravou){if(navigator.onLine===false||document.hidden||this.rodando||this.mdBusca||!this.cfg().ok)return;
+   const s=lerLS('linha.modelos.auto',null),v=s&amp;&amp;s.d===this.mdDest()?s:null,f=v&amp;&amp;+v.falhas||0,tem=!!MD.oficial(),passou=v?Date.now()-v.em:-1;
+   if(passou>=0&amp;&amp;(tem?passou<6*36e5:!gravou&amp;&amp;f&amp;&amp;passou<Math.min(60,2**(f-1))*60e3))return;
+   this.mdBusca=true;this.mdMarca(f+1);
+   try{const I=await this.indice();if(I&amp;&amp;!this.rodando)await this.baixarModelos(I)}catch(e){}finally{this.mdBusca=false}},
   /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
      a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
   /* 2.30.2 · a planta diz por que não veio: cada tentativa grava o motivo em linha.mapa.est (s: ok, config, offline, rede, token, receptor, sem-arquivo, invalido); o Manutenção mostra
@@ -65783,7 +65799,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    try{return await this.rodando}finally{this.rodando=null}},
   /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 15 min (2.28.0; antes 1 h) com internet; só no ADM ou em quem usa os Indicadores ou a Manutenção */
   ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
-   setTimeout(vez,2500);setInterval(vez,15*60e3);window.addEventListener('online',vez)}
+   setTimeout(vez,2500);setInterval(vez,15*60e3);window.addEventListener('online',vez);
+   const md=()=>this.modelos();setTimeout(md,2500);setInterval(md,60e3);window.addEventListener('online',md)}
  };
  /* 2.22.0 · Ajustes do ADM (pedido do responsável, 15/12/2026; exceção ao "só a plataforma cadastra" liberada): o celular ADM cria
     equipamento provisório e corrige o que a equipe lançou. Nada do original é apagado: a correção fica por cima, com quem (ID) e quando.
@@ -65811,7 +65828,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),pdf:(k,x)=>GD.pdf(k,x),
   drive:()=>({...GD.cfg(),tok:undefined,adm:GD.adm(),estado:lerLS('linha.gestao.drive',null)}),
   configurar(o){const g={url:String(o.url||'').trim(),leitura:String(o.leitura||'').trim()};if(g.url&amp;&amp;!bkUrlOk(g.url))throw Error('O link precisa começar com https://script.google.com/');
-   localStorage.setItem('linha.gestao.cfg',JSON.stringify(g))},
+   localStorage.setItem('linha.gestao.cfg',JSON.stringify(g));setTimeout(()=>GD.modelos(true),0)},
   admId:()=>GD.adm()?ls.get('linha.gestao.admId'):'',
   publicacao:()=>lerLS('linha.gestao.por',null),
   entrarAdm(id){const v=String(id||'').trim();if(!Array.isArray(metaAtual().adms))throw Error('Receba antes o cadastro da plataforma (ele traz quem é ADM).');
@@ -66211,7 +66228,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const bkAtivo=()=>{const c=bkCfg();return!!(c.url&amp;&amp;c.token&amp;&amp;bkUrlOk(c.url))};
  function bkGravar(c){
   try{const s=JSON.stringify(c);localStorage.setItem('linha.backup',s);
-   if(localStorage.getItem('linha.backup')===s){bkAviso='';return true}
+   if(localStorage.getItem('linha.backup')===s){bkAviso='';setTimeout(()=>GD.modelos(true),0);return true}
   }catch(e){}
   bkAviso='Não foi possível salvar a configuração do Drive. Verifique o espaço, reabra o app e confira o backup.';return false
  }
