@@ -108,6 +108,18 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
+
+- **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. A janela diz o que fazer em cada caso.
+- **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
+- **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
+- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Vale enquanto a casca ainda tem o último cadastro lido (ela relê a cada minuto); depois disso ela recusa qualquer gravação. "Esqueci a senha" não grava e diz quem pode recriar.
+- **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
+- **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
+- **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
+- Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`, `vira-aviso`.
+
 ## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.183 (23/12/2026)
 
 - **Antes:** com o foco já fora do campo, a mudança de período ou a virada do dia redesenhava a página e apagava o que não tinha sido salvo. Conferido campo a campo na demonstração: Waste (Configurações e Relatórios), Administração (Parâmetros, Importação, Sistema, Apps, Segurança, Reunião), Linha 360° (Pessoas, Verificações, Configurações), Gel (Quando termino?) e Paradas (busca de código). Equipamentos e Iniciativas não perderam nada nos campos fora de janela.
@@ -128,6 +140,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
 - Se a página se redesenha no meio da digitação, a virada seguinte também mantém o texto.
 - Se outra estação gravou o mesmo campo, fica o valor dela e um aviso mostra o que estava digitado. Data, lista e busca não avisam.
+- Texto que a própria página só formatou (ID que vira nome, espaço nas pontas) não gera aviso. O aviso exige que a base tenha mudado desde o começo da digitação.
 - Testes: `adm-pessoa`, `salvo-acompanha`, `vira-aviso`.
 
 ## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
