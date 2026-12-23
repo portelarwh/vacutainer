@@ -1,6 +1,8 @@
 # CELULAR · Linha no celular (Operação, Manutenção, Gestão e Checklist)
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
+
+**Vai configurar os celulares da equipe?** Siga o [guia de configuração por aparelho](GUIA-APARELHOS.md).
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
