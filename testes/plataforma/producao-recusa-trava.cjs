@@ -6,6 +6,9 @@
 //      bloqueado com o motivo e o aviso; quando a pasta volta, o turno não foi concluído e a frase aparece; a recusa do 1º turno não trava
 //      o Concluir do 2º; Fechar o dia fica bloqueado; depois de Conferi, o Concluir do 1º turno passa
 //   4 (P2) duas gravações de recusadas ao mesmo tempo (duas abas) não apagam uma a outra: 20 + 20 = 40; Conferi não apaga a que chegou junto
+// Ressalvas do juiz no e76ca21 (vermelhas em e76ca21):
+//   5 (A) fechar o último turno aberto fecha o dia: vale a trava do dia (recusada de outro turno, sem Conferi)
+//   6 (B) "as outras seguiram" é de cada dono (pessoa e pasta): gravar na pasta 2 não vale para o aviso da pasta 1
 // Exclusivamente dados fictícios (prod-estacoes, pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 const so = process.argv[2] || '';
@@ -119,6 +122,37 @@ duas(async ({ A, B, erros, arquivo }) => {
     caso(n.n1 === 40, '4 20 + 20 ao mesmo tempo ficam 40: ' + JSON.stringify(n));
     caso(n.resto === 21 && n.c, '4 Conferi junto com uma gravação nova não apaga a nova: ' + JSON.stringify(n));
     await A.f.evaluate(() => { const x = [...document.querySelectorAll('.overlay [data-close]')].pop(); if (x) x.click(); });
+  }
+
+  if (quer('6')) {   /* B do juiz do e76ca21 · "as outras seguiram" é de cada dono (pessoa e pasta): gravar na pasta 2 não vale para o aviso da pasta 1 */
+    const r6 = await A.f.evaluate(async t => {
+      await IDB.set('recusadas', []); Recusadas.mem = [];
+      await Recusadas.guardar([{ id: 'rc_p1', dono: donoRasc(), por: 'A', porId: '9099', at: new Date().toISOString(), motivo: 'teste', onde: 'Registro da pasta 1', valor: '', dia: null, turno: null }]);
+      const be = Store.S.backend, pid = be.pastaId; be.pastaId = 'outra-pasta-ficticia';   /* a mesma pasta física com outra identidade: a "pasta 2" */
+      try { Actions.setShiftField(t.d, t.p2, 'note', 'Gravado na pasta 2'); await Store.flush(); await new Promise(z => setTimeout(z, 800)); }
+      finally { be.pastaId = pid; }
+      await Recusadas.confere(true); await new Promise(z => setTimeout(z, 300));
+      const o = [...document.querySelectorAll('.overlay')].find(x => x.querySelector('[aria-label="Alterações suas que a base não aceitou"]'));
+      return o ? o.innerText.replace(/\s+/g, ' ') : '';
+    }, t);
+    console.log('6: ' + r6.slice(0, 300));
+    caso(/Registro da pasta 1/.test(r6) && !/seguiram normalmente/.test(r6), '6 gravar na pasta 2 não põe "as outras seguiram" no aviso da pasta 1');
+    await conferi();
+  }
+
+  if (quer('5')) {   /* A do juiz do e76ca21 · o último turno aberto fecha o dia: vale a trava do dia (recusada do 1º turno, já fechado) */
+    await A.f.evaluate(async t => {
+      await IDB.set('recusadas', []); Recusadas.mem = [];
+      Store.mutate((db, audit) => { const d = db.productionDays.find(x => x.id === t.d); d.shifts.forEach(s => { if (!s.deleted && s.id !== t.p2) s.status = 'fechado'; }); audit({ action: 'teste', entity: 'dia', entityId: d.id, before: null, after: 'turnos fechados (preparo fictício)' }); });
+      await Store.flush();
+      await Recusadas.guardar([{ id: 'rc_t1', dono: donoRasc(), por: 'A', porId: '9099', at: new Date().toISOString(), motivo: 'teste', onde: 'Registro do 1º turno', valor: '', dia: t.d, turno: t.p1 }]);
+    }, t); await quieto(A);
+    const f1 = await tenta(`Actions.closeShift(t.d, t.p2)`); await quieto(A).catch(() => { });
+    console.log('5 fechar o último turno: ' + f1);
+    caso(/não aceit/.test(f1) && /dia/.test(f1) && (await dia()).status !== 'fechado', '5 fechar o último turno aberto fica bloqueado pela recusada de outro turno e diz que fecharia o dia: ' + f1);
+    await A.f.evaluate(() => Recusadas.conferiu(['rc_t1']));
+    const f2 = await tenta(`Actions.closeShift(t.d, t.p2)`); await quieto(A).catch(() => { });
+    caso(f2 === 'ok' && (await dia()).status === 'fechado', '5 depois de Conferi, fecha e o dia fecha: ' + f2);
   }
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
