@@ -113,7 +113,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - Senha e chave nunca são guardadas nem repostas no campo, mesmo mostradas como texto. O aviso diz só "(senha)".
 - Salvo, o campo deixa de ser "digitado" em todos os módulos: a tela acompanha a outra estação e o texto enviado não reaparece.
 - Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
-- Testes: `adm-pessoa`, `salvo-acompanha`.
+- Se a página se redesenha no meio da digitação, a virada seguinte também mantém o texto.
+- Se outra estação gravou o mesmo campo, fica o valor dela e um aviso mostra o que estava digitado. Data, lista e busca não avisam.
+- Testes: `adm-pessoa`, `salvo-acompanha`, `vira-aviso`.
 
 ## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
 
