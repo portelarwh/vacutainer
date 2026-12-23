@@ -3295,7 +3295,7 @@ window.vacPagina = (() => {
      em renderAll). A Produção fica como está. */
   const tocados = new Map(), CAMPO = 'input,textarea,select', FORA = /^(file|button|submit|reset|image|hidden|radio)$/i;
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
-  const sigCampo = e => e.id ? '#' + e.id : e.tagName + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
+  const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
   /* de quem é o campo: a escolha da página (App, ui, Cad.ui, Reu, com o que há dentro delas), os botões e linhas marcados, as datas e listas à volta dele (as de outro cartão só valem para o cartão delas),
      os títulos e as datas escritas no cartão e o texto da linha da tabela. Mudou qualquer um = outro registro. data-vira-caixa: data que só vale para a própria caixa */
@@ -3319,7 +3319,12 @@ window.vacPagina = (() => {
     const k = sigCampo(c), irmaos = [...document.querySelectorAll(CAMPO)].filter(x => sigCampo(x) === k);
     tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue });
   }, true);
-  function guardaDigitado() {
+  /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
+     e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
+     (só o registro novo entrou), então a comparação é pelas escolhas da página */
+  const marcaGravado = () => { for (const [c, t] of tocados) if (c.isConnected) t.s = lerCampo(c); };
+  function guardaDigitado(gravou) {
+    const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
     const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
     for (const [c, t] of [...tocados]) {
       let e = c;
@@ -3327,20 +3332,22 @@ window.vacPagina = (() => {
         tocados.delete(c); const l = antes.get(t.k); e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
         if (!e || lerCampo(e) !== t.v || tocados.has(e)) continue; tocados.set(e, t);
       }
-      const v = lerCampo(e); if (v === t.v0 || e.disabled) continue;
-      const l = antes.get(sigCampo(e)); L.push({ senha: e.type === 'password', k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, v, cena: cenaCampo(e, geral) });
+      const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
+      const l = antes.get(sigCampo(e)); L.push({ senha: e.type === 'password', k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
+    const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
-      if (!L.length) return; const m = todosCampos(), geral = escolhas(), fora = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
+      if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
       for (const [j, x] of L.entries()) {
         const l = m.get(x.k); if (!l || l.length !== x.n) { fora.push(x); continue; }
-        const e = l[x.i]; if (e.disabled || e.readOnly || lerCampo(e) === x.v || lerCampo(e) !== x.v0) continue;
+        const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; (!gravou || x.v === x.s)) continue;
         if (!mesmaCena(x.cena, cenas[j])) { fora.push(x); continue; }
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
-        tocados.set(e, x); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
+        tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0 }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
       const T = fora.map(x => x.senha ? '(senha)' : typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
+      poeFoco();
     };
   }
   function redesenhar() {
@@ -3535,7 +3542,7 @@ window.vacPagina = (() => {
       }
     } finally { conta = null; }
   }
-  return { pronto, pendente, conectado, conectar, ir: irAba, periodo, abas, comandos,
+  return { pronto, pendente, conectado, conectar, ir: irAba, periodo, digitado: () => guardaDigitado(true), marcaGravado, abas, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -4946,9 +4953,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  recusa(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);const e=new Error(fm);e.name='VacBaseRecusada';return e},
  /* 3.2.133 · confirma na tela só o que está na base da pasta. Falha de gravação já foi avisada por _commit; sem pasta, diz que ficou neste computador */
  confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast('Alteração guardada neste computador. Ainda não está na pasta.',5000)},
- commit(label,mut,det=''){if(this.mode!=='teste'){try{vacEspera.trava()}catch(e){return Promise.reject(e)}}if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const run=()=>this.mode==='teste'?this._commit(label,mut,det):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det)},()=>this.pending);this.emCurso=(this.emCurso||0)+1;/* até gravar, a alteração só existe na memória: recarregar no meio avisa (contrato pendente) */this._q=(this._q||Promise.resolve()).then(run,run).finally(()=>{this.emCurso--}).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
+ commit(label,mut,det=''){if(this.mode!=='teste'){try{vacEspera.trava()}catch(e){return Promise.reject(e)}}if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const quem={u:user(),id:userId()};/* quem clicou, mesmo que a pessoa mude antes de a pasta responder */if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado();const run=()=>this.mode==='teste'?this._commit(label,mut,det,quem):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det,quem)},()=>this.pending);this.emCurso=(this.emCurso||0)+1;/* até gravar, a alteração só existe na memória: recarregar no meio avisa (contrato pendente) */this._q=(this._q||Promise.resolve()).then(run,run).finally(()=>{this.emCurso--}).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
  async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0;this.prova=p.prova||''}}},
- async _commit(label,mut,det=''){
+ async _commit(label,mut,det='',quem={u:user(),id:userId()}){
   if(this.mode==='teste'){mut(this.B);this.B.rev=(this.B.rev||0)+1;vacDemo.publicar('portal');return App.afterChange()}
   /* 1.8.6 · sem conseguir ler a base da pasta antes, não grava (gravaria por cima do que outra pessoa gravou): a alteração fica pendente
      neste computador e a sincronização confere a base antes de gravar (semMudanca / conflito) */
@@ -4960,8 +4967,8 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
   const copiaPendente=this.pending?JSON.stringify(this.B):'';
-  const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=user();this.B.appVersion=PAGE.versao;
-   this.B.audit.push({t:this.B.updatedAt,u:user(),uid:userId(),a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
+  const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=quem.u;this.B.appVersion=PAGE.versao;
+   this.B.audit.push({t:this.B.updatedAt,u:quem.u,uid:quem.id,a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
   let cortadas=[];const lotes=[];
   let before=aplicar();
@@ -5018,12 +5025,14 @@ const Libs={
 
 /* ---------- janela (modal) ---------- */
 const Modal={guard:null,onClose:null,owner:null,open(html,{wide=true}={}){this.guard=null;this.onClose=null;this.owner=null;let m=$('#coreModal');if(!m){m=document.createElement('div');m.id='coreModal';m.className='modal';m.innerHTML='<div class="box"><button class="x" aria-label="Fechar">×</button><div class="mb"></div></div>';document.body.appendChild(m);
-  m.onclick=e=>{if(e.target===m||e.target.closest('.x'))Modal.close()}}m.querySelector('.box').style.maxWidth=wide?'1150px':'640px';const mb=m.querySelector('.mb');mb.onclick=null;mb.oninput=null;mb.onchange=null;mb.innerHTML=html;m.classList.add('on');return mb},
+  m.onclick=e=>{if(e.target===m||e.target.closest('.x'))Modal.close()}}m.querySelector('.box').style.maxWidth=wide?'1150px':'640px';const mb=m.querySelector('.mb');mb.onclick=null;mb.oninput=null;mb.onchange=null;mb.innerHTML=html;m.classList.add('on');this.pessoa=userId();return mb},
+ /* a pessoa mudou com a janela aberta: o que está nela é de quem a abriu */
+ deOutro(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;this.pessoa&amp;&amp;this.pessoa!==userId())},
  /* guard: pergunta antes de fechar (ficha com alteração não salva); onClose: avisa quem abriu */
  close(force){const m=$('#coreModal');if(!m||!m.classList.contains('on'))return;if(!force&amp;&amp;this.guard&amp;&amp;!this.guard())return;m.classList.remove('on');const f=this.onClose;this.guard=null;this.onClose=null;this.owner=null;if(f)f();this.devolve()},
  /* a janela do conflito abre por cima: a que estava aberta fica guardada, com o que foi digitado, e volta depois */
- guarda(){const m=$('#coreModal');if(!m||!m.classList.contains('on')||this.fora)return;this.fora={m,guard:this.guard,onClose:this.onClose,owner:this.owner};m.id='coreModalFora';m.classList.remove('on')},
- devolve(){const x=this.fora;if(!x)return;this.fora=null;const m=$('#coreModal');if(m)m.remove();x.m.id='coreModal';x.m.classList.add('on');this.guard=x.guard;this.onClose=x.onClose;this.owner=x.owner}};
+ guarda(){const m=$('#coreModal');if(!m||!m.classList.contains('on')||this.fora)return;this.fora={m,guard:this.guard,onClose:this.onClose,owner:this.owner,pessoa:this.pessoa};m.id='coreModalFora';m.classList.remove('on')},
+ devolve(){const x=this.fora;if(!x)return;this.fora=null;const m=$('#coreModal');if(m)m.remove();x.m.id='coreModal';x.m.classList.add('on');this.guard=x.guard;this.onClose=x.onClose;this.owner=x.owner;this.pessoa=x.pessoa}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(TV.on)TV.stop();else Modal.close()}});
 
 /* ---------- modo TV: slides que giram sozinhos e se atualizam ---------- */
@@ -5198,7 +5207,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.21',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.20',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -5457,8 +5466,10 @@ const App={tab:'geral',
   this.tab=t;$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t||(t==='config'&amp;&amp;b.dataset.t==='cad')));localStorage.setItem('portal.tab',t);
   if(!keepHash&amp;&amp;t!=='cad'&amp;&amp;location.hash&amp;&amp;location.hash!=='#tv')history.replaceState(null,'',location.pathname+location.search);
   if(t==='cad'&amp;&amp;!keepHash)cadHash();this.render()},
- render(){const m=$('#main');({geral:viewGeral,fila:viewFila,reuniao:viewReuniao,pend:viewPend,rel:viewRel,imp:viewImportacao,cad:viewCad,config:viewAdminConfig}[this.tab]||viewGeral)(m);renderTop();filaBadge()},
- afterChange(){this.render()},
+ render(){Rasc.confere();const m=$('#main');({geral:viewGeral,fila:viewFila,reuniao:viewReuniao,pend:viewPend,rel:viewRel,imp:viewImportacao,cad:viewCad,config:viewAdminConfig}[this.tab]||viewGeral)(m);renderTop();filaBadge()},
+ /* depois de gravar: o que foi digitado após o clique em Salvar continua no campo */
+ refaz(){const v=window.vacPagina&amp;&amp;vacPagina.digitado?vacPagina.digitado():null;try{this.render()}finally{if(v)v()}},
+ afterChange(){this.refaz()},
  async onConnect(){await Promise.all([Logo.load(),readModules(true),Cad.ler()]);this.render();Vers.scan().then(()=>{if(!emEdicao()&amp;&amp;!$('.modal.on'))this.render()})},
  async onSync(force){await Promise.all([readModules(force),Cad.ler(),Vers.scan()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();this.render()},
  topExtra(){const cad=Cad.base?vacCadPilula(Cad.base.rev,{fonte:Cad.fonte==='teste'?'teste':Cad.fonte==='pasta'?'pasta':'copia',revAt:Cad.base.revAt,revBy:Cad.base.revBy,portal:true}):'';if(Store.mode!=='pasta'&amp;&amp;!MOD.teste)return cad?' '+cad:'';return' '+systems().filter(s=>s.id!=='portal'&amp;&amp;!s.futuro&amp;&amp;!emConstr(s)).map(s=>{const x=MOD.data[s.id];return`<span class="pill ${x&amp;&amp;!x.erro?(x.antigo?'warn':'ok'):'none'}" title="${esc(x?x.erro||s.base+(x.antigo?' lido no local antigo ('+x.pasta+'/)':' lido'):'não lido')}">${esc(s.nome)}</span>`}).join(' ')+' '+cad},
@@ -5815,8 +5826,8 @@ function ligarImpPeriodo(){
  $$('[data-ic]').forEach(b=>b.onclick=()=>{const[id,dia]=b.dataset.ic.split('|');Imp.det=Imp.det&amp;&amp;Imp.det.id===id&amp;&amp;Imp.det.dia===dia?null:{id,dia};Imp.dia=dia;App.render()});
  const cf=$('#impCfg');if(cf)cf.ontoggle=()=>{Imp.cfgAberta=cf.open};
  const ler=()=>{const o={};$$('[data-ifq]').forEach(s=>{const id=s.dataset.ifq,p=$(`[data-ipz="${id}"]`);o[id]={freq:s.value,prazo:p&amp;&amp;p.value!==''?Math.max(0,Math.min(60,Math.round(+p.value||0))):(IMP_FREQ_PAD[id]||{}).prazo||0}});return o};
- const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditar())return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.render()})};
- const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditar())return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.render()})}}
+ const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditar())return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.refaz()})};
+ const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditar())return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.refaz()})}}
 /* 3.2.40 · IMP-CEL · 07 Importação via celular (pedido do responsável, 07/12/2026). No celular (app Linha): menu › Enviar para a plataforma,
    um QR só com os turnos (Operação) e os atendimentos (Manutenção) ainda não enviados. Aqui a leitura (webcam ou arquivo) põe cada item na
    caixa de entrada (vacCelCaixa, neste navegador); a gravação é de cada página dona, num clique: Produção (turnos, pelas ações do
@@ -5945,7 +5956,7 @@ function viewConfig(m){const list=systems();
  wireConfigComum();wireVersoes();
  $('#mSave').onclick=()=>{const l=systems().map(s=>{const h=$(`[data-html="${s.id}"]`),o=$(`[data-hide="${s.id}"]`),g=$(`[data-outros="${s.id}"]`);const x={...s,html:h?h.value.trim()||s.html:s.html,oculto:o?o.checked:s.oculto};if(g){if(g.checked)x.grupo='outros';else delete x.grupo}
   const es=$(`[data-estado="${s.id}"]`),en=$(`[data-estnota="${s.id}"]`);if(es){x.estado=es.value||null;x.estadoNota=en&amp;&amp;en.value.trim()||null}return x});
-  Store.commit('Módulos',b=>{b.config.sistemas=l;b.config.avisoDias=+$('#mDias').value||30}).then(()=>{localStorage.setItem('vac.sistemas',JSON.stringify(l));return readModules(true)}).then(()=>{App.render();Store.confirmar('Módulos salvos.')})};
+  const avisoDias=+$('#mDias').value||30;/* o valor do clique, não o digitado depois */Store.commit('Módulos',b=>{b.config.sistemas=l;b.config.avisoDias=avisoDias}).then(()=>{localStorage.setItem('vac.sistemas',JSON.stringify(l));return readModules(true)}).then(()=>{App.refaz();Store.confirmar('Módulos salvos.')})};
  $('#mReread').onclick=async()=>{await readModules(true);App.render()};
  $$('[data-own]').forEach(b=>b.onclick=async()=>{try{const d=await window.showDirectoryPicker({mode:'read',id:'mod-'+b.dataset.own});await Store.idb.set('dir:'+b.dataset.own,d);await readModules(true);App.render()}catch(e){if(e.name!=='AbortError')alert(e.message)}})}
 /* pasta única: o que ainda está no local antigo e como mover */
@@ -6340,18 +6351,6 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.175',d:'2026-12-23',itens:[
-  ['correção','Administração: se a pasta recusa a leitura da base ou do cadastro, a página avisa, trava a edição e volta sozinha quando a pasta responde.'],
-  ['correção','Administração: recarregar ou fechar a página antes de a configuração chegar ao arquivo pede confirmação.'],
-  ['correção','Administração: a configuração digitada e ainda não salva não some quando a página lê a pasta sozinha.'],
-  ['correção','Administração: nas buscas, ir logo para outro campo não puxa mais o foco de volta.'],
-  ['correção','Trocar de pasta com uma página aberta: a página nova conecta sempre, sem "Contrato indisponível".'],
-  ['correção','Virada do dia: o que foi digitado e ainda não foi salvo continua no campo (Waste, Administração, Linha 360°, Gel e Paradas).'],
-  ['correção','Reunião diária: item de pauta, decisão ou ação digitada e ainda não gravada não some quando a página lê a pasta sozinha.'],
-  ['correção','Administração, Gel: vigência nova criada antes da meia-noite não trava mais; dá para corrigir a data ou excluir a linha.'],
- ]},
- {v:'3.2.173',d:'2026-12-23',itens:[
-  ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
  {v:'3.2.171',d:'2026-12-22',itens:[
   ['correção','Gel, Simulador: o número que está sendo digitado não é mais gravado pela metade quando outro computador grava ou quando a gravação anterior termina.'],
   ['correção','Gel, registro de produção: o que foi preenchido e ainda não salvo continua na tela quando outro computador grava.'],
@@ -7763,6 +7762,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(Store.mode!=='teste'&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')&amp;&amp;(vacEspera.ativo()||Store.mode!=='pasta'||Store.troca)&amp;&amp;vacEspera.avisa())return false;
   /* ADM-CENTRAL (bloco 1): o assunto de cada operação decide, em um só lugar, quem grava; login e autocadastro são a transação restrita de conta própria */
   if(this.formato){this._m=this.formato;toast(this.formato,6000,true);return false}
+  if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
   const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
   const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';this.render();return this.gravar()},
@@ -7815,7 +7815,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     /* 3. backup da versão atual */
     if(txt){const st=todayISO()+'_'+new Date().toTimeString().slice(0,8).replace(/:/,'h').replace(/:/,'m')+'s';await Store.writeFile(await Store.sub(CAD_BKP),`vacutainer-cadastros_${st}_rev${remoto.rev}.json`,txt)}
     /* 4. gravar rev + 1 */
-    novo.rev=Math.max(remoto?remoto.rev||0:0,novo.rev||0)+1;novo.revBy=user();novo.revAt=isoLocal();novo.revId=uid('r');novo.appVersion='Portal '+PAGE.versao;novo.schema='vac-cadastros';novo.schemaVersion=VAC_CAD_VERSAO;
+    novo.rev=Math.max(remoto?remoto.rev||0:0,novo.rev||0)+1;novo.revBy=lote.at(-1).por||user();novo.revAt=isoLocal();novo.revId=uid('r');novo.appVersion='Portal '+PAGE.versao;novo.schema='vac-cadastros';novo.schemaVersion=VAC_CAD_VERSAO;
     novo.auditoria=novo.auditoria.concat(aud);const cortadas=novo.auditoria.length>CAD_AUD_MAX?novo.auditoria.splice(0,novo.auditoria.length-CAD_AUD_MAX):[];   /* P4 · histórico do cadastro: o que sai da lista ativa vai para 00. Backups/Cadastros depois da confirmação */
     this._cortadas=Store.mode==='pasta'?vacHistoricoAuditoria.preparar('cadastro',cortadas):null;const prova=aud.length?JSON.stringify(aud[aud.length-1]):null;for(const o of lote)if(prova)o.prova=prova;else delete o.prova;await this.persistFila();
     if(!remoto&amp;&amp;await vacBaseVoltou(lerCad,1))continue;   /* o cadastro voltou: criar ou recriar nunca grava por cima; a próxima volta mostra o conflito */
@@ -9901,6 +9901,8 @@ const gelIn=v=>v==null||v===''?'':(+v).toLocaleString('pt-BR',{maximumFractionDi
 /* rascunhos da tela (sobrevivem ao redesenho): vig = nova vigência do formato; loc = local em edição; cv = vigência das composições */
 const GelAdm={vig:null,loc:null,cv:null};
 const ParGel={W:null};
+/* rascunhos que ficam em memória são de cada pessoa: quem entra não vê nem grava o que outra deixou pela metade, e eles voltam quando ela volta */
+const Rasc={de:null,G:{},confere(){const p=userId();if(p===this.de)return;if(this.de){this.G[this.de]={par:{...ParGel},gel:{...GelAdm},pend:Matriz.pend,imp:Cad.ui.imp};const x=this.G[p]||{};ParGel.base=null;Object.assign(ParGel,x.par||{W:null});Object.assign(GelAdm,x.gel||{vig:null,loc:null,cv:null});Matriz.pend=x.pend||{};if(x.imp)Cad.ui.imp=x.imp;else delete Cad.ui.imp}this.de=p}};
 function gelRascunho(b){const t=f=>(b&amp;&amp;b.tubos&amp;&amp;b.tubos[f])||{},T={};for(const f of['100','75']){T[f]={};for(const[k]of GEL_CAMPOS)T[f][k]=gelIn(t(f)[k])}
  return{de:todayISO(),emb:gelIn(b&amp;&amp;b.embalagemG),folha:gelIn(b&amp;&amp;b.folhaPurgaG),sobra:gelIn(b&amp;&amp;b.sobraBarrilKg),t:T,motivo:''}}
 function gelDnd(tb,fim){let de=null,alvo=null,abaixo=false;const linhas=()=>[...tb.querySelectorAll('tr[data-gid]')],limpa=()=>linhas().forEach(r=>r.classList.remove('eq-ac','eq-ab','eq-arr'));
@@ -10041,7 +10043,7 @@ function wireGelPar(P,pe){const box=$('#gelPar');if(!box||!pe)return;const W=Par
     if(!isFinite(R[k])||R[k]<=0||(int&amp;&amp;!Number.isInteger(R[k]))||(max&amp;&amp;R[k]>max))return toast(rotulo+': informe um número maior que zero'+(int?' (inteiro)':'')+(max?' e até '+max:'')+'.',6000,true)}
    if(Object.keys(R).length)G.ritmo=R;else delete G.ritmo;
    if(G.scrapBase==null)delete G.scrapBase;else if(!isFinite(G.scrapBase)||G.scrapBase<1)return toast('Indicador de scrap: informe um número a partir de 1.',6000,true)}
-  if(deq(G0,G))return toast('Nada mudou.');const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});if(r===false)return;ParGel.W=null;Cad.confirmar(r,'Motivos e parâmetros do gel salvos.')}}
+  if(deq(G0,G))return toast('Nada mudou.');const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{gel:{antes:P.gel?clone(P.gel):null,depois:G}},motivo:null});if(r===false)return;ParGel.W=null;App.render();Cad.confirmar(r,'Motivos e parâmetros do gel salvos.')}}
 function vacQtdModo(){try{const v=localStorage.getItem('vac.qtd');return v==='abs'?'abs':'unit'}catch(e){return'unit'}}
 function parComputadorHtml(){const u=user(),q=vacQtdModo();
  return`<div class="card form" id="parPc" style="margin-top:14px"><h3>Neste computador ${ib('Neste computador','Preferências deste navegador, sem senha e sem revisão do cadastro: valem para todas as páginas abertas aqui. Não mudam as bases nem os outros computadores.')}</h3>
@@ -10209,6 +10211,8 @@ function reuPauta(){const k=reuChave(Reu.dia,Reu.rec);return((Store.B.reunioes||
 const umaVez=(b,fn)=>{if(b.disabled)return;const p=fn();if(!p)return;b.disabled=true;const solta=()=>{b.disabled=false};p.then(solta,solta);return p};
 const reuTit=t=>': '+(String(t||'').length>60?String(t).slice(0,59)+'…':String(t||''));   /* a auditoria (e o aviso de perda) diz qual item */
 function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
+/* os campos esvaziam no clique: o que vier depois já é outro item. Se a base recusar, o texto volta para o campo que continua vazio */
+function reuGravarLimpa(C,label,fn){const V=C.map(c=>c.value);C.forEach(c=>{c.value=''});return reuGravar(label,fn).catch(e=>{C.forEach((c,i)=>{if(c.isConnected&amp;&amp;!c.value)c.value=V[i]});throw e})}
 /* 3.2.133 · o item pode ter saído da base (outra pessoa gravou antes, ou ele só existia na alteração não gravada): recusa em vez de confirmar sem gravar */
 function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
 function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDados(Reu.dia,Reu.rec),P=reuPauta(),tu=reuTurnos(Reu.dia),gr=t=>`<span class="reu-gr">${esc(t)}</span>`,rot=Reu.rec==='dia'?'dia':'turno '+Reu.rec;
@@ -10236,14 +10240,14 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
    <div class="row"><input id="rNovo" placeholder="Novo item de pauta" style="flex:1"><button class="b p sm" id="rAdd">+ Item</button></div></div></div>`;
  const vai=d=>{Reu.dia=d;App.render()};$('#rAnt').onclick=()=>vai(addDays(Reu.dia,-1));$('#rProx').onclick=()=>vai(addDays(Reu.dia,1));$('#rDia').onchange=e=>{if(e.target.value)vai(e.target.value)};
  $$('#rRec [data-rr]').forEach(b=>b.onclick=()=>{Reu.rec=b.dataset.rr;App.render()});
- const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravar('Reunião: item de pauta'+reuTit(t),R=>{R.itens.push(it)}).then(()=>App.render())});
+ const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravarLimpa([$('#rNovo')],'Reunião: item de pauta'+reuTit(t),R=>{R.itens.push(it)}).then(()=>App.refaz())});
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
- $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=user()}).then(()=>{Store.confirmar('Decisão gravada.');App.render()})}));
+ $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim(),por=user();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=por}).then(()=>{Store.confirmar('Decisão gravada.');App.refaz()})}));
  $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
-  return reuGravar('Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.render()})}));
- $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por:user(),k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.render()})});
+  return reuGravarLimpa(['aq','ar','ap'].map(c=>r.querySelector('.reu-'+c)),'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
+ $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);const por=user();return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
    {tipo:'tabela',titulo:'Maiores paradas',cab:['Equipamento · código','Minutos','Ocorrências'],linhas:D.par&amp;&amp;D.par.fora?[['Sem dado de paradas para esse dia ('+D.par.motivo+')','—','—']]:(D.par?D.par.top:[]).map(x=>[(x.eq||'?')+' · '+(x.cod||'sem código'),fmtN(x.min),String(x.n)])},
@@ -68722,70 +68726,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "020a203d7521754d41ade2a997975efdfc31d618ba01be73be38329559ceaec6",
-      "bytes": 2732576
+      "sha256": "51f8da424800e86a1e9395a3aff1ac36e370805e1c598d3dd8d16cbc01b63e9b",
+      "bytes": 2733935
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.11",
-      "sha256": "f0d64c2c85c696abe7acf8ed6649b76bca6ce669bec53a9eb96ba006c92d6d8e",
-      "bytes": 1160796
+      "sha256": "3d4d4292efc6e6ca213e7c1cf939d523468de352e96d4930f10ce2a4d428bbad",
+      "bytes": 1162155
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.5",
-      "sha256": "c9b13623c94e4812dc4cce197b5aef12a6805d0d4e0f193a0a1c70de35f9d622",
-      "bytes": 1789181
+      "sha256": "56ffcbe15110bc87754e1f18efc675bd54074604381d5b2f33a10d36f80ec105",
+      "bytes": 1790540
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "db168e46870d5a69309b30c4e5f269a3255ef801014ce09a82962a07321eb2f1",
-      "bytes": 1029274
+      "sha256": "de979bbaeac7245c519a22a353631e2afffc0b27052941f6ad7b803042446365",
+      "bytes": 1030633
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "b25bac47ff98024af9303114f3fe5dacb27053b1658b1176d13ea81ce3fb22e6",
-      "bytes": 930589
+      "sha256": "375f607d22a929fd6dd69bf95f66e130b7b911984223656b05bf1164d82ab16d",
+      "bytes": 931948
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "df45ca95d82ed388b72d574d6aae64596dcd109ec31e7fbc58a28f89c365bbee",
-      "bytes": 901915
+      "sha256": "440c4b170b17ec21067367eee4bcf0accd8c57111c1709e7a7a0b563a5b962ba",
+      "bytes": 903274
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "003bc9b03084d2a3adb6fd08cca5b5da26e1696910b5c8dbb9407e64971ae3c3",
-      "bytes": 1615879
+      "sha256": "123d1f380122ff3a7dc334ea6343b88fe4ed3898c90de761ca592829a8972c19",
+      "bytes": 1617238
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8cbd3158be494264f4fe5b26af0d770e366510e2840ca6a1303932b25e0c66f6",
-      "bytes": 747370
+      "sha256": "e50b4d4c8754fa71c281d30b1d3f84d1e6774dd8d8968ee4faacc371ad01e8e5",
+      "bytes": 748729
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.21",
-      "sha256": "256d70fa9af13b986badfe98d7305da8ece979457771125bec694f5225b1699f",
-      "bytes": 1716872
+      "version": "3.0.20",
+      "sha256": "c81bff71fa09a8c48f65f212281e90409955e4c75c09ddb41cdac5ae2f953345",
+      "bytes": 1718942
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "68bfd8eae897b2669d68d53379c85c2511b3fff1d76b26af27ce3827a9d59c7c",
+  "enginesSha256": "ffd95b17eeeb84c3459a30f84c3d4b2234fd182ea207d0ea32d568370e4c370e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
