@@ -1,20 +1,20 @@
-// ORD-PEND (3.2.205, coordenação 23/12/2026; achados do juiz da 3.2.201). Pendência das Ordens e troca de pasta durante a cópia.
+// ORD-PEND (3.2.210, coordenação 23/12/2026; achados do juiz da 3.2.201). Pendência das Ordens e troca de pasta durante a cópia.
 //   1 pendente + F5 + "Gravar de novo": a importação que B gravou na mesma competência ia embora sem cópia nem aviso (o carregar já via a de B).
 //     Agora a pendência guarda o que A tinha visto (pend.visto): a versão de B vai para 00. Backups/Ordens e o aviso diz.
 //   1b pendência antiga, sem os campos novos (visto, pasta), continua sendo lida e gravada.
 //   2 substituir a mesma competência que B mudou: uma cópia só (antes eram duas iguais, antes-sobrepor e antes-substituir).
 //   3 B mudou outra competência: nenhum aviso. 3b B grava a mesma competência e depois outra, durante as cópias: o aviso sai uma vez.
-//   4 Ordens, pasta trocada durante a cópia: nada vai para a pasta nova; lá a pendência não é aplicada, importação nova segue (juiz da 3.2.205)
+//   4 Ordens, pasta trocada durante a cópia: nada vai para a pasta nova; lá a pendência não é aplicada, importação nova segue (juiz da 3.2.210)
 //     e, de volta à pasta de origem, a pendência é gravada nela.
 //   5 Produção, pasta trocada durante a cópia: a alteração de A não vai para a pasta nova, não fica "salvo" sem ela e é oferecida (exportar
 //     ou descartar); de volta à pasta de origem, é gravada nela.
-// Devolução do juiz da 3.2.205 (23/12/2026):
+// Devolução do juiz da 3.2.210 (23/12/2026):
 //   6 F5 com a base da Produção "aguardando": a pendência não é dita de outra pasta; ao conectar, as Ordens releem, "Gravar de novo" volta e
 //     importação nova é aceita.
 //   7 mesma pasta com a base criada de novo (outro baseId): a pendência sai como de outra base, importação nova segue, Exportar e Descartar
 //     (com confirmação). 7b mesma base noutra pasta: "Gravar nesta pasta" pergunta nomeando as duas pastas e grava.
 //   8 Produção, outra pasta com a MESMA base (cópia), troca durante a cópia diária: nunca "salvo" sem a alteração; ela fica guardada para a origem.
-//   9 Produção: gravar na outra pasta não apaga a pendência da origem; de volta à origem, ela é oferecida e gravada.
+//   9 Produção: gravar na outra pasta não apaga a pendência da origem (fica em 'pending.outras'); de volta à origem, ela é oferecida e gravada.
 //   10 Produção: Restaurar um backup na outra pasta não apaga a pendência da origem.
 //   11 duas abas do mesmo navegador: a pendência de Ordens de uma não some quando a outra grava (mesma pasta ou outra).
 // Duas estações na mesma pasta (OPFS); pasta "p2" com outra base e "p3" cópia com a mesma base. Dados fictícios.
@@ -125,20 +125,20 @@ const avisoOutra = /alterado por outra pessoa/;
     caso(r4c === 'ok' && JSON.stringify((await lerOrd()).competencias['2025-07'] || '').includes('zzA4'), 'Ordens 4b de volta à pasta de origem, a pendência é gravada nela', r4c);
 
     /* 5 · Produção: pasta trocada durante a cópia */
-    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = 'pending@' + Store.S.db.baseId + '|' + Store.S.backend.pastaId; });
+    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => { const p = await Store.IDB.get('pending'); if (p && p.baseId + '|' + (p.pastaId || '') === __k1) return p; return ((await Store.IDB.get('pending.outras')) || {})[__k1]; }; });
     await arma(A);
     await A.f.evaluate(() => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA5', field: 'x', before: '', after: '1' }); }); window.__pA = Store.flush().then(() => 'ok', e => 'erro: ' + e.message); });
     await esperaPresa(A); const b5 = await conecta(2); await desarma(A);
     await A.f.evaluate(() => __pA); await A.p.waitForTimeout(2500);
     const s5 = await A.f.evaluate(async () => {
       const t2 = await (await (await __b2.getFileHandle('oee-vacutainer-base.json')).getFile()).text(), t1 = await (await (await __b1.getFileHandle('oee-vacutainer-base.json')).getFile()).text();
-      const p = await Store.IDB.get(__k1);
+      const p = await __pend1();
       return { b2: t2.includes('zzA5'), b1: t1.includes('zzA5'), guardada: !!(p && JSON.stringify(p.db.auditLog).includes('zzA5') && p.baseId !== 'base-p2'), oferta: !!document.querySelector('[data-vac-pend-outra]'), st: Store.S.status, dirty: Store.S.dirty };
     });
     caso(b5 === 'base-p2' && !s5.b2 && s5.guardada && s5.oferta, 'Produção 5 pasta trocada durante a cópia: a alteração de A não vai para a pasta nova, fica guardada e é oferecida', JSON.stringify(s5));
     await A.f.evaluate(() => document.querySelectorAll('.modal-bg,.modal,[data-modal]').forEach(m => m.remove()));
     await conecta(1);
-    const r5 = await A.f.evaluate(async () => { const p = await Store.IDB.get(__k1); if (!Store.pendenteCompativel(p)) return 'incompatível'; await Store.applyPending(p); return 'ok'; });
+    const r5 = await A.f.evaluate(async () => { const p = await __pend1(); if (!Store.pendenteCompativel(p)) return 'incompatível'; await Store.applyPending(p); return 'ok'; });
     const t5 = await A.f.evaluate(async () => (await (await (await __b1.getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes('zzA5'));
     caso(r5 === 'ok' && t5, 'Produção 5b de volta à pasta de origem, a alteração de A é gravada nela', `${r5} · na pasta de origem ${t5}`);
 
@@ -211,12 +211,12 @@ const avisoOutra = /alterado por outra pessoa/;
     await nao(); await conecta(1);
 
     /* 8 · Produção: cópia da pasta com a mesma base, troca durante a cópia diária */
-    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = 'pending@' + Store.S.db.baseId + '|' + Store.S.backend.pastaId; });
+    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => { const p = await Store.IDB.get('pending'); if (p && p.baseId + '|' + (p.pastaId || '') === __k1) return p; return ((await Store.IDB.get('pending.outras')) || {})[__k1]; }; });
     await arma(A);
     await A.f.evaluate(() => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA8', field: 'x', before: '', after: '1' }); }); window.__pA = Store.flush().then(() => 'ok', e => 'erro: ' + e.message); });
     await esperaPresa(A); const id8 = await conecta3(); await desarma(A);
     await A.f.evaluate(() => __pA); await A.p.waitForTimeout(2500);
-    const s8 = await A.f.evaluate(async () => { const p = await Store.IDB.get(__k1); return { guardada: !!(p && JSON.stringify(p.db.auditLog).includes('zzA8')), st: Store.S.status, dirty: Store.S.dirty, oferta: !!document.querySelector('[data-vac-pend-outra]') }; });
+    const s8 = await A.f.evaluate(async () => { const p = await __pend1(); return { guardada: !!(p && JSON.stringify(p.db.auditLog).includes('zzA8')), st: Store.S.status, dirty: Store.S.dirty, oferta: !!document.querySelector('[data-vac-pend-outra]') }; });
     const b8 = { p3: await temNa(3, 'zzA8', 'oee-vacutainer-base.json'), p1: await temNa(1, 'zzA8', 'oee-vacutainer-base.json') };
     caso(/Somente-Ficticio-p3/.test(id8) && !b8.p3 && s8.st !== 'salvo' && (s8.guardada || b8.p1) && s8.guardada && s8.oferta,
       'Produção 8 cópia da pasta com a mesma base, troca durante a cópia diária: nunca "salvo" sem a alteração; ela fica guardada para a origem', JSON.stringify({ id8, s8, b8 }));
@@ -224,14 +224,14 @@ const avisoOutra = /alterado por outra pessoa/;
 
     /* 9 · Produção: gravar na outra pasta não apaga a pendência da origem */
     await A.f.evaluate(async () => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA9', field: 'x', before: '', after: '1' }); }); await Store.flush(); await new Promise(r => setTimeout(r, 300)); });
-    const s9 = await A.f.evaluate(async () => ({ st: Store.S.status, origem: !!(await Store.IDB.get(__k1)) }));
+    const s9 = await A.f.evaluate(async () => ({ st: Store.S.status, origem: !!(await __pend1()) }));
     caso(await temNa(3, 'zzA9', 'oee-vacutainer-base.json') && s9.origem, 'Produção 9 gravar na outra pasta não apaga a pendência da origem', JSON.stringify(s9));
 
     /* 10 · Produção: Restaurar na outra pasta não apaga a pendência da origem */
-    const s10 = await A.f.evaluate(async () => { await Store.manualBackup(); const L = await Store.listBackups(), n = L[0] && (L[0].name || L[0]); let r; try { await Store.restoreBackup(n, 'teste'); r = 'ok'; } catch (e) { r = 'erro: ' + e.message; } return { r, n: L.length, origem: !!(await Store.IDB.get(__k1)) }; });
+    const s10 = await A.f.evaluate(async () => { await Store.manualBackup(); const L = await Store.listBackups(), n = L[0] && (L[0].name || L[0]); let r; try { await Store.restoreBackup(n, 'teste'); r = 'ok'; } catch (e) { r = 'erro: ' + e.message; } return { r, n: L.length, origem: !!(await __pend1()) }; });
     caso(s10.r === 'ok' && s10.origem, 'Produção 10 Restaurar na outra pasta não apaga a pendência da origem', JSON.stringify(s10));
     await nao(); await conecta(1);
-    const r9 = await A.f.evaluate(async () => { const p = await Store.IDB.get(__k1); if (!p) return 'sem pendência'; if (!Store.pendenteCompativel(p)) return 'incompatível'; await Store.applyPending(p); return (await Store.IDB.get(__k1)) ? 'ficou' : 'ok'; });
+    const r9 = await A.f.evaluate(async () => { const p = await __pend1(); if (!p) return 'sem pendência'; if (!Store.pendenteCompativel(p)) return 'incompatível'; await Store.applyPending(p); return (await __pend1()) ? 'ficou' : 'ok'; });
     caso(r9 === 'ok' && await temNa(1, 'zzA8', 'oee-vacutainer-base.json'), 'Produção 9b de volta à origem, a pendência é oferecida e gravada nela', r9);
     await nao();
 

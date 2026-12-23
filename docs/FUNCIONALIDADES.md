@@ -123,6 +123,18 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CAD-GRAVA-JANELA · Gravação de outra estação durante a cópia de backup · plataforma 3.2.204, Administração 3.0.25 (23/12/2026)
+
+- **O que era:** a Administração lia o arquivo, escrevia a cópia de backup e só depois gravava. O que outra estação gravasse durante a cópia saía do arquivo.
+- **Regra:** relê logo antes de gravar e compara o texto inteiro. Se mudou, não grava.
+- **Cadastro:** a fila é reaplicada sobre a versão nova; o mesmo campo ou uma restauração vira conflito.
+- **`portal-base.json`:** a alteração é reaplicada sobre a versão nova. A que já estava pendente é baixada (`_NAO-GRAVADO`) e fica a base da pasta. Restaurar cópia não restaura e avisa. Se a leitura para a cópia "antes" falha e a pessoa segue, compara com a base que está na tela.
+- **Leitura que falha:** nada é gravado; a alteração fica pendente.
+- **Limite:** resta o instante entre essa leitura e o fim da escrita. Nele vale a conferência depois de gravar.
+- **Recriar em duas estações (CAD-RECRIA-CORRIDA):** a recriação também entra na conferência de 24 h. Se a escrita demorada de outra estação ficar por cima, quem ficou de fora recebe o aviso; nada é refeito sozinho.
+- **Abertura:** a alteração feita enquanto a fila guardada é lida continua na fila.
+- Testes: `cad-grava-janela` e `cad-sumiu-casca`.
+
 ## CAD-SUMIU-CASCA · Cadastro que saiu da pasta · plataforma 3.2.194, Administração 3.0.24 (23/12/2026)
 
 - **Quando vale:** a pasta `00. Bases` foi lida, o `vacutainer-cadastros.json` não existe ou tem 0 byte, e a página já tinha lido um cadastro válido nesta pasta com o mesmo login.
@@ -520,7 +532,7 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Versões lê todas as pastas de backup:** a Linha 360° (`00. Backups/Linha360`) e as ordens da Produção (`00. Backups/Ordens`, `ordens-base.json`) entram no quadro. Falha aberta vira aviso urgente e pendência sev 1, como nos outros módulos. Erro ao ler o registro vira aviso de atenção.
 - **Ordens:** o backup diário roda ao gravar MB51 ou COOIS (`Ord.gravar`) ou ao reenviar uma pendência, não ao abrir a Produção. O que dá certo também vai para `vacBackupRegistro` e fecha a falha anterior. O aviso das ordens diz o que fazer: some na próxima importação de MB51/COOIS gravada. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
 - **Cópia sem perder gravação (COPIA-DIA-ORDENS, 3.2.201):** depois da cópia de segurança (diária, ou antes de substituir uma competência), `Ord.gravar` e a gravação da base da Produção (`flush`) releem o arquivo, também quando a cópia falha. Se outra estação gravou durante a cópia, voltam ao começo e reaplicam sobre a versão nova, sem aviso novo quando não há conflito; até 3 voltas, depois a alteração fica pendente neste navegador.
-- **Pendência das Ordens e troca de pasta (ORD-PEND, TROCA-NA-COPIA, 3.2.205):** a pendência das Ordens guarda o que a estação tinha visto de cada competência e a pasta em que nasceu. Competência que outra estação mudou depois disso vai para `00. Backups/Ordens` (`antes-sobrepor`) antes de ser trocada, também depois de um F5, com aviso uma vez; uma cópia só por volta. Noutra pasta, a pendência não é aplicada e nada novo de Ordens é gravado. Pasta trocada durante a gravação (Ordens ou Produção): nada vai para a pasta nova; na Produção, a alteração fica como pendência da base de origem e é oferecida.
+- **Pendência das Ordens e troca de pasta (ORD-PEND, TROCA-NA-COPIA, 3.2.210):** a pendência das Ordens guarda o que a estação tinha visto de cada competência e a pasta em que nasceu. Competência que outra estação mudou depois disso vai para `00. Backups/Ordens` (`antes-sobrepor`) antes de ser trocada, também depois de um F5, com aviso uma vez; uma cópia só por volta. Noutra pasta, a pendência não é aplicada e nada novo de Ordens é gravado. Pasta trocada durante a gravação (Ordens ou Produção): nada vai para a pasta nova; na Produção, a alteração fica como pendência da base de origem e é oferecida.
 - **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
