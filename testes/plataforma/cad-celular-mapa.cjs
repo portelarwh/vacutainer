@@ -8,7 +8,9 @@
 //  K6 o Voltar do Android fecha a folha, depois o mapa, depois a ficha;
 //  K7 nenhum pedido externo; o módulo não grava nada; 360×640 com a DejaVu sem corte nem rolagem lateral, alvos ≥ 44 px; 313 equipamentos e 40 contornos: o mapa abre em menos de 1 s;
 //  K8 dentro do Linha (celular-site --arquivo), com o VAC_LINHA_PLANTA de verdade: sem planta e sem Drive, o motivo; com a planta guardada no aparelho, o mapa abre
-//     sem internet, e o Voltar fecha o mapa, a ficha, a lista e volta ao menu.
+//     sem internet, e o Voltar fecha o mapa, a ficha, a lista e volta ao menu;
+//  K9 (fix round 1) foco pela regra da Linha 360° (enquadrarPonto + scrollIntoView do pino): filho de nível 3 e de nível 4 sob contornos grandes abrem
+//     com o zoom da plataforma e o pino marcado inteiro na tela, no Pixel 7, em 360×640 e em 390×844 (sem rolagem lateral, alvos ≥ 44 px).
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -24,6 +26,12 @@ const MAPA = { a: 'linha-mapa', v: 1, id: 'mk5', geradoEm: '2026-12-23T10:00:00.
   { id: '7', n: '3', nome: 'Inspeção fictícia', x: 35, y: 45, eqs: ['EQ03', 'XX9', 'LINHA'], niv: 3 },
   { id: '5', n: '4', nome: 'Motor fictício', x: 38, y: 38, eqs: ['EQ04'], niv: 3 },
   { id: '6', n: '5', nome: 'Inspeção de saída fictícia', x: 75, y: 50, eqs: ['EQ10'], niv: 1, pol: '60,30 95,30 95,80 60,80' }] };
+/* K9: a área EQ01 (pino no canto do contorno grande) e o conjunto EQ03 (nível 3, contorno grande) têm filhos sem pino de nível 3 (EQ06) e 4 (EQ07, EQ08) */
+const MAPA9 = { ...MAPA, id: 'mk9', arv: [{ c: 'EQ01', n: 'Área fictícia grande' }, { c: 'EQ02', n: 'Máquina fictícia', p: 'EQ01' }, { c: 'EQ03', n: 'Conjunto fictício', p: 'EQ02' },
+  { c: 'EQ04', n: 'Peça fictícia com pino', p: 'EQ03' }, { c: 'EQ06', n: 'Conjunto fictício sem pino', p: 'EQ02' }, { c: 'EQ07', n: 'Peça fictícia sem pino', p: 'EQ06' }, { c: 'EQ08', n: 'Peça fictícia do conjunto', p: 'EQ03' }],
+  pontos: [{ id: '1', n: '1', nome: 'Área fictícia', x: 7, y: 14, eqs: ['EQ01'], niv: 1, pol: '5,10 45,10 45,60 5,60' },
+    { id: '2', n: '2', nome: 'Conjunto fictício', x: 32, y: 42, eqs: ['EQ03'], niv: 3, pol: '30,40 70,40 70,90 30,90' },
+    { id: '3', n: '3', nome: 'Peça fictícia', x: 66, y: 86, eqs: ['EQ04'], niv: 4 }] };
 /* 313 equipamentos fictícios em 4 níveis e 40 pontos com contorno */
 const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let i = 0; const novo = (n, p) => { const c = 'G' + pad(++i); A.push({ c, n: n + ' fictício ' + i, ...(p ? { p } : {}) }); return c; };
   const areas = [...Array(5)].map(() => novo('Área')), maqs = areas.flatMap(a => [...Array(6)].map(() => novo('Máquina', a))), conj = maqs.flatMap(m => [...Array(4)].map(() => novo('Conjunto', m)));
@@ -62,20 +70,20 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       assert.equal(await p.evaluate(() => location.hash), '#mapa=EQ03');
       const d = p.locator('#cadMapa'); assert.equal(await d.getAttribute('role'), 'dialog'); assert.equal(await d.getAttribute('aria-modal'), 'true');
       assert.ok((await p.evaluate(() => window.__pl)).every(c => !c[0] && c[1]), 'abrir o mapa usa só a planta guardada');
-      let s = await est(p); assert.ok(s.k >= 3, 'zoom até o nível 3 aparecer: ' + s.k);
+      let s = await est(p); assert.equal(s.k, 5, 'regra da Linha 360° (enquadrarPonto): nível do ponto 3 + 1 = 500 %');
       assert.deepEqual(await marcado(p), ['7'], 'o pino do EQ03 fica marcado');
       assert.ok((await pinos(p)).includes('7'));
       assert.ok(Math.abs(s.cx - 35) < 8 && Math.abs(s.cy - 45) < 8, 'centra no pino: ' + JSON.stringify(s));
       assert.match(await p.locator('#cadMapaFaixa').innerText(), /EQ03[\s\S]*Ponto 3/);
       assert.equal(await p.locator('#cadMapaC [data-pt="7"]').innerText(), '3', 'o pino leva o número do ponto');
-      assert.ok((await pinos(p)).includes('5'), 'em zoom 3 o outro pino de nível 3 aparece');
+      assert.ok((await pinos(p)).includes('5'), 'o outro pino de nível 3 aparece');
       await afasta(p); s = await est(p); assert.equal(s.k, 1, 'o botão − vai até 1');
       assert.deepEqual((await pinos(p)).sort(), ['6', '7', '9'], 'em zoom 1 os pinos de nível 2 e 3 somem; o marcado (nível 3) fica');
       assert.deepEqual((await contornos(p)).sort(), ['6', '9'], 'só os contornos de nível 1');
       assert.ok(await p.locator('#cadMapaC [data-rot="9"]').isVisible()); assert.equal(await p.locator('#cadMapaC [data-rot="9"]').innerText(), 'Área fictícia de envase', 'o contorno leva o nome do equipamento');
       await p.click('#cadMapaMais'); await p.click('#cadMapaMais'); s = await est(p); assert.equal(s.k, 1.5); assert.deepEqual((await pinos(p)).sort(), ['6', '7', '8', '9'], 'em 150 % o nível 2 aparece');
       await semGravar(p, 'K1'); await p.context().close();
-      ok('K1 Ver no mapa do EQ03: abre em zoom ≥ 3 com o pino 3 marcado; em zoom 1 os níveis 2 e 3 somem e o marcado fica; 150 % mostra o nível 2'); }
+      ok('K1 Ver no mapa do EQ03: abre em 500 % (nível 3 + 1, como a Linha 360°) com o pino 3 marcado; em zoom 1 os níveis 2 e 3 somem e o marcado fica; 150 % mostra o nível 2'); }
 
     // K2 · filho sem pino: marca o pai
     { const p = await celular();
@@ -86,6 +94,8 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       await p.evaluate(() => { location.hash = '#eq=EQ12'; }); await p.locator('#cadCod:text-is("EQ12")').waitFor();
       await p.click('#cadVerMapa'); await mapaPronto(p); assert.deepEqual(await marcado(p), [], 'sem local: nada marcado');
       assert.match(await p.locator('#cadMapaFaixa').innerText(), /EQ12 está sem local no mapa/);
+      await p.evaluate(() => { location.hash = '#mapa=ZZZ'; }); await p.locator('#cadMapaFaixa:has-text("ZZZ")').waitFor();
+      assert.equal(await p.locator('#cadMapaFaixa').innerText(), 'O código ZZZ não está no mapa enviado.', 'código desconhecido não vira "sem local"');
       await semGravar(p, 'K2'); await p.context().close();
       ok('K2 filho sem pino: marca o pino do pai com a faixa "EQ05 está dentro de EQ01"; sem local, a faixa diz e nada é marcado'); }
 
@@ -94,7 +104,7 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       let s = await est(p); assert.equal(s.k, 1, 'sem foco abre a planta inteira');
       assert.equal(await p.locator('#cadMapaFaixa').isVisible(), false, 'sem foco, sem faixa');
       await toca(p, 10, 55); s = await est(p);
-      assert.ok(s.k > 1.4, 'tocar no contorno aproxima: ' + s.k);
+      assert.equal(s.k, 1.67, 'tocar no contorno aproxima como a Linha 360°: max(1, 1,67, minZoom(2))');
       assert.ok(s.cx >= 5 && s.cx <= 45 && s.cy >= 10 && s.cy <= 60, 'o centro fica na caixa do contorno: ' + JSON.stringify(s));
       assert.equal(await p.locator('#cadFolha').count(), 0, 'contorno não abre folha'); assert.equal(await p.evaluate(() => location.hash), '#mapa');
       assert.ok((await pinos(p)).includes('8'), 'o nível seguinte aparece');
@@ -167,8 +177,32 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       await p.click('#cadMapaBt'); await mapaPronto(p); await p.click('#cadMapaC [data-pt="9"]'); await p.locator('#cadFolha').waitFor(); await p.click('#cadFolhaX');
       await p.locator('#cadFolha').waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#mapa', '✕ da folha volta ao mapa');
       await p.goBack(); await p.locator('#cadMapa').waitFor({ state: 'detached' });
+      assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'cadMapaBt', 'ao fechar, o foco volta ao botão que abriu o mapa');
+      await p.evaluate(() => { location.hash = '#eq=EQ03'; }); await p.locator('#cadFicha').waitFor(); await p.click('#cadVerMapa'); await mapaPronto(p);
+      assert.equal(await p.evaluate(() => [...document.body.children].filter(e => e.id !== 'cadMapa' && !e.inert).map(e => e.id || e.tagName)).then(L => L.filter(t => t !== 'SCRIPT')).then(L => L.length), 0, 'atrás do mapa nada recebe o teclado');
+      await p.keyboard.press('Escape'); await p.locator('#cadMapa').waitFor({ state: 'detached' });
+      assert.equal(await p.evaluate(() => location.hash), '#eq=EQ03', 'Escape é o mesmo que Voltar');
+      assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'cadVerMapa', 'o foco volta ao Ver no mapa');
       await semGravar(p, 'K6'); await p.context().close();
-      ok('K6 o Voltar do Android fecha a folha (o mapa fica no mesmo zoom), depois o mapa, depois a ficha; ✕ é o mesmo que Voltar'); }
+      ok('K6 o Voltar do Android fecha a folha (o mapa fica no mesmo zoom), depois o mapa, depois a ficha; ✕ e Escape são o mesmo que Voltar; o foco volta ao botão'); }
+
+    // K9 · foco: filho de nível 3 e 4 sob contornos grandes; o pino marcado fica inteiro na tela
+    for (const [nome, vp] of [['Pixel 7', {}], ['360×640', { w: 360, h: 640 }], ['390×844', { w: 390, h: 844 }]]) {
+      const p = await celular({ mapa: MAPA9, ...vp }); await p.addStyleTag({ content: DEJAVU });
+      for (const [c, pt, k, faixa] of [['EQ06', '1', 3, /EQ06 está dentro de EQ01/], ['EQ07', '1', 3, /EQ07 está dentro de EQ01/], ['EQ08', '2', 5, /EQ08 está dentro de EQ03/], ['EQ03', '2', 5, /EQ03 · Conjunto fictício · Ponto 2/]]) {
+        await verMapa(p, c); const s = await est(p);
+        assert.equal(s.k, k, nome + ' ' + c + ': zoom da Linha 360° ' + JSON.stringify(s)); assert.deepEqual(await marcado(p), [pt], nome + ' ' + c);
+        assert.match(await p.locator('#cadMapaFaixa').innerText(), faixa);
+        const r = await p.evaluate(pt => { const v = document.querySelector('#cadMapaV').getBoundingClientRect(), e = document.querySelector(`#cadMapaC [data-pt="${pt}"]`).getBoundingClientRect();
+          return { v: [v.left, v.top, v.right, v.bottom], e: [e.left, e.top, e.right, e.bottom] }; }, pt);
+        assert.ok(r.e[0] >= r.v[0] - 0.5 && r.e[1] >= r.v[1] - 0.5 && r.e[2] <= r.v[2] + 0.5 && r.e[3] <= r.v[3] + 0.5, nome + ' ' + c + ': o pino marcado inteiro na tela ' + JSON.stringify(r));
+        if (vp.w === 390) { const m = await p.evaluate(() => ({ lat: document.documentElement.scrollWidth - innerWidth, alvos: [...document.querySelectorAll('button,a,input')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).map(e => e.id || e.dataset.pt) }));
+          assert.deepEqual(m, { lat: 0, alvos: [] }, '390 px: sem rolagem lateral, alvos ≥ 44 px'); }
+        await p.goBack(); await p.locator('#cadMapa').waitFor({ state: 'detached' });
+      }
+      await semGravar(p, 'K9 ' + nome); await p.context().close();
+    }
+    ok('K9 foco pela regra da Linha 360°: EQ06/EQ07 (dentro da área) em 300 %, EQ08/EQ03 (conjunto de nível 3) em 500 %, pino marcado inteiro na tela no Pixel 7, 360×640 e 390×844');
 
     // K7 · 360×640, nada gravado, nada de rede
     { const q = await celular({ w: 360, h: 640 }); await q.addStyleTag({ content: DEJAVU }); await q.waitForTimeout(100);
