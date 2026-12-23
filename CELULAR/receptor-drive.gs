@@ -65,8 +65,10 @@ function doGet() {
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
+  let ehChk = false;
   try {
     const d = JSON.parse(e.postData.contents);
+    ehChk = /^\s*chk/i.test(String(d.acao || ''));
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
     const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
     if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'config' });   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
@@ -78,7 +80,7 @@ function doPost(e) {
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
     }
-    if (/^\s*chk/i.test(String(d.acao || ''))) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
+    if (ehChk) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     if (chkReservado(nome, d)) return saida({ ok: false, erro: 'reservado', v: VERSAO });
@@ -125,8 +127,8 @@ function doPost(e) {
     }
     if (eq) eq.salvar();
     return saida({ ok: true, nome: nome, v: VERSAO });
-  } catch (err) {
-    return saida({ ok: false, erro: String(err) });
+  } catch (err) {                          // nas ações chk* vai a versão: sem ela o celular entende que o receptor é antigo
+    return saida(Object.assign({ ok: false, erro: String(err) }, ehChk ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
