@@ -123,13 +123,24 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CAD-SUMIU-CASCA · Cadastro que saiu da pasta · plataforma 3.2.197, Administração 3.0.23 (23/12/2026)
+
+- **Quando vale:** a pasta `00. Bases` foi lida, o `vacutainer-cadastros.json` não existe ou tem 0 byte, e a página já tinha lido um cadastro válido nesta pasta com o mesmo login.
+- **Quem pode:** só quem já podia. Sessão válida, perfil que grava a Administração e edita o assunto Sistema.
+- **O que grava:** só o `vacutainer-cadastros.json`, com a recriação ou a restauração que está na fila. Nenhuma outra base grava nesse estado.
+- **O que continua bloqueando:** pasta não lida, erro de leitura, arquivo corrompido e versão mais nova. O primeiro uso não mudou.
+- **Duas estações ao mesmo tempo:** uma grava; a outra avisa que já existe um cadastro na pasta.
+- **Limite:** com a página recarregada depois de o arquivo sair, não há último cadastro lido e a plataforma recusa. Devolva o arquivo a `00. Bases`; as cópias ficam em `00. Backups/Cadastros`.
+- **Código:** `podeRecriarCad` (core/auth), `host.recria` e a guarda do quadro (core/runtime), `filaRecria` e `validarDocumentoRecriado` (comum/interface), `cadNaoLibera` (motor/portal).
+- Teste: `cad-sumiu-casca`.
+
 ## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
 
 - **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. A janela diz o que fazer em cada caso.
 - **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
 - **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
 - **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
-- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Vale enquanto a casca ainda tem o último cadastro lido (ela relê a cada minuto); depois disso ela recusa qualquer gravação. "Esqueci a senha" não grava e diz quem pode recriar.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Desde a 3.2.197 vale também depois que a casca relê a pasta (CAD-SUMIU-CASCA). "Esqueci a senha" não grava e diz quem pode recriar.
 - **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
 - **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
