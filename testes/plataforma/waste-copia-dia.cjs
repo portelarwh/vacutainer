@@ -7,15 +7,15 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const ler = () => A.p.evaluate(() => __ler('perdas-base.json'));
     for (const x of [A, B]) {
       await x.f.waitForFunction(() => ST.mode === 'pasta');
-      await x.f.evaluate(() => { window.prompt = () => 'conferência'; window.confirm = () => true; downloadJSON = () => {};
+      await x.f.evaluate(() => { window.prompt = () => 'conferência'; window.confirm = () => true; downloadJSON = (b, nome) => { (window.__baixou = window.__baixou || []).push(nome); };
         window.__novo = (id, txt) => commit('Comentário', b => { b.comments.push({ id, ordem: '900', comp: '', tipo: 'causa provável', causa: '', sub: '', texto: txt, user: user(), userId: vacPessoa.eu().id, data: nowISO(), ativo: true }); }, 'ordem 900');
         // a cópia do dia (perdas-base_AAAA-MM-DD.json) espera a outra estação gravar (parent.__pausa)
-        window.__seguraCopia = () => { const w = writeFile; writeFile = async (d, nome, c) => { if (/^perdas-base_\d{4}-\d\d-\d\d\.json$/.test(nome)) { writeFile = w; parent.__pausa = 1; while (parent.__pausa) await new Promise(z => setTimeout(z, 5)); } return w(d, nome, c); }; };
+        window.__seguraCopia = falha => { const w = writeFile; writeFile = async (d, nome, c) => { if (/^perdas-base_\d{4}-\d\d-\d\d\.json$/.test(nome)) { writeFile = w; parent.__pausa = 1; while (parent.__pausa) await new Promise(z => setTimeout(z, 5)); if (falha) throw new Error('falha da cópia do dia (teste)'); } return w(d, nome, c); }; };
       });
     }
     const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } };
-    const comOutraNaCopia = async (gravaA, idB) => {
-      await A.f.evaluate(() => { localStorage.removeItem('perdas.bkp'); __seguraCopia(); });
+    const comOutraNaCopia = async (gravaA, idB, falha) => {
+      await A.f.evaluate(falha => { localStorage.removeItem('perdas.bkp'); __seguraCopia(falha); }, !!falha);
       const pa = A.f.evaluate(gravaA); await A.p.waitForFunction(() => window.__pausa === 1, null, { timeout: 20000 });
       await B.f.evaluate(id => __novo(id, 'de B'), idB); await A.p.evaluate(() => { window.__pausa = 0; }); await pa;
       await A.f.waitForFunction(() => !ST.gravando, null, { timeout: 20000 }); await A.f.waitForTimeout(300);
@@ -38,6 +38,17 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await comOutraNaCopia(() => syncNow(true), 'c-copia-b2');
       const ids = (await ler()).comments.map(c => c.id);
       assert.ok(ids.includes('c-copia-b2'), 'a gravação de B saiu do arquivo: ' + ids.join(','));
+    });
+    // r2 (juiz da coordenação): a cópia do dia FALHA; a gravação de B continua no arquivo
+    for (const [nome, grava] of [['gravação', null], ['pendência gravada na sincronização', 'sync']]) await caso(nome + ' com a cópia do dia falhando: a gravação da outra estação fica na pasta', async () => {
+      const ia = 'c-falha-a-' + (grava || 'g'), ib = 'c-falha-b-' + (grava || 'g');
+      if (grava) { await A.f.evaluate(() => { window.__w = writeRemote; writeRemote = async () => { throw new Error('pasta fora (teste)'); }; }); await A.f.evaluate(ia => __novo(ia, 'de A'), ia); await A.f.evaluate(() => { writeRemote = window.__w; }); }
+      await comOutraNaCopia(grava ? () => syncNow(true) : new Function('return __novo(' + JSON.stringify(ia) + ', "de A")'), ib, true);
+      const ids = (await ler()).comments.map(c => c.id);
+      assert.ok(ids.includes(ib), 'a gravação de B saiu do arquivo: ' + ids.join(','));
+      // a de A grava, fica pendente ou, como já era no conflito de pendência, sai baixada para conferência (_NAO-GRAVADO)
+      assert.ok(ids.includes(ia) || await A.f.evaluate(() => ST.pending || (window.__baixou || []).some(n => /NAO-GRAVADO/.test(n))), 'a gravação de A sumiu sem ficar pendente nem ser baixada');
+      if (await A.f.evaluate(() => ST.pending)) { await A.f.evaluate(() => syncNow(true)); await A.f.waitForTimeout(300); }
     });
     await caso('pasta fora com alteração pendente: a sincronização não tenta a cópia do dia nem registra falha de backup a cada vez', async () => {
       await A.f.evaluate(() => { localStorage.removeItem('perdas.bkp'); window.__w = writeRemote; writeRemote = async () => { throw new Error('pasta fora (teste)'); }; });
