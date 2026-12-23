@@ -22,7 +22,7 @@ const separar = () => {
   if (window.BroadcastChannel) { const BC = window.BroadcastChannel; window.BroadcastChannel = class extends BC { constructor(n) { super(sx(n)); } }; }
   window.__estacao = est;
 };
-module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z' } = {}) {
+module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z', antesDeConectar = null } = {}) {
   const cache = await generate();
   const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port + '/';
@@ -38,6 +38,7 @@ module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:0
         for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } }, { bases: cache.bases, files });
       await p.goto(base + '?est=' + est + '#/oee');
       await p.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Duas-Estacoes'); window.showDirectoryPicker = async () => root; });
+      if (antesDeConectar) await antesDeConectar(p, est);   /* opcional: o teste mexe no quadro aberto antes da pasta (casca-relato-quadro-antigo) */
       try { await require('./conectar-pasta.cjs')(p, 'Pasta-Duas-Estacoes'); } catch (e) { e.message += ' · erros de JavaScript: ' + JSON.stringify(erros[est]).slice(0, 1500); throw e; }
       await p.evaluate(e => { const prefix = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(prefix + 'vac.userId', '9099'); localStorage.setItem(prefix + 'vac.user', 'Pessoa Fictícia ' + e); localStorage.setItem(prefix + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); }, est);
       await p.evaluate(() => { location.hash = '#/oee?tab=launch'; });
