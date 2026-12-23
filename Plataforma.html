@@ -6594,6 +6594,7 @@ const NOVIDADES=[
   ['melhoria','Linha 2.48.0, celular: o menu e o envio para a plataforma dizem o que falta concluir. Se for de outra pessoa, dizem como ela se identifica.'],
   ['melhoria','Linha 2.48.0, celular: ao trocar quem usa o celular, a confirmação também mostra a rotina aberta de outra pessoa.'],
   ['melhoria','Administração 3.0.26, Perfis e permissões: se outro computador mudou o quadro "No celular" ao mesmo tempo, você escolhe caixa por caixa qual vale.'],
+  ['correção','Plataforma: Voltar, link ou favorito tocado com a página ocupada abre a aba pedida. Antes, a tela podia ficar na aba anterior.'],
  ]},
  {v:'3.2.205',d:'2026-12-23',itens:[
   ['correção','Iniciativas, Equipamentos, Paradas e Linha 360°: o que você grava logo ao abrir a página, enquanto ela ainda lê as alterações pendentes guardadas, não some mais. Antes respondia "Ação criada" e a ação sumia.'],
@@ -70778,14 +70779,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.26",
-      "sha256": "aa991c0ec28b24b41bdfd8c4a8e417f51c752271947849f46ea5389e4296426d",
-      "bytes": 1792937
+      "sha256": "3c67e7cb4f277ed27f5b1e8c53253659908c0978aba0df1b11c24e6327cc4928",
+      "bytes": 1793085
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "90ee1a3b02e801e05622330e3ae441713b99de6fa9a272b4ba01d9749e336c1a",
+  "enginesSha256": "28c687c6f85e50d049f479d7c84c46c112d13406f62cf02ec64fa125ba55e42e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -71683,7 +71684,11 @@ function App() {
   /* NAV-04 (consultoria QA r3, 21/12/2026) · o endereço acompanha a aba que o módulo abriu sozinho (Explorar dados, atalhos), sem entrada nova
      no histórico: recarregar, Voltar a esta entrada ou copiar o link abre a aba que estava na tela. A rota da casca não muda (o módulo não
      é reposicionado nem recebe o período de novo). */
-  useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return; try { history.replaceState(estadoHist(), "", alvo); } catch (e) { } }, [abaSeguida]);
+  const abaEscrita = useRef("");
+  useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return;
+    /* 23/12/2026 · endereço que não é o da rota nem o que este efeito escreveu: é uma rota pedida (Voltar, link, favorito) cujo hashchange ainda não chegou, por a página estar ocupada. Escrever por cima perderia o pedido */
+    if (routeFromHash().tab !== route.tab &amp;&amp; location.hash !== abaEscrita.current) return;
+    try { history.replaceState(estadoHist(), "", alvo); abaEscrita.current = alvo; } catch (e) { } }, [abaSeguida]);
   /* Entrega 4 · o endereço desta página (com a aba que o módulo abriu sozinho, como no NAV-04 acima): a entrada de volta de uma sobreposição
      fica com ele (o acompanhamento da aba pode ter caído na entrada da sobreposição) */
   const enderecoPagina = useRef(null); enderecoPagina.current = !current || embedded || route.page !== current.id ? null : enderecoDe(abaSeguida ? { page: route.page, tab: abaSeguida, hash: "" } : route);
@@ -72138,7 +72143,7 @@ function App() {
   /* de volta à entrada da página: o endereço dela é o da página (a aba que o módulo abriu sozinho entra aqui); o hashchange da volta não conta */
   function voltarEndereco() {
     const a = enderecoPagina.current;
-    if (a &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== a) { try { history.replaceState(estadoHist(), "", a); } catch (e) { } }
+    if (a &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== a) { try { history.replaceState(estadoHist(), "", a); abaEscrita.current = a; } catch (e) { } }
     ignorarHash.current = location.hash;
   }
   function liberarVolta() {
