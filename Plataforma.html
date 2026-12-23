@@ -44337,21 +44337,95 @@ const cilImpSel=e=>`<label class="small cil-impm" title="Tudo no mesmo papel ou 
 /* ---------- arquivos: JSON da execução (salvar e abrir) e CSV ---------- */
 const CIL_SCHEMA='vac-linha360-cil-execucao';
 function cilExpJson(e){const x=clone(e);delete x.novo;if(!Array.isArray(x.catalogo))x.catalogo=cilFoto(x);vacDownloadBlob(new Blob([JSON.stringify({schema:CIL_SCHEMA,versao:1,origem:'Linha 360° '+APP_VERSION,exportadoEm:new Date().toISOString(),execucao:x},null,1)],{type:'application/json'}),`${x.id}.json`)}
+/* lista congelada (ou catálogo avaliado) vinda de um arquivo: confere e copia só os campos conhecidos, com tamanho limitado */
+const cilListaRuim=L=>!Array.isArray(L)||L.some(i=>!i||!/^[\w.-]{2,40}$/.test(String(i.id||''))||cilOrd()[i.cat]==null||![1,2,3].includes(+i.nivel));
+const cilListaLer=L=>L.map(i=>({id:String(i.id),cat:i.cat,o:String(i.o||'').slice(0,200),como:String(i.como||'').slice(0,600),crit:String(i.crit||'').slice(0,300),resp:String(i.resp||'').slice(0,60),min:Math.max(0,Math.round(+i.min||0)),nivel:+i.nivel,gmp:!!i.gmp,...(i.equip?{equip:String(i.equip).slice(0,40)}:{}),...(i.pessoas?{pessoas:Math.max(1,Math.min(10,Math.round(+i.pessoas)||1))}:{}),...(i.criado?{criado:true}:{}),...(i.equipCod?{equipCod:String(i.equipCod).slice(0,40)}:{}),...(i.chave?{chave:String(i.chave).slice(0,60)}:{}),...(i.req&amp;&amp;Array.isArray(i.req.bloqueio)?{req:{bloqueio:i.req.bloqueio.slice(0,12).map(v=>String(v).slice(0,80))}}:{})}));
 /* valida o JSON de uma execução (de outra estação ou do arquivo salvo); volta {e} ou {erro} */
 function cilLerJson(txt){let o;try{o=JSON.parse(txt)}catch(e){return{erro:'O arquivo não é um JSON válido'}}if(!o||o.schema!==CIL_SCHEMA||!o.execucao)return{erro:'O arquivo não é uma execução da limpeza em 3 níveis'};
  const e=o.execucao;if(!/^[\w.-]{3,40}$/.test(String(e.id||'')))return{erro:'Execução sem código válido'};const mont=e.parcial===true&amp;&amp;+e.nivel===0;if(!mont&amp;&amp;![1,2,3].includes(+e.nivel))return{erro:'Nível inválido (1, 2 ou 3)'};if(!/^\d{4}-\d{2}-\d{2}$/.test(String(e.dia||'')))return{erro:'Data da execução inválida'};
  if(e.itens!=null&amp;&amp;(typeof e.itens!=='object'||Array.isArray(e.itens)))return{erro:'Itens da execução inválidos'};for(const x of Object.values(e.itens||{}))if(!x||!['','ok','nok','na'].includes(x.v||''))return{erro:'Avaliação de item inválida (OK, NOK ou NA)'};
  const n={};for(const k of['id','dia','turno','ponto','posto','inicio','fim','executorId','executor','verificadorId','verificador','anomalias','status','criadoEm','criadoPorId','criadoPor','concluidaEm','concluidaPorId','concluidaPor'])if(e[k]!=null)n[k]=String(e[k]).slice(0,4000);
- n.nivel=+e.nivel;n.itens={};for(const[id,x]of Object.entries(e.itens||{})){const y={};for(const k of['v','obs','os','valor','peca','tempo','verId','ver'])if(x[k]!=null&amp;&amp;x[k]!=='')y[k]=String(x[k]).slice(0,300);n.itens[id]=y}
+ const cel=mont&amp;&amp;!!e.origemCelular;n.nivel=+e.nivel;n.itens={};for(const[id,x]of Object.entries(e.itens||{})){const y={};for(const k of['v','obs','os','valor','peca','tempo','verId','ver'])if(x[k]!=null&amp;&amp;x[k]!=='')y[k]=String(x[k]).slice(0,300);n.itens[id]=cel?{...y,...cilCelCampos(x)}:y}
  if(e.equipe!=null&amp;&amp;Number.isInteger(+e.equipe)&amp;&amp;+e.equipe>=1&amp;&amp;+e.equipe<=10)n.equipe=+e.equipe;
- const ruim=L=>!Array.isArray(L)||L.some(i=>!i||!/^[\w.-]{2,40}$/.test(String(i.id||''))||cilOrd()[i.cat]==null||![1,2,3].includes(+i.nivel)),
-  ler=L=>L.map(i=>({id:String(i.id),cat:i.cat,o:String(i.o||'').slice(0,200),como:String(i.como||'').slice(0,600),crit:String(i.crit||'').slice(0,300),resp:String(i.resp||'').slice(0,60),min:Math.max(0,Math.round(+i.min||0)),nivel:+i.nivel,gmp:!!i.gmp,...(i.equip?{equip:String(i.equip).slice(0,40)}:{}),...(i.pessoas?{pessoas:Math.max(1,Math.min(10,Math.round(+i.pessoas)||1))}:{}),...(i.criado?{criado:true}:{}),...(i.equipCod?{equipCod:String(i.equipCod).slice(0,40)}:{}),...(i.chave?{chave:String(i.chave).slice(0,60)}:{}),...(i.req&amp;&amp;Array.isArray(i.req.bloqueio)?{req:{bloqueio:i.req.bloqueio.slice(0,12).map(v=>String(v).slice(0,80))}}:{})}));
- if(mont){if(ruim(e.lista)||!e.lista.length||new Set(e.lista.map(i=>i.id)).size<e.lista.length)return{erro:'Checklist montado sem a lista de atividades válida'};
-  Object.assign(n,{parcial:true,montadoId:String(e.montadoId||'').slice(0,60),nome:String(e.nome||'Checklist montado').slice(0,60),niveis:(Array.isArray(e.niveis)?e.niveis:[]).map(Number).filter(k=>[1,2,3].includes(k)),cheio:[1,2,3].includes(+e.cheio)?+e.cheio:0,linhaToda:e.linhaToda===true,lista:ler(e.lista),
+ if(mont){if(cilListaRuim(e.lista)||!e.lista.length||new Set(e.lista.map(i=>i.id)).size<e.lista.length)return{erro:'Checklist montado sem a lista de atividades válida'};
+  Object.assign(n,{parcial:true,montadoId:String(e.montadoId||'').slice(0,60),nome:String(e.nome||'Checklist montado').slice(0,60),niveis:(Array.isArray(e.niveis)?e.niveis:[]).map(Number).filter(k=>[1,2,3].includes(k)),cheio:[1,2,3].includes(+e.cheio)?+e.cheio:0,linhaToda:e.linhaToda===true,lista:cilListaLer(e.lista),
    centerline:(Array.isArray(e.centerline)?e.centerline:[]).filter(c=>c&amp;&amp;/^[\w.-]{2,40}$/.test(String(c.id||''))).map(c=>Object.fromEntries(['id','parametro','unidade','nominal','min','max'].map(k=>[k,String(c[k]??'').slice(0,120)])))})}
- if(e.catalogo!=null){if(ruim(e.catalogo))return{erro:'Catálogo avaliado da execução inválido'};
-  n.catalogo=ler(e.catalogo);
-  if(e.previstoMin!=null)n.previstoMin=n.catalogo.reduce((s,i)=>s+i.min,0)}n.cl=e.cl&amp;&amp;typeof e.cl==='object'&amp;&amp;!Array.isArray(e.cl)?clone(e.cl):{};if(!CIL_ST[n.status])n.status='aberta';return{e:n}}
+ if(e.catalogo!=null){if(cilListaRuim(e.catalogo))return{erro:'Catálogo avaliado da execução inválido'};
+  n.catalogo=cilListaLer(e.catalogo);
+  if(e.previstoMin!=null)n.previstoMin=n.catalogo.reduce((s,i)=>s+i.min,0)}n.cl=e.cl&amp;&amp;typeof e.cl==='object'&amp;&amp;!Array.isArray(e.cl)?clone(e.cl):{};if(!CIL_ST[n.status])n.status='aberta';if(cel)cilCelLer(e,n);return{e:n}}
+/* ---------- checklist por turno: o documento preenchido no celular (linha-checklist) vira execução montada (23/12/2026) ----------
+   cilDeTurno(doc) é puro: volta {e, avisos, faltas, totais} ou {erro}. As contas de quem vale, conferência e NOK são as do celular (celular/turno-regras).
+   A execução é parcial (nível 0): conta por atividade, nunca cumpre N1, N2 ou N3. O código dela é o do checklist, então o mesmo não entra duas vezes.
+   Campos aditivos da execução: origemCelular, origemRev, origemSel (retrato do que foi importado, para saber se mudou aqui), importadoEm e importadoPorId,
+   avulsas, atrasadas, pedidos, faltas e avisosCelular; por item (e Center Line): porId, em, confId, confEm, tambemIds, resId, resEm, eraNok, nokObs, fotos, semFoto e vCel.
+   Sem resposta fica sem avaliação; nunca vira OK, NA ou zero. */
+let cilTurnoR=null;
+function cilTurnoRegras(){if(!cilTurnoR){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('turno-regras'):null;if(!t)return null;cilTurnoR=new Function(t+'\nreturn contratoTurno()')()}return cilTurnoR}
+const cilForaCad=id=>!!id&amp;&amp;vacPessoa.lista().length>0&amp;&amp;!vacPessoa.achar(id),cilCelPes=id=>id?cilPes(id,'')+(cilForaCad(id)?' (fora do cadastro)':''):'';
+const cilCelTxt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'',cilCelData=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&amp;&amp;!isNaN(Date.parse(d+'T00:00:00Z'))&amp;&amp;cilSomaDia(d,0)===d,cilCelCod=(v,n=60)=>typeof v==='string'&amp;&amp;/^[A-Za-z0-9]/.test(v)&amp;&amp;/^[\w.-]+$/.test(v)&amp;&amp;v.length>=2&amp;&amp;v.length<=n&amp;&amp;!(v in {});
+const cilCelLista=(L,n=12)=>L.slice(0,n).join(', ')+(L.length>n?` e mais ${L.length-n}`:'');
+/* a resposta que vale numa pergunta; divergente com NOK continua NOK e sem NOK fica em branco, porque ninguém decide aqui */
+function cilTurnoVale(doc,v,id,sit,conf){const st=sit==='divergente'?v.temNok?'nok':'':sit==='falta'?'':sit;if(!st)return null;const f=v.resolucao&amp;&amp;sit!=='divergente'?v.resolucao:null,vozes=v.resolucao?[...v.respostas,v.resolucao]:v.respostas,
+  iguais=v.respostas.filter(x=>x.v===st),R=iguais.length?iguais:v.respostas,b=f||iguais[iguais.length-1]||vozes.filter(x=>x.v===st).pop(),q=iguais[iguais.length-1]||R[R.length-1],hist=[...doc.respostas,...doc.resolvidas].filter(x=>x.item===id),y={v:st},p=(k,x)=>{if(x!==''&amp;&amp;x!=null&amp;&amp;x!==false)y[k]=x};
+ const obs=f?cilCelTxt(f.obs,300):[...new Set(R.map(x=>cilCelTxt(x.obs,300)).filter(Boolean))].join(' / ');p('obs',obs.length>300?obs.slice(0,299)+'…':obs);p('valor',cilCelTxt(b.valor,300));p('peca',cilCelTxt(b.peca,300));p('tempo',cilCelTxt(b.tempo,20));
+ p('porId',q.porId);p('em',q.em||q.recebidoEm);const mais=[...new Set(R.map(x=>x.porId))].filter(x=>x!==q.porId);if(mais.length)y.tambemIds=mais.slice(0,20);if(f){p('resId',f.porId);p('resEm',f.em||f.recebidoEm)}if(conf){p('confId',conf.porId);p('confEm',conf.em||conf.recebidoEm)}
+ if(v.jaNok&amp;&amp;st!=='nok'){y.eraNok=true;p('nokObs',cilCelTxt((hist.filter(x=>x.v==='nok').sort((a,b)=>a.r-b.r).pop()||{}).obs,300))}
+ const ft=[...new Set(hist.flatMap(x=>Array.isArray(x.foto)?x.foto:[]).filter(x=>cilCelCod(x)))].slice(0,12);if(ft.length)y.fotos=ft;if(st==='nok')p('semFoto',cilCelTxt(b.semFoto,300)||cilCelTxt(q.semFoto,300));y.vCel=st;return y}
+/* o que o formato precisa ter para as contas valerem; volta o motivo ou '' */
+function cilTurnoRuim(d,R){const ob=x=>!!x&amp;&amp;typeof x==='object'&amp;&amp;!Array.isArray(x);if(!ob(d)||d.a!=='linha-checklist')return'O arquivo não é um checklist do celular';if(+d.v!==1||+d.regras>R.VERSAO)return'Checklist feito numa versão mais nova do app: atualize a plataforma';
+ if(!cilCelCod(d.id,40)||d.id.length<3)return'Checklist sem código válido';if(!cilCelData(String(d.dia||'')))return'Dia do turno inválido';if((R.aplicar(d,null,{}).resultado||{}).campo)return'Checklist incompleto ou com estrutura inválida';
+ if(!d.lista.length&amp;&amp;!d.avulsas.length)return'Checklist sem perguntas';if(['lista','cl','avulsas'].some(k=>d[k].length>400))return'Checklist com perguntas demais (até 400)';
+ const L=d.lista.find(i=>!cilCelCod(i.id,40)||typeof i.o!=='string'||!i.o.trim());if(L||cilListaRuim(d.lista))return'Atividade do checklist inválida (código, categoria ou nível)';if(d.cl.some(c=>!cilCelCod(c.id,40)))return'Parâmetro de Center Line inválido';
+ if(d.avulsas.some(a=>!cilCelCod(a.id)||typeof a.texto!=='string'||!['oknok','numero','texto','foto'].includes(a.tipo)))return'Pergunta avulsa inválida';const K=[...d.lista.map(i=>i.id),...d.cl.map(c=>'cl|'+c.id),...d.avulsas.map(a=>a.id)];if(new Set(K).size<K.length)return'Checklist com pergunta repetida';
+ const quem=x=>typeof x.porId==='string'&amp;&amp;!!x.porId.trim()&amp;&amp;x.porId.length<=40,hora=x=>[x.em,x.recebidoEm].every(t=>t==null||t===''||typeof t==='string'&amp;&amp;!isNaN(Date.parse(t)))&amp;&amp;!!(x.em||x.recebidoEm);
+ for(const k of['respostas','resolvidas','atrasadas'])if(d[k].some(x=>!quem(x)||!hora(x)||!Number.isInteger(x.r)||typeof x.item!=='string'||!['ok','nok','na'].includes(x.v)))return'Resposta inválida no checklist (pessoa, hora ou avaliação)';
+ if(d.conferencias.some(x=>!quem(x)||!hora(x)))return'Conferência inválida no checklist';if(d.faltas.some(x=>typeof x.item!=='string'))return'Falta sem o item no checklist';
+ return{aberto:'Checklist ainda aberto no celular: conclua antes de importar',cancelado:'Checklist cancelado no celular'}[d.status]||(['concluido','encerrado-falta','aguardando-conferencia'].includes(d.status)?'':'Situação do checklist desconhecida')}
+/* pedidos de ação e OS feitos no celular (lista opcional): só os que apontam uma pergunta do checklist; até 50 */
+function cilTurnoPedidos(P,chaves,avisos){if(P==null)return[];if(!Array.isArray(P)){avisos.push('Os pedidos de ação e OS vieram num formato inválido e ficaram de fora.');return[]}const L=[];let fora=0;
+ for(const p of P.slice(0,50)){if(!p||typeof p!=='object'||!['acao','os'].includes(p.tipo)||!chaves.includes(p.item)){fora++;continue}if(L.some(x=>x.item===p.item&amp;&amp;x.tipo===p.tipo))continue;L.push({item:p.item,tipo:p.tipo,porId:cilCelTxt(p.porId,40),em:isNaN(Date.parse(cilCelTxt(p.em,40)))?'':cilCelTxt(p.em,40)})}
+ if(fora)avisos.push(`${fora} pedido${fora===1?'':'s'} de ação ou OS ${fora===1?'ignorado: não aponta':'ignorados: não apontam'} uma pergunta do checklist.`);if(P.length>50)avisos.push(`O arquivo tem ${P.length} pedidos: só os 50 primeiros entram.`);return L}
+function cilDeTurno(doc){try{const R=cilTurnoRegras();if(!R)return{erro:'As regras do checklist do celular não foram encontradas nesta plataforma'};const er=cilTurnoRuim(doc,R);return er?{erro:er}:cilTurnoMonta(doc,R)}catch(x){console.warn('checklist do celular',x);return{erro:'Checklist com estrutura inesperada: não deu para ler'}}}
+function cilTurnoMonta(doc,R){const V=R.vigentes(doc),S=R.situacao(doc),avisos=[],K=Object.keys(V),nm=id=>{const u=vacPessoa.achar(id);return u?String(u.nome||''):''},lista=cilListaLer(doc.lista),vale=id=>cilTurnoVale(doc,V[id],id,S.porItem[id],S.conferidas[id]),conta=L=>{const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(x=>x[0])};
+ /* executor: entre os conferidos por outra pessoa, quem mais respondeu (empate pelo ID); sem conferência, quem mais respondeu. Verificador: quem mais o conferiu */
+ const conf=Object.entries(S.conferidas),autores=id=>V[id].respostas.map(r=>r.porId),mais=conta(K.flatMap(autores)),conferidos=new Set(conf.flatMap(([id])=>autores(id))),exe=mais.find(p=>conferidos.has(p))||mais[0]||'',ver=conta(conf.filter(([id])=>autores(id).includes(exe)).map(x=>x[1].porId))[0]||'';
+ const itens={};for(const i of lista){if(i.id==='GMP-05'){const u=conf.map(x=>x[1]).sort((a,b)=>Date.parse(a.recebidoEm||a.em)-Date.parse(b.recebidoEm||b.em)).pop();if(S.porItem[i.id]==='ok'&amp;&amp;u)itens[i.id]={v:'ok',porId:u.porId,em:u.em||u.recebidoEm,vCel:'ok'};continue}
+  const y=vale(i.id);if(!y)continue;if(i.cat==='QUA'){if(y.confId&amp;&amp;y.confId!==exe){y.verId=y.confId;y.ver=nm(y.confId)}}else{delete y.peca;delete y.tempo}itens[i.id]=y}
+ const centerline=doc.cl.map(c=>Object.fromEntries(['id','parametro','unidade','nominal','min','max'].map(k=>[k,cilCelTxt(String(c[k]??''),120)]))),cl={};for(const c of centerline){const y=vale('cl|'+c.id);if(y)cl[c.id]={...y,valor:y.valor||'',nominal:c.nominal,min:c.min,max:c.max,un:c.unidade,fora:!!y.valor&amp;&amp;cilFora(c,y.valor)}}
+ const texto=id=>{const t=doc.tiradas.find(x=>x.item===id)||{},q=doc.lista.find(x=>x.id===id)||doc.avulsas.find(x=>x.id===id)||doc.cl.find(x=>'cl|'+x.id===id)||t.q||{};return cilCelTxt(q.o||q.texto||q.parametro,300)};
+ const T=K.flatMap(id=>V[id].respostas).map(r=>r.em||r.recebidoEm).sort((a,b)=>Date.parse(a)-Date.parse(b)),ult=doc.concluidaEm||[...doc.respostas,...doc.conferencias,...doc.resolvidas].map(x=>x.recebidoEm||x.em).sort((a,b)=>Date.parse(a)-Date.parse(b)).pop()||'',faltas=K.filter(id=>id!=='GMP-05'&amp;&amp;S.porItem[id]==='falta'),dif=K.filter(id=>S.porItem[id]==='divergente'),pend=R.podeConferir(doc,'').pendentes,motivo=id=>doc.faltas.find(f=>f.item===id)||{};
+ const e={id:doc.id,nivel:0,parcial:true,montadoId:'',nome:cilCelTxt(doc.nome,60)||'Checklist do celular',niveis:cilMtNiveis(lista),cheio:cilMtCheio(lista.map(i=>i.id)),linhaToda:doc.linhaToda===true,dia:doc.dia,turno:cilCelTxt(doc.turno,20),inicio:cilLocalDe(T[0]),fim:cilLocalDe(T[T.length-1]),
+  executorId:exe,executor:nm(exe),verificadorId:ver,verificador:nm(ver),equipe:Math.max(1,Math.min(10,mais.length||doc.pessoas.length)),lista,centerline,itens,cl,status:'aberta',criadoEm:cilCelTxt(doc.criadoEm,40),criadoPorId:cilCelTxt(doc.criadoPorId,40),criadoPor:nm(doc.criadoPorId),atualizadoEm:cilCelTxt(ult,40),
+  origemCelular:doc.id,origemRev:doc.rev,avulsas:doc.avulsas.map(a=>({id:a.id,texto:cilCelTxt(a.texto,300),tipo:a.tipo,v:'',...(vale(a.id)||{})})),
+  atrasadas:S.chegouDepois.slice(0,400).map(a=>({item:a.item,o:texto(a.item),v:a.v,obs:cilCelTxt(a.obs,300),valor:cilCelTxt(a.valor,300),porId:a.porId,em:a.em||a.recebidoEm,porque:cilCelTxt(a.porque,20),difere:!!a.difere})),faltas:faltas.map(id=>({item:id,motivo:cilCelTxt(motivo(id).motivo,300),porId:cilCelTxt(motivo(id).porId,40)}))};
+ e.pedidos=cilTurnoPedidos(doc.pedidos,K,avisos);
+ /* só entra concluída a que o celular concluiu e que passa nas regras daqui; as outras entram em andamento, com o que falta */
+ const ruim=cilValidar(e)||(pend.length?'falta conferir '+cilCelLista(pend):'')||(dif.length?'há respostas diferentes em '+cilCelLista(dif):'')||(faltas.length?'falta responder '+cilCelLista(faltas):'');
+ if(doc.status==='concluido'&amp;&amp;!ruim)Object.assign(e,{status:'concluida',concluidaEm:cilCelTxt(doc.concluidaEm,40)||e.atualizadoEm,concluidaPorId:cilCelTxt(doc.concluidaPorId,40),concluidaPor:nm(doc.concluidaPorId),catalogo:cilFoto(e),previstoMin:lista.reduce((s,i)=>s+i.min,0),tempoEquipeMin:Math.round(cilTempoEq(lista,e.equipe))});
+ else avisos.unshift((doc.status==='concluido'?'Entra em andamento: '+ruim:doc.status==='encerrado-falta'?'Encerrado com falta no celular: entra em andamento':'Aguardando conferência no celular: entra em andamento').replace(/\.?$/,'.'));
+ if(faltas.length){const G=new Map();for(const id of faltas){const m=cilCelTxt(motivo(id).motivo,300)||'sem motivo informado';G.set(m,[...(G.get(m)||[]),id])}for(const[m,L]of G)avisos.push(`Sem resposta: ${cilCelLista(L)} (${m}).`)}
+ if(dif.length)avisos.push(`Respostas diferentes sem decisão: ${dif.slice(0,6).map(id=>`${id} (${V[id].respostas.map(r=>`${r.v.toUpperCase()} por ${r.porId}`).join(', ')})`).join('; ')}${dif.length>6?` e mais ${dif.length-6}`:''}.`);if(pend.length)avisos.push(`Falta conferir: ${cilCelLista(pend)}.`);
+ const fora=[...new Set([...K.flatMap(autores),...conf.map(x=>x[1].porId),...doc.resolvidas.map(x=>x.porId),e.concluidaPorId].filter(cilForaCad))],fotos=doc.respostas.some(r=>Array.isArray(r.foto)&amp;&amp;r.foto.length),bf=Array.isArray(doc.baseFora)?doc.baseFora.filter(x=>cilCelCod(x)):[],rl=new Set(S.relogio.map(x=>x.aparelho)).size;
+ if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
+ if(e.atrasadas.length)avisos.push(`${e.atrasadas.length} resposta${e.atrasadas.length===1?' chegou':'s chegaram'} depois e não ${e.atrasadas.length===1?'muda':'mudam'} o resultado.`);if(fotos)avisos.push(`Foto no Drive, pasta Checklist/turno/${doc.id}.`);
+ e.avisosCelular=avisos.map(a=>a.slice(0,400)).slice(0,20);return{e,avisos,faltas,totais:S.totais}}
+/* retrato do que se edita na execução: diferente do guardado na importação = mudou na plataforma */
+function cilTurnoSel(e){const M=cilExecCampos(e),t=JSON.stringify([e.status||'aberta',Object.keys(M).sort().map(k=>[k,M[k]])]);let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(36)+'-'+t.length}
+function cilTurnoCompara(atual,nova){if(!atual)return'nova';if(!atual.origemCelular||atual.origemCelular!==nova.origemCelular)return'editada';const a=+atual.origemRev||0,n=+nova.origemRev||0;return n===a?'igual':n<a?'mais-velha':atual.origemSel===cilTurnoSel(atual)?'mais-nova':'editada'}
+/* execução que fica: a do celular por cima, sem apagar o que só existe aqui (ponto, posto, anomalias, nº da OS e o que o celular deixou em branco) */
+function cilTurnoJunta(a,it){const n=clone(it);if(a){for(const k of Object.keys(a))if(n[k]===undefined||n[k]==='')n[k]=clone(a[k]);for(const k of['executor','verificador'])if(it[k+'Id'])n[k]=it[k];
+  if(it.status==='aberta')for(const k of CIL_EM)if(it[k]===undefined)delete n[k];
+  const A=a.itens||{};for(const i of n.lista){const b=A[i.id],x=n.itens[i.id];if(!b)continue;if(x){if(b.os&amp;&amp;!x.os)x.os=b.os}else if(!b.vCel||b.v!==b.vCel)n.itens[i.id]=clone(b);else if(b.os)n.itens[i.id]={os:b.os}}
+  for(const[id,b]of Object.entries(a.cl||{}))if(b&amp;&amp;!b.vCel&amp;&amp;!n.cl[id]&amp;&amp;n.centerline.some(c=>c.id===id))n.cl[id]=clone(b)}n.origemSel=cilTurnoSel(n);return n}
+/* o que veio do celular, ao abrir o JSON de uma execução: mesmos campos, com tamanho e tipo conferidos */
+function cilCelCampos(x){const y={};for(const k of['porId','em','confId','confEm','resId','resEm'])if(cilCelTxt(x[k],40))y[k]=cilCelTxt(x[k],40);for(const k of['nokObs','semFoto'])if(cilCelTxt(x[k],300))y[k]=cilCelTxt(x[k],300);if(x.eraNok===true)y.eraNok=true;if(['ok','nok','na'].includes(x.vCel))y.vCel=x.vCel;
+ if(Array.isArray(x.tambemIds))y.tambemIds=x.tambemIds.map(v=>cilCelTxt(v,40)).filter(Boolean).slice(0,20);if(Array.isArray(x.fotos)){const F=x.fotos.filter(v=>cilCelCod(v)).slice(0,12);if(F.length)y.fotos=F}return y}
+function cilCelLer(e,n){if(!cilCelCod(e.origemCelular,40))return;const L=(k,m)=>(Array.isArray(e[k])?e[k]:[]).filter(x=>x&amp;&amp;typeof x==='object').slice(0,m),v=x=>['ok','nok','na'].includes(x)?x:'',s=(x,k,m)=>cilCelTxt(x[k],m),cod=x=>typeof x==='string'&amp;&amp;cilCelCod(x.replace(/^cl\|/,''));
+ n.origemCelular=e.origemCelular;n.origemRev=Math.max(0,Math.round(+e.origemRev||0));for(const k of['origemSel','importadoEm','importadoPorId'])if(s(e,k,40))n[k]=s(e,k,40);
+ n.avulsas=L('avulsas',400).filter(a=>cilCelCod(a.id)).map(a=>({id:a.id,texto:s(a,'texto',300),tipo:s(a,'tipo',10),v:v(a.v),...(s(a,'obs',300)?{obs:s(a,'obs',300)}:{}),...(s(a,'valor',300)?{valor:s(a,'valor',300)}:{}),...cilCelCampos(a)}));
+ n.atrasadas=L('atrasadas',400).filter(a=>cod(a.item)).map(a=>({item:a.item,o:s(a,'o',300),v:v(a.v),obs:s(a,'obs',300),valor:s(a,'valor',300),porId:s(a,'porId',40),em:s(a,'em',40),porque:s(a,'porque',20),difere:a.difere===true}));
+ n.faltas=L('faltas',800).filter(a=>cod(a.item)).map(a=>({item:a.item,motivo:s(a,'motivo',300),porId:s(a,'porId',40)}));n.pedidos=L('pedidos',50).filter(a=>cod(a.item)&amp;&amp;['acao','os'].includes(a.tipo)).map(a=>({item:a.item,tipo:a.tipo,porId:s(a,'porId',40),em:s(a,'em',40)}));
+ n.avisosCelular=(Array.isArray(e.avisosCelular)?e.avisosCelular:[]).map(x=>cilCelTxt(x,400)).filter(Boolean).slice(0,20)}
 const cilCsvCel=v=>{const s=typeof vacCsvTexto==='function'?vacCsvTexto(v):String(v??'');return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 const cilCsv=(nome,R)=>vacDownloadBlob(new Blob(['﻿'+R.map(r=>r.map(cilCsvCel).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),nome);
 function cilExpCsv(e){const mt=cilMontada(e),nv=mt?'Parcial':e.nivel,L=mt?cilItensExec(e):cilAgrupar(cilItensExec(e),cilGrupo()).flatMap(x=>x.L),I=e.itens||{},tn=e.turno?fmTurnoNome(e.turno):'',R=[['Execução','Nível','Data (início do turno)','Turno','Tipo','Código','Categoria','O que','Critério','Tempo (min)','Responsável','GMP','Avaliação','Valor medido','Nominal','Mín.','Máx.','Fora da faixa','Observação','OS/anomalia','Equipamento','Pessoas','Peça-desafio','Tempo gasto no desafio (min)','Verificador do desafio (ID)','Verificador do desafio','Origem']];
@@ -44854,7 +44928,7 @@ function cilExecCampos(e){const o={},s=v=>v==null?'':String(v),p=(k,v)=>{if(v!==
 const cilIgual=(k,a,b)=>k.startsWith('cl|')?((a||[])[0]||'')===((b||[])[0]||''):/^(executor|verificador|itens\|.*\|ver)$/.test(k)&amp;&amp;a&amp;&amp;b&amp;&amp;a[0]&amp;&amp;b[0]?a[0]===b[0]:JSON.stringify(a??'')===JSON.stringify(b??'');
 const cilExecDif=(M,L)=>[...new Set([...Object.keys(M),...Object.keys(L)])].filter(k=>!cilIgual(k,M[k],L[k]));
 function cilExecPor(e,k,v){const[g,id,c]=k.split('|'),a=v||[];if(g==='itens'){e.itens=e.itens||{};if(!v&amp;&amp;!e.itens[id])return;const i=e.itens[id]=e.itens[id]||{};if(c==='ver'){i.verId=a[0]||'';i.ver=a[1]||''}else i[c]=v||''}
- else if(g==='cl'){e.cl=e.cl||{};if(v)e.cl[id]={valor:a[0],nominal:a[1],min:a[2],max:a[3],un:a[4],fora:a[5]};else if(e.cl[id])Object.assign(e.cl[id],{valor:'',fora:false})}
+ else if(g==='cl'){e.cl=e.cl||{};if(v)e.cl[id]={...(e.cl[id]||{}),valor:a[0],nominal:a[1],min:a[2],max:a[3],un:a[4],fora:a[5]};else if(e.cl[id])Object.assign(e.cl[id],{valor:'',fora:false})}
  else if(k==='quando'){e.inicio=a[0]||'';e.turno=a[1]||'';e.dia=a[2]||''}else if(k==='executor'||k==='verificador'){e[k+'Id']=a[0]||'';e[k]=a[1]||''}
  else if(k==='linhaToda')e.linhaToda=!!v;else if(k==='equipe')e.equipe=+v||CIL_SEMENTE.equipeReferencia||3;else e[k]=v||''}
 const cilExecK=(k,t)=>k.replace(/^itens\|([^|]+)/,(m,id)=>'itens|'+t(id));
@@ -68988,8 +69062,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "1f99d19549f92b11afff92d99bf4c0ca066ec46f92b5cd8dc5c97a11441d0bb6",
-      "bytes": 1607997
+      "sha256": "08865d9531be9ddf6f3bbd58cc60f68a8f5334a6c19d962c38a0e0f1d7b56ca6",
+      "bytes": 1624420
     },
     {
       "id": "projetos",
@@ -69009,7 +69083,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "46d6f9599a962743901746e78ed2390cdb18640df31d503ad4cffdb49755eb71",
+  "enginesSha256": "e52389c1487559209fa1e88ec4fcf092d3ef697804c960310ae2164fc0e1ddd8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
