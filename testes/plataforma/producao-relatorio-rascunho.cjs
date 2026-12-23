@@ -1,0 +1,114 @@
+// RP-RASC (juiz da coordenação, 22/12/2026, medido pelo chat do Gel): na Produção › Relatórios, o comentário escrito e não salvo se perdia
+// quando a pessoa saía do campo e mudava o período (ou o dia virava, ou a outra estação gravava e a tela se refazia). Com pasta e sessão:
+//   1 comentário: escreve, sai do campo, muda o período e volta → o texto volta, marcado "Rascunho não salvo", com aviso na troca
+//   1d outro tipo de relatório: o rascunho não vai para ele, nem pelo Salvar
+//   1b outro período do próprio relatório: aviso; ao voltar, o texto volta
+//   2 a outra estação grava e a tela se refaz: o comentário escrito continua
+//   3 resumo editado: muda o período e volta → a edição continua
+//   7 outra estação salvou o mesmo relatório: Salvar avisa com o texto dela · 8 exportar com rascunho avisa · 9 F5 pede confirmação
+//   10 outra pessoa ou pasta: o rascunho não passa · 10b sair e entrar outra pessoa sem a tela se refazer: ela não vê nem salva o de A
+//   4 Salvar comentário grava na base e tira a marca · 5 Descartar volta ao salvo
+// A observação do dia (Lançamento) já grava ao sair do campo, no dia certo: caso 6 guarda isso. Exclusivamente dados fictícios (pasta OPFS).
+const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+duas(async ({ A, B, erros, arquivo }) => {
+  const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
+  const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
+  const reler = async p => { await p.f.evaluate(() => Store.checkExternal()); await p.f.waitForTimeout(800); };
+  const fail = [], caso = (ok, m) => { console.log((ok ? 'ok ' : 'VERMELHO ') + m); if (!ok) fail.push(m); };
+  await A.bringToFront();
+  const dia = await A.f.evaluate(() => curDay().id), data = await A.f.evaluate(() => curDay().date);
+  const ontem = await A.f.evaluate(d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); }, data);
+  const periodo = async d => { await A.f.evaluate(d => vacPagina.periodo({ from: d, to: d }), d); await A.f.waitForTimeout(1500); };
+  const tela = () => A.f.evaluate(() => ({ nota: (document.querySelector('#rpNote') || {}).value, resumo: (document.querySelector('#rpSum') || {}).value, marca: !!document.querySelector('#rpRasc') && !document.querySelector('#rpRasc').hidden, chave: App.rep && App.rep.model && App.rep.model.key, avisos: [...document.querySelectorAll('.toast,#toast')].map(e => e.textContent).join(' | ') }));
+  const fora = () => A.f.click('body', { position: { x: 5, y: 5 } });
+
+  // 6 (antes de tudo) observação do dia: sair do campo e mudar o período grava no dia certo
+  await A.f.click('[data-dayf="note"]'); await A.keyboard.press('Control+A'); await A.keyboard.type('Obs do dia A');
+  await fora(); await periodo(ontem); await grava(A);
+  const obs = (await arquivo('oee-vacutainer-base.json')).productionDays.find(x => x.id === dia).note;
+  caso(obs === 'Obs do dia A', '6 observação do dia: sair do campo e mudar o período grava no dia certo (' + JSON.stringify(obs) + ')');
+  await periodo(data);
+
+  await A.f.evaluate(() => { App.route = 'reports'; renderNow(); }); await A.f.waitForTimeout(800);
+  assert.ok(await A.f.$('#rpNote'), 'Relatórios na tela de A');
+  // 1 comentário escrito e não salvo: sai do campo, muda o período e volta
+  await A.f.click('#rpNote'); await A.keyboard.type('Comentário de A'); await fora();
+  await periodo(ontem); const t1a = await tela(); await periodo(data); const t1 = await tela();
+  caso(t1.nota === 'Comentário de A' && t1.marca && (t1a.chave === t1.chave || /não foi salvo/.test(t1a.avisos + t1.avisos)), '1 comentário: sair do campo, mudar o período e voltar → o texto volta, marcado como rascunho, com aviso se o relatório mudou (' + JSON.stringify({ t1a: [t1a.chave, t1a.nota, t1a.avisos], t1 }) + ')');
+  // 1b muda o período do próprio relatório (outro relatório): aviso de rascunho não salvo; ao voltar, o texto volta
+  const k0 = await A.f.evaluate(() => { const R = rpState(); window.__mes0 = R.month; return App.rep.model.key; });
+  await A.f.evaluate(() => { const R = rpState(); const [y, m] = R.month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); R.month = d.toISOString().slice(0, 7); renderNow(); }); await A.f.waitForTimeout(300);
+  const t1b = await tela();
+  await A.f.evaluate(() => { rpState().month = window.__mes0; renderNow(); }); await A.f.waitForTimeout(300);
+  const t1c = await tela();
+  caso(t1b.chave !== k0 && t1b.nota === '' && /não foi salvo/.test(t1b.avisos) && t1c.nota === 'Comentário de A' && t1c.marca, '1b outro período do relatório: aviso "não foi salvo"; ao voltar, o comentário escrito volta marcado (' + JSON.stringify({ k0, t1b: [t1b.chave, t1b.nota, t1b.avisos.slice(0, 80)], t1c: [t1c.nota, t1c.marca] }) + ')');
+
+  // 1d o rascunho nunca vai para outro relatório: outro tipo e outro período mostram o deles, e Salvar lá não leva o texto
+  const r1d = await A.f.evaluate(async () => { const R = rpState(), t0 = R.type, m0 = R.month, out = {};
+    for (const t of ['week', 'day']) { R.type = t; renderNow(); await new Promise(r => setTimeout(r, 200)); out[t] = { chave: App.rep.model.key, nota: document.querySelector('#rpNote').value };
+      document.querySelector('#rpNoteSave').click(); await new Promise(r => setTimeout(r, 300)); }
+    R.type = t0; R.month = m0; renderNow(); await new Promise(r => setTimeout(r, 200)); out.volta = document.querySelector('#rpNote').value;
+    out.base = (db().reportNotes || []).filter(n => !n.deleted).map(n => n.key + '=' + n.text); return out; });
+  caso(r1d.week.nota === '' && r1d.day.nota === '' && !r1d.base.some(x => /Comentário de A/.test(x)) && r1d.volta === 'Comentário de A', '1d outro tipo de relatório: o campo vem vazio, Salvar lá não grava o rascunho e ao voltar ele está no seu relatório (' + JSON.stringify(r1d) + ')');
+
+  // 2 a outra estação grava e a tela se refaz
+  await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' e mais');
+  const iv = await B.f.evaluate(() => curDay().shifts.flatMap(s => s.intervals).filter(i => i.kind !== 'extra').map(i => i.id).pop());
+  await B.f.evaluate(([d, i]) => Actions.setIv(d, i, 'good', 21000), [dia, iv]); await grava(B); await reler(A); await fora(); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(500);
+  const t2 = await tela();
+  caso(t2.nota === 'Comentário de A e mais', '2 a outra estação grava e a tela se refaz: o comentário escrito continua (' + JSON.stringify(t2.nota) + ')');
+  // 3 resumo editado
+  await A.f.fill('#rpSum', 'Resumo editado por A'); await A.f.dispatchEvent('#rpSum', 'input'); await fora();
+  await periodo(ontem); await periodo(data); const t3 = await tela();
+  caso(t3.resumo === 'Resumo editado por A', '3 resumo editado: mudar o período e voltar mantém a edição (' + JSON.stringify(t3.resumo) + ')');
+  // 4 salvar
+  await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(500); await grava(A);
+  const base4 = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).map(n => n.text), t4 = await tela();
+  caso(base4.includes('Comentário de A e mais') && !t4.marca, '4 Salvar comentário grava na base e tira a marca (' + JSON.stringify({ base4, marca: t4.marca }) + ')');
+  // 5 descartar
+  await A.f.click('#rpNote'); await A.keyboard.type(' (rascunho)'); await fora();
+  const t5a = await tela(); await A.f.click('#rpNoteDesc'); await A.f.waitForTimeout(300); const t5 = await tela();
+  caso(t5a.marca && t5.nota === 'Comentário de A e mais' && !t5.marca, '5 Descartar volta ao comentário salvo e tira a marca (' + JSON.stringify({ antes: t5a.marca, t5 }) + ')');
+
+  // 7 rascunho aberto em A e B salva outro comentário no mesmo relatório: Salvar de A avisa com o texto de B e não apaga calado
+  await B.bringToFront(); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário salvo por B'); }, await A.f.evaluate(() => App.rep.model.key)); await grava(B);
+  await A.bringToFront(); await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
+  await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' versão A'); await fora();
+  await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(1500);
+  const t7 = await tela(), base7 = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text);
+  caso(/Outra estação salvou outro comentário/.test(t7.avisos) && /Comentário salvo por B/.test(t7.avisos) && base7.includes('Comentário salvo por B') && t7.nota === 'Comentário de A e mais versão A' && t7.marca, '7 outra estação salvou o mesmo relatório: Salvar avisa com o texto dela, a base fica com o dela e o seu continua no campo (' + JSON.stringify({ base7, nota: t7.nota, aviso: t7.avisos.slice(0, 160) }) + ')');
+  await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(800); await grava(A);
+  const base7b = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text);
+  caso(base7b.includes('Comentário de A e mais versão A'), '7b Salvar de novo grava o de A (' + JSON.stringify(base7b) + ')');
+  // 8 exportar e imprimir com rascunho: sai o que está no campo, com aviso de que não está salvo
+  await A.f.click('#rpNote'); await A.keyboard.type(' (só no PDF)'); await fora();
+  await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
+  await A.f.click('#rpTxt'); await A.f.waitForTimeout(800);
+  const t8 = await tela(), doc8 = await A.f.evaluate(() => document.querySelector('#rpDoc .rp-note').textContent);
+  caso(/não está salvo na base/.test(t8.avisos) && /\(só no PDF\)/.test(doc8), '8 exportar com rascunho: leva o que está no campo e avisa que não está salvo (' + JSON.stringify({ aviso: t8.avisos.slice(0, 160), doc8 }) + ')');
+  // 9 F5 ou fechar com rascunho: o navegador pede confirmação
+  const f5 = await A.f.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  caso(f5, '9 F5 ou fechar a página com rascunho de comentário: o navegador pede confirmação');
+  // 10 outra pessoa ou outra pasta: o rascunho não passa
+  const t10 = await A.f.evaluate(async () => { const S = Store.S, q0 = S.quem, u0 = S.user, b = S.backend, n0 = b.name, ler = () => ({ nota: document.querySelector('#rpNote').value, marca: !document.querySelector('#rpRasc').hidden });
+    const r = {}, id0 = localStorage.getItem('vac.userId');   /* outra pessoa = outro ID (contrato 8); só o nome mudar é renomear */
+    S.quem = null; S.user = 'Outra pessoa'; localStorage.setItem('vac.userId', '9098'); renderNow(); r.pessoa = ler(); S.quem = q0; S.user = u0; if (id0 == null) localStorage.removeItem('vac.userId'); else localStorage.setItem('vac.userId', id0); renderNow(); r.volta = ler();
+    b.name = 'Outra pasta'; renderNow(); r.pasta = ler(); b.name = n0; renderNow(); r.fim = ler();
+    const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); r.f5 = e.defaultPrevented; return r; });
+  caso(!t10.pessoa.marca && !/só no PDF/.test(t10.pessoa.nota) && !t10.pasta.marca && !/só no PDF/.test(t10.pasta.nota) && !t10.fim.marca && !t10.f5, '10 outra pessoa (ou sair da sessão) e outra pasta abrem sem o rascunho; ele não volta e o F5 não pergunta mais (' + JSON.stringify(t10) + ')');
+
+  // 10b (2ª devolução do juiz do #385) A escreve, sai da sessão e entra outra pessoa, sem a tela se refazer: a outra não vê nem salva o de A
+  await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
+  await A.f.click('#rpNote'); await A.keyboard.press('Control+A'); await A.keyboard.type('Comentário de A antes de sair'); await fora();
+  const u0 = await A.f.evaluate(() => Store.S.user);
+  const id0b = await A.f.evaluate(() => { const i = localStorage.getItem('vac.userId'); vacAoTrocarUsuario(''); localStorage.setItem('vac.userId', '9098'); vacAoTrocarUsuario('Pessoa Fictícia Z'); return i; });   /* outra pessoa = outro ID (contrato 8) */ await A.f.waitForTimeout(500);
+  const v10b = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value);
+  await A.f.click('#rpNoteSave').catch(() => { }); await A.f.waitForTimeout(800); await grava(A);
+  const n10b = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text + ' · ' + n.by);
+  await A.f.evaluate(([u, i]) => { if (i == null) localStorage.removeItem('vac.userId'); else localStorage.setItem('vac.userId', i); vacAoTrocarUsuario(u); }, [u0, id0b]); await A.f.waitForTimeout(400);
+  const v10c = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value);
+  caso(v10b !== 'Comentário de A antes de sair' && !n10b.some(x => /Comentário de A antes de sair/.test(x)) && v10c !== 'Comentário de A antes de sair', '10b sair da sessão e entrar outra pessoa: a tela se refaz, a outra não vê nem salva o comentário de A, e ele não volta (' + JSON.stringify({ v10b, n10b, v10c }) + ')');
+
+  assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
+  assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
+}).catch(e => { console.error(e); process.exit(1); });

@@ -6,6 +6,7 @@
 // (7) trocar de dia com um campo marcado avisa que o digitado não foi gravado. (8) aviso do scrap do dia em peças; "na hora".
 // Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
@@ -20,7 +21,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const abrirTurno = async (p, t) => { for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } };
   const colar = (p, sel, txt) => p.f.evaluate(([s, t]) => { const inp = document.querySelector(s), dt = new DataTransfer(); dt.setData('text/plain', t); inp.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, [sel, txt]);
   await A.bringToFront();
-  const t = await A.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const t = (await turnosNaTela(A.f))[0];
   await abrirTurno(A, t); await abrirTurno(B, t);
   const ids = await A.f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t);
   assert.ok(ids.length >= 8, 'horas do turno: ' + ids.length);

@@ -96,12 +96,13 @@ const { chromium } = require('playwright');
   await po.evaluate(() => { location.hash = '#cadastros/gel'; }); await po.waitForTimeout(500);
   ok(await po.evaluate(() => !!document.querySelector('#gelPar') && !document.querySelector('#gpOk') && !document.querySelector('#parGel')), '4a Portal: Administração › Gel tem Motivos e parâmetros do gel (só consulta sem a senha)');
   await po.evaluate(() => { Lock.on(Cad.D.seguranca.senhaHash); App.render(); }); await po.waitForTimeout(300);
+  const hoje0 = await po.evaluate(() => todayISO());   /* a vigência nova nasce com o dia do clique: a meia-noite pode cair antes da conferência */
   await po.click('#gelPar [data-pgadd="processo"]'); await po.waitForTimeout(200);
   for (const [k, v] of [['g', '0.98'], ['pT', '2.5'], ['pB', '0.7'], ['pP', '0.5']]) await po.fill(`#gelPar [data-pg="processo.0.${k}"]`, v);   /* vigência nova exige o gel padrão e as três perdas (contrato 1) */ await po.evaluate(() => { const i = document.querySelector('#gelPar [data-pg="registroPelaProducaoDesde"]'); i.value = '2026-12-01'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });   /* kit: o campo de data visível é o texto DD/MM/AAAA */
   await po.click('#gelPar [data-pgadd="motivos"]'); await po.waitForTimeout(200); await po.fill('#gelPar [data-pg="motivos.0.name"]', 'Gel com bolha');
   await po.click('#gpOk'); await po.waitForTimeout(600);
   const pg = await po.evaluate(() => (Cad.D.parametros || {}).gel || null), hoje = await po.evaluate(() => todayISO());
-  ok(pg && pg.processo && pg.processo[0].pT === 2.5 && pg.processo[0].from === hoje && pg.registroPelaProducaoDesde === '2026-12-01' && pg.motivos[0].name === 'Gel com bolha' && /^m-/.test(pg.motivos[0].id), '4a Portal: grava parametros.gel (perdas com vigência a partir de hoje, motivos com id, data de corte G3)');
+  ok(pg && pg.processo && pg.processo[0].pT === 2.5 && [hoje0, hoje].includes(pg.processo[0].from) && pg.registroPelaProducaoDesde === '2026-12-01' && pg.motivos[0].name === 'Gel com bolha' && /^m-/.test(pg.motivos[0].id), '4a Portal: grava parametros.gel (perdas com vigência a partir de hoje, motivos com id, data de corte G3)');
   const recusa = await po.evaluate(() => { App.render(); const W = ParGel.W; W.processo[0].from = '2020-01-01'; W.processo[0].pT = 9; $('#gpOk').click(); return Cad.D.parametros.gel.processo[0].pT; });
   ok(recusa === 2.5, '4a Portal: vigência gravada não muda (data no passado é recusada)');
   await po.waitForTimeout(1200);
