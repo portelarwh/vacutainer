@@ -7890,6 +7890,8 @@ const Sumiu={L:[],
   el.innerHTML=`<b>${n===1?'1 alteração já gravada não está':n+' alterações já gravadas não estão'} mais na pasta.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.${ac?' <b>Há mudança de acesso na lista: veja se quem devia ficar sem acesso continua sem.</b>':''}
    <ul style="margin:6px 0;max-height:170px;overflow:auto">${I.map(i=>`<li>${i.ac?'<b>Acesso</b> · ':''}${esc(i.t)} <span class="small muted">· ${esc(i.onde)} · ${esc(i.por||'?')} em ${fmtDT(i.em)}</span></li>`).join('')}${n>I.length?`<li class="muted">e mais ${n-I.length}</li>`:''}</ul><button class="b sm" id="sumiuOk">Entendi</button>`;
   $('#sumiuOk').onclick=()=>this.ok(ids)}};
+/* caixas do quadro "No celular" do perfil, com o nome da tela (ficha e janela de conflito) */
+const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['enviar','Envia checklist para o turno']];
 const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
@@ -8028,17 +8030,31 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* a pessoa está com uma janela aberta ou digitando: o conflito espera. Abre quando ela terminar, ou quando tentar salvar (podeEditar); a janela dela volta como estava */
  ocupada(){return!!($('.modal.on')||emEdicao())},
  conflitoEspera(){toast('Há um conflito ao gravar o cadastro. Ele abre quando você fechar esta janela ou tentar salvar.',7000,true);clearInterval(this._tConf);this._tConf=setInterval(()=>{if(this.status!=='conflito')return clearInterval(this._tConf);if(!this.ocupada()){clearInterval(this._tConf);this.conflitosAbrir()}},400)},
+ /* perfis[].celular em conflito: uma linha por caixa que ficaria diferente da pasta, com o nome da tela. minha = caixa que eu mudei (a escolher); as outras ficam como na pasta */
+ celCaixas(c){const x=c.op.tipo==='perfis'&amp;&amp;(c.campos||[]).find(y=>y.campo==='celular');if(!x)return null;const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
+  return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* vigências que outra pessoa gravou e que a minha lista não tem: aplicar a minha as remove */
   const tira=c=>(c.campos||[]).flatMap(x=>Array.isArray(x.atual)?x.atual.filter(v=>v&amp;&amp;v.de&amp;&amp;![].concat(x.antes||[],x.depois||[]).some(y=>y&amp;&amp;y.de===v.de&amp;&amp;(y.criadoEm||'')===(v.criadoEm||''))):[]);
+  const mk=v=>v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${r.k}"><td class="small">${r.l}</td><td class="small">${mk(r.a)}</td><td class="small">${mk(r.b)}</td><td class="small"><b>${mk(r.d)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${r.k}" data-q="${q}" aria-label="${t}: ${r.l}">${t}</button>`).join('')}</td></tr>`;
+  const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):t,CX=C.map(c=>this.celCaixas(c));
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
-   ${C.map((c,i)=>`<div class="card"><h3>${esc(opTxt(c.op))}</h3><p class="small">${esc(c.motivo)} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
-    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th></tr>${c.campos.map(x=>`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td></tr>`).join('')}</table></div>`:''}
+   ${C.map((c,i)=>`<div class="card"><h3>${esc(nome(c,opTxt(c.op)))}</h3><p class="small">${esc(nome(c,c.motivo))} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
+    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th>${CX[i]?'<th>Escolha</th>':''}</tr>${c.campos.map(x=>CX[i]&amp;&amp;x.campo==='celular'?CX[i].map(r=>caixa(i,r)).join(''):`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td>${CX[i]?'<td></td>':''}</tr>`).join('')}</table></div>`:''}
     ${c.tipo==='existe'?`<p class="small">Na pasta agora: <span class="mono">${esc(item(c.atual))}</span></p>`:''}
     ${tira(c).map(v=>`<p class="note e" data-tira>Aplicar a minha remove a vigência de ${fmtD(v.de)}${v.criadoPor?' criada por '+esc(v.criadoPor):''}. Para manter as duas, descarte a sua e crie de novo.</p>`).join('')}
-    <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
+    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada caixa.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
-  mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
+  mb.onclick=e=>{let a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]'),i=0;const x=e.target.closest('[data-cx]');
+   if(x){i=+x.dataset.ci;const c=C[i];if(x.dataset.cx)c.escolha={...c.escolha,[x.dataset.cx]:x.dataset.q};const L=this.celCaixas(c),o=this.fila.find(y=>y.id===c.op.id);if(L.some(r=>r.minha&amp;&amp;!r.q))return this.conflitosAbrir();
+    /* todas decididas: grava a da pasta com as minhas escolhidas por cima; os outros campos em conflito seguem na janela */
+    if(o){const at=c.campos.find(y=>y.campo==='celular').atual,m=L.filter(r=>r.minha&amp;&amp;r.q==='minha');
+     if(m.length){o.mudancas.celular={antes:clone(at),depois:{...MT_APP.celPerfil({codigo:c.op.codigo,celular:at}),...Object.fromEntries(m.map(r=>[r.k,r.d]))}};c.caixas=true}else delete o.mudancas.celular;
+     c.campos=c.campos.filter(y=>y.campo!=='celular');c.motivo=c.campos.map(y=>`"${y.campo}" foi mudado por outra pessoa`).join('; ');if(c.campos.length)return this.conflitosAbrir();
+     a=Object.keys(o.mudancas).length>0}}
+   else{if(!a&amp;&amp;!d)return;i=+(a?a.dataset.ca:d.dataset.cd);
+    if(!a&amp;&amp;C[i].caixas){const o=this.fila.find(y=>y.id===C[i].op.id);if(o){o.mudancas={celular:o.mudancas.celular};C[i].campos=[];a=true}}}   /* descarta o resto e mantém as caixas escolhidas */
+   const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
    if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
    if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);Ficha.atualizarBase();this.render();
     const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
@@ -9133,8 +9149,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  /* 23/12/2026 · módulos do app Linha que o perfil vê (MT_APP.celPerfil); o campo só nasce quando alguém muda uma caixa (onInput) */
  celularEd(){const C=MT_APP.celPerfil(this.W),cx=(k,l)=>`<label class="ck" style="min-height:44px">${inpRaw('celular.'+k,'bool',C[k],this.edit)} ${l}</label>`;
   return`<div id="fCel"><h3 style="margin-top:14px">No celular</h3><p class="small">Módulos que este perfil vê no app Linha. Organiza a tela, não substitui senha.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${cx('op','Operação')}${cx('man','Manutenção')}${cx('ges','Indicadores')}${cx('chk','Checklist e formulários')}</div>
-  <div style="border-top:1px solid var(--line)">${cx('enviar','Envia checklist para o turno')}</div></div>`},
+  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.slice(0,4).map(x=>cx(...x)).join('')}</div>
+  <div style="border-top:1px solid var(--line)">${cx(...CEL_CAIXAS[4])}</div></div>`},
  /* 1.9.34 · Fase 5: layout padrão do perfil = cópia do arquivo de preferências de um usuário (00. Bases/Preferencias/<ID>.json, gravado pelo kit
     vacPrefs nas páginas). Vale para quem tem este perfil, no que a pessoa nunca mudou; "Restaurar meu layout" volta a ele. */
  layoutPerfil(){const e=this.edit,L=this.W.layout,us=(Cad.D.usuarios||[]).filter(u=>u.ativo!==false),n=L&amp;&amp;L.chaves?Object.keys(L.chaves).length:0;
@@ -60248,7 +60264,17 @@ function render(){if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}a
 const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
 
 /* ============================ início ============================ */
-function abertoHoje(){const a=turnoAgora();return TURNOS.find(x=>!x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)}
+/* aberto só para concluir (perfil que não mostra a Operação): vale o turno da própria pessoa ou sem dono, nunca o de outra */
+function soConc(){return!!(window.VAC_LINHA&amp;&amp;VAC_LINHA.soConcluir&amp;&amp;VAC_LINHA.soConcluir())}
+function abertoEm(d,c){return TURNOS.find(x=>!x.fechado&amp;&amp;x.data===d&amp;&amp;x.turno===c&amp;&amp;(!soConc()||VAC_LINHA.meu(x.operadorId)))}
+function abertoHoje(){const a=turnoAgora();return abertoEm(a.data,a.t)}
+const deOutro=T=>soConc()&amp;&amp;!VAC_LINHA.meu(T.operadorId)?(window.VAC_PERF?VAC_PERF.nomeDe(String(T.operadorId).trim(),T.operador):T.operador||'outra pessoa'):'';
+/* por que não começa turno aqui (vazio = pode) */
+function motivoNovo(){if(!soConc())return'';const m=VAC_LINHA.motivo('turno novo'),a=turnoAgora(),T=!abertoHoje()&amp;&amp;TURNOS.find(x=>!x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t);
+ return T&amp;&amp;VAC_PERF.conclui('op')?'O turno de agora está aberto em nome de '+deOutro(T)+'. Conclua o seu, na lista de abertos.':m}
+/* botões de começar desativados, com o motivo escrito logo depois */
+function paraNovo(B,ref){const m=motivoNovo();if(!m)return;for(const b of B)if(b){b.disabled=true;b.style.opacity='.5';b.setAttribute('aria-describedby','soMotivo')}
+ if(ref)ref.insertAdjacentHTML('afterend','<p id="soMotivo" style="margin:10px 0 0;text-align:center">'+esc(m)+'</p>')}
 /* 0.9 · início: cartão do turno com produzido/plano, barra e botão "Lançar HH:MM" (abre direto na hora atual); cor só depois de haver lançamento */
 function horarioDoTurno(data,t){
  const ini=hm2min(t.i),fim=hm2min(t.f);
@@ -60301,6 +60327,8 @@ agendarVirada();
 addEventListener('pageshow',conferirHorario);
 document.addEventListener('visibilitychange',conferirHorario);
 /* Lançar: o turno do relógio (cria se preciso). conferir = o Início confere se o botão ainda vale (virada) */
+/* perfil que não mostra a Operação (aberta pelo menu só para concluir): não começa turno novo */
+const soConcluir=()=>{const m=motivoNovo();if(m)toast(m);return!!m};
 function lancarAgora(conferir){
  if(!versaoAtual())return;
  const a=turnoAgora();
@@ -60311,6 +60339,7 @@ function lancarAgora(conferir){
  if(!alvo){
   const fechado=TURNOS.find(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t);
   if(fechado)return folhaTurno(fechado);
+  if(soConcluir())return;
   alvo=novoTurno(a.t,a.data);TURNOS.push(alvo);
   if(!salvarT()){TURNOS.pop();return}
  }
@@ -60328,16 +60357,17 @@ function folhaOutro(){const G=opcoesOutro(),nome=['Hoje','Ontem','Anteontem'];
   <button class="acao" id="oFecha" style="text-align:center;color:var(--mut)">Cancelar</button>`,(m,fim)=>{$('#oFecha',m).onclick=fim;
   $$('[data-outro]',m).forEach(b=>b.onclick=()=>{fim();const[d,c]=b.dataset.outro.split('|');abrirOutro(d,c)})})}
 function abrirOutro(data,c){if(!versaoAtual())return;
- const ab=TURNOS.find(x=>!x.fechado&amp;&amp;x.data===data&amp;&amp;x.turno===c);
+ const ab=abertoEm(data,c);
  if(ab){turnoSel=ab.id;if(location.hash==='#turno')render();else ir('turno');return}
  const fe=TURNOS.find(x=>x.fechado&amp;&amp;x.data===data&amp;&amp;x.turno===c);if(fe)return folhaTurno(fe);
+ if(soConcluir())return;
  const seq=jornada(data),extra=!seq.length,t=extra?turnoDe(c):seq.find(x=>x.c===c);
  if(!t)return toast('Turno não encontrado no cadastro.');
  if(extra&amp;&amp;!confirm('Dia sem jornada no cadastro. Lançar '+t.n+' de '+br(data)+' como turno extra? Para importar, o dia precisa ter esse turno na plataforma.'))return;
  const T=novoTurno(c,data,extra);TURNOS.push(T);if(!salvarT()){TURNOS.pop();return}
  turnoSel=T.id;if(location.hash==='#turno')render();else ir('turno')}
 function ligAbertos(){const o=$('#outroTurno')||$('#escolhaOutro');if(o)o.onclick=folhaOutro;$$('[data-continua]').forEach(b=>b.onclick=()=>{turnoSel=b.dataset.continua;if(location.hash==='#turno')render();else ir('turno')})}
-function ligInicio(){ligAbertos();
+function ligInicio(){ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
  faixaInicio=faixaAtual();
  if($('#lancar'))$('#lancar').onclick=()=>{
   lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
@@ -60360,7 +60390,7 @@ function comum(){const t=$('#tema');if(t)t.onclick=temaCicla;$$('[data-rel]').fo
 let turnoSel=null;const atual=()=>(turnoSel&amp;&amp;TURNOS.find(x=>x.id===turnoSel&amp;&amp;!x.fechado))||abertoHoje()||null;
 const abertosT=()=>TURNOS.filter(x=>!x.fechado).sort((a,b)=>(a.data+a.turno).localeCompare(b.data+b.turno));
 const rotuloLancar=()=>{const a=turnoAgora(),t=a.t&amp;&amp;jornada(a.data).find(x=>x.c===a.t);if(!t||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t))return'';const T=novoTurno(a.t,a.data),ag=slotAgora(T);return ag>=0?'Lançar '+T.slots[ag].de:'Lançar '+t.n};
-const linhaAberto=T=>{const t=turnoDoT(T)||{n:T.turno},n=T.slots.filter(s=>s.real!=null).length;return`<button class="it" data-continua="${esc(T.id)}"><span class="dot" style="background:var(--warn)"></span><div><b>${br(T.data)} · ${esc(t.n)}</b><div class="small muted">${n} de ${T.slots.length} horas · aberto</div></div><span class="small" style="margin-left:auto;font-weight:700">Continuar ›</span></button>`};
+const linhaAberto=T=>{const t=turnoDoT(T)||{n:T.turno},n=T.slots.filter(s=>s.real!=null).length;return`<button class="it" data-continua="${esc(T.id)}"><span class="dot" style="background:var(--warn)"></span><div><b>${br(T.data)} · ${esc(t.n)}</b><div class="small muted">${n} de ${T.slots.length} horas · aberto${deOutro(T)?' · de '+esc(deOutro(T)):''}</div></div><span class="small" style="margin-left:auto;font-weight:700">Continuar ›</span></button>`};
 function slotAgora(T){const a=turnoAgora();if(a.data!==T.data||a.t!==T.turno)return -1;const d=new Date(),m=d.getHours()*60+d.getMinutes();
  return T.slots.findIndex(s=>{let x=hm2min(s.de),y=hm2min(s.ate);if(y<=x)y+=1440;let mm=m;if(mm<x)mm+=1440;return mm>=x&amp;&amp;mm<y})}
 /* 2.0.0 · blocos que se recolhem: abertos quando precisam de atenção (vazio e obrigatório) ou têm algo para ver; a escolha do operador vale até sair da tela */
@@ -60453,7 +60483,7 @@ function cartaoDia(T){const D=diaDe(T),pc=v=>v==null?'—':nf(v*100,1)+'%';
   ${D.L.filter(x=>x.ant).map(x=>{const a=(T.ant||{})[x.c]||{};return`<div class="g2"><label class="f">${esc(x.n)} · produção boa<input class="in" data-ant="${esc(x.c)}" inputmode="numeric" pattern="[0-9]*" value="${a.boa==null?'':esc(String(a.boa))}" placeholder="${CFG.unidade}"></label><label class="f">Catálogo<select class="in" data-antcat="${esc(x.c)}">${CFG.cats.map(c=>`<option value="${esc(c.c)}"${c.c===(a.cat||T.cat)?' selected':''}>${esc(c.c)}</option>`).join('')}</select></label></div>
   <div class="small muted" style="margin-top:-4px">Capacidade ${nf(x.cap)} ${CFG.unidade} · OEE ${pc(x.oee)}</div>`}).join('')}
   <div class="small"><b>OEE do dia:</b> ${D.oee==null?'— <span class="muted">(falta '+esc(D.faltam.join(', '))+')</span>':pc(D.oee)}${D.meta!=null?' · meta '+pc(D.meta):''}</div></div></div>`}
-function ligTurno(){const T=atual();comum();if(!T){ligAbertos();const el=$('#escolhaLancar');if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT();etLive(T,resumo(T))},rr=()=>{salvarT();const y=scrollY;render();scrollTo(0,y)};
+function ligTurno(){const T=atual();comum();if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT();etLive(T,resumo(T))},rr=()=>{salvarT();const y=scrollY;render();scrollTo(0,y)};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&amp;&amp;!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(seqDe(T).find(x=>x.c===T.turno));T.slots=intervalos(T.tSnap).map(s=>({...s,real:null,par:[]}));rr()});
  if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LS.set('operadorId','')}rr();if(OPLISTA==='txt')setTimeout(()=>{const i=$('#op');if(i)i.focus()},0);return}
   const x=acharP(v);T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LS.set('operador',T.operador);LS.set('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LS.set('operador',T.operador);LS.set('operadorId','');sv()};
@@ -64275,9 +64305,16 @@ function pendencias(){
  for(const a of AT)if(a.sit!=='pendente'&amp;&amp;a.ini&amp;&amp;!a.fim&amp;&amp;!retomados.has(a.id))L.push({k:'an',a,dias:diasDesde(a.ini),h:horasDesde(a.ini)});
  return L.sort((x,y)=>y.dias-x.dias||(y.h||0)-(x.h||0));
 }
+/* perfil que não mostra a Manutenção (aberta pelo menu só para concluir): não começa atendimento nem rotina */
+const soConcluir=()=>!!(window.VAC_LINHA&amp;&amp;VAC_LINHA.soConcluir&amp;&amp;VAC_LINHA.soConcluir());
+const naoComeca=o=>{const s=soConcluir();if(s)toast(VAC_LINHA.motivo(o));return s};
+/* botões de começar desativados, com o motivo escrito logo depois de ref */
+function paraNovo(B,o,ref){if(!soConcluir())return;for(const b of B)if(b){b.disabled=true;b.style.opacity='.5';b.setAttribute('aria-describedby','soMotivo')}
+ if(ref)ref.insertAdjacentHTML('afterend','<p id="soMotivo" style="margin:10px 0;text-align:center">'+esc(VAC_LINHA.motivo(o))+'</p>')}
 function abrirPonto(a,pt){
  const anterior=atendimentoPonto(a,pt);
  if(anterior){ir('at/'+anterior.id);return}
+ if(naoComeca('atendimento novo'))return;
  const b=novo();
  Object.assign(b,{eq:pt.eq||a.eq,tipo:pt.tipo||'corretiva',sint:pt.desc||'',sit:'pendente',pontoOrigem:{atendimento:a.id,ponto:pt.id}});
  AT.push(b);
@@ -64439,7 +64476,7 @@ const ROTAS=[['inicio','Início',ICO_INICIO],['atender','Atender',ICO_CHAVE],['h
 /* 2.39.0 · barra de baixo igual à da Operação: aparece nas telas principais e some dentro do atendimento, da rotina e do envio; Atender abre o atendimento novo (igual ao botão grande) */
 function tabs(rota){const t=$('#tabs');if(!t)return;const atual=rota==='hist'?'hist':rota==='ajustes'?'ajustes':(rota===''||rota==='inicio')?'inicio':'';t.hidden=!['','inicio','hist','equipe','ajustes'].includes(rota);
  t.innerHTML=ROTAS.map(([k,n,i])=>k==='atender'?`<button type="button" data-tab="atender"><i>${i}</i>${n}</button>`:`<a href="#${k}" data-tab="${k}" class="${atual===k?'on':''}"${atual===k?' aria-current="page"':''}><i>${i}</i>${n}</a>`).join('');
- const b=$('[data-tab="atender"]',t);if(b)b.onclick=atenderNovo}
+ const b=$('[data-tab="atender"]',t);if(b){b.onclick=atenderNovo;const s=soConcluir();b.style.opacity=s?'.5':'';if(s)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')}}   /* só para concluir: apagado, e o toque diz o motivo */
 function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');tabs(rota);pararMic();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
  a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():rota==='ajustes'?vAjustes():vInicio();({at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe,ajustes:ligAjustes}[rota]||ligInicio)(arg);scrollTo(0,0)}
 /* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
@@ -64453,7 +64490,8 @@ const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS_DIA.find(t=>t[0]
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{if(l.cat)return foraNome(l.cat);const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
 const rotMesmoTec=r=>{const id=LS.get('tecId',''),n=LS.get('tec','');return id?String(r.tecId||'')===String(id):String(r.tec||'')===String(n)};
-const rotAchar=d=>ROT.find(r=>r.data===d&amp;&amp;rotMesmoTec(r));
+/* só para concluir: a rotina aberta sem ID de técnico também aparece, para não ficar presa */
+const rotAchar=d=>{const r=ROT.find(r=>r.data===d&amp;&amp;rotMesmoTec(r));return soConcluir()&amp;&amp;(!r||r.fechada)&amp;&amp;ROT.find(x=>x&amp;&amp;x.data===d&amp;&amp;!x.fechada&amp;&amp;!String(x.tecId||'').trim()&amp;&amp;(x.linhas||[]).length)||r};
 /* 2.42.0 · a Rotina registra só o que é fora da máquina (pedido do responsável, 21/12/2026): sai o alternador Fora/Na máquina; o que foi na máquina vira atendimento (atalho na tela).
    As linhas "na máquina" já gravadas continuam na lista, editáveis e apagáveis, e vão à plataforma no mesmo formato. */
 let ROTD='',ROTSEL={ini:'',sug:0,cat:'',txt:''};
@@ -64531,7 +64569,9 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
  $$('[data-glv]').forEach(b=>b.onclick=()=>{const[i,m]=b.dataset.glv.split(':').map(Number);ROTSEL.ini=m2hm(i);ROTSEL.sug=m;rr();const g=$('#rReg');if(g)g.scrollIntoView({block:'start'});toast('Livre '+m2hm(i)+' · '+rotHm(m)+': escolha a atividade e toque no tempo.')});
  $$('[data-agat]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.agat));
  $$('[data-rini]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rini),r=rotAchar(d);if(!l)return;const v=prompt('Começou às (HH:MM). Vazio tira o horário.',l.ini||'');if(v==null)return;const t=v.trim();if(t&amp;&amp;hm2m(t)==null)return toast('Use HH:MM, por exemplo 08:30.');rotMut(r,()=>{if(t)l.ini=m2hm(hm2m(t));else delete l.ini});rr()});
- const add=async min=>{if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');
+ const rotSem=()=>!rotAchar(d)&amp;&amp;naoComeca('rotina nova');
+ {const sem=!rotAchar(d),nm=$('#rNaMaq');paraNovo([nm,...(sem?$$('#rReg button,#rReg input,[data-glv],[data-rat]'):[])],sem?'atendimento nem rotina nova':'atendimento novo',nm)}
+ const add=async min=>{if(rotSem())return;if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');
   if(!ROTSEL.cat)return toast('Escolha a atividade (Oficina, Limpeza, Reunião…).');
    const iv=($('#rIni')||{}).value||'',im=hm2m(iv);if(im==null)return toast('Informe a hora em que começou: o horário é obrigatório.');
    if(im+min>1440)return toast('A atividade passa da meia-noite. Divida em duas.');
@@ -64547,9 +64587,9 @@ function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scroll
  $$('[data-rmp]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rmp),r=rotAchar(d);if(!l)return;rotMut(r,()=>{l.min=Math.min(1440,(+l.min||0)+15)});rr()});
  $$('[data-rmn]').forEach(b=>b.onclick=()=>{const l=lin(b.dataset.rmn),r=rotAchar(d);if(!l)return;rotMut(r,()=>{l.min=Math.min(+l.min,Math.max(15,(+l.min||0)-15))});rr()});
  $$('[data-rx]').forEach(b=>b.onclick=()=>{const r=rotAchar(d),l=lin(b.dataset.rx);if(!l)return;const bak=JSON.stringify(r.linhas);rotMut(r,()=>{r.linhas=r.linhas.filter(x=>x.id!==l.id)});rr();toast('Linha apagada.',{txt:'Desfazer',fn:()=>{rotMut(r,()=>{r.linhas=JSON.parse(bak)});rr()}})});
- $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a)return;if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
+ $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a||rotSem())return;if(!LS.get('tec','').trim())return toast('Informe o técnico da rotina.');let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
   const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
- const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;if(!String(r.tec||'').trim())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(pe.length&amp;&amp;!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast('Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
+ const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;const semTec=!String(r.tec||'').trim();if(semTec&amp;&amp;!soConcluir())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(semTec)pe.unshift('Sem técnico, esta rotina não vai para a plataforma. Ela fica só neste celular.');if(pe.length&amp;&amp;!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast(semTec?'Rotina fechada. Ela fica só neste celular.':'Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
  const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
  const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))};
  const pf=$('#rPdf');if(pf)pf.onclick=async()=>{const r=rotAchar(d);if(!r)return;if(!jsPdf())return toast('PDF indisponível neste app. Abra pelo Linha.');pf.disabled=true;try{const f=await arquivoPdfRotina(r);if(f)baixarArq(f)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')')}finally{pf.disabled=false}}}
@@ -64619,9 +64659,9 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
 function vAjustes(){return topo('Ajustes',CFG.linha,'<a class="ib" href="#inicio" style="text-decoration:none" aria-label="Voltar">‹</a>')+`<main>${window.VAC_LINHA?'<div class="card"><h2>Backup para a plataforma</h2><p class="small muted">Dentro do Linha, o backup e o envio ficam em Dados e envio.</p></div>':bkCard()}${temaCard()}<div class="card"><h2>Mapa</h2><p class="small muted" id="mapaSt">${mapaLer()?'Pontos do mapa recebidos neste celular: '+mapaLer().pontos.length+'.':'Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.'}</p></div><div class="card"><h2>Sobre este celular</h2><p class="small muted">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo.</p><p class="small muted">Versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></div></main>`}
 function ligAjustes(){comum();bkLigar();temaLiga()}
-async function atenderNovo(){if(NOVOEM)return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
+async function atenderNovo(){if(NOVOEM||naoComeca('atendimento novo'))return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
   abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}}
-function ligInicio(){comum();ptCarregar();{const nf=$('#novoFora');if(nf)nf.onclick=()=>{ROTD='';ir('rot');setTimeout(()=>{const g=$('#rReg');if(g)g.scrollIntoView({block:'start'})},60)}}{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});bkLigar();$('#novo').onclick=atenderNovo;mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
+function ligInicio(){comum();ptCarregar();{const nf=$('#novoFora');if(nf)nf.onclick=()=>{ROTD='';ir('rot');setTimeout(()=>{const g=$('#rReg');if(g)g.scrollIntoView({block:'start'})},60)}}{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});bkLigar();$('#novo').onclick=atenderNovo;{const sem=!rotAchar(hojeIso()),P=$$('[data-abp]').filter(b=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),q=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);return!q||!atendimentoPonto(a,q)});paraNovo([$('#novo'),sem?$('#novoFora'):null,...P],sem?'atendimento nem rotina nova':'atendimento novo',$('#novo').parentElement)}mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
  const st=$('#selTodos');if(st)st.onclick=()=>{if(AT.every(a=>SEL.has(a.id)))SEL.clear();else AT.forEach(a=>SEL.add(a.id));const y=scrollY;render();scrollTo(0,y)};
@@ -66599,7 +66639,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 #vl:has(.pfn) .cab .pfn{grid-area:2/2/3/4;align-self:start;line-height:1.25;overflow-wrap:anywhere}
 @media (max-height:720px){#vl:has(.pfn) .mods2 .mod{padding-left:10px;padding-right:10px;column-gap:8px}}
 html:has(.pfp){scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}.pfh:focus{outline:none}.pfv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.pfa p{margin:0}.pfa p+p{margin-top:6px}
+.pfa p{margin:0}.pfa p+p,.pfa .bt+p{margin-top:6px}.pfa .bt{width:100%;min-height:48px;margin-top:6px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -66677,7 +66717,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
  function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}if(id==='chk'&amp;&amp;!MD.oficial())setTimeout(()=>GD.modelos(),0);window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
-   ir(m){if(M[m]&amp;&amp;!PERF.ve(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
+   ir(m){if(M[m]&amp;&amp;!PERF.acessa(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
+   motivo:o=>PERF.motivo(id,o),meu:d=>{const e=PERF.eu();return!e||PERF.meu({dono:String(d??'').trim()},e)},
+   soConcluir:()=>!PERF.ve(id),   /* perfil que não mostra este módulo: só conclui o que está aberto; turno, atendimento e rotina novos ficam fora */
    trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
   document.open();document.write(h);document.close();NAV.ligar(NOMES[id]||'');bkAutoLigar()}
@@ -67227,7 +67269,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':''))).join('')}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
    ${I.mt.length+I.mm.length+I.alt.length+I.rt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
-   ${I.abertos?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:''}
+   ${!I.abertos?'':PERF.ve('op')?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:PERF.naoVao('op','turno(s) aberto(s)',PERF.abertos('op'))}
+   ${PERF.ve('man')?'':PERF.naoVao('man','atendimento(s) com "Falta na Manutenção"',PERF.abertos('man').filter(a=>a.k==='mm'&amp;&amp;envIncompleto(a.x)&amp;&amp;I.mm.some(x=>x.id===a.x.id)))}
    ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s), ${S.mm.length} atendimento(s) e ${S.rt.length} rotina(s)${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
    <button class="bt" id="volta">Voltar</button>`;
   el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ENVP.todos=b.dataset.ev==='todos';ENVP.fora.clear();ENVP.so=null;enviar()});
@@ -67794,26 +67837,46 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   rasc(){let r=null;try{r=JSON.parse(localStorage.getItem('linha.modelos.rascunho')||'null')}catch(e){}const n=r&amp;&amp;Array.isArray(r.mudancas)?r.mudancas.length:0;
    return n?['Há '+bkPlural(n,'mudança','mudanças')+' no rascunho do Checklist. '+(n>1?'Seguem guardadas':'Segue guardada')+' neste celular.'+(r.enviada?'':' Para enviar, troque quem usa em Dados e envio.')]:[]},
   emAberto:a=>a.sit==='pendente'||!!a.ini&amp;&amp;!a.fim,
-  /* turno e atendimento abertos que não são de quem está se identificando (pelo ID) */
+  /* turno, atendimento e rotina abertos que não são de quem está se identificando (pelo ID) */
   deOutros(id){const q=(L,u,p,n,i)=>{const R=L.filter(x=>String(x[i]??'').trim()!==id);return R.length?bkPlural(R.length,u,p)+' ('+[...new Set(R.map(x=>this.nomeDe(String(x[i]??'').trim(),x[n])))].join(', ')+')':''};
-   return[q(this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos','operador','operadorId'),q(this.regs('mm.atend').filter(this.emAberto),'atendimento','atendimentos','tec','tecId')].filter(Boolean).join(' e ')},
+   return[q(this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos','operador','operadorId'),q(this.regs('mm.atend').filter(this.emAberto),'atendimento','atendimentos','tec','tecId'),q(this.regs('mm.rotinas').filter(x=>!x.fechada&amp;&amp;this.rotAb(x)),'rotina','rotinas','tec','tecId')].filter(Boolean).reduce((s,x,i,L)=>i?s+(i<L.length-1?', ':' e ')+x:x,'')},
+  /* o que só se conclui dentro do módulo: turno e rotina abertos, atendimento em aberto ou incompleto. dono = ID de quem lançou ('' = sem dono) */
+  rotAb(x){return!x.enviado&amp;&amp;Array.isArray(x.linhas)&amp;&amp;!!x.linhas.length&amp;&amp;!(x.fechada&amp;&amp;!String(x.tec??'').trim())&amp;&amp;   /* fechada sem técnico: não vai, e não há mais o que concluir */
+   !(MM&amp;&amp;MM.rotPronta(x,hojeISO()))},
+  abertos(m){const q=(k,L,n,i)=>L.map(x=>({k,x,n:x[n],dono:String(x[i]??'').trim()}));
+   return m==='op'?q('mt',this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'operador','operadorId'):m==='man'?[...q('mm',this.regs('mm.atend').filter(x=>this.emAberto(x)||!x.enviado&amp;&amp;envIncompleto(x)),'tec','tecId'),...q('rt',this.regs('mm.rotinas').filter(x=>this.rotAb(x)),'tec','tecId')]:[]},
+  meu(a,e){return!a.dono||a.dono===e.id},
+  /* módulo que o perfil não mostra, com algo aberto da própria pessoa ou sem dono: abre só para concluir. Conferido a cada vez; nada é gravado */
+  conclui(m){try{const e=this.eu();return!!(e&amp;&amp;M[m]&amp;&amp;!this.ve(m)&amp;&amp;!semCadDe(m))&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))}catch(x){return false}},
+  acessa(m){return this.ve(m)||this.conclui(m)},
+  /* dentro do módulo aberto só para concluir: por que não dá para começar (vazio = pode). o = o que não começa */
+  motivo(m,o){return this.ve(m)?'':this.conclui(m)?'Seu perfil não começa '+o+' aqui. Conclua o que está aberto.':'Tudo concluído. Volte ao menu.'},
   /* a pessoa escolheu outro nome dentro do módulo: vale o do módulo, e o menu diz */
   outroNome(e){return['op','man'].filter(m=>M[m]&amp;&amp;this.ve(m)).map(m=>{const[n,i]=this.ASS[m].map(k=>String(lerLS(k,'')??'').trim());return i&amp;&amp;i!==e.id||!i&amp;&amp;n?NOMES[m]+' está com '+this.nomeDe(i,n)+(i?'':' (sem ID)')+'.':''}).filter(Boolean)},
   nPerfil(g){return(this.base().perfis.find(x=>x.c===g.p)||{}).n||'Perfil não encontrado'},
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
   /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
-  avisos(){let t=[];try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push('Seu perfil não tem módulo no celular. Peça à Administração.');
-    t=[...t,...this.outroNome(e),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>this.presos(m)),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc():[])]}catch(x){}
-   return t.length?'<div class="aviso pfa" id="pfAviso">'+t.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':''},
-  /* pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
-  presos(mod){const P=dadosPendItens(),fora=(L,p)=>L.filter(x=>!p.includes(x)&amp;&amp;!p.some(y=>y.id===x.id)),
+  avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push(h('Seu perfil não tem módulo no celular. Peça à Administração.'));
+    t=[...t,...this.outroNome(e).map(h),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>{const[P,O]=this.presos(m);return[...P.map(h),...(this.conclui(m)?[`<button type="button" class="bt" data-con="${m}" aria-label="Abrir para concluir: ${NOMES[m]}">Abrir para concluir</button>`]:semCadDe(m)&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))?[h('Para concluir, '+this.CAD)]:[]),...O.map(h)]}),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc().map(h):[])]}catch(x){}
+   return t.length?'<div class="aviso pfa" id="pfAviso">'+t.join('')+'</div>':''},
+  /* devolve [avisos do que a pessoa resolve, avisos do que é de outra pessoa]; o botão fica entre os dois. pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
+  presos(mod){const P=dadosPendItens(),e=this.eu(),A=this.abertos(mod),alheio=(k,x)=>A.some(a=>a.k===k&amp;&amp;a.x.id===x.id&amp;&amp;!this.meu(a,e)),fora=(L,p)=>L.filter(x=>!p.includes(x)&amp;&amp;!p.some(y=>y.id===x.id)),
     pend=mod==='op'?[['mt',P.mt,'turno','turnos'],['',P.alt,'turno apagado','turnos apagados']]:[['mm',P.mm,'atendimento','atendimentos'],['rt',P.rt,'rotina','rotinas']],
-    ab=mod==='op'?[['mt',this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos']]:[['mm',fora(this.regs('mm.atend').filter(x=>this.emAberto(x)||!x.enviado),P.mm),'atendimento','atendimentos'],['rt',fora(this.regs('mm.rotinas').filter(x=>!x.enviado&amp;&amp;Array.isArray(x.linhas)&amp;&amp;x.linhas.length),P.rt),'rotina','rotinas']];
+    tudo=mod==='op'?[['mt',this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos']]:[['mm',fora(this.regs('mm.atend').filter(x=>this.emAberto(x)||!x.enviado),P.mm),'atendimento','atendimentos'],['rt',fora(this.regs('mm.rotinas').filter(x=>this.rotAb(x)),P.rt),'rotina','rotinas']],
+    ab=tudo.map(([k,L,...r])=>[k,L.filter(x=>!alheio(k,x)),...r]);
    const diz=(G,aberto,onde)=>{const C=G.map(([k,L,u,p])=>[L.filter(x=>(k?bkOnde(k,x):'')===onde).length,u,p]).filter(x=>x[0]),n=C.reduce((s,x)=>s+x[0],0);if(!n)return'';
      const s=n>1?'s':'',g=C.every(x=>x[1]==='rotina')?'a':'o',q='Há '+C.map(x=>bkPlural(...x)).join(' e ');
      if(onde==='no')return aberto?q+' abert'+g+s+' de '+NOMES[mod]+', já no Drive.':q+' de '+NOMES[mod]+' já no Drive. Para a plataforma, use Dados e envio.';
-     return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular. Use Dados e envio.')};
-   return[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).filter(Boolean)},
+     return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular.'+(aberto?'':' Use Dados e envio.'))};
+   return[[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).filter(Boolean),[this.deQuem(mod,tudo.map(([k,L,...r])=>[L.filter(x=>alheio(k,x)).map(x=>A.find(a=>a.k===k&amp;&amp;a.x.id===x.id)),...r]).filter(x=>x[0].length))].filter(Boolean)]},
+  CAD:'receba o cadastro em Dados e envio › Atualizar cadastro ou dia.',
+  /* Enviar, módulo que o perfil não mostra: o que não vai, separado entre o que é da pessoa (ou sem dono) e o que é de outra, cada um com o caminho */
+  naoVao(m,q,L){const e=this.eu(),A=L.filter(a=>this.meu(a,e)),B=L.filter(a=>!this.meu(a,e));
+   return[A.length?A.length+' '+q+' não vão: '+(semCadDe(m)?this.CAD:'no menu, toque em Abrir para concluir.'):'',
+    B.length?B.length+' '+q+' de outra pessoa não vão: '+(B.every(a=>this.gente().some(x=>x.id===a.dono))?'quem lançou se identifica em Dados e envio › Trocar.':'peça a quem vê '+NOMES[m]+' no perfil.'):''].filter(Boolean).map(x=>'<p class="sub">'+esc(x)+'</p>').join('')},
+  /* aberto de outra pessoa: só ela conclui, com o nome dela em Trocar. Quem não está mais na lista não tem como se identificar */
+  deQuem(mod,G){const L=G.flatMap(x=>x[0]);if(!L.length)return'';const s=L.length>1?'s':'',g=G.every(x=>x[1]==='rotina')?'a':'o',D=[...new Set(L.map(a=>a.dono))],na=D.every(d=>this.gente().some(x=>x.id===d));
+   return'Há '+G.map(([l,u,p])=>bkPlural(l.length,u,p)).join(' e ')+' abert'+g+s+' de '+NOMES[mod]+', de '+D.map(d=>this.nomeDe(d,L.find(a=>a.dono===d).n)).join(' e ')+'. Para concluir, '+(na?(D.length>1?'cada pessoa':'essa pessoa')+' se identifica em Dados e envio › Trocar.':'peça a quem vê '+NOMES[mod]+' no perfil.')},
   foraDoPerfil(m){bkToast('Seu perfil não mostra '+NOMES[m]+' neste celular.')},
   /* linha de Dados e envio */
   linha(){if(!this.gente().length)return'';const e=this.eu();return`<div class="pfq"><span>Quem usa: <b>${esc(e?e.n:'não informado')}</b></span><button class="bt" id="pfTroca">${e?'Trocar':'Informar'}</button></div>`},
@@ -68062,7 +68125,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  window.VAC_LINHA_TURNO=Object.fromEntries(['lista','abrir','visao','enviarDoc','evento','foto','verFoto','pendentes','fila','recusados','descartar','sincronizar','ouvir','modelos'].map(k=>[k,(...a)=>TURNO[k](...a)]));
  Object.assign(window.VAC_LINHA_TURNO,{capaz:async()=>{const{ok,motivo}=await TURNO.capaz();return{ok,motivo}},salvarModelo:m=>TURNO.modelo({modelo:m},'modelo'),apagarModelo:(id,rev)=>TURNO.modelo({apagar:id,rev},'apagado')});
  /* módulo que abre sem passar pelo menu: o único do perfil ou o último usado (se a pessoa marcou); instalação, backup devido e aviso vêm antes */
- const destino=()=>{const u=PERF.so()||(ls.get(K+'.lembrar')?ls.get(K):'');return!bkAviso&amp;&amp;u&amp;&amp;M[u]&amp;&amp;PERF.ve(u)&amp;&amp;!semCadDe(u)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido()?u:''};
+ const destino=()=>{const u=PERF.so()||(ls.get(K+'.lembrar')?ls.get(K):'');return!bkAviso&amp;&amp;u&amp;&amp;M[u]&amp;&amp;PERF.acessa(u)&amp;&amp;!semCadDe(u)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido()?u:''};
  /* 2.46.0 · LINHA-INICIO: versão na pílula do cabeçalho; o toque abre "Sobre a versão" com o que existe neste celular (o que falta não aparece,
     nunca vira zero). Na página publicada, Verificar agora lê versao.json do próprio site (sem recarregar); a pílula ganha um ponto quando
     há versão nova, e só "Atualizar agora", tocado pela pessoa, recarrega. No Linha.html por arquivo, a versão nova vem num arquivo novo. */
@@ -68125,6 +68188,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    <div class="aviso" id="filaAlerta" hidden></div>
    <label class="lembra"><input type="checkbox" id="lem"${lem?' checked':''}> Abrir direto no último módulo usado</label>`:''}`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ls.set(K,b.dataset.m);abrir(b.dataset.m)});
+  el.querySelectorAll('[data-con]').forEach(b=>b.onclick=()=>{const m=b.dataset.con;if(!PERF.acessa(m))return menu();ls.set(K,m);abrir(m)});
   const dd=document.getElementById('dia');if(dd)dd.onclick=vDia;const dx=document.getElementById('dados');if(dx)dx.onclick=dadosEnvio;
   const l=document.getElementById('lem');if(l)l.onchange=()=>ls.set(K+'.lembrar',l.checked?'1':'');
   const pv=document.getElementById('ver');if(pv)pv.onclick=()=>VER.folha();VER.auto();
@@ -68152,7 +68216,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  try{irReceber=sessionStorage.getItem('linha.receber');sessionStorage.removeItem('linha.receber')}catch(e){}
  if(irReceber==='chk'||irReceber==='ges'){menu();if(PERF.ve(irReceber))receber(irReceber);else PERF.foraDoPerfil(irReceber);bkAutoLigar();GD.ligar();return}
  let irM='';try{irM=sessionStorage.getItem('linha.ir')||'';sessionStorage.removeItem('linha.ir')}catch(e){}
- if(irM&amp;&amp;M[irM]&amp;&amp;!PERF.ve(irM)){menu();PERF.foraDoPerfil(irM);bkAutoLigar();GD.ligar();return}
+ if(irM&amp;&amp;M[irM]&amp;&amp;!PERF.acessa(irM)){menu();PERF.foraDoPerfil(irM);bkAutoLigar();GD.ligar();return}
  if(irM&amp;&amp;M[irM]&amp;&amp;!semCadDe(irM)){abrir(irM);bkAutoLigar();GD.ligar();return}
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
@@ -71117,14 +71181,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "ad261094f0e0c417630fd2953bd2d8f6042bda08fe26c7154c559289240786e4",
-      "bytes": 1746337
+      "sha256": "cf94783f3b163e47ca41af05229fe79714c8b604d762b679171da020cd3748d8",
+      "bytes": 1749188
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9cc006a1f16b3eeeea6680f49b6a046b76548c34a188f2b74e3cde8c47fade96",
+  "enginesSha256": "0af7779427be60cf156a9f33d6a833dab388bbf29ad76ca98b4fd91537cf5be6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
