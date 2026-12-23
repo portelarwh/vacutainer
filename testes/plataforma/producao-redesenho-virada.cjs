@@ -1,4 +1,4 @@
-// PROD-REDESENHO-OUTROS (3.2.172) junto com o NAV-04-B (período pendente da casca, 3.2.170): campos que passaram a esperar a confirmação
+// PROD-REDESENHO-OUTROS (3.2.176) junto com o NAV-04-B (período pendente da casca, 3.2.170): campos que passaram a esperar a confirmação
 // (observação e scrap do Lançar meu turno: CAMPOS_LANC) ou a digitação (minutos da hora extra e quantidade de segurança e qualidade:
 // CAMPOS_RASCUNHO) não prendem nem engolem o dia novo. Enquanto o foco está no campo, o texto e o foco ficam e a tela não muda de dia;
 // Também (devolução do juiz do #385) segurança e qualidade do Lançar meu turno, quantidade real da ordem e observação do lote.
