@@ -6134,6 +6134,89 @@ function impCelValidar(k){const C=vacCelCaixa,it=C.lista('mm').find(i=>i.k===k);
     if(Cad.ops([{acao:'edição',tipo:'equipamentos',codigo:q.codigo,origem:'validação de importação do celular',motivo:'Nome informado pelo técnico no app Manutenção',mudancas:{apelidos:{antes:q.apelidos??null,depois:ap(q).concat([nomeEq]).join('; ')}}}])===false)return}}
   if(precisaMf){const cod=$('#vlMf',mb).value;if(cod){const q=cadItem('modosFalha',cod);if(q){v.mf=String(q.codigo);v.mfn=q.nome||P.mfn}}else{v.mf='';v.mfn=P.mfn}}
   C.validar(k,v);Modal.close();toast('Atendimento validado. Agora grave em Equipamentos.');App.render()}}
+/* Entrega 5b · passo 1 da proposta de cadastro do celular (linha-cadastro-proposta, tipo 'cd' da caixa): a Administração cria os equipamentos
+   novos pela fila do cadastro, com o código de EqMes.proximo e o campo aditivo propostaCel:{id,prov}. Só cria: nenhum equipamento existente
+   muda. A chave é (id, prov): o que já está no cadastro ou na fila deste navegador (Cad.D recomposto) volta "repetida", sem código novo; por
+   isso repetir o passo (aba fechada, pasta fora) não duplica. "Usar o existente" não grava nada no cadastro. No item da caixa ficam prov
+   (id provisório › código), usar (escolhas "Usar o existente") e passo1 (quem, pelo ID, e quando), só depois de gravado. Permissão: a mesma
+   de Equipamentos. As fotos são relidas do IndexedDB (vacCelArq): a lista do item não basta. */
+const CadPasso1={
+ ehProv:v=>/^N\d+$/.test(String(v)),
+ item(id){return vacCelCaixa.lista('cd').find(i=>i.p.id===id)||null},
+ eq(D,c){return(D.equipamentos||[]).find(q=>String(q.codigo)===String(c))||null},
+ novo(P,r,codigo,pai,linha){return{codigo,nome:r.nome,pai,linha,posicao:null,tipo:'equipamento',papel:'equipamento',categoria:'linha',fabricante:null,modelo:null,numeroSerie:null,ano:null,dados:{},foto:null,documentos:[],ativo:true,propostaCel:{id:P.id,prov:r.prov}}},
+ /* uma linha por novo, pai antes do filho: ok, repetida (já criado: cod), ausente (pai fora) ou invalida; parecido = nome igual sob o mesmo pai */
+ analisar(P,D,usar={}){const R=[],por=new Map();
+  for(const n of vacCadProp.ordemNovos(P.mudancas.novos)){const r={prov:n.prov,nome:n.nome,pai:n.pai,paiCod:null,estado:'ok'},pp=this.ehProv(n.pai)?por.get(n.pai):null;
+   r.paiCod=this.ehProv(n.pai)?(pp&amp;&amp;pp.cod)||null:String(n.pai);
+   const ja=vacCadProp.prov(D,P.id,n.prov)||(usar[n.prov]&amp;&amp;this.eq(D,usar[n.prov])?String(usar[n.prov]):null);
+   if(ja){r.estado='repetida';r.cod=ja}
+   else if(n.erro){r.estado=/ciclo|repetido/.test(n.erro)?'invalida':'ausente';r.motivo=n.erro}
+   else if(pp&amp;&amp;(pp.estado==='ausente'||pp.estado==='invalida')){r.estado='ausente';r.motivo='o pai '+n.pai+' ficou de fora'}
+   else if(!pp){const q=this.eq(D,n.pai);if(!q){r.estado='ausente';r.motivo='pai não existe mais'}else if(q.ativo===false){r.estado='ausente';r.motivo='pai desativado'}}
+   if(r.estado==='ok'){const q=r.paiCod?this.eq(D,r.paiCod):null,es=cadValidarItem('equipamentos',this.novo(P,r,EqMes.proximo(D,[]),r.paiCod,q?q.linha??null:null),D,{novo:true});
+    if(es.length){r.estado='invalida';r.motivo=es.join('; ')}
+    else if(r.paiCod){const s=(D.equipamentos||[]).find(e=>e.ativo!==false&amp;&amp;String(e.pai??'')===r.paiCod&amp;&amp;EqMes.norm(e.nome)===EqMes.norm(r.nome));if(s)r.parecido={codigo:String(s.codigo),nome:s.nome}}}
+   por.set(n.prov,r);R.push(r)}
+  return R},
+ /* o que gravar: escolhas[prov] = 'criar' ou o código do parecido ("Usar o existente"). Linha com parecido e sem escolha não é aplicada */
+ plano(P,escolhas={},D=Cad.D,usar={}){const L=this.analisar(P,D,usar),prov={},us={},usados=[],ops=[],fora=[],falta=[],novos=[];
+  for(const r of L){
+   if(r.estado==='repetida'){prov[r.prov]=r.cod;if(usar[r.prov]===r.cod)us[r.prov]=r.cod;continue}
+   if(r.estado!=='ok'){fora.push({prov:r.prov,nome:r.nome,motivo:r.motivo});continue}
+   const e=escolhas[r.prov];
+   if(r.parecido&amp;&amp;e!=='criar'&amp;&amp;e!==r.parecido.codigo){falta.push(r.prov);continue}
+   if(r.parecido&amp;&amp;e===r.parecido.codigo){prov[r.prov]=us[r.prov]=r.parecido.codigo;continue}
+   const pai=r.paiCod||prov[r.pai];if(!pai){fora.push({prov:r.prov,nome:r.nome,motivo:'o pai '+r.pai+' ficou de fora'});continue}
+   const S={...D,equipamentos:(D.equipamentos||[]).concat(novos)},q=this.eq(S,pai),cod=EqMes.proximo(D,usados),item=this.novo(P,r,cod,pai,q?q.linha??null:null);
+   const es=cadValidarItem('equipamentos',item,S,{novo:true});if(es.length){fora.push({prov:r.prov,nome:r.nome,motivo:es.join('; ')});continue}
+   novos.push(item);usados.push(cod);prov[r.prov]=cod;
+   ops.push({acao:'criação',tipo:'equipamentos',codigo:cod,origem:'proposta do celular '+P.id,motivo:'cadastro de campo: '+r.prov+' proposto no celular (ID '+P.porId+')',item})}
+  return{linhas:L,ops,prov,usar:us,fora,falta}},
+ /* grava pela fila do cadastro e espera a confirmação. Devolve {estado:'gravado'|'fila'|'conflito'|'recusado'|'escolha', motivo?, ...plano} */
+ async aplicar(P,escolhas={}){const C=vacCelCaixa,it=this.item(P&amp;&amp;P.id);
+  if(!it)return{estado:'recusado',motivo:'A proposta não está na caixa.'};
+  if(!Cad.D)return{estado:'recusado',motivo:'O cadastro ainda não foi lido. Abra uma pasta com o cadastro.'};
+  if(!Cad.podeEditarAssunto('equipamentos'))return{estado:'recusado',motivo:Cad._m};
+  const pl=this.plano(P,escolhas,Cad.D,it.usar||{});
+  if(pl.falta.length)return{estado:'escolha',motivo:'Escolha o que fazer com '+pl.falta.join(', ')+': criar novo ou usar o existente.',...pl};
+  let estado;
+  if(pl.ops.length){const r=Cad.ops(pl.ops);if(r===false)return{estado:'recusado',motivo:Cad._m||'Nada foi gravado.',...pl};
+   estado=await Cad.confirmar(r,'Passo 1: '+pl.ops.length+' equipamento(s) criado(s) no cadastro.')}
+  else{const B=new Set(((Cad.base&amp;&amp;Cad.base.equipamentos)||[]).map(q=>String(q.codigo)));estado=Object.values(pl.prov).every(c=>B.has(c))?'gravado':'fila'}
+  const x=this.item(P.id);
+  if(x&amp;&amp;estado==='gravado'){const eu=vacPessoa.eu();C.marcar(x.k,x.st,{prov:pl.prov,usar:pl.usar,passo1:{em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',fora:pl.fora}})}
+  return{estado,...pl}},
+ /* botão da linha 'cd' da caixa: desabilitado, com o motivo, para quem não edita Equipamentos */
+ botao(i){const pe=!!Cad.D&amp;&amp;Cad.podeEditarAssunto('equipamentos',true),mot=pe?'':!Cad.D?'O cadastro ainda não foi lido.':Cad._m;
+  return`<button class="b sm${i.passo1?'':' p'}" data-iccad="${esc(i.k)}"${pe?'':' disabled'} title="${esc(pe?'Cria no cadastro os equipamentos novos da proposta':mot)}">${i.passo1?'Passo 1 feito · rever':'Criar equipamentos (passo 1)'}</button> ${pe?'':`<span class="small muted" data-iccadmot>${esc(mot)}</span> `}`},
+ async abrir(k){const it=vacCelCaixa.lista('cd').find(i=>i.k===k);if(!it)return;if(!Cad.D){toast('O cadastro ainda não foi lido. Abra uma pasta com o cadastro.',5000,true);return}if(!Cad.podeEditarAssunto('equipamentos'))return;
+  const P=it.p,D=Cad.D,L=this.analisar(P,D,it.usar||{}),M=P.mudancas,nm=c=>{const q=this.eq(D,c);return esc(c)+(q?' · '+esc(q.nome):'')};
+  let fotos='';
+  if(M.fotos.length)try{const tem=new Set(await vacCelArq.nomes(P.id)),F=M.fotos.filter(f=>!tem.has(f.nome));
+   fotos=F.length?`<div class="note w" id="cp1Fotos"><b>Fotos que não estão neste navegador (${F.length} de ${M.fotos.length})</b>. Não impedem o passo 1; o passo 2 precisa delas.<ul style="margin:4px 0 0">${F.map(f=>`<li>falta a foto ${esc(f.nome)}</li>`).join('')}</ul></div>`:`<p class="small muted" id="cp1Fotos">As ${M.fotos.length} fotos estão guardadas neste navegador.</p>`}
+  catch(e){fotos='<div class="note w" id="cp1Fotos">Não consegui ler as fotos guardadas neste navegador. Confira antes do passo 2.</div>'}
+  const sit=r=>r.estado==='repetida'?`<span class="pill ok">Já criado</span> ${nm(r.cod)}`:r.estado==='ausente'?`<span class="pill crit">De fora</span> ${esc(r.motivo)}`:r.estado==='invalida'?`<span class="pill crit">Inválido</span> ${esc(r.motivo)}`
+   :r.parecido?`<span class="pill warn">Nome igual</span> já existe ${nm(r.parecido.codigo)} sob o mesmo pai<br><select data-cp1esc="${esc(r.prov)}" aria-label="O que fazer com ${esc(r.prov)}"><option value="">— escolha —</option><option value="criar">Criar novo</option><option value="${esc(r.parecido.codigo)}">Usar o existente ${esc(r.parecido.codigo)}</option></select>`
+   :'<span class="pill none">Novo</span> recebe o próximo código ao gravar';
+  const n=L.filter(r=>r.estado==='ok').length;
+  const mb=Modal.open(`<h2>Criar equipamentos (passo 1)</h2><p class="small muted">${esc(vacCelCaixa.resumo(it).quando)} · ${esc(vacCelCaixa.resumo(it).quem)} · ${esc(P.id)}</p>
+   <p class="small">Os equipamentos novos entram no cadastro com o próximo código. Nada que já existe muda. Depois, o passo 2 na Linha 360° aplica pontos e fotos.</p>
+   ${L.length?`<div class="tw"><table id="cp1Tab"><tr><th>Id</th><th>Nome</th><th>Pai</th><th>Situação</th></tr>${L.map(r=>`<tr data-prov="${esc(r.prov)}"><td>${esc(r.prov)}</td><td>${esc(r.nome)}</td><td>${this.ehProv(r.pai)?esc(r.pai)+(r.paiCod?' · '+nm(r.paiCod):' (novo)'):nm(r.pai)}</td><td>${sit(r)}</td></tr>`).join('')}</table></div>`:'<p class="small muted" id="cp1Tab">A proposta não tem equipamentos novos.</p>'}
+   ${fotos}<div id="cp1Res" role="status" style="margin-top:8px"></div>
+   <div style="display:flex;gap:8px;margin-top:10px"><button class="b p" id="cp1Ok">${n?'Criar '+n+' equipamento(s)':'Conferir e concluir'}</button><button class="b" id="cp1Nao">Fechar</button></div>`,{wide:true});
+  Modal.onClose=()=>App.render();
+  $('#cp1Nao').onclick=()=>Modal.close();
+  const ok=$('#cp1Ok'),res=$('#cp1Res');
+  ok.onclick=async()=>{const escolhas={};for(const s of mb.querySelectorAll('[data-cp1esc]'))if(s.value)escolhas[s.dataset.cp1esc]=s.value;
+   ok.disabled=true;res.className='';res.textContent='Enviando ao cadastro…';
+   let r;try{r=await this.aplicar(P,escolhas)}catch(e){r={estado:'recusado',motivo:String(e.message||e)}}
+   ok.disabled=false;
+   const tab=r.prov&amp;&amp;Object.entries(r.prov).map(([p,c])=>esc(p)+' → '+esc(c)).join(', '),fora=r.fora&amp;&amp;r.fora.length?`<br>Ficaram de fora: ${r.fora.map(x=>esc(x.prov)+' ('+esc(x.nome)+'): '+esc(x.motivo)).join('; ')}.`:'';
+   if(r.estado==='gravado'){res.className='note';res.innerHTML=`<b class="good">${r.ops.length?'Gravado no cadastro.':'Passo 1 gravado. Nada novo a criar.'}</b> ${tab||''}${fora}<br>Agora o passo 2 na Linha 360°.`;ok.hidden=true}
+   else if(r.estado==='fila'){res.className='note w';res.innerHTML=r.ops&amp;&amp;r.ops.length?`Guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder. Depois abra o passo 1 de novo para concluir.${fora}`:`Os equipamentos já foram criados, mas estão ainda na fila deste navegador, sem gravar na pasta (${tab}). Quando a pasta responder, abra o passo 1 de novo para concluir.`}
+   else if(r.estado==='conflito'){res.className='note w';res.textContent='Conflito ao gravar o cadastro. Decida na janela do conflito e abra o passo 1 de novo.'}
+   else{res.className='note w';res.textContent=r.motivo||'Nada foi gravado.'}}}};
 function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pd=C.pendentes('md').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
  const st=i=>`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
  const vai=(sis,n,rot)=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa=celular'}))}" data-impir="cel-${sis}">${rot} (${n}) ↗</a>`;
@@ -6154,7 +6237,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
    <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div>
    <div class="note" style="flex:1;min-width:260px" id="icModelos"><b>Checklist e formulários › Linha 360°</b><br><span class="small">${pd} proposta(s) de modelos pendente(s). O ADM do celular edita perguntas, categorias, Center Line e modelos de formulário; a aprovação é na Linha 360° (cada mudança é revisada; nada sobrescreve o que mudou aqui).</span><p style="margin:8px 0 0">${vai('linha',pd,'Aprovar na Linha 360°')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="${i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='cd'?CadPasso1.botao(i):''}${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="${i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>${(()=>{const SL=C.sim.lista();if(!SL.length)return'';   /* 3.2.130 · SIM-LIN-01: itens do simulador do Linha, sem gravar */
    return`<div class="card" id="icSim"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Simulador · fictício</h3><span class="pill none">${SL.length} item(ns)</span><span style="flex:1"></span><button class="b sm" id="icSimLimpar">Limpar simulador</button></div>
    <p class="small muted">Itens do simulador. Não gravam nas bases. Vêm do celular simulado em Administração › Apps de celular.</p>
@@ -6210,7 +6293,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   if(n)ImpCel.parar();
   ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
- $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
+ $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-iccad]').forEach(b=>b.onclick=()=>CadPasso1.abrir(b.dataset.iccad));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
  const st=seq.map(c=>({c,s:impStatus(c,X),k:IMP_MENSAL.has(c.id)?null:impCelula(c,X)})),diarias=st.filter(x=>x.k&amp;&amp;x.k.obr),falta=diarias.filter(x=>!['ok','ag'].includes(x.k.st)),noPrazo=diarias.filter(x=>x.k.st==='ag'),semLeitura=diarias.filter(x=>x.k.st==='sl');   /* 1.9.47 · IMP-01: obrigatória e prazo conforme a frequência configurada */
@@ -70176,14 +70259,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "f0d81d42cc0e0da28b4fa8211508c9e30f9a27b57607fefbb7aa686ed29aaa10",
-      "bytes": 1778841
+      "sha256": "10a4759707fcdb89475cee38d6a4d56ba5df040b480d8e1781a465dd8f1e937a",
+      "bytes": 1789409
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c84e784afbd2410c3adc1f2303593d939d3326b9a0ea9d843a5fbea3d8afbac1",
+  "enginesSha256": "a3018e7be3dc524d8af784c21bd78ef29db822306b87d502ac3e2c2e09b56ce9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
