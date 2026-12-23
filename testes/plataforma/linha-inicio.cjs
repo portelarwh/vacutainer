@@ -95,7 +95,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
         else await p.locator('#bkAviso').waitFor();
         const m = await p.evaluate(medir);
         if (qual === 'drive' && !css) {   // no menu a forma curta; em Configurar backup, o texto completo (QR privado)
-          assert.equal(await p.locator('#bkAviso').innerText(), 'Backup do Drive desligado neste aparelho. Configure em Dados e envio.');
+          assert.equal(await p.locator('#bkAviso').innerText(), 'Backup do Drive desligado. Receba o QR privado ou abra Dados e envio.');
           await p.click('#dados'); await p.click('#bkCfg'); await p.locator('#bkLocal').waitFor();
           assert.match(await p.locator('#bkLocal').innerText(), /^Backup do Drive desligado\. Este aparelho já enviou arquivos, mas não tem configuração salva\. Receba o QR privado/);
         }
