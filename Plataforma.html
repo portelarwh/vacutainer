@@ -726,6 +726,11 @@ const VAC_NOMES_V2={oee:{OEE:'Produção'},perdas:{Perdas:'Waste'},gel:{Gel:'Ges
 const VAC_OUTROS_V2=['maquinas','manut'],vacEhOutros=s=>s.grupo==='outros'||VAC_OUTROS_V2.includes(s.id);
 const vacNomeSis=s=>(s&amp;&amp;VAC_NOMES_V2[s.id]&amp;&amp;VAC_NOMES_V2[s.id][s.nome])||(s&amp;&amp;s.nome)||'';
 function vacUsuario(c=vacCad()){let id='';try{id=localStorage.getItem('vac.userId')||''}catch(e){}return id&amp;&amp;c?(c.usuarios||[]).find(u=>String(u.codigo)===String(id))||null:null}
+/* SESSAO-NOME: nome de quem entrou, sempre pelo ID (cadastro; sem a cópia dele, a sessão). Vazio = sem sessão.
+   vacNomeLivre é o único jeito de gravar um nome digitado fora do login: com sessão, vale o nome dela; sem sessão, vale o digitado e o ID antigo sai. Assim o nome de uma pessoa nunca fica com o ID de outra. */
+function vacNomeSessao(){const u=vacUsuario();if(u)return u.nome||'';try{const s=JSON.parse(localStorage.getItem('vac.sessao')||'null'),id=localStorage.getItem('vac.userId')||'';return s&amp;&amp;id&amp;&amp;String(s.id)===id&amp;&amp;+s.ate>Date.now()?s.nome||localStorage.getItem('vac.user')||'':''}catch(e){return''}}
+function vacNomeLivre(n){const s=vacNomeSessao();n=s||String(n||'').trim();try{localStorage.setItem('vac.user',n);if(!s){localStorage.removeItem('vac.userId');localStorage.removeItem('vac.perfil')}}catch(e){}return n}
+const vacNomeOrigem=()=>vacNomeSessao()?`Vem do cadastro (ID ${localStorage.getItem('vac.userId')}). Para mudar, troque de usuário no topo da página.`:'';
 function vacPerfil(c=vacCad()){const u=vacUsuario(c);return u&amp;&amp;c?(c.perfis||[]).find(p=>p.codigo===u.perfil)||null:null}
 function vacNomeUsuario(){try{return(typeof user==='function'&amp;&amp;user())||localStorage.getItem('vac.user')||''}catch(e){return''}}
 /* H01 etapa 1 · semáforo de meta único (verde, amarelo se parametros.semaforoAmarelo não for false, vermelho); a cópia da Produção divergia (ignorava o "Usar amarelo") mas não era usada */
@@ -9025,7 +9030,7 @@ function cadSenhaModal(titulo,corpo,campos,ok){const mb=Modal.open(`<h2>${titulo
  const err=m=>{$('#pwErr').innerHTML=m?`<p class="bad small">${m}</p>`:''};const go=async()=>{const v=Object.fromEntries(campos.map(([id])=>[id,$('#'+id).value]));try{await ok(v,err)}catch(e){err(esc(e.message||e))}};
  $('#pwOk').onclick=go;$('#pwCanc').onclick=()=>Modal.close();mb.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')go()});setTimeout(()=>{const f=mb.querySelector('input');if(f)f.focus()},40)}
 const nomeCampo=()=>user()?[]:[['pwNome','Seu nome (fica na auditoria)','text']];
-const pegaNome=(v,err)=>{if(user())return true;const n=(v.pwNome||'').trim();if(!n){err('Informe seu nome.');return false}setUser(n);renderTop();return true};
+const pegaNome=(v,err)=>{if(user())return true;const n=(v.pwNome||'').trim();if(!n){err('Informe seu nome.');return false}vacNomeLivre(n);renderTop();return true};
 function cadDesbloquear(next){const D=Cad.D;if(!D)return toast('O cadastro ainda não existe.',4000,true);if(Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste')return toast('Conecte a pasta da rede para editar o cadastro.',5000,true);
  if(!D.seguranca||!D.seguranca.senhaHash)return cadSenhaInicial(next);
  cadSenhaModal('Desbloquear edição do cadastro','<p class="small muted">Vale só para esta aba do navegador e bloqueia sozinha com 30 min sem uso.</p>',[...nomeCampo(),['pwS','Senha']],async(v,err)=>{if(!pegaNome(v,err))return;
@@ -9045,10 +9050,10 @@ function cadTrocarSenha(forcado,next){if(!Lock.ok())return toast('Desbloqueie a 
   const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash,depois:h},salt:{antes:s.salt,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},trocar:{antes:s.trocar??null,depois:null}},motivo:forcado?'troca da senha inicial':'troca de senha'});if(r===false)return err(Cad._m);
   Lock.on(h);Modal.close(true);Cad.confirmar(r,'Senha trocada.');App.render();if(next)next()})}
 function cadEsqueci(){if(Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste')return toast('Conecte a pasta da rede.',4000,true);
- cadSenhaModal('Redefinir a senha (esqueci a senha)','<div class="note w">Use só se ninguém lembra a senha. Gera um salt novo e grava a senha nova; fica registrado na auditoria com o seu nome. Outra saída: Backups › "Usar a senha deste backup".</div>',[['pwNome2','Seu nome','text'],['pwN','Senha nova (mín. 6 caracteres)'],['pwN2','Confirme a senha nova'],['pwConf','Digite REDEFINIR para confirmar','text']],async(v,err)=>{
+ cadSenhaModal('Redefinir a senha (esqueci a senha)','<div class="note w">Use só se ninguém lembra a senha. Gera um salt novo e grava a senha nova; fica registrado na auditoria com o seu nome. Outra saída: Backups › "Usar a senha deste backup".</div>',[['pwNome2',vacNomeSessao()?'Seu nome (na auditoria fica o de quem entrou)':'Seu nome','text'],['pwN','Senha nova (mín. 6 caracteres)'],['pwN2','Confirme a senha nova'],['pwConf','Digite REDEFINIR para confirmar','text']],async(v,err)=>{
   const n=(v.pwNome2||'').trim();if(!n)return err('Informe seu nome.');if(v.pwConf.trim().toUpperCase()!=='REDEFINIR')return err('Digite REDEFINIR para confirmar.');if(v.pwN.length<6)return err('A senha nova precisa de pelo menos 6 caracteres.');if(v.pwN!==v.pwN2)return err('As senhas não são iguais.');
-  setUser(n);renderTop();const s=Cad.D.seguranca||{},salt=randHex(16),h=await sha256hex(salt+v.pwN);
-  const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:n},trocar:{antes:s.trocar??null,depois:null}},motivo:'redefinição da senha (esqueci a senha)'});if(r===false)return err(Cad._m);
+  vacNomeLivre(n);renderTop();const s=Cad.D.seguranca||{},salt=randHex(16),h=await sha256hex(salt+v.pwN);
+  const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:s.senhaHash??null,depois:h},salt:{antes:s.salt??null,depois:salt},alteradaEm:{antes:s.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:s.alteradaPor??null,depois:user()},trocar:{antes:s.trocar??null,depois:null}},motivo:'redefinição da senha (esqueci a senha)'});if(r===false)return err(Cad._m);
   Lock.on(h);Modal.close(true);Cad.confirmar(r,'Senha redefinida.');App.render()})}
 function cadSeguranca(el){const D=Cad.D,s=D.seguranca||{},lk=Lock.ok(),pe=Cad.podeEditarAssunto('sistema',true),P=D.parametros||{};
  el.innerHTML=`<div class="row"><div class="card form"><h3>Senha de edição ${ib('Senha de edição',"Sem a senha, a Administração só mostra o cadastro. O desbloqueio vale para a aba do navegador e expira com 30 min sem uso. No arquivo fica só o hash (SHA-256 de salt + senha), nunca a senha.")}</h3>
@@ -9311,7 +9316,7 @@ async function cadBackups(el){if(Store.mode!=='pasta'){el.innerHTML=`<div class=
   const mot=(prompt(`Restaurar o cadastro do backup ${x.n} (rev ${d.rev})?\nA versão atual (rev ${Cad.base.rev}) vai para backup antes da gravação. A senha atual é mantida.\n\nMotivo:`)||'').trim();if(!mot)return;
   const doc=cadDocBackup(d);Cad.confirmar(Cad.op({acao:'restauração',tipo:'*',codigo:null,doc,baseRev:Cad.base.rev,baseRevId:Cad.base.revId||'',origem:x.n,motivo:mot}),'Cadastro restaurado.');}catch(e){alert(e.message)}});
  el.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.bs];try{const d=await ler(+b.dataset.bs),s=d.seguranca;if(!s||!s.senhaHash)return alert('Este backup não tem senha definida.');
-  let n=user();if(!n){n=(prompt('Seu nome (fica na auditoria):')||'').trim();if(!n)return;setUser(n)}
+  let n=user();if(!n){n=(prompt('Seu nome (fica na auditoria):')||'').trim();if(!n)return;n=vacNomeLivre(n)}
   if(!confirm(`Voltar a senha do cadastro para a que valia no backup ${x.n} (definida em ${fmtDT(s.alteradaEm)} por ${s.alteradaPor||'?'})?\nUse quando ninguém lembra a senha atual. Fica registrado na auditoria.`))return;
   const c=Cad.D.seguranca||{};const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:c.senhaHash??null,depois:s.senhaHash},salt:{antes:c.salt??null,depois:s.salt},alteradaEm:{antes:c.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:c.alteradaPor??null,depois:n+' (senha do backup)'},trocar:{antes:c.trocar??null,depois:s.trocar??null}},motivo:'senha restaurada do backup '+x.n});
   if(r===false)return;Lock.off();Cad.confirmar(r,'Senha restaurada. Desbloqueie com a senha daquele backup.',{ms:6000})}catch(e){alert(e.message)}})}
@@ -27774,7 +27779,7 @@ button.b,label.b,a.b{border-radius:8px}
       <div class="logoprev" id="logoPrev"></div>
       <p class="small muted">A logo é enviada na Administração (Sistema › Marca); aqui só é usada.</p>
       <h3 style="margin-top:16px">Quem está usando</h3>
-      <label>Seu nome (fica registrado nas importações, comentários e ações)<input id="cfgUser"></label>
+      <label>Seu nome (fica registrado nas importações, comentários e ações)<input id="cfgUser"><span class="small muted" id="cfgUserDe"></span></label>
       <label>Valores em R$ nos cards <i class="i" title="Vale só para você (fica neste navegador). Tabelas e gráficos não mudam.">i</i>
         <select id="cfgCents"><option value="1">Com centavos (R$ 4.817,72)</option><option value="0">Sem centavos (R$ 4.818)</option></select></label>
       <label>Valores em R$ nas tabelas e listas <i class="i" title="Vale para todas as tabelas (Visão Geral, Componentes, Prioridades, Comparativos, Pareto, Histórico, Fechamento, relatórios). Também muda pelo botão R$ ,00 em cima das tabelas. Vale só para você.">i</i>
@@ -28458,7 +28463,7 @@ async function doImport(){
  const mot=$('#impMotivo'), motivo=mot?.value.trim()||'';
  if(impacto.fechados.length&amp;&amp;!motivo){toast('Informe o motivo para alterar um mês fechado.');mot?.focus();return}
  {const b=$('#btnDoImp');if(b?.disabled&amp;&amp;!b._grava)return}
- if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;localStorage.setItem('vac.user',n.trim());renderMeta()}
+ if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;vacNomeLivre(n);renderMeta()}
  const impId=uid(), ver=CFG().ver, verKey=r=>impVerKey(r,ver), userMap={...previa.userMap};
  const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
  let original=null;
@@ -29434,7 +29439,7 @@ function justForm(titulo,txt,btn,cb){$('#mFormBody').innerHTML=`<h3>${esc(titulo
  <div style="margin-top:10px;display:flex;gap:6px;justify-content:flex-end"><button class="b" onclick="$('#mForm').classList.remove('on')">Cancelar</button><button class="b p" id="jfOk">${esc(btn)}</button></div>`;
  $('#mForm').classList.add('on');setTimeout(()=>$('#jfTxt').focus(),50);
  $('#jfOk').onclick=async()=>{const m=$('#jfTxt').value.trim();if(m.length<5){toast('Escreva a justificativa (pelo menos 5 caracteres).');return}
-  const u=$('#jfUser');if(u){if(!u.value.trim()){toast('Informe seu nome.');return}localStorage.setItem('vac.user',u.value.trim())}
+  const u=$('#jfUser');if(u){if(!u.value.trim()){toast('Informe seu nome.');return}vacNomeLivre(u.value)}
   $('#mForm').classList.remove('on');await cb(m)}}
 function excluirOrdem(ordem){justForm('Excluir ordem '+ordem,'A ordem sai de todos os totais, painéis, relatórios e do que as outras páginas leem. Nada é apagado: custos, comentários, ações e importações continuam guardados, e a ordem pode ser restaurada na aba <b>Excluídas</b> do Painel.','Excluir ordem',async m=>{
   await commit('Ordem excluída',b=>{b.exclusoes=b.exclusoes||[];b.exclusoes.push({id:uid(),ordem,em:nowISO(),por:user(),porId:vacPessoa.eu().id,motivo:m,ativo:true})},`ordem ${ordem} · ${m}`);
@@ -29462,7 +29467,7 @@ function commentForm(ordem,comp,id){
  <button class="b p" id="cmSave">Salvar</button></div>`;
  $('#cmCausa').onchange=()=>$('#cmSub').innerHTML=causaOpts().sub($('#cmCausa').value);
  $('#cmSave').onclick=async()=>{const txt=$('#cmTxt').value.trim();if(!txt&amp;&amp;!$('#cmCausa').value){toast('Escreva o comentário ou escolha a causa.');return}
-  if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
+  if(!user()){const n=prompt('Seu nome:');if(!n)return;vacNomeLivre(n)}
   const v={comp:$('#cmComp').value,tipo:$('#cmTipo').value,causa:$('#cmCausa').value,sub:$('#cmSub').value,texto:txt};
   await commit(c?'Comentário editado':'Comentário',b=>{if(c){const x=b.comments.find(y=>y.id===id);if(x){x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});Object.assign(x,v,{alteradoEm:nowISO(),alteradoPor:user(),alteradoPorId:vacPessoa.eu().id})}}
    else b.comments.push({id:uid(),ordem,...v,user:user(),userId:vacPessoa.eu().id,data:nowISO(),ativo:true})},`ordem ${ordem}`);   /* 1.12.10 · R-02: autor pelo ID */
@@ -29493,7 +29498,7 @@ function actionForm(id,ordem){
  $('#acOrd').oninput=()=>{const o=cleanOrd($('#acOrd').value);$('#acCompL').innerHTML=optsComp(ordsL.some(x=>x.ordem===o)?o:'')};
  $('#acSave').onclick=async()=>{const v={ordem:cleanOrd($('#acOrd').value)||$('#acOrd').value.trim(),comp:$('#acComp').value.trim(),desc:$('#acDesc').value.trim(),causa:$('#acCausa').value,status:$('#acSt').value,resp:$('#acResp').value.trim(),area:$('#acArea').value.trim(),prazo:$('#acPrazo').value,conclusao:$('#acConc').value,econ:$('#acEcon').value===''?null:+$('#acEcon').value,pri:$('#acPri').value,obs:$('#acObs').value.trim()};
   if(!v.desc){toast('Descreva a ação.');return}if(DONE_AC.slice(0,3).includes(v.status)&amp;&amp;!v.conclusao)v.conclusao=todayISO();
-  if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
+  if(!user()){const n=prompt('Seu nome:');if(!n)return;vacNomeLivre(n)}
   await commit(a?'Ação editada':'Ação criada',b=>{if(a){const x=b.actions.find(y=>y.id===id);if(x){x.hist=x.hist||[];x.hist.push({data:nowISO(),user:user(),status:x.status,prazo:x.prazo});Object.assign(x,v)}}else b.actions.push({id:uid(),...v,abertura:todayISO(),user:user()})},v.desc.slice(0,60));
   $('#mForm').classList.remove('on');if(CUR_ORD)openOrder(CUR_ORD)};
  $('#mForm').classList.add('on');
@@ -29992,7 +29997,7 @@ async function salvaCfg(label,ids,aplica,ok){const V=Object.fromEntries(ids.map(
    for(const[id,t]of conf)aceito[id]=t;continue}
   toast(ok);return}}
 function renderConfig(){{const l=$('#lnkMetasWaste');if(l)l.href=typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}/* o kit comum carrega depois do script: o endereço é montado ao abrir a aba */const c=CFG();
- $('#cfgUser').value=user();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent='· usada só enquanto a Administração (Metas da área › WASTE-MES ou WASTE-MUV) não tiver meta'}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgCor').value=corMeta()?'meta':'sinal';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMeta').value=c.meta??'';
+ $('#cfgUser').value=vacNomeSessao()||user();$('#cfgUserDe').textContent=vacNomeOrigem();$('#cfgUser').readOnly=!!vacNomeOrigem();{const P=portalCad(),mi=$('#cfgMeta'),ml=$('#cfgMetaPortal');if(P.meta&amp;&amp;mi){mi.disabled=true;mi.title="Vem da Administração (Metas da área › WASTE-MES)";ml.innerHTML=`· vem da Administração (WASTE-MES, desde ${fmtD(P.meta.de)}) <a href="${typeof vacPortalHref==='function'?vacPortalHref('cadastros/metasArea'):'Portal.html'}" target="_blank">editar ↗</a>`}else if(ml)ml.textContent='· usada só enquanto a Administração (Metas da área › WASTE-MES ou WASTE-MUV) não tiver meta'}$('#logoPrev').innerHTML=Logo.src()?`<img src="${Logo.src()}" alt="Logo"><span class="small muted" style="margin-left:10px">${Logo.url?'Logo.png da pasta':'imagem enviada'}</span>`:'<span class="small muted">Sem logo. Coloque Logo.png na pasta ou envie uma imagem.</span>';$('#cfgCents').value=centsOn()?'1':'0';$('#cfgCentsTab').value=tabCentsOn()?'1':'0';$('#cfgCor').value=corMeta()?'meta':'sinal';$('#cfgSign').value=c.sign;$('#cfgSapInv').checked=!!c.sapInv;$('#cfgNum').value=c.num;$('#cfgVer').value=c.ver;$('#cfgGrupos').value=c.grupos||'Materials';$('#cfgMeta').value=c.meta??'';
  for(const[k,id]of[['finAt','thFinAt'],['finHigh','thFinHigh'],['finCrit','thFinCrit'],['pctAt','thPctAt'],['pctHigh','thPctHigh'],['pctCrit','thPctCrit'],['piso','thPiso']])$('#'+id).value=c.thr[k];
  $('#cfgAlias').value=aliasTxt(c);
  renderBackups();$('#cfgCausas').value=c.causas||'';$('#cfgTipos').value=c.tipos||'';{const sug=(id,txt)=>{const b=$(id);if(b)b.onclick=()=>{const t=$(b.dataset.alvo);if(t.value.trim()&amp;&amp;!confirm('Substituir o texto atual pela sugestão de partida? Nada é salvo até você clicar em Salvar.'))return;t.value=txt;t._dig=true;toast('Sugestão colocada no campo: confira e salve.')}};sug('#btnSugTipos',DEFAULT_TIPOS);sug('#btnSugCausas',DEFAULT_CAUSAS)}
@@ -30175,7 +30180,7 @@ $('#btnTV').onclick=startTV;$('#btnBackup').onclick=async()=>{if(ST.mode!=='past
 $('#btnTheme').onclick=()=>{const cur=localStorage.getItem('vac.theme')||'auto';const nx=cur==='auto'?'light':cur==='light'?'dark':'auto';localStorage.setItem('vac.theme',nx);applyTheme();toast('Tema: '+({auto:'automático',light:'claro',dark:'escuro'})[nx])};
 function applyTheme(){const t=localStorage.getItem('vac.theme')||'auto';if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 applyTheme();
-$('#cfgUser').onchange=e=>{localStorage.setItem('vac.user',e.target.value.trim());e.target._dig=false;renderMeta()};
+$('#cfgUser').onchange=e=>{e.target.value=vacNomeLivre(e.target.value);e.target._dig=false;renderMeta()};
 $('#btnSaveCfg').onclick=()=>salvaCfg('Configuração',['cfgSign','cfgSapInv','cfgNum','cfgVer','cfgGrupos','cfgMeta',...Object.keys(CFG_THR)],(b,V,mexeu)=>{   /* os valores são os do clique */
  const P={sign:['cfgSign',V.cfgSign],sapInv:['cfgSapInv',V.cfgSapInv==='true'],num:['cfgNum',V.cfgNum],ver:['cfgVer',V.cfgVer],grupos:['cfgGrupos',V.cfgGrupos.trim()||'Materials'],meta:['cfgMeta',V.cfgMeta===''?null:+V.cfgMeta]};
  for(const k in P)if(mexeu(P[k][0]))b.config[k]=P[k][1];for(const id in CFG_THR)if(mexeu(id))b.config.thr[CFG_THR[id]]=+V[id]},'Configuração salva.');
@@ -38124,7 +38129,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
    Lê também o formato antigo com aspas (gravado pelo Paradas até a 1.0.7). As preferências próprias continuam em JSON. */
 const LS=vacLS;function toast(msg,err){return vacToast(msg,err)}function user(){return vacUser()}
 function setUser(){modal({title:'Seu nome',body:`<p class="muted small">Fica gravado em cada alteração (vale para todas as páginas da linha).</p><input id="uNome" style="width:100%" value="${esc(user())}">`,
- buttons:[{t:'Salvar',pri:1,fn:()=>{const v=$('#uNome').value.trim();if(!v)return false;LS.set('vac.user',v);renderTop();}}]});setTimeout(()=>$('#uNome')?.focus(),50)}
+ buttons:[{t:'Salvar',pri:1,fn:()=>{const v=$('#uNome').value.trim();if(!v)return false;vacNomeLivre(v);renderTop();}}]});setTimeout(()=>$('#uNome')?.focus(),50)}
 function applyTheme(){const t=LS.get('vac.theme','auto');if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)}
 function cycleTheme(){const o=['auto','light','dark'];const t=LS.get('vac.theme','auto');LS.set('vac.theme',o[(o.indexOf(t)+1)%3]);applyTheme();toast('Tema: '+({auto:'automático',light:'claro',dark:'escuro'})[LS.get('vac.theme')]);App.render()}
 /* ícones SVG de linha */
@@ -39326,7 +39331,7 @@ async function prevImport(file){if(!vacPodeAqui('importar'))return;let r;try{r=a
 VIEWS.config={html(){const D=Store.data,c=D.config;const prov=Cad.eqs.filter(e=>e.prov);const dep=Object.entries(c.deparaMaquina||{});
  return`${secH('gear','Configuração','pasta, regras, de-para, backups e limpeza')}<div class="grid g2">
  <div class="card"><b>Pasta da linha</b><p>${Store.test?'Modo de teste.':Store.dir?`<b>${esc(Store.dirName)}</b> · ${Store.perm?'<span class="pill ok">conectada</span>':'<span class="pill crit">sem permissão</span>'}${Store.legacy?` · base em <b>${esc(Store.legacy)}/</b> <span class="pill warn">local antigo</span>: mova paradas-base.json para a pasta principal`:''}`:'Não conectada: os dados ficam só neste navegador.'}</p>
- <div class="row"><button class="b sm" id="cfPick">${Store.dir?'Trocar pasta':'Conectar pasta'}</button>${Store.dir&amp;&amp;!Store.perm?'<button class="b sm pri" id="cfRe">Reconectar</button>':''}<button class="b sm" id="cfUser">Nome: ${esc(user()||'—')}</button></div>
+ <div class="row"><button class="b sm" id="cfPick">${Store.dir?'Trocar pasta':'Conectar pasta'}</button>${Store.dir&amp;&amp;!Store.perm?'<button class="b sm pri" id="cfRe">Reconectar</button>':''}<button class="b sm" id="cfUser"${vacNomeOrigem()?' disabled':''}>Nome: ${esc(vacNomeSessao()||user()||'—')}</button><span class="small muted">${esc(vacNomeOrigem())}</span></div>
  <p class="small muted">Base: ${esc(PAGE.baseFile)} · rev ${n0(D.rev)}${D.revBy?` · última gravação ${esc(D.revBy)} ${esc((D.revAt||'').slice(0,16).replace('T',' '))}`:''} · ${n0(D.eventos.length)} paradas · ${n0(Object.keys(D.tecnico).length)} com parte técnica${Store.queue.length?` · <b>${Store.queue.length} alteração(ões) a gravar</b>`:''}</p></div>
  <div class="card"><b>Regras</b><div class="fgrid mt"><label>Limite micro / operacional (min)<input type="number" id="cfLim" min="1" value="${esc(c.limiteMicroMin??'')}" placeholder="${Cad.limite}" ${Ext.cad?.parametros?.limiteMicroMin?"disabled title=\"vem do cadastro da Administração\"":''}></label>
  <label>Fila técnica: operacional a partir de (min)<input type="number" id="cfFila" min="1" value="${esc(Cad.longaPortal?Cad.paradaLonga:c.filaMin)}" ${Cad.longaPortal?"disabled title=\"vem da Administração: Parâmetros › Parada longa\"":''}></label>${(Cad.turnosRaw||[]).length?"<label>Tempo programado<input disabled value=\"pelos turnos da Administração\"></label>":`<label>Horas programadas por dia (sem OEE)<input type="number" id="cfHoras" min="1" max="24" step="0.5" value="${esc(c.horasDia)}"></label>`}
@@ -68773,70 +68778,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "4276b28fee9a6769cc70540cfec6d65ecdcb7626d35a860f00b5f1a7dee091af",
-      "bytes": 2724694
+      "sha256": "b6ebd0ff0728136e424b6025967d3f3ff95ddf73abc20893115e03d678e04602",
+      "bytes": 2725696
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.11",
-      "sha256": "36d1f8c04968b6a780f425df6440d1f857b14e5ab9235488ac7744874e59b742",
-      "bytes": 1152914
+      "sha256": "4583b48bc78941c07f59fc021fcc637075e20c4cf9ef3290b356abf1e0419d60",
+      "bytes": 1153951
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "d4c9880e6ad750e675d7fb1eb736a7f6242d2d212050e3b49a5baeb22fcdbd60",
-      "bytes": 1800993
+      "sha256": "a9eb1ecc0059daf39440e1f6f7efdf127f933a5f24f8e65af6fcfe64421a4634",
+      "bytes": 1801995
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "237cb232bf5b55ee29a9e9357c22d2d4131812aacce6d6d5ddaa4f7c674bcf5b",
-      "bytes": 1021392
+      "sha256": "60a18aef301c76c17c26854b96e338fe72ee6f556bfbe91c103ab1a4ada45252",
+      "bytes": 1022495
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "d31875989d062c805bff7bf5e23761246e24e2f2cbaffce022c369c52f71c4a6",
-      "bytes": 922707
+      "sha256": "9e29d4dcdfa81c709c844c006445757bf28b305d409f297effb0ba7b3af69e12",
+      "bytes": 923709
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b4e43f15bde8e93f66b5b1857ca252a5f3a6dc89f9179112236601ef1ce9e8e7",
-      "bytes": 894033
+      "sha256": "cbeb0f467047a248db269b3fe5ba9b9eee4e780a239d5d5f6b13fe9d92b4b93f",
+      "bytes": 895035
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "c1552326c4b4418e7f77156e8cf9667375041408a50e4938840866fe55691cdd",
-      "bytes": 1607997
+      "sha256": "c3558241dd33579059dda96fb4af25e4b1bd7837cbbf88341a0b9fa23efb7125",
+      "bytes": 1608999
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a707a07f89edf82c180a1f206e2b212687bfdfa5338f3028c32fa9a2bfad951a",
-      "bytes": 739488
+      "sha256": "7a98e9a866c909c15a1786daefbe5ce1aa3d0fd305baf09b05076a830bc509c0",
+      "bytes": 740490
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "e094b9706b219408fbb4d8ab1964b2c3b56e039681c5f77dc4d06c96f67ae98a",
-      "bytes": 1704347
+      "sha256": "1dac50b9e46dff4b30f79fffbfd0893c48abe0cf5afe90da76980f8835c11df9",
+      "bytes": 1705435
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3aa399ddb056fcdb2f3fb3e7d7f3199a72f30459078dbe8f862e20339d503bfd",
+  "enginesSha256": "b2f77b93ed19fc65ce0d2b5044e0f8787444f581e0c081b04572e43af308159a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

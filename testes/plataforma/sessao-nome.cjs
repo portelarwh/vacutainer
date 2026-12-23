@@ -1,5 +1,5 @@
 // SESSAO-NOME: a pessoa A entrou; digitar outra pessoa no Responsável do Gel não troca o nome da sessão. A auditoria do Waste e da Administração e o registro de
-// backup dos três módulos saem com nome e ID de A. O Gel continua lembrando a última pessoa digitada. Sem sessão, "Quem está usando" continua valendo para todas as páginas. Telas reais, dados fictícios.
+// backup dos três módulos saem com nome e ID de A. "Seu nome" na Configuração do Waste e de Paradas e o nome digitado em "Esqueci a senha" (Administração) também não trocam o nome de quem entrou. O Gel continua lembrando a última pessoa digitada. Sem sessão, "Quem está usando" continua valendo para todas as páginas. Telas reais, dados fictícios.
 const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs'), quadro = require('./quadro-pronto.cjs');
 const A = 'Pessoa Fictícia de Verificação', IDA = '9099', B = 'Bruno Fictício de Fora';
 (async () => {
@@ -31,7 +31,31 @@ const A = 'Pessoa Fictícia de Verificação', IDA = '9099', B = 'Bruno Fictíci
     let L = []; for (let i = 0; i < 60; i++) { L = await logs(); if (['gel', 'perdas', 'portal'].every(m => L.some(l => l.pagina === m))) break; await p.waitForTimeout(200); }
     for (const m of ['gel', 'perdas', 'portal']) confere('registro de backup: ' + m, [...new Set(L.filter(l => l.pagina === m).map(l => l.por + '|' + l.porId))], [A + '|' + IDA]);
 
-    // 5. sem sessão, com o nome livre: "Quem está usando" do Gel continua valendo para todas as páginas; o campo Responsável não
+    // 5. com sessão, "Seu nome" na Configuração do Waste e de Paradas mostra o nome do cadastro e não muda
+    const volta = () => gel.evaluate(([n, i]) => { localStorage.setItem('vac.user', n); localStorage.setItem('vac.userId', i); }, [A, IDA]);
+    const seuNome = async (f, n) => { const c = f.locator('#cfgUser'); if (await c.isEditable()) { await c.fill(n); await c.press('Tab'); } else await c.evaluate((e, n) => { e.value = n; e.dispatchEvent(new Event('change', { bubbles: true })); }, n); };
+    const cfg = async f => { await p.waitForTimeout(1800); await f.evaluate(() => App.go('config')); await f.waitForSelector('#cfUser'); };   /* idem: a casca acompanha a aba */
+    const w2 = await ir('perdas', 'Módulo Waste'); await w2.evaluate(() => showTab('config'));
+    confere('Waste: campo só de leitura', await w2.locator('#cfgUser').isEditable(), false); confere('Waste: diz de onde vem', /cadastro.*9099/i.test(await w2.evaluate(() => document.querySelector('#cfgUser').closest('label').innerText)), true);
+    await seuNome(w2, B); confere('sessão depois do "Seu nome" do Waste', await ls(), [A, IDA]); confere('Waste: campo volta ao nome do cadastro', await w2.locator('#cfgUser').inputValue(), A);
+    await w2.evaluate(o => { openOrder(o); commentForm(o, ''); }, ordem); await w2.locator('#cmTxt').fill('segundo de A'); await w2.evaluate(() => document.querySelector('#cmSave').click()); await ate(w2, () => B.comments.some(c => c.texto === 'segundo de A') && !ST.gravando && !ST.pending);
+    x = (await ler('perdas-base.json')).audit.at(-1); confere('auditoria do Waste depois do "Seu nome"', [x.u, x.uid], [A, IDA]); await w2.evaluate(() => closeModals()); await volta();
+    const d = await ir('paradas', 'Módulo Paradas'); await cfg(d);
+    confere('Paradas: botão do nome desligado', await d.locator('#cfUser').isEnabled(), false); confere('Paradas: diz de onde vem', /cadastro.*9099/i.test(await d.evaluate(() => document.querySelector('#cfUser').closest('.card').innerText)), true);
+    const nomePar = async n => { await d.evaluate(() => setUser()); await d.locator('#uNome').fill(n); await d.locator('.mf .b.pri').last().click(); };
+    await nomePar(B); confere('sessão depois do "Seu nome" de Paradas', await ls(), [A, IDA]); await volta();
+
+    // 6. "Esqueci a senha" do cadastro: o nome digitado não troca quem entrou (a operação é só observada; nada é gravado)
+    const s = await ir('portal', 'Módulo Administração'); await s.evaluate(() => { const op = Cad.op; Cad.op = o => { window.__op = o; Cad.op = op; return false; }; cadEsqueci(); });
+    for (const [id, v] of [['pwNome2', B], ['pwN', 'Ficticia91'], ['pwN2', 'Ficticia91'], ['pwConf', 'REDEFINIR']]) await s.locator('#' + id).fill(v);
+    await s.locator('#pwOk').click(); await ate(s, () => window.__op); confere('sessão depois do "Esqueci a senha"', await ls(), [A, IDA]); confere('senha redefinida por', await s.evaluate(() => __op.mudancas.alteradaPor.depois), A); await s.evaluate(() => Modal.close(true)); await volta();
+
+    // 7. sem sessão: o nome digitado vale e o ID antigo, que não é de ninguém do cadastro, sai
+    const antigo = () => gel.evaluate(() => { localStorage.removeItem('vac.sessao'); localStorage.setItem('vac.user', 'Antiga'); localStorage.setItem('vac.userId', '0000'); localStorage.setItem('vac.perfil', 'ADMIN'); }), tres = () => gel.evaluate(() => ['vac.user', 'vac.userId', 'vac.perfil'].map(k => localStorage.getItem(k)));
+    const w3 = await ir('perdas', 'Módulo Waste'); await antigo(); await w3.evaluate(() => { showTab('config'); renderAll(); }); confere('Waste sem sessão: campo aberto', await w3.locator('#cfgUser').isEditable(), true); await seuNome(w3, 'Livre Waste'); confere('Waste sem sessão', await tres(), ['Livre Waste', null, null]);
+    const d3 = await ir('paradas', 'Módulo Paradas'); await antigo(); await cfg(d3); confere('Paradas sem sessão: botão ligado', await d3.locator('#cfUser').isEnabled(), true); await d3.evaluate(() => setUser()); await d3.locator('#uNome').fill('Livre Paradas'); await d3.locator('.mf .b.pri').last().click(); confere('Paradas sem sessão', await tres(), ['Livre Paradas', null, null]);
+
+    // 8. sem sessão, com o nome livre: "Quem está usando" do Gel continua valendo para todas as páginas; o campo Responsável não
     const r = await gel.evaluate(() => { const k = ['vac.user', 'vac.userId', 'vac.sessao']; k.forEach(x => localStorage.removeItem(x)); setUser('Nome Livre'); const um = [localStorage.getItem('vac.user'), lastResp(), user()]; LS.set('fifo.resp', 'Outra Pessoa'); return [um, [localStorage.getItem('vac.user'), lastResp(), user()]]; });
     confere('sem sessão', r, [['Nome Livre', 'Nome Livre', 'Nome Livre'], ['Nome Livre', 'Outra Pessoa', 'Nome Livre']]);
     assert.deepEqual(falhas, []); assert.deepEqual(erros, []); console.log('ok sessao-nome: o Gel não troca o nome da sessão; auditoria e registro de backup com nome e ID da mesma pessoa');

@@ -13,7 +13,7 @@ Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Admin
 - **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
 - **Campo Responsável já preenchido:** traz a última pessoa usada neste login; se ninguém digitou ainda, a pessoa da sessão. Nome e ID ficam guardados juntos: sem mexer no campo, o registro sai com o nome que ele mostra e o ID dessa pessoa. Isso vale também com nome repetido e depois do F5. Fora do cadastro continua sem ID.
 - **Trocar a pessoa da sessão:** o campo volta a trazer quem entrou.
-- **Nome da sessão:** digitar outra pessoa no Gel não muda quem está na sessão. O cabeçalho e o PDF do Gel, a auditoria dos outros módulos e o registro de backup seguem com quem entrou (SESSAO-NOME, teste `sessao-nome`).
+- **Nome da sessão:** digitar outra pessoa no Gel não muda quem está na sessão. O cabeçalho e o PDF do Gel, a auditoria dos outros módulos e o registro de backup seguem com quem entrou (SESSAO-NOME, teste `sessao-nome`). "Seu nome", na Configuração do Waste e de Paradas, só se edita sem sessão; com sessão, mostra o nome do cadastro.
 - **Nome que passou a ser de outra pessoa:** o nome digitado vale para quem tem esse nome hoje no cadastro. A cópia de um registro mantém o ID que já tinha.
 - **Registro de produção e seu evento:** saem sempre com a mesma pessoa.
 - **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
