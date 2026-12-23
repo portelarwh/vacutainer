@@ -19,6 +19,16 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
+## Resultado do checklist do turno na plataforma (23/12/2026)
+
+A plataforma não lê o Drive. Para levar o resultado à Limpeza:
+
+1. No Drive, abra `Checklist/turno/` e baixe o `.json` do checklist (pode ser mais de um).
+2. Na plataforma, Linha 360° › Limpeza e organização › **Importar do celular**. Confira a prévia e toque em **Importar**.
+3. Pedidos de ação e OS aparecem na execução. **Criar ação** e **Pedir OS** abrem o formulário preenchido; só vale depois de gravar lá.
+
+Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
+
 ## Módulos por perfil (plataforma 3.2.181, Linha 2.47.0, 23/12/2026)
 
 Cada celular mostra só os módulos do perfil de quem o usa.
