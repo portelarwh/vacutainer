@@ -123,6 +123,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CAD-GRAVA-JANELA · Gravação de outra estação durante a cópia de backup · plataforma 3.2.200, Administração 3.0.25 (23/12/2026)
+
+- **O que era:** a Administração lia o arquivo, escrevia a cópia de backup e só depois gravava. O que outra estação gravasse durante a cópia saía do arquivo.
+- **Regra:** relê logo antes de gravar e compara o texto inteiro. Se mudou, não grava.
+- **Cadastro:** a fila é reaplicada sobre a versão nova; o mesmo campo ou uma restauração vira conflito.
+- **`portal-base.json`:** a alteração é reaplicada sobre a versão nova. A que já estava pendente é baixada (`_NAO-GRAVADO`) e fica a base da pasta. Restaurar cópia não restaura e avisa.
+- **Leitura que falha:** nada é gravado; a alteração fica pendente.
+- **Limite:** resta o instante entre essa leitura e o fim da escrita. Nele vale a conferência depois de gravar.
+- Teste: `cad-grava-janela`.
+
 ## CAD-SUMIU-CASCA · Cadastro que saiu da pasta · plataforma 3.2.194, Administração 3.0.24 (23/12/2026)
 
 - **Quando vale:** a pasta `00. Bases` foi lida, o `vacutainer-cadastros.json` não existe ou tem 0 byte, e a página já tinha lido um cadastro válido nesta pasta com o mesmo login.
