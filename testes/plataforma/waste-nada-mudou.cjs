@@ -46,6 +46,22 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       const e0 = await estado(); await f.fill('#acDesc', 'Ação mudada'); await f.click('#acSave'); await f.waitForTimeout(300); const e1 = await estado();
       assert.equal(e1.audit, e0.audit + 1); assert.equal(e1.ultima, 'Ação editada');
     });
+    // WASTE-SALVAR-VIU (juiz do #396): abro com V0, outra estação muda para V1, Salvar sem mexer não grava V0 por cima
+    const outraEstacao = (lista, id, campo, val) => f.evaluate(({ lista, id, campo, val }) => { const n = JSON.parse(JSON.stringify(B)); n[lista].find(x => x.id === id)[campo] = val; B = fixBase(n); }, { lista, id, campo, val });
+    await caso('comentário aberto com V0, outra estação muda para V1, Salvar sem mexer: fica V1, nada é gravado', async () => {
+      const id = await cm(); await f.evaluate(({ o, id }) => commentForm(o, '', id), { o: ordem, id });
+      await outraEstacao('comments', id, 'texto', 'V1 de outra estação'); const e0 = await estado();
+      await f.click('#cmSave'); await f.waitForTimeout(300); const e1 = await estado();
+      assert.equal(await f.evaluate(id => B.comments.find(c => c.id === id).texto, id), 'V1 de outra estação', 'gravou o texto antigo por cima');
+      assert.equal(e1.rev, e0.rev, 'gravou'); assert.match(e1.toast, /nada mudou/i);
+    });
+    await caso('ação aberta com V0, outra estação muda para V1, Salvar sem mexer: fica V1, nada é gravado', async () => {
+      const id = await ac(); await f.evaluate(({ o, id }) => actionForm(id, o), { o: ordem, id });
+      await outraEstacao('actions', id, 'desc', 'V1 de outra estação'); const e0 = await estado();
+      await f.click('#acSave'); await f.waitForTimeout(300); const e1 = await estado();
+      assert.equal(await f.evaluate(id => B.actions.find(a => a.id === id).desc, id), 'V1 de outra estação', 'gravou a descrição antiga por cima');
+      assert.equal(e1.rev, e0.rev, 'gravou'); assert.match(e1.toast, /nada mudou/i);
+    });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok waste-nada-mudou');
