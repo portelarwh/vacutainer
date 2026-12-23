@@ -7876,6 +7876,8 @@ const Sumiu={L:[],
   el.innerHTML=`<b>${n===1?'1 alteração já gravada não está':n+' alterações já gravadas não estão'} mais na pasta.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.${ac?' <b>Há mudança de acesso na lista: veja se quem devia ficar sem acesso continua sem.</b>':''}
    <ul style="margin:6px 0;max-height:170px;overflow:auto">${I.map(i=>`<li>${i.ac?'<b>Acesso</b> · ':''}${esc(i.t)} <span class="small muted">· ${esc(i.onde)} · ${esc(i.por||'?')} em ${fmtDT(i.em)}</span></li>`).join('')}${n>I.length?`<li class="muted">e mais ${n-I.length}</li>`:''}</ul><button class="b sm" id="sumiuOk">Entendi</button>`;
   $('#sumiuOk').onclick=()=>this.ok(ids)}};
+/* caixas do quadro "No celular" do perfil, com o nome da tela (ficha e janela de conflito) */
+const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['enviar','Envia checklist para o turno']];
 const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
@@ -8014,17 +8016,31 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* a pessoa está com uma janela aberta ou digitando: o conflito espera. Abre quando ela terminar, ou quando tentar salvar (podeEditar); a janela dela volta como estava */
  ocupada(){return!!($('.modal.on')||emEdicao())},
  conflitoEspera(){toast('Há um conflito ao gravar o cadastro. Ele abre quando você fechar esta janela ou tentar salvar.',7000,true);clearInterval(this._tConf);this._tConf=setInterval(()=>{if(this.status!=='conflito')return clearInterval(this._tConf);if(!this.ocupada()){clearInterval(this._tConf);this.conflitosAbrir()}},400)},
+ /* perfis[].celular em conflito: uma linha por caixa que ficaria diferente da pasta, com o nome da tela. minha = caixa que eu mudei (a escolher); as outras ficam como na pasta */
+ celCaixas(c){const x=c.op.tipo==='perfis'&amp;&amp;(c.campos||[]).find(y=>y.campo==='celular');if(!x)return null;const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
+  return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* vigências que outra pessoa gravou e que a minha lista não tem: aplicar a minha as remove */
   const tira=c=>(c.campos||[]).flatMap(x=>Array.isArray(x.atual)?x.atual.filter(v=>v&amp;&amp;v.de&amp;&amp;![].concat(x.antes||[],x.depois||[]).some(y=>y&amp;&amp;y.de===v.de&amp;&amp;(y.criadoEm||'')===(v.criadoEm||''))):[]);
+  const mk=v=>v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${r.k}"><td class="small">${r.l}</td><td class="small">${mk(r.a)}</td><td class="small">${mk(r.b)}</td><td class="small"><b>${mk(r.d)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${r.k}" data-q="${q}" aria-label="${t}: ${r.l}">${t}</button>`).join('')}</td></tr>`;
+  const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):t,CX=C.map(c=>this.celCaixas(c));
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
-   ${C.map((c,i)=>`<div class="card"><h3>${esc(opTxt(c.op))}</h3><p class="small">${esc(c.motivo)} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
-    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th></tr>${c.campos.map(x=>`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td></tr>`).join('')}</table></div>`:''}
+   ${C.map((c,i)=>`<div class="card"><h3>${esc(nome(c,opTxt(c.op)))}</h3><p class="small">${esc(nome(c,c.motivo))} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
+    ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th>${CX[i]?'<th>Escolha</th>':''}</tr>${c.campos.map(x=>CX[i]&amp;&amp;x.campo==='celular'?CX[i].map(r=>caixa(i,r)).join(''):`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td>${CX[i]?'<td></td>':''}</tr>`).join('')}</table></div>`:''}
     ${c.tipo==='existe'?`<p class="small">Na pasta agora: <span class="mono">${esc(item(c.atual))}</span></p>`:''}
     ${tira(c).map(v=>`<p class="note e" data-tira>Aplicar a minha remove a vigência de ${fmtD(v.de)}${v.criadoPor?' criada por '+esc(v.criadoPor):''}. Para manter as duas, descarte a sua e crie de novo.</p>`).join('')}
-    <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
+    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada caixa.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
-  mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
+  mb.onclick=e=>{let a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]'),i=0;const x=e.target.closest('[data-cx]');
+   if(x){i=+x.dataset.ci;const c=C[i];if(x.dataset.cx)c.escolha={...c.escolha,[x.dataset.cx]:x.dataset.q};const L=this.celCaixas(c),o=this.fila.find(y=>y.id===c.op.id);if(L.some(r=>r.minha&amp;&amp;!r.q))return this.conflitosAbrir();
+    /* todas decididas: grava a da pasta com as minhas escolhidas por cima; os outros campos em conflito seguem na janela */
+    if(o){const at=c.campos.find(y=>y.campo==='celular').atual,m=L.filter(r=>r.minha&amp;&amp;r.q==='minha');
+     if(m.length){o.mudancas.celular={antes:clone(at),depois:{...MT_APP.celPerfil({codigo:c.op.codigo,celular:at}),...Object.fromEntries(m.map(r=>[r.k,r.d]))}};c.caixas=true}else delete o.mudancas.celular;
+     c.campos=c.campos.filter(y=>y.campo!=='celular');c.motivo=c.campos.map(y=>`"${y.campo}" foi mudado por outra pessoa`).join('; ');if(c.campos.length)return this.conflitosAbrir();
+     a=Object.keys(o.mudancas).length>0}}
+   else{if(!a&amp;&amp;!d)return;i=+(a?a.dataset.ca:d.dataset.cd);
+    if(!a&amp;&amp;C[i].caixas){const o=this.fila.find(y=>y.id===C[i].op.id);if(o){o.mudancas={celular:o.mudancas.celular};C[i].campos=[];a=true}}}   /* descarta o resto e mantém as caixas escolhidas */
+   const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
    if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
    if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);Ficha.atualizarBase();this.render();
     const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
@@ -9116,8 +9132,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  /* 23/12/2026 · módulos do app Linha que o perfil vê (MT_APP.celPerfil); o campo só nasce quando alguém muda uma caixa (onInput) */
  celularEd(){const C=MT_APP.celPerfil(this.W),cx=(k,l)=>`<label class="ck" style="min-height:44px">${inpRaw('celular.'+k,'bool',C[k],this.edit)} ${l}</label>`;
   return`<div id="fCel"><h3 style="margin-top:14px">No celular</h3><p class="small">Módulos que este perfil vê no app Linha. Organiza a tela, não substitui senha.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${cx('op','Operação')}${cx('man','Manutenção')}${cx('ges','Indicadores')}${cx('chk','Checklist e formulários')}</div>
-  <div style="border-top:1px solid var(--line)">${cx('enviar','Envia checklist para o turno')}</div></div>`},
+  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.slice(0,4).map(x=>cx(...x)).join('')}</div>
+  <div style="border-top:1px solid var(--line)">${cx(...CEL_CAIXAS[4])}</div></div>`},
  /* 1.9.34 · Fase 5: layout padrão do perfil = cópia do arquivo de preferências de um usuário (00. Bases/Preferencias/<ID>.json, gravado pelo kit
     vacPrefs nas páginas). Vale para quem tem este perfil, no que a pessoa nunca mudou; "Restaurar meu layout" volta a ele. */
  layoutPerfil(){const e=this.edit,L=this.W.layout,us=(Cad.D.usuarios||[]).filter(u=>u.ativo!==false),n=L&amp;&amp;L.chaves?Object.keys(L.chaves).length:0;
@@ -69839,14 +69855,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "4f56b9d8cdfc9ac764ab6b2dae93ec8dca92405ca240510b2510d84ae0bffcd3",
-      "bytes": 1743825
+      "sha256": "fd183de54437668f602a32071d55930a5d2a093629f5b0966861b776067bae0d",
+      "bytes": 1746676
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8ea170cccf0f91be9eed386bc1ec46f1c66d16ed041293896faf8785bb5a1aa1",
+  "enginesSha256": "95cfcafb54d4f9fd20c3e3f9c09f6eca9f725181261ced952cf1f99580e43d89",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

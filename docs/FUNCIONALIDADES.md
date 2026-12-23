@@ -39,8 +39,9 @@ O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAM
 - **Quem usa também assina:** ao confirmar "Sim, sou eu", os próximos turnos, atendimentos e rotinas saem em nome da pessoa (`mt.operador`, `mm.tec`, com o ID). Se ela não está na lista do módulo, ele pede o nome. O que já foi lançado não muda. Agora não não muda quem assina. Cadastro novo com o nome corrigido atualiza a assinatura do mesmo ID, só para os próximos registros.
 - **Módulo escondido com dado:** o menu avisa turno, atendimento e rotina guardados e o rascunho do Checklist (celular ADM). O menu cabe sem rolagem com até um aviso.
 - **Aberto num módulo escondido:** se é da própria pessoa ou não tem ID de dono, o aviso mostra **Abrir para concluir** e o módulo abre sem ganhar cartão no menu nem mudar o perfil (`PERF.conclui`, `VAC_LINHA.soConcluir`). Lá dentro não começa turno, atendimento nem rotina. O acesso é conferido a cada abertura e some quando nada mais está aberto. Se é de outra pessoa, o aviso diz para ela se identificar em Dados e envio › Trocar.
+- **Conflito na Administração:** se duas pessoas mudam o quadro No celular do mesmo perfil, a janela mostra cada caixa com o nome da tela e a escolha é por caixa. A caixa que só a outra pessoa mudou fica como está na pasta.
 - **Limite:** organiza a tela, não é trava de segurança.
-- **Testes:** `celular-perfis-adm`, `celular-perfis`, `celular-perfis-concluir`, `linha-inicio-perfil`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
+- **Testes:** `adm-conflito-celular`, `celular-perfis-adm`, `celular-perfis`, `celular-perfis-concluir`, `linha-inicio-perfil`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
 
 ## GEL-PES · Gestão de Gel: ID do cadastro ao lado do nome · plataforma 3.2.179, Gel 3.0.6 (23/12/2026)
 
