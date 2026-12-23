@@ -99,7 +99,7 @@ test('P1: foto incompleta, repetida ou com nome de caminho recusa', () => {
 test('P1: limites de 50 novos, 200 posições e 60 fotos', () => {
   const novo = i => ({prov: 'N' + i, nome: 'n' + i, pai: 'EQ10', em: 'x'});
   const pos = i => ({eq: 'EQ' + i, para: {x: 1, y: 1}});
-  const foto = i => ({nome: 'f' + i + '.jpg', eq: 'EQ10', w: 1, h: 1, bytes: 1, marcas: [], em: 'x'});
+  const foto = i => ({nome: 'EQ10_f' + i + '.jpg', eq: 'EQ10', w: 1, h: 1, bytes: 1, marcas: [], em: 'x'});
   const P = boa();
   P.mudancas = {novos: varias(50, novo), posicoes: varias(200, pos), fotos: varias(60, foto)};
   api().valida(P);
@@ -118,6 +118,7 @@ test('P2: nomeFoto limpa o nome e corta em 40', () => {
   assert.equal(c.nomeFoto('EQ10', '\u{1F527}', '2026-12-23', 1), 'EQ10_sem-nome_20261223_01.jpg');
   assert.equal(c.nomeFoto('EQ/1 A', 'x', '2026-12-23', 1), 'EQ-1-A_x_20261223_01.jpg');
   const P = boa();
+  P.mudancas.fotos[0].eq = '..\\EQ';
   P.mudancas.fotos[0].nome = c.nomeFoto('..\\EQ', 'é/..', '2026-12-23', 1);
   c.valida(P);
 });
@@ -151,4 +152,75 @@ test('P5: ordemNovos põe o pai antes e marca ciclo e pai ausente', () => {
     N2: null, N3: null, N4: 'pai em ciclo', N5: 'pai em ciclo', N6: 'pai N9 não está na proposta',
     N7: 'pai N6 ficou de fora', N8: 'pai N4 ficou de fora', N10: 'pai em ciclo',
   });
+});
+
+test('P6: N<k> citado em posição, foto ou pai precisa estar em novos', () => {
+  const F = 'Id provisório N7 não está na proposta';
+  recusa((P, m) => { m.posicoes[1].eq = 'N7'; }, F);
+  recusa((P, m) => { m.fotos[0].eq = 'N7'; m.fotos[0].nome = 'N7_x_20261223_01.jpg'; }, F);
+  recusa((P, m) => { m.novos[0].pai = 'N7'; }, F);
+  const P = boa();
+  P.mudancas.novos.unshift({prov: 'N2', nome: 'Motor', pai: 'N1', em: 'x'});
+  api().valida(P);
+});
+
+test('P7: o prefixo do nome da foto é o do eq (código ou provisório)', () => {
+  const F = nome => 'Nome da foto não bate com o equipamento: ' + nome;
+  for (const nome of ['EQ10_x_20261223_01.jpg', 'N12_x_20261223_01.jpg', 'N1.jpg', 'x_N1_20261223_01.jpg']) recusa((P, m) => { m.fotos[0].nome = nome; }, F(nome));
+  recusa((P, m) => { m.fotos[0].eq = 'EQ10'; }, F('N1_Esteira-2_20261223_01.jpg'));
+  const c = api(), P = boa();
+  P.mudancas.fotos[0] = {...P.mudancas.fotos[0], eq: 'EQ/1 A', nome: c.nomeFoto('EQ/1 A', 'x', '20261223', 1)};
+  c.valida(P);
+});
+
+test('P8: o IDadm do id é o de porId limpo (sem _, até 20)', () => {
+  const c = api(), F = 'Identificação da proposta não é de quem enviou';
+  assert.equal(c.idAdm('7001'), '7001');
+  assert.equal(c.idAdm('ana_b.silva-7 ç'), 'anabsilva7');
+  assert.equal(c.idAdm('a'.repeat(30)), 'a'.repeat(20));
+  recusa(P => { P.porId = '7002'; }, F);
+  recusa(P => { P.porId = '___'; }, F);
+  for (const porId of ['ana_b.silva', 'x_' + 'a'.repeat(30)]) {
+    const P = boa();
+    P.porId = porId;
+    P.id = `20261223-${c.idAdm(porId)}-1-ab12`;
+    assert.ok(c.ID_RX.test(P.id));
+    c.valida(P);
+  }
+});
+
+test('P9: campo de texto com vetor ou número recusa', () => {
+  const N = 'Equipamento novo incompleto na proposta', S = 'Posição incompleta na proposta';
+  for (const k of ['prov', 'nome', 'pai', 'em']) for (const v of [['N1'], 1]) recusa((P, m) => { m.novos[0][k] = v; }, N);
+  for (const v of [5, ['pt1'], null, '']) {
+    recusa((P, m) => { m.posicoes[0].ponto = v; }, S);
+    recusa((P, m) => { m.posicoes[1].eq = v; }, S);
+    recusa((P, m) => { m.posicoes[1].ponto = v; }, S);
+    recusa((P, m) => { m.posicoes[0].eq = v; }, S);
+  }
+  for (const k of ['nome', 'eq', 'em']) recusa((P, m) => { m.fotos[0][k] = ['N1']; }, 'Foto incompleta na proposta');
+  for (const k of ['id', 'baseMapa', 'geradoEm', 'porId']) assert.throws(() => { const P = boa(); P[k] = [P[k]]; api().valida(P); });
+});
+
+test('P1: os limites exatos passam e a data com outro tipo recusa', () => {
+  const P = boa();
+  P.mudancas.novos[0].nome = 'x'.repeat(60);
+  api().valida(P);
+  recusa(Q => { Q.geradoEm = 20261223; }, 'Proposta sem a data');
+});
+
+test('P2: nomeFoto recusa dia ou número inválido', () => {
+  const c = api();
+  for (const dia of ['', '2026-1-2', '23/12/2026', '202612230', 20261223, new Date(), undefined]) {
+    assert.throws(() => c.nomeFoto('EQ1', 'a', dia, 1), e => e.message === 'Data da foto inválida', String(dia));
+  }
+  for (const nn of [0, -1, 1.5, '1', NaN, undefined]) {
+    assert.throws(() => c.nomeFoto('EQ1', 'a', '20261223', nn), e => e.message === 'Número da foto inválido', String(nn));
+  }
+  assert.equal(c.nomeFoto('EQ1', 'a', '20261223', 100), 'EQ1_a_20261223_100.jpg');
+});
+
+test('P5: ordemNovos acusa prov repetido sem perder o item', () => {
+  const R = j(api().ordemNovos([{prov: 'N1', pai: 'EQ10', nome: 'a'}, {prov: 'N1', pai: 'EQ11', nome: 'b'}, {prov: 'N2', pai: 'N1', nome: 'c'}]));
+  assert.deepEqual(R.map(x => [x.prov, x.nome, x.erro ?? null]), [['N1', 'a', null], ['N2', 'c', null], ['N1', 'b', 'id provisório N1 repetido']]);
 });
