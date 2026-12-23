@@ -4,6 +4,26 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## CHK-TURNO · Checklist preenchido em equipe no celular · Linha (23/12/2026)
+
+A liderança monta e envia; o turno preenche junto, cada um no seu celular; outra pessoa confere. O Drive guarda pelo receptor v7. Passo a passo em [CELULAR](../CELULAR/LEIAME.md) › Checklist do turno.
+
+- **Onde está:** telas em `celular/checklist-turno` (incluído em `celular/checklist`), fila e envio em `celular/linha` (`TURNO`), regras em `celular/turno-regras`. As mesmas regras valem no celular, no receptor e na importação da plataforma.
+- **Quem monta:** perfil com **Envia checklist para o turno**. Sem o campo no perfil, só LIDER, SUP e ADMIN. O receptor confere com `Checklist/cadastro.json`.
+- **O que entra:** células equipamento e nível do catálogo oficial, a base fixa de Segurança, GMP e Registro, Center Line e perguntas avulsas (OK/NOK, número, texto ou foto). Item desativado não entra; a base fixa desativada fica fora com aviso.
+- **Turno e dia:** o código do turno é o do cadastro (T1, T2, T3). O dia é o do início do turno; turno que cruza a meia-noite não muda de dia.
+- **Quem faz:** a equipe se combina (**Eu faço**) ou já vai dividido pelos minutos. Quem não está em "Quem recebe" pode ajudar, com o nome registrado.
+- **Resposta:** OK, NOK ou N/A. NOK pede observação e foto, ou o motivo de ir sem foto. Mudar um NOK pede observação, e o resultado continua dizendo que foi NOK.
+- **Respostas diferentes** da mesma pergunta ficam as duas visíveis e impedem concluir até alguém resolver, com observação.
+- **Conferência:** itens de GMP e Qualidade são conferidos por quem não os respondeu, só depois de abrir a lista. Resposta que muda ou chega depois precisa ser vista de novo. A GMP-05 é preenchida pela conferência, ninguém responde à mão, e não entra nos totais.
+- **Conclusão:** quem conclui responde se a linha toda foi limpa. Situações finais: **Concluído**, **Encerrado com falta** (motivo obrigatório) e **Cancelado** (só a liderança, com motivo). **Aguardando conferência** vale quando ninguém do turno pode conferir o que falta.
+- **Chegou depois:** resposta que chega com o checklist fechado fica registrada à parte e não muda o resultado.
+- **Totais:** OK + NOK + N/A + falta + diferentes + valor = número de perguntas, sem a GMP-05. Pergunta com respostas diferentes e algum NOK conta em NOK.
+- **Sem sinal:** respostas ficam na fila do aparelho e saem na ordem, com o autor original. Reenvio não duplica. Enviar um checklist novo precisa de rede; o rascunho fica guardado.
+- **Limite:** o receptor v7 foi testado em simulador, não no Apps Script real nem com vários celulares ao mesmo tempo.
+
+Testes: `chk-regras`, `chk-montar`, `chk-fila`, `chk-fila-falhas`, `chk-enviar`, `chk-parecer`, `chk-juntos`, `chk-concluir`, `chk-parecer-t5`, `receptor-turno` e `chk-cadeia` (do celular à importação, com os mesmos números).
+
 ## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · Linha 360° (23/12/2026)
 
 O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 360° › Limpeza e organização como execução montada, uma vez só.
@@ -16,7 +36,7 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **NOK corrigido** aparece como OK com **Era NOK** e a observação original.
 - **NOK fora das contas:** NOK de Center Line e de pergunta avulsa não somam no % OK nem no NOK. Aparecem na prévia, no histórico e na execução com o selo "N NOK fora das contas". O NOK é o registro do celular: medir o Center Line depois na plataforma muda o valor, mas não tira o selo nem o NOK do CSV.
 - **Avulsas e respostas que chegaram depois** ficam em seção própria na tela, no CSV da execução e na folha, fora dos totais. A que chegou depois não muda o resultado.
-- **GMP-05:** é preenchida pela conferência. A prévia mostra os totais das regras do celular (`turno-regras`) e, à parte, "Verificação independente" com o nome de quem conferiu ou "pendente". Na execução, o item GMP-05 continua preenchido.
+- **GMP-05:** é preenchida pela conferência. A prévia mostra os totais das regras do celular (`turno-regras`) e, à parte, "Verificação independente" com o nome de quem conferiu (conferência completa), "parcial, por <nome>. Ainda falta conferir." ou "pendente" (campos `verificado` e `verificadoPor` das regras). Na execução, o item GMP-05 só fica OK com a conferência completa.
 - **Mesmo arquivo de novo:** "Já está na plataforma". Se outra estação importou antes, a tela diz que já estava. Arquivo mais novo mostra a diferença. Execução mudada aqui só é trocada com **Substituir pela do celular**; se ela mudar de novo depois da marcação, a caixa desmarca e avisa. Ponto, posto, anomalias e nº da OS ficam os da plataforma.
 - **Datas:** dia do turno mais de 7 dias no futuro gera aviso. Resposta ou conclusão fora do período entre a véspera do dia do turno e 45 dias depois também; a hora absurda e o tempo real ficam em branco.
 - **Pedidos de ação e OS:** abrem o formulário de Iniciativas ou de Equipamentos já preenchido. Nada nasce sem gravar lá. Criado, aparece o vínculo e não é oferecido de novo. Pedido com mais de 365 dias não oferece criar: a OS ou ação fechada pode ter saído da lista publicada; confira na página dela.
